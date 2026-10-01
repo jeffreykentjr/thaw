@@ -1,0 +1,1 @@
+{"out": "scientist_surveyor_hero.png", "res": [3000, 3000], "yaw": 30, "subjects": [{"glb": "thaw_scientist_surveyor.glb", "action": "Idle", "frame": 30, "drop": true, "emission": 0.0, "hide": ["S0 "]}]}

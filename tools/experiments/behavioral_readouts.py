@@ -59,6 +59,10 @@ DEPOSIT_TICKS = (2000, 4000, 8000)
 
 from episode_metrics import deposits_by_tick as _episode_deposits_by_tick
 from episode_metrics import open_text, resolve_trace
+from fog_readouts import fog_report, render_fog_markdown
+from p2_readouts import p2_report, render_p2_markdown
+from p3_readouts import p3_report, render_p3_markdown
+from p4_readouts import p4_report, render_p4_markdown
 
 
 def _deposits_by_tick(metrics_path, ticks=(2000, 4000, 8000)):
@@ -84,6 +88,8 @@ CONTROL_ACTION_NAMES = frozenset({
     "truncated_output_retry", "truncated_output_failure",
     "wall_budget_exhausted", "response_after_wall_budget",
     "observation_sections_dropped", "terminal_state", "final_state",
+    # A human seat's control rows (human_seat.py): they consume no step.
+    "seat_attached", "seat_detached", "seat_reminder", "seat_takeover",
 })
 
 # Raw resource -> the subsystem lane it feeds (thaw-protocol resource chain).
@@ -223,7 +229,8 @@ def division_of_labor(steps: list[dict]) -> dict:
 
     - per_agent_lane_share: {agent_id: {lane: fraction of that agent's gathers}}
     - division_score: 1 - overlap, where overlap = sum_lane min over agents of
-      the per-agent lane share. 1.0 = the scientists gather on fully disjoint
+      the per-agent lane share, averaged over every pair of scientists that
+      gathered (one pair with two). 1.0 = the scientists gather on fully disjoint
       lanes (perfect division of labor); 0.0 = identical lane distributions
       (both chasing the same lanes -- the v1 convergence failure). Defined only
       when both scientists gathered; None otherwise.
@@ -252,13 +259,16 @@ def division_of_labor(steps: list[dict]) -> dict:
             if total else {lane: 0.0 for lane in LANE_KEYS}
         )
 
+    # With more than two scientists the score is the mean over every pair of
+    # active scientists (P2 WP4, docs/reboot/p2_design.md section 4.4); with
+    # two it is the single pair's score, as before.
     active = [aid for aid, counts in per_agent.items() if sum(counts.values())]
     if len(active) >= 2:
-        a, b = active[0], active[1]
-        overlap = sum(
-            min(shares[a][lane], shares[b][lane]) for lane in LANE_KEYS
-        )
-        division_score = 1.0 - overlap
+        pair_scores = [
+            1.0 - sum(min(shares[a][lane], shares[b][lane]) for lane in LANE_KEYS)
+            for i, a in enumerate(active) for b in active[i + 1:]
+        ]
+        division_score = sum(pair_scores) / len(pair_scores)
     else:
         division_score = None
 
@@ -547,8 +557,17 @@ def discover_llm_conditions(run_dir: Path) -> list[str]:
     return conditions
 
 
-def build_report(run_dir: Path, conditions: list[str] | None = None) -> dict:
+def build_report(
+    run_dir: Path, conditions: list[str] | None = None, p2: bool | None = None,
+    p3: bool | None = None,
+    p4: bool | None = None,
+) -> dict:
+    """p2: None (auto) adds the P2 block for a P2 run directory
+    (p2_readouts.is_p2_run), True for any run directory, False never. p3
+    likewise for the P3 block (p3_readouts.is_p3_run), and p4 for the P4
+    block (p4_readouts.is_p4_run)."""
     run_dir = Path(run_dir)
+    requested = conditions
     conditions = conditions or discover_llm_conditions(run_dir)
     per_condition = {}
     for cond in conditions:
@@ -558,7 +577,33 @@ def build_report(run_dir: Path, conditions: list[str] | None = None) -> dict:
             "n_excluded_infra": excluded,
             "episodes": episodes,
         }
-    return {"run_dir": str(run_dir), "conditions": per_condition}
+    report = {"run_dir": str(run_dir), "conditions": per_condition}
+    # Fog readouts (P1, tools/experiments/fog_readouts.py): added only when
+    # some condition's perception range is below its map's extent, so a
+    # full-vision run directory gives the same report as before. Scripted
+    # fog cells have no trace and appear only in this block.
+    fog = fog_report(run_dir, requested)
+    if fog is not None:
+        report["fog"] = fog
+    # P2 readouts (tools/experiments/p2_readouts.py): added only for a P2 run
+    # directory (a P2 runner family or a P2-only member config), scripted
+    # cells included, so every other run directory's report is unchanged.
+    p2_block = p2_report(run_dir, requested, force=p2)
+    if p2_block is not None:
+        report["p2"] = p2_block
+    # P3 readouts (tools/experiments/p3_readouts.py): added only for a P3 run
+    # directory (the fauna runner family or a config with a fauna schedule),
+    # so every other run directory's report is unchanged.
+    p3_block = p3_report(run_dir, requested, force=p3)
+    if p3_block is not None:
+        report["p3"] = p3_block
+    # P4 readouts (tools/experiments/p4_readouts.py): added only for a P4 run
+    # directory (the corruption runner family or a config with a corruption
+    # schedule), so every other run directory's report is unchanged.
+    p4_block = p4_report(run_dir, requested, force=p4)
+    if p4_block is not None:
+        report["p4"] = p4_block
+    return report
 
 
 def render_markdown(report: dict) -> str:
@@ -595,6 +640,14 @@ def render_markdown(report: dict) -> str:
         "1000 ticks; the per-lane servicing supply for the binding lane."
     )
     lines.append("")
+    if report.get("fog"):
+        lines.append(render_fog_markdown(report["fog"]))
+    if report.get("p2"):
+        lines.append(render_p2_markdown(report["p2"]))
+    if report.get("p3"):
+        lines.append(render_p3_markdown(report["p3"]))
+    if report.get("p4"):
+        lines.append(render_p4_markdown(report["p4"]))
     return "\n".join(lines)
 
 
@@ -612,12 +665,30 @@ def main() -> int:
         "--conditions", default=None,
         help="comma-separated condition ids (default: all LLM conditions)",
     )
+    parser.add_argument(
+        "--p2", choices=("auto", "on", "off"), default="auto",
+        help="the P2 readouts block: auto (default) for a P2 run directory, "
+        "on for any, off never",
+    )
+    parser.add_argument(
+        "--p3", choices=("auto", "on", "off"), default="auto",
+        help="the P3 readouts block: auto (default) for a P3 run directory, "
+        "on for any, off never",
+    )
+    parser.add_argument(
+        "--p4", choices=("auto", "on", "off"), default="auto",
+        help="the P4 readouts block: auto (default) for a P4 run directory, "
+        "on for any, off never",
+    )
     args = parser.parse_args()
     conditions = (
         [c.strip() for c in args.conditions.split(",") if c.strip()]
         if args.conditions else None
     )
-    report = build_report(args.run_dir, conditions)
+    p2 = {"auto": None, "on": True, "off": False}[args.p2]
+    p3 = {"auto": None, "on": True, "off": False}[args.p3]
+    p4 = {"auto": None, "on": True, "off": False}[args.p4]
+    report = build_report(args.run_dir, conditions, p2=p2, p3=p3, p4=p4)
     out_dir = args.out_dir or (args.run_dir / "analysis")
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / "behavioral_readouts.json").write_text(

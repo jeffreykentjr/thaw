@@ -1,0 +1,1449 @@
+//! The look of the 3D world: the key and fill lights, the sky that lights
+//! the scene (an environment map made here from a few colors), exposure,
+//! tonemapping, bloom, the color grade, the aerial haze, the vignette,
+//! anti-aliasing, shadows and how strongly emissive materials glow.
+//!
+//! Every value lives in `assets/look.ron`, so an art direction drops in
+//! as values only. The file holds one `look` and a quality `preset` per
+//! renderer: `full` (native and WebGPU) and `webgl2` (the reduced web
+//! build). A native debug build reads the file from disk and reloads it
+//! when it changes; `THAW_LOOK_FILE` points any native build at another
+//! file (and turns reloading on), and `THAW_LOOK_PRESET` picks a preset.
+//! Release and web builds use the copy compiled in.
+//!
+//! Only presentation: nothing here reads or writes replay or seat state,
+//! so the fog visibility contract and determinism are untouched.
+
+use std::collections::{BTreeMap, HashMap};
+
+use bevy::anti_alias::smaa::{Smaa, SmaaPreset};
+use bevy::asset::RenderAssetUsages;
+use bevy::camera::Hdr;
+use bevy::core_pipeline::tonemapping::Tonemapping;
+use bevy::gltf::GltfMaterialName;
+use bevy::light::{
+    CascadeShadowConfig, CascadeShadowConfigBuilder, DirectionalLightShadowMap,
+    EnvironmentMapLight, ShadowFilteringMethod,
+};
+use bevy::pbr::{DistanceFog, FogFalloff};
+use bevy::post_process::bloom::{Bloom, BloomCompositeMode, BloomPrefilter};
+use bevy::post_process::effect_stack::Vignette;
+use bevy::prelude::*;
+use bevy::render::render_resource::{
+    Extent3d, TextureDimension, TextureFormat, TextureViewDescriptor, TextureViewDimension,
+};
+use bevy::render::view::{ColorGrading, ColorGradingGlobal, ColorGradingSection};
+use bevy::window::PrimaryWindow;
+use serde::Deserialize;
+
+use crate::camera::{CameraRig, IsoCamera};
+use crate::live::ViewState;
+
+const EMBEDDED: &str = include_str!("../assets/look.ron");
+
+/// How far the art camera sits back from the point it looks at
+/// (`camera::fit_iso_camera`).
+pub const CAMERA_DISTANCE: f32 = 640.0;
+/// Terrain relief and tall props above and below the ground plane, in
+/// world units, kept inside the fitted shadow and fog ranges.
+const RELIEF_MARGIN: f32 = 90.0;
+
+/// A color as `#rrggbb` (sRGB).
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+#[serde(transparent)]
+pub struct Hex(pub String);
+
+impl Hex {
+    pub fn color(&self) -> Color {
+        Srgba::hex(self.0.trim_start_matches('#'))
+            .map(Color::Srgba)
+            .unwrap_or(Color::srgb(1.0, 0.0, 1.0))
+    }
+
+    fn linear(&self) -> LinearRgba {
+        self.color().to_linear()
+    }
+}
+
+/// The file: one look and the quality presets.
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub struct LookFile {
+    pub look: Look,
+    pub presets: BTreeMap<String, Quality>,
+}
+
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub struct Look {
+    pub camera: CameraLook,
+    /// The key light: low and warm, casts the shadows.
+    pub sun: DirLight,
+    /// The fill: cool, from the other side, no shadows.
+    pub fill: DirLight,
+    /// Flat ambient on top of the sky. Near zero: the sky does this job.
+    pub ambient: Ambient,
+    pub sky: Sky,
+    /// Camera exposure in EV100 (Bevy's default is 9.7).
+    pub exposure_ev100: f32,
+    pub tonemapper: Tonemapper,
+    pub bloom: BloomLook,
+    pub grade: Grade,
+    pub fog: FogLook,
+    pub vignette: VignetteLook,
+    pub glare: GlareLook,
+    pub edge_clouds: EdgeCloudLook,
+    pub emissive: EmissiveLook,
+    pub point_lights: PointLights,
+    /// Per-biome tint hooks (biome name to a multiply color), for the
+    /// terrain and dressing to read. Nothing in the look applies them.
+    pub biome_tint: BTreeMap<String, Hex>,
+}
+
+/// The art camera's pitch above the ground, in degrees: the full map and
+/// follow cameras, and the closer scene camera a seat starts on.
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub struct CameraLook {
+    pub pitch_deg: f32,
+    pub scene_pitch_deg: f32,
+    /// Added to `exposure_ev100` on the scene camera: the seat looks at a
+    /// smaller, closer patch of ground and can need its own exposure
+    /// (negative is brighter).
+    pub scene_exposure_ev: f32,
+    /// The key light on the scene camera: its color, and a gain on its
+    /// lux. The seats' targets carry a warmer, stronger low sun than the
+    /// full map and follow frames.
+    #[serde(default)]
+    pub scene_sun_color: Option<Hex>,
+    #[serde(default = "one")]
+    pub scene_sun_gain: f32,
+    /// Added to `exposure_ev100` on the follow (and free) camera.
+    #[serde(default)]
+    pub follow_exposure_ev: f32,
+    /// The key light's color on the full-map camera, in place of the
+    /// look's: the full frame needs a cooler balance than the play cameras.
+    #[serde(default)]
+    pub full_sun_color: Option<Hex>,
+    /// The fill light on the scene camera, color and lux, in place of the
+    /// look's.
+    #[serde(default)]
+    pub scene_fill: Option<(Hex, f32)>,
+    /// The scene camera's own color grade, in place of the look's.
+    #[serde(default)]
+    pub scene_grade: Option<Grade>,
+}
+
+fn one() -> f32 {
+    1.0
+}
+
+/// The warm glare of the low sun in the top-left corner: a screen-space
+/// radial gradient drawn under the HUD.
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub struct GlareLook {
+    pub color: Hex,
+    /// Opacity at the center (0 turns the glare off).
+    pub alpha: f32,
+    /// Center, in percent of the window from its top-left corner.
+    pub x_percent: f32,
+    pub y_percent: f32,
+    /// Where it fades to nothing, in percent of the window width.
+    pub radius_vw: f32,
+    /// The glare's opacity scale on the seat's closer scene camera, which
+    /// looks at ground, not sky.
+    pub scene_alpha: f32,
+    /// Opacity scale on the follow camera (and a free camera).
+    #[serde(default = "one")]
+    pub follow_alpha: f32,
+    /// A brighter core at the center, fading into `color` at its radius,
+    /// so the corner reads as a light source and not a tint.
+    #[serde(default)]
+    pub core: Option<GlareCore>,
+}
+
+/// The glare's hot core.
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub struct GlareCore {
+    pub color: Hex,
+    pub alpha: f32,
+    /// Where the core has blended into the glare color, in percent of the
+    /// window width.
+    pub radius_vw: f32,
+}
+
+/// Soft cloud banks along the left and top edges of the frame, drawn
+/// under the HUD. A procedural cloud texture with a baked edge falloff.
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub struct EdgeCloudLook {
+    pub color: Hex,
+    /// Opacity at the very edge (0 turns the clouds off).
+    pub alpha: f32,
+    /// How far the left bank reaches in, in percent of the window width,
+    /// and the top bank in percent of the window height.
+    pub left_vw: f32,
+    pub top_vh: f32,
+    /// Opacity scale on the scene camera.
+    pub scene_alpha: f32,
+    /// Opacity scale on the follow camera (and a free camera).
+    #[serde(default = "one")]
+    pub follow_alpha: f32,
+}
+
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub struct DirLight {
+    /// Around the ground, relative to the view: 0 lights from the camera,
+    /// 90 from screen right, 180 from behind the scene (screen top), 270
+    /// from screen left.
+    pub azimuth_deg: f32,
+    /// Above the horizon.
+    pub elevation_deg: f32,
+    pub color: Hex,
+    pub lux: f32,
+}
+
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub struct Ambient {
+    pub color: Hex,
+    pub brightness: f32,
+}
+
+/// The sky that lights the scene: a gradient from zenith to horizon to
+/// the snow below, and a glow around the sun. It is not drawn; the camera
+/// looks down at the ground.
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub struct Sky {
+    pub zenith: Hex,
+    pub horizon: Hex,
+    pub ground: Hex,
+    pub sun_glow: Hex,
+    /// Width of the glow around the sun, in degrees.
+    pub sun_glow_deg: f32,
+    /// Scale on the whole sky, in cd/m2.
+    pub intensity: f32,
+}
+
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq)]
+pub enum Tonemapper {
+    AgX,
+    TonyMcMapface,
+    AcesFitted,
+    SomewhatBoringDisplayTransform,
+    ReinhardLuminance,
+}
+
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub struct BloomLook {
+    pub intensity: f32,
+    pub low_frequency_boost: f32,
+    pub low_frequency_boost_curvature: f32,
+    pub high_pass_frequency: f32,
+    /// Only brighter than this glows (1.0 is display white before the
+    /// tonemapper), so emissives and hot speculars bloom, not snow.
+    pub threshold: f32,
+    pub threshold_softness: f32,
+    /// Additive instead of energy conserving.
+    pub additive: bool,
+}
+
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub struct Grade {
+    pub exposure: f32,
+    pub temperature: f32,
+    pub tint: f32,
+    pub hue: f32,
+    pub post_saturation: f32,
+    pub shadows: GradeSection,
+    pub midtones: GradeSection,
+    pub highlights: GradeSection,
+}
+
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq)]
+pub struct GradeSection {
+    pub saturation: f32,
+    pub contrast: f32,
+    pub gamma: f32,
+    pub gain: f32,
+    pub lift: f32,
+}
+
+/// Aerial haze. The camera looks down at an angle, so distance from it
+/// runs from the bottom of the screen (near) to the top (far). `near`
+/// and `far` are fractions of the ground the full map shows, 0 at its
+/// bottom edge and 1 at its top; a zoomed camera sees the slice around
+/// its target, so close views stay clear.
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub struct FogLook {
+    pub color: Hex,
+    /// Most of the fog color the far ground takes (the alpha).
+    pub density: f32,
+    /// Glow toward the sun, and its tightness.
+    pub sun_color: Hex,
+    pub sun_exponent: f32,
+    pub near: f32,
+    pub far: f32,
+}
+
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub struct VignetteLook {
+    pub intensity: f32,
+    pub radius: f32,
+    pub smoothness: f32,
+    pub roundness: f32,
+    pub color: Hex,
+}
+
+/// Glowing materials. Bevy scales emissive light by the camera exposure,
+/// which leaves authored glTF glows invisible; here an emissive of 1 is
+/// display white before the tonemapper, so values above the bloom
+/// threshold glow.
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub struct EmissiveLook {
+    /// Multiplies every authored emissive (glTF and code materials).
+    pub gain: f32,
+    /// Extra glows for glTF materials, the first rule that matches.
+    pub materials: Vec<EmissiveRule>,
+}
+
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub struct EmissiveRule {
+    /// Part of the glTF material name or of its asset path (for example
+    /// `thaw_station.glb`).
+    pub material: String,
+    /// The glow color; the material's base color when left out. With a
+    /// key, a multiplier on the keyed texels.
+    pub color: Option<Hex>,
+    pub strength: f32,
+    /// Glow only where the base color texture falls inside this key
+    /// (lit windows painted into a texture atlas).
+    #[serde(default)]
+    pub key: Option<EmissiveKey>,
+}
+
+/// A range of base colors, in HSV: hue in degrees, the rest 0 to 1.
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub struct EmissiveKey {
+    pub hue: (f32, f32),
+    pub min_saturation: f32,
+    pub min_value: f32,
+}
+
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub struct PointLights {
+    /// The station's warm light, the focal accent of the map.
+    pub station: PointLook,
+    /// The Moss Hollow heat glow.
+    pub moss: PointLook,
+    /// Scales the transect's hub and sampler lamps.
+    pub transect_gain: f32,
+}
+
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub struct PointLook {
+    pub color: Hex,
+    pub intensity: f32,
+    pub range: f32,
+    pub height: f32,
+}
+
+/// What a renderer can afford.
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub struct Quality {
+    /// The fill light, a second directional light (WebGL2 draws one;
+    /// read when the world is built, not on reload).
+    pub fill_light: bool,
+    pub bloom: bool,
+    pub fog: bool,
+    pub vignette: bool,
+    pub sky_light: bool,
+    /// SMAA preset (Low, Medium, High, Ultra) with MSAA off, or None for
+    /// 4x MSAA on both cameras.
+    pub smaa: Option<String>,
+    pub shadow_map_size: usize,
+    /// Shadow cascades over the visible ground (1 on WebGL2).
+    pub cascades: usize,
+    /// Screen-space ambient occlusion (needs compute; not on WebGL2).
+    pub ssao: bool,
+}
+
+/// The look in force, with the preset chosen for this renderer.
+#[derive(Resource, Clone, Debug, PartialEq)]
+pub struct LookConfig {
+    pub look: Look,
+    pub quality: Quality,
+    pub preset: String,
+}
+
+/// The preset this build uses unless `THAW_LOOK_PRESET` says otherwise.
+pub fn default_preset() -> &'static str {
+    if cfg!(all(target_arch = "wasm32", not(feature = "webgpu"))) {
+        "webgl2"
+    } else {
+        "full"
+    }
+}
+
+pub fn parse(text: &str, preset: &str) -> Result<LookConfig, String> {
+    let file: LookFile = ron::from_str(text).map_err(|e| e.to_string())?;
+    let quality = file
+        .presets
+        .get(preset)
+        .cloned()
+        .ok_or_else(|| format!("look has no preset {preset}"))?;
+    Ok(LookConfig {
+        look: file.look,
+        quality,
+        preset: preset.to_string(),
+    })
+}
+
+/// Where a native build reloads the look from, if it does.
+/// A one-shot capture (`--screenshot`, `--clip`) reads the file once and
+/// never reloads it, so parallel captures stay deterministic.
+#[cfg(not(target_arch = "wasm32"))]
+fn watched_path() -> Option<std::path::PathBuf> {
+    if std::env::args().any(|a| a == "--screenshot" || a == "--clip") {
+        return None;
+    }
+    watch_candidate()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn watch_candidate() -> Option<std::path::PathBuf> {
+    if let Ok(p) = std::env::var("THAW_LOOK_FILE") {
+        return Some(p.into());
+    }
+    if cfg!(debug_assertions) {
+        let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/look.ron");
+        return p.exists().then_some(p);
+    }
+    None
+}
+
+#[derive(Resource, Default)]
+struct LookWatch {
+    #[cfg(not(target_arch = "wasm32"))]
+    path: Option<std::path::PathBuf>,
+    #[cfg(not(target_arch = "wasm32"))]
+    modified: Option<std::time::SystemTime>,
+    #[cfg(not(target_arch = "wasm32"))]
+    since: f32,
+}
+
+fn initial_look() -> (LookConfig, LookWatch) {
+    #[cfg(not(target_arch = "wasm32"))]
+    let preset = std::env::var("THAW_LOOK_PRESET").unwrap_or_else(|_| default_preset().into());
+    #[cfg(target_arch = "wasm32")]
+    let preset = default_preset().to_string();
+    let embedded = || parse(EMBEDDED, &preset).expect("the compiled-in look.ron parses");
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let path = watched_path();
+        let from_disk = watch_candidate().and_then(|p| {
+            let text = std::fs::read_to_string(&p).ok()?;
+            parse(&text, &preset)
+                .map_err(|e| warn!("look {}: {e}; using the compiled-in look", p.display()))
+                .ok()
+        });
+        let modified = path
+            .as_ref()
+            .and_then(|p| std::fs::metadata(p).ok()?.modified().ok());
+        let watch = LookWatch {
+            path,
+            modified,
+            since: 0.0,
+        };
+        (from_disk.unwrap_or_else(embedded), watch)
+    }
+    #[cfg(target_arch = "wasm32")]
+    (embedded(), LookWatch::default())
+}
+
+pub struct LookPlugin;
+
+impl Plugin for LookPlugin {
+    fn build(&self, app: &mut App) {
+        let (look, watch) = initial_look();
+        let c = &look.look.camera;
+        crate::camera::set_pitch(c.pitch_deg, c.scene_pitch_deg);
+        app.insert_resource(DirectionalLightShadowMap {
+            size: look.quality.shadow_map_size,
+        })
+        .insert_resource(look)
+        .insert_resource(watch)
+        .init_resource::<EmissiveBase>()
+        .add_systems(OnEnter(ViewState::Ready), spawn_lights)
+        // The look is state the presentation systems read (the sun for
+        // lit steam, the rig's exposure), so it is applied in PreUpdate,
+        // after camera input and before any of them. Emissive rules apply
+        // in Last, after every Update system has spawned or swapped its
+        // materials this frame.
+        .add_systems(
+            PreUpdate,
+            (
+                reload_look,
+                apply_camera_look,
+                apply_light_look,
+                apply_glare,
+                apply_exposure,
+            )
+                .chain()
+                .after(crate::camera::CameraInput)
+                .after(bevy::ui::UiSystems::Focus),
+        )
+        .add_systems(Last, apply_emissive.run_if(in_state(ViewState::Ready)))
+        .add_systems(
+            PostUpdate,
+            fit_shadows_and_fog
+                .after(crate::camera::fit_iso_camera)
+                .before(TransformSystems::Propagate),
+        );
+    }
+}
+
+#[allow(unused_variables, unused_mut)]
+fn reload_look(time: Res<Time<Real>>, mut watch: ResMut<LookWatch>, mut look: ResMut<LookConfig>) {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        watch.since += time.delta_secs();
+        if watch.since < 0.25 {
+            return;
+        }
+        watch.since = 0.0;
+        let Some(path) = watch.path.clone() else {
+            return;
+        };
+        let modified = std::fs::metadata(&path)
+            .ok()
+            .and_then(|m| m.modified().ok());
+        if modified == watch.modified {
+            return;
+        }
+        watch.modified = modified;
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            return;
+        };
+        match parse(&text, &look.preset) {
+            Ok(new) => {
+                if *look != new {
+                    info!("look reloaded from {}", path.display());
+                    *look = new;
+                }
+            }
+            Err(e) => warn!("look {}: {e}; keeping the last good look", path.display()),
+        }
+    }
+}
+
+/// The key light.
+#[derive(Component)]
+pub struct Sun;
+
+/// The sun-corner glare node.
+#[derive(Component)]
+pub struct SunGlare;
+
+/// A screen-space layer that belongs to the world frame, not the HUD (the
+/// glare and the edge haze): a world-only capture keeps it.
+#[derive(Component)]
+pub struct WorldOverlay;
+
+fn glare_gradient(g: &GlareLook, scale: f32) -> BackgroundGradient {
+    let color = g.color.color();
+    let alpha = g.alpha * scale;
+    RadialGradient::new(
+        UiPosition::TOP_LEFT.at_percent(g.x_percent, g.y_percent),
+        RadialGradientShape::Circle(Val::Vw(g.radius_vw)),
+        match &g.core {
+            Some(core) => vec![
+                ColorStop::new(
+                    core.color.color().with_alpha(core.alpha * scale),
+                    Val::Percent(0.0),
+                ),
+                ColorStop::new(color.with_alpha(alpha), Val::Vw(core.radius_vw)),
+                ColorStop::new(color.with_alpha(0.0), Val::Vw(g.radius_vw)),
+            ],
+            None => vec![
+                ColorStop::new(color.with_alpha(alpha), Val::Percent(0.0)),
+                ColorStop::new(color.with_alpha(0.0), Val::Vw(g.radius_vw)),
+            ],
+        },
+    )
+    .into()
+}
+
+/// A cloud bank along one edge.
+#[derive(Component, Clone, Copy, PartialEq, Eq)]
+pub enum EdgeCloud {
+    Left,
+    Top,
+}
+
+/// Fractal value noise in 0..1, tiling at `period` cells.
+fn cloud_noise(x: f32, y: f32) -> f32 {
+    fn hash(ix: i32, iy: i32) -> f32 {
+        let mut h = (ix as u32)
+            .wrapping_mul(374_761_393)
+            .wrapping_add((iy as u32).wrapping_mul(668_265_263));
+        h = (h ^ (h >> 13)).wrapping_mul(1_274_126_177);
+        h ^= h >> 16;
+        (h & 0xffff) as f32 / 65535.0
+    }
+    fn value(x: f32, y: f32) -> f32 {
+        let (ix, iy) = (x.floor() as i32, y.floor() as i32);
+        let (fx, fy) = (x - x.floor(), y - y.floor());
+        let s = |t: f32| t * t * (3.0 - 2.0 * t);
+        let (sx, sy) = (s(fx), s(fy));
+        let a = hash(ix, iy) + (hash(ix + 1, iy) - hash(ix, iy)) * sx;
+        let b = hash(ix, iy + 1) + (hash(ix + 1, iy + 1) - hash(ix, iy + 1)) * sx;
+        a + (b - a) * sy
+    }
+    let mut sum = 0.0;
+    let mut amp = 0.5;
+    let mut f = 1.0;
+    for _ in 0..5 {
+        sum += value(x * f, y * f) * amp;
+        amp *= 0.5;
+        f *= 2.0;
+    }
+    sum
+}
+
+/// A white cloud bank, denser toward the edge it hugs (`u` runs from the
+/// edge inward).
+fn cloud_image(edge: EdgeCloud) -> Image {
+    let (w, h) = match edge {
+        EdgeCloud::Left => (128u32, 256u32),
+        EdgeCloud::Top => (256, 128),
+    };
+    let mut data = Vec::with_capacity((w * h * 4) as usize);
+    for y in 0..h {
+        for x in 0..w {
+            let (u, v) = match edge {
+                EdgeCloud::Left => (x as f32 / w as f32, y as f32 / h as f32),
+                EdgeCloud::Top => (y as f32 / h as f32, x as f32 / w as f32),
+            };
+            let n = cloud_noise(v * 6.0 + 11.0, u * 3.0 + 3.0);
+            let falloff = (1.0 - u).powf(1.6);
+            let density = ((n - 0.35) * 2.2).clamp(0.0, 1.0) * falloff + falloff * 0.25;
+            let a = (density.clamp(0.0, 1.0) * 255.0) as u8;
+            data.extend_from_slice(&[255, 255, 255, a]);
+        }
+    }
+    Image::new(
+        Extent3d {
+            width: w,
+            height: h,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        data,
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::RENDER_WORLD,
+    )
+}
+
+fn cloud_node(edge: EdgeCloud, c: &EdgeCloudLook) -> Node {
+    match edge {
+        EdgeCloud::Left => Node {
+            position_type: PositionType::Absolute,
+            left: Val::Px(0.0),
+            top: Val::Px(0.0),
+            width: Val::Vw(c.left_vw),
+            height: Val::Percent(100.0),
+            ..default()
+        },
+        EdgeCloud::Top => Node {
+            position_type: PositionType::Absolute,
+            left: Val::Px(0.0),
+            top: Val::Px(0.0),
+            width: Val::Percent(100.0),
+            height: Val::Vh(c.top_vh),
+            ..default()
+        },
+    }
+}
+
+/// Keep the glare and the cloud banks on the look, weaker on the scene
+/// camera.
+#[allow(clippy::type_complexity)]
+fn apply_glare(
+    look: Res<LookConfig>,
+    rig: Res<CameraRig>,
+    mut last: Local<Option<(u8, f32)>>,
+    mut glare: Query<&mut BackgroundGradient, With<SunGlare>>,
+    mut clouds: Query<(&EdgeCloud, &mut Node, &mut ImageNode)>,
+    added: Query<(), Or<(Added<SunGlare>, Added<EdgeCloud>)>>,
+) {
+    // Which camera: 0 the full map, 1 follow or free, 2 the seat's scene.
+    let cam = if rig.scene_projection() {
+        2u8
+    } else if rig.mode == crate::camera::CameraMode::Full {
+        0
+    } else {
+        1
+    };
+    let key = (cam, look.look.exposure_ev100);
+    if !look.is_changed() && added.is_empty() && *last == Some(key) {
+        return;
+    }
+    *last = Some(key);
+    let l = &look.look;
+    let pick = |scene: f32, follow: f32| match cam {
+        2 => scene,
+        1 => follow,
+        _ => 1.0,
+    };
+    let g_scale = pick(l.glare.scene_alpha, l.glare.follow_alpha);
+    for mut g in &mut glare {
+        *g = glare_gradient(&l.glare, g_scale);
+    }
+    let c_scale = pick(l.edge_clouds.scene_alpha, l.edge_clouds.follow_alpha);
+    for (edge, mut node, mut image) in &mut clouds {
+        *node = cloud_node(*edge, &l.edge_clouds);
+        image.color = l
+            .edge_clouds
+            .color
+            .color()
+            .with_alpha(l.edge_clouds.alpha * c_scale);
+    }
+}
+
+/// The art camera's exposure and the key light: the look's, with the
+/// scene camera's offsets.
+fn apply_exposure(
+    look: Res<LookConfig>,
+    rig: Res<CameraRig>,
+    mut cameras: Query<(&mut bevy::camera::Exposure, Option<&mut ColorGrading>), With<IsoCamera>>,
+    mut suns: Query<&mut DirectionalLight, (With<Sun>, Without<Fill>)>,
+    mut fills: Query<&mut DirectionalLight, (With<Fill>, Without<Sun>)>,
+) {
+    let scene = rig.scene_projection();
+    let (fill_color, fill_lux) = match (&look.look.camera.scene_fill, scene) {
+        (Some((c, lux)), true) => (c.color(), *lux),
+        _ => (look.look.fill.color.color(), look.look.fill.lux),
+    };
+    for mut fill in &mut fills {
+        if fill.color != fill_color || fill.illuminance != fill_lux {
+            fill.color = fill_color;
+            fill.illuminance = fill_lux;
+        }
+    }
+    let c = &look.look.camera;
+    let (color, lux) = if scene {
+        (
+            c.scene_sun_color
+                .as_ref()
+                .unwrap_or(&look.look.sun.color)
+                .color(),
+            look.look.sun.lux * c.scene_sun_gain,
+        )
+    } else if rig.mode == crate::camera::CameraMode::Full {
+        (
+            c.full_sun_color
+                .as_ref()
+                .unwrap_or(&look.look.sun.color)
+                .color(),
+            look.look.sun.lux,
+        )
+    } else {
+        (look.look.sun.color.color(), look.look.sun.lux)
+    };
+    for mut sun in &mut suns {
+        if sun.color != color || sun.illuminance != lux {
+            sun.color = color;
+            sun.illuminance = lux;
+        }
+    }
+    let l = &look.look;
+    let ev = l.exposure_ev100
+        + if rig.scene_projection() {
+            l.camera.scene_exposure_ev
+        } else if rig.mode == crate::camera::CameraMode::Full {
+            0.0
+        } else {
+            l.camera.follow_exposure_ev
+        };
+    let grade = match (&look.look.camera.scene_grade, rig.scene_projection()) {
+        (Some(g), true) => g,
+        _ => &look.look.grade,
+    };
+    for (mut e, grading) in &mut cameras {
+        if e.ev100 != ev {
+            e.ev100 = ev;
+        }
+        if let Some(mut grading) = grading {
+            let want = color_grading(grade);
+            if grading.global.exposure != want.global.exposure
+                || grading.shadows != want.shadows
+                || grading.midtones != want.midtones
+                || grading.highlights != want.highlights
+            {
+                *grading = want;
+            }
+        }
+    }
+}
+
+/// The fill light.
+#[derive(Component)]
+pub struct Fill;
+
+/// A point light whose color and strength come from the look.
+#[derive(Component, Clone, Copy)]
+pub enum LookPointLight {
+    Station,
+    Moss,
+    /// A transect lamp, with its own base color and intensity.
+    Transect(LinearRgba, f32),
+}
+
+impl LookPointLight {
+    pub fn light(self, look: &Look) -> PointLight {
+        let p = &look.point_lights;
+        let (color, intensity, range) = match self {
+            LookPointLight::Station => (
+                p.station.color.color(),
+                p.station.intensity,
+                p.station.range,
+            ),
+            LookPointLight::Moss => (p.moss.color.color(), p.moss.intensity, p.moss.range),
+            LookPointLight::Transect(c, i) => (Color::from(c), i * p.transect_gain, 28.0),
+        };
+        PointLight {
+            color,
+            intensity,
+            range,
+            shadow_maps_enabled: false,
+            ..default()
+        }
+    }
+}
+
+/// The direction toward a light, from its azimuth relative to the view
+/// and its elevation.
+pub fn light_direction(light: &DirLight) -> Vec3 {
+    // The art camera sits back along -x, +z (camera.rs) and looks along
+    // +x, -z; screen right on the ground is +x, +z.
+    let back = Vec3::new(-1.0, 0.0, 1.0).normalize();
+    let right = Vec3::new(1.0, 0.0, 1.0).normalize();
+    let (sa, ca) = light.azimuth_deg.to_radians().sin_cos();
+    let (se, ce) = light.elevation_deg.to_radians().sin_cos();
+    ((back * ca + right * sa) * ce + Vec3::Y * se).normalize()
+}
+
+fn light_transform(light: &DirLight) -> Transform {
+    Transform::from_translation(light_direction(light) * 200.0).looking_at(Vec3::ZERO, Vec3::Y)
+}
+
+fn spawn_lights(mut commands: Commands, look: Res<LookConfig>, mut images: ResMut<Assets<Image>>) {
+    if !crate::palette::isometric() {
+        return;
+    }
+    let scope = DespawnOnExit(ViewState::Ready);
+    let l = &look.look;
+    commands.spawn((
+        scope.clone(),
+        SunGlare,
+        WorldOverlay,
+        Node {
+            position_type: PositionType::Absolute,
+            width: Val::Percent(100.0),
+            height: Val::Percent(100.0),
+            ..default()
+        },
+        // Under every HUD root.
+        GlobalZIndex(-1000),
+        glare_gradient(&l.glare, 1.0),
+    ));
+    for edge in [EdgeCloud::Left, EdgeCloud::Top] {
+        commands.spawn((
+            scope.clone(),
+            edge,
+            WorldOverlay,
+            cloud_node(edge, &l.edge_clouds),
+            ImageNode::new(images.add(cloud_image(edge)))
+                .with_color(l.edge_clouds.color.color().with_alpha(l.edge_clouds.alpha))
+                .with_mode(NodeImageMode::Stretch),
+            GlobalZIndex(-999),
+        ));
+    }
+    commands.spawn((
+        scope.clone(),
+        Sun,
+        DirectionalLight {
+            color: l.sun.color.color(),
+            illuminance: l.sun.lux,
+            shadow_maps_enabled: true,
+            ..default()
+        },
+        light_transform(&l.sun),
+    ));
+    // WebGL2 draws one directional light and would drop either one.
+    if !look.quality.fill_light {
+        return;
+    }
+    commands.spawn((
+        scope,
+        Fill,
+        DirectionalLight {
+            color: l.fill.color.color(),
+            illuminance: l.fill.lux,
+            shadow_maps_enabled: false,
+            ..default()
+        },
+        light_transform(&l.fill),
+    ));
+}
+
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
+fn apply_light_look(
+    look: Res<LookConfig>,
+    mut ambient: ResMut<GlobalAmbientLight>,
+    mut shadow_map: ResMut<DirectionalLightShadowMap>,
+    mut sun: Query<(&mut DirectionalLight, &mut Transform), (With<Sun>, Without<Fill>)>,
+    mut fill: Query<(&mut DirectionalLight, &mut Transform), (With<Fill>, Without<Sun>)>,
+    added_points: Query<(), Added<LookPointLight>>,
+    mut points: Query<(&LookPointLight, &mut PointLight)>,
+    added_sun: Query<(), Or<(Added<Sun>, Added<Fill>)>>,
+) {
+    if !look.is_changed() && added_sun.is_empty() && added_points.is_empty() {
+        return;
+    }
+    let l = &look.look;
+    if crate::palette::isometric() {
+        ambient.color = l.ambient.color.color();
+        ambient.brightness = l.ambient.brightness;
+    }
+    if shadow_map.size != look.quality.shadow_map_size {
+        shadow_map.size = look.quality.shadow_map_size;
+    }
+    for (mut light, mut t) in &mut sun {
+        light.color = l.sun.color.color();
+        light.illuminance = l.sun.lux;
+        *t = light_transform(&l.sun);
+    }
+    for (mut light, mut t) in &mut fill {
+        light.color = l.fill.color.color();
+        light.illuminance = l.fill.lux;
+        *t = light_transform(&l.fill);
+    }
+    for (kind, mut light) in &mut points {
+        let want = kind.light(l);
+        light.color = want.color;
+        light.intensity = want.intensity;
+        light.range = want.range;
+    }
+}
+
+fn tonemapping(t: Tonemapper) -> Tonemapping {
+    match t {
+        Tonemapper::AgX => Tonemapping::AgX,
+        Tonemapper::TonyMcMapface => Tonemapping::TonyMcMapface,
+        Tonemapper::AcesFitted => Tonemapping::AcesFitted,
+        Tonemapper::SomewhatBoringDisplayTransform => Tonemapping::SomewhatBoringDisplayTransform,
+        Tonemapper::ReinhardLuminance => Tonemapping::ReinhardLuminance,
+    }
+}
+
+fn section(s: &GradeSection) -> ColorGradingSection {
+    ColorGradingSection {
+        saturation: s.saturation,
+        contrast: s.contrast,
+        gamma: s.gamma,
+        gain: s.gain,
+        lift: s.lift,
+    }
+}
+
+pub fn color_grading(g: &Grade) -> ColorGrading {
+    ColorGrading {
+        global: ColorGradingGlobal {
+            exposure: g.exposure,
+            temperature: g.temperature,
+            tint: g.tint,
+            hue: g.hue,
+            post_saturation: g.post_saturation,
+            ..default()
+        },
+        shadows: section(&g.shadows),
+        midtones: section(&g.midtones),
+        highlights: section(&g.highlights),
+    }
+}
+
+fn smaa_preset(name: &str) -> SmaaPreset {
+    match name {
+        "Low" => SmaaPreset::Low,
+        "Medium" => SmaaPreset::Medium,
+        "Ultra" => SmaaPreset::Ultra,
+        _ => SmaaPreset::High,
+    }
+}
+
+/// Set the art camera's render stack from the look: on the first frame
+/// and whenever the look changes.
+#[allow(clippy::type_complexity)]
+fn apply_camera_look(
+    mut commands: Commands,
+    look: Res<LookConfig>,
+    mut images: ResMut<Assets<Image>>,
+    cameras: Query<Entity, With<IsoCamera>>,
+    added: Query<(), Added<IsoCamera>>,
+    mut msaa: Query<&mut Msaa, With<IsoCamera>>,
+) {
+    if cameras.is_empty() || (!look.is_changed() && added.is_empty()) {
+        return;
+    }
+    let l = &look.look;
+    let q = &look.quality;
+    // The art camera: 4x MSAA, or none with SMAA (WebGL2 cannot
+    // multisample an HDR target everywhere, and SSAO needs MSAA off). The
+    // overlay camera keeps its own 4x MSAA on its own texture.
+    let samples = if q.smaa.is_some() || q.ssao {
+        Msaa::Off
+    } else {
+        Msaa::Sample4
+    };
+    for mut m in &mut msaa {
+        if *m != samples {
+            *m = samples;
+        }
+    }
+    crate::camera::set_pitch(l.camera.pitch_deg, l.camera.scene_pitch_deg);
+    for camera in &cameras {
+        let mut e = commands.entity(camera);
+        e.insert((
+            Hdr,
+            ShadowFilteringMethod::Gaussian,
+            tonemapping(l.tonemapper),
+            bevy::camera::Exposure {
+                ev100: l.exposure_ev100,
+            },
+            color_grading(&l.grade),
+        ));
+        if q.bloom {
+            e.insert(Bloom {
+                intensity: l.bloom.intensity,
+                low_frequency_boost: l.bloom.low_frequency_boost,
+                low_frequency_boost_curvature: l.bloom.low_frequency_boost_curvature,
+                high_pass_frequency: l.bloom.high_pass_frequency,
+                prefilter: BloomPrefilter {
+                    threshold: l.bloom.threshold,
+                    threshold_softness: l.bloom.threshold_softness,
+                },
+                composite_mode: if l.bloom.additive {
+                    BloomCompositeMode::Additive
+                } else {
+                    BloomCompositeMode::EnergyConserving
+                },
+                ..Bloom::NATURAL
+            });
+        } else {
+            e.remove::<Bloom>();
+        }
+        if q.vignette && l.vignette.intensity > 0.0 {
+            e.insert(Vignette {
+                intensity: l.vignette.intensity,
+                radius: l.vignette.radius,
+                smoothness: l.vignette.smoothness,
+                roundness: l.vignette.roundness,
+                color: l.vignette.color.color(),
+                ..default()
+            });
+        } else {
+            e.remove::<Vignette>();
+        }
+        if q.fog {
+            // The ranges are fitted to the view every frame.
+            e.insert(DistanceFog {
+                color: l.fog.color.color().with_alpha(l.fog.density),
+                directional_light_color: l.fog.sun_color.color(),
+                directional_light_exponent: l.fog.sun_exponent,
+                falloff: FogFalloff::Linear {
+                    start: CAMERA_DISTANCE,
+                    end: CAMERA_DISTANCE + 1.0,
+                },
+            });
+        } else {
+            e.remove::<DistanceFog>();
+        }
+        match &q.smaa {
+            Some(p) => {
+                e.insert(Smaa {
+                    preset: smaa_preset(p),
+                });
+            }
+            None => {
+                e.remove::<Smaa>();
+            }
+        }
+        if q.ssao {
+            e.insert(bevy::pbr::ScreenSpaceAmbientOcclusion::default());
+        } else {
+            e.remove::<bevy::pbr::ScreenSpaceAmbientOcclusion>();
+        }
+        if q.sky_light {
+            e.insert(sky_light(&mut images, l));
+        } else {
+            e.remove::<EnvironmentMapLight>();
+        }
+    }
+}
+
+/// The sky's radiance toward `dir`, with `blur` from 0 (sharp) to 1 (the
+/// whole hemisphere averaged, for diffuse light).
+fn sky_radiance(l: &Look, dir: Vec3, blur: f32) -> LinearRgba {
+    let s = &l.sky;
+    let (zenith, horizon, ground) = (s.zenith.linear(), s.horizon.linear(), s.ground.linear());
+    let y = dir.y;
+    // The horizon band widens as the map blurs.
+    let band = 0.18 + 0.8 * blur;
+    let up = (y / band).clamp(0.0, 1.0).powf(0.6);
+    let down = (-y / band).clamp(0.0, 1.0);
+    let mut c = if y >= 0.0 {
+        mix(horizon, zenith, up)
+    } else {
+        mix(horizon, ground, down)
+    };
+    let sun = light_direction(&l.sun);
+    let width = s.sun_glow_deg.to_radians() * (1.0 + 4.0 * blur);
+    let angle = dir.dot(sun).clamp(-1.0, 1.0).acos();
+    let glow = (-(angle / width.max(1e-3)).powi(2)).exp() / (1.0 + 6.0 * blur);
+    let g = s.sun_glow.linear();
+    c.red += g.red * glow;
+    c.green += g.green * glow;
+    c.blue += g.blue * glow;
+    c
+}
+
+fn mix(a: LinearRgba, b: LinearRgba, t: f32) -> LinearRgba {
+    LinearRgba::rgb(
+        a.red + (b.red - a.red) * t,
+        a.green + (b.green - a.green) * t,
+        a.blue + (b.blue - a.blue) * t,
+    )
+}
+
+/// The direction through a cube face's texel, in the standard cubemap
+/// layout (+x, -x, +y, -y, +z, -z).
+fn cube_dir(face: usize, u: f32, v: f32) -> Vec3 {
+    match face {
+        0 => Vec3::new(1.0, -v, -u),
+        1 => Vec3::new(-1.0, -v, u),
+        2 => Vec3::new(u, 1.0, v),
+        3 => Vec3::new(u, -1.0, -v),
+        4 => Vec3::new(u, -v, 1.0),
+        _ => Vec3::new(-u, -v, -1.0),
+    }
+    .normalize()
+}
+
+/// A cubemap of the sky, with a mip chain whose levels blur from sharp
+/// to fully diffuse (the specular map's roughness levels).
+fn sky_cubemap(l: &Look, size: u32, blur_from: f32) -> Image {
+    let levels = size.trailing_zeros() + 1;
+    let mut data = Vec::new();
+    for face in 0..6 {
+        for level in 0..levels {
+            let n = (size >> level).max(1);
+            let blur = if levels > 1 {
+                blur_from + (1.0 - blur_from) * level as f32 / (levels - 1) as f32
+            } else {
+                blur_from
+            };
+            for y in 0..n {
+                for x in 0..n {
+                    let u = 2.0 * (x as f32 + 0.5) / n as f32 - 1.0;
+                    let v = 2.0 * (y as f32 + 0.5) / n as f32 - 1.0;
+                    let c = sky_radiance(l, cube_dir(face, u, v), blur);
+                    for ch in [c.red, c.green, c.blue, 1.0] {
+                        data.extend_from_slice(&half::f16::from_f32(ch).to_le_bytes());
+                    }
+                }
+            }
+        }
+    }
+    let mut image = Image::new_uninit(
+        Extent3d {
+            width: size,
+            height: size,
+            depth_or_array_layers: 6,
+        },
+        TextureDimension::D2,
+        TextureFormat::Rgba16Float,
+        RenderAssetUsages::RENDER_WORLD,
+    );
+    image.texture_descriptor.mip_level_count = levels;
+    image.data = Some(data);
+    image.texture_view_descriptor = Some(TextureViewDescriptor {
+        dimension: Some(TextureViewDimension::Cube),
+        ..default()
+    });
+    image
+}
+
+fn sky_light(images: &mut Assets<Image>, l: &Look) -> EnvironmentMapLight {
+    EnvironmentMapLight {
+        diffuse_map: images.add(sky_cubemap(l, 8, 1.0)),
+        specular_map: images.add(sky_cubemap(l, 64, 0.0)),
+        intensity: l.sky.intensity,
+        ..default()
+    }
+}
+
+/// The authored emissive of each material, before the look's gain, and
+/// rule materials still waiting for their texture to load.
+#[derive(Resource, Default)]
+struct EmissiveBase {
+    base: HashMap<AssetId<StandardMaterial>, LinearRgba>,
+    pending: Vec<(Handle<StandardMaterial>, usize)>,
+}
+
+/// An emissive texture from a base color texture: the texels inside the
+/// key keep their color, soft at the edges; the rest are black.
+fn keyed_emissive(source: &Image, key: &EmissiveKey) -> Option<Image> {
+    let data = source.data.as_ref()?;
+    let srgb = match source.texture_descriptor.format {
+        TextureFormat::Rgba8UnormSrgb => true,
+        TextureFormat::Rgba8Unorm => false,
+        _ => return None,
+    };
+    let mut out = Vec::with_capacity(data.len());
+    for px in data.as_chunks::<4>().0 {
+        let c = |v: u8| v as f32 / 255.0;
+        let rgb = if srgb {
+            Srgba::rgb(c(px[0]), c(px[1]), c(px[2]))
+        } else {
+            Color::linear_rgb(c(px[0]), c(px[1]), c(px[2])).to_srgba()
+        };
+        let hsv = Hsva::from(rgb);
+        let soft = |x: f32, edge: f32, width: f32| ((x - edge) / width + 0.5).clamp(0.0, 1.0);
+        let (lo, hi) = key.hue;
+        let w = soft(hsv.hue, lo, 4.0)
+            * soft(hi, hsv.hue, 4.0)
+            * soft(hsv.saturation, key.min_saturation, 0.1)
+            * soft(hsv.value, key.min_value, 0.1);
+        out.extend_from_slice(&[
+            (px[0] as f32 * w) as u8,
+            (px[1] as f32 * w) as u8,
+            (px[2] as f32 * w) as u8,
+            255,
+        ]);
+    }
+    let mut image = Image::new(
+        source.texture_descriptor.size,
+        TextureDimension::D2,
+        out,
+        source.texture_descriptor.format,
+        RenderAssetUsages::RENDER_WORLD,
+    );
+    image.sampler = source.sampler.clone();
+    Some(image)
+}
+
+/// Record a material's emissive before the gain; None while a keyed
+/// rule waits for its texture.
+fn authored_emissive(
+    m: &mut StandardMaterial,
+    rule: Option<&EmissiveRule>,
+    images: &mut Assets<Image>,
+) -> Option<LinearRgba> {
+    let Some(r) = rule else {
+        return Some(m.emissive);
+    };
+    let c = r
+        .color
+        .as_ref()
+        .map_or(m.base_color.to_linear(), Hex::linear);
+    let glow = LinearRgba::rgb(c.red, c.green, c.blue) * r.strength;
+    if let Some(key) = &r.key {
+        let texture = m.base_color_texture.clone()?;
+        let keyed = keyed_emissive(images.get(&texture)?, key)?;
+        m.emissive_texture = Some(images.add(keyed));
+    }
+    Some(glow)
+}
+
+/// Give every emissive material the look's glow: record its authored
+/// emissive once (or its rule's, matched on the glTF material name or
+/// asset path), then write that times the gain, independent of exposure.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+fn apply_emissive(
+    look: Res<LookConfig>,
+    asset_server: Res<AssetServer>,
+    mut state: ResMut<EmissiveBase>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut images: ResMut<Assets<Image>>,
+    added: Query<
+        (&MeshMaterial3d<StandardMaterial>, Option<&GltfMaterialName>),
+        Added<MeshMaterial3d<StandardMaterial>>,
+    >,
+) {
+    let e = &look.look.emissive;
+    let mut fresh = Vec::new();
+    let mut todo = std::mem::take(&mut state.pending);
+    for (handle, name) in &added {
+        if state.base.contains_key(&handle.id()) || todo.iter().any(|(h, _)| h == &handle.0) {
+            continue;
+        }
+        let path = asset_server
+            .get_path(handle.id())
+            .map(|p| p.to_string())
+            .unwrap_or_default();
+        let name = name.map_or("", |n| n.0.as_str());
+        let rule = e.materials.iter().position(|r| {
+            !r.material.is_empty() && (name.contains(&r.material) || path.contains(&r.material))
+        });
+        todo.push((handle.0.clone(), rule.unwrap_or(usize::MAX)));
+    }
+    for (handle, rule) in todo {
+        let id = handle.id();
+        if state.base.contains_key(&id) {
+            continue;
+        }
+        let Some(mut m) = materials.get_mut(id) else {
+            continue;
+        };
+        match authored_emissive(&mut m, e.materials.get(rule), &mut images) {
+            Some(authored) => {
+                state.base.insert(id, authored);
+                fresh.push(id);
+            }
+            None => state.pending.push((handle, rule)),
+        }
+    }
+    let ids: Vec<_> = if look.is_changed() {
+        state.base.keys().copied().collect()
+    } else {
+        fresh
+    };
+    for id in ids {
+        let b = state.base[&id];
+        if b.red + b.green + b.blue <= 0.0 {
+            continue;
+        }
+        if let Some(mut m) = materials.get_mut(id) {
+            // Alpha 0: emissive light that the exposure does not scale.
+            m.emissive = LinearRgba::new(b.red * e.gain, b.green * e.gain, b.blue * e.gain, 0.0);
+        }
+    }
+}
+
+/// Fit the sun's shadow cascades and the haze to the ground the art
+/// camera sees, every frame, so shadows keep their resolution at every
+/// zoom and the haze runs from the bottom of the screen to the top.
+fn fit_shadows_and_fog(
+    rig: Res<CameraRig>,
+    look: Res<LookConfig>,
+    window: Single<&Window, With<PrimaryWindow>>,
+    mut suns: Query<&mut CascadeShadowConfig, With<Sun>>,
+    mut fogs: Query<&mut DistanceFog, With<IsoCamera>>,
+) {
+    let squash = rig.squash().clamp(0.05, 0.999);
+    let tan = squash / (1.0 - squash * squash).sqrt();
+    // Half the screen's height in world units on the ground plane's
+    // vertical, and the depth that spans.
+    let half_h = window.height().max(1.0) * 0.5 * rig.scale;
+    let half_w = window.width().max(1.0) * 0.5 * rig.scale;
+    let depth = half_h / tan;
+    let near = (CAMERA_DISTANCE - depth - RELIEF_MARGIN).max(1.0);
+    let far = CAMERA_DISTANCE + depth + RELIEF_MARGIN + 0.2 * half_w;
+    let cascades = look.quality.cascades.max(1);
+    for mut config in &mut suns {
+        let want = CascadeShadowConfigBuilder {
+            num_cascades: cascades,
+            minimum_distance: near,
+            maximum_distance: far,
+            first_cascade_far_bound: near + (far - near) / cascades as f32,
+            overlap_proportion: 0.2,
+        }
+        .build();
+        if config.bounds != want.bounds || config.minimum_distance != want.minimum_distance {
+            *config = want;
+        }
+    }
+    let f = &look.look.fog;
+    // The haze is aerial distance, so it keeps the full map's ranges: a
+    // zoomed camera sees only the slice of it around its target.
+    let full_depth = window.height().max(1.0) * 0.5 * rig.full_scale.max(rig.scale) / tan;
+    let at = |t: f32| CAMERA_DISTANCE - full_depth + 2.0 * full_depth * t;
+    for mut fog in &mut fogs {
+        let want = FogFalloff::Linear {
+            start: at(f.near),
+            end: at(f.far).max(at(f.near) + 1.0),
+        };
+        if let (FogFalloff::Linear { start, end }, FogFalloff::Linear { start: ws, end: we }) =
+            (&fog.falloff, &want)
+            && start == ws
+            && end == we
+        {
+            continue;
+        }
+        fog.falloff = want;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cloud_banks_cover_their_whole_edge() {
+        for edge in [EdgeCloud::Left, EdgeCloud::Top] {
+            let image = cloud_image(edge);
+            let w = image.texture_descriptor.size.width as usize;
+            let h = image.texture_descriptor.size.height as usize;
+            let data = image.data.unwrap();
+            // Along the edge, every eighth of its length has some cloud.
+            let along = if edge == EdgeCloud::Left { h } else { w };
+            for k in 0..8 {
+                let i = along * k / 8 + along / 16;
+                let (x, y) = if edge == EdgeCloud::Left {
+                    (1, i)
+                } else {
+                    (i, 1)
+                };
+                assert!(data[(y * w + x) * 4 + 3] > 40, "{k}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_compiled_in_look_parses_with_every_preset() {
+        for preset in ["full", "webgl2"] {
+            let look = parse(EMBEDDED, preset).unwrap();
+            assert_eq!(look.preset, preset);
+        }
+        assert!(parse(EMBEDDED, "nope").is_err());
+    }
+
+    #[test]
+    fn webgl2_keeps_to_one_cascade_one_sun_and_no_compute() {
+        let q = parse(EMBEDDED, "webgl2").unwrap().quality;
+        assert_eq!(q.cascades, 1);
+        assert!(!q.fill_light);
+        assert!(!q.ssao);
+    }
+
+    #[test]
+    fn light_azimuth_is_relative_to_the_view() {
+        let dir = |azimuth_deg| {
+            light_direction(&DirLight {
+                azimuth_deg,
+                elevation_deg: 0.0,
+                color: Hex("#ffffff".into()),
+                lux: 1.0,
+            })
+        };
+        // 0 is from the camera, which sits back along -x, +z.
+        assert!(dir(0.0).dot(Vec3::new(-1.0, 0.0, 1.0).normalize()) > 0.999);
+        assert!(dir(180.0).dot(Vec3::new(1.0, 0.0, -1.0).normalize()) > 0.999);
+    }
+
+    #[test]
+    fn the_sky_cubemap_has_a_full_mip_chain() {
+        let look = parse(EMBEDDED, "full").unwrap().look;
+        let image = sky_cubemap(&look, 16, 0.0);
+        assert_eq!(image.texture_descriptor.mip_level_count, 5);
+        let texels: usize = (0..5).map(|l| (16usize >> l).pow(2)).sum();
+        assert_eq!(image.data.unwrap().len(), texels * 6 * 8);
+    }
+}

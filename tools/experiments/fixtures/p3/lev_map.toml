@@ -1,0 +1,146 @@
+# Fixture for tools/experiments/test_p3_readouts.py (not an episode).
+# Four zones: the outpost (0), a stalker den with geothermal ore and
+# xenoflora (1), the near cryo zone where leviathans come (3) and the far
+# cryo zone behind it (4). Routes 0-1, 0-3 and 3-4. Three scientists at
+# perception 60, tick_compression 2 (a leviathan drains 1/3 energy per tick).
+mode = "endurance"
+max_ticks = 6000
+seed = 1
+
+[[resources]]
+zone_id = 1
+resource_type = "geothermal_ore"
+quantity_max = 100.0
+quality = 1.0
+regen_rate = 0.05
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 1
+resource_type = "xenoflora_sample"
+quantity_max = 100.0
+quality = 1.0
+regen_rate = 0.05
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 3
+resource_type = "cryo_crystal"
+quantity_max = 100.0
+quality = 1.0
+regen_rate = 0.05
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 4
+resource_type = "cryo_crystal"
+quantity_max = 100.0
+quality = 1.0
+regen_rate = 0.05
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[map]
+
+[[map.zones]]
+zone_id = 0
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+[map.zones.position]
+x = 0.0
+y = 0.0
+
+[[map.zones]]
+zone_id = 1
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+[map.zones.position]
+x = -120.0
+y = 60.0
+
+[[map.zones]]
+zone_id = 3
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+[map.zones.position]
+x = 90.0
+y = 30.0
+
+[[map.zones]]
+zone_id = 4
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+[map.zones.position]
+x = 180.0
+y = 30.0
+
+[[map.routes]]
+route_id = 0
+zone_a = 0
+zone_b = 1
+initial_traversable = true
+base_traversal_cost = 0.1
+
+[[map.routes]]
+route_id = 1
+zone_a = 0
+zone_b = 3
+initial_traversable = true
+base_traversal_cost = 0.1
+
+[[map.routes]]
+route_id = 2
+zone_a = 3
+zone_b = 4
+initial_traversable = true
+base_traversal_cost = 0.1
+
+[outpost]
+zone_id = 0
+initial_integrity = 100.0
+processing_slots = 3
+
+[agents]
+count = 3
+spawn_zone = 0
+initial_energy = 100.0
+max_energy = 100.0
+energy_regen_rate = 0.15
+perception_range = 60.0
+inventory_slots = 4
+
+[fauna]
+grazer_noise_threshold = 999999.0
+grazer_pack_size_min = 1
+grazer_pack_size_max = 1
+stalker_stationary_threshold = 60
+stalker_biosphere_threshold = 999.0
+leviathan_biosphere_threshold = 0.99
+leviathan_spawn_chance_per_tick = 0.0
+leviathan_departure_ticks = 600
+repel_threshold = 3
+repel_window = 120
+natural_spawns = false
+
+[[fauna.schedule]]
+kind = "stalker"
+zone = 1
+at_tick = 1
+
+[[fauna.schedule]]
+kind = "leviathan"
+zone = 3
+at_tick = 1000
+departure_ticks = 600
+
+[params]
+gather_duration = 15
+process_duration = 30
+repel_duration = 30
+base_repel_cost = 0.025
+comm_base_range = 200.0
+movement_speed = 0.5
+tick_compression = 2.0

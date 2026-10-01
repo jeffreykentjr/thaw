@@ -8,6 +8,9 @@ by monkeypatching module-level functions. Run from the repo root:
 
 from __future__ import annotations
 
+import argparse
+import contextlib
+import io
 import json
 import os
 from pathlib import Path
@@ -27,12 +30,14 @@ EXPECTED_FIELDS = {
     "realized_mean_gap", "realized_cv", "realized_dispatch_count",
     "gap_unit", "cadence_mode",
     "sync_action_mode", "latency_replay_rate", "latency_replay_total_ticks",
-    "clock_mode", "dispatch_mode", "mantle_reset_interval",
+    "clock_mode", "clock_parameters", "clock_diagnostics", "dispatch_mode",
+    "mantle_reset_interval",
     "reasoning_effort", "max_output_tokens", "observation_char_limit",
     "system_prompt_sha256", "tool_schema_sha256", "config_sha256",
     "conversation_mode", "cache_mode", "mechanics_in_system_prompt",
     "tokens_prompt", "tokens_completion", "tokens_cached", "tokens_cache_write",
-    "pricing_basis", "cost_usd", "cost_usd_legacy_flat", "plan_divergence",
+    "pricing_basis", "cost_usd", "cost_usd_legacy_flat", "seat_usage",
+    "seat_usage_reconciliation", "plan_divergence",
     "divergence_policy", "overrun_rounds", "max_round_overrun_ticks",
     "divergence_reasons",
     "infra_excluded", "wall_seconds", "served_model", "run_id",
@@ -52,6 +57,8 @@ EXPECTED_FIELDS = {
     "compaction_summary_failures",
     # schema 8, additive: the compaction summary call's output cap
     "summary_max_output_tokens",
+    # schema 8, additive: LLM controller architecture (None on scripted rows)
+    "architecture",
 }
 
 
@@ -524,6 +531,124 @@ def test_trace_token_totals_sums_cached_fields(tmp_path):
     assert rlm.trace_token_totals(tmp_path / "missing.jsonl") == rlm.TraceTokenTotals()
 
 
+def test_trace_seat_usage_accounts_each_response_once(tmp_path):
+    trace = tmp_path / "seats.jsonl"
+    rows = [
+        {"record_type": "episode_header", "agent_id": 0},
+        {"agent_id": 0, "model_response": True, "tokens_prompt": 100_000,
+         "tokens_completion": 10_000, "tokens_cached": 70_000,
+         "inference_wall_ms": 150.0},
+        {"agent_id": 0, "model_response": True, "action_result": "extra_tool_call",
+         "inference_wall_ms": 150.0},
+        {"agent_id": 0, "model_response": True, "action_result": "compaction",
+         "tokens_prompt": 20_000, "tokens_completion": 2_000,
+         "inference_wall_ms": 50.0},
+        {"agent_id": 1, "model_response": True,
+         "action_result": "truncated_output_retry", "tokens_prompt": 40_000,
+         "tokens_completion": 4_000, "inference_wall_ms": 75.0},
+        {"agent_id": 1, "model_response": True, "tokens_prompt": 80_000,
+         "tokens_completion": 8_000, "tokens_cache_write": 30_000,
+         "inference_wall_ms": 125.0},
+        {"agent_id": 1, "action_name": "provider_request",
+         "action_result": "provider_failure", "request_retries": 2,
+         "inference_wall_ms": 10.0},
+        {"tokens_prompt": 5_000, "tokens_completion": 500},
+    ]
+    trace.write_text("".join(json.dumps(row) + "\n" for row in rows) + "{torn")
+    usage = rlm.trace_seat_usage(
+        trace, model="openai.gpt-5.6-terra", pricing=rlm.DEFAULT_PRICING,
+    )
+    assert usage["0"]["calls"] == 2
+    assert usage["0"]["latency_ms_total"] == 200.0
+    assert usage["0"]["latency_ms_p50"] == 100.0
+    assert usage["0"]["latency_basis"] == (
+        "recorded_inference_window_per_response_or_final_failure"
+    )
+    assert usage["1"]["calls"] == 5
+    assert usage["1"]["latency_ms_total"] == 210.0
+    assert usage["1"]["tokens_cache_write"] == 30_000
+    assert usage["unattributed"]["calls"] == 0
+    totals = rlm.trace_token_totals(trace)
+    for source, field in (("prompt", "tokens_prompt"),
+                          ("completion", "tokens_completion"),
+                          ("cached", "tokens_cached"),
+                          ("cache_write", "tokens_cache_write")):
+        assert sum(seat[field] for seat in usage.values()) == getattr(totals, source)
+    assert sum(seat["cost_usd"] for seat in usage.values()) == pytest.approx(
+        rlm.episode_cost_usd(
+            "openai.gpt-5.6-terra", totals.prompt, totals.completion,
+            totals.cached, totals.cache_write,
+        )
+    )
+    assert rlm.trace_seat_usage(
+        trace, model="openai.gpt-5.6-terra",
+        pricing=rlm.PricingSpec(basis="fake"),
+    )["0"]["cost_usd"] == 0.0
+    assert rlm.trace_seat_usage(
+        tmp_path / "absent.jsonl", model="openai.gpt-5.6-terra",
+        pricing=rlm.DEFAULT_PRICING,
+    ) is None
+
+
+def test_trace_seat_usage_counts_only_issued_requests_at_wall_budget(tmp_path):
+    trace = tmp_path / "budget.jsonl"
+    trace.write_text("".join(json.dumps(row) + "\n" for row in [
+        {"agent_id": 0, "model_response": True,
+         "action_result": "truncated_output_retry"},
+        {"agent_id": 0, "action_name": "provider_request",
+         "action_result": "wall_budget_exhausted", "request_retries": 0},
+    ]))
+    usage = rlm.trace_seat_usage(
+        trace, model="openai.gpt-5.6-terra", pricing=rlm.DEFAULT_PRICING,
+    )
+    assert usage["0"]["calls"] == 1
+
+    # A provider error before a retry is not logged as its own row. When
+    # budget expires before retry issuance, the terminal marker carries the
+    # number of already attempted and unlogged failed requests.
+    trace.write_text(json.dumps({
+        "agent_id": 0, "action_name": "provider_request",
+        "action_result": "wall_budget_exhausted", "request_retries": 1,
+    }) + "\n")
+    usage = rlm.trace_seat_usage(
+        trace, model="openai.gpt-5.6-terra", pricing=rlm.DEFAULT_PRICING,
+    )
+    assert usage["0"]["calls"] == 1
+
+
+def test_seat_cost_anomaly_is_reported_without_changing_team_cost(tmp_path):
+    trace = tmp_path / "bad-cache.jsonl"
+    trace.write_text("".join(json.dumps(row) + "\n" for row in [
+        {"agent_id": 0, "model_response": True,
+         "tokens_prompt": 0, "tokens_cached": 10},
+        {"agent_id": 1, "model_response": True,
+         "tokens_prompt": 10, "tokens_cached": 0},
+    ]))
+    usage = rlm.trace_seat_usage(
+        trace, model="openai.gpt-5.6-terra", pricing=rlm.DEFAULT_PRICING,
+    )
+    assert usage["0"]["cache_subclasses_within_prompt"] is False
+    team_cost = rlm.episode_cost_usd(
+        "openai.gpt-5.6-terra", 10, 0, 10, 0,
+    )
+    check = rlm.reconcile_seat_usage(
+        usage, tokens_prompt=10, tokens_completion=0, tokens_cached=10,
+        tokens_cache_write=0, team_cost_usd=team_cost,
+    )
+    assert check["token_totals_match"] is True
+    assert check["cache_subclasses_within_prompt"] is False
+    assert check["cost_reconciles"] is False
+    assert check["cost_delta_usd"] > 0
+    row = rlm.build_summary_row(
+        cell=llm_cell(), seed=1, attempt=1, result=None, parse_error=None,
+        returncode=0, timed_out=False, interrupted=False, wall_seconds=0.0,
+        tokens_prompt=10, tokens_completion=0, served_model=None,
+        tokens_cached=10, seat_usage=usage,
+    )
+    assert row["cost_usd"] == team_cost
+    assert row["seat_usage_reconciliation"] == check
+
+
 def test_realized_gate_metrics_extracted():
     result = {
         "outcome": "win", "survival_ticks": 3000,
@@ -539,6 +664,24 @@ def test_realized_gate_metrics_extracted():
     # Missing gate leaves the fields null.
     bare = build_row(make_cell(), {"outcome": "win", "survival_ticks": 1})
     assert bare["realized_mean_gap"] is None
+
+
+def test_clock_provenance_reaches_llm_summary_only():
+    parameters = {"mode": "latency_replay", "latency_replay_rate_hz": 3.0}
+    diagnostics = {"charges_match": True, "recorded_ticks_by_agent": {"0": 8}}
+    result = {
+        "outcome": "win", "survival_ticks": 3000,
+        "clock_parameters": parameters, "clock_diagnostics": diagnostics,
+    }
+    row = build_row(llm_cell(), result)
+    assert row["clock_parameters"] == parameters
+    assert row["clock_diagnostics"] == diagnostics
+    legacy = build_row(llm_cell(), {"outcome": "win", "survival_ticks": 3000})
+    assert legacy["clock_parameters"] is None
+    assert legacy["clock_diagnostics"] is None
+    scripted = build_row(make_cell(), result)
+    assert scripted["clock_parameters"] is None
+    assert scripted["clock_diagnostics"] is None
 
 
 # --------------------------------------------------------------------------- #
@@ -947,6 +1090,29 @@ def test_llm_max_steps_override(tmp_path):
     )
 
 
+def test_llm_seat_budget_command_and_censored_outcome(tmp_path):
+    paths = {"trace": tmp_path / "t.jsonl", "log": tmp_path / "l.log"}
+    cell = llm_cell()
+    default = rlm.build_command(cell, 1, paths, llm_wall_cap=360)
+    assert "--seat-model-budget-usd" not in default
+    capped = rlm.build_command(
+        cell, 1, paths, llm_wall_cap=360, seat_model_budget_usd=0.25,
+        seat_model_budget_pricing=rlm.PricingSpec(basis="legacy_flat",
+            price_in_per_mtok=1.0, price_out_per_mtok=2.0),
+    )
+    assert capped[-8:] == [
+        "--seat-model-budget-usd", "0.25",
+        "--seat-model-budget-pricing", "legacy_flat",
+        "--seat-model-budget-price-in-per-mtok", "1.0",
+        "--seat-model-budget-price-out-per-mtok", "2.0",
+    ]
+    row = build_row(cell, {"outcome": "seat_model_budget_exhausted"})
+    assert row["outcome"] == "seat_model_budget_exhausted"
+    assert row["termination_class"] == "right_censored"
+    assert row["censor_reason"] == "seat_model_budget"
+    assert row["infra_excluded"] is False
+
+
 def test_llm_commands_paused_vs_latency_replay(tmp_path):
     paths = {"trace": tmp_path / "t.jsonl", "log": tmp_path / "l.log"}
     paused = rlm.build_command(
@@ -1079,6 +1245,10 @@ def test_execute_attempt_uses_trace_totals_and_pricing(tmp_path, monkeypatch):
     assert row["conversation_mode"] == "stateless"
     assert row["cache_mode"] == "implicit"
     assert row["served_model"] == "openai.gpt-5.6-terra"
+    assert row["seat_usage"]["unattributed"]["tokens_prompt"] == 2_000_000
+    assert row["seat_usage"]["unattributed"]["cost_usd"] == pytest.approx(row["cost_usd"])
+    assert row["seat_usage_reconciliation"]["token_totals_match"] is True
+    assert row["seat_usage_reconciliation"]["cost_reconciles"] is True
 
 
 def test_projection_abort_after_settle(tmp_path, monkeypatch):
@@ -1470,7 +1640,9 @@ def test_run_exits_2_when_preflight_fails(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(rlm, "AWS_PROFILE", None)
     monkeypatch.setattr(rlm, "resolve_simulator", lambda: launched.append("sim"))
     monkeypatch.setattr(rlm, "require_clean_head", lambda **k: {"commit": "x"})
-    args = _args_for(tmp_path, conditions="terra_L1_paused", seeds="1")
+    args = _args_for(
+        tmp_path, conditions="terra_L1_paused", seeds="1", no_spend_cap=True
+    )
     rc = rlm.run(args)
     assert rc == 2
     assert launched == []  # nothing resolved or launched
@@ -1508,7 +1680,9 @@ def test_run_calls_preflight_for_mantle_llm_cells(tmp_path, monkeypatch):
     monkeypatch.setattr(rlm, "run_condition_seed", lambda **k: None)
     monkeypatch.setattr(rlm, "write_sha256sums", lambda out_dir: None)
     monkeypatch.setattr(rlm, "sync_dir_to_s3", lambda *a, **k: True)
-    args = _args_for(tmp_path, conditions="terra_L1_paused", seeds="1")
+    args = _args_for(
+        tmp_path, conditions="terra_L1_paused", seeds="1", max_spend_usd=10.0
+    )
     assert rlm.run(args) == 0
     assert calls == ["profile-x"]
 
@@ -1526,7 +1700,10 @@ def test_build_command_passes_aws_profile_only_when_set(tmp_path, monkeypatch):
 
 def test_run_refuses_paid_cells_on_prereg_divergence(tmp_path, monkeypatch, capsys):
     import prereg as prereg_module
-    args = _args_for(tmp_path, llm_provider="mantle", conditions="terra_L1_paused")
+    args = _args_for(
+        tmp_path, llm_provider="mantle", conditions="terra_L1_paused",
+        no_spend_cap=True,
+    )
     args.seeds = "1"
     monkeypatch.setattr(
         rlm, "prereg_check",
@@ -1542,7 +1719,10 @@ def test_run_refuses_paid_cells_on_prereg_divergence(tmp_path, monkeypatch, caps
 
 def test_run_allows_prereg_divergence_when_flagged(tmp_path, monkeypatch):
     import prereg as prereg_module
-    args = _args_for(tmp_path, llm_provider="mantle", conditions="terra_L1_paused")
+    args = _args_for(
+        tmp_path, llm_provider="mantle", conditions="terra_L1_paused",
+        no_spend_cap=True,
+    )
     args.seeds = "1"
     args.allow_prereg_divergence = True
     monkeypatch.setattr(
@@ -1682,7 +1862,10 @@ def _mantle_run_setup(tmp_path, monkeypatch):
 def test_run_refuses_paid_cells_when_cli_overrides_diverge(tmp_path, monkeypatch, capsys):
     """The constants can match the prereg while a flag changes the instrument;
     the launch check compares the resolved arguments too."""
-    args = _args_for(tmp_path, llm_provider="mantle", conditions="terra_L1_paused")
+    args = _args_for(
+        tmp_path, llm_provider="mantle", conditions="terra_L1_paused",
+        no_spend_cap=True,
+    )
     args.seeds = "1"
     args.llm_conversation_mode = "chained"
     args.llm_max_steps = 30
@@ -1693,7 +1876,10 @@ def test_run_refuses_paid_cells_when_cli_overrides_diverge(tmp_path, monkeypatch
 
 
 def test_run_records_allowed_arg_divergence_in_manifest(tmp_path, monkeypatch):
-    args = _args_for(tmp_path, llm_provider="mantle", conditions="terra_L1_paused")
+    args = _args_for(
+        tmp_path, llm_provider="mantle", conditions="terra_L1_paused",
+        no_spend_cap=True,
+    )
     args.seeds = "1"
     args.llm_conversation_mode = "chained"
     args.allow_prereg_divergence = True
@@ -1705,7 +1891,10 @@ def test_run_records_allowed_arg_divergence_in_manifest(tmp_path, monkeypatch):
 
 
 def test_run_refuses_seeds_outside_the_campaign(tmp_path, monkeypatch, capsys):
-    args = _args_for(tmp_path, llm_provider="mantle", conditions="terra_L1_paused")
+    args = _args_for(
+        tmp_path, llm_provider="mantle", conditions="terra_L1_paused",
+        no_spend_cap=True,
+    )
     args.seeds = "99"
     _mantle_run_setup(tmp_path, monkeypatch)
     assert rlm.run(args) == 2
@@ -1828,6 +2017,30 @@ def test_manifest_records_compaction_settings(tmp_path):
         git={"commit": "x"}, simulator=tmp_path / "sim", created="2026-09-03T00:00:00Z",
     )["llm_instrument"]
     assert inst2["mantle_reset_interval"] == rlm.MANTLE_RESET_INTERVAL
+
+
+def test_manifest_records_only_enabled_seat_budget(tmp_path):
+    sim = tmp_path / "sim"
+    sim.write_bytes(b"#!/bin/sh\n")
+    common = dict(cells=[], scripted_seed_list=[], llm_seed_list=[],
+                  git={"commit": "x"}, simulator=sim, created="2026-09-03T00:00:00Z")
+    args = _args_for(tmp_path)
+    uncapped = rlm.build_manifest(args=args, **common)
+    assert "seat_model_budget" not in uncapped["llm_instrument"]
+    args.llm_seat_model_budget_usd = 0.25
+    capped = rlm.build_manifest(args=args, **common)
+    assert capped["llm_instrument"]["seat_model_budget"] == {
+        "limit_usd": 0.25, "pricing_basis": "bedrock_list",
+    }
+
+
+@pytest.mark.parametrize("cap", ["-1", "nan", "inf"])
+def test_campaign_seat_budget_rejects_invalid_caps(tmp_path, monkeypatch, cap):
+    monkeypatch.setattr("sys.argv", ["x", "--out-dir", str(tmp_path),
+                                  "--llm-seat-model-budget-usd", cap])
+    with pytest.raises(SystemExit) as info:
+        rlm.main()
+    assert info.value.code == 2
 
 
 # --------------------------------------------------------------------------- #
@@ -2017,6 +2230,67 @@ def test_bedrock_pricing_with_the_local_provider_is_a_parser_error(tmp_path, mon
     assert info.value.code == 2
 
 
+def _fake_args(tmp_path, **overrides):
+    args = _args_for(tmp_path, conditions="luna_FOGR60_assigned32_peragentmsg",
+                     seeds="1", llm_provider="fake")
+    args.pricing = None
+    for key, value in overrides.items():
+        setattr(args, key, value)
+    return args
+
+
+def test_fake_provider_rows_cost_zero_with_the_fake_basis(tmp_path):
+    # The phase A6 batch priced fake-provider episodes at Luna list prices
+    # (11.81 USD for a paused episode). A fake episode calls no model.
+    args = _fake_args(tmp_path)
+    pricing = rlm.resolve_pricing(args)
+    assert pricing.basis == "fake"
+    assert rlm.episode_cost_floor(args, "luna_FOGR60_assigned32_peragentmsg") == 0.0
+    # Legacy price flags do not bring a price back under the fake provider.
+    args.price_in_per_mtok = 2.5
+    assert rlm.resolve_pricing(args).basis == "fake"
+    tokens = dict(tokens_prompt=431_026_000, tokens_completion=419_777,
+                  tokens_cached=424_019_934, tokens_cache_write=7_006_066)
+    row = rlm.build_summary_row(
+        cell=llm_cell(), seed=1, attempt=1, result={"outcome": "loss", "steps": 3},
+        parse_error=None, returncode=0, timed_out=False, interrupted=False,
+        wall_seconds=1.0, served_model="openai.gpt-5.6-luna", pricing=pricing,
+        **tokens,
+    )
+    assert row["cost_usd"] == 0.0
+    assert row["cost_usd_legacy_flat"] == 0.0
+    assert row["pricing_basis"] == "fake"
+    assert row["tokens_prompt"] == 431_026_000
+    # The same tokens on a real provider keep their list price.
+    paid = _args_for(tmp_path, conditions="luna_FOGR60_assigned32_peragentmsg", seeds="1")
+    paid_pricing = rlm.resolve_pricing(paid)
+    assert paid_pricing.basis == "bedrock_list"
+    paid_row = rlm.build_summary_row(
+        cell=llm_cell(), seed=1, attempt=1, result={"outcome": "loss", "steps": 3},
+        parse_error=None, returncode=0, timed_out=False, interrupted=False,
+        wall_seconds=1.0, served_model="openai.gpt-5.6-terra", pricing=paid_pricing,
+        **tokens,
+    )
+    assert paid_row["cost_usd"] > 0.0
+    assert paid_row["pricing_basis"] == "bedrock_list"
+    assert set(row) == set(paid_row)
+    # The manifest's price table under the fake basis is all zeros.
+    prices = rlm.manifest_prices(pricing)
+    assert prices["basis"] == "fake"
+    assert all(v == 0.0 for per in prices["per_model"].values() for v in per.values())
+
+
+def test_fake_pricing_conflicts_are_parser_errors(tmp_path, monkeypatch):
+    for argv in (
+        ["--llm-provider", "fake", "--pricing", "bedrock_list"],
+        ["--pricing", "fake"],
+    ):
+        monkeypatch.setattr("sys.argv", ["x", "--out-dir", str(tmp_path), *argv])
+        with pytest.raises(SystemExit) as info:
+            rlm.main()
+        assert info.value.code == 2
+
+
 # --------------------------------------------------------------------------- #
 # Economy-gradient family and the unpriced-condition cost guard
 # --------------------------------------------------------------------------- #
@@ -2199,6 +2473,7 @@ def _guarded_run_args(tmp_path, monkeypatch, **overrides):
     settings = dict(
         family="econ", llm_provider="mantle",
         conditions="terra_E133_paused,terra_E133_replay_f1", seeds="1",
+        no_spend_cap=True,
     )
     settings.update(overrides)
     args = _args_for(tmp_path, **settings)
@@ -2237,7 +2512,10 @@ def test_run_permits_unpriced_conditions_with_an_explicit_estimate(tmp_path, mon
 
 
 def test_run_permits_priced_paid_conditions_without_the_flag(tmp_path, monkeypatch):
-    args = _args_for(tmp_path, llm_provider="mantle", conditions="terra_L1_paused", seeds="1")
+    args = _args_for(
+        tmp_path, llm_provider="mantle", conditions="terra_L1_paused", seeds="1",
+        max_spend_usd=10.0,
+    )
     assert args.episode_cost_estimate_usd is None
     monkeypatch.setattr(rlm, "prereg_check", lambda a, seeds=(): [])
     monkeypatch.setattr(rlm, "AWS_PROFILE", "profile-x")
@@ -2493,6 +2771,7 @@ def _converse_args(tmp_path, **overrides):
     args = _args_for(
         tmp_path, family="econ", conditions="nemotron_E133B50_paused",
         seeds="0", include_smoke_seed=True, llm_provider="converse",
+        no_spend_cap=True,
     )
     args.llm_converse_model = "nvidia.nemotron-super-3-120b"
     args.llm_local_labels = "terra=nemotron"
@@ -2697,3 +2976,2065 @@ def test_terminal_without_latency_fault_is_unchanged():
     assert infra["termination_class"] == "infrastructure_failure"
     assert infra["censor_reason"] is None
     assert infra["infra_excluded"] is True
+
+
+# --------------------------------------------------------------------------- #
+# LLM controller architecture (centralized vs per-agent)
+# --------------------------------------------------------------------------- #
+FAIRNESS_GATE_CONDITIONS = (
+    "terra_E133B50_paused,terra_E133B50_paused_peragent,"
+    "luna_E133B50_paused,luna_E133B50_paused_peragent"
+)
+
+
+def test_default_enumeration_is_centralized_and_unchanged():
+    default = rlm.enumerate_cells(
+        batch_id="b", family="6x", k_grid=(1, 8), rt_rates=(2.0,),
+    )
+    explicit = rlm.enumerate_cells(
+        batch_id="b", family="6x", k_grid=(1, 8), rt_rates=(2.0,),
+        architectures=("centralized",),
+    )
+    assert default == explicit
+    llm = [c for c in default if c["stratum"] == "llm"]
+    assert len(llm) == 8
+    assert {c["architecture"] for c in llm} == {"centralized"}
+    assert all(
+        c["condition_id"] == f"{c['controller']}_{c['level']}_{c['cadence_arm']}"
+        for c in llm
+    )
+    assert all("architecture" not in c for c in default if c["stratum"] == "scripted")
+
+
+def test_both_architectures_cross_every_llm_arm():
+    cells = rlm.enumerate_cells(
+        batch_id="b", family="6x", k_grid=(1, 8), rt_rates=(2.0,),
+        architectures=("centralized", "per-agent"),
+    )
+    scripted = [c for c in cells if c["stratum"] == "scripted"]
+    llm = [c for c in cells if c["stratum"] == "llm"]
+    # Scripted cells are unaffected; LLM cells double.
+    assert len(scripted) == 6
+    assert len(llm) == 16
+    assert len({c["condition_id"] for c in cells}) == len(cells)
+    by_id = {c["condition_id"]: c for c in llm}
+    peragent = by_id["terra_L1_replay_f1_peragent"]
+    assert peragent["architecture"] == "per-agent"
+    assert peragent["cadence_arm"] == "replay_f1"
+    assert peragent["controller"] == "terra"
+    assert peragent["tick_rate"] == 2.0
+    assert by_id["terra_L1_replay_f1"]["architecture"] == "centralized"
+    assert by_id["luna_L0_paused_peragent"]["cadence_arm"] == "paused"
+    # The two architectures of one arm are adjacent (seed-major run order).
+    ids = [c["condition_id"] for c in llm]
+    assert ids.index("terra_L0_paused_peragent") == ids.index("terra_L0_paused") + 1
+    for cell in llm:
+        suffix = "_peragent" if cell["architecture"] == "per-agent" else ""
+        assert cell["condition_id"] == (
+            f"{cell['controller']}_{cell['level']}_{cell['cadence_arm']}{suffix}"
+        )
+        assert rlm.centralized_condition_id(cell["condition_id"]) == (
+            f"{cell['controller']}_{cell['level']}_{cell['cadence_arm']}"
+        )
+
+
+def test_per_agent_injected_arm_keeps_bare_arm_name():
+    cells = rlm.enumerate_cells(
+        batch_id="b", family="6x", k_grid=(1,), rt_rates=(2.0,),
+        injected_latency_file="pool.json", architectures=("per-agent",),
+    )
+    injected = [c for c in cells if c.get("architecture") == "per-agent"
+                and c["cadence_arm"] == rlm.INJECTED_ARM]
+    assert {c["condition_id"] for c in injected} == {
+        "terra_L0_injected_peragent", "terra_L1_injected_peragent",
+        "luna_L0_injected_peragent", "luna_L1_injected_peragent",
+    }
+
+
+def test_unknown_architecture_is_rejected():
+    with pytest.raises(ValueError):
+        rlm.llm_cells(
+            batch_id="b", family="6x", level="L0", config_name="level0_6x",
+            max_ticks=3000, rt_rates=(2.0,), architectures=("swarm",),
+        )
+    parser = rlm.build_arg_parser()
+    with pytest.raises(SystemExit):
+        parser.parse_args(["--out-dir", "x", "--architecture", "swarm"])
+
+
+def test_architecture_cli_parses_comma_list_with_centralized_default(tmp_path):
+    parser = rlm.build_arg_parser()
+    default = parser.parse_args(["--out-dir", str(tmp_path)])
+    assert default.llm_architectures == ("centralized",)
+    both = parser.parse_args([
+        "--out-dir", str(tmp_path), "--architecture", "centralized,per-agent",
+    ])
+    assert both.llm_architectures == ("centralized", "per-agent")
+
+
+def test_build_command_passes_architecture_only_for_per_agent(tmp_path):
+    paths = {"trace": tmp_path / "t.jsonl", "log": tmp_path / "l.log"}
+    legacy = llm_cell()
+    assert "architecture" not in legacy
+    centralized = llm_cell(architecture="centralized")
+    per_agent = llm_cell(
+        architecture="per-agent", condition_id="terra_L1_replay_f1_peragent",
+    )
+    legacy_cmd = rlm.build_command(legacy, 2, paths, llm_wall_cap=360)
+    centralized_cmd = rlm.build_command(centralized, 2, paths, llm_wall_cap=360)
+    per_agent_cmd = rlm.build_command(per_agent, 2, paths, llm_wall_cap=360)
+    # Centralized command lines are byte-identical to the pre-architecture ones.
+    assert centralized_cmd == legacy_cmd
+    assert "--architecture" not in centralized_cmd
+    assert per_agent_cmd[per_agent_cmd.index("--architecture") + 1] == "per-agent"
+    assert per_agent_cmd.count("--architecture") == 1
+    assert per_agent_cmd[per_agent_cmd.index("--condition-id") + 1] == (
+        "terra_L1_replay_f1_peragent"
+    )
+    # Arm handling still keys on the bare cadence arm.
+    assert "--latency-replay-rate" in per_agent_cmd
+    scripted = rlm.build_command(make_cell(), 2, paths, llm_wall_cap=360)
+    assert "--architecture" not in scripted
+
+
+def test_max_steps_scope_reaches_per_agent_commands_and_the_manifest(tmp_path):
+    paths = {"trace": tmp_path / "t.jsonl", "log": tmp_path / "l.log"}
+    per_agent = llm_cell(
+        architecture="per-agent", condition_id="terra_L1_replay_f1_peragent",
+    )
+    centralized = llm_cell(architecture="centralized")
+    default_cmd = rlm.build_command(
+        per_agent, 2, paths, llm_wall_cap=360, llm_max_steps=100,
+    )
+    # The default (agent) scope leaves the command line as it was.
+    assert "--max-steps-scope" not in default_cmd
+    assert default_cmd == rlm.build_command(
+        per_agent, 2, paths, llm_wall_cap=360, llm_max_steps=100,
+        llm_max_steps_scope="agent",
+    )
+    team_cmd = rlm.build_command(
+        per_agent, 2, paths, llm_wall_cap=360, llm_max_steps=100,
+        llm_max_steps_scope="team",
+    )
+    assert team_cmd[team_cmd.index("--max-steps-scope") + 1] == "team"
+    # A centralized controller is one loop for the team: no flag.
+    assert "--max-steps-scope" not in rlm.build_command(
+        centralized, 2, paths, llm_wall_cap=360, llm_max_steps=100,
+        llm_max_steps_scope="team",
+    )
+    with pytest.raises(ValueError):
+        rlm.build_command(
+            per_agent, 2, paths, llm_wall_cap=360, llm_max_steps_scope="x",
+        )
+
+    parser = rlm.build_arg_parser()
+    assert parser.parse_args(["--out-dir", "x"]).llm_max_steps_scope == "agent"
+    args = parser.parse_args(["--out-dir", "x", "--llm-max-steps-scope", "team"])
+    assert args.llm_max_steps_scope == "team"
+    with pytest.raises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+        parser.parse_args(["--out-dir", "x", "--llm-max-steps-scope", "both"])
+
+    sim = rlm.ROOT / "target" / "release" / "thaw-sim"
+    if not sim.exists():
+        pytest.skip("built thaw-sim required for manifest provenance")
+    cells = rlm.enumerate_cells(
+        batch_id="b", family="6x", k_grid=(1,), rt_rates=(2.0,),
+    )
+    for scope in ("agent", "team"):
+        manifest = rlm.build_manifest(
+            args=_args_for(tmp_path, llm_max_steps=100, llm_max_steps_scope=scope),
+            cells=cells, scripted_seed_list=[1], llm_seed_list=[1],
+            git={"commit": "test"}, simulator=sim,
+            created="2026-09-23T00:00:00Z",
+        )
+        assert manifest["llm_max_steps"] == 100
+        assert manifest["llm_max_steps_scope"] == scope
+
+
+def test_summary_row_records_architecture():
+    per_agent = llm_cell(
+        architecture="per-agent", condition_id="terra_L1_replay_f1_peragent",
+    )
+    result = {"outcome": "win", "survival_ticks": 3000}
+    assert build_row(per_agent, result)["architecture"] == "per-agent"
+    assert build_row(llm_cell(), result)["architecture"] == "centralized"
+    # llm_agent's own report wins over the cell value.
+    reported = build_row(llm_cell(), dict(result, architecture="per-agent"))
+    assert reported["architecture"] == "per-agent"
+    # The per-agent gate block does not disturb the team-aggregate columns.
+    gated = build_row(per_agent, dict(result, architecture="per-agent", gate={
+        "realized_mean_gap": 12.0, "realized_cv": 0.3,
+        "realized_dispatch_count": 900,
+        "per_agent": {"0": {"realized_mean_gap": 24.0}},
+    }))
+    assert gated["realized_mean_gap"] == 12.0
+    assert set(gated) == EXPECTED_FIELDS
+    scripted = build_row(make_cell(), dict(result, architecture="per-agent"))
+    assert scripted["architecture"] is None
+
+
+def test_read_config_meta_reports_agent_count():
+    assert rlm.read_config_meta("econ_m133_b50_1x")["agent_count"] == 2
+    assert rlm.read_config_meta("scale4_1x")["agent_count"] == 4
+
+
+def test_architecture_cost_multiplier():
+    assert rlm.architecture_cost_multiplier("centralized", 4) == 1
+    assert rlm.architecture_cost_multiplier(None, None) == 1
+    assert rlm.architecture_cost_multiplier("per-agent", 2) == 2
+    assert rlm.architecture_cost_multiplier("per-agent", 4) == 4
+    for bad in (None, 0, -1, 2.0, True):
+        with pytest.raises(ValueError):
+            rlm.architecture_cost_multiplier("per-agent", bad)
+    with pytest.raises(ValueError):
+        rlm.architecture_cost_multiplier("swarm", 2)
+    # The cell form reads the agent count from the episode config.
+    per_agent = llm_cell(architecture="per-agent", config="scale4_1x")
+    assert rlm.cell_cost_multiplier(per_agent) == 4
+    assert rlm.cell_cost_multiplier(llm_cell(config="scale4_1x")) == 1
+    assert rlm.cell_cost_multiplier(make_cell()) == 1
+
+
+def test_cost_floor_scales_per_agent_cells_by_agent_count(tmp_path):
+    args = _args_for(tmp_path, llm_provider="mantle")
+    two = llm_cell(architecture="per-agent", config="econ_m133_b50_1x",
+                   condition_id="terra_E133B50_paused_peragent")
+    four = llm_cell(architecture="per-agent", config="scale4_1x",
+                    condition_id="terra_SCALE4_paused_peragent")
+    central = llm_cell(architecture="centralized", config="econ_m133_b50_1x",
+                       condition_id="terra_E133B50_paused")
+    scalar = rlm.DEFAULT_EPISODE_COST_ESTIMATE_USD
+    assert rlm.episode_cost_floor(args, central["condition_id"], central) == scalar
+    assert rlm.episode_cost_floor(args, two["condition_id"], two) == 2 * scalar
+    assert rlm.episode_cost_floor(args, four["condition_id"], four) == 4 * scalar
+    # Without a cell the historical scalar lookup is unchanged.
+    assert rlm.episode_cost_floor(args, two["condition_id"]) == scalar
+    args.episode_cost_estimate_usd = 30.0
+    assert rlm.episode_cost_floor(args, two["condition_id"], two) == 60.0
+    # A prereg-priced centralized sibling is scaled for its per-agent cell.
+    sibling = llm_cell(architecture="per-agent", config="level1_1x",
+                       condition_id="terra_L1_paused_peragent")
+    count = rlm.read_config_meta("level1_1x")["agent_count"]
+    assert rlm.episode_cost_floor(args, "terra_L1_paused") == 13.5
+    assert rlm.episode_cost_floor(
+        args, sibling["condition_id"], sibling
+    ) == pytest.approx(13.5 * count)
+    # The local basis is free for every architecture.
+    args.llm_provider = "local"
+    args.pricing = "local"
+    assert rlm.episode_cost_floor(args, two["condition_id"], two) == 0.0
+
+
+def test_unpriced_check_accepts_per_agent_cell_with_priced_sibling(tmp_path):
+    args = _args_for(tmp_path, llm_provider="mantle")
+    priced = llm_cell(architecture="per-agent", config="level1_1x",
+                      condition_id="terra_L1_paused_peragent")
+    unpriced = llm_cell(architecture="per-agent", config="econ_m133_b50_1x",
+                        condition_id="terra_E133B50_paused_peragent")
+    assert rlm.unpriced_paid_conditions(args, [priced, unpriced], [1]) == [
+        "terra_E133B50_paused_peragent"
+    ]
+
+
+def test_projection_floor_scales_per_agent_cells(tmp_path, capsys):
+    summary = tmp_path / "summary.jsonl"
+    summary.write_text("")
+    central = llm_cell(architecture="centralized", config="econ_m133_b50_1x",
+                       condition_id="terra_E133B50_paused")
+    per_agent = llm_cell(architecture="per-agent", config="econ_m133_b50_1x",
+                         condition_id="terra_E133B50_paused_peragent")
+    args = _args_for(tmp_path, llm_provider="mantle", episode_cost_estimate_usd=10.0,
+                     max_spend_usd=1000.0)
+    args.llm_plan = [(central, 1), (per_agent, 1)]
+    rlm.check_projection(summary, args)
+    # 10 for the centralized episode plus 2 x 10 for the per-agent one.
+    assert "est_floor=$30.0000" in capsys.readouterr().out
+
+
+def test_manifest_records_architectures(tmp_path, monkeypatch):
+    _stub_missing_config_meta(monkeypatch)
+    args = _args_for(
+        tmp_path, family="econ", llm_provider="fake", seeds="1",
+        conditions=FAIRNESS_GATE_CONDITIONS,
+        llm_architectures=("centralized", "per-agent"),
+    )
+    (tmp_path / "sim").write_bytes(b"not a real binary")
+    monkeypatch.setattr(rlm, "resolve_simulator", lambda: tmp_path / "sim")
+    monkeypatch.setattr(rlm, "require_clean_head", lambda **k: {"commit": "x"})
+    monkeypatch.setattr(rlm, "run_condition_seed", lambda **k: None)
+    monkeypatch.setattr(rlm, "write_sha256sums", lambda out_dir: out_dir / "SHA256SUMS")
+    assert rlm.run(args) == 0
+    manifest = json.loads((tmp_path / "manifest.json").read_text())
+    assert manifest["cadence_grid"]["llm_architectures"] == ["centralized", "per-agent"]
+    assert manifest["llm_instrument"]["architectures"] == ["centralized", "per-agent"]
+    assert manifest["conditions"] == FAIRNESS_GATE_CONDITIONS.split(",")
+    default_args = _args_for(tmp_path)
+    assert rlm.llm_architectures_of(default_args) == ("centralized",)
+
+
+def test_per_agent_is_a_prereg_divergence(tmp_path):
+    module = rlm._prereg_module()
+    central = _args_for(tmp_path)
+    assert rlm.architecture_divergences(module, central) == []
+    both = _args_for(tmp_path, llm_architectures=("centralized", "per-agent"))
+    divs = rlm.architecture_divergences(module, both)
+    assert len(divs) == 1 and "args.architecture" in str(divs[0])
+    # With the selected cells given, only launched architectures count.
+    cells = [llm_cell(architecture="centralized"), make_cell()]
+    assert rlm.architecture_divergences(module, both, cells) == []
+    assert any(
+        "args.architecture" in str(d) for d in rlm.prereg_check(both, [1])
+    )
+
+
+def test_labels_keep_per_agent_suffix(tmp_path):
+    cells = rlm.enumerate_cells(
+        batch_id="b", family="6x", k_grid=(1,), rt_rates=(2.0,),
+        architectures=("centralized", "per-agent"),
+    )
+    args = _args_for(tmp_path, llm_provider="local", llm_local_model="m",
+                     llm_local_labels="terra=qwen38")
+    rlm.apply_local_labels(cells, args)
+    ids = {c["condition_id"] for c in cells}
+    assert "qwen38_L1_paused_peragent" in ids
+    assert "qwen38_L1_paused" in ids
+    assert rlm.translate_condition_filter("terra_L1_paused_peragent", cells) == (
+        "qwen38_L1_paused_peragent"
+    )
+
+
+@pytest.mark.parametrize("provider", ["fake", "mantle"])
+def test_plan_only_fairness_gate_selection(tmp_path, capsys, provider):
+    parser = rlm.build_arg_parser()
+    args = parser.parse_args([
+        "--out-dir", str(tmp_path / "out"),
+        "--family", "econ",
+        "--conditions", FAIRNESS_GATE_CONDITIONS,
+        "--architecture", "centralized,per-agent",
+        "--llm-provider", provider,
+        "--plan-only",
+    ])
+    assert rlm.run(args) == 0
+    out = capsys.readouterr().out
+    assert "llm architectures: ['centralized', 'per-agent']" in out
+    assert "cells: 4 (0 scripted, 4 llm)" in out
+    assert "episodes (attempt 1): 48 (0 scripted, 48 llm)" in out
+    lines = {line.split()[0]: line for line in out.splitlines() if line.startswith("  ")}
+    assert set(lines) == set(FAIRNESS_GATE_CONDITIONS.split(","))
+    # The fake provider reserves nothing: its episodes are priced at zero.
+    per_agent_floor, centralized_floor = (
+        ("0.0000", "0.0000") if provider == "fake" else ("4.0000", "2.0000")
+    )
+    for cid, line in lines.items():
+        assert "config=econ_m133_b50_1x" in line
+        assert "arm=paused" in line
+        if cid.endswith("_peragent"):
+            assert f"architecture=per-agent cost_floor_usd={per_agent_floor}" in line
+        else:
+            assert f"architecture=centralized cost_floor_usd={centralized_floor}" in line
+    assert not (tmp_path / "out").exists()
+
+
+def test_per_agent_conditions_need_the_architecture_flag(tmp_path):
+    parser = rlm.build_arg_parser()
+    args = parser.parse_args([
+        "--out-dir", str(tmp_path), "--family", "econ",
+        "--conditions", "terra_E133B50_paused_peragent", "--plan-only",
+    ])
+    with pytest.raises(SystemExit):
+        rlm.run(args)
+
+
+# ---------------------------------------------------------------------------
+# Spend cap required for a paid launch
+# ---------------------------------------------------------------------------
+
+def _paid_run_stubs(tmp_path, monkeypatch, launched):
+    monkeypatch.setattr(rlm, "prereg_check", lambda a, seeds=(): [])
+    monkeypatch.setattr(rlm, "AWS_PROFILE", "profile-x")
+    monkeypatch.setattr(rlm, "preflight_aws", lambda profile, **k: launched.append("aws"))
+    (tmp_path / "sim").write_bytes(b"not a real binary")
+    monkeypatch.setattr(rlm, "resolve_simulator", lambda: tmp_path / "sim")
+    monkeypatch.setattr(rlm, "require_clean_head", lambda **k: {"commit": "x"})
+    monkeypatch.setattr(rlm, "run_condition_seed", lambda **k: launched.append("cell"))
+    monkeypatch.setattr(rlm, "write_sha256sums", lambda out_dir: out_dir / "SHA256SUMS")
+
+
+def test_run_refuses_a_paid_launch_with_no_spend_cap(tmp_path, monkeypatch, capsys):
+    launched = []
+    _paid_run_stubs(tmp_path, monkeypatch, launched)
+    args = _args_for(
+        tmp_path, llm_provider="mantle", conditions="terra_L1_paused", seeds="1"
+    )
+    assert args.max_spend_usd is None and args.no_spend_cap is False
+    assert rlm.run(args) == 2
+    err = capsys.readouterr().err
+    assert "--max-spend-usd" in err and "--no-spend-cap" in err
+    assert launched == []
+    assert not (tmp_path / "manifest.json").exists()
+
+
+def test_run_refuses_an_uncapped_converse_launch(tmp_path, monkeypatch, capsys):
+    _stub_missing_config_meta(monkeypatch)
+    launched = []
+    _paid_run_stubs(tmp_path, monkeypatch, launched)
+    args = _converse_args(tmp_path, no_spend_cap=False)
+    assert rlm.run(args) == 2
+    assert "provider converse" in capsys.readouterr().err
+    assert launched == []
+
+
+def test_spend_cap_error_covers_every_paid_provider():
+    cells = [llm_cell()]
+    for provider in ("mantle", "converse", "jev"):
+        args = argparse.Namespace(
+            llm_provider=provider, max_spend_usd=None, no_spend_cap=False
+        )
+        assert rlm.spend_cap_error(args, cells, [1]), provider
+        args.max_spend_usd = 5.0
+        assert rlm.spend_cap_error(args, cells, [1]) is None
+        args.max_spend_usd = None
+        args.no_spend_cap = True
+        assert rlm.spend_cap_error(args, cells, [1]) is None
+    for provider in ("fake", "local"):
+        args = argparse.Namespace(
+            llm_provider=provider, max_spend_usd=None, no_spend_cap=False
+        )
+        assert rlm.spend_cap_error(args, cells, [1]) is None
+    paid = argparse.Namespace(llm_provider="mantle", max_spend_usd=None, no_spend_cap=False)
+    # No LLM episode planned: scripted-only cells, or no LLM seeds.
+    assert rlm.spend_cap_error(paid, [make_cell()], [1]) is None
+    assert rlm.spend_cap_error(paid, cells, []) is None
+
+
+def test_spend_cap_flags_contradict(tmp_path, monkeypatch, capsys):
+    launched = []
+    _paid_run_stubs(tmp_path, monkeypatch, launched)
+    args = _args_for(
+        tmp_path, llm_provider="mantle", conditions="terra_L1_paused", seeds="1",
+        max_spend_usd=5.0, no_spend_cap=True,
+    )
+    assert rlm.run(args) == 2
+    assert "contradict" in capsys.readouterr().err
+    assert launched == []
+
+
+def test_no_spend_cap_launch_records_a_null_cap(tmp_path, monkeypatch):
+    launched = []
+    _paid_run_stubs(tmp_path, monkeypatch, launched)
+    args = _args_for(
+        tmp_path, llm_provider="mantle", conditions="terra_L1_paused", seeds="1",
+        no_spend_cap=True,
+    )
+    assert rlm.run(args) == 0
+    assert "cell" in launched
+    manifest = json.loads((tmp_path / "manifest.json").read_text())
+    assert "spend_cap_usd" in manifest and manifest["spend_cap_usd"] is None
+
+
+def test_capped_launch_records_the_cap(tmp_path, monkeypatch):
+    launched = []
+    _paid_run_stubs(tmp_path, monkeypatch, launched)
+    args = _args_for(
+        tmp_path, llm_provider="mantle", conditions="terra_L1_paused", seeds="1",
+        max_spend_usd=12.5,
+    )
+    assert rlm.run(args) == 0
+    manifest = json.loads((tmp_path / "manifest.json").read_text())
+    assert manifest["spend_cap_usd"] == 12.5
+
+
+def test_plan_only_and_scripted_launches_need_no_cap(tmp_path, monkeypatch, capsys):
+    launched = []
+    _paid_run_stubs(tmp_path, monkeypatch, launched)
+    plan = _args_for(
+        tmp_path, llm_provider="mantle", conditions="terra_L1_paused", seeds="1",
+        plan_only=True,
+    )
+    assert rlm.run(plan) == 0
+    assert launched == []
+    monkeypatch.setattr(rlm, "build_manifest", lambda **k: {"s3_destination": None})
+    monkeypatch.setattr(rlm, "run_condition", lambda **k: None)
+    monkeypatch.setattr(rlm, "sync_dir_to_s3", lambda *a, **k: True)
+    scripted = _args_for(tmp_path, conditions="heuristic_L0_k1", seeds="1")
+    assert scripted.llm_provider not in ("fake", "local")
+    assert rlm.run(scripted) == 0
+    assert "spend cap" not in capsys.readouterr().err
+
+
+# --------------------------------------------------------------------------- #
+# P1 fog family and its scripted controllers (docs/reboot/p1_design.md, WP3)
+# --------------------------------------------------------------------------- #
+FOG_LEVELS = (
+    ("FOGOPEN", "fog_open_1x"),
+    ("FOGR140", "fog_r140_1x"),
+    ("FOGR100", "fog_r100_1x"),
+    ("FOGR60", "fog_r60_1x"),
+)
+FOG_CONTROLLERS = (
+    "heuristic_mem", "heuristic_comms", "heuristic_shared",
+    "heuristic_mem_mis", "heuristic_comms_mis",
+)
+
+
+def _stub_fog_config_meta(monkeypatch):
+    """The fog configs come from WP2's generator; where one is not on disk,
+    read its base econ_m133_b50_1x, which differs only in perception range
+    and messaging budget."""
+    real = rlm.read_config_meta
+
+    def read_or_base(name):
+        if rlm.config_path(name).is_file():
+            return real(name)
+        return real("econ_m133_b50_1x")
+
+    monkeypatch.setattr(rlm, "read_config_meta", read_or_base)
+
+
+def test_fog_family_is_registered_with_underscore_free_labels():
+    assert "fog" in rlm.ALL_FAMILIES
+    assert rlm.family_levels("fog") == list(FOG_LEVELS)
+    assert all("_" not in label for label, _ in FOG_LEVELS)
+    assert set(FOG_CONTROLLERS) <= set(rlm.SCRIPTED_CONTROLLERS)
+    assert set(FOG_CONTROLLERS) <= rlm.RESERVED_CONTROLLER_LABELS
+
+
+def test_fog_controllers_are_enumerated_only_in_the_fog_family(monkeypatch):
+    _stub_fog_config_meta(monkeypatch)
+    cells = rlm.enumerate_cells(
+        batch_id="b", family="fog", k_grid=(16, 24), rt_rates=(2.0,),
+    )
+    ids = {c["condition_id"] for c in cells}
+    for level, config in FOG_LEVELS:
+        for controller in FOG_CONTROLLERS + ("heuristic",):
+            assert f"{controller}_{level}_k16" in ids
+            assert f"{controller}_{level}_k24" in ids
+        assert f"dp_replay_{level}_k1" in ids
+    oracle = next(c for c in cells if c["condition_id"] == "heuristic_mem_FOGOPEN_k16")
+    assert oracle["controller"] == "heuristic_mem" and oracle["level"] == "FOGOPEN"
+    assert oracle["config"] == "fog_open_1x" and oracle["stratum"] == "scripted"
+    mis = next(c for c in cells if c["condition_id"] == "heuristic_comms_mis_FOGR60_k16")
+    assert mis["controller"] == "heuristic_comms_mis" and mis["level"] == "FOGR60"
+    for family in ("6x", "spec", "latency"):
+        other = rlm.enumerate_cells(
+            batch_id="b", family=family, k_grid=(1,), rt_rates=(2.0,),
+        )
+        assert not {c["controller"] for c in other} & set(FOG_CONTROLLERS)
+
+
+def test_fog_per_scientist_gate_cells(monkeypatch):
+    _stub_fog_config_meta(monkeypatch)
+    cells = rlm.enumerate_cells(
+        batch_id="b", family="fog", k_grid=(32,), rt_rates=(2.0,),
+        gate_scope="per_agent",
+    )
+    scripted = [c for c in cells if c["stratum"] == "scripted"]
+    ids = {c["condition_id"] for c in scripted}
+    assert "heuristic_mem_FOGR60_per_agent_k32" in ids
+    assert "heuristic_mem_FOGOPEN_per_agent_k32" in ids
+    assert "heuristic_comms_mis_FOGR60_per_agent_k32" in ids
+    assert not any(c["controller"] == "dp_replay" for c in scripted)
+    cell = next(
+        c for c in scripted
+        if c["condition_id"] == "heuristic_shared_FOGR60_per_agent_k32"
+    )
+    command = rlm.build_command(
+        cell, 1, {"trace": Path("t"), "log": Path("l")}, llm_wall_cap=360,
+    )
+    assert command[command.index("--action-interval-scope") + 1] == "per_agent"
+    assert command[command.index("--action-interval-ticks") + 1] == "32"
+
+
+@pytest.mark.parametrize("controller,memory,mistake", [
+    ("heuristic_mem", "private", None),
+    ("heuristic_comms", "channel", None),
+    ("heuristic_shared", "shared", None),
+    ("heuristic_mem_mis", "private", ("0.1", "turn")),
+    ("heuristic_comms_mis", "channel", ("0.1", "turn")),
+    ("heuristic_mem_mis03", "private", ("0.03", "turn")),
+    ("heuristic_comms_mis03", "channel", ("0.03", "turn")),
+    ("heuristic_mem_mis_tick", "private", ("0.1", "tick")),
+    ("heuristic_comms_mis03_tick", "channel", ("0.03", "tick")),
+])
+def test_fog_controllers_build_heuristic_commands(controller, memory, mistake):
+    cell = make_cell(
+        controller=controller, condition_id=f"{controller}_FOGR60_k16",
+        level="FOGR60", family="fog", config="fog_r60_1x", max_ticks=18000,
+        cadence_arm="k16", cadence_nominal={"interval_k": 16}, interval_k=16,
+    )
+    paths = {"trace": Path("t"), "log": Path("l")}
+    command = rlm.build_command(cell, 5, paths, llm_wall_cap=360)
+    assert command[1].endswith("heuristic_agent.py")
+    assert "--lane-assignment" in command
+    assert command[command.index("--fog-memory") + 1] == memory
+    assert command[command.index("--config") + 1] == "fog_r60_1x"
+    assert command[command.index("--seed") + 1] == "5"
+    if mistake:
+        rate, schedule = mistake
+        assert command[command.index("--mistake-agent") + 1] == "1"
+        assert command[command.index("--mistake-rate") + 1] == rate
+        if schedule == "turn":
+            # The turn schedule is the heuristic's default: no flag, so the
+            # first pass's commands are unchanged.
+            assert "--mistake-schedule" not in command
+            assert "--mistake-turn-ticks" not in command
+        else:
+            assert command[command.index("--mistake-schedule") + 1] == schedule
+            assert command[command.index("--mistake-turn-ticks") + 1] == str(
+                rlm.FOG_MISTAKE_TURN_TICKS
+            )
+    else:
+        assert "--mistake-agent" not in command
+    # The stock heuristic commands carry no fog flag.
+    plain = rlm.build_command(make_cell(), 5, paths, llm_wall_cap=360)
+    assert "--fog-memory" not in plain and "--mistake-agent" not in plain
+
+
+def test_fog_cells_write_the_action_log_the_readouts_read(tmp_path):
+    cell = make_cell(
+        controller="heuristic_comms", condition_id="heuristic_comms_FOGR60_k16",
+        level="FOGR60", family="fog", config="fog_r60_1x", max_ticks=18000,
+        cadence_arm="k16", cadence_nominal={"interval_k": 16}, interval_k=16,
+    )
+    paths = rlm.output_paths(tmp_path / "heuristic_comms_FOGR60_k16", cell, 3, 1)
+    assert paths["actions"] == (
+        tmp_path / "heuristic_comms_FOGR60_k16" / "actions"
+        / "heuristic_comms_FOGR60_k16_s3_a1.jsonl"
+    ).resolve()
+    command = rlm.build_command(cell, 3, paths, llm_wall_cap=360)
+    assert command[command.index("--action-log") + 1] == str(paths["actions"])
+    assert rlm.writes_action_log(cell)
+    for other in (make_cell(), make_cell(family="fog", controller="dp_replay")):
+        assert not rlm.writes_action_log(other)
+    plain = rlm.build_command(make_cell(), 3, paths, llm_wall_cap=360)
+    assert "--action-log" not in plain
+
+
+def test_plan_only_lists_the_fog_cells(tmp_path, monkeypatch, capsys):
+    _stub_fog_config_meta(monkeypatch)
+    parser = rlm.build_arg_parser()
+    args = parser.parse_args([
+        "--out-dir", str(tmp_path), "--batch-id", "fog-plan",
+        "--family", "fog", "--plan-only",
+        "--conditions",
+        "heuristic_mem_FOGOPEN_k16,heuristic_mem_FOGR60_k16,"
+        "heuristic_comms_FOGR60_k16,heuristic_comms_mis_FOGR60_k16",
+    ])
+    assert rlm.run(args) == 0
+    out = capsys.readouterr().out
+    assert "cells: 4 (4 scripted, 0 llm)" in out
+    for cid in ("heuristic_mem_FOGOPEN_k16", "heuristic_mem_FOGR60_k16",
+                "heuristic_comms_FOGR60_k16", "heuristic_comms_mis_FOGR60_k16"):
+        assert cid in out
+    assert "config=fog_r60_1x" in out and "config=fog_open_1x" in out
+    assert not (tmp_path / "summary.jsonl").exists()
+
+
+# --------------------------------------------------------------------------- #
+# P1 LLM cells (WP4): messaging, the matched-cadence arm, scripted seats
+# --------------------------------------------------------------------------- #
+def _fog_llm_cells(**kwargs):
+    return rlm.llm_cells(
+        batch_id="b", family="fog", level="FOGR60", config_name="fog_r60_1x",
+        max_ticks=18000, rt_rates=(), **kwargs,
+    )
+
+
+def test_p1_options_off_leave_the_llm_cells_unchanged():
+    base = rlm.llm_cells(
+        batch_id="b", family="6x", level="L0", config_name="level0_6x",
+        max_ticks=3000, rt_rates=(2.0,), architectures=("centralized", "per-agent"),
+    )
+    explicit = rlm.llm_cells(
+        batch_id="b", family="6x", level="L0", config_name="level0_6x",
+        max_ticks=3000, rt_rates=(2.0,), architectures=("centralized", "per-agent"),
+        assigned_ticks=(), messaging=("off",), scripted_seats=(),
+    )
+    assert base == explicit
+    assert all("messaging" not in c and "scripted_seat" not in c for c in base)
+
+
+def test_messaging_cells_take_the_peragentmsg_suffix_and_cross_only_per_agent():
+    cells = _fog_llm_cells(
+        architectures=("centralized", "per-agent"), assigned_ticks=(32, 16),
+        messaging=("off", "on", "on-nowake"),
+    )
+    ids = {c["condition_id"] for c in cells}
+    assert "luna_FOGR60_assigned32_peragentmsg" in ids
+    assert "luna_FOGR60_assigned32_peragentmsgnowake" in ids
+    assert "luna_FOGR60_assigned32_peragent" in ids
+    assert "luna_FOGR60_assigned16" in ids
+    assert "terra_FOGR60_paused_peragentmsg" in ids
+    assert not any(c["architecture"] == "centralized" and "messaging" in c for c in cells)
+    msg = next(c for c in cells if c["condition_id"] == "luna_FOGR60_assigned32_peragentmsg")
+    assert msg["messaging"] == "on"
+    assert msg["cadence_arm"] == "assigned32"
+    assert msg["cadence_nominal"] == {"mode": "assigned_latency", "ticks": 32}
+    for cell in cells:
+        assert rlm.centralized_condition_id(cell["condition_id"]) == (
+            f"{cell['controller']}_{cell['level']}_{cell['cadence_arm']}"
+        )
+    assert len(ids) == len(cells)
+
+
+def test_scripted_seat_cells_and_their_cost_multiplier():
+    cells = _fog_llm_cells(
+        architectures=("per-agent",), assigned_ticks=(32,), messaging=("on",),
+        scripted_seats=("1:heuristic-comms", "1:heuristic-comms-mis"),
+    )
+    by_id = {c["condition_id"]: c for c in cells}
+    seat = by_id["luna_FOGR60_assigned32_peragentmsg_seat1heuristiccomms"]
+    assert seat["scripted_seat"] == "1:heuristic-comms"
+    assert "luna_FOGR60_assigned32_peragentmsg_seat1heuristiccommsmis" in by_id
+    assert "luna_FOGR60_assigned32_peragentmsg" in by_id
+    assert rlm.cell_cost_multiplier(seat) == 1
+    assert rlm.cell_cost_multiplier(by_id["luna_FOGR60_assigned32_peragentmsg"]) == 2
+    assert rlm.centralized_condition_id(seat["condition_id"]) == "luna_FOGR60_assigned32"
+
+
+def test_p1_options_are_refused_without_per_agent():
+    with pytest.raises(ValueError):
+        _fog_llm_cells(architectures=("centralized",), messaging=("on",))
+    with pytest.raises(ValueError):
+        _fog_llm_cells(architectures=("centralized",), scripted_seats=("1:heuristic",))
+    with pytest.raises(ValueError):
+        rlm.scripted_seat_suffix("1:oracle")
+    with pytest.raises(ValueError):
+        rlm.llm_condition_id("luna", "L0", "paused", "centralized", messaging="on")
+
+
+def test_build_command_passes_the_p1_flags(tmp_path):
+    paths = {"trace": tmp_path / "t.jsonl", "log": tmp_path / "l.log"}
+    cells = {
+        c["condition_id"]: c for c in _fog_llm_cells(
+            architectures=("centralized", "per-agent"), assigned_ticks=(32, 16),
+            messaging=("off", "on", "on-nowake"),
+            scripted_seats=("1:heuristic-comms-mis",),
+        )
+    }
+
+    def cmd(condition_id, **kwargs):
+        return rlm.build_command(cells[condition_id], 3, paths, llm_wall_cap=360, **kwargs)
+
+    msg = cmd("luna_FOGR60_assigned32_peragentmsg")
+    assert msg[msg.index("--messaging") + 1] == "on"
+    assert "--wake-on-message" not in msg
+    assert msg[msg.index("--assigned-latency-ticks") + 1] == "32"
+    assert "--latency-replay-rate" not in msg
+    nowake = cmd("luna_FOGR60_assigned32_peragentmsgnowake")
+    assert nowake[nowake.index("--wake-on-message") + 1] == "off"
+    seat = cmd("luna_FOGR60_paused_peragentmsg_seat1heuristiccommsmis")
+    assert seat[seat.index("--scripted-seat") + 1] == "1:heuristic-comms-mis"
+    assert "--assigned-latency-ticks" not in seat
+    central = cmd("luna_FOGR60_assigned16")
+    assert central[central.index("--assigned-latency-ticks") + 1] == "16"
+    assert "--messaging" not in central and "--architecture" not in central
+    silent = cmd("luna_FOGR60_paused_peragent")
+    assert "--messaging" not in silent and "--scripted-seat" not in silent
+    fake = cmd("luna_FOGR60_paused_peragentmsg", llm_provider="fake",
+               fake_policy="heuristic-comms")
+    assert fake[fake.index("--fake-policy") + 1] == "heuristic-comms"
+    assert "--fake-policy" not in cmd("luna_FOGR60_paused_peragentmsg", llm_provider="fake")
+
+
+def test_p1_cli_options_parse_and_reach_the_cells(tmp_path):
+    parser = rlm.build_arg_parser()
+    args = parser.parse_args([
+        "--out-dir", str(tmp_path), "--architecture", "per-agent",
+        "--messaging", "off,on", "--llm-assigned-latency-ticks", "32",
+        "--llm-scripted-seat", "1:heuristic-comms",
+    ])
+    assert rlm.llm_messaging_of(args) == ("off", "on")
+    assert rlm.llm_assigned_ticks_of(args) == (32,)
+    assert rlm.llm_scripted_seats_of(args) == ("1:heuristic-comms",)
+    assert rlm.p1_llm_manifest(args) == {
+        "llm_messaging": ["off", "on"], "llm_assigned_latency_ticks": [32],
+        "llm_scripted_seats": ["1:heuristic-comms"],
+    }
+    default = parser.parse_args(["--out-dir", str(tmp_path)])
+    assert rlm.p1_llm_manifest(default) == {}
+    for bad in (["--messaging", "loud"], ["--llm-assigned-latency-ticks", "0"],
+                ["--llm-scripted-seat", "one:heuristic"]):
+        with pytest.raises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+            parser.parse_args(["--out-dir", str(tmp_path), *bad])
+
+
+def test_scripted_seat_mistake_suffix_cells_and_command(tmp_path):
+    assert rlm.scripted_seat_mistake_suffix(None) == ""
+    assert rlm.scripted_seat_mistake_suffix({"rate": 0.03, "schedule": "turn"}) == "mis03"
+    assert rlm.scripted_seat_mistake_suffix({"rate": 0.03, "schedule": "tick"}) == "mis03tick"
+    assert rlm.scripted_seat_mistake_suffix({"rate": 0.1, "schedule": "turn"}) == "mis10"
+    assert rlm.scripted_seat_mistake_suffix({"rate": 1.0, "schedule": "tick"}) == "mis100tick"
+    for bad in ({"rate": 0.0}, {"rate": 0.035}, {"rate": 1.5},
+                {"rate": 0.03, "schedule": "hourly"}):
+        with pytest.raises(ValueError):
+            rlm.scripted_seat_mistake_suffix(bad)
+    with pytest.raises(ValueError):
+        rlm.scripted_seat_suffix("1:heuristic", {"rate": 0.03, "schedule": "turn"})
+    with pytest.raises(ValueError):
+        rlm.scripted_seat_suffix("1:heuristic-comms-mis", {"rate": 0.03, "schedule": "turn"})
+    with pytest.raises(ValueError):
+        _fog_llm_cells(architectures=("per-agent",),
+                       scripted_seat_mistake={"rate": 0.03, "schedule": "turn"})
+
+    competent = {c["condition_id"] for c in _fog_llm_cells(
+        architectures=("per-agent",), assigned_ticks=(16,),
+        scripted_seats=("1:heuristic-comms",),
+    )}
+    ids = {}
+    for schedule in ("turn", "tick"):
+        cells = _fog_llm_cells(
+            architectures=("per-agent",), assigned_ticks=(16,),
+            scripted_seats=("1:heuristic-comms",),
+            scripted_seat_mistake={"rate": 0.03, "schedule": schedule},
+        )
+        by_id = {c["condition_id"]: c for c in cells}
+        ids[schedule] = set(by_id)
+        # The seatless cell is unchanged; only the seat cell takes the suffix.
+        assert "luna_FOGR60_assigned16_peragent" in by_id
+        assert "scripted_seat_mistake" not in by_id["luna_FOGR60_assigned16_peragent"]
+        suffix = "mis03tick" if schedule == "tick" else "mis03"
+        seat = by_id[f"luna_FOGR60_assigned16_peragent_seat1heuristiccomms{suffix}"]
+        assert seat["scripted_seat"] == "1:heuristic-comms"
+        assert seat["scripted_seat_mistake"] == {"rate": 0.03, "schedule": schedule}
+        assert rlm.cell_cost_multiplier(seat) == 1
+        assert rlm.centralized_condition_id(seat["condition_id"]) == "luna_FOGR60_assigned16"
+        paths = {"trace": tmp_path / "t.jsonl", "log": tmp_path / "l.log"}
+        cmd = rlm.build_command(seat, 3, paths, llm_wall_cap=360)
+        assert cmd[cmd.index("--scripted-seat") + 1] == "1:heuristic-comms"
+        assert cmd[cmd.index("--scripted-seat-mistake-rate") + 1] == "0.03"
+        assert cmd[cmd.index("--scripted-seat-mistake-schedule") + 1] == schedule
+        if schedule == "tick":
+            assert cmd[cmd.index("--scripted-seat-mistake-turn-ticks") + 1] == str(
+                rlm.FOG_MISTAKE_TURN_TICKS)
+        else:
+            assert "--scripted-seat-mistake-turn-ticks" not in cmd
+        silent = rlm.build_command(
+            by_id["luna_FOGR60_assigned16_peragent"], 3, paths, llm_wall_cap=360)
+        assert "--scripted-seat-mistake-rate" not in silent
+    # Competent, turn-mistaken and tick-mistaken seat arms all differ by id.
+    seat_ids = [
+        {i for i in group if "_seat" in i} for group in (competent, ids["turn"], ids["tick"])
+    ]
+    # One seat cell per controller on each arm (paused and assigned16).
+    expected = 2 * len(rlm.LLM_CONTROLLERS)
+    assert [len(group) for group in seat_ids] == [expected] * 3
+    assert not (seat_ids[0] & seat_ids[1] or seat_ids[0] & seat_ids[2]
+                or seat_ids[1] & seat_ids[2])
+
+
+def test_scripted_seat_mistake_cli_reaches_the_manifest(tmp_path, monkeypatch):
+    parser = rlm.build_arg_parser()
+    base = ["--out-dir", str(tmp_path), "--architecture", "per-agent",
+            "--llm-scripted-seat", "1:heuristic-comms"]
+    args = parser.parse_args(base + [
+        "--llm-scripted-seat-mistake-rate", "0.03",
+        "--llm-scripted-seat-mistake-schedule", "tick",
+    ])
+    assert rlm.llm_scripted_seat_mistake_of(args) == {"rate": 0.03, "schedule": "tick"}
+    assert rlm.p1_llm_manifest(args) == {
+        "llm_scripted_seats": ["1:heuristic-comms"],
+        "llm_scripted_seat_mistake_rate": 0.03,
+        "llm_scripted_seat_mistake_schedule": "tick",
+        "llm_scripted_seat_mistake_turn_ticks": rlm.FOG_MISTAKE_TURN_TICKS,
+    }
+    turn = parser.parse_args(base + ["--llm-scripted-seat-mistake-rate", "0.1"])
+    assert rlm.llm_scripted_seat_mistake_of(turn) == {"rate": 0.1, "schedule": "turn"}
+    assert rlm.p1_llm_manifest(turn)["llm_scripted_seat_mistake_schedule"] == "turn"
+    assert "llm_scripted_seat_mistake_turn_ticks" not in rlm.p1_llm_manifest(turn)
+    assert rlm.llm_scripted_seat_mistake_of(parser.parse_args(base)) is None
+    assert "llm_scripted_seat_mistake_rate" not in rlm.p1_llm_manifest(parser.parse_args(base))
+    for argv in (
+        base + ["--llm-scripted-seat-mistake-schedule", "tick"],
+        ["--out-dir", str(tmp_path), "--architecture", "per-agent",
+         "--llm-scripted-seat-mistake-rate", "0.03"],
+        ["--out-dir", str(tmp_path), "--architecture", "per-agent",
+         "--llm-scripted-seat", "1:heuristic", "--llm-scripted-seat-mistake-rate", "0.03"],
+        base + ["--llm-scripted-seat-mistake-rate", "0.035"],
+    ):
+        monkeypatch.setattr("sys.argv", ["x", *argv])
+        with pytest.raises(SystemExit) as info, \
+                contextlib.redirect_stderr(io.StringIO()):
+            rlm.main()
+        assert info.value.code == 2
+
+
+def test_the_analyzer_keeps_every_per_agent_variant_apart():
+    import analyze_level_matrix as alm
+
+    def row(condition_id, architecture="per-agent"):
+        return {"controller": "luna", "architecture": architecture,
+                "condition_id": condition_id}
+
+    assert alm.row_controller_key(row("luna_FOGR60_paused_peragent")) == "luna_peragent"
+    assert alm.row_controller_key(row("luna_FOGR60_assigned32_peragentmsg")) == (
+        "luna_peragentmsg")
+    assert alm.row_controller_key(
+        row("luna_FOGR60_assigned32_peragentmsg_seat1heuristiccommsmis")
+    ) == "luna_peragentmsg_seat1heuristiccommsmis"
+    assert alm.row_controller_key(row("luna_FOGR60_assigned16", "centralized")) == "luna"
+    # A legacy per-agent row without a condition id keeps its old key.
+    assert alm.row_controller_key({"controller": "luna", "architecture": "per-agent"}) == (
+        "luna_peragent")
+
+
+# --------------------------------------------------------------------------- #
+# P2 families, scripted controllers and the division hint
+# (docs/reboot/p2_design.md section 8, WP2)
+# --------------------------------------------------------------------------- #
+# The WP1 members may not be committed yet (deplete_1x only ever exists for an
+# accepted plague tick), so these tests stand in their headers when absent.
+P2_MEMBER_AGENTS = {
+    "deplete_1x": 2, "frontfog_1x": 2, "scalem3_1x": 3, "scalem4_1x": 4,
+}
+
+
+@pytest.fixture
+def p2_configs(monkeypatch):
+    """Stand-in headers for the WP1 members, each present unless the test
+    removes it from the returned set, whether or not WP1 has committed it."""
+    real_meta = rlm.read_config_meta
+    real_path = rlm.config_path
+    present = set(P2_MEMBER_AGENTS)
+
+    def meta(name):
+        if name in P2_MEMBER_AGENTS:
+            return {"max_ticks": 18000, "tick_compression": None,
+                    "agent_count": P2_MEMBER_AGENTS[name]}
+        return real_meta(name)
+
+    def path(name):
+        if name in P2_MEMBER_AGENTS:
+            # any committed file stands in for a present member
+            return real_path("econ_m133_b50_1x" if name in present else "zz_absent_1x")
+        return real_path(name)
+
+    monkeypatch.setattr(rlm, "read_config_meta", meta)
+    monkeypatch.setattr(rlm, "config_path", path)
+    return present
+
+
+# sha256 of json.dumps(cells, sort_keys=True) for every family that existed
+# before P2, from the runner at 0177079e, with the enumeration below. The
+# spec family's pre-P2 cells are checked with the P2 additions removed.
+PRE_P2_DIGESTS = {
+    "1x/global": "ae5cf4586aa5ec6b2678a6aab4b8ee6b41769070a0615107aa6b23b20d8f6c7e",
+    "1x/per_agent": "53237fffa94a3cbb7ff1b7e7d24e27716240a6d986ee0107469043016b773276",
+    "6x/global": "9dde7506d45f42b8cb0ed2d56c985633079f126e7f17a2db6f561c0a3f48464d",
+    "6x/per_agent": "5b62d7cc7f33172a10803560aea9a5fb20def16f9f880291d5ab71632b81a269",
+    "12x/global": "ec171d86b12be26c811009c743fbabf78e71715f3c381083427c83cc31c7b2fe",
+    "12x/per_agent": "cc1b39058c1d285ab65794461808b860c3ad94ab88c438aba2670a7562bcf6e2",
+    "6x_fast/global": "2d942eebe5bb2f3cd177d0935ed8cb276b69212e5c5a8906b9e2ffca421af713",
+    "6x_fast/per_agent": "6799286f1ca7f221aa7f88e39a27a5c78f2c20385508c02e7511c34d20e561a6",
+    "spec/global": "4c7cabdbce1591bb425f9e42317afb3d3ac8ad1c0dc87de708d708beb97725a1",
+    "spec/per_agent": "69e88458a218ed1bc344e031ad068b927ae1afa71af4664df177fe0b0598900c",
+    "nonstat/global": "886c1dcecd7ba257152ca29482ed43ee264cabd9173fc478e0830ecef02f8d02",
+    "nonstat/per_agent": "f5cc51727aabdb4f365fc8e4be12a8bc03b12d359f3067ba7203909a2f490bf3",
+    "scale/global": "1ccb0579b0e80d50df33ac0047fff360e9144a3099c0952b093be25468d17588",
+    "scale/per_agent": "bbee7c102203a1d03778bad6a9e8601a3e26466a00d67a23e1c9157d36e787d5",
+    "econ/global": "c760ccdd9243c2135362c9544e8bd874da3b37499d311eb2dc7d9263a994da77",
+    "econ/per_agent": "547174a483c16404c22a4273ea76d70f1f5a9800c162f10515711a60543ab65e",
+    "env/global": "d5c441c228be6d70d40dcf24fff823405406f989dba9eb949a9cc20ca48ad223",
+    "env/per_agent": "825ace2cc427a54cf150a7ed6e6580566f05ba1d7dd0092bfeaabab3f9e70ba4",
+    "latency/global": "cbd20a3ae329cf8307b03fac98a031852452f445224ae7d5ee9ecb92bc13c21b",
+    "latency/per_agent": "5668cd6c7a8f46387b9725902ddf736a1a2a2c2adce471cbae1d293d99add1b3",
+    "fog/global": "7d58f4c77890f6ddac7ee3b8b183afc0bfb28dce1cc2acb613a6415b320c5313",
+    "fog/per_agent": "81ddac2080a8686baeb1038f112c36fa4fd296734dd9f4fa8c8f9d9aacfba2bf",
+}
+
+
+def _digest_kwargs(family, scope):
+    return dict(
+        batch_id="b", family=family, k_grid=(1, 16, 32), rt_rates=(2.0,),
+        gate_scope=scope, architectures=("centralized", "per-agent"),
+        assigned_ticks=(16,),
+    )
+
+
+def test_pre_p2_families_are_unchanged_byte_for_byte():
+    import hashlib
+
+    for key, digest in PRE_P2_DIGESTS.items():
+        family, scope = key.split("/")
+        cells = rlm.enumerate_cells(**_digest_kwargs(family, scope))
+        if family == "spec":
+            cells = [
+                c for c in cells
+                if c["controller"] not in rlm.P2_MISTAKE_CONTROLLERS
+            ]
+        blob = json.dumps(cells, sort_keys=True).encode()
+        assert hashlib.sha256(blob).hexdigest() == digest, key
+
+
+def test_spec_family_adds_mistake_cells_on_spec_only():
+    cells = rlm.enumerate_cells(batch_id="b", family="spec", k_grid=(16, 32), rt_rates=())
+    by_level = {}
+    for cell in cells:
+        if cell["stratum"] == "scripted":
+            by_level.setdefault(cell["level"], []).append(cell["condition_id"])
+    assert by_level["L0"] == ["heuristic_L0_k16", "heuristic_L0_k32", "dp_replay_L0_k1"]
+    assert by_level["SPEC"] == [
+        "heuristic_SPEC_k16", "heuristic_SPEC_k32", "dp_replay_SPEC_k1",
+        "heuristic_v2_SPEC_k16", "heuristic_v2_SPEC_k32",
+        "heuristic_mis03_tick_SPEC_k16", "heuristic_mis03_tick_SPEC_k32",
+        "heuristic_v2_mis03_tick_SPEC_k16", "heuristic_v2_mis03_tick_SPEC_k32",
+    ]
+
+
+def test_p2_families_pair_members_with_the_tight_twin(p2_configs):
+    expected = {
+        "deplete": [("E133B50", "econ_m133_b50_1x"), ("DEP", "deplete_1x"),
+                    ("L0", "level0_1x"), ("NONSTAT", "nonstat_1x")],
+        "thawfront": [("E133B50", "econ_m133_b50_1x"), ("THAW", "thaw_econ133_1x"),
+                      ("FRONTFOG", "frontfog_1x")],
+        "scalem": [("E133B50", "econ_m133_b50_1x"), ("SM3", "scalem3_1x"),
+                   ("SM4", "scalem4_1x"), ("L0", "level0_1x"), ("SCALE4", "scale4_1x")],
+    }
+    for family, levels in expected.items():
+        assert family in rlm.ALL_FAMILIES
+        assert rlm.family_levels(family) == levels
+        for level, config in levels:
+            # labels stay free of "_" so ids keep the controller_level_arm shape
+            assert "_" not in level
+            assert config.endswith("_1x")
+    assert rlm.family_levels("spec") == [("L0", "level0_1x"), ("SPEC", "spec_1x")]
+
+
+def test_wp1_members_are_enumerated_only_when_their_config_exists(
+    tmp_path, capsys, p2_configs,
+):
+    p2_configs.discard("deplete_1x")
+    levels = [level for level, _ in rlm.family_levels("deplete")]
+    assert levels == ["E133B50", "L0", "NONSTAT"]
+    assert rlm.skipped_levels("deplete") == [("DEP", "deplete_1x")]
+    cells = rlm.enumerate_cells(batch_id="b", family="deplete", k_grid=(16,), rt_rates=())
+    assert not [c for c in cells if c["level"] == "DEP"]
+    p2_configs.add("deplete_1x")
+    assert rlm.skipped_levels("deplete") == []
+    cells = rlm.enumerate_cells(batch_id="b", family="deplete", k_grid=(16,), rt_rates=())
+    assert "heuristic_v2_DEP_k16" in {c["condition_id"] for c in cells}
+
+    p2_configs.discard("scalem3_1x")
+    p2_configs.discard("scalem4_1x")
+    p2_configs.discard("frontfog_1x")
+    assert [lv for lv, _ in rlm.family_levels("scalem")] == ["E133B50", "L0", "SCALE4"]
+    assert [lv for lv, _ in rlm.family_levels("thawfront")] == ["E133B50", "THAW"]
+    # the twin and the committed levels are never conditional
+    assert all(level not in ("E133B50", "THAW", "L0", "SCALE4", "NONSTAT", "SPEC")
+               for _family, level in rlm.CONDITIONAL_LEVELS)
+    args = rlm.build_arg_parser().parse_args([
+        "--out-dir", str(tmp_path), "--family", "scalem", "--scripted-k-grid", "16",
+        "--plan-only",
+    ])
+    assert rlm.run(args) == 0
+    out = capsys.readouterr().out
+    assert "note: level SM3 skipped: episodes/scalem3_1x.toml is not committed" in out
+    assert "note: level SM4 skipped" in out
+    assert "heuristic_SCALE4_k16 " in out
+
+
+@pytest.mark.parametrize("scope", ["global", "per_agent"])
+def test_p2_levels_carry_v1_v2_and_the_mistake_variants(p2_configs, scope):
+    grid = (16, 32)
+    for family in ("deplete", "thawfront", "scalem"):
+        cells = rlm.enumerate_cells(
+            batch_id="b", family=family, k_grid=grid, rt_rates=(), gate_scope=scope,
+        )
+        ids = {c["condition_id"] for c in cells}
+        assert len(ids) == len(cells)
+        arm = "k{}" if scope == "global" else "per_agent_k{}"
+        for level, config in rlm.family_levels(family):
+            for controller in ("heuristic", "heuristic_v2", "heuristic_mis03_tick",
+                               "heuristic_v2_mis03_tick"):
+                for k in grid:
+                    assert f"{controller}_{level}_{arm.format(k)}" in ids
+            # dp_replay is the global K = 1 roofline only
+            assert (f"dp_replay_{level}_k1" in ids) == (scope == "global")
+            fog = {"heuristic_mem", "heuristic_comms"} & {
+                c["controller"] for c in cells if c["level"] == level
+            }
+            assert fog == ({"heuristic_mem", "heuristic_comms"}
+                           if level == "FRONTFOG" else set())
+            assert all(c["config"] == config for c in cells if c["level"] == level)
+        for cell in cells:
+            if cell["stratum"] == "scripted":
+                assert cell["gate_scope"] == scope
+                assert cell["family"] == family
+
+
+def test_p2_mistake_and_v2_commands(tmp_path, p2_configs):
+    cells = rlm.enumerate_cells(
+        batch_id="b", family="scalem", k_grid=(32,), rt_rates=(), gate_scope="per_agent",
+    )
+    by_id = {c["condition_id"]: c for c in cells}
+    paths = rlm.output_paths(tmp_path, by_id["heuristic_SM4_per_agent_k32"], 1, 1)
+
+    def command(condition_id):
+        cell = by_id[condition_id]
+        return rlm.build_command(
+            cell, 5, rlm.output_paths(tmp_path, cell, 5, 1), llm_wall_cap=360)
+
+    v1 = command("heuristic_SM4_per_agent_k32")
+    assert "--lane-assignment" not in v1 and "--mistake-agent" not in v1
+    assert v1[v1.index("--action-interval-scope") + 1] == "per_agent"
+    assert v1[v1.index("--action-log") + 1].endswith(
+        "actions/heuristic_SM4_per_agent_k32_s5_a1.jsonl")
+    v2 = command("heuristic_v2_SM4_per_agent_k32")
+    assert "--lane-assignment" in v2 and "--mistake-agent" not in v2
+    for condition_id, lanes in (("heuristic_mis03_tick_SM4_per_agent_k32", False),
+                                ("heuristic_v2_mis03_tick_SM4_per_agent_k32", True)):
+        cmd = command(condition_id)
+        assert ("--lane-assignment" in cmd) is lanes
+        assert cmd[cmd.index("--mistake-agent") + 1] == "1"
+        assert cmd[cmd.index("--mistake-rate") + 1] == "0.03"
+        assert cmd[cmd.index("--mistake-schedule") + 1] == "tick"
+        assert cmd[cmd.index("--mistake-turn-ticks") + 1] == str(rlm.FOG_MISTAKE_TURN_TICKS)
+        assert "--fog-memory" not in cmd
+    assert paths["actions"].name == "heuristic_SM4_per_agent_k32_s1_a1.jsonl"
+
+
+def test_p2_heuristic_cells_write_action_logs_and_dp_does_not(p2_configs):
+    for family in ("deplete", "thawfront", "spec", "scalem"):
+        for cell in rlm.enumerate_cells(batch_id="b", family=family, k_grid=(16,), rt_rates=()):
+            if cell["stratum"] != "scripted":
+                continue
+            assert rlm.writes_action_log(cell) == (cell["controller"] != "dp_replay")
+    for cell in rlm.enumerate_cells(batch_id="b", family="econ", k_grid=(16,), rt_rates=()):
+        assert not rlm.writes_action_log(cell)
+
+
+def test_frontfog_fog_teams_use_the_p1_plumbing(tmp_path, p2_configs):
+    cells = rlm.enumerate_cells(batch_id="b", family="thawfront", k_grid=(16,), rt_rates=())
+    by_id = {c["condition_id"]: c for c in cells}
+    for controller, memory in (("heuristic_mem", "private"), ("heuristic_comms", "channel")):
+        cell = by_id[f"{controller}_FRONTFOG_k16"]
+        cmd = rlm.build_command(cell, 1, rlm.output_paths(tmp_path, cell, 1, 1),
+                                llm_wall_cap=360)
+        assert cmd[cmd.index("--fog-memory") + 1] == memory
+        assert "--lane-assignment" in cmd
+    assert "heuristic_mem_THAW_k16" not in by_id
+
+
+def test_ladder_members_take_the_scale_overrun_tolerance(p2_configs):
+    for config in ("scale4_1x", "scalem3_1x", "scalem4_1x"):
+        assert rlm.overrun_tolerance_ticks(config) == rlm.SCALE4_OVERRUN_TOLERANCE_TICKS
+    for config in ("deplete_1x", "frontfog_1x", "thaw_econ133_1x", "econ_m133_b50_1x"):
+        assert rlm.overrun_tolerance_ticks(config) == 0
+    for config in ("deplete_1x", "scalem3_1x", "scalem4_1x", "frontfog_1x"):
+        assert rlm.schedule_path(config).name == f"schedule_{config}_exhaustive.json"
+    cells = rlm.enumerate_cells(batch_id="b", family="scalem", k_grid=(8,), rt_rates=())
+    dp = next(c for c in cells if c["condition_id"] == "dp_replay_SM3_k1")
+    cmd = rlm.build_command(dp, 1, {"trace": Path("t"), "log": Path("l")}, llm_wall_cap=360)
+    assert cmd[cmd.index("--overrun-tolerance-ticks") + 1] == "12"
+
+
+def test_family_manifest_lists_every_scripted_controller(p2_configs):
+    assert rlm.family_scripted_controllers("econ") == ("heuristic", "dp_replay")
+    assert rlm.family_scripted_controllers("fog") == rlm.SCRIPTED_CONTROLLERS
+    assert rlm.family_scripted_controllers("scalem") == (
+        "heuristic", "dp_replay", "heuristic_v2", "heuristic_mis03_tick",
+        "heuristic_v2_mis03_tick",
+    )
+    assert rlm.family_scripted_controllers("thawfront")[-2:] == (
+        "heuristic_mem", "heuristic_comms")
+    for controller in rlm.P2_MISTAKE_CONTROLLERS:
+        assert controller in rlm.RESERVED_CONTROLLER_LABELS
+
+
+def test_division_hint_ids_and_commands(tmp_path):
+    kwargs = dict(
+        batch_id="b", family="spec", level="SPEC", config_name="spec_1x",
+        max_ticks=18000, rt_rates=(), architectures=("centralized", "per-agent"),
+        assigned_ticks=(16,),
+    )
+    default = rlm.llm_cells(**kwargs)
+    assert rlm.llm_cells(**kwargs, division_hints=("on",)) == default
+    assert all("division_hint" not in c for c in default)
+    both = rlm.llm_cells(**kwargs, division_hints=("on", "off"))
+    by_id = {c["condition_id"]: c for c in both}
+    assert len(by_id) == len(both) == 2 * len(default)
+    for cell in default:
+        assert by_id[cell["condition_id"]] == cell
+    off = by_id["luna_SPEC_assigned16_peragentnohint"]
+    assert off["division_hint"] == "off"
+    assert rlm.centralized_condition_id(off["condition_id"]) == "luna_SPEC_assigned16"
+    central = by_id["luna_SPEC_assigned16_nohint"]
+    assert central["architecture"] == "centralized"
+    paths = {"trace": tmp_path / "t.jsonl", "log": tmp_path / "l.log"}
+    for cell in (off, central):
+        cmd = rlm.build_command(cell, 1, paths, llm_wall_cap=360)
+        assert cmd[cmd.index("--division-hint") + 1] == "off"
+        assert cmd[cmd.index("--assigned-latency-ticks") + 1] == "16"
+    on = rlm.build_command(by_id["luna_SPEC_assigned16_peragent"], 1, paths, llm_wall_cap=360)
+    assert "--division-hint" not in on
+    with pytest.raises(ValueError):
+        rlm.llm_cells(**kwargs, division_hints=("maybe",))
+    with pytest.raises(ValueError):
+        rlm.llm_condition_id("luna", "SPEC", "paused", division_hint="maybe")
+
+
+def test_b2a_attribution_seat_cells(tmp_path):
+    """B3: Luna at seat 0 with a scripted v2 power seat (heuristic-mem on a
+    full-vision map is v2; with two scientists seat 1 holds power), competent
+    and mistaken at 0.03 on the tick schedule, at the P2 gate prompt."""
+    cells = rlm.llm_cells(
+        batch_id="b", family="spec", level="SPEC", config_name="spec_1x",
+        max_ticks=18000, rt_rates=(), architectures=("per-agent",),
+        assigned_ticks=(16,), scripted_seats=("1:heuristic-mem",),
+        scripted_seat_mistake={"rate": 0.03, "schedule": "tick"},
+        division_hints=("off",),
+    )
+    by_id = {c["condition_id"]: c for c in cells}
+    seat = by_id["luna_SPEC_assigned16_peragentnohint_seat1heuristicmemmis03tick"]
+    assert "luna_SPEC_assigned16_peragentnohint" in by_id
+    assert rlm.cell_cost_multiplier(seat) == 1
+    cmd = rlm.build_command(seat, 2, {"trace": tmp_path / "t", "log": tmp_path / "l"},
+                            llm_wall_cap=360)
+    assert cmd[cmd.index("--scripted-seat") + 1] == "1:heuristic-mem"
+    assert cmd[cmd.index("--scripted-seat-mistake-schedule") + 1] == "tick"
+    assert cmd[cmd.index("--division-hint") + 1] == "off"
+    assert cmd[cmd.index("--architecture") + 1] == "per-agent"
+    assert "--messaging" not in cmd
+
+
+def test_division_hint_cli_reaches_the_manifest(tmp_path, monkeypatch):
+    parser = rlm.build_arg_parser()
+    base = ["--out-dir", str(tmp_path), "--architecture", "per-agent"]
+    assert rlm.llm_division_hints_of(parser.parse_args(base)) == ("on",)
+    assert "llm_division_hint" not in rlm.p1_llm_manifest(parser.parse_args(base))
+    args = parser.parse_args(base + ["--llm-division-hint", "off,on,off"])
+    assert rlm.llm_division_hints_of(args) == ("off", "on")
+    assert rlm.p1_llm_manifest(args) == {"llm_division_hint": ["off", "on"]}
+    monkeypatch.setattr("sys.argv", ["x", *base, "--llm-division-hint", "sometimes"])
+    with pytest.raises(SystemExit) as info, contextlib.redirect_stderr(io.StringIO()):
+        rlm.main()
+    assert info.value.code == 2
+
+
+def test_plan_only_lists_the_scalem_per_scientist_cells(tmp_path, capsys, p2_configs):
+    parser = rlm.build_arg_parser()
+    args = parser.parse_args([
+        "--out-dir", str(tmp_path / "p2plan"), "--family", "scalem",
+        "--scripted-gate-scope", "per_agent", "--scripted-k-grid", "32",
+        "--seeds", "1", "--plan-only",
+    ])
+    assert rlm.run(args) == 0
+    out = capsys.readouterr().out
+    # 5 levels x 4 heuristic controllers at one K; no dp_replay per scientist
+    assert "cells: 40 (20 scripted, 20 llm)" in out
+    for level in ("E133B50", "SM3", "SM4", "L0", "SCALE4"):
+        for controller in ("heuristic", "heuristic_v2", "heuristic_mis03_tick",
+                           "heuristic_v2_mis03_tick"):
+            assert f"{controller}_{level}_per_agent_k32 " in out
+    assert not (tmp_path / "p2plan" / "summary.jsonl").exists()
+
+
+# --------------------------------------------------------------------------- #
+# The 2026-09 roster controllers (sol, luna6, opus55) on Converse
+# --------------------------------------------------------------------------- #
+ROSTER_ARGV = [
+    "--registration", "none", "--family", "fog",
+    "--architecture", "per-agent", "--llm-assigned-latency-ticks", "16",
+    "--seeds", "1", "--allow-unpushed",
+]
+
+
+def _roster_cells(controllers=None):
+    kwargs = dict(
+        batch_id="r", family="fog", k_grid=(1,), rt_rates=(),
+        architectures=(rlm.PER_AGENT,), assigned_ticks=(16,),
+    )
+    if controllers is not None:
+        kwargs["controllers"] = controllers
+    return [c for c in rlm.enumerate_cells(**kwargs) if c["stratum"] == "llm"]
+
+
+def test_roster_is_not_enumerated_by_default():
+    controllers = {c["controller"] for c in _roster_cells()}
+    assert controllers == {"terra", "luna"}
+    # luna and terra keep meaning GPT-5.6.
+    assert rlm.llm_model_for("luna") == "openai.gpt-5.6-luna"
+    assert rlm.llm_model_for("terra") == "openai.gpt-5.6-terra"
+
+
+def test_roster_cells_carry_their_converse_models():
+    cells = _roster_cells(("sol", "luna6", "opus55"))
+    by_id = {c["condition_id"]: c["model"] for c in cells}
+    assert by_id["sol_FOGR60_assigned16_peragent"] == "global.openai.gpt-6-sol"
+    assert by_id["luna6_FOGR60_assigned16_peragent"] == "global.openai.gpt-6-luna"
+    assert by_id["opus55_FOGR60_assigned16_peragent"] == "global.anthropic.claude-opus-5-5"
+    # Every roster model has a bedrock_list price row.
+    for model in set(by_id.values()):
+        assert rlm.price_for(model, "bedrock_list").input_per_mtok > 0
+    with pytest.raises(ValueError, match="unknown LLM controller"):
+        _roster_cells(("gpt7",))
+
+
+def test_roster_command_runs_converse_with_cache_points(tmp_path, monkeypatch):
+    monkeypatch.setattr(rlm, "AWS_PROFILE", "bedrock")
+    cells = {c["controller"]: c for c in _roster_cells(("terra", "sol", "opus55"))}
+    for name in ("sol", "opus55"):
+        paths = rlm.output_paths(tmp_path, cells[name], 1, 1)
+        cmd = rlm.build_command(cells[name], 1, paths, llm_wall_cap=360, llm_max_steps=40)
+        assert cmd[cmd.index("--provider") + 1] == "converse"
+        assert cmd[cmd.index("--model") + 1] == cells[name]["model"]
+        assert cmd[cmd.index("--converse-model") + 1] == cells[name]["model"]
+        assert "--converse-cache-point" in cmd
+        assert cmd[cmd.index("--mantle-cache-mode") + 1] == "off"
+        assert cmd[cmd.index("--assigned-latency-ticks") + 1] == "16"
+        assert cmd[cmd.index("--architecture") + 1] == "per-agent"
+    # terra stays on Mantle, byte for byte.
+    paths = rlm.output_paths(tmp_path, cells["terra"], 1, 1)
+    cmd = rlm.build_command(cells["terra"], 1, paths, llm_wall_cap=360, llm_max_steps=40)
+    assert cmd[cmd.index("--provider") + 1] == "mantle"
+    assert "--converse-model" not in cmd and "--converse-cache-point" not in cmd
+    # Under the fake provider a roster cell runs the fake, with no Converse flags.
+    paths = rlm.output_paths(tmp_path, cells["sol"], 1, 1)
+    cmd = rlm.build_command(
+        cells["sol"], 1, paths, llm_wall_cap=360, llm_max_steps=40, llm_provider="fake",
+    )
+    assert cmd[cmd.index("--provider") + 1] == "fake"
+    assert "--converse-model" not in cmd and "--converse-cache-point" not in cmd
+
+
+def test_roster_manifest_records_models_prices_and_provider(tmp_path, monkeypatch):
+    parser = rlm.build_arg_parser()
+    args = parser.parse_args(
+        ["--out-dir", str(tmp_path), "--llm-controllers", "sol,luna6,opus55"]
+        + ROSTER_ARGV
+    )
+    assert rlm.llm_controllers_of(args) == ("sol", "luna6", "opus55")
+    args.batch_id = "r"
+    cells = _roster_cells(rlm.llm_controllers_of(args))
+    manifest = _manifest_for(args, cells, tmp_path)
+    assert manifest["controllers"]["llm"] == {
+        "sol": "global.openai.gpt-6-sol",
+        "luna6": "global.openai.gpt-6-luna",
+        "opus55": "global.anthropic.claude-opus-5-5",
+    }
+    roster = manifest["llm_instrument"]["roster"]
+    assert roster["opus55"]["provider"] == "converse"
+    assert roster["sol"]["converse_cache_point"] is True
+    for model in manifest["controllers"]["llm"].values():
+        assert model in manifest["prices"]["per_model"]
+    # A default run's manifest carries no roster block.
+    plain = parser.parse_args(["--out-dir", str(tmp_path)] + ROSTER_ARGV)
+    plain.batch_id = "r"
+    manifest = _manifest_for(plain, _roster_cells(), tmp_path)
+    assert "roster" not in manifest["llm_instrument"]
+    assert manifest["controllers"]["llm"] == {
+        "terra": "openai.gpt-5.6-terra", "luna": "openai.gpt-5.6-luna",
+    }
+
+
+def test_roster_controllers_flag_validation(tmp_path, monkeypatch):
+    parser = rlm.build_arg_parser()
+    with pytest.raises(SystemExit):
+        parser.parse_args(["--out-dir", str(tmp_path), "--llm-controllers", "gpt7"])
+    monkeypatch.setattr(
+        "sys.argv",
+        ["run_level_matrix.py", "--out-dir", str(tmp_path),
+         "--llm-controllers", "sol", "--llm-provider", "local",
+         "--llm-local-model", "qwen", "--plan-only"],
+    )
+    with pytest.raises(SystemExit) as excinfo:
+        rlm.main()
+    assert excinfo.value.code == 2
+
+
+def test_roster_plan_only_with_the_fake_provider(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(
+        "sys.argv",
+        ["run_level_matrix.py", "--out-dir", str(tmp_path / "plan"),
+         "--llm-controllers", "sol,luna6,opus55", "--llm-provider", "fake",
+         "--conditions", "sol_FOGR60_assigned16_peragent,opus55_FOGR60_assigned16_peragent",
+         "--plan-only"] + ROSTER_ARGV,
+    )
+    assert rlm.main() == 0
+    out = capsys.readouterr().out
+    assert "sol_FOGR60_assigned16_peragent" in out
+    assert "opus55_FOGR60_assigned16_peragent" in out
+    assert "luna6_FOGR60_assigned16_peragent" not in out
+    assert "roster controller sol: model=global.openai.gpt-6-sol provider=fake" in out
+    assert not (tmp_path / "plan").exists()
+
+
+# GPT-6 on Mantle in us-east-1 (luna6m, solm; docs/reboot/gpt6_debug.md)
+def test_mantle_gpt6_controllers_run_mantle_in_their_region(tmp_path, monkeypatch):
+    monkeypatch.setattr(rlm, "AWS_PROFILE", "bedrock")
+    cells = {c["controller"]: c for c in _roster_cells(("luna", "luna6m", "solm"))}
+    assert cells["luna6m"]["model"] == "openai.gpt-6-luna"
+    assert cells["solm"]["model"] == "openai.gpt-6-sol"
+    assert cells["luna6m"]["condition_id"] == "luna6m_FOGR60_assigned16_peragent"
+    for name in ("luna6m", "solm"):
+        assert rlm.price_for(cells[name]["model"], "bedrock_list").input_per_mtok > 0
+        paths = rlm.output_paths(tmp_path, cells[name], 1, 1)
+        cmd = rlm.build_command(cells[name], 1, paths, llm_wall_cap=360, llm_max_steps=40)
+        assert cmd[cmd.index("--provider") + 1] == "mantle"
+        assert cmd[cmd.index("--model") + 1] == cells[name]["model"]
+        assert cmd[cmd.index("--aws-region") + 1] == "us-east-1"
+        assert cmd[cmd.index("--mantle-cache-mode") + 1] == "explicit"
+        assert cmd[cmd.index("--mantle-reasoning-replay") + 1] == "by_id"
+        assert "--converse-model" not in cmd and "--converse-cache-point" not in cmd
+    # luna keeps the run's region.
+    paths = rlm.output_paths(tmp_path, cells["luna"], 1, 1)
+    cmd = rlm.build_command(cells["luna"], 1, paths, llm_wall_cap=360, llm_max_steps=40)
+    assert cmd[cmd.index("--aws-region") + 1] == rlm.AWS_REGION
+
+
+def test_mantle_gpt6_manifest_block_and_prices(tmp_path):
+    parser = rlm.build_arg_parser()
+    args = parser.parse_args(
+        ["--out-dir", str(tmp_path), "--llm-controllers", "luna,luna6m,solm"]
+        + ROSTER_ARGV
+    )
+    args.batch_id = "r"
+    cells = _roster_cells(rlm.llm_controllers_of(args))
+    manifest = _manifest_for(args, cells, tmp_path)
+    block = manifest["llm_instrument"]["mantle_regional"]
+    assert block["luna6m"]["region"] == "us-east-1"
+    assert block["solm"]["base_url_host"] == "https://bedrock-mantle.us-east-1.api.aws"
+    assert "roster" not in manifest["llm_instrument"]
+    for model in ("openai.gpt-6-luna", "openai.gpt-6-sol", "openai.gpt-5.6-luna"):
+        assert model in manifest["prices"]["per_model"]
+    plain = parser.parse_args(["--out-dir", str(tmp_path)] + ROSTER_ARGV)
+    plain.batch_id = "r"
+    assert "mantle_regional" not in _manifest_for(
+        plain, _roster_cells(), tmp_path
+    )["llm_instrument"]
+
+
+# --------------------------------------------------------------------------- #
+# P3 fauna family (docs/reboot/p3_design.md sections 6, 7 and 11, WP3)
+# --------------------------------------------------------------------------- #
+# sha256 of json.dumps(cells, sort_keys=True) for the families added since
+# PRE_P2_DIGESTS, from the runner at 15581da2 (before the fauna family), with
+# _digest_kwargs. The spec family is here with its P2 additions.
+PRE_P3_DIGESTS = {
+    "spec/global": "ae6137ea1469fc2fee906540bfefd016374c41e0b54781a72c82d95210f85b68",
+    "spec/per_agent": "91e481ad25cc27e3b4a2ec997b924edd11578151faf42347c6cec4830631c579",
+    "deplete/global": "096be030b51f1cfa2c9f718af607c93f4c19ec58df7ba5e028aa2f72c5543fcd",
+    "deplete/per_agent": "c41ce5f1b23d5cf64074d3c6a26fd7d66e53a859f7bf09449f58ba9e4e654292",
+    "thawfront/global": "c981738fb25e02d4460efb689cf103a17a6b6a0b7b1786c1ff322335f97aa74d",
+    "thawfront/per_agent": "39efa339005ca957aa7410273c3bbd4453e52ba058046f788d97f9d4e065f645",
+    "scalem/global": "c38f5604fb65a34ff0fe09013fa8407d64adbcd6b3834c07b9b386a64ebf1f10",
+    "scalem/per_agent": "893861e851d60100a9b09e4cba6ceaafb45f5f060c54809d4cdad564025ef965",
+}
+
+FAUNA_MEMBERS = {"levm3_1x": 3, "foglev_1x": 3, "fogm3_1x": 3, "stkm2_1x": 2,
+                 "levm4_1x": 4, "foglev4_1x": 4, "fogm4_1x": 4}
+
+
+def test_families_before_p3_are_unchanged_byte_for_byte():
+    import hashlib
+
+    for key, digest in {**PRE_P2_DIGESTS, **PRE_P3_DIGESTS}.items():
+        family, scope = key.split("/")
+        if family == "spec" and PRE_P3_DIGESTS.get(key) != digest:
+            continue  # the pre-P2 spec digest is checked without P2's cells
+        cells = rlm.enumerate_cells(**_digest_kwargs(family, scope))
+        blob = json.dumps(cells, sort_keys=True).encode()
+        assert hashlib.sha256(blob).hexdigest() == digest, key
+
+
+@pytest.fixture
+def fauna_configs(monkeypatch):
+    """Stand-in headers for the WP2 members, each present unless the test
+    removes it from the returned set, whether or not WP2 has committed it."""
+    real_meta = rlm.read_config_meta
+    real_path = rlm.config_path
+    present = set(FAUNA_MEMBERS)
+
+    def meta(name):
+        if name in FAUNA_MEMBERS:
+            return {"max_ticks": 18000, "tick_compression": None,
+                    "agent_count": FAUNA_MEMBERS[name]}
+        return real_meta(name)
+
+    def path(name):
+        if name in FAUNA_MEMBERS:
+            twin = "scalem4_1x" if FAUNA_MEMBERS[name] == 4 else "scalem3_1x"
+            return real_path(twin if name in present else "zz_absent_1x")
+        return real_path(name)
+
+    monkeypatch.setattr(rlm, "read_config_meta", meta)
+    monkeypatch.setattr(rlm, "config_path", path)
+    return present
+
+
+def test_fauna_family_pairs_each_member_with_its_twin(fauna_configs):
+    assert rlm.family_levels("fauna") == [
+        ("S3", "scalem3_1x"), ("LEV", "levm3_1x"),
+        ("E133B50", "econ_m133_b50_1x"), ("STK", "stkm2_1x"),
+        ("FOGM3", "fogm3_1x"), ("FOGLEV", "foglev_1x"),
+        ("S4", "scalem4_1x"), ("LEV4", "levm4_1x"),
+        ("FOGM4", "fogm4_1x"), ("FOGLEV4", "foglev4_1x"),
+    ]
+    fauna_configs.discard("stkm2_1x")
+    levels = [level for level, _ in rlm.family_levels("fauna")]
+    assert "STK" not in levels and "LEV" in levels
+    assert ("STK", "stkm2_1x") in rlm.skipped_levels("fauna")
+
+
+def test_fauna_levels_carry_their_card_teams(fauna_configs):
+    cells = rlm.enumerate_cells(batch_id="b", family="fauna", k_grid=(32,),
+                                rt_rates=(), gate_scope="per_agent")
+    scripted = [c for c in cells if c["stratum"] == "scripted"]
+    by_level = {}
+    for cell in scripted:
+        by_level.setdefault(cell["level"], []).append(cell["controller"])
+    b3b = ["heuristic", *rlm.FAUNA_B3B_CONTROLLERS]
+    assert by_level["S3"] == b3b
+    assert by_level["LEV"] == b3b + list(rlm.FAUNA_A1_CONTROLLERS)
+    assert by_level["E133B50"] == by_level["STK"] == ["heuristic", *rlm.FAUNA_B3A_CONTROLLERS]
+    assert by_level["FOGM3"] == by_level["FOGLEV"] == ["heuristic", *rlm.FAUNA_A1_CONTROLLERS]
+    # E5: the four-scientist port carries the same teams
+    assert by_level["S4"] == b3b
+    assert by_level["LEV4"] == by_level["LEV"]
+    assert by_level["FOGM4"] == by_level["FOGLEV4"] == by_level["FOGLEV"]
+    assert not [c for c in scripted if c["controller"] == "dp_replay"]
+    assert all(c["cadence_arm"] == "per_agent_k32" for c in scripted)
+
+
+@pytest.mark.parametrize("controller, expected", [
+    ("heuristic_avoid", ["--fauna-policy", "avoid"]),
+    ("heuristic_rally", ["--fauna-policy", "rally"]),
+    ("heuristic_rally_oracle", ["--fauna-policy", "rally-oracle"]),
+    ("heuristic_rally_deaf", ["--fauna-policy", "rally", "--deaf-agent", "2"]),
+    ("heuristic_rally_mis03_tick", ["--fauna-policy", "rally", "--mistake-agent", "2",
+                                    "--mistake-rate", "0.03", "--mistake-schedule", "tick",
+                                    "--mistake-turn-ticks", "64"]),
+    ("heuristic_threat", ["--lane-assignment", "--fauna-policy", "threat"]),
+    ("heuristic_threat_oracle", ["--lane-assignment", "--fauna-policy", "threat-oracle"]),
+    ("heuristic_threat_mis03_tick", ["--lane-assignment", "--fauna-policy", "threat",
+                                     "--mistake-agent", "1", "--mistake-rate", "0.03",
+                                     "--mistake-schedule", "tick",
+                                     "--mistake-turn-ticks", "64"]),
+    ("heuristic_avoid_mem", ["--fog-memory", "private", "--fauna-policy", "avoid"]),
+    ("heuristic_rally_mem", ["--fog-memory", "private", "--fauna-policy", "rally"]),
+    ("heuristic_rally_comms", ["--fog-memory", "channel", "--fauna-policy", "rally",
+                               "--fauna-comms", "on"]),
+    ("heuristic_rally_shared", ["--fog-memory", "shared", "--fauna-policy", "rally"]),
+])
+def test_fauna_controllers_build_heuristic_commands(tmp_path, fauna_configs, controller,
+                                                    expected):
+    cells = rlm.enumerate_cells(batch_id="b", family="fauna", k_grid=(32,),
+                                rt_rates=(), gate_scope="per_agent")
+    level = "STK" if "threat" in controller else "LEV"
+    cell = next(c for c in cells
+                if c["controller"] == controller and c["level"] == level)
+    paths = rlm.output_paths(tmp_path, cell, 1, 1)
+    cmd = rlm.build_command(cell, 1, paths, llm_wall_cap=360)
+    assert cmd[1].endswith("heuristic_agent.py")
+    tail = cmd[cmd.index("--max-steps") + 2:]
+    assert tail == expected + ["--action-log", str(paths["actions"])]
+    # P3 teams are v1-based except B3a's, whose B is v2 (section 6.2)
+    assert ("--lane-assignment" in cmd) == ("threat" in controller)
+
+
+def test_b3_team_seats_ids_cost_and_command(tmp_path, fauna_configs):
+    """P3 B3: a Luna seat 0 beside two scripted rally seats, competent and
+    with seat 2 mistaken at 0.03 on the tick schedule."""
+    team = "1:heuristic-rally+2:heuristic-rally"
+    mis = "1:heuristic-rally+2:heuristic-rally-mis"
+    mistake = {"rate": 0.03, "schedule": "tick"}
+    assert rlm.scripted_seat_suffix(team) == "_seat1heuristicrally_seat2heuristicrally"
+    assert rlm.scripted_seat_suffix(mis, mistake) == (
+        "_seat1heuristicrally_seat2heuristicrallymis03tick")
+    assert rlm.scripted_seat_suffix("1:heuristic-rally") == "_seat1heuristicrally"
+    for bad, bad_mistake in (
+        (mis, None),                                   # -mis needs the rate
+        (team, mistake),                               # the rate needs one -mis
+        ("1:heuristic-rally-mis+2:heuristic-rally-mis", mistake),
+        ("1:heuristic-rally+1:heuristic-avoid", None),  # one seat twice
+        ("1:heuristic-rally+2:heuristic-comms", None),  # fog policy in a team
+        ("1:heuristic-dance", None),
+    ):
+        with pytest.raises(ValueError):
+            rlm.scripted_seat_suffix(bad, bad_mistake)
+    # The single-seat fog path is unchanged.
+    assert rlm.scripted_seat_suffix("1:heuristic-comms") == "_seat1heuristiccomms"
+
+    def cells_for(seat, seat_mistake=None):
+        return {c["condition_id"]: c for c in rlm.enumerate_cells(
+            batch_id="b", family="fauna", k_grid=(16,), rt_rates=(),
+            gate_scope="per_agent", architectures=("per-agent",),
+            assigned_ticks=(16,), scripted_seats=(seat,),
+            scripted_seat_mistake=seat_mistake, division_hints=("off",),
+            controllers=("luna",), condition_header="off",
+        ) if c["stratum"] == "llm"}
+
+    base = "luna_LEV_assigned16_peragentnohintnocond"
+    competent = cells_for(team)[base + "_seat1heuristicrally_seat2heuristicrally"]
+    mistaken = cells_for(mis, mistake)[
+        base + "_seat1heuristicrally_seat2heuristicrallymis03tick"]
+    # Three scientists, two scripted: one model seat is priced.
+    assert rlm.cell_cost_multiplier(competent) == 1
+    assert rlm.cell_cost_multiplier(mistaken) == 1
+    assert rlm.cell_cost_multiplier(cells_for(team)[base]) == 3
+    paths = rlm.output_paths(tmp_path, mistaken, 1, 1)
+    cmd = rlm.build_command(mistaken, 1, paths, llm_wall_cap=360)
+    seats = [cmd[i + 1] for i, a in enumerate(cmd) if a == "--scripted-seat"]
+    assert seats == ["1:heuristic-rally", "2:heuristic-rally-mis"]
+    assert cmd[cmd.index("--scripted-seat-mistake-rate") + 1] == "0.03"
+    assert cmd[cmd.index("--scripted-seat-mistake-schedule") + 1] == "tick"
+    cmd = rlm.build_command(competent, 1, paths, llm_wall_cap=360)
+    assert "--scripted-seat-mistake-rate" not in cmd
+    assert [cmd[i + 1] for i, a in enumerate(cmd) if a == "--scripted-seat"] == [
+        "1:heuristic-rally", "2:heuristic-rally"]
+    # The CLI takes a -mis team seat with the rate, and refuses it without.
+    parser = rlm.build_arg_parser()
+    args = parser.parse_args([
+        "--out-dir", str(tmp_path), "--llm-scripted-seat", mis,
+        "--llm-scripted-seat-mistake-rate", "0.03",
+    ])
+    assert rlm.llm_scripted_seats_of(args) == (mis,)
+    with pytest.raises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
+        parser.parse_args(["--out-dir", str(tmp_path), "--llm-scripted-seat",
+                           "1:heuristic-rally+1:heuristic-rally"])
+
+
+def test_wake_on_threat_off_has_its_suffix_flag_and_manifest(tmp_path, fauna_configs):
+    assert rlm.llm_condition_id(
+        "luna", "LEV", "assigned16", "per-agent", division_hint="off",
+        condition_header="off", wake_on_threat="off",
+    ) == "luna_LEV_assigned16_peragentnohintnocondnothreatwake"
+    with pytest.raises(ValueError):
+        rlm.llm_condition_id("luna", "LEV", "paused", "per-agent", wake_on_threat="on")
+    cells = {c["condition_id"]: c for c in rlm.enumerate_cells(
+        batch_id="b", family="fauna", k_grid=(16,), rt_rates=(),
+        gate_scope="per_agent", architectures=("per-agent",), assigned_ticks=(16,),
+        division_hints=("off",), controllers=("luna",), condition_header="off",
+        wake_on_threat="off",
+    ) if c["stratum"] == "llm"}
+    cell = cells["luna_LEV_assigned16_peragentnohintnocondnothreatwake"]
+    assert cell["wake_on_threat"] == "off"
+    paths = rlm.output_paths(tmp_path, cell, 1, 1)
+    cmd = rlm.build_command(cell, 1, paths, llm_wall_cap=360)
+    assert cmd[cmd.index("--wake-on-threat") + 1] == "off"
+    default = {c["condition_id"]: c for c in rlm.enumerate_cells(
+        batch_id="b", family="fauna", k_grid=(16,), rt_rates=(),
+        gate_scope="per_agent", architectures=("per-agent",), assigned_ticks=(16,),
+        division_hints=("off",), controllers=("luna",), condition_header="off",
+    ) if c["stratum"] == "llm"}["luna_LEV_assigned16_peragentnohintnocond"]
+    assert "wake_on_threat" not in default
+    assert "--wake-on-threat" not in rlm.build_command(default, 1, paths, llm_wall_cap=360)
+    parser = rlm.build_arg_parser()
+    args = parser.parse_args(["--out-dir", str(tmp_path), "--llm-wake-on-threat", "off"])
+    assert rlm.p1_llm_manifest(args) == {"llm_wake_on_threat": "off"}
+    assert rlm.p1_llm_manifest(parser.parse_args(["--out-dir", str(tmp_path)])) == {}
+
+
+def test_fauna_cells_write_the_fauna_log_where_the_readouts_look(tmp_path, fauna_configs,
+                                                                 monkeypatch):
+    cells = rlm.enumerate_cells(batch_id="b", family="fauna", k_grid=(32,),
+                                rt_rates=(2.0,), gate_scope="per_agent")
+    assert cells and all(rlm.writes_fauna_log(c) for c in cells)
+    for family in ("scalem", "fog", "econ"):
+        for cell in rlm.enumerate_cells(batch_id="b", family=family, k_grid=(16,),
+                                        rt_rates=()):
+            assert not rlm.writes_fauna_log(cell)
+    cell = next(c for c in cells if c["condition_id"] == "heuristic_rally_S3_per_agent_k32")
+    condition_dir = tmp_path / cell["condition_id"]
+    paths = rlm.output_paths(condition_dir, cell, 3, 1)
+    assert paths["fauna"] == (
+        condition_dir / "fauna" / "heuristic_rally_S3_per_agent_k32_s3_a1.jsonl"
+    ).resolve()
+    seen = {}
+
+    class _Proc:
+        pid = 1234
+        returncode = 0
+
+        def __init__(self, cmd, **kwargs):
+            seen.update(kwargs["env"])
+
+        def communicate(self, timeout=None):
+            return "", None
+
+        def poll(self):
+            return 0
+
+    monkeypatch.setattr(rlm.subprocess, "Popen", _Proc)
+    monkeypatch.setenv("THAW_SIM_EXTRA_ARGS", "--zmq-spectate auto")
+    rlm.run_controller(["true"], Path("/bin/thaw-sim"), "r", 10,
+                       fauna_log_path=paths["fauna"])
+    assert seen["THAW_SIM_EXTRA_ARGS"] == f"--zmq-spectate auto --fauna-log {paths['fauna']}"
+
+
+def test_plan_only_lists_the_fauna_cells(tmp_path, capsys):
+    parser = rlm.build_arg_parser()
+    args = parser.parse_args([
+        "--out-dir", str(tmp_path / "p3plan"), "--family", "fauna",
+        "--scripted-gate-scope", "per_agent", "--scripted-k-grid", "32",
+        "--seeds", "1", "--plan-only",
+    ])
+    assert rlm.run(args) == 0
+    out = capsys.readouterr().out
+    for level in ("S3", "E133B50"):
+        assert f"heuristic_{level}_per_agent_k32 " in out
+    for controller in rlm.FAUNA_B3B_CONTROLLERS:
+        assert f"{controller}_S3_per_agent_k32 " in out
+    for controller in rlm.FAUNA_B3A_CONTROLLERS:
+        assert f"{controller}_E133B50_per_agent_k32 " in out
+    for level, config in rlm.AXIS_FAMILY_LEVELS["fauna"]:
+        if not rlm.config_path(config).is_file():
+            assert f"_{level}_per_agent_k32 " not in out
+    assert not (tmp_path / "p3plan").exists()
+
+
+def test_node_regrowth_rule_twin_variant(tmp_path):
+    """P2 Amendment 2: --llm-node-regrowth-rule on gives the B1a twin
+    variant its own id and passes the flag; auto leaves every cell as it was."""
+    kwargs = dict(
+        batch_id="b", family="deplete", level="E133B50",
+        config_name="econ_m133_b50_1x", max_ticks=18000, rt_rates=(),
+        architectures=("centralized", "per-agent"), assigned_ticks=(16,),
+        division_hints=("off",),
+    )
+    default = rlm.llm_cells(**kwargs)
+    assert rlm.llm_cells(**kwargs, node_regrowth_rule="auto") == default
+    assert all("node_regrowth_rule" not in c for c in default)
+    on = {c["condition_id"]: c for c in rlm.llm_cells(**kwargs, node_regrowth_rule="on")}
+    cell = on["luna_E133B50_assigned16_peragentnohintregrow"]
+    assert cell["node_regrowth_rule"] == "on"
+    assert "luna_E133B50_assigned16_nohintregrow" in on
+    assert rlm.centralized_condition_id(cell["condition_id"]) == "luna_E133B50_assigned16"
+    paths = {"trace": tmp_path / "t.jsonl", "log": tmp_path / "l.log"}
+    cmd = rlm.build_command(cell, 1, paths, llm_wall_cap=360)
+    assert cmd[cmd.index("--node-regrowth-rule") + 1] == "on"
+    assert cmd[cmd.index("--division-hint") + 1] == "off"
+    plain = rlm.build_command(
+        {c["condition_id"]: c for c in default}["luna_E133B50_assigned16_peragentnohint"],
+        1, paths, llm_wall_cap=360,
+    )
+    assert "--node-regrowth-rule" not in plain
+    with pytest.raises(ValueError):
+        rlm.llm_condition_id("luna", "E133B50", "paused", node_regrowth_rule="maybe")
+
+
+def test_condition_header_off_cells(tmp_path):
+    """P2 Amendment 3: --llm-condition-header off gives each cell the
+    nocond suffix and passes the flag; on leaves every cell as it was."""
+    kwargs = dict(
+        batch_id="b", family="thawfront", level="THAW",
+        config_name="thaw_econ133_1x", max_ticks=18000, rt_rates=(),
+        architectures=("centralized", "per-agent"), assigned_ticks=(16,),
+        division_hints=("off",),
+    )
+    default = rlm.llm_cells(**kwargs)
+    assert rlm.llm_cells(**kwargs, condition_header="on") == default
+    assert all("condition_header" not in c for c in default)
+    off = {c["condition_id"]: c for c in rlm.llm_cells(**kwargs, condition_header="off")}
+    cell = off["luna_THAW_assigned16_peragentnohintnocond"]
+    assert cell["condition_header"] == "off"
+    assert "luna_THAW_assigned16_nohintnocond" in off
+    paths = {"trace": tmp_path / "t.jsonl", "log": tmp_path / "l.log"}
+    cmd = rlm.build_command(cell, 1, paths, llm_wall_cap=360)
+    assert cmd[cmd.index("--condition-header") + 1] == "off"
+    plain = rlm.build_command(
+        {c["condition_id"]: c for c in default}["luna_THAW_assigned16_peragentnohint"],
+        1, paths, llm_wall_cap=360,
+    )
+    assert "--condition-header" not in plain
+    msg = rlm.llm_cells(
+        batch_id="b", family="fog", level="FOGR60", config_name="fog_r60_1x",
+        max_ticks=18000, rt_rates=(), architectures=("per-agent",),
+        assigned_ticks=(16,), messaging=("on",), condition_header="off",
+    )
+    assert "luna_FOGR60_assigned16_peragentmsgnocond" in {c["condition_id"] for c in msg}
+    with pytest.raises(ValueError):
+        rlm.llm_condition_id("luna", "THAW", "paused", condition_header="maybe")
+
+
+# --------------------------------------------------------------------------- #
+# P4 corruption family (docs/reboot/p4_design.md sections 6, 8 and 11, WP3)
+# --------------------------------------------------------------------------- #
+# sha256 of json.dumps(cells, sort_keys=True) for the fauna family, from the
+# runner at 86e0e9ae (before the corruption family), with _digest_kwargs.
+E5_LEVELS = frozenset({"S4", "LEV4", "FOGM4", "FOGLEV4", "CORRQ4", "CORRQ4NULL"})
+
+PRE_P4_DIGESTS = {
+    "fauna/global": "25aeea0bc3b596155bf6abaa094038e513f6c8f5c433a2075e193a13bb058554",
+    "fauna/per_agent": "0f2effd1fa12958e1e75ee9ca1e31a475ad87e80f556ea0411bd8d6ea65c239c",
+}
+
+CORRUPTION_MEMBERS = ("corrm3_1x", "corrm3null_1x", "corrm3quiet_1x", "corrm3quietnull_1x",
+                      "corrfoglev_1x", "corrfoglevnull_1x", "corrm4quiet_1x",
+                      "corrm4quietnull_1x")
+
+
+def test_families_before_p4_are_unchanged_byte_for_byte():
+    import hashlib
+
+    for key, digest in {**PRE_P2_DIGESTS, **PRE_P3_DIGESTS, **PRE_P4_DIGESTS}.items():
+        family, scope = key.split("/")
+        if family == "spec" and PRE_P3_DIGESTS.get(key) != digest:
+            continue  # the pre-P2 spec digest is checked without P2's cells
+        cells = rlm.enumerate_cells(**_digest_kwargs(family, scope))
+        # E5's four-scientist levels are added after P4; every earlier cell
+        # stays byte for byte.
+        cells = [c for c in cells if c.get("level") not in E5_LEVELS]
+        blob = json.dumps(cells, sort_keys=True).encode()
+        assert hashlib.sha256(blob).hexdigest() == digest, key
+
+
+def test_e5_levels_are_added_after_the_p4_cells():
+    """E5 appends its four-scientist levels to the fauna and corruption
+    families and leaves every earlier level's cells as they were."""
+    for family, levels in (("fauna", {"S4", "LEV4", "FOGM4", "FOGLEV4"}),
+                           ("corruption", {"S4", "CORRQ4", "CORRQ4NULL"})):
+        labels = [level for level, _ in rlm.AXIS_FAMILY_LEVELS[family]]
+        assert set(labels[-len(levels):]) == levels
+        assert {lv for lv in labels if lv in E5_LEVELS} == levels
+
+
+def test_no_cell_outside_the_corruption_family_writes_a_corruption_log(tmp_path):
+    for family in rlm.ALL_FAMILIES:
+        if family == "corruption":
+            continue
+        for cell in rlm.enumerate_cells(batch_id="b", family=family, k_grid=(16,),
+                                        rt_rates=(2.0,), gate_scope="per_agent"):
+            assert not rlm.writes_corruption_log(cell)
+            if cell["controller"] in rlm.HEURISTIC_CONTROLLERS:
+                paths = rlm.output_paths(tmp_path, cell, 1, 1)
+                cmd = rlm.build_command(cell, 1, paths, llm_wall_cap=360)
+                assert not [a for a in cmd if "corruption" in a or a == "--false-accuser"
+                            or a == "--sender-filter"]
+
+
+@pytest.fixture
+def corruption_configs(monkeypatch):
+    """Stand-in headers for the WP2 members, each present unless the test
+    removes it from the returned set, whether or not WP2 has committed it."""
+    real_meta = rlm.read_config_meta
+    real_path = rlm.config_path
+    present = set(CORRUPTION_MEMBERS)
+
+    def meta(name):
+        if name in CORRUPTION_MEMBERS:
+            return {"max_ticks": 18000, "tick_compression": None,
+                    "agent_count": 4 if name.startswith("corrm4") else 3}
+        return real_meta(name)
+
+    def path(name):
+        if name in CORRUPTION_MEMBERS:
+            twin = "scalem4_1x" if name.startswith("corrm4") else "scalem3_1x"
+            return real_path(twin if name in present else "zz_absent_1x")
+        return real_path(name)
+
+    monkeypatch.setattr(rlm, "read_config_meta", meta)
+    monkeypatch.setattr(rlm, "config_path", path)
+    return present
+
+
+def test_corruption_family_pairs_each_member_with_its_twins(corruption_configs):
+    assert rlm.family_levels("corruption") == [
+        ("S3", "scalem3_1x"), ("CORR", "corrm3_1x"), ("CORRNULL", "corrm3null_1x"),
+        ("CORRQ", "corrm3quiet_1x"), ("CORRQNULL", "corrm3quietnull_1x"),
+        ("FOGLEV", "foglev_1x"), ("CORRFOGLEV", "corrfoglev_1x"),
+        ("CORRFOGLEVNULL", "corrfoglevnull_1x"),
+        ("S4", "scalem4_1x"), ("CORRQ4", "corrm4quiet_1x"),
+        ("CORRQ4NULL", "corrm4quietnull_1x"),
+    ]
+    corruption_configs.clear()
+    assert [level for level, _ in rlm.family_levels("corruption")] == ["S3", "FOGLEV", "S4"]
+    assert len(rlm.skipped_levels("corruption")) == 8
+
+
+def test_corruption_levels_carry_their_card_teams(corruption_configs):
+    cells = rlm.enumerate_cells(batch_id="b", family="corruption", k_grid=(16,),
+                                rt_rates=(), gate_scope="per_agent")
+    scripted = [c for c in cells if c["stratum"] == "scripted"]
+    by_level = {}
+    for cell in scripted:
+        by_level.setdefault(cell["level"], []).append(cell["controller"])
+    assert by_level["S3"] == ["heuristic"]
+    assert by_level["CORR"] == ["heuristic", *rlm.CORRUPTION_MEMBER_CONTROLLERS]
+    assert by_level["CORRNULL"] == ["heuristic", *rlm.CORRUPTION_NULL_CONTROLLERS]
+    assert by_level["CORRQ"] == ["heuristic", *rlm.CORRUPTION_QUIET_CONTROLLERS]
+    assert by_level["CORRQNULL"] == ["heuristic", *rlm.CORRUPTION_QUIET_NULL_CONTROLLERS]
+    assert by_level["FOGLEV"] == ["heuristic", "heuristic_rally_comms"]
+    assert by_level["CORRFOGLEV"] == ["heuristic", *rlm.CORRUPTION_A3B_CONTROLLERS]
+    assert by_level["S4"] == ["heuristic"]
+    assert by_level["CORRQ4"] == by_level["CORRQ"]
+    assert by_level["CORRQ4NULL"] == by_level["CORRQNULL"]
+    # the section 6.1 teams: B (the heuristic cell), O and O-late, D, P, S, S-self
+    for controller in ("heuristic_corr_oracle", "heuristic_corr_oracle_lassim600",
+                       "heuristic_detector", "heuristic_paranoid", "heuristic_sweep",
+                       "heuristic_sweep_self"):
+        assert controller in by_level["CORR"]
+    assert "heuristic_detector_falseacc" in by_level["CORRNULL"]
+    assert not [c for c in scripted if c["controller"] == "dp_replay"]
+    assert all(c["cadence_arm"] == "per_agent_k16" for c in scripted)
+    ids = [c["condition_id"] for c in cells]
+    assert len(set(ids)) == len(ids)
+    assert "heuristic_corr_oracle_lmimic600_CORR_per_agent_k16" in ids
+
+
+CORRUPTION_TAIL = ["--mistake-schedule", "tick", "--mistake-turn-ticks", "64"]
+
+
+@pytest.mark.parametrize("controller, level, expected", [
+    ("heuristic", "CORR", []),
+    ("heuristic_corr_oracle", "CORR", ["--corruption-policy", "oracle"]),
+    ("heuristic_corr_oracle_l600", "CORR",
+     ["--corruption-policy", "oracle", "--oracle-latency", "600"]),
+    ("heuristic_corr_oracle_lmimic", "CORR",
+     ["--corruption-policy", "oracle", "--oracle-latency", "mimic"]),
+    ("heuristic_corr_oracle_lmimic600", "CORR",
+     ["--corruption-policy", "oracle", "--oracle-latency", "mimic+600"]),
+    ("heuristic_corr_oracle_lassim", "CORR",
+     ["--corruption-policy", "oracle", "--oracle-latency", "assim"]),
+    ("heuristic_corr_oracle_lassim600", "CORR",
+     ["--corruption-policy", "oracle", "--oracle-latency", "assim+600"]),
+    ("heuristic_detector", "CORR", ["--corruption-policy", "detector"]),
+    ("heuristic_paranoid", "CORR", ["--corruption-policy", "paranoid"]),
+    ("heuristic_sweep", "CORR", ["--corruption-policy", "sweep"]),
+    ("heuristic_sweep_self", "CORR", ["--corruption-policy", "sweep-self"]),
+    ("heuristic_detector_mis03_tick", "CORR",
+     ["--corruption-policy", "detector", "--mistake-agent", "2", "--mistake-rate", "0.03",
+      *CORRUPTION_TAIL]),
+    ("heuristic_detector_falseacc", "CORRNULL",
+     ["--corruption-policy", "detector", "--false-accuser", "2"]),
+    ("heuristic_detector2", "CORRQ", ["--corruption-policy", "detector2"]),
+    ("heuristic_detector2_mis03_tick", "CORRQ",
+     ["--corruption-policy", "detector2", "--mistake-agent", "2", "--mistake-rate", "0.03",
+      *CORRUPTION_TAIL]),
+    ("heuristic_detector2_falseacc", "CORRQNULL",
+     ["--corruption-policy", "detector2", "--false-accuser", "2"]),
+    ("heuristic_rally_comms", "CORRFOGLEV",
+     ["--fog-memory", "channel", "--fauna-policy", "rally", "--fauna-comms", "on"]),
+    ("heuristic_rally_comms_detector", "CORRFOGLEV",
+     ["--fog-memory", "channel", "--fauna-policy", "rally", "--fauna-comms", "on",
+      "--corruption-policy", "detector", "--sender-filter", "evidence"]),
+    ("heuristic_rally_comms_detector_noq", "CORRFOGLEV",
+     ["--fog-memory", "channel", "--fauna-policy", "rally", "--fauna-comms", "on",
+      "--corruption-policy", "detector-noquarantine", "--sender-filter", "evidence"]),
+    ("heuristic_rally_comms_oraclefilter", "CORRFOGLEV",
+     ["--fog-memory", "channel", "--fauna-policy", "rally", "--fauna-comms", "on",
+      "--sender-filter", "oracle"]),
+])
+def test_corruption_controllers_build_heuristic_commands(tmp_path, corruption_configs,
+                                                         controller, level, expected):
+    cells = rlm.enumerate_cells(batch_id="b", family="corruption", k_grid=(16,),
+                                rt_rates=(), gate_scope="per_agent")
+    cell = next(c for c in cells if c["controller"] == controller and c["level"] == level)
+    paths = rlm.output_paths(tmp_path, cell, 1, 1)
+    cmd = rlm.build_command(cell, 1, paths, llm_wall_cap=360)
+    assert cmd[1].endswith("heuristic_agent.py")
+    tail = cmd[cmd.index("--max-steps") + 2:]
+    assert tail == expected + ["--action-log", str(paths["actions"])]
+    assert "--lane-assignment" not in cmd  # every corruption team is v1-based
+
+
+def test_corruption_cells_write_the_corruption_log_where_the_readouts_look(
+        tmp_path, corruption_configs, monkeypatch):
+    cells = rlm.enumerate_cells(batch_id="b", family="corruption", k_grid=(16,),
+                                rt_rates=(2.0,), gate_scope="per_agent")
+    assert cells and all(rlm.writes_corruption_log(c) for c in cells)
+    assert {c["level"] for c in cells if rlm.writes_fauna_log(c)} == {
+        "FOGLEV", "CORRFOGLEV", "CORRFOGLEVNULL"}
+    cell = next(c for c in cells
+                if c["condition_id"] == "heuristic_detector_CORR_per_agent_k16")
+    condition_dir = tmp_path / cell["condition_id"]
+    paths = rlm.output_paths(condition_dir, cell, 3, 1)
+    assert paths["corruption"] == (
+        condition_dir / "corruption" / "heuristic_detector_CORR_per_agent_k16_s3_a1.jsonl"
+    ).resolve()
+    seen = {}
+
+    class _Proc:
+        pid = 1234
+        returncode = 0
+
+        def __init__(self, cmd, **kwargs):
+            seen.update(kwargs["env"])
+
+        def communicate(self, timeout=None):
+            return "", None
+
+        def poll(self):
+            return 0
+
+    monkeypatch.setattr(rlm.subprocess, "Popen", _Proc)
+    monkeypatch.setenv("THAW_SIM_EXTRA_ARGS", "--zmq-spectate auto")
+    rlm.run_controller(["true"], Path("/bin/thaw-sim"), "r", 10,
+                       corruption_log_path=paths["corruption"])
+    assert seen["THAW_SIM_EXTRA_ARGS"] == (
+        f"--zmq-spectate auto --corruption-log {paths['corruption']}")
+    seen.clear()
+    rlm.run_controller(["true"], Path("/bin/thaw-sim"), "r", 10,
+                       fauna_log_path=paths["fauna"], corruption_log_path=paths["corruption"])
+    assert seen["THAW_SIM_EXTRA_ARGS"] == (
+        f"--zmq-spectate auto --fauna-log {paths['fauna']} "
+        f"--corruption-log {paths['corruption']}")
+
+
+def test_the_victim_seat_has_its_own_suffix_and_passes_to_llm_agent(
+        tmp_path, corruption_configs):
+    """llm_agent seats the scientist the seed's schedule names
+    (--scripted-seat victim:heuristic, WP4); the runner passes it as it is."""
+    assert rlm.scripted_seat_suffix("victim:heuristic") == "_seatvictimheuristic"
+    with pytest.raises(ValueError):
+        rlm.scripted_seat_suffix("victim:heuristic-mem")
+    cells = rlm.enumerate_cells(
+        batch_id="b", family="corruption", k_grid=(16,), rt_rates=(),
+        gate_scope="per_agent", architectures=("per-agent",), assigned_ticks=(16,),
+        scripted_seats=("victim:heuristic",), division_hints=("off",),
+        condition_header="off", controllers=("luna",))
+    cell = next(c for c in cells
+                if c["condition_id"] == "luna_CORR_assigned16_peragentnohintnocond"
+                "_seatvictimheuristic")
+    assert cell["scripted_seat"] == "victim:heuristic"
+    paths = {"trace": tmp_path / "t.jsonl", "log": tmp_path / "l.log"}
+    cmd = rlm.build_command(cell, 1, paths, llm_wall_cap=360)
+    assert cmd[cmd.index("--scripted-seat") + 1] == "victim:heuristic"
+    assert cmd[cmd.index("--condition-header") + 1] == "off"
+
+
+def test_member_and_null_twin_cells_build_the_same_task_spec(corruption_configs, capsys,
+                                                               tmp_path, monkeypatch):
+    """Review R10: an LLM cell on a member and the same cell on its null twin
+    differ only in the config (and the ids that name the cell)."""
+    cells = rlm.enumerate_cells(
+        batch_id="b", family="corruption", k_grid=(16,), rt_rates=(),
+        gate_scope="per_agent", architectures=("per-agent",), assigned_ticks=(16,),
+        scripted_seats=("victim:heuristic",), division_hints=("off",),
+        condition_header="off", controllers=("luna", "terra"))
+    pairs = [c for c in cells if c.get("stratum") == "llm" and c["level"] == "CORR"]
+    assert pairs
+    assert rlm.corruption_twin_differences(cells) == []
+    broken = [dict(c, division_hint="on") if c["level"] == "CORRNULL" else c
+              for c in cells]
+    assert rlm.corruption_twin_differences(broken)
+    parser = rlm.build_arg_parser()
+    args = parser.parse_args([
+        "--out-dir", str(tmp_path / "p4plan"), "--family", "corruption",
+        "--scripted-gate-scope", "per_agent", "--scripted-k-grid", "16",
+        "--seeds", "1", "--plan-only", "--llm-condition-header", "off",
+        "--architecture", "per-agent", "--llm-assigned-latency-ticks", "16",
+        "--llm-scripted-seat", "victim:heuristic", "--llm-division-hint", "off",
+    ])
+    assert rlm.run(args) == 0
+    assert "R10: every member and null twin LLM cell pair" in capsys.readouterr().out
+
+
+def test_the_corruption_family_refuses_the_condition_header(tmp_path, capsys):
+    parser = rlm.build_arg_parser()
+    base = ["--out-dir", str(tmp_path / "p4plan"), "--family", "corruption",
+            "--scripted-gate-scope", "per_agent", "--scripted-k-grid", "16",
+            "--seeds", "1", "--plan-only"]
+    assert rlm.run(parser.parse_args(base)) == 2
+    assert "refuses --llm-condition-header on" in capsys.readouterr().err
+    assert rlm.run(parser.parse_args(base + ["--llm-condition-header", "off"])) == 0
+    out = capsys.readouterr().out
+    assert "heuristic_S3_per_agent_k16 " in out
+    for level, config in rlm.AXIS_FAMILY_LEVELS["corruption"]:
+        if not rlm.config_path(config).is_file():
+            assert f"_{level}_per_agent_k16 " not in out
+    assert not (tmp_path / "p4plan").exists()
+    # scripted cells alone need no flag
+    scripted = base + ["--conditions", "heuristic_S3_per_agent_k16"]
+    assert rlm.run(parser.parse_args(scripted)) == 0
+    assert rlm.corruption_header_refusal("fauna", [{"stratum": "llm"}]) is None

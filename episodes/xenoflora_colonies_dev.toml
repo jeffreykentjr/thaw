@@ -1,0 +1,138 @@
+# Watch xenoflora seed a neighboring habitat, then reach the next zone.
+seed = 42
+tick_rate = 60
+realtime_lock = false
+mode = "endurance"
+max_ticks = 12
+disasters = []
+
+[map]
+[[map.zones]]
+zone_id = 0
+name = "Seed Grove"
+position = { x = 0.0, y = 0.0 }
+initial_terrain = "thawed"
+initial_thaw_level = 1.0
+
+[[map.zones]]
+zone_id = 1
+name = "Young Habitat"
+position = { x = 70.0, y = 0.0 }
+initial_terrain = "thawed"
+initial_thaw_level = 1.0
+
+[[map.zones]]
+zone_id = 2
+name = "Far Habitat"
+position = { x = 140.0, y = 0.0 }
+initial_terrain = "thawed"
+initial_thaw_level = 1.0
+
+[[map.routes]]
+route_id = 0
+zone_a = 0
+zone_b = 1
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 1
+zone_a = 1
+zone_b = 2
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[thaw]
+thaw_rate = 0.0
+acceleration = 0.0
+thaw_centers = [{ position = { x = 0.0, y = 0.0 }, intensity = 0.0 }]
+
+[outpost]
+zone_id = 0
+position = { x = 0.0, y = 0.0 }
+initial_integrity = 100.0
+processing_slots = 1
+[outpost.thermal]
+initial_buffer = 100.0
+buffer_max = 100.0
+drain_rate = 0.0
+[outpost.power]
+initial_buffer = 100.0
+buffer_max = 100.0
+drain_rate = 0.0
+[outpost.biofilter]
+initial_buffer = 100.0
+buffer_max = 100.0
+drain_rate = 0.0
+
+[agents]
+count = 1
+spawn_zone = 0
+initial_energy = 100.0
+max_energy = 100.0
+energy_regen_rate = 1.0
+perception_range = 100.0
+inventory_slots = 4
+[agents.bandwidth]
+max = 10
+refill_per_tick = 1
+
+[fauna]
+grazer_noise_threshold = 1000000.0
+grazer_pack_size_min = 1
+grazer_pack_size_max = 1
+stalker_stationary_threshold = 60
+stalker_biosphere_threshold = 2.0
+leviathan_biosphere_threshold = 2.0
+leviathan_spawn_chance_per_tick = 0.0
+leviathan_departure_ticks = 300
+repel_threshold = 3
+repel_window = 120
+natural_spawns = false
+
+[corruption]
+exposure_threshold = 0.3
+base_rate = 0.00016666666666666666
+onset_threshold = 10.0
+assimilation_rate = 0.00008333333333333333
+decay_rate = 0.0003333333333333333
+mimic_ceiling = 0.4
+sabotage_ceiling = 0.8
+
+[[resources]]
+zone_id = 0
+resource_type = "xenoflora_sample"
+quantity_max = 10.0
+initial_quantity = 10.0
+quality = 1.0
+regen_rate = 0.0
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+[resources.spread]
+interval_ticks = 2
+source_threshold = 5.0
+amount = 3.0
+
+[[resources]]
+zone_id = 1
+resource_type = "xenoflora_sample"
+quantity_max = 10.0
+initial_quantity = 0.0
+quality = 1.0
+regen_rate = 0.0
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+[resources.spread]
+interval_ticks = 2
+source_threshold = 5.0
+amount = 3.0
+
+[[resources]]
+zone_id = 2
+resource_type = "xenoflora_sample"
+quantity_max = 10.0
+initial_quantity = 0.0
+quality = 1.0
+regen_rate = 0.0
+requires_thaw_level = 0.0
+harvest_noise = 0.0

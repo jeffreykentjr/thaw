@@ -1,0 +1,106 @@
+{
+  "arm": {
+    "abandon_s": 1800.0,
+    "assigned_latency_ticks": 16,
+    "auto_wait_default": true,
+    "clock": "assigned",
+    "fogged": true,
+    "interrupts": false,
+    "latency_replay_rate": 20.0,
+    "messaging": true,
+    "pace_adjustable": false,
+    "pace_tps": 120.0,
+    "queue_max": 3,
+    "reminder_s": 60.0,
+    "timeout_s": 600.0,
+    "wake_on_message": true,
+    "wake_on_threat": false
+  },
+  "episode": {
+    "agent_count": 2,
+    "bandwidth_budget": {
+      "delivery_delay_ticks": 2,
+      "drop_chance": 0.25,
+      "max": 10,
+      "payload_corruption_chance": 0.5,
+      "range_limit": 30.0,
+      "refill_every_ticks": 10,
+      "refill_per_tick": 1
+    },
+    "inventory_slots": 4,
+    "max_energy": 100.0,
+    "max_ticks": 18000,
+    "outpost": {
+      "position": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "zone_id": 0
+    },
+    "perception_range": 60.0,
+    "routes": [
+      {
+        "initial_terrain": "frozen",
+        "initial_traversable": true,
+        "length": 90.0,
+        "route_id": 0,
+        "zone_a": 0,
+        "zone_b": 1
+      }
+    ],
+    "scenario_goal_groups": [
+      {
+        "any_of": true,
+        "goals": [
+          {
+            "structure": "CommRelay",
+            "type": "build_structure",
+            "zone_id": 1
+          },
+          {
+            "item": "FuelRod",
+            "type": "deliver_item_quantity"
+          }
+        ]
+      }
+    ],
+    "zones": [
+      {
+        "initial_terrain": "frozen",
+        "name": "Station",
+        "position": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "zone_id": 0
+      }
+    ]
+  },
+  "protocol": 2,
+  "seat": 0,
+  "seq": 1,
+  "session_id": "session-0001",
+  "system_prompt": "You control scientist 0.",
+  "teammates": [
+    {
+      "agent_id": 1,
+      "kind": "scripted",
+      "name": "Survey-1"
+    }
+  ],
+  "tools": [
+    {
+      "description": "Move to a zone.",
+      "name": "move_to",
+      "parameters": {
+        "properties": {
+          "target_zone": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      }
+    }
+  ],
+  "type": "hello"
+}

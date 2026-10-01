@@ -1,0 +1,314 @@
+//! Camera fitting and screen-space sizing.
+//!
+//! The bounds are computed when the views are built (entering
+//! `ViewState::Ready`), so a live stream fits the map from its header.
+//!
+//! World units are sim units, so positions from the replay are used as is.
+//! The full-map fit is recomputed every frame so the map fills the area
+//! left of the HUD panel and above the timeline; the camera rig
+//! (`camera.rs`) then frames the full map, follows a scientist or the
+//! action, or holds a free view. Markers and labels are authored in
+//! logical pixels under a `ScreenScaled` root whose scale cancels the zoom,
+//! so they keep a constant on-screen size at any window size; roots tagged
+//! `Grows` also take the art's growth with the zoom.
+
+use bevy::camera::visibility::RenderLayers;
+use bevy::camera::{CameraOutputMode, ShadowLodOrigin};
+use bevy::core_pipeline::tonemapping::Tonemapping;
+use bevy::prelude::*;
+use bevy::render::render_resource::BlendState;
+use bevy::window::PrimaryWindow;
+
+use crate::camera::{self, CameraRig, Grow, Grows};
+use crate::focus::{Focus, Layers};
+use crate::live::ViewState;
+use crate::playback::Playback;
+use crate::replay::ReplayRes;
+
+pub const PANEL_WIDTH: f32 = 280.0;
+pub const TIMELINE_HEIGHT: f32 = 88.0;
+const MAP_MARGIN: f32 = 72.0;
+const ISO_MAP_MARGIN: f32 = 36.0;
+/// Strip along the top of the map area kept for the legend.
+pub const LEGEND_HEIGHT: f32 = 46.0;
+/// Strip above the timeline kept for the marker legend and detail lines
+/// while the marker layer is on.
+pub const MARKER_INFO_HEIGHT: f32 = 36.0;
+
+#[derive(Resource, Clone, Copy)]
+pub struct MapBounds {
+    pub min: Vec2,
+    pub max: Vec2,
+}
+
+/// World units per logical pixel.
+#[derive(Resource, Clone, Copy)]
+pub struct ViewScale(pub f32);
+
+#[derive(Component)]
+pub struct ScreenScaled;
+
+/// A line in world space drawn as a stretched unit quad, `width` in pixels.
+#[derive(Component)]
+pub struct Segment {
+    pub a: Vec2,
+    pub b: Vec2,
+    pub width: f32,
+    pub z: f32,
+}
+
+pub struct ViewPlugin;
+
+impl Plugin for ViewPlugin {
+    fn build(&self, app: &mut App) {
+        // `THAW_AMBIGUITY=1` logs every pair of PreUpdate, Update and
+        // PostUpdate
+        // systems that touch the same data with no order between them
+        // (live play runs them in either order, frame to frame).
+        #[cfg(not(target_arch = "wasm32"))]
+        if std::env::var_os("THAW_AMBIGUITY").is_some() {
+            use bevy::ecs::schedule::{LogLevel, ScheduleBuildSettings, ScheduleLabel};
+            for label in [PreUpdate.intern(), Update.intern(), PostUpdate.intern()] {
+                app.edit_schedule(label, |s| {
+                    s.set_build_settings(ScheduleBuildSettings {
+                        ambiguity_detection: LogLevel::Warn,
+                        ..default()
+                    });
+                });
+            }
+        }
+        crate::playback::configure_state_write(app);
+        app.add_plugins(crate::look::LookPlugin)
+            .insert_resource(ViewScale(1.0))
+            .init_resource::<Grow>()
+            .init_resource::<CameraRig>()
+            .add_systems(
+                OnEnter(ViewState::Ready),
+                (compute_bounds, camera::spawn_edge_markers),
+            )
+            .add_systems(Startup, spawn_camera)
+            // Camera input is state every presentation system reads, so it
+            // runs in PreUpdate, before any of them.
+            // After the systems that consume keys (the composer, the modal
+            // screens, a capture's input guard), so a key they took never
+            // moves the camera.
+            .add_systems(
+                PreUpdate,
+                (camera::camera_input, camera::chrome_opacity)
+                    .chain()
+                    .in_set(camera::CameraInput)
+                    .after(bevy::input::InputSystems)
+                    .after(crate::ui::screens::screen_keys)
+                    .after(crate::seat::controls::read_keys)
+                    .run_if(in_state(ViewState::Ready)),
+            )
+            .add_systems(
+                PostUpdate,
+                (
+                    fit_camera.run_if(resource_exists::<MapBounds>),
+                    apply_screen_scale,
+                    camera::keep_text_size,
+                    camera::upright_text,
+                    camera::edge_markers
+                        .run_if(in_state(ViewState::Ready))
+                        .run_if(resource_exists::<Playback>),
+                    camera::fit_iso_camera,
+                )
+                    .chain()
+                    .before(TransformSystems::Propagate)
+                    .before(bevy::camera::CameraUpdateSystems)
+                    .before(crate::ui::cull::cull_world_text),
+            );
+    }
+}
+
+fn compute_bounds(mut commands: Commands, replay: Res<ReplayRes>) {
+    let mut min = Vec2::splat(f32::MAX);
+    let mut max = Vec2::splat(f32::MIN);
+    for zone in &replay.map.zones {
+        let p = Vec2::new(zone.x, zone.y);
+        min = min.min(p);
+        max = max.max(p);
+    }
+    if min.x > max.x {
+        min = Vec2::splat(-100.0);
+        max = Vec2::splat(100.0);
+    }
+    commands.insert_resource(MapBounds { min, max });
+}
+
+fn spawn_camera(mut commands: Commands) {
+    let mut transform = Transform::default();
+    if crate::palette::isometric() {
+        transform.rotation = Quat::from_rotation_z(camera::ISO_ANGLE);
+        transform.scale.y = -1.0 / camera::iso_squash();
+    }
+    if crate::palette::isometric() {
+        commands.spawn((
+            Camera2d,
+            // The overlay draws into its own texture, cleared transparent,
+            // and is blended over the art camera's finished output. Sharing
+            // the art camera's HDR main texture instead intermittently drew
+            // the overlay over a stale world frame (a double exposure).
+            Camera {
+                order: 1,
+                is_active: true,
+                clear_color: ClearColorConfig::Custom(Color::NONE),
+                output_mode: CameraOutputMode::Write {
+                    blend_state: Some(BlendState::PREMULTIPLIED_ALPHA_BLENDING),
+                    clear_color: ClearColorConfig::None,
+                },
+                ..default()
+            },
+            IsDefaultUiCamera,
+            RenderLayers::layer(0),
+            Msaa::Sample4,
+            Tonemapping::None,
+            transform,
+        ));
+        // The render stack (HDR, tonemapping, bloom, grade, haze, sky
+        // light, anti-aliasing) comes from the look (look.rs).
+        commands.spawn((
+            Camera3d::default(),
+            Camera {
+                order: 0,
+                ..default()
+            },
+            Projection::Orthographic(OrthographicProjection::default_3d()),
+            RenderLayers::layer(0),
+            ShadowLodOrigin,
+            camera::IsoCamera,
+        ));
+    } else {
+        commands.spawn((Camera2d, Msaa::Sample4, transform));
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn fit_camera(
+    window: Single<&Window, With<PrimaryWindow>>,
+    camera: Single<(&mut Projection, &mut Transform), With<Camera2d>>,
+    bounds: Res<MapBounds>,
+    layers: Option<Res<Layers>>,
+    mut view: ResMut<ViewScale>,
+    mut rig: ResMut<CameraRig>,
+    mut grow: ResMut<Grow>,
+    replay: Res<ReplayRes>,
+    pb: Option<Res<Playback>>,
+    focus: Option<Res<Focus>>,
+    time: Res<Time<Real>>,
+    seat: Option<Res<crate::seat::link::SeatLink>>,
+    agents: Query<(&crate::art::iso_world::IsoAgent, &GlobalTransform)>,
+    iso: Query<(&Camera, &GlobalTransform), With<camera::IsoCamera>>,
+) {
+    let (mut projection, mut transform) = camera.into_inner();
+    let w = window.width().max(1.0);
+    let h = window.height().max(1.0);
+    // The marker lines sit over the bottom of the map area; keep the map
+    // clear of them while they show.
+    let markers = layers.as_ref().is_some_and(|l| l.markers);
+    let compare = layers.as_ref().is_some_and(|l| l.compare);
+    let bottom = TIMELINE_HEIGHT
+        + if markers { MARKER_INFO_HEIGHT } else { 0.0 }
+        + if compare {
+            crate::compare::STRIP_HEIGHT + 6.0
+        } else {
+            0.0
+        };
+    let margin = if crate::palette::isometric() {
+        ISO_MAP_MARGIN
+    } else {
+        MAP_MARGIN
+    };
+    let avail = Vec2::new(
+        (w - PANEL_WIDTH - 2.0 * margin).max(80.0),
+        (h - bottom - LEGEND_HEIGHT - 2.0 * margin).max(80.0),
+    );
+    let size = rig
+        .projected_size(bounds.min, bounds.max)
+        .max(Vec2::splat(1.0));
+    let scale = (size.x / avail.x).max(size.y / avail.y);
+    // Centre of the free map area relative to the window centre, in pixels
+    // with y up: shifted left by half the panel and up by half the timeline.
+    // The seat HUD has no side panel or timeline (glass panels sit in the
+    // corners over the world), so a seat centers on the whole window. Its
+    // zoom stays relative to the same full-map fit.
+    let offset_px = if seat.is_some() {
+        Vec2::ZERO
+    } else {
+        Vec2::new(-PANEL_WIDTH / 2.0, (bottom - LEGEND_HEIGHT) / 2.0)
+    };
+    let centre = (bounds.min + bounds.max) / 2.0 - rig.unproject_delta(offset_px * scale);
+    // The full-map fit, then the rig's mode (camera.rs); in the full-map
+    // mode, once settled, the camera is exactly this fit.
+    rig.full_center = centre;
+    rig.full_scale = scale;
+    rig.area_offset = offset_px;
+    rig.area_half = if seat.is_some() {
+        Vec2::new(w, h) / 2.0
+    } else {
+        camera::map_area_half(w, h, bottom)
+    };
+    let tick = pb.as_ref().map_or(0.0, |p| p.tick);
+    let focus = focus.map_or(Focus::Team, |f| *f);
+    let goal = camera::target(&rig, &replay, tick, focus);
+    // Where the followed scientist is drawn, in pixels from the map area's
+    // center (y up): through the art camera, so terrain height counts, or
+    // on the ground plane without the mesh world.
+    let area_center = Vec2::new(w, h) / 2.0 + Vec2::new(rig.area_offset.x, -rig.area_offset.y);
+    let actor = focus.scientist().and_then(|k| {
+        let drawn = iso.single().ok().and_then(|(cam, cam_at)| {
+            let (_, at) = agents.iter().find(|(a, _)| a.index() == k)?;
+            let p = cam.world_to_viewport(cam_at, at.translation()).ok()?;
+            let rel = p - area_center;
+            Some(Vec2::new(rel.x, -rel.y))
+        });
+        drawn.or_else(|| {
+            let p = replay.agent_position(k, tick)?;
+            Some(rig.project_delta(p - rig.center) / rig.scale.max(1e-6) - rig.area_offset)
+        })
+    });
+    camera::ease(&mut rig, goal, actor, time.delta_secs());
+    let (centre, scale) = (rig.center, rig.scale);
+    if let Projection::Orthographic(ortho) = projection.as_mut()
+        && ortho.scale != scale
+    {
+        ortho.scale = scale;
+    }
+    if crate::palette::isometric() {
+        transform.scale.y = -1.0 / rig.squash();
+    }
+    let target = centre.extend(transform.translation.z);
+    if transform.translation != target {
+        transform.translation = target;
+    }
+    view.0 = scale;
+    let g = camera::grow_for(rig.zoom(), crate::palette::art());
+    if grow.0 != g {
+        grow.0 = g;
+    }
+}
+
+#[allow(clippy::type_complexity)]
+fn apply_screen_scale(
+    view: Res<ViewScale>,
+    grow: Res<Grow>,
+    mut scaled: Query<(&mut Transform, Has<Grows>), (With<ScreenScaled>, Without<Segment>)>,
+    mut segments: Query<(&mut Transform, &Segment), Without<ScreenScaled>>,
+) {
+    let s = view.0;
+    for (mut t, grows) in &mut scaled {
+        let k = if grows { s * grow.0 } else { s };
+        let target = Vec3::new(k, k, 1.0);
+        if t.scale != target {
+            t.scale = target;
+        }
+    }
+    for (mut t, seg) in &mut segments {
+        let d = seg.b - seg.a;
+        let mid = (seg.a + seg.b) / 2.0;
+        t.translation = mid.extend(seg.z);
+        t.rotation = Quat::from_rotation_z(d.y.atan2(d.x));
+        t.scale = Vec3::new(d.length().max(0.001), seg.width * s, 1.0);
+    }
+}

@@ -1,0 +1,20 @@
+tick 1: scientist 0 at (0.0, 0.0) in zone 0; seat will move it to zone 1 at (-120.0, 60.0)
+runner actions_sent before the relay: 0
+---- seat_ws_probe ----
+seat server on ws://127.0.0.1:62466/seat/0
+server: connection 0 refused in the handshake: HTTP error: 401 Unauthorized
+client 1 (wrong token): refused: HTTP error: 401 Unauthorized
+server: connection 1 bound to seat 0
+server: connection 1 -> {"reason":"a seat commands only its own scientist","status":"refused"}
+client 2 (other agent): {"reason":"a seat commands only its own scientist","status":"refused"}
+server: connection 2 bound to seat 0
+server: connection 2 -> {"action":{"Move":{"target":{"x":-120.0,"y":60.0}}},"agent_id":0,"status":"relayed"}
+client 3 (own seat): {"action":{"Move":{"target":{"x":-120.0,"y":60.0}}},"agent_id":0,"status":"relayed"}
+relayed 1 action message(s) to tcp://127.0.0.1:62457
+-----------------------
+advance(1) with runner actions_sent=0: sim reply {'status': 'ok', 'actions_received': 0}
+tick 2: last_action_outcome {'action_submitted': {'action_type': 'move', 'target': None}, 'action_executed': {'action_type': 'move', 'target': None}, 'result': 'pending', 'detail': None, 'outcome_tick': 2}
+tick 62: scientist 0 at (-27.280031, 13.640016), moved 30.50 units toward (-120.0, 60.0); location {'kind': 'on_route', 'route_id': 0, 'progress': 0.22733359}
+runner sent 1 action; advance(1) with actions_sent=1: sim reply {'status': 'ok', 'actions_received': 1}
+sim counts every sender: received includes the seat relay, so actions_sent=1 was already satisfied before the runner's own message had to arrive
+VERDICT: PASS (seat relay moved scientist 0 with no sim or control-protocol change)

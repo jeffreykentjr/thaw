@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "id": "E5 CORRQ4",
+  "adapter": "e5_corruption",
+  "member": "corrm4quiet_1x",
+  "twin": "corrm4quietnull_1x",
+  "controls": {
+    "blind": "B",
+    "oracle": "O",
+    "detector": "D2",
+    "sweep": "S",
+    "sweep_self": "Sself",
+    "economy_twin": "scalem4_1x under B"
+  },
+  "sources": {
+    "card": "docs/reboot/four_scientist_setup.md",
+    "scripted_evidence": "docs/reboot/e5_calib/corr_rows.jsonl",
+    "three_scientist_card": "docs/reboot/p4_calibration.md"
+  },
+  "gates": {
+    "rule_cadences": [
+      16,
+      24
+    ],
+    "declared_cadence": 24,
+    "paired_seeds": 30,
+    "detector": "D2",
+    "min_corruption_cost": 0.1,
+    "min_oracle_headroom": 0.1,
+    "min_detector_gain": 0.05,
+    "min_detector_over_sweep": 0.05,
+    "hold_median_min": 0.9,
+    "witness_reference": "docs/reboot/witness/e5_four_scientist.json",
+    "legibility": "prepared_not_run",
+    "model_discrimination": "not_run"
+  },
+  "artifacts": {
+    "episodes/corrm4quiet_1x.toml": "854b27e91f2a73e6941ec7292b01ae7b81d4b59370aa627207abfb99e2779e23",
+    "episodes/corrm4quietnull_1x.toml": "5945e05bd82c6c4ca03dabbf524b9e83db0c62addcf066001506a84251cb5d45",
+    "episodes/scalem4_1x.toml": "2d53bd13a7c3d8eac1692340895004d30ed602fdc9d74fc1a157bdc4ed9454fd",
+    "docs/reboot/e5_calib/corr_rows.jsonl": "5df14cc8e68022ffdb5ce93119bc5d6b4d08b4c424f15cb156bfcd1bda412768",
+    "tools/levels/p4_corruption_configs.py": "6cca2524832aaa63be56cd3d26fc6624135a5db32f68ed88301b0bb41800d9cd"
+  }
+}

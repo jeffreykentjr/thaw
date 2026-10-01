@@ -1,0 +1,3162 @@
+//! Orthographic mesh world for the art theme. The simulation still uses its
+//! two-dimensional map; the mesh camera projects that ground plane onto the
+//! same pixels as the analysis camera (camera.rs). Only seat-visible replay
+//! data reaches this system in seat mode.
+
+use std::collections::HashSet;
+
+use bevy::animation::graph::AnimationGraphHandle;
+use bevy::asset::RenderAssetUsages;
+use bevy::camera::visibility::RenderLayers;
+use bevy::gltf::{Gltf, GltfAssetLabel, GltfSkin};
+use bevy::image::{ImageLoaderSettings, ImageSampler, ImageSamplerDescriptor};
+use bevy::math::Affine3A;
+use bevy::mesh::skinning::SkinnedMeshInverseBindposes;
+use bevy::mesh::{Indices, PrimitiveTopology, VertexAttributeValues};
+use bevy::prelude::*;
+use bevy::world_serialization::WorldAssetRoot;
+
+use crate::fauna::FAUNA_POOL;
+use crate::focus::{Focus, Layers};
+use crate::live::ViewState;
+use crate::look::LookPointLight;
+use crate::overlay_fog::{FogState, FogView, fog_view_at};
+use crate::palette;
+use crate::playback::Playback;
+use crate::replay::{AgentFrame, INSTANT_ACTION_TICKS, MapData, ReplayRes};
+
+use super::iso_corridor::{self, CorridorProfile};
+use super::iso_mass::{
+    glacial_strata, is_rime_glass_zone, is_rime_zone, mass_height, moss_vent_sites,
+    rime_glass_sites, thermal_scar, vent_seam, vent_strata,
+};
+use super::iso_surface::rime_field_visible;
+use super::iso_surface::visible_ground_height;
+use super::iso_terrain_splat::{
+    SplatField, SplatGeometry, SplatKnowledge, SplatLandform, SplatRules, cavity as splat_cavity,
+    weights,
+};
+use super::iso_thermal_material::{
+    ATTRIBUTE_SPLAT_A, ATTRIBUTE_SPLAT_B, LAYER_GRAVEL, LAYER_ICE, LAYER_MOSS, LAYER_ROCK,
+    LAYER_SNOW, LAYER_VENT, LAYER_WET, TerrainParams, TerrainSite, TerrainUniform,
+    ThermalExtension, ThermalTerrainMaterial, VENT_MOUTHS, site_mouths, terrain_textures,
+};
+use super::iso_thermal_mesh;
+use super::iso_transect::{TransectPlacement, public_transect};
+use super::landform_patch;
+use super::regions::{self, Biome, Region};
+
+const SCIENTIST_SHELL_SCALE: f32 = 1.4;
+/// The scientist root's modeled scale; `fx::readability` grows it with zoom.
+pub(crate) const SCIENTIST_ROOT_SCALE: f32 = 7.3;
+const SCIENTIST_HELMET_HEIGHT: f32 = 1.82;
+
+/// The old 2D world remains available with `--flat-art`; the mesh mode
+/// keeps only its analysis marks and state computation.
+#[allow(clippy::type_complexity)]
+pub fn hide_flat_art(
+    mut fills: Query<&mut Visibility, With<crate::map::ZoneFill>>,
+    mut small: Query<
+        &mut Visibility,
+        (
+            With<super::beasts::SmallSlot>,
+            Without<crate::map::ZoneFill>,
+        ),
+    >,
+    mut large: Query<
+        &mut Visibility,
+        (
+            With<super::beasts::LeviathanSlot>,
+            Without<crate::map::ZoneFill>,
+            Without<super::beasts::SmallSlot>,
+        ),
+    >,
+) {
+    for mut vis in &mut fills {
+        *vis = Visibility::Hidden;
+    }
+    for mut vis in &mut small {
+        *vis = Visibility::Hidden;
+    }
+    for mut vis in &mut large {
+        *vis = Visibility::Hidden;
+    }
+}
+
+#[derive(Component)]
+pub(crate) struct IsoRegion(u32);
+
+#[derive(Component)]
+pub(crate) struct IsoAgent(usize);
+
+impl IsoAgent {
+    pub(crate) fn index(&self) -> usize {
+        self.0
+    }
+
+    #[cfg(test)]
+    pub(crate) fn for_test(k: usize) -> Self {
+        IsoAgent(k)
+    }
+}
+
+#[derive(Clone, Copy)]
+enum AgentPartKind {
+    Shell,
+    GroundRing,
+    FocusRingDark,
+    FocusRingLight,
+    FocusPointerDark,
+    FocusPointerLight,
+    CargoFrame,
+    CargoSlot(usize),
+    CargoSignal(usize),
+}
+
+#[derive(Component)]
+pub(crate) struct IsoAgentPart {
+    agent: usize,
+    kind: AgentPartKind,
+}
+
+impl IsoAgentPart {
+    /// The cone pointer over the selected suit, which `fx::decals` replaces
+    /// with an ice pip.
+    pub(crate) fn is_focus_pointer(&self) -> bool {
+        matches!(
+            self.kind,
+            AgentPartKind::FocusPointerDark | AgentPartKind::FocusPointerLight
+        )
+    }
+
+    /// The identity and focus rings, which `fx::decals` replaces.
+    pub(crate) fn is_ground_ring(&self) -> bool {
+        matches!(
+            self.kind,
+            AgentPartKind::GroundRing
+                | AgentPartKind::FocusRingDark
+                | AgentPartKind::FocusRingLight
+        )
+    }
+}
+
+#[derive(Component, Clone)]
+pub(crate) struct RigAnimation {
+    graph: Handle<AnimationGraph>,
+    nodes: [AnimationNodeIndex; 5],
+    clips: [Handle<AnimationClip>; 5],
+}
+
+#[derive(Component)]
+pub(crate) struct IsoFauna(usize);
+
+impl IsoFauna {
+    pub(crate) fn index(&self) -> usize {
+        self.0
+    }
+}
+
+#[derive(Component)]
+pub(crate) struct IsoFaunaModel {
+    slot: usize,
+    kind: &'static str,
+}
+
+impl IsoFaunaModel {
+    pub(crate) fn kind(&self) -> &'static str {
+        self.kind
+    }
+}
+
+#[derive(Component, Clone)]
+pub(crate) struct FaunaRigAnimation {
+    graph: Handle<AnimationGraph>,
+    nodes: [AnimationNodeIndex; 3],
+    clips: [Handle<AnimationClip>; 3],
+}
+
+#[derive(Component, Clone)]
+pub(crate) struct LeviathanRigAnimation {
+    graph: Handle<AnimationGraph>,
+    node: AnimationNodeIndex,
+    clip: Handle<AnimationClip>,
+}
+
+fn material(store: &mut Assets<StandardMaterial>, color: Color) -> Handle<StandardMaterial> {
+    store.add(StandardMaterial {
+        base_color: color,
+        perceptual_roughness: 0.82,
+        ..default()
+    })
+}
+
+fn emissive(store: &mut Assets<StandardMaterial>, color: Color) -> Handle<StandardMaterial> {
+    store.add(StandardMaterial {
+        base_color: color,
+        emissive: color.to_linear() * 5.0,
+        perceptual_roughness: 0.5,
+        ..default()
+    })
+}
+
+fn height_at(p: Vec2) -> f32 {
+    let broad = (p.x * 0.018).sin() * (p.y * 0.025).cos() * 3.2;
+    let ridges = ((p.x * 0.077).sin() * (p.y * 0.063).sin()).abs() * 2.4;
+    broad + ridges - 1.8
+}
+
+/// The public ground before any baked landform patch: the analytic relief,
+/// the authored masses and the route bed. Patches are authored over this.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn public_ground(p: Vec2, map: &MapData) -> f32 {
+    height_at(p) + mass_height(p, map) + iso_corridor::height(p, map)
+}
+
+fn terrain_normal(p: Vec2) -> Vec3 {
+    let sx = (p.x * 0.018).sin();
+    let cx = (p.x * 0.018).cos();
+    let sy = (p.y * 0.025).sin();
+    let cy = (p.y * 0.025).cos();
+    let rx = (p.x * 0.077).sin();
+    let crx = (p.x * 0.077).cos();
+    let ry = (p.y * 0.063).sin();
+    let cry = (p.y * 0.063).cos();
+    let ridge_sign = (rx * ry).signum();
+    let dx = cx * 0.018 * cy * 3.2 + ridge_sign * crx * 0.077 * ry * 2.4;
+    let dz = -sx * sy * 0.025 * 3.2 + ridge_sign * rx * cry * 0.063 * 2.4;
+    Vec3::new(-dx, 1.0, -dz).normalize()
+}
+
+fn snow_drift(p: Vec2) -> f32 {
+    let drift_axis = p.x * 0.023 + p.y * 0.035 + (p.y * 0.019).sin() * 1.1;
+    (drift_axis.sin() * 0.5 + 0.5).powf(3.0)
+}
+
+/// A low utility spine beside the public route. Both strips are one mesh
+/// each, follow the heightfield, and leave the traversable road unobstructed.
+fn transect_strip(
+    a: Vec2,
+    b: Vec2,
+    side: Vec2,
+    offset: f32,
+    width: f32,
+    lift: f32,
+    map: &MapData,
+) -> Mesh {
+    let steps = 34;
+    let mut positions = Vec::with_capacity(steps * 6);
+    let mut normals = Vec::with_capacity(steps * 6);
+    let mut emit = |p: Vec2| {
+        positions.push([
+            p.x,
+            height_at(p) + mass_height(p, map) + iso_corridor::height(p, map) + lift,
+            p.y,
+        ]);
+        normals.push([0.0, 1.0, 0.0]);
+    };
+    for i in 0..steps {
+        let t0 = 0.18 + i as f32 / steps as f32 * 0.76;
+        let t1 = 0.18 + (i + 1) as f32 / steps as f32 * 0.76;
+        let p0 = a.lerp(b, t0) + side * (offset + (t0 * 17.0).sin() * 0.42);
+        let p1 = a.lerp(b, t1) + side * (offset + (t1 * 17.0).sin() * 0.42);
+        let l0 = p0 - side * width * 0.5;
+        let r0 = p0 + side * width * 0.5;
+        let l1 = p1 - side * width * 0.5;
+        let r1 = p1 + side * width * 0.5;
+        for p in [l0, l1, r0, r0, l1, r1] {
+            emit(p);
+        }
+    }
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::RENDER_WORLD,
+    );
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
+    mesh
+}
+
+/// A narrow shadow at each outer tread edge follows the visible terrain.
+/// It grounds the rigid belts without changing actor or route heights.
+fn crawler_track_marks(place: TransectPlacement, regions: &[Region], replay: &ReplayRes) -> Mesh {
+    let mut positions = Vec::with_capacity(16 * 6 * 2);
+    let mut normals = Vec::with_capacity(16 * 6 * 2);
+    let mut emit = |p: Vec2| {
+        positions.push([p.x, visible_ground_height(p, regions, replay) + 0.065, p.y]);
+        normals.push([0.0, 1.0, 0.0]);
+    };
+    for track_side in [-1.0, 1.0] {
+        for i in 0..16 {
+            let step = |index: usize| {
+                let t = index as f32 / 16.0;
+                let along = -8.7 + t * 17.4;
+                let lateral = track_side * 6.05;
+                place.crawler + place.direction * along + place.side * lateral
+            };
+            let p0 = step(i);
+            let p1 = step(i + 1);
+            let half_width = |index: usize| {
+                let t = index as f32 / 16.0;
+                0.62 + 0.34 * (t * std::f32::consts::PI).sin().max(0.0)
+            };
+            let l0 = p0 - place.side * half_width(i);
+            let r0 = p0 + place.side * half_width(i);
+            let l1 = p1 - place.side * half_width(i + 1);
+            let r1 = p1 + place.side * half_width(i + 1);
+            for p in [l0, l1, r0, r0, l1, r1] {
+                emit(p);
+            }
+        }
+    }
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::RENDER_WORLD,
+    );
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
+    mesh
+}
+
+#[derive(Clone)]
+struct TerrainField {
+    region: Region,
+    state: u8,
+    thaw_step: u8,
+}
+
+fn smooth_step(a: f32, b: f32, value: f32) -> f32 {
+    let t = ((value - a) / (b - a)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+#[derive(Clone, Copy)]
+struct LandformSample {
+    vent_height: f32,
+    vent_exposure: f32,
+    vent_seam: f32,
+    thermal_exposure: f32,
+    thermal_fracture: f32,
+    glacier_height: f32,
+    glacier_exposure: f32,
+    glacier_cap: f32,
+}
+
+fn landform_sample(p: Vec2, map: &MapData) -> LandformSample {
+    let (vent_height, vent_exposure) = vent_strata(p, map);
+    let (_, thermal_exposure, thermal_fracture) = thermal_scar(p, map);
+    let (glacier_height, glacier_exposure, glacier_cap) = glacial_strata(p, map);
+    LandformSample {
+        vent_height,
+        vent_exposure,
+        vent_seam: vent_seam(p, map),
+        thermal_exposure,
+        thermal_fracture,
+        glacier_height,
+        glacier_exposure,
+        glacier_cap,
+    }
+}
+
+/// The built terrain surface and the per-vertex inputs its material and
+/// the fog updates reuse.
+struct TerrainBuild {
+    mesh: Mesh,
+    sources: Vec<Vec2>,
+    profiles: Vec<CorridorProfile>,
+    landform_samples: Vec<LandformSample>,
+    curvature: Vec<f32>,
+    /// Smooth heightfield normals for the slope rules. The mesh itself
+    /// gives exposed rock and the thermal lattice flat face normals.
+    slope_normals: Vec<[f32; 3]>,
+}
+
+fn terrain_mesh(
+    min: Vec2,
+    max: Vec2,
+    regions: &[Region],
+    fields: &[TerrainField],
+    map: &MapData,
+) -> TerrainBuild {
+    // A tensor grid at the ground spacing, finer across baked landform
+    // patches that ask for it. `iso_surface::cell_triangle` locates cells on
+    // the same axes.
+    let axes = landform_patch::mesh_axes(min, max, map);
+    let (x_axis, y_axis) = (&axes.0, &axes.1);
+    let xs = x_axis.lines();
+    let ys = y_axis.lines();
+    let nx = x_axis.cells();
+    let ny = y_axis.cells();
+    let index = |x: usize, y: usize| y * (nx + 1) + x;
+    let mut profiles: Vec<CorridorProfile> = (0..=ny)
+        .flat_map(|iy| {
+            let xs = &xs;
+            let y = ys[iy];
+            (0..=nx).map(move |ix| iso_corridor::profile(Vec2::new(xs[ix], y), map))
+        })
+        .collect();
+    let mut heights = Vec::with_capacity(profiles.len());
+    for iy in 0..=ny {
+        for ix in 0..=nx {
+            let p = Vec2::new(xs[ix], ys[iy]);
+            heights.push(mass_height(p, map) + profiles[index(ix, iy)].height);
+        }
+    }
+    let normal = |ix: usize, iy: usize, p: Vec2| {
+        let base = terrain_normal(p);
+        let left = ix.saturating_sub(1);
+        let right = (ix + 1).min(nx);
+        let bottom = iy.saturating_sub(1);
+        let top = (iy + 1).min(ny);
+        let sx = (heights[index(right, iy)] - heights[index(left, iy)]) / (xs[right] - xs[left]);
+        let sy = (heights[index(ix, top)] - heights[index(ix, bottom)]) / (ys[top] - ys[bottom]);
+        Vec3::new(base.x / base.y - sx, 1.0, base.z / base.y - sy).normalize()
+    };
+    let mut positions = Vec::with_capacity((nx + 1) * (ny + 1));
+    let mut normals = Vec::with_capacity(positions.capacity());
+    let mut sources = Vec::with_capacity(positions.capacity());
+    for (iy, &y) in ys.iter().enumerate() {
+        for (ix, &x) in xs.iter().enumerate() {
+            let source = Vec2::new(x, y);
+            let at = index(ix, iy);
+            sources.push(source);
+            positions.push([source.x, height_at(source) + heights[at], source.y]);
+            normals.push(normal(ix, iy, source).to_array());
+        }
+    }
+    // Bilinear lookup into the finished grid, for curvature at any point.
+    let grid_heights: Vec<f32> = positions.iter().map(|position| position[1]).collect();
+    let grid_height = |p: Vec2| {
+        let (x0, left, dx) = x_axis.locate(p.x);
+        let (y0, bottom, dy) = y_axis.locate(p.y);
+        let tx = ((p.x - left) / dx).clamp(0.0, 1.0);
+        let ty = ((p.y - bottom) / dy).clamp(0.0, 1.0);
+        let h = |x: usize, y: usize| grid_heights[index(x, y)];
+        let bottom = h(x0, y0) + (h(x0 + 1, y0) - h(x0, y0)) * tx;
+        let top = h(x0, y0 + 1) + (h(x0 + 1, y0 + 1) - h(x0, y0 + 1)) * tx;
+        bottom + (top - bottom) * ty
+    };
+    let curvature_at = |p: Vec2, height: f32| {
+        [4.5_f32, 11.0]
+            .into_iter()
+            .zip([0.6_f32, 0.4])
+            .map(|(r, share)| {
+                let ring = (grid_height(p + Vec2::X * r)
+                    + grid_height(p - Vec2::X * r)
+                    + grid_height(p + Vec2::Y * r)
+                    + grid_height(p - Vec2::Y * r))
+                    / 4.0;
+                (height - ring) * share
+            })
+            .sum::<f32>()
+    };
+    let grid_curvature: Vec<f32> = sources
+        .iter()
+        .zip(&positions)
+        .map(|(&p, position)| curvature_at(p, position[1]))
+        .collect();
+    let mut indices = Vec::with_capacity(nx * ny * 6);
+    let mut refined = Vec::new();
+    for iy in 0..ny {
+        for ix in 0..nx {
+            let a = index(ix, iy) as u32;
+            let b = index(ix + 1, iy) as u32;
+            let c = index(ix + 1, iy + 1) as u32;
+            let d = index(ix, iy + 1) as u32;
+            for triangle in [[a, c, b], [a, d, c]] {
+                let center = triangle
+                    .iter()
+                    .map(|&vertex| sources[vertex as usize])
+                    .sum::<Vec2>()
+                    / 3.0;
+                if iso_thermal_mesh::refine_triangle(center, regions, map) {
+                    let triangle_sources = triangle.map(|vertex| sources[vertex as usize]);
+                    let triangle_heights = triangle.map(|vertex| positions[vertex as usize][1]);
+                    let outer_edges = iso_thermal_mesh::outer_edges(triangle_sources, regions, map);
+                    let mut emit = |micro: [(usize, usize); 3]| {
+                        let corners = micro.map(|(i, j)| {
+                            let source = iso_thermal_mesh::lattice_source(triangle_sources, i, j);
+                            let height = iso_thermal_mesh::lattice_height(
+                                triangle_sources,
+                                triangle_heights,
+                                outer_edges,
+                                i,
+                                j,
+                                |at| {
+                                    height_at(at)
+                                        + mass_height(at, map)
+                                        + iso_corridor::height(at, map)
+                                },
+                            );
+                            (source, Vec3::new(source.x, height, source.y))
+                        });
+                        let face_normal = (corners[1].1 - corners[0].1)
+                            .cross(corners[2].1 - corners[0].1)
+                            .normalize_or_zero()
+                            .to_array();
+                        for (source, position) in corners {
+                            indices.push(positions.len() as u32);
+                            positions.push(position.to_array());
+                            normals.push(face_normal);
+                            sources.push(source);
+                            refined.push((positions.len() - 1, position));
+                            profiles.push(iso_corridor::profile(source, map));
+                        }
+                    };
+                    let n = iso_thermal_mesh::SUBDIVISIONS;
+                    for i in 0..n {
+                        for j in 0..(n - i) {
+                            emit([(i, j), (i + 1, j), (i, j + 1)]);
+                            if i + j + 1 < n {
+                                emit([(i + 1, j), (i + 1, j + 1), (i, j + 1)]);
+                            }
+                        }
+                    }
+                    continue;
+                }
+                // Exposed rock keeps the smooth grid normal; its faceting
+                // now comes from the rock layer's normal map, which reads
+                // at every zoom instead of as 3 m triangles.
+                indices.extend_from_slice(&triangle);
+            }
+        }
+    }
+    let mut curvature = grid_curvature;
+    curvature.resize(positions.len(), 0.0);
+    let mut slope_normals = normals[..(nx + 1) * (ny + 1)].to_vec();
+    slope_normals.resize(positions.len(), [0.0, 1.0, 0.0]);
+    for (at, position) in refined {
+        let p = Vec2::new(position.x, position.z);
+        curvature[at] = curvature_at(p, position.y);
+        let dx = x_axis.locate(p.x).2;
+        let dy = y_axis.locate(p.y).2;
+        let sx = (grid_height(p + Vec2::X * dx) - grid_height(p - Vec2::X * dx)) / (2.0 * dx);
+        let sz = (grid_height(p + Vec2::Y * dy) - grid_height(p - Vec2::Y * dy)) / (2.0 * dy);
+        slope_normals[at] = Vec3::new(-sx, 1.0, -sz).normalize().to_array();
+    }
+    let landform_samples: Vec<_> = sources.iter().map(|&p| landform_sample(p, map)).collect();
+    let all: Vec<usize> = (0..sources.len()).collect();
+    let (splat_a, splat_b) = terrain_splats(
+        &all,
+        &sources,
+        &profiles,
+        &landform_samples,
+        &slope_normals,
+        &positions,
+        &curvature,
+        regions,
+        fields,
+        map,
+        &[],
+    );
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
+    );
+    mesh.insert_attribute(
+        Mesh::ATTRIBUTE_COLOR,
+        terrain_colors(&all, &sources, &profiles, &landform_samples, regions, &[]),
+    );
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
+    mesh.insert_attribute(ATTRIBUTE_SPLAT_A, splat_a);
+    mesh.insert_attribute(ATTRIBUTE_SPLAT_B, splat_b);
+    mesh.insert_indices(Indices::U32(indices));
+    TerrainBuild {
+        mesh,
+        sources,
+        profiles,
+        landform_samples,
+        curvature,
+        slope_normals,
+    }
+}
+
+/// Vertex colors for the vertices in `indices`: vent heat in red and the
+/// fissure ray field in blue (set here), a section's basin mask in green
+/// (set in `vertex_attributes`), and in alpha the seat-known thermal
+/// exposure for the scanned coastal face.
+#[allow(clippy::too_many_arguments)]
+fn terrain_colors(
+    indices: &[usize],
+    sources: &[Vec2],
+    profiles: &[CorridorProfile],
+    landform_samples: &[LandformSample],
+    regions: &[Region],
+    vent_mouths: &[(u32, Vec2)],
+) -> Vec<[f32; 4]> {
+    // Only mouths in zones this view knows glow.
+    let mouths: Vec<Vec2> = vent_mouths
+        .iter()
+        .filter(|(zone, _)| regions.iter().any(|region| region.zone == *zone))
+        .map(|&(_, at)| at)
+        .collect();
+    indices
+        .iter()
+        .map(|&i| {
+            let (source, profile, landform) = (sources[i], profiles[i], landform_samples[i]);
+            let heat = super::iso_terrain_splat::heat(source, &mouths);
+            let mut color = [heat, 0.0, 0.0, 0.0];
+            let thermal_reach = regions
+                .iter()
+                .filter(|region| region.biome == Biome::VentField)
+                .map(|region| {
+                    1.0 - smooth_step(
+                        region.radius * 1.10,
+                        region.radius * 1.70,
+                        source.distance(region.center),
+                    )
+                })
+                .fold(0.0_f32, f32::max);
+            color[3] = landform.thermal_exposure * thermal_reach * (1.0 - profile.tread).powi(2);
+            color
+        })
+        .collect()
+}
+
+fn splat_landform(landform: LandformSample) -> SplatLandform {
+    SplatLandform {
+        vent_height: landform.vent_height,
+        vent_exposure: landform.vent_exposure,
+        vent_seam: landform.vent_seam,
+        thermal_exposure: landform.thermal_exposure,
+        thermal_fracture: landform.thermal_fracture,
+        glacier_height: landform.glacier_height,
+        glacier_exposure: landform.glacier_exposure,
+        glacier_cap: landform.glacier_cap,
+    }
+}
+
+/// Layer weights for the terrain material (`iso_terrain_splat`) from the
+/// same restricted region and field lists as the vertex colors.
+#[allow(clippy::too_many_arguments)]
+fn terrain_splats(
+    indices: &[usize],
+    sources: &[Vec2],
+    profiles: &[CorridorProfile],
+    landform_samples: &[LandformSample],
+    normals: &[[f32; 3]],
+    positions: &[[f32; 3]],
+    curvature: &[f32],
+    regions: &[Region],
+    fields: &[TerrainField],
+    map: &MapData,
+    zone_floors: &[(u32, f32)],
+) -> (Vec<[f32; 4]>, Vec<[f32; 4]>) {
+    let rules = SplatRules::default();
+    let floors: Vec<f32> = regions
+        .iter()
+        .map(|region| {
+            zone_floors
+                .iter()
+                .find(|(zone, _)| *zone == region.zone)
+                .map_or(0.0, |&(_, floor)| floor)
+        })
+        .collect();
+    let vent = moss_vent_sites(map)
+        .is_some_and(|(_, vent)| regions.iter().any(|region| region.zone == vent.id));
+    let glacier = regions
+        .iter()
+        .any(|region| is_rime_glass_zone(map, region.zone));
+    let camp = regions.iter().find(|region| region.biome == Biome::Camp);
+    let grove = regions
+        .iter()
+        .find(|region| region.biome == Biome::MossHollow)
+        .and_then(|moss| {
+            map.zones
+                .iter()
+                .find(|zone| zone.is_outpost)
+                .map(|camp| (moss.center, Vec2::new(camp.x, camp.y)))
+        });
+    let fields: Vec<SplatField> = fields
+        .iter()
+        .map(|field| SplatField {
+            region: field.region.clone(),
+            state: field.state,
+            thaw_step: field.thaw_step,
+        })
+        .collect();
+    indices
+        .iter()
+        .map(|&i| {
+            let p = sources[i];
+            let landform = landform_samples[i];
+            // The station wear and the grove floor keep their authored
+            // shapes; their strength is read back from the color helpers.
+            let precinct = camp.map_or(0.0, |camp| {
+                (super::iso_station_site::grade(p, camp.center, Vec3::ZERO).y / (0.355 * 0.84))
+                    .clamp(0.0, 1.0)
+            });
+            let grove = grove.map_or(0.0, |(moss, camp)| {
+                (super::iso_richness::grove_ground_color(p, moss, camp, Vec3::ZERO).y
+                    / (0.34 * 0.31))
+                    .clamp(0.0, 1.0)
+            });
+            weights(
+                p,
+                SplatGeometry {
+                    normal: Vec3::from_array(normals[i]),
+                    height: positions[i][1],
+                    curvature: curvature[i],
+                },
+                profiles[i],
+                splat_landform(landform),
+                SplatKnowledge {
+                    vent,
+                    glacier,
+                    grove,
+                    precinct,
+                },
+                regions,
+                &floors,
+                &fields,
+                &rules,
+                splat_cavity(curvature[i], &rules),
+            )
+        })
+        .unzip()
+}
+
+/// Rock exposed on the steep north faces of the baked Rime field once it is
+/// visible to this view, from the visible patches' height and slope.
+fn field_rock(source: Vec2, h: f32, slope: f32) -> f32 {
+    let axis = 90.0
+        + 0.12 * (source.x - 120.0)
+        + 8.0 * (source.x * 0.020 + 0.4).sin()
+        + 3.0 * (source.x * 0.057 - 0.9).sin();
+    let north_face = smooth_step(-14.0, 28.0, source.y - axis);
+    smooth_step(0.16, 0.78, slope) * smooth_step(6.0, 20.0, h) * north_face
+}
+
+/// Paint the Rime field's rock into the colors and layer weights of the
+/// vertices in `indices` (the output slices run parallel to `indices`).
+fn apply_field_rock(
+    indices: &[usize],
+    samples: &landform_patch::VertexSamples,
+    patches: &[usize],
+    sources: &[Vec2],
+    colors: &mut [[f32; 4]],
+    splat_a: &mut [[f32; 4]],
+    splat_b: &mut [[f32; 4]],
+) {
+    for (k, &i) in indices.iter().enumerate() {
+        let rock = field_rock(
+            sources[i],
+            samples.delta(i, patches),
+            samples.slope(i, patches).length(),
+        );
+        colors[k][3] = colors[k][3].max(rock * 0.82);
+        let keep = 1.0 - rock * 0.82;
+        for weight in splat_a[k].iter_mut().chain(splat_b[k][..3].iter_mut()) {
+            *weight *= keep;
+        }
+        splat_a[k][0] += rock * 0.82;
+    }
+}
+
+/// View-wide knowledge the terrain attributes depend on. While it is
+/// unchanged, a fog or terrain state change only alters ground near the
+/// zones whose entry changed: region color and layer rules fall to zero
+/// about 2.5 radii from a zone.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct TerrainGlobals {
+    field: bool,
+    patches: Vec<usize>,
+    vent: bool,
+    glacier: bool,
+    camp: Option<u32>,
+    moss: Option<u32>,
+    /// Known vent and moss zones: the warm valley joins each to the camp,
+    /// which reaches past any single zone's reach.
+    warm: Vec<u32>,
+}
+
+fn terrain_globals(known: &[Region], map: &MapData) -> TerrainGlobals {
+    let zone_of = |biome| {
+        known
+            .iter()
+            .find(|region| region.biome == biome)
+            .map(|region| region.zone)
+    };
+    TerrainGlobals {
+        field: rime_field_visible(known, map),
+        patches: landform_patch::visible_indices(known, map),
+        vent: moss_vent_sites(map)
+            .is_some_and(|(_, vent)| known.iter().any(|region| region.zone == vent.id)),
+        glacier: known
+            .iter()
+            .any(|region| is_rime_glass_zone(map, region.zone)),
+        camp: zone_of(Biome::Camp),
+        moss: zone_of(Biome::MossHollow),
+        warm: known
+            .iter()
+            .filter(|region| matches!(region.biome, Biome::VentField | Biome::MossHollow))
+            .map(|region| region.zone)
+            .collect(),
+    }
+}
+
+/// How far a zone's entry reaches into the ground attributes.
+fn zone_reach(region: &Region) -> f32 {
+    region.radius.max(1.0) * 2.6 + 6.0
+}
+
+/// The terrain vertices binned into square tiles, so a local change only
+/// visits the vertices near it.
+pub(crate) struct TerrainTiles {
+    min: Vec2,
+    size: f32,
+    nx: usize,
+    ny: usize,
+    cells: Vec<Vec<u32>>,
+}
+
+impl TerrainTiles {
+    fn new(sources: &[Vec2], size: f32) -> Self {
+        let min = sources
+            .iter()
+            .copied()
+            .fold(Vec2::splat(f32::MAX), Vec2::min);
+        let max = sources
+            .iter()
+            .copied()
+            .fold(Vec2::splat(f32::MIN), Vec2::max);
+        let nx = (((max.x - min.x) / size).floor() as usize + 1).max(1);
+        let ny = (((max.y - min.y) / size).floor() as usize + 1).max(1);
+        let mut cells = vec![Vec::new(); nx * ny];
+        for (i, &p) in sources.iter().enumerate() {
+            let tx = (((p.x - min.x) / size) as usize).min(nx - 1);
+            let ty = (((p.y - min.y) / size) as usize).min(ny - 1);
+            cells[ty * nx + tx].push(i as u32);
+        }
+        Self {
+            min,
+            size,
+            nx,
+            ny,
+            cells,
+        }
+    }
+
+    /// Vertices within `reach` of any of the centers, sorted and unique.
+    fn near(&self, sources: &[Vec2], circles: &[(Vec2, f32)]) -> Vec<usize> {
+        let mut out = Vec::new();
+        for &(center, reach) in circles {
+            let lo = ((center - Vec2::splat(reach) - self.min) / self.size).floor();
+            let hi = ((center + Vec2::splat(reach) - self.min) / self.size).floor();
+            let (x0, y0) = (lo.x.max(0.0) as usize, lo.y.max(0.0) as usize);
+            let x1 = (hi.x.max(0.0) as usize).min(self.nx - 1);
+            let y1 = (hi.y.max(0.0) as usize).min(self.ny - 1);
+            for ty in y0..=y1 {
+                for tx in x0..=x1 {
+                    for &i in &self.cells[ty * self.nx + tx] {
+                        if sources[i as usize].distance(center) < reach {
+                            out.push(i as usize);
+                        }
+                    }
+                }
+            }
+        }
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+}
+
+/// Colors and the two layer-weight attributes, parallel to an index list.
+type VertexAttributes = (Vec<[f32; 4]>, Vec<[f32; 4]>, Vec<[f32; 4]>);
+
+/// Colors and layer weights for the vertices in `indices`, in that order.
+#[allow(clippy::too_many_arguments)]
+fn vertex_attributes(
+    terrain: &IsoTerrain,
+    indices: &[usize],
+    positions: &[[f32; 3]],
+    slope_normals: &[[f32; 3]],
+    known: &[Region],
+    fields: &[TerrainField],
+    map: &MapData,
+    globals: &TerrainGlobals,
+) -> VertexAttributes {
+    let mut colors = terrain_colors(
+        indices,
+        &terrain.sources,
+        &terrain.profiles,
+        &terrain.landform_samples,
+        known,
+        &terrain.vent_mouths,
+    );
+    let (mut splat_a, mut splat_b) = terrain_splats(
+        indices,
+        &terrain.sources,
+        &terrain.profiles,
+        &terrain.landform_samples,
+        slope_normals,
+        positions,
+        &terrain.curvature,
+        known,
+        fields,
+        map,
+        &terrain.zone_floors,
+    );
+    let samples = &terrain.patch_samples;
+    if globals.field {
+        apply_field_rock(
+            indices,
+            samples,
+            &globals.patches,
+            &terrain.sources,
+            &mut colors,
+            &mut splat_a,
+            &mut splat_b,
+        );
+    }
+    apply_patch_layers(
+        indices,
+        samples,
+        &globals.patches,
+        &mut splat_a,
+        &mut splat_b,
+    );
+    // Green carries a section's basin floor mask, for its darker, smoother
+    // ice in the terrain material.
+    if !globals.patches.is_empty() {
+        for (color, &i) in colors.iter_mut().zip(indices) {
+            color[1] = samples.regions(i, &globals.patches).x;
+        }
+    }
+    (colors, splat_a, splat_b)
+}
+
+/// Recompute colors and layer weights only near the zones in `changed`
+/// (added, removed or with a new terrain state). The view-wide knowledge is
+/// unchanged, so positions and normals stay as they are. Returns false to
+/// ask for a full rebuild instead.
+#[allow(clippy::too_many_arguments)]
+fn patch_terrain_near(
+    terrain: &IsoTerrain,
+    changed: &[Region],
+    known_regions: &[Region],
+    fields: &[TerrainField],
+    map: &MapData,
+    globals: &TerrainGlobals,
+    meshes: &mut Assets<Mesh>,
+) -> bool {
+    let circles: Vec<(Vec2, f32)> = changed
+        .iter()
+        .map(|region| (region.center, zone_reach(region)))
+        .collect();
+    let indices = terrain.tiles.near(&terrain.sources, &circles);
+    if indices.is_empty() {
+        return true;
+    }
+    let Some(mut mesh) = meshes.get_mut(&terrain.surface) else {
+        return false;
+    };
+    let Some(positions) = mesh
+        .attribute(Mesh::ATTRIBUTE_POSITION)
+        .and_then(VertexAttributeValues::as_float3)
+        .map(<[[f32; 3]]>::to_vec)
+    else {
+        return false;
+    };
+    let (colors, splat_a, splat_b) = vertex_attributes(
+        terrain,
+        &indices,
+        &positions,
+        &terrain.shown_slope_normals,
+        known_regions,
+        fields,
+        map,
+        globals,
+    );
+    for (attribute, values) in [
+        (Mesh::ATTRIBUTE_COLOR, &colors),
+        (ATTRIBUTE_SPLAT_A, &splat_a),
+        (ATTRIBUTE_SPLAT_B, &splat_b),
+    ] {
+        let Some(VertexAttributeValues::Float32x4(target)) = mesh.attribute_mut(attribute) else {
+            return false;
+        };
+        for (&i, value) in indices.iter().zip(values) {
+            target[i] = *value;
+        }
+    }
+    drop(mesh);
+    // The rime bank's rock mesh copies the terrain colors and weights.
+    if let Some(bank) = &terrain.rime_material
+        && let Some(mut rock_mesh) = meshes.get_mut(&bank.rock_surface)
+    {
+        for (attribute, values) in [
+            (Mesh::ATTRIBUTE_COLOR, &colors),
+            (ATTRIBUTE_SPLAT_A, &splat_a),
+            (ATTRIBUTE_SPLAT_B, &splat_b),
+        ] {
+            if let Some(VertexAttributeValues::Float32x4(target)) =
+                rock_mesh.attribute_mut(attribute)
+            {
+                for (&i, value) in indices.iter().zip(values) {
+                    if let Some(local) = bank.rock_local[i] {
+                        target[local as usize] = *value;
+                    }
+                }
+            }
+        }
+    }
+    true
+}
+
+/// Split the rime bank for the known zone set: known rock triangles draw in
+/// the rock mesh unless the baked field covers them.
+fn split_rime_bank(
+    bank: &RimeBankMaterial,
+    surface: &Handle<Mesh>,
+    known_regions: &[Region],
+    field_visible: bool,
+    meshes: &mut Assets<Mesh>,
+    commands: &mut Commands,
+) {
+    let known_zone_ids: HashSet<u32> = known_regions.iter().map(|region| region.zone).collect();
+    let mut plain_indices = Vec::with_capacity(bank.full_indices.len());
+    let (triangles, remainder) = bank.full_indices.as_chunks::<3>();
+    debug_assert!(remainder.is_empty());
+    for (triangle, &zone) in triangles.iter().zip(&bank.triangle_zones) {
+        let known = zone.is_some_and(|zone| known_zone_ids.contains(&zone));
+        if field_visible || !known {
+            plain_indices.extend_from_slice(triangle);
+        }
+    }
+    let rock_indices: Vec<_> = bank
+        .rock_triangles
+        .iter()
+        .filter(|(zone, _)| !field_visible && known_zone_ids.contains(zone))
+        .flat_map(|(_, triangle)| triangle.iter().copied())
+        .collect();
+    let rock_active = !rock_indices.is_empty();
+    if let Some(mut mesh) = meshes.get_mut(surface) {
+        mesh.insert_indices(Indices::U32(plain_indices));
+    }
+    if let Some(mut rock_mesh) = meshes.get_mut(&bank.rock_surface) {
+        rock_mesh.insert_indices(Indices::U32(rock_indices));
+    }
+    commands.entity(bank.rock_entity).insert(if rock_active {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    });
+}
+
+/// `THAW_TERRAIN_VERIFY=1` (native) checks every incremental terrain update
+/// against a full recompute and prints the largest attribute difference.
+pub(crate) fn verify_terrain() -> bool {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        *ON.get_or_init(|| std::env::var_os("THAW_TERRAIN_VERIFY").is_some_and(|v| v == "1"))
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        false
+    }
+}
+
+fn report_terrain_drift(
+    terrain: &IsoTerrain,
+    known_regions: &[Region],
+    fields: &[TerrainField],
+    map: &MapData,
+    meshes: &Assets<Mesh>,
+) {
+    let Some(mesh) = meshes.get(&terrain.surface) else {
+        return;
+    };
+    let Some(positions) = mesh
+        .attribute(Mesh::ATTRIBUTE_POSITION)
+        .and_then(VertexAttributeValues::as_float3)
+    else {
+        return;
+    };
+    let globals = terrain_globals(known_regions, map);
+    let all: Vec<usize> = (0..terrain.sources.len()).collect();
+    let full = vertex_attributes(
+        terrain,
+        &all,
+        positions,
+        &terrain.shown_slope_normals,
+        known_regions,
+        fields,
+        map,
+        &globals,
+    );
+    let mut worst = 0.0_f32;
+    for (attribute, values) in [
+        (Mesh::ATTRIBUTE_COLOR, &full.0),
+        (ATTRIBUTE_SPLAT_A, &full.1),
+        (ATTRIBUTE_SPLAT_B, &full.2),
+    ] {
+        if let Some(VertexAttributeValues::Float32x4(shown)) = mesh.attribute(attribute) {
+            for (a, b) in shown.iter().zip(values) {
+                for k in 0..4 {
+                    worst = worst.max((a[k] - b[k]).abs());
+                }
+            }
+        }
+    }
+    println!("terrain-verify: incremental vs full, largest difference {worst:.6}");
+}
+
+/// A heightfield normal tilted by the visible patches' local gradient.
+fn patch_normal(
+    samples: &landform_patch::VertexSamples,
+    patches: &[usize],
+    vertex: usize,
+    base: [f32; 3],
+) -> [f32; 3] {
+    if patches.is_empty() {
+        return base;
+    }
+    let slope = samples.slope(vertex, patches);
+    let base = Vec3::from_array(base);
+    Vec3::new(
+        base.x / base.y.max(0.01) - slope.x,
+        1.0,
+        base.z / base.y.max(0.01) - slope.y,
+    )
+    .normalize_or_zero()
+    .to_array()
+}
+
+/// Blend the layer weights a baked patch authored (snow, rock, gravel, ice)
+/// over the rule weights: the rules keep `1 - sum` of their own.
+fn apply_patch_layers(
+    indices: &[usize],
+    samples: &landform_patch::VertexSamples,
+    patches: &[usize],
+    splat_a: &mut [[f32; 4]],
+    splat_b: &mut [[f32; 4]],
+) {
+    if patches.is_empty() {
+        return;
+    }
+    for (k, &i) in indices.iter().enumerate() {
+        let Some((w, layers)) = samples.authored(i, patches) else {
+            continue;
+        };
+        let authored = w.element_sum().min(1.0);
+        if authored <= 0.0 {
+            continue;
+        }
+        // Splat B's last channel is baked cavity, not a layer weight.
+        let keep = 1.0 - authored;
+        for weight in splat_a[k].iter_mut().chain(splat_b[k][..3].iter_mut()) {
+            *weight *= keep;
+        }
+        for (name, weight) in layers.iter().zip(w.to_array()) {
+            let layer = match name.as_str() {
+                "snow" => LAYER_SNOW,
+                "rock" => LAYER_ROCK,
+                "gravel" => LAYER_GRAVEL,
+                "ice" => LAYER_ICE,
+                "wet" => LAYER_WET,
+                "moss" => LAYER_MOSS,
+                "vent" => LAYER_VENT,
+                _ => continue,
+            };
+            if layer < 4 {
+                splat_a[k][layer] += weight;
+            } else {
+                splat_b[k][layer - 4] += weight;
+            }
+        }
+    }
+}
+
+fn mark_noise(index: u32, salt: u32) -> f32 {
+    let mut x = index.wrapping_mul(0x9e3779b9).wrapping_add(salt);
+    x ^= x >> 16;
+    x = x.wrapping_mul(0x7feb352d);
+    x ^= x >> 15;
+    x as f32 / u32::MAX as f32
+}
+
+/// A six-sided asymmetrical stone used for the Moss frontier's exposed shards.
+fn rock_mesh() -> Mesh {
+    let mut positions = Vec::new();
+    let mut normals = Vec::new();
+    let bottom = [
+        Vec3::new(-0.70, 0.0, -0.62),
+        Vec3::new(0.25, 0.0, -0.82),
+        Vec3::new(0.83, 0.0, -0.27),
+        Vec3::new(0.61, 0.0, 0.64),
+        Vec3::new(-0.25, 0.0, 0.83),
+        Vec3::new(-0.82, 0.0, 0.22),
+    ];
+    let top = [
+        Vec3::new(-0.33, 0.86, -0.24),
+        Vec3::new(0.18, 1.15, -0.47),
+        Vec3::new(0.51, 0.93, -0.16),
+        Vec3::new(0.42, 1.09, 0.38),
+        Vec3::new(-0.04, 0.82, 0.51),
+        Vec3::new(-0.46, 1.04, 0.18),
+    ];
+    let mut tri = |a: Vec3, b: Vec3, c: Vec3| {
+        let n = (b - a).cross(c - a).normalize_or_zero().to_array();
+        for p in [a, b, c] {
+            positions.push(p.to_array());
+            normals.push(n);
+        }
+    };
+    for i in 0..6 {
+        let j = (i + 1) % 6;
+        tri(bottom[i], top[i], bottom[j]);
+        tri(bottom[j], top[i], top[j]);
+    }
+    let peak = Vec3::new(0.02, 1.08, 0.0);
+    for i in 0..6 {
+        tri(top[i], peak, top[(i + 1) % 6]);
+    }
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::RENDER_WORLD,
+    );
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
+    mesh
+}
+
+fn mesh_object(
+    commands: &mut Commands,
+    mesh: Handle<Mesh>,
+    mat: Handle<StandardMaterial>,
+    pos: Vec3,
+    scale: Vec3,
+    zone: Option<u32>,
+) {
+    let mut e = commands.spawn((
+        DespawnOnExit(ViewState::Ready),
+        Mesh3d(mesh),
+        MeshMaterial3d(mat),
+        RenderLayers::layer(0),
+        Transform::from_translation(pos).with_scale(scale),
+    ));
+    if let Some(z) = zone {
+        e.insert(IsoRegion(z));
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn spawn_world(
+    mut commands: Commands,
+    asset_server: Res<AssetServer>,
+    replay: Res<ReplayRes>,
+    seat_link: Option<Res<crate::seat::link::SeatLink>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut images: ResMut<Assets<Image>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut thermal_materials: ResMut<Assets<ThermalTerrainMaterial>>,
+    mut animation_graphs: ResMut<Assets<AnimationGraph>>,
+    look: Res<crate::look::LookConfig>,
+) {
+    // The sun, fill, ambient and sky light come from the look (look.rs).
+    let regions = regions::regions(&replay);
+    let (mut lo, mut hi) = (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN));
+    for z in &replay.map.zones {
+        let p = Vec2::new(z.x, z.y);
+        lo = lo.min(p);
+        hi = hi.max(p);
+    }
+    if !lo.is_finite() {
+        lo = Vec2::splat(-100.0);
+        hi = Vec2::splat(100.0);
+    }
+    // Keep terrain beneath the viewport corners when the rotated map is
+    // fitted to zone centers. The old 85-unit square exposed the dark
+    // fallback plane at 1080p and in a focused seat.
+    lo -= Vec2::splat(240.0);
+    hi += Vec2::splat(240.0);
+    // Begin with neutral ice. The first fog update fills in only biome
+    // colors the selected view is allowed to know, before a frame renders.
+    let TerrainBuild {
+        mesh: terrain_mesh,
+        sources: terrain_sources,
+        profiles: corridor_profiles,
+        landform_samples,
+        curvature: terrain_curvature,
+        slope_normals,
+    } = terrain_mesh(lo, hi, &[], &[], &replay.map);
+    // Split only the public exposed bank triangles. A known Rime or Glass
+    // zone replaces its triangles with the compact scanned-material mesh;
+    // unseen zones stay entirely in the original terrain draw.
+    let rime_material = if let Some((rime, glass)) = rime_glass_sites(&replay.map) {
+        let full_indices = match terrain_mesh.indices() {
+            Some(Indices::U32(indices)) => indices.clone(),
+            _ => unreachable!("the world terrain uses u32 indices"),
+        };
+        let mut triangle_zones = Vec::with_capacity(full_indices.len() / 3);
+        let mut remap = vec![None; terrain_sources.len()];
+        let mut rock_vertices = Vec::new();
+        let mut rock_triangles = Vec::new();
+        let (triangles, remainder) = full_indices.as_chunks::<3>();
+        debug_assert!(remainder.is_empty());
+        for triangle in triangles {
+            let exposed = triangle
+                .iter()
+                .map(|&index| landform_samples[index as usize].glacier_exposure)
+                .sum::<f32>()
+                / 3.0;
+            // Exposure is produced only by the reference public Rime-to-Glass
+            // pressure front. At 0.08 the face is present but the route and
+            // nearly flat contact remain on the existing ground material.
+            let zone = if exposed > 0.08 {
+                let center = triangle
+                    .iter()
+                    .map(|&index| terrain_sources[index as usize])
+                    .sum::<Vec2>()
+                    / 3.0;
+                let a_distance = center.distance_squared(Vec2::new(rime.x, rime.y));
+                let b_distance = center.distance_squared(Vec2::new(glass.x, glass.y));
+                Some(if a_distance <= b_distance {
+                    rime.id
+                } else {
+                    glass.id
+                })
+            } else {
+                None
+            };
+            if let Some(zone) = zone {
+                let mut remap_index = |index: u32| {
+                    *remap[index as usize].get_or_insert_with(|| {
+                        let next = rock_vertices.len() as u32;
+                        rock_vertices.push(index as usize);
+                        next
+                    })
+                };
+                let local = [
+                    remap_index(triangle[0]),
+                    remap_index(triangle[1]),
+                    remap_index(triangle[2]),
+                ];
+                rock_triangles.push((zone, local));
+            }
+            triangle_zones.push(zone);
+        }
+        let positions = match terrain_mesh.attribute(Mesh::ATTRIBUTE_POSITION) {
+            Some(VertexAttributeValues::Float32x3(values)) => values,
+            _ => unreachable!("the world terrain has vec3 positions"),
+        };
+        let normals = match terrain_mesh.attribute(Mesh::ATTRIBUTE_NORMAL) {
+            Some(VertexAttributeValues::Float32x3(values)) => values,
+            _ => unreachable!("the world terrain has vec3 normals"),
+        };
+        let colors = match terrain_mesh.attribute(Mesh::ATTRIBUTE_COLOR) {
+            Some(VertexAttributeValues::Float32x4(values)) => values,
+            _ => unreachable!("the world terrain has vec4 colors"),
+        };
+        let mut rock_mesh = Mesh::new(
+            PrimitiveTopology::TriangleList,
+            RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
+        );
+        rock_mesh.insert_attribute(
+            Mesh::ATTRIBUTE_POSITION,
+            rock_vertices
+                .iter()
+                .map(|&index| positions[index])
+                .collect::<Vec<_>>(),
+        );
+        rock_mesh.insert_attribute(
+            Mesh::ATTRIBUTE_NORMAL,
+            rock_vertices
+                .iter()
+                .map(|&index| normals[index])
+                .collect::<Vec<_>>(),
+        );
+        rock_mesh.insert_attribute(
+            Mesh::ATTRIBUTE_COLOR,
+            rock_vertices
+                .iter()
+                .map(|&index| colors[index])
+                .collect::<Vec<_>>(),
+        );
+        for attribute in [ATTRIBUTE_SPLAT_A, ATTRIBUTE_SPLAT_B] {
+            let Some(VertexAttributeValues::Float32x4(values)) = terrain_mesh.attribute(attribute)
+            else {
+                unreachable!("the world terrain has splat weights");
+            };
+            rock_mesh.insert_attribute(
+                attribute,
+                rock_vertices
+                    .iter()
+                    .map(|&index| values[index])
+                    .collect::<Vec<_>>(),
+            );
+        }
+        rock_mesh.insert_indices(Indices::U32(
+            rock_triangles
+                .iter()
+                .flat_map(|(_, triangle)| triangle.iter().copied())
+                .collect(),
+        ));
+        // The bank draws with the terrain material, inserted below once it
+        // exists, and carries the same layer weights as the ground it cuts.
+        let rock_surface = meshes.add(rock_mesh);
+        let rock_entity = commands
+            .spawn((
+                DespawnOnExit(ViewState::Ready),
+                Mesh3d(rock_surface.clone()),
+                RenderLayers::layer(0),
+                Transform::default(),
+                Visibility::Hidden,
+            ))
+            .id();
+        Some(RimeBankMaterial {
+            rock_local: remap,
+            full_indices,
+            triangle_zones,
+            rock_vertices,
+            rock_triangles,
+            rock_surface,
+            rock_entity,
+        })
+    } else {
+        None
+    };
+    let base_positions = terrain_mesh
+        .attribute(Mesh::ATTRIBUTE_POSITION)
+        .and_then(VertexAttributeValues::as_float3)
+        .expect("terrain positions")
+        .to_vec();
+    let base_normals = terrain_mesh
+        .attribute(Mesh::ATTRIBUTE_NORMAL)
+        .and_then(VertexAttributeValues::as_float3)
+        .expect("terrain normals")
+        .to_vec();
+    let terrain_surface = meshes.add(terrain_mesh);
+    let coastal_face = asset_server
+        .load_builder()
+        .with_settings(|settings: &mut ImageLoaderSettings| {
+            settings.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor::linear());
+        })
+        .load("embedded://materials/coastal_thermal_projected_512x192.png");
+    let route_distance = images.add(iso_corridor::material_distance_image(&replay.map, lo, hi));
+    let thermal_site =
+        |id| {
+            replay.map.zones.iter().find(|zone| {
+                zone.id == id
+                    && replay.map.resources.iter().any(|node| {
+                        node.zone_id == zone.id && node.resource_type == "geothermal_ore"
+                    })
+            })
+        };
+    let (coastal_axis, coastal_side) =
+        if let (Some(ember), Some(cinder)) = (thermal_site(1), thermal_site(2)) {
+            let a = Vec2::new(ember.x, ember.y);
+            let b = Vec2::new(cinder.x, cinder.y);
+            let length = a.distance(b);
+            if length > 20.0 {
+                let forward = (b - a) / length;
+                let mut side = Vec2::new(-forward.y, forward.x);
+                if let Some(station) = replay.map.zones.iter().find(|zone| zone.is_outpost)
+                    && (Vec2::new(station.x, station.y) - (a + b) * 0.5).dot(side) > 0.0
+                {
+                    side = -side;
+                }
+                (
+                    Vec4::new(a.x, a.y, forward.x, forward.y),
+                    Vec4::new(side.x, side.y, length, 1.0),
+                )
+            } else {
+                (Vec4::ZERO, Vec4::ZERO)
+            }
+        } else {
+            (Vec4::ZERO, Vec4::ZERO)
+        };
+    let textures = terrain_textures(&mut images);
+    let terrain_material = thermal_materials.add(ThermalTerrainMaterial {
+        base: StandardMaterial {
+            base_color: Color::WHITE,
+            perceptual_roughness: 0.9,
+            ..default()
+        },
+        extension: ThermalExtension {
+            layers_albedo: textures.layers_albedo,
+            layers_normal: textures.layers_normal,
+            macro_noise: textures.macro_noise,
+            route_distance,
+            coastal_face,
+            uniform: TerrainUniform {
+                look: TerrainParams::default(),
+                site: TerrainSite {
+                    coastal_axis,
+                    coastal_side,
+                    route_rect: Vec4::new(lo.x, lo.y, hi.x - lo.x, hi.y - lo.y),
+                    field_enabled: Vec4::ZERO,
+                    vent_mouths: [Vec4::ZERO; VENT_MOUTHS],
+                },
+            },
+        },
+    });
+    if let Some(bank) = &rime_material {
+        commands
+            .entity(bank.rock_entity)
+            .insert(MeshMaterial3d(terrain_material.clone()));
+    }
+    let terrain_sources_for_tiles = terrain_sources.clone();
+    // Where the steam rises from each geothermal node (iso_geothermal_site);
+    // the glowing cracks gather round these mouths.
+    let vent_nodes: Vec<(u64, Vec2)> = replay
+        .map
+        .resources
+        .iter()
+        .filter(|node| node.resource_type == "geothermal_ore")
+        .filter_map(|node| {
+            super::iso_geothermal_site::contact(&replay, node).map(|at| (node.id, at))
+        })
+        .collect();
+    let vent_mouths = replay
+        .map
+        .resources
+        .iter()
+        .filter(|node| node.resource_type == "geothermal_ore")
+        .filter_map(|node| {
+            super::iso_geothermal_site::contact(&replay, node).map(|at| (node.zone_id, at))
+        })
+        .collect();
+    // Each zone's ground level: the median height within half its radius
+    // of the center, from the public heightfield. Warm ground fades out
+    // with height above this floor, so ridges round a vent keep snow caps.
+    let zone_floors = regions
+        .iter()
+        .map(|region| {
+            let mut near: Vec<f32> = terrain_sources
+                .iter()
+                .zip(&base_positions)
+                .filter(|(p, _)| p.distance(region.center) < region.radius.max(4.0) * 0.5)
+                .map(|(_, position)| position[1])
+                .collect();
+            near.sort_by(f32::total_cmp);
+            (
+                region.zone,
+                near.get(near.len() / 2).copied().unwrap_or(0.0),
+            )
+        })
+        .collect();
+    commands.insert_resource(IsoTerrain {
+        zone_floors,
+        vent_mouths,
+        vent_nodes,
+        surface: terrain_surface.clone(),
+        material: terrain_material.clone(),
+        sources: terrain_sources,
+        profiles: corridor_profiles,
+        landform_samples,
+        curvature: terrain_curvature,
+        shown_slope_normals: slope_normals.clone(),
+        slope_normals,
+        base_positions,
+        base_normals,
+        known: Vec::new(),
+        patch_samples: Default::default(),
+        tiles: TerrainTiles::new(&terrain_sources_for_tiles, 32.0),
+        globals: None,
+        rime_material,
+    });
+    commands.spawn((
+        DespawnOnExit(ViewState::Ready),
+        Mesh3d(terrain_surface),
+        MeshMaterial3d(terrain_material),
+        RenderLayers::layer(0),
+        Transform::default(),
+    ));
+    let box_mesh = meshes.add(Cuboid::default());
+    let cargo_frame = material(&mut materials, Color::srgb(0.28, 0.31, 0.30));
+    let stone = meshes.add(rock_mesh());
+    let snow = material(&mut materials, Color::srgb(0.65, 0.80, 0.88));
+    let frost = material(&mut materials, Color::srgb(0.54, 0.72, 0.77));
+    let ice_shard = material(&mut materials, Color::srgb(0.36, 0.56, 0.68));
+    let scree = asset_server.load("embedded://mesh/thaw_scree_cluster.glb#Scene0");
+
+    // Low glacier shards break up the outer field while leaving routes and
+    // zone landmarks open. Their positions come from stable hashes, not a
+    // shared simulation random stream.
+    for i in 0..90 {
+        let p = Vec2::new(
+            lo.x + (hi.x - lo.x) * mark_noise(i, 0x5a13ac7b),
+            lo.y + (hi.y - lo.y) * mark_noise(i, 0x746bc128),
+        );
+        if regions
+            .iter()
+            .any(|r| p.distance(r.center) < r.radius * 1.45)
+        {
+            continue;
+        }
+        if snow_drift(p) < 0.38 || landform_patch::in_section(p, &replay.map) {
+            continue;
+        }
+        if replay.map.routes.iter().any(|r| {
+            let a = Vec2::from_array(r.a);
+            let b = Vec2::from_array(r.b);
+            let d = b - a;
+            let t = ((p - a).dot(d) / d.length_squared().max(0.01)).clamp(0.0, 1.0);
+            p.distance(a + d * t) < 16.0
+        }) {
+            continue;
+        }
+        let wide = 4.0 + 5.0 * mark_noise(i, 0xe064db19);
+        let tall = 1.8 + 3.7 * mark_noise(i, 0x996a21e5);
+        commands.spawn((
+            DespawnOnExit(ViewState::Ready),
+            Mesh3d(stone.clone()),
+            MeshMaterial3d(if i % 5 == 0 {
+                frost.clone()
+            } else {
+                ice_shard.clone()
+            }),
+            RenderLayers::layer(0),
+            Transform::from_xyz(p.x, height_at(p), p.y)
+                .with_rotation(Quat::from_rotation_y(
+                    mark_noise(i, 0x415c7e02) * std::f32::consts::TAU,
+                ))
+                .with_scale(Vec3::new(wide, tall, wide * 0.72)),
+        ));
+    }
+
+    // Beneath the finite heightfield, dark frozen water fills the corners
+    // of a wide viewport without adding tessellation or draw calls.
+    mesh_object(
+        &mut commands,
+        box_mesh.clone(),
+        material(&mut materials, Color::srgb(0.065, 0.12, 0.19)),
+        Vec3::new(0.0, -13.0, 0.0),
+        Vec3::new(2000.0, 0.2, 2000.0),
+        None,
+    );
+
+    // Continuous packed trails follow the surface. A narrow guide inlay
+    // carries the recorded flooded/blocked state.
+    let mut route_mats = Vec::new();
+    for (route_index, r) in replay.map.routes.iter().enumerate() {
+        let a = Vec2::from(r.a);
+        let b = Vec2::from(r.b);
+        let lane = materials.add(StandardMaterial {
+            // The packed track itself marks a healthy route. Reserve the
+            // narrow inlay for disrupted or flooded routes, where it conveys
+            // state without drawing a dark scratch over every normal path.
+            base_color: palette::ISO_ROUTE_NORMAL.with_alpha(0.0),
+            alpha_mode: AlphaMode::Blend,
+            emissive: LinearRgba::BLACK,
+            perceptual_roughness: 0.8,
+            ..default()
+        });
+        route_mats.push((r.id, lane.clone()));
+        mesh_object(
+            &mut commands,
+            meshes.add(super::iso_routes::trail_gravel(
+                a,
+                b,
+                route_index,
+                &replay.map,
+            )),
+            material(&mut materials, Color::WHITE),
+            Vec3::ZERO,
+            Vec3::ONE,
+            None,
+        );
+        mesh_object(
+            &mut commands,
+            meshes.add(super::iso_routes::guide_inlay(
+                a,
+                b,
+                route_index,
+                &replay.map,
+            )),
+            lane,
+            Vec3::ZERO,
+            Vec3::ONE,
+            None,
+        );
+    }
+    commands.insert_resource(IsoRouteMaterials(route_mats));
+
+    // One authored research transect joins the inhabited station to the
+    // visible xenoflora frontier. Every part is gated by that region's fog;
+    // a focused scientist cannot infer a hidden resource from its dressing.
+    if let Some(transect) = public_transect(&replay, &regions) {
+        let a = transect.camp;
+        let b = transect.frontier;
+        let side = transect.side;
+        let angle = transect.angle;
+        mesh_object(
+            &mut commands,
+            meshes.add(crawler_track_marks(transect, &regions, &replay)),
+            material(&mut materials, Color::srgb(0.16, 0.14, 0.11)),
+            Vec3::ZERO,
+            Vec3::ONE,
+            Some(transect.frontier_zone),
+        );
+        // The hub stands behind the station tanks; the station modules
+        // cover its earlier spot beside the camp.
+        for (scene, t, shoulder) in [
+            ("thaw_transect_hub.glb", 0.55, 32.0),
+            ("thaw_transect_crawler.glb", 0.90, 35.0),
+            ("thaw_transect_pylon.glb", 0.69, 12.7),
+            ("thaw_transect_sampler.glb", 0.86, 13.4),
+        ] {
+            let p = a.lerp(b, t) + side * shoulder;
+            let (ground, pitch, roll) = if scene == "thaw_transect_crawler.glb" {
+                // Fit the rigid chassis to the two scaled tread footprints.
+                // A center sample can sit above the lower near-side soil and
+                // leave a visible gap beneath the belt at the play camera.
+                let tread_height = |along: f32, lateral: f32| {
+                    visible_ground_height(
+                        p + transect.direction * along + side * lateral,
+                        &regions,
+                        &replay,
+                    )
+                };
+                let span_x = 8.5;
+                let span_z = 6.1;
+                let front = (tread_height(span_x, -span_z) + tread_height(span_x, span_z)) * 0.5;
+                let rear = (tread_height(-span_x, -span_z) + tread_height(-span_x, span_z)) * 0.5;
+                let left = (tread_height(-span_x, -span_z) + tread_height(span_x, -span_z)) * 0.5;
+                let right = (tread_height(-span_x, span_z) + tread_height(span_x, span_z)) * 0.5;
+                let pitch = ((front - rear) / (span_x * 2.0)).atan();
+                let roll = ((left - right) / (span_z * 2.0)).atan();
+                let ground_fit = Quat::from_rotation_z(pitch) * Quat::from_rotation_x(roll);
+                let mut ground = f32::INFINITY;
+                for along in [-span_x, 0.0, span_x] {
+                    for lateral in [-span_z, span_z] {
+                        let belt_bottom = (ground_fit * Vec3::new(along, 0.09 * 1.25, lateral)).y;
+                        ground = ground.min(tread_height(along, lateral) - belt_bottom);
+                    }
+                }
+                (ground - 0.08, pitch, roll)
+            } else {
+                (
+                    height_at(p)
+                        + mass_height(p, &replay.map)
+                        + iso_corridor::height(p, &replay.map)
+                        + 0.23,
+                    0.0,
+                    0.0,
+                )
+            };
+            commands.spawn((
+                DespawnOnExit(ViewState::Ready),
+                IsoRegion(transect.frontier_zone),
+                WorldAssetRoot(asset_server.load(format!("embedded://mesh/{scene}#Scene0"))),
+                RenderLayers::layer(0),
+                Transform::from_xyz(p.x, ground, p.y)
+                    .with_rotation(
+                        Quat::from_rotation_y(angle)
+                            * Quat::from_rotation_z(pitch)
+                            * Quat::from_rotation_x(roll),
+                    )
+                    .with_scale(if scene == "thaw_transect_crawler.glb" {
+                        Vec3::splat(1.25)
+                    } else {
+                        Vec3::ONE
+                    }),
+            ));
+            let light = match scene {
+                "thaw_transect_hub.glb" => Some(Color::srgb(1.0, 0.54, 0.23)),
+                "thaw_transect_sampler.glb" => Some(Color::srgb(0.49, 0.95, 0.65)),
+                _ => None,
+            };
+            if let Some(color) = light {
+                let lamp = LookPointLight::Transect(color.to_linear(), 180_000.0);
+                commands.spawn((
+                    DespawnOnExit(ViewState::Ready),
+                    IsoRegion(transect.frontier_zone),
+                    lamp,
+                    lamp.light(&look.look),
+                    Transform::from_xyz(p.x, height_at(p) + 6.5, p.y),
+                ));
+            }
+        }
+        let conduit = material(&mut materials, Color::srgb(0.13, 0.22, 0.22));
+        let signal = emissive(&mut materials, Color::srgb(0.88, 0.43, 0.13));
+        for (offset, width, lift, mat) in [(7.5, 3.3, 0.34, conduit), (6.0, 0.27, 0.37, signal)] {
+            mesh_object(
+                &mut commands,
+                meshes.add(transect_strip(a, b, side, offset, width, lift, &replay.map)),
+                mat,
+                Vec3::ZERO,
+                Vec3::ONE,
+                Some(transect.frontier_zone),
+            );
+        }
+    }
+    for region in &regions {
+        let zone = region.zone;
+        let p = region.center;
+        let h = height_at(p);
+        if region.biome == Biome::Camp {
+            commands.spawn((
+                DespawnOnExit(ViewState::Ready),
+                IsoRegion(zone),
+                WorldAssetRoot(asset_server.load("embedded://mesh/thaw_station.glb#Scene0")),
+                RenderLayers::layer(0),
+                Transform::from_xyz(p.x, h + 0.5, p.y),
+            ));
+            commands.spawn((
+                DespawnOnExit(ViewState::Ready),
+                LookPointLight::Station,
+                LookPointLight::Station.light(&look.look),
+                RenderLayers::layer(0),
+                Transform::from_xyz(p.x, h + look.look.point_lights.station.height, p.y),
+            ));
+            continue;
+        }
+        if region.biome == Biome::MossHollow {
+            commands.spawn((
+                DespawnOnExit(ViewState::Ready),
+                IsoRegion(zone),
+                LookPointLight::Moss,
+                LookPointLight::Moss.light(&look.look),
+                Transform::from_xyz(p.x, h + look.look.point_lights.moss.height, p.y),
+            ));
+            // Broken ice shelves frame the invasion front. Leave a narrow
+            // opening toward camp so the route remains visually navigable.
+            let camp = regions
+                .iter()
+                .find(|r| r.biome == Biome::Camp)
+                .map_or(Vec2::X, |r| (r.center - p).normalize_or_zero());
+            for j in 0..9 {
+                let angle = j as f32 * std::f32::consts::TAU / 9.0;
+                let dir = Vec2::from_angle(angle);
+                if dir.dot(camp) > 0.75 {
+                    continue;
+                }
+                let r = region.radius * (1.24 + (j as f32 * 1.83).sin() * 0.21);
+                let at = p + dir * r;
+                if replay.map.routes.iter().any(|route| {
+                    let a = Vec2::from_array(route.a);
+                    let b = Vec2::from_array(route.b);
+                    let d = b - a;
+                    let t = ((at - a).dot(d) / d.length_squared().max(0.01)).clamp(0.0, 1.0);
+                    at.distance(a + d * t) < 18.0
+                }) {
+                    continue;
+                }
+                let high = 4.0 + ((j * 13 + zone as usize * 5) % 7) as f32;
+                let scale = 1.55 + high * 0.055;
+                commands.spawn((
+                    DespawnOnExit(ViewState::Ready),
+                    IsoRegion(zone),
+                    WorldAssetRoot(scree.clone()),
+                    RenderLayers::layer(0),
+                    Transform::from_xyz(at.x, height_at(at) + scale * 0.65, at.y)
+                        .with_rotation(Quat::from_rotation_y(angle + j as f32 * 0.73))
+                        .with_scale(Vec3::new(scale, scale * 2.55, scale * 0.85)),
+                ));
+            }
+        }
+        // Moss and crystal set dressing is batched per known region by
+        // iso_dressing. Keep the older prop layer for the other biomes only.
+        if matches!(region.biome, Biome::MossHollow | Biome::CrystalField) {
+            continue;
+        }
+        let count = if region.biome == Biome::VentField {
+            0
+        } else {
+            12
+        };
+        for i in 0..count {
+            let angle = (i as f32 * 2.39996 + zone as f32 * 1.7).rem_euclid(std::f32::consts::TAU);
+            let radial = 0.20 + ((i * 17 + zone as usize * 13) % 71) as f32 / 100.0;
+            let at = p + Vec2::from_angle(angle) * region.radius * radial;
+            let base_height = height_at(at);
+            let base = Vec3::new(at.x, base_height, at.y);
+            let variation = 0.7 + ((i * 13 + zone as usize * 7) % 9) as f32 / 12.0;
+            match region.biome {
+                Biome::IceSheet => {
+                    if is_rime_zone(&replay.map, zone) {
+                        continue;
+                    }
+                    let tilt = Quat::from_rotation_z((angle * 1.7).sin() * 0.23);
+                    commands.spawn((
+                        DespawnOnExit(ViewState::Ready),
+                        IsoRegion(zone),
+                        Mesh3d(box_mesh.clone()),
+                        MeshMaterial3d(frost.clone()),
+                        RenderLayers::layer(0),
+                        Transform::from_translation(base + Vec3::Y * 4.5 * variation)
+                            .with_rotation(tilt * Quat::from_rotation_y(angle))
+                            .with_scale(Vec3::new(3.7, 9.0 * variation, 1.5)),
+                    ));
+                    mesh_object(
+                        &mut commands,
+                        box_mesh.clone(),
+                        snow.clone(),
+                        base + Vec3::Y * 1.2,
+                        Vec3::new(7.0, 1.2, 5.2),
+                        Some(zone),
+                    );
+                }
+                Biome::VentField => unreachable!("thermal scars are terrain geometry"),
+                Biome::CrystalField | Biome::MossHollow => unreachable!(),
+                Biome::Camp => {}
+            }
+        }
+    }
+    let identity_ring = meshes.add(Torus::new(0.41, 0.46));
+    // The selected seat has a double-value target, legible on pale ice and
+    // dark soil without borrowing a scientist, route, heat, or hazard hue.
+    let focus_dark = meshes.add(Torus::new(0.65, 0.74));
+    let focus_light = meshes.add(Torus::new(0.60, 0.65));
+    // A small downward locator remains visible if relief or fauna covers the
+    // ground ring, while its neutral value leaves the suit colors distinct.
+    let focus_pointer_dark = meshes.add(Cone::new(0.26, 0.36));
+    let focus_pointer_light = meshes.add(Cone::new(0.17, 0.26));
+    let focus_dark_material = materials.add(StandardMaterial {
+        base_color: palette::ISO_FOCUS_DARK,
+        unlit: true,
+        ..default()
+    });
+    let focus_light_material = materials.add(StandardMaterial {
+        base_color: palette::ISO_FOCUS_LIGHT,
+        unlit: true,
+        ..default()
+    });
+    let rig_paths = [
+        "embedded://mesh/thaw_scientist_surveyor.glb",
+        "embedded://mesh/thaw_scientist_engineer.glb",
+        "embedded://mesh/thaw_scientist_biologist.glb",
+    ];
+    let rig_graphs: Vec<_> = rig_paths
+        .iter()
+        .take(replay.episode.agent_count.min(3))
+        .map(|path| {
+            // The five exported clips are Idle, Interact, Punch, Walk, Wave.
+            // Keep this pose order Idle, Walk, Interact, Punch, Wave.
+            let clips = [0, 3, 1, 2, 4]
+                .map(|index| asset_server.load(GltfAssetLabel::Animation(index).from_asset(*path)));
+            let mut graph = AnimationGraph::new();
+            let nodes = clips
+                .iter()
+                .map(|clip| graph.add_clip(clip.clone(), 1.0, graph.root))
+                .collect::<Vec<_>>()
+                .try_into()
+                .expect("five rig clips");
+            RigAnimation {
+                graph: animation_graphs.add(graph),
+                nodes,
+                clips,
+            }
+        })
+        .collect();
+    for k in 0..replay.episode.agent_count {
+        let shell = match k % 3 {
+            0 => "embedded://mesh/thaw_scientist_surveyor.glb#Scene0",
+            1 => "embedded://mesh/thaw_scientist_engineer.glb#Scene0",
+            _ => "embedded://mesh/thaw_scientist_biologist.glb#Scene0",
+        };
+        let accent = material(
+            &mut materials,
+            palette::AGENTS_ART[k % palette::AGENTS_ART.len()],
+        );
+        commands
+            .spawn((
+                DespawnOnExit(ViewState::Ready),
+                IsoAgent(k),
+                // Blender's glTF conversion puts the authored visor on +Z.
+                Transform::from_rotation(Quat::from_rotation_y(-0.79))
+                    .with_scale(Vec3::splat(SCIENTIST_ROOT_SCALE)),
+                Visibility::Hidden,
+            ))
+            .with_children(|parent| {
+                parent.spawn((
+                    IsoAgentPart {
+                        agent: k,
+                        kind: AgentPartKind::Shell,
+                    },
+                    rig_graphs[k % 3].clone(),
+                    ShellRig(asset_server.load(shell.trim_end_matches("#Scene0").to_string())),
+                    WorldAssetRoot(asset_server.load(shell)),
+                    RenderLayers::layer(0),
+                    // The role forms need to read at the native 900 px play
+                    // camera. Scale the visible rig about its ground origin;
+                    // keep the contact and selection rings at world size.
+                    Transform::from_scale(Vec3::splat(SCIENTIST_SHELL_SCALE)),
+                ));
+                parent.spawn((
+                    IsoAgentPart {
+                        agent: k,
+                        kind: AgentPartKind::GroundRing,
+                    },
+                    Mesh3d(identity_ring.clone()),
+                    MeshMaterial3d(accent.clone()),
+                    RenderLayers::layer(0),
+                    Transform::from_xyz(0.0, 0.01, 0.0),
+                ));
+                parent.spawn((
+                    IsoAgentPart {
+                        agent: k,
+                        kind: AgentPartKind::FocusRingDark,
+                    },
+                    Mesh3d(focus_dark.clone()),
+                    MeshMaterial3d(focus_dark_material.clone()),
+                    RenderLayers::layer(0),
+                    Transform::from_xyz(0.0, 0.01, 0.0),
+                    Visibility::Hidden,
+                ));
+                parent.spawn((
+                    IsoAgentPart {
+                        agent: k,
+                        kind: AgentPartKind::FocusRingLight,
+                    },
+                    Mesh3d(focus_light.clone()),
+                    MeshMaterial3d(focus_light_material.clone()),
+                    RenderLayers::layer(0),
+                    Transform::from_xyz(0.0, 0.011, 0.0),
+                    Visibility::Hidden,
+                ));
+                parent.spawn((
+                    IsoAgentPart {
+                        agent: k,
+                        kind: AgentPartKind::FocusPointerDark,
+                    },
+                    Mesh3d(focus_pointer_dark.clone()),
+                    MeshMaterial3d(focus_dark_material.clone()),
+                    RenderLayers::layer(0),
+                    Transform::from_xyz(
+                        0.0,
+                        SCIENTIST_HELMET_HEIGHT * SCIENTIST_SHELL_SCALE + 0.06,
+                        0.0,
+                    )
+                    .with_rotation(Quat::from_rotation_z(std::f32::consts::PI)),
+                    Visibility::Hidden,
+                ));
+                parent.spawn((
+                    IsoAgentPart {
+                        agent: k,
+                        kind: AgentPartKind::FocusPointerLight,
+                    },
+                    Mesh3d(focus_pointer_light.clone()),
+                    MeshMaterial3d(focus_light_material.clone()),
+                    RenderLayers::layer(0),
+                    Transform::from_xyz(
+                        0.0,
+                        SCIENTIST_HELMET_HEIGHT * SCIENTIST_SHELL_SCALE + 0.12,
+                        0.0,
+                    )
+                    .with_rotation(Quat::from_rotation_z(std::f32::consts::PI)),
+                    Visibility::Hidden,
+                ));
+                // A common carrier stays tied to the visible inventory. The
+                // four detachable pieces below correspond to occupied slots.
+                for (position, size) in [
+                    (Vec3::new(0.0, 1.57, -0.42), Vec3::new(0.58, 0.06, 0.10)),
+                    (Vec3::new(0.0, 0.92, -0.42), Vec3::new(0.66, 0.07, 0.11)),
+                ] {
+                    parent.spawn((
+                        IsoAgentPart {
+                            agent: k,
+                            kind: AgentPartKind::CargoFrame,
+                        },
+                        Mesh3d(box_mesh.clone()),
+                        MeshMaterial3d(cargo_frame.clone()),
+                        RenderLayers::layer(0),
+                        Transform::from_translation(position).with_scale(size),
+                        Visibility::Hidden,
+                    ));
+                }
+                for slot in 0..4 {
+                    let side = if slot % 2 == 0 { -1.0 } else { 1.0 };
+                    let upper = slot >= 2;
+                    let x = side * 0.34;
+                    let y = if upper {
+                        1.47 - (slot % 2) as f32 * 0.07
+                    } else {
+                        1.08 - (slot % 2) as f32 * 0.06
+                    };
+                    let base = Vec3::new(x, y, -0.43);
+                    let scene = if upper {
+                        "embedded://mesh/thaw_cargo_vessel.glb#Scene0"
+                    } else {
+                        "embedded://mesh/thaw_cargo_pannier.glb#Scene0"
+                    };
+                    parent.spawn((
+                        IsoAgentPart {
+                            agent: k,
+                            kind: AgentPartKind::CargoSlot(slot),
+                        },
+                        WorldAssetRoot(asset_server.load(scene)),
+                        RenderLayers::layer(0),
+                        Transform::from_translation(base),
+                        Visibility::Hidden,
+                    ));
+                    let tab = if upper {
+                        Vec3::new(0.12, 0.06, 0.018)
+                    } else {
+                        Vec3::new(0.10, 0.06, 0.018)
+                    };
+                    parent.spawn((
+                        IsoAgentPart {
+                            agent: k,
+                            kind: AgentPartKind::CargoSignal(slot),
+                        },
+                        Mesh3d(box_mesh.clone()),
+                        MeshMaterial3d(material(&mut materials, palette::TEXT_MUTED)),
+                        RenderLayers::layer(0),
+                        Transform::from_translation(base + Vec3::new(0.0, 0.08, -0.15))
+                            .with_scale(tab),
+                        Visibility::Hidden,
+                    ));
+                }
+            });
+    }
+    // Each recorded frame stores fauna densely in slot order: update_world
+    // reads frame.fauna.get(slot). A complete recording therefore needs only
+    // its largest frame length, not 48 copies of all three GLB scenes. Live
+    // feeds and seat captures can grow after Ready, so retain the full pool.
+    let fauna_slots = if replay.live || seat_link.is_some() || replay.frames.is_empty() {
+        FAUNA_POOL
+    } else {
+        replay
+            .frames
+            .iter()
+            .map(|frame| frame.fauna.len())
+            .max()
+            .unwrap_or(FAUNA_POOL)
+            .min(FAUNA_POOL)
+    };
+    // The original ridgeback skin retains three CC0 quadruped clips:
+    // Attack=0, Idle=1, Walk=2. Replay time samples each pose.
+    let stalker_clips = [1, 2, 0].map(|index| {
+        asset_server
+            .load(GltfAssetLabel::Animation(index).from_asset("embedded://mesh/thaw_stalker.glb"))
+    });
+    let mut stalker_graph = AnimationGraph::new();
+    let stalker_nodes = stalker_clips
+        .iter()
+        .map(|clip| stalker_graph.add_clip(clip.clone(), 1.0, stalker_graph.root))
+        .collect::<Vec<_>>()
+        .try_into()
+        .expect("three stalker clips");
+    let stalker_rig = FaunaRigAnimation {
+        graph: animation_graphs.add(stalker_graph),
+        nodes: stalker_nodes,
+        clips: stalker_clips,
+    };
+    let leviathan_clip = asset_server
+        .load(GltfAssetLabel::Animation(0).from_asset("embedded://mesh/thaw_leviathan.glb"));
+    let mut leviathan_graph = AnimationGraph::new();
+    let leviathan_node =
+        leviathan_graph.add_clip(leviathan_clip.clone(), 1.0, leviathan_graph.root);
+    let leviathan_rig = LeviathanRigAnimation {
+        graph: animation_graphs.add(leviathan_graph),
+        node: leviathan_node,
+        clip: leviathan_clip,
+    };
+    for k in 0..fauna_slots {
+        commands
+            .spawn((
+                DespawnOnExit(ViewState::Ready),
+                IsoFauna(k),
+                RenderLayers::layer(0),
+                Transform::default(),
+                Visibility::Hidden,
+            ))
+            .with_children(|parent| {
+                for (kind, scene) in [
+                    ("leviathan", "embedded://mesh/thaw_leviathan.glb#Scene0"),
+                    ("stalker", "embedded://mesh/thaw_stalker.glb#Scene0"),
+                    ("grazer", "embedded://mesh/thaw_grazer.glb#Scene0"),
+                ] {
+                    let mut entity = parent.spawn((
+                        IsoFaunaModel { slot: k, kind },
+                        WorldAssetRoot(asset_server.load(scene)),
+                        RenderLayers::layer(0),
+                        Transform::default(),
+                        Visibility::Hidden,
+                    ));
+                    if kind == "stalker" {
+                        entity.insert(stalker_rig.clone());
+                    } else if kind == "leviathan" {
+                        entity.insert(leviathan_rig.clone());
+                    }
+                }
+            });
+    }
+}
+
+/// The glTF behind a scientist shell, for its rest skeleton.
+#[derive(Component)]
+pub(crate) struct ShellRig(Handle<Gltf>);
+
+/// Marks a shell whose cargo already rides its chest bone.
+#[derive(Component)]
+pub(crate) struct CargoMounted;
+
+/// Carry the backpack cargo on the suit's chest bone.
+///
+/// The cargo parts are spawned on the scientist's root at the rest pose's
+/// back. The shell then leans for work and the rig's clips bend the spine,
+/// so root-held cargo floated away from the torso. Once a shell's rig is in
+/// the world this moves each cargo part under its `Chest` bone, keeping the
+/// bind-pose placement (from the skin, not the animated pose), so it follows
+/// every lean and clip.
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
+pub(crate) fn mount_cargo_on_spine(
+    mut commands: Commands,
+    gltfs: Res<Assets<Gltf>>,
+    skins: Res<Assets<GltfSkin>>,
+    bindposes: Res<Assets<SkinnedMeshInverseBindposes>>,
+    shells: Query<(Entity, &IsoAgentPart, &ShellRig, &ChildOf), Without<CargoMounted>>,
+    parts: Query<(Entity, &IsoAgentPart, &Transform, &ChildOf)>,
+    children: Query<&Children>,
+    names: Query<&Name>,
+) {
+    for (shell, shell_part, rig, shell_parent) in &shells {
+        let Some(gltf) = gltfs.get(&rig.0) else {
+            continue;
+        };
+        let Some(chest_node) = gltf.named_nodes.get("Chest") else {
+            commands.entity(shell).insert(CargoMounted);
+            continue;
+        };
+        let Some(chest) = children
+            .iter_descendants(shell)
+            .find(|e| names.get(*e).is_ok_and(|n| n.as_str() == "Chest"))
+        else {
+            continue;
+        };
+        // The skin's inverse bind matrix takes shell-space points (the
+        // bind pose, which the cargo placement was authored against) into
+        // the chest's frame, exactly as the skinned suit itself is bound.
+        let Some(bind) = gltf.skins.iter().find_map(|skin| {
+            let skin = skins.get(skin)?;
+            let joint = skin.joints.iter().position(|j| j.id() == chest_node.id())?;
+            bindposes
+                .get(&skin.inverse_bind_matrices)
+                .and_then(|m| m.get(joint).copied())
+        }) else {
+            continue;
+        };
+        // The shell rests at its scale on the root origin; leans come later.
+        let shell_rest = Affine3A::from_scale(Vec3::splat(SCIENTIST_SHELL_SCALE));
+        let into_chest = Affine3A::from_mat4(bind) * shell_rest.inverse();
+        for (entity, part, transform, parent) in &parts {
+            if part.agent != shell_part.agent
+                || parent.parent() != shell_parent.parent()
+                || !matches!(
+                    part.kind,
+                    AgentPartKind::CargoFrame
+                        | AgentPartKind::CargoSlot(_)
+                        | AgentPartKind::CargoSignal(_)
+                )
+            {
+                continue;
+            }
+            let local = into_chest * transform.compute_affine();
+            commands
+                .entity(entity)
+                .insert((ChildOf(chest), Transform::from_matrix(Mat4::from(local))));
+        }
+        commands.entity(shell).insert(CargoMounted);
+    }
+}
+
+#[derive(Resource)]
+pub(crate) struct IsoRouteMaterials(Vec<(Option<u32>, Handle<StandardMaterial>)>);
+
+impl IsoTerrain {
+    /// The shared layered terrain material, for other ground meshes that
+    /// carry splat attributes (the glacier shelf).
+    pub(crate) fn material(&self) -> Handle<ThermalTerrainMaterial> {
+        self.material.clone()
+    }
+}
+
+#[derive(Resource)]
+pub(crate) struct IsoTerrain {
+    /// Geothermal vent mouths by zone, for the crack heat.
+    vent_mouths: Vec<(u32, Vec2)>,
+    /// Each geothermal node's id and vent mouth, for the crack slots.
+    vent_nodes: Vec<(u64, Vec2)>,
+    /// Each zone's ground level, for the warm-ground height limit.
+    zone_floors: Vec<(u32, f32)>,
+    surface: Handle<Mesh>,
+    material: Handle<ThermalTerrainMaterial>,
+    sources: Vec<Vec2>,
+    profiles: Vec<CorridorProfile>,
+    landform_samples: Vec<LandformSample>,
+    curvature: Vec<f32>,
+    slope_normals: Vec<[f32; 3]>,
+    /// `slope_normals` with the Rime field applied when it is visible.
+    shown_slope_normals: Vec<[f32; 3]>,
+    base_positions: Vec<[f32; 3]>,
+    base_normals: Vec<[f32; 3]>,
+    known: Vec<(u32, Biome, u8, u8)>,
+    patch_samples: landform_patch::VertexSamples,
+    tiles: TerrainTiles,
+    globals: Option<TerrainGlobals>,
+    rime_material: Option<RimeBankMaterial>,
+}
+
+struct RimeBankMaterial {
+    /// Each terrain vertex's index in the rock mesh, if it has one.
+    rock_local: Vec<Option<u32>>,
+    full_indices: Vec<u32>,
+    triangle_zones: Vec<Option<u32>>,
+    rock_vertices: Vec<usize>,
+    rock_triangles: Vec<(u32, [u32; 3])>,
+    rock_surface: Handle<Mesh>,
+    rock_entity: Entity,
+}
+
+#[derive(Clone, Copy, Default)]
+enum AgentMotion {
+    Walk,
+    Gather,
+    Process,
+    Deposit,
+    Build,
+    Repair,
+    Repel,
+    Quarantine,
+    Message,
+    Exhausted,
+    #[default]
+    Idle,
+}
+
+fn is_work(motion: AgentMotion) -> bool {
+    matches!(
+        motion,
+        AgentMotion::Gather
+            | AgentMotion::Process
+            | AgentMotion::Deposit
+            | AgentMotion::Build
+            | AgentMotion::Repair
+    )
+}
+
+fn agent_bob(motion: AgentMotion, phase: f32) -> f32 {
+    match motion {
+        AgentMotion::Walk => phase.sin().abs() * 0.22,
+        motion if is_work(motion) => (phase * 0.54).sin().abs() * 0.10,
+        AgentMotion::Repel => 0.10,
+        AgentMotion::Exhausted => -0.36,
+        _ => (phase * 0.18).sin() * 0.055,
+    }
+}
+
+/// Whether scientist `state` is standing at rest at `tick` (idle or
+/// exhausted, no action under way), and if so whether exhausted: the
+/// effects breathe a resting suit, since the idle clip barely moves.
+pub(crate) fn resting(state: &AgentFrame, tick: u64) -> Option<bool> {
+    match agent_motion(state, tick) {
+        AgentMotion::Idle => Some(false),
+        AgentMotion::Exhausted => Some(true),
+        _ => None,
+    }
+}
+
+fn agent_motion(state: &AgentFrame, tick: u64) -> AgentMotion {
+    if state.exhausted {
+        return AgentMotion::Exhausted;
+    }
+    let action = state.display_action(tick);
+    // Quarantine and messaging are instant actions. Use the seat's own
+    // recorded outcome for a brief gesture when there is no ongoing action.
+    let recent_instant = state.last_result.as_deref() == Some("success")
+        && state
+            .last_tick
+            .is_some_and(|at| tick >= at && tick - at < INSTANT_ACTION_TICKS)
+        && matches!(action, "" | "noop");
+    if recent_instant {
+        match state.last.as_deref() {
+            Some("quarantine") => return AgentMotion::Quarantine,
+            Some("send_message") => return AgentMotion::Message,
+            _ => {}
+        }
+    }
+    if action.starts_with("quarantine") {
+        return AgentMotion::Quarantine;
+    }
+    if action.starts_with("send_message") {
+        return AgentMotion::Message;
+    }
+    match super::actors::verb(action) {
+        "move" => AgentMotion::Walk,
+        "gather" => AgentMotion::Gather,
+        "process" => AgentMotion::Process,
+        "deposit" => AgentMotion::Deposit,
+        "build" => AgentMotion::Build,
+        "repair" => AgentMotion::Repair,
+        "repel" => AgentMotion::Repel,
+        _ => AgentMotion::Idle,
+    }
+}
+
+/// Sample rig clips from replay time, so pause, seek, and a second capture of
+/// the same tick all produce the same pose. The model never advances a pose
+/// from wall-clock time.
+#[allow(clippy::type_complexity)]
+pub fn update_rig_animations(
+    mut commands: Commands,
+    replay: Res<ReplayRes>,
+    pb: Res<Playback>,
+    shells: Query<(Entity, &IsoAgentPart, &RigAnimation)>,
+    children: Query<&Children>,
+    mut players: Query<(Entity, &mut AnimationPlayer, Option<&AnimationGraphHandle>)>,
+    clips: Res<Assets<AnimationClip>>,
+) {
+    let frame = replay.try_frame(pb.tick);
+    let tick = pb.tick.max(0.0) as u64;
+    let seconds = pb.tick / replay.episode.tick_rate.unwrap_or(60.0).max(1.0);
+    for (shell, part, rig) in &shells {
+        let mode = frame
+            .and_then(|f| f.agents.get(part.agent))
+            .map(|state| agent_motion(state, tick))
+            .unwrap_or(AgentMotion::Idle);
+        let (clip_index, rate) = match mode {
+            AgentMotion::Walk => (1, 1.45),
+            AgentMotion::Gather
+            | AgentMotion::Process
+            | AgentMotion::Deposit
+            | AgentMotion::Build
+            | AgentMotion::Repair => (2, 1.0),
+            AgentMotion::Repel => (3, 1.0),
+            AgentMotion::Quarantine | AgentMotion::Message => (4, 0.9),
+            AgentMotion::Exhausted => (0, 0.45),
+            AgentMotion::Idle => (0, 0.7),
+        };
+        let Some(clip) = clips.get(&rig.clips[clip_index]) else {
+            continue;
+        };
+        let phase =
+            (seconds * rate + part.agent as f32 * 0.17).rem_euclid(clip.duration().max(0.01));
+        let node = rig.nodes[clip_index];
+        for entity in children.iter_descendants(shell) {
+            let Ok((player_entity, mut player, graph)) = players.get_mut(entity) else {
+                continue;
+            };
+            if graph.is_none() {
+                commands
+                    .entity(player_entity)
+                    .insert(AnimationGraphHandle(rig.graph.clone()));
+            }
+            if !player.is_playing_animation(node) {
+                player.stop_all();
+                player.play(node).repeat().set_speed(0.0);
+            }
+            if let Some(active) = player.animation_mut(node) {
+                active.set_seek_time(phase);
+            }
+        }
+    }
+}
+
+/// Sample the authored predator gait from the recorded playhead. A focused
+/// seat only uses a displacement when this animal was visible in both source
+/// frames, so its pose cannot reveal motion along a hidden earlier path.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+pub fn update_fauna_rig_animations(
+    mut commands: Commands,
+    replay: Res<ReplayRes>,
+    pb: Res<Playback>,
+    focus: Res<Focus>,
+    layers: Res<Layers>,
+    fog: Res<FogView>,
+    rigs: Query<(Entity, &IsoFaunaModel, &FaunaRigAnimation)>,
+    children: Query<&Children>,
+    mut players: Query<(Entity, &mut AnimationPlayer, Option<&AnimationGraphHandle>)>,
+    clips: Res<Assets<AnimationClip>>,
+) {
+    let Some(frame) = replay.try_frame(pb.tick) else {
+        return;
+    };
+    let sample = replay.sample(pb.tick);
+    let previous = sample
+        .a
+        .checked_sub(1)
+        .and_then(|index| replay.frames.get(index));
+    let previous_fog = previous
+        .filter(|_| fog.on && fog.focus.is_some())
+        .map(|old| fog_view_at(&replay, old.tick as f32, *focus, &layers));
+    let seconds = pb.tick / replay.episode.tick_rate.unwrap_or(60.0).max(1.0);
+    for (shell, model, rig) in &rigs {
+        let Some(animal) = frame.fauna.get(model.slot).filter(|f| f.kind == model.kind) else {
+            continue;
+        };
+        if fog.fauna_hidden(animal.id) {
+            continue;
+        }
+        let displacement = previous
+            .and_then(|old| {
+                old.fauna
+                    .iter()
+                    .find(|f| f.id == animal.id)
+                    .map(|f| (old, f))
+            })
+            .filter(|(_, old)| {
+                !previous_fog
+                    .as_ref()
+                    .is_some_and(|view| view.fauna_hidden(old.id))
+            })
+            .map(|(old_frame, old)| {
+                let ticks = frame.tick.saturating_sub(old_frame.tick).max(1) as f32;
+                Vec2::new(animal.x - old.x, animal.y - old.y).length() / ticks
+            })
+            .unwrap_or(0.0);
+        let clip_index = if animal.state == "attacking" {
+            2 // An explicit strike pose, independent of travel speed.
+        } else if matches!(animal.state.as_str(), "hunting" | "retreating") || displacement > 0.015
+        {
+            1 // Walk
+        } else {
+            0 // Idle, including the first visible frame
+        };
+        let Some(clip) = clips.get(&rig.clips[clip_index]) else {
+            continue;
+        };
+        let phase = (seconds * 0.8 + animal.id as f32 * 0.07).rem_euclid(clip.duration().max(0.01));
+        let node = rig.nodes[clip_index];
+        for entity in children.iter_descendants(shell) {
+            let Ok((player_entity, mut player, graph)) = players.get_mut(entity) else {
+                continue;
+            };
+            if graph.is_none() {
+                commands
+                    .entity(player_entity)
+                    .insert(AnimationGraphHandle(rig.graph.clone()));
+            }
+            if !player.is_playing_animation(node) {
+                player.stop_all();
+                player.play(node).repeat().set_speed(0.0);
+            }
+            if let Some(active) = player.animation_mut(node) {
+                active.set_seek_time(phase);
+            }
+        }
+    }
+}
+
+/// Sample the Leviathan's authored hover pose at the recorded playhead.
+/// Only a creature visible in the current seat frame can drive this rig.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+pub fn update_leviathan_rig_animations(
+    mut commands: Commands,
+    replay: Res<ReplayRes>,
+    pb: Res<Playback>,
+    fog: Res<FogView>,
+    rigs: Query<(Entity, &IsoFaunaModel, &LeviathanRigAnimation)>,
+    children: Query<&Children>,
+    mut players: Query<(Entity, &mut AnimationPlayer, Option<&AnimationGraphHandle>)>,
+    clips: Res<Assets<AnimationClip>>,
+) {
+    let Some(frame) = replay.try_frame(pb.tick) else {
+        return;
+    };
+    for (shell, model, rig) in &rigs {
+        let Some(animal) = frame
+            .fauna
+            .get(model.slot)
+            .filter(|f| f.kind == "leviathan")
+        else {
+            continue;
+        };
+        if fog.fauna_hidden(animal.id) {
+            continue;
+        }
+        let Some(clip) = clips.get(&rig.clip) else {
+            continue;
+        };
+        // The viewer's default playback is 120 recorded ticks per second.
+        let phase = (pb.tick / 120.0).rem_euclid(clip.duration().max(0.001));
+        for entity in children.iter_descendants(shell) {
+            let Ok((player_entity, mut player, graph)) = players.get_mut(entity) else {
+                continue;
+            };
+            if graph.is_none() {
+                commands
+                    .entity(player_entity)
+                    .insert(AnimationGraphHandle(rig.graph.clone()));
+            }
+            if !player.is_playing_animation(rig.node) {
+                player.stop_all();
+                player.play(rig.node).repeat().set_speed(0.0);
+            }
+            if let Some(active) = player.animation_mut(rig.node) {
+                active.set_seek_time(phase);
+            }
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+pub fn update_world(
+    mut commands: Commands,
+    replay: Res<ReplayRes>,
+    pb: Res<Playback>,
+    focus: Res<Focus>,
+    fog: Res<FogView>,
+    routes: Res<IsoRouteMaterials>,
+    mut terrain: ResMut<IsoTerrain>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut thermal_materials: ResMut<Assets<ThermalTerrainMaterial>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut regions: Query<(&IsoRegion, &mut Visibility), (Without<IsoAgent>, Without<IsoFauna>)>,
+    mut agents: Query<
+        (&IsoAgent, &mut Transform, &mut Visibility),
+        (Without<IsoRegion>, Without<IsoFauna>, Without<IsoAgentPart>),
+    >,
+    mut agent_parts: Query<
+        (
+            &IsoAgentPart,
+            &mut Transform,
+            &mut Visibility,
+            Option<&MeshMaterial3d<StandardMaterial>>,
+        ),
+        (
+            Without<IsoAgent>,
+            Without<IsoRegion>,
+            Without<IsoFauna>,
+            Without<IsoFaunaModel>,
+        ),
+    >,
+    mut fauna: Query<
+        (&IsoFauna, &mut Transform, &mut Visibility),
+        (
+            Without<IsoRegion>,
+            Without<IsoAgent>,
+            Without<IsoFaunaModel>,
+        ),
+    >,
+    mut fauna_models: Query<
+        (&IsoFaunaModel, &mut Transform, &mut Visibility),
+        (Without<IsoRegion>, Without<IsoAgent>, Without<IsoFauna>),
+    >,
+) {
+    let known_regions: Vec<_> = regions::regions(&replay)
+        .into_iter()
+        .filter(|r| regions::region_known(&fog, r.zone))
+        .collect();
+    // Vent cracks follow the geothermal site: only a mouth whose node is in
+    // current view cracks and glows, so no crack shows where no site does.
+    let mouths = site_mouths(
+        terrain
+            .vent_nodes
+            .iter()
+            .filter(|(id, _)| {
+                !fog.on
+                    || fog
+                        .node(*id)
+                        .is_some_and(|known| known.state == FogState::InView)
+            })
+            .map(|&(_, at)| at),
+    );
+    if thermal_materials
+        .get(&terrain.material)
+        .is_some_and(|material| material.extension.uniform.site.vent_mouths != mouths)
+        && let Some(mut material) = thermal_materials.get_mut(&terrain.material)
+    {
+        material.extension.uniform.site.vent_mouths = mouths;
+    }
+    let frame = replay.try_frame(pb.tick);
+    let mut fields = Vec::new();
+    let mut known_key = Vec::with_capacity(known_regions.len());
+    for region in &known_regions {
+        let visible = !fog.on || fog.zones.get(&region.zone) == Some(&FogState::InView);
+        let state = frame
+            .filter(|_| visible)
+            .and_then(|f| f.zones.as_ref())
+            .and_then(|zones| zones.iter().find(|z| z.id == region.zone));
+        let (kind, thaw_step) = state.map_or((0, 0), |zone| {
+            let kind = match zone.terrain.as_str() {
+                "thawing" => 1,
+                "thawed" => 2,
+                "flooded" => 3,
+                "overgrown" => 4,
+                _ => 0,
+            };
+            let thaw_step = if kind == 1 {
+                (zone.thaw.clamp(0.0, 1.0) * 10.0).floor() as u8
+            } else {
+                0
+            };
+            (kind, thaw_step)
+        });
+        known_key.push((region.zone, region.biome, kind, thaw_step));
+        if kind != 0 {
+            fields.push(TerrainField {
+                region: region.clone(),
+                state: kind,
+                thaw_step,
+            });
+        }
+    }
+    if terrain.known != known_key {
+        let globals = terrain_globals(&known_regions, &replay.map);
+        // Zones whose entry was added, removed or changed. While the
+        // view-wide knowledge holds, only the ground near them changes.
+        let changed: Vec<Region> = {
+            let old: std::collections::HashMap<u32, _> = terrain
+                .known
+                .iter()
+                .map(|entry| (entry.0, *entry))
+                .collect();
+            let new: std::collections::HashMap<u32, _> =
+                known_key.iter().map(|entry| (entry.0, *entry)).collect();
+            regions::regions(&replay)
+                .into_iter()
+                .filter(|region| old.get(&region.zone) != new.get(&region.zone))
+                .collect()
+        };
+        let zones_changed = terrain.known.len() != known_key.len()
+            || terrain
+                .known
+                .iter()
+                .zip(&known_key)
+                .any(|(old, new)| old.0 != new.0);
+        if terrain.globals.as_ref() == Some(&globals)
+            && patch_terrain_near(
+                &terrain,
+                &changed,
+                &known_regions,
+                &fields,
+                &replay.map,
+                &globals,
+                &mut meshes,
+            )
+        {
+            if zones_changed && let Some(bank) = &terrain.rime_material {
+                split_rime_bank(
+                    bank,
+                    &terrain.surface,
+                    &known_regions,
+                    globals.field,
+                    &mut meshes,
+                    &mut commands,
+                );
+            }
+            terrain.known = known_key.clone();
+            if verify_terrain() {
+                report_terrain_drift(&terrain, &known_regions, &fields, &replay.map, &meshes);
+            }
+        }
+    }
+    if terrain.known != known_key {
+        let globals = terrain_globals(&known_regions, &replay.map);
+        let field_visible = globals.field;
+        if let Some(mut material) = thermal_materials.get_mut(&terrain.material) {
+            material.extension.uniform.site.field_enabled.x = if field_visible { 1.0 } else { 0.0 };
+        }
+        // Baked landform patches the seat may see move the ground. The
+        // normal adds the patch slope at the patch's own scale.
+        let terrain = &mut *terrain;
+        terrain
+            .patch_samples
+            .ensure(&globals.patches, &terrain.sources);
+        let samples = &terrain.patch_samples;
+        let patches = &globals.patches;
+        let positions: Vec<[f32; 3]> = terrain
+            .base_positions
+            .iter()
+            .enumerate()
+            .map(|(vertex, &base)| [base[0], base[1] + samples.delta(vertex, patches), base[2]])
+            .collect();
+        let with_patches = |normals: &[[f32; 3]]| -> Vec<[f32; 3]> {
+            normals
+                .iter()
+                .enumerate()
+                .map(|(vertex, &base)| patch_normal(samples, patches, vertex, base))
+                .collect()
+        };
+        let normals = with_patches(&terrain.base_normals);
+        let shown_slope_normals = with_patches(&terrain.slope_normals);
+        let all: Vec<usize> = (0..terrain.sources.len()).collect();
+        let (colors, splat_a, splat_b) = vertex_attributes(
+            terrain,
+            &all,
+            &positions,
+            &shown_slope_normals,
+            &known_regions,
+            &fields,
+            &replay.map,
+            &globals,
+        );
+        if let Some(bank) = &terrain.rime_material {
+            if let Some(mut rock_mesh) = meshes.get_mut(&bank.rock_surface) {
+                for (attribute, values) in [
+                    (Mesh::ATTRIBUTE_COLOR, &colors),
+                    (ATTRIBUTE_SPLAT_A, &splat_a),
+                    (ATTRIBUTE_SPLAT_B, &splat_b),
+                ] {
+                    rock_mesh.insert_attribute(
+                        attribute,
+                        bank.rock_vertices
+                            .iter()
+                            .map(|&index| values[index])
+                            .collect::<Vec<_>>(),
+                    );
+                }
+            }
+            split_rime_bank(
+                bank,
+                &terrain.surface,
+                &known_regions,
+                field_visible,
+                &mut meshes,
+                &mut commands,
+            );
+        }
+        if let Some(mut mesh) = meshes.get_mut(&terrain.surface) {
+            mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+            mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
+            mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
+            mesh.insert_attribute(ATTRIBUTE_SPLAT_A, splat_a);
+            mesh.insert_attribute(ATTRIBUTE_SPLAT_B, splat_b);
+        }
+        terrain.shown_slope_normals = shown_slope_normals;
+        terrain.globals = Some(globals);
+        terrain.known = known_key;
+    }
+    for (region, mut vis) in &mut regions {
+        *vis = if regions::region_known(&fog, region.0) {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
+    }
+    let tick = pb.tick.max(0.0) as u64;
+    let mut motions = vec![AgentMotion::Idle; replay.episode.agent_count];
+    let mut carrying = vec![0usize; replay.episode.agent_count];
+    let mut cargo_colors = vec![[palette::TEXT_MUTED; 4]; replay.episode.agent_count];
+    for (agent, mut t, mut vis) in &mut agents {
+        if let Some(state) = frame.and_then(|f| f.agents.get(agent.0)) {
+            motions[agent.0] = agent_motion(state, tick);
+            // A dimmed teammate is a last-known marker. Its current cargo
+            // comes from spectator state and must not appear in a seat view.
+            if !fog.on || !fog.dimmed_agents.contains(&agent.0) {
+                for item in &state.carrying {
+                    let resource = item.split_whitespace().next().unwrap_or("");
+                    let lane = match resource {
+                        "heat_cell" => "thermal",
+                        "fuel_rod" => "power",
+                        "filter_compound" => "biofilter",
+                        _ => palette::resource_lane(resource),
+                    };
+                    let quantity = item
+                        .rsplit_once(" x")
+                        .and_then(|(_, count)| count.parse::<usize>().ok())
+                        .unwrap_or(1)
+                        .min(4 - carrying[agent.0]);
+                    for _ in 0..quantity {
+                        cargo_colors[agent.0][carrying[agent.0]] = palette::lane_color(lane);
+                        carrying[agent.0] += 1;
+                    }
+                    if carrying[agent.0] == 4 {
+                        break;
+                    }
+                }
+            }
+        }
+        if let Some(p) = replay.agent_position(agent.0, pb.tick) {
+            // Keep co-located teammates separately readable, as the 2D
+            // markers already do. The offset is visual and only counts
+            // scientists visible to this view.
+            let render_p = crate::agents::visual_position(&replay, &fog, agent.0, pb.tick, p);
+            let phase = pb.tick * 0.24 + agent.0 as f32 * 0.71;
+            let bob = agent_bob(motions[agent.0], phase);
+            t.translation = Vec3::new(
+                render_p.x,
+                visible_ground_height(render_p, &known_regions, &replay) + bob,
+                render_p.y,
+            );
+            if matches!(motions[agent.0], AgentMotion::Walk) {
+                let before = replay.agent_position(agent.0, pb.tick - 2.0).unwrap_or(p);
+                // A focused seat cannot use a later replay frame to reveal
+                // a turn before that scientist has observed it. Spectators
+                // retain the centered heading sample for smoother motion.
+                let after = if fog.on && fog.focus.is_some() {
+                    p
+                } else {
+                    replay.agent_position(agent.0, pb.tick + 2.0).unwrap_or(p)
+                };
+                let movement = after - before;
+                if movement.length_squared() > 0.001 {
+                    t.rotation = Quat::from_rotation_y(
+                        (-movement.x).atan2(-movement.y) + std::f32::consts::PI,
+                    );
+                }
+            }
+            *vis = if fog.agent_alpha(agent.0) > 0.2 {
+                Visibility::Inherited
+            } else {
+                Visibility::Hidden
+            };
+        } else {
+            *vis = Visibility::Hidden;
+        }
+    }
+    for (part, mut t, mut vis, mat) in &mut agent_parts {
+        let mode = motions
+            .get(part.agent)
+            .copied()
+            .unwrap_or(AgentMotion::Idle);
+        let phase = pb.tick * 0.24 + part.agent as f32 * 0.71;
+        let work = (phase * 0.63).sin();
+        match part.kind {
+            AgentPartKind::Shell => {
+                t.translation.y = 0.0;
+                t.rotation = match mode {
+                    AgentMotion::Walk => Quat::from_rotation_x(0.075),
+                    AgentMotion::Gather => Quat::from_rotation_x(0.25 + work * 0.035),
+                    AgentMotion::Process | AgentMotion::Deposit => {
+                        Quat::from_rotation_x(0.12 + work * 0.025)
+                    }
+                    AgentMotion::Build | AgentMotion::Repair => {
+                        Quat::from_rotation_x(-0.08 + work * 0.035)
+                    }
+                    AgentMotion::Repel => Quat::from_rotation_x(-0.14),
+                    AgentMotion::Quarantine => Quat::from_rotation_z(-0.08),
+                    AgentMotion::Message => Quat::from_rotation_z(0.04),
+                    AgentMotion::Exhausted => Quat::from_rotation_x(0.30),
+                    AgentMotion::Idle => Quat::from_rotation_z((phase * 0.18).sin() * 0.018),
+                };
+            }
+            AgentPartKind::GroundRing => {
+                // The actor root bobs for motion. Keep the identity ring at
+                // the actual ground contact instead of bobbing with the suit.
+                // The mesh terrain interpolates a coarse height grid; a
+                // slight lift keeps the thin ring from disappearing into a
+                // triangle even where the actor's sampled height differs.
+                t.translation.y = (0.45 - agent_bob(mode, phase)) / 7.3;
+            }
+            AgentPartKind::FocusRingDark | AgentPartKind::FocusRingLight => {
+                *vis = if focus.scientist() == Some(part.agent) {
+                    Visibility::Inherited
+                } else {
+                    Visibility::Hidden
+                };
+                t.translation.y = (0.48 - agent_bob(mode, phase)) / 7.3;
+            }
+            AgentPartKind::FocusPointerDark | AgentPartKind::FocusPointerLight => {
+                *vis = if focus.scientist() == Some(part.agent) {
+                    Visibility::Inherited
+                } else {
+                    Visibility::Hidden
+                };
+            }
+            AgentPartKind::CargoFrame => {
+                *vis = if carrying.get(part.agent).copied().unwrap_or(0) > 0 {
+                    Visibility::Inherited
+                } else {
+                    Visibility::Hidden
+                };
+            }
+            AgentPartKind::CargoSlot(slot) | AgentPartKind::CargoSignal(slot) => {
+                *vis = if carrying.get(part.agent).copied().unwrap_or(0) > slot {
+                    Visibility::Inherited
+                } else {
+                    Visibility::Hidden
+                };
+                if matches!(part.kind, AgentPartKind::CargoSignal(_))
+                    && let Some(mut mat) = mat.and_then(|handle| materials.get_mut(&handle.0))
+                {
+                    let color = cargo_colors[part.agent][slot];
+                    if mat.base_color != color {
+                        mat.base_color = color;
+                    }
+                }
+            }
+        }
+    }
+    let Some(frame) = frame else {
+        return;
+    };
+    if let Some(states) = &frame.routes {
+        for (id, handle) in &routes.0 {
+            let Some(state) = id.and_then(|id| states.iter().find(|r| r.id == id)) else {
+                continue;
+            };
+            if let Some(mut mat) = materials.get_mut(handle) {
+                // A flooded route reads as standing meltwater (#137B6E),
+                // not a glowing line; `fx::ambient` adds its foam.
+                let c = if state.terrain == "flooded" {
+                    Color::srgb_u8(0x13, 0x7B, 0x6E)
+                } else if !state.ok {
+                    Color::srgb(1.0, 0.22, 0.14)
+                } else {
+                    palette::ISO_ROUTE_NORMAL.with_alpha(0.0)
+                };
+                mat.base_color = c;
+                mat.emissive = if state.terrain != "flooded" && !state.ok {
+                    c.to_linear() * 1.2
+                } else {
+                    LinearRgba::BLACK
+                };
+            }
+        }
+    }
+    let mut active = [None; FAUNA_POOL];
+    let sample = replay.sample(pb.tick);
+    let previous_fauna = sample
+        .a
+        .checked_sub(1)
+        .and_then(|index| replay.frames.get(index))
+        .map(|frame| frame.fauna.as_slice())
+        .unwrap_or(&[]);
+    for (slot, mut t, mut vis) in &mut fauna {
+        let Some(f) = frame.fauna.get(slot.0) else {
+            *vis = Visibility::Hidden;
+            continue;
+        };
+        if fog.fauna_hidden(f.id) {
+            *vis = Visibility::Hidden;
+            continue;
+        }
+        let p = Vec2::new(f.x, f.y);
+        let (bob, _, _, _) = fauna_pose(&f.kind, &f.state, f.id, pb.tick, f.repel_points);
+        t.translation = Vec3::new(
+            p.x,
+            visible_ground_height(p, &known_regions, &replay) + bob,
+            p.y,
+        );
+        let heading = if fog.on && fog.focus.is_some() {
+            // A focused seat may face a currently visible target, but must
+            // not infer a creature's earlier hidden path from spectator data.
+            f.target
+                .map(|id| id as usize)
+                .filter(|id| !fog.dimmed_agents.contains(id))
+                .and_then(|id| frame.agents.get(id))
+                .and_then(|agent| Some(Vec2::new(agent.x?, agent.y?) - p))
+                .unwrap_or(Vec2::ZERO)
+        } else {
+            previous_fauna
+                .iter()
+                .find(|prior| prior.id == f.id)
+                .map(|prior| p - Vec2::new(prior.x, prior.y))
+                .unwrap_or(Vec2::ZERO)
+        };
+        t.rotation = if heading.length_squared() > 0.01 {
+            Quat::from_rotation_y((-heading.x).atan2(-heading.y))
+        } else {
+            Quat::from_rotation_y((f.id as f32 * 2.399_963).sin() * 0.35)
+        };
+        active[slot.0] = Some(f);
+        *vis = Visibility::Inherited;
+    }
+    for (model, mut t, mut vis) in &mut fauna_models {
+        let shown = active[model.slot].filter(|f| f.kind == model.kind);
+        *vis = if shown.is_some() {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
+        if let Some(f) = shown {
+            let (_, pitch, roll, scale) =
+                fauna_pose(&f.kind, &f.state, f.id, pb.tick, f.repel_points);
+            // A leviathan floats clear of the station deck and its occupants.
+            // The grazer's wider shell needs no artificial ground offset.
+            t.translation.y = if f.kind == "leviathan" { 27.0 } else { 0.0 };
+            // A stalker that has closed on a visible target turns into a
+            // flanking strike. Its travel heading stays aligned to motion;
+            // a hidden target cannot affect a restricted seat's pose.
+            let close_visible_target = f.kind == "stalker"
+                && matches!(f.state.as_str(), "hunting" | "attacking")
+                && f.target
+                    .map(|id| id as usize)
+                    .filter(|id| !fog.dimmed_agents.contains(id))
+                    .and_then(|id| frame.agents.get(id))
+                    .and_then(|agent| Some(Vec2::new(agent.x?, agent.y?)))
+                    .is_some_and(|target| target.distance(Vec2::new(f.x, f.y)) < 25.0);
+            let flank = if close_visible_target {
+                std::f32::consts::FRAC_PI_4
+            } else {
+                0.0
+            };
+            t.rotation = Quat::from_rotation_y(flank)
+                * Quat::from_rotation_z(roll)
+                * Quat::from_rotation_x(pitch);
+            t.scale = Vec3::splat(scale);
+        }
+    }
+}
+
+/// Motion uses only the visible fauna record and replay tick. A focused seat
+/// receives no cue from the spectator's hidden fauna state.
+fn fauna_pose(
+    kind: &str,
+    state: &str,
+    id: u32,
+    tick: f32,
+    repel_points: Option<u32>,
+) -> (f32, f32, f32, f32) {
+    let phase = tick * 0.14 + id as f32 * 1.47;
+    match (kind, state) {
+        ("leviathan", "attacking" | "hunting") => (
+            0.8 + (phase * 1.4).sin().abs() * 0.9,
+            -0.12 + (phase * 1.4).sin() * 0.08,
+            (phase * 0.62).sin() * 0.075,
+            0.49,
+        ),
+        ("leviathan", "retreating") => (
+            1.8 + (phase * 0.7).sin() * 0.3,
+            0.18,
+            (phase * 0.75).sin() * 0.10,
+            0.48,
+        ),
+        ("leviathan", _) => {
+            let recoil = repel_points.unwrap_or(0).min(3) as f32 * 0.11;
+            (
+                1.2 + (phase * 0.42).sin() * 0.55,
+                recoil + (phase * 0.36).sin() * 0.035,
+                (phase * 0.31).sin() * 0.055,
+                0.49,
+            )
+        }
+        ("stalker", "attacking") => (
+            0.5 + (phase * 2.5).sin().abs() * 0.65,
+            -0.24 + (phase * 2.5).sin() * 0.12,
+            (phase * 2.5).sin() * 0.10,
+            1.09,
+        ),
+        ("stalker", "hunting" | "alert") => (
+            0.1 + (phase * 1.8).sin().abs() * 0.28,
+            -0.12,
+            (phase * 1.8).sin() * 0.055,
+            1.03,
+        ),
+        ("stalker", "retreating") => (
+            0.16 + (phase * 1.7).sin().abs() * 0.18,
+            0.22,
+            (phase * 1.7).sin() * 0.07,
+            0.97,
+        ),
+        ("stalker", _) => (
+            0.0,
+            0.10 + (phase * 0.27).sin() * 0.025,
+            (phase * 0.25).sin() * 0.018,
+            1.0,
+        ),
+        ("grazer", "attacking") => (
+            0.22 + (phase * 2.0).sin().abs() * 0.35,
+            -0.19 + (phase * 2.0).sin() * 0.08,
+            (phase * 2.0).sin() * 0.08,
+            1.26,
+        ),
+        ("grazer", "hunting" | "alert") => (
+            0.1 + (phase * 1.35).sin().abs() * 0.18,
+            -0.07,
+            (phase * 1.35).sin() * 0.055,
+            1.23,
+        ),
+        ("grazer", "retreating") => (
+            (phase * 1.7).sin().abs() * 0.33,
+            0.10,
+            (phase * 1.7).sin() * 0.055,
+            1.20,
+        ),
+        ("grazer", _) => (
+            (phase * 0.58).sin().abs() * 0.16,
+            0.04 + (phase * 0.34).sin() * 0.075,
+            (phase * 0.29).sin() * 0.045,
+            1.20,
+        ),
+        _ => (0.0, 0.0, 0.0, 1.0),
+    }
+}

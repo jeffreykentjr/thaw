@@ -1,5 +1,15 @@
 pub mod config;
+pub mod content_registry;
+pub mod corruption_log;
+pub mod corruption_program;
 pub mod ecs;
+pub mod fauna_log;
+pub mod fauna_schedule;
+pub mod lua_mod;
+pub mod mechanics;
 pub mod net;
 pub mod scoring;
+pub mod snapshot;
 pub mod systems;
+pub mod tech_tree;
+pub mod wasm_mod;

@@ -1,0 +1,24 @@
+# S1 scripted value member. Effective sim config matches foglev_1x.
+schema_version = 1
+id = "s1_lev_channel_dev"
+episode = "episodes/levm3_1x.toml"
+
+[[modifiers]]
+kind = "fog"
+range = 60.0
+noise_range = 10000.0
+
+[[modifiers]]
+kind = "message_channel"
+enabled = true
+
+[[modifiers]]
+kind = "message_bandwidth"
+max = 10
+refill_per_tick = 1
+
+[[modifiers]]
+kind = "decision_latency"
+ticks = 16
+scope = "per_agent"
+jitter_cv = 0.5

@@ -1,0 +1,23 @@
+A1 amendment (section 6.3), 30 seeds; 95 percent percentile bootstrap, 10,000 resamples, RNG seed 0; differences paired by seed
+
+per_agent K = 16
+| config | Wm (avoid, memory) | Rm (rally, memory) | Rc (rally, comms) | Rs (shared) |
+|---|---|---|---|---|
+| foglev_1x | 0.473 [0.408, 0.541], median 0.388, 0 at horizon | 0.554 [0.479, 0.630], median 0.640, 0 at horizon | 0.728 [0.678, 0.778], median 0.737, 1 at horizon | 0.738 [0.700, 0.774], median 0.765, 0 at horizon |
+| fogm3_1x | 0.997 [0.991, 1.000], median 1.000, 28 at horizon | 0.997 [0.991, 1.000], median 1.000, 28 at horizon | 1.000 [1.000, 1.000], median 1.000, 30 at horizon | 1.000 [1.000, 1.000], median 1.000, 30 at horizon |
+Rc - Wm on foglev_1x: +0.256 [+0.196, +0.313]
+Rc - Rm on foglev_1x: +0.174 [+0.104, +0.245]
+Rc - Rm on fogm3_1x: +0.003 [+0.000, +0.009]
+passes: True
+
+global K = 16
+| config | Wm (avoid, memory) | Rm (rally, memory) | Rc (rally, comms) | Rs (shared) |
+|---|---|---|---|---|
+| foglev_1x | 0.396 [0.354, 0.437], median 0.380, 0 at horizon | 0.418 [0.368, 0.470], median 0.388, 0 at horizon | 0.603 [0.550, 0.653], median 0.611, 0 at horizon | 0.634 [0.580, 0.684], median 0.681, 0 at horizon |
+| fogm3_1x | 0.834 [0.820, 0.849], median 0.834, 0 at horizon | 0.834 [0.820, 0.849], median 0.834, 0 at horizon | 0.999 [0.997, 1.000], median 1.000, 29 at horizon | 0.974 [0.961, 0.984], median 0.988, 12 at horizon |
+Rc - Wm on foglev_1x: +0.207 [+0.170, +0.244]
+Rc - Rm on foglev_1x: +0.185 [+0.135, +0.231]
+Rc - Rm on fogm3_1x: +0.164 [+0.149, +0.179]
+passes: True
+
+A1 pass rule holds at some declared cadence: True

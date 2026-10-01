@@ -68,6 +68,8 @@ pub struct EpisodeScore {
     pub peak_throughput: f32,
     pub mean_throughput: f32,
     pub throughput_stability: f32, // coefficient of variation (stddev / mean), 0.0 if no data
+    /// Messages charged to a budget, including those whose target was out of
+    /// range. Rejected sends are not counted.
     pub total_messages_sent: u64,
     pub total_energy_spent: f32,
     pub communication_efficiency: f32, // throughput / messages, or 0.0
@@ -79,6 +81,15 @@ pub struct EpisodeScore {
     pub adaptation_events: Vec<AdaptationEvent>,
     pub corruption_events: Vec<CorruptionEvent>,
     pub scenario_results: Option<Vec<CriterionResult>>,
+    /// Every message the sim parsed, whatever became of it. Appended and
+    /// skipped when zero, so the score of a run without messages encodes as
+    /// before.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub total_messages_attempted: u64,
+}
+
+fn is_zero(value: &u64) -> bool {
+    *value == 0
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -352,7 +363,7 @@ pub fn build_episode_score(
         .map(|o| CorruptionEvent {
             agent_id: o.agent_id,
             onset_tick: o.onset_tick,
-            detection_tick: None,
+            detection_tick: o.detection_tick,
         })
         .collect();
 
@@ -375,18 +386,25 @@ pub fn build_episode_score(
         adaptation_events,
         corruption_events,
         scenario_results,
+        total_messages_attempted: counters.total_messages_attempted,
     }
 }
 
 // -- EpisodeOutcome resource: set when episode ends --
 
-#[derive(Debug, Clone, Resource)]
+#[derive(Debug, Clone, Resource, Serialize, Deserialize)]
 pub struct EpisodeOutcome {
     pub score: EpisodeScore,
     pub published: bool,
-    /// Number of times the terminal score has been re-published on the state
-    /// SUB socket after finalization (A1/#181): the first publish can be
-    /// dropped, so in manual-step mode republish_terminal_score re-sends it for
-    /// a bounded grace so the client reliably observes the terminal.
+    /// Kept at zero for the existing snapshot layout. Network delivery state
+    /// lives in TerminalScoreDelivery, outside the saved world.
+    pub republishes: u32,
+}
+
+/// Process-local delivery grace for the lossy terminal state socket.
+/// Update frames can run between any two tick or snapshot requests, so this
+/// counter must never enter a world snapshot.
+#[derive(Debug, Default, Resource)]
+pub struct TerminalScoreDelivery {
     pub republishes: u32,
 }

@@ -1,0 +1,1783 @@
+//! The seat's input state: what the person has open (a pick list, move
+//! mode, the composer) and the one path by which a gesture leaves the seat.
+//!
+//! Keys, clicks on the action bar, clicks on the map and a test's script
+//! all become `Intent`s, and `Desk::handle` turns them into seat messages.
+//! A gesture sends at once, as in real-time strategy games (design section
+//! 20, from the owner's playtest): there is no staged state and nothing
+//! asks for confirmation. Only text entry ends with Enter: the composer,
+//! the ticks of an explicit wait and a zone id typed in move mode. The last
+//! call sent shows briefly over the action bar, and the call log (H) keeps
+//! every call, so the exact tool call is visible without being a gate.
+//! Nothing here reads Bevy, so the tests drive it directly.
+//!
+//! A command answers the open turn (`SeatState::answer`). Shift appends it
+//! to the queue (`SeatState::queue_add`), and a plain command replaces the
+//! queue: on an open turn it clears the queue and answers, and while the
+//! world runs it becomes the next command (`SeatState::queue_replace`).
+//! Waits never queue: the runner's queue holds commands only.
+
+use thaw_protocol::seat::{SeatClientMessage, SeatHello, SeatInterrupt, SeatObservation};
+
+use super::composer::{self, Composer, Context};
+use super::input::{
+    ActionKind, Call, DEFAULT_WAIT_TICKS, Gesture, Offer, all_tools, deposit_options,
+    gather_options, in_flight, process_options, repel_zone, turn_tools, way_to,
+};
+use super::state::SeatState;
+
+/// Picks the list shows at most (keys 1 to 9).
+pub const PICK_MAX: usize = 9;
+/// Seconds the last sent call stays over the action bar.
+pub const FLASH_S: f64 = 4.0;
+/// Calls the call log keeps.
+pub const CALL_LOG_KEEP: usize = 50;
+
+/// An entry of a pick list.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Choice {
+    /// Send this gesture.
+    Do(Gesture),
+    /// Open this action (the composer, an explicit wait).
+    Open(ActionKind),
+    /// Explain why a visible seat action cannot be selected yet.
+    Unavailable(String),
+    /// Show another page of context actions.
+    Page(usize),
+}
+
+#[derive(Debug, Clone, PartialEq, Default)]
+pub enum Mode {
+    #[default]
+    Idle,
+    /// Move mode: click a zone or a route, or type a zone id and Enter.
+    Target,
+    /// Choosing one of several options: those of one action (nodes,
+    /// slots), or with no action the context actions where the scientist
+    /// stands.
+    Pick(Option<ActionKind>, Vec<(Choice, String)>),
+    /// Typing the ticks of an explicit wait.
+    Ticks,
+    /// The message composer is open.
+    Compose,
+}
+
+/// What a key, a click or a script step asks for.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Intent {
+    Open(ActionKind),
+    /// A choice from the pick list, from 1.
+    Pick(usize),
+    Digit(char),
+    Backspace,
+    /// Enter: ends text entry (the composer, typed ticks, a typed zone).
+    Confirm,
+    /// Esc: closes what is open.
+    Cancel,
+    /// A click on a zone (on the map or its edge marker).
+    Zone(u32),
+    /// A click on a route.
+    Route(u32),
+    /// A right click on a zone: a move, or on the scientist's own zone a
+    /// gather (a right click on a resource in RTS games).
+    RightZone(u32),
+    /// A click on the seat's own scientist, or the zone it stands in: the
+    /// context actions there.
+    Here,
+    /// Cancel a queued command: X the newest (None; with Shift, the whole
+    /// queue), a right click on a marker that one (from 0, the front).
+    CancelQueued(Option<usize>),
+    /// Shift+X: empty the queue.
+    ClearQueue,
+    /// A: the automatic wait after a command, on or off.
+    AutoWait,
+    /// I: cut a wait short (play mode arms only).
+    Interrupt,
+    /// H: the call log, open or closed.
+    ToggleLog,
+    /// A key for the composer.
+    Composer(composer::Key),
+}
+
+/// How a call left the seat.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum How {
+    /// It answered the open turn.
+    Sent,
+    /// It joined the queue (Shift).
+    Queued,
+    /// A plain command while the world runs: it replaced the queue and is
+    /// the next command.
+    Next,
+}
+
+impl How {
+    pub fn word(self) -> &'static str {
+        match self {
+            How::Sent => "Sent",
+            How::Queued => "Queued",
+            How::Next => "Next up",
+        }
+    }
+}
+
+/// One call that left the seat, for the tests, the flash and the call log.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Sent {
+    pub call: Call,
+    pub how: How,
+    pub source: String,
+    /// The tick of the newest view when it was sent.
+    pub tick: Option<u64>,
+    /// When it was sent, in the `Env::now` clock.
+    pub at: f64,
+    /// The way and the ETA of a move.
+    pub detail: String,
+}
+
+#[cfg(test)]
+impl Sent {
+    /// Whether it went to the queue rather than answering a turn.
+    pub fn queued(&self) -> bool {
+        self.how != How::Sent
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Desk {
+    pub mode: Mode,
+    /// The map target under the cursor.
+    pub hover: Option<Gesture>,
+    /// The cursor is over the seat's own scientist or zone.
+    pub hover_here: bool,
+    /// The explicit wait's ticks as typed.
+    pub ticks: String,
+    /// A zone id typed in move mode.
+    pub zone_entry: String,
+    pub composer: Option<Composer>,
+    /// The last refusal or note, for the panel.
+    pub notice: Option<String>,
+    /// Every call that left the seat, newest last.
+    pub sent: Vec<Sent>,
+    /// The call log is open.
+    pub log_open: bool,
+}
+
+/// What `handle` reads besides the seat state.
+pub struct Env<'a> {
+    /// The movement speed the rules state.
+    pub speed: Option<f64>,
+    /// Whether a route is open as the seat last saw it.
+    pub route_open: &'a dyn Fn(u32) -> bool,
+    /// Shift is held: append to the queue.
+    pub shift: bool,
+    /// The intent came from a key (else a click).
+    pub key: bool,
+    /// Seconds on a clock that only moves forward, for the flash.
+    pub now: f64,
+}
+
+/// Where a gesture goes.
+enum Route {
+    /// Answer the open turn, after clearing the queue when it holds any.
+    Answer {
+        clear: bool,
+    },
+    Append,
+    Replace,
+}
+
+impl Desk {
+    pub fn new() -> Self {
+        Desk {
+            ticks: DEFAULT_WAIT_TICKS.to_string(),
+            ..Default::default()
+        }
+    }
+
+    fn note(&mut self, text: impl Into<String>) {
+        self.notice = Some(text.into());
+    }
+
+    /// Take one intent. Returns the messages to send, in order.
+    pub fn handle(
+        &mut self,
+        intent: Intent,
+        seat: &mut SeatState,
+        env: &Env,
+    ) -> Vec<SeatClientMessage> {
+        let Some(hello) = seat.hello.clone() else {
+            return Vec::new();
+        };
+        match intent {
+            Intent::Open(kind) => self.open(kind, seat, &hello, env),
+            Intent::Pick(i) => {
+                let chosen = match &self.mode {
+                    Mode::Pick(_, options) => options.get(i.wrapping_sub(1)).cloned(),
+                    _ => None,
+                };
+                match chosen {
+                    Some((Choice::Do(g), _)) => self.send(g, seat, &hello, env),
+                    Some((Choice::Open(k), _)) => {
+                        self.close();
+                        self.open(k, seat, &hello, env)
+                    }
+                    Some((Choice::Unavailable(reason), _)) => {
+                        self.note(reason);
+                        Vec::new()
+                    }
+                    Some((Choice::Page(page), _)) => {
+                        self.mode = Mode::Pick(None, context_options(seat, &hello, page));
+                        Vec::new()
+                    }
+                    None => Vec::new(),
+                }
+            }
+            Intent::Digit(c) => {
+                match &self.mode {
+                    Mode::Ticks if self.ticks.len() < 4 => self.ticks.push(c),
+                    Mode::Target if self.zone_entry.len() < 4 => {
+                        self.zone_entry.push(c);
+                        if let Ok(z) = self.zone_entry.parse::<u32>() {
+                            self.hover = Some(Gesture::MoveZone(z));
+                        }
+                    }
+                    Mode::Pick(..) => {
+                        if let Some(d) = c.to_digit(10) {
+                            return self.handle(Intent::Pick(d as usize), seat, env);
+                        }
+                    }
+                    _ => {}
+                }
+                Vec::new()
+            }
+            Intent::Backspace => {
+                match self.mode {
+                    Mode::Ticks => {
+                        self.ticks.pop();
+                    }
+                    Mode::Target => {
+                        self.zone_entry.pop();
+                    }
+                    _ => {}
+                }
+                Vec::new()
+            }
+            Intent::Confirm => self.enter(seat, &hello, env),
+            Intent::Cancel => {
+                if self.mode == Mode::Idle {
+                    self.notice = None;
+                    self.log_open = false;
+                }
+                self.close();
+                Vec::new()
+            }
+            Intent::Zone(z) => match self.mode {
+                Mode::Compose => Vec::new(),
+                // Your own zone: what can be done there. Move mode moves.
+                Mode::Idle | Mode::Pick(..) | Mode::Ticks if Some(z) == here(seat) => {
+                    self.context(seat, &hello)
+                }
+                _ => self.send(Gesture::MoveZone(z), seat, &hello, env),
+            },
+            Intent::Route(r) => {
+                if self.mode == Mode::Compose {
+                    return Vec::new();
+                }
+                self.send(Gesture::MoveRoute(r), seat, &hello, env)
+            }
+            Intent::RightZone(z) => {
+                if self.mode == Mode::Compose {
+                    return Vec::new();
+                }
+                if Some(z) == here(seat) {
+                    self.close();
+                    return self.open(ActionKind::Gather, seat, &hello, env);
+                }
+                self.send(Gesture::MoveZone(z), seat, &hello, env)
+            }
+            Intent::Here => {
+                if self.mode == Mode::Compose {
+                    return Vec::new();
+                }
+                self.context(seat, &hello)
+            }
+            Intent::CancelQueued(None) if env.shift => self.handle(Intent::ClearQueue, seat, env),
+            Intent::CancelQueued(which) => {
+                if seat.queue_max() == 0 {
+                    self.note("this arm has no command queue");
+                    return Vec::new();
+                }
+                let Some(last) = seat.queue.len().checked_sub(1) else {
+                    self.note("nothing is queued");
+                    return Vec::new();
+                };
+                let index = which.unwrap_or(last);
+                let call = seat
+                    .queue
+                    .get(index)
+                    .map(|q| format!("{} {}", q.tool, q.arguments));
+                match seat.queue_remove(index) {
+                    Ok(msg) => {
+                        self.note(format!("cancelled {}", call.unwrap_or_default()));
+                        vec![msg]
+                    }
+                    Err(e) => {
+                        self.note(e.words());
+                        Vec::new()
+                    }
+                }
+            }
+            Intent::ClearQueue => {
+                let out: Vec<_> = seat.queue_clear().into_iter().collect();
+                if !out.is_empty() {
+                    self.note("queue cleared");
+                }
+                out
+            }
+            Intent::AutoWait => {
+                let on = seat.auto_wait.unwrap_or(hello.arm.auto_wait_default);
+                seat.set_auto_wait(!on).into_iter().collect()
+            }
+            Intent::Interrupt => {
+                if !hello.arm.interrupts {
+                    self.note("interrupts are off in this arm");
+                    Vec::new()
+                } else if seat.read_only {
+                    Vec::new()
+                } else {
+                    vec![SeatClientMessage::Interrupt(SeatInterrupt {})]
+                }
+            }
+            Intent::ToggleLog => {
+                self.log_open = !self.log_open;
+                Vec::new()
+            }
+            Intent::Composer(key) => {
+                let obs = seat.latest.as_ref().map(|v| &v.obs);
+                if let Some(c) = &mut self.composer {
+                    let cx = context(&hello, obs, env);
+                    c.key(key, &cx);
+                }
+                Vec::new()
+            }
+        }
+    }
+
+    fn close(&mut self) {
+        self.mode = Mode::Idle;
+        self.composer = None;
+        self.zone_entry.clear();
+        self.hover = None;
+    }
+
+    fn open(
+        &mut self,
+        kind: ActionKind,
+        seat: &mut SeatState,
+        hello: &SeatHello,
+        env: &Env,
+    ) -> Vec<SeatClientMessage> {
+        let obs = seat.latest.as_ref().map(|v| v.obs.clone());
+        let obs = obs.as_ref();
+        match kind {
+            ActionKind::WaitDone => self.send(Gesture::WaitDone, seat, hello, env),
+            ActionKind::WaitMessage => self.send(Gesture::WaitMessage, seat, hello, env),
+            ActionKind::Repel => match obs.and_then(|o| repel_zone(&o.available_actions)) {
+                Some(z) => self.send(Gesture::Repel(z), seat, hello, env),
+                None => {
+                    self.note("no leviathan here to repel");
+                    Vec::new()
+                }
+            },
+            ActionKind::Move => {
+                let was = self.mode == Mode::Target;
+                self.close();
+                if !was {
+                    self.mode = Mode::Target;
+                }
+                Vec::new()
+            }
+            ActionKind::WaitTicks => {
+                let was = self.mode == Mode::Ticks;
+                self.close();
+                if !was {
+                    self.ticks = DEFAULT_WAIT_TICKS.to_string();
+                    self.mode = Mode::Ticks;
+                }
+                Vec::new()
+            }
+            ActionKind::Message => {
+                if self.mode == Mode::Compose {
+                    self.close();
+                    return Vec::new();
+                }
+                let cx = context(hello, obs, env);
+                match Composer::open(&cx) {
+                    Some(c) => {
+                        self.close();
+                        self.composer = Some(c);
+                        self.mode = Mode::Compose;
+                    }
+                    None => self.note("this seat has no message kinds"),
+                }
+                Vec::new()
+            }
+            ActionKind::Gather | ActionKind::Process | ActionKind::Deposit => {
+                let options = match kind {
+                    ActionKind::Gather => gather_options(obs),
+                    ActionKind::Process => process_options(obs),
+                    _ => deposit_options(obs),
+                };
+                match options.len() {
+                    0 => {
+                        let why = match kind {
+                            ActionKind::Gather => "no node to gather here",
+                            ActionKind::Process => "nothing to process here",
+                            _ => "nothing to deposit here",
+                        };
+                        self.note(why);
+                        Vec::new()
+                    }
+                    1 => {
+                        let g = options[0].0.clone();
+                        self.send(g, seat, hello, env)
+                    }
+                    _ => {
+                        let was = matches!(&self.mode, Mode::Pick(Some(k), _) if *k == kind);
+                        self.close();
+                        if !was {
+                            let mut options: Vec<(Choice, String)> = options
+                                .into_iter()
+                                .map(|(g, label)| (Choice::Do(g), label))
+                                .collect();
+                            options.truncate(PICK_MAX);
+                            self.mode = Mode::Pick(Some(kind), options);
+                        }
+                        Vec::new()
+                    }
+                }
+            }
+        }
+    }
+
+    /// The context actions where the scientist stands, as a pick list.
+    fn context(&mut self, seat: &SeatState, hello: &SeatHello) -> Vec<SeatClientMessage> {
+        if matches!(self.mode, Mode::Pick(None, _)) {
+            self.close();
+            return Vec::new();
+        }
+        let options = context_options(seat, hello, 0);
+        if options.is_empty() {
+            self.note(if seat.open_turn().is_some() {
+                "nothing to do here now"
+            } else {
+                "no turn is open"
+            });
+            return Vec::new();
+        }
+        self.close();
+        self.mode = Mode::Pick(None, options);
+        Vec::new()
+    }
+
+    /// Enter: the end of text entry sends what was typed.
+    fn enter(
+        &mut self,
+        seat: &mut SeatState,
+        hello: &SeatHello,
+        env: &Env,
+    ) -> Vec<SeatClientMessage> {
+        let g = match &self.mode {
+            Mode::Ticks => match self.ticks.parse::<u32>() {
+                Ok(n) if n > 0 => Gesture::WaitTicks(n),
+                _ => {
+                    self.note("type the ticks to wait, 1 to 1000");
+                    return Vec::new();
+                }
+            },
+            Mode::Target => match self.zone_entry.parse::<u32>() {
+                Ok(z) => Gesture::MoveZone(z),
+                Err(_) => {
+                    self.note("click a zone or a route, or type a zone id");
+                    return Vec::new();
+                }
+            },
+            Mode::Compose => {
+                let left = seat
+                    .latest
+                    .as_ref()
+                    .and_then(|v| v.obs.available_actions.can_send_message.as_ref())
+                    .and_then(|s| s.bandwidth_remaining);
+                let Some(c) = self.composer.as_ref() else {
+                    return Vec::new();
+                };
+                let problems = c.problems(left);
+                if !problems.is_empty() {
+                    self.note(problems.join("; "));
+                    return Vec::new();
+                }
+                Gesture::Send(c.arguments())
+            }
+            _ => return Vec::new(),
+        };
+        self.send(g, seat, hello, env)
+    }
+
+    /// Send a gesture now: answer the turn, append to the queue or replace
+    /// it (design section 20.2), or say why not.
+    fn send(
+        &mut self,
+        g: Gesture,
+        seat: &mut SeatState,
+        hello: &SeatHello,
+        env: &Env,
+    ) -> Vec<SeatClientMessage> {
+        if seat.read_only {
+            self.note("watching: this view sends no commands");
+            return Vec::new();
+        }
+        if seat.end.is_some() {
+            self.note("the episode is over");
+            return Vec::new();
+        }
+        let call = g.call();
+        let source = g.source(env.key);
+        let turn = seat.open_turn().cloned();
+        let obs = seat.latest.as_ref().map(|v| v.obs.clone());
+        let obs = obs.as_ref();
+        let route = match (turn.is_some(), env.shift) {
+            // A plain command replaces the queue; a wait keeps it, since
+            // waiting is how the queue gets to run.
+            (true, false) => Route::Answer {
+                clear: !seat.queue.is_empty()
+                    && super::state::COMMAND_TOOLS.contains(&call.tool.as_str()),
+            },
+            // The head of a queue that starts at once.
+            (true, true) if seat.queue.is_empty() && !in_flight(obs) => {
+                Route::Answer { clear: false }
+            }
+            (_, true) => Route::Append,
+            (false, false) => Route::Replace,
+        };
+        // A command bound for the queue lands later: check only that the
+        // seat has the tool and the arm the entry. One answering the turn
+        // must be offered now.
+        let check = match route {
+            Route::Answer { .. } => {
+                let tools = turn_tools(turn.as_ref());
+                Offer {
+                    tools: &tools,
+                    obs,
+                    arm: &hello.arm,
+                }
+                .gesture(&g, &hello.episode)
+            }
+            Route::Append | Route::Replace => {
+                let tools = all_tools(&hello.tools);
+                match (Offer {
+                    tools: &tools,
+                    obs: None,
+                    arm: &hello.arm,
+                })
+                .gesture(&g, &hello.episode)
+                {
+                    Err(e @ (super::input::Off::Unoffered(_) | super::input::Off::OutsideArm)) => {
+                        Err(e)
+                    }
+                    _ => Ok(()),
+                }
+            }
+        };
+        if let Err(e) = check {
+            self.note(e.words());
+            return Vec::new();
+        }
+        let arguments = call.arguments.clone();
+        let (how, result) = match route {
+            Route::Answer { clear } => {
+                let id = turn.map(|t| t.turn_id).unwrap_or_default();
+                match seat.answer(id, &call.tool, arguments, source) {
+                    Ok(cmd) => {
+                        let mut out: Vec<SeatClientMessage> = Vec::new();
+                        if clear {
+                            // First, so the runner cannot release the old
+                            // queue's front after this command lands.
+                            out.extend(seat.queue_clear());
+                        }
+                        out.push(cmd);
+                        (How::Sent, Ok(out))
+                    }
+                    Err(e) => (How::Sent, Err(e.words())),
+                }
+            }
+            Route::Append => {
+                let r = seat.queue_add(&call.tool, arguments, source).map_err(|e| {
+                    if turn.is_none() {
+                        format!("no turn is open, and {}", e.words())
+                    } else {
+                        e.words()
+                    }
+                });
+                (How::Queued, r.map(|m| vec![m]))
+            }
+            Route::Replace => {
+                let r = seat
+                    .queue_replace(&call.tool, arguments, source)
+                    .map_err(|e| match e {
+                        super::state::QueueError::Off
+                        | super::state::QueueError::NotACommand(_) => "no turn is open".to_string(),
+                        other => other.words(),
+                    });
+                (How::Next, r.map(|m| vec![m]))
+            }
+        };
+        match result {
+            Ok(out) => {
+                let recipe_selection = g.recipe_selection();
+                let detail = match (obs, how) {
+                    (Some(o), How::Sent) => recipe_selection
+                        .unwrap_or_else(|| move_words(&g, hello, o, env).unwrap_or_default()),
+                    (_, How::Queued) => recipe_selection
+                        .map(|selection| format!("{selection}; added to the queue"))
+                        .unwrap_or_else(|| "added to the queue".into()),
+                    (_, How::Next) => {
+                        recipe_selection
+                            .map(|selection| {
+                                format!("{selection}; it replaces the queue and runs when the current action is done")
+                            })
+                            .unwrap_or_else(|| {
+                                "it replaces the queue and runs when the current action is done".into()
+                            })
+                    }
+                    _ => String::new(),
+                };
+                self.sent.push(Sent {
+                    call,
+                    how,
+                    source: source.to_string(),
+                    tick: seat.view_tick,
+                    at: env.now,
+                    detail,
+                });
+                let excess = self.sent.len().saturating_sub(CALL_LOG_KEEP);
+                self.sent.drain(..excess);
+                self.notice = None;
+                self.close();
+                out
+            }
+            Err(why) => {
+                self.note(why);
+                Vec::new()
+            }
+        }
+    }
+
+    /// The target of a move the map draws: the zone or route under the
+    /// cursor, or the zone typed in move mode.
+    pub fn move_target(&self) -> Option<&Gesture> {
+        self.hover
+            .as_ref()
+            .filter(|g| matches!(g, Gesture::MoveZone(_) | Gesture::MoveRoute(_)))
+    }
+
+    /// The last call sent, while it still shows.
+    pub fn flash(&self, now: f64) -> Option<&Sent> {
+        self.sent
+            .last()
+            .filter(|s| now >= s.at && now - s.at < FLASH_S)
+    }
+
+    /// The call log, newest first: "Queued: Move to Zone 3".
+    pub fn log_lines(&self, hello: Option<&thaw_protocol::seat::SeatHello>) -> Vec<String> {
+        self.sent
+            .iter()
+            .rev()
+            .map(|s| format!("{}: {}", s.how.word(), s.call.words(hello)))
+            .collect()
+    }
+
+    /// The call log as rows with their mission time when known:
+    /// "0:49   Queued: Move to Zone 3".
+    pub fn log_rows(&self, hello: Option<&thaw_protocol::seat::SeatHello>) -> Vec<String> {
+        self.sent
+            .iter()
+            .rev()
+            .zip(self.log_lines(hello))
+            .map(|(s, line)| match s.tick {
+                Some(t) => format!(
+                    "{}   {line}",
+                    crate::ui::words::mission_clock(t as f64, crate::ui::words::DEFAULT_TICK_RATE)
+                ),
+                None => line,
+            })
+            .collect()
+    }
+
+    /// The panel's two lines: what is open or was just sent, and a detail
+    /// or the last refusal.
+    pub fn preview(&self, seat: &SeatState, env: &Env) -> (String, String) {
+        let hello = seat.hello.as_ref();
+        let obs = seat.latest.as_ref().map(|v| &v.obs);
+        let hover = self.hover.as_ref().map(|g| {
+            let how = if self.zone_entry.is_empty() {
+                "click"
+            } else {
+                "Enter"
+            };
+            let _ = how;
+            let mut line = g.call().words(hello);
+            if let (Some(h), Some(o)) = (hello, obs)
+                && let Some(w) = move_words(g, h, o, env)
+            {
+                line.push_str(&format!("   {w}"));
+            }
+            line
+        });
+        let notice = self.notice.clone().unwrap_or_default();
+        match &self.mode {
+            Mode::Target => (
+                "SELECT DESTINATION".into(),
+                hover.unwrap_or_else(|| {
+                    if !notice.is_empty() {
+                        notice
+                    } else if self.zone_entry.is_empty() {
+                        "Click a zone or route, or type a zone ID and Enter".into()
+                    } else {
+                        format!("Zone {}: Enter sends, Esc closes", self.zone_entry)
+                    }
+                }),
+            ),
+            Mode::Ticks => (
+                "WAIT A WHILE".into(),
+                match self.ticks.parse::<u64>() {
+                    Ok(t) => format!(
+                        "{t} ticks ({}): Enter sends, Esc closes",
+                        crate::ui::words::span(t, crate::ui::words::DEFAULT_TICK_RATE)
+                    ),
+                    Err(_) => "Type how many ticks: Enter sends, Esc closes".into(),
+                },
+            ),
+            Mode::Pick(kind, _) => (
+                match kind {
+                    Some(k) => format!("CHOOSE {}", k.label().to_uppercase()),
+                    None => "CHOOSE AN ACTION HERE".into(),
+                },
+                if notice.is_empty() {
+                    "Click or press a number. Shift queues; Esc closes".into()
+                } else {
+                    notice
+                },
+            ),
+            Mode::Compose => (
+                "TEAM MESSAGE".into(),
+                if notice.is_empty() {
+                    "Writing a team message".into()
+                } else {
+                    notice
+                },
+            ),
+            Mode::Idle => {
+                if !notice.is_empty() {
+                    let head = hover.unwrap_or_else(|| idle_words(seat));
+                    return (head, notice);
+                }
+                if let Some(s) = self.flash(env.now) {
+                    return (
+                        format!("{}: {}", s.how.word(), s.call.words(hello)),
+                        s.detail.clone(),
+                    );
+                }
+                if let Some(h) = hover {
+                    return (h, String::new());
+                }
+                if self.hover_here {
+                    return (
+                        "Click for the actions here; right click gathers".into(),
+                        String::new(),
+                    );
+                }
+                (idle_words(seat), String::new())
+            }
+        }
+    }
+}
+
+/// The panel's line with nothing open.
+fn idle_words(seat: &SeatState) -> String {
+    if seat.open_turn().is_some() {
+        "CHOOSE AN ACTION".into()
+    } else if seat.queue_max() > 0 {
+        "The world is moving: a command now goes next; Shift adds it to the queue".into()
+    } else {
+        String::new()
+    }
+}
+
+/// The zone the seat's scientist stands in, in the newest view.
+fn here(seat: &SeatState) -> Option<u32> {
+    seat.latest.as_ref().and_then(|v| v.obs.agent.zone)
+}
+
+/// What can be done where the scientist stands: each node to gather, each
+/// slot to process or deposit, repel, the waits and the composer. With the
+/// turn open, what the turn and the view allow; while the world runs, the
+/// commands the queue can take.
+pub fn context_options(seat: &SeatState, hello: &SeatHello, page: usize) -> Vec<(Choice, String)> {
+    let obs = seat.latest.as_ref().map(|v| &v.obs);
+    let turn = seat.open_turn();
+    let tools = match turn {
+        Some(_) => turn_tools(turn),
+        None if seat.queue_max() > 0 => all_tools(&hello.tools)
+            .into_iter()
+            .filter(|t| super::state::COMMAND_TOOLS.contains(&t.as_str()))
+            .collect(),
+        None => Vec::new(),
+    };
+    let offer = Offer {
+        tools: &tools,
+        obs,
+        arm: &hello.arm,
+    };
+    let mut out: Vec<(Choice, String)> = Vec::new();
+    let mut gestures: Vec<(Gesture, String)> = Vec::new();
+    for (g, label) in gather_options(obs) {
+        gestures.push((g, format!("gather {label}")));
+    }
+    for (g, label) in process_options(obs) {
+        gestures.push((g, format!("process {label}")));
+    }
+    for (g, label) in deposit_options(obs) {
+        gestures.push((g, format!("deposit {label}")));
+    }
+    if let Some(z) = obs.and_then(|o| repel_zone(&o.available_actions)) {
+        gestures.push((
+            Gesture::Repel(z),
+            format!("repel the leviathan in zone {z}"),
+        ));
+    }
+    gestures.push((Gesture::WaitDone, "wait until done".into()));
+    gestures.push((Gesture::WaitMessage, "wait for a message".into()));
+    for (g, label) in gestures {
+        if offer.gesture(&g, &hello.episode).is_ok() {
+            out.push((Choice::Do(g), label));
+        }
+    }
+    for k in [ActionKind::WaitTicks, ActionKind::Message] {
+        if offer.kind(k).is_ok() {
+            let label = match k {
+                ActionKind::WaitTicks => "wait a number of ticks...",
+                _ => "send a message...",
+            };
+            out.push((Choice::Open(k), label.into()));
+        }
+    }
+    if let Some(obs) = obs {
+        for control in &obs.available_actions.can_interact {
+            let mut label = format!("{}: {}", control.name, control.description);
+            if let Some(item) = &control.cost_item {
+                label.push_str(&format!(" (cost: {})", item.replace('_', " ")));
+            }
+            if control.available {
+                let gesture = Gesture::Interact(control.interaction_id);
+                match offer.gesture(&gesture, &hello.episode) {
+                    Ok(()) => out.push((Choice::Do(gesture), label)),
+                    Err(error) => {
+                        let reason = error.words();
+                        out.push((
+                            Choice::Unavailable(reason.clone()),
+                            format!("{label} (unavailable: {reason})"),
+                        ));
+                    }
+                }
+            } else {
+                let reason = control
+                    .unavailable_reason
+                    .clone()
+                    .unwrap_or_else(|| "not available now".to_string());
+                out.push((
+                    Choice::Unavailable(reason.clone()),
+                    format!("{label} (unavailable: {reason})"),
+                ));
+            }
+        }
+    }
+    if out.len() <= PICK_MAX {
+        return out;
+    }
+
+    let page_size = PICK_MAX - 2;
+    let total = out.len();
+    let start = if page == 0 {
+        0
+    } else {
+        PICK_MAX - 1 + (page - 1) * page_size
+    };
+    if start >= total {
+        return Vec::new();
+    }
+    let end = (start + page_size + usize::from(page == 0)).min(total);
+    let mut visible = Vec::with_capacity(PICK_MAX);
+    if page > 0 {
+        visible.push((Choice::Page(page - 1), "previous actions".into()));
+    }
+    visible.extend(out.drain(start..end));
+    if end < total {
+        visible.push((Choice::Page(page + 1), "more actions".into()));
+    }
+    visible
+}
+
+/// The composer's context from the seat.
+pub fn context<'a>(
+    hello: &'a SeatHello,
+    obs: Option<&'a SeatObservation>,
+    env: &'a Env,
+) -> Context<'a> {
+    Context {
+        hello,
+        obs,
+        speed: env.speed,
+        route_open: env.route_open,
+    }
+}
+
+/// "About 5 s away, 2 legs" for a move; route ids and distances stay out
+/// of the players' words.
+pub fn move_words(
+    g: &Gesture,
+    hello: &SeatHello,
+    obs: &SeatObservation,
+    env: &Env,
+) -> Option<String> {
+    let ep = &hello.episode;
+    let (dist, routes) = match g {
+        Gesture::MoveZone(z) => way_to(ep, obs, env.route_open, *z)?,
+        Gesture::MoveRoute(r) => {
+            let route = ep.routes.iter().find(|q| q.route_id == *r)?;
+            (route.length, vec![*r])
+        }
+        _ => return None,
+    };
+    if routes.is_empty() {
+        return Some("You are there".into());
+    }
+    let legs = if routes.len() == 1 {
+        String::new()
+    } else {
+        format!(", {} legs", routes.len())
+    };
+    Some(match env.speed {
+        Some(s) => format!(
+            "About {} away{legs}",
+            crate::ui::words::span(
+                super::input::eta_ticks(dist, s),
+                crate::ui::words::DEFAULT_TICK_RATE
+            )
+        ),
+        None => format!("A walk away{legs}"),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::seat::fixtures;
+    use serde_json::json;
+    use thaw_protocol::seat::{SeatCommand, SeatServerMessage};
+
+    /// The session up to its first open turn that `pred` accepts, in a
+    /// live (not read-only) state.
+    fn state_at(pred: impl Fn(&SeatState) -> bool) -> SeatState {
+        let mut s = SeatState::new(false);
+        for m in fixtures::session() {
+            let is_turn = matches!(m, SeatServerMessage::Turn(_));
+            s.apply(m);
+            if is_turn && s.hello.is_some() && s.latest.is_some() && pred(&s) {
+                return s;
+            }
+        }
+        panic!("no such turn in the session");
+    }
+
+    fn env() -> Env<'static> {
+        Env {
+            speed: Some(0.5),
+            route_open: &|_| true,
+            shift: false,
+            key: true,
+            now: 0.0,
+        }
+    }
+
+    fn shift() -> Env<'static> {
+        Env {
+            shift: true,
+            ..env()
+        }
+    }
+
+    fn click() -> Env<'static> {
+        Env {
+            key: false,
+            ..env()
+        }
+    }
+
+    fn command(msgs: &[SeatClientMessage]) -> &SeatCommand {
+        match msgs {
+            [SeatClientMessage::Command(c)] => c,
+            other => panic!("expected one command, got {other:?}"),
+        }
+    }
+
+    fn queue_len(msgs: &[SeatClientMessage]) -> usize {
+        match msgs {
+            [SeatClientMessage::Queue(q)] => q.commands.len(),
+            other => panic!("expected one queue message, got {other:?}"),
+        }
+    }
+
+    fn at_outpost(s: &SeatState) -> bool {
+        s.latest
+            .as_ref()
+            .is_some_and(|v| v.obs.agent.zone == Some(0))
+    }
+
+    /// An open turn at the outpost with the scientist idle.
+    fn idle_at_outpost() -> SeatState {
+        state_at(|s| {
+            s.open_turn().is_some()
+                && at_outpost(s)
+                && !in_flight(s.latest.as_ref().map(|v| &v.obs))
+        })
+    }
+
+    /// An open turn at the outpost with the scientist's action in flight.
+    fn busy_at_outpost() -> SeatState {
+        let mut s = idle_at_outpost();
+        s.latest.as_mut().unwrap().obs.agent.last_action_outcome =
+            Some(json!({"result": "started"}));
+        s
+    }
+
+    /// Answer the open turn with a wait, so the world runs.
+    fn run(d: &mut Desk, s: &mut SeatState) {
+        let out = d.handle(Intent::Open(ActionKind::WaitDone), s, &env());
+        command(&out);
+        assert!(s.open_turn().is_none());
+    }
+
+    #[test]
+    fn an_action_key_sends_at_once() {
+        let mut s = state_at(|s| s.open_turn().is_some());
+        let turn = s.open_turn().unwrap().turn_id;
+        let mut d = Desk::new();
+        let e = env();
+        let out = d.handle(Intent::Open(ActionKind::WaitDone), &mut s, &e);
+        let c = command(&out);
+        assert_eq!(
+            (c.turn_id, c.tool.as_str(), &c.arguments, c.source.as_str()),
+            (turn, "wait_for", &json!({"max_ticks": 1000}), "key")
+        );
+        // The turn is answered once: the same key again sends nothing.
+        assert!(s.open_turn().is_none());
+        assert!(
+            d.handle(Intent::Open(ActionKind::WaitDone), &mut s, &e)
+                .is_empty()
+        );
+        assert_eq!(d.notice.as_deref(), Some("no turn is open"));
+        assert_eq!(d.sent.len(), 1);
+    }
+
+    #[test]
+    fn a_click_on_a_zone_or_a_route_moves_at_once() {
+        let e = click();
+        let mut s = idle_at_outpost();
+        let mut d = Desk::new();
+        let out = d.handle(Intent::Zone(2), &mut s, &e);
+        let c = command(&out);
+        assert_eq!(
+            (c.tool.as_str(), &c.arguments, c.source.as_str()),
+            ("move_to", &json!({"target_zone": 2}), "click")
+        );
+        // The panel shows what was sent, briefly: a log line, not a gate.
+        let (head, detail) = d.preview(&s, &e);
+        assert_eq!(head, "Sent: Move to Zone 2");
+        assert!(detail.starts_with("About 2 s away"), "{detail}");
+        let later = Env { now: FLASH_S, ..e };
+        assert!(!d.preview(&s, &later).0.starts_with("SENT"));
+
+        let mut s = idle_at_outpost();
+        let mut d = Desk::new();
+        let out = d.handle(Intent::Route(1), &mut s, &e);
+        let c = command(&out);
+        assert_eq!(
+            (c.tool.as_str(), &c.arguments, c.source.as_str()),
+            ("move_to", &json!({"target_route": 1}), "click")
+        );
+    }
+
+    #[test]
+    fn move_mode_takes_a_typed_zone_and_enter() {
+        let mut s = state_at(|s| s.open_turn().is_some() && at_outpost(s));
+        let mut d = Desk::new();
+        let e = env();
+        d.handle(Intent::Open(ActionKind::Move), &mut s, &e);
+        assert_eq!(d.mode, Mode::Target);
+        d.handle(Intent::Digit('3'), &mut s, &e);
+        assert_eq!(d.hover, Some(Gesture::MoveZone(3)));
+        let out = d.handle(Intent::Confirm, &mut s, &e);
+        assert_eq!(command(&out).arguments, json!({"target_zone": 3}));
+        assert_eq!(d.mode, Mode::Idle);
+    }
+
+    #[test]
+    fn gather_process_and_deposit_send_the_sims_options() {
+        let e = env();
+        // One node: G sends it.
+        let mut s = state_at(|s| {
+            s.open_turn().is_some()
+                && s.latest
+                    .as_ref()
+                    .is_some_and(|v| gather_options(Some(&v.obs)).len() == 1)
+        });
+        let node = s.latest.as_ref().unwrap().obs.available_actions.can_gather[0]
+            .node_id
+            .unwrap();
+        let mut d = Desk::new();
+        let out = d.handle(Intent::Open(ActionKind::Gather), &mut s, &e);
+        assert_eq!(command(&out).arguments, json!({"resource_node": node}));
+
+        // Several slots: P opens a pick list, and a number sends that one.
+        let mut s = state_at(|s| {
+            s.open_turn().is_some()
+                && s.latest
+                    .as_ref()
+                    .is_some_and(|v| process_options(Some(&v.obs)).len() > 1)
+        });
+        let mut d = Desk::new();
+        assert!(
+            d.handle(Intent::Open(ActionKind::Process), &mut s, &e)
+                .is_empty()
+        );
+        let Mode::Pick(Some(ActionKind::Process), options) = d.mode.clone() else {
+            panic!("expected a pick list")
+        };
+        let out = d.handle(Intent::Digit('2'), &mut s, &e);
+        let c = command(&out);
+        assert_eq!(c.tool, "process");
+        let Choice::Do(g) = &options[1].0 else {
+            panic!("expected a gesture")
+        };
+        assert_eq!(g.call().arguments, c.arguments);
+        assert_eq!(c.arguments["station"], json!(0));
+        assert_eq!(d.mode, Mode::Idle);
+
+        let mut s = state_at(|s| {
+            s.open_turn().is_some()
+                && s.latest
+                    .as_ref()
+                    .is_some_and(|v| !deposit_options(Some(&v.obs)).is_empty())
+        });
+        let mut d = Desk::new();
+        let mut out = d.handle(Intent::Open(ActionKind::Deposit), &mut s, &e);
+        if matches!(d.mode, Mode::Pick(..)) {
+            out = d.handle(Intent::Pick(1), &mut s, &e);
+        }
+        let c = command(&out);
+        assert_eq!(c.tool, "deposit");
+        assert_eq!(c.arguments["target"], json!(0));
+    }
+
+    #[test]
+    fn recipe_picker_confirms_the_selected_product_and_yield() {
+        let mut s = state_at(|s| {
+            s.open_turn().is_some()
+                && s.latest
+                    .as_ref()
+                    .is_some_and(|v| !v.obs.available_actions.can_process.is_empty())
+        });
+        s.latest.as_mut().unwrap().obs.available_actions.can_process = vec![json!({
+            "station_id": 0,
+            "processable_inventory_slots": [0],
+            "recipes": [
+                {"input_slot": 0, "recipe_id": "ore_to_heat_cell", "output_item": "HeatCell", "yield_factor": 0.8},
+                {"input_slot": 0, "recipe_id": "ore_to_fuel_rod", "output_item": "FuelRod", "yield_factor": 0.45}
+            ]
+        })];
+        let mut d = Desk::new();
+        assert!(
+            d.handle(Intent::Open(ActionKind::Process), &mut s, &env())
+                .is_empty()
+        );
+        let Mode::Pick(Some(ActionKind::Process), options) = d.mode.clone() else {
+            panic!("expected the offered recipes")
+        };
+        assert!(options[0].1.contains("heat cell (yield x0.80)"));
+        assert!(options[1].1.contains("fuel rod (yield x0.45)"));
+
+        let out = d.handle(Intent::Pick(2), &mut s, &env());
+        assert_eq!(
+            command(&out).arguments,
+            json!({"input_slot": 0, "station": 0, "recipe_id": "ore_to_fuel_rod"})
+        );
+        let (head, detail) = d.preview(&s, &env());
+        assert!(head.contains("Process into fuel rod"), "{head}");
+        assert_eq!(
+            detail,
+            "selected fuel rod (effective yield x0.45) from slot 0 at station 0"
+        );
+    }
+
+    #[test]
+    fn a_click_on_the_scientist_lists_the_actions_here() {
+        let mut s = state_at(|s| {
+            s.open_turn().is_some()
+                && s.latest
+                    .as_ref()
+                    .is_some_and(|v| process_options(Some(&v.obs)).len() > 1)
+        });
+        let here = s.latest.as_ref().unwrap().obs.agent.zone.unwrap();
+        let mut d = Desk::new();
+        let e = click();
+        assert!(d.handle(Intent::Here, &mut s, &e).is_empty());
+        let Mode::Pick(None, options) = d.mode.clone() else {
+            panic!("expected the context list")
+        };
+        let labels: Vec<&str> = options.iter().map(|(_, l)| l.as_str()).collect();
+        assert!(
+            labels.iter().any(|l| l.starts_with("process slot")),
+            "{labels:?}"
+        );
+        assert!(labels.contains(&"wait until done"), "{labels:?}");
+        // A click on the scientist's own zone is the same list, not a move.
+        d.handle(Intent::Cancel, &mut s, &e);
+        assert!(d.handle(Intent::Zone(here), &mut s, &e).is_empty());
+        assert!(matches!(d.mode, Mode::Pick(None, _)));
+        // Picking an entry sends it at once.
+        let first = options
+            .iter()
+            .position(|(c, _)| matches!(c, Choice::Do(Gesture::Process { .. })))
+            .unwrap();
+        let out = d.handle(Intent::Pick(first + 1), &mut s, &e);
+        assert_eq!(command(&out).tool, "process");
+        assert_eq!(command(&out).source, "click");
+        // An entry that opens something: the composer.
+        let mut s = state_at(|s| s.open_turn().is_some());
+        let mut d = Desk::new();
+        d.handle(Intent::Here, &mut s, &e);
+        let Mode::Pick(None, options) = d.mode.clone() else {
+            panic!("expected the context list")
+        };
+        let i = options
+            .iter()
+            .position(|(c, _)| *c == Choice::Open(ActionKind::Message))
+            .expect("the composer entry");
+        assert!(d.handle(Intent::Pick(i + 1), &mut s, &e).is_empty());
+        assert_eq!(d.mode, Mode::Compose);
+    }
+
+    #[test]
+    fn context_menu_uses_only_seat_interaction_offers_and_explains_unavailable_controls() {
+        let mut s = idle_at_outpost();
+        s.latest
+            .as_mut()
+            .unwrap()
+            .obs
+            .available_actions
+            .can_interact = vec![
+            serde_json::from_value(json!({
+                "interaction_id": 1,
+                "name": "Release the ice gate",
+                "description": "Open the crossing",
+                "zone_id": 0,
+                "cost_item": "fuel_rod",
+                "available": true
+            }))
+            .unwrap(),
+            serde_json::from_value(json!({
+                "interaction_id": 2,
+                "name": "Unlock the vent",
+                "description": "Open a second route",
+                "zone_id": 0,
+                "available": false,
+                "unavailable_reason": "out of interaction range"
+            }))
+            .unwrap(),
+        ];
+        let turn_id = s.open_turn().unwrap().turn_id;
+        s.turns
+            .get_mut(&turn_id)
+            .unwrap()
+            .tools
+            .push("interact".into());
+
+        let mut d = Desk::new();
+        assert!(d.handle(Intent::Here, &mut s, &env()).is_empty());
+        let Mode::Pick(None, options) = d.mode.clone() else {
+            panic!("expected the context list")
+        };
+        let available = options
+            .iter()
+            .position(|(choice, label)| {
+                *choice == Choice::Do(Gesture::Interact(1))
+                    && label.contains("Release the ice gate")
+            })
+            .expect("the available gate is in the context menu");
+        let unavailable = options
+            .iter()
+            .position(|(choice, label)| {
+                matches!(choice, Choice::Unavailable(_)) && label.contains("Unlock the vent")
+            })
+            .expect("the unavailable control is explained in the context menu");
+        assert!(options[available].1.contains("Open the crossing"));
+        assert!(options[available].1.contains("cost: fuel rod"));
+        assert!(options[unavailable].1.contains("out of interaction range"));
+
+        let out = d.handle(Intent::Pick(available + 1), &mut s, &env());
+        let sent = command(&out);
+        assert_eq!(sent.tool, "interact");
+        assert_eq!(sent.arguments, json!({"interaction_id": 1}));
+
+        let mut s = idle_at_outpost();
+        s.latest
+            .as_mut()
+            .unwrap()
+            .obs
+            .available_actions
+            .can_interact = vec![
+            serde_json::from_value(json!({
+                "interaction_id": 2,
+                "name": "Unlock the vent",
+                "description": "Open a second route",
+                "zone_id": 0,
+                "available": false,
+                "unavailable_reason": "out of interaction range"
+            }))
+            .unwrap(),
+        ];
+        let mut d = Desk::new();
+        d.handle(Intent::Here, &mut s, &env());
+        let Mode::Pick(None, options) = d.mode.clone() else {
+            panic!("expected unavailable control in the context list")
+        };
+        let unavailable = options
+            .iter()
+            .position(|(choice, label)| {
+                matches!(choice, Choice::Unavailable(_)) && label.contains("Unlock the vent")
+            })
+            .expect("the unavailable control is visible");
+        assert!(
+            d.handle(Intent::Pick(unavailable + 1), &mut s, &env())
+                .is_empty()
+        );
+        assert_eq!(d.notice.as_deref(), Some("out of interaction range"));
+        assert!(s.open_turn().is_some());
+    }
+
+    #[test]
+    fn context_menu_pages_through_every_authored_control_and_keeps_regular_actions_first() {
+        let mut s = idle_at_outpost();
+        let actions = &mut s.latest.as_mut().unwrap().obs.available_actions;
+        actions.can_interact = (1..=18)
+            .map(|interaction_id| {
+                serde_json::from_value(json!({
+                    "interaction_id": interaction_id,
+                    "name": format!("Control {interaction_id}"),
+                    "description": "Change the world",
+                    "zone_id": 0,
+                    "available": true
+                }))
+                .unwrap()
+            })
+            .collect();
+        let turn_id = s.open_turn().unwrap().turn_id;
+        s.turns
+            .get_mut(&turn_id)
+            .unwrap()
+            .tools
+            .push("interact".into());
+
+        let mut d = Desk::new();
+        d.handle(Intent::Here, &mut s, &env());
+        let Mode::Pick(None, first_page) = d.mode.clone() else {
+            panic!("expected the first page of context actions")
+        };
+        assert!(
+            first_page
+                .iter()
+                .any(|(_, label)| label == "wait until done")
+        );
+        assert_eq!(&first_page.last().unwrap().0, &Choice::Page(1));
+
+        let mut page = 0;
+        let mut seen_ids = Vec::new();
+        loop {
+            let Mode::Pick(None, options) = d.mode.clone() else {
+                panic!("expected a context page")
+            };
+            seen_ids.extend(options.iter().filter_map(|(choice, _)| match choice {
+                Choice::Do(Gesture::Interact(id)) => Some(*id),
+                _ => None,
+            }));
+            let Some((index, next_page)) =
+                options
+                    .iter()
+                    .enumerate()
+                    .find_map(|(index, (choice, _))| match choice {
+                        Choice::Page(next) if *next > page => Some((index, *next)),
+                        _ => None,
+                    })
+            else {
+                break;
+            };
+            d.handle(Intent::Pick(index + 1), &mut s, &env());
+            page = next_page;
+        }
+        seen_ids.sort_unstable();
+        assert_eq!(seen_ids, (1..=18).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn a_gesture_the_turn_does_not_allow_is_refused_with_a_reason() {
+        let mut s = state_at(|s| {
+            s.open_turn().is_some()
+                && s.latest
+                    .as_ref()
+                    .is_some_and(|v| v.obs.available_actions.can_gather.is_empty())
+        });
+        let mut d = Desk::new();
+        let e = env();
+        assert!(
+            d.handle(Intent::Open(ActionKind::Gather), &mut s, &e)
+                .is_empty()
+        );
+        assert_eq!(d.notice.as_deref(), Some("no node to gather here"));
+        d.handle(Intent::Open(ActionKind::Repel), &mut s, &e);
+        assert_eq!(d.notice.as_deref(), Some("no leviathan here to repel"));
+        // A turn that offers only waits refuses a move.
+        let id = s.open_turn().unwrap().turn_id;
+        s.turns.get_mut(&id).unwrap().tools = vec!["wait_for".into()];
+        let far = if s.latest.as_ref().unwrap().obs.agent.zone == Some(2) {
+            3
+        } else {
+            2
+        };
+        assert!(d.handle(Intent::Zone(far), &mut s, &e).is_empty());
+        assert_eq!(
+            d.notice.as_deref(),
+            Some("move_to is not offered on this turn")
+        );
+        assert!(s.open_turn().is_some());
+        // Watching sends nothing.
+        s.read_only = true;
+        d.handle(Intent::Open(ActionKind::WaitDone), &mut s, &e);
+        assert_eq!(
+            d.notice.as_deref(),
+            Some("watching: this view sends no commands")
+        );
+        assert!(d.sent.is_empty());
+    }
+
+    #[test]
+    fn an_explicit_wait_takes_typed_ticks_and_enter() {
+        let mut s = state_at(|s| s.open_turn().is_some());
+        let mut d = Desk::new();
+        let e = env();
+        d.handle(Intent::Open(ActionKind::WaitTicks), &mut s, &e);
+        for _ in 0..3 {
+            d.handle(Intent::Backspace, &mut s, &e);
+        }
+        d.handle(Intent::Digit('4'), &mut s, &e);
+        d.handle(Intent::Digit('0'), &mut s, &e);
+        let (head, detail) = d.preview(&s, &e);
+        assert_eq!(head, "WAIT A WHILE");
+        assert!(detail.starts_with("40 ticks"), "{detail}");
+        let out = d.handle(Intent::Confirm, &mut s, &e);
+        assert_eq!(command(&out).tool, "advance_ticks");
+        assert_eq!(command(&out).arguments, json!({"ticks": 40}));
+    }
+
+    #[test]
+    fn the_composer_sends_on_enter_and_esc_closes_it() {
+        let mut s = state_at(|s| {
+            s.open_turn().is_some()
+                && s.latest
+                    .as_ref()
+                    .is_some_and(|v| v.obs.known_nodes.len() > 1)
+        });
+        let mut d = Desk::new();
+        let e = env();
+        // Esc closes without sending.
+        d.handle(Intent::Open(ActionKind::Message), &mut s, &e);
+        assert_eq!(d.mode, Mode::Compose);
+        assert!(d.handle(Intent::Cancel, &mut s, &e).is_empty());
+        assert!(d.composer.is_none() && s.open_turn().is_some());
+
+        d.handle(Intent::Open(ActionKind::Message), &mut s, &e);
+        for _ in 0..4 {
+            d.handle(Intent::Composer(composer::Key::Next), &mut s, &e);
+        }
+        assert_eq!(
+            d.composer.as_ref().unwrap().focused(),
+            composer::Field::Note
+        );
+        for ch in "ore".chars() {
+            d.handle(Intent::Composer(composer::Key::Char(ch)), &mut s, &e);
+        }
+        let args = d.composer.as_ref().unwrap().arguments();
+        let out = d.handle(Intent::Confirm, &mut s, &e);
+        let c = command(&out);
+        assert_eq!(c.tool, "send_message");
+        assert_eq!(c.source, "composer");
+        assert_eq!(c.arguments, args);
+        assert_eq!(c.arguments["note"], "ore");
+        assert_eq!(c.arguments["kind"], "sighting");
+        assert!(d.composer.is_none());
+    }
+
+    /// Every gesture that makes a call sends it on its first press or
+    /// click: there is no state in which a call waits for a confirmation.
+    #[test]
+    fn no_gesture_waits_for_a_confirmation() {
+        let plays: Vec<(&str, Vec<Intent>)> = vec![
+            ("zone", vec![Intent::Zone(2)]),
+            ("route", vec![Intent::Route(1)]),
+            ("wait", vec![Intent::Open(ActionKind::WaitDone)]),
+            (
+                "ticks",
+                vec![Intent::Open(ActionKind::WaitTicks), Intent::Confirm],
+            ),
+            (
+                "typed zone",
+                vec![
+                    Intent::Open(ActionKind::Move),
+                    Intent::Digit('3'),
+                    Intent::Confirm,
+                ],
+            ),
+            (
+                "message",
+                vec![
+                    Intent::Open(ActionKind::Message),
+                    Intent::Composer(composer::Key::Right),
+                    Intent::Composer(composer::Key::Right),
+                    Intent::Composer(composer::Key::Next),
+                    Intent::Composer(composer::Key::Next),
+                    Intent::Composer(composer::Key::Char('h')),
+                    Intent::Composer(composer::Key::Char('i')),
+                    Intent::Confirm,
+                ],
+            ),
+            ("context", vec![Intent::Here, Intent::Pick(1)]),
+        ];
+        for (name, intents) in plays {
+            let mut s = idle_at_outpost();
+            let turn = s.open_turn().unwrap().turn_id;
+            let mut d = Desk::new();
+            let last = intents.len() - 1;
+            for (i, intent) in intents.into_iter().enumerate() {
+                let out = d.handle(intent, &mut s, &click());
+                if i < last {
+                    assert!(out.is_empty(), "{name}: sent before its last step");
+                } else {
+                    assert!(
+                        matches!(&out[..], [SeatClientMessage::Command(c)] if c.turn_id == turn),
+                        "{name}: {out:?} {:?}",
+                        d.notice
+                    );
+                }
+            }
+            assert!(s.open_turn().is_none(), "{name}: the turn is answered");
+            assert_eq!(d.mode, Mode::Idle, "{name}: nothing left open");
+            // Enter afterwards sends nothing more: nothing was held back.
+            assert!(
+                d.handle(Intent::Confirm, &mut s, &click()).is_empty(),
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn shift_appends_and_a_plain_command_replaces_the_queue() {
+        let mut s = idle_at_outpost();
+        let mut d = Desk::new();
+        // Shift on an open turn with nothing queued and nothing in flight:
+        // the queue's head starts now.
+        let out = d.handle(Intent::Zone(2), &mut s, &shift());
+        assert_eq!(command(&out).arguments, json!({"target_zone": 2}));
+        assert_eq!(d.sent.last().unwrap().how, How::Sent);
+        // The world runs: Shift appends to the empty queue.
+        let out = d.handle(Intent::Zone(3), &mut s, &shift());
+        assert_eq!(queue_len(&out), 1);
+        assert_eq!(d.sent.last().unwrap().how, How::Queued);
+        assert!(d.preview(&s, &env()).0.starts_with("Queued: Move to"));
+        // A longer queue waits for the turn (the resend race).
+        assert!(d.handle(Intent::Zone(4), &mut s, &shift()).is_empty());
+        assert_eq!(
+            d.notice.as_deref(),
+            Some("no turn is open, and the queue grows only on your turn while it holds a command")
+        );
+        // A plain command while the world runs replaces the queue.
+        let out = d.handle(Intent::Zone(5), &mut s, &env());
+        assert_eq!(queue_len(&out), 1);
+        assert_eq!(s.queue[0].arguments, json!({"target_zone": 5}));
+        assert_eq!(d.sent.last().unwrap().how, How::Next);
+        assert!(d.preview(&s, &env()).0.starts_with("Next up: Move to"));
+        // Waits never queue.
+        assert!(
+            d.handle(Intent::Open(ActionKind::WaitDone), &mut s, &shift())
+                .is_empty()
+        );
+        assert_eq!(
+            d.notice.as_deref(),
+            Some("no turn is open, and wait_for is not a command and cannot queue")
+        );
+        assert!(
+            d.handle(Intent::Open(ActionKind::WaitDone), &mut s, &env())
+                .is_empty()
+        );
+        assert_eq!(d.notice.as_deref(), Some("no turn is open"));
+    }
+
+    #[test]
+    fn on_the_turn_shift_fills_the_queue_and_a_plain_command_clears_it() {
+        let mut s = busy_at_outpost();
+        let mut d = Desk::new();
+        // An action in flight: Shift queues behind it, the turn stays open.
+        for z in [2, 3, 4] {
+            let out = d.handle(Intent::Zone(z), &mut s, &shift());
+            assert_eq!(queue_len(&out), s.queue.len());
+        }
+        assert_eq!(s.queue.len(), 3);
+        assert!(s.open_turn().is_some());
+        // Up to the arm's three.
+        assert!(d.handle(Intent::Zone(5), &mut s, &shift()).is_empty());
+        assert_eq!(d.notice.as_deref(), Some("the queue holds 3 commands"));
+        // A plain command clears the queue first, then answers the turn.
+        let out = d.handle(Intent::Zone(5), &mut s, &env());
+        match &out[..] {
+            [SeatClientMessage::Queue(q), SeatClientMessage::Command(c)] => {
+                assert!(q.commands.is_empty());
+                assert_eq!(c.arguments, json!({"target_zone": 5}));
+            }
+            other => panic!("expected a clear then a command, got {other:?}"),
+        }
+        assert!(s.queue.is_empty());
+    }
+
+    #[test]
+    fn a_queued_command_can_be_cancelled() {
+        let mut s = busy_at_outpost();
+        let mut d = Desk::new();
+        let e = env();
+        for z in [2, 3, 4] {
+            d.handle(Intent::Zone(z), &mut s, &shift());
+        }
+        // On the turn the mirror is exact: X cancels the newest, and a
+        // marker any one.
+        let out = d.handle(Intent::CancelQueued(None), &mut s, &e);
+        assert_eq!(queue_len(&out), 2);
+        assert_eq!(
+            d.notice.as_deref(),
+            Some(r#"cancelled move_to {"target_zone":4}"#)
+        );
+        let out = d.handle(Intent::CancelQueued(Some(0)), &mut s, &e);
+        assert_eq!(queue_len(&out), 1);
+        assert_eq!(s.queue[0].arguments, json!({"target_zone": 3}));
+        d.handle(Intent::Zone(4), &mut s, &shift());
+        // While the world runs only the front can go.
+        run(&mut d, &mut s);
+        assert!(d.handle(Intent::CancelQueued(None), &mut s, &e).is_empty());
+        assert!(
+            d.notice
+                .as_deref()
+                .unwrap()
+                .starts_with("while the world runs")
+        );
+        let out = d.handle(Intent::CancelQueued(Some(0)), &mut s, &e);
+        assert_eq!(queue_len(&out), 1);
+        assert_eq!(s.queue[0].arguments, json!({"target_zone": 4}));
+        // Shift+X clears, always.
+        let out = d.handle(Intent::ClearQueue, &mut s, &e);
+        assert_eq!(queue_len(&out), 0);
+        assert!(d.handle(Intent::CancelQueued(None), &mut s, &e).is_empty());
+        assert_eq!(d.notice.as_deref(), Some("nothing is queued"));
+    }
+
+    #[test]
+    fn a_release_from_a_replaced_queue_keeps_the_mirror() {
+        let mut s = idle_at_outpost();
+        let mut d = Desk::new();
+        run(&mut d, &mut s);
+        d.handle(Intent::Zone(5), &mut s, &shift());
+        // A plain command replaces it before the release is heard of.
+        d.handle(Intent::Zone(6), &mut s, &env());
+        let release = |zone: u64| -> SeatServerMessage {
+            serde_json::from_value(json!({
+                "type": "result", "seq": 999_990 + zone, "turn_id": 999_990 + zone,
+                "tool": "move_to", "arguments": {"target_zone": zone}, "source": "queue",
+                "content": "", "charge_ticks": 16, "decided_tick": 1, "land_tick": 17
+            }))
+            .unwrap()
+        };
+        // The old front's release does not drop the new front.
+        s.apply(release(5));
+        assert_eq!(s.queue.len(), 1);
+        s.apply(release(6));
+        assert!(s.queue.is_empty());
+    }
+
+    #[test]
+    fn the_replay_clock_has_no_queue() {
+        let mut s = busy_at_outpost();
+        s.hello.as_mut().unwrap().arm.queue_max = 0;
+        let mut d = Desk::new();
+        assert!(d.handle(Intent::Zone(2), &mut s, &shift()).is_empty());
+        assert_eq!(d.notice.as_deref(), Some("this arm has no command queue"));
+        run(&mut d, &mut s);
+        // A plain command while the world runs would skip the charge.
+        assert!(d.handle(Intent::Zone(2), &mut s, &env()).is_empty());
+        assert_eq!(d.notice.as_deref(), Some("no turn is open"));
+        assert!(
+            d.handle(Intent::CancelQueued(None), &mut s, &env())
+                .is_empty()
+        );
+        assert_eq!(d.notice.as_deref(), Some("this arm has no command queue"));
+    }
+
+    #[test]
+    fn the_call_log_keeps_every_call() {
+        let mut s = idle_at_outpost();
+        let mut d = Desk::new();
+        d.handle(Intent::Zone(2), &mut s, &click());
+        d.handle(Intent::Zone(3), &mut s, &shift());
+        assert_eq!(
+            d.log_lines(s.hello.as_ref()),
+            vec![
+                "Queued: Move to Zone 3".to_string(),
+                "Sent: Move to Zone 2".to_string()
+            ]
+        );
+        assert!(!d.log_open);
+        d.handle(Intent::ToggleLog, &mut s, &click());
+        assert!(d.log_open);
+    }
+
+    #[test]
+    fn auto_wait_and_interrupt_follow_the_arm() {
+        let mut s = state_at(|s| s.open_turn().is_some());
+        let mut d = Desk::new();
+        let e = env();
+        let on = s.auto_wait.unwrap();
+        let out = d.handle(Intent::AutoWait, &mut s, &e);
+        assert!(matches!(&out[..], [SeatClientMessage::Settings(x)] if x.auto_wait == Some(!on)));
+        assert_eq!(s.auto_wait, Some(!on));
+        assert!(d.handle(Intent::Interrupt, &mut s, &e).is_empty());
+        assert_eq!(d.notice.as_deref(), Some("interrupts are off in this arm"));
+        s.hello.as_mut().unwrap().arm.interrupts = true;
+        let out = d.handle(Intent::Interrupt, &mut s, &e);
+        assert!(matches!(&out[..], [SeatClientMessage::Interrupt(_)]));
+    }
+}

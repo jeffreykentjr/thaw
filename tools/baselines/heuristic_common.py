@@ -1,8 +1,9 @@
 """Shared utilities for heuristic-family baseline agents.
 
 Resource chain constants, distance/inventory helpers, and graph-topology
-zone lookup. Messaging helpers were removed when the heuristic dropped
-inter-agent comms (the OR tool surface no longer exposes send_message).
+zone lookup. The heuristic's messaging (sightings and claims over the side
+channel, P1) lives in fog_memory.py; the two stubs below only keep older
+baselines importable.
 """
 
 import math
@@ -157,11 +158,11 @@ def has_empty_slot(obs):
 # --------------------------------------------------------------------
 # Messaging stubs.
 #
-# heuristic_agent dropped inter-agent comms when openreward.server's
-# send_message tool surface was removed. oracle_agent and
-# roundrobin_agent still import these names; keep them as harmless
-# stubs (process_messages returns empty signals, maybe_send_message
-# always reports "didn't send") so those baselines still load. Both
+# heuristic_agent's messaging is in fog_memory.py (--fog-memory channel).
+# oracle_agent and roundrobin_agent still import these names; keep them
+# as harmless stubs (process_messages returns empty signals,
+# maybe_send_message always reports "didn't send") so those baselines
+# still load. Both
 # baselines have other route-refactor breakage to fix separately
 # before they can run end-to-end.
 # --------------------------------------------------------------------

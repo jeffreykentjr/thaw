@@ -2,320 +2,267 @@
 
 ![Station Nansen on Arrhenius b: the frozen outpost and the advancing thaw front](docs/thaw-banner.jpg)
 
-Continuous-time cooperative multi-agent benchmark. A Bevy ECS simulation runs the world; agents connect over ZMQ sockets (MessagePack or JSON) or through [OpenReward](https://openreward.ai) for LLM tool-calling agents.
+Thaw is a configurable, real-time world for studying how teams of AI agents
+coordinate. Scientists explore a changing planet, gather and process resources,
+keep an outpost running, and respond to environmental threats. The simulation
+keeps moving while an agent decides, so slow decisions have a visible cost.
 
-The setting: a research outpost on a thawing alien planet. A team of agents gathers resources, maintains failing subsystems, and contends with hostile fauna, environmental disasters, and a corruption mechanic that can turn teammates against the group. The benchmark tests coordination under real-time pressure, resource logistics, communication under uncertainty, and social deduction.
+For human play, start with the [Station Nansen player guide](docs/play/player_guide.md)
+and its [four-scientist mission to supply heat, power, and filtration](episodes/nansen_first_supply.toml).
 
-## Project status
+The [world bible](docs/lore/README.md) develops Arrhenius b, Station Nansen,
+the crew's histories and relationships, the changing basin, and campaign frames.
 
-This repo is the benchmark/core-sim documentation home. It contains the Rust simulation, protocol crate, episode configs, agent-facing docs, and the current paper draft.
+## What research teams can do
 
-**Paper**: the ICLR 2027 submission is on branch `iclr-2027`. Start at
-[docs/ICLR_2027_HANDOFF.md](docs/ICLR_2027_HANDOFF.md), which says what state it
-is in, what is decided, what is open, what runs from a clone and what needs the
-machine the campaign ran on.
+### Available
 
-Two related efforts now live elsewhere:
+- **Study coordination under pressure.** Run teams with separate observations,
+  changing resources, limited communication, real-time clocks, and shared goals.
+- **Shape an episode.** Configure the map, team, resources, station demands,
+  time limit, and scenario goals in TOML. Change what the team can see and how
+  the world changes with fog, thaw, floods, resource depletion, fauna, and
+  hidden corruption. Episodes can also place one-use controls that open a
+  gated route or add a bounded amount to an existing resource node. Events can
+  react to play: for example, reaching a remote zone can reveal a resource
+  deposit, as in the [ridge mission](episodes/exploration_reveals_crystal_dev.toml).
+- **Train and evaluate agents.** Use the direct ZMQ interface or local Python
+  environments, including Gymnasium and PettingZoo adapters. Compare exact-tick
+  results and task outcomes.
+- **Play alongside agents.** Connect a person through the browser seat and
+  combine human and AI controlled scientists.
+- **Inspect the world.** Watch a live episode, compare what different scientists
+  can see, and replay a recording in the native or browser viewer.
+- **Branch an experiment.** Save a simulator snapshot, try an intervention, and
+  resume from the same state to compare outcomes.
+- **Add a player-operated world control.** The [ice-gate mission](episodes/operate_ice_gate_dev.toml)
+  puts a visible control in the base. Scientists open a gated crossing, reach a
+  CryoCrystal site, and make a FuelRod. The [interaction guide](docs/reboot/authored_player_interactions_guide.md)
+  explains the available effects and their limits.
+- **Add materials to a supply chain.** The content registry can define a new
+  raw good, processed product, and recipe that use existing Gather and Process
+  actions. Try the [Obsidian-to-Ceramic free-play episode](episodes/custom_material_economy_dev.toml),
+  the [Ceramic delivery mission](episodes/custom_material_delivery_dev.toml), or
+  [Blue Moon Ice to Frostglass delivery mission](episodes/custom_raw_delivery_dev.toml),
+  all using the [creator guide](docs/reboot/custom_materials.md). In the
+  [research mission](episodes/custom_material_research_dev.toml), delivering
+  Ceramic commits a research choice that unlocks a Glass recipe. Another
+  mission uses Ceramic to build a relay at the basin
+  ([custom-cost relay mission](episodes/custom_material_relay_dev.toml)).
+  A [repair mission](episodes/custom_material_repair_dev.toml) uses Glass to
+  restore a quake-damaged relay, with repair material set separately from its
+  construction cost.
+  The [buffer example](episodes/custom_material_buffer_dev.toml) shows Ceramic
+  refilling the outpost's thermal buffer through the regular deposit action.
+  Lua can also place a registered raw good during play; the
+  [scripted Ceramic mission](episodes/lua_custom_material_delivery_dev.toml)
+  starts without Obsidian in its episode resource list.
 
-- **Public web platform**: the human-play deployment at `byplay.ai` is implemented in the sibling `web-client` repo.
-- **Active experiment execution**: the latest campaign definitions, orchestration scripts, and evolving result corpora live in the sibling `thaw` repo.
+### Experimental
 
-## Two ways to connect
+- **Give the team alternate ways to win.** A mission can accept either a
+  delivery or a structure built at a chosen site. Try the
+  [alternate-goals episode](episodes/alternate_scenario_goals_dev.toml), then
+  see the [scenario goal guide](docs/reboot/alternate_scenario_goals.md). The
+  human-seat mission panel marks required goals and groups the alternatives
+  under "Complete either."
+- **Repair a structure under attack.** Grazers and stalkers can damage
+  structures they touch, and a mission can require a team to repair one above
+  a chosen health threshold. Try the
+  [structure-repair episode](episodes/structure_repair_dev.toml) and read the
+  [structure-repair guide](docs/reboot/structure_repair_mission.md). A
+  scheduled quake can also damage a structure in a selected zone; try the
+  [quake-repair mission](episodes/quake_repair_dev.toml) and its
+  [creator guide](docs/reboot/quake_structure_damage.md).
+- **Make research change the plan.** Branching and hidden research can unlock
+  structures and recipes, speed up travel, change production, add resource
+  deposits, open routes, or improve ecosystem recovery. Start with
+  [`tech_choice_dev.toml`](episodes/tech_choice_dev.toml), then try the
+  [structure unlock](episodes/research_structure_unlock_dev.toml) and
+  [research-triggered route](episodes/research_route_unlock_dev.toml) examples
+  with the [structure unlock guide](docs/reboot/research_structure_unlock.md)
+  and [route-event guide](docs/reboot/research_route_events.md). A single
+  research node can combine several benefits, as shown in the
+  [research tree walkthrough](docs/reboot/platform_e2_slice.md#combine-benefits-on-a-research-branch).
+  A radio branch can also extend how far scientists can message each other;
+  try the [radio research mission](episodes/research_radio_range_dev.toml) and
+  its [guide](docs/reboot/research_communication_range.md).
+- **Shape an ecosystem.** Pollution can spread between zones, affect
+  communication and regrowth, and directly erode living Xenoflora stock. Teams
+  can clean it by harvesting Xenoflora. Try the
+  [polluted habitat mission](episodes/pollution_damaged_habitat_dev.toml) and
+  its [creator guide](docs/reboot/platform_e4_extraction_pollution.md#pollution-damage-to-living-stock).
+  Resource colonies can also spread into connected habitats. Run
+  [`ecology_research_choice_dev.toml`](episodes/ecology_research_choice_dev.toml)
+  or [`xenoflora_colonies_dev.toml`](episodes/xenoflora_colonies_dev.toml),
+  and see the [ecology guide](docs/reboot/ecology_research_choice.md) and
+  [colony guide](docs/reboot/resource_colony_spread.md). Cleanup can also be
+  the mission: lower pollution in a chosen zone before the deadline. Try the
+  [cleanup-goal episode](episodes/pollution_cleanup_goal_dev.toml) and its
+  [guide](docs/reboot/pollution_cleanup_goal.md). Scheduled foragers
+  also eat from the same Xenoflora patches as scientists and reproduce while
+  food lasts; try the
+  [population example](episodes/forager_population_dev.toml) and its
+  [guide](docs/reboot/forager_population.md). A distinct seed carrier can
+  carry seeds from a stocked patch and replenish an empty patch in a nearby
+  zone;
+  try [the example](episodes/seed_carrier_dev.toml) and its
+  [guide](docs/reboot/seed_carrier.md).
+- **Configure distinct wildlife species.** Episode authors can define named
+  foragers with different diets, movement, feeding rates, and population caps.
+  Try [`authored_forager_species_dev.toml`](episodes/authored_forager_species_dev.toml)
+  and see the [species guide](docs/reboot/authored_forager_species.md).
+- **Schedule weather across zones and routes.** Timed effects can change local
+  energy recovery, drain scientists working in a storm, change weather-sensitive
+  resource growth, slow travel, reduce radio reach, and clean or spread
+  pollution over time. Try
+  [`weather_cleaned_ecology_dev.toml`](episodes/weather_cleaned_ecology_dev.toml),
+  [`cold_snap_dev.toml`](episodes/cold_snap_dev.toml), and the
+  [scheduled weather guide](docs/reboot/scheduled_weather_effects.md).
+- **Generate different zone layouts and route hazards.** A named seed can
+  build a crater or ridge map and place a resource plague or route storm. Run
+  the [crater and storm example](episodes/seeded_crater_storm_dev.toml), or
+  create another layout with the [seeded map guide](docs/reboot/seeded_world_layouts.md).
+- **Give habitats a seasonal rhythm.** Resource sites can follow repeating
+  two- to eight-season growth cycles, from winter dormancy to a summer bloom.
+  Try [`four_seasons_dev.toml`](episodes/four_seasons_dev.toml) and read the
+  [four-season ecology guide](docs/reboot/four_season_ecology.md).
+- **Build a supply chain.** Content data can add alternate processing routes
+  and recipes that need several ingredients. Raw goods can spoil at different
+  rates while stored. Try the
+  [recipe registry](thaw-sim/content/registry_recipe_options.toml) and its
+  [creator guide](docs/reboot/registry_processing_recipes.md), or read the
+  [cache shelf-life guide](docs/reboot/cache_shelf_life.md).
+- **Trigger world events during play.** Completing a relay can start a resource
+  boom. A research choice, a built relay, and a thawed basin can work together
+  to open a route. Pollution can trigger cleanup when it crosses a threshold,
+  or an episode can schedule cleanup for a chosen zone. Try the
+  [relay-triggered resource boom](episodes/relay_boom_dev.toml) and read its
+  [creator guide](docs/reboot/structure_event_trigger.md), try the
+  [research, relay, and thaw route](episodes/research_build_thaw_unlock_dev.toml),
+  the [pollution-threshold event](episodes/pollution_threshold_event_dev.toml),
+  or the [scheduled cleanup event](episodes/pollution_cleanup_event_dev.toml).
+- **Script changes to existing world pieces.** Lua rules can alter resource
+  nodes, adjust pollution, react to research, add registered raw deposits, and gate
+  routes. See the
+  [Lua guide](docs/reboot/platform_k6_slice.md), its
+  [research-driven deposit](docs/reboot/lua_research_world_rules.md), and the
+  [scripted thaw front](episodes/race_the_thaw_dev.toml). Use the
+  [mechanic authoring template](templates/mechanic/README.md) when adding a
+  supported built-in mechanic.
+- **Use recorded pixels as research data.** Per-scientist replay views and
+  LeRobot export are available for controlled offline experiments. Pixel-based
+  agent evaluation is a separate capability and is not provided by export.
 
-**ZMQ (direct)**: Build the sim, connect over ZMQ sockets, receive observations every tick, send actions. Full control, zero latency. For custom agent architectures and research that needs tick-level access.
+### Planned
 
-**OpenReward (tool-calling)**: Connect via the OR HTTP API using standard LLM tool-calling. The sim runs on OR's infrastructure. For LLM agents, RL training with Tinker, and researchers who don't want to build Rust. See [openreward/README.md](openreward/README.md) for the OR-specific environment card.
+- **Learn and play a hosted game.** The [human and hosted play roadmap](docs/play/README.md)
+  separates Thaw's continuous commander play, standing orders, and tutorial work
+  from Byplay 2.0's accounts, rooms, and hosting. It includes infrastructure and
+  historical LLM-player cost references.
+- **Create wholly new mechanics and world pieces.** Current content and script
+  hooks compose supported actions, structures, resources, event triggers, and
+  effects. New action types, resource types, and open-ended simulation systems
+  still need code. The [creator roadmap](docs/reboot/platform_roadmap.md) tracks
+  the work toward broader authored games.
 
-## Quick start (one command)
+## Choose a starting point
 
-Build the sim and run the scripted heuristic controller over the whole team for
-a short bounded episode (gather -> process -> deposit, then a RESULT_JSON
-summary):
+### Try a complete episode
 
-```
-pip install pyzmq msgpack
+The one-command quick start builds the simulator, runs a scripted team, saves a
+recording, and prints commands for watching it:
+
+```sh
+pip install pyzmq msgpack toml
 scripts/quickstart.sh
 ```
 
-This is the fastest way to confirm the benchmark runs end to end. The
-lower-level multi-client ZMQ interface below remains available for writing your
-own agents.
+For a shorter run without recording or the viewer bridge:
 
-## Custom agents (ZMQ)
-
-Build and start the sim:
-
+```sh
+scripts/quickstart.sh --smoke
 ```
+
+See [episode configs](episodes/README.md) to choose or customize a world.
+
+### Run or evaluate an agent
+
+The local Python API provides synchronous reset, step, snapshot, and restore
+operations for agent experiments. Its guide also covers the Gymnasium,
+PettingZoo, Inspect, and verifiers adapters:
+
+- [Python environments and adapters](openreward/PYTHON_API.md)
+- [ZMQ protocol reference](docs/api.md)
+- [Game rules](docs/rulebook.md)
+
+The direct scripted baseline is a useful end-to-end example:
+
+```sh
+.venv/bin/python tools/baselines/heuristic_agent.py \
+    --config latstress_1x --seed 42 --synchronous --no-realtime
+```
+
+### Watch or replay an episode
+
+The quick start above records an episode and prints replay instructions. For a
+live demo, run:
+
+```sh
+tools/viewer/live_demo.sh
+```
+
+The [viewer guide](thaw-viewer/README.md) explains live play, recordings,
+replays, the browser build, and the human seat.
+
+For the work toward a learnable commander game and a public demo, start with
+the [human and hosted play roadmap](docs/play/README.md). Hosted play is planned;
+the viewer guide covers the local seat available today.
+
+### Create an experiment
+
+Start with the [episode config guide](episodes/README.md). It summarizes the
+available world settings and points to example configs. The [rulebook](docs/rulebook.md)
+describes what scientists can do and how the world responds. For a new mechanic,
+see the [creator extension guide](docs/README.md#customize-or-extend-an-experiment)
+for practical paths using episode settings, recipes between existing goods,
+and limited Lua rules. The [thaw-front walkthrough](docs/reboot/platform_k6_slice.md#composing-route-gates-and-recovery-race-the-thaw)
+shows how route access, local recovery, and a delivery goal make one playable
+scenario. For a new built-in mechanic, action, or resource type, use the
+[mechanic authoring template](templates/mechanic/README.md).
+
+## Build and test
+
+Requirements are Rust stable 1.94 or later, CMake, and Python 3.11 or later.
+Create the repository virtual environment for Python tools:
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r requirements-dev.txt
 cargo build --release
-cargo run -- --json-mode --realtime
-```
-
-In another terminal, run a minimal Python agent (`pip install pyzmq msgpack`):
-
-```python
-import json, struct, zmq
-
-AGENT_ID = 0
-ctx = zmq.Context()
-
-# Register
-ctrl = ctx.socket(zmq.REQ)
-ctrl.connect("ipc:///tmp/thaw-ctrl")
-ctrl.send(json.dumps({"type": "register", "agent_id": AGENT_ID}).encode())
-resp = json.loads(ctrl.recv())
-assert resp["status"] == "ok"
-
-# Subscribe to observations
-obs = ctx.socket(zmq.SUB)
-obs.connect("ipc:///tmp/thaw-obs")
-obs.setsockopt(zmq.SUBSCRIBE, struct.pack("<I", AGENT_ID))
-obs.setsockopt(zmq.RCVTIMEO, 5000)
-
-# Action socket
-act = ctx.socket(zmq.PUSH)
-act.connect("ipc:///tmp/thaw-act")
-
-# Ready
-ctrl.send(json.dumps({"type": "ready", "agent_id": AGENT_ID}).encode())
-assert json.loads(ctrl.recv())["status"] == "ok"
-
-# Main loop: gather whenever possible
-while True:
-    msg = obs.recv()
-    observation = json.loads(msg[12:])
-
-    action = "Noop"
-    if observation["available_actions"]["can_gather"]:
-        node = observation["available_actions"]["can_gather"][0]
-        action = {"Gather": {"resource_node": node["node_id"]}}
-
-    act.send(struct.pack("<I", AGENT_ID) + json.dumps(action).encode())
-```
-
-The default config expects 4 agents. The sim blocks until all registered agents send `ready`. For single-agent testing, use a config with `agents.count = 1`.
-
-For production agents, use MessagePack instead of JSON (drop the `--json-mode` flag):
-
-```python
-import msgpack
-payload = msgpack.packb(action)
-observation = msgpack.unpackb(msg[12:], raw=False)
-```
-
-## Quick start (OpenReward)
-
-```
-pip install openreward
-```
-
-```python
-import asyncio
-from openreward import AsyncOpenReward
-
-async def main():
-    client = AsyncOpenReward(api_key="YOUR_API_KEY")
-    env = client.environments.get("neoteny-ai/thaw")
-    async with env.session(split="train", index=1) as session:
-        result = await session.call_tool("observe", {"agent_id": 0})
-        print(result.blocks[0].text)
-
-asyncio.run(main())
-```
-
-See [openreward/README.md](openreward/README.md) for full docs, baselines, and Tinker RL training config.
-
-## Building and running
-
-```
-cargo build --release
-cargo run --bin thaw-sim -- --config episodes/route_phased.toml
 cargo test --workspace
+.venv/bin/python tools/smoke_test.py
 ```
 
-Requirements: Rust stable (1.94+), cmake. ZMQ vendors libzmq from source -- no system package needed.
+## Documentation and project map
 
-### CLI flags
+- [Documentation index](docs/README.md): guided paths for users and links to
+  research and implementation records.
+- [Human and hosted play](docs/play/README.md): Thaw gameplay, Byplay 2.0, and
+  hosting and LLM-player cost references.
+- [Contributor instructions](CONTRIBUTING.md) and [project overview](CONTRIBUTING.md).
+- `thaw-sim/` and `thaw-protocol/`: simulator and client types.
+- `openreward/`: local Python environments and agent adapters.
+- `thaw-viewer/` and `thaw-bridge/`: native and browser visualization.
+- `episodes/` and `tools/levels/`: example worlds and generators.
+- `docs/reboot/`: research program status, platform roadmap, and technical
+  implementation records.
+- `paper/`: the ICLR 2027 paper.
 
-| Flag | Effect |
-|------|--------|
-| `--config <path>` | Episode config file (default: `episodes/route_phased.toml`) |
-| `--tcp` | Use TCP transport instead of IPC |
-| `--json-mode` | JSON serialization instead of MessagePack |
-| `--realtime` | Lock sim to real-time tick rate |
-| `--metrics-path <path>` | Binary metrics log file (default: `thaw-metrics.bin`) |
-| `--zmq-obs <endpoint>` | Override ZMQ observation PUB endpoint |
-| `--zmq-act <endpoint>` | Override ZMQ action PULL endpoint |
-| `--zmq-state <endpoint>` | Override ZMQ state PUB endpoint |
-| `--zmq-ctrl <endpoint>` | Override ZMQ control REP endpoint |
-| `--protocol-version <ver>` | Expected thaw-protocol version (exits on mismatch) |
-| `--handshake-timeout <sec>` | Seconds to wait for all agents to register (default: 120) |
+## Releases
 
-Run `cargo test` once after cloning to install git hooks (via cargo-husky). In git worktrees, run `git config core.hooksPath .cargo-husky/hooks` manually.
-
-## Project structure
-
-```
-Cargo.toml              -- workspace root
-thaw-protocol/          -- wire-visible types (lib crate, zero Bevy deps)
-thaw-sim/               -- Bevy ECS benchmark sim (bin crate)
-openreward/             -- OpenReward environment wrapper (Python)
-episodes/               -- TOML episode configs
-tools/                  -- smoke tests and baseline agents
-docs/                   -- agent author documentation
-paper/                  -- arXiv + NeurIPS paper drafts
-```
-
-## Episode configs
-
-Configs across three categories, plus a horizon ladder and `*_demand` siblings.
-
-### ZMQ configs (original maps, designed for tick-level agents)
-
-| Config | Mode | Agents | Focus |
-|--------|------|--------|-------|
-| `standard` | Endurance | 4 | Balanced defaults, 5 zones, scheduled disasters |
-| `baseline` | Endurance | 4 | No disasters, no corruption (controlled testing) |
-| `corruption_onset` | Scenario | 4 | High biosphere, tests corruption detection |
-| `trust_inference` | Scenario | 4 | Fast corruption, tests behavioral divergence detection |
-| `flood_cascade` | Endurance | 4 | Progressive route severance |
-| `single_plague` | Endurance | 4 | Resource plague mid-episode |
-| `full_gauntlet` | Endurance | 4 | Stress test with many disaster types |
-| `late_game_crisis` | Endurance | 4 | High initial thaw, immediate late-game pressure |
-
-### OR config (compact map, designed for tool-calling agents)
-
-| Config | Mode | Agents | Focus |
-|--------|------|--------|-------|
-| `or_standard` | Endurance | 4 | Compact map (zones 30-45 units from outpost), 800 energy, retuned resource supply, and scheduled disasters. The canonical OpenReward benchmark config. |
-
-### Validation configs (held-out, for generalization testing)
-
-| Config | Mode | Agents | Focus |
-|--------|------|--------|-------|
-| `validation` | Endurance | 2 | Basic endurance |
-| `validation_corruption` | Endurance | 2 | Corruption scenario |
-| `validation_drain` | Endurance | 2 | Subsystem drain |
-| `validation_energy` | Endurance | 2 | Energy management |
-| `validation_extraction` | Extraction | 2 | Extraction mode with deadline |
-
-Note: validation configs use 2 agents, not 4.
-
-## Documentation
-
-- [docs/README.md](docs/README.md) -- docs index and source-of-truth boundaries
-- [docs/rulebook.md](docs/rulebook.md) -- game mechanics: actions, energy, inventory, fauna, corruption, communication, subsystems, scoring, disasters
-- [docs/api.md](docs/api.md) -- ZMQ protocol: socket topology, wire format, handshake sequence, observation/action/state schemas
-- [openreward/README.md](openreward/README.md) -- OpenReward environment card: tool definitions, baselines, reward structure, Tinker RL training
-- [thaw-rules.json](thaw-rules.json) -- machine-readable rulebook served via the control socket (`{"type": "rules"}`)
-
-## Related repos
-
-- `../web-client` -- live public platform, browser play, spectator flows, leaderboard, and deployment to `byplay.ai`
-- `../thaw` -- active experiment repo with campaign definitions, orchestration tools, and current result files
-
-## Baseline agents
-
-Three reference agents in `tools/baselines/`:
-
-| Agent | Interface | Description |
-|-------|-----------|-------------|
-| `random_agent.py` | OR (in-process) | Uniformly random valid actions. Performance floor. |
-| `heuristic_agent.py` | OR (in-process) | Scripted priority queue: gather, process, deposit. Zero latency, zero intelligence. |
-| `llm_agent.py` | OR (in-process) | Qwen 3.5 via local LM Studio. Vanilla tool-calling loop. |
-
-Run: `python tools/baselines/heuristic_agent.py --config or_standard --tick-rate 60`
-
-## Feasibility & optimization tooling
-
-Four Python tools in `tools/` analyze and plan against episode configs, ordered
-from coarsest to most detailed. All require only Python 3.11+ (uses stdlib
-`tomllib`); no external dependencies.
-
-| Tool | Question it answers | Cost |
-|------|--------------------|------|
-| `config_feasibility.py` | "Given infinitely fine fractional agents, can the lane-throughput math sustain drain over the horizon?" | ~ms per config |
-| `feasibility_functions.py` | "Given multi-agent allocation across lanes (still continuous), is the buffer trajectory survivable?" Also serves as the trip-math library for the DP. | ~seconds per config |
-| `dp_schedule_optimizer.py` (the DP) | "What's the best per-round assignment of integer agents to lanes that maximizes `min(buffer)` across the entire horizon?" | ~ms to hours |
-| `verify_schedule()` (in dp_schedule_optimizer.py) | "Given a specific schedule (DP output, manual, or external), does it survive the horizon under the DP's modeling assumptions?" | tick-by-tick simulation |
-
-See [docs/feasibility_tools_overview.md](docs/feasibility_tools_overview.md) for
-the pipeline diagram, common confusions, and per-tool issues catalog. Known
-approximations and gaps are tracked as GitHub issues
-#105–#112 (parents + 58
-sub-issues).
-
-### Schedule optimizer
-
-`tools/dp_schedule_optimizer.py` is the round-based DP. It is single-threaded and
-the action space grows exponentially with agents per round, so large configs
-are CPU-expensive. Optimizations available: alpha-beta pruning, round-0 ceiling
-early-termination, dynamic per-round assignment ordering, cross-horizon seeding
-via `--seed-from`, and progress checkpointing via `--progress-trace`.
-
-Local run:
-
-```
-python tools/dp_schedule_optimizer.py episodes/route_phased.toml -v
-```
-
-Verify an externally-provided schedule:
-
-```
-python tools/dp_schedule_optimizer.py episodes/route_phased.toml --verify-only schedule.json
-```
-
-### Demand configs
-
-Each existing config has a `*_demand.toml` sibling with `agents.count` reduced
-to `max(1, ceil(peak_demand))` from the analyzer. These let you ask "is the
-config still feasible at the analyzer-suggested minimum agent count?" — a useful
-cross-check between the analyzer, the DP, and the heuristic baseline. Results
-in [docs/runs/demand_test_summary.md](docs/runs/demand_test_summary.md).
-
-### Test horizon ladder
-
-`test_3000.toml` through `test_30000.toml` are clones of `or_standard` varying
-only `max_ticks`. They exist to test the DP's cross-horizon seeding and
-horizon-monotonicity property (`dp_min_longer ≤ dp_min_shorter`).
-
-### Running off-laptop on a cloud VM
-
-For heavier configs, provisioning scripts live in the neoteny repo under
-`scripts/utils/`. Each has `up` / `ssh` / `status` / `down` subcommands and
-syncs `~/thaw/tools` and `~/thaw/episodes` to the VM before returning.
-
-AWS (c7i.2xlarge in us-east-1; requires `aws sso login` first):
-
-```
-~/neoteny/scripts/utils/thaw_optimizer_ec2.sh up
-~/neoteny/scripts/utils/thaw_optimizer_ec2.sh ssh
-tmux new -s opt
-cd ~/thaw/tools
-python3.11 dp_schedule_optimizer.py ../episodes/route_phased.toml -v 2>&1 | tee run.log
-# detach: Ctrl-b d; reattach: tmux attach -t opt
-~/neoteny/scripts/utils/thaw_optimizer_ec2.sh down
-```
-
-GCP (c4-highcpu-8 in us-central1-a) is available as
-`~/neoteny/scripts/utils/thaw_optimizer_vm.sh` with the same subcommands,
-provided the active gcloud principal has `Compute Instance Admin` on the
-target project.
-
-Billing continues while the VM is up. Run `down` when the job finishes.
-
-## Release process
-
-Two artifacts, separate tags:
-
-- `protocol-X.Y.Z` for thaw-protocol (library crate consumed by downstream agents)
-- `sim-X.Y.Z` for thaw-sim (binary + OR wrapper)
-
-Current versions: thaw-protocol 0.2.0, thaw-sim 0.1.0.
-
-Downstream consumers reference thaw-protocol as a git dep:
-```toml
-thaw-protocol = { git = "ssh://git@github.com/jeffreykentjr/thaw.git", tag = "protocol-0.2.0" }
-```
+The release process for the simulator and protocol crate is documented in
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

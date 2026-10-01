@@ -1,0 +1,417 @@
+{
+ "density": 2,
+ "regions": {
+  "actors/helmet": [
+   390,
+   726,
+   96,
+   96
+  ],
+  "actors/helmet_low": [
+   488,
+   726,
+   96,
+   96
+  ],
+  "actors/pack_0": [
+   586,
+   726,
+   96,
+   96
+  ],
+  "actors/pack_1": [
+   684,
+   726,
+   96,
+   96
+  ],
+  "actors/pack_2": [
+   782,
+   726,
+   96,
+   96
+  ],
+  "actors/pack_3": [
+   880,
+   726,
+   96,
+   96
+  ],
+  "actors/pack_4": [
+   978,
+   726,
+   96,
+   96
+  ],
+  "actors/pack_5": [
+   1076,
+   726,
+   96,
+   96
+  ],
+  "actors/pack_6": [
+   1174,
+   726,
+   96,
+   96
+  ],
+  "actors/pack_7": [
+   1272,
+   726,
+   96,
+   96
+  ],
+  "actors/pip_goods": [
+   1470,
+   856,
+   24,
+   24
+  ],
+  "actors/pip_raw": [
+   1496,
+   856,
+   24,
+   24
+  ],
+  "actors/suit_exhausted": [
+   1370,
+   726,
+   96,
+   96
+  ],
+  "actors/suit_idle_0": [
+   1468,
+   726,
+   96,
+   96
+  ],
+  "actors/suit_idle_1": [
+   1566,
+   726,
+   96,
+   96
+  ],
+  "actors/suit_repel_0": [
+   1664,
+   726,
+   96,
+   96
+  ],
+  "actors/suit_walk_0": [
+   1762,
+   726,
+   96,
+   96
+  ],
+  "actors/suit_walk_1": [
+   1860,
+   726,
+   96,
+   96
+  ],
+  "actors/suit_walk_2": [
+   0,
+   856,
+   96,
+   96
+  ],
+  "actors/suit_walk_3": [
+   98,
+   856,
+   96,
+   96
+  ],
+  "actors/suit_work_0": [
+   196,
+   856,
+   96,
+   96
+  ],
+  "actors/suit_work_1": [
+   294,
+   856,
+   96,
+   96
+  ],
+  "dress/rocks": [
+   1028,
+   0,
+   192,
+   192
+  ],
+  "dress/serac": [
+   1222,
+   0,
+   192,
+   192
+  ],
+  "fauna/grazer_dormant": [
+   730,
+   580,
+   128,
+   128
+  ],
+  "fauna/grazer_hunting": [
+   860,
+   580,
+   128,
+   128
+  ],
+  "fauna/grazer_patrolling": [
+   990,
+   580,
+   128,
+   128
+  ],
+  "fauna/leviathan_patrolling": [
+   642,
+   0,
+   384,
+   384
+  ],
+  "fauna/stalker_attacking": [
+   0,
+   580,
+   144,
+   144
+  ],
+  "fauna/stalker_hunting": [
+   146,
+   580,
+   144,
+   144
+  ],
+  "fauna/stalker_lurking": [
+   292,
+   580,
+   144,
+   144
+  ],
+  "fauna/stalker_patrolling": [
+   438,
+   580,
+   144,
+   144
+  ],
+  "fauna/stalker_retreating": [
+   584,
+   580,
+   144,
+   144
+  ],
+  "fx/steam": [
+   1120,
+   580,
+   128,
+   128
+  ],
+  "icons/alert": [
+   392,
+   856,
+   96,
+   96
+  ],
+  "icons/build": [
+   490,
+   856,
+   96,
+   96
+  ],
+  "icons/cross": [
+   588,
+   856,
+   96,
+   96
+  ],
+  "icons/deposit": [
+   686,
+   856,
+   96,
+   96
+  ],
+  "icons/gather": [
+   784,
+   856,
+   96,
+   96
+  ],
+  "icons/lock": [
+   882,
+   856,
+   96,
+   96
+  ],
+  "icons/move": [
+   980,
+   856,
+   96,
+   96
+  ],
+  "icons/process": [
+   1078,
+   856,
+   96,
+   96
+  ],
+  "icons/repair": [
+   1176,
+   856,
+   96,
+   96
+  ],
+  "icons/repel": [
+   1274,
+   856,
+   96,
+   96
+  ],
+  "icons/sleep": [
+   1372,
+   856,
+   96,
+   96
+  ],
+  "kenney/scifiStructure_01": [
+   1250,
+   580,
+   128,
+   128
+  ],
+  "kenney/scifiStructure_05": [
+   1380,
+   580,
+   128,
+   128
+  ],
+  "kenney/scifiStructure_07": [
+   1510,
+   580,
+   128,
+   128
+  ],
+  "kenney/scifiStructure_10": [
+   1640,
+   580,
+   128,
+   128
+  ],
+  "kenney/scifiStructure_11": [
+   1770,
+   580,
+   128,
+   128
+  ],
+  "kenney/scifiStructure_12": [
+   1900,
+   580,
+   128,
+   128
+  ],
+  "kenney/scifiStructure_14": [
+   0,
+   726,
+   128,
+   128
+  ],
+  "props/cryo_crystal_ashen": [
+   1416,
+   0,
+   192,
+   192
+  ],
+  "props/cryo_crystal_empty": [
+   1610,
+   0,
+   192,
+   192
+  ],
+  "props/cryo_crystal_full": [
+   1804,
+   0,
+   192,
+   192
+  ],
+  "props/cryo_crystal_partial": [
+   0,
+   386,
+   192,
+   192
+  ],
+  "props/geothermal_ore_ashen": [
+   194,
+   386,
+   192,
+   192
+  ],
+  "props/geothermal_ore_empty": [
+   388,
+   386,
+   192,
+   192
+  ],
+  "props/geothermal_ore_full": [
+   582,
+   386,
+   192,
+   192
+  ],
+  "props/geothermal_ore_partial": [
+   776,
+   386,
+   192,
+   192
+  ],
+  "props/ice": [
+   970,
+   386,
+   192,
+   192
+  ],
+  "props/xenoflora_sample_ashen": [
+   1164,
+   386,
+   192,
+   192
+  ],
+  "props/xenoflora_sample_empty": [
+   1358,
+   386,
+   192,
+   192
+  ],
+  "props/xenoflora_sample_full": [
+   1552,
+   386,
+   192,
+   192
+  ],
+  "props/xenoflora_sample_partial": [
+   1746,
+   386,
+   192,
+   192
+  ],
+  "station/crack": [
+   130,
+   726,
+   128,
+   128
+  ],
+  "station/pad": [
+   0,
+   0,
+   640,
+   384
+  ],
+  "zone/beacon": [
+   260,
+   726,
+   128,
+   128
+  ]
+ },
+ "size": [
+  2048,
+  1024
+ ]
+}

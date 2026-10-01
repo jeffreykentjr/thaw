@@ -1,0 +1,102 @@
+{
+  "conditions": {
+    "corrm3_1x": {
+      "command": "python tools/baselines/dp_replay_agent.py --config corrm3_1x --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_scalem3_1x_exhaustive.json --overrun-tolerance-ticks 12 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report --snapshot-at-tick 9000 --snapshot-out /var/folders/yz/99pk93ns5gsfbk64n228b3t80000gn/T/thaw-witness-9c_p6x6h/attempt1/corrm3_1x.mid.snapshot --snapshot-at-tick 17999 --snapshot-out /var/folders/yz/99pk93ns5gsfbk64n228b3t80000gn/T/thaw-witness-9c_p6x6h/attempt1/corrm3_1x.final.snapshot",
+      "condition": "corrm3_1x",
+      "episode_score_sha256": "f11d8a048495cf9e4c26bb5f588a9e35a413e05b5010925c410c208c08f1dbbb",
+      "metrics_records_hashed": 9784,
+      "metrics_records_total": 9784,
+      "metrics_sha256_nowall": "a2b2e18cb42193d623399fbfc5389a6f940dee47cfdf11fb1286d188f569654b",
+      "outcome": "loss",
+      "replay_schedule_of": "scalem3_1x",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "snapshot_final_sha256": null,
+      "snapshot_final_tick": null,
+      "snapshot_mid_sha256": "8725fda10a387575d19071a10311a5c5c521e2da90d4e6f27533e2f09fec8df9",
+      "snapshot_mid_tick": 9000,
+      "survival_ticks": 9784
+    },
+    "corrm3null_1x": {
+      "command": "python tools/baselines/dp_replay_agent.py --config corrm3null_1x --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_scalem3_1x_exhaustive.json --overrun-tolerance-ticks 12 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report --snapshot-at-tick 9000 --snapshot-out /var/folders/yz/99pk93ns5gsfbk64n228b3t80000gn/T/thaw-witness-9c_p6x6h/attempt1/corrm3null_1x.mid.snapshot --snapshot-at-tick 17999 --snapshot-out /var/folders/yz/99pk93ns5gsfbk64n228b3t80000gn/T/thaw-witness-9c_p6x6h/attempt1/corrm3null_1x.final.snapshot",
+      "condition": "corrm3null_1x",
+      "episode_score_sha256": "5280e21c2ed6f803738cd737b56dbb7ec1346d30f4d92866410e8bebf15782f2",
+      "metrics_records_hashed": 18000,
+      "metrics_records_total": 18002,
+      "metrics_sha256_nowall": "7fb55ee6a73c6f82276db69e4ff6720c02925c071221072c1919b295034ea1b1",
+      "outcome": "win",
+      "replay_schedule_of": "scalem3_1x",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "snapshot_final_sha256": "8afd5f2e6caf621d94566b158f2f0131ba9499512f7d99d0f108a8d40863572c",
+      "snapshot_final_tick": 17999,
+      "snapshot_mid_sha256": "e3abf87c3e7c39a7ed031f7e2bd5c6cb8d2c8403453fda6f011c8bf0d26cbe35",
+      "snapshot_mid_tick": 9000,
+      "survival_ticks": 18000
+    },
+    "corrm3quiet_1x": {
+      "command": "python tools/baselines/dp_replay_agent.py --config corrm3quiet_1x --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_scalem3_1x_exhaustive.json --overrun-tolerance-ticks 12 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report --snapshot-at-tick 9000 --snapshot-out /var/folders/yz/99pk93ns5gsfbk64n228b3t80000gn/T/thaw-witness-9c_p6x6h/attempt1/corrm3quiet_1x.mid.snapshot --snapshot-at-tick 17999 --snapshot-out /var/folders/yz/99pk93ns5gsfbk64n228b3t80000gn/T/thaw-witness-9c_p6x6h/attempt1/corrm3quiet_1x.final.snapshot",
+      "condition": "corrm3quiet_1x",
+      "episode_score_sha256": "919a736c8b42abe4e7fe17906bbed385340a5125a78aa3b00f9993c580248467",
+      "metrics_records_hashed": 10733,
+      "metrics_records_total": 10733,
+      "metrics_sha256_nowall": "620c98015b5d3335b43527dac84b158bc4057c4d07aa9b33bcf4ef0a886a68c8",
+      "outcome": "loss",
+      "replay_schedule_of": "scalem3_1x",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "snapshot_final_sha256": null,
+      "snapshot_final_tick": null,
+      "snapshot_mid_sha256": "3d6f428781d784e8d247ed3ea6399f59ecf994271237e16d12ac9ed415d7ccaf",
+      "snapshot_mid_tick": 9000,
+      "survival_ticks": 10733
+    },
+    "corrm3quietnull_1x": {
+      "command": "python tools/baselines/dp_replay_agent.py --config corrm3quietnull_1x --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_scalem3_1x_exhaustive.json --overrun-tolerance-ticks 12 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report --snapshot-at-tick 9000 --snapshot-out /var/folders/yz/99pk93ns5gsfbk64n228b3t80000gn/T/thaw-witness-9c_p6x6h/attempt1/corrm3quietnull_1x.mid.snapshot --snapshot-at-tick 17999 --snapshot-out /var/folders/yz/99pk93ns5gsfbk64n228b3t80000gn/T/thaw-witness-9c_p6x6h/attempt1/corrm3quietnull_1x.final.snapshot",
+      "condition": "corrm3quietnull_1x",
+      "episode_score_sha256": "5280e21c2ed6f803738cd737b56dbb7ec1346d30f4d92866410e8bebf15782f2",
+      "metrics_records_hashed": 18000,
+      "metrics_records_total": 18003,
+      "metrics_sha256_nowall": "7fb55ee6a73c6f82276db69e4ff6720c02925c071221072c1919b295034ea1b1",
+      "outcome": "win",
+      "replay_schedule_of": "scalem3_1x",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "snapshot_final_sha256": "8afd5f2e6caf621d94566b158f2f0131ba9499512f7d99d0f108a8d40863572c",
+      "snapshot_final_tick": 17999,
+      "snapshot_mid_sha256": "e3abf87c3e7c39a7ed031f7e2bd5c6cb8d2c8403453fda6f011c8bf0d26cbe35",
+      "snapshot_mid_tick": 9000,
+      "survival_ticks": 18000
+    }
+  },
+  "created_utc": "2026-09-25T18:14:35.041783+00:00",
+  "format_version": 2,
+  "platform": {
+    "machine": "arm64",
+    "python": "3.12.14",
+    "system": "Darwin"
+  },
+  "score_excluded_fields": [
+    "action_staleness_mean",
+    "decision_latency_p50",
+    "decision_latency_p95",
+    "decision_latency_p99"
+  ],
+  "seed": 1,
+  "sim_binary": "target/release/thaw-sim",
+  "sim_binary_sha256": "423b4b3fd059ce307675dfb763cceaac17e1ea9e9c3172ac95d75eeb7bd8c6d9",
+  "snapshot_excluded_fields": [
+    "format_version",
+    "protocol_version",
+    "config_fingerprint"
+  ],
+  "source": {
+    "commit": "67de17e532491366f2b011714767d5b8088e7a6e",
+    "sim_source_commit": "7b90b43278d77a3d83c6d604767bcbe3f54b5f26",
+    "sim_source_dirty": false
+  }
+}

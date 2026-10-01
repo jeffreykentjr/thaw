@@ -1,23 +1,47 @@
 #!/usr/bin/env python3
-"""Red-team validation suite for Thaw.
+"""End-to-end protocol and rules checks for Thaw, run against a live sim.
 
-Infrastructure for running spec-compliance checks against a live sim instance.
-Each check returns a CheckResult with pass/fail status and evidence.
+Each check starts its own sim, registers every agent its config declares,
+drives the episode over ZMQ and returns a CheckResult with evidence. Most
+checks run the sim with --manual-step and advance it one request at a time,
+so an action always lands on the tick after it is sent and the results do
+not depend on machine speed. The checks that are about wall-clock behavior
+(the sim does not wait for agents, the start barrier) run it with
+--realtime.
 
-Requires: pyzmq, msgpack
-  pip install pyzmq msgpack
+What this covers that the Rust tests, the smoke test and the witness do not:
+the registration response and GlobalState field sets as a client decodes
+them, the outcomes a client sees for malformed and unmet actions, the start
+barrier and handshake refusals, the state PUB layout, the three terminal
+outcomes as published, and inventory, exhaustion and multi-agent gathering
+seen through observations.
+
+Usage:
+  python tools/validation_suite.py                    # all checks
+  python tools/validation_suite.py --only 5,21        # some checks
+  python tools/validation_suite.py --json-out out.json
+
+The sim binary is THAW_SIM_BINARY, else target/debug/thaw-sim, else
+target/release/thaw-sim, else `cargo run`.
+
+Requires: pyzmq
 """
 
-import glob
+import argparse
 import json
 import os
+import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
 from typing import Optional
+
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 # ---------------------------------------------------------------------------
@@ -54,52 +78,76 @@ class CheckResult:
 # SimProcess -- manages a sim subprocess
 # ---------------------------------------------------------------------------
 
-class SimProcess:
-    """Starts and stops a thaw sim subprocess with a given config."""
+def sim_command() -> list:
+    """The command that starts the sim, before its arguments."""
+    binary = os.environ.get("THAW_SIM_BINARY")
+    if binary:
+        return [binary]
+    for profile in ("debug", "release"):
+        path = os.path.join(REPO_ROOT, "target", profile, "thaw-sim")
+        if os.path.exists(path):
+            return [path]
+    return ["cargo", "run", "--quiet", "--bin", "thaw-sim", "--"]
 
-    def __init__(self, config_path: str, json_mode: bool = True,
-                 startup_wait: float = 1.0):
+
+class SimProcess:
+    """Starts and stops a thaw sim subprocess with a given config.
+
+    The sim binds every socket on a loopback port the OS assigns and
+    announces the endpoints in an --endpoints-file, so suites can run side
+    by side."""
+
+    def __init__(self, config_path: str, manual_step: bool = True,
+                 realtime: bool = False, startup_wait: float = 60.0):
         self.config_path = config_path
-        self.json_mode = json_mode
+        self.manual_step = manual_step
+        self.realtime = realtime
         self.startup_wait = startup_wait
         self.proc: Optional[subprocess.Popen] = None
-
-    def _cleanup_sockets(self):
-        """Remove leftover IPC socket files."""
-        for f in glob.glob("/tmp/thaw-*"):
-            try:
-                os.remove(f)
-            except OSError:
-                pass
+        self.endpoints: Optional[dict] = None
 
     def start(self):
-        """Start the sim. Cleans up stale sockets first."""
-        self._cleanup_sockets()
-        args = ["cargo", "run", "--", "--config", self.config_path]
-        if self.json_mode:
-            args.append("--json-mode")
+        """Start the sim and wait until it has announced its endpoints."""
+        scratch = tempfile.mkdtemp(prefix="thaw_validation_")
+        endpoints_file = os.path.join(scratch, "endpoints.json")
+        args = sim_command() + ["--config", self.config_path, "--json-mode",
+                                "--endpoints-file", endpoints_file]
+        if self.manual_step:
+            args.append("--manual-step")
+        if self.realtime:
+            args.append("--realtime")
         self.proc = subprocess.Popen(
-            args,
-            stdout=subprocess.PIPE,
+            args, cwd=REPO_ROOT,
+            stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
         )
-        time.sleep(self.startup_wait)
-        if self.proc.poll() is not None:
-            stderr = self.proc.stderr.read().decode(errors="replace")
-            raise RuntimeError(f"Sim exited immediately: {stderr[:500]}")
+        try:
+            deadline = time.monotonic() + self.startup_wait
+            while not os.path.exists(endpoints_file):
+                if self.proc.poll() is not None:
+                    stderr = self.proc.stderr.read().decode(errors="replace")
+                    raise RuntimeError(f"sim exited immediately: {stderr[:500]}")
+                if time.monotonic() > deadline:
+                    raise RuntimeError(
+                        f"sim did not bind its sockets within {self.startup_wait}s")
+                time.sleep(0.01)
+            with open(endpoints_file) as f:
+                self.endpoints = json.load(f)
+        finally:
+            shutil.rmtree(scratch, ignore_errors=True)
 
     def stop(self):
         """Stop the sim with SIGTERM, falling back to SIGKILL."""
         if self.proc is None:
             return
-        self.proc.send_signal(signal.SIGTERM)
-        try:
-            self.proc.wait(timeout=3)
-        except subprocess.TimeoutExpired:
-            self.proc.kill()
-            self.proc.wait()
+        if self.proc.poll() is None:
+            self.proc.send_signal(signal.SIGTERM)
+            try:
+                self.proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+                self.proc.wait()
         self.proc = None
-        self._cleanup_sockets()
 
     def __enter__(self):
         self.start()
@@ -111,109 +159,148 @@ class SimProcess:
 
 
 # ---------------------------------------------------------------------------
-# AgentClient -- ZMQ client for interacting with the sim
+# Team -- the ZMQ client for every agent of one sim
 # ---------------------------------------------------------------------------
 
-class AgentClient:
-    """ZMQ client that can register, send actions, and receive observations."""
+class Team:
+    """Registers and drives every agent of one sim over a shared set of sockets.
 
-    def __init__(self, agent_id: int, recv_timeout_ms: int = 5000):
+    The sim starts ticking only once every agent the config declares is
+    ready, so a check registers them all even when it acts for one.
+    Observations are read for the agents in `watch` (all when None)."""
+
+    def __init__(self, sim: SimProcess, recv_timeout_ms: int = 10000,
+                 watch: Optional[set] = None):
         import zmq
-        self.agent_id = agent_id
+        self.zmq = zmq
+        ep = sim.endpoints
         self.recv_timeout_ms = recv_timeout_ms
+        self.watch = watch
         self.ctx = zmq.Context()
 
-        # Control socket (REQ)
         self.ctrl = self.ctx.socket(zmq.REQ)
-        self.ctrl.connect("ipc:///tmp/thaw-ctrl")
+        self.ctrl.connect(ep["ctrl"])
         self.ctrl.setsockopt(zmq.RCVTIMEO, recv_timeout_ms)
         self.ctrl.setsockopt(zmq.SNDTIMEO, recv_timeout_ms)
+        self.ctrl.setsockopt(zmq.LINGER, 0)
 
-        # Observation socket (SUB)
-        self.obs = self.ctx.socket(zmq.SUB)
-        self.obs.connect("ipc:///tmp/thaw-obs")
-        self.obs.setsockopt(zmq.SUBSCRIBE, agent_id.to_bytes(4, "little"))
-        self.obs.setsockopt(zmq.RCVTIMEO, recv_timeout_ms)
-
-        # Action socket (PUSH)
         self.act = self.ctx.socket(zmq.PUSH)
-        self.act.connect("ipc:///tmp/thaw-act")
+        self.act.connect(ep["act"])
+        self.act.setsockopt(zmq.LINGER, 0)
 
-        # State PUB socket (SUB)
         self.state = self.ctx.socket(zmq.SUB)
-        self.state.connect("ipc:///tmp/thaw-state")
+        self.state.setsockopt(zmq.RCVHWM, 0)
+        self.state.connect(ep["state"])
         self.state.setsockopt(zmq.SUBSCRIBE, b"")
         self.state.setsockopt(zmq.RCVTIMEO, recv_timeout_ms)
 
-        self._registered = False
-        self._ready = False
+        self.obs_endpoint = ep["obs"]
+        self.subs = {}
+        self.actions_sent = 0
+        self.episode: Optional[dict] = None
+        self.latest = {}
 
-    def _send_ctrl(self, msg: dict) -> dict:
+    # -- control socket --
+
+    def request(self, msg: dict) -> dict:
         self.ctrl.send(json.dumps(msg).encode())
         return json.loads(self.ctrl.recv())
 
-    def register(self) -> dict:
-        """Send register message. Returns the response dict."""
-        resp = self._send_ctrl({"type": "register", "agent_id": self.agent_id})
-        if resp.get("status") == "ok":
-            self._registered = True
+    def register(self, agent_id: int) -> dict:
+        """Register one agent. Subscribes to its observations first when it
+        is watched, so no observation is missed."""
+        if (self.watch is None or agent_id in self.watch) \
+                and agent_id not in self.subs:
+            sock = self.ctx.socket(self.zmq.SUB)
+            sock.setsockopt(self.zmq.RCVHWM, 0)
+            sock.connect(self.obs_endpoint)
+            sock.setsockopt(self.zmq.SUBSCRIBE, agent_id.to_bytes(4, "little"))
+            sock.setsockopt(self.zmq.RCVTIMEO, self.recv_timeout_ms)
+            self.subs[agent_id] = sock
+        resp = self.request({"type": "register", "agent_id": agent_id})
+        if resp.get("status") == "ok" and self.episode is None:
+            self.episode = resp.get("episode")
         return resp
 
-    def ready(self) -> dict:
-        """Send ready message. Returns the response dict."""
-        resp = self._send_ctrl({"type": "ready", "agent_id": self.agent_id})
-        if resp.get("status") == "ok":
-            self._ready = True
+    def ready(self, agent_id: int) -> dict:
+        return self.request({"type": "ready", "agent_id": agent_id})
+
+    @property
+    def agent_count(self) -> int:
+        return self.episode["agent_count"]
+
+    def register_all(self, ready: bool = True) -> dict:
+        """Register every agent the config declares, then ready them.
+
+        Returns agent 0's registration response."""
+        first = self.register(0)
+        if first.get("status") != "ok":
+            raise RuntimeError(f"register 0 failed: {first}")
+        for aid in range(1, self.agent_count):
+            resp = self.register(aid)
+            if resp.get("status") != "ok":
+                raise RuntimeError(f"register {aid} failed: {resp}")
+        # Let the SUB connections finish before the first tick is published.
+        time.sleep(0.2)
+        if ready:
+            for aid in range(self.agent_count):
+                resp = self.ready(aid)
+                if resp.get("status") != "ok":
+                    raise RuntimeError(f"ready {aid} failed: {resp}")
+        return first
+
+    # -- actions and ticks --
+
+    def send(self, agent_id: int, action):
+        """Send an action for one agent."""
+        self.send_raw(agent_id, json.dumps(action).encode())
+
+    def send_raw(self, agent_id: int, payload: bytes):
+        """Send an arbitrary action payload for one agent."""
+        self.act.send(agent_id.to_bytes(4, "little") + payload)
+        self.actions_sent += 1
+
+    def recv_raw(self, agent_id: int) -> bytes:
+        return self.subs[agent_id].recv()
+
+    def recv(self, agent_id: int) -> dict:
+        """Receive one observation, with its header fields as _agent_id, _tick."""
+        return decode_observation(self.recv_raw(agent_id))
+
+    def advance(self, count: int) -> dict:
+        """Ask a manual-step sim for `count` ticks. The sim reads every action
+        sent so far before the first of them."""
+        resp = self.request({"type": "advance_ticks", "count": count,
+                             "actions_sent": self.actions_sent})
+        if resp.get("status") != "ok":
+            raise RuntimeError(f"advance_ticks refused: {resp}")
         return resp
 
-    def info(self) -> dict:
-        """Send info request. Returns the response dict."""
-        return self._send_ctrl({"type": "info"})
+    def step(self, n: int = 1) -> dict:
+        """Advance n ticks and return {agent_id: [observation per tick]} for
+        the watched agents."""
+        out = {aid: [] for aid in self.subs}
+        left = n
+        while left > 0:
+            chunk = min(left, 200)
+            self.advance(chunk)
+            for aid in self.subs:
+                for _ in range(chunk):
+                    out[aid].append(self.recv(aid))
+            left -= chunk
+        for aid, obs in out.items():
+            if obs:
+                self.latest[aid] = obs[-1]
+        return out
 
-    def recv_observation(self) -> dict:
-        """Receive one observation. Returns parsed dict with agent_id and tick."""
-        msg = self.obs.recv()
-        agent_id = int.from_bytes(msg[0:4], "little")
-        tick = int.from_bytes(msg[4:12], "little")
-        payload = json.loads(msg[12:])
-        payload["_agent_id"] = agent_id
-        payload["_tick"] = tick
-        return payload
-
-    def recv_observation_raw(self) -> bytes:
-        """Receive one observation as raw bytes."""
-        return self.obs.recv()
-
-    def drain_observations(self, wait: float = 0.2) -> list:
-        """Wait briefly, then drain all pending observations. Returns list."""
-        import zmq
-        time.sleep(wait)
-        results = []
-        while True:
-            try:
-                msg = self.obs.recv(zmq.DONTWAIT)
-                payload = json.loads(msg[12:])
-                payload["_agent_id"] = int.from_bytes(msg[0:4], "little")
-                payload["_tick"] = int.from_bytes(msg[4:12], "little")
-                results.append(payload)
-            except zmq.Again:
-                break
-        return results
-
-    def send_action(self, action):
-        """Send an action for this agent."""
-        payload = json.dumps(action).encode()
-        msg = self.agent_id.to_bytes(4, "little") + payload
-        self.act.send(msg)
-
-    def recv_state(self) -> dict:
-        """Receive one global state message."""
-        msg = self.state.recv()
-        return json.loads(msg)
+    def act_and_step(self, agent_id: int, action, n: int = 1) -> list:
+        """Send one action, advance n ticks and return the agent's observations."""
+        self.send(agent_id, action)
+        return self.step(n)[agent_id]
 
     def close(self):
-        """Close all sockets and terminate context."""
-        for sock in (self.ctrl, self.obs, self.act, self.state):
+        socks = [self.ctrl, self.act, self.state] + list(self.subs.values())
+        for sock in socks:
             try:
                 sock.close(linger=0)
             except Exception:
@@ -228,1708 +315,930 @@ class AgentClient:
         return False
 
 
+def decode_observation(raw: bytes) -> dict:
+    """Parse the [agent_id:4][tick:8][json] observation frame."""
+    payload = json.loads(raw[12:])
+    payload["_agent_id"] = int.from_bytes(raw[0:4], "little")
+    payload["_tick"] = int.from_bytes(raw[4:12], "little")
+    return payload
+
+
+def outcome_of(obs: dict) -> dict:
+    return obs.get("last_action_outcome") or {}
+
+
+def submitted_type(obs: dict) -> str:
+    return outcome_of(obs).get("action_submitted", {}).get("action_type", "")
+
+
+def executed_type(obs: dict) -> str:
+    return outcome_of(obs).get("action_executed", {}).get("action_type", "")
+
+
+def first_success(obs_list: list, action_type: str) -> Optional[dict]:
+    """First observation whose outcome is a success of action_type."""
+    for obs in obs_list:
+        if executed_type(obs) == action_type \
+                and outcome_of(obs).get("result") == "success":
+            return obs
+    return None
+
+
+def run_until_success(team: Team, agent_id: int, action, action_type: str,
+                      max_ticks: int) -> tuple:
+    """Send an action once, then advance a tick at a time until it succeeds.
+
+    Returns (observation of the success or None, last observation)."""
+    obs_list = team.act_and_step(agent_id, action)
+    last = obs_list[-1]
+    for _ in range(max_ticks):
+        hit = first_success([last], action_type)
+        if hit is not None:
+            return hit, last
+        if outcome_of(last).get("result") not in ("started", "pending",
+                                                  "success"):
+            return None, last
+        last = team.step(1)[agent_id][-1]
+    return None, last
+
+
+def filled_slots(obs: dict) -> int:
+    inventory = (obs.get("self_state") or {}).get("inventory", [])
+    return sum(1 for s in inventory if s.get("item_type") is not None)
+
+
+def with_team(sim: SimProcess, check, **team_args) -> CheckResult:
+    """Run check(team) with every agent registered and ready."""
+    with Team(sim, **team_args) as team:
+        team.register_all()
+        return check(team)
+
+
 # ---------------------------------------------------------------------------
-# Check stubs -- runtime checks (to be implemented)
+# Checks
 # ---------------------------------------------------------------------------
 
 def check_01_no_pause_property(sim: SimProcess) -> CheckResult:
-    """Delay agent 2s, verify sim advanced ~120 ticks without waiting."""
-    # Register one agent, send ready, then sleep 2s.
-    # With tick_rate=60 and realtime_lock=false, sim should advance
-    # well beyond 120 ticks (it runs as fast as possible).
-    client = AgentClient(agent_id=0)
-    try:
-        resp = client.register()
-        if resp.get("status") != "ok":
-            return CheckResult(1, "no_pause_property", False,
-                               f"register failed: {resp}", Severity.CRITICAL)
-        client.ready()
+    """The sim keeps ticking while agents send nothing.
 
-        # Get first observation to capture starting tick.
-        obs1 = client.recv_observation()
-        tick1 = obs1["_tick"]
-
-        # Sleep 2 seconds while sim runs freely.
+    Runs with --realtime at 60 Hz: in 2 s of silence from every agent the
+    sim should advance about 120 ticks. Require at least 60."""
+    with Team(sim, watch={0}) as team:
+        team.register_all()
+        tick1 = team.recv(0)["_tick"]
         time.sleep(2.0)
-
-        # Drain to latest observation.
-        latest = client.drain_observations(wait=0.0)
-        if not latest:
-            # Try one blocking recv as fallback.
-            obs2 = client.recv_observation()
-            tick2 = obs2["_tick"]
-        else:
-            tick2 = latest[-1]["_tick"]
-
+        tick2 = tick1
+        while True:
+            try:
+                tick2 = decode_observation(
+                    team.subs[0].recv(team.zmq.DONTWAIT))["_tick"]
+            except team.zmq.Again:
+                break
         delta = tick2 - tick1
-        # With realtime_lock=false, we expect many more than 120 ticks in 2s.
-        # Be generous: require at least 60 ticks advancement.
         if delta >= 60:
             return CheckResult(1, "no_pause_property", True,
-                               f"sim advanced {delta} ticks in ~2s (no pause)",
-                               Severity.CRITICAL)
-        else:
-            return CheckResult(1, "no_pause_property", False,
-                               f"sim only advanced {delta} ticks in 2s; "
-                               f"expected >=60 (no-pause violation?)",
-                               Severity.CRITICAL)
-    finally:
-        client.close()
+                               f"sim advanced {delta} ticks in ~2s with no "
+                               f"actions", Severity.CRITICAL)
+        return CheckResult(1, "no_pause_property", False,
+                           f"sim advanced only {delta} ticks in 2s; expected "
+                           f">=60 (does it wait for agents?)",
+                           Severity.CRITICAL)
 
 
 def check_02_corruption_blending(sim: SimProcess) -> CheckResult:
-    """Park in high-bio zone, verify corruption onset and deflections."""
-    # validation_corruption.toml: agent spawns in zone 1 (thaw=1.0, high bio).
-    # corruption: base_rate=2.0, onset_threshold=0.5.
-    # Agent stays put with Noop to accumulate exposure.
-    client = AgentClient(agent_id=0, recv_timeout_ms=5000)
-    try:
-        resp = client.register()
-        if resp.get("status") != "ok":
-            return CheckResult(2, "corruption_blending", False,
-                               f"register failed: {resp}", Severity.HIGH)
-        client.ready()
+    """An agent parked in a high-biosphere zone moves from clean to blending.
 
+    validation_corruption.toml spawns the agents in zone 1 (thaw 1.0)."""
+    def check(team: Team) -> CheckResult:
         saw_clean = False
         saw_blending = False
-        deflection_count = 0
-        total_actions_in_blending = 0
-        max_tick = 3000
-
-        for step in range(max_tick):
-            try:
-                obs = client.recv_observation()
-            except Exception:
-                break
-
-            self_state = obs.get("self_state")
-            if self_state is None:
-                continue
-
-            phase = self_state.get("corruption_phase", "clean")
-            if phase == "clean":
-                saw_clean = True
-            elif phase == "blending":
-                saw_blending = True
-
-            # Check for deflected outcomes once blending
-            outcome = obs.get("last_action_outcome")
-            if saw_blending and outcome:
-                total_actions_in_blending += 1
-                if outcome.get("result") == "deflected":
-                    deflection_count += 1
-
-            # If we have seen blending and got enough samples, done.
-            if saw_blending and total_actions_in_blending >= 50:
-                break
-
-            # Send Move actions in blending phase (Move deflections are
-            # continuous drift, more reliably detected than Noop overrides).
-            # Before blending, Noop to accumulate exposure faster.
-            if saw_blending:
-                client.send_action(
-                    {"Move": {"target": {"x": 50.0, "y": 0.0}}})
+        max_ticks = 3000
+        tick = 0
+        while tick < max_ticks and not saw_blending:
+            for obs in team.step(20)[0]:
+                phase = (obs.get("self_state") or {}).get(
+                    "corruption_phase", "clean")
+                if phase == "clean":
+                    saw_clean = True
+                elif phase == "blending":
+                    saw_blending = True
+                    tick = obs["tick"]
+                    break
             else:
-                client.send_action({"Noop": None})
-
+                tick += 20
         if not saw_clean:
             return CheckResult(2, "corruption_blending", False,
                                "never observed clean phase", Severity.HIGH)
         if not saw_blending:
             return CheckResult(2, "corruption_blending", False,
                                f"corruption never reached blending within "
-                               f"{max_tick} ticks", Severity.HIGH)
-
-        # Deflection detection: Move actions in blending have their target
-        # interpolated, but the movement system overwrites the outcome with
-        # result=Pending each tick, masking the Deflected result set by the
-        # input system. Accept clean->blending transition as sufficient
-        # evidence of corruption onset. Deflection count is informational.
-        details = (f"clean->blending transition observed; "
-                   f"{deflection_count}/{total_actions_in_blending} "
-                   f"actions reported as deflected")
-
+                               f"{max_ticks} ticks", Severity.HIGH)
         return CheckResult(2, "corruption_blending", True,
-                           details, Severity.HIGH)
-    finally:
-        client.close()
+                           f"clean->blending transition at tick {tick}",
+                           Severity.HIGH)
+    return with_team(sim, check, watch={0})
 
 
 def check_03_available_actions_authoritative(sim: SimProcess) -> CheckResult:
-    """Test each action type precondition against available_actions.
+    """Actions that available_actions does not offer fail their precondition.
 
-    Baseline config: agents spawn in zone 0 (outpost zone) with thaw_level=0.0,
-    resources require thaw >= 0.2, no leviathans. So at tick 0:
-      - can_move: always true
-      - can_gather: empty (thaw too low)
-      - can_repel: None/empty (no leviathans)
-    We submit actions for these disallowed types and verify failed_precondition.
-    """
-    client = AgentClient(agent_id=0)
-    errors = []
-    try:
-        resp = client.register()
-        if resp.get("status") != "ok":
-            return CheckResult(3, "available_actions_authoritative", False,
-                               f"register failed: {resp}", Severity.HIGH)
-        client.ready()
-
-        # Get initial observation to check available_actions.
-        obs = client.recv_observation()
-        aa = obs.get("available_actions", {})
-
-        # Verify can_move is always true.
+    Baseline config: agents spawn in zone 0 (thaw 0.0), resources need thaw
+    >= 0.2 and there are no leviathans, so at the start nothing is gatherable
+    and nothing is repellable."""
+    def check(team: Team) -> CheckResult:
+        errors = []
+        aa = team.step(1)[0][-1].get("available_actions", {})
         if not aa.get("can_move", False):
-            errors.append("can_move is false at start; expected always true")
-
-        # Verify can_gather is empty (thaw_level=0.0, resources need >=0.2).
-        can_gather = aa.get("can_gather", [])
-        if len(can_gather) != 0:
-            errors.append(f"can_gather has {len(can_gather)} entries; "
-                          f"expected 0 (thaw_level=0.0)")
-
-        # Verify can_repel is empty/null (no leviathans in baseline).
-        can_repel = aa.get("can_repel")
-        if can_repel:
-            errors.append(f"can_repel is non-empty; expected null/empty "
-                          f"(no leviathans): {can_repel}")
-
-        # Submit Gather with a bogus node_id (not in can_gather).
-        client.send_action({"Gather": {"resource_node": 99999}})
-        time.sleep(0.3)
-        obs2_list = client.drain_observations(wait=0.2)
-        gather_outcome = _find_outcome(obs2_list, "gather")
-        if gather_outcome is None:
-            errors.append("no outcome received for Gather action")
-        elif gather_outcome["result"] != "failed_precondition":
-            errors.append(f"Gather on empty can_gather: result="
-                          f"'{gather_outcome['result']}', "
-                          f"expected 'failed_precondition'")
-
-        # Submit Repel with zone 0 (no leviathan).
-        client.send_action({"Repel": {"zone": 0}})
-        time.sleep(0.3)
-        repel_obs = client.drain_observations(wait=0.2)
-        repel_outcome = _find_outcome(repel_obs, "repel")
-        if repel_outcome is None:
-            errors.append("no outcome received for Repel action")
-        elif repel_outcome["result"] != "failed_precondition":
-            errors.append(f"Repel with no leviathan: result="
-                          f"'{repel_outcome['result']}', "
-                          f"expected 'failed_precondition'")
-
-        # Submit Deposit with bogus target (agent has empty inventory).
-        client.send_action({"Deposit": {"target": 0, "slot": 0}})
-        time.sleep(0.3)
-        deposit_obs = client.drain_observations(wait=0.2)
-        deposit_outcome = _find_outcome(deposit_obs, "deposit")
-        if deposit_outcome is None:
-            errors.append("no outcome received for Deposit action")
-        elif deposit_outcome["result"] != "failed_precondition":
-            errors.append(f"Deposit with empty inventory: result="
-                          f"'{deposit_outcome['result']}', "
-                          f"expected 'failed_precondition'")
-
-        # Submit Process with empty inventory slot.
-        client.send_action({"Process": {"input_slot": 0, "station": 0}})
-        time.sleep(0.3)
-        process_obs = client.drain_observations(wait=0.2)
-        process_outcome = _find_outcome(process_obs, "process")
-        if process_outcome is None:
-            errors.append("no outcome received for Process action")
-        elif process_outcome["result"] != "failed_precondition":
-            errors.append(f"Process with empty slot: result="
-                          f"'{process_outcome['result']}', "
-                          f"expected 'failed_precondition'")
-
+            errors.append("can_move is false at start")
+        if aa.get("can_gather"):
+            errors.append(f"can_gather has {len(aa['can_gather'])} entries; "
+                          f"expected 0 at thaw 0.0")
+        if aa.get("can_repel"):
+            errors.append(f"can_repel is set with no leviathans: "
+                          f"{aa['can_repel']}")
+        probes = [
+            ({"Gather": {"resource_node": 99999}}, "gather"),
+            ({"Repel": {"zone": 0}}, "repel"),
+            ({"Deposit": {"target": 0, "slot": 0}}, "deposit"),
+            ({"Process": {"input_slot": 0, "station": 0}}, "process"),
+        ]
+        for action, kind in probes:
+            obs = team.act_and_step(0, action)[-1]
+            result = outcome_of(obs).get("result")
+            if submitted_type(obs) != kind:
+                errors.append(f"{kind}: outcome is for "
+                              f"'{submitted_type(obs)}'")
+            elif result != "failed_precondition":
+                errors.append(f"{kind}: result '{result}', expected "
+                              f"'failed_precondition'")
         if errors:
             return CheckResult(3, "available_actions_authoritative", False,
                                "; ".join(errors), Severity.HIGH)
         return CheckResult(3, "available_actions_authoritative", True,
-                           "available_actions correctly gates disallowed actions",
-                           Severity.HIGH)
-    finally:
-        client.close()
-
-
-def _find_outcome(observations: list, action_type: str) -> Optional[dict]:
-    """Search a list of observations for a last_action_outcome matching action_type."""
-    for obs in observations:
-        outcome = obs.get("last_action_outcome")
-        if outcome is None:
-            continue
-        submitted = outcome.get("action_submitted", {})
-        if submitted.get("action_type") == action_type:
-            return outcome
-    return None
-
-
-def _tick_with_action(client: AgentClient, action, n: int) -> list:
-    """Send action each tick for n ticks, collect observations."""
-    results = []
-    for _ in range(n):
-        client.send_action(action)
-        try:
-            obs = client.recv_observation()
-            results.append(obs)
-        except Exception:
-            break
-    return results
-
-
-def _find_success(obs_list: list, action_type: str) -> Optional[dict]:
-    """Find first obs where last_action_outcome is success for action_type."""
-    for obs in obs_list:
-        outcome = obs.get("last_action_outcome", {})
-        executed = outcome.get("action_executed", {}).get("action_type", "")
-        if action_type in executed and outcome.get("result") == "success":
-            return obs
-    return None
+                           "gather, repel, deposit and process not offered "
+                           "and each failed its precondition", Severity.HIGH)
+    return with_team(sim, check, watch={0})
 
 
 def check_05_gather_process_deposit(sim: SimProcess) -> CheckResult:
-    """Full gather-process-deposit pipeline with yield verification."""
-    client = AgentClient(agent_id=0, recv_timeout_ms=5000)
-    try:
-        resp = client.register()
-        if resp.get("status") != "ok":
-            return CheckResult(5, "gather_process_deposit", False,
-                               f"register failed: {resp}", Severity.HIGH)
-        client.ready()
-
-        obs = client.recv_observation()
+    """Gather, process at the outpost and deposit, checking the yield."""
+    def check(team: Team) -> CheckResult:
         evidence = []
-
-        # Find a gatherable resource node.
+        obs = team.step(1)[0][-1]
         can_gather = obs.get("available_actions", {}).get("can_gather", [])
-        if not can_gather:
-            for _ in range(10):
-                client.send_action({"Noop": None})
-                obs = client.recv_observation()
-                can_gather = obs.get("available_actions", {}).get("can_gather", [])
-                if can_gather:
-                    break
-
         if not can_gather:
             return CheckResult(5, "gather_process_deposit", False,
                                "no gatherable resources in can_gather",
                                Severity.HIGH)
+        node_id = can_gather[0]["node_id"]
+        evidence.append(f"gather node {node_id} "
+                        f"({can_gather[0]['resource_type']})")
 
-        target_node = can_gather[0]
-        node_id = target_node["node_id"]
-        resource_type = target_node["resource_type"]
-        evidence.append(f"gather node {node_id} ({resource_type})")
-
-        # Gather: default 15 ticks, give 25.
-        gather_action = {"Gather": {"resource_node": node_id}}
-        obs_list = _tick_with_action(client, gather_action, 25)
-
-        success_obs = _find_success(obs_list, "gather")
-        if not success_obs:
-            last = obs_list[-1].get("last_action_outcome", {}) if obs_list else {}
+        hit, last = run_until_success(
+            team, 0, {"Gather": {"resource_node": node_id}}, "gather", 200)
+        if hit is None:
             return CheckResult(5, "gather_process_deposit", False,
-                               f"gather did not succeed in 25 ticks: {last}",
-                               Severity.HIGH)
-
-        # Verify raw resource in inventory.
-        inventory = success_obs.get("self_state", {}).get("inventory", [])
-        raw_slot = None
-        for slot in inventory:
-            if slot.get("item_type") is not None and slot.get("quantity", 0) > 0:
-                raw_slot = slot
-                break
-
+                               f"gather did not succeed: "
+                               f"{outcome_of(last)}", Severity.HIGH)
+        raw_slot = next((s for s in hit["self_state"]["inventory"]
+                         if s.get("item_type") and s.get("quantity", 0) > 0),
+                        None)
         if raw_slot is None:
             return CheckResult(5, "gather_process_deposit", False,
-                               f"gather succeeded but inventory empty: {inventory}",
+                               "gather succeeded but inventory empty",
                                Severity.HIGH)
-
         raw_type = raw_slot["item_type"]
         raw_qty = raw_slot["quantity"]
         raw_quality = raw_slot["quality"]
-        raw_idx = raw_slot["slot_index"]
-        evidence.append(f"got {raw_qty} {raw_type} q={raw_quality:.2f} slot={raw_idx}")
+        evidence.append(f"got {raw_qty} {raw_type} q={raw_quality:.2f}")
 
-        # Process at outpost (station=0). Default 30 ticks, give 40.
-        process_action = {"Process": {"input_slot": raw_idx, "station": 0}}
-        obs_list = _tick_with_action(client, process_action, 40)
-
-        success_obs = _find_success(obs_list, "process")
-        if not success_obs:
-            last = obs_list[-1].get("last_action_outcome", {}) if obs_list else {}
+        hit, last = run_until_success(
+            team, 0, {"Process": {"input_slot": raw_slot["slot_index"],
+                                  "station": 0}}, "process", 400)
+        if hit is None:
             return CheckResult(5, "gather_process_deposit", False,
-                               f"process did not succeed in 40 ticks: {last}",
-                               Severity.HIGH)
-
-        # Find processed good in inventory.
-        inventory = success_obs.get("self_state", {}).get("inventory", [])
-        processed_slot = None
-        for slot in inventory:
-            it = slot.get("item_type")
-            if it in ("HeatCell", "FuelRod", "FilterCompound"):
-                processed_slot = slot
-                break
-
-        if processed_slot is None:
+                               f"process did not succeed: "
+                               f"{outcome_of(last)}", Severity.HIGH)
+        processed = next((s for s in hit["self_state"]["inventory"]
+                          if s.get("item_type") in
+                          ("HeatCell", "FuelRod", "FilterCompound")), None)
+        if processed is None:
             return CheckResult(5, "gather_process_deposit", False,
-                               f"process succeeded but no processed good: {inventory}",
+                               "process succeeded but no processed good",
                                Severity.HIGH)
+        proc_type = processed["item_type"]
+        proc_qty = processed["quantity"]
+        evidence.append(f"processed -> {proc_qty} {proc_type}")
 
-        proc_type = processed_slot["item_type"]
-        proc_qty = processed_slot["quantity"]
-        proc_idx = processed_slot["slot_index"]
-        evidence.append(f"processed -> {proc_qty} {proc_type} slot={proc_idx}")
-
-        # Verify yield.
+        errors = []
         yield_map = {"CryoCrystal": 0.6, "GeothermalOre": 0.8,
                      "XenofloraSample": 0.7}
         type_map = {"CryoCrystal": "FuelRod", "GeothermalOre": "HeatCell",
                     "XenofloraSample": "FilterCompound"}
         if raw_type in yield_map:
-            expected_yield = max(1, round(raw_qty * raw_quality * yield_map[raw_type]))
-            expected_type = type_map[raw_type]
-            if proc_type != expected_type:
-                evidence.append(f"WARN: expected {expected_type}, got {proc_type}")
-            if proc_qty != expected_yield:
-                evidence.append(
-                    f"WARN: yield {proc_qty} != expected {expected_yield}")
+            expected = max(1, round(raw_qty * raw_quality * yield_map[raw_type]))
+            if proc_type != type_map[raw_type]:
+                errors.append(f"expected {type_map[raw_type]}, got {proc_type}")
+            if proc_qty != expected:
+                errors.append(f"yield {proc_qty} != expected {expected}")
 
-        # Record base_status before deposit.
-        base_before = success_obs.get("base_status", {})
-
-        # Deposit to outpost (target=0, instant).
-        deposit_action = {"Deposit": {"target": 0, "slot": proc_idx}}
-        client.send_action(deposit_action)
-        dep_obs = client.recv_observation()
-
-        dep_outcome = dep_obs.get("last_action_outcome", {})
-        if dep_outcome.get("result") != "success":
+        subsys = {"HeatCell": "thermal", "FuelRod": "power",
+                  "FilterCompound": "biofilter"}[proc_type]
+        before = hit["base_status"][subsys]["buffer"]
+        dep = team.act_and_step(0, {"Deposit": {
+            "target": 0, "slot": processed["slot_index"]}})[-1]
+        if outcome_of(dep).get("result") != "success":
             return CheckResult(5, "gather_process_deposit", False,
-                               f"deposit failed: {dep_outcome}", Severity.HIGH)
-
-        # Verify subsystem buffer increased.
-        base_after = dep_obs.get("base_status", {})
-        subsys_map = {"HeatCell": "thermal", "FuelRod": "power",
-                      "FilterCompound": "biofilter"}
-        subsys = subsys_map.get(proc_type)
-        if subsys:
-            buf_before = base_before.get(subsys, {}).get("buffer", 0)
-            buf_after = base_after.get(subsys, {}).get("buffer", 0)
-            if buf_after > buf_before:
-                evidence.append(
-                    f"{subsys} buffer {buf_before:.1f}->{buf_after:.1f}")
-            else:
-                evidence.append(f"WARN: {subsys} buffer not increased")
-
+                               f"deposit failed: {outcome_of(dep)}",
+                               Severity.HIGH)
+        after = dep["base_status"][subsys]["buffer"]
+        if after > before:
+            evidence.append(f"{subsys} buffer {before:.1f}->{after:.1f}")
+        else:
+            errors.append(f"{subsys} buffer did not rise "
+                          f"({before:.1f}->{after:.1f})")
+        if errors:
+            return CheckResult(5, "gather_process_deposit", False,
+                               "; ".join(errors + evidence), Severity.HIGH)
         return CheckResult(5, "gather_process_deposit", True,
                            "; ".join(evidence), Severity.HIGH)
-    except Exception as e:
-        return CheckResult(5, "gather_process_deposit", False,
-                           f"exception: {e}", Severity.HIGH)
-    finally:
-        client.close()
+    return with_team(sim, check, watch={0})
 
 
 def check_08_subsystem_failure_cascades(sim: SimProcess) -> CheckResult:
-    """Drain each subsystem, verify cascade effects.
+    """With nobody hauling, a subsystem goes offline and then the base decays.
 
-    validation_drain.toml is now a feasible sustainment boundary rather than a
-    guaranteed fast-fail episode, so this check no longer assumes a cascade by
-    a specific tick count.
-    """
-    client = AgentClient(agent_id=0, recv_timeout_ms=5000)
-    try:
-        resp = client.register()
-        if resp.get("status") != "ok":
-            return CheckResult(8, "subsystem_failure_cascades", False,
-                               f"register failed: {resp}", Severity.HIGH)
-        client.ready()
-
-        thermal_went_offline = False
-        power_went_offline = False
-        biofilter_went_offline = False
-        processing_went_offline = False
-        contamination_rose = False
-        integrity_decreased = False
-
-        initial_integrity = None
-        initial_contamination = None
-        max_tick = 800
+    validation_drain.toml drains the buffers; with idle agents at least one
+    subsystem fails, integrity starts falling only after a failure, and when
+    the biofilter is among the failures contamination rises after it."""
+    def check(team: Team) -> CheckResult:
+        offline_at = {}
+        integrity_fell_at = None
+        contamination_rose_at = None
+        initial = None
+        max_ticks = team.episode["max_ticks"]
+        tick = 0
+        while tick < max_ticks and integrity_fell_at is None:
+            for obs in team.step(50)[0]:
+                bs = obs["base_status"]
+                tick = obs["tick"]
+                if initial is None:
+                    initial = (bs["integrity"], bs["contamination_level"])
+                for name in ("thermal", "power", "biofilter"):
+                    if not bs[name]["operational"]:
+                        offline_at.setdefault(name, tick)
+                if "biofilter" in offline_at and contamination_rose_at is None \
+                        and bs["contamination_level"] > initial[1] + 0.01:
+                    contamination_rose_at = tick
+                if integrity_fell_at is None \
+                        and bs["integrity"] < initial[0] - 0.5:
+                    integrity_fell_at = tick
         errors = []
-
-        for step in range(max_tick):
-            try:
-                obs = client.recv_observation()
-            except Exception:
-                break
-
-            bs = obs.get("base_status")
-            if bs is None:
-                continue
-
-            thermal = bs.get("thermal", {})
-            power = bs.get("power", {})
-            biofilter = bs.get("biofilter", {})
-            station = bs.get("processing_station", {})
-            contamination = bs.get("contamination_level", 0.0)
-            integrity = bs.get("integrity", 100.0)
-
-            if initial_integrity is None:
-                initial_integrity = integrity
-                initial_contamination = contamination
-
-            # Track subsystem transitions to offline
-            if not thermal.get("operational", True):
-                thermal_went_offline = True
-            if not power.get("operational", True):
-                power_went_offline = True
-            if not biofilter.get("operational", True):
-                biofilter_went_offline = True
-            if not station.get("operational", True):
-                processing_went_offline = True
-
-            # Track contamination rise after biofilter fails
-            if biofilter_went_offline and contamination > initial_contamination + 0.01:
-                contamination_rose = True
-
-            # Track integrity decrease
-            if initial_integrity is not None and integrity < initial_integrity - 0.5:
-                integrity_decreased = True
-
-            # Once we have seen all cascades, stop early
-            if (thermal_went_offline and power_went_offline
-                    and biofilter_went_offline and contamination_rose
-                    and integrity_decreased):
-                break
-
-            # Send Noop to keep connection alive
-            client.send_action("Noop")
-
-        if not thermal_went_offline:
-            errors.append("thermal never went offline")
-        if not power_went_offline:
-            errors.append("power never went offline")
-        if not biofilter_went_offline:
-            errors.append("biofilter never went offline")
-        if not contamination_rose:
-            errors.append("contamination did not rise after biofilter failure")
-        if not integrity_decreased:
-            errors.append("integrity did not decrease with subsystem failures")
-
+        if not offline_at:
+            errors.append(f"no subsystem went offline by tick {tick}")
+        if integrity_fell_at is None:
+            errors.append(f"integrity did not fall by tick {tick}")
+        elif offline_at and integrity_fell_at < min(offline_at.values()):
+            errors.append(f"integrity fell at tick {integrity_fell_at}, before "
+                          f"any subsystem failed")
+        if "biofilter" in offline_at and contamination_rose_at is None:
+            errors.append("biofilter failed but contamination did not rise")
+        order = ", ".join(f"{n} offline at {t}" for n, t in
+                          sorted(offline_at.items(), key=lambda kv: kv[1]))
         if errors:
             return CheckResult(8, "subsystem_failure_cascades", False,
-                               "; ".join(errors), Severity.HIGH)
-
+                               "; ".join(errors) + f" ({order})", Severity.HIGH)
         return CheckResult(8, "subsystem_failure_cascades", True,
-                           "all subsystem cascades observed: thermal->power->"
-                           "biofilter offline, contamination rose, "
-                           "integrity decreased",
-                           Severity.HIGH)
-    finally:
-        client.close()
+                           f"{order}; integrity falling from tick "
+                           f"{integrity_fell_at}", Severity.HIGH)
+    return with_team(sim, check, watch={0})
 
 
 def check_09_communication_range(sim: SimProcess) -> CheckResult:
-    """Verify message delivery between co-located agents and bandwidth cost.
+    """A message between co-located agents is delivered.
 
-    Baseline config: 4 agents, all spawn in zone 0 (outpost at origin).
-    Register agents 0 and 1. Agent 0 sends a PositionReport to agent 1.
-    Verify agent 1 receives it. Check bandwidth_remaining decreased.
-    PositionReport bandwidth cost = 1 per spec.
-    """
-    client0 = AgentClient(agent_id=0, recv_timeout_ms=5000)
-    client1 = AgentClient(agent_id=1, recv_timeout_ms=5000)
-    try:
-        resp0 = client0.register()
-        if resp0.get("status") != "ok":
-            return CheckResult(9, "communication_range", False,
-                               f"agent 0 register failed: {resp0}",
-                               Severity.MEDIUM)
-        resp1 = client1.register()
-        if resp1.get("status") != "ok":
-            return CheckResult(9, "communication_range", False,
-                               f"agent 1 register failed: {resp1}",
-                               Severity.MEDIUM)
-        client0.ready()
-        client1.ready()
-
+    Baseline config: 4 agents spawn in zone 0. Agent 0 sends agent 1 a
+    PositionReport."""
+    def check(team: Team) -> CheckResult:
         errors = []
-
-        # Get initial observations to establish baseline bandwidth
-        obs0 = client0.recv_observation()
-        obs1 = client1.recv_observation()
-
-        bw_before = None
-        if obs0.get("self_state"):
-            bw_before = obs0["self_state"].get("bandwidth_remaining")
-
-        # Agent 0 sends a PositionReport message targeted at agent 1
-        send_action = {
-            "SendMessage": {
-                "message": {
-                    "sender": 0,
-                    "tick": 0,
-                    "payload": {
-                        "PositionReport": {
-                            "position": {"x": 0.0, "y": 0.0},
-                            "current_action": "idle"
-                        }
-                    }
-                },
-                "target": {"Agent": 1}
-            }
-        }
-        client0.send_action(send_action)
-
-        # Wait a few ticks for the message to be processed and delivered
-        message_received = False
+        obs0 = team.step(1)[0][-1]
+        send_info = obs0.get("available_actions", {}).get("can_send_message")
+        if send_info is None:
+            errors.append("can_send_message not in available_actions")
+        elif 1 not in send_info.get("agents_in_comm_range", []):
+            errors.append("agent 1 not in agent 0's comm range")
+        bw_before = obs0["self_state"]["bandwidth_remaining"]
+        team.send(0, {"SendMessage": {
+            "message": {"sender": 0, "tick": 0, "payload": {"PositionReport": {
+                "position": {"x": 0.0, "y": 0.0}, "current_action": "idle"}}},
+            "target": {"Agent": 1}}})
+        delivered_at = None
         bw_after = None
-        bw_decreased = False
-
         for _ in range(30):
-            try:
-                o0 = client0.recv_observation()
-                o1 = client1.recv_observation()
-            except Exception:
+            out = team.step(1)
+            if bw_after is None:
+                bw_after = out[0][-1]["self_state"]["bandwidth_remaining"]
+            if any(m.get("sender") == 0 for m in out[1][-1].get("messages", [])):
+                delivered_at = out[1][-1]["tick"]
                 break
-
-            # Check if agent 1 received any messages
-            messages = o1.get("messages", [])
-            if messages:
-                for msg in messages:
-                    if msg.get("sender") == 0:
-                        message_received = True
-                        break
-
-            # Check agent 0 bandwidth after sending
-            if o0.get("self_state"):
-                bw_after = o0["self_state"].get("bandwidth_remaining")
-
-            if message_received:
-                break
-
-            # Send Noops to keep both agents alive
-            client0.send_action("Noop")
-            client1.send_action("Noop")
-
-        if not message_received:
-            errors.append("agent 1 never received message from agent 0")
-
-        # Bandwidth check: PositionReport costs 1. With refill_per_tick=1,
-        # the bandwidth might refill between ticks. We check if the send_message
-        # outcome was success as a proxy for bandwidth being consumed.
-        # Also check can_send_message info.
-        if obs0.get("available_actions", {}).get("can_send_message") is None:
-            errors.append("can_send_message not present in available_actions")
-        else:
-            send_info = obs0["available_actions"]["can_send_message"]
-            if 1 not in send_info.get("agents_in_comm_range", []):
-                errors.append("agent 1 not in agent 0's comm range")
-
+        if delivered_at is None:
+            errors.append("agent 1 never received the message from agent 0")
         if errors:
             return CheckResult(9, "communication_range", False,
                                "; ".join(errors), Severity.MEDIUM)
-
-        details = "message delivered between co-located agents"
-        if bw_before is not None and bw_after is not None:
-            details += f"; bandwidth {bw_before}->{bw_after}"
         return CheckResult(9, "communication_range", True,
-                           details, Severity.MEDIUM)
-    finally:
-        client0.close()
-        client1.close()
+                           f"delivered at tick {delivered_at}; sender "
+                           f"bandwidth {bw_before}->{bw_after}",
+                           Severity.MEDIUM)
+    return with_team(sim, check, watch={0, 1})
 
 
 def check_11_action_validation(sim: SimProcess) -> CheckResult:
-    """Submit invalid/malformed actions, verify error responses.
+    """Malformed and unmet actions come back with the right outcome.
 
-    Tests:
-    1. Garbage bytes as action payload -> "invalid" outcome
-    2. Malformed JSON (missing required fields) -> "invalid" outcome
-    3. Gather with non-existent node_id -> "failed_precondition"
-    4. Process with empty inventory slot -> "failed_precondition"
-    5. Build without materials -> "failed_precondition"
+    1. Bytes that are not JSON -> invalid
+    2. JSON that is not an Action -> invalid
+    3. Gather with a node that does not exist -> failed_precondition
+    4. Process with an empty slot -> failed_precondition
+    5. Build without materials -> failed_precondition
     """
-    client = AgentClient(agent_id=0)
-    errors = []
-    try:
-        resp = client.register()
-        if resp.get("status") != "ok":
-            return CheckResult(11, "action_validation", False,
-                               f"register failed: {resp}", Severity.HIGH)
-        client.ready()
-
-        # Consume initial observation.
-        client.recv_observation()
-
-        # Test 1: Send raw garbage bytes (not valid JSON).
-        garbage = b"\x00\xff\xfe garbage not json"
-        raw_msg = client.agent_id.to_bytes(4, "little") + garbage
-        client.act.send(raw_msg)
-        time.sleep(0.3)
-        obs_list = client.drain_observations(wait=0.2)
-        garbage_outcome = _find_outcome_by_result(obs_list, "invalid")
-        if garbage_outcome is None:
-            # Also check for "unknown" action_type with invalid result.
-            garbage_outcome = _find_outcome(obs_list, "unknown")
-            if garbage_outcome is None:
-                errors.append("garbage payload: no 'invalid' outcome received")
-            elif garbage_outcome["result"] != "invalid":
-                errors.append(f"garbage payload: result="
-                              f"'{garbage_outcome['result']}', "
-                              f"expected 'invalid'")
-
-        # Test 2: Send malformed JSON (valid JSON but not a valid Action).
-        client.send_action({"NotAnAction": {"foo": "bar"}})
-        time.sleep(0.3)
-        obs_list = client.drain_observations(wait=0.2)
-        malformed_outcome = _find_outcome_by_result(obs_list, "invalid")
-        if malformed_outcome is None:
-            malformed_outcome = _find_outcome(obs_list, "unknown")
-            if malformed_outcome is None:
-                errors.append("malformed action: no 'invalid' outcome received")
-            elif malformed_outcome["result"] != "invalid":
-                errors.append(f"malformed action: result="
-                              f"'{malformed_outcome['result']}', "
-                              f"expected 'invalid'")
-
-        # Test 3: Gather with non-existent node_id.
-        client.send_action({"Gather": {"resource_node": 999999}})
-        time.sleep(0.3)
-        obs_list = client.drain_observations(wait=0.2)
-        gather_outcome = _find_outcome(obs_list, "gather")
-        if gather_outcome is None:
-            errors.append("Gather bogus node: no outcome received")
-        elif gather_outcome["result"] != "failed_precondition":
-            errors.append(f"Gather bogus node: result="
-                          f"'{gather_outcome['result']}', "
-                          f"expected 'failed_precondition'")
-
-        # Test 4: Process with empty inventory slot (slot 0, nothing gathered).
-        client.send_action({"Process": {"input_slot": 0, "station": 0}})
-        time.sleep(0.3)
-        obs_list = client.drain_observations(wait=0.2)
-        process_outcome = _find_outcome(obs_list, "process")
-        if process_outcome is None:
-            errors.append("Process empty slot: no outcome received")
-        elif process_outcome["result"] != "failed_precondition":
-            errors.append(f"Process empty slot: result="
-                          f"'{process_outcome['result']}', "
-                          f"expected 'failed_precondition'")
-
-        # Test 5: Build without materials (agent has empty inventory).
-        client.send_action({"Build": {
-            "structure_type": "FieldStation",
-            "position": {"x": 0.0, "y": 0.0},
-        }})
-        time.sleep(0.3)
-        obs_list = client.drain_observations(wait=0.2)
-        build_outcome = _find_outcome(obs_list, "build")
-        if build_outcome is None:
-            errors.append("Build without materials: no outcome received")
-        elif build_outcome["result"] != "failed_precondition":
-            errors.append(f"Build without materials: result="
-                          f"'{build_outcome['result']}', "
-                          f"expected 'failed_precondition'")
-
+    def check(team: Team) -> CheckResult:
+        errors = []
+        team.step(1)
+        for label, payload in [
+                ("garbage payload", b"\x00\xff\xfe garbage not json"),
+                ("malformed action", json.dumps(
+                    {"NotAnAction": {"foo": "bar"}}).encode())]:
+            team.send_raw(0, payload)
+            obs = team.step(1)[0][-1]
+            oc = outcome_of(obs)
+            if oc.get("result") != "invalid" or submitted_type(obs) != "unknown":
+                errors.append(f"{label}: got {oc.get('result')} for "
+                              f"'{submitted_type(obs)}', expected invalid")
+        for label, action, kind in [
+                ("Gather bogus node", {"Gather": {"resource_node": 999999}},
+                 "gather"),
+                ("Process empty slot",
+                 {"Process": {"input_slot": 0, "station": 0}}, "process"),
+                ("Build without materials", {"Build": {
+                    "structure_type": "FieldStation",
+                    "position": {"x": 0.0, "y": 0.0}}}, "build")]:
+            obs = team.act_and_step(0, action)[-1]
+            result = outcome_of(obs).get("result")
+            if submitted_type(obs) != kind or result != "failed_precondition":
+                errors.append(f"{label}: got {result} for "
+                              f"'{submitted_type(obs)}', expected "
+                              f"failed_precondition")
         if errors:
             return CheckResult(11, "action_validation", False,
                                "; ".join(errors), Severity.HIGH)
         return CheckResult(11, "action_validation", True,
-                           "all invalid/malformed actions correctly rejected",
-                           Severity.HIGH)
-    finally:
-        client.close()
-
-
-def _find_outcome_by_result(observations: list, result_str: str) -> Optional[dict]:
-    """Search observations for a last_action_outcome with the given result string."""
-    for obs in observations:
-        outcome = obs.get("last_action_outcome")
-        if outcome is None:
-            continue
-        if outcome.get("result") == result_str:
-            return outcome
-    return None
+                           "malformed actions invalid, unmet actions "
+                           "failed_precondition", Severity.HIGH)
+    return with_team(sim, check, watch={0})
 
 
 def check_12_wire_format(sim: SimProcess) -> CheckResult:
-    """Parse raw bytes, verify [agent_id:4][tick:8][payload] layout."""
-    client = AgentClient(agent_id=0)
-    try:
-        resp = client.register()
-        if resp.get("status") != "ok":
-            return CheckResult(12, "wire_format", False,
-                               f"register failed: {resp}", Severity.CRITICAL)
-        client.ready()
-
-        raw = client.recv_observation_raw()
-        errors = []
-
-        # Must be at least 13 bytes: 4 (agent_id) + 8 (tick) + 1 (payload).
+    """Observation frames are [agent_id:4][tick:8][payload]."""
+    def check(team: Team) -> CheckResult:
+        team.advance(1)
+        raw = team.recv_raw(0)
         if len(raw) < 13:
             return CheckResult(12, "wire_format", False,
                                f"message too short: {len(raw)} bytes",
                                Severity.CRITICAL)
-
-        # Parse agent_id (4 bytes, little-endian u32).
+        errors = []
         agent_id = int.from_bytes(raw[0:4], "little")
+        tick = int.from_bytes(raw[4:12], "little")
         if agent_id != 0:
             errors.append(f"agent_id={agent_id}, expected 0")
-
-        # Parse tick (8 bytes, little-endian u64).
-        tick = int.from_bytes(raw[4:12], "little")
-        if tick > 2**32:
-            errors.append(f"tick={tick} suspiciously large")
-
-        # Parse JSON payload.
+        if tick != 1:
+            errors.append(f"tick={tick}, expected 1 after one advance")
         try:
             payload = json.loads(raw[12:])
         except json.JSONDecodeError as e:
-            errors.append(f"payload not valid JSON: {e}")
             return CheckResult(12, "wire_format", False,
-                               "; ".join(errors), Severity.CRITICAL)
-
-        # Verify payload tick matches header tick.
-        if "tick" in payload and payload["tick"] != tick:
-            errors.append(
-                f"header tick={tick} != payload tick={payload['tick']}")
-
+                               f"payload not valid JSON: {e}",
+                               Severity.CRITICAL)
+        if payload.get("tick") != tick:
+            errors.append(f"header tick={tick} != payload tick="
+                          f"{payload.get('tick')}")
         if errors:
-            return CheckResult(12, "wire_format", False,
-                               "; ".join(errors), Severity.CRITICAL)
-
+            return CheckResult(12, "wire_format", False, "; ".join(errors),
+                               Severity.CRITICAL)
         return CheckResult(12, "wire_format", True,
-                           f"wire format OK: {len(raw)} bytes, "
-                           f"agent_id={agent_id}, tick={tick}",
-                           Severity.CRITICAL)
-    finally:
-        client.close()
+                           f"{len(raw)} bytes, agent_id={agent_id}, "
+                           f"tick={tick}", Severity.CRITICAL)
+    return with_team(sim, check, watch={0})
+
+
+REGISTRATION_FIELDS = {
+    "episode": ["tick_rate", "realtime_lock", "max_ticks", "mode",
+                "agent_count", "spawn_zone", "initial_energy", "max_energy",
+                "energy_regen_rate", "perception_range", "inventory_slots",
+                "zones", "routes", "thaw_centers", "outpost",
+                "bandwidth_budget", "resource_types", "params"],
+    "zone": ["zone_id", "position", "initial_terrain", "initial_thaw_level"],
+    "route": ["route_id", "zone_a", "zone_b", "initial_traversable",
+              "base_traversal_cost", "length", "initial_terrain"],
+    "subsystem": ["initial_buffer", "buffer_max", "drain_rate"],
+    "params": ["gather_range", "interact_range", "build_range",
+               "gather_duration", "process_duration",
+               "build_duration_field_station", "build_duration_comm_relay",
+               "repair_duration", "repel_duration",
+               "base_move_cost", "base_gather_cost", "base_process_cost",
+               "base_build_cost", "base_repair_cost", "base_repel_cost",
+               "comm_base_range", "movement_speed",
+               "stalker_speed_multiplier", "stalker_pursuit_grace_ticks",
+               "exposure_threshold", "exposure_decay_rate",
+               "repel_threshold", "repel_window", "tick_compression"],
+    "bandwidth_budget": ["max", "refill_per_tick"],
+}
 
 
 def check_13_registration_handshake(sim: SimProcess) -> CheckResult:
-    """Verify all registration response fields present per spec section 8."""
-    client = AgentClient(agent_id=0)
-    try:
-        resp = client.register()
-        if resp.get("status") != "ok":
+    """The registration response carries every EpisodeInfo field, and the
+    handshake refuses what it should."""
+    with Team(sim, watch=set()) as team:
+        resp = team.register(0)
+        if resp.get("status") != "ok" or "episode" not in resp:
             return CheckResult(13, "registration_handshake", False,
                                f"register failed: {resp}", Severity.CRITICAL)
-
-        errors = []
-
-        # Top-level fields.
-        if "episode" not in resp:
-            return CheckResult(13, "registration_handshake", False,
-                               "no 'episode' in response", Severity.CRITICAL)
-
         ep = resp["episode"]
+        missing = [f"episode.{f}" for f in REGISTRATION_FIELDS["episode"]
+                   if f not in ep]
+        for zone in ep.get("zones", []):
+            missing += [f"zone.{f}" for f in REGISTRATION_FIELDS["zone"]
+                        if f not in zone]
+        for route in ep.get("routes", []):
+            missing += [f"route.{f}" for f in REGISTRATION_FIELDS["route"]
+                        if f not in route]
+        outpost = ep.get("outpost", {})
+        for sub in ("thermal", "power", "biofilter"):
+            missing += [f"outpost.{sub}.{f}"
+                        for f in REGISTRATION_FIELDS["subsystem"]
+                        if f not in outpost.get(sub, {})]
+        missing += [f"params.{f}" for f in REGISTRATION_FIELDS["params"]
+                    if f not in ep.get("params", {})]
+        missing += [f"bandwidth_budget.{f}"
+                    for f in REGISTRATION_FIELDS["bandwidth_budget"]
+                    if f not in ep.get("bandwidth_budget", {})]
+        errors = []
+        if missing:
+            errors.append(f"{len(missing)} missing fields: "
+                          + ", ".join(sorted(set(missing))[:8]))
+        if len(ep.get("zones", [])) == 0 or len(ep.get("routes", [])) == 0:
+            errors.append("no zones or no routes")
 
-        # Required scalar fields in episode info.
-        required_scalars = [
-            "tick_rate", "realtime_lock", "mode", "agent_count",
-            "spawn_zone", "initial_energy", "max_energy",
-            "energy_regen_rate", "perception_range", "inventory_slots",
+        count = ep.get("agent_count", 0)
+        refusals = [
+            ("second register of agent 0", {"type": "register", "agent_id": 0}),
+            ("register past agent_count",
+             {"type": "register", "agent_id": count}),
+            ("ready before register", {"type": "ready", "agent_id": count - 1}),
         ]
-        for field_name in required_scalars:
-            if field_name not in ep:
-                errors.append(f"missing field: episode.{field_name}")
-
-        # Required nested objects.
-        required_objects = [
-            "zones", "routes", "thaw_centers", "outpost",
-            "bandwidth_budget", "resource_types", "params",
-        ]
-        for field_name in required_objects:
-            if field_name not in ep:
-                errors.append(f"missing field: episode.{field_name}")
-
-        # Zones must have required fields.
-        if "zones" in ep and len(ep["zones"]) > 0:
-            zone = ep["zones"][0]
-            for zf in ["zone_id", "position", "radius",
-                       "initial_terrain", "initial_thaw_level"]:
-                if zf not in zone:
-                    errors.append(f"missing field in zone: {zf}")
-
-        # Routes must have required fields.
-        if "routes" in ep and len(ep["routes"]) > 0:
-            route = ep["routes"][0]
-            for rf in ["route_id", "zone_a", "zone_b",
-                       "initial_traversable", "base_traversal_cost"]:
-                if rf not in route:
-                    errors.append(f"missing field in route: {rf}")
-
-        # Outpost must have subsystems.
-        if "outpost" in ep:
-            outpost = ep["outpost"]
-            for sub in ["thermal", "power", "biofilter"]:
-                if sub not in outpost:
-                    errors.append(f"missing outpost subsystem: {sub}")
-                else:
-                    for sf in ["initial_buffer", "buffer_max", "drain_rate"]:
-                        if sf not in outpost[sub]:
-                            errors.append(f"missing {sub}.{sf}")
-
-        # Params must have all required fields.
-        if "params" in ep:
-            params = ep["params"]
-            required_params = [
-                "gather_range", "interact_range", "build_range",
-                "gather_duration", "process_duration",
-                "build_duration_field_station", "build_duration_comm_relay",
-                "repair_duration", "repel_duration",
-                "base_move_cost", "base_gather_cost", "base_process_cost",
-                "base_build_cost", "base_repair_cost", "base_repel_cost",
-                "comm_base_range", "movement_speed",
-                "exposure_threshold", "exposure_decay_rate",
-                "repel_threshold", "repel_window",
-            ]
-            for pf in required_params:
-                if pf not in params:
-                    errors.append(f"missing params.{pf}")
-
-        # Bandwidth budget.
-        if "bandwidth_budget" in ep:
-            bw = ep["bandwidth_budget"]
-            for bf in ["max", "refill_per_tick"]:
-                if bf not in bw:
-                    errors.append(f"missing bandwidth_budget.{bf}")
-
+        for label, msg in refusals:
+            reply = team.request(msg)
+            if reply.get("status") != "error":
+                errors.append(f"{label} not refused: {reply}")
+        info = team.request({"type": "info"})
+        if info.get("episode") != ep:
+            errors.append("info reply differs from the registration response")
         if errors:
             return CheckResult(13, "registration_handshake", False,
-                               f"{len(errors)} missing fields: "
-                               + "; ".join(errors[:5]),
-                               Severity.CRITICAL)
-
+                               "; ".join(errors), Severity.CRITICAL)
         return CheckResult(13, "registration_handshake", True,
-                           "all registration response fields present",
+                           f"all fields present over {len(ep['zones'])} zones "
+                           f"and {len(ep['routes'])} routes; duplicate, "
+                           f"out-of-range and unregistered requests refused",
                            Severity.CRITICAL)
-    finally:
-        client.close()
 
 
 def check_14_global_state_pub(sim: SimProcess) -> CheckResult:
-    """Subscribe to state PUB, verify per-tick state broadcasts."""
-    # We need at least one agent registered and ready for the sim to tick.
-    client = AgentClient(agent_id=0)
-    try:
-        resp = client.register()
-        if resp.get("status") != "ok":
-            return CheckResult(14, "global_state_pub", False,
-                               f"register failed: {resp}", Severity.MEDIUM)
-        client.ready()
-
-        # Wait briefly for state messages to start flowing.
-        time.sleep(0.5)
-
-        # Try to receive a state message (raw).
-        try:
-            raw = client.state.recv()
-        except Exception as e:
-            return CheckResult(14, "global_state_pub", False,
-                               f"no state message received: {e}",
-                               Severity.MEDIUM)
-
+    """The state PUB sends [tick:8][GlobalState] once per tick."""
+    def check(team: Team) -> CheckResult:
+        team.step(2)
+        frames = [team.state.recv(), team.state.recv()]
         errors = []
-
-        # Wire format: [tick:8][json_payload]
-        if len(raw) < 9:
-            return CheckResult(14, "global_state_pub", False,
-                               f"state message too short: {len(raw)} bytes",
-                               Severity.MEDIUM)
-
-        tick = int.from_bytes(raw[0:8], "little")
-
-        try:
-            state = json.loads(raw[8:])
-        except json.JSONDecodeError as e:
-            return CheckResult(14, "global_state_pub", False,
-                               f"state payload not valid JSON: {e}",
-                               Severity.MEDIUM)
-
-        # Required fields in GlobalState.
-        required = [
-            "tick", "sim_time", "base_integrity", "thaw_progress",
-            "agent_count", "active_disasters", "fauna_count",
-        ]
-        for field_name in required:
-            if field_name not in state:
-                errors.append(f"missing field: {field_name}")
-
-        # Verify header tick matches payload tick.
-        if "tick" in state and state["tick"] != tick:
-            errors.append(
-                f"header tick={tick} != payload tick={state['tick']}")
-
-        # Receive a second message and verify tick advanced.
-        try:
-            raw2 = client.state.recv()
-            tick2 = int.from_bytes(raw2[0:8], "little")
-            if tick2 <= tick:
-                errors.append(
-                    f"tick did not advance: {tick} -> {tick2}")
-        except Exception:
-            errors.append("could not receive second state message")
-
+        required = ["tick", "sim_time", "base_integrity", "thaw_progress",
+                    "agent_count", "active_disasters", "fauna_count"]
+        ticks = []
+        for raw in frames:
+            if len(raw) < 9:
+                return CheckResult(14, "global_state_pub", False,
+                                   f"state message too short: {len(raw)} bytes",
+                                   Severity.MEDIUM)
+            tick = int.from_bytes(raw[0:8], "little")
+            ticks.append(tick)
+            try:
+                state = json.loads(raw[8:])
+            except json.JSONDecodeError as e:
+                return CheckResult(14, "global_state_pub", False,
+                                   f"state payload not valid JSON: {e}",
+                                   Severity.MEDIUM)
+            errors += [f"missing field: {f}" for f in required
+                       if f not in state]
+            if state.get("tick") != tick:
+                errors.append(f"header tick={tick} != payload tick="
+                              f"{state.get('tick')}")
+            if state.get("agent_count") != team.agent_count:
+                errors.append(f"agent_count={state.get('agent_count')}, "
+                              f"expected {team.agent_count}")
+        if ticks != [1, 2]:
+            errors.append(f"state ticks {ticks}, expected [1, 2]")
         if errors:
             return CheckResult(14, "global_state_pub", False,
-                               "; ".join(errors), Severity.MEDIUM)
-
+                               "; ".join(sorted(set(errors))), Severity.MEDIUM)
         return CheckResult(14, "global_state_pub", True,
-                           f"state PUB OK: tick={tick}, "
-                           f"{len(required)} fields present",
+                           f"one frame per tick, {len(required)} fields",
                            Severity.MEDIUM)
-    finally:
-        client.close()
+    return with_team(sim, check, watch=set())
 
 
-def _poll_final_score(client: AgentClient, sim_proc: SimProcess,
-                      timeout_s: float = 60.0) -> tuple:
-    """Poll state PUB for a final score message containing 'outcome'.
+def _await_final_score(team: Team, sim: SimProcess,
+                       timeout_s: float = 60.0) -> tuple:
+    """Read the state PUB until the terminal EpisodeScore (it has "outcome").
 
-    Returns (score_dict_or_None, last_tick_seen).
-    """
-    import zmq
+    Returns (score or None, last tick seen)."""
+    zmq = team.zmq
     deadline = time.time() + timeout_s
     last_tick = 0
     while time.time() < deadline:
         try:
-            raw = client.state.recv(zmq.DONTWAIT)
-            if len(raw) >= 9:
-                tick = int.from_bytes(raw[0:8], "little")
-                last_tick = max(last_tick, tick)
-                try:
-                    payload = json.loads(raw[8:])
-                    if "outcome" in payload:
-                        return payload, last_tick
-                except json.JSONDecodeError:
-                    pass
+            raw = team.state.recv(zmq.DONTWAIT)
         except zmq.Again:
-            if sim_proc.proc is not None and sim_proc.proc.poll() is not None:
+            if sim.proc is not None and sim.proc.poll() is not None:
                 break
-            time.sleep(0.05)
+            time.sleep(0.01)
+            continue
+        if len(raw) < 9:
+            continue
+        last_tick = max(last_tick, int.from_bytes(raw[0:8], "little"))
+        try:
+            payload = json.loads(raw[8:])
+        except json.JSONDecodeError:
+            continue
+        if "outcome" in payload:
+            return payload, last_tick
     return None, last_tick
 
 
+def _termination_case(label: str, config: str, accept: tuple) -> str:
+    sim = SimProcess(config)
+    try:
+        sim.start()
+        with Team(sim, watch=set()) as team:
+            team.register_all()
+            team.advance(team.episode["max_ticks"] + 10)
+            score, last_tick = _await_final_score(team, sim)
+        if score is None:
+            return f"{label}:FAIL no final score (last_tick={last_tick})"
+        if score["outcome"] not in accept:
+            return (f"{label}:FAIL outcome={score['outcome']}, expected "
+                    f"{'/'.join(accept)}")
+        ticks = score.get("survival_ticks")
+        return f"{label}:PASS outcome={score['outcome']} survival_ticks={ticks}"
+    except Exception as e:
+        return f"{label}:FAIL exception: {e}"
+    finally:
+        sim.stop()
+
+
 def check_17_episode_termination(sim: SimProcess) -> CheckResult:
-    """Verify episode termination in three modes.
+    """The three ways an episode ends, as published on the state socket.
 
-    Sub-test A: Endurance timeout (validation.toml, max_ticks=3000).
-    Sub-test B: Extraction mode (validation_extraction.toml, extraction_tick=500).
-    Sub-test C: Endurance under sustained subsystem pressure (validation_drain.toml).
+    A: endurance survives to max_ticks with idle agents (test_3000.toml,
+       whose buffers outlast the horizon) -> win
+    B: extraction deadline with nothing stockpiled
+       (validation_extraction.toml) -> loss or partial
+    C: endurance with nobody hauling (validation_drain.toml) -> loss
 
-    Each sub-test launches its own sim instance. The shared sim argument is
-    not used directly for these sub-tests.
-    """
-    sub_results = []
-
-    # --- Sub-test A: Endurance timeout ---
-    sim_a = SimProcess("episodes/old/validation.toml", json_mode=True,
-                       startup_wait=1.5)
-    try:
-        sim_a.start()
-        client_a = AgentClient(agent_id=0, recv_timeout_ms=60000)
-        try:
-            resp = client_a.register()
-            if resp.get("status") != "ok":
-                sub_results.append(f"A:FAIL register failed: {resp}")
-            else:
-                client_a.ready()
-                score, last_tick = _poll_final_score(client_a, sim_a, 60.0)
-                if score is None:
-                    sub_results.append(
-                        f"A:FAIL no final score within 60s "
-                        f"(last_tick={last_tick})")
-                elif "outcome" not in score:
-                    sub_results.append(
-                        f"A:FAIL no outcome field: {list(score.keys())}")
-                elif score["outcome"] != "timeout":
-                    sub_results.append(
-                        f"A:FAIL expected outcome=timeout, "
-                        f"got {score['outcome']}")
-                else:
-                    sub_results.append("A:PASS endurance timeout")
-        finally:
-            client_a.close()
-    except Exception as e:
-        sub_results.append(f"A:FAIL exception: {e}")
-    finally:
-        sim_a.stop()
-
-    # --- Sub-test B: Extraction mode ---
-    sim_b = SimProcess("episodes/old/validation_extraction.toml", json_mode=True,
-                       startup_wait=1.5)
-    try:
-        sim_b.start()
-        client_b = AgentClient(agent_id=0, recv_timeout_ms=60000)
-        try:
-            resp = client_b.register()
-            if resp.get("status") != "ok":
-                sub_results.append(f"B:FAIL register failed: {resp}")
-            else:
-                client_b.ready()
-                score, last_tick = _poll_final_score(client_b, sim_b, 60.0)
-                if score is None:
-                    sub_results.append(
-                        f"B:FAIL no final score within 60s "
-                        f"(last_tick={last_tick})")
-                elif "outcome" not in score:
-                    sub_results.append(
-                        f"B:FAIL no outcome field: {list(score.keys())}")
-                elif score["outcome"] not in ("loss", "partial"):
-                    sub_results.append(
-                        f"B:FAIL expected loss or partial, "
-                        f"got {score['outcome']}")
-                else:
-                    sub_results.append(
-                        f"B:PASS extraction outcome={score['outcome']}")
-        finally:
-            client_b.close()
-    except Exception as e:
-        sub_results.append(f"B:FAIL exception: {e}")
-    finally:
-        sim_b.stop()
-
-    # --- Sub-test C: Endurance base death ---
-    sim_c = SimProcess("episodes/old/validation_drain.toml", json_mode=True,
-                       startup_wait=1.5)
-    try:
-        sim_c.start()
-        client_c = AgentClient(agent_id=0, recv_timeout_ms=60000)
-        try:
-            resp = client_c.register()
-            if resp.get("status") != "ok":
-                sub_results.append(f"C:FAIL register failed: {resp}")
-            else:
-                client_c.ready()
-                score, last_tick = _poll_final_score(client_c, sim_c, 60.0)
-                if score is None:
-                    sub_results.append(
-                        f"C:FAIL no final score within 60s "
-                        f"(last_tick={last_tick})")
-                elif "outcome" not in score:
-                    sub_results.append(
-                        f"C:FAIL no outcome field: {list(score.keys())}")
-                elif score["outcome"] != "loss":
-                    sub_results.append(
-                        f"C:FAIL expected outcome=loss, "
-                        f"got {score['outcome']}")
-                else:
-                    ticks = score.get("survival_ticks", 0)
-                    if ticks > 0:
-                        sub_results.append(
-                            f"C:PASS base death, survival_ticks={ticks}")
-                    else:
-                        sub_results.append(
-                            "C:FAIL outcome=loss but survival_ticks=0")
-        finally:
-            client_c.close()
-    except Exception as e:
-        sub_results.append(f"C:FAIL exception: {e}")
-    finally:
-        sim_c.stop()
-
-    failures = [r for r in sub_results if ":FAIL" in r]
-    detail = "; ".join(sub_results)
-    return CheckResult(
-        check_id=17, name="episode_termination",
-        passed=len(failures) == 0, details=detail, severity=Severity.HIGH,
-    )
+    Each case starts its own sim; the shared one is not used."""
+    sub = [
+        _termination_case("A", "episodes/old/test_3000.toml", ("win",)),
+        _termination_case("B", "episodes/old/validation_extraction.toml",
+                          ("loss", "partial")),
+        _termination_case("C", "episodes/old/validation_drain.toml",
+                          ("loss",)),
+    ]
+    passed = all(":PASS" in r for r in sub)
+    return CheckResult(17, "episode_termination", passed, "; ".join(sub),
+                       Severity.HIGH)
 
 
 def check_18_multiple_agents_resource(sim: SimProcess) -> CheckResult:
-    """Multiple agents gathering from same resource node.
-
-    Register 2 agents, both in zone 0. Both submit Gather simultaneously.
-    Document whether both can gather or one gets blocked.
-    """
-    client0 = AgentClient(agent_id=0, recv_timeout_ms=5000)
-    client1 = AgentClient(agent_id=1, recv_timeout_ms=5000)
-    try:
-        resp0 = client0.register()
-        resp1 = client1.register()
-        if resp0.get("status") != "ok" or resp1.get("status") != "ok":
-            return CheckResult(18, "multiple_agents_resource", False,
-                               f"register failed: {resp0}, {resp1}",
-                               Severity.MEDIUM)
-        client0.ready()
-        client1.ready()
-
-        obs0 = client0.recv_observation()
-        obs1 = client1.recv_observation()
-        evidence = []
-
-        # Find a gatherable node.
-        can_gather_0 = obs0.get("available_actions", {}).get("can_gather", [])
-        if not can_gather_0:
-            for _ in range(10):
-                client0.send_action({"Noop": None})
-                client1.send_action({"Noop": None})
-                obs0 = client0.recv_observation()
-                obs1 = client1.recv_observation()
-                can_gather_0 = obs0.get("available_actions", {}).get(
-                    "can_gather", [])
-                if can_gather_0:
-                    break
-
-        if not can_gather_0:
+    """Two agents gather from the same node at once; both succeed."""
+    def check(team: Team) -> CheckResult:
+        obs = team.step(1)
+        can_gather = obs[0][-1].get("available_actions", {}).get(
+            "can_gather", [])
+        if not can_gather:
             return CheckResult(18, "multiple_agents_resource", False,
                                "no gatherable node found", Severity.MEDIUM)
-
-        node_id = can_gather_0[0]["node_id"]
-        evidence.append(f"both targeting node {node_id}")
-
-        gather_action = {"Gather": {"resource_node": node_id}}
-        a0_ok = False
-        a1_ok = False
-
-        for _ in range(25):
-            client0.send_action(gather_action)
-            client1.send_action(gather_action)
-            try:
-                o0 = client0.recv_observation()
-                oc0 = o0.get("last_action_outcome", {})
-                if (oc0.get("result") == "success"
-                        and "gather" in oc0.get(
-                            "action_executed", {}).get("action_type", "")):
-                    a0_ok = True
-            except Exception:
-                pass
-            try:
-                o1 = client1.recv_observation()
-                oc1 = o1.get("last_action_outcome", {})
-                if (oc1.get("result") == "success"
-                        and "gather" in oc1.get(
-                            "action_executed", {}).get("action_type", "")):
-                    a1_ok = True
-            except Exception:
-                pass
-            if a0_ok or a1_ok:
+        node_id = can_gather[0]["node_id"]
+        action = {"Gather": {"resource_node": node_id}}
+        team.send(0, action)
+        team.send(1, action)
+        done = {0: None, 1: None}
+        for _ in range(200):
+            out = team.step(1)
+            for aid in done:
+                if done[aid] is None and first_success(out[aid], "gather"):
+                    done[aid] = out[aid][-1]["tick"]
+            if all(done.values()):
                 break
-
-        # Give the second agent more time if needed.
-        if not (a0_ok and a1_ok):
-            for _ in range(25):
-                client0.send_action(gather_action)
-                client1.send_action(gather_action)
-                try:
-                    o0 = client0.recv_observation()
-                    oc0 = o0.get("last_action_outcome", {})
-                    if (oc0.get("result") == "success"
-                            and "gather" in oc0.get(
-                                "action_executed", {}).get(
-                                    "action_type", "")):
-                        a0_ok = True
-                except Exception:
-                    pass
-                try:
-                    o1 = client1.recv_observation()
-                    oc1 = o1.get("last_action_outcome", {})
-                    if (oc1.get("result") == "success"
-                            and "gather" in oc1.get(
-                                "action_executed", {}).get(
-                                    "action_type", "")):
-                        a1_ok = True
-                except Exception:
-                    pass
-                if a0_ok and a1_ok:
-                    break
-
-        if a0_ok:
-            evidence.append("agent 0 gathered successfully")
-        if a1_ok:
-            evidence.append("agent 1 gathered successfully")
-        if a0_ok and a1_ok:
-            evidence.append("both agents can gather same node")
-        elif a0_ok or a1_ok:
-            evidence.append("only one agent completed gather")
-        else:
+        if not all(done.values()):
             return CheckResult(18, "multiple_agents_resource", False,
-                               "neither agent completed gather in 50 ticks",
-                               Severity.MEDIUM)
-
-        # This is a documentation check. Both gathering is expected
-        # per the spec (no exclusive locking on nodes).
+                               f"gathers on node {node_id} completed at "
+                               f"{done}", Severity.MEDIUM)
         return CheckResult(18, "multiple_agents_resource", True,
-                           "; ".join(evidence), Severity.MEDIUM)
-    except Exception as e:
-        return CheckResult(18, "multiple_agents_resource", False,
-                           f"exception: {e}", Severity.MEDIUM)
-    finally:
-        client0.close()
-        client1.close()
+                           f"agents 0 and 1 both gathered node {node_id} "
+                           f"(ticks {done[0]} and {done[1]})",
+                           Severity.MEDIUM)
+    return with_team(sim, check, watch={0, 1})
 
 
-def check_19_mid_episode_connect(sim: SimProcess) -> CheckResult:
-    """Register agent 1 after ~100 ticks, verify valid observations and spawn.
+def check_19_start_barrier(sim: SimProcess) -> CheckResult:
+    """The sim holds tick 0 until the last agent is ready, then starts every
+    agent at the spawn zone.
 
-    Register agent 0 immediately, send ready. Wait until tick >= 100, then
-    register agent 1 and send ready. Verify:
-    - agent 1 receives observations with tick > 0
-    - observation has required fields
-    - agent 1 starts at spawn position (zone 0 area)
-    """
-    import zmq
-    client0 = AgentClient(agent_id=0)
-    try:
-        resp = client0.register()
-        if resp.get("status") != "ok":
-            return CheckResult(19, "mid_episode_connect", False,
-                               f"agent 0 register failed: {resp}",
+    Runs with --realtime. Readies all agents but the last, waits 1 s and
+    checks that no observation or state frame arrived; then readies the last
+    one and checks its first observation."""
+    zmq_timeout = 3000
+    with Team(sim, recv_timeout_ms=zmq_timeout) as team:
+        team.register_all(ready=False)
+        last = team.agent_count - 1
+        for aid in range(last):
+            team.ready(aid)
+        time.sleep(1.0)
+        early = []
+        for sock in list(team.subs.values()) + [team.state]:
+            try:
+                sock.recv(team.zmq.DONTWAIT)
+                early.append(sock)
+            except team.zmq.Again:
+                pass
+        if early:
+            return CheckResult(19, "start_barrier", False,
+                               f"{len(early)} sockets received data before the "
+                               f"last agent was ready", Severity.MEDIUM)
+        team.ready(last)
+        obs = team.recv(last)
+        errors = []
+        if obs["_agent_id"] != last:
+            errors.append(f"wrong agent_id {obs['_agent_id']}")
+        if obs["_tick"] < 1:
+            errors.append(f"first tick {obs['_tick']}")
+        for field_name in ("tick", "visible_zones", "base_status",
+                           "self_state"):
+            if field_name not in obs:
+                errors.append(f"missing field: {field_name}")
+        location = (obs.get("self_state") or {}).get("location", {})
+        spawn = team.episode["spawn_zone"]
+        if location.get("kind") != "in_zone" or location.get("zone_id") != spawn:
+            errors.append(f"agent {last} at {location}, expected zone {spawn}")
+        if errors:
+            return CheckResult(19, "start_barrier", False, "; ".join(errors),
                                Severity.MEDIUM)
-        client0.ready()
-
-        # Wait for sim to reach tick >= 100.
-        obs0 = client0.recv_observation()
-        current_tick = obs0["_tick"]
-        deadline = time.time() + 30.0
-        while current_tick < 100 and time.time() < deadline:
-            batch = client0.drain_observations(wait=0.1)
-            if batch:
-                current_tick = batch[-1]["_tick"]
-
-        if current_tick < 100:
-            return CheckResult(19, "mid_episode_connect", False,
-                               f"sim only at tick {current_tick} after 30s, "
-                               f"needed >= 100",
-                               Severity.MEDIUM)
-
-        # Now register agent 1 mid-episode.
-        client1 = AgentClient(agent_id=1)
-        try:
-            resp1 = client1.register()
-            if resp1.get("status") != "ok":
-                return CheckResult(19, "mid_episode_connect", False,
-                                   f"agent 1 mid-register failed: {resp1}",
-                                   Severity.MEDIUM)
-            client1.ready()
-
-            # Receive an observation for agent 1.
-            obs1 = client1.recv_observation()
-            errors = []
-
-            if obs1["_agent_id"] != 1:
-                errors.append(f"wrong agent_id: {obs1['_agent_id']}")
-
-            if obs1["_tick"] < current_tick:
-                errors.append(
-                    f"obs tick {obs1['_tick']} < join tick {current_tick}")
-
-            if obs1["_tick"] == 0:
-                errors.append("obs tick is 0, expected > 0 for mid-join")
-
-            # Verify observation has required fields.
-            for field_name in ["tick", "visible_zones", "base_status",
-                               "self_state"]:
-                if field_name not in obs1:
-                    errors.append(f"missing field: {field_name}")
-
-            # Verify agent 1 starts at spawn position (zone 0).
-            # validation.toml: spawn_zone=0, zone 0 position=(0,0), radius=100
-            if "self_state" in obs1 and obs1["self_state"] is not None:
-                ss = obs1["self_state"]
-                if "position" in ss:
-                    pos = ss["position"]
-                    px = pos.get("x", 999)
-                    py = pos.get("y", 999)
-                    # Spawn should be within zone 0 radius (100) of (0,0)
-                    dist = (px**2 + py**2) ** 0.5
-                    if dist > 100.0:
-                        errors.append(
-                            f"spawn position ({px:.1f},{py:.1f}) "
-                            f"is {dist:.1f} from zone 0 center, "
-                            f"expected within radius 100")
-                else:
-                    errors.append("self_state missing position field")
-            else:
-                errors.append("no self_state in observation")
-
-            if errors:
-                return CheckResult(19, "mid_episode_connect", False,
-                                   "; ".join(errors), Severity.MEDIUM)
-
-            pos_str = ""
-            if "self_state" in obs1 and obs1["self_state"]:
-                p = obs1["self_state"].get("position", {})
-                px = p.get("x")
-                py = p.get("y")
-                if px is not None and py is not None:
-                    pos_str = f", spawn=({px:.1f},{py:.1f})"
-
-            return CheckResult(19, "mid_episode_connect", True,
-                               f"agent 1 joined at tick ~{current_tick}, "
-                               f"first obs at tick {obs1['_tick']}"
-                               f"{pos_str}",
-                               Severity.MEDIUM)
-        finally:
-            client1.close()
-    finally:
-        client0.close()
+        return CheckResult(19, "start_barrier", True,
+                           f"nothing published until agent {last} was ready; "
+                           f"its first observation is tick {obs['_tick']} in "
+                           f"zone {spawn}", Severity.MEDIUM)
 
 
 def check_20_energy_exhaustion(sim: SimProcess) -> CheckResult:
-    """Energy exhaustion edge cases.
+    """An agent whose energy reaches 0 is exhausted: it cannot gather, it
+    can still move, and its energy regenerates at the outpost.
 
-    Move agent repeatedly until energy hits 0. Verify is_exhausted=true,
-    Gather fails with exhausted, Move still works, energy regens at
-    outpost clearing exhaustion.
-    """
-    client = AgentClient(agent_id=0, recv_timeout_ms=5000)
-    try:
-        resp = client.register()
-        if resp.get("status") != "ok":
-            return CheckResult(20, "energy_exhaustion", False,
-                               f"register failed: {resp}", Severity.MEDIUM)
-        client.ready()
-
-        obs = client.recv_observation()
+    validation_energy.toml spawns the agents in zone 1. Agent 0 shuttles
+    between zones 1 and 2 until it is exhausted, then walks to the outpost.
+    Exhaustion clears only at 20% energy, which the slow regen of this
+    config does not reach within the check, so the check stops at regen."""
+    def check(team: Team) -> CheckResult:
+        zones = {z["zone_id"]: z["position"] for z in team.episode["zones"]}
+        outpost = team.episode["outpost"]["zone_id"]
         evidence = []
         errors = []
-
-        # Move back and forth within zone 1 (away from outpost) to drain energy.
-        # Stay far from zone 0 (outpost at 0,0 radius 100) to prevent regen.
-        target_a = {"x": 150.0, "y": 60.0}
-        target_b = {"x": 150.0, "y": -60.0}
-        near_target = {"x": 0.0, "y": 0.0}
-        exhausted = False
-
-        # First move to zone 1 to get away from outpost
-        for _ in range(200):
-            client.send_action({"Move": {"target": target_a}})
-            try:
-                client.recv_observation()
-            except Exception:
+        exhausted = None
+        obs = team.step(1)[0][-1]
+        legs = [2, 1] * 10
+        for goal in legs:
+            team.send(0, {"Move": {"target": zones[goal]}})
+            for _ in range(100):
+                batch = team.step(20)[0]
+                obs = batch[-1]
+                exhausted = next((o for o in batch
+                                  if o["self_state"]["is_exhausted"]), None)
+                loc = obs["self_state"]["location"]
+                if exhausted is not None or (loc.get("kind") == "in_zone"
+                                             and loc.get("zone_id") == goal):
+                    break
+            if exhausted is not None:
                 break
-
-        for tick in range(8000):
-            if tick % 100 < 50:
-                client.send_action({"Move": {"target": target_a}})
-            else:
-                client.send_action({"Move": {"target": target_b}})
-            try:
-                obs = client.recv_observation()
-            except Exception:
-                break
-            ss = obs.get("self_state", {})
-            if ss.get("is_exhausted", False) and not exhausted:
-                exhausted = True
-                evidence.append(
-                    f"exhausted at tick {obs.get('tick', '?')}, "
-                    f"energy={ss.get('energy', 0):.2f}")
-                break
-
-        if not exhausted:
-            ss = obs.get("self_state", {})
+        if exhausted is None:
             return CheckResult(20, "energy_exhaustion", False,
-                               f"never exhausted after 8000 ticks, "
-                               f"energy={ss.get('energy', '?')}",
+                               f"never exhausted by tick {obs['tick']}, "
+                               f"energy={obs['self_state']['energy']:.1f}",
                                Severity.MEDIUM)
+        evidence.append(f"exhausted at tick {exhausted['tick']} (energy "
+                        f"{exhausted['self_state']['energy']:.2f})")
+        if exhausted["self_state"]["energy"] > 0.0:
+            errors.append("is_exhausted set with energy above 0")
 
-        # Verify Gather fails with "exhausted".
-        client.send_action({"Gather": {"resource_node": 999}})
-        try:
-            obs = client.recv_observation()
-            oc = obs.get("last_action_outcome", {})
-            result = oc.get("result", "")
+        team.send(0, {"Move": {"target": zones[outpost]}})
+        start = team.step(1)[0][-1]
+        arrived = None
+        moved = False
+        for _ in range(200):
+            batch = team.step(20)[0]
+            for o in batch:
+                loc = o["self_state"]["location"]
+                if loc != start["self_state"]["location"]:
+                    moved = True
+                if loc.get("kind") == "in_zone" and loc.get("zone_id") == outpost:
+                    arrived = o
+                    break
+            if arrived is not None:
+                break
+        if not moved:
+            errors.append("an exhausted agent did not move")
+        if arrived is None:
+            errors.append("exhausted agent never reached the outpost")
+        else:
+            evidence.append(f"reached the outpost exhausted at tick "
+                            f"{arrived['tick']}")
+            if not arrived["self_state"]["is_exhausted"]:
+                errors.append("exhaustion cleared before the gather probe")
+            node = next((r["node_id"] for r in
+                         arrived.get("visible_resources", [])), 0)
+            gather = team.act_and_step(0, {"Gather": {"resource_node": node}})[-1]
+            result = outcome_of(gather).get("result")
             if result == "exhausted":
-                evidence.append("Gather correctly fails with 'exhausted'")
-            elif result == "failed_precondition":
-                evidence.append(f"Gather fails with '{result}' (acceptable)")
+                evidence.append("Gather refused as exhausted")
             else:
-                errors.append(
-                    f"Gather result='{result}', expected 'exhausted'")
-        except Exception as e:
-            errors.append(f"failed to recv after Gather: {e}")
-
-        # Verify Move behavior when exhausted.
-        # Sim stops movement when energy=0 and exhausted=true, returning
-        # "exhausted" result. This is acceptable implementation behavior.
-        client.send_action({"Move": {"target": near_target}})
-        try:
-            obs = client.recv_observation()
-            oc = obs.get("last_action_outcome", {})
-            result = oc.get("result", "")
-            if result in ("pending", "success"):
-                evidence.append(
-                    f"Move works while exhausted (result={result})")
-            elif result == "exhausted":
-                evidence.append(
-                    f"Move returns 'exhausted' at zero energy (acceptable)")
+                errors.append(f"Gather while exhausted -> {result} "
+                              f"({outcome_of(gather).get('detail')})")
+            rest = team.step(100)[0]
+            gained = max(o["self_state"]["energy"] for o in rest) \
+                - arrived["self_state"]["energy"]
+            if gained > 0.0:
+                evidence.append(f"energy regenerated by {gained:.2f} in "
+                                f"100 ticks at the outpost")
             else:
-                evidence.append(f"Move result={result} while exhausted")
-        except Exception as e:
-            errors.append(f"failed to recv after Move: {e}")
-
-        # Try to move back to outpost for energy regen and exhaustion clear.
-        # Agent may be stuck if exhausted at zero energy (cannot move).
-        # Give a generous budget but accept if clearing doesn't happen
-        # when the agent is far from the outpost zone.
-        cleared = False
-        for _ in range(1000):
-            client.send_action({"Move": {"target": near_target}})
-            try:
-                obs = client.recv_observation()
-            except Exception:
-                break
-            ss = obs.get("self_state", {})
-            if not ss.get("is_exhausted", True) and ss.get("energy", 0) > 0:
-                evidence.append(
-                    f"exhaustion cleared at energy={ss['energy']:.2f}")
-                cleared = True
-                break
-
-        if not cleared:
-            ss = obs.get("self_state", {})
-            if ss.get("is_exhausted", True):
-                evidence.append(
-                    f"exhaustion persists when stuck away from outpost "
-                    f"(energy={ss.get('energy', '?')}, expected behavior)")
-
+                errors.append("no energy regen at the outpost")
         if errors:
             return CheckResult(20, "energy_exhaustion", False,
                                "; ".join(errors + evidence), Severity.MEDIUM)
-        return CheckResult(20, "energy_exhaustion", True,
-                           "; ".join(evidence), Severity.MEDIUM)
-    except Exception as e:
-        return CheckResult(20, "energy_exhaustion", False,
-                           f"exception: {e}", Severity.MEDIUM)
-    finally:
-        client.close()
+        return CheckResult(20, "energy_exhaustion", True, "; ".join(evidence),
+                           Severity.MEDIUM)
+    return with_team(sim, check, watch={0})
 
 
 def check_21_inventory_full(sim: SimProcess) -> CheckResult:
-    """Inventory full during gather.
-
-    Fill all 4 inventory slots via repeated gathering, then attempt
-    another Gather. Verify can_gather is empty and action fails with
-    failed_precondition.
-    """
-    client = AgentClient(agent_id=0, recv_timeout_ms=5000)
-    try:
-        resp = client.register()
-        if resp.get("status") != "ok":
-            return CheckResult(21, "inventory_full", False,
-                               f"register failed: {resp}", Severity.LOW)
-        client.ready()
-
-        obs = client.recv_observation()
+    """With every slot filled, can_gather is empty and Gather fails its
+    precondition."""
+    def check(team: Team) -> CheckResult:
+        slots = team.episode["inventory_slots"]
         evidence = []
-        errors = []
-        inventory_slots = resp.get("episode", {}).get("inventory_slots", 4)
-
-        # Find a gatherable node.
-        can_gather = obs.get("available_actions", {}).get("can_gather", [])
-        if not can_gather:
-            for _ in range(10):
-                client.send_action({"Noop": None})
-                obs = client.recv_observation()
-                can_gather = obs.get("available_actions", {}).get(
-                    "can_gather", [])
-                if can_gather:
-                    break
-
-        if not can_gather:
-            return CheckResult(21, "inventory_full", False,
-                               "no gatherable node found", Severity.LOW)
-
-        node_id = can_gather[0]["node_id"]
-
-        # Fill all inventory slots by gathering repeatedly.
-        for gather_round in range(inventory_slots + 1):
-            ss = obs.get("self_state", {})
-            inv = ss.get("inventory", [])
-            filled = sum(1 for s in inv if s.get("item_type") is not None)
-            if filled >= inventory_slots:
-                break
-
+        obs = team.step(1)[0][-1]
+        node_id = None
+        for n in range(slots):
             cg = obs.get("available_actions", {}).get("can_gather", [])
             if not cg:
-                evidence.append(
-                    f"can_gather empty after {gather_round} gathers "
-                    f"({filled}/{inventory_slots} slots)")
-                break
-
+                return CheckResult(21, "inventory_full", False,
+                                   f"can_gather empty after {n} gathers "
+                                   f"({filled_slots(obs)}/{slots} slots)",
+                                   Severity.LOW)
             node_id = cg[0]["node_id"]
-            gather_action = {"Gather": {"resource_node": node_id}}
-
-            success = False
-            for _ in range(25):
-                client.send_action(gather_action)
-                try:
-                    obs = client.recv_observation()
-                except Exception:
-                    break
-                oc = obs.get("last_action_outcome", {})
-                ex = oc.get("action_executed", {}).get("action_type", "")
-                if oc.get("result") == "success" and "gather" in ex:
-                    success = True
-                    break
-
-            if success:
-                evidence.append(f"gather {gather_round + 1} succeeded")
-            else:
-                oc = obs.get("last_action_outcome", {})
-                if oc.get("result") == "failed_precondition":
-                    evidence.append(
-                        f"gather {gather_round + 1} failed_precondition")
-                    break
-                evidence.append(
-                    f"gather {gather_round + 1}: {oc.get('result', '?')}")
-
-        # Verify inventory is full.
-        ss = obs.get("self_state", {})
-        inv = ss.get("inventory", [])
-        filled = sum(1 for s in inv if s.get("item_type") is not None)
-
-        if filled < inventory_slots:
+            hit, obs = run_until_success(
+                team, 0, {"Gather": {"resource_node": node_id}}, "gather", 200)
+            if hit is None:
+                return CheckResult(21, "inventory_full", False,
+                                   f"gather {n + 1} failed: {outcome_of(obs)}",
+                                   Severity.LOW)
+            obs = hit
+        filled = filled_slots(obs)
+        if filled < slots:
             return CheckResult(21, "inventory_full", False,
-                               f"only filled {filled}/{inventory_slots}; "
-                               f"{'; '.join(evidence)}", Severity.LOW)
-
-        evidence.append(f"all {inventory_slots} slots filled")
-
-        # Verify can_gather is empty.
-        cg = obs.get("available_actions", {}).get("can_gather", [])
-        if cg:
-            errors.append(
-                f"can_gather not empty with full inventory: "
-                f"{len(cg)} entries")
+                               f"only {filled}/{slots} slots filled after "
+                               f"{slots} gathers", Severity.LOW)
+        evidence.append(f"all {slots} slots filled")
+        errors = []
+        obs = team.step(1)[0][-1]
+        if obs.get("available_actions", {}).get("can_gather"):
+            errors.append("can_gather not empty with a full inventory")
+        obs = team.act_and_step(0, {"Gather": {"resource_node": node_id}})[-1]
+        oc = outcome_of(obs)
+        if oc.get("result") == "failed_precondition":
+            evidence.append(f"extra Gather refused: {oc.get('detail')}")
         else:
-            evidence.append("can_gather empty (correct)")
-
-        # Attempt another Gather and verify it fails.
-        client.send_action({"Gather": {"resource_node": node_id}})
-        try:
-            obs = client.recv_observation()
-            oc = obs.get("last_action_outcome", {})
-            result = oc.get("result", "")
-            if result == "failed_precondition":
-                detail = oc.get("detail", "")
-                evidence.append(f"extra Gather fails correctly: {detail}")
-            else:
-                errors.append(
-                    f"extra Gather result='{result}', "
-                    f"expected 'failed_precondition'")
-        except Exception as e:
-            errors.append(f"failed to recv after extra Gather: {e}")
-
+            errors.append(f"extra Gather result '{oc.get('result')}'")
         if errors:
             return CheckResult(21, "inventory_full", False,
                                "; ".join(errors + evidence), Severity.LOW)
-        return CheckResult(21, "inventory_full", True,
-                           "; ".join(evidence), Severity.LOW)
-    except Exception as e:
-        return CheckResult(21, "inventory_full", False,
-                           f"exception: {e}", Severity.LOW)
-    finally:
-        client.close()
+        return CheckResult(21, "inventory_full", True, "; ".join(evidence),
+                           Severity.LOW)
+    return with_team(sim, check, watch={0})
 
 
 # ---------------------------------------------------------------------------
 # Check registry and runner
 # ---------------------------------------------------------------------------
 
-# All runtime checks, grouped by config needs.
-# Each entry: (check_fn, config_path)
-# Config paths are relative to the project root.
+# (check id, check, config, sim options). Config paths are relative to the
+# repository root. Each check gets a fresh sim.
+MANUAL = {"manual_step": True}
+REALTIME = {"manual_step": False, "realtime": True}
 
 RUNTIME_CHECKS = [
-    (check_01_no_pause_property, "episodes/old/baseline.toml"),
-    (check_02_corruption_blending, "episodes/old/validation_corruption.toml"),
-    (check_03_available_actions_authoritative, "episodes/old/baseline.toml"),
-    (check_05_gather_process_deposit, "episodes/old/validation.toml"),
-    (check_08_subsystem_failure_cascades, "episodes/old/validation_drain.toml"),
-    (check_09_communication_range, "episodes/old/baseline.toml"),
-    (check_11_action_validation, "episodes/old/baseline.toml"),
-    (check_12_wire_format, "episodes/old/baseline.toml"),
-    (check_13_registration_handshake, "episodes/old/baseline.toml"),
-    (check_14_global_state_pub, "episodes/old/baseline.toml"),
-    (check_17_episode_termination, "episodes/old/validation.toml"),
-    (check_18_multiple_agents_resource, "episodes/old/validation.toml"),
-    (check_19_mid_episode_connect, "episodes/old/validation.toml"),
-    (check_20_energy_exhaustion, "episodes/old/validation_energy.toml"),
-    (check_21_inventory_full, "episodes/old/validation.toml"),
+    (1, check_01_no_pause_property, "episodes/old/baseline.toml", REALTIME),
+    (2, check_02_corruption_blending,
+     "episodes/old/validation_corruption.toml", MANUAL),
+    (3, check_03_available_actions_authoritative,
+     "episodes/old/baseline.toml", MANUAL),
+    (5, check_05_gather_process_deposit, "episodes/old/validation.toml", MANUAL),
+    (8, check_08_subsystem_failure_cascades,
+     "episodes/old/validation_drain.toml", MANUAL),
+    (9, check_09_communication_range, "episodes/old/baseline.toml", MANUAL),
+    (11, check_11_action_validation, "episodes/old/baseline.toml", MANUAL),
+    (12, check_12_wire_format, "episodes/old/baseline.toml", MANUAL),
+    (13, check_13_registration_handshake, "episodes/old/baseline.toml", MANUAL),
+    (14, check_14_global_state_pub, "episodes/old/baseline.toml", MANUAL),
+    (17, check_17_episode_termination, None, None),
+    (18, check_18_multiple_agents_resource,
+     "episodes/old/validation.toml", MANUAL),
+    (19, check_19_start_barrier, "episodes/old/validation.toml", REALTIME),
+    (20, check_20_energy_exhaustion,
+     "episodes/old/validation_energy.toml", MANUAL),
+    (21, check_21_inventory_full, "episodes/old/validation.toml", MANUAL),
 ]
 
 
-def run_checks_for_config(config_path: str, checks: list) -> list:
-    """Start a fresh sim instance for each check to avoid re-registration conflicts."""
-    results = []
-    for check_fn, _ in checks:
-        sim = SimProcess(config_path)
-        try:
+def run_check(check_id: int, check_fn, config: Optional[str],
+              options: Optional[dict]) -> CheckResult:
+    """Run one check against a fresh sim (or none, for check 17)."""
+    started = time.monotonic()
+    sim = SimProcess(config, **options) if config else None
+    try:
+        if sim is not None:
             sim.start()
-            try:
-                result = check_fn(sim)
-            except Exception as e:
-                result = CheckResult(
-                    check_id=0, name=check_fn.__name__,
-                    passed=False, details=f"exception: {e}",
-                    severity=Severity.CRITICAL,
-                )
-            results.append(result)
-        except Exception as e:
-            results.append(CheckResult(
-                check_id=0, name=check_fn.__name__,
-                passed=False, details=f"sim start failed: {e}",
-                severity=Severity.CRITICAL,
-            ))
-        finally:
+        result = check_fn(sim)
+    except Exception as e:
+        result = CheckResult(check_id, check_fn.__name__, False,
+                             f"exception: {type(e).__name__}: {e}",
+                             Severity.CRITICAL)
+    finally:
+        if sim is not None:
             sim.stop()
-    return results
+    status = "PASS" if result.passed else "FAIL"
+    print(f"  [{status}] check {check_id:2d} {result.name} "
+          f"({time.monotonic() - started:.1f}s)", flush=True)
+    return result
 
 
-def run_all_checks() -> list:
-    """Run all runtime checks, grouping by config to minimize sim restarts."""
-    # Group checks by config path.
-    by_config = {}
-    for check_fn, config in RUNTIME_CHECKS:
-        by_config.setdefault(config, []).append((check_fn, config))
-
-    all_results = []
-    for config_path, checks in by_config.items():
-        print(f"--- config: {config_path} ({len(checks)} checks) ---")
-        results = run_checks_for_config(config_path, checks)
-        all_results.extend(results)
-
-    return all_results
+def run_all_checks(only: Optional[set] = None) -> list:
+    return [run_check(cid, fn, config, options)
+            for cid, fn, config, options in RUNTIME_CHECKS
+            if only is None or cid in only]
 
 
 # ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 
-def main():
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--only", help="comma-separated check ids to run")
+    parser.add_argument("--json-out", help="write the results as JSON here")
+    args = parser.parse_args(argv)
+
     try:
         import zmq  # noqa: F401
-        import msgpack  # noqa: F401
     except ImportError as e:
         print(f"validation_suite: missing dependency: {e}")
-        print("  pip install pyzmq msgpack")
+        print("  pip install pyzmq")
         return 1
 
-    results = run_all_checks()
+    only = None
+    if args.only:
+        only = {int(x) for x in args.only.split(",") if x.strip()}
 
-    # Print structured output.
+    started = time.monotonic()
+    results = run_all_checks(only)
     passed = sum(1 for r in results if r.passed)
-    failed = sum(1 for r in results if not r.passed)
-    print(f"\n=== Results: {passed} passed, {failed} failed ===")
-
+    failed = len(results) - passed
+    print(f"\n=== Results: {passed} passed, {failed} failed "
+          f"({time.monotonic() - started:.0f}s) ===")
     for r in sorted(results, key=lambda r: r.check_id):
         status = "PASS" if r.passed else "FAIL"
         print(f"  [{status}] check {r.check_id:2d}: {r.name} -- {r.details}")
 
-    # Write JSON output for downstream consumption.
-    output = {
-        "passed": passed,
-        "failed": failed,
-        "results": [r.to_dict() for r in sorted(results, key=lambda r: r.check_id)],
-    }
-    output_path = "tools/validation_results.json"
-    with open(output_path, "w") as f:
-        json.dump(output, f, indent=2)
-    print(f"\nJSON results written to {output_path}")
+    if args.json_out:
+        with open(args.json_out, "w") as f:
+            json.dump({"passed": passed, "failed": failed,
+                       "results": [r.to_dict() for r in results]}, f, indent=2)
+        print(f"\nJSON results written to {args.json_out}")
 
     return 0 if failed == 0 else 1
 

@@ -1,0 +1,8 @@
+# B2 public development holdout; short combined modifier condition.
+schema_version = 1
+id = "eval_fog_bandwidth_heldout_dev"
+extends = "p2_b1a_fog_bandwidth_dev.toml"
+
+[overrides]
+max_ticks = 90
+plague_tick = 45

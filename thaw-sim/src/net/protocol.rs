@@ -1,20 +1,39 @@
 // Re-export all wire types from thaw-protocol so the rest of the sim
 // can continue to use `use crate::net::protocol::*`.
 pub use thaw_protocol::{
-    ActionOutcomeWire, ActionSummaryWire, AgentLocationInfo, AvailableActions, BandwidthInfo,
-    BaseStatus, BuildInfo, BuildableInfo, ControlRequest, DepositTarget, EpisodeInfo,
-    ErrorResponse, ExtractionDepotStatus, ExtractionInfo, GatherTarget, GlobalState,
-    InterruptedPriorWire, InventorySlotWire, MessageWire, Observation, OutpostInfo, ParamsInfo,
-    ProcessTarget, ProcessingStationStatus, RegistrationResponse, RepairTarget, RepelInfo,
-    RouteInfo, SelfState, SendMessageInfo, SpectateResponse, StatusResponse, StoredVsRequired,
-    SubsystemInfo, SubsystemStatus, ThawCenterInfo, VisibleAgent, VisibleFauna, VisibleResource,
-    VisibleRoute, VisibleStructure, VisibleZone, ZoneInfo,
+    ActionOutcomeWire, ActionSummaryWire, AdvanceTicksResponse, AgentLocationInfo,
+    AvailableActions, BandwidthInfo, BaseStatus, BuildInfo, BuildableInfo, ControlRequest,
+    DepositTarget, EpisodeInfo, ErrorResponse, ExtractionDepotStatus, ExtractionInfo, GatherTarget,
+    GlobalState, InterruptedPriorWire, InventorySlotWire, MessageReceipt, MessageWire, Observation,
+    OutpostInfo, ParamsInfo, ProcessRecipeChoice, ProcessRecipeIngredient, ProcessTarget,
+    ProcessingStationStatus, QuarantineInfo, QuarantinedUntil, RawCacheWire, RawHandoffTarget,
+    RegistrationResponse, RepairTarget, RepelInfo, RouteInfo, ScenarioItemProgress,
+    ScenarioPollutionProgress, ScenarioStructureHealthProgress, ScenarioStructureProgress,
+    SelfState, SendMessageInfo, SharedRouteWire, SpectateResponse, StationLogEntry, StatusResponse,
+    StoredVsRequired, SubsystemInfo, SubsystemStatus, TeamMarkerInfo, TeamMarkerWire,
+    ThawCenterInfo, VisibleAgent, VisibleFauna, VisibleResource, VisibleRoute, VisibleStructure,
+    VisibleZone, ZoneInfo,
 };
 
 // -- Helper: build RegistrationResponse from EpisodeConfig --
 
 pub fn registration_response_from_config(
     config: &crate::config::EpisodeConfig,
+) -> RegistrationResponse {
+    registration_response(config, false)
+}
+
+/// Registration for scientists, with any uncommitted hidden research benefits
+/// removed from the public graph.
+pub fn scientist_registration_response_from_config(
+    config: &crate::config::EpisodeConfig,
+) -> RegistrationResponse {
+    registration_response(config, true)
+}
+
+fn registration_response(
+    config: &crate::config::EpisodeConfig,
+    redact_hidden_effects: bool,
 ) -> RegistrationResponse {
     let mode_str = match &config.game_mode {
         crate::config::GameMode::Extraction(_) => "extraction",
@@ -41,6 +60,7 @@ pub fn registration_response_from_config(
             position: z.position,
             initial_terrain: z.initial_terrain.clone(),
             initial_thaw_level: z.initial_thaw_level,
+            name: z.name.clone(),
         })
         .collect();
 
@@ -75,6 +95,7 @@ pub fn registration_response_from_config(
                     .initial_terrain
                     .clone()
                     .unwrap_or_else(|| "frozen".to_string()),
+                interaction_gate: r.interaction_gate,
             }
         })
         .collect();
@@ -132,6 +153,10 @@ pub fn registration_response_from_config(
                     drain_rate: config.outpost.biofilter.drain_rate,
                 },
                 processing_slots: config.outpost.processing_slots,
+                raw_cache_slots: (config.outpost.raw_cache_slots > 0)
+                    .then_some(config.outpost.raw_cache_slots),
+                raw_cache_unit_capacity: config.outpost.raw_cache_unit_capacity,
+                maintenance_enabled: config.outpost.maintenance_enabled.then_some(true),
             },
             agent_count: config.agents.count,
             spawn_zone: config.agents.spawn_zone,
@@ -139,10 +164,35 @@ pub fn registration_response_from_config(
             max_energy: config.agents.max_energy,
             energy_regen_rate: config.agents.energy_regen_rate,
             perception_range: config.agents.perception_range,
+            fogged_seat_present: (!config.agents.perception_ranges.is_empty()).then(|| {
+                let extent = config
+                    .map
+                    .zones
+                    .iter()
+                    .enumerate()
+                    .flat_map(|(i, zone)| {
+                        config.map.zones[i + 1..].iter().map(move |other| {
+                            let dx = zone.position.x - other.position.x;
+                            let dy = zone.position.y - other.position.y;
+                            (dx * dx + dy * dy).sqrt()
+                        })
+                    })
+                    .fold(0.0_f32, f32::max);
+                config
+                    .agents
+                    .perception_ranges
+                    .iter()
+                    .any(|range| *range * 0.75 < extent)
+            }),
             inventory_slots: config.agents.inventory_slots,
             bandwidth_budget: BandwidthInfo {
                 max: config.agents.bandwidth.max,
                 refill_per_tick: config.agents.bandwidth.refill_per_tick,
+                refill_every_ticks: config.agents.bandwidth.refill_every_ticks,
+                delivery_delay_ticks: config.agents.bandwidth.delivery_delay_ticks,
+                drop_chance: config.agents.bandwidth.drop_chance,
+                range_limit: config.agents.bandwidth.range_limit,
+                payload_corruption_chance: config.agents.bandwidth.payload_corruption_chance,
             },
             resource_types,
             params: ParamsInfo {
@@ -170,7 +220,36 @@ pub fn registration_response_from_config(
                 repel_threshold: config.fauna.repel_threshold,
                 repel_window: config.fauna.repel_window,
                 tick_compression: p.tick_compression,
+                carried_raw_decay_ticks: p.carried_raw_decay_ticks,
+                extraction_pollution_per_gather: p.extraction_pollution_per_gather,
+                xenoflora_pollution_regen_penalty: p.xenoflora_pollution_regen_penalty,
+                xenoflora_pollution_loss_per_tick: p.xenoflora_pollution_loss_per_tick,
+                extraction_pollution_decay_per_tick: p.extraction_pollution_decay_per_tick,
+                extraction_pollution_spread_per_tick: p.extraction_pollution_spread_per_tick,
+                pollution_signal_loss: p.pollution_signal_loss,
+                processing_pollution_per_unit: p.processing_pollution_per_unit,
             },
+            perception_noise_range: config.agents.perception_noise_range,
+            tech_tree: config.tech_tree.as_ref().map(|tree| {
+                let mut value = serde_json::to_value(tree).expect("validated tech tree serializes");
+                if redact_hidden_effects
+                    && let Some(nodes) = value
+                        .get_mut("nodes")
+                        .and_then(serde_json::Value::as_array_mut)
+                {
+                    for (node, configured) in nodes.iter_mut().zip(&tree.nodes) {
+                        if configured.hide_effect_until_commit
+                            && let Some(object) = node.as_object_mut()
+                        {
+                            object.remove("effect");
+                            object.remove("effects");
+                        }
+                    }
+                }
+                value
+            }),
+            required_actions: (!config.map.interactions.is_empty())
+                .then(|| vec!["interact".to_string()]),
         },
     }
 }

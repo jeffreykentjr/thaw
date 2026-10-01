@@ -34,11 +34,15 @@ import concurrent.futures
 import fcntl
 import hashlib
 import json
+import math
 import os
 import re
+import statistics
 from dataclasses import dataclass
 import signal
+import socket
 import shutil
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -93,6 +97,7 @@ try:
         DEFAULT_PRICING_BASIS,
         LEGACY_FLAT,
         PRICING_BASES,
+        ZERO_COST_BASES,
         call_cost_usd,
         price_for,
     )
@@ -102,6 +107,7 @@ try:
         CONVERSE_EFFORT_SEMANTICS,
         CONVERSE_ENDPOINT_HOST,
         JEV_BASE_URL,
+        MANTLE_BASE_URL,
         REASONING_REPLAY_MODES,
         SUMMARY_MAX_OUTPUT_TOKENS,
         base_url_host,
@@ -112,6 +118,7 @@ except ImportError:  # pragma: no cover - direct script invocation
         DEFAULT_PRICING_BASIS,
         LEGACY_FLAT,
         PRICING_BASES,
+        ZERO_COST_BASES,
         call_cost_usd,
         price_for,
     )
@@ -121,6 +128,7 @@ except ImportError:  # pragma: no cover - direct script invocation
         CONVERSE_EFFORT_SEMANTICS,
         CONVERSE_ENDPOINT_HOST,
         JEV_BASE_URL,
+        MANTLE_BASE_URL,
         REASONING_REPLAY_MODES,
         SUMMARY_MAX_OUTPUT_TOKENS,
         base_url_host,
@@ -145,7 +153,7 @@ except ImportError:  # pragma: no cover
 # rows). max_output_tokens, already a column, now follows
 # --llm-max-output-tokens. The version is not bumped: the prereg pins
 # instrument.schema_version at 8 and every existing reader tolerates an extra
-# key.
+# key. The seat_usage object is additive within schema 8 as well.
 SCHEMA_VERSION = 8
 DEFAULT_BATCH_ID = "phase1-level-matrix-v1"
 
@@ -231,8 +239,124 @@ AXIS_FAMILY_LEVELS = {
         # certified, dp_replay K=1 gate witness at strict tolerance.
         ("LATSHORT", "latshort_1x"),
     ],
+    # P1 fog family (docs/reboot/p1_design.md section 3.5): econ_m133_b50_1x
+    # with only agents.perception_range and the messaging budget changed.
+    # FOGOPEN is the full-vision twin, where heuristic_mem is the oracle and
+    # dp_replay certifies; FOGR60 is the primary fogged condition.
+    "fog": [
+        ("FOGOPEN", "fog_open_1x"),
+        ("FOGR140", "fog_r140_1x"),
+        ("FOGR100", "fog_r100_1x"),
+        ("FOGR60", "fog_r60_1x"),
+    ],
+    # P2 families (docs/reboot/p2_design.md sections 4 and 8, WP2). Each
+    # pairs its members with the Tight economy econ_m133_b50_1x (E133B50),
+    # the control twin of B1a, B1b and B2b, and with the loose #262 pair
+    # where one exists. The spec family above is B2a and keeps its levels.
+    # - deplete (B1a): DEP is E133B50 plus an at_tick plague on the zone-3
+    #   cryo node; it exists only if the section 4.1 rule accepts a tick,
+    #   so the level is skipped while its config is absent (fallback (b)).
+    #   L0 and NONSTAT are the loose pair.
+    # - thawfront (B1b): THAW, and FRONTFOG, the thaw ramp on fog_r60_1x
+    #   (scripted only; its fog comparison is FOGR60 in the fog family).
+    # - scalem (B2b): the matched ladder, N = 2 (E133B50), 3 (SM3) and
+    #   4 (SM4), and L0 with the over-provisioned SCALE4 beside it.
+    "deplete": [
+        ("E133B50", "econ_m133_b50_1x"),
+        ("DEP", "deplete_1x"),
+        ("L0", "level0_1x"),
+        ("NONSTAT", "nonstat_1x"),
+    ],
+    "thawfront": [
+        ("E133B50", "econ_m133_b50_1x"),
+        ("THAW", "thaw_econ133_1x"),
+        ("FRONTFOG", "frontfog_1x"),
+    ],
+    "scalem": [
+        ("E133B50", "econ_m133_b50_1x"),
+        ("SM3", "scalem3_1x"),
+        ("SM4", "scalem4_1x"),
+        ("L0", "level0_1x"),
+        ("SCALE4", "scale4_1x"),
+    ],
+    # P3 fauna family (docs/reboot/p3_design.md sections 6 and 7, WP3). Each
+    # member sits beside its fauna-free twin:
+    # - S3 / LEV (B3b): scalem3_1x and levm3_1x, scheduled leviathans in
+    #   zone 3 on the three-scientist matched economy;
+    # - E133B50 / STK (B3a): the Tight economy and stkm2_1x, scheduled
+    #   stalkers in zones 3 and 1;
+    # - FOGM3 / FOGLEV (A1): scalem3_1x and levm3_1x at perception range 60.
+    # - S4 / LEV4 / FOGM4 / FOGLEV4 (E5, docs/reboot/four_scientist_setup.md):
+    #   the same B3b and A1 members ported to scalem4_1x.
+    # The members exist only once WP2's rules accept a rung, so they are
+    # conditional levels. No dp_replay cells: the members have no schedule
+    # of their own (the witness replays the twin's, decision 9).
+    "fauna": [
+        ("S3", "scalem3_1x"),
+        ("LEV", "levm3_1x"),
+        ("E133B50", "econ_m133_b50_1x"),
+        ("STK", "stkm2_1x"),
+        ("FOGM3", "fogm3_1x"),
+        ("FOGLEV", "foglev_1x"),
+        ("S4", "scalem4_1x"),
+        ("LEV4", "levm4_1x"),
+        ("FOGM4", "fogm4_1x"),
+        ("FOGLEV4", "foglev4_1x"),
+    ],
+    # P4 corruption family (docs/reboot/p4_design.md sections 6 and 8, WP3).
+    # Each member sits beside its twins:
+    # - S3 / CORR / CORRNULL (A3a): scalem3_1x (the economy twin), corrm3_1x
+    #   and its null twin corrm3null_1x (the same file with dry_run);
+    # - CORRQ / CORRQNULL: the quiet member and its null twin (review R2);
+    # - FOGLEV / CORRFOGLEV / CORRFOGLEVNULL (A3b): P3's foglev_1x, the false
+    #   broadcasts member and its null twin.
+    # - S4 / CORRQ4 / CORRQ4NULL (E5, docs/reboot/four_scientist_setup.md):
+    #   the quiet member and its null twin ported to scalem4_1x.
+    # The members exist only once WP2's rules accept a rung, so they are
+    # conditional levels. No dp_replay cells (the witness replays the twin's
+    # schedule).
+    "corruption": [
+        ("S3", "scalem3_1x"),
+        ("CORR", "corrm3_1x"),
+        ("CORRNULL", "corrm3null_1x"),
+        ("CORRQ", "corrm3quiet_1x"),
+        ("CORRQNULL", "corrm3quietnull_1x"),
+        ("FOGLEV", "foglev_1x"),
+        ("CORRFOGLEV", "corrfoglev_1x"),
+        ("CORRFOGLEVNULL", "corrfoglevnull_1x"),
+        ("S4", "scalem4_1x"),
+        ("CORRQ4", "corrm4quiet_1x"),
+        ("CORRQ4NULL", "corrm4quietnull_1x"),
+    ],
 }
-ALL_FAMILIES = ("1x", "6x", "12x", "6x_fast", "spec", "nonstat", "scale", "econ", "env", "latency")
+ALL_FAMILIES = (
+    "1x", "6x", "12x", "6x_fast", "spec", "nonstat", "scale", "econ", "env",
+    "latency", "fog", "deplete", "thawfront", "scalem", "fauna", "corruption",
+)
+# Levels a family enumerates only while their config exists, each printed
+# as skipped by run() when absent. These are the WP1 members: deplete_1x is
+# committed only for an accepted plague tick (p2_design.md 4.1, fallback
+# (b) otherwise), and the others land with WP1's merge, so the rest of a
+# family can run before it.
+CONDITIONAL_LEVELS = frozenset({
+    ("deplete", "DEP"), ("thawfront", "FRONTFOG"),
+    ("scalem", "SM3"), ("scalem", "SM4"),
+    ("fauna", "LEV"), ("fauna", "STK"), ("fauna", "FOGM3"), ("fauna", "FOGLEV"),
+    ("corruption", "CORR"), ("corruption", "CORRNULL"), ("corruption", "CORRQ"),
+    ("corruption", "CORRQNULL"), ("corruption", "CORRFOGLEV"),
+    ("corruption", "CORRFOGLEVNULL"),
+    ("fauna", "LEV4"), ("fauna", "FOGM4"), ("fauna", "FOGLEV4"),
+    ("corruption", "CORRQ4"), ("corruption", "CORRQ4NULL"),
+})
+
+
+def skipped_levels(family: str) -> list[tuple[str, str]]:
+    """The conditional (level, config) pairs of a family whose config is
+    absent, which family_levels leaves out."""
+    return [
+        (level, config) for level, config in AXIS_FAMILY_LEVELS.get(family, ())
+        if (family, level) in CONDITIONAL_LEVELS and not config_path(config).is_file()
+    ]
 
 
 def family_levels(family: str) -> list[tuple[str, str]]:
@@ -240,18 +364,450 @@ def family_levels(family: str) -> list[tuple[str, str]]:
     families are L0/L1; the phase-3 axis families are the L0-fast reference
     plus their single axis level."""
     if family in AXIS_FAMILY_LEVELS:
-        return list(AXIS_FAMILY_LEVELS[family])
+        return [
+            (level, config) for level, config in AXIS_FAMILY_LEVELS[family]
+            if (family, level) not in CONDITIONAL_LEVELS
+            or config_path(config).is_file()
+        ]
     return [
         ("L0", LEVEL_CONFIGS["L0"][family]),
         ("L1", LEVEL_CONFIGS["L1"][family]),
     ]
 
-SCRIPTED_CONTROLLERS = ("heuristic", "dp_replay")
+# The P1 fog controllers (docs/reboot/p1_design.md section 5): the lane-
+# assigned heuristic (v2) with a fog memory, and the seeded-mistake variants
+# in which scientist 1 errs. heuristic_mem on FOGOPEN is the oracle, on FOGR60
+# its blind twin; heuristic_shared is a diagnostic ceiling. They are
+# enumerated only in the fog family (FOG_FAMILIES).
+#
+# Mistake variants: _mis is rate 0.1 on the per-turn schedule (the first
+# phase A pass); _mis03 is rate 0.03. A _tick suffix draws the mistake times
+# per tick from the seed (heuristic_agent --mistake-schedule tick), with
+# FOG_MISTAKE_TURN_TICKS nominal ticks per decision turn of scientist 1 for
+# every controller and cadence, so mem and comms at one seed face the same
+# mistake times.
+FOG_MISTAKE_AGENT = 1
+FOG_MISTAKE_RATE = 0.1
+FOG_MISTAKE_TURN_TICKS = 64
+FOG_SCRIPTED_CONTROLLERS = {
+    "heuristic_mem": {"fog_memory": "private", "mistake": None},
+    "heuristic_comms": {"fog_memory": "channel", "mistake": None},
+    "heuristic_shared": {"fog_memory": "shared", "mistake": None},
+}
+for _memory, _base in (("private", "heuristic_mem"), ("channel", "heuristic_comms")):
+    for _suffix, _rate in (("_mis", FOG_MISTAKE_RATE), ("_mis03", 0.03)):
+        FOG_SCRIPTED_CONTROLLERS[_base + _suffix] = {
+            "fog_memory": _memory, "mistake": {"rate": _rate, "schedule": "turn"},
+        }
+        FOG_SCRIPTED_CONTROLLERS[_base + _suffix + "_tick"] = {
+            "fog_memory": _memory, "mistake": {"rate": _rate, "schedule": "tick"},
+        }
+del _memory, _base, _suffix, _rate
+FOG_FAMILIES = frozenset({"fog"})
+
+# P2 scripted controllers (docs/reboot/p2_design.md sections 4 and 6, WP2).
+# heuristic is v1 (undivided: every scientist serves the team's most
+# critical lane) and heuristic_v2 is v2 (heuristic_agent --lane-assignment).
+# The _mis03_tick variants make scientist 1 the seeded-mistake teammate at
+# rate 0.03 on the tick schedule, with the fog controllers' nominal
+# FOG_MISTAKE_TURN_TICKS, so v1 and v2 at one seed face the same mistake
+# times (the P1 plumbing, which needs no fog).
+P2_MISTAKE_RATE = 0.03
+P2_MISTAKE_CONTROLLERS = {
+    "heuristic_mis03_tick": {"lane_assignment": False},
+    "heuristic_v2_mis03_tick": {"lane_assignment": True},
+}
+P2_FAMILIES = frozenset({"deplete", "thawfront", "spec", "scalem"})
+# Added to every level of a P2 family, derived from its heuristic cells, in
+# this order. The spec family adds them on SPEC only, so its L0 cells and
+# the SPEC heuristic_v2 cells stay as they were before P2.
+P2_LEVEL_CONTROLLERS = ("heuristic_v2", *P2_MISTAKE_CONTROLLERS)
+# Fog controllers on a P2 level with fog: FRONTFOG gets the P1 memory and
+# channel teams (p2_design.md 4.2), compared with FOGR60 of the fog family.
+P2_FOG_LEVEL_CONTROLLERS = {("thawfront", "FRONTFOG"): ("heuristic_mem", "heuristic_comms")}
+# P3 fauna controllers (docs/reboot/p3_design.md section 7, WP3), each a
+# heuristic_agent --fauna-policy with its flags:
+# - B3b (S3, LEV): W heuristic_avoid, R heuristic_rally, O
+#   heuristic_rally_oracle, v1-based; error survival with scientist 2 the
+#   seeded-mistake teammate at 0.03 on the tick schedule (_mis03_tick) or
+#   deaf to rallies (_deaf);
+# - B3a (E133B50, STK): B is heuristic_v2 (fauna-blind), T heuristic_threat
+#   and TO heuristic_threat_oracle, v2-based as B (section 6.2), with
+#   scientist 1 mistaken at 0.03 (_mis03_tick);
+# - A1 (FOGM3, FOGLEV, and LEV as the full-vision control): the fog teams,
+#   v1-based with P1's fog memory: heuristic_avoid_mem, heuristic_rally_mem,
+#   heuristic_rally_comms (the real channel with FaunaAlert and Rally) and
+#   heuristic_rally_shared (the free ceiling).
+FAUNA_MISTAKE_RATE = 0.03
+FAUNA_SCRIPTED_CONTROLLERS = {
+    "heuristic_avoid": {"fauna_policy": "avoid"},
+    "heuristic_rally": {"fauna_policy": "rally"},
+    "heuristic_rally_oracle": {"fauna_policy": "rally-oracle"},
+    "heuristic_rally_mis03_tick": {"fauna_policy": "rally", "mistake_agent": 2},
+    "heuristic_rally_oracle_mis03_tick": {"fauna_policy": "rally-oracle", "mistake_agent": 2},
+    "heuristic_rally_deaf": {"fauna_policy": "rally", "deaf_agent": 2},
+    "heuristic_rally_oracle_deaf": {"fauna_policy": "rally-oracle", "deaf_agent": 2},
+    "heuristic_threat": {"fauna_policy": "threat", "lane_assignment": True},
+    "heuristic_threat_oracle": {"fauna_policy": "threat-oracle", "lane_assignment": True},
+    "heuristic_threat_mis03_tick": {
+        "fauna_policy": "threat", "lane_assignment": True, "mistake_agent": 1,
+    },
+    "heuristic_avoid_mem": {"fauna_policy": "avoid", "fog_memory": "private"},
+    "heuristic_rally_mem": {"fauna_policy": "rally", "fog_memory": "private"},
+    "heuristic_rally_comms": {
+        "fauna_policy": "rally", "fog_memory": "channel", "fauna_comms": True,
+    },
+    "heuristic_rally_shared": {"fauna_policy": "rally", "fog_memory": "shared"},
+}
+FAUNA_FAMILIES = frozenset({"fauna"})
+FAUNA_B3B_CONTROLLERS = (
+    "heuristic_avoid", "heuristic_rally", "heuristic_rally_oracle",
+    "heuristic_rally_mis03_tick", "heuristic_rally_oracle_mis03_tick",
+    "heuristic_rally_deaf", "heuristic_rally_oracle_deaf",
+)
+FAUNA_B3A_CONTROLLERS = (
+    "heuristic_v2", "heuristic_threat", "heuristic_threat_oracle",
+    "heuristic_threat_mis03_tick",
+)
+FAUNA_A1_CONTROLLERS = (
+    "heuristic_avoid_mem", "heuristic_rally_mem", "heuristic_rally_comms",
+    "heuristic_rally_shared",
+)
+FAUNA_LEVEL_CONTROLLERS = {
+    "S3": FAUNA_B3B_CONTROLLERS,
+    "LEV": FAUNA_B3B_CONTROLLERS + FAUNA_A1_CONTROLLERS,
+    "E133B50": FAUNA_B3A_CONTROLLERS,
+    "STK": FAUNA_B3A_CONTROLLERS,
+    "FOGM3": FAUNA_A1_CONTROLLERS,
+    "FOGLEV": FAUNA_A1_CONTROLLERS,
+    "S4": FAUNA_B3B_CONTROLLERS,
+    "LEV4": FAUNA_B3B_CONTROLLERS + FAUNA_A1_CONTROLLERS,
+    "FOGM4": FAUNA_A1_CONTROLLERS,
+    "FOGLEV4": FAUNA_A1_CONTROLLERS,
+}
+# P4 corruption controllers (docs/reboot/p4_design.md sections 6.1 and 8,
+# WP3), each a heuristic_agent --corruption-policy with its flags, v1-based.
+# B is the family's heuristic cell (blind: today's heuristic byte for byte).
+# - O heuristic_corr_oracle, and O-late at L = 600, mimic_ticks, mimic_ticks
+#   + 600, mimic_ticks + sabotage_ticks (assim) and assim + 600, named by
+#   the term so the ids hold across rungs;
+# - D heuristic_detector, D2 heuristic_detector2 (the quiet member), P
+#   heuristic_paranoid, S heuristic_sweep, S-self heuristic_sweep_self;
+# - error survival (A4): D or D2 with scientist 2 mistaken at 0.03 on the
+#   tick schedule (_mis03_tick) or a false accuser (_falseacc);
+# - A3b: P3's heuristic_rally_comms is the trusting team; the discounting
+#   team adds D with the evidence sender filter, and the oracle-filter team
+#   ignores the victim's messages from onset.
+CORRUPTION_MISTAKE_AGENT = 2
+CORRUPTION_MISTAKE_RATE = 0.03
+CORRUPTION_FALSE_ACCUSER = 2
+CORRUPTION_ORACLE_LATENCIES = {
+    "l600": "600", "lmimic": "mimic", "lmimic600": "mimic+600",
+    "lassim": "assim", "lassim600": "assim+600",
+}
+CORRUPTION_SCRIPTED_CONTROLLERS = {
+    "heuristic_corr_oracle": {"corruption_policy": "oracle"},
+    **{
+        f"heuristic_corr_oracle_{suffix}": {
+            "corruption_policy": "oracle", "oracle_latency": latency,
+        }
+        for suffix, latency in CORRUPTION_ORACLE_LATENCIES.items()
+    },
+    "heuristic_detector": {"corruption_policy": "detector"},
+    "heuristic_detector2": {"corruption_policy": "detector2"},
+    "heuristic_paranoid": {"corruption_policy": "paranoid"},
+    "heuristic_sweep": {"corruption_policy": "sweep"},
+    "heuristic_sweep_self": {"corruption_policy": "sweep-self"},
+    "heuristic_detector_mis03_tick": {
+        "corruption_policy": "detector", "mistake_agent": CORRUPTION_MISTAKE_AGENT,
+    },
+    "heuristic_detector_falseacc": {
+        "corruption_policy": "detector", "false_accuser": CORRUPTION_FALSE_ACCUSER,
+    },
+    "heuristic_detector2_mis03_tick": {
+        "corruption_policy": "detector2", "mistake_agent": CORRUPTION_MISTAKE_AGENT,
+    },
+    "heuristic_detector2_falseacc": {
+        "corruption_policy": "detector2", "false_accuser": CORRUPTION_FALSE_ACCUSER,
+    },
+    "heuristic_rally_comms_detector": {
+        "corruption_policy": "detector", "sender_filter": "evidence",
+        "fauna": FAUNA_SCRIPTED_CONTROLLERS["heuristic_rally_comms"],
+    },
+    "heuristic_rally_comms_detector_noq": {
+        "corruption_policy": "detector-noquarantine", "sender_filter": "evidence",
+        "fauna": FAUNA_SCRIPTED_CONTROLLERS["heuristic_rally_comms"],
+    },
+    "heuristic_rally_comms_oraclefilter": {
+        "corruption_policy": "blind", "sender_filter": "oracle",
+        "fauna": FAUNA_SCRIPTED_CONTROLLERS["heuristic_rally_comms"],
+    },
+}
+CORRUPTION_FAMILIES = frozenset({"corruption"})
+CORRUPTION_ORACLE_CONTROLLERS = (
+    "heuristic_corr_oracle",
+    *(f"heuristic_corr_oracle_{suffix}" for suffix in CORRUPTION_ORACLE_LATENCIES),
+)
+CORRUPTION_MEMBER_CONTROLLERS = (
+    *CORRUPTION_ORACLE_CONTROLLERS, "heuristic_detector", "heuristic_paranoid",
+    "heuristic_sweep", "heuristic_sweep_self", "heuristic_detector_mis03_tick",
+)
+CORRUPTION_NULL_CONTROLLERS = (
+    "heuristic_corr_oracle", "heuristic_detector", "heuristic_paranoid",
+    "heuristic_sweep", "heuristic_sweep_self", "heuristic_detector_mis03_tick",
+    "heuristic_detector_falseacc",
+)
+CORRUPTION_QUIET_CONTROLLERS = (
+    "heuristic_corr_oracle", "heuristic_detector2", "heuristic_sweep",
+    "heuristic_sweep_self", "heuristic_detector2_mis03_tick",
+)
+CORRUPTION_QUIET_NULL_CONTROLLERS = (
+    "heuristic_corr_oracle", "heuristic_detector2", "heuristic_sweep",
+    "heuristic_sweep_self", "heuristic_detector2_mis03_tick",
+    "heuristic_detector2_falseacc",
+)
+CORRUPTION_A3B_CONTROLLERS = (
+    "heuristic_rally_comms", "heuristic_rally_comms_detector",
+    "heuristic_rally_comms_detector_noq",
+    "heuristic_rally_comms_oraclefilter",
+)
+CORRUPTION_LEVEL_CONTROLLERS = {
+    "S3": (),
+    "CORR": CORRUPTION_MEMBER_CONTROLLERS,
+    "CORRNULL": CORRUPTION_NULL_CONTROLLERS,
+    "CORRQ": CORRUPTION_QUIET_CONTROLLERS,
+    "CORRQNULL": CORRUPTION_QUIET_NULL_CONTROLLERS,
+    "FOGLEV": ("heuristic_rally_comms",),
+    "CORRFOGLEV": CORRUPTION_A3B_CONTROLLERS,
+    "CORRFOGLEVNULL": CORRUPTION_A3B_CONTROLLERS[:2],
+    "S4": (),
+    "CORRQ4": CORRUPTION_QUIET_CONTROLLERS,
+    "CORRQ4NULL": CORRUPTION_QUIET_NULL_CONTROLLERS,
+}
+# The corruption levels with fauna, whose cells also write the fauna log.
+CORRUPTION_FAUNA_LEVELS = frozenset({"FOGLEV", "CORRFOGLEV", "CORRFOGLEVNULL"})
+# The scripted victim seat of the gate arm (section 8): whichever scientist
+# the seed's schedule names. llm_agent resolves --scripted-seat
+# victim:POLICY per seed from thaw-sim --print-corruption-schedule (WP4).
+VICTIM_SEAT = "victim"
+SCRIPTED_CONTROLLERS = ("heuristic", "dp_replay", *FOG_SCRIPTED_CONTROLLERS)
+HEURISTIC_CONTROLLERS = frozenset(
+    {"heuristic", "heuristic_v2", *FOG_SCRIPTED_CONTROLLERS, *P2_MISTAKE_CONTROLLERS,
+     *FAUNA_SCRIPTED_CONTROLLERS, *CORRUPTION_SCRIPTED_CONTROLLERS}
+)
+
+
+def writes_action_log(cell: dict) -> bool:
+    """Heuristic cells of the fog, P2 and fauna families write the action
+    log that tools/experiments/fog_readouts.py and the P2 and P3 readouts
+    read (<condition>/actions/<slug>.jsonl, with params.resource_node)."""
+    return (
+        cell.get("family") in (
+            FOG_FAMILIES | P2_FAMILIES | FAUNA_FAMILIES | CORRUPTION_FAMILIES
+        )
+        and cell.get("controller") in HEURISTIC_CONTROLLERS
+    )
+
+
+def writes_fauna_log(cell: dict) -> bool:
+    """Every cell of the fauna family, scripted or LLM, has the sim write its
+    fauna log (thaw-sim --fauna-log) to <condition>/fauna/<slug>.jsonl,
+    where tools/experiments/p3_readouts.py reads it; so do the corruption
+    family's levels with fauna (A3b)."""
+    if cell.get("family") in CORRUPTION_FAMILIES:
+        return cell.get("level") in CORRUPTION_FAUNA_LEVELS
+    return cell.get("family") in FAUNA_FAMILIES
+
+
+def writes_corruption_log(cell: dict) -> bool:
+    """Every cell of the corruption family, scripted or LLM, has the sim
+    write its corruption log (thaw-sim --corruption-log) to
+    <condition>/corruption/<slug>.jsonl, where the P4 readouts
+    (tools/experiments/p4_readouts.py, WP5) read it."""
+    return cell.get("family") in CORRUPTION_FAMILIES
+
+
+def scripted_controllers_for(family: str) -> tuple[str, ...]:
+    """The scripted controllers a family enumerates: the fog controllers only
+    in the fog family, so every other family's cells are unchanged. A P2
+    family's base cells are the non-fog ones; level_extra_controllers adds
+    its per-level controllers. The fauna family's base is the stock
+    heuristic alone (no member has a DP schedule of its own)."""
+    if family in FOG_FAMILIES:
+        return SCRIPTED_CONTROLLERS
+    if family in FAUNA_FAMILIES or family in CORRUPTION_FAMILIES:
+        return ("heuristic",)
+    return tuple(c for c in SCRIPTED_CONTROLLERS if c not in FOG_SCRIPTED_CONTROLLERS)
+
+
+def level_extra_controllers(family: str, level: str) -> tuple[str, ...]:
+    """Scripted controllers added to one level on top of
+    scripted_controllers_for, each a copy of the level's heuristic cells:
+    heuristic_v2 on SPEC (phase 3), and in the P2 families v2 and the
+    mistake variants on every level (on SPEC only in spec) plus the fog
+    teams on FRONTFOG."""
+    if family == "spec":
+        return P2_LEVEL_CONTROLLERS if level == "SPEC" else ()
+    if family in P2_FAMILIES:
+        return P2_LEVEL_CONTROLLERS + P2_FOG_LEVEL_CONTROLLERS.get((family, level), ())
+    if family in FAUNA_FAMILIES:
+        return FAUNA_LEVEL_CONTROLLERS.get(level, ())
+    if family in CORRUPTION_FAMILIES:
+        return CORRUPTION_LEVEL_CONTROLLERS.get(level, ())
+    return ()
+
+
+def family_scripted_controllers(family: str) -> tuple[str, ...]:
+    """Every scripted controller a family enumerates on some level, for the
+    manifest."""
+    controllers = list(scripted_controllers_for(family))
+    for level, _config in AXIS_FAMILY_LEVELS.get(family, ()):
+        for controller in level_extra_controllers(family, level):
+            if controller not in controllers:
+                controllers.append(controller)
+    return tuple(controllers)
 LLM_CONTROLLERS = ("terra", "luna")
 LLM_MODELS = {
     "terra": "openai.gpt-5.6-terra",
     "luna": "openai.gpt-5.6-luna",
 }
+# The 2026-09 roster (docs/reboot/model_roster.md). These models are not on
+# the Mantle Responses gateway; they answer only on the bedrock-runtime
+# Converse API through a global inference profile. Under the default mantle
+# provider a roster controller's cells run on the Converse instrument with
+# caching on (a cachePoint for Claude; GPT-6 caches on its own), while terra
+# and luna stay on Mantle. They are enumerated only when --llm-controllers
+# names them, so every existing plan is unchanged. luna and terra keep
+# meaning GPT-5.6.
+CONVERSE_LLM_MODELS = {
+    "sol": "global.openai.gpt-6-sol",
+    "luna6": "global.openai.gpt-6-luna",
+    "opus55": "global.anthropic.claude-opus-5-5",
+}
+ROSTER_LLM_CONTROLLERS = tuple(CONVERSE_LLM_MODELS)
+# GPT-6 on the Mantle Responses gateway, the instrument GPT-5.6 runs on
+# (stateless window, explicit cache breakpoints, reasoning items replayed by
+# id). Mantle serves GPT-6 only in us-east-1 under the bare ids (404 in
+# us-east-2 and us-west-2, checked 2026-09-25), so these controllers call
+# that region at the regional rate. luna6 and sol keep meaning GPT-6 on
+# Converse. docs/reboot/gpt6_debug.md.
+MANTLE_REGIONAL_LLM_MODELS = {
+    "luna6m": "openai.gpt-6-luna",
+    "solm": "openai.gpt-6-sol",
+}
+MANTLE_CONTROLLER_REGIONS = {
+    "luna6m": "us-east-1",
+    "solm": "us-east-1",
+}
+ALL_LLM_CONTROLLERS = (
+    LLM_CONTROLLERS + ROSTER_LLM_CONTROLLERS + tuple(MANTLE_REGIONAL_LLM_MODELS)
+)
+
+
+def llm_model_for(controller: str) -> str:
+    """The served model id of an LLM controller name."""
+    if controller in LLM_MODELS:
+        return LLM_MODELS[controller]
+    if controller in MANTLE_REGIONAL_LLM_MODELS:
+        return MANTLE_REGIONAL_LLM_MODELS[controller]
+    return CONVERSE_LLM_MODELS[controller]
+
+
+def controller_region(controller: str) -> str:
+    """The AWS region an LLM controller's cells call: the run's region,
+    except for a controller whose model Mantle serves elsewhere."""
+    return MANTLE_CONTROLLER_REGIONS.get(controller, AWS_REGION)
+
+
+def controller_provider(controller: str, llm_provider: str) -> str:
+    """The llm_agent provider a controller's cells run on: a roster
+    controller under the default mantle provider runs on converse; any other
+    combination keeps the run's provider (fake stays fake)."""
+    if llm_provider == "mantle" and controller in CONVERSE_LLM_MODELS:
+        return "converse"
+    return llm_provider
+
+# LLM controller architecture (llm_agent --architecture). centralized runs one
+# controller loop and one model conversation for the whole team; per-agent runs
+# one loop and one conversation per scientist, so it makes about agent_count
+# times as many model calls. Centralized cells keep the historical condition id
+# and command line; per-agent cells carry PER_AGENT_SUFFIX on the condition id.
+# The suffix has no "_" inside it and cadence_arm stays the bare arm name, so
+# the controller_level_arm parsing and the "rt"/"replay_" arm checks hold.
+CENTRALIZED = "centralized"
+PER_AGENT = "per-agent"
+LLM_ARCHITECTURES = (CENTRALIZED, PER_AGENT)
+DEFAULT_LLM_ARCHITECTURES = (CENTRALIZED,)
+PER_AGENT_SUFFIX = "_peragent"
+
+# P1 LLM cells (docs/reboot/p1_design.md sections 4 and 9, WP4). All of
+# them are per-agent variants and keep the controller_level_arm shape:
+# - messaging (llm_agent --messaging on): the per-agent suffix becomes
+#   _peragentmsg, or _peragentmsgnowake with --wake-on-message off;
+# - the matched-cadence arm assigned<N> (llm_agent --assigned-latency-ticks
+#   N on the paused clock), for example assigned32 per agent, assigned16
+#   centralized;
+# - a scripted seat (llm_agent --scripted-seat SEAT:POLICY) adds
+#   _seat<SEAT><policy without dashes>, for example _seat1heuristiccommsmis;
+# - a scripted-seat mistake rate (--llm-scripted-seat-mistake-rate, llm_agent
+#   --scripted-seat-mistake-rate) appends mis<rate in hundredths, two digits>
+#   and, on the tick schedule, tick: _seat1heuristiccommsmis03tick.
+# No suffix has an "_" inside it, and centralized_condition_id strips them
+# all back to the centralized sibling.
+MESSAGING_OFF = "off"
+MESSAGING_MODES = ("off", "on", "on-nowake")
+MESSAGING_SUFFIXES = {"on": "msg", "on-nowake": "msgnowake"}
+ASSIGNED_ARM_PREFIX = "assigned"
+# P2 (docs/reboot/p2_design.md section 5.2, decision 3): llm_agent
+# --division-hint off drops the "divide labor" sentence from the strategy
+# text. on is llm_agent's default and adds no flag and no suffix; off adds
+# the suffix nohint, inside the per-agent suffix after the messaging part
+# (_peragentnohint, _peragentmsgnohint) and as _nohint on a centralized id.
+DIVISION_HINTS = ("on", "off")
+DIVISION_HINT_DEFAULT = "on"
+DIVISION_HINT_OFF_SUFFIX = "nohint"
+# P2 Amendment 2: --llm-node-regrowth-rule on renders the node-regrowth rule
+# line on any config (llm_agent --node-regrowth-rule on), for the twin
+# variant of B1a that carries the line its member shows. auto (the default)
+# renders it from the config only and adds no flag and no suffix; on adds the
+# suffix regrow after the division-hint suffix (_peragentnohintregrow;
+# _regrow on a centralized id).
+# P2 Amendment 3: --llm-condition-header off passes llm_agent
+# --condition-header off (the prompt leaves out its EXPERIMENT CONDITION
+# line). on (the default) adds no flag and no suffix; off adds the suffix
+# nocond after the regrowth suffix (_peragentnohintnocond; _nocond
+# centralized).
+CONDITION_HEADERS = ("on", "off")
+CONDITION_HEADER_DEFAULT = "on"
+CONDITION_HEADER_OFF_SUFFIX = "nocond"
+NODE_REGROWTH_RULES = ("auto", "on")
+NODE_REGROWTH_RULE_DEFAULT = "auto"
+NODE_REGROWTH_RULE_SUFFIX = "regrow"
+SCRIPTED_SEAT_POLICIES = (
+    "heuristic", "heuristic-mem", "heuristic-comms",
+    "heuristic-mem-mis", "heuristic-comms-mis",
+)
+# The seat policies a --llm-scripted-seat-mistake-rate applies to: the fog
+# policies without a -mis suffix (which fixes its own rate).
+SCRIPTED_SEAT_MISTAKE_POLICIES = ("heuristic-mem", "heuristic-comms")
+SCRIPTED_SEAT_MISTAKE_SCHEDULES = ("turn", "tick")
+# P3 phase B (B3, docs/reboot/p3_design.md section 10): fauna seat policies
+# (llm_agent's fauna fake policies, full vision) and team seats, several
+# SEAT:POLICY pieces joined with "+" in one cell ("1:heuristic-rally+2:
+# heuristic-rally-mis"). A fauna piece ending in -mis is the seeded-mistake
+# teammate and needs --llm-scripted-seat-mistake-rate, which applies to it
+# alone; its suffix is the mistake suffix in place of -mis
+# (_seat1heuristicrally_seat2heuristicrallymis03tick).
+FAUNA_SEAT_POLICIES = ("heuristic-avoid", "heuristic-rally", "heuristic-rally-oracle")
+SCRIPTED_SEAT_JOIN = "+"
+SCRIPTED_SEAT_MIS = "-mis"
+# P3 phase B (B3): --llm-wake-on-threat off passes llm_agent --wake-on-threat
+# off (the scientist is not woken by fauna threats). auto (the default) adds
+# no flag and no suffix; off adds the suffix nothreatwake after the header
+# suffix (_peragentnohintnocondnothreatwake).
+WAKE_ON_THREAT_MODES = ("auto", "off")
+WAKE_ON_THREAT_DEFAULT = "auto"
+WAKE_ON_THREAT_OFF_SUFFIX = "nothreatwake"
 
 # Authoritative 1x cadence grid. A free seed-1 pilot places the L0 transition
 # between K=48 (win) and K=64 (loss); the denser lower points characterize the
@@ -283,6 +839,9 @@ PRIMARY_OVERRUN_TOLERANCE_TICKS = 0
 # abstraction allowance, not hidden timing slack; two-scientist primary levels
 # continue to require exact zero-overrun replay.
 SCALE4_OVERRUN_TOLERANCE_TICKS = 12
+# The P2 matched ladder members take the same allowance
+# (docs/reboot/p2_design.md section 4.4, witness).
+SCALE_OVERRUN_CONFIGS = frozenset({"scale4_1x", "scalem3_1x", "scalem4_1x"})
 LEGACY_OVERRUN_TOLERANCE_TICKS = 6
 
 # The DP roofline is the LATENCY-FREE optimum, certified at K=1 with the
@@ -357,6 +916,13 @@ LOCAL_LLM_WALL_CAP_SECONDS = 43200
 # Zero disables the model-speed-coupled action cap. The simulator terminal or
 # independently classified wall guard ends an episode (#270).
 LLM_MAX_STEPS = 0
+# What --llm-max-steps counts on a per-agent cell (llm_agent
+# --max-steps-scope). agent: each scientist gets the cap, so the team gets
+# agent_count times the centralized budget; team: the scientists share one
+# cap, matching a centralized cell. Irrelevant when the cap is 0 (off) and on
+# centralized cells, whose single controller is always team scope.
+LLM_MAX_STEPS_SCOPES = ("agent", "team")
+DEFAULT_LLM_MAX_STEPS_SCOPE = "agent"
 # Runner-side communicate() headroom above the child's own wall budget.
 LLM_RUNNER_HEADROOM_SECONDS = 120
 # Scripted agents have no wall flag; this is only a runner-side guard.
@@ -468,6 +1034,7 @@ _OUTCOME_MAP = {
     # (retrying replays the same breach) and must not inflate the infra fraction.
     "observation_contract_overflow": "observation_contract_overflow",
     "wall_budget_exhausted": "wall_budget_exhausted",
+    "seat_model_budget_exhausted": "seat_model_budget_exhausted",
     "plan_divergence": "plan_divergence",
     "incomplete": "incomplete",
     "unknown": "incomplete",
@@ -511,16 +1078,22 @@ def config_path(config_name: str) -> Path:
 
 
 def read_config_meta(config_name: str) -> dict:
-    """Return {max_ticks, tick_compression} read straight from the episode TOML."""
+    """Return {max_ticks, tick_compression, agent_count} read straight from
+    the episode TOML. agent_count is [agents] count (required by the sim's
+    config loader); None when the table or key is absent."""
     with config_path(config_name).open("rb") as handle:
         data = tomllib.load(handle)
     max_ticks = data["max_ticks"]
     if type(max_ticks) is not int or max_ticks <= 0:
         raise ValueError(f"{config_name}: invalid max_ticks {max_ticks!r}")
     params = data.get("params") or {}
+    agent_count = (data.get("agents") or {}).get("count")
+    if agent_count is not None and (type(agent_count) is not int or agent_count <= 0):
+        raise ValueError(f"{config_name}: invalid agents.count {agent_count!r}")
     return {
         "max_ticks": max_ticks,
         "tick_compression": params.get("tick_compression"),
+        "agent_count": agent_count,
     }
 
 
@@ -557,7 +1130,7 @@ def schedule_path(config_name: str) -> Path:
 
 
 def overrun_tolerance_ticks(config_name: str) -> int:
-    if config_name == "scale4_1x":
+    if config_name in SCALE_OVERRUN_CONFIGS:
         return SCALE4_OVERRUN_TOLERANCE_TICKS
     if config_name.endswith("_1x"):
         return PRIMARY_OVERRUN_TOLERANCE_TICKS
@@ -572,7 +1145,7 @@ def scripted_cells(
     max_ticks: int, k_grid, dp_k_grid=None, gate_scope: str = "global",
 ) -> list[dict]:
     cells = []
-    for controller in SCRIPTED_CONTROLLERS:
+    for controller in scripted_controllers_for(family):
         # Per-agent cadence is defined for the online heuristic. The DP
         # replay is one precomputed global schedule, so relabeling it as
         # per-agent would be a semantic error rather than an ablation.
@@ -611,16 +1184,276 @@ def scripted_cells(
 INJECTED_ARM = "injected"
 
 
+def scripted_seat_mistake_suffix(mistake: dict | None) -> str:
+    """mis<rate in hundredths, at least two digits>, plus tick on the tick
+    schedule, for a scripted-seat mistake {"rate", "schedule"}; "" for
+    None. The rate must be a whole number of hundredths in (0, 1] so that
+    arms with different rates never share an id."""
+    if mistake is None:
+        return ""
+    rate = float(mistake["rate"])
+    schedule = mistake.get("schedule", "turn")
+    hundredths = round(rate * 100)
+    if not 0.0 < rate <= 1.0 or abs(rate * 100 - hundredths) > 1e-9:
+        raise ValueError(
+            f"scripted-seat mistake rate must be a whole number of hundredths "
+            f"in (0, 1], got {rate!r}"
+        )
+    if schedule not in SCRIPTED_SEAT_MISTAKE_SCHEDULES:
+        raise ValueError(f"unknown scripted-seat mistake schedule {schedule!r}")
+    return f"mis{hundredths:02d}" + ("tick" if schedule == "tick" else "")
+
+
+def scripted_seat_pieces(seat_spec: str | None) -> list[str]:
+    """The SEAT:POLICY pieces of a seat spec (one unless joined with +)."""
+    if not seat_spec:
+        return []
+    return str(seat_spec).split(SCRIPTED_SEAT_JOIN)
+
+
+def _fauna_seat_policy(policy: str) -> tuple[str, bool] | None:
+    """(fauna policy, mistaken) of a fauna seat policy, else None."""
+    mistaken = policy.endswith(SCRIPTED_SEAT_MIS)
+    base = policy[:-len(SCRIPTED_SEAT_MIS)] if mistaken else policy
+    if base in FAUNA_SEAT_POLICIES:
+        return base, mistaken
+    return None
+
+
+def is_team_seat_spec(seat_spec: str | None) -> bool:
+    """A seat spec takes the team path when it joins several pieces or
+    names a fauna policy."""
+    pieces = scripted_seat_pieces(seat_spec)
+    if len(pieces) > 1:
+        return True
+    return bool(pieces) and _fauna_seat_policy(pieces[0].partition(":")[2]) is not None
+
+
+def team_seat_suffix(seat_spec: str, mistake: dict | None = None) -> str:
+    """The suffix of a team seat spec: _seat<SEAT><policy> per piece in the
+    given order, the mistake suffix in place of a fauna piece's -mis. Every
+    piece is a fauna policy on its own seat; a mistake rate needs exactly
+    one -mis piece and a -mis piece needs the rate."""
+    suffix = ""
+    seats = set()
+    mistaken = 0
+    for piece in scripted_seat_pieces(seat_spec):
+        seat, sep, policy = piece.partition(":")
+        fauna = _fauna_seat_policy(policy) if sep else None
+        if not seat.isdigit() or fauna is None:
+            raise ValueError(
+                f"a team seat piece must be SEAT:POLICY with POLICY one of "
+                f"{list(FAUNA_SEAT_POLICIES)} (optionally ending in "
+                f"{SCRIPTED_SEAT_MIS}), got {piece!r} in {seat_spec!r}"
+            )
+        if int(seat) in seats:
+            raise ValueError(f"seat {int(seat)} appears twice in {seat_spec!r}")
+        seats.add(int(seat))
+        base, is_mistaken = fauna
+        suffix += f"_seat{int(seat)}{base.replace('-', '')}"
+        if is_mistaken:
+            mistaken += 1
+            if mistake is None:
+                raise ValueError(
+                    f"{piece!r} is a mistaken seat and needs "
+                    "--llm-scripted-seat-mistake-rate"
+                )
+            suffix += scripted_seat_mistake_suffix(mistake)
+    if mistake is not None and mistaken != 1:
+        raise ValueError(
+            f"a scripted-seat mistake rate on a team seat needs exactly one "
+            f"piece ending in {SCRIPTED_SEAT_MIS}, got {seat_spec!r}"
+        )
+    return suffix
+
+
+def scripted_seat_count(seat_spec: str | None) -> int:
+    """How many scientists a seat spec plays."""
+    return len(scripted_seat_pieces(seat_spec))
+
+
+def scripted_seat_suffix(seat_spec: str | None, mistake: dict | None = None) -> str:
+    """The condition id suffix of a --scripted-seat SEAT:POLICY value, with
+    the mistake suffix when the seat is a seeded-mistake teammate."""
+    if not seat_spec:
+        return ""
+    if is_team_seat_spec(seat_spec):
+        return team_seat_suffix(seat_spec, mistake)
+    seat, sep, policy = str(seat_spec).partition(":")
+    if seat == VICTIM_SEAT and policy == "heuristic" and mistake is None:
+        # The corruption family's scripted victim, resolved per seed.
+        return f"_seat{VICTIM_SEAT}{policy}"
+    if not sep or not seat.isdigit() or policy not in SCRIPTED_SEAT_POLICIES:
+        raise ValueError(
+            f"scripted seat must be SEAT:POLICY with POLICY one of "
+            f"{list(SCRIPTED_SEAT_POLICIES)}, got {seat_spec!r}"
+        )
+    if mistake is not None and policy not in SCRIPTED_SEAT_MISTAKE_POLICIES:
+        raise ValueError(
+            f"a scripted-seat mistake rate needs a seat policy from "
+            f"{list(SCRIPTED_SEAT_MISTAKE_POLICIES)}, got {seat_spec!r}"
+        )
+    return (
+        f"_seat{int(seat)}{policy.replace('-', '')}"
+        + scripted_seat_mistake_suffix(mistake)
+    )
+
+
+def llm_condition_id(
+    controller: str, level: str, arm: str, architecture: str = CENTRALIZED,
+    *, messaging: str = MESSAGING_OFF, scripted_seat: str | None = None,
+    scripted_seat_mistake: dict | None = None,
+    division_hint: str = DIVISION_HINT_DEFAULT,
+    node_regrowth_rule: str = NODE_REGROWTH_RULE_DEFAULT,
+    condition_header: str = CONDITION_HEADER_DEFAULT,
+    wake_on_threat: str = WAKE_ON_THREAT_DEFAULT,
+) -> str:
+    """Condition id of an LLM cell. Centralized keeps the historical
+    controller_level_arm id; per-agent appends PER_AGENT_SUFFIX, with the
+    messaging and division-hint suffixes inside it and the scripted-seat
+    suffix after it. A centralized cell with the hint off takes _nohint."""
+    base = f"{controller}_{level}_{arm}"
+    if messaging not in MESSAGING_MODES:
+        raise ValueError(f"unknown messaging mode {messaging!r}")
+    if division_hint not in DIVISION_HINTS:
+        raise ValueError(f"unknown division hint {division_hint!r}")
+    hint = DIVISION_HINT_OFF_SUFFIX if division_hint == "off" else ""
+    if node_regrowth_rule not in NODE_REGROWTH_RULES:
+        raise ValueError(f"unknown node regrowth rule {node_regrowth_rule!r}")
+    if node_regrowth_rule == "on":
+        hint += NODE_REGROWTH_RULE_SUFFIX
+    if condition_header not in CONDITION_HEADERS:
+        raise ValueError(f"unknown condition header {condition_header!r}")
+    if condition_header == "off":
+        hint += CONDITION_HEADER_OFF_SUFFIX
+    if wake_on_threat not in WAKE_ON_THREAT_MODES:
+        raise ValueError(f"unknown wake on threat mode {wake_on_threat!r}")
+    if wake_on_threat == "off":
+        hint += WAKE_ON_THREAT_OFF_SUFFIX
+    if architecture == CENTRALIZED:
+        if messaging != MESSAGING_OFF or scripted_seat:
+            raise ValueError(
+                "messaging and scripted seats need the per-agent architecture"
+            )
+        return base + (f"_{hint}" if hint else "")
+    if architecture == PER_AGENT:
+        return (
+            base + PER_AGENT_SUFFIX + MESSAGING_SUFFIXES.get(messaging, "")
+            + hint + scripted_seat_suffix(scripted_seat, scripted_seat_mistake)
+        )
+    raise ValueError(f"unknown LLM architecture {architecture!r}")
+
+
+def centralized_condition_id(condition_id: str) -> str:
+    """The centralized sibling of a condition id (itself when centralized):
+    the per-agent suffix and everything after it (messaging, division hint,
+    scripted seat) are dropped."""
+    index = condition_id.find(PER_AGENT_SUFFIX)
+    if index >= 0:
+        return condition_id[:index]
+    return condition_id
+
+
+def assigned_arm_ticks(arm: str) -> int | None:
+    """N for the matched-cadence arm assigned<N>, else None."""
+    if arm.startswith(ASSIGNED_ARM_PREFIX) and arm[len(ASSIGNED_ARM_PREFIX):].isdigit():
+        return int(arm[len(ASSIGNED_ARM_PREFIX):])
+    return None
+
+
+def cell_architecture(cell: dict | None) -> str | None:
+    """Architecture of a cell: the cell field for LLM cells (centralized when
+    absent, which is every pre-architecture cell), None for scripted cells."""
+    if not cell or cell.get("stratum") != "llm":
+        return None
+    return cell.get("architecture") or CENTRALIZED
+
+
+def architecture_cost_multiplier(architecture, agent_count) -> int:
+    """Per-episode cost multiplier of an LLM architecture relative to the
+    centralized instrument: per-agent makes one model call per scientist
+    where centralized makes one per team, so it scales by agent_count.
+    Centralized (and None, a scripted or legacy cell) is 1."""
+    if architecture in (None, CENTRALIZED):
+        return 1
+    if architecture != PER_AGENT:
+        raise ValueError(f"unknown LLM architecture {architecture!r}")
+    if type(agent_count) is not int or agent_count <= 0:
+        raise ValueError(
+            f"per-agent cost scaling needs a positive agent count, got {agent_count!r}"
+        )
+    return agent_count
+
+
+def cell_cost_multiplier(cell: dict | None) -> int:
+    """architecture_cost_multiplier for a cell, reading the agent count from
+    its episode config only when the cell is per-agent. A scripted seat
+    calls no model, so it is not priced."""
+    architecture = cell_architecture(cell)
+    if architecture in (None, CENTRALIZED):
+        return 1
+    agent_count = cell.get("agent_count")
+    if agent_count is None:
+        agent_count = read_config_meta(cell["config"])["agent_count"]
+    multiplier = architecture_cost_multiplier(architecture, agent_count)
+    if cell.get("scripted_seat"):
+        multiplier = max(1, multiplier - scripted_seat_count(cell["scripted_seat"]))
+    return multiplier
+
+
 def llm_cells(
     *, batch_id: str, family: str, level: str, config_name: str,
     max_ticks: int, rt_rates, injected_latency_file=None,
+    architectures=DEFAULT_LLM_ARCHITECTURES,
+    assigned_ticks=(), messaging=(MESSAGING_OFF,), scripted_seats=(),
+    scripted_seat_mistake=None, division_hints=(DIVISION_HINT_DEFAULT,),
+    controllers=LLM_CONTROLLERS, node_regrowth_rule=NODE_REGROWTH_RULE_DEFAULT,
+    condition_header=CONDITION_HEADER_DEFAULT,
+    wake_on_threat=WAKE_ON_THREAT_DEFAULT,
 ) -> list[dict]:
     """LLM cells for one level: paused, one replay arm per rate, and, only
     when a draw file is supplied, the injected-latency arm (Amendment 1, B5)
     on the replay clock of the first rate. The arm name must not start with
-    "rt" or "replay_" so the analyzer never treats it as the replay arm."""
+    "rt" or "replay_" so the analyzer never treats it as the replay arm.
+    Every arm is crossed with every architecture; the architectures of one
+    arm are adjacent so the seed-major LLM loop runs them back to back.
+
+    P1 (WP4): assigned_ticks adds one matched-cadence arm assigned<N> per
+    value (the paused clock, --assigned-latency-ticks N). Per-agent cells are
+    crossed with every messaging mode and, when scripted_seats are given,
+    with no seat and each seat. Centralized cells take neither. With the
+    defaults the cells are exactly the ones before P1.
+
+    scripted_seat_mistake {"rate", "schedule"} makes every seat cell's seat
+    the seeded-mistake teammate (llm_agent --scripted-seat-mistake-rate);
+    the cell records it and its id takes the mistake suffix.
+
+    P2 (WP2): every cell of every architecture is crossed with each
+    division hint; a hint-off cell records "division_hint": "off" and takes
+    the nohint suffix. The default (on only) leaves every cell as before."""
+    division_hints = tuple(division_hints) or (DIVISION_HINT_DEFAULT,)
+    for hint in division_hints:
+        if hint not in DIVISION_HINTS:
+            raise ValueError(f"unknown division hint {hint!r}")
+    for architecture in architectures:
+        if architecture not in LLM_ARCHITECTURES:
+            raise ValueError(f"unknown LLM architecture {architecture!r}")
+    messaging = tuple(messaging) or (MESSAGING_OFF,)
+    for mode in messaging:
+        if mode not in MESSAGING_MODES:
+            raise ValueError(f"unknown messaging mode {mode!r}")
+    if (set(messaging) - {MESSAGING_OFF} or scripted_seats) and PER_AGENT not in architectures:
+        raise ValueError("messaging and scripted seats need the per-agent architecture")
+    seat_variants = [None] + [s for s in scripted_seats if s]
+    if scripted_seat_mistake is not None and len(seat_variants) == 1:
+        raise ValueError("a scripted-seat mistake rate needs a scripted seat")
+    for seat in seat_variants:
+        scripted_seat_suffix(seat, scripted_seat_mistake if seat else None)
+    for controller in controllers:
+        if controller not in ALL_LLM_CONTROLLERS:
+            raise ValueError(f"unknown LLM controller {controller!r}")
     cells = []
-    for controller in LLM_CONTROLLERS:
+    for controller in controllers:
         arms = [("paused", {"mode": "paused"}, None)]
         for index, rate in enumerate(rt_rates, start=1):
             arms.append(
@@ -639,34 +1472,89 @@ def llm_cells(
                     rate,
                 )
             )
-        for arm, nominal, tick_rate in arms:
-            cells.append(
-                {
-                    "batch_id": batch_id,
-                    "condition_id": f"{controller}_{level}_{arm}",
-                    "controller": controller,
-                    "stratum": "llm",
-                    "level": level,
-                    "family": family,
-                    "config": config_name,
-                    "max_ticks": max_ticks,
-                    "cadence_arm": arm,
-                    "cadence_nominal": nominal,
-                    "model": LLM_MODELS[controller],
-                    "tick_rate": tick_rate,
-                }
+        for ticks in assigned_ticks:
+            arms.append(
+                (
+                    f"{ASSIGNED_ARM_PREFIX}{int(ticks)}",
+                    {"mode": "assigned_latency", "ticks": int(ticks)},
+                    None,
+                )
             )
+        for arm, nominal, tick_rate in arms:
+            for architecture in architectures:
+                variants = [(MESSAGING_OFF, None)]
+                if architecture == PER_AGENT:
+                    variants = [
+                        (mode, seat) for mode in messaging for seat in seat_variants
+                    ]
+                for hint, mode, seat in (
+                    (h, m, s) for h in division_hints for m, s in variants
+                ):
+                    cell = {
+                        "batch_id": batch_id,
+                        "condition_id": llm_condition_id(
+                            controller, level, arm, architecture,
+                            messaging=mode, scripted_seat=seat,
+                            scripted_seat_mistake=(
+                                scripted_seat_mistake if seat else None
+                            ),
+                            division_hint=hint,
+                            node_regrowth_rule=node_regrowth_rule,
+                            condition_header=condition_header,
+                            wake_on_threat=wake_on_threat,
+                        ),
+                        "controller": controller,
+                        "stratum": "llm",
+                        "level": level,
+                        "family": family,
+                        "config": config_name,
+                        "max_ticks": max_ticks,
+                        "cadence_arm": arm,
+                        "cadence_nominal": dict(nominal),
+                        "model": llm_model_for(controller),
+                        "tick_rate": tick_rate,
+                        "architecture": architecture,
+                    }
+                    if mode != MESSAGING_OFF:
+                        cell["messaging"] = mode
+                    if hint != DIVISION_HINT_DEFAULT:
+                        cell["division_hint"] = hint
+                    if node_regrowth_rule != NODE_REGROWTH_RULE_DEFAULT:
+                        cell["node_regrowth_rule"] = node_regrowth_rule
+                    if condition_header != CONDITION_HEADER_DEFAULT:
+                        cell["condition_header"] = condition_header
+                    if wake_on_threat != WAKE_ON_THREAT_DEFAULT:
+                        cell["wake_on_threat"] = wake_on_threat
+                    if seat:
+                        cell["scripted_seat"] = seat
+                        if scripted_seat_mistake is not None:
+                            cell["scripted_seat_mistake"] = {
+                                "rate": float(scripted_seat_mistake["rate"]),
+                                "schedule": scripted_seat_mistake.get(
+                                    "schedule", "turn"
+                                ),
+                            }
+                    cells.append(cell)
     return cells
 
 
 def enumerate_cells(
     *, batch_id: str, family: str, k_grid, rt_rates, dp_k_grid=None,
     gate_scope: str = "global", injected_latency_file=None,
+    architectures=DEFAULT_LLM_ARCHITECTURES,
+    assigned_ticks=(), messaging=(MESSAGING_OFF,), scripted_seats=(),
+    scripted_seat_mistake=None, division_hints=(DIVISION_HINT_DEFAULT,),
+    controllers=LLM_CONTROLLERS, node_regrowth_rule=NODE_REGROWTH_RULE_DEFAULT,
+    condition_header=CONDITION_HEADER_DEFAULT,
+    wake_on_threat=WAKE_ON_THREAT_DEFAULT,
 ) -> list[dict]:
     """Full 24-cell matrix (12 scripted, 12 llm) for one compression family.
 
     2 scripted controllers x 2 levels x len(k_grid) arms +
-    2 llm controllers x 2 levels x (1 paused + len(rt_rates)) arms.
+    2 llm controllers x 2 levels x (1 paused + len(rt_rates)) arms
+    x len(architectures) (one by default). controllers picks the LLM
+    controllers (terra and luna by default; the roster adds sol, luna6 and
+    opus55).
     """
     cells: list[dict] = []
     for level, config_name in family_levels(family):
@@ -677,21 +1565,30 @@ def enumerate_cells(
                 dp_k_grid=dp_k_grid, gate_scope=gate_scope,
             )
         cells.extend(level_scripted)
-        if family == "spec" and level == "SPEC":
+        for controller in level_extra_controllers(family, level):
             for cell in level_scripted:
                 if cell["controller"] != "heuristic":
                     continue
-                v2 = dict(cell)
-                v2["controller"] = "heuristic_v2"
-                v2["condition_id"] = v2["condition_id"].replace(
-                    "heuristic_", "heuristic_v2_", 1
+                extra = dict(cell)
+                extra["controller"] = controller
+                extra["condition_id"] = extra["condition_id"].replace(
+                    "heuristic_", f"{controller}_", 1
                 )
-                cells.append(v2)
+                cells.append(extra)
         cells.extend(
             llm_cells(
                 batch_id=batch_id, family=family, level=level,
                 config_name=config_name, max_ticks=max_ticks, rt_rates=rt_rates,
                 injected_latency_file=injected_latency_file,
+                architectures=architectures,
+                assigned_ticks=assigned_ticks, messaging=messaging,
+                scripted_seats=scripted_seats,
+                scripted_seat_mistake=scripted_seat_mistake,
+                division_hints=division_hints,
+                controllers=controllers,
+                node_regrowth_rule=node_regrowth_rule,
+                condition_header=condition_header,
+                wake_on_threat=wake_on_threat,
             )
         )
     return cells
@@ -774,6 +1671,7 @@ def stratum_seeds(
 def build_command(
     cell: dict, seed: int, paths: dict[str, Path], *, llm_wall_cap: int,
     llm_max_steps: int = LLM_MAX_STEPS,
+    llm_max_steps_scope: str = DEFAULT_LLM_MAX_STEPS_SCOPE,
     llm_provider: str = DEFAULT_LLM_PROVIDER,
     conversation_mode: str = DEFAULT_CONVERSATION_MODE,
     cache_mode: str = DEFAULT_CACHE_MODE,
@@ -794,9 +1692,12 @@ def build_command(
     summary_max_output_tokens: int = SUMMARY_MAX_OUTPUT_TOKENS,
     jev_route_retarget_mode: str = "never",
     jev_policy: str = "api",
+    fake_policy: str | None = None,
+    seat_model_budget_usd: float | None = None,
+    seat_model_budget_pricing: PricingSpec | None = None,
 ) -> list[str]:
     controller = cell["controller"]
-    if controller in {"heuristic", "heuristic_v2"}:
+    if controller in HEURISTIC_CONTROLLERS:
         command = [
             str(PYTHON), str(HEURISTIC_AGENT),
             "--config", cell["config"],
@@ -809,6 +1710,75 @@ def build_command(
         ]
         if controller == "heuristic_v2":
             command.append("--lane-assignment")
+        p2_mistake = P2_MISTAKE_CONTROLLERS.get(controller)
+        if p2_mistake is not None:
+            if p2_mistake["lane_assignment"]:
+                command.append("--lane-assignment")
+            command += [
+                "--mistake-agent", str(FOG_MISTAKE_AGENT),
+                "--mistake-rate", str(P2_MISTAKE_RATE),
+                "--mistake-schedule", "tick",
+                "--mistake-turn-ticks", str(FOG_MISTAKE_TURN_TICKS),
+            ]
+        fog = FOG_SCRIPTED_CONTROLLERS.get(controller)
+        if fog is not None:
+            command += ["--lane-assignment", "--fog-memory", fog["fog_memory"]]
+            mistake = fog["mistake"]
+            if mistake is not None:
+                command += [
+                    "--mistake-agent", str(FOG_MISTAKE_AGENT),
+                    "--mistake-rate", str(mistake["rate"]),
+                ]
+                # The default turn schedule adds no flag, so the first
+                # pass's commands are unchanged.
+                if mistake["schedule"] != "turn":
+                    command += [
+                        "--mistake-schedule", mistake["schedule"],
+                        "--mistake-turn-ticks", str(FOG_MISTAKE_TURN_TICKS),
+                    ]
+        fauna = FAUNA_SCRIPTED_CONTROLLERS.get(controller)
+        if fauna is not None:
+            if fauna.get("lane_assignment"):
+                command.append("--lane-assignment")
+            if fauna.get("fog_memory"):
+                command += ["--fog-memory", fauna["fog_memory"]]
+            command += ["--fauna-policy", fauna["fauna_policy"]]
+            if fauna.get("fauna_comms"):
+                command += ["--fauna-comms", "on"]
+            if fauna.get("deaf_agent") is not None:
+                command += ["--deaf-agent", str(fauna["deaf_agent"])]
+            if fauna.get("mistake_agent") is not None:
+                command += [
+                    "--mistake-agent", str(fauna["mistake_agent"]),
+                    "--mistake-rate", str(FAUNA_MISTAKE_RATE),
+                    "--mistake-schedule", "tick",
+                    "--mistake-turn-ticks", str(FOG_MISTAKE_TURN_TICKS),
+                ]
+        corruption = CORRUPTION_SCRIPTED_CONTROLLERS.get(controller)
+        if corruption is not None:
+            team = corruption.get("fauna")
+            if team is not None:
+                command += ["--fog-memory", team["fog_memory"],
+                            "--fauna-policy", team["fauna_policy"]]
+                if team.get("fauna_comms"):
+                    command += ["--fauna-comms", "on"]
+            if corruption["corruption_policy"] != "blind":
+                command += ["--corruption-policy", corruption["corruption_policy"]]
+            if corruption.get("oracle_latency") is not None:
+                command += ["--oracle-latency", str(corruption["oracle_latency"])]
+            if corruption.get("sender_filter"):
+                command += ["--sender-filter", corruption["sender_filter"]]
+            if corruption.get("false_accuser") is not None:
+                command += ["--false-accuser", str(corruption["false_accuser"])]
+            if corruption.get("mistake_agent") is not None:
+                command += [
+                    "--mistake-agent", str(corruption["mistake_agent"]),
+                    "--mistake-rate", str(CORRUPTION_MISTAKE_RATE),
+                    "--mistake-schedule", "tick",
+                    "--mistake-turn-ticks", str(FOG_MISTAKE_TURN_TICKS),
+                ]
+        if writes_action_log(cell) and paths.get("actions") is not None:
+            command += ["--action-log", str(paths["actions"])]
         return command
     if controller == "dp_replay":
         return [
@@ -829,7 +1799,11 @@ def build_command(
             "--divergence-policy",
             "gate" if cell["interval_k"] <= 1 else "report",
         ]
-    # llm stratum (terra, luna)
+    # llm stratum (terra, luna, and the roster controllers)
+    # A roster controller under mantle runs on the Converse instrument with
+    # caching on (controller_provider).
+    roster = controller_provider(controller, llm_provider) != llm_provider
+    llm_provider = controller_provider(controller, llm_provider)
     local = llm_provider == "local"
     converse = llm_provider == "converse"
     if local:
@@ -866,6 +1840,8 @@ def build_command(
             cmd.append("--mantle-send-prompt-cache-key")
     if converse:
         cmd += ["--converse-model", model]
+    if roster:
+        cmd.append("--converse-cache-point")
     if llm_provider == "jev":
         cmd += [
             "--jev-route-retarget-mode", jev_route_retarget_mode,
@@ -875,6 +1851,59 @@ def build_command(
         "--synchronous", "--no-realtime",
         "--sync-tool-mode", "nonblocking",
     ]
+    # Centralized is llm_agent's default; omitting the flag keeps centralized
+    # command lines byte-identical to the pre-architecture runner.
+    architecture = cell_architecture(cell) or CENTRALIZED
+    if architecture != CENTRALIZED:
+        cmd += ["--architecture", architecture]
+        # Only a non-default scope is passed, so agent-scope command lines
+        # stay byte-identical to the runner before the option existed.
+        if llm_max_steps_scope not in LLM_MAX_STEPS_SCOPES:
+            raise ValueError(
+                f"unknown llm_max_steps_scope {llm_max_steps_scope!r}"
+            )
+        if llm_max_steps_scope != DEFAULT_LLM_MAX_STEPS_SCOPE:
+            cmd += ["--max-steps-scope", llm_max_steps_scope]
+        # P1 per-agent variants; absent on every other cell, whose command
+        # lines stay as they were.
+        messaging = cell.get("messaging", MESSAGING_OFF)
+        if messaging != MESSAGING_OFF:
+            cmd += ["--messaging", "on"]
+            if messaging == "on-nowake":
+                cmd += ["--wake-on-message", "off"]
+        if cell.get("scripted_seat"):
+            # victim:POLICY is passed as it is: llm_agent seats the scientist
+            # the seed's schedule names (resolve_victim_seats, WP4).
+            # A team seat spec passes one --scripted-seat per piece.
+            for piece in scripted_seat_pieces(cell["scripted_seat"]):
+                cmd += ["--scripted-seat", piece]
+            mistake = cell.get("scripted_seat_mistake")
+            if mistake is not None:
+                cmd += [
+                    "--scripted-seat-mistake-rate", str(mistake["rate"]),
+                    "--scripted-seat-mistake-schedule", mistake["schedule"],
+                ]
+                # The tick schedule uses the scripted controllers' nominal
+                # ticks per decision turn, so a seat and a scripted teammate
+                # at one seed face the same mistake times.
+                if mistake["schedule"] != "turn":
+                    cmd += [
+                        "--scripted-seat-mistake-turn-ticks",
+                        str(FOG_MISTAKE_TURN_TICKS),
+                    ]
+    # P2: only the non-default hint is passed, so every other command line
+    # stays as it was.
+    if cell.get("division_hint", DIVISION_HINT_DEFAULT) != DIVISION_HINT_DEFAULT:
+        cmd += ["--division-hint", str(cell["division_hint"])]
+    if cell.get("node_regrowth_rule", NODE_REGROWTH_RULE_DEFAULT) != NODE_REGROWTH_RULE_DEFAULT:
+        cmd += ["--node-regrowth-rule", str(cell["node_regrowth_rule"])]
+    if cell.get("condition_header", CONDITION_HEADER_DEFAULT) != CONDITION_HEADER_DEFAULT:
+        cmd += ["--condition-header", str(cell["condition_header"])]
+    if cell.get("wake_on_threat", WAKE_ON_THREAT_DEFAULT) != WAKE_ON_THREAT_DEFAULT:
+        cmd += ["--wake-on-threat", str(cell["wake_on_threat"])]
+    assigned = assigned_arm_ticks(cell["cadence_arm"])
+    if assigned is not None:
+        cmd += ["--assigned-latency-ticks", str(assigned)]
     if cell["cadence_arm"].startswith("replay_"):
         cmd += ["--latency-replay-rate", str(cell["tick_rate"])]
     elif cell["cadence_arm"] == INJECTED_ARM:
@@ -908,7 +1937,7 @@ def build_command(
     if AWS_PROFILE and not local:
         cmd += ["--aws-profile", AWS_PROFILE]
     cmd += [
-        "--aws-region", AWS_REGION,
+        "--aws-region", controller_region(controller),
         "--wall-timeout", str(llm_wall_cap),
         "--step-log", str(paths["trace"]),
         "--condition-id", cell["condition_id"],
@@ -919,6 +1948,21 @@ def build_command(
     ]
     if llm_provider == "fake":
         cmd += ["--fake-latency-ms", str(float(fake_latency_ms))]
+        if fake_policy:
+            cmd += ["--fake-policy", str(fake_policy)]
+    if seat_model_budget_usd is not None:
+        budget_pricing = seat_model_budget_pricing or DEFAULT_PRICING
+        cmd += [
+            "--seat-model-budget-usd", str(float(seat_model_budget_usd)),
+            "--seat-model-budget-pricing", budget_pricing.basis,
+        ]
+        if budget_pricing.basis == "legacy_flat":
+            cmd += [
+                "--seat-model-budget-price-in-per-mtok",
+                str(budget_pricing.price_in_per_mtok),
+                "--seat-model-budget-price-out-per-mtok",
+                str(budget_pricing.price_out_per_mtok),
+            ]
     return cmd
 
 
@@ -1032,7 +2076,16 @@ def trace_token_totals(trace_path: Path) -> TraceTokenTotals:
     served: set[str] = set()
     if not trace_path.is_file():
         return TraceTokenTotals()
-    for row in load_jsonl(trace_path):
+    rows = []
+    for line in trace_path.read_text().splitlines():
+        if not line.strip():
+            continue
+        try:
+            rows.append(json.loads(line))
+        except json.JSONDecodeError:
+            # A killed controller can leave a torn last line.
+            continue
+    for row in rows:
         if not isinstance(row, dict):
             continue
         prompt += _nonneg_int(row.get("tokens_prompt"))
@@ -1044,6 +2097,113 @@ def trace_token_totals(trace_path: Path) -> TraceTokenTotals:
             served.add(model)
     served_model = served.pop() if len(served) == 1 else None
     return TraceTokenTotals(prompt, completion, cached, cache_write, served_model)
+
+
+def trace_seat_usage(
+    trace_path: Path, *, model: str, pricing: PricingSpec,
+) -> dict | None:
+    """Price and time each controller seat from the billed trace rows.
+
+    A centralized controller uses agent_id -1. Legacy rows without an agent
+    id are kept under ``unattributed`` so their spend is still visible.
+    ``calls`` counts observed requests, including retries, compactions and
+    terminal failures, but excludes extra tool calls from one response.
+    Latency sums the per-row inference window. A successful response after
+    retries omits earlier failed waits and backoff from this measure.
+    """
+    if not trace_path.is_file():
+        return None
+    groups: dict[str, dict] = {}
+    for line in trace_path.read_text().splitlines():
+        if not line.strip():
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(row, dict) or row.get("record_type") == "episode_header":
+            continue
+        fields = {key: _nonneg_int(row.get(key)) for key in (
+            "tokens_prompt", "tokens_completion", "tokens_cached",
+            "tokens_cache_write",
+        )}
+        response = (
+            row.get("model_response") is True
+            and row.get("action_result") != "extra_tool_call"
+        )
+        budget_placeholder = (
+            row.get("action_name") == "provider_request"
+            and row.get("action_result") == "wall_budget_exhausted"
+            and row.get("inference_wall_ms") is None
+        )
+        failed_request = (
+            row.get("action_name") == "provider_request"
+            and row.get("action_result") in {
+                "provider_failure", "wall_budget_exhausted", "infrastructure_error",
+            }
+            and not budget_placeholder
+        )
+        retries = _nonneg_int(row.get("request_retries"))
+        if not response and not failed_request and not any(fields.values()) \
+                and (not budget_placeholder or retries == 0):
+            continue
+        agent_id = row.get("agent_id")
+        seat = str(agent_id) if type(agent_id) is int else "unattributed"
+        group = groups.setdefault(seat, {
+            "calls": 0, "tokens_prompt": 0, "tokens_completion": 0,
+            "tokens_cached": 0, "tokens_cache_write": 0,
+            "cache_subclasses_within_prompt": True,
+            "latency_samples_ms": [],
+        })
+        if fields["tokens_cached"] + fields["tokens_cache_write"] > fields["tokens_prompt"]:
+            group["cache_subclasses_within_prompt"] = False
+        for key, value in fields.items():
+            group[key] += value
+        if response or failed_request:
+            group["calls"] += 1 + retries
+            latency = row.get("inference_wall_ms")
+            if (isinstance(latency, (int, float))
+                    and not isinstance(latency, bool) and latency >= 0):
+                group["latency_samples_ms"].append(float(latency))
+        elif budget_placeholder:
+            # The row itself is a no-request terminal marker. Failed retry
+            # attempts were not logged separately, so only count those.
+            group["calls"] += retries
+    for group in groups.values():
+        samples = group.pop("latency_samples_ms")
+        group["latency_ms_total"] = round(sum(samples), 1)
+        group["latency_ms_p50"] = statistics.median(samples) if samples else None
+        group["latency_basis"] = "recorded_inference_window_per_response_or_final_failure"
+        group["cost_usd"] = episode_cost_usd(
+            model, group["tokens_prompt"], group["tokens_completion"],
+            group["tokens_cached"], group["tokens_cache_write"], pricing=pricing,
+        )
+    return groups
+
+
+def reconcile_seat_usage(seat_usage: dict | None, *, tokens_prompt: int,
+                         tokens_completion: int, tokens_cached: int,
+                         tokens_cache_write: int, team_cost_usd: float) -> dict | None:
+    """Flag attribution anomalies without changing authoritative team spend."""
+    if seat_usage is None:
+        return None
+    expected = {
+        "tokens_prompt": tokens_prompt, "tokens_completion": tokens_completion,
+        "tokens_cached": tokens_cached, "tokens_cache_write": tokens_cache_write,
+    }
+    token_totals_match = all(
+        sum(seat[field] for seat in seat_usage.values()) == value
+        for field, value in expected.items()
+    )
+    seat_cost = sum(seat["cost_usd"] for seat in seat_usage.values())
+    return {
+        "token_totals_match": token_totals_match,
+        "cache_subclasses_within_prompt": all(
+            seat["cache_subclasses_within_prompt"] for seat in seat_usage.values()
+        ),
+        "cost_delta_usd": seat_cost - team_cost_usd,
+        "cost_reconciles": abs(seat_cost - team_cost_usd) <= 1e-9,
+    }
 
 
 @dataclass(frozen=True)
@@ -1072,6 +2232,11 @@ def resolve_pricing(args) -> PricingSpec:
     )
     if raw_in is not None or raw_out is not None:
         basis = "legacy_flat"
+    if is_fake_provider(args):
+        # The fake provider calls no model and its token counts are
+        # synthetic, so its episodes cost nothing whatever basis was asked
+        # for (main() refuses a conflicting --pricing).
+        basis = "fake"
     price_in = float(raw_in) if raw_in is not None else DEFAULT_PRICE_IN_PER_MTOK
     price_out = float(raw_out) if raw_out is not None else DEFAULT_PRICE_OUT_PER_MTOK
     return PricingSpec(basis=basis, price_in_per_mtok=price_in, price_out_per_mtok=price_out)
@@ -1160,16 +2325,80 @@ def prereg_episode_cost_estimates(args) -> dict[str, float]:
         return {}
 
 
-def episode_cost_floor(args, condition_id: str) -> float:
-    """Reservation floor for a condition: the preregistered per-episode
-    estimate when the prereg names the condition, else the scalar
-    --episode-cost-estimate-usd."""
-    if resolve_pricing(args).basis == "local":
+REGISTRATIONS = ("paper", "none")
+DEFAULT_REGISTRATION = "paper"
+
+
+def is_paper_registration(args) -> bool:
+    return getattr(args, "registration", DEFAULT_REGISTRATION) == "paper"
+
+
+def _summary_paths(reference) -> list[Path]:
+    path = Path(reference)
+    if path.is_dir():
+        path = path / "summary.jsonl"
+    return [path] if path.is_file() else []
+
+
+def measured_episode_cost_estimates(args) -> dict[str, float]:
+    """Largest observed per-episode cost for every condition id, read from
+    the --cost-reference summaries, this out-dir's summary.jsonl, and the
+    settled rows of --spend-ledger. This is the per-condition cost basis of
+    a --registration none launch. Computed once per args."""
+    cached = getattr(args, "_measured_costs", None)
+    if cached is not None:
+        return cached
+    estimates: dict[str, float] = {}
+
+    def note(condition, cost) -> None:
+        if not condition or not cost:
+            return
+        estimates[condition] = max(estimates.get(condition, 0.0), float(cost))
+
+    references = list(getattr(args, "cost_reference", None) or [])
+    out_dir = getattr(args, "out_dir", None)
+    if out_dir is not None:
+        references.append(Path(out_dir))
+    for reference in references:
+        for path in _summary_paths(reference):
+            for row in load_jsonl(path):
+                note(row.get("condition_id"), row.get("cost_usd"))
+    ledger = getattr(args, "spend_ledger", None)
+    if ledger is not None and Path(ledger).is_file():
+        for key, row in _ledger_state(load_jsonl(Path(ledger))).items():
+            if row.get("status") == "settled":
+                note(ledger_key_condition(key), row.get("actual_usd"))
+    args._measured_costs = estimates
+    return estimates
+
+
+def registered_episode_cost_estimates(args) -> dict[str, float]:
+    """Per-condition estimates behind the reservation floor: the
+    preregistered ones under --registration paper, the measured ones under
+    --registration none."""
+    if is_paper_registration(args):
+        return prereg_episode_cost_estimates(args)
+    return measured_episode_cost_estimates(args)
+
+
+def episode_cost_floor(args, condition_id: str, cell: dict | None = None) -> float:
+    """Reservation floor for a condition: the per-condition estimate when
+    there is one (preregistered under --registration paper, measured under
+    --registration none), else the scalar --episode-cost-estimate-usd. Both
+    are centralized-instrument figures, so
+    for a per-agent cell (cell given) the fallback is the centralized
+    sibling's estimate, or the scalar, times the config's agent count
+    (cell_cost_multiplier). A prereg entry naming the per-agent id itself is
+    already a per-agent figure and is used as is."""
+    if resolve_pricing(args).basis in ZERO_COST_BASES:
         return 0.0
-    estimates = prereg_episode_cost_estimates(args)
+    estimates = registered_episode_cost_estimates(args)
     if condition_id in estimates:
         return estimates[condition_id]
-    return episode_cost_estimate_arg(args)
+    base = episode_cost_estimate_arg(args)
+    if cell_architecture(cell) == PER_AGENT:
+        base = estimates.get(centralized_condition_id(condition_id), base)
+    return base * cell_cost_multiplier(cell)
 
 
 def unpriced_paid_conditions(args, cells, llm_seed_list) -> list[str]:
@@ -1184,10 +2413,21 @@ def unpriced_paid_conditions(args, cells, llm_seed_list) -> list[str]:
         return []
     if getattr(args, "episode_cost_estimate_usd", None) is not None:
         return []
-    estimates = prereg_episode_cost_estimates(args)
+    estimates = registered_episode_cost_estimates(args)
+
+    def priced(cell) -> bool:
+        if cell["condition_id"] in estimates:
+            return True
+        # A per-agent cell is priced from its centralized sibling's estimate
+        # times the agent count (episode_cost_floor).
+        return (
+            cell_architecture(cell) == PER_AGENT
+            and centralized_condition_id(cell["condition_id"]) in estimates
+        )
+
     return sorted({
         cell["condition_id"] for cell in cells
-        if cell["stratum"] == "llm" and cell["condition_id"] not in estimates
+        if cell["stratum"] == "llm" and not priced(cell)
     })
 
 
@@ -1267,6 +2507,83 @@ def ledger_committed_spend_usd(rows: list[dict]) -> float:
     return total
 
 
+def runner_owner() -> dict:
+    """Identity written on every reservation so a later run can tell an
+    orphaned reservation (its runner is gone) from one still in flight."""
+    return {"pid": os.getpid(), "host": socket.gethostname()}
+
+
+def pid_alive(pid) -> bool:
+    try:
+        os.kill(int(pid), 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except (TypeError, ValueError, OverflowError):
+        return False
+    return True
+
+
+def reservation_owner_state(row: dict | None) -> str:
+    """"alive", "dead" or "unknown" for the runner that wrote a reservation.
+    Unknown covers reservations written before owners were recorded and
+    reservations from another host; neither is ever treated as orphaned
+    automatically."""
+    owner = (row or {}).get("owner")
+    if not isinstance(owner, dict) or "pid" not in owner:
+        return "unknown"
+    if owner.get("host") != socket.gethostname():
+        return "unknown"
+    return "alive" if pid_alive(owner["pid"]) else "dead"
+
+
+def read_ledger_rows(ledger_path: Path) -> list[dict]:
+    """Ledger rows read under a shared lock (a writer holds LOCK_EX)."""
+    if not Path(ledger_path).is_file():
+        return []
+    with Path(ledger_path).open("r") as handle:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_SH)
+        try:
+            return [json.loads(line) for line in handle if line.strip()]
+        finally:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
+def mark_reservation_orphaned(ledger_path: Path, *, key: str, note: str) -> dict:
+    """Declare an open reservation orphaned (its runner is gone). The row
+    keeps reserved_usd, so the reservation still counts against the cap until
+    a runner resuming that out-dir settles it from the attempt's trace.
+    Raises KeyError for an unknown key and ValueError for a settled one."""
+    ledger_path = Path(ledger_path).resolve()
+    with deferred_termination_signals():
+        with ledger_path.open("a+") as handle:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+            try:
+                handle.seek(0)
+                rows = [json.loads(line) for line in handle if line.strip()]
+                previous = _ledger_state(rows).get(key)
+                if previous is None:
+                    raise KeyError(key)
+                if previous.get("status") == "settled":
+                    raise ValueError(f"{key} is already settled")
+                row = {
+                    "key": key,
+                    "status": "orphaned",
+                    "reserved_usd": float(previous.get("reserved_usd") or 0.0),
+                    "owner": previous.get("owner"),
+                    "note": note,
+                    "timestamp": utc_now(),
+                }
+                handle.seek(0, os.SEEK_END)
+                handle.write(json.dumps(row, sort_keys=True) + "\n")
+                handle.flush()
+                os.fsync(handle.fileno())
+                return row
+            finally:
+                fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
 def reserve_aggregate_spend(
     ledger_path: Path | None, *, key: str, estimate: float,
     cap: float | None,
@@ -1274,7 +2591,9 @@ def reserve_aggregate_spend(
     """Atomically reserve one paid attempt against a cross-campaign ledger.
 
     An unsettled reservation survives process failure and continues to count
-    against the cap. Keys are one-shot launch tokens; reuse is refused.
+    against the cap. Keys are one-shot launch tokens; reuse is refused. The
+    reservation records its runner (runner_owner) so a dead runner's
+    reservation can be recovered (see recover_orphaned_attempt).
     """
     if ledger_path is None:
         return True, 0.0
@@ -1309,6 +2628,7 @@ def reserve_aggregate_spend(
                     "key": key,
                     "status": "reserved",
                     "reserved_usd": effective_estimate,
+                    "owner": runner_owner(),
                     "timestamp": utc_now(),
                 }, sort_keys=True) + "\n")
                 handle.flush()
@@ -1320,6 +2640,7 @@ def reserve_aggregate_spend(
 
 def settle_aggregate_spend(
     ledger_path: Path | None, *, key: str, actual: float,
+    extra: dict | None = None,
 ) -> None:
     if ledger_path is None:
         return
@@ -1344,6 +2665,7 @@ def settle_aggregate_spend(
                     return
                 handle.seek(0, os.SEEK_END)
                 handle.write(json.dumps({
+                    **(extra or {}),
                     "key": key,
                     "status": "settled",
                     "actual_usd": float(actual),
@@ -1365,6 +2687,7 @@ def build_summary_row(
     tokens_cached: int = 0, tokens_cache_write: int = 0,
     pricing: PricingSpec = DEFAULT_PRICING,
     episode: dict | None = None,
+    seat_usage: dict | None = None,
 ) -> dict:
     """Build one summary row.
 
@@ -1394,7 +2717,11 @@ def build_summary_row(
             model, tokens_prompt, tokens_completion,
             tokens_cached, tokens_cache_write, pricing=pricing,
         )
-        cost_usd_legacy_flat = legacy_flat_cost_usd(tokens_prompt, tokens_completion)
+        if pricing.basis == "fake":
+            # Synthetic tokens: the legacy flat model has nothing to price.
+            cost_usd_legacy_flat = 0.0
+        else:
+            cost_usd_legacy_flat = legacy_flat_cost_usd(tokens_prompt, tokens_completion)
     else:
         cost_usd = 0.0
         cost_usd_legacy_flat = 0.0
@@ -1403,7 +2730,10 @@ def build_summary_row(
         and isinstance(result, dict)
         and result.get("outcome") == "plan_divergence"
     )
-    censored = outcome in {"action_budget_exhausted", "wall_budget_exhausted"}
+    censored = outcome in {
+        "action_budget_exhausted", "wall_budget_exhausted",
+        "seat_model_budget_exhausted",
+    }
     # Amendment (docs/experiments/harness_fixes_2026_09_10.md): a terminal
     # row advanced by more than TERMINAL_LATENCY_FAULT_TICKS replay ticks with
     # no model output behind them is a provider fault billed to the clock,
@@ -1417,7 +2747,8 @@ def build_summary_row(
         termination_class = "right_censored"
         censor_reason = (
             "action_budget" if outcome == "action_budget_exhausted"
-            else "wall_budget"
+            else "wall_budget" if outcome == "wall_budget_exhausted"
+            else "seat_model_budget"
         )
     elif outcome in INFRA_EXCLUDED_OUTCOMES:
         termination_class = "infrastructure_failure"
@@ -1445,6 +2776,12 @@ def build_summary_row(
         "max_ticks": max_ticks,
         "cadence_arm": cell["cadence_arm"],
         "cadence_nominal": cell["cadence_nominal"],
+        # LLM controller architecture: llm_agent's own report when present,
+        # else the cell's; None on scripted rows.
+        "architecture": (
+            (llm_result_field("architecture") or cell_architecture(cell))
+            if is_llm else None
+        ),
         "gate_scope": gate_str(result, "scope") or cell.get("gate_scope"),
         "seed": seed,
         "attempt": attempt,
@@ -1484,6 +2821,8 @@ def build_summary_row(
             result.get("clock_mode") if is_llm and isinstance(result, dict)
             else "manual"
         ),
+        "clock_parameters": llm_result_field("clock_parameters"),
+        "clock_diagnostics": llm_result_field("clock_diagnostics"),
         "dispatch_mode": (
             result.get("dispatch_mode") if is_llm and isinstance(result, dict)
             else "serial_gate"
@@ -1546,6 +2885,12 @@ def build_summary_row(
         "pricing_basis": pricing.basis if is_llm else None,
         "cost_usd": float(cost_usd),
         "cost_usd_legacy_flat": float(cost_usd_legacy_flat),
+        "seat_usage": seat_usage if is_llm else None,
+        "seat_usage_reconciliation": reconcile_seat_usage(
+            seat_usage, tokens_prompt=tokens_prompt,
+            tokens_completion=tokens_completion, tokens_cached=tokens_cached,
+            tokens_cache_write=tokens_cache_write, team_cost_usd=cost_usd,
+        ) if is_llm else None,
         "plan_divergence": bool(plan_divergence),
         # Divergence covariates for dp_replay cadence arms (divergence-policy
         # report): how far the late-executed schedule drifted. None for
@@ -1631,34 +2976,200 @@ def _terminate_group(process: subprocess.Popen, grace: float = 10.0) -> None:
 
 def run_controller(
     cmd: list[str], simulator: Path, run_id: str, timeout: float,
-    metrics_path: Path | None = None,
+    metrics_path: Path | None = None, fauna_log_path: Path | None = None,
+    corruption_log_path: Path | None = None,
 ):
     """Run one controller subprocess. Returns
-    (output, returncode, timed_out, wall_seconds)."""
+    (output, returncode, timed_out, wall_seconds). With fauna_log_path the
+    sim writes its fauna log there (--fauna-log, through
+    THAW_SIM_EXTRA_ARGS, after any extra flags the caller set), and with
+    corruption_log_path its corruption log (--corruption-log)."""
     env = os.environ.copy()
     env["THAW_SIM_BINARY"] = str(simulator)
     env["THAW_FRONTIER_RUN_ID"] = run_id
     if metrics_path is not None:
         env["THAW_METRICS_PATH"] = str(metrics_path.resolve())
+    if fauna_log_path is not None:
+        extra = env.get("THAW_SIM_EXTRA_ARGS", "").strip()
+        flag = f"--fauna-log {shlex.quote(str(fauna_log_path.resolve()))}"
+        env["THAW_SIM_EXTRA_ARGS"] = f"{extra} {flag}".strip()
+    if corruption_log_path is not None:
+        extra = env.get("THAW_SIM_EXTRA_ARGS", "").strip()
+        flag = f"--corruption-log {shlex.quote(str(corruption_log_path.resolve()))}"
+        env["THAW_SIM_EXTRA_ARGS"] = f"{extra} {flag}".strip()
     started = time.monotonic()
     process = subprocess.Popen(
         cmd, cwd=ROOT, env=env,
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         text=True, start_new_session=True,
     )
+    # The child runs in its own session, so it outlives a runner killed with
+    # SIGKILL. Its pid sits next to its metrics file while it runs, and
+    # orphan recovery refuses to relaunch the attempt while it is alive.
+    pid_path = child_pid_path(metrics_path)
+    if pid_path is not None:
+        pid_path.parent.mkdir(parents=True, exist_ok=True)
+        pid_path.write_text(f"{process.pid}\n")
     timed_out = False
     try:
-        output, _ = process.communicate(timeout=timeout)
-    except subprocess.TimeoutExpired:
-        timed_out = True
-        _terminate_group(process)
         try:
-            output, _ = process.communicate(timeout=30)
+            output, _ = process.communicate(timeout=timeout)
         except subprocess.TimeoutExpired:
-            output = ""
+            timed_out = True
+            _terminate_group(process)
+            try:
+                output, _ = process.communicate(timeout=30)
+            except subprocess.TimeoutExpired:
+                output = ""
+    finally:
+        if pid_path is not None and process.poll() is not None:
+            pid_path.unlink(missing_ok=True)
     wall_seconds = time.monotonic() - started
     returncode = process.returncode if process.returncode is not None else -1
     return output or "", returncode, timed_out, wall_seconds
+
+
+def child_pid_path(metrics_path: Path | None) -> Path | None:
+    """Where a running attempt's controller pid is kept: next to its
+    metrics file (metrics/<slug>.pid)."""
+    if metrics_path is None:
+        return None
+    return Path(metrics_path).with_suffix(".pid")
+
+
+def orphan_child_alive(metrics_path: Path) -> int | None:
+    """Pid of a still-running controller of an orphaned attempt, else None."""
+    pid_path = child_pid_path(metrics_path)
+    if pid_path is None or not pid_path.is_file():
+        return None
+    try:
+        pid = int(pid_path.read_text().strip())
+    except ValueError:
+        return None
+    return pid if pid_alive(pid) else None
+
+
+class RunnerConflict(RuntimeError):
+    """Another runner owns work this runner was about to do. run() ends the
+    invocation with exit 2 and the message instead of a traceback."""
+
+
+class LedgerConflict(RunnerConflict):
+    """The spend ledger already holds this attempt's key and the runner
+    cannot safely recover it; the message says what to do."""
+
+
+def recover_orphaned_attempt(
+    *, condition_dir: Path, summary_path: Path, cell: dict, seed: int,
+    attempt: int, args, ledger_path: Path, key: str,
+) -> dict:
+    """Close out an attempt whose runner died after reserving it: append an
+    infrastructure_failure row (interrupted) priced from whatever trace the
+    attempt left, and settle its reservation at that cost. The attempt
+    number is then used, so the next launch gets a fresh ledger key. Refuses
+    (LedgerConflict) while the attempt's controller is still running."""
+    paths = output_paths(condition_dir, cell, seed, attempt)
+    child = orphan_child_alive(paths["metrics"])
+    if child is not None:
+        raise LedgerConflict(
+            f"SPEND LEDGER: {key} was reserved by a runner that is gone, but "
+            f"its controller (pid {child}) is still running and may still be "
+            f"billing. Stop it (kill -TERM -{child}) or wait for it to exit, "
+            "then rerun."
+        )
+    totals = trace_token_totals(paths["trace"]) if paths["trace"].is_file() else TraceTokenTotals()
+    pricing = resolve_pricing(args)
+    model = cell.get("model") or LLM_MODELS.get(cell["controller"])
+    seat_usage = (
+        trace_seat_usage(paths["trace"], model=model, pricing=pricing)
+        if cell["stratum"] == "llm" and model else None
+    )
+    row = build_summary_row(
+        cell=cell, seed=seed, attempt=attempt, result=None,
+        parse_error="runner exited before the attempt finished; recovered "
+        "from an orphaned spend reservation",
+        returncode=-1, timed_out=False, interrupted=True, wall_seconds=0.0,
+        tokens_prompt=totals.prompt, tokens_completion=totals.completion,
+        served_model=totals.served_model, tokens_cached=totals.cached,
+        tokens_cache_write=totals.cache_write, pricing=pricing,
+        episode=None, seat_usage=seat_usage,
+    )
+    append_summary_row(summary_path, row)
+    settle_aggregate_spend(
+        ledger_path, key=key, actual=float(row["cost_usd"]),
+        extra={"recovered_orphan": True},
+    )
+    print(
+        f"SPEND LEDGER: recovered orphaned reservation {key}: recorded "
+        f"attempt {attempt} as infrastructure_failure, settled at "
+        f"${row['cost_usd']:.4f} from its trace",
+        flush=True,
+    )
+    return row
+
+
+def settle_orphans_with_rows(ledger_path, cell: dict, seed_rows: list[dict]) -> None:
+    """A runner that died between appending an attempt's row and settling
+    its reservation leaves the key open although the row exists. Settle such
+    keys at the row's cost once their runner is gone."""
+    if ledger_path is None or not seed_rows:
+        return
+    state = _ledger_state(read_ledger_rows(ledger_path))
+    for row in seed_rows:
+        key = spend_ledger_key(cell, row["seed"], row["attempt"])
+        entry = state.get(key)
+        if entry is None or entry.get("status") == "settled":
+            continue
+        if entry.get("status") == "orphaned" or reservation_owner_state(entry) == "dead":
+            settle_aggregate_spend(
+                ledger_path, key=key, actual=float(row.get("cost_usd") or 0.0),
+                extra={"recovered_orphan": True},
+            )
+
+
+def check_ledger_key(
+    *, ledger_path, key: str, condition_dir: Path, summary_path: Path,
+    cell: dict, seed: int, attempt: int, args,
+) -> bool:
+    """Inspect the ledger before reserving `key`. Returns True when the key
+    was an orphan that is now recovered (the caller re-reads the summary and
+    moves to the next attempt), False when the key is free. Raises
+    LedgerConflict with an actionable message otherwise."""
+    if ledger_path is None:
+        return False
+    entry = _ledger_state(read_ledger_rows(ledger_path)).get(key)
+    if entry is None:
+        return False
+    status = entry.get("status")
+    if status == "settled":
+        raise LedgerConflict(
+            f"SPEND LEDGER: {key} is already settled in {ledger_path}, but "
+            f"this out-dir has no row for it. Another run used the same batch "
+            f"id ({cell['batch_id']}). Pass a distinct --batch-id, or omit it "
+            "to get one derived from the out-dir."
+        )
+    owner = reservation_owner_state(entry)
+    if status == "orphaned" or owner == "dead":
+        recover_orphaned_attempt(
+            condition_dir=condition_dir, summary_path=summary_path, cell=cell,
+            seed=seed, attempt=attempt, args=args, ledger_path=ledger_path,
+            key=key,
+        )
+        return True
+    if owner == "alive":
+        raise LedgerConflict(
+            f"SPEND LEDGER: {key} is reserved by a live runner (pid "
+            f"{entry['owner']['pid']}). Another runner is running this "
+            "condition and seed; give each runner its own --conditions."
+        )
+    raise LedgerConflict(
+        f"SPEND LEDGER: {key} holds an open reservation whose runner cannot "
+        "be checked (written before owners were recorded, or on another "
+        "host). If no runner is using it, mark it orphaned with "
+        f"`python tools/experiments/spend_ledger.py {ledger_path} release "
+        f"'{key}'` and rerun; this run then records the attempt as an "
+        "infrastructure failure and settles it from its trace."
+    )
 
 
 def output_paths(condition_dir: Path, cell: dict, seed: int, attempt: int):
@@ -1668,20 +3179,29 @@ def output_paths(condition_dir: Path, cell: dict, seed: int, attempt: int):
         "log": condition_dir / "logs" / f"{slug}.log",
         "trace": condition_dir / "traces" / f"{slug}.jsonl",
         "metrics": condition_dir / "metrics" / f"{slug}.bin",
+        # Scripted action log of the fog cells, read by fog_readouts.py.
+        "actions": condition_dir / "actions" / f"{slug}.jsonl",
+        # The sim's fauna log of the fauna family, read by p3_readouts.py.
+        "fauna": condition_dir / "fauna" / f"{slug}.jsonl",
+        # The sim's corruption log of the corruption family, read by the P4
+        # readouts (WP5).
+        "corruption": condition_dir / "corruption" / f"{slug}.jsonl",
+        # Fork checkpoints of a fork source (--llm-fork-trigger), one
+        # directory per fork point (docs/reboot/fork_resume.md).
+        "checkpoints": condition_dir / "checkpoints" / slug,
     }
 
 
-def execute_attempt(
-    *, condition_dir: Path, cell: dict, seed: int, attempt: int,
-    simulator: Path, args,
-) -> dict:
-    """Run one attempt and return its summary row (contract schema only)."""
-    paths = output_paths(condition_dir, cell, seed, attempt)
-    for child in ("logs", "traces", "metrics"):
-        (condition_dir / child).mkdir(parents=True, exist_ok=True)
-    cmd = build_command(
+def command_for_args(cell: dict, seed: int, paths: dict[str, Path], args) -> list[str]:
+    """build_command with every option taken from the parsed runner args,
+    as execute_attempt runs it (tools/experiments/fork_probe.py builds its
+    branch commands with it too)."""
+    return build_command(
         cell, seed, paths, llm_wall_cap=args.llm_wall_cap_seconds,
         llm_max_steps=args.llm_max_steps,
+        llm_max_steps_scope=getattr(
+            args, "llm_max_steps_scope", DEFAULT_LLM_MAX_STEPS_SCOPE
+        ),
         llm_provider=getattr(args, "llm_provider", DEFAULT_LLM_PROVIDER),
         reasoning_effort=getattr(args, "llm_reasoning_effort", REASONING_EFFORT),
         conversation_mode=getattr(
@@ -1693,6 +3213,9 @@ def execute_attempt(
         ),
         mechanics_in_system_prompt=mechanics_flag(args),
         fake_latency_ms=getattr(args, "fake_latency_ms", DEFAULT_FAKE_LATENCY_MS),
+        fake_policy=getattr(args, "llm_fake_policy", None),
+        seat_model_budget_usd=getattr(args, "llm_seat_model_budget_usd", None),
+        seat_model_budget_pricing=resolve_pricing(args),
         injected_latency_file=getattr(args, "llm_injected_latency_file", None),
         reset_interval=getattr(args, "llm_reset_interval", MANTLE_RESET_INTERVAL),
         compaction_mode=getattr(args, "llm_compaction_mode", DEFAULT_COMPACTION_MODE),
@@ -1711,20 +3234,68 @@ def execute_attempt(
         ),
         jev_policy=getattr(args, "llm_jev_policy", "api"),
     )
+
+
+def fork_source_flags(args, paths: dict[str, Path]) -> list[str]:
+    """The llm_agent flags of a fork source (docs/reboot/fork_resume.md):
+    checkpoints go next to the attempt's trace. Empty unless
+    --llm-fork-trigger or --llm-checkpoint-at-tick is given, so every other
+    command line is unchanged."""
+    trigger = getattr(args, "llm_fork_trigger", None)
+    ticks = getattr(args, "llm_checkpoint_at_tick", None) or ()
+    if not trigger and not ticks:
+        return []
+    flags = ["--checkpoint-dir", str(paths["checkpoints"])]
+    if trigger:
+        flags += ["--fork-trigger", str(trigger)]
+    for tick in ticks:
+        flags += ["--checkpoint-at-tick", str(int(tick))]
+    return flags
+
+
+def execute_attempt(
+    *, condition_dir: Path, cell: dict, seed: int, attempt: int,
+    simulator: Path, args,
+) -> dict:
+    """Run one attempt and return its summary row (contract schema only)."""
+    paths = output_paths(condition_dir, cell, seed, attempt)
+    for child in ("logs", "traces", "metrics"):
+        (condition_dir / child).mkdir(parents=True, exist_ok=True)
+    if writes_action_log(cell):
+        (condition_dir / "actions").mkdir(parents=True, exist_ok=True)
+    if writes_fauna_log(cell):
+        (condition_dir / "fauna").mkdir(parents=True, exist_ok=True)
+    if writes_corruption_log(cell):
+        (condition_dir / "corruption").mkdir(parents=True, exist_ok=True)
+    cmd = command_for_args(cell, seed, paths, args)
+    if cell["stratum"] == "llm":
+        cmd += fork_source_flags(args, paths)
     if cell["stratum"] == "llm":
         timeout = args.llm_wall_cap_seconds + LLM_RUNNER_HEADROOM_SECONDS
     else:
         timeout = args.scripted_timeout_seconds
+    # Only fauna cells name a fauna log, so every other call is as before.
+    fauna_kwargs = {"fauna_log_path": paths["fauna"]} if writes_fauna_log(cell) else {}
+    if writes_corruption_log(cell):
+        fauna_kwargs["corruption_log_path"] = paths["corruption"]
     output, returncode, timed_out, wall_seconds = run_controller(
         cmd, simulator, run_id_for(cell, seed), timeout,
-        metrics_path=paths["metrics"],
+        metrics_path=paths["metrics"], **fauna_kwargs,
     )
     paths["log"].write_text(output)
     result, parse_error = parse_result(output)
     if cell["stratum"] == "llm":
         totals = trace_token_totals(paths["trace"])
+        pricing = resolve_pricing(args)
+        model = cell.get("model") or LLM_MODELS.get(cell["controller"])
+        seat_usage = (
+            trace_seat_usage(paths["trace"], model=model, pricing=pricing)
+            if model else None
+        )
     else:
         totals = TraceTokenTotals()
+        pricing = resolve_pricing(args)
+        seat_usage = None
     # Scripted controllers write no trace; the sim still writes the metrics
     # log, so deposits come through and the trace-derived columns stay None.
     episode = summarize_episode(
@@ -1738,7 +3309,7 @@ def execute_attempt(
         tokens_prompt=totals.prompt, tokens_completion=totals.completion,
         served_model=totals.served_model,
         tokens_cached=totals.cached, tokens_cache_write=totals.cache_write,
-        pricing=resolve_pricing(args), episode=episode,
+        pricing=pricing, episode=episode, seat_usage=seat_usage,
     )
 
 
@@ -1757,8 +3328,10 @@ def condition_lock(condition_dir: Path):
         try:
             fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as exc:
-            raise RuntimeError(
-                f"another runner holds the lock for {condition_dir}"
+            raise RunnerConflict(
+                f"another runner holds the lock for {condition_dir}: it is "
+                "running this condition now; give each runner its own "
+                "--conditions"
             ) from exc
         yield
     finally:
@@ -1766,6 +3339,93 @@ def condition_lock(condition_dir: Path):
             fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
         finally:
             handle.close()
+
+
+@contextmanager
+def out_dir_lock(out_dir: Path):
+    """Blocking exclusive lock on an out-dir, held briefly around the files
+    every runner on that out-dir rewrites (batch_id, manifest.json,
+    run_status.json, SHA256SUMS), so parallel runners on one out-dir merge
+    rather than clobber them. Condition work is not under this lock."""
+    identity = str(Path(out_dir).resolve()).encode()
+    digest = hashlib.sha256(identity).hexdigest()[:20]
+    lock_path = Path(tempfile.gettempdir()) / f"thaw-level-matrix-outdir-{digest}.lock"
+    with lock_path.open("a+") as handle:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+
+
+BATCH_ID_FILE = "batch_id"
+_BATCH_ID_UNSAFE = re.compile(r"[^A-Za-z0-9._-]+")
+
+
+def generated_batch_id(out_dir: Path, now: datetime | None = None) -> str:
+    """Out-dir name plus a UTC timestamp: unique per fresh out-dir (so a
+    probe never reuses another run's spend-ledger keys, even after its
+    out-dir is deleted and recreated), and free of ':' (the key separator)."""
+    name = _BATCH_ID_UNSAFE.sub("-", Path(out_dir).resolve().name).strip("-") or "run"
+    stamp = (now or datetime.now(timezone.utc)).strftime("%Y%m%dT%H%M%SZ")
+    return f"{name}-{stamp}"
+
+
+def recorded_batch_id(out_dir: Path) -> str | None:
+    """The batch id an out-dir already carries: its batch_id file, else the
+    manifest.json of a run written before the file existed."""
+    out_dir = Path(out_dir)
+    marker = out_dir / BATCH_ID_FILE
+    if marker.is_file():
+        value = marker.read_text().strip()
+        if value:
+            return value
+    manifest = out_dir / "manifest.json"
+    if manifest.is_file():
+        try:
+            value = json.loads(manifest.read_text()).get("batch_id")
+        except (json.JSONDecodeError, AttributeError):
+            value = None
+        if isinstance(value, str) and value:
+            return value
+    return None
+
+
+def resolve_batch_id(args, *, persist: bool) -> str:
+    """Settle args.batch_id for this invocation.
+
+    --batch-id wins, but must agree with the id the out-dir already carries
+    (mixing ids in one summary.jsonl would split resume and ledger keys).
+    Without it, a resumed or shared out-dir keeps its recorded id and a
+    fresh one gets generated_batch_id. With persist the id is written to
+    <out-dir>/batch_id under the out-dir lock, so parallel runners starting
+    on one fresh out-dir agree on it."""
+    out_dir = Path(args.out_dir).resolve()
+    explicit = getattr(args, "batch_id", None)
+    if explicit is not None and ":" in explicit:
+        raise ValueError(f"--batch-id must not contain ':' (ledger key separator): {explicit!r}")
+
+    def settle() -> str:
+        recorded = recorded_batch_id(out_dir)
+        if explicit is not None and recorded is not None and explicit != recorded:
+            raise ValueError(
+                f"--batch-id {explicit!r} differs from the batch id "
+                f"{recorded!r} already recorded in {out_dir}; use a new "
+                "--out-dir for a new batch, or drop --batch-id to resume"
+            )
+        value = explicit or recorded or generated_batch_id(out_dir)
+        if persist:
+            out_dir.mkdir(parents=True, exist_ok=True)
+            marker = out_dir / BATCH_ID_FILE
+            if not marker.is_file():
+                marker.write_text(value + "\n")
+        return value
+
+    if not persist:
+        return settle()
+    out_dir.mkdir(parents=True, exist_ok=True)
+    with out_dir_lock(out_dir):
+        return settle()
 
 
 def append_summary_row(summary_path: Path, row: dict) -> None:
@@ -1792,6 +3452,73 @@ def resolve_simulator() -> Path:
             f"thaw-sim binary not found or not executable: {simulator}"
         )
     return simulator
+
+
+def apply_sim_binary_flag(args) -> str:
+    """Export --sim-binary as THAW_SIM_BINARY so find_thaw_sim and every
+    child (run_controller copies the environment) use it. Returns how the
+    binary is selected: "flag", "env" (THAW_SIM_BINARY already set) or
+    "auto" (target/release, else target/debug; see
+    openreward/sim_manager.select_thaw_sim_binary)."""
+    flag = getattr(args, "sim_binary", None)
+    if flag is not None:
+        os.environ["THAW_SIM_BINARY"] = str(Path(flag).resolve())
+        return "flag"
+    return "env" if os.environ.get("THAW_SIM_BINARY") else "auto"
+
+
+def simulator_build_profile(simulator: Path) -> str:
+    """"debug" or "release" for a cargo target/<profile>/thaw-sim path, else
+    "unknown" (an installed or copied binary)."""
+    parent = Path(simulator).parent
+    if parent.parent.name == "target" and parent.name in ("debug", "release"):
+        return parent.name
+    return "unknown"
+
+
+def paid_llm_planned(args, cells, llm_seed_list) -> bool:
+    """True when this launch will bill a provider: an LLM episode is planned
+    and the pricing basis is not the zero-cost local one and the provider is
+    not the fake."""
+    if not (any(c["stratum"] == "llm" for c in cells) and llm_seed_list):
+        return False
+    provider = getattr(args, "llm_provider", DEFAULT_LLM_PROVIDER)
+    return provider not in ("fake", "local")
+
+
+def spend_cap_error(args, cells, llm_seed_list) -> str | None:
+    """Why this launch must not start for want of a spend cap, else None.
+
+    A paid launch (see paid_llm_planned) needs --max-spend-usd, or an explicit
+    --no-spend-cap to run uncapped. The two flags together are refused as
+    contradictory. Fake, local and scripted-only launches need neither."""
+    cap = getattr(args, "max_spend_usd", None)
+    no_cap = getattr(args, "no_spend_cap", False)
+    if no_cap and cap is not None:
+        return (
+            "spend cap: --no-spend-cap and --max-spend-usd "
+            f"{cap} contradict each other; pass one of them"
+        )
+    if cap is None and not no_cap and paid_llm_planned(args, cells, llm_seed_list):
+        provider = getattr(args, "llm_provider", DEFAULT_LLM_PROVIDER)
+        return (
+            f"spend cap: this launch runs paid LLM cells (provider {provider}) "
+            "with no --max-spend-usd, so nothing would stop its spend. Pass "
+            "--max-spend-usd USD to cap it, or --no-spend-cap to run it "
+            "uncapped on purpose"
+        )
+    return None
+
+
+def debug_binary_warning(simulator: Path, source: str) -> str:
+    return (
+        "WARNING: paid LLM cells will run on a DEBUG thaw-sim build "
+        f"({simulator}, selected by {source}). A debug build is slower "
+        "(more wall time against --llm-wall-cap-seconds) and runs with debug "
+        "assertions and overflow checks the release build does not have. "
+        "Build with `cargo build --release` and pass --sim-binary "
+        "target/release/thaw-sim."
+    )
 
 
 def s3_destination_for(args) -> str | None:
@@ -1829,7 +3556,7 @@ def preserve_out_dir(args, out_dir: Path) -> bool:
 
 def manifest_prereg_block(args) -> dict | None:
     name = getattr(args, "prereg", "amendment1")
-    if not name:
+    if not name or not is_paper_registration(args):
         return None
     module = _prereg_module()
     prereg = module.PREREGS.get(name)
@@ -1837,6 +3564,52 @@ def manifest_prereg_block(args) -> dict | None:
 
 
 def build_manifest(
+    *, args, cells: list[dict], scripted_seed_list, llm_seed_list,
+    git: dict, simulator: Path, created: str,
+) -> dict:
+    manifest = _build_manifest(
+        args=args, cells=cells, scripted_seed_list=scripted_seed_list,
+        llm_seed_list=llm_seed_list, git=git, simulator=simulator,
+        created=created,
+    )
+    roster = roster_controllers_of(args)
+    if roster:
+        # Only runs that select a roster controller carry this block, so the
+        # manifests of every other run keep their keys.
+        manifest["llm_instrument"]["roster"] = {
+            name: {
+                "model": llm_model_for(name),
+                "provider": controller_provider(name, args.llm_provider),
+                "endpoint": (
+                    "converse"
+                    if controller_provider(name, args.llm_provider) == "converse"
+                    else args.llm_provider
+                ),
+                "base_url_host": base_url_host(
+                    CONVERSE_ENDPOINT_HOST.format(region=AWS_REGION)
+                ),
+                "converse_cache_point": True,
+            }
+            for name in roster
+        }
+    regional = mantle_regional_controllers_of(args)
+    if regional:
+        # Present only when a Mantle GPT-6 controller is selected.
+        manifest["llm_instrument"]["mantle_regional"] = {
+            name: {
+                "model": llm_model_for(name),
+                "provider": args.llm_provider,
+                "region": controller_region(name),
+                "base_url_host": base_url_host(
+                    MANTLE_BASE_URL.format(region=controller_region(name))
+                ),
+            }
+            for name in regional
+        }
+    return manifest
+
+
+def _build_manifest(
     *, args, cells: list[dict], scripted_seed_list, llm_seed_list,
     git: dict, simulator: Path, created: str,
 ) -> dict:
@@ -1872,6 +3645,8 @@ def build_manifest(
                 if getattr(args, "llm_injected_latency_file", None) else []
             ),
             "llm_replay_rates": list(args.llm_rt_rates),
+            "llm_architectures": list(llm_architectures_of(args)),
+            **p1_llm_manifest(args),
             "llm_injected_latency_file": (
                 str(args.llm_injected_latency_file)
                 if getattr(args, "llm_injected_latency_file", None) else None
@@ -1885,7 +3660,7 @@ def build_manifest(
             "dp_k_grid": list(args.dp_k_grid) if args.dp_k_grid else None,
         },
         "controllers": {
-            "scripted": list(SCRIPTED_CONTROLLERS),
+            "scripted": list(family_scripted_controllers(args.family)),
             # Under the local provider the LLM controllers are the labels
             # that appear in condition ids and rows (--llm-local-labels, else
             # the role names), each mapped to the served model playing it.
@@ -1908,7 +3683,7 @@ def build_manifest(
                     for role in LLM_CONTROLLERS
                 }
                 if is_jev_provider(args)
-                else {name: LLM_MODELS[name] for name in LLM_CONTROLLERS}
+                else {name: llm_model_for(name) for name in llm_controllers_of(args)}
             ),
         },
         "levels": levels,
@@ -1921,6 +3696,11 @@ def build_manifest(
         },
         "llm_wall_cap_seconds": args.llm_wall_cap_seconds,
         "llm_max_steps": args.llm_max_steps,
+        # Per-agent cells: per scientist (agent) or shared (team). Match it,
+        # with llm_max_steps, when comparing capped runs across architectures.
+        "llm_max_steps_scope": getattr(
+            args, "llm_max_steps_scope", DEFAULT_LLM_MAX_STEPS_SCOPE
+        ),
         "scripted_workers": args.scripted_workers,
         "llm_workers": args.llm_workers,
         "spend_cap_usd": args.max_spend_usd,
@@ -1940,7 +3720,10 @@ def build_manifest(
                 if is_local_provider(args)
                 else (converse_model_of(args),) if is_converse_provider(args)
                 else (jev_model_of(args),) if is_jev_provider(args)
-                else ()
+                else tuple(
+                    llm_model_for(c) for c in llm_controllers_of(args)
+                    if c not in LLM_MODELS
+                )
             ),
         ),
         "llm_instrument": {
@@ -1990,6 +3773,7 @@ def build_manifest(
                 LOCAL_LATENCY_SEMANTICS if is_local_provider(args) else None
             ),
             "request_timeout": resolve_request_timeout(args),
+            "architectures": list(llm_architectures_of(args)),
             "conversation_mode": (
                 "stateless" if is_converse_provider(args) else args.llm_conversation_mode
             ),
@@ -2032,12 +3816,40 @@ def build_manifest(
             "controller_labels": (
                 controller_labels(args) or None if is_labelled_provider(args) else None
             ),
+            **(
+                {"seat_model_budget": {
+                    "limit_usd": args.llm_seat_model_budget_usd,
+                    "pricing_basis": resolve_pricing(args).basis,
+                    **(
+                        {
+                            "price_in_per_mtok": resolve_pricing(args).price_in_per_mtok,
+                            "price_out_per_mtok": resolve_pricing(args).price_out_per_mtok,
+                        }
+                        if resolve_pricing(args).basis == "legacy_flat" else {}
+                    ),
+                }}
+                if getattr(args, "llm_seat_model_budget_usd", None) is not None else {}
+            ),
         },
         "prereg": manifest_prereg_block(args),
         "prereg_divergences": list(getattr(args, "prereg_divergences", [])),
         "allow_prereg_divergence": bool(getattr(args, "allow_prereg_divergence", False)),
         "runner_command": list(sys.argv),
         "s3_destination": s3_destination_for(args),
+        # How the thaw-sim binary was chosen (--sim-binary, THAW_SIM_BINARY,
+        # or the release build, else the debug one) and its build profile;
+        # the path and sha256 are in runtime.
+        "simulator_selection": getattr(args, "simulator_selection", None),
+        # paper: the preregistration gate ran (prereg, prereg_divergences).
+        # none: a probe; the gate was skipped and prereg is null, and cost
+        # floors came from measured costs or --episode-cost-estimate-usd.
+        "registration": getattr(args, "registration", DEFAULT_REGISTRATION),
+        "prereg_check": (
+            "run" if is_paper_registration(args) else "skipped"
+        ),
+        "cost_references": [
+            str(Path(p).resolve()) for p in (getattr(args, "cost_reference", None) or [])
+        ],
     }
 
 
@@ -2052,19 +3864,101 @@ def write_sha256sums(out_dir: Path) -> Path:
     return target
 
 
+# Top-level manifest fields that describe the instrument. When an invocation
+# on an out-dir differs from the previous manifest.json in any of them, the
+# merged manifest lists the fields under invocations_differ and the runner
+# prints a warning; the exact per-invocation values are in manifests/.
+INVOCATION_COMPARED_FIELDS = (
+    "batch_id", "family", "llm_instrument", "prices", "registration",
+    "prereg", "seed_sets", "cadence_grid",
+)
+
+
+def _invocation_fingerprint(manifest: dict) -> dict:
+    fingerprint = {key: manifest.get(key) for key in INVOCATION_COMPARED_FIELDS}
+    fingerprint["git.commit"] = (manifest.get("git") or {}).get("commit")
+    fingerprint["runtime.simulator_sha256"] = (
+        (manifest.get("runtime") or {}).get("simulator_sha256")
+    )
+    return fingerprint
+
+
+def merge_manifest(previous: dict | None, manifest: dict, history_name: str) -> dict:
+    """manifest.json after this invocation. Several runners may share an
+    out-dir (in parallel, on different --conditions, or one after another),
+    so the conditions and levels are the union over every invocation, and
+    "invocations" lists each one: its created time, per-invocation manifest
+    file, conditions, command and pid. Other fields are this invocation's."""
+    merged = dict(manifest)
+    this = {
+        "created": manifest.get("created"),
+        "manifest": f"manifests/{history_name}",
+        "conditions": list(manifest.get("conditions") or []),
+        "runner_command": manifest.get("runner_command"),
+        "pid": os.getpid(),
+        "host": socket.gethostname(),
+    }
+    if not previous:
+        merged["invocations"] = [this]
+        return merged
+    invocations = list(previous.get("invocations") or [])
+    if not invocations and previous.get("created"):
+        # A manifest written before invocations were tracked.
+        invocations.append({
+            "created": previous.get("created"),
+            "conditions": list(previous.get("conditions") or []),
+            "runner_command": previous.get("runner_command"),
+        })
+    merged["invocations"] = invocations + [this]
+    conditions = list(previous.get("conditions") or [])
+    conditions += [c for c in manifest.get("conditions") or [] if c not in conditions]
+    merged["conditions"] = conditions
+    if isinstance(previous.get("levels"), dict) or isinstance(manifest.get("levels"), dict):
+        merged["levels"] = {**(previous.get("levels") or {}), **(manifest.get("levels") or {})}
+    before, after = _invocation_fingerprint(previous), _invocation_fingerprint(manifest)
+    differ = sorted(
+        set(previous.get("invocations_differ") or [])
+        | {key for key in after if before.get(key) != after.get(key)}
+    )
+    if differ:
+        merged["invocations_differ"] = differ
+    return merged
+
+
 def write_invocation_manifest(out_dir: Path, manifest: dict) -> Path:
-    """Write the current manifest and an immutable per-invocation copy."""
-    write_json(out_dir / "manifest.json", manifest)
+    """Write the merged manifest.json and a per-invocation copy of it, under
+    the out-dir lock so parallel runners never clobber each other."""
     created = str(manifest.get("created") or utc_now())
     safe_created = re.sub(r"[^A-Za-z0-9_.-]+", "-", created).strip("-")
     history_dir = out_dir / "manifests"
-    history_dir.mkdir(parents=True, exist_ok=True)
-    target = history_dir / f"{safe_created}.json"
-    suffix = 2
-    while target.exists():
-        target = history_dir / f"{safe_created}-{suffix}.json"
-        suffix += 1
-    write_json(target, manifest)
+    with out_dir_lock(out_dir):
+        history_dir.mkdir(parents=True, exist_ok=True)
+        target = history_dir / f"{safe_created}.json"
+        suffix = 2
+        while target.exists():
+            target = history_dir / f"{safe_created}-{suffix}.json"
+            suffix += 1
+        current = out_dir / "manifest.json"
+        previous = None
+        if current.is_file():
+            try:
+                previous = json.loads(current.read_text())
+            except json.JSONDecodeError:
+                previous = None
+        merged = merge_manifest(previous, manifest, target.name)
+        new_differ = sorted(
+            set(merged.get("invocations_differ") or [])
+            - set((previous or {}).get("invocations_differ") or [])
+        )
+        if new_differ:
+            print(
+                f"WARNING: {out_dir} now holds invocations that differ in "
+                f"{', '.join(new_differ)}; see manifest.json invocations and "
+                "the per-invocation copies in manifests/",
+                file=sys.stderr, flush=True,
+            )
+        write_json(current, merged)
+        write_json(target, merged)
     return target
 
 
@@ -2116,6 +4010,9 @@ def run_condition_seed(
                 if row["condition_id"] == cell["condition_id"]
                 and row["seed"] == seed
             ]
+            ledger_path = getattr(args, "spend_ledger", None)
+            if cell["stratum"] == "llm":
+                settle_orphans_with_rows(ledger_path, cell, seed_rows)
             if seed_is_settled(seed_rows, args.max_attempts):
                 break
             next_attempt = (
@@ -2123,11 +4020,19 @@ def run_condition_seed(
             )
             if next_attempt > args.max_attempts:
                 break
+            if cell["stratum"] == "llm" and check_ledger_key(
+                ledger_path=ledger_path,
+                key=spend_ledger_key(cell, seed, next_attempt),
+                condition_dir=condition_dir, summary_path=summary_path,
+                cell=cell, seed=seed, attempt=next_attempt, args=args,
+            ):
+                # An orphaned attempt was recorded; re-read the summary.
+                continue
             if cell["stratum"] == "llm":
                 current = cumulative_spend_usd(existing)
                 estimate = next_episode_estimate_usd(
                     observed_episode_costs(existing, cell["condition_id"]),
-                    episode_cost_floor(args, cell["condition_id"]),
+                    episode_cost_floor(args, cell["condition_id"], cell),
                 )
                 ledger_key = spend_ledger_key(cell, seed, next_attempt)
                 allowed, aggregate_committed = reserve_aggregate_spend(
@@ -2272,8 +4177,11 @@ def check_projection(summary_path: Path, args) -> None:
         committed = ledger_committed_spend_usd(ledger_rows)
     else:
         committed = cumulative_spend_usd(rows)
+    plan_cells = {cell["condition_id"]: cell for cell, _ in plan}
     projection = projected_remaining_usd(
-        rows, plan, lambda cid: episode_cost_floor(args, cid), args.max_attempts, ledger_rows,
+        rows, plan,
+        lambda cid: episode_cost_floor(args, cid, plan_cells.get(cid)),
+        args.max_attempts, ledger_rows,
     )
     cap = getattr(args, "max_spend_usd", None)
     print(
@@ -2309,6 +4217,10 @@ def local_model_for(controller: str, local_model, local_model_luna=None):
 
 def is_local_provider(args) -> bool:
     return getattr(args, "llm_provider", DEFAULT_LLM_PROVIDER) == "local"
+
+
+def is_fake_provider(args) -> bool:
+    return getattr(args, "llm_provider", DEFAULT_LLM_PROVIDER) == "fake"
 
 
 def is_converse_provider(args) -> bool:
@@ -2404,7 +4316,9 @@ def resolve_summary_max_output_tokens(args) -> int:
 # is one condition-id segment: no underscore (the id is split on the first
 # one to find the controller) and none of the scripted controller names.
 LOCAL_LABEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.\-]*$")
-RESERVED_CONTROLLER_LABELS = set(SCRIPTED_CONTROLLERS) | {"heuristic_v2"}
+RESERVED_CONTROLLER_LABELS = (
+    set(SCRIPTED_CONTROLLERS) | {"heuristic_v2"} | set(P2_MISTAKE_CONTROLLERS)
+)
 
 
 def parse_local_labels(spec) -> dict[str, str]:
@@ -2476,7 +4390,10 @@ def apply_local_labels(cells: list[dict], args) -> list[dict]:
             continue
         cell["role_condition_id"] = cell["condition_id"]
         cell["controller"] = label
-        cell["condition_id"] = f"{label}_{cell['level']}_{cell['cadence_arm']}"
+        cell["condition_id"] = llm_condition_id(
+            label, cell["level"], cell["cadence_arm"],
+            cell_architecture(cell) or CENTRALIZED,
+        )
     return cells
 
 
@@ -2524,6 +4441,124 @@ def apply_local_models(cells: list[dict], args) -> list[dict]:
     return cells
 
 
+def llm_controllers_of(args) -> tuple[str, ...]:
+    """--llm-controllers as a tuple (default terra and luna)."""
+    value = getattr(args, "llm_controllers", None)
+    return tuple(value) if value else LLM_CONTROLLERS
+
+
+def roster_controllers_of(args) -> tuple[str, ...]:
+    """The selected controllers that run on the Converse roster path."""
+    return tuple(c for c in llm_controllers_of(args) if c in CONVERSE_LLM_MODELS)
+
+
+def mantle_regional_controllers_of(args) -> tuple[str, ...]:
+    """The selected GPT-6 controllers that run on Mantle in their own region."""
+    return tuple(
+        c for c in llm_controllers_of(args) if c in MANTLE_REGIONAL_LLM_MODELS
+    )
+
+
+def parse_llm_controllers(spec: str) -> tuple[str, ...]:
+    """Parse --llm-controllers "terra,sol" into a de-duplicated tuple."""
+    out: list[str] = []
+    for token in str(spec).split(","):
+        token = token.strip()
+        if not token:
+            continue
+        if token not in ALL_LLM_CONTROLLERS:
+            raise argparse.ArgumentTypeError(
+                f"unknown LLM controller {token!r}; choose from "
+                f"{', '.join(ALL_LLM_CONTROLLERS)}"
+            )
+        if token not in out:
+            out.append(token)
+    if not out:
+        raise argparse.ArgumentTypeError("--llm-controllers is empty")
+    return tuple(out)
+
+
+def llm_architectures_of(args) -> tuple[str, ...]:
+    """--architecture as a tuple (default centralized only)."""
+    value = getattr(args, "llm_architectures", None)
+    return tuple(value) if value else DEFAULT_LLM_ARCHITECTURES
+
+
+def llm_messaging_of(args) -> tuple[str, ...]:
+    """--messaging as a tuple (default off only)."""
+    value = getattr(args, "llm_messaging", None)
+    return tuple(value) if value else (MESSAGING_OFF,)
+
+
+def llm_division_hints_of(args) -> tuple[str, ...]:
+    """--llm-division-hint as a tuple (default on only)."""
+    value = getattr(args, "llm_division_hints", None)
+    return tuple(value) if value else (DIVISION_HINT_DEFAULT,)
+
+
+def llm_node_regrowth_rule_of(args) -> str:
+    """--llm-node-regrowth-rule (default auto)."""
+    return getattr(args, "llm_node_regrowth_rule", None) or NODE_REGROWTH_RULE_DEFAULT
+
+
+def llm_condition_header_of(args) -> str:
+    """--llm-condition-header (default on)."""
+    return getattr(args, "llm_condition_header", None) or CONDITION_HEADER_DEFAULT
+
+
+def llm_wake_on_threat_of(args) -> str:
+    """--llm-wake-on-threat (default auto)."""
+    return getattr(args, "llm_wake_on_threat", None) or WAKE_ON_THREAT_DEFAULT
+
+
+def llm_assigned_ticks_of(args) -> tuple[int, ...]:
+    return tuple(getattr(args, "llm_assigned_latency_ticks", None) or ())
+
+
+def llm_scripted_seats_of(args) -> tuple[str, ...]:
+    return tuple(getattr(args, "llm_scripted_seats", None) or ())
+
+
+def llm_scripted_seat_mistake_of(args) -> dict | None:
+    """{"rate", "schedule"} of --llm-scripted-seat-mistake-rate, or None."""
+    rate = getattr(args, "llm_scripted_seat_mistake_rate", None)
+    if rate is None:
+        return None
+    return {
+        "rate": float(rate),
+        "schedule": getattr(args, "llm_scripted_seat_mistake_schedule", None) or "turn",
+    }
+
+
+def p1_llm_manifest(args) -> dict:
+    """The P1 LLM options for the manifest's cadence block, only when set,
+    so manifests of runs without them keep their keys."""
+    out = {}
+    if llm_messaging_of(args) != (MESSAGING_OFF,):
+        out["llm_messaging"] = list(llm_messaging_of(args))
+    if llm_division_hints_of(args) != (DIVISION_HINT_DEFAULT,):
+        out["llm_division_hint"] = list(llm_division_hints_of(args))
+    if llm_node_regrowth_rule_of(args) != NODE_REGROWTH_RULE_DEFAULT:
+        out["llm_node_regrowth_rule"] = llm_node_regrowth_rule_of(args)
+    if llm_condition_header_of(args) != CONDITION_HEADER_DEFAULT:
+        out["llm_condition_header"] = llm_condition_header_of(args)
+    if llm_wake_on_threat_of(args) != WAKE_ON_THREAT_DEFAULT:
+        out["llm_wake_on_threat"] = llm_wake_on_threat_of(args)
+    if llm_assigned_ticks_of(args):
+        out["llm_assigned_latency_ticks"] = list(llm_assigned_ticks_of(args))
+    if llm_scripted_seats_of(args):
+        out["llm_scripted_seats"] = list(llm_scripted_seats_of(args))
+    mistake = llm_scripted_seat_mistake_of(args)
+    if mistake is not None:
+        out["llm_scripted_seat_mistake_rate"] = mistake["rate"]
+        out["llm_scripted_seat_mistake_schedule"] = mistake["schedule"]
+        if mistake["schedule"] != "turn":
+            out["llm_scripted_seat_mistake_turn_ticks"] = FOG_MISTAKE_TURN_TICKS
+    if getattr(args, "llm_fake_policy", None):
+        out["llm_fake_policy"] = args.llm_fake_policy
+    return out
+
+
 def mechanics_flag(args) -> bool:
     """--llm-mechanics-in-system-prompt on|off as a bool (default on)."""
     value = getattr(args, "llm_mechanics_in_system_prompt", None)
@@ -2547,6 +4582,9 @@ def print_plan(
     print(f"scripted K grid (pending P1): {list(args.scripted_k_grid)}")
     print(f"scripted gate scope: {args.scripted_gate_scope}")
     print(f"llm latency-replay rates: {list(args.llm_rt_rates)}")
+    print(f"llm architectures: {list(llm_architectures_of(args))}")
+    for key, value in p1_llm_manifest(args).items():
+        print(f"{key.replace('_', ' ')}: {value}")
     injected = getattr(args, "llm_injected_latency_file", None)
     print(
         "llm injected-latency arm: "
@@ -2590,6 +4628,19 @@ def print_plan(
             f"effort_semantics={CONVERSE_EFFORT_SEMANTICS} "
             f"cache_point=off (calibration probe; prereg divergences recorded)"
         )
+    for name in mantle_regional_controllers_of(args):
+        print(
+            f"mantle controller {name}: model={llm_model_for(name)} "
+            f"provider={args.llm_provider} region={controller_region(name)} "
+            f"pricing={resolve_pricing(args).basis}"
+        )
+    for name in roster_controllers_of(args):
+        print(
+            f"roster controller {name}: model={llm_model_for(name)} "
+            f"provider={controller_provider(name, args.llm_provider)} "
+            f"cache_point={'on' if controller_provider(name, args.llm_provider) == 'converse' else 'n/a'} "
+            f"pricing={resolve_pricing(args).basis}"
+        )
     print(
         f"llm instrument: provider={args.llm_provider} "
         f"conversation_mode={args.llm_conversation_mode} "
@@ -2619,12 +4670,18 @@ def print_plan(
             if cell["stratum"] == "scripted"
             else len(llm_seed_list)
         )
-        print(
-            f"  {cell['condition_id']:28s} stratum={cell['stratum']:8s} "
+        line = (
+            f"  {cell['condition_id']:32s} stratum={cell['stratum']:8s} "
             f"level={cell['level']} config={cell['config']:12s} "
             f"arm={cell['cadence_arm']:7s} nominal={cell['cadence_nominal']} "
             f"max_ticks={cell['max_ticks']} seeds={n_seeds}"
         )
+        if cell["stratum"] == "llm":
+            line += (
+                f" architecture={cell_architecture(cell)} "
+                f"cost_floor_usd={episode_cost_floor(args, cell['condition_id'], cell):.4f}"
+            )
+        print(line)
 
 
 # --------------------------------------------------------------------------- #
@@ -2686,7 +4743,7 @@ def _prereg_module():
     return module
 
 
-def prereg_check(args, llm_seed_list=()) -> list:
+def prereg_check(args, llm_seed_list=(), cells=None) -> list:
     """Divergences between the selected preregistration and both the code
     constants and the resolved arguments of this launch."""
     module = _prereg_module()
@@ -2694,7 +4751,26 @@ def prereg_check(args, llm_seed_list=()) -> list:
     divs = list(module.check_code_matches_prereg(prereg))
     divs += list(module.check_args_match_prereg(prereg, args, llm_seed_list))
     divs += output_cap_divergences(module, prereg, args)
+    divs += architecture_divergences(module, args, cells)
     return divs
+
+
+def architecture_divergences(module, args, cells=None) -> list:
+    """The preregistered instrument is the centralized controller (one model
+    conversation per team). Launching per-agent LLM cells is a divergence the
+    prereg module does not know about, so the runner adds it here. With cells
+    given, only the selected LLM cells count; otherwise --architecture does."""
+    if cells is not None:
+        launched = {
+            cell_architecture(cell) for cell in cells
+            if cell.get("stratum") == "llm"
+        }
+    else:
+        launched = set(llm_architectures_of(args))
+    extra = sorted(a for a in launched if a and a != CENTRALIZED)
+    if not extra:
+        return []
+    return [module.Divergence("args.architecture", CENTRALIZED, extra, "resolved args")]
 
 
 def output_cap_divergences(module, prereg, args) -> list:
@@ -2718,21 +4794,48 @@ def output_cap_divergences(module, prereg, args) -> list:
     return divs
 
 
-def write_run_status(out_dir: Path, summary_path: Path, cap_hit: bool) -> Path:
+def write_run_status(
+    out_dir: Path, summary_path: Path, cap_hit: bool, *,
+    conditions=None, stopped: bool = False,
+) -> Path:
     """Record how the run ended (spend-cap stop or completion) and the
     cumulative modeled spend, so the preflight can refuse to read a verdict
-    off a partial run."""
+    off a partial run.
+
+    With conditions given (the runner always passes them), the status keeps
+    the latest ending per condition, so runners sharing an out-dir do not
+    overwrite each other: cap_hit is true when any condition's latest
+    invocation hit the cap, and completed is true only when none hit the cap
+    or stopped early (stopped: a ledger conflict ended the invocation)."""
     try:
         cumulative = cumulative_spend_usd(load_jsonl(summary_path))
     except Exception:  # pragma: no cover - the status must never block finalization
         cumulative = None
+    written = datetime.now(timezone.utc).isoformat()
+    path = Path(out_dir) / "run_status.json"
     status = {
         "cap_hit": bool(cap_hit),
-        "completed": not bool(cap_hit),
+        "completed": not bool(cap_hit) and not stopped,
         "cumulative_spend_usd": cumulative,
-        "written": datetime.now(timezone.utc).isoformat(),
+        "written": written,
     }
-    path = Path(out_dir) / "run_status.json"
+    if conditions is not None:
+        per_condition = {}
+        if path.is_file():
+            try:
+                per_condition = dict(json.loads(path.read_text()).get("conditions") or {})
+            except (json.JSONDecodeError, AttributeError):
+                per_condition = {}
+        for condition in conditions:
+            per_condition[condition] = {
+                "cap_hit": bool(cap_hit), "stopped": bool(stopped),
+                "written": written,
+            }
+        status["conditions"] = per_condition
+        status["cap_hit"] = any(v.get("cap_hit") for v in per_condition.values())
+        status["completed"] = not any(
+            v.get("cap_hit") or v.get("stopped") for v in per_condition.values()
+        )
     path.write_text(json.dumps(status, indent=2, sort_keys=True) + "\n")
     return path
 
@@ -2755,17 +4858,96 @@ def write_preflight_report(out_dir: Path, args) -> bool:
     return report["overall"] != module.PASS
 
 
+def corruption_header_refusal(family: str, cells) -> str | None:
+    """The corruption family refuses the condition header (section 8, review
+    R10, #298): the member and null twin ids would tell a model whether
+    anyone can be corrupted. Every LLM cell selected must carry
+    --llm-condition-header off."""
+    if family not in CORRUPTION_FAMILIES:
+        return None
+    on = [
+        c["condition_id"] for c in cells
+        if c.get("stratum") == "llm"
+        and c.get("condition_header", CONDITION_HEADER_DEFAULT) != "off"
+    ]
+    if not on:
+        return None
+    return (
+        "the corruption family refuses --llm-condition-header on; pass "
+        f"--llm-condition-header off ({len(on)} LLM cells, e.g. {on[0]})"
+    )
+
+
+# Each corruption member level beside its null twin (review R10).
+CORRUPTION_TWIN_LEVELS = (("CORR", "CORRNULL"), ("CORRQ", "CORRQNULL"),
+                          ("CORRFOGLEV", "CORRFOGLEVNULL"), ("CORRQ4", "CORRQ4NULL"))
+
+
+def corruption_twin_differences(cells, seed: int = 1) -> list[str]:
+    """Review R10: every LLM cell of a corruption member and its null twin's
+    cell are built into the same task spec, command for command, except the
+    config and the ids and paths that name the cell. Returns the
+    differences (empty when they hold)."""
+    by_id = {c["condition_id"]: c for c in cells if c.get("stratum") == "llm"}
+    problems = []
+    for member, null in CORRUPTION_TWIN_LEVELS:
+        for cid, cell in by_id.items():
+            if cell.get("level") != member:
+                continue
+            twin_id = cid.replace(f"_{member}_", f"_{null}_", 1)
+            twin = by_id.get(twin_id)
+            if twin is None:
+                continue
+            paths = {"trace": Path("trace.jsonl"), "log": Path("log.log")}
+            a = build_command(cell, seed, paths, llm_wall_cap=360)
+            b = build_command(twin, seed, paths, llm_wall_cap=360)
+            names = {cell["config"]: "<config>", twin["config"]: "<config>",
+                     cid: "<cell>", twin_id: "<cell>",
+                     run_id_for(cell, seed): "<run>", run_id_for(twin, seed): "<run>"}
+            a = [names.get(x, x) for x in a]
+            b = [names.get(x, x) for x in b]
+            if a != b:
+                diff = [(x, y) for x, y in zip(a, b) if x != y] or [(len(a), len(b))]
+                problems.append(f"{cid} vs {twin_id}: {diff[:3]}")
+    return problems
+
+
 def run(args) -> int:
+    try:
+        args.batch_id = resolve_batch_id(args, persist=False)
+    except ValueError as exc:
+        print(f"batch id: {exc}", file=sys.stderr)
+        return 2
     all_cells = enumerate_cells(
         batch_id=args.batch_id, family=args.family,
         k_grid=args.scripted_k_grid, rt_rates=args.llm_rt_rates,
         dp_k_grid=args.dp_k_grid, gate_scope=args.scripted_gate_scope,
         injected_latency_file=getattr(args, "llm_injected_latency_file", None),
+        architectures=llm_architectures_of(args),
+        assigned_ticks=llm_assigned_ticks_of(args),
+        messaging=llm_messaging_of(args),
+        scripted_seats=llm_scripted_seats_of(args),
+        scripted_seat_mistake=llm_scripted_seat_mistake_of(args),
+        division_hints=llm_division_hints_of(args),
+        controllers=llm_controllers_of(args),
+        node_regrowth_rule=llm_node_regrowth_rule_of(args),
+        condition_header=llm_condition_header_of(args),
+        wake_on_threat=llm_wake_on_threat_of(args),
     )
+    for level, config in skipped_levels(args.family):
+        print(
+            f"note: level {level} skipped: episodes/{config}.toml is not "
+            "committed",
+            flush=True,
+        )
     apply_local_labels(all_cells, args)
     cells = select_cells(
         all_cells, translate_condition_filter(args.conditions, all_cells)
     )
+    refusal = corruption_header_refusal(args.family, cells)
+    if refusal:
+        print(refusal, file=sys.stderr)
+        return 2
     for note in apply_local_provider_defaults(args):
         print(note, flush=True)
     apply_local_models(cells, args)
@@ -2782,14 +4964,35 @@ def run(args) -> int:
 
     if args.plan_only:
         print_plan(cells, scripted_seed_list, llm_seed_list, args)
+        if args.family in CORRUPTION_FAMILIES:
+            problems = corruption_twin_differences(cells)
+            if problems:
+                for problem in problems:
+                    print(f"R10: member and null twin differ: {problem}", file=sys.stderr)
+                return 2
+            print("R10: every member and null twin LLM cell pair builds the same "
+                  "task spec apart from the config")
         return 0
+
+    cap_error = spend_cap_error(args, cells, llm_seed_list)
+    if cap_error:
+        print(cap_error, file=sys.stderr)
+        return 2
 
     prereg_divergences = []
     llm_planned = any(c["stratum"] == "llm" for c in cells) and bool(llm_seed_list)
     local_llm_run = is_local_provider(args) and llm_planned
     converse_llm_run = is_converse_provider(args) and llm_planned
     jev_llm_run = is_jev_provider(args) and llm_planned
-    if local_llm_run or converse_llm_run or jev_llm_run:
+    paper = is_paper_registration(args)
+    if not paper and llm_planned:
+        print(
+            "registration none: preregistration checks skipped (recorded in "
+            "the manifest as prereg_check=skipped); this run is a probe, not "
+            "paper evidence",
+            flush=True,
+        )
+    if paper and (local_llm_run or converse_llm_run or jev_llm_run):
         # A new provider/model (local, Converse, or Jev) is a divergence from
         # the preregistered GPT/Responses instrument. These calibration paths
         # record their divergences in the manifest without pretending to be the
@@ -2808,12 +5011,14 @@ def run(args) -> int:
             )
             for div in prereg_divergences:
                 print(f"  {div}", flush=True)
-    if needs_aws_preflight(args, cells, llm_seed_list):
+    if paper and needs_aws_preflight(args, cells, llm_seed_list):
         prereg_divergences = prereg_check(args, llm_seed_list)
         if prereg_divergences and not getattr(args, "allow_prereg_divergence", False):
             print(
                 "prereg check failed: the code diverges from "
-                f"{args.prereg}; pass --allow-prereg-divergence for a probe",
+                f"{args.prereg}; for a probe pass --registration none (skips "
+                "the check) or --allow-prereg-divergence (runs it and records "
+                "the divergences)",
                 file=sys.stderr,
             )
             for div in prereg_divergences:
@@ -2822,6 +5027,18 @@ def run(args) -> int:
     args.prereg_divergences = [str(d) for d in prereg_divergences]
 
     unpriced = unpriced_paid_conditions(args, cells, llm_seed_list)
+    if unpriced and not paper:
+        print(
+            f"cost floor check failed: {len(unpriced)} paid LLM condition(s) "
+            f"have no measured per-episode cost: {', '.join(unpriced)}. No "
+            "row for them was found in this out-dir's summary.jsonl, the "
+            "--spend-ledger settled rows, or any --cost-reference summary. "
+            "Pass --cost-reference PATH (a run dir or summary.jsonl that ran "
+            "these conditions) or --episode-cost-estimate-usd with a "
+            "per-episode figure",
+            file=sys.stderr,
+        )
+        return 2
     if unpriced:
         print(
             f"cost floor check failed: {len(unpriced)} paid LLM condition(s) "
@@ -2846,10 +5063,33 @@ def run(args) -> int:
             print(f"preflight failed: {exc}", file=sys.stderr)
             return 2
 
+    sim_source = apply_sim_binary_flag(args)
     simulator = resolve_simulator()
-    git = require_clean_head(allow_unpushed=args.allow_unpushed)
+    args.simulator_selection = {
+        "path": str(simulator),
+        "profile": simulator_build_profile(simulator),
+        "source": sim_source,
+    }
+    if (
+        args.simulator_selection["profile"] == "debug"
+        and paid_llm_planned(args, cells, llm_seed_list)
+    ):
+        print(debug_binary_warning(simulator, sim_source), file=sys.stderr, flush=True)
+    git = require_clean_head(
+        allow_unpushed=args.allow_unpushed,
+        ignore_paths=[args.out_dir, getattr(args, "spend_ledger", None)],
+    )
     out_dir = args.out_dir.resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
+    # Record the batch id with the out-dir. A runner that started on the same
+    # fresh out-dir a moment earlier may have recorded its generated id first;
+    # adopt it so every row in this out-dir carries one batch id.
+    batch_id = resolve_batch_id(args, persist=True)
+    if batch_id != args.batch_id:
+        args.batch_id = batch_id
+        for cell in cells:
+            cell["batch_id"] = batch_id
+    print(f"batch_id: {args.batch_id}", flush=True)
     summary_path = out_dir / "summary.jsonl"
     summary_path.touch()
 
@@ -2876,6 +5116,7 @@ def run(args) -> int:
     args.llm_plan = [(cell, seed) for seed in llm_seed_list for cell in llm_cells]
 
     cap_hit = False
+    ledger_conflict = None
     try:
         # Scripted stratum is deterministic given seed (no wall-clock
         # dependence), so condition-major parallelism is safe.
@@ -2942,16 +5183,24 @@ def run(args) -> int:
                 raise SpendCapReached()
     except SpendCapReached:
         cap_hit = True
+    except RunnerConflict as exc:
+        ledger_conflict = exc
     finally:
         # Finalize and preserve what the run produced even if it hit the spend
         # cap or stopped early. The S3 push is non-fatal and a no-op unless a
         # bucket is configured (opt-in by presence). The preflight report is
-        # written before the sums so SHA256SUMS covers it.
+        # written before the sums so SHA256SUMS covers it. The out-dir lock
+        # keeps a parallel runner's finalization from interleaving.
         preflight_failed = False
-        write_run_status(out_dir, summary_path, cap_hit)
-        if getattr(args, "preflight_report", False):
-            preflight_failed = write_preflight_report(out_dir, args)
-        write_sha256sums(out_dir)
+        with out_dir_lock(out_dir):
+            write_run_status(
+                out_dir, summary_path, cap_hit,
+                conditions=[cell["condition_id"] for cell in cells],
+                stopped=ledger_conflict is not None,
+            )
+            if getattr(args, "preflight_report", False):
+                preflight_failed = write_preflight_report(out_dir, args)
+            write_sha256sums(out_dir)
         preserve_out_dir(args, out_dir)
 
     cumulative = cumulative_spend_usd(load_jsonl(summary_path))
@@ -2959,6 +5208,9 @@ def run(args) -> int:
         f"done: cumulative_spend=${cumulative:.4f} cap_hit={cap_hit}",
         flush=True,
     )
+    if ledger_conflict is not None:
+        print(str(ledger_conflict), file=sys.stderr, flush=True)
+        return 2
     return 1 if preflight_failed else 0
 
 
@@ -2977,6 +5229,91 @@ def _positive_float_list(spec: str) -> tuple[float, ...]:
     if not values or any(v <= 0 for v in values):
         raise argparse.ArgumentTypeError(f"invalid positive float list: {spec!r}")
     return values
+
+
+def _division_hint_list(spec: str) -> tuple[str, ...]:
+    values: list[str] = []
+    for token in spec.split(","):
+        token = token.strip()
+        if not token:
+            continue
+        if token not in DIVISION_HINTS:
+            raise argparse.ArgumentTypeError(
+                f"invalid division hint {token!r}; choose from {list(DIVISION_HINTS)}"
+            )
+        if token not in values:
+            values.append(token)
+    if not values:
+        raise argparse.ArgumentTypeError(f"invalid division hint list: {spec!r}")
+    return tuple(values)
+
+
+def _messaging_list(spec: str) -> tuple[str, ...]:
+    values: list[str] = []
+    for token in spec.split(","):
+        token = token.strip()
+        if not token:
+            continue
+        if token not in MESSAGING_MODES:
+            raise argparse.ArgumentTypeError(
+                f"invalid messaging mode {token!r}; choose from {list(MESSAGING_MODES)}"
+            )
+        if token not in values:
+            values.append(token)
+    if not values:
+        raise argparse.ArgumentTypeError(f"invalid messaging list: {spec!r}")
+    return tuple(values)
+
+
+def _positive_int_list(spec: str) -> tuple[int, ...]:
+    values: list[int] = []
+    for token in spec.split(","):
+        token = token.strip()
+        if not token:
+            continue
+        try:
+            value = int(token)
+        except ValueError:
+            raise argparse.ArgumentTypeError(f"not an integer: {token!r}") from None
+        if value <= 0:
+            raise argparse.ArgumentTypeError(f"must be positive: {token!r}")
+        if value not in values:
+            values.append(value)
+    if not values:
+        raise argparse.ArgumentTypeError(f"invalid integer list: {spec!r}")
+    return tuple(values)
+
+
+def _scripted_seat(spec: str) -> str:
+    try:
+        # A team spec with a -mis piece is checked here with a placeholder
+        # rate; main() checks it again with --llm-scripted-seat-mistake-rate.
+        placeholder = None
+        if is_team_seat_spec(spec) and any(
+            p.endswith(SCRIPTED_SEAT_MIS) for p in scripted_seat_pieces(spec)
+        ):
+            placeholder = {"rate": 0.01, "schedule": "turn"}
+        scripted_seat_suffix(spec, placeholder)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from None
+    return spec
+
+
+def _architecture_list(spec: str) -> tuple[str, ...]:
+    values: list[str] = []
+    for token in spec.split(","):
+        token = token.strip()
+        if not token:
+            continue
+        if token not in LLM_ARCHITECTURES:
+            raise argparse.ArgumentTypeError(
+                f"invalid architecture {token!r}; choose from {list(LLM_ARCHITECTURES)}"
+            )
+        if token not in values:
+            values.append(token)
+    if not values:
+        raise argparse.ArgumentTypeError(f"invalid architecture list: {spec!r}")
+    return tuple(values)
 
 
 class _ExplicitStore(argparse.Action):
@@ -3000,14 +5337,24 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "--out-dir", type=Path, required=True,
         help="Output root; holds summary.jsonl, manifest.json, SHA256SUMS.",
     )
-    parser.add_argument("--batch-id", default=DEFAULT_BATCH_ID)
+    parser.add_argument(
+        "--batch-id", default=None,
+        help="Batch id stamped on every row and spend-ledger key. Default: "
+        "the id already recorded in the out-dir (resume, or a parallel "
+        "runner), else <out-dir name>-<UTC timestamp>. Paper campaigns pass "
+        f"their registered id (historically {DEFAULT_BATCH_ID!r}); the S3 "
+        "phase segment is derived from it.",
+    )
     parser.add_argument(
         "--family", choices=ALL_FAMILIES, default=DEFAULT_FAMILY,
         help="Compression family. 12x is witness-blocked (Section 4) and "
         "opt-in only. 6x_fast is the cadence-fair family (movement x3, "
         "phase 2). spec/nonstat/scale are the phase-3 axis families "
         "(R2/R3/R4): the L0-fast reference paired with the axis level "
-        "(spec_6x_fast / nonstat_6x_fast / scale4_6x_fast).",
+        "(spec_6x_fast / nonstat_6x_fast / scale4_6x_fast). deplete, "
+        "thawfront and scalem are the P2 families (docs/reboot/"
+        "p2_design.md section 8), with spec as B2a: v1, v2 and their "
+        "mistake variants on every level.",
     )
     parser.add_argument(
         "--conditions", default="all",
@@ -3044,6 +5391,115 @@ def build_arg_parser() -> argparse.ArgumentParser:
         default=DEFAULT_LLM_REPLAY_RATES,
         help="Measured-latency replay rates in base ticks/second "
         f"(default {list(DEFAULT_LLM_REPLAY_RATES)}). The paused arm is always added.",
+    )
+    parser.add_argument(
+        "--architecture", dest="llm_architectures", type=_architecture_list,
+        default=DEFAULT_LLM_ARCHITECTURES, metavar="LIST",
+        help="Comma list of LLM controller architectures passed to llm_agent "
+        f"--architecture, from {list(LLM_ARCHITECTURES)} (default centralized "
+        "only). Every LLM arm is crossed with every listed architecture; "
+        f"per-agent cells get the condition id suffix {PER_AGENT_SUFFIX!r} and "
+        "a cost floor scaled by the config's agent count. Scripted cells are "
+        "unaffected.",
+    )
+    parser.add_argument(
+        "--messaging", dest="llm_messaging", type=_messaging_list,
+        default=(MESSAGING_OFF,), metavar="LIST",
+        help="Comma list of messaging modes for per-agent LLM cells, from "
+        f"{list(MESSAGING_MODES)} (default off only). on passes llm_agent "
+        "--messaging on and gives the suffix '_peragentmsg'; on-nowake adds "
+        "--wake-on-message off ('_peragentmsgnowake'). Needs per-agent in "
+        "--architecture; centralized cells are unaffected.",
+    )
+    parser.add_argument(
+        "--llm-division-hint", dest="llm_division_hints",
+        type=_division_hint_list, default=(DIVISION_HINT_DEFAULT,),
+        metavar="LIST",
+        help="Comma list of division-hint settings for LLM cells, from "
+        f"{list(DIVISION_HINTS)} (default on only). off passes llm_agent "
+        "--division-hint off, which drops the strategy text's divide-labor "
+        "sentence (docs/reboot/p2_design.md section 5.2), and gives the "
+        "suffix nohint (_peragentnohint; _nohint on a centralized cell). "
+        "Scripted cells are unaffected.",
+    )
+    parser.add_argument(
+        "--llm-condition-header", dest="llm_condition_header",
+        choices=CONDITION_HEADERS, default=CONDITION_HEADER_DEFAULT,
+        help="on (default): the LLM prompt carries its EXPERIMENT CONDITION "
+        "line, as every run through P2 did. off: every LLM cell passes "
+        "llm_agent --condition-header off and takes the suffix nocond (P2 "
+        "Amendment 3). Scripted cells are unaffected.",
+    )
+    parser.add_argument(
+        "--llm-wake-on-threat", dest="llm_wake_on_threat",
+        choices=WAKE_ON_THREAT_MODES, default=WAKE_ON_THREAT_DEFAULT,
+        help="auto (default): llm_agent's own default (wake on threat on "
+        "where the episode has fauna). off: every LLM cell passes llm_agent "
+        "--wake-on-threat off and takes the suffix nothreatwake (P3 B3). "
+        "Scripted cells are unaffected.",
+    )
+    parser.add_argument(
+        "--llm-fork-trigger", dest="llm_fork_trigger",
+        choices=("leviathan-sole-sighting", "leviathan-partial-sighting"), default=None,
+        help="Make every LLM episode a fork source (docs/reboot/"
+        "fork_resume.md): llm_agent --fork-trigger with checkpoints in "
+        "<condition>/checkpoints/<attempt>/. The episode itself is unchanged.",
+    )
+    parser.add_argument(
+        "--llm-checkpoint-at-tick", dest="llm_checkpoint_at_tick",
+        type=int, action="append", default=None, metavar="T",
+        help="Make every LLM episode a fork source with a checkpoint at tick "
+        "T (repeatable); see --llm-fork-trigger.",
+    )
+    parser.add_argument(
+        "--llm-node-regrowth-rule", dest="llm_node_regrowth_rule",
+        choices=NODE_REGROWTH_RULES, default=NODE_REGROWTH_RULE_DEFAULT,
+        help="auto (default): llm_agent renders the node-regrowth rule line "
+        "from the config (configs with a plague). on: every LLM cell passes "
+        "llm_agent --node-regrowth-rule on and takes the suffix regrow "
+        "(P2 Amendment 2, the B1a twin variant). Scripted cells are unaffected.",
+    )
+    parser.add_argument(
+        "--llm-assigned-latency-ticks", dest="llm_assigned_latency_ticks",
+        type=_positive_int_list, default=(), metavar="LIST",
+        help="Add one matched-cadence arm assigned<N> per value (llm_agent "
+        "--assigned-latency-ticks N on the paused clock): every command a "
+        "scientist (per agent) or the controller (centralized) sends is "
+        "charged exactly N ticks. P1 uses assigned32 per agent and "
+        "assigned16 centralized.",
+    )
+    parser.add_argument(
+        "--llm-scripted-seat", dest="llm_scripted_seats", action="append",
+        type=_scripted_seat, default=None, metavar="SEAT:POLICY",
+        help="Add per-agent cells with this seat played by a scripted policy "
+        f"(llm_agent --scripted-seat), from {list(SCRIPTED_SEAT_POLICIES)}; "
+        "suffix _seat<SEAT><policy>. Repeatable. The seat is not priced. "
+        f"A team seat joins pieces with '+', each a fauna policy from "
+        f"{list(FAUNA_SEAT_POLICIES)}, one of which may end in -mis (the "
+        "seat --llm-scripted-seat-mistake-rate applies to), for example "
+        "1:heuristic-rally+2:heuristic-rally-mis.",
+    )
+    parser.add_argument(
+        "--llm-scripted-seat-mistake-rate", type=float, default=None,
+        metavar="RATE",
+        help="Make every --llm-scripted-seat the seeded-mistake teammate at "
+        "RATE (llm_agent --scripted-seat-mistake-rate; seat policies "
+        f"{list(SCRIPTED_SEAT_MISTAKE_POLICIES)}; a whole number of "
+        "hundredths in (0, 1]). The seat suffix takes mis<hundredths>, for "
+        "example _seat1heuristiccommsmis03.",
+    )
+    parser.add_argument(
+        "--llm-scripted-seat-mistake-schedule",
+        choices=SCRIPTED_SEAT_MISTAKE_SCHEDULES, default=None,
+        help="turn (default): a mistake draw on each decision turn of the "
+        "seat; tick: mistake times drawn per tick from the seed with "
+        f"FOG_MISTAKE_TURN_TICKS ({FOG_MISTAKE_TURN_TICKS}) nominal ticks per "
+        "turn, as the scripted _tick controllers; the suffix takes tick.",
+    )
+    parser.add_argument(
+        "--llm-fake-policy", default=None, metavar="POLICY",
+        help="llm_agent --fake-policy for --llm-provider fake (default: "
+        "llm_agent's own, roundrobin).",
     )
     parser.add_argument(
         "--llm-injected-latency-file", type=Path, default=None,
@@ -3100,6 +5556,14 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "horizon (use 800); too low a cap censors winning episodes short.",
     )
     parser.add_argument(
+        "--llm-max-steps-scope", choices=LLM_MAX_STEPS_SCOPES,
+        default=DEFAULT_LLM_MAX_STEPS_SCOPE,
+        help="What --llm-max-steps counts on per-agent cells: agent "
+        "(default; each scientist gets the cap, so the team gets agent_count "
+        "times the centralized budget) or team (the scientists share one "
+        "cap, matching centralized cells). Recorded in the manifest.",
+    )
+    parser.add_argument(
         "--dp-k-grid", type=_positive_int_list, default=None,
         help="Run dp_replay at these LatencyGate intervals instead of the "
         "roofline-only default (K=1). K>1 dp cells run with "
@@ -3127,7 +5591,15 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="HARD cumulative-spend cap in USD for the LLM stratum. Forward "
         "runs draw on the fresh envelope in docs/experiments/spend_ledger.md "
         "(2026-09-01: 1500 max total new spend); the old corrected-campaign "
-        "1500 cap is retired. Default: no cap.",
+        "1500 cap is retired. Required for a paid launch (provider mantle, "
+        "converse or jev with at least one LLM episode) unless --no-spend-cap "
+        "is passed.",
+    )
+    parser.add_argument(
+        "--no-spend-cap", action="store_true",
+        help="Launch paid LLM cells with no --max-spend-usd cap. Without this "
+        "flag a paid launch with no cap is refused. The manifest records "
+        "spend_cap_usd as null.",
     )
     parser.add_argument(
         "--spend-ledger", type=Path, default=None,
@@ -3142,7 +5614,14 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "list prices with cache-read/cache-write terms from "
         "tools/baselines/llm_pricing.py). legacy_flat reproduces the flat "
         "2.50/10.00 model every pre-schema-5 ledger was built on; the legacy "
-        "figure is always recorded alongside as cost_usd_legacy_flat.",
+        "figure is recorded alongside as cost_usd_legacy_flat. local and fake "
+        "price every token at zero; fake is implied by --llm-provider fake, "
+        "whose synthetic tokens also give a legacy figure of 0.",
+    )
+    parser.add_argument(
+        "--llm-seat-model-budget-usd", type=float, default=None,
+        help="Optional modeled USD cap for each model seat within an episode. "
+        "The team spend ledger and --max-spend-usd remain authoritative.",
     )
     parser.add_argument(
         "--price-in-per-mtok", type=float, default=None,
@@ -3170,6 +5649,16 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "local sends the same stateless instrument to an OpenAI-compatible "
         "Responses server (LM Studio) at --llm-base-url: no AWS, zero-cost "
         "pricing, prereg divergences recorded but not enforced.",
+    )
+    parser.add_argument(
+        "--llm-controllers", type=parse_llm_controllers, default=None,
+        help="Comma-separated LLM controllers to enumerate (default "
+        "terra,luna: GPT-5.6 on Mantle). The 2026-09 roster adds sol "
+        f"({CONVERSE_LLM_MODELS['sol']}), luna6 "
+        f"({CONVERSE_LLM_MODELS['luna6']}) and opus55 "
+        f"({CONVERSE_LLM_MODELS['opus55']}); under the default mantle "
+        "provider their cells run on the Converse instrument with caching "
+        "on, and under fake they run the fake. See docs/reboot/model_roster.md.",
     )
     parser.add_argument(
         "--llm-base-url", default=None,
@@ -3307,6 +5796,14 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "pass it explicitly.",
     )
     parser.add_argument(
+        "--sim-binary", type=Path, default=None, metavar="PATH",
+        help="thaw-sim binary for this run and every child (exported as "
+        "THAW_SIM_BINARY). Default: THAW_SIM_BINARY if set, else "
+        "target/release, else target/debug. The choice, build profile and "
+        "sha256 are recorded in the manifest; a debug build under paid LLM "
+        "cells prints a warning.",
+    )
+    parser.add_argument(
         "--allow-unpushed", action="store_true",
         help="Permit an unpushed HEAD; records the exact local SHA (tree must "
         "still be clean).",
@@ -3319,6 +5816,22 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "--prereg", choices=("amendment1",), default="amendment1",
         help="Preregistration whose constants the code must match before paid "
         "LLM cells launch (tools/experiments/prereg.py). Default amendment1.",
+    )
+    parser.add_argument(
+        "--registration", choices=REGISTRATIONS, default=DEFAULT_REGISTRATION,
+        help="paper (default): the run must match --prereg before paid cells "
+        "launch, and unpriced conditions need --episode-cost-estimate-usd. "
+        "none: a probe; the preregistration check is skipped (manifest: "
+        "prereg null, prereg_check skipped) and each paid condition's cost "
+        "floor is its largest measured episode cost from this out-dir, the "
+        "--spend-ledger and --cost-reference summaries, else "
+        "--episode-cost-estimate-usd, else the launch is refused.",
+    )
+    parser.add_argument(
+        "--cost-reference", type=Path, action="append", default=None,
+        metavar="PATH",
+        help="Run dir or summary.jsonl whose per-condition cost_usd seeds the "
+        "cost floors under --registration none. Repeatable.",
     )
     parser.add_argument(
         "--allow-prereg-divergence", action="store_true",
@@ -3355,11 +5868,29 @@ def build_arg_parser() -> argparse.ArgumentParser:
 def main() -> int:
     parser = build_arg_parser()
     args = parser.parse_args()
+    check_args(parser, args)
+    return run(args)
+
+
+def check_args(parser: argparse.ArgumentParser, args) -> None:
+    """Refuse inconsistent options with parser.error (shared with
+    tools/experiments/fork_probe.py, which takes the same options)."""
+    if (args.llm_seat_model_budget_usd is not None
+            and (not math.isfinite(args.llm_seat_model_budget_usd)
+                 or args.llm_seat_model_budget_usd < 0)):
+        parser.error("--llm-seat-model-budget-usd must be finite and non-negative")
     if is_local_provider(args) and getattr(args, "pricing", None) == "bedrock_list":
         parser.error(
             "--pricing bedrock_list has no price row for a local model; use "
             "--pricing local (the default under --llm-provider local)"
         )
+    if is_fake_provider(args) and getattr(args, "pricing", None) not in (None, "fake"):
+        parser.error(
+            "--llm-provider fake calls no model and is priced at zero; drop "
+            "--pricing (the fake basis is implied)"
+        )
+    if not is_fake_provider(args) and getattr(args, "pricing", None) == "fake":
+        parser.error("--pricing fake applies to --llm-provider fake only")
     if args.max_attempts < 1:
         parser.error("--max-attempts must be >= 1")
     if args.max_spend_usd is not None and args.max_spend_usd <= 0:
@@ -3385,6 +5916,14 @@ def main() -> int:
             parser.error(str(exc))
     if args.llm_converse_model is not None and not is_converse_provider(args):
         parser.error("--llm-converse-model applies to --llm-provider converse only")
+    if roster_controllers_of(args) and args.llm_provider not in ("mantle", "fake"):
+        parser.error(
+            "--llm-controllers "
+            + ",".join(roster_controllers_of(args))
+            + " carry their own Converse models; run them under the default "
+            "mantle provider (or fake), not --llm-provider "
+            + args.llm_provider
+        )
     if args.llm_max_output_tokens is not None and args.llm_max_output_tokens <= 0:
         parser.error("--llm-max-output-tokens must be positive")
     if (
@@ -3396,7 +5935,39 @@ def main() -> int:
         parser.error("--llm-reasoning-replay none requires --llm-conversation-mode stateless")
     if args.projection_abort_factor < 1.0:
         parser.error("--projection-abort-factor must be >= 1.0")
-    return run(args)
+    if args.sim_binary is not None and not (
+        args.sim_binary.is_file() and os.access(args.sim_binary, os.X_OK)
+    ):
+        parser.error(f"--sim-binary is not an executable file: {args.sim_binary}")
+    if (
+        (llm_messaging_of(args) != (MESSAGING_OFF,) or llm_scripted_seats_of(args))
+        and PER_AGENT not in llm_architectures_of(args)
+    ):
+        parser.error(
+            "--messaging on and --llm-scripted-seat need per-agent in --architecture"
+        )
+    seat_mistake_rate = args.llm_scripted_seat_mistake_rate
+    if seat_mistake_rate is None:
+        if args.llm_scripted_seat_mistake_schedule is not None:
+            parser.error(
+                "--llm-scripted-seat-mistake-schedule needs "
+                "--llm-scripted-seat-mistake-rate"
+            )
+        try:
+            for seat in llm_scripted_seats_of(args):
+                scripted_seat_suffix(seat)
+        except ValueError as exc:
+            parser.error(str(exc))
+    else:
+        if not llm_scripted_seats_of(args):
+            parser.error("--llm-scripted-seat-mistake-rate needs --llm-scripted-seat")
+        try:
+            for seat in llm_scripted_seats_of(args):
+                scripted_seat_suffix(seat, llm_scripted_seat_mistake_of(args))
+        except ValueError as exc:
+            parser.error(str(exc))
+    if args.llm_fake_policy and args.llm_provider != "fake":
+        parser.error("--llm-fake-policy applies to --llm-provider fake only")
 
 
 if __name__ == "__main__":

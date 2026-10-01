@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">
+  <!-- Stalker, prowling (patrolling, and the fallback for any stalker state
+       without its own frame): a long angular body leaning forward,
+       near-black violet with the one hostile red along its back, a red eye
+       and a long tail. Faces right. -->
+  <ellipse cx="36" cy="60" rx="28" ry="5" fill="#000000" fill-opacity="0.45"/>
+  <g stroke="#08101A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M22 44 L16 58"/>
+    <path d="M30 46 L32 59"/>
+    <path d="M46 44 L44 58"/>
+    <path d="M54 42 L60 57"/>
+  </g>
+  <path d="M4 30 C10 34 14 38 18 40" fill="none" stroke="#08101A" stroke-width="5" stroke-linecap="round"/>
+  <path d="M4 30 C10 34 14 38 18 40" fill="none" stroke="#2A1840" stroke-width="2.5" stroke-linecap="round"/>
+  <path d="M16 40 L24 30 L46 26 L58 28 L68 34 L60 40 L50 46 L26 48 Z" fill="#2A1840" stroke="#08101A" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M24 30 L46 26 L58 28 L68 34" fill="none" stroke="#FF5454" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M26 30 L30 24 L34 29 M36 28 L40 22 L44 27" fill="#2A1840" stroke="#FF5454" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M60 32 L66 34 L61 36 Z" fill="#FF5454"/>
+  <path d="M60 40 L66 38 L64 42 Z" fill="#E8D8FF" stroke="#08101A" stroke-width="1"/>
+</svg>

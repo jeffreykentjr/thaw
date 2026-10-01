@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">
+  <!-- Stalker, retreating: slinking off low, tail down, the red rim out. -->
+  <ellipse cx="36" cy="60" rx="28" ry="5" fill="#000000" fill-opacity="0.45"/>
+  <g stroke="#08101A" stroke-width="3" stroke-linecap="round" fill="none">
+    <path d="M22 46 L18 58"/>
+    <path d="M32 48 L34 59"/>
+    <path d="M46 46 L44 58"/>
+    <path d="M54 44 L58 57"/>
+  </g>
+  <path d="M4 50 C10 50 14 48 18 46" fill="none" stroke="#2A1840" stroke-width="3" stroke-linecap="round"/>
+  <path d="M16 46 L24 36 L46 34 L58 36 L66 42 L58 46 L48 50 L26 50 Z" fill="#2A1840" stroke="#08101A" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M24 36 L46 34 L58 36 L66 42" fill="none" stroke="#6A3A4E" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M58 40 L63 41 L59 43 Z" fill="#8A4A5A"/>
+</svg>

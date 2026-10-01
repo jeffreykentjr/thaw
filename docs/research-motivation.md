@@ -4,7 +4,9 @@
 
 Most multi-agent benchmarks assume agents have effectively unlimited decision time. The environment pauses, agents deliberate, and only then does the world advance. That assumption removes an important class of failures by construction: timing failures, stale-observation errors, and attention allocation collapse.
 
-Thaw is built around the opposite assumption. The simulation clock never pauses. Subsystems drain, routes fail, fauna move, and corruption accumulates whether or not an agent has produced a new action. This makes latency part of the benchmark rather than an implementation detail.
+Thaw is built around the opposite assumption. The simulation clock need not pause. Subsystems drain, routes fail, fauna move, and corruption accumulates whether or not an agent has produced a new action. This makes latency part of the benchmark rather than an implementation detail.
+
+Note (2026-09-28): the clock mode is a setting. The world can wait for every decision (paused), charge a fixed number of ticks per command, charge each controller its measured inference time, or charge delays sampled from a recorded pool; the simulator can also run in real time, and the standard adapters step it in lockstep. The paused clock is the latency-free reference condition, not the world's only clock. See `docs/reboot/agents.md` section 2.
 
 ## What the benchmark is meant to measure
 
@@ -26,6 +28,6 @@ Thaw is a poor fit for agent designs that treat all decisions as equally deliber
 
 ## Current evidence
 
-The curated experimental snapshot for this repo lives in the paper under `paper/`. That is the right place to read the current benchmark claims and summarized results.
+The ICLR 2027 paper under `paper/` measures one slice of the first pressure: a single LLM controller on certified supply-chain conditions, with and without the cost of inference time. Its state and record start at `docs/ICLR_2027_HANDOFF.md`. The runners also offer a stopped clock, which serves as the reference condition.
 
-The active experiment surface has moved to the sibling `thaw` repo, which now holds the latest campaign definitions, orchestration scripts, and evolving result corpora. This file is intentionally kept conceptual so it does not drift every time a new run finishes.
+The reboot (`docs/reboot/MANIFESTO.md`) brings back the mechanics behind the other two pressures, one certified mechanic at a time. The platform built around the world since then, including interfaces, generators and datasets, is in `docs/reboot/platform_roadmap.md`, which also records how the arXiv platform paper describes it. This file stays conceptual so it does not drift every time a new run finishes.

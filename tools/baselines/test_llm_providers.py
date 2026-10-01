@@ -1456,6 +1456,31 @@ def test_missing_input_usage_is_an_infrastructure_failure_in_tokens_mode():
     assert provider2.complete(list(START), [CHAT_TOOL]).tool_calls
 
 
+def test_a_usage_free_provider_never_compacts_or_resets():
+    """A scripted seat's provider reports no usage: tokens mode must not
+    fail on it, neither mode compacts or resets, and the stateless window
+    keeps only the last turn."""
+    for mode in ("tokens", "turns"):
+        turns = 6
+        fake = FakeClient([
+            response(f"r{i}", [function_call(f"c{i}")], input_tokens=0, output_tokens=0)
+            for i in range(turns)
+        ])
+        provider = tokens_provider(
+            fake, compaction_mode=mode, reset_interval=2, usage_free=True,
+        )
+        messages = list(START)
+        sizes = []
+        for i in range(turns):
+            result = provider.complete(messages, [CHAT_TOOL])
+            assert not result.conversation_reset, (mode, i)
+            assert result.request_meta["compaction_index"] is None, (mode, i)
+            provider.record_tool_output(f"c{i}", f"tick {i}")
+            sizes.append(len(fake.calls[-1]["input"]))
+        assert len(fake.calls) == turns, mode   # no summary call
+        assert len(set(sizes[2:])) == 1, (mode, sizes)
+
+
 def test_unknown_response_status_is_an_infrastructure_failure():
     from llm_providers import ProviderRequestError
     for status in ("failed", "cancelled", "in_progress", "queued"):
@@ -1657,6 +1682,7 @@ from fake_responses_client import (
     ConverseScriptedPolicy,
     FakeConverseClient,
     converse_reasoning_block,
+    converse_redacted_reasoning_block,
     converse_text_block,
     converse_tool_use_block,
     converse_turn,
@@ -2148,3 +2174,352 @@ def test_converse_garbled_tool_use_is_replayed_sanitized_and_the_error_reaches_t
         [CHAT_TOOL],
     )
     assert fourth.request_meta["summary_status"] == "completed"
+
+
+# --------------------------------------------------------------------------- #
+# ConverseProvider: the 2026-09 roster (GPT-6, Claude Opus 5.5)
+# --------------------------------------------------------------------------- #
+def _roster_turn(**usage):
+    return converse_turn(
+        [converse_tool_use_block("t0", "observe", {"agent_id": 0})],
+        stop_reason="tool_use", **usage,
+    )
+
+
+def test_converse_usage_reads_the_service_and_legacy_cache_key_names():
+    from llm_providers import _parse_converse_usage
+
+    for read_key, write_key in (
+        ("cacheReadInputTokens", "cacheWriteInputTokens"),
+        ("cacheReadInputTokenCount", "cacheWriteInputTokenCount"),
+    ):
+        usage = _parse_converse_usage(
+            {"inputTokens": 83, "outputTokens": 45, read_key: 11485, write_key: 7},
+            count_cache_in_prompt=True,
+        )
+        assert usage.prompt_tokens == 83 + 11485 + 7
+        assert usage.cached_tokens == 11485
+        assert usage.cache_write_tokens == 7
+
+
+def test_converse_gpt6_effort_no_temperature_and_implicit_cache():
+    fake = FakeConverseClient(ConverseScriptedPolicy(
+        [_roster_turn(input_tokens=2, output_tokens=17, cache_read=0, cache_write=7248),
+         _roster_turn(input_tokens=2, output_tokens=17, cache_read=7248, cache_write=0)],
+    ))
+    provider = converse_provider(
+        fake, model="global.openai.gpt-6-luna", effort="low", cache_point=True,
+    )
+    first = provider.complete(list(CONVERSE_START), [CHAT_TOOL])
+    provider.record_tool_output("t0", "ok")
+    second = provider.complete(list(CONVERSE_START), [CHAT_TOOL])
+    call = fake.calls[0]
+    assert call["additionalModelRequestFields"] == {"reasoning": {"effort": "low"}}
+    assert "temperature" not in call["inferenceConfig"]
+    # GPT-6 refuses a cachePoint (AccessDeniedException): none is sent even
+    # with cache_point on, and the cache counts still reach the usage.
+    for sent in fake.calls:
+        assert "cachePoint" not in json.dumps(sent)
+    assert first.usage.prompt_tokens == 2 + 7248
+    assert first.usage.cache_write_tokens == 7248
+    assert second.usage.cached_tokens == 7248
+    assert first.request_meta["cache_mode"] == "implicit"
+
+
+def test_converse_gpt6_counts_cache_without_the_flag():
+    fake = FakeConverseClient(ConverseScriptedPolicy(
+        [_roster_turn(input_tokens=2, output_tokens=17, cache_read=7248)]
+    ))
+    provider = converse_provider(fake, model="global.openai.gpt-6-sol", effort="none")
+    result = provider.complete(list(CONVERSE_START), [CHAT_TOOL])
+    assert result.usage.prompt_tokens == 7250
+    assert result.usage.cached_tokens == 7248
+    # "none" is sent as the lowest effort the model takes.
+    assert fake.calls[0]["additionalModelRequestFields"] == {"reasoning": {"effort": "low"}}
+
+
+# GPT-6 returns its reasoning as an encrypted redactedContent block and
+# accepts it back in the history (probed 2026-09-25, docs/reboot/gpt6_debug.md).
+def _gpt6_turn(i, *, input_tokens=500, extra=()):
+    return converse_turn(
+        [converse_redacted_reasoning_block(b"rsn_\x00\xff" + bytes([i])),
+         *extra,
+         converse_tool_use_block(f"t{i}", "observe", {"agent_id": i})],
+        stop_reason="tool_use", input_tokens=input_tokens,
+    )
+
+
+def test_converse_gpt6_replays_its_encrypted_reasoning():
+    fake = FakeConverseClient(
+        ConverseScriptedPolicy([_gpt6_turn(i) for i in range(3)]),
+        allow_redacted_reasoning=True,
+    )
+    provider = converse_provider(
+        fake, model="global.openai.gpt-6-luna", effort="low",
+        reasoning_replay="by_id", dump_input=True,
+    )
+    first = provider.complete(list(CONVERSE_START), [CHAT_TOOL])
+    assert first.tool_calls[0].function.name == "observe"
+    assert first.request_meta["reasoning_replay"] == "redacted"
+    provider.record_tool_output("t0", "ok")
+    provider.complete(list(CONVERSE_START), [CHAT_TOOL])
+    provider.record_tool_output("t1", "ok")
+    third = provider.complete(list(CONVERSE_START), [CHAT_TOOL])
+    # The third request replays both earlier assistant turns with their
+    # reasoning block first, byte for byte, then the toolUse.
+    assistants = [m for m in fake.calls[2]["messages"] if m["role"] == "assistant"]
+    assert [m["content"] for m in assistants] == [
+        [{"reasoningContent": {"redactedContent": b"rsn_\x00\xff\x00"}},
+         {"toolUse": {"toolUseId": "t0", "name": "observe", "input": {"agent_id": 0}}}],
+        [{"reasoningContent": {"redactedContent": b"rsn_\x00\xff\x01"}},
+         {"toolUse": {"toolUseId": "t1", "name": "observe", "input": {"agent_id": 1}}}],
+    ]
+    # The input hash and the dump stay JSON: the bytes enter as a digest.
+    assert len(third.request_meta["input_sha256"]) == 64
+    dumped = json.dumps(third.request_meta["input_dump"])
+    assert "<bytes 7 sha256:" in dumped
+    # The visible outputs carry no reasoning text (it is encrypted).
+    assert third.reasoning == ""
+
+
+def test_converse_gpt6_replay_none_keeps_the_old_stripped_history():
+    fake = FakeConverseClient(ConverseScriptedPolicy([_gpt6_turn(i) for i in range(2)]))
+    provider = converse_provider(
+        fake, model="global.openai.gpt-6-luna", effort="low", reasoning_replay="none",
+    )
+    first = provider.complete(list(CONVERSE_START), [CHAT_TOOL])
+    provider.record_tool_output("t0", "ok")
+    provider.complete(list(CONVERSE_START), [CHAT_TOOL])
+    # The fake refuses every reasoning block: two clean calls prove the strip.
+    assert "reasoningContent" not in json.dumps(fake.calls[1]["messages"], default=str)
+    assert first.request_meta["reasoning_replay"] is None
+
+
+def test_converse_default_and_other_models_never_replay_reasoning():
+    # The constructor default is no replay, and a model without the profile
+    # flag strips reasoning even when replay is asked for.
+    for model, replay in (
+        ("global.openai.gpt-6-sol", "none"),
+        ("nvidia.nemotron-super-3-120b", "by_id"),
+        ("global.anthropic.claude-opus-5-5", "by_id"),
+    ):
+        fake = FakeConverseClient(ConverseScriptedPolicy(
+            [_gpt6_turn(0), _gpt6_turn(1)]
+        ))
+        provider = converse_provider(fake, model=model, reasoning_replay=replay)
+        provider.complete(list(CONVERSE_START), [CHAT_TOOL])
+        provider.record_tool_output("t0", "ok")
+        second = provider.complete(list(CONVERSE_START), [CHAT_TOOL])
+        assert second.request_meta["reasoning_replay"] is None
+    fake = FakeConverseClient(ConverseScriptedPolicy([_gpt6_turn(0)]))
+    provider = ConverseProvider(
+        model="global.openai.gpt-6-luna", profile="unused", client_factory=lambda: fake
+    )
+    assert provider.complete(list(CONVERSE_START), [CHAT_TOOL]).request_meta[
+        "reasoning_replay"
+    ] is None
+
+
+def test_converse_gpt6_plain_reasoning_text_is_not_replayed():
+    turn = _gpt6_turn(0, extra=(converse_reasoning_block("visible"),))
+    fake = FakeConverseClient(
+        ConverseScriptedPolicy([turn, _gpt6_turn(1)]), allow_redacted_reasoning=True
+    )
+    provider = converse_provider(
+        fake, model="global.openai.gpt-6-luna", reasoning_replay="by_id"
+    )
+    provider.complete(list(CONVERSE_START), [CHAT_TOOL])
+    provider.record_tool_output("t0", "ok")
+    provider.complete(list(CONVERSE_START), [CHAT_TOOL])
+    replayed = fake.calls[1]["messages"][1]["content"]
+    assert replayed[0] == {"reasoningContent": {"redactedContent": b"rsn_\x00\xff\x00"}}
+    assert "reasoningText" not in json.dumps(replayed, default=str)
+
+
+def test_converse_gpt6_summary_drops_the_replayed_reasoning():
+    fake = FakeConverseClient(
+        ConverseScriptedPolicy(
+            [_gpt6_turn(0, input_tokens=20000), _gpt6_turn(1)], repeat_last=True
+        ),
+        allow_redacted_reasoning=True,
+    )
+    provider = converse_provider(
+        fake, model="global.openai.gpt-6-luna", reasoning_replay="by_id",
+        context_budget_tokens=9000,
+    )
+    provider.complete(list(CONVERSE_START), [CHAT_TOOL])
+    provider.record_tool_output("t0", "ok")
+    second = provider.complete(list(CONVERSE_START), [CHAT_TOOL])
+    assert second.request_meta["compaction_index"] == 1
+    summary_calls = [c for c in fake.calls if "toolConfig" not in c]
+    assert len(summary_calls) == 1
+    assert "reasoningContent" not in json.dumps(summary_calls[0]["messages"], default=str)
+    # After the compaction the history restarts from the compaction message
+    # and keeps the new turn's reasoning block.
+    assert provider._history[1]["content"][0] == {
+        "reasoningContent": {"redactedContent": b"rsn_\x00\xff\x01"}
+    }
+
+
+def test_converse_gpt6_sends_whole_tool_descriptions():
+    fake = FakeConverseClient(ConverseScriptedPolicy([_roster_turn()], repeat_last=True))
+    converse_provider(fake, model="global.openai.gpt-6-luna").complete(
+        list(CONVERSE_START), [MOVE_TOOL]
+    )
+    sent = fake.calls[-1]["toolConfig"]["tools"][0]["toolSpec"]["description"]
+    assert sent == MOVE_TOOL["function"]["description"]
+    # Every other model keeps the historical 1024-character cut.
+    for model in ("nvidia.nemotron-super-3-120b", "global.anthropic.claude-opus-5-5"):
+        converse_provider(fake, model=model).complete(list(CONVERSE_START), [MOVE_TOOL])
+        assert len(fake.calls[-1]["toolConfig"]["tools"][0]["toolSpec"]["description"]) == 1024
+
+
+def test_converse_opus55_output_config_effort_and_cache_points():
+    fake = FakeConverseClient(ConverseScriptedPolicy(
+        [_roster_turn(input_tokens=83, output_tokens=45, cache_write=11485),
+         _roster_turn(input_tokens=90, output_tokens=45, cache_read=11485)],
+    ))
+    provider = converse_provider(
+        fake, model="global.anthropic.claude-opus-5-5", effort="low",
+        cache_point=True,
+    )
+    provider.complete(list(CONVERSE_START), [CHAT_TOOL])
+    provider.record_tool_output("t0", "ok")
+    second = provider.complete(list(CONVERSE_START), [CHAT_TOOL])
+    first_call, second_call = fake.calls[0], fake.calls[1]
+    assert first_call["additionalModelRequestFields"] == {"output_config": {"effort": "low"}}
+    assert "temperature" not in first_call["inferenceConfig"]
+    assert first_call["toolConfig"]["toolChoice"] == {"auto": {}}
+    # One breakpoint after the system prompt, one closing the last message.
+    assert first_call["system"][-1] == {"cachePoint": {"type": "default"}}
+    assert second_call["messages"][-1]["content"][-1] == {"cachePoint": {"type": "default"}}
+    # Only the sent copy carries them: the replayed history does not.
+    for message in second_call["messages"][:-1]:
+        assert "cachePoint" not in json.dumps(message)
+    for message in provider._history:
+        assert "cachePoint" not in json.dumps(message)
+    assert second.usage.prompt_tokens == 90 + 11485
+    assert second.usage.cached_tokens == 11485
+    assert second.request_meta["cache_mode"] == "explicit"
+
+
+def test_converse_opus55_refuses_forced_tool_choice():
+    fake = FakeConverseClient(ConverseScriptedPolicy([_roster_turn()]))
+    with pytest.raises(ValueError, match="toolChoice any"):
+        converse_provider(
+            fake, model="global.anthropic.claude-opus-5-5", tool_choice="required"
+        )
+
+
+def test_converse_legacy_models_keep_their_request_shape():
+    # Nemotron keeps reasoning_effort and temperature; the Opus 5 paper
+    # readers keep neither; neither sends a cachePoint without the flag.
+    fake = FakeConverseClient(ConverseScriptedPolicy([_roster_turn()], repeat_last=True))
+    converse_provider(fake).complete(list(CONVERSE_START), [CHAT_TOOL])
+    call = fake.calls[-1]
+    assert call["additionalModelRequestFields"] == {"reasoning_effort": "high"}
+    assert "temperature" in call["inferenceConfig"]
+    assert "cachePoint" not in json.dumps(call)
+    converse_provider(fake, model="us.anthropic.claude-opus-5").complete(
+        list(CONVERSE_START), [CHAT_TOOL]
+    )
+    call = fake.calls[-1]
+    assert "additionalModelRequestFields" not in call
+    assert "temperature" not in call["inferenceConfig"]
+    assert "cachePoint" not in json.dumps(call)
+
+
+class ReadTimeoutError(Exception):
+    """Stands in for botocore.exceptions.ReadTimeoutError (matched by name)."""
+
+
+class InternalServerException(Exception):
+    """Stands in for the Bedrock 5xx client error class (matched by name)."""
+
+
+class _FlakyConverseClient:
+    def __init__(self, failures, response):
+        self.failures = list(failures)
+        self.response = response
+        self.calls = 0
+
+    def converse(self, **kwargs):
+        self.calls += 1
+        if self.failures:
+            raise self.failures.pop(0)
+        return self.response
+
+
+@pytest.mark.parametrize("error", [
+    ReadTimeoutError("Read timeout on endpoint URL"),
+    InternalServerException("The system encountered an unexpected error"),
+    TimeoutError("timed out"),
+])
+def test_converse_retries_transient_faults(monkeypatch, error):
+    import llm_providers
+
+    monkeypatch.setattr(llm_providers.time, "sleep", lambda s: None)
+    turn = _roster_turn(input_tokens=5, output_tokens=3)
+    response = {"output": {"message": {"role": "assistant", "content": turn["content"]}},
+                "stopReason": "tool_use", "usage": turn["usage"]}
+    flaky = _FlakyConverseClient([error, error], response)
+    provider = converse_provider(
+        flaky, model="global.openai.gpt-6-luna", request_retries=2,
+    )
+    result = provider.complete(list(CONVERSE_START), [CHAT_TOOL])
+    assert flaky.calls == 3
+    assert result.request_meta["converse_retries"] == 2
+    assert result.request_meta["converse_retry_errors"] == [type(error).__name__] * 2
+    # Past the retry budget the fault still surfaces as a ProviderRequestError.
+    flaky = _FlakyConverseClient([error, error, error], response)
+    provider = converse_provider(
+        flaky, model="global.openai.gpt-6-luna", request_retries=2,
+    )
+    with pytest.raises(llm_providers.ProviderRequestError):
+        provider.complete(list(CONVERSE_START), [CHAT_TOOL])
+
+
+def test_converse_does_not_retry_a_validation_error(monkeypatch):
+    import llm_providers
+
+    class ValidationException(Exception):
+        pass
+
+    turn = _roster_turn()
+    response = {"output": {"message": {"role": "assistant", "content": turn["content"]}},
+                "stopReason": "tool_use", "usage": turn["usage"]}
+    flaky = _FlakyConverseClient([ValidationException("bad field")], response)
+    provider = converse_provider(flaky, model="global.openai.gpt-6-luna", request_retries=2)
+    with pytest.raises(llm_providers.ProviderRequestError):
+        provider.complete(list(CONVERSE_START), [CHAT_TOOL])
+    assert flaky.calls == 1
+
+
+def test_mantle_send_waits_out_rate_limit(monkeypatch):
+    import llm_providers
+
+    class RateLimited(Exception):
+        status_code = 429
+
+    calls = []
+
+    class Responses:
+        @staticmethod
+        def create(**kwargs):
+            calls.append(kwargs)
+            if len(calls) < 3:
+                raise RateLimited("rate_limit_exceeded")
+            return "response"
+
+    class Client:
+        responses = Responses
+
+    monkeypatch.setattr(llm_providers.time, "sleep", lambda seconds: None)
+    provider = llm_providers.MantleProvider.__new__(llm_providers.MantleProvider)
+    provider._client = lambda: (Client, False)
+    provider._token_age = lambda: 0
+    provider.endpoint = "mantle"
+    meta = {}
+    assert provider._send({}, meta) == "response"
+    assert meta["rate_limit_retries"] == 2
+    assert len(calls) == 3

@@ -1,0 +1,12 @@
+{
+  "commands": [
+    {
+      "arguments": {
+        "resource_type": "GeothermalOre"
+      },
+      "source": "key",
+      "tool": "gather"
+    }
+  ],
+  "type": "queue"
+}

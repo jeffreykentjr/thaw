@@ -268,6 +268,23 @@ def test_compaction_rows_counted_and_excluded_from_calls():
     assert "compactions" in em.SUMMARY_KEYS and "compactions" in em.BEHAVIOR_KEYS
 
 
+def test_a_human_seats_control_rows_are_not_decisions():
+    """HS-6: the seat's attach, detach, reminder and takeover rows consume no
+    step and are left out of the turn accounting."""
+    rows = [
+        {"record_type": "episode_header"},
+        {"record_type": "step", "agent_id": 0, "action_name": "seat_attached",
+         "seat": "human"},
+        {"record_type": "step", "agent_id": 0, "action_name": "move_to", "action_valid": True,
+         "seat": "human", "seat_source": "click", "decided_tick": 1, "land_tick": 17},
+        {"record_type": "step", "agent_id": 0, "action_name": "seat_reminder", "seat": "human"},
+        {"record_type": "step", "agent_id": 0, "action_name": "seat_detached", "seat": "human"},
+        {"record_type": "step", "agent_id": 0, "action_name": "wait_for", "seat": "human"},
+    ]
+    b = em.episode_behavior(rows)
+    assert b["decision_turns"] == 2 and b["dispatch_turns"] == 1 and b["other_turns"] == 0
+
+
 # harness_fixes_2026_09_10, defect 6: terminal latency-fault detection.
 
 def _step(**fields):

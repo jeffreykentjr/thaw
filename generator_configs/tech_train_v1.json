@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "tech_train_v1",
+  "split": "train",
+  "public_smoke_seeds": [],
+  "source_episode": "episodes/tech_choice_dev.toml",
+  "depth": 2,
+  "branching": 2,
+  "prerequisites_per_node": 1,
+  "choice_level": null,
+  "drain_multiplier": 0.9
+}

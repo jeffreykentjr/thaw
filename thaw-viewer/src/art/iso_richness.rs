@@ -1,0 +1,368 @@
+//! Authored Moss Hollow colonies for follow-scale environmental storytelling.
+//!
+//! Three source-controlled fungal-coral growth ages share one palette and
+//! route-free public-zone placement. Every instance obeys the same focused
+//! seat knowledge boundary as the rest of the dressing.
+
+use bevy::asset::RenderAssetUsages;
+use bevy::camera::visibility::RenderLayers;
+use bevy::mesh::{Indices, PrimitiveTopology};
+use bevy::prelude::*;
+use bevy::world_serialization::WorldAssetRoot;
+
+use crate::live::ViewState;
+use crate::overlay_fog::FogView;
+use crate::replay::ReplayRes;
+
+use super::iso_surface::visible_ground_height;
+use super::iso_transect::public_transect;
+use super::regions::{self, Biome, Region};
+
+#[derive(Component)]
+pub(crate) struct ColonyZone(u32);
+
+fn smooth(a: f32, b: f32, v: f32) -> f32 {
+    let t = ((v - a) / (b - a)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+fn grove_cover(local: Vec2, ripple: f32) -> f32 {
+    let mut cover: f32 = 0.0;
+    for (cx, cz, rx, rz) in [
+        (43.0, 12.0, 25.0, 21.0),
+        (59.0, 29.0, 19.0, 18.0),
+        (59.0, -10.0, 21.0, 19.0),
+    ] {
+        let d = Vec2::new((local.x - cx) / rx, (local.y - cz) / rz).length();
+        cover = cover.max(1.0 - smooth(0.55, 1.28, d + ripple * 0.16));
+    }
+    cover
+}
+
+/// Grade the existing public terrain mesh under the connected grove. Three
+/// feathered lobes follow the cup roots, so there is no raised biome slab.
+pub(super) fn grove_ground_color(
+    p: Vec2,
+    moss_center: Vec2,
+    camp_center: Vec2,
+    color: Vec3,
+) -> Vec3 {
+    let toward = (camp_center - moss_center).normalize_or_zero();
+    let side = Vec2::new(-toward.y, toward.x);
+    let local = p - moss_center;
+    let (x, z) = (local.dot(side), local.dot(toward));
+    let ripple = (p.x * 0.31 + p.y * 0.17).sin() * (p.y * 0.27 - p.x * 0.14).cos()
+        + (p.x * 0.13 - p.y * 0.23).sin() * 0.65;
+    let cover = grove_cover(Vec2::new(x, z), ripple);
+    let texture = (p.x * 0.73 + p.y * 0.31).sin() * (p.y * 0.58 - p.x * 0.27).sin();
+    let understory = Vec3::new(0.33, 0.34, 0.26) + Vec3::splat(texture * 0.034);
+    color.lerp(understory, cover * 0.31)
+}
+
+fn grove_floor_mesh(moss: &Region, toward: Vec2, regions: &[Region], replay: &ReplayRes) -> Mesh {
+    let side = Vec2::new(-toward.y, toward.x);
+    let at = |x: f32, z: f32| moss.center + side * x + toward * z;
+    let cells_x = 56u32;
+    let cells_z = 48u32;
+    let dx = 1.55;
+    let dz = 1.8;
+    let mut positions = Vec::new();
+    let mut normals = Vec::new();
+    let mut colors = Vec::new();
+    let mut indices = Vec::new();
+    let mut accepted = Vec::new();
+    for iz in 0..=cells_z {
+        for ix in 0..=cells_x {
+            let x = 17.0 + ix as f32 * dx;
+            let z = -40.0 + iz as f32 * dz;
+            let p = at(x, z);
+            let ripple = (p.x * 0.31 + p.y * 0.17).sin() * (p.y * 0.27 - p.x * 0.14).cos()
+                + (p.x * 0.13 - p.y * 0.23).sin() * 0.65;
+            let cover = grove_cover(Vec2::new(x, z), ripple);
+            let clear = smooth(13.0, 22.0, route_distance(p, replay))
+                * smooth(14.0, 22.0, resource_distance(p, moss.zone, replay));
+            let weight = cover * clear;
+            accepted.push(weight);
+            let relief = (p.x * 0.19 + p.y * 0.11).sin() * (p.y * 0.17 - p.x * 0.13).cos();
+            let mut buttress: f32 = 0.0;
+            for (center, phase) in [
+                (Vec2::new(43.0, 12.0), 0.4),
+                (Vec2::new(59.0, 29.0), 1.7),
+                (Vec2::new(59.0, -10.0), 2.6),
+            ] {
+                let d = Vec2::new(x, z) - center;
+                let reach = 1.0 - smooth(2.0, 15.0, d.length());
+                let ray = (d.y.atan2(d.x) * 5.0 + phase).cos().max(0.0).powi(4);
+                buttress = buttress.max(reach * ray * 0.95);
+            }
+            let y = visible_ground_height(p, regions, replay)
+                + 0.03
+                + weight * (0.25 + relief * 0.13 + buttress);
+            positions.push([p.x, y, p.y]);
+            normals.push([0.0, 1.0, 0.0]);
+            let grain = (p.x * 0.41 + p.y * 0.23).sin() * (p.y * 0.35 - p.x * 0.16).cos();
+            let brown = Vec3::new(0.36, 0.30, 0.22);
+            let olive = Vec3::new(0.30, 0.34, 0.25);
+            let tone = brown.lerp(
+                olive,
+                (0.5 + relief * 0.3 + grain * 0.25 - buttress * 0.45).clamp(0.0, 1.0),
+            );
+            let alpha =
+                smooth(0.07, 0.68, weight) * (0.18 + buttress * 0.46 + (grain * 0.5 + 0.5) * 0.08);
+            colors.push(
+                Color::srgba(tone.x, tone.y, tone.z, alpha)
+                    .to_linear()
+                    .to_f32_array(),
+            );
+        }
+    }
+    let row = cells_x + 1;
+    for iz in 0..=cells_z {
+        for ix in 0..=cells_x {
+            let index = (iz * row + ix) as usize;
+            let left = (iz * row + ix.saturating_sub(1)) as usize;
+            let right = (iz * row + (ix + 1).min(cells_x)) as usize;
+            let back = (iz.saturating_sub(1) * row + ix) as usize;
+            let front = ((iz + 1).min(cells_z) * row + ix) as usize;
+            let dx = Vec3::from_array(positions[right]) - Vec3::from_array(positions[left]);
+            let dz = Vec3::from_array(positions[front]) - Vec3::from_array(positions[back]);
+            normals[index] = dx.cross(dz).normalize_or_zero().to_array();
+        }
+    }
+    for iz in 0..cells_z {
+        for ix in 0..cells_x {
+            let a = iz * row + ix;
+            let b = a + 1;
+            let c = a + row;
+            let d = c + 1;
+            if [a, b, c, d]
+                .into_iter()
+                .map(|i| accepted[i as usize])
+                .fold(0.0, f32::max)
+                < 0.16
+            {
+                continue;
+            }
+            indices.extend_from_slice(&[a, c, b, b, c, d]);
+        }
+    }
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::RENDER_WORLD,
+    );
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
+    mesh.insert_indices(Indices::U32(indices));
+    mesh
+}
+
+fn route_distance(p: Vec2, replay: &ReplayRes) -> f32 {
+    replay
+        .map
+        .routes
+        .iter()
+        .map(|route| {
+            let a = Vec2::from_array(route.a);
+            let b = Vec2::from_array(route.b);
+            let d = b - a;
+            let t = ((p - a).dot(d) / d.length_squared().max(0.01)).clamp(0.0, 1.0);
+            p.distance(a + d * t)
+        })
+        .fold(f32::MAX, f32::min)
+}
+
+fn resource_distance(p: Vec2, zone: u32, replay: &ReplayRes) -> f32 {
+    replay
+        .map
+        .resources
+        .iter()
+        .filter(|resource| resource.zone_id == zone)
+        .filter_map(|resource| resource.position())
+        .map(|at| p.distance(at))
+        .fold(f32::MAX, f32::min)
+}
+
+pub fn spawn_richness(
+    mut commands: Commands,
+    replay: Res<ReplayRes>,
+    asset_server: Res<AssetServer>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    let regions = regions::regions(&replay);
+    let transect = public_transect(&replay, &regions);
+    let outpost = regions.iter().find(|region| region.biome == Biome::Camp);
+    for region in regions
+        .iter()
+        .filter(|region| region.biome == Biome::MossHollow)
+    {
+        let toward = outpost
+            .map(|station| (station.center - region.center).normalize_or_zero())
+            .unwrap_or(Vec2::Y);
+        let side = Vec2::new(-toward.y, toward.x);
+        commands.spawn((
+            DespawnOnExit(ViewState::Ready),
+            ColonyZone(region.zone),
+            Mesh3d(meshes.add(grove_floor_mesh(region, toward, &regions, &replay))),
+            MeshMaterial3d(materials.add(StandardMaterial {
+                alpha_mode: AlphaMode::Blend,
+                perceptual_roughness: 0.94,
+                cull_mode: None,
+                ..default()
+            })),
+            RenderLayers::layer(0),
+            Transform::default(),
+            Visibility::Hidden,
+        ));
+        // Colonies trace the receding thaw line beside the public road. The
+        // adult anchors the follow camera, with juvenile and spent satellites
+        // that make the hollow a biome rather than a lone specimen.
+        let composed = [
+            // Kept off the camera's line to the gathering scientist at the
+            // xenoflora node: at side 43 the adult stood in front of the
+            // surveyor in the seat view (seq 1040). Here it stays in the
+            // seat's center, beside rather than in front of the scientist.
+            (
+                side * 36.0 - toward * 10.0,
+                1.55,
+                0.15,
+                "thaw_trellis_moss_adult.glb",
+            ),
+            (
+                side * 59.0 + toward * 29.0,
+                1.28,
+                2.48,
+                "thaw_trellis_moss_adult.glb",
+            ),
+            (
+                side * 59.0 - toward * 10.0,
+                1.16,
+                4.73,
+                "thaw_trellis_moss_adult.glb",
+            ),
+            (
+                side * 31.0 + toward * 26.0,
+                1.06,
+                1.35,
+                "thaw_trellis_moss_juvenile.glb",
+            ),
+            (
+                side * 53.0 + toward * 7.0,
+                0.91,
+                3.74,
+                "thaw_trellis_moss_juvenile.glb",
+            ),
+            (
+                side * 68.0 + toward * 11.0,
+                0.86,
+                2.36,
+                "thaw_trellis_moss_juvenile.glb",
+            ),
+            (
+                side * 36.0 - toward * 17.0,
+                1.12,
+                4.73,
+                "thaw_trellis_moss_spent.glb",
+            ),
+            (
+                side * 48.0 + toward * 36.0,
+                0.88,
+                3.16,
+                "thaw_trellis_moss_spent.glb",
+            ),
+            (
+                side * 35.0 - toward * 37.0,
+                0.83,
+                1.78,
+                "thaw_trellis_moss_spent.glb",
+            ),
+        ];
+        let understory = [
+            (
+                side * 34.0 + toward * 10.0,
+                0.38,
+                0.7,
+                "thaw_trellis_moss_juvenile.glb",
+            ),
+            (
+                side * 39.0 - toward * 6.0,
+                0.33,
+                2.2,
+                "thaw_trellis_moss_spent.glb",
+            ),
+            (
+                side * 48.0 - toward * 20.0,
+                0.42,
+                4.1,
+                "thaw_trellis_moss_juvenile.glb",
+            ),
+            (
+                side * 67.0 - toward * 18.0,
+                0.37,
+                1.6,
+                "thaw_trellis_moss_spent.glb",
+            ),
+            (
+                side * 74.0 + toward * 1.0,
+                0.41,
+                3.0,
+                "thaw_trellis_moss_juvenile.glb",
+            ),
+            (
+                side * 69.0 + toward * 23.0,
+                0.36,
+                5.2,
+                "thaw_trellis_moss_spent.glb",
+            ),
+            (
+                side * 54.0 + toward * 39.0,
+                0.44,
+                0.3,
+                "thaw_trellis_moss_juvenile.glb",
+            ),
+            (
+                side * 38.0 + toward * 32.0,
+                0.35,
+                3.4,
+                "thaw_trellis_moss_spent.glb",
+            ),
+        ];
+        for &(offset, scale, yaw, mesh) in composed.iter().chain(understory.iter()) {
+            let at = region.center + offset;
+            if transect.is_some_and(|place| place.clears_crawler(at)) {
+                continue;
+            }
+            if route_distance(at, &replay) < 27.0
+                || resource_distance(at, region.zone, &replay) < 21.0
+            {
+                continue;
+            }
+            let ground = visible_ground_height(at, &regions, &replay);
+            let scene = format!("embedded://mesh/{mesh}#Scene0");
+            commands.spawn((
+                DespawnOnExit(ViewState::Ready),
+                ColonyZone(region.zone),
+                WorldAssetRoot(asset_server.load(scene)),
+                RenderLayers::layer(0),
+                Transform::from_xyz(at.x, ground - 0.18, at.y)
+                    .with_rotation(Quat::from_rotation_y(yaw))
+                    .with_scale(Vec3::splat(scale)),
+                Visibility::Hidden,
+            ));
+        }
+    }
+}
+
+pub fn update_richness(fog: Res<FogView>, mut query: Query<(&ColonyZone, &mut Visibility)>) {
+    if !fog.is_changed() {
+        return;
+    }
+    for (zone, mut visible) in &mut query {
+        *visible = if regions::region_known(&fog, zone.0) {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
+    }
+}

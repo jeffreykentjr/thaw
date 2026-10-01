@@ -783,3 +783,22 @@ def test_same_rate_attempts_still_dedupe_to_the_latest(tmp_path):
     ]
     kept = {(r["condition_id"], r["attempt"]) for r in latest_attempts(rows)}
     assert kept == {("terra_L1_replay_f1", 3), ("terra_L1_paused", 1)}
+
+
+def test_per_agent_rows_are_their_own_cells(tmp_path):
+    """A per-agent row (architecture per-agent) shares controller, level and
+    arm with the centralized rows but must never pool with them."""
+    rows = []
+    for seed in (1, 2, 3):
+        rows.append(_row("terra", "E133B50", "paused", seed, "win", MAX_TICKS,
+                         stratum="llm"))
+        per_agent = _row("terra", "E133B50", "paused", seed, "loss", 1000,
+                         stratum="llm")
+        per_agent["architecture"] = "per-agent"
+        per_agent["condition_id"] += "_peragent"
+        rows.append(per_agent)
+    analysis = build_analysis(_write(tmp_path, rows), base_seed=1, repeats=50)
+    central = _cell(analysis, "terra", "E133B50", "paused")
+    split = _cell(analysis, "terra_peragent", "E133B50", "paused")
+    assert central["n"] == 3 and split["n"] == 3
+    assert central["median_s"] > split["median_s"]

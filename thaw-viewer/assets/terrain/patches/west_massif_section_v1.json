@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "name": "west_massif_section_v1",
+  "heights": "west_massif_section_v1.f32",
+  "classes": "west_massif_section_v1_classes.png",
+  "regions": "west_massif_section_v1_regions.png",
+  "min": [
+    -330.0,
+    -330.0
+  ],
+  "cell": 1.0,
+  "nx": 366,
+  "ny": 250,
+  "falloff": 6.0,
+  "sites": [
+    {
+      "id": 0,
+      "x": 0.0,
+      "y": 0.0
+    },
+    {
+      "id": 5,
+      "x": 0.0,
+      "y": -90.0
+    }
+  ]
+}

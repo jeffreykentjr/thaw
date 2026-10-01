@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "name": "rime_field_v1",
+  "heights": "../rime_field_v1_f32.bin",
+  "min": [-360.0, -380.0],
+  "cell": 3.0,
+  "nx": 261,
+  "ny": 228,
+  "falloff": 0.0,
+  "sites": [
+    { "id": 3, "x": 90.0, "y": 30.0 },
+    { "id": 4, "x": 180.0, "y": 30.0 }
+  ]
+}

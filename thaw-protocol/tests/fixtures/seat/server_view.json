@@ -1,0 +1,320 @@
+{
+  "obs": {
+    "agent": {
+      "biosphere_exposure": 0.0,
+      "corruption_phase": "clean",
+      "energy": 88.5,
+      "id": 0,
+      "inventory": [
+        {
+          "item": "GeothermalOre",
+          "quality": 0.8,
+          "quantity": 3.0,
+          "slot": 0
+        }
+      ],
+      "last_action_outcome": {
+        "action_executed": {
+          "action_type": "Move"
+        },
+        "outcome_tick": 119,
+        "result": "started"
+      },
+      "location": {
+        "commanded_target_zone": 2,
+        "heading_to_zone": 2,
+        "kind": "on_route",
+        "progress": 0.5,
+        "route_id": 0,
+        "zone_id": 1
+      },
+      "max_energy": 100.0,
+      "perception_range": 20.0,
+      "zone": 1,
+      "zone_terrain": "frozen",
+      "zone_thaw_level": 0.25
+    },
+    "available_actions": {
+      "can_deposit": [
+        {
+          "slot": 0,
+          "target": "outpost"
+        }
+      ],
+      "can_gather": [
+        {
+          "estimated_quality": 0.8,
+          "estimated_quantity": 35.0,
+          "node_id": 4,
+          "resource_type": "GeothermalOre"
+        }
+      ],
+      "can_interact": [
+        {
+          "available": false,
+          "cost_item": "HeatCell",
+          "description": "Clear the route through the ice gate",
+          "interaction_id": 4,
+          "name": "Open ice gate",
+          "unavailable_reason": "requires a HeatCell",
+          "zone_id": 1
+        }
+      ],
+      "can_maintain": [
+        "Power"
+      ],
+      "can_move": true,
+      "can_process": [
+        {
+          "input_slot": 0,
+          "station": "outpost"
+        }
+      ],
+      "can_publish_route": [
+        0
+      ],
+      "can_quarantine": {
+        "duration_ticks": 1200,
+        "file_ticks": 30,
+        "targets": [
+          0,
+          1,
+          2
+        ]
+      },
+      "can_repair": [
+        {
+          "material_item": "building_material",
+          "structure_id": 8,
+          "structure_type": "CommRelay"
+        }
+      ],
+      "can_repel": {
+        "zone_id": 3
+      },
+      "can_send_message": {
+        "agents_in_comm_range": [
+          1
+        ],
+        "bandwidth_remaining": 10.0
+      },
+      "can_set_team_marker": {
+        "max_text_bytes": 64,
+        "ttl_ticks": 4
+      },
+      "can_store_raw": [
+        0
+      ],
+      "can_take_raw": [
+        1
+      ]
+    },
+    "base": {
+      "integrity": 100.0,
+      "integrity_drain_floor_is_lower_bound": true,
+      "integrity_drain_floor_when_offline_per_tick": 0.1,
+      "integrity_state": "ok",
+      "n_offline": 0,
+      "power_recovery_window": false,
+      "subsystems": {
+        "biofilter": {
+          "buffer": 42.0,
+          "buffer_max": 100.0,
+          "health": 1.0,
+          "offline_effect": "integrity drains",
+          "operational": true,
+          "status": "OK"
+        },
+        "power": {
+          "buffer": 42.0,
+          "buffer_max": 100.0,
+          "health": 1.0,
+          "offline_effect": "integrity drains",
+          "operational": true,
+          "status": "OK"
+        },
+        "thermal": {
+          "buffer": 42.0,
+          "buffer_max": 100.0,
+          "health": 1.0,
+          "offline_effect": "integrity drains",
+          "operational": true,
+          "status": "OK"
+        }
+      }
+    },
+    "events": [
+      "Agent 0 started moving"
+    ],
+    "extraction": {
+      "filter_compound": {
+        "required": 4,
+        "stored": 2
+      },
+      "fuel_rods": {
+        "required": 4,
+        "stored": 0
+      },
+      "heat_cells": {
+        "required": 4,
+        "stored": 1
+      },
+      "ticks_until_extraction": 9000
+    },
+    "known_nodes": [
+      {
+        "accessible": true,
+        "known_at_tick": 100,
+        "node_id": 4,
+        "quantity": 35.0,
+        "quantity_max": 80.0,
+        "regen_rate": 0.003,
+        "source": "told by 1 at tick 90",
+        "type": "GeothermalOre",
+        "zone": 1
+      }
+    ],
+    "quarantined_until": [
+      {
+        "agent_id": 2,
+        "until_tick": 7300
+      }
+    ],
+    "raw_cache": {
+      "slots": [
+        {
+          "item_type": "GeothermalOre",
+          "quality": 0.8,
+          "quantity": 5,
+          "slot_index": 1
+        }
+      ]
+    },
+    "scenario_item_progress": [
+      {
+        "delivered": 2,
+        "item": "HeatCell",
+        "required": 4
+      }
+    ],
+    "scenario_pollution_progress": [
+      {
+        "current_level": 0.3100000023841858,
+        "max_level": 0.25,
+        "zone_id": 3
+      }
+    ],
+    "scenario_structure_progress": [
+      {
+        "built": false,
+        "structure": "CommRelay",
+        "zone_id": 3
+      }
+    ],
+    "shared_routes": [
+      {
+        "age_ticks": 2,
+        "owner": 0,
+        "route": {
+          "route_id": 0,
+          "terrain": "frozen",
+          "thaw_level": 0.0,
+          "traversable": true,
+          "zone_a": 0,
+          "zone_b": 1
+        },
+        "ticks_remaining": 3,
+        "updated_tick": 118
+      }
+    ],
+    "sim_time": 2.0,
+    "station_log": [
+      {
+        "agent_id": 2,
+        "buffer_after": 14.0,
+        "buffer_before": 18.0,
+        "buffer_max": 75.0,
+        "item": "HeatCell",
+        "quantity": 4,
+        "subsystem": "thermal",
+        "tick": 6100
+      }
+    ],
+    "team": [
+      {
+        "action": "gather",
+        "agent_id": 1,
+        "corruption_phase": "clean",
+        "energy": 70.0,
+        "in_view": false,
+        "is_exhausted": false,
+        "last_seen_tick": 80,
+        "last_seen_zone": 2,
+        "max_energy": 100.0,
+        "route_id": 0,
+        "zone": 2
+      }
+    ],
+    "team_markers": [
+      {
+        "age_ticks": 2,
+        "claimed_by": 0,
+        "owner": 1,
+        "text": "route closed",
+        "ticks_remaining": 2,
+        "updated_tick": 118,
+        "zone_id": 3
+      }
+    ],
+    "tick": 120,
+    "unseen_zones": [
+      3,
+      4
+    ],
+    "visible_fauna": [
+      {
+        "apparent_target": 0,
+        "behavior_state": "feeding",
+        "departs_in_ticks": 400,
+        "fauna_id": 9,
+        "fauna_type": "leviathan",
+        "repel_points": 1,
+        "repel_threshold": 3,
+        "repel_window_remaining": 30,
+        "strike_ready": false,
+        "zone_id": 3
+      }
+    ],
+    "visible_routes": [
+      {
+        "route_id": 0,
+        "terrain": "frozen",
+        "traversable": true
+      }
+    ],
+    "world": [
+      {
+        "biosphere_activity": 0.1,
+        "has_leviathan": false,
+        "noise_level": 0.0,
+        "resources": [
+          {
+            "accessible": true,
+            "gathered_by": 1,
+            "node_id": 4,
+            "quality": 0.8,
+            "quantity": 35.0,
+            "quantity_max": 80.0,
+            "regen_rate": 0.003,
+            "type": "GeothermalOre"
+          }
+        ],
+        "thaw_level": 0.25,
+        "zone_id": 1
+      }
+    ]
+  },
+  "seq": 2,
+  "tick": 120,
+  "type": "view"
+}

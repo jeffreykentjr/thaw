@@ -1,0 +1,159 @@
+// The look of the 3D world (src/look.rs documents every field).
+// Tuned toward the art bible (tools/viewer/art_bible, section 5)
+// with measure_targets.py: a low warm key from the upper left, a cool
+// cerulean sky and fill, haze only at the far edge, and only emissives
+// bloom.
+// A native debug build reloads this file while it runs.
+(
+    look: (
+        // The pitches the owner-approved target frames were painted at.
+        camera: (
+            pitch_deg: 34.0,
+            scene_pitch_deg: 25.5,
+            scene_exposure_ev: 0.0,
+            // Neutral warm, not yellow: #FFDC58 turned the teal dome green,
+            // the huts yellow and the canyon ochre to saturation .7.
+            scene_sun_color: Some("#ffe0a0"),
+            scene_sun_gain: 1.6,
+            // The follow camera a third of a stop darker: its center is
+            // lit props and sunlit ground, brighter than the target's.
+            follow_exposure_ev: 0.3,
+            // The full map's key is a little cooler than the play cameras':
+            // the whole frame needs a cool balance the close views do not.
+            full_sun_color: Some("#ffe4c0"),
+            // The seats take a weak warm bounce instead of the cool fill, so
+            // the key carries the contrast and the vent bowl's shadows stay
+            // warm; the bluer fill below is for the full map and follow,
+            // where it puts cerulean in the massif shadow faces.
+            scene_fill: Some(("#ffa860", 500.0)),
+            // The seats' own grade: the look's, with the highlights raised
+            // so the camp's hut cream, roof snow and suits reach the
+            // target's center highlights.
+            scene_grade: Some((
+                exposure: 0.0,
+                temperature: 0.0,
+                tint: 0.0,
+                hue: 0.0,
+                post_saturation: 1.0,
+                shadows: (saturation: 1.05, contrast: 1.0, gamma: 1.0, gain: 1.0, lift: 0.0),
+                midtones: (saturation: 1.0, contrast: 1.05, gamma: 1.0, gain: 1.0, lift: 0.0),
+                highlights: (saturation: 1.0, contrast: 1.0, gamma: 1.0, gain: 1.1, lift: 0.0),
+            )),
+        ),
+        sun: (azimuth_deg: 280.0, elevation_deg: 35.0, color: "#ffd4a0", lux: 19000.0),
+        fill: (azimuth_deg: 100.0, elevation_deg: 35.0, color: "#2f7fe0", lux: 3200.0),
+        ambient: (color: "#6cb0e6", brightness: 5.0),
+        sky: (
+            zenith: "#1fa0c4",
+            horizon: "#9cc3e0",
+            ground: "#a8cce0",
+            sun_glow: "#ffcf96",
+            sun_glow_deg: 12.0,
+            intensity: 1500.0,
+        ),
+        // Calibrated on bible-albedo swatch cubes at the follow camera
+        // (TonyMcMapface; AgX tops out near saturation .37 at any exposure).
+        exposure_ev100: 10.6,
+        tonemapper: TonyMcMapface,
+        bloom: (
+            intensity: 0.3,
+            low_frequency_boost: 0.6,
+            low_frequency_boost_curvature: 0.95,
+            high_pass_frequency: 1.0,
+            threshold: 3.0,
+            threshold_softness: 0.2,
+            additive: true,
+        ),
+        grade: (
+            exposure: 0.0,
+            temperature: 0.0,
+            tint: 0.0,
+            hue: 0.0,
+            post_saturation: 1.0,
+            shadows: (saturation: 1.05, contrast: 1.0, gamma: 1.0, gain: 1.0, lift: 0.0),
+            midtones: (saturation: 1.0, contrast: 1.05, gamma: 1.0, gain: 1.0, lift: 0.0),
+            highlights: (saturation: 1.0, contrast: 1.0, gamma: 1.0, gain: 1.0, lift: 0.0),
+        ),
+        fog: (
+            color: "#b6c8cc",
+            density: 0.35,
+            sun_color: "#ffd9b0",
+            sun_exponent: 12.0,
+            near: 0.65,
+            far: 1.4,
+        ),
+        vignette: (intensity: 0.3, radius: 0.85, smoothness: 3.0, roundness: 1.0, color: "#0b1524"),
+        glare: (
+            color: "#fbe6d0",
+            // The warmer key gives the full map's saturation the headroom
+            // this glare and the edge haze take.
+            alpha: 0.9,
+            x_percent: -12.0,
+            y_percent: -15.0,
+            radius_vw: 45.0,
+            scene_alpha: 0.0,
+            follow_alpha: 0.0,
+            core: Some((color: "#feffed", alpha: 0.9, radius_vw: 14.0)),
+        ),
+        edge_clouds: (
+            color: "#b6c8cc",
+            alpha: 0.5,
+            left_vw: 8.0,
+            top_vh: 20.0,
+            scene_alpha: 0.0,
+            follow_alpha: 0.0,
+        ),
+        emissive: (
+            gain: 1.0,
+            materials: [
+                // Lit windows: #FFB850 at 2.7x the bloom threshold, so the cores
+                // reach the bible's L* 93-95 and bloom, with some headroom
+                // left for the Process beat's +30% (fx/station.rs).
+                (material: "station_windows", color: Some("#ffb850"), strength: 8.0),
+                // Crystal fracture faces glow faintly, below the threshold.
+                (material: "crystals palette", color: Some("#ffffff"), strength: 0.6),
+            ],
+        ),
+        point_lights: (
+            station: (color: "#ff8a3d", intensity: 16000000.0, range: 150.0, height: 16.0),
+            moss: (color: "#ff7a36", intensity: 900000.0, range: 100.0, height: 12.0),
+            transect_gain: 1.0,
+        ),
+        biome_tint: {
+            "camp": "#ffffff",
+            "moss_hollow": "#ffffff",
+            "glass": "#ffffff",
+            "rime": "#ffffff",
+            "vent": "#ffffff",
+            "cinder": "#ffffff",
+            "ember": "#ffffff",
+        },
+    ),
+    presets: {
+        // Native and WebGPU.
+        "full": (
+            fill_light: true,
+            bloom: true,
+            fog: true,
+            vignette: true,
+            sky_light: true,
+            smaa: None,
+            shadow_map_size: 4096,
+            cascades: 2,
+            ssao: false,
+        ),
+        // The WebGL2 fallback: one directional light (the sun), one
+        // cascade, a smaller shadow map, SMAA, no compute passes.
+        "webgl2": (
+            fill_light: false,
+            bloom: true,
+            fog: true,
+            vignette: true,
+            sky_light: true,
+            smaa: Some("Medium"),
+            shadow_map_size: 2048,
+            cascades: 1,
+            ssao: false,
+        ),
+    },
+)

@@ -1,0 +1,23 @@
+A1 amendment (section 6.3), 30 seeds; 95 percent percentile bootstrap, 10,000 resamples, RNG seed 0; differences paired by seed
+
+per_agent K = 16
+| config | Wm (avoid, memory) | Rm (rally, memory) | Rc (rally, comms) | Rs (shared) |
+|---|---|---|---|---|
+| zz_probe_p3lev_d1800_c2_m4_z0_fog | 0.465 [0.400, 0.533], median 0.388, 0 at horizon | 0.564 [0.481, 0.649], median 0.581, 1 at horizon | 0.804 [0.735, 0.865], median 0.829, 4 at horizon | 0.739 [0.678, 0.792], median 0.767, 1 at horizon |
+| zz_probe_p3fog_m4 | 0.999 [0.998, 1.000], median 1.000, 28 at horizon | 0.999 [0.998, 1.000], median 1.000, 28 at horizon | 1.000 [1.000, 1.000], median 1.000, 30 at horizon | 1.000 [1.000, 1.000], median 1.000, 30 at horizon |
+Rc - Wm on zz_probe_p3lev_d1800_c2_m4_z0_fog: +0.339 [+0.267, +0.411]
+Rc - Rm on zz_probe_p3lev_d1800_c2_m4_z0_fog: +0.239 [+0.154, +0.323]
+Rc - Rm on zz_probe_p3fog_m4: +0.001 [+0.000, +0.002]
+passes: True
+
+global K = 16
+| config | Wm (avoid, memory) | Rm (rally, memory) | Rc (rally, comms) | Rs (shared) |
+|---|---|---|---|---|
+| zz_probe_p3lev_d1800_c2_m4_z0_fog | - | - | - | - |
+| zz_probe_p3fog_m4 | - | - | - | - |
+Rc - Wm on zz_probe_p3lev_d1800_c2_m4_z0_fog: -
+Rc - Rm on zz_probe_p3lev_d1800_c2_m4_z0_fog: -
+Rc - Rm on zz_probe_p3fog_m4: -
+passes: False
+
+A1 pass rule holds at some declared cadence: True

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+  <!-- Xenoflora, empty and regrowing: cut stalks and small new shoots. -->
+  <ellipse cx="48" cy="84" rx="32" ry="7" fill="#000000" fill-opacity="0.4"/>
+  <ellipse cx="48" cy="80" rx="30" ry="7" fill="#2A3A34" stroke="#08101A" stroke-width="2"/>
+  <g fill="none" stroke="#08101A" stroke-width="6" stroke-linecap="round">
+    <path d="M40 80 C38 74 36 70 36 66"/>
+    <path d="M50 80 C50 74 51 70 50 64"/>
+    <path d="M60 80 C62 74 64 72 64 68"/>
+  </g>
+  <g fill="none" stroke-width="3" stroke-linecap="round">
+    <path d="M40 80 C38 74 36 70 36 66" stroke="#2FA894"/>
+    <path d="M50 80 C50 74 51 70 50 64" stroke="#7A58C8"/>
+    <path d="M60 80 C62 74 64 72 64 68" stroke="#2FA894"/>
+  </g>
+  <g stroke="#08101A" stroke-width="2.5" stroke-linejoin="round">
+    <path d="M48 82 C40 80 32 78 30 72 C38 72 44 76 48 82 Z" fill="#1F5A58"/>
+    <path d="M48 82 C56 80 64 78 66 72 C58 72 52 76 48 82 Z" fill="#2A4E6A"/>
+  </g>
+</svg>

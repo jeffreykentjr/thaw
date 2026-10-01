@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "mechanic_id": "resource_plague",
+  "content_registry": "thaw-sim/content/registry_v1.toml",
+  "event_id": "missing_event",
+  "condition_id": "recover_from_plague",
+  "certification_card": "docs/reboot/certification/p2_b1a.json"
+}

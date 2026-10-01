@@ -1,0 +1,168 @@
+# First supply mission for the CSA crew at Station Nansen on Arrhenius b.
+# Deliver one HeatCell, FuelRod, and FilterCompound before the deadline.
+# Existing mechanics only; this player mission is not a benchmark condition.
+seed = 42
+tick_rate = 60
+realtime_lock = false
+mode = "scenario"
+max_ticks = 3600
+
+[map]
+
+[[map.zones]]
+zone_id = 0
+name = "Station Nansen"
+position = { x = 0.0, y = 0.0 }
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 1
+name = "Meltwater Basin"
+position = { x = 70.0, y = 0.0 }
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 2
+name = "Outer Ridge"
+position = { x = 140.0, y = 0.0 }
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.routes]]
+route_id = 0
+zone_a = 0
+zone_b = 1
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 1
+zone_a = 1
+zone_b = 2
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[thaw]
+thaw_rate = 0.0001
+acceleration = 0.0
+thaw_centers = [{ position = { x = 0.0, y = 0.0 }, intensity = 1.0 }]
+
+[outpost]
+zone_id = 0
+position = { x = 0.0, y = 0.0 }
+initial_integrity = 100.0
+processing_slots = 4
+
+[outpost.thermal]
+initial_buffer = 60.0
+buffer_max = 100.0
+drain_rate = 0.0025
+
+[outpost.power]
+initial_buffer = 60.0
+buffer_max = 100.0
+drain_rate = 0.0025
+
+[outpost.biofilter]
+initial_buffer = 60.0
+buffer_max = 100.0
+drain_rate = 0.0025
+
+[agents]
+count = 4
+spawn_zone = 0
+initial_energy = 100.0
+max_energy = 100.0
+energy_regen_rate = 1.0
+perception_range = 1000.0
+inventory_slots = 4
+
+[agents.bandwidth]
+max = 10
+refill_per_tick = 1
+
+[[resources]]
+zone_id = 0
+resource_type = "cryo_crystal"
+quantity_max = 20.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 0
+resource_type = "geothermal_ore"
+quantity_max = 20.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 0
+resource_type = "xenoflora_sample"
+quantity_max = 20.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[params]
+gather_range = 15.0
+interact_range = 10.0
+build_range = 10.0
+movement_speed = 7.0
+gather_duration = 60
+process_duration = 120
+build_duration_field_station = 60
+build_duration_comm_relay = 180
+repair_duration = 20
+repel_duration = 30
+base_move_cost = 1.0
+base_gather_cost = 1.0
+base_process_cost = 2.0
+base_build_cost = 3.0
+base_repair_cost = 1.5
+base_repel_cost = 0.08333333333333333
+comm_base_range = 200.0
+
+[fauna]
+grazer_noise_threshold = 999999.0
+grazer_pack_size_min = 1
+grazer_pack_size_max = 1
+stalker_stationary_threshold = 999999
+stalker_biosphere_threshold = 999999.0
+leviathan_biosphere_threshold = 999999.0
+leviathan_spawn_chance_per_tick = 0.0
+leviathan_departure_ticks = 90
+repel_threshold = 3
+repel_window = 30
+natural_spawns = false
+
+[corruption]
+exposure_threshold = 1.0
+base_rate = 0.0
+onset_threshold = 999999.0
+assimilation_rate = 0.0
+decay_rate = 0.0
+mimic_ceiling = 0.0
+sabotage_ceiling = 0.0
+
+[scenario]
+[[scenario.success_criteria]]
+type = "deliver_item_quantity"
+item = "FuelRod"
+quantity = 1
+
+[[scenario.success_criteria]]
+type = "deliver_item_quantity"
+item = "HeatCell"
+quantity = 1
+
+[[scenario.success_criteria]]
+type = "deliver_item_quantity"
+item = "FilterCompound"
+quantity = 1

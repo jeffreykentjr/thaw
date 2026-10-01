@@ -1,0 +1,11 @@
+{
+  "outcome": "win",
+  "reveal_token": "reveal-token",
+  "score": {
+    "mean_throughput": 0.9,
+    "steps": 812
+  },
+  "seq": 7,
+  "survival_ticks": 18000,
+  "type": "end"
+}

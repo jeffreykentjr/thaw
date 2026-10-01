@@ -1,0 +1,14 @@
+[package]
+name = "thaw-bridge"
+version = "0.1.0"
+edition = "2024"
+description = "Relays the thaw-sim spectator stream (ZMQ PUB) and the runner's seat route to WebSocket clients"
+publish = false
+
+[dependencies]
+thaw-protocol = { path = "../thaw-protocol" }
+zmq = "0.10"
+tungstenite = "0.29"
+clap = { version = "4", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

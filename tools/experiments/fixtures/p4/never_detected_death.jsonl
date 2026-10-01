@@ -1,0 +1,12 @@
+{"dry_run":false,"event":"schedule","onsets":[{"agent":2,"tick":300}],"seed":8,"tick":0}
+{"agent":2,"event":"onset","quarantined":false,"stage":"mimic","tick":300}
+{"agent":2,"event":"mimic_noop","submitted":"process","tick":410}
+{"agent":2,"event":"stage","stage":"sabotage","tick":500}
+{"agent":2,"buffer_after":20.0,"buffer_before":24.0,"event":"deposit_spoiled","item":"FuelRod","quantity":4,"stock_lost":4.0,"subsystem":"power","tick":620}
+{"agent":2,"buffer_after":0.0,"buffer_before":2.0,"event":"deposit_spoiled","item":"HeatCell","quantity":3,"stock_lost":2.0,"subsystem":"thermal","tick":900}
+{"agent":2,"event":"stage","stage":"assimilated","tick":1100}
+{"agent":2,"event":"arrived","tick":1180,"zone":0}
+{"amount":1.5,"event":"extra_drain","ticks":100,"tick":1200}
+{"amount":2.5,"event":"extra_drain","ticks":100,"tick":1300}
+{"event":"quarantine_filed","filer":0,"started_tick":1210,"target":1,"tick":1240}
+{"corrupted":false,"event":"quarantine_started","filer":0,"pre_onset":false,"stage":"clean","target":1,"tick":1240,"until_tick":1540}

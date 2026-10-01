@@ -1,0 +1,12 @@
+# Free message-transport condition outside the registered P1 and P2 cards.
+schema_version = 1
+id = "p2_b1a_fog_bandwidth_transport_dev"
+extends = "p2_b1a_fog_bandwidth_dev.toml"
+
+[[modifiers]]
+kind = "message_transport_delay"
+ticks = 2
+
+[[modifiers]]
+kind = "message_loss"
+chance = 1.0

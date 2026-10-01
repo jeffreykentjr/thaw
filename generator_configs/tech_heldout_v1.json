@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "id": "tech_heldout_v1",
+  "split": "held_out",
+  "public_smoke_seeds": [0, 1, 7, 42, 9223372036854775807],
+  "source_episode": "episodes/tech_choice_dev.toml",
+  "depth": 3,
+  "branching": 3,
+  "prerequisites_per_node": 2,
+  "choice_level": null,
+  "drain_multiplier": 0.85
+}

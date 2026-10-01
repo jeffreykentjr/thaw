@@ -17,6 +17,10 @@ The local basis prices every token at zero. It is the basis for Phase A runs
 against a locally served model (LM Studio), so rows, ledger, reservations, and
 preflight run unchanged and every cost column reads 0.0.
 
+The fake basis also prices every token at zero. It is the basis of every run on
+the offline fake provider, whose token counts are synthetic: no model is
+called, so a fake episode must never carry a list-price cost.
+
 The table also carries one non-Bedrock model, jev-latest (TypeSafe's typed-
 judgment model driven as a controller by JevProvider), at its TypeSafe list
 rate. It prices under the same bedrock_list basis purely because that basis is
@@ -27,7 +31,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-PRICING_BASES = ("bedrock_list", "legacy_flat", "local")
+PRICING_BASES = ("bedrock_list", "legacy_flat", "local", "fake")
+# Bases under which every token costs nothing.
+ZERO_COST_BASES = frozenset({"local", "fake"})
 DEFAULT_PRICING_BASIS = "bedrock_list"
 
 
@@ -50,6 +56,9 @@ class Price:
 
 
 PRICES: dict[str, Price] = {
+    # GPT-5.6 Terra and Luna: Cost Explorer usage rows for us-east-2 on
+    # 2026-09-23 and 2026-09-24 bill exactly these rates (cache write is the
+    # 30-minute TTL usage type). docs/reboot/model_roster.md.
     "openai.gpt-5.6-terra": Price(
         input_per_mtok=2.20,
         output_per_mtok=13.20,
@@ -107,6 +116,107 @@ PRICES: dict[str, Price] = {
         cache_read_per_mtok=1.5,
         cache_write_per_mtok=18.75,
     ),
+    # --- The 2026-09 roster (docs/reboot/model_roster.md) -----------------
+    # These models answer only on the bedrock-runtime Converse API and only
+    # through an inference profile: the bare ids (openai.gpt-6-sol,
+    # anthropic.claude-opus-5-5) are refused for on-demand throughput, and
+    # the Mantle Responses gateway does not serve them in us-east-2 (404,
+    # checked 2026-09-24). Mantle does serve GPT-6 in us-east-1 under the
+    # bare ids (checked 2026-09-25; rows below). A "global." profile bills at the global rate and a "us."
+    # profile at the regional rate, which is 1.1x the global rate on every
+    # model the AWS Pricing API lists. The runner calls the global profiles.
+    #
+    # Claude Opus 5.5 and Claude Sonnet 5: AWS Pricing API, service code
+    # AmazonBedrockFoundationModels, regionCode us-east-2, read 2026-09-24.
+    # Cache write is the 5-minute TTL rate (the 1-hour rate is 8.00 / 8.80
+    # for Opus 5.5 and 4.00 / 4.40 for Sonnet 5 and is never requested).
+    # Cache read is 0.05x input on Opus 5.5 (0.1x on Sonnet 5, as the older
+    # rows assume).
+    "global.anthropic.claude-opus-5-5": Price(  # AWS Pricing API, global
+        input_per_mtok=4.00,
+        output_per_mtok=20.00,
+        cache_read_per_mtok=0.20,
+        cache_write_per_mtok=5.00,
+    ),
+    "us.anthropic.claude-opus-5-5": Price(  # AWS Pricing API, regional
+        input_per_mtok=4.40,
+        output_per_mtok=22.00,
+        cache_read_per_mtok=0.22,
+        cache_write_per_mtok=5.50,
+    ),
+    "global.anthropic.claude-sonnet-5": Price(  # AWS Pricing API, global
+        input_per_mtok=2.00,
+        output_per_mtok=10.00,
+        cache_read_per_mtok=0.20,
+        cache_write_per_mtok=2.50,
+    ),
+    "us.anthropic.claude-sonnet-5": Price(  # AWS Pricing API, regional
+        input_per_mtok=2.20,
+        output_per_mtok=11.00,
+        cache_read_per_mtok=0.22,
+        cache_write_per_mtok=2.75,
+    ),
+    # GPT-6 Sol, Luna and Astra. Input, cached input and output are OpenAI's
+    # published list prices (developers.openai.com/api/docs/pricing, checked
+    # 2026-09-25: Sol 2.00 / 0.20 / 10.00, Luna 0.10 / 0.01 / 0.50, Astra
+    # 10.00 / 1.00 / 50.00 per Mtok); AWS states Bedrock pricing in
+    # commercial regions matches OpenAI direct pricing. The regional rows add
+    # OpenAI's documented 10 percent regional-processing uplift for models
+    # released on or after 2026-03-05, the same x1.1 Cost Explorer shows for
+    # GPT-5.6 in us-east-2. Cache writes are not on OpenAI's list; they follow
+    # the 1.25x-input pattern Cost Explorer shows for GPT-5.6 on Bedrock.
+    # docs/reboot/model_roster.md records the check.
+    "global.openai.gpt-6-sol": Price(  # published: OpenAI list
+        input_per_mtok=2.00,
+        output_per_mtok=10.00,
+        cache_read_per_mtok=0.20,
+        cache_write_per_mtok=2.50,
+    ),
+    "us.openai.gpt-6-sol": Price(  # published list x 1.1 regional uplift
+        input_per_mtok=2.20,
+        output_per_mtok=11.00,
+        cache_read_per_mtok=0.22,
+        cache_write_per_mtok=2.75,
+    ),
+    "global.openai.gpt-6-luna": Price(  # published: OpenAI list
+        input_per_mtok=0.10,
+        output_per_mtok=0.50,
+        cache_read_per_mtok=0.010,
+        cache_write_per_mtok=0.125,
+    ),
+    "us.openai.gpt-6-luna": Price(  # published list x 1.1 regional uplift
+        input_per_mtok=0.11,
+        output_per_mtok=0.55,
+        cache_read_per_mtok=0.011,
+        cache_write_per_mtok=0.1375,
+    ),
+    # GPT-6 on the Mantle Responses gateway, served in us-east-1 under the
+    # bare ids (the luna6m and solm controllers; docs/reboot/gpt6_debug.md).
+    # A regional endpoint, so the regional rate.
+    "openai.gpt-6-sol": Price(  # published list x 1.1 regional uplift
+        input_per_mtok=2.20,
+        output_per_mtok=11.00,
+        cache_read_per_mtok=0.22,
+        cache_write_per_mtok=2.75,
+    ),
+    "openai.gpt-6-luna": Price(  # published list x 1.1 regional uplift
+        input_per_mtok=0.11,
+        output_per_mtok=0.55,
+        cache_read_per_mtok=0.011,
+        cache_write_per_mtok=0.1375,
+    ),
+    "global.openai.gpt-6-astra": Price(  # published: OpenAI list
+        input_per_mtok=10.00,
+        output_per_mtok=50.00,
+        cache_read_per_mtok=1.00,
+        cache_write_per_mtok=12.50,
+    ),
+    "us.openai.gpt-6-astra": Price(  # published list x 1.1 regional uplift
+        input_per_mtok=11.00,
+        output_per_mtok=55.00,
+        cache_read_per_mtok=1.10,
+        cache_write_per_mtok=13.75,
+    ),
     # jev-latest is the TypeSafe "System One" typed-judgment model driven as a
     # controller by JevProvider. It is NOT a Bedrock model; the rate was
     # confirmed by the owner on 2026-09-19: 0.042 USD per Mtok input, output
@@ -128,7 +238,8 @@ LEGACY_FLAT = Price(
     cache_write_per_mtok=2.5,
 )
 
-# Locally served models cost nothing per token. Any model id is accepted.
+# Locally served models and the fake provider cost nothing per token. Any
+# model id is accepted.
 LOCAL_ZERO = Price(
     input_per_mtok=0.0,
     output_per_mtok=0.0,
@@ -141,6 +252,31 @@ LOCAL_ZERO = Price(
 _ALIASES = {
     "terra": "openai.gpt-5.6-terra",
     "luna": "openai.gpt-5.6-luna",
+    "sol": "global.openai.gpt-6-sol",
+    "luna6": "global.openai.gpt-6-luna",
+    "opus55": "global.anthropic.claude-opus-5-5",
+    "solm": "openai.gpt-6-sol",
+    "luna6m": "openai.gpt-6-luna",
+}
+
+# Where each rate came from, for the rows added with the 2026-09 roster.
+# "aws_pricing_api": read from the AWS Pricing API. "published": OpenAI's
+# published list price, which Bedrock matches. "published_regional": that
+# price with OpenAI's documented 10 percent regional uplift. Rows without an entry predate this field; their basis is in the
+# comments above.
+PRICE_SOURCES = {
+    "global.anthropic.claude-opus-5-5": "aws_pricing_api",
+    "us.anthropic.claude-opus-5-5": "aws_pricing_api",
+    "global.anthropic.claude-sonnet-5": "aws_pricing_api",
+    "us.anthropic.claude-sonnet-5": "aws_pricing_api",
+    "global.openai.gpt-6-sol": "published",
+    "us.openai.gpt-6-sol": "published_regional",
+    "global.openai.gpt-6-luna": "published",
+    "us.openai.gpt-6-luna": "published_regional",
+    "openai.gpt-6-sol": "published_regional",
+    "openai.gpt-6-luna": "published_regional",
+    "global.openai.gpt-6-astra": "published",
+    "us.openai.gpt-6-astra": "published_regional",
 }
 
 
@@ -156,7 +292,7 @@ def canonical_model_id(model: str | None) -> str | None:
 def price_for(model: str | None, basis: str = DEFAULT_PRICING_BASIS) -> Price:
     """Return the price row for a model under a pricing basis.
 
-    legacy_flat and local accept any model (including None). bedrock_list
+    legacy_flat, local and fake accept any model (including None). bedrock_list
     raises KeyError for a model that is not in the table so a new model can
     never be silently priced at another model's rate.
     """
@@ -165,7 +301,7 @@ def price_for(model: str | None, basis: str = DEFAULT_PRICING_BASIS) -> Price:
         raise ValueError(f"unknown pricing basis: {basis!r}")
     if basis == "legacy_flat":
         return LEGACY_FLAT
-    if basis == "local":
+    if basis in ZERO_COST_BASES:
         return LOCAL_ZERO
     key = canonical_model_id(model)
     if key not in PRICES:

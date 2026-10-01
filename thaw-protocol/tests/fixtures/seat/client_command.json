@@ -1,0 +1,9 @@
+{
+  "arguments": {
+    "target_zone": 2
+  },
+  "source": "click",
+  "tool": "move_to",
+  "turn_id": 7,
+  "type": "command"
+}

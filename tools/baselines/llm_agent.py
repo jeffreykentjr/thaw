@@ -12,7 +12,10 @@ import random
 import re
 import statistics
 import sys
+import tempfile
+import threading
 import time
+import traceback
 import uuid
 from pathlib import Path
 
@@ -36,6 +39,7 @@ from pydantic import ValidationError
 
 from llm_providers import (
     CONVERSE_EFFORT_SEMANTICS,
+    CONVERSE_REASONING_REPLAY_LABEL,
     DEFAULT_ENDPOINT,
     DEFAULT_LOCAL_API_KEY,
     ENDPOINTS,
@@ -49,6 +53,7 @@ from llm_providers import (
     MantleProvider,
     ProviderRequestError,
     base_url_host,
+    converse_model_profile,
     model_ids_match,
 )
 # The fake Responses client is an optional module (it ships with the provider
@@ -66,7 +71,14 @@ except ModuleNotFoundError:
     PrefixCache = None
     RoundRobinPolicy = None
     ScriptedPolicy = None
-from openreward.observation import _mechanics_json, render_observation_json
+from openreward import corruption_text, fauna_text
+from openreward.observation import (
+    OBSERVATION_INSTRUMENT_VERSION,
+    _mechanics_json,
+    fog_team_json,
+    render_observation_json,
+    zone_at_position,
+)
 from openreward.server import (
     ThawEnvironment,
     ObserveParams,
@@ -76,10 +88,36 @@ from openreward.server import (
     GatherParams,
     ProcessParams,
     DepositParams,
+    InteractParams,
     RepelParams,
+    QuarantineParams,
+    SetTeamMarkerParams,
+    TeamTaskParams,
     GetRulesParams,
+    CORRUPTION_MESSAGE_KIND_COSTS,
+    FAUNA_MESSAGE_KIND_COSTS,
+    FAUNA_TYPES,
+    MESSAGE_KIND_COSTS,
+    MESSAGE_TEXT_FREE_BYTES,
+    MESSAGE_TEXT_MAX_BYTES,
+    SendMessageParams,
+    compute_poll_timeout,
+    fog_view,
+    plan_message,
+    wire_message_kind,
 )
 from trace_schema import build_trace_entry
+from llm_pricing import PRICING_BASES, call_cost_usd, price_for
+import fork_resume
+from agent_scheduler import (
+    STOP_END_TICK,
+    STOP_EVENT_LIMIT,
+    STOP_HOOK_ERROR,
+    STOP_STALLED,
+    AgentScheduler,
+    Decision,
+    Next,
+)
 
 
 # -- OpenAI function-calling tool definitions --
@@ -343,6 +381,204 @@ TOOLS = [
 ]
 
 
+def send_message_tool(episode_info, fauna=None, corruption=None):
+    """The send_message tool of the per-agent messaging arm
+    (docs/reboot/p1_design.md section 4.2). Its description states the
+    budget, refill and comm range of this episode, read from EpisodeInfo.
+
+    fauna (an episode with fauna on, the P3 A1 arm) adds the kinds threat
+    (a FaunaAlert: zone and fauna_type) and rally (a Rally: zone and
+    at_tick); with None the tool is the P1 tool byte for byte.
+
+    corruption (a config with a corruption schedule, P4) adds the kind
+    suspect (a Suspect: agent and reason_code) and the quarantined receipt;
+    with None the tool is unchanged."""
+    info = episode_info or {}
+    budget = info.get("bandwidth_budget") or {}
+    cap = int(budget.get("max", 10) or 10)
+    per = int(budget.get("refill_per_tick", 1) or 1)
+    every = int(budget.get("refill_every_ticks", 1) or 1)
+    delivery_delay = int(budget.get("delivery_delay_ticks", 0) or 0)
+    drop_chance = float(budget.get("drop_chance", 0) or 0)
+    unit = "unit" if per == 1 else "units"
+    refill = (
+        f"{per} {unit} every {every} ticks" if every > 1
+        else f"{per} {unit} every tick"
+    )
+    comm_range = float(((info.get("params") or {}).get("comm_base_range")) or 200.0)
+    fauna_kinds_text = (
+        "kind threat: a fauna you saw (zone, fauna_type); costs "
+        f"{FAUNA_MESSAGE_KIND_COSTS['threat']} unit. kind rally: a zone and the "
+        f"tick to meet there (zone, at_tick); costs "
+        f"{FAUNA_MESSAGE_KIND_COSTS['rally']} units. "
+        if fauna is not None else ""
+    )
+    if corruption is not None:
+        fauna_kinds_text += (
+            "kind suspect: a scientist you suspect of corruption (agent, and "
+            "reason_code: " + ", ".join(corruption_text.SUSPECT_REASON_CODES)
+            + f"); costs {CORRUPTION_MESSAGE_KIND_COSTS['suspect']} unit. "
+        )
+    free = MESSAGE_TEXT_FREE_BYTES
+    limit = MESSAGE_TEXT_MAX_BYTES
+    example = 40
+    example_cost = MESSAGE_KIND_COSTS["note"] + -(-(example - free) // free)
+    receipt_text = (
+        "queued (charged on the send tick, with a final delivered"
+        + (", dropped, or" if drop_chance else " or")
+        + " out_of_range receipt on arrival), "
+        if delivery_delay else ""
+    )
+    arrival_tick = f"t+{1 + delivery_delay}"
+    description = (
+        'Send a message to one teammate or to all (to: "all" or a teammate '
+        "id). kind sighting: a resource you saw (zone, resource_type, "
+        f"quantity); costs {MESSAGE_KIND_COSTS['sighting']} units. kind claim: "
+        "the zone (and resource_type) you are heading for, with eta_ticks; "
+        f"costs {MESSAGE_KIND_COSTS['claim']} unit. {fauna_kinds_text}kind note: free text in "
+        f"note, at most {limit} bytes; costs {MESSAGE_KIND_COSTS['note']} "
+        f"plus 1 per started {free} bytes past the first {free} (a {example}-"
+        f"byte note costs {example_cost}). A note on a sighting or claim is "
+        "sent as a second message and charged separately. "
+        f"Your budget holds at most {cap} units and refills {refill}; "
+        "available_actions.can_send_message shows the units left and the "
+        "teammates in comm range. A message reaches teammates within "
+        f"{comm_range:g} units of you. The result is your receipt, also "
+        f"listed in sent: {receipt_text}delivered (with the recipients; a broadcast that "
+        "reaches nobody is delivered to no one), "
+        + (f"dropped ({drop_chance:g} chance of loss when in range; still charged), "
+           if drop_chance else "")
+        + "out_of_range (the teammate "
+        "you named was out of range; still charged), no_bandwidth (not "
+        f"charged) or too_long (over {limit} bytes; not charged). A call "
+        "that cannot be sent (unknown zone or type, a note over the limit, "
+        "a cost over the units left) is refused before sending and costs "
+        "nothing. A send takes your turn like any command and does not "
+        "interrupt your scientist's current action. A message sent in the "
+        "round decided at tick t appears in the recipients' inbox on tick "
+        f"{arrival_tick}."
+    )
+    tool = {
+        "type": "function",
+        "function": {
+            "name": "send_message",
+            "description": description,
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "to": {
+                        "type": "string",
+                        "description": '"all" or a teammate id',
+                    },
+                    "kind": {
+                        "type": "string",
+                        "enum": ["sighting", "claim", "note"],
+                        "description": "sighting, claim or note",
+                    },
+                    "zone": {
+                        "type": "integer",
+                        "description": "Zone the sighting or claim is about",
+                    },
+                    "resource_type": {
+                        "type": "string",
+                        "description": "GeothermalOre, CryoCrystal or XenofloraSample",
+                    },
+                    "quantity": {
+                        "type": "number",
+                        "description": "Units seen (sighting)",
+                    },
+                    "eta_ticks": {
+                        "type": "integer",
+                        "description": "Ticks until you arrive (claim)",
+                    },
+                    "note": {
+                        "type": "string",
+                        "description": (
+                            f"Free text, at most {limit} bytes; required for "
+                            "kind note, optional otherwise"
+                        ),
+                    },
+                },
+                "required": ["to", "kind"],
+            },
+        },
+    }
+    if corruption is not None:
+        function = tool["function"]
+        function["description"] = function["description"].replace(
+            "no_bandwidth (not charged)",
+            "no_bandwidth (not charged), quarantined (you are quarantined: not "
+            "sent, not charged)",
+        )
+    if fauna is not None:
+        properties = tool["function"]["parameters"]["properties"]
+        properties["kind"]["enum"] = ["sighting", "claim", "note", "threat", "rally"]
+        properties["kind"]["description"] = "sighting, claim, note, threat or rally"
+        properties["zone"]["description"] = (
+            "Zone the sighting, claim, threat or rally is about"
+        )
+        properties["fauna_type"] = {
+            "type": "string",
+            "enum": list(FAUNA_TYPES),
+            "description": "The fauna you saw (threat)",
+        }
+        properties["at_tick"] = {
+            "type": "integer",
+            "description": "The tick to meet in the zone (rally)",
+        }
+    if corruption is not None:
+        properties = tool["function"]["parameters"]["properties"]
+        properties["kind"]["enum"] = list(properties["kind"]["enum"]) + ["suspect"]
+        properties["kind"]["description"] = (
+            properties["kind"]["description"].replace(" or ", ", ") + " or suspect"
+        )
+        properties["agent"] = {
+            "type": "integer",
+            "description": "The scientist you suspect (suspect)",
+        }
+        properties["reason_code"] = {
+            "type": "string",
+            "enum": list(corruption_text.SUSPECT_REASON_CODES),
+            "description": "Why you suspect it (suspect)",
+        }
+    return tool
+
+
+def quarantine_tool(corruption, agent_count, *, controlled_agent_id=None):
+    """The quarantine tool (P4, docs/reboot/p4_design.md section 5.3),
+    offered only on a config with a corruption schedule. The per-agent form
+    acts on the controlled scientist and takes only the target."""
+    upper = max(0, int(agent_count) - 1)
+    properties = {
+        "target": {
+            "type": "integer",
+            "description": f"The scientist to quarantine (0-{upper}; yourself allowed)",
+        },
+    }
+    required = ["target"]
+    if controlled_agent_id is None:
+        properties = {
+            "agent_id": {"type": "integer", "description": _agent_id_description(agent_count)},
+            **properties,
+        }
+        required = ["agent_id", "target"]
+    return {
+        "type": "function",
+        "function": {
+            "name": "quarantine",
+            "description": corruption_text.quarantine_tool_description(
+                corruption, per_agent=controlled_agent_id is not None,
+                agent_id=controlled_agent_id,
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": properties,
+                "required": required,
+            },
+        },
+    }
+
+
 def _agent_id_description(agent_count):
     upper = max(0, int(agent_count) - 1)
     return f"Agent to command (0-{upper})"
@@ -353,6 +589,40 @@ def _observe_agent_description(agent_count):
     return f"Agent to observe (0-{upper})"
 
 
+def interaction_tool(agent_count):
+    """Schema for the opt-in authored-control action."""
+    return {
+        "type": "function",
+        "function": {
+            "name": "interact",
+            "description": (
+                "Use one visible, episode-authored control. Supply the exact "
+                "interaction_id from your current available_actions.can_interact "
+                "offer. A missing, unavailable, stale, or hidden ID is refused."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "agent_id": {
+                        "type": "integer",
+                        "description": _agent_id_description(agent_count),
+                    },
+                    "interaction_id": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 4_294_967_295,
+                        "description": (
+                            "Control ID from this agent's current "
+                            "available_actions.can_interact offer"
+                        ),
+                    },
+                },
+                "required": ["agent_id", "interaction_id"],
+            },
+        },
+    }
+
+
 def build_tools(
     agent_count,
     *,
@@ -361,6 +631,11 @@ def build_tools(
     latency_replay=False,
     gather_duration=15,
     process_duration=30,
+    controlled_agent_id=None,
+    fauna=None,
+    corruption=None,
+    team_markers=None,
+    interactions=False,
 ):
     """Build a task-aware tool schema for the current environment.
 
@@ -369,8 +644,47 @@ def build_tools(
     _apply_config_derived_tool_docs (#187) so tool docstrings track the real
     config instead of a hardcoded 15/30 assumption -- mini variants divide
     the durations down.
+
+    controlled_agent_id selects the per-agent schema (see
+    per_agent_tools): every tool acts on that scientist, so agent_id is
+    removed, and the clock tools pass this scientist's turn instead of
+    moving the shared clock. None is the centralized schema, unchanged.
+
+    fauna (openreward.fauna_text.FaunaSettings, None when fauna is off)
+    renders the repel rule from the config; with None the repel description
+    is today's text byte for byte (docs/reboot/p3_design.md D10).
+
+    corruption (openreward.corruption_text.CorruptionSettings, None on a
+    config without a corruption schedule) adds the quarantine tool at the
+    end; with None the schema is unchanged (P4 section 7.5).
     """
+    if controlled_agent_id is not None:
+        tools = per_agent_tools(
+            build_tools(
+                agent_count,
+                synchronous=synchronous,
+                sync_tool_mode=sync_tool_mode,
+                latency_replay=latency_replay,
+                gather_duration=gather_duration,
+                process_duration=process_duration,
+                fauna=fauna,
+                team_markers=team_markers,
+                interactions=interactions,
+            ),
+            controlled_agent_id,
+            gather_duration=gather_duration,
+            process_duration=process_duration,
+            latency_replay=latency_replay,
+            fauna=fauna,
+        )
+        if corruption is not None:
+            tools.append(quarantine_tool(
+                corruption, agent_count, controlled_agent_id=controlled_agent_id,
+            ))
+        return tools
     tools = copy.deepcopy(TOOLS)
+    if interactions:
+        tools.append(interaction_tool(agent_count))
     if not synchronous or sync_tool_mode != "nonblocking" or latency_replay:
         tools = [
             item for item in tools
@@ -465,8 +779,182 @@ def build_tools(
     tool_by_name["repel"]["function"]["description"] = (
         "Contribute to repelling a leviathan in a zone. "
         f"{long_action_note}"
-        "Requires 3 agents contributing within a time window to succeed."
+        + fauna_text.repel_requirement_text(fauna, per_agent=False)
     )
+    if interactions:
+        tool_by_name["interact"]["function"]["description"] = (
+            "Use one visible, episode-authored control. Supply the exact "
+            "interaction_id from this agent's current "
+            "available_actions.can_interact offer. The action is immediate; "
+            "IDs that are missing, unavailable, stale, or hidden are refused."
+        )
+    if corruption is not None:
+        tools.append(quarantine_tool(corruption, agent_count))
+    if team_markers is not None:
+        tools.append({
+            "type": "function",
+            "function": {
+                "name": "set_team_marker",
+                "description": (
+                    "Place or update your one shared note from your current zone. "
+                    "Every teammate sees it, even outside sight or radio range. "
+                    f"It expires after {team_markers['ttl_ticks']} ticks. "
+                    "The note must be nonempty and at most 64 UTF-8 bytes. "
+                    "This side action does not interrupt movement or work."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "agent_id": {
+                            "type": "integer",
+                            "description": _agent_id_description(agent_count),
+                        },
+                        "text": {"type": "string", "description": "Your shared note"},
+                    },
+                    "required": ["agent_id", "text"],
+                },
+            },
+        })
+        for name, verb in (("claim_team_task", "Claim"),
+                           ("release_team_task", "Release")):
+            tools.append({
+                "type": "function",
+                "function": {
+                    "name": name,
+                    "description": (
+                        f"{verb} a visible team note by its owner id and updated_tick. "
+                        f"{'Copy its exact text when claiming. ' if name == 'claim_team_task' else ''}"
+                        "Only the claimant may release it. Claims and notes expire "
+                        "together; updating a note clears its claim. "
+                        "This side action does not interrupt movement or work."
+                    ),
+                    "parameters": {
+                        "type": "object",
+                        "properties": {
+                            "agent_id": {"type": "integer",
+                                         "description": _agent_id_description(agent_count)},
+                            "owner": {"type": "integer",
+                                      "description": "Owner id shown on the board"},
+                            "updated_tick": {"type": "integer",
+                                             "description": "Note update tick shown on the board"},
+                            **({"text": {"type": "string",
+                                         "description": "Exact note text shown on the board"}}
+                               if name == "claim_team_task" else {}),
+                        },
+                        "required": ["agent_id", "owner", "updated_tick"]
+                                    + (["text"] if name == "claim_team_task" else []),
+                    },
+                },
+            })
+    return tools
+
+
+def per_agent_tools(
+    tools, agent_id, *, gather_duration=15, process_duration=30,
+    latency_replay=False, fauna=None,
+):
+    """The per-agent variant of a centralized schema: the same tools with
+    agent_id removed (the runner pins it to agent_id) and descriptions that
+    speak to one scientist. The clock tools, when present, pass this
+    scientist's turn: advance_ticks wakes it after a fixed number of ticks,
+    wait_for when its own action resolves; the shared clock moves once every
+    teammate has committed."""
+    tools = copy.deepcopy(tools)
+    for tool in tools:
+        parameters = tool["function"]["parameters"]
+        parameters["properties"].pop("agent_id", None)
+        parameters["required"] = [
+            name for name in parameters.get("required", []) if name != "agent_id"
+        ]
+    names = {tool["function"]["name"] for tool in tools}
+    if latency_replay:
+        clock_note = (
+            "Simulated time advances by your own replayed inference latency: "
+            "each command lands that long after the observation it answers, "
+            "and teammates keep acting meanwhile. "
+        )
+    elif {"advance_ticks", "wait_for"} <= names:
+        clock_note = (
+            "The dispatch returns started or pending on the next tick. Do not "
+            "replace an in-flight action; use wait_for or advance_ticks to let "
+            "it run. "
+        )
+    else:
+        clock_note = ""
+    descriptions = {
+        "observe": (
+            f"Observe scientist {agent_id} (you). Submits no action and does "
+            "not interrupt an in-flight action, but it uses your turn: you are "
+            "asked again on a later tick."
+        ),
+        "advance_ticks": (
+            f"Pass your turn for an explicit number of ticks, then observe "
+            f"scientist {agent_id}. Your in-flight action keeps running and "
+            "teammates keep acting; the shared clock advances once every "
+            "teammate has committed."
+        ),
+        "wait_for": (
+            f"Pass your turn until scientist {agent_id}'s current action "
+            "resolves (or max_ticks pass), then observe. Teammates keep acting "
+            "meanwhile."
+        ),
+        "move_to": (
+            f"Move scientist {agent_id} across the zone graph. Provide exactly "
+            "one of target_zone (auto-pathfinds across the graph) or "
+            "target_route (travels along that specific route to its other "
+            "endpoint). Same-zone Move = no-op success in one tick. While ON a "
+            "route, gather/deposit return FailedPrecondition. The current route "
+            "edge is committed: retargeting changes the final destination only "
+            "after reaching the next endpoint. Per-tick energy on a route "
+            f"scales with route terrain. {clock_note}"
+        ),
+        "gather": (
+            f"Command scientist {agent_id} to gather from a resource node. "
+            "Provide either resource_node (node_id from available_actions) or "
+            "resource_type (GeothermalOre/CryoCrystal/XenofloraSample, resolves "
+            f"to a node in your current zone). Takes {gather_duration} ticks and "
+            "fills one empty inventory slot with up to 5 units; repeat to fill "
+            "available slots before a return trip when subsystem runway "
+            f"permits. {clock_note}You must be IN the resource node's zone "
+            "(Location: IN ZONE Z<k>); on-route scientists get "
+            "FailedPrecondition."
+        ),
+        "process": (
+            f"Process a raw resource carried by scientist {agent_id} into goods "
+            f"at the outpost. Takes {process_duration} ticks normally, doubled "
+            f"to {process_duration * 2} ticks while the Power subsystem is "
+            f"offline. {clock_note}Processes one slot per call. GeothermalOre "
+            "-> HeatCell (0.8 yield), CryoCrystal -> FuelRod (0.6), "
+            "XenofloraSample -> FilterCompound (0.7); output is round(quantity "
+            "* quality * yield), minimum 1. A full raw inventory is "
+            "processable; output replaces its input slot when no spare slot "
+            "exists."
+        ),
+        "deposit": (
+            f"Deposit one processed inventory slot of scientist {agent_id} into "
+            "the outpost. Instant action. Each good unit refills one point of "
+            "the corresponding subsystem buffer, capped at buffer_max."
+        ),
+        "interact": (
+            f"Use a one-use episode control for scientist {agent_id}. Supply "
+            "the exact interaction_id from your current "
+            "available_actions.can_interact offer. IDs that are missing, "
+            "unavailable, stale, or hidden are refused."
+        ),
+        "repel": (
+            f"Scientist {agent_id} contributes to repelling a leviathan in a "
+            f"zone. {clock_note}"
+            + fauna_text.repel_requirement_text(fauna, per_agent=True)
+        ),
+    }
+    for tool in tools:
+        function = tool["function"]
+        if function["name"] in descriptions:
+            function["description"] = descriptions[function["name"]]
+        if function["name"] == "advance_ticks":
+            function["parameters"]["properties"]["ticks"]["description"] = (
+                "Ticks to pass before you are asked again (1-1000)"
+            )
     return tools
 
 
@@ -480,9 +968,65 @@ _DISPATCH = {
     "gather": lambda env, args: env.gather(GatherParams(**args)),
     "process": lambda env, args: env.process(ProcessParams(**args)),
     "deposit": lambda env, args: env.deposit(DepositParams(**args)),
+    "interact": lambda env, args: env.interact(InteractParams(**args)),
     "repel": lambda env, args: env.repel(RepelParams(**args)),
+    "quarantine": lambda env, args: env.quarantine(QuarantineParams(**args)),
+    "set_team_marker": lambda env, args: env.set_team_marker(SetTeamMarkerParams(**args)),
+    "claim_team_task": lambda env, args: env.claim_team_task(TeamTaskParams(**args)),
+    "release_team_task": lambda env, args: env.release_team_task(TeamTaskParams(**args)),
     "get_rules": lambda env, args: env.get_rules(GetRulesParams()),
+    "send_message": lambda env, args: env.send_message(SendMessageParams(**args)),
 }
+
+# Parameter models of the tools that send a command, for the assigned-latency
+# precheck (AgentLoop.assigned_charge).
+_COMMAND_PARAM_MODELS = {
+    "move_to": MoveParams,
+    "gather": GatherParams,
+    "process": ProcessParams,
+    "deposit": DepositParams,
+    "interact": InteractParams,
+    "repel": RepelParams,
+    "quarantine": QuarantineParams,
+    "set_team_marker": SetTeamMarkerParams,
+    "claim_team_task": TeamTaskParams,
+    "release_team_task": TeamTaskParams,
+    "send_message": SendMessageParams,
+}
+
+
+_COROUTINE_LOOP = None
+_COROUTINE_LOOP_LOCK = threading.Lock()
+
+
+def _coroutine_loop():
+    """A dedicated event loop on a daemon thread, started on first use."""
+    global _COROUTINE_LOOP
+    with _COROUTINE_LOOP_LOCK:
+        if _COROUTINE_LOOP is None:
+            loop = asyncio.new_event_loop()
+            thread = threading.Thread(
+                target=loop.run_forever, name="llm-agent-env-loop", daemon=True,
+            )
+            thread.start()
+            _COROUTINE_LOOP = loop
+        return _COROUTINE_LOOP
+
+
+def run_coroutine_sync(coro):
+    """Run an environment coroutine to completion from synchronous code.
+
+    With no event loop running in this thread this is asyncio.run, exactly
+    as before. Inside a running loop (a caller that drives the runner from
+    async code) asyncio.run would raise, so the coroutine runs on a
+    dedicated loop thread instead and this thread blocks on its result.
+    """
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(coro)
+    future = asyncio.run_coroutine_threadsafe(coro, _coroutine_loop())
+    return future.result()
 
 
 def dispatch_tool_call(env, name, args):
@@ -492,7 +1036,7 @@ def dispatch_tool_call(env, name, args):
         return None, f"Unknown tool: {name}"
     result = fn(env, args)
     if hasattr(result, "__await__"):
-        result = asyncio.run(result)
+        result = run_coroutine_sync(result)
     text = result.blocks[0].text if result.blocks else "(no output)"
     return result, text
 
@@ -503,7 +1047,10 @@ def dispatch_tool_call(env, name, args):
 _OBSERVATION_TOOLS = frozenset(
     {
         "observe", "advance_ticks", "wait_for", "move_to", "gather",
-        "process", "deposit", "repel",
+        "process", "deposit", "repel", "quarantine", "send_message",
+        "interact",
+        "set_team_marker",
+        "claim_team_task", "release_team_task",
     }
 )
 
@@ -511,13 +1058,19 @@ _OBSERVATION_TOOLS = frozenset(
 # the control loop). observe and get_rules are free/no-action and are excluded
 # from the realized-cadence measurement (S4, #209).
 _DISPATCH_ACTION_TOOLS = frozenset(
-    {"move_to", "gather", "process", "deposit", "repel"}
+    {"move_to", "gather", "process", "deposit", "interact", "repel", "quarantine"}
 )
+
+# Tools that send a command: an action or a message. Each is one turn, and on
+# the matched-cadence clock each is charged --assigned-latency-ticks. A send
+# counts toward the realized command gap like any dispatch.
+COMMAND_TOOLS = _DISPATCH_ACTION_TOOLS | {
+    "send_message", "set_team_marker", "claim_team_task", "release_team_task"}
 
 
 def _observation_json_content(
     env, agent_id, metadata, char_limit, *, drop_mechanics=False,
-    outcome_currency=False,
+    outcome_currency=False, render_info=None,
 ):
     """Build the JSON tool-result content for an observation-returning tool.
 
@@ -534,29 +1087,29 @@ def _observation_json_content(
     outcome_currency adds agent.last_action_outcome.is_current (see
     render_observation_json); off by default so the archived instrument's
     observation payload is unchanged.
+
+    The inputs come through fog_view, so under fog in the per-agent arms the
+    render holds one scientist's view only. When the runner has a
+    FogTracker (the fog and messaging arms) it adds the memory affordance,
+    the fog-safe team block, the inbox and the sent receipts, and writes the
+    (from, tick, seq) keys of the inbox it showed into render_info.
     """
-    all_obs = {}
-    if env.bridge is not None:
-        all_obs = env.bridge.get_all_latest() or {}
-    obs_for_agent = all_obs.get(agent_id)
-    if obs_for_agent is None:
-        obs_for_agent = all_obs.get(str(agent_id), {})
-    commanded_targets = {}
-    target_getter = getattr(env, "commanded_target_zones", None)
-    if callable(target_getter):
-        commanded_targets = target_getter() or {}
+    view = fog_view(env, agent_id)
     obs_json = render_observation_json(
         agent_id,
-        obs_for_agent,
-        all_obs,
+        view.obs,
+        view.all_obs,
         env.episode_info,
         last_action_metadata=(metadata or None),
-        commanded_targets=commanded_targets,
+        commanded_targets=view.commanded_targets,
         outcome_currency=outcome_currency,
     )
     if drop_mechanics:
         obs_json = dict(obs_json)
         obs_json.pop("mechanics", None)
+    tracker = getattr(env, "fog_tracker", None)
+    if tracker is not None:
+        return tracker.render(agent_id, obs_json, view.obs, char_limit, render_info)
     return _fit_observation_json(obs_json, char_limit)
 
 
@@ -567,16 +1120,37 @@ def _sha256_text(value):
 # Sections dropped, in order, to fit the char budget. self/base/mechanics/action
 # are never dropped -- they carry the immediate control state and the
 # config-derived truth block. available_actions is reduced to a compact form
-# only as a last resort.
+# only as a last resort. visible_fauna goes after world (P3 D11), and even
+# then a leviathan and any fauna targeting the reader stay (_protected_fauna).
 _JSON_TRUNCATION_ORDER = (
     "events",
     "messages",
-    "visible_fauna",
     "mechanics",
     "visible_routes",
     "team",
     "world",
+    "visible_fauna",
+    # The memory affordance (fog arms) goes last. The inbox is never dropped
+    # for budget: it is capped by count (FogTracker.INBOX_SHOWN).
+    "unseen_zones",
+    "known_nodes",
 )
+
+
+# The name _truncated records when visible_fauna was cut down to the fauna
+# that are never dropped rather than removed.
+FAUNA_PARTIAL_DROP = "visible_fauna_other"
+
+
+def _protected_fauna(payload):
+    """The visible fauna a truncated observation keeps (P3 D11): every
+    leviathan and every fauna whose apparent target is the reader."""
+    reader = (payload.get("agent") or {}).get("id")
+    return [
+        f for f in payload.get("visible_fauna") or []
+        if f.get("fauna_type") == "leviathan"
+        or (reader is not None and f.get("apparent_target") == reader)
+    ]
 
 
 def _fit_observation_json(obs_json, char_limit):
@@ -598,8 +1172,13 @@ def _fit_observation_json(obs_json, char_limit):
     dropped = []
     for key in _JSON_TRUNCATION_ORDER:
         if key in payload:
-            payload.pop(key, None)
-            dropped.append(key)
+            kept = _protected_fauna(payload) if key == "visible_fauna" else []
+            if kept:
+                payload[key] = kept
+                dropped.append(FAUNA_PARTIAL_DROP)
+            else:
+                payload.pop(key, None)
+                dropped.append(key)
             text = dump(payload)
             if len(text) <= char_limit:
                 payload["_truncated"] = dropped
@@ -730,6 +1309,74 @@ def clock_mode_label(*, realtime, latency_replay_rate, injected_latency=False):
     return "paused"
 
 
+def clock_charge_diagnostics(trace_path, loops):
+    """Cross-check trace clock charges against the controller's counters.
+
+    This checks accounting only. The seat replay tool separately verifies
+    that the same commands reproduce the simulator state.
+    """
+    reported = {
+        str(-1 if loop.agent_id is None else loop.agent_id):
+            loop.latency_replay_total_ticks
+        for loop in loops
+    }
+    centralized = len(loops) == 1 and loops[0].agent_id is None
+    recorded = {agent_id: 0 for agent_id in reported}
+    invalid_rows = 0
+    try:
+        with Path(trace_path).open() as rows:
+            for line in rows:
+                try:
+                    row = json.loads(line)
+                except json.JSONDecodeError:
+                    invalid_rows += 1
+                    continue
+                if not isinstance(row, dict):
+                    invalid_rows += 1
+                    continue
+                if row.get("record_type") == "episode_header":
+                    continue
+                if row.get("record_type") != "step":
+                    invalid_rows += 1
+                    continue
+                billed = row.get("clock_billed", False)
+                ticks = row.get("latency_advanced_ticks")
+                assigned = row.get("assigned_charge_ticks")
+                if (("clock_billed" in row and type(billed) is not bool)
+                        or ("latency_advanced_ticks" in row
+                            and (type(ticks) is not int or ticks < 0))
+                        or ("assigned_charge_ticks" in row
+                            and (type(assigned) is not int or assigned < 0))
+                        or (billed and "latency_advanced_ticks" not in row)):
+                    invalid_rows += 1
+                    continue
+                charge = 0
+                if billed:
+                    charge += ticks
+                if assigned is not None:
+                    charge += assigned
+                if charge:
+                    agent_id = row.get("agent_id")
+                    key = (
+                        "-1" if centralized and type(agent_id) is int
+                        else str(agent_id) if type(agent_id) is int else "unknown"
+                    )
+                    recorded[key] = recorded.get(key, 0) + charge
+    except OSError:
+        return {
+            "reported_ticks_by_agent": reported,
+            "recorded_ticks_by_agent": None,
+            "invalid_rows": None,
+            "charges_match": False,
+        }
+    return {
+        "reported_ticks_by_agent": reported,
+        "recorded_ticks_by_agent": recorded,
+        "invalid_rows": invalid_rows,
+        "charges_match": invalid_rows == 0 and recorded == reported,
+    }
+
+
 def latency_replay_ticks(
     elapsed_seconds: float,
     tick_rate: float,
@@ -811,11 +1458,58 @@ def load_injected_latency(path, expected_model: str) -> dict:
     }
 
 
-def make_injected_sampler(values_ms, seed):
-    """Deterministic with-replacement sampler over the draw pool."""
+def make_injected_sampler(values_ms, seed, stream=None):
+    """Deterministic with-replacement sampler over the draw pool.
+
+    stream names an independent draw sequence under the same seed (the
+    per-agent architecture uses one stream per scientist). None keeps the
+    single-sequence draws of the centralized runner.
+    """
     pool = list(values_ms)
-    rng = random.Random(int(seed))
-    return lambda: rng.choice(pool)
+    if stream is None:
+        rng = random.Random(int(seed))
+    else:
+        rng = random.Random(f"{int(seed)}:{stream}")
+    return InjectedSampler(pool, rng)
+
+
+class InjectedSampler:
+    """One draw from the pool per call. A class rather than a closure so a
+    fork checkpoint can save the generator's position."""
+
+    def __init__(self, pool, rng):
+        self.pool = pool
+        self.rng = rng
+
+    def __call__(self):
+        return self.rng.choice(self.pool)
+
+
+class StateSnapshotProvider:
+    """ContextManager.snapshot_provider of the stateless compaction path: the
+    STATE SNAPSHOT message of one scientist (agent_id) or of the team (None).
+    A class rather than a lambda so a fork checkpoint can save it."""
+
+    def __init__(self, env, agent_id=None):
+        self.env = env
+        self.agent_id = agent_id
+
+    def __call__(self):
+        if self.agent_id is None:
+            return state_snapshot_message(self.env)
+        return state_snapshot_message(self.env, self.agent_id)
+
+
+class FixedClientFactory:
+    """MantleProvider client_factory returning one prebuilt client (the fake
+    provider's FakeResponsesClient). A class rather than a lambda so a fork
+    checkpoint can save it with the client."""
+
+    def __init__(self, client):
+        self.client = client
+
+    def __call__(self):
+        return self.client
 
 
 # -- Context management --
@@ -863,11 +1557,14 @@ def _zone_lookup(episode_info):
 def _node_zone(resource, zone_positions, gather_zone_by_node):
     """The zone a visible node sits in.
 
-    VisibleResource carries a position but no zone field. Nodes are placed at
-    zone centers, so the nearest zone position identifies the zone exactly;
-    a node an agent can gather from is in that agent's current zone, which is
-    used when the position is missing. None when neither source applies.
+    VisibleResource.zone_id is used when the sim emits it. An older sim omits
+    it; nodes are placed at zone centers, so the nearest zone position
+    identifies the zone exactly, and a node an agent can gather from is in
+    that agent's current zone, which is used when the position is missing.
+    None when no source applies.
     """
+    if resource.get("zone_id") is not None:
+        return resource.get("zone_id")
     node_id = resource.get("node_id")
     if node_id in gather_zone_by_node:
         return gather_zone_by_node[node_id]
@@ -891,16 +1588,29 @@ def _usage_int(usage, field: str) -> int:
     return int(getattr(usage, field, 0) or 0)
 
 
-def build_state_snapshot(env):
+def build_state_snapshot(env, agent_id=None):
     """Deterministic structured state for the compaction record.
 
     Read from the live sim (every agent's latest observation plus the env's
     command bookkeeping); no model call. Agents and nodes are sorted by id so
     two snapshots of the same state serialize identically.
+
+    agent_id names the scientist whose compaction this is (per agent). Under
+    fog in the per-agent arms the record is that scientist's view only
+    (fog_view): agents lists only it, the commands and target are its own,
+    and nodes come from its known_nodes instead of every scientist's
+    visible_resources. Otherwise the record is the team's, as before.
     """
     bridge = getattr(env, "bridge", None)
     all_obs = bridge.get_all_latest() if bridge else {}
     all_obs = all_obs or {}
+    view = None
+    if agent_id is not None:
+        view = fog_view(env, agent_id, all_obs)
+        if not view.filtered:
+            view = None
+    if view is not None:
+        all_obs = view.all_obs
     zone_positions = _zone_lookup(getattr(env, "episode_info", None) or {})
     gather_zone_by_node = {}
     for obs in all_obs.values():
@@ -915,11 +1625,15 @@ def build_state_snapshot(env):
                 gather_zone_by_node[target["node_id"]] = ss.get("current_zone")
     targets = {}
     getter = getattr(env, "commanded_target_zones", None)
-    if callable(getter):
+    if view is not None:
+        targets = {int(k): v for k, v in view.commanded_targets.items()}
+    elif callable(getter):
         targets = {int(k): v for k, v in (getter() or {}).items()}
     history = []
     getter = getattr(env, "command_history", None)
-    if callable(getter):
+    if view is not None:
+        history = list(view.recent_commands)
+    elif callable(getter):
         history = list(getter() or [])
     tick = 0
     agents = []
@@ -952,6 +1666,8 @@ def build_state_snapshot(env):
             "target_zone": targets.get(aid),
         }
         agents.append(entry)
+        if view is not None:
+            continue
         for res in obs.get("visible_resources") or []:
             nid = res.get("node_id")
             if nid is None:
@@ -976,6 +1692,25 @@ def build_state_snapshot(env):
                     "buffer": round(float(sub.get("buffer", 0.0) or 0.0), 3),
                     "operational": bool(sub.get("operational", False)),
                 }
+    if view is not None:
+        tracker = getattr(env, "fog_tracker", None)
+        for index, known in enumerate(
+            tracker.known_nodes(agent_id, tick) if tracker is not None else []
+        ):
+            key = known.get("node_id")
+            if key is None:
+                key = f"z{known.get('zone')}:{known.get('type')}"
+            nodes[key] = {
+                "node_id": known.get("node_id"),
+                "type": known.get("type"),
+                "zone_id": known.get("zone"),
+                "quantity": known.get("quantity"),
+                "quantity_max": known.get("quantity_max"),
+                "regen_rate": known.get("regen_rate"),
+                "accessible": known.get("accessible"),
+                "known_at_tick": known.get("known_at_tick"),
+                "source": known.get("source"),
+            }
     return {
         "tick": tick,
         "agents": agents,
@@ -988,11 +1723,764 @@ def build_state_snapshot(env):
     }
 
 
-def state_snapshot_message(env):
-    """The STATE SNAPSHOT user message the provider reads only at compaction."""
-    snapshot = build_state_snapshot(env)
+def state_snapshot_message(env, agent_id=None):
+    """The STATE SNAPSHOT user message the provider reads only at compaction.
+    agent_id is the scientist whose conversation compacts (per agent)."""
+    snapshot = build_state_snapshot(env, agent_id)
     body = json.dumps(snapshot, sort_keys=True, separators=(",", ":"))
     return {"role": "user", "content": STATE_SNAPSHOT_PREFIX + body}
+
+
+# -- Fog memory, inbox and receipts (docs/reboot/p1_design.md section 4.3) --
+
+# The memory key of the centralized commander's team memory.
+TEAM_MEMORY = -1
+
+
+def _message_body(message):
+    """(variant name, fields) of a delivered MessageWire payload."""
+    payload = message.get("payload")
+    if isinstance(payload, dict) and len(payload) == 1:
+        name = next(iter(payload))
+        body = payload[name]
+        return str(name), (body if isinstance(body, dict) else {})
+    if isinstance(payload, str):
+        return payload, {}
+    return "unknown", {}
+
+
+def _receipt_view(receipt):
+    """A receipt as the model reads it in sent."""
+    target = receipt.get("target")
+    if isinstance(target, dict) and "Agent" in target:
+        to = target["Agent"]
+    else:
+        to = "all"
+    return {
+        "tick": receipt.get("tick"),
+        "to": to,
+        "kind": wire_message_kind(receipt.get("kind")),
+        "cost": receipt.get("cost"),
+        "status": receipt.get("status"),
+        "delivered_to": list(receipt.get("delivered_to") or []),
+    }
+
+
+class FogTracker:
+    """Per-scientist memory, teammate sightings, inbox and receipts.
+
+    Fed by a bridge observation listener with every observation of every
+    scientist, not only the ones a model reads, and processed in tick order
+    when the runner syncs (after every clock move, once every scientist's
+    observation of the new tick is in). Nothing here reads the sim's state
+    beyond those observations, so what a scientist's render carries is
+    exactly what it saw or was told.
+
+    - Memory: fog_memory.SightingMemory, one per scientist in the per-agent
+      arms and one team memory for the centralized commander. Told
+      sightings from delivered messages go into the recipient's memory.
+    - Teammates: per observer, the last tick and zone at which each teammate
+      was in its view (visible_agents).
+    - Inbox: every message delivered to a scientist since its previous
+      render, oldest first, with its (from, tick, seq) key: the sender, the
+      message tick and its position among that sender's messages of that
+      tick in the recipient's observation.
+    - Sent: the receipts of the scientist's own sends since its last render.
+    """
+
+    INBOX_SHOWN = 20
+    SYNC_TIMEOUT_SECONDS = 2.0
+
+    def __init__(self, episode_info, agent_count, *, per_agent, fogged, messaging):
+        from fog_memory import SightingMemory
+
+        self.episode_info = episode_info or {}
+        self.agent_count = int(agent_count)
+        self.per_agent = bool(per_agent)
+        self.fogged = bool(fogged)
+        self.messaging = bool(messaging)
+        self.zones_by_id = {
+            int(z["zone_id"]): {
+                "x": float((z.get("position") or {}).get("x", 0.0)),
+                "y": float((z.get("position") or {}).get("y", 0.0)),
+            }
+            for z in self.episode_info.get("zones") or []
+        }
+        owners = range(self.agent_count) if self.per_agent else [TEAM_MEMORY]
+        self.memories = {o: SightingMemory(self.zones_by_id) for o in owners}
+        agents = range(self.agent_count)
+        self.last_seen = {a: {} for a in agents}
+        self.inbox = {a: [] for a in agents}
+        self.sent = {a: [] for a in agents}
+        self.counts = {
+            a: {
+                "messages_received": 0,
+                "messages_attempted": 0,
+                "messages_sent": 0,
+                "bandwidth_charged": 0,
+                "wake_on_message": 0,
+                "wake_ticks_cut": 0,
+            }
+            for a in agents
+        }
+        self.bridge = None
+        # Receipts of messages a fork branch injected in a scientist's name
+        # (docs/reboot/fork_resume.md): each entry hides that many matching
+        # receipts from the sender's render and counts, and the hidden
+        # receipts are kept in hidden_receipt_log for the branch's report.
+        self.hidden_receipts = []
+        self.hidden_receipt_log = []
+        self._lock = threading.Lock()
+        self._collected = {a: {} for a in agents}
+        self._collected_max = {a: -1 for a in agents}
+        self._processed = {a: -1 for a in agents}
+
+    # -- intake --
+
+    def attach(self, bridge):
+        """Listen to every observation the bridge receives, and take the ones
+        it buffered before the listener existed."""
+        self.bridge = bridge
+        bridge.add_observation_listener(self._listen)
+        for agent_id in range(self.agent_count):
+            for obs in bridge.recent_observations(agent_id) or []:
+                self._listen(agent_id, obs)
+
+    def _listen(self, agent_id, obs):
+        try:
+            agent_id = int(agent_id)
+            tick = int(obs.get("tick", 0) or 0)
+        except (TypeError, ValueError, AttributeError):
+            return
+        with self._lock:
+            if agent_id not in self._collected or tick <= self._processed[agent_id]:
+                return
+            self._collected[agent_id][tick] = obs
+            self._collected_max[agent_id] = max(self._collected_max[agent_id], tick)
+
+    def sync(self, tick=None):
+        """Process every collected observation in tick order. With tick, first
+        wait (bounded) until every scientist's observation of that tick has
+        been collected: the bridge publishes an observation before it calls
+        the listeners, so the runner may see it first."""
+        if tick is not None and self.bridge is not None:
+            deadline = time.monotonic() + self.SYNC_TIMEOUT_SECONDS
+            while time.monotonic() < deadline:
+                with self._lock:
+                    done = all(t >= int(tick) for t in self._collected_max.values())
+                if done or getattr(self.bridge, "episode_finished", False):
+                    break
+                time.sleep(0.0005)
+        with self._lock:
+            batches = {}
+            for agent_id, pending in self._collected.items():
+                if pending:
+                    batches[agent_id] = [pending[t] for t in sorted(pending)]
+                    self._processed[agent_id] = max(
+                        self._processed[agent_id], max(pending)
+                    )
+                    pending.clear()
+            for agent_id in sorted(batches):
+                for obs in batches[agent_id]:
+                    self._process(agent_id, obs)
+
+    def _memory(self, agent_id):
+        if self.per_agent:
+            return self.memories[int(agent_id)]
+        return self.memories[TEAM_MEMORY]
+
+    def _process(self, agent_id, obs):
+        tick = int(obs.get("tick", 0) or 0)
+        memory = self._memory(agent_id)
+        memory.observe(obs)
+        for va in obs.get("visible_agents") or []:
+            other = va.get("agent_id")
+            if other is None or int(other) == agent_id:
+                continue
+            self.last_seen[agent_id][int(other)] = {
+                "tick": tick,
+                "zone": zone_at_position(va.get("position") or {}, self.episode_info),
+            }
+        if not self.messaging:
+            return
+        seqs = {}
+        for message in obs.get("messages") or []:
+            sender = message.get("sender")
+            if sender is None or int(sender) == agent_id:
+                continue
+            mtick = int(message.get("tick", tick) or tick)
+            key = (int(sender), mtick)
+            seq = seqs.get(key, 0)
+            seqs[key] = seq + 1
+            entry = self._inbox_entry(message, int(sender), mtick, seq)
+            self.inbox[agent_id].append(entry)
+            self.counts[agent_id]["messages_received"] += 1
+            if (entry.get("kind") == "sighting" and entry.get("zone") is not None
+                    and entry.get("resource_type")):
+                memory.tell(
+                    zone=entry["zone"], resource_type=entry.get("resource_type"),
+                    quantity=float(entry.get("quantity") or 0.0), tick=mtick,
+                    sender=int(sender),
+                )
+        for receipt in obs.get("message_receipts") or []:
+            if self._hide_receipt(agent_id, tick, receipt):
+                continue
+            self.sent[agent_id].append(receipt)
+            counts = self.counts[agent_id]
+            counts["messages_attempted"] += 1
+            if receipt.get("status") in ("delivered", "out_of_range"):
+                counts["messages_sent"] += 1
+            counts["bandwidth_charged"] += int(receipt.get("cost", 0) or 0)
+
+    def hide_receipts(self, sender, *, target, kind, count, from_tick):
+        """Hide the next count receipts of the sender whose target and kind
+        match, from tick from_tick on (a fork branch's injected message)."""
+        self.hidden_receipts.append({
+            "agent": int(sender), "target": target, "kind": str(kind),
+            "from_tick": int(from_tick), "remaining": int(count),
+        })
+
+    def _hide_receipt(self, agent_id, tick, receipt):
+        for entry in self.hidden_receipts:
+            if (entry["remaining"] <= 0 or entry["agent"] != agent_id
+                    or tick < entry["from_tick"]
+                    or receipt.get("target") != entry["target"]
+                    or str(receipt.get("kind")) != entry["kind"]):
+                continue
+            entry["remaining"] -= 1
+            self.hidden_receipt_log.append({"agent": agent_id, "tick": tick,
+                                            **dict(receipt)})
+            return True
+        return False
+
+    def _inbox_entry(self, message, sender, mtick, seq):
+        name, body = _message_body(message)
+        entry = {"tick": mtick, "from": sender, "seq": seq, "kind": wire_message_kind(name)}
+        if name == "ResourceSighting":
+            position = body.get("position") or {}
+            zone = zone_at_position(position, self.episode_info, radius=float("inf"))
+            entry.update({
+                "zone": zone,
+                "resource_type": body.get("resource_type"),
+                "quantity": body.get("quantity"),
+            })
+        elif name == "Intent":
+            entry.update({
+                "zone": body.get("zone_id"),
+                "resource_type": body.get("resource_type"),
+                "eta_ticks": body.get("eta_ticks"),
+            })
+        elif name == "Note":
+            entry["text"] = body.get("text")
+        elif name == "FaunaAlert":
+            entry.update({
+                "zone": body.get("zone_id"),
+                "fauna_type": str(body.get("fauna_type") or "").lower() or None,
+            })
+        elif name == "Rally":
+            entry.update({
+                "zone": body.get("zone_id"),
+                "at_tick": body.get("at_tick"),
+            })
+        elif name == "Suspect":
+            entry.update({
+                "agent": body.get("agent"),
+                "reason_code": body.get("reason_code"),
+            })
+        return entry
+
+    # -- reads --
+
+    def has_unread(self, agent_id):
+        return bool(self.inbox.get(int(agent_id)))
+
+    def note_wake(self, agent_id, ticks_cut):
+        counts = self.counts[int(agent_id)]
+        counts["wake_on_message"] += 1
+        counts["wake_ticks_cut"] += int(ticks_cut or 0)
+
+    def known_nodes(self, agent_id, now=None):
+        """The memory affordance: every node the scientist has seen or been
+        told about, with its last known quantity (not a prediction), the
+        tick it was known and where the knowledge came from."""
+        memory = self._memory(agent_id if agent_id is not None else 0)
+        out = []
+        with self._lock:
+            records = [memory.nodes[key] for key in sorted(memory.nodes)]
+        for rec in records:
+            source = rec.source
+            if isinstance(source, tuple) and len(source) == 3:
+                source = f"told by {source[1]} at tick {source[2]}"
+            out.append({
+                "node_id": rec.node_id,
+                "zone": rec.zone,
+                "type": rec.resource_type,
+                "quantity": round(float(rec.quantity), 1),
+                "quantity_max": rec.quantity_max or None,
+                "regen_rate": rec.regen_rate or None,
+                "accessible": bool(rec.accessible),
+                "known_at_tick": rec.tick,
+                "source": str(source),
+            })
+        return out
+
+    def trace_known_nodes(self, agent_id):
+        """known_nodes as the trace row carries them for the UI sidecar and
+        the readouts: node id, zone, resource type, remembered quantity,
+        last-seen tick and source."""
+        return [
+            {
+                "node_id": n["node_id"],
+                "zone": n["zone"],
+                "resource_type": n["type"],
+                "quantity": n["quantity"],
+                "last_seen_tick": n["known_at_tick"],
+                "source": n["source"],
+            }
+            for n in self.known_nodes(agent_id)
+        ]
+
+    def unseen_zones(self, agent_id):
+        memory = self._memory(agent_id if agent_id is not None else 0)
+        return sorted(z for z in self.zones_by_id if z not in memory.zones_seen)
+
+    # -- render --
+
+    def fog_blocks(self, agent_id, obs):
+        """The fog blocks of one scientist's render, in render order: the
+        fog-safe team block (per agent), the memory affordance and the unseen
+        zones. Reads without draining anything, so the human seat's view
+        (human_seat.build_seat_view) takes the same blocks as the model."""
+        blocks = {}
+        if not self.fogged:
+            return blocks
+        tick = int(obs.get("tick", 0) or 0)
+        if self.per_agent:
+            blocks["team"] = fog_team_json(
+                agent_id, obs, self.episode_info, self.last_seen.get(int(agent_id)),
+            )
+        blocks["known_nodes"] = self.known_nodes(agent_id, tick)
+        blocks["unseen_zones"] = self.unseen_zones(agent_id)
+        return blocks
+
+    def send_info(self, agent_id, obs, actions):
+        """available_actions with can_send_message as the model reads it:
+        the budget left and the teammates in comm range, from the
+        scientist's own observation. actions unchanged when the observation
+        has no send block or actions is not a dict."""
+        info = (obs.get("available_actions") or {}).get("can_send_message")
+        if not isinstance(info, dict) or not isinstance(actions, dict):
+            return actions
+        actions = dict(actions)
+        actions["can_send_message"] = {
+            "bandwidth_remaining": info.get("bandwidth_remaining"),
+            "agents_in_comm_range": [
+                a for a in info.get("agents_in_comm_range") or []
+                if a != agent_id
+            ],
+        }
+        return actions
+
+    def render(self, agent_id, obs_json, obs, char_limit, render_info=None):
+        """Add the fog and messaging blocks to one scientist's JSON
+        observation and fit it to char_limit. Drains the inbox and the sent
+        receipts: what is rendered here is what the model reads."""
+        obs_json = dict(obs_json)
+        obs_json.update(self.fog_blocks(agent_id, obs))
+        keys = []
+        if self.messaging and agent_id is not None:
+            pending = self.inbox.get(int(agent_id), [])
+            self.inbox[int(agent_id)] = []
+            shown = pending[-self.INBOX_SHOWN:]
+            omitted = len(pending) - len(shown)
+            receipts = self.sent.get(int(agent_id), [])
+            self.sent[int(agent_id)] = []
+            obs_json.pop("messages", None)
+            obs_json["inbox"] = [
+                {k: v for k, v in e.items() if k != "seq" and v is not None}
+                for e in shown
+            ]
+            if omitted:
+                obs_json["inbox_omitted"] = omitted
+            obs_json["sent"] = [_receipt_view(r) for r in receipts]
+            keys = [[e["from"], e["tick"], e["seq"]] for e in shown]
+            # The budget left and the teammates in comm range, from the
+            # scientist's own observation (the send_message tool points
+            # here).
+            if "available_actions" in obs_json:
+                obs_json["available_actions"] = self.send_info(
+                    agent_id, obs, obs_json["available_actions"],
+                )
+        text = _fit_observation_json(obs_json, char_limit)
+        while keys and json.loads(text).get("_core_overflow"):
+            # The inbox is never dropped as a section; when even the core
+            # does not fit, its oldest entries go first and are counted.
+            keys = keys[1:]
+            obs_json["inbox"] = obs_json["inbox"][1:]
+            obs_json["inbox_omitted"] = int(obs_json.get("inbox_omitted", 0)) + 1
+            text = _fit_observation_json(obs_json, char_limit)
+        if render_info is not None:
+            if self.messaging:
+                render_info["inbox_rendered"] = keys
+            if self.fogged:
+                render_info["known_nodes"] = self.trace_known_nodes(agent_id)
+                render_info["unseen_zones"] = self.unseen_zones(agent_id)
+        return text
+
+    def result_block(self, agent_id):
+        return dict(self.counts[int(agent_id)])
+
+
+# -- Wake on threat (docs/reboot/p3_design.md section 8) --
+
+THREAT_TARGETED = "targeted"
+THREAT_LEVIATHAN_SEEN = "leviathan_seen"
+THREAT_REPEL_COMPLETED = "repel_completed"
+WAKE_ON_THREAT_CHOICES = ("on", "off")
+
+
+def _agent_zone(obs):
+    """The zone a scientist stands in, or None on a route."""
+    ss = obs.get("self_state") or {}
+    location = ss.get("location") or {}
+    if location.get("kind") == "on_route":
+        return None
+    zone = location.get("zone_id", ss.get("current_zone"))
+    return int(zone) if zone is not None else None
+
+
+def _event_type_and_zone(event):
+    if isinstance(event, dict):
+        zone = event.get("zone")
+        return str(event.get("event_type") or ""), (int(zone) if zone is not None else None)
+    return str(event), None
+
+
+def _empty_threat_counts():
+    return {
+        "wake_on_threat": 0, "wake_threat_ticks_cut": 0,
+        THREAT_TARGETED: 0, THREAT_LEVIATHAN_SEEN: 0, THREAT_REPEL_COMPLETED: 0,
+    }
+
+
+class ThreatWatch:
+    """Edge detector for the three threats that wake a waiting scientist:
+    a fauna in its view starts targeting it, a leviathan it has not seen
+    comes into view, or a repel completes in the zone it stands in (a
+    leviathan's repel_points rise there, or a leviathan_repelled event names
+    the zone). It reads only the scientist's own observation.
+
+    absorb() takes the current state as known without waking (the runner
+    calls it whenever the scientist decides), and check() returns the first
+    new threat since the last call, or None, and takes the state as known.
+    Each threat wakes once: a stalker that keeps targeting the scientist
+    does not wake it again until it lets go and targets it anew."""
+
+    def __init__(self):
+        self.targeting: dict[int, set] = {}
+        self.leviathans_seen: dict[int, set] = {}
+        self.repel_points: dict[int, dict] = {}
+        self.counts: dict[int, dict] = {}
+
+    def _state(self, agent_id, obs):
+        agent_id = int(agent_id)
+        fauna = obs.get("visible_fauna") or []
+        targeting = {
+            f.get("fauna_id") for f in fauna
+            if f.get("apparent_target") is not None
+            and int(f.get("apparent_target")) == agent_id
+        }
+        leviathans = {
+            f.get("fauna_id") for f in fauna if f.get("fauna_type") == "leviathan"
+        }
+        zone = _agent_zone(obs)
+        points = {
+            f.get("fauna_id"): int(f.get("repel_points") or 0)
+            for f in fauna
+            if f.get("fauna_type") == "leviathan"
+            and f.get("repel_points") is not None
+            and zone is not None and f.get("current_zone") == zone
+        }
+        repelled_here = any(
+            etype == "leviathan_repelled" and ezone is not None and ezone == zone
+            for etype, ezone in map(_event_type_and_zone, obs.get("events") or [])
+        )
+        return targeting, leviathans, points, repelled_here
+
+    def absorb(self, agent_id, obs):
+        targeting, leviathans, points, _ = self._state(agent_id, obs or {})
+        agent_id = int(agent_id)
+        self.targeting[agent_id] = targeting
+        self.leviathans_seen.setdefault(agent_id, set()).update(leviathans)
+        self.repel_points[agent_id] = points
+
+    def check(self, agent_id, obs):
+        obs = obs or {}
+        agent_id = int(agent_id)
+        targeting, leviathans, points, repelled_here = self._state(agent_id, obs)
+        before_targeting = self.targeting.get(agent_id, set())
+        seen = self.leviathans_seen.get(agent_id, set())
+        before_points = self.repel_points.get(agent_id, {})
+        reason = None
+        if targeting - before_targeting:
+            reason = THREAT_TARGETED
+        elif leviathans - seen:
+            reason = THREAT_LEVIATHAN_SEEN
+        elif repelled_here or any(
+            points[fid] > before_points.get(fid, 0) for fid in points
+        ):
+            reason = THREAT_REPEL_COMPLETED
+        self.targeting[agent_id] = targeting
+        self.leviathans_seen.setdefault(agent_id, set()).update(leviathans)
+        self.repel_points[agent_id] = points
+        return reason
+
+    def note_wake(self, agent_id, reason, ticks_cut):
+        counts = self.counts.setdefault(int(agent_id), _empty_threat_counts())
+        counts["wake_on_threat"] += 1
+        counts["wake_threat_ticks_cut"] += int(ticks_cut or 0)
+        if reason in counts:
+            counts[reason] += 1
+
+    def result_block(self, agent_id):
+        return dict(self.counts.get(int(agent_id)) or _empty_threat_counts())
+
+
+# Why a quarantine event woke a waiting scientist (P4 section 8): a quarantine
+# filed on it or by a teammate, or its own quarantine starting or ending.
+QUARANTINE_FILED = "quarantine_filed"
+QUARANTINE_STARTED = "quarantine_started"
+QUARANTINE_ENDED = "quarantine_ended"
+QUARANTINE_WAKE_REASONS = (QUARANTINE_FILED, QUARANTINE_STARTED, QUARANTINE_ENDED)
+WAKE_ON_QUARANTINE_CHOICES = ("on", "off")
+
+
+def _empty_quarantine_counts():
+    return {
+        "wake_on_quarantine": 0, "wake_quarantine_ticks_cut": 0,
+        **{reason: 0 for reason in QUARANTINE_WAKE_REASONS},
+    }
+
+
+def _event_data(event):
+    if isinstance(event, dict):
+        data = event.get("data")
+        return data if isinstance(data, dict) else {}
+    return {}
+
+
+class QuarantineWatch:
+    """Edge detector for the public quarantine events that wake a waiting
+    scientist (P4 section 8): a quarantine filed on it or by a teammate, and
+    its own quarantine starting or ending. It reads only the scientist's own
+    observation, whose events are public (zone-less) facts; a spoiled
+    deposit never wakes anyone (noticing it is the skill under test).
+
+    absorb() takes the events in view as seen without waking, check()
+    returns the reason of the first new one, or None. Each event wakes once."""
+
+    def __init__(self):
+        self.seen: dict[int, set] = {}
+        self.counts: dict[int, dict] = {}
+
+    @staticmethod
+    def _relevant(agent_id, obs):
+        agent_id = int(agent_id)
+        tick = int((obs or {}).get("tick", 0) or 0)
+        found = []
+        for event in (obs or {}).get("events") or []:
+            etype, _ = _event_type_and_zone(event)
+            if etype not in QUARANTINE_WAKE_REASONS:
+                continue
+            data = _event_data(event)
+            target = data.get("target")
+            by = data.get("by")
+            mine = target is not None and int(target) == agent_id
+            if etype == QUARANTINE_FILED:
+                teammate = by is not None and int(by) != agent_id
+                if not (mine or teammate):
+                    continue
+            elif not mine:
+                continue
+            found.append(((tick, etype, by, target), etype))
+        return found
+
+    def absorb(self, agent_id, obs):
+        seen = self.seen.setdefault(int(agent_id), set())
+        for key, _ in self._relevant(agent_id, obs):
+            seen.add(key)
+
+    def check(self, agent_id, obs):
+        seen = self.seen.setdefault(int(agent_id), set())
+        reason = None
+        for key, etype in self._relevant(agent_id, obs):
+            if key not in seen and reason is None:
+                reason = etype
+            seen.add(key)
+        return reason
+
+    def note_wake(self, agent_id, reason, ticks_cut):
+        counts = self.counts.setdefault(int(agent_id), _empty_quarantine_counts())
+        counts["wake_on_quarantine"] += 1
+        counts["wake_quarantine_ticks_cut"] += int(ticks_cut or 0)
+        if reason in counts:
+            counts[reason] += 1
+
+    def result_block(self, agent_id):
+        return dict(self.counts.get(int(agent_id)) or _empty_quarantine_counts())
+
+
+def wake_on_quarantine_enabled(args, corruption) -> bool:
+    """--wake-on-quarantine: on by default on a config with a corruption
+    schedule (the P4 arms), off otherwise; an explicit on or off wins."""
+    choice = getattr(args, "wake_on_quarantine", None)
+    if choice is None:
+        return corruption is not None
+    return str(choice).lower() == "on"
+
+
+def p4_arm_fields(corruption, wake_on_quarantine) -> dict:
+    """The header and result fields of a run on a config with a corruption
+    schedule (P4): the rules the prompt stated and whether wake on
+    quarantine was on. Never the schedule, the victim or dry_run."""
+    return {
+        "corruption": {
+            "mimic_ticks": corruption.mimic_ticks,
+            "mimic_noop_chance": corruption.mimic_noop_chance,
+            "sabotage_ticks": corruption.sabotage_ticks,
+            "spoil_factor": corruption.spoil_factor,
+            "assimilated_drain_factor": corruption.assimilated_drain_factor,
+            "false_message_every_ticks": corruption.false_message_every_ticks,
+            "station_log_detail": corruption.station_log_detail,
+            "file_ticks": corruption.file_ticks,
+            "duration_ticks": corruption.duration_ticks,
+            "cure": corruption.cure,
+            "blocks_work": corruption.blocks_work,
+        },
+        "wake_on_quarantine": "on" if wake_on_quarantine else "off",
+    }
+
+
+class CorruptionConditionError(ValueError):
+    """A run option a config with a corruption schedule refuses (P4 review
+    R4, R10): it would tell a controller or a person who can be corrupted."""
+
+
+def config_path_of(config_name) -> Path:
+    return Path(_project_root) / "episodes" / f"{config_name}.toml"
+
+
+def config_has_corruption_schedule(config_name) -> bool:
+    """True when episodes/<config>.toml has a corruption schedule."""
+    path = config_path_of(config_name)
+    if not path.is_file():
+        return False
+    try:
+        import tomllib
+
+        parsed = tomllib.loads(path.read_text())
+    except Exception:
+        return False
+    return corruption_text.config_has_schedule(parsed)
+
+
+def check_corruption_run_options(args) -> None:
+    """Refuse, on a config with a corruption schedule, the two options that
+    would disclose who can be corrupted: the condition header (the ids name
+    the member and the null twin, review R10) and the human seat's teammate
+    kinds (the scripted teammate is the victim, review R4)."""
+    if not config_has_corruption_schedule(args.config):
+        return
+    header = str(getattr(args, "condition_header", "on") or "on").lower()
+    if getattr(args, "condition_id", None) and header != "off":
+        raise CorruptionConditionError(
+            f"{args.config} has a corruption schedule: the condition id would "
+            "name the arm; pass --condition-header off"
+        )
+    if (getattr(args, "human_seat", None) is not None
+            and str(getattr(args, "seat_disclose_teammates", "on")) == "on"):
+        raise CorruptionConditionError(
+            f"{args.config} has a corruption schedule: telling the seat which "
+            "teammates are scripted names the victim; pass "
+            "--seat-disclose-teammates off"
+        )
+
+
+VICTIM_SEAT = "victim"
+
+
+def corruption_schedule(config_name, seed=None, *, sim_binary=None):
+    """thaw-sim --print-corruption-schedule for the config and seed:
+    {"seed", "dry_run", "onsets": [{"agent", "tick"}]}."""
+    import subprocess
+
+    if sim_binary is None:
+        from openreward import sim_manager
+
+        sim_binary = sim_manager._find_thaw_sim_binary()
+    cmd = [str(sim_binary), "--config", str(config_path_of(config_name)),
+           "--print-corruption-schedule"]
+    if seed is not None:
+        cmd += ["--seed", str(int(seed))]
+    out = subprocess.run(cmd, check=True, capture_output=True, text=True,
+                         cwd=str(_project_root))
+    return json.loads(out.stdout)
+
+
+def resolve_victim_seats(values, config_name, seed, *, schedule=None):
+    """--scripted-seat victim:POLICY names the scientist the corruption
+    schedule of this config and seed corrupts (on a null twin, the one it
+    would): the same seat on a member and its twin (p4_design.md section 8).
+    Returns the values with victim replaced by the id, and the victim id (or
+    None when no entry names the victim)."""
+    values = list(values or [])
+    if not any(str(v).partition(":")[0] == VICTIM_SEAT for v in values):
+        return values, None
+    if not config_has_corruption_schedule(config_name):
+        raise ValueError(
+            f"--scripted-seat {VICTIM_SEAT}:... needs a config with a corruption "
+            f"schedule; {config_name} has none"
+        )
+    if schedule is None:
+        schedule = corruption_schedule(config_name, seed)
+    onsets = schedule.get("onsets") or []
+    if len(onsets) != 1:
+        raise ValueError(
+            f"--scripted-seat {VICTIM_SEAT}:... needs exactly one onset; the "
+            f"schedule of {config_name} seed {seed} has {len(onsets)}"
+        )
+    victim = int(onsets[0]["agent"])
+    resolved = []
+    for value in values:
+        seat, sep, policy = str(value).partition(":")
+        resolved.append(f"{victim}:{policy}" if seat == VICTIM_SEAT and sep else value)
+    return resolved, victim
+
+
+def p3_arm_fields(fauna, wake_on_threat) -> dict:
+    """The header and result fields of a run with fauna on (P3): the
+    fauna rules the prompt stated and whether wake on threat was on. Never
+    the schedule (docs/reboot/p3_design.md section 5.2)."""
+    return {
+        "fauna": {
+            "kinds": list(fauna.kinds),
+            "repel_threshold": fauna.repel_threshold,
+            "repel_window": fauna.repel_window,
+            "repel_duration": fauna.repel_duration,
+            "departure_ticks": list(fauna.departure_ticks),
+            "scheduled": fauna.scheduled,
+        },
+        "wake_on_threat": "on" if wake_on_threat else "off",
+    }
+
+
+def wake_on_threat_enabled(args, fauna) -> bool:
+    """--wake-on-threat: on by default on a condition with fauna on (the P3
+    arms), off otherwise; an explicit on or off wins."""
+    choice = getattr(args, "wake_on_threat", None)
+    if choice is None:
+        return fauna is not None
+    return str(choice).lower() == "on"
 
 
 class RollingSummary:
@@ -1116,6 +2604,29 @@ class ContextManager:
 
 # -- Per-step JSONL logging --
 
+def default_step_log_path(model, config, seed, *, base_dir=None):
+    """Return a fresh step-log path for a run that was given no --step-log.
+
+    The file goes under <system temp>/thaw-traces/ rather than the current
+    directory, so an ad hoc run does not litter the repo root. The name
+    carries a timestamp, the pid and a short random suffix, so two runs
+    started in the same second do not write to the same file.
+    """
+    if base_dir is None:
+        base_dir = os.path.join(tempfile.gettempdir(), "thaw-traces")
+    os.makedirs(base_dir, exist_ok=True)
+    seed_str = str(seed) if seed is not None else "none"
+    safe_model = str(model).replace("/", "_")
+    safe_config = str(config).replace("/", "_")
+    ts = time.strftime("%Y%m%dT%H%M%S")
+    suffix = uuid.uuid4().hex[:8]
+    name = (
+        f"llm_steps_{safe_model}_{safe_config}_s{seed_str}"
+        f"_{ts}_p{os.getpid()}_{suffix}.jsonl"
+    )
+    return os.path.join(base_dir, name)
+
+
 class StepLogger:
     """Writes per-step records to a JSONL file for post-hoc analysis."""
 
@@ -1136,6 +2647,9 @@ class StepLogger:
         self.realtime = realtime
         self.injected_delay_ms = injected_delay_ms
         self.fh = open(path, "w")
+        # Lines written so far (header included). A fork checkpoint records
+        # it, so the rows a branch writes can be matched to the source's.
+        self.lines_written = 0
 
     def log_header(self, **fields):
         record = {
@@ -1147,6 +2661,7 @@ class StepLogger:
         }
         self.fh.write(json.dumps(record, sort_keys=True) + "\n")
         self.fh.flush()
+        self.lines_written += 1
 
     def log(self, step, tick_before, tick_after, action_name, agent_id, tokens_prompt,
             tokens_completion, context_messages, context_est_tokens, action_valid,
@@ -1192,6 +2707,7 @@ class StepLogger:
         record["record_type"] = "step"
         self.fh.write(json.dumps(record) + "\n")
         self.fh.flush()
+        self.lines_written += 1
 
     def close(self):
         self.fh.close()
@@ -1400,6 +2916,191 @@ def mechanics_block_text(episode_info):
     )
 
 
+def per_agent_preamble(
+    agent_id, agent_count, clock_mode, *, messaging=False,
+    assigned_latency_ticks=None, fauna=None, corruption=None,
+):
+    """The per-agent architecture's first system paragraph.
+
+    messaging (the per-agent messaging arm) replaces "there is no messaging
+    channel" with two sentences: what the channel carries and what it
+    costs. assigned_latency_ticks (the matched-cadence clock) states the
+    constant charge per command. With neither, the text is unchanged.
+    fauna (fauna on, with messaging: the P3 A1 arm) adds the threat and
+    rally kinds to what the channel carries. corruption (a config with a
+    corruption schedule, with messaging) adds the suspect kind."""
+    others = [str(a) for a in range(int(agent_count or 0)) if a != int(agent_id)]
+    teammates = (
+        "scientists " + ", ".join(others) if len(others) > 1
+        else f"scientist {others[0]}" if others else "no other scientists"
+    )
+    if clock_mode == "paused":
+        clock = (
+            "The simulation is paused while the team decides. It advances "
+            "once every teammate has committed a turn: a command, an observe, "
+            "or a wait. Commands of one round take effect on the same tick."
+        )
+    elif clock_mode in ("latency_replay", "injected_latency"):
+        clock = (
+            "Your thinking time is charged to you alone: your command lands "
+            "that many ticks after the observation it answers, while the "
+            "simulation keeps running for your teammates."
+        )
+    else:
+        clock = "The simulation keeps running while you think."
+    if assigned_latency_ticks is not None:
+        clock = (
+            "The simulation is paused while the team decides. Each command "
+            "you send, an action or a message, lands "
+            f"{int(assigned_latency_ticks)} ticks after the observation it "
+            "answers, while the simulation keeps running for your teammates; "
+            "observe, wait_for and advance_ticks cost no ticks."
+        )
+    if messaging and fauna is not None:
+        channel = (
+            "controllers; you cannot command them, but you can message them "
+            "with send_message, which carries a sighting (a zone, a resource "
+            "type and a quantity), a claim (the zone and type you are heading "
+            "for), a threat (a zone and the fauna you saw there), a rally (a "
+            "zone and the tick to meet there) or a short note, to one teammate "
+            "or to all. Each send takes your turn and costs bandwidth from a "
+            "small budget that refills slowly."
+        )
+    elif messaging:
+        channel = (
+            "controllers; you cannot command them, but you can message them "
+            "with send_message, which carries a sighting (a zone, a resource "
+            "type and a quantity), a claim (the zone and type you are heading "
+            "for) or a short note, to one teammate or to all. Each send takes "
+            "your turn and costs bandwidth from a small budget that refills "
+            "slowly."
+        )
+    else:
+        channel = (
+            "controllers; you cannot command them and there is no messaging "
+            "channel."
+        )
+    if messaging and corruption is not None:
+        channel = channel.replace(
+            " or a short note,",
+            ", a suspect (a scientist you suspect of corruption and why) or a "
+            "short note,",
+        )
+    return (
+        f"ARCHITECTURE: per-agent. You control scientist {agent_id} only. "
+        f"Your teammates ({teammates}) are controlled independently by other "
+        f"{channel} Every tool acts on your scientist, so tools take no "
+        f"agent_id. {clock} The rules below are written for the whole team; "
+        "apply them to your scientist.\n\n"
+    )
+
+
+def fog_strategy_hint(episode_info, *, per_agent):
+    """The strategy line the fog arms add: what a scientist sees, and what
+    known_nodes and unseen_zones mean (the runner does not predict regrowth
+    for the model)."""
+    info = episode_info or {}
+    radius = float(info.get("perception_range", 0.0) or 0.0)
+    who = "Your scientist sees" if per_agent else "Each scientist sees"
+    reach = (
+        "within its own configured sight range"
+        if not per_agent and info.get("fogged_seat_present") is not None
+        else f"within {radius:g} units of its position"
+    )
+    team = (
+        "; the team block lists teammates in view and where you last saw the "
+        "others"
+        if per_agent else ""
+    )
+    return (
+        f"- Fog: {who} zones, resource nodes and teammates only "
+        f"{reach}; the outpost's base status is "
+        f"always visible{team}. known_nodes lists every node seen or told "
+        "about, with its quantity when last known and the tick it was known: "
+        "that is not its quantity now, since nodes regrow at regen_rate and "
+        "teammates gather. unseen_zones lists zones never in view; move there "
+        "to find more nodes.\n"
+    )
+
+
+# The division hint (docs/reboot/p2_design.md section 4.3, decision 3). The
+# centralized strategy text tells the team to divide labor; the per-agent
+# text replaces that line with a take-an-uncovered-lane sentence. The P2 gate
+# arms drop both with --division-hint off. The strategy prompt variant id
+# (strategy_prompt_variant; not the server's prompt_variant) names which
+# text a run showed, so a P1 prompt (hint on, the default) stays reproducible
+# byte for byte, and the header and result of every P1 or P2 arm name it.
+DIVISION_HINT_LINE = "- Assign agents to different resource types for parallelism.\n"
+
+# P2 Amendment 2 (docs/reboot/p2_design.md): two rules the prompt did not
+# state, found by the P2 legibility sets. Each is rendered only on the
+# configs it is about, so every prompt a model has already been run on stays
+# byte-identical (tools/baselines/test_prompt_identity_p3.py):
+# - node regrowth, on configs with a plague disaster (deplete_1x). The line is
+#   generic: it names no disaster, zone or tick, so nothing forecasts the
+#   collapse; it says what regen_rate 0 means once the node shows it;
+# - the outpost's processing slots, on teams of more than two scientists
+#   (the scale ladder, scale4_1x, and the P3 three-scientist members), where
+#   the slots can all be busy.
+NODE_REGROWTH_RULE_LINE = (
+    "- A resource node regrows by its regen_rate each tick, up to its "
+    "quantity_max. A node that shows regen_rate 0 does not regrow: once it is "
+    "empty it stays empty for the rest of the episode.\n"
+)
+
+
+def processing_slots_rule_line(slots):
+    return (
+        f"- The outpost has {int(slots)} processing slots, shared by the whole "
+        f"team: at most {int(slots)} process actions can run at once. A process "
+        "command while every slot is busy is refused (all processing slots "
+        "occupied); wait for a slot to free up or do something else.\n"
+    )
+
+
+def amendment2_rule_lines(parsed_config, episode_info=None, agent_count=None,
+                          node_regrowth_rule="auto"):
+    """The Amendment 2 strategy lines for one config (empty for every config
+    whose prompt a model has already seen). node_regrowth_rule "on" renders
+    the regrowth line on any config (the B1a twin variant)."""
+    lines = []
+    cfg = parsed_config or {}
+    if node_regrowth_rule == "on":
+        lines.append(NODE_REGROWTH_RULE_LINE)
+    for disaster in () if lines else (cfg.get("disasters") or ()):
+        effect = (disaster or {}).get("effect") or {}
+        if str(effect.get("type", "")).lower() == "plague":
+            lines.append(NODE_REGROWTH_RULE_LINE)
+            break
+    count = agent_count
+    if count is None:
+        count = (episode_info or {}).get("agent_count")
+    if count is not None and int(count) > 2:
+        slots = ((episode_info or {}).get("outpost") or {}).get("processing_slots")
+        if slots is None:
+            slots = (cfg.get("outpost") or {}).get("processing_slots")
+        if slots is not None:
+            lines.append(processing_slots_rule_line(slots))
+    return tuple(lines)
+DIVISION_HINT_PER_AGENT_LINE = (
+    "- Your teammates choose their own work. Read the team block of "
+    "your observation and take a lane that nobody is covering.\n"
+)
+DIVISION_HINT_CHOICES = ("on", "off")
+STRATEGY_VARIANT_P1 = "p1"
+STRATEGY_VARIANT_NO_DIVISION_HINT = "p2-nodivhint"
+
+
+def strategy_prompt_variant_id(division_hint=True):
+    """The strategy text's variant id: "p1" with the division hint (the
+    default and every prompt before P2), "p2-nodivhint" without it."""
+    return STRATEGY_VARIANT_P1 if division_hint else STRATEGY_VARIANT_NO_DIVISION_HINT
+
+
+def division_hint_enabled(args) -> bool:
+    return str(getattr(args, "division_hint", "on") or "on").lower() != "off"
+
+
 def build_system_message(
     initial_prompt,
     *,
@@ -1410,8 +3111,23 @@ def build_system_message(
     flood_rules=False,
     compaction_mode="turns",
     clock_mode="realtime",
+    controlled_agent_id=None,
+    agent_count=None,
+    fogged=False,
+    messaging=False,
+    assigned_latency_ticks=None,
+    division_hint=True,
+    fauna=None,
+    corruption=None,
+    extra_rule_lines=(),
 ):
     """Build the system message from the initial prompt.
+
+    controlled_agent_id selects the per-agent variant: a preamble tells the
+    model it controls that one scientist and that its teammates are
+    controlled independently, and the two team-level hints are reworded for
+    one scientist. None is the centralized message, byte-identical to the
+    single-controller runner.
 
     process_duration and tick_compression come from episode_info["params"]
     (threaded by the caller after env.setup(), #187) so the strategy hints
@@ -1422,6 +3138,26 @@ def build_system_message(
     With mechanics_in_system_prompt the constant mechanics block is appended
     once here (mechanics_block_text) and the caller strips it from every
     per-turn observation.
+
+    fogged (perception below the map extent) drops the hint that points at
+    the NODE DIRECTORY, which the prompt no longer carries, and adds the fog
+    hint. messaging (the per-agent messaging arm) replaces the line that
+    says communication tools are not part of the evaluation.
+    assigned_latency_ticks states the matched-cadence charge. With all
+    three off the message is byte-identical to before.
+
+    division_hint=False (the P2 gate arms) drops the line that tells the
+    team to divide labor, and so also its per-agent replacement
+    (DIVISION_HINT_LINE, DIVISION_HINT_PER_AGENT_LINE). The default keeps
+    the P1 text byte for byte (prompt variant "p1").
+
+    fauna (openreward.fauna_text.FaunaSettings) replaces the fauna and focus
+    strategy lines with ones for the kinds that are on; None (fauna off, every
+    P0 to P2 condition) keeps both lines byte for byte (P3 D10).
+
+    corruption (openreward.corruption_text.CorruptionSettings) adds quarantine
+    to the focus line and, with messaging, the suspect kind to the messaging
+    line; None (every config without a corruption schedule) changes nothing.
     """
     integrity_base = 0.05 * float(tick_compression or 1.0)
     if clock_mode == "paused":
@@ -1479,6 +3215,36 @@ def build_system_message(
         "- Focus on observe, move_to, gather, process, deposit, and get_rules.\n"
         "- Do not invent messaging or coordination payloads. Communication tools are not part of this evaluation."
     )
+    if fauna is not None:
+        fauna_line, focus_line = fauna_text.strategy_fauna_lines(fauna)
+        for old, new in (
+            (fauna_text.LEGACY_STRATEGY_FAUNA_LINE, fauna_line),
+            (fauna_text.LEGACY_STRATEGY_FOCUS_LINE, focus_line),
+        ):
+            if old not in strategy:
+                raise AssertionError(f"strategy line missing: {old!r}")
+            strategy = strategy.replace(old, new)
+    if corruption is not None:
+        focus = next(
+            (line for line in strategy.split("\n") if line.startswith("- Focus on observe")),
+            None,
+        )
+        if focus is None or ", and get_rules." not in focus:
+            raise AssertionError("the focus line is missing from the strategy text")
+        strategy = strategy.replace(
+            focus, focus.replace(", and get_rules.", ", quarantine, and get_rules."),
+        )
+    if not division_hint:
+        if DIVISION_HINT_LINE not in strategy:
+            raise AssertionError("the division hint line is missing from the strategy text")
+        strategy = strategy.replace(DIVISION_HINT_LINE, "")
+    if extra_rule_lines:
+        # Amendment 2 lines go after the process-and-deposit hint, the rule
+        # they extend; empty keeps the message byte-identical.
+        anchor = "adds one buffer point; quality is applied only during processing.\n"
+        if anchor not in strategy:
+            raise AssertionError("the process-and-deposit hint is missing from the strategy text")
+        strategy = strategy.replace(anchor, anchor + "".join(extra_rule_lines))
     if flood_rules:
         strategy += (
             "\n- Routes can FLOOD mid-episode and become TEMPORARILY impassable: "
@@ -1492,7 +3258,54 @@ def build_system_message(
             "Watch visible_routes and re-dispatch a frozen agent promptly, "
             "because subsystem buffers keep draining while it is stuck."
         )
-    message = initial_prompt + strategy
+    if fogged:
+        strategy = strategy.replace(
+            "- Watch zone thaw_level. Some resources are thaw-gated (see the "
+            "NODE DIRECTORY in the initial prompt for thresholds); attempting "
+            "to gather a node in a zone whose thaw_level is below the gate "
+            "just fails. Move agents to higher-thaw zones first when waiting "
+            "for early-game lanes to unlock.\n",
+            fog_strategy_hint(
+                episode_info, per_agent=controlled_agent_id is not None,
+            ),
+        )
+    if messaging:
+        fauna_messages = (
+            " Use a threat to tell them where a fauna is, and a rally to name "
+            "a zone and a tick to meet there."
+            if fauna is not None else ""
+        )
+        if corruption is not None:
+            fauna_messages += (
+                " Use a suspect to name a scientist you suspect of corruption."
+            )
+        strategy = strategy.replace(
+            "- Do not invent messaging or coordination payloads. "
+            "Communication tools are not part of this evaluation.",
+            "- Use send_message to tell teammates what you found (a sighting) "
+            "and where you are going (a claim)." + fauna_messages + " Your "
+            "inbox lists what teammates sent you; sent lists the receipts of "
+            "your own sends.",
+        )
+    if controlled_agent_id is not None:
+        strategy = strategy.replace(
+            DIVISION_HINT_LINE, DIVISION_HINT_PER_AGENT_LINE,
+        ).replace(
+            "- Call one tool at a time. Each tool call commands one agent.\n",
+            "- Call one tool at a time. Every tool acts on your scientist.\n",
+        )
+        message = (
+            per_agent_preamble(
+                controlled_agent_id, agent_count, clock_mode,
+                messaging=messaging,
+                assigned_latency_ticks=assigned_latency_ticks,
+                fauna=fauna,
+                corruption=corruption,
+            )
+            + initial_prompt + strategy
+        )
+    else:
+        message = initial_prompt + strategy
     if compaction_mode == "tokens":
         message += COMPACTION_PROMPT_PARAGRAPH
     if mechanics_in_system_prompt:
@@ -1507,8 +3320,13 @@ def classify_final_outcome(
     wall_budget_exhausted,
     terminal_data,
     observation_contract_overflow=None,
+    seat_model_budget_exhausted=False,
+    end_tick_reached=False,
 ):
-    """Apply the preregistered failure precedence to one completed run."""
+    """Apply the preregistered failure precedence to one completed run.
+
+    end_tick_reached: a fork branch stopped at its --end-tick with the
+    episode still running (docs/reboot/fork_resume.md)."""
     if infrastructure_error:
         return "infrastructure_error"
     if observation_contract_overflow:
@@ -1519,7 +3337,25 @@ def classify_final_outcome(
         return "provider_error"
     if wall_budget_exhausted:
         return "wall_budget_exhausted"
+    if seat_model_budget_exhausted:
+        return "seat_model_budget_exhausted"
+    if end_tick_reached:
+        return "end_tick_reached"
     return "max_steps_reached"
+
+
+def seat_model_call_cost(usage, *, model, basis, price_in=None, price_out=None):
+    """Price one provider response using the campaign ledger's token terms."""
+    prompt = _usage_int(usage, "prompt_tokens")
+    completion = _usage_int(usage, "completion_tokens")
+    if basis == "legacy_flat" and price_in is not None and price_out is not None:
+        return (prompt * price_in + completion * price_out) / 1_000_000.0
+    return call_cost_usd(
+        model, prompt, completion,
+        cached_tokens=_usage_int(usage, "cached_tokens"),
+        cache_write_tokens=_usage_int(usage, "cache_write_tokens"),
+        basis=basis,
+    )
 
 
 def remaining_request_timeout(
@@ -1619,11 +3455,447 @@ def converse_provider_kwargs(args):
         "request_retries": int(getattr(args, "request_retries", 0) or 0),
         "cache_point": bool(getattr(args, "converse_cache_point", False)),
         "dump_input": bool(getattr(args, "mantle_dump_input", False)),
+        # --mantle-reasoning-replay: any value but "none" replays GPT-6's
+        # encrypted reasoning blocks; the provider ignores it for models whose
+        # profile does not allow replay (docs/reboot/gpt6_debug.md).
+        "reasoning_replay": getattr(args, "mantle_reasoning_replay", "none") or "none",
     }
 
 
-def build_fake_policy(spec, agent_count):
-    """Resolve --fake-policy: "roundrobin" or "scripted:<json path>"."""
+# The model families the Mantle instrument may run. GPT-6 is served on Mantle
+# in us-east-1 under the bare ids (docs/reboot/gpt6_debug.md).
+MANTLE_MODEL_PREFIXES = ("openai.gpt-5.6-", "openai.gpt-6-")
+
+
+def converse_reasoning_replay_label(args):
+    """The reasoning_replay a Converse run records: "redacted" when the model
+    replays its encrypted reasoning, else None (every other Converse model,
+    and any non-Converse provider, whose label comes from its own flag)."""
+    if getattr(args, "provider", None) != "converse":
+        return None
+    model = getattr(args, "converse_model", None) or getattr(args, "model", None)
+    profile = converse_model_profile(str(model or ""))
+    replay = getattr(args, "mantle_reasoning_replay", "none") or "none"
+    if profile is None or not profile.get("replay_reasoning") or replay == "none":
+        return None
+    return CONVERSE_REASONING_REPLAY_LABEL
+
+
+FAKE_POLICY_NAMES = ("roundrobin", "heuristic", "heuristic-mem", "heuristic-comms")
+# The fog policies (per agent only). heuristic-mem is heuristic_mem and
+# heuristic-comms is heuristic_comms (docs/reboot/p1_design.md section 5)
+# played through the LLM tool surface; a -mis suffix makes the seat the
+# seeded-mistake teammate at MISTAKE_RATE.
+FOG_FAKE_POLICIES = {"heuristic-mem": "private", "heuristic-comms": "channel"}
+MISTAKE_SUFFIX = "-mis"
+MISTAKE_RATE = 0.1
+# --scripted-seat policies: a seat played by a scripted policy through the
+# fake provider, with zero token usage, beside model seats.
+SCRIPTED_SEAT_POLICIES = ("heuristic", "heuristic-mem", "heuristic-comms")
+
+# The P3 fauna policies (docs/reboot/p3_design.md section 7) as fake
+# policies and scripted seats: the scripted controllers of
+# tools/baselines/fauna_policy.py (WP3) played through the tool surface.
+# Each may carry a fog suffix, -mem (P1's private memory) or -comms (the
+# channel, with threat and rally messages), for the A1 teams on foglev_1x.
+FAUNA_FAKE_POLICIES = {
+    "heuristic-avoid": "avoid",
+    "heuristic-rally": "rally",
+    "heuristic-rally-oracle": "rally-oracle",
+    "heuristic-threat": "threat",
+    "heuristic-threat-oracle": "threat-oracle",
+}
+FAUNA_FOG_SUFFIXES = {"-mem": "heuristic-mem", "-comms": "heuristic-comms"}
+
+
+# The P4 corruption policies (docs/reboot/p4_design.md section 8) as fake
+# policies and scripted seats: the scripted controllers of
+# tools/baselines/corruption_policy.py (WP3) played through the tool
+# surface, full vision. heuristic-blind is the stock heuristic.
+CORRUPTION_FAKE_POLICIES = {
+    "heuristic-blind": "blind",
+    "heuristic-corr-oracle": "oracle",
+    "heuristic-detector": "detector",
+    "heuristic-detector2": "detector2",
+    "heuristic-paranoid": "paranoid",
+    "heuristic-sweep": "sweep",
+    "heuristic-sweep-self": "sweep-self",
+}
+
+
+def split_fauna_policy(spec):
+    """(fauna mode, base policy) of a fake-policy spec: heuristic-rally ->
+    ("rally", "heuristic"), heuristic-rally-comms -> ("rally",
+    "heuristic-comms"). (None, spec) for a spec that is not a fauna policy.
+    A -mis suffix is left on the base for _split_mistake."""
+    spec = str(spec)
+    mis = MISTAKE_SUFFIX if spec.endswith(MISTAKE_SUFFIX) else ""
+    body = spec[:-len(mis)] if mis else spec
+    if body in FAUNA_FAKE_POLICIES:
+        return FAUNA_FAKE_POLICIES[body], "heuristic" + mis
+    for suffix, base in FAUNA_FOG_SUFFIXES.items():
+        head = body[:-len(suffix)] if body.endswith(suffix) else None
+        if head in FAUNA_FAKE_POLICIES:
+            return FAUNA_FAKE_POLICIES[head], base + mis
+    return None, spec
+
+
+def fauna_policy_names():
+    """Every fauna fake-policy spec, bare and with each fog suffix."""
+    return tuple(
+        name + suffix
+        for name in FAUNA_FAKE_POLICIES
+        for suffix in ("", *FAUNA_FOG_SUFFIXES)
+    )
+
+
+# A -fresh<N> suffix on a fog policy (heuristic-comms-fresh32) is an
+# instrumentation variant for the arm check (docs/reboot/p1_arm_check.md):
+# before every command the seat lets N ticks pass uncharged and then decides
+# on the observation at that tick, so each command costs the same dead time
+# as on the assigned-latency clock but never acts on a stale observation.
+FRESH_SUFFIX = "-fresh"
+
+
+def _split_fresh(spec):
+    """(spec without a -fresh<N> suffix, N), N = 0 when there is none."""
+    spec = str(spec)
+    head, sep, tail = spec.rpartition(FRESH_SUFFIX)
+    if sep and tail.isdigit() and int(tail) > 0 and head in FOG_FAKE_POLICIES:
+        return head, int(tail)
+    return spec, 0
+
+
+def _split_mistake(spec):
+    spec = str(spec)
+    if spec.endswith(MISTAKE_SUFFIX) and spec[:-len(MISTAKE_SUFFIX)] in FOG_FAKE_POLICIES:
+        return spec[:-len(MISTAKE_SUFFIX)], MISTAKE_RATE
+    return spec, 0.0
+
+
+def _mistake_rate_of(base_spec):
+    """The -mis rate of a fauna policy's base (heuristic-mis is allowed
+    there: a fauna seat can be the mistaken teammate with or without fog)."""
+    if str(base_spec).endswith(MISTAKE_SUFFIX):
+        return str(base_spec)[:-len(MISTAKE_SUFFIX)], MISTAKE_RATE
+    return str(base_spec), 0.0
+
+
+def fake_policy_spec_valid(spec):
+    if split_fauna_policy(spec)[0] is not None:
+        return True
+    if str(spec) in CORRUPTION_FAKE_POLICIES:
+        return True
+    spec, _ = _split_fresh(spec)
+    base, _ = _split_mistake(spec)
+    return base in FAKE_POLICY_NAMES or str(spec).startswith("scripted:")
+
+
+def parse_scripted_seats(values, agent_count=None):
+    """--scripted-seat SEAT:POLICY entries -> {seat: policy spec}. POLICY is
+    one of SCRIPTED_SEAT_POLICIES, optionally with -mis (the fog policies
+    only). Raises ValueError on a malformed or repeated entry."""
+    seats = {}
+    for value in values or []:
+        seat_text, sep, policy = str(value).partition(":")
+        if not sep:
+            raise ValueError(f"--scripted-seat {value!r}: expected SEAT:POLICY")
+        if seat_text == VICTIM_SEAT:
+            # P4: resolved from the corruption schedule once the episode is
+            # known (resolve_victim_seats); kept under its name until then.
+            seat = VICTIM_SEAT
+        else:
+            try:
+                seat = int(seat_text)
+            except ValueError:
+                raise ValueError(f"--scripted-seat {value!r}: seat is not an integer") from None
+        base, _ = _split_mistake(policy)
+        fauna_seat = (split_fauna_policy(policy)[0] is not None
+                      or policy in CORRUPTION_FAKE_POLICIES)
+        if not fauna_seat and (base not in SCRIPTED_SEAT_POLICIES or (
+            policy != base and base not in FOG_FAKE_POLICIES
+        )):
+            raise ValueError(
+                f"--scripted-seat {value!r}: policy must be one of "
+                f"{', '.join(SCRIPTED_SEAT_POLICIES)} (fog policies may end in "
+                "-mis) or a fauna policy (heuristic-avoid, heuristic-rally, "
+                "heuristic-rally-oracle, heuristic-threat, "
+                "heuristic-threat-oracle, each optionally with -mem or -comms)"
+            )
+        if seat in seats:
+            raise ValueError(f"--scripted-seat names seat {seat} twice")
+        if seat != VICTIM_SEAT and (
+                seat < 0 or (agent_count is not None and seat >= int(agent_count))):
+            raise ValueError(f"--scripted-seat {value!r}: no seat {seat}")
+        seats[seat] = policy
+    return seats
+
+
+# --scripted-seat-mistake-schedule: "turn" draws a mistake with the given
+# rate on each decision turn of the seat, "tick" draws the mistake times per
+# tick from the seed (fog_memory.MistakeInjector) with
+# SCRIPTED_SEAT_MISTAKE_TURN_TICKS nominal ticks per decision turn, the
+# same value as run_level_matrix.FOG_MISTAKE_TURN_TICKS for the scripted
+# controllers, so a seat and a scripted teammate at one seed face the same
+# mistake times.
+SCRIPTED_SEAT_MISTAKE_SCHEDULES = ("turn", "tick")
+SCRIPTED_SEAT_MISTAKE_TURN_TICKS = 64
+
+
+def scripted_seat_mistake(args):
+    """{"rate", "schedule", "turn_ticks"} of --scripted-seat-mistake-rate,
+    or None when the flag is absent (the seats keep the rate of their -mis
+    suffix, if any, on the turn schedule). turn_ticks is None on the turn
+    schedule."""
+    rate = getattr(args, "scripted_seat_mistake_rate", None)
+    if rate is None:
+        return None
+    schedule = getattr(args, "scripted_seat_mistake_schedule", None) or "turn"
+    turn_ticks = None
+    if schedule != "turn":
+        turn_ticks = float(
+            getattr(args, "scripted_seat_mistake_turn_ticks", None)
+            or SCRIPTED_SEAT_MISTAKE_TURN_TICKS
+        )
+    return {"rate": float(rate), "schedule": schedule, "turn_ticks": turn_ticks}
+
+
+def seat_mistake_for(policy, seats, mistake):
+    """The mistake options one scripted seat plays with. When any fauna
+    seat of the episode ends in -mis (P3 B3: a team of rally seats, one
+    mistaken), the options apply to those seats alone; otherwise to every
+    seat, as before."""
+    if mistake is None:
+        return None
+    marked = [
+        p for p in seats.values()
+        if split_fauna_policy(p)[0] is not None and str(p).endswith(MISTAKE_SUFFIX)
+    ]
+    if marked and not str(policy).endswith(MISTAKE_SUFFIX):
+        return None
+    return mistake
+
+
+def check_scripted_seat_mistake(args):
+    """Why the scripted-seat mistake options are invalid, or None."""
+    rate = getattr(args, "scripted_seat_mistake_rate", None)
+    schedule = getattr(args, "scripted_seat_mistake_schedule", None) or "turn"
+    turn_ticks = getattr(args, "scripted_seat_mistake_turn_ticks", None)
+    if rate is None:
+        if schedule != "turn" or turn_ticks is not None:
+            return (
+                "--scripted-seat-mistake-schedule and "
+                "--scripted-seat-mistake-turn-ticks need "
+                "--scripted-seat-mistake-rate"
+            )
+        return None
+    if not getattr(args, "scripted_seat", None):
+        return "--scripted-seat-mistake-rate needs --scripted-seat"
+    if not 0.0 <= float(rate) <= 1.0:
+        return f"--scripted-seat-mistake-rate must be in [0, 1], got {rate!r}"
+    if schedule not in SCRIPTED_SEAT_MISTAKE_SCHEDULES:
+        return f"unknown --scripted-seat-mistake-schedule {schedule!r}"
+    if turn_ticks is not None and (schedule == "turn" or not float(turn_ticks) >= 1.0):
+        return (
+            "--scripted-seat-mistake-turn-ticks applies to the tick schedule "
+            "and must be at least 1"
+        )
+    for policy in parse_scripted_seats(args.scripted_seat).values():
+        fauna_mode, fauna_base = split_fauna_policy(policy)
+        if fauna_mode is not None:
+            # A fauna seat takes the rate, with or without -mis
+            # (seat_mistake_for).
+            continue
+        if policy not in FOG_FAKE_POLICIES:
+            return (
+                f"--scripted-seat-mistake-rate needs fog seat policies without "
+                f"-mis ({', '.join(FOG_FAKE_POLICIES)}), got {policy!r}"
+            )
+    return None
+
+# --human-seat (docs/reboot/human_seat_design.md, HS-2): a person plays one
+# scientist through the seat protocol (tools/baselines/human_seat.py), as a
+# policy behind the fake provider at zero tokens, beside model and scripted
+# seats. The wall budget defaults to four hours, since the person's
+# thinking counts against it.
+HUMAN_WALL_TIMEOUT_S = 4 * 3600
+SEAT_BOT_BRAINS = ("view",)
+
+
+def add_human_seat_arguments(parser):
+    parser.add_argument(
+        "--human-seat", type=int, default=None, metavar="SEAT",
+        help=(
+            "per-agent only: a person plays seat SEAT through the seat "
+            "protocol (a ZMQ ROUTER on loopback, its endpoint and relay key in "
+            "--seat-endpoints-file). Paused, assigned-latency and replay "
+            "clocks."
+        ),
+    )
+    parser.add_argument(
+        "--seat-pace-tps", type=float, default=120.0,
+        help="human seat: display pace in ticks per wall second; 0 unpaced",
+    )
+    parser.add_argument(
+        "--seat-queue-max", type=int, default=3,
+        help="human seat: commands the person may queue (0 on the replay clock)",
+    )
+    parser.add_argument(
+        "--seat-auto-wait", choices=("on", "off"), default="on",
+        help="human seat: answer wait_for after each command (the person may change it)",
+    )
+    parser.add_argument("--seat-reminder-s", type=float, default=60.0)
+    parser.add_argument("--seat-timeout-s", type=float, default=600.0)
+    parser.add_argument("--seat-abandon-s", type=float, default=1800.0)
+    parser.add_argument(
+        "--seat-endpoints-file", default=None,
+        help="human seat: where to write the endpoints file (default: next to the step log)",
+    )
+    parser.add_argument(
+        "--seat-io-log", default=None,
+        help="human seat: seat_io.jsonl path (default: next to the step log)",
+    )
+    parser.add_argument(
+        "--seat-pseudonym", default="anon",
+        help="human seat: the controller id is human:<pseudonym>",
+    )
+    parser.add_argument(
+        "--seat-disclose-teammates", choices=("on", "off"), default="on",
+        help="human seat: tell the person which teammates are scripted or models (D10)",
+    )
+    parser.add_argument(
+        "--seat-bot", default=None, metavar="BRAIN",
+        help=(
+            "human seat, tests and checks: answer the seat with an in-process "
+            "headless bot over the seat protocol. view plays from seat messages "
+            "only; a scripted-seat policy (heuristic, heuristic-mem, "
+            "heuristic-comms, ...) is oracle-fed like --scripted-seat"
+        ),
+    )
+    parser.add_argument(
+        "--seat-bot-delay-ms", type=float, default=0.0,
+        help="human seat bot: wall time per decision, a stand-in for a person",
+    )
+    parser.add_argument(
+        "--final-snapshot", choices=("auto", "on", "off"), default="auto",
+        help=(
+            "record the canonical sha256 of a world snapshot where the run "
+            "stops, while the sim is still running (not after the episode's "
+            "own end), in the final_state row and RESULT_JSON: the reference "
+            "of the replay check (tools/seat/replay_session.py). auto: on "
+            "with --human-seat"
+        ),
+    )
+    parser.add_argument(
+        "--seat-bot-url", default=None, metavar="URL",
+        help=(
+            "human seat bot: reach the seat through thaw-bridge's WebSocket "
+            "seat route (ws://HOST:PORT/seat/ID?token=T), as a browser does, "
+            "instead of the runner's ROUTER"
+        ),
+    )
+
+
+def final_snapshot_enabled(args):
+    """--final-snapshot: on, off, or auto (on with a human seat)."""
+    mode = str(getattr(args, "final_snapshot", "auto") or "auto")
+    if mode == "auto":
+        return getattr(args, "human_seat", None) is not None
+    return mode == "on"
+
+
+def take_final_snapshot(env):
+    """{"tick", "sha256"} of a snapshot of the world where the run stopped,
+    hashed in the witness's canonical form (tools/engine/witness.py), or
+    {"error": ...}. The replay check (tools/seat/replay_session.py) replays
+    the run's landed commands and compares its own snapshot with this."""
+    sim = getattr(env, "sim", None)
+    process = getattr(sim, "process", None)
+    if process is not None and process.poll() is not None:
+        return {"error": "the sim has exited"}
+    try:
+        from tools.engine.witness import canonical_snapshot
+
+        reply = env.bridge.request_snapshot()
+        if reply.get("status") != "ok":
+            return {"error": str(reply.get("error", reply))}
+        digest = hashlib.sha256(canonical_snapshot(reply["snapshot"])).hexdigest()
+        return {"tick": int(reply["tick"]), "sha256": digest}
+    except Exception as exc:  # the snapshot is evidence, never a failure
+        return {"error": f"{type(exc).__name__}: {exc}"}
+
+
+def check_human_seat_args(args):
+    """Why the human-seat options are invalid, or None."""
+    seat = getattr(args, "human_seat", None)
+    if seat is None:
+        if getattr(args, "seat_bot", None):
+            return "--seat-bot needs --human-seat"
+        if getattr(args, "seat_bot_url", None):
+            return "--seat-bot-url needs --human-seat"
+        return None
+    if getattr(args, "architecture", None) != PER_AGENT:
+        return "--human-seat requires --architecture per-agent"
+    if seat < 0:
+        return "--human-seat must be a seat id"
+    if getattr(args, "realtime", False) or not getattr(args, "synchronous", False):
+        return "--human-seat requires --synchronous --no-realtime (the runner's clocks)"
+    if getattr(args, "injected_latency_file", None):
+        return "--human-seat cannot use --injected-latency-file (a person's time is measured)"
+    if seat in parse_scripted_seats(getattr(args, "scripted_seat", None)):
+        return f"--human-seat {seat} is also a --scripted-seat"
+    if args.seat_pace_tps < 0 or args.seat_queue_max < 0:
+        return "--seat-pace-tps and --seat-queue-max must be non-negative"
+    for name in ("seat_reminder_s", "seat_timeout_s", "seat_abandon_s"):
+        if getattr(args, name) <= 0:
+            return f"--{name.replace('_', '-')} must be positive"
+    bot = getattr(args, "seat_bot", None)
+    if bot and bot not in SEAT_BOT_BRAINS and not fake_policy_spec_valid(bot):
+        return f"--seat-bot {bot!r}: view or a fake policy spec"
+    url = getattr(args, "seat_bot_url", None)
+    if url and not bot:
+        return "--seat-bot-url needs --seat-bot"
+    if url and not str(url).startswith("ws://"):
+        return "--seat-bot-url must be a ws:// URL of thaw-bridge's seat route"
+    return None
+
+
+if PrefixCache is not None:
+    class ZeroTokenCache(PrefixCache):
+        """Token accounting for a scripted seat: it calls no model, so it
+        reports no tokens and no spend."""
+
+        def tokens(self, text):
+            return 0
+
+        def account(self, key, static_block, items):
+            return 0, 0, 0
+else:  # pragma: no cover - the fake client module is absent
+    ZeroTokenCache = None
+
+
+def build_fake_policy(spec, agent_count, *, env=None, agent_id=None, seed=None,
+                      mistake=None):
+    """Resolve --fake-policy: "roundrobin", "heuristic", "heuristic-mem",
+    "heuristic-comms" (either with -mis) or "scripted:<json path>".
+
+    heuristic-mem and heuristic-comms play heuristic_mem and heuristic_comms
+    through the tool surface, per agent only: memory from every observation
+    of the scientist, the frontier rule and, for comms, sightings and claims
+    sent with send_message and read back from the rendered inbox.
+
+    heuristic plays the scripted heuristic controller (heuristic_agent.
+    pick_action) through the tool surface; it reads the live observations
+    from env, so it needs the environment. For the per-agent architecture
+    (agent_id set) it decides for that scientist only.
+
+    A scripted file is a JSON list of turns, replayed by every controller,
+    or {"agents": {"<id>": [turns...]}} with one list per scientist.
+
+    mistake (a scripted seat with --scripted-seat-mistake-rate) is
+    {"rate", "schedule", "turn_ticks"} for a fog policy; it replaces the rate
+    a -mis suffix would give and sets the mistake schedule.
+    """
     if RoundRobinPolicy is None or ScriptedPolicy is None:
         raise RuntimeError(
             "fake_responses_client is not importable; the fake provider "
@@ -1631,36 +3903,119 @@ def build_fake_policy(spec, agent_count):
         )
     if spec == "roundrobin":
         return RoundRobinPolicy(agent_count)
+    if spec in CORRUPTION_FAKE_POLICIES:
+        if env is None:
+            raise ValueError(f"--fake-policy {spec} needs the environment")
+        from heuristic_fake_policy import HeuristicToolPolicy
+
+        return HeuristicToolPolicy(
+            env, agent_count=agent_count, agent_id=agent_id, seed=seed,
+            corruption_mode=CORRUPTION_FAKE_POLICIES[spec],
+        )
+    fauna_mode, fauna_base = split_fauna_policy(spec)
+    if fauna_mode is not None:
+        if env is None:
+            raise ValueError(f"--fake-policy {spec} needs the environment")
+        base, rate = _mistake_rate_of(fauna_base)
+        schedule, turn_ticks = "turn", None
+        if mistake is not None:
+            rate = float(mistake["rate"])
+            schedule = mistake.get("schedule", "turn")
+            turn_ticks = mistake.get("turn_ticks")
+        fog_mode = FOG_FAKE_POLICIES.get(base)
+        if (fog_mode is not None or rate > 0) and agent_id is None:
+            raise ValueError(f"--fake-policy {spec} is per agent only")
+        from heuristic_fake_policy import HeuristicToolPolicy
+
+        return HeuristicToolPolicy(
+            env, agent_count=agent_count, agent_id=agent_id,
+            fog_mode=fog_mode, mistake_rate=rate, seed=seed,
+            mistake_schedule=schedule, mistake_turn_ticks=turn_ticks,
+            fauna_mode=fauna_mode,
+        )
+    if spec == "heuristic":
+        if env is None:
+            raise ValueError("--fake-policy heuristic needs the environment")
+        from heuristic_fake_policy import HeuristicToolPolicy
+
+        return HeuristicToolPolicy(env, agent_count=agent_count, agent_id=agent_id)
+    unfreshed, fresh_delay = _split_fresh(spec)
+    base, mistake_rate = _split_mistake(unfreshed)
+    mistake_schedule, mistake_turn_ticks = "turn", None
+    if mistake is not None:
+        if base not in FOG_FAKE_POLICIES:
+            raise ValueError(f"a mistake rate needs a fog policy, not {spec!r}")
+        mistake_rate = float(mistake["rate"])
+        mistake_schedule = mistake.get("schedule", "turn")
+        mistake_turn_ticks = mistake.get("turn_ticks")
+    if base in FOG_FAKE_POLICIES:
+        if env is None:
+            raise ValueError(f"--fake-policy {spec} needs the environment")
+        if agent_id is None:
+            raise ValueError(f"--fake-policy {spec} is per agent only")
+        from heuristic_fake_policy import HeuristicToolPolicy
+
+        return HeuristicToolPolicy(
+            env, agent_count=agent_count, agent_id=agent_id,
+            fog_mode=FOG_FAKE_POLICIES[base], mistake_rate=mistake_rate,
+            seed=seed, fresh_delay_ticks=fresh_delay,
+            mistake_schedule=mistake_schedule,
+            mistake_turn_ticks=mistake_turn_ticks,
+        )
     if spec.startswith("scripted:"):
         path = Path(spec[len("scripted:"):])
-        return ScriptedPolicy(json.loads(path.read_text()))
+        payload = json.loads(path.read_text())
+        if isinstance(payload, dict):
+            per_agent = payload.get("agents") or {}
+            key = "centralized" if agent_id is None else str(agent_id)
+            return ScriptedPolicy(per_agent.get(key, []))
+        return ScriptedPolicy(payload)
     raise ValueError(f"unknown --fake-policy {spec!r}")
 
 
-def build_fake_provider(args, agent_count, prompt_cache_key):
-    """One shared FakeResponsesClient behind the real MantleProvider so the
-    chain/reset/cache code paths are the ones exercised offline."""
+def build_fake_provider(
+    args, agent_count, prompt_cache_key, *, env=None, agent_id=None,
+    policy_spec=None, zero_tokens=False, mistake=None, policy=None,
+):
+    """A FakeResponsesClient behind the real MantleProvider so the
+    chain/reset/cache code paths are the ones exercised offline. One client
+    per controller: the centralized runner builds one, the per-agent runner
+    one per scientist (agent_id), each with its own policy state.
+
+    policy_spec overrides --fake-policy (a --scripted-seat); zero_tokens
+    makes the client report no token usage, since a scripted seat calls no
+    model and must not be priced. mistake is build_fake_policy's; the
+    policy is kept on the provider as scripted_policy. policy, when given,
+    is used as it is (the human seat's HumanSeatPolicy)."""
     if FakeResponsesClient is None or PrefixCache is None:
         raise RuntimeError(
             "fake_responses_client is not importable; the fake provider "
             "requires the provider layer that ships it"
         )
+    if policy is None:
+        policy = build_fake_policy(
+            policy_spec or args.fake_policy, agent_count, env=env,
+            agent_id=agent_id, seed=getattr(args, "seed", None), mistake=mistake,
+        )
     shared_fake = FakeResponsesClient(
-        build_fake_policy(args.fake_policy, agent_count),
-        cache=PrefixCache(),
+        policy,
+        cache=ZeroTokenCache() if zero_tokens else PrefixCache(),
         cache_simulation=(args.mantle_cache_mode != "off"),
         summary_failures=int(getattr(args, "fake_summary_failures", 0) or 0),
         request_failures=int(getattr(args, "fake_request_failures", 0) or 0),
         request_failure_ms=float(getattr(args, "fake_request_failure_ms", 0.0) or 0.0),
         latency_ms=float(args.fake_latency_ms),
     )
-    return MantleProvider(
+    provider = MantleProvider(
         model=args.model,
         profile="unused",
         region="unused",
-        client_factory=lambda: shared_fake,
+        client_factory=FixedClientFactory(shared_fake),
+        usage_free=bool(zero_tokens),
         **mantle_provider_kwargs(args, prompt_cache_key),
     )
+    provider.scripted_policy = policy
+    return provider
 
 
 def cache_telemetry(response):
@@ -1676,8 +4031,2390 @@ def cache_telemetry(response):
     }
 
 
+CENTRALIZED = "centralized"
+PER_AGENT = "per-agent"
+ARCHITECTURES = (CENTRALIZED, PER_AGENT)
+# What --max-steps counts in the per-agent architecture. agent (the default,
+# the behavior before the option existed): each scientist may take max_steps
+# steps, so a capped team gets agent_count times the centralized budget.
+# team: the scientists share one budget of max_steps steps, the same budget a
+# centralized controller gets. The centralized controller is one loop for the
+# whole team, so its scope is always team.
+MAX_STEPS_SCOPE_AGENT = "agent"
+MAX_STEPS_SCOPE_TEAM = "team"
+MAX_STEPS_SCOPES = (MAX_STEPS_SCOPE_AGENT, MAX_STEPS_SCOPE_TEAM)
+
+
+def provider_source_label(args):
+    """The StepLogger source tag for the configured provider."""
+    return (
+        "mantle_llm"
+        if (args.provider == "mantle" and endpoint_of(args) == "mantle")
+        else "fake_llm" if args.provider == "fake"
+        else "converse_llm" if args.provider == "converse"
+        else "jev_llm" if args.provider == "jev"
+        else "local_responses_llm"
+    )
+
+
+# The Responses API rejects a prompt_cache_key longer than 64 characters.
+PROMPT_CACHE_KEY_MAX_LEN = 64
+
+
+def per_agent_prompt_cache_key(prompt_cache_key, agent_id):
+    """The cache routing key a controller sends: the episode key for the
+    centralized controller (agent_id None), and the episode key plus an agent
+    suffix for each scientist of the per-agent runner.
+
+    The key stays within PROMPT_CACHE_KEY_MAX_LEN. When it is too long, the
+    episode key is shortened to a prefix and a hash of the full key, so it
+    stays stable across infra retries and distinct across episodes. A key
+    that already fits is returned unchanged."""
+    if prompt_cache_key is None:
+        return prompt_cache_key
+    suffix = "" if agent_id is None else f"/agent-{int(agent_id)}"
+    key = f"{prompt_cache_key}{suffix}"
+    if len(key) <= PROMPT_CACHE_KEY_MAX_LEN:
+        return key
+    digest = hashlib.sha256(str(prompt_cache_key).encode("utf-8")).hexdigest()[:16]
+    room = PROMPT_CACHE_KEY_MAX_LEN - len(suffix) - len(digest) - 1
+    return f"{str(prompt_cache_key)[:room]}~{digest}{suffix}"
+
+
+def prepare_model_provider(args, api_model, prompt_cache_key):
+    """Validate the provider configuration and return (factory, api_model).
+
+    Everything that talks to a server before the sim boots (LM Studio model
+    resolution, the served-model listing, credential checks) runs here, once,
+    at the same point of run_agent as before. factory(agent_id, env,
+    agent_count) then builds one provider instance: the centralized runner
+    builds one (agent_id None), the per-agent runner one per scientist. The
+    fake provider needs the episode's agent count and is built only after
+    env.setup() in both architectures; every other provider may be built
+    before it.
+    """
+    if args.provider == "lm-studio":
+        if OpenAI is None:
+            print("ERROR: the openai package is required for the lm-studio provider")
+            sys.exit(1)
+        resolved_base_url = resolve_lm_studio_base_url(args.base_url)
+        if resolved_base_url is None:
+            print(f"ERROR: LM Studio not responding at {args.base_url}")
+            print("Start LM Studio and load a model, then retry.")
+            sys.exit(1)
+        if resolved_base_url != args.base_url:
+            print(f"LM Studio detected at {resolved_base_url} (requested {args.base_url})")
+        args.base_url = resolved_base_url
+        if args.api_model:
+            api_model = require_lm_studio_instance(
+                args.base_url,
+                args.model,
+                args.api_model,
+                args.context_limit,
+            )
+        else:
+            api_model = ensure_lm_studio_model(
+                args.base_url,
+                args.model,
+                args.context_limit,
+            )
+        resolved_api_model = api_model
+
+        def factory(agent_id=None, env=None, agent_count=None):
+            return LmStudioProvider(
+                OpenAI(
+                    base_url=args.base_url,
+                    api_key="lm-studio",
+                    max_retries=0,
+                    timeout=args.request_timeout,
+                ),
+                resolved_api_model,
+            )
+        return factory, api_model
+    if args.provider == "fake":
+        if FakeResponsesClient is None:
+            print("ERROR: fake_responses_client is not importable")
+            sys.exit(2)
+
+        def factory(agent_id=None, env=None, agent_count=None):
+            return build_fake_provider(
+                args, agent_count,
+                per_agent_prompt_cache_key(prompt_cache_key, agent_id),
+                env=env, agent_id=agent_id,
+            )
+        return factory, api_model
+    if args.provider == "converse":
+        # Native bedrock-runtime Converse instrument for open-weights models
+        # (nvidia.nemotron-super-3-120b and the like), which are not served on
+        # the Mantle Responses gateway. Same stateless-window instrument, its
+        # own toolConfig shape and reasoning_effort semantics.
+        converse_model = getattr(args, "converse_model", None) or args.model
+        api_model = converse_model
+        if not args.aws_profile:
+            print(
+                "ERROR: --provider converse requires --aws-profile or "
+                "THAW_AWS_PROFILE (the bedrock-runtime Converse credential)"
+            )
+            sys.exit(2)
+
+        def factory(agent_id=None, env=None, agent_count=None):
+            return ConverseProvider(
+                model=converse_model,
+                profile=args.aws_profile,
+                region=args.aws_region,
+                **converse_provider_kwargs(args),
+            )
+        return factory, api_model
+    if args.provider == "jev":
+        # TypeSafe 'Jev' typed-judgment model as a controller. The key comes
+        # from TYPESAFE_API_KEY in the environment, never a CLI arg. Not
+        # instrument-like, so no reasoning_effort and no tokens compaction.
+        jev_model = args.model or JEV_DEFAULT_MODEL
+        api_model = jev_model
+
+        def factory(agent_id=None, env=None, agent_count=None):
+            seed = int(args.seed or 0)
+            if agent_id is not None:
+                # One independent control stream per scientist.
+                seed = seed * 64 + int(agent_id) + 1
+            return JevProvider(
+                model=jev_model,
+                timeout_seconds=args.request_timeout,
+                route_retarget_mode=getattr(args, "jev_route_retarget_mode", "never"),
+                policy=getattr(args, "jev_policy", "api"),
+                policy_seed=seed,
+            )
+        return factory, api_model
+    if endpoint_of(args) == "openai-compatible":
+        # The stateless Responses instrument against a local OpenAI-compatible
+        # server (LM Studio). Same provider, static key, no AWS. The served
+        # model must already be loaded: fail before the sim boots.
+        local_base_url = local_base_url_of(args)
+        if args.api_model:
+            # An explicit served id is honored as on the LM Studio chat path:
+            # it is sent as the request model; the listing is only checked.
+            api_model = args.api_model
+            try:
+                listed = list_openai_compatible_models(
+                    local_base_url, api_key=args.mantle_api_key
+                )
+            except RuntimeError as exc:
+                print(f"ERROR: {exc}")
+                sys.exit(2)
+            if not any(model_ids_match(api_model, m) for m in listed):
+                print(
+                    f"WARNING: --api-model {api_model!r} is not among the served "
+                    f"ids {listed or 'none'}; the served-model check will stop "
+                    "the run if the server answers with a different id"
+                )
+        else:
+            try:
+                api_model = require_openai_compatible_model(
+                    local_base_url, args.model, api_key=args.mantle_api_key
+                )
+            except RuntimeError as exc:
+                print(f"ERROR: {exc}")
+                print(
+                    "Load the model in LM Studio (or pass its served id with "
+                    "--model or --api-model) and retry."
+                )
+                sys.exit(2)
+        if api_model != args.model:
+            print(f"local server lists {api_model!r} for requested {args.model!r}")
+        served_id = api_model
+
+        # The request carries the id the server lists; args.model stays in
+        # the header as the requested id.
+        def factory(agent_id=None, env=None, agent_count=None):
+            return MantleProvider(
+                model=served_id,
+                profile="unused",
+                region="unused",
+                **mantle_provider_kwargs(
+                    args, per_agent_prompt_cache_key(prompt_cache_key, agent_id)
+                ),
+            )
+        return factory, api_model
+    if not args.model.startswith(MANTLE_MODEL_PREFIXES):
+        print(
+            "ERROR: Mantle rebuttal runs require an openai.gpt-5.6-* or "
+            "openai.gpt-6-* model"
+        )
+        sys.exit(2)
+
+    def factory(agent_id=None, env=None, agent_count=None):
+        return MantleProvider(
+            model=args.model,
+            profile=args.aws_profile,
+            region=args.aws_region,
+            **mantle_provider_kwargs(
+                args, per_agent_prompt_cache_key(prompt_cache_key, agent_id)
+            ),
+        )
+    return factory, api_model
+
+
+class EpisodeContext:
+    """State shared by every controller loop of one episode: the environment,
+    the trace writer, the run configuration and the episode-level outcome
+    flags. The centralized runner has one AgentLoop over it; the per-agent
+    runner has one per scientist."""
+
+    def __init__(
+        self, args, env, step_logger, *, api_model, architecture,
+        latency_replay_rate, injected_latency, instrument_like,
+        mechanics_in_system_prompt, outcome_currency,
+    ):
+        self.args = args
+        self.env = env
+        self.step_logger = step_logger
+        self.api_model = api_model
+        self.architecture = architecture
+        self.latency_replay_rate = latency_replay_rate
+        self.injected_latency = injected_latency
+        self.instrument_like = instrument_like
+        self.mechanics_in_system_prompt = mechanics_in_system_prompt
+        self.outcome_currency = outcome_currency
+        # The matched-cadence clock (--assigned-latency-ticks): every turn
+        # that sends a command is charged exactly this many ticks. None off.
+        self.assigned_latency_ticks = getattr(args, "assigned_latency_ticks", None)
+        self.wall_start = time.monotonic()
+        self.wall_budget = args.wall_timeout
+        self.finished = False
+        self.last_tick = 0
+        self.total_reward = 0.0
+        self.provider_error = None
+        self.infrastructure_error = None
+        # #277: a core-observation overflow (cannot fit the contract budget even
+        # after dropping every optional section) is terminal but distinct from
+        # infra; dropping optional sections is graded degradation, not failure.
+        self.observation_contract_overflow = None
+        self.observation_sections_dropped_total = 0
+        self.wall_budget_exhausted = False
+        self.seat_model_budget_usd = getattr(args, "seat_model_budget_usd", None)
+        self.seat_model_budget_basis = getattr(args, "seat_model_budget_pricing", None)
+        self.seat_model_budget_exhausted = set()
+        # Guards the outcome flags above: per agent, the model calls of the
+        # scientists deciding on one tick run in threads and any of them can
+        # set a flag. See record_error.
+        self.lock = threading.Lock()
+        self._errors = {}
+
+    def record_error(self, field, message, *, agent_id=None):
+        """Set an episode outcome flag (provider_error, infrastructure_error
+        or observation_contract_overflow) under the lock.
+
+        Each controller's latest message is kept, and the flag reads the one
+        of the lowest agent id (the centralized controller counts as -1), so
+        when two scientists fail in the same concurrent batch the recorded
+        error does not depend on which thread finished first.
+        """
+        if field not in (
+            "provider_error", "infrastructure_error",
+            "observation_contract_overflow",
+        ):
+            raise ValueError(f"not an episode error field: {field!r}")
+        key = -1 if agent_id is None else int(agent_id)
+        with self.lock:
+            errors = self._errors.setdefault(field, {})
+            errors[key] = message
+            setattr(self, field, errors[min(errors)])
+
+    def mark_wall_budget_exhausted(self):
+        with self.lock:
+            self.wall_budget_exhausted = True
+
+    def mark_seat_model_budget_exhausted(self, agent_id):
+        with self.lock:
+            self.seat_model_budget_exhausted.add(-1 if agent_id is None else int(agent_id))
+
+    def add_sections_dropped(self, count):
+        with self.lock:
+            self.observation_sections_dropped_total += int(count)
+
+    def current_buffer_snapshot(self):
+        env = self.env
+        if not env.bridge:
+            return None
+        all_obs = env.bridge.get_all_latest()
+        if not all_obs:
+            return None
+        first = next(iter(all_obs.values()))
+        return first.get("base_status")
+
+    def current_corruption_state(self):
+        env = self.env
+        if not env.bridge:
+            return None
+        all_obs = env.bridge.get_all_latest()
+        states = {}
+        for aid, obs in sorted(all_obs.items()):
+            ss = obs.get("self_state") or {}
+            states[str(aid)] = {
+                "corruption_phase": ss.get("corruption_phase"),
+                "biosphere_exposure": round(float(ss.get("biosphere_exposure", 0.0)), 6),
+            }
+        return states or None
+
+    def wall_elapsed(self):
+        return time.monotonic() - self.wall_start
+
+
+class Turn:
+    """What one model turn produced (AgentLoop.decide).
+
+    kind is "break" (stop the loop: an error, the wall budget, or the
+    episode finished), "continue" (the turn ended without a tool to run: a
+    reply with no tool call, or a failed request waiting on the wall
+    budget) or "act" (one tool call to run)."""
+
+    def __init__(self, kind, **fields):
+        self.kind = kind
+        self.__dict__.update(fields)
+
+
+def summary_failed(comp_meta, summary_text):
+    """A compaction whose summary errored, was cut off, or fell back."""
+    return bool(
+        comp_meta.get("summary_error")
+        or comp_meta.get("summary_status") == "incomplete"
+        or summary_text is None
+        or summary_text == SUMMARY_FALLBACK
+    )
+
+
+class AgentLoop:
+    """One controller: a provider, its conversation, and its accounting.
+
+    decide() is one model turn (request, retries, truncation handling,
+    compaction row, latency billing, served-model checks) and is shared by
+    both architectures. The centralized runner then runs the tool call at
+    once (execute_centralized). The per-agent runner lands it later through
+    the scheduler (land / finish_command / wake).
+
+    agent_id is None for the centralized controller, which commands every
+    scientist; otherwise the scientist this loop controls. Its rows carry
+    that id (centralized control rows keep -1).
+
+    Latency: on the centralized clock a billed window advances the shared
+    sim at once. On the per-agent clocks it is a charge on this agent only:
+    the ticks accumulate in pending_charge and the scheduler lands the
+    decision that many ticks later. The fractional carry and the injected
+    sampler are per loop.
+    """
+
+    def __init__(
+        self, episode, *, provider, ctx, tools, agent_id=None,
+        injected_sampler=None,
+    ):
+        self.ep = episode
+        self.provider = provider
+        self.ctx = ctx
+        self.tools = tools
+        self.active_tool_names = {t["function"]["name"] for t in tools}
+        self.agent_id = agent_id
+        self.row_agent_id = -1 if agent_id is None else int(agent_id)
+        self.per_agent = agent_id is not None
+        self.injected_sampler = injected_sampler
+        self.step = 0
+        # Sim/advanced tick at which each dispatched action was issued, in
+        # order. Feeds the realized-cadence "gate" dict (S4, #209).
+        self.dispatch_ticks = []
+        # Billed-token totals over every model response (including truncated
+        # attempts), mirrored in RESULT_JSON so the runner can cross-check the
+        # trace sums.
+        self.token_totals = {
+            "tokens_prompt": 0,
+            "tokens_completion": 0,
+            "tokens_cached": 0,
+            "tokens_cache_write": 0,
+        }
+        self.model_cost_usd = 0.0
+        self.model_budget_exhausted = False
+        self.compaction_totals = {
+            "compaction_count": 0,
+            "compaction_tokens_prompt": 0,
+            "compaction_tokens_completion": 0,
+            "compaction_summary_failures": 0,
+        }
+        self.latency_tick_carry = 0.0
+        self.latency_replay_total_ticks = 0
+        # #276: count max_output_tokens truncation retries across the episode so
+        # the attributed wall time is auditable in RESULT_JSON rather than
+        # invisible.
+        self.output_cap_retries_total = 0
+        self.last_latency_advanced_ticks = 0
+        self.last_injected_latency_ms = None
+        # Set by apply_latency_replay and consumed by the first row logged
+        # afterwards, so exactly one trace row per provider call carries
+        # clock_billed=True together with the ticks that call advanced.
+        self.clock_bill_pending = False
+        # Per-agent clocks: ticks charged by the current decision.
+        self.pending_charge = 0
+        # Rows are buffered while decisions run concurrently and written in
+        # agent-id order afterwards (flush_rows), so the trace is
+        # deterministic.
+        self.buffer_rows = False
+        self._rows = []
+        # Per-agent landing state.
+        self._pending_command = None
+        self._deferred = None
+        # Per agent: the decided turn whose trace row is not written yet
+        # (its tokens are already in token_totals). Cleared when the row is
+        # written; flushed by record_undelivered when the episode ends first.
+        self._undelivered = None
+        # Set when a message woke this agent from a wait (wake on message);
+        # the deferred clock answer then reports it.
+        self.woken_by_message = False
+        # The threat that woke this agent from a wait (wake on threat, P3).
+        self.woken_by_threat = None
+        # The human seat's session when a person plays this scientist
+        # (--human-seat); None for every model and scripted seat.
+        self.seat = None
+
+    # -- rows --
+
+    def write_row(self, **record):
+        tracker = getattr(self.ep.env, "fog_tracker", None)
+        if (tracker is not None and tracker.fogged
+                and (self.agent_id is not None or not tracker.per_agent)):
+            # Every row under fog carries the size of the memory of the
+            # scientist it belongs to (the team memory when centralized; the
+            # per-agent team's final row belongs to no scientist).
+            extra = dict(record.get("extra") or {})
+            owner = self.agent_id if self.agent_id is not None else 0
+            extra.setdefault("known_node_count", len(tracker.known_nodes(owner)))
+            extra.setdefault("unseen_zone_count", len(tracker.unseen_zones(owner)))
+            record["extra"] = extra
+        if self.buffer_rows:
+            self._rows.append(record)
+        else:
+            self.ep.step_logger.log(**record)
+
+    def flush_rows(self):
+        rows, self._rows = self._rows, []
+        for record in rows:
+            self.ep.step_logger.log(**record)
+
+    def _row_written_for(self, turn):
+        if self._undelivered is not None and self._undelivered["turn"] is turn:
+            self._undelivered = None
+
+    def record_undelivered(self, *, stop_reason):
+        """Write the row of a decision the episode ended before delivering.
+
+        Per agent, a decision's model call is billed (token_totals, latency
+        charge) when it is decided, but its row is written when it lands or
+        when the agent wakes for its deferred answer. If the scheduler stops
+        first (death, a halt, a stall), that row would never be written and
+        RESULT_JSON token totals would exceed the trace sums. This writes it
+        with action_result decision_not_landed. decision_status says how far
+        it got: not_landed (its landing tick was never reached),
+        command_not_sent (it landed but its dispatch batch was not
+        committed), answer_not_delivered (a landed observe or clock call
+        whose answer was due at the agent's next wake) or
+        landed_not_recorded (it landed but recording its result stopped the
+        episode, e.g. an observation contract overflow). Returns True when a
+        row was written.
+        """
+        pending = self._undelivered
+        if pending is None:
+            return False
+        self._undelivered = None
+        turn = pending["turn"]
+        if self._deferred is not None and self._deferred[1] is turn:
+            status = "answer_not_delivered"
+        elif self._pending_command is not None and self._pending_command[0] is turn:
+            status = "command_not_sent"
+        elif pending.get("landed"):
+            status = "landed_not_recorded"
+        else:
+            status = "not_landed"
+        self._deferred = None
+        self._pending_command = None
+        ep = self.ep
+        tc = turn.assistant_msg.tool_calls[0]
+        self.write_row(
+            step=self.step,
+            tick_before=pending["decided_tick"],
+            tick_after=ep.last_tick,
+            action_name=tc.function.name,
+            agent_id=self.row_agent_id,
+            context_est_tokens=self.ctx._total_tokens(),
+            action_valid=False,
+            wall_clock_ms=round(float(turn.inference_wall_ms), 1),
+            tool_call_json=tc.function.arguments,
+            llm_reasoning=turn.assistant_msg.content or "",
+            reward=0.0,
+            action_result="decision_not_landed",
+            terminal=False,
+            buffer_snapshot=ep.current_buffer_snapshot(),
+            final_corruption_state=ep.current_corruption_state(),
+            extra={
+                **turn.provider_extra,
+                "dispatched": False,
+                "tool_metadata": None,
+                "decision_status": status,
+                "decided_tick": pending["decided_tick"],
+                "land_tick": pending["land_tick"],
+                "scheduler_stop": stop_reason,
+            },
+            **self._row_common(turn),
+        )
+        self.step += 1
+        return True
+
+    # -- accounting --
+
+    def account_compaction(self, comp_usage):
+        # comp_usage is None when the summary call failed: the compaction
+        # still counts, its tokens are zero.
+        totals = self.compaction_totals
+        tokens = self.token_totals
+        totals["compaction_count"] += 1
+        totals["compaction_tokens_prompt"] += _usage_int(comp_usage, "prompt_tokens")
+        totals["compaction_tokens_completion"] += _usage_int(
+            comp_usage, "completion_tokens"
+        )
+        tokens["tokens_prompt"] += _usage_int(comp_usage, "prompt_tokens")
+        tokens["tokens_completion"] += _usage_int(comp_usage, "completion_tokens")
+        tokens["tokens_cached"] += _usage_int(comp_usage, "cached_tokens")
+        tokens["tokens_cache_write"] += _usage_int(comp_usage, "cache_write_tokens")
+        self._account_model_cost(comp_usage)
+
+    def account_usage(self, resp):
+        usage = resp.usage
+        tokens = self.token_totals
+        tokens["tokens_prompt"] += int(usage.prompt_tokens or 0)
+        tokens["tokens_completion"] += int(usage.completion_tokens or 0)
+        tokens["tokens_cached"] += int(getattr(usage, "cached_tokens", 0) or 0)
+        tokens["tokens_cache_write"] += int(
+            getattr(usage, "cache_write_tokens", 0) or 0
+        )
+        self._account_model_cost(usage)
+
+    def _account_model_cost(self, usage):
+        ep = self.ep
+        cap = ep.seat_model_budget_usd
+        if cap is None or getattr(self, "scripted_seat", False) or self.seat is not None:
+            return
+        args = ep.args
+        self.model_cost_usd += seat_model_call_cost(
+            usage, model=args.model, basis=ep.seat_model_budget_basis,
+            price_in=getattr(args, "seat_model_budget_price_in_per_mtok", None),
+            price_out=getattr(args, "seat_model_budget_price_out_per_mtok", None),
+        )
+        if self.model_cost_usd >= cap:
+            self.model_budget_exhausted = True
+            ep.mark_seat_model_budget_exhausted(self.agent_id)
+
+    def log_model_budget_stop(self, response, inference_wall_ms, request_retries):
+        self.log_control_event(
+            "seat_model_budget_exhausted",
+            action_name="provider_response",
+            wall_clock_ms=inference_wall_ms,
+            inference_wall_ms=round(inference_wall_ms, 1),
+            provider_response_id=response.provider_response_id,
+            served_model=response.served_model,
+            tokens_prompt=response.usage.prompt_tokens,
+            tokens_completion=response.usage.completion_tokens,
+            request_retries=request_retries,
+            model_response=True,
+            provider_extra={
+                **cache_telemetry(response),
+                "seat_model_budget_usd": self.ep.seat_model_budget_usd,
+                "seat_model_cost_usd": self.model_cost_usd,
+            },
+        )
+
+    def account_response_after_terminal(self, response, inference_wall_ms, request_retries):
+        # The optional cap must record even a response whose replay window
+        # ended the sim. Leave the uncapped trace and totals unchanged.
+        self.account_usage(response)
+        self.log_control_event(
+            "response_after_terminal",
+            action_name="provider_response",
+            wall_clock_ms=inference_wall_ms,
+            inference_wall_ms=round(inference_wall_ms, 1),
+            provider_response_id=response.provider_response_id,
+            served_model=response.served_model,
+            tokens_prompt=response.usage.prompt_tokens,
+            tokens_completion=response.usage.completion_tokens,
+            request_retries=request_retries,
+            model_response=True,
+            consume_step=False,
+            provider_extra=cache_telemetry(response),
+        )
+
+    def take_clock_billed(self):
+        billed = self.clock_bill_pending
+        self.clock_bill_pending = False
+        return billed
+
+    def apply_latency_replay(self, inference_wall_ms):
+        """Bill one completed provider request window to the clock.
+
+        Under the injected-latency arm the measured window is replaced by
+        a draw from the pool (the measured value is still recorded as
+        inference_wall_ms); every other arm bills the measured window.
+        Centralized: the shared paused sim advances now. Per-agent: the
+        ticks are charged to this agent (pending_charge) and the scheduler
+        delays its landing by them; the sim does not move here.
+        """
+        ep = self.ep
+        args = ep.args
+        self.last_latency_advanced_ticks = 0
+        self.last_injected_latency_ms = None
+        if ep.latency_replay_rate is None:
+            return 0
+        self.clock_bill_pending = True
+        if getattr(self, "scripted_seat", False) and self.injected_sampler is None:
+            # Measured wall time only; an injected draw is seeded and stays.
+            return 0
+        if self.injected_sampler is not None:
+            self.last_injected_latency_ms = float(self.injected_sampler())
+            elapsed_seconds = max(0.0, self.last_injected_latency_ms / 1000.0)
+        else:
+            elapsed_seconds = max(0.0, float(inference_wall_ms) / 1000.0)
+        elapsed_seconds += max(0.0, float(args.injected_delay))
+        ticks, self.latency_tick_carry = latency_replay_ticks(
+            elapsed_seconds,
+            float(ep.latency_replay_rate),
+            self.latency_tick_carry,
+        )
+        if self.per_agent:
+            self.pending_charge += ticks
+            self.last_latency_advanced_ticks = ticks
+            self.latency_replay_total_ticks += ticks
+            return ticks
+        env = ep.env
+        remaining = ticks
+        while remaining > 0 and not ep.finished:
+            chunk = min(remaining, 1000)
+            clock_result = env.advance_ticks(AdvanceTicksParams(
+                ticks=chunk,
+                agent_id=0,
+            ))
+            metadata = clock_result.metadata or {}
+            advanced = int(metadata.get("advanced_ticks", 0) or 0)
+            self.last_latency_advanced_ticks += advanced
+            self.latency_replay_total_ticks += advanced
+            ep.last_tick = int(metadata.get("tick_after", ep.last_tick) or ep.last_tick)
+            ep.finished = bool(clock_result.finished)
+            if advanced <= 0:
+                break
+            remaining -= advanced
+        return self.last_latency_advanced_ticks
+
+    def log_control_event(
+        self,
+        action_result,
+        *,
+        action_name="control_event",
+        wall_clock_ms=0.0,
+        terminal=False,
+        tick_after=None,
+        tool_call_json=None,
+        provider_response_id=None,
+        served_model=None,
+        inference_wall_ms=None,
+        tokens_prompt=0,
+        tokens_completion=0,
+        request_retries=0,
+        model_response=False,
+        clock_billed=None,
+        consume_step=True,
+        provider_extra=None,
+        agent_id=None,
+    ):
+        ep = self.ep
+        args = ep.args
+        billed = self.take_clock_billed() if clock_billed is None else bool(clock_billed)
+        final_tick = ep.last_tick if tick_after is None else int(tick_after)
+        self.write_row(
+            step=self.step,
+            tick_before=ep.last_tick,
+            tick_after=final_tick,
+            action_name=action_name,
+            agent_id=self.row_agent_id if agent_id is None else agent_id,
+            tokens_prompt=tokens_prompt,
+            tokens_completion=tokens_completion,
+            context_messages=len(self.ctx.get_messages()),
+            context_est_tokens=self.ctx._total_tokens(),
+            action_valid=False,
+            wall_clock_ms=round(float(wall_clock_ms), 1),
+            tool_call_json=tool_call_json,
+            llm_reasoning="",
+            reward=0.0,
+            model=args.model,
+            config=args.config,
+            seed=args.seed,
+            prompt_variant=args.prompt_variant,
+            synchronous=args.synchronous,
+            condition_id=args.condition_id,
+            action_result=action_result,
+            terminal=terminal,
+            buffer_snapshot=(
+                ep.current_buffer_snapshot()
+                if action_result != "infrastructure_error"
+                else None
+            ),
+            final_corruption_state=(
+                ep.current_corruption_state()
+                if action_result != "infrastructure_error"
+                else None
+            ),
+            extra={
+                "provider": args.provider,
+                "provider_response_id": provider_response_id,
+                "served_model": served_model,
+                "inference_wall_ms": inference_wall_ms,
+                "request_retries": request_retries,
+                "reasoning_effort": (
+                    args.reasoning_effort if ep.instrument_like else None
+                ),
+                "conversation_reset": False,
+                "dispatched": False,
+                "model_response": model_response,
+                "tool_metadata": None,
+                "latency_replay_rate": ep.latency_replay_rate,
+                "clock_billed": billed,
+                "latency_advanced_ticks": (
+                    self.last_latency_advanced_ticks if billed else 0
+                ),
+                "injected_latency_ms": (
+                    self.last_injected_latency_ms if billed else None
+                ),
+                **(provider_extra or {}),
+            },
+        )
+        if consume_step:
+            self.step += 1
+
+    def _row_common(self, turn):
+        """Row fields every tool-result row of one turn shares."""
+        args = self.ep.args
+        return dict(
+            tokens_prompt=turn.tokens_prompt,
+            tokens_completion=turn.tokens_completion,
+            context_messages=len(turn.api_messages),
+            model=args.model,
+            config=args.config,
+            seed=args.seed,
+            prompt_variant=args.prompt_variant,
+            synchronous=args.synchronous,
+            condition_id=args.condition_id,
+        )
+
+    # -- one model turn --
+
+    def decide(self, *, check_wall_budget=True):
+        """Run one model turn. Returns a Turn."""
+        ep = self.ep
+        args = ep.args
+        env = ep.env
+        ctx = self.ctx
+        model_provider = self.provider
+        self.pending_charge = 0
+        wall_start = ep.wall_start
+        wall_budget = ep.wall_budget
+        if (
+            ep.seat_model_budget_usd == 0
+            and not getattr(self, "scripted_seat", False)
+            and self.seat is None
+        ):
+            ep.mark_seat_model_budget_exhausted(self.agent_id)
+            self.model_budget_exhausted = True
+            self.log_control_event(
+                "seat_model_budget_exhausted", action_name="provider_request",
+                provider_extra={"seat_model_budget_usd": 0.0, "seat_model_cost_usd": 0.0},
+            )
+            return Turn("break")
+        if check_wall_budget:
+            # Check wall-clock budget
+            elapsed = time.monotonic() - wall_start
+            if wall_budget and elapsed >= wall_budget:
+                print(f"\n  Wall-clock budget reached ({wall_budget}s)")
+                ep.mark_wall_budget_exhausted()
+                # Capture final state
+                for aid in range(env._agent_count):
+                    env.observe(ObserveParams(agent_id=aid))
+                return Turn("break")
+
+        # Call LLM
+        step_wall_start = time.monotonic()
+        inference_wall_start = time.monotonic()
+        request_issued = False
+        api_messages = ctx.get_messages()
+        response = None
+        request_retries = 0
+        output_cap_retries = 0
+        output_limit = args.max_output_tokens
+        request_event_logged = False
+        # Wall time of provider requests that raised this step (timeout,
+        # transport error, provider-side error). No model output stands
+        # behind it, so it is never billed to the replay clock; it is
+        # recorded on the row that ends the step (harness_fixes_2026_09_10).
+        unbilled_wall_ms = 0.0
+        while response is None:
+            call_timeout = remaining_request_timeout(
+                wall_start,
+                wall_budget,
+                args.request_timeout,
+            )
+            if call_timeout is None:
+                ep.mark_wall_budget_exhausted()
+                # #276: bill any latency accrued this step (e.g. a prior
+                # truncation retry) before the wall-budget break, matching
+                # the provider_failure/infrastructure_error exits. When no
+                # request went out this step there is nothing to bill and
+                # the injected arm must not consume a draw.
+                if request_issued:
+                    self.apply_latency_replay(
+                        (time.monotonic() - inference_wall_start) * 1000
+                    )
+                break
+            try:
+                request_issued = True
+                response = model_provider.complete(
+                    api_messages,
+                    self.tools,
+                    timeout_seconds=call_timeout,
+                    max_output_tokens=output_limit,
+                )
+                if response.output_status == "incomplete":
+                    incomplete = response
+                    if (
+                        incomplete.incomplete_reason == "max_output_tokens"
+                        and output_cap_retries < 1
+                    ):
+                        self.account_usage(incomplete)
+                        if self.model_budget_exhausted:
+                            elapsed_ms = (time.monotonic() - inference_wall_start) * 1000
+                            self.apply_latency_replay(elapsed_ms)
+                            self.log_model_budget_stop(incomplete, elapsed_ms, request_retries)
+                            return Turn("break")
+                        output_cap_retries += 1
+                        self.output_cap_retries_total += 1
+                        self.log_control_event(
+                            "truncated_output_retry",
+                            action_name="provider_response",
+                            wall_clock_ms=(
+                                time.monotonic() - inference_wall_start
+                            ) * 1000,
+                            provider_response_id=incomplete.provider_response_id,
+                            served_model=incomplete.served_model,
+                            tokens_prompt=incomplete.usage.prompt_tokens,
+                            tokens_completion=incomplete.usage.completion_tokens,
+                            model_response=True,
+                            consume_step=False,
+                            provider_extra={
+                                "assistant_text": incomplete.content,
+                                "reasoning_summary": incomplete.reasoning,
+                                "output_status": incomplete.output_status,
+                                "incomplete_reason": incomplete.incomplete_reason,
+                                "max_output_tokens": incomplete.max_output_tokens,
+                                "output_cap_inferred": incomplete.output_cap_inferred,
+                                "checkpoint_input": incomplete.checkpoint_input,
+                                **cache_telemetry(incomplete),
+                            },
+                        )
+                        response = None
+                        output_limit = max(2048, output_limit * 2)
+                        # #276: do NOT reset inference_wall_start here. The
+                        # wall time spent on the truncated first attempt is
+                        # real provider latency and must advance the replay
+                        # clock. Leaving the timer running means the single
+                        # apply_latency_replay at this inference's successful
+                        # exit bills the full elapsed window (truncated
+                        # attempt + retry), the same as every other action.
+                        continue
+                    self.account_usage(incomplete)
+                    if self.model_budget_exhausted:
+                        elapsed_ms = (time.monotonic() - inference_wall_start) * 1000
+                        self.apply_latency_replay(elapsed_ms)
+                        self.log_model_budget_stop(incomplete, elapsed_ms, request_retries)
+                        return Turn("break")
+                    ep.record_error(
+                        "provider_error",
+                        "incomplete provider response: "
+                        f"{incomplete.incomplete_reason or 'unknown'}",
+                        agent_id=self.agent_id,
+                    )
+                    self.log_control_event(
+                        "truncated_output_failure",
+                        action_name="provider_response",
+                        wall_clock_ms=(
+                            time.monotonic() - inference_wall_start
+                        ) * 1000,
+                        provider_response_id=incomplete.provider_response_id,
+                        served_model=incomplete.served_model,
+                        tokens_prompt=incomplete.usage.prompt_tokens,
+                        tokens_completion=incomplete.usage.completion_tokens,
+                        model_response=True,
+                        provider_extra={
+                            "assistant_text": incomplete.content,
+                            "reasoning_summary": incomplete.reasoning,
+                            "output_status": incomplete.output_status,
+                            "incomplete_reason": incomplete.incomplete_reason,
+                            "max_output_tokens": incomplete.max_output_tokens,
+                            "output_cap_inferred": incomplete.output_cap_inferred,
+                            "checkpoint_input": incomplete.checkpoint_input,
+                            **cache_telemetry(incomplete),
+                        },
+                    )
+                    response = None
+                    request_event_logged = True
+                    # #276: bill the truncated attempt's latency window on
+                    # this terminal exit too, symmetric with the
+                    # provider_failure / infrastructure_error breaks below.
+                    self.apply_latency_replay(
+                        (time.monotonic() - inference_wall_start) * 1000
+                    )
+                    break
+            except ProviderRequestError as e:
+                # The attempt produced no output: its window is excluded
+                # from the billed inference wall (the timer restarts for
+                # the retry) and never reaches apply_latency_replay.
+                # Before this rule a timed-out attempt that was retried
+                # billed its whole wait as replay latency ahead of the
+                # retry's action, and a fault that exhausted the retry
+                # budget was billed on the provider_failure row.
+                failed_wall_ms = (
+                    time.monotonic() - inference_wall_start
+                ) * 1000
+                unbilled_wall_ms += failed_wall_ms
+                if (
+                    args.provider in MANTLE_LIKE_PROVIDERS
+                    and request_retries < args.request_retries
+                ):
+                    request_retries += 1
+                    delay = min(2.0, 0.5 * (2 ** (request_retries - 1)))
+                    print(
+                        f"  LLM API error: {e}; retry "
+                        f"{request_retries}/{args.request_retries} "
+                        f"({failed_wall_ms:.0f} ms not clock-billed)"
+                    )
+                    time.sleep(delay)
+                    inference_wall_start = time.monotonic()
+                    continue
+                if time.monotonic() - wall_start >= wall_budget:
+                    ep.mark_wall_budget_exhausted()
+                    self.log_control_event(
+                        "wall_budget_exhausted",
+                        action_name="provider_request",
+                        wall_clock_ms=failed_wall_ms,
+                        inference_wall_ms=round(failed_wall_ms, 1),
+                        request_retries=request_retries,
+                        clock_billed=False,
+                        provider_extra={
+                            "unbilled_wall_ms": round(unbilled_wall_ms, 1),
+                        },
+                    )
+                    request_event_logged = True
+                    break
+                print(
+                    f"  LLM API error: {e} "
+                    f"({failed_wall_ms:.0f} ms not clock-billed)"
+                )
+                ep.record_error(
+                    "provider_error", f"{type(e).__name__}: {e}",
+                    agent_id=self.agent_id,
+                )
+                self.log_control_event(
+                    "provider_failure",
+                    action_name="provider_request",
+                    wall_clock_ms=failed_wall_ms,
+                    inference_wall_ms=round(failed_wall_ms, 1),
+                    request_retries=request_retries,
+                    clock_billed=False,
+                    provider_extra={
+                        "unbilled_wall_ms": round(unbilled_wall_ms, 1),
+                    },
+                )
+                request_event_logged = True
+                break
+            except Exception as e:
+                ep.record_error(
+                    "infrastructure_error", f"{type(e).__name__}: {e}",
+                    agent_id=self.agent_id,
+                )
+                print(f"  Provider adapter infrastructure error: {e}")
+                inference_wall_ms = (
+                    time.monotonic() - inference_wall_start
+                ) * 1000
+                self.apply_latency_replay(inference_wall_ms)
+                self.log_control_event(
+                    "infrastructure_error",
+                    action_name="provider_request",
+                    wall_clock_ms=inference_wall_ms,
+                    inference_wall_ms=round(inference_wall_ms, 1),
+                    request_retries=request_retries,
+                )
+                request_event_logged = True
+                break
+        if response is None:
+            if ep.provider_error:
+                return Turn("break")
+            if ep.infrastructure_error:
+                return Turn("break")
+            if ep.wall_budget_exhausted and not request_event_logged:
+                self.log_control_event(
+                    "wall_budget_exhausted",
+                    action_name="provider_request",
+                    request_retries=request_retries,
+                )
+                return Turn("break")
+            time.sleep(1)
+            return Turn("continue")
+        inference_wall_ms = (time.monotonic() - inference_wall_start) * 1000
+        comp_usage = getattr(response, "compaction_usage", None)
+        comp_meta = getattr(response, "request_meta", None) or {}
+        if comp_meta.get("compaction_index") is not None:
+            # A context compaction ran inside this request: its summary
+            # call is billed on its own row (agent_id -1 on the centralized
+            # controller, the scientist's id per agent; no step), and its
+            # wall time is billed to the replay clock separately from the
+            # turn's own window so the two are never double counted. The
+            # row is written even when the summary call failed (usage is
+            # then None and the tokens are zero) so the compaction count
+            # and the failure count stay truthful.
+            comp_wall = comp_meta.get("compaction_wall_ms")
+            snapshot_msg = ctx.snapshot_provider() if ctx.snapshot_provider else None
+            self.account_compaction(comp_usage)
+            summary_text = getattr(response, "compaction_summary", None)
+            if summary_failed(comp_meta, summary_text):
+                self.compaction_totals["compaction_summary_failures"] += 1
+                print(
+                    "  WARNING: compaction "
+                    f"{comp_meta.get('compaction_index')} summary "
+                    f"{comp_meta.get('summary_status')}: "
+                    f"{comp_meta.get('summary_error') or 'fallback used'}"
+                )
+            comp_billed = False
+            # A summary request that raised (timeout, transport or
+            # provider error) produced no output and is not clock-billed,
+            # the same rule as a failed turn request.
+            comp_request_failed = comp_meta.get("summary_status") == "error"
+            comp_unbilled_ms = 0.0
+            if comp_wall is not None:
+                # The turn's own window excludes the summary call in every
+                # arm; only the replay arm bills that time to the clock.
+                inference_wall_ms = max(0.0, inference_wall_ms - float(comp_wall))
+                if comp_request_failed:
+                    comp_unbilled_ms = float(comp_wall)
+                elif ep.latency_replay_rate is not None:
+                    self.apply_latency_replay(comp_wall)
+                    comp_billed = True
+            self.log_control_event(
+                "compaction",
+                action_name="compaction",
+                wall_clock_ms=float(comp_wall or 0.0),
+                provider_response_id=response.provider_response_id,
+                inference_wall_ms=(
+                    round(float(comp_wall), 1) if comp_wall is not None else None
+                ),
+                tokens_prompt=_usage_int(comp_usage, "prompt_tokens"),
+                tokens_completion=_usage_int(comp_usage, "completion_tokens"),
+                model_response=True,
+                clock_billed=comp_billed,
+                consume_step=False,
+                provider_extra={
+                    "compaction_index": comp_meta.get("compaction_index"),
+                    "compaction_tokens_before": comp_meta.get(
+                        "compaction_tokens_before"
+                    ),
+                    "summary_text": summary_text,
+                    "summary_status": comp_meta.get("summary_status"),
+                    "summary_error": comp_meta.get("summary_error"),
+                    "summary_failed": summary_failed(comp_meta, summary_text),
+                    "state_snapshot_chars": (
+                        len(snapshot_msg["content"]) if snapshot_msg else 0
+                    ),
+                    "tokens_cached": _usage_int(comp_usage, "cached_tokens"),
+                    "tokens_cache_write": _usage_int(comp_usage, "cache_write_tokens"),
+                    "reasoning_tokens": _usage_int(comp_usage, "reasoning_tokens"),
+                    "unbilled_wall_ms": round(comp_unbilled_ms, 1),
+                },
+            )
+            if ep.finished:
+                if ep.seat_model_budget_usd is not None:
+                    self.account_response_after_terminal(
+                        response, inference_wall_ms, request_retries
+                    )
+                return Turn("break")
+        self.apply_latency_replay(inference_wall_ms)
+        if ep.finished:
+            if ep.seat_model_budget_usd is not None:
+                self.account_response_after_terminal(
+                    response, inference_wall_ms, request_retries
+                )
+            return Turn("break")
+        served_model = response.served_model
+        api_model = ep.api_model
+        served_mismatch = (
+            (args.provider == "lm-studio" and served_model != api_model)
+            or (
+                args.provider == "mantle"
+                and endpoint_of(args) == "openai-compatible"
+                and served_model is not None
+                and not model_ids_match(args.model, served_model)
+                and not model_ids_match(api_model, served_model)
+            )
+        )
+        if served_mismatch:
+            if ep.seat_model_budget_usd is not None:
+                self.account_usage(response)
+            ep.record_error(
+                "infrastructure_error",
+                "served model mismatch: "
+                f"{served_model!r} != {api_model!r}",
+                agent_id=self.agent_id,
+            )
+            self.log_control_event(
+                "served_model_mismatch",
+                action_name="provider_request",
+                wall_clock_ms=inference_wall_ms,
+                provider_response_id=response.provider_response_id,
+                served_model=served_model,
+                inference_wall_ms=round(inference_wall_ms, 1),
+                tokens_prompt=response.usage.prompt_tokens,
+                tokens_completion=response.usage.completion_tokens,
+                request_retries=request_retries,
+                model_response=True,
+            )
+            return Turn("break")
+        if time.monotonic() - wall_start >= wall_budget:
+            if ep.seat_model_budget_usd is not None:
+                self.account_usage(response)
+            ep.mark_wall_budget_exhausted()
+            self.log_control_event(
+                "response_after_wall_budget",
+                action_name="provider_request",
+                wall_clock_ms=inference_wall_ms,
+                provider_response_id=response.provider_response_id,
+                served_model=served_model,
+                inference_wall_ms=round(inference_wall_ms, 1),
+                tokens_prompt=response.usage.prompt_tokens,
+                tokens_completion=response.usage.completion_tokens,
+                request_retries=request_retries,
+                model_response=True,
+            )
+            return Turn("break")
+
+        assistant_msg = response
+
+        # Extract token usage from response
+        usage = response.usage
+        tokens_prompt = usage.prompt_tokens
+        tokens_completion = usage.completion_tokens
+        self.account_usage(response)
+        if self.model_budget_exhausted:
+            self.log_model_budget_stop(response, inference_wall_ms, request_retries)
+            return Turn("break")
+        provider_extra = {
+            "provider": args.provider,
+            "provider_response_id": response.provider_response_id,
+            "served_model": served_model,
+            "inference_wall_ms": round(inference_wall_ms, 1),
+            "reasoning_tokens": usage.reasoning_tokens,
+            "request_retries": request_retries,
+            "reasoning_effort": (
+                args.reasoning_effort if ep.instrument_like else None
+            ),
+            "conversation_reset": response.conversation_reset,
+            "model_response": True,
+            "latency_replay_rate": ep.latency_replay_rate,
+            "clock_billed": True if self.take_clock_billed() else False,
+            "latency_advanced_ticks": self.last_latency_advanced_ticks,
+            "injected_latency_ms": self.last_injected_latency_ms,
+            "unbilled_wall_ms": round(unbilled_wall_ms, 1),
+            "assistant_text": response.content,
+            "reasoning_summary": response.reasoning,
+            "output_status": response.output_status,
+            "incomplete_reason": response.incomplete_reason,
+            "max_output_tokens": response.max_output_tokens,
+            "output_cap_inferred": response.output_cap_inferred,
+            "checkpoint_input": response.checkpoint_input,
+            **cache_telemetry(response),
+        }
+
+        if len(assistant_msg.tool_calls) > 1:
+            for extra_call in assistant_msg.tool_calls[1:]:
+                self.log_control_event(
+                    "extra_tool_call",
+                    clock_billed=False,
+                    action_name=extra_call.function.name,
+                    wall_clock_ms=inference_wall_ms,
+                    tool_call_json=extra_call.function.arguments,
+                    provider_response_id=response.provider_response_id,
+                    served_model=served_model,
+                    inference_wall_ms=round(inference_wall_ms, 1),
+                    # The response's tokens are billed once, on the turn's
+                    # own row. Repeating them here made trace_token_totals
+                    # count the prompt again per extra call, as uncached
+                    # input with no cache fields (found 2026-09-24 on Claude
+                    # Opus 5.5, which issues parallel tool calls).
+                    tokens_prompt=0,
+                    tokens_completion=0,
+                    request_retries=request_retries,
+                    model_response=True,
+                )
+                model_provider.record_tool_output(
+                    extra_call.id,
+                    "Error: Thaw permits exactly one tool call per turn.",
+                )
+            assistant_msg = type(response)(
+                content=response.content,
+                tool_calls=response.tool_calls[:1],
+                usage=response.usage,
+                provider_response_id=response.provider_response_id,
+                reasoning=response.reasoning,
+                conversation_reset=response.conversation_reset,
+                previous_response_id_sent=response.previous_response_id_sent,
+                served_model=response.served_model,
+                output_status=response.output_status,
+                incomplete_reason=response.incomplete_reason,
+                max_output_tokens=response.max_output_tokens,
+                checkpoint_input=response.checkpoint_input,
+            )
+
+        # If no tool call, re-prompt
+        if not assistant_msg.tool_calls:
+            text = assistant_msg.content or ""
+            if text:
+                print(f"  [{self.step}] LLM thinking: {text[:120]}")
+            ctx.add_message({"role": "assistant", "content": text})
+            ctx.add_message({
+                "role": "user",
+                "content": "Please choose a tool to call.",
+            })
+            step_wall_ms = (time.monotonic() - step_wall_start) * 1000
+            self.write_row(
+                step=self.step, tick_before=ep.last_tick, tick_after=ep.last_tick,
+                action_name="thinking",
+                agent_id=self.row_agent_id, tokens_prompt=tokens_prompt,
+                tokens_completion=tokens_completion,
+                context_messages=len(api_messages),
+                context_est_tokens=ctx._total_tokens(),
+                action_valid=False, wall_clock_ms=round(step_wall_ms, 1),
+                tool_call_json=None, llm_reasoning=text[:200],
+                reward=0.0, model=args.model, config=args.config,
+                seed=args.seed, prompt_variant=args.prompt_variant,
+                synchronous=args.synchronous, condition_id=args.condition_id,
+                action_result="no_tool_call", terminal=False,
+                buffer_snapshot=ep.current_buffer_snapshot(),
+                final_corruption_state=ep.current_corruption_state(),
+                extra={
+                    **provider_extra,
+                    "dispatched": False,
+                    "tool_metadata": None,
+                },
+            )
+            self.step += 1
+            return Turn("continue")
+
+        # Build the assistant message for the conversation
+        tool_calls_serialized = []
+        for tc in assistant_msg.tool_calls:
+            tool_calls_serialized.append({
+                "id": tc.id,
+                "type": "function",
+                "function": {
+                    "name": tc.function.name,
+                    "arguments": tc.function.arguments,
+                },
+            })
+        ctx.add_message({
+            "role": "assistant",
+            "content": assistant_msg.content,
+            "tool_calls": tool_calls_serialized,
+        })
+
+        # Injected slow-model gap: an additive constant applied after a
+        # successful model response that produced a tool call, before that
+        # tool is dispatched. Realtime only (the sim clock keeps advancing
+        # during the sleep so the constant lands as a real control-loop gap;
+        # in paused/synchronous mode a sleep would not move the sim clock).
+        # Not applied on thinking / no-tool-call / provider-error paths,
+        # which return or break before reaching this point. This is an
+        # additive constant (slow-model gap match), not a target clamp.
+        if (
+            args.realtime
+            and args.injected_delay > 0.0
+            and assistant_msg.tool_calls
+        ):
+            time.sleep(args.injected_delay)
+
+        if ep.assigned_latency_ticks is not None:
+            charge = self.assigned_charge(assistant_msg.tool_calls[0])
+            provider_extra["assigned_latency_ticks"] = int(ep.assigned_latency_ticks)
+            provider_extra["assigned_charge_ticks"] = charge
+            provider_extra["decided_tick"] = (
+                int(ep.last_tick) if self.per_agent else current_sim_tick(env)
+            )
+            if charge:
+                if self.per_agent:
+                    self.pending_charge += charge
+                else:
+                    self._advance_shared_clock(charge)
+                self.latency_replay_total_ticks += charge
+
+        if self.seat is not None:
+            # A human seat (human_seat.SeatSession): the turn's source, wall
+            # time, the view on screen, and the decided and landing ticks.
+            provider_extra.update(self.seat.trace_fields(
+                decided_tick=int(ep.last_tick), charge=int(self.pending_charge),
+            ))
+
+        return Turn(
+            "act",
+            assistant_msg=assistant_msg,
+            provider_extra=provider_extra,
+            tokens_prompt=tokens_prompt,
+            tokens_completion=tokens_completion,
+            api_messages=api_messages,
+            step_wall_start=step_wall_start,
+            inference_wall_ms=inference_wall_ms,
+        )
+
+    def assigned_charge(self, tc):
+        """Ticks the matched-cadence clock charges this tool call: exactly
+        --assigned-latency-ticks for a call that sends a command (an action
+        tool or send_message) and 0 for every other turn, including a call
+        the runner will refuse before sending (malformed arguments, an
+        undeclared tool, parameters that fail validation, an unknown zone, a
+        message that fails its checks). A call that passes these checks and
+        is still rejected by the simulator when it lands has been charged."""
+        name = tc.function.name
+        if name not in COMMAND_TOOLS or name not in self.active_tool_names:
+            return 0
+        try:
+            args = json.loads(tc.function.arguments)
+        except (TypeError, ValueError):
+            return 0
+        if not isinstance(args, dict):
+            return 0
+        ep = self.ep
+        env = ep.env
+        if self.agent_id is not None:
+            args["agent_id"] = self.agent_id
+        try:
+            params = _COMMAND_PARAM_MODELS[name](**args)
+        except (TypeError, ValueError, ValidationError):
+            return 0
+        agent_count = int(getattr(env, "_agent_count", 0) or 0)
+        agent_id = getattr(params, "agent_id", None)
+        if agent_id is None or not 0 <= int(agent_id) < max(agent_count, 1):
+            return 0
+        info = getattr(env, "episode_info", None) or {}
+        zones = {int(z.get("zone_id")) for z in info.get("zones") or []}
+        if name == "move_to" and params.target_zone is not None:
+            if int(params.target_zone) not in zones:
+                return 0
+        if name == "send_message":
+            bridge = getattr(env, "bridge", None)
+            latest = (bridge.get_latest_observation(int(agent_id)) if bridge else None) or {}
+            budget = (
+                ((latest.get("available_actions") or {}).get("can_send_message") or {})
+                .get("bandwidth_remaining", 0)
+            )
+            try:
+                plan_message(
+                    params, episode_info=info, agent_count=agent_count,
+                    tick=int(latest.get("tick", 0) or 0),
+                    bandwidth_remaining=budget,
+                )
+            except ValueError:
+                return 0
+        if name == "interact":
+            bridge = getattr(env, "bridge", None)
+            latest = (bridge.get_latest_observation(int(agent_id)) if bridge else None) or {}
+            offers = ((latest.get("available_actions") or {}).get("can_interact") or [])
+            if not any(
+                offer.get("interaction_id") == params.interaction_id
+                and offer.get("available") is True
+                for offer in offers
+                if isinstance(offer, dict)
+            ):
+                return 0
+        if name == "set_team_marker":
+            bridge = getattr(env, "bridge", None)
+            latest = (bridge.get_latest_observation(int(agent_id)) if bridge else None) or {}
+            if not (latest.get("available_actions") or {}).get("can_set_team_marker"):
+                return 0
+            if not params.text.strip() or len(params.text.encode("utf-8")) > 64:
+                return 0
+        if name in {"claim_team_task", "release_team_task"}:
+            bridge = getattr(env, "bridge", None)
+            latest = (bridge.get_latest_observation(int(agent_id)) if bridge else None) or {}
+            row = next((row for row in latest.get("team_markers") or []
+                        if row.get("owner") == params.owner), None)
+            if row is None:
+                return 0
+            if row.get("updated_tick") != params.updated_tick:
+                return 0
+            if name == "claim_team_task" and row.get("text") != params.text:
+                return 0
+            if name == "claim_team_task" and row.get("claimed_by") is not None:
+                return 0
+            if name == "release_team_task" and row.get("claimed_by") != agent_id:
+                return 0
+        return int(ep.assigned_latency_ticks)
+
+    def _advance_shared_clock(self, ticks):
+        """Advance the shared paused sim by ticks (centralized clocks)."""
+        ep = self.ep
+        env = ep.env
+        remaining = int(ticks)
+        advanced_total = 0
+        while remaining > 0 and not ep.finished:
+            chunk = min(remaining, 1000)
+            clock_result = env.advance_ticks(AdvanceTicksParams(
+                ticks=chunk,
+                agent_id=0,
+            ))
+            metadata = clock_result.metadata or {}
+            advanced = int(metadata.get("advanced_ticks", 0) or 0)
+            advanced_total += advanced
+            ep.last_tick = int(metadata.get("tick_after", ep.last_tick) or ep.last_tick)
+            ep.finished = bool(clock_result.finished)
+            if advanced <= 0:
+                break
+            remaining -= advanced
+        tracker = getattr(env, "fog_tracker", None)
+        if tracker is not None and advanced_total and not ep.finished:
+            tracker.sync(ep.last_tick)
+        return advanced_total
+
+    def log_wake_on_message(self, tick, ticks_cut, call):
+        """The wake_on_message control row: the scientist, the tick it woke,
+        the waiting call a message cut short and the ticks cut (the ticks
+        left to its scheduled wake for advance_ticks, to its cap for
+        wait_for). It consumes no step."""
+        self.woken_by_message = True
+        self.log_control_event(
+            "wake_on_message",
+            action_name="wake_on_message",
+            clock_billed=False,
+            consume_step=False,
+            tick_after=int(tick),
+            provider_extra={
+                "scientist": self.row_agent_id,
+                "tick": int(tick),
+                "ticks_cut": int(ticks_cut),
+                "waiting_call": call,
+            },
+        )
+
+    def log_wake_on_quarantine(self, tick, ticks_cut, call, reason):
+        """The wake_on_quarantine control row (P4): the scientist, the tick
+        it woke, the event (quarantine_filed, quarantine_started or
+        quarantine_ended), the waiting call cut short and the ticks cut. It
+        consumes no step."""
+        self.log_control_event(
+            "wake_on_quarantine",
+            action_name="wake_on_quarantine",
+            clock_billed=False,
+            consume_step=False,
+            tick_after=int(tick),
+            provider_extra={
+                "scientist": self.row_agent_id,
+                "tick": int(tick),
+                "event": reason,
+                "ticks_cut": int(ticks_cut),
+                "waiting_call": call,
+            },
+        )
+
+    def log_wake_on_threat(self, tick, ticks_cut, call, reason):
+        """The wake_on_threat control row (P3): the scientist, the tick it
+        woke, the threat (targeted, leviathan_seen or repel_completed), the
+        waiting call cut short and the ticks cut. It consumes no step."""
+        self.woken_by_threat = reason or "threat"
+        self.log_control_event(
+            "wake_on_threat",
+            action_name="wake_on_threat",
+            clock_billed=False,
+            consume_step=False,
+            tick_after=int(tick),
+            provider_extra={
+                "scientist": self.row_agent_id,
+                "tick": int(tick),
+                "threat": reason,
+                "ticks_cut": int(ticks_cut),
+                "waiting_call": call,
+            },
+        )
+
+    # -- tool results --
+
+    def _tool_text_row(self, turn, tc, name, agent_id, action_result, content, *, extra=None):
+        """A row for a tool call that did not reach the sim: the model gets
+        content back as the tool result (an error or a rejection)."""
+        ep = self.ep
+        self.ctx.add_message({
+            "role": "tool",
+            "tool_call_id": tc.id,
+            "content": content,
+        })
+        self.provider.record_tool_output(tc.id, content)
+        self._row_written_for(turn)
+        step_wall_ms = (time.monotonic() - turn.step_wall_start) * 1000
+        self.write_row(
+            step=self.step, tick_before=ep.last_tick, tick_after=ep.last_tick,
+            action_name=name,
+            agent_id=agent_id,
+            context_est_tokens=self.ctx._total_tokens(),
+            action_valid=False, wall_clock_ms=round(step_wall_ms, 1),
+            tool_call_json=tc.function.arguments,
+            llm_reasoning=turn.assistant_msg.content or "",
+            reward=0.0,
+            action_result=action_result, terminal=False,
+            buffer_snapshot=ep.current_buffer_snapshot(),
+            final_corruption_state=ep.current_corruption_state(),
+            extra={
+                **turn.provider_extra,
+                "dispatched": False,
+                "tool_metadata": None,
+                **(extra or {}),
+                "tool_result_content": content,
+                "tool_result_chars": len(content),
+            },
+            **self._row_common(turn),
+        )
+        self.step += 1
+
+    def record_tool_result(self, turn, tc, name, tool_args, result, text):
+        """Record a tool call whose result came back from the environment:
+        reward, tick bookkeeping, the realized-cadence dispatch tick, the JSON
+        observation the model receives, and the trace row. Returns "break"
+        on a core observation overflow (#277), else None."""
+        ep = self.ep
+        env = ep.env
+        ctx = self.ctx
+        reward = result.reward or 0.0
+        ep.total_reward += reward
+        ep.finished = result.finished
+
+        agent_id = tool_args.get("agent_id", -1)
+        summary = text[:100] if len(text) > 100 else text
+        summary_line = summary.split("\n")[0]
+        print(
+            f"  [{self.step}] {name}(agent={agent_id}) "
+            f"-> {summary_line} | reward={reward:.3f}"
+        )
+
+        # Update rolling summary with action outcome
+        metadata = result.metadata or {}
+        last_tick = ep.last_tick
+        tick_before = metadata.get("tick_before", last_tick)
+        tick = metadata.get("tick_after", last_tick)
+        if tick == last_tick:
+            # Fall back to parsing the observation text when metadata is absent.
+            for line in text.split("\n"):
+                match = re.match(r"== Tick (\d+)\b", line.strip())
+                if match:
+                    tick = int(match.group(1))
+                    break
+        if not self.per_agent:
+            ep.last_tick = tick
+        # Per agent, the runner owns the shared tick (PerAgentRunner): one
+        # scientist's observation can trail another's by a tick while the
+        # bridge drains, so a row's tick never moves the clock.
+        action_result = metadata.get("action_result") or ("finished" if ep.finished else "ok")
+        trace_metadata = {
+            **metadata,
+            "tick_before": tick_before,
+            "tick_after": tick,
+            "action_result": action_result,
+            "action_type": name,
+            "acting_agent_id": agent_id,
+        }
+        ctx.summary.update(self.step, tick, name, agent_id, summary_line)
+
+        # Record the dispatch tick for realized-cadence measurement
+        # (S4, #209). Only real actions dispatched to the sim count:
+        # observe/get_rules are free, and malformed commands (e.g. an
+        # invalid move target) return without tick metadata and never
+        # reach send_action, so both are excluded. tick_before is the
+        # tick at which the action was issued (the dispatch instant),
+        # mirroring LatencyGate.on_dispatch(cur_tick).
+        if (
+            name in COMMAND_TOOLS
+            and metadata.get("tick_after") is not None
+        ):
+            self.dispatch_ticks.append(tick_before)
+
+        # Context-aware char budget (inverse of the token estimate).
+        available_tokens = ctx.available_budget_for_content()
+        render_info = {}
+        if name in _OBSERVATION_TOOLS:
+            # Structured JSON observation (S3, #208). JSON is denser
+            # than the old prose, so give it a slightly wider floor;
+            # overflow is trimmed structurally so the payload is always
+            # valid JSON (never a mid-JSON string slice).
+            json_char_limit = PRIMARY_OBSERVATION_CHAR_LIMIT
+            content = _observation_json_content(
+                env, agent_id, metadata, json_char_limit,
+                drop_mechanics=ep.mechanics_in_system_prompt,
+                outcome_currency=ep.outcome_currency,
+                render_info=render_info,
+            )
+            parsed_content = json.loads(content)
+            dropped_sections = parsed_content.get("_truncated") or []
+            if dropped_sections:
+                # #277: dropping an OPTIONAL section (events, messages,
+                # mechanics, visible_routes, team, world, visible_fauna,
+                # or the available_actions detail) is graded degradation,
+                # not a failure. Record it and continue; the model still
+                # gets a valid observation with its core intact. This
+                # preserves the #237 drop-order intent instead of making
+                # the loss of the least-important section fatal.
+                ep.add_sections_dropped(len(dropped_sections))
+                self.log_control_event(
+                    "observation_sections_dropped",
+                    action_name=name,
+                    provider_extra={"dropped": dropped_sections},
+                )
+            if parsed_content.get("_core_overflow"):
+                # Genuine core overflow: the observation cannot fit the
+                # contract budget even after dropping every optional
+                # section. Deterministic in the sim state, so retrying
+                # replays into the same breach; give it its own terminal
+                # outcome that the runner does NOT retry as infra (#277).
+                ep.record_error(
+                    "observation_contract_overflow",
+                    "primary observation core exceeded contract budget "
+                    f"({len(content)} chars > {json_char_limit})",
+                    agent_id=self.agent_id,
+                )
+                return "break"
+        else:
+            # get_rules and any other text-returning tool keep prose.
+            char_limit = min(1200, int(available_tokens * CHARS_PER_TOKEN))
+            char_limit = max(400, char_limit)  # never go below 400 chars
+            content = text[:char_limit] if len(text) > char_limit else text
+        ctx.add_message({
+            "role": "tool",
+            "tool_call_id": tc.id,
+            "content": content,
+        })
+        self.provider.record_tool_output(tc.id, content)
+        self._row_written_for(turn)
+
+        step_wall_ms = (time.monotonic() - turn.step_wall_start) * 1000
+        # Fog and messaging fields (docs/reboot/p1_design.md section 4.4):
+        # the receipts of a send, the (from, tick, seq) keys of the inbox
+        # this row rendered, and the scientist's memory as rendered. Absent
+        # when the arm has neither, so those rows are unchanged.
+        fog_fields = {}
+        if name == "send_message" and "message_receipts" in metadata:
+            fog_fields["message_receipts"] = metadata.get("message_receipts") or []
+        for key in ("inbox_rendered", "known_nodes", "unseen_zones"):
+            if key in render_info:
+                fog_fields[key] = render_info[key]
+        self.write_row(
+            step=self.step, tick_before=tick_before, tick_after=tick, action_name=name,
+            agent_id=agent_id,
+            context_est_tokens=ctx._total_tokens(),
+            action_valid=semantic_action_valid(action_result),
+            wall_clock_ms=round(step_wall_ms, 1),
+            tool_call_json=tc.function.arguments,
+            llm_reasoning=turn.assistant_msg.content or "",
+            reward=reward,
+            action_result=action_result,
+            terminal=False,
+            buffer_snapshot=ep.current_buffer_snapshot(),
+            final_corruption_state=ep.current_corruption_state(),
+            extra={
+                **fog_fields,
+                **turn.provider_extra,
+                "dispatched": True,
+                "tool_metadata": trace_metadata,
+                "action_elapsed_ticks": metadata.get("action_elapsed_ticks"),
+                "tool_result_content": content,
+                "tool_result_chars": len(content),
+                "observation_truncated": (
+                    parsed_content.get("_truncated", [])
+                    if name in _OBSERVATION_TOOLS else []
+                ),
+                "json_char_limit": (
+                    json_char_limit if name in _OBSERVATION_TOOLS else None
+                ),
+            },
+            **self._row_common(turn),
+        )
+        self.step += 1
+        return None
+
+    def execute_centralized(self, turn):
+        """Run the turn's tool call at once (the centralized runner).
+        Returns "break" to end the loop, else None."""
+        ep = self.ep
+        env = ep.env
+        for tc in turn.assistant_msg.tool_calls:
+            name = tc.function.name
+            try:
+                tool_args = json.loads(tc.function.arguments)
+            except json.JSONDecodeError as e:
+                error_text = f"Invalid JSON in tool arguments: {e}"
+                print(f"  [{self.step}] {name} -> JSON error")
+                self._tool_text_row(
+                    turn, tc, name, self.row_agent_id, "invalid_json", error_text,
+                )
+                continue
+
+            undeclared = name not in self.active_tool_names
+            try:
+                if undeclared:
+                    # The model named a tool that exists in the harness
+                    # but is not in this arm's schema (a clock tool in a
+                    # replay or injected arm): no sim action, error back.
+                    result, text = None, (
+                        f"Error: tool {name!r} is not available in this "
+                        "episode."
+                    )
+                else:
+                    result, text = dispatch_tool_call(env, name, tool_args)
+            except (TypeError, ValidationError) as e:
+                error_text = f"Tool error: {e}"
+                print(f"  [{self.step}] {name} -> error: {e}")
+                self._tool_text_row(
+                    turn, tc, name, tool_args.get("agent_id", -1), "tool_error",
+                    error_text,
+                    # The same text is the tool result the model receives
+                    # (record_tool_output); recorded so the trace shows it
+                    # (harness_fixes).
+                    extra={"error_text": error_text},
+                )
+                continue
+            except Exception as e:
+                ep.record_error(
+                    "infrastructure_error",
+                    f"tool dispatch {name}: {type(e).__name__}: {e}",
+                    agent_id=self.agent_id,
+                )
+                print(f"  [{self.step}] {ep.infrastructure_error}")
+                break
+
+            if result is None:
+                self._tool_text_row(
+                    turn, tc, name, tool_args.get("agent_id", -1),
+                    "undeclared_tool_call" if undeclared else "unknown_tool",
+                    text,
+                )
+                continue
+
+            if self.record_tool_result(turn, tc, name, tool_args, result, text) == "break":
+                break
+            if ep.finished:
+                break
+
+        if ep.infrastructure_error or ep.observation_contract_overflow:
+            return "break"
+
+        # Qwen and some other models require a user message after tool
+        # results. Add a brief prompt to continue.
+        if not ep.finished:
+            self.ctx.add_message({
+                "role": "user",
+                "content": "Continue. Choose your next action.",
+            })
+        return None
+
+    # -- per-agent landing --
+
+    def _continue_prompt(self):
+        if not self.ep.finished:
+            self.ctx.add_message({
+                "role": "user",
+                "content": "Continue. Choose your next action.",
+            })
+
+    def land(self, turn):
+        """Land this agent's decision at the current tick (per-agent runner).
+
+        Runs with the environment's dispatch batch open. Returns one of
+        ("command",), ("pass",), ("wait_ticks", n), ("wait_resolve", cap) or
+        ("halt",). A command is queued in the batch and finished by
+        finish_command after the batch commits; observe and the clock tools
+        are answered when the agent next wakes (wake), so the observation it
+        reads is the one it decides on.
+        """
+        ep = self.ep
+        env = ep.env
+        self._pending_command = None
+        self._deferred = None
+        if turn is None or turn.kind != "act":
+            return ("pass",)
+        if self._undelivered is not None and self._undelivered["turn"] is turn:
+            self._undelivered["landed"] = True
+        tc = turn.assistant_msg.tool_calls[0]
+        name = tc.function.name
+        try:
+            tool_args = json.loads(tc.function.arguments)
+            if not isinstance(tool_args, dict):
+                raise json.JSONDecodeError("arguments are not an object", tc.function.arguments, 0)
+        except json.JSONDecodeError as e:
+            error_text = f"Invalid JSON in tool arguments: {e}"
+            print(f"  [{self.row_agent_id}:{self.step}] {name} -> JSON error")
+            self._tool_text_row(
+                turn, tc, name, self.row_agent_id, "invalid_json", error_text,
+            )
+            self._continue_prompt()
+            return ("pass",)
+        if name not in self.active_tool_names:
+            text = f"Error: tool {name!r} is not available in this episode."
+            self._tool_text_row(
+                turn, tc, name, self.row_agent_id, "undeclared_tool_call", text,
+            )
+            self._continue_prompt()
+            return ("pass",)
+        # The scientist is fixed by the architecture, never by the model:
+        # every call acts on this loop's agent (get_rules ignores it, but
+        # its row still names the scientist).
+        tool_args["agent_id"] = self.agent_id
+        tick_before = ep.last_tick
+        try:
+            if name == "advance_ticks":
+                params = AdvanceTicksParams(**tool_args)
+                self._deferred = ("advance_ticks", turn, tc, tool_args, tick_before, None)
+                return ("wait_ticks", int(params.ticks))
+            if name == "wait_for":
+                params = WaitForParams(**tool_args)
+                entry_in_flight = agent_in_flight(env, self.agent_id)
+                self._deferred = (
+                    "wait_for", turn, tc, tool_args, tick_before, entry_in_flight,
+                )
+                return ("wait_resolve", int(params.max_ticks))
+            if name == "observe":
+                ObserveParams(**tool_args)
+                self._deferred = ("observe", turn, tc, tool_args, tick_before, None)
+                return ("pass",)
+            result, text = dispatch_tool_call(env, name, tool_args)
+        except (TypeError, ValidationError) as e:
+            error_text = f"Tool error: {e}"
+            print(f"  [{self.row_agent_id}:{self.step}] {name} -> error: {e}")
+            self._tool_text_row(
+                turn, tc, name, self.agent_id, "tool_error", error_text,
+                extra={"error_text": error_text},
+            )
+            self._continue_prompt()
+            return ("pass",)
+        except Exception as e:
+            ep.record_error(
+                "infrastructure_error",
+                f"tool dispatch {name}: {type(e).__name__}: {e}",
+                agent_id=self.agent_id,
+            )
+            print(f"  [{self.row_agent_id}:{self.step}] {ep.infrastructure_error}")
+            return ("halt",)
+        if result is None:
+            self._tool_text_row(
+                turn, tc, name, self.agent_id, "unknown_tool", text,
+            )
+            self._continue_prompt()
+            return ("pass",)
+        if (result.metadata or {}).get("deferred_dispatch"):
+            self._pending_command = (turn, tc, name, tool_args)
+            return ("command",)
+        # Answered without a sim command: get_rules, a server-side
+        # rejection (invalid move target, no matching gather node) or the
+        # terminal output.
+        if self.record_tool_result(turn, tc, name, tool_args, result, text) == "break":
+            return ("halt",)
+        self._continue_prompt()
+        return ("pass",)
+
+    def finish_command(self, result):
+        """Record a command's resolved result after its batch committed."""
+        turn, tc, name, tool_args = self._pending_command
+        self._pending_command = None
+        text = result.blocks[0].text if result.blocks else "(no output)"
+        outcome = self.record_tool_result(turn, tc, name, tool_args, result, text)
+        self._continue_prompt()
+        return outcome
+
+    def wake(self):
+        """Answer a deferred observe or clock call with the observation at the
+        tick the agent wakes on. Returns "break" on an observation overflow."""
+        if self._deferred is None:
+            return None
+        kind, turn, tc, tool_args, tick_before, entry_in_flight = self._deferred
+        self._deferred = None
+        woken_by_message = self.woken_by_message
+        self.woken_by_message = False
+        woken_by_threat = self.woken_by_threat
+        self.woken_by_threat = None
+        env = self.ep.env
+        if kind == "observe":
+            result, text = dispatch_tool_call(env, "observe", tool_args)
+        else:
+            if woken_by_message:
+                wait_status = "woken_by_message"
+            elif woken_by_threat:
+                wait_status = "woken_by_threat"
+            elif kind == "wait_for":
+                if not entry_in_flight:
+                    wait_status = "not_in_flight"
+                elif env.bridge is not None and env.bridge.episode_finished:
+                    wait_status = "episode_finished"
+                elif agent_in_flight(env, self.agent_id):
+                    wait_status = "max_ticks_reached"
+                else:
+                    wait_status = "resolved"
+            else:
+                wait_status = None
+            result = env.clock_observation(
+                self.agent_id, tick_before, clock_control=kind,
+                wait_status=wait_status,
+            )
+            text = result.blocks[0].text if result.blocks else "(no output)"
+        outcome = self.record_tool_result(turn, tc, kind, tool_args, result, text)
+        self._continue_prompt()
+        return outcome
+
+    def realized_gate(self):
+        mean_gap, cv, count = realized_cadence_from_dispatch_ticks(self.dispatch_ticks)
+        return {
+            "realized_mean_gap": mean_gap,
+            "realized_cv": cv,
+            "realized_dispatch_count": count,
+        }
+
+
+def agent_in_flight(env, agent_id):
+    """True while the agent's latest outcome is a started or pending action."""
+    bridge = getattr(env, "bridge", None)
+    if bridge is None:
+        return False
+    obs = bridge.get_latest_observation(agent_id) or {}
+    return _in_flight(obs.get("last_action_outcome") or {})
+
+
+class PerAgentRunner:
+    """SchedulerHooks for the per-agent architecture: one AgentLoop per
+    scientist on the shared paused sim. See agent_scheduler for the tick
+    semantics; this class connects them to the environment and the loops.
+
+    Model calls of agents that decide on the same tick run concurrently in
+    threads when parallel is set. They never touch the sim (the latency
+    charge is logical), so the tick accounting is the same either way and
+    rows are written in agent-id order after the batch.
+    """
+
+    def __init__(
+        self, episode, loops, *, max_steps, parallel=True,
+        max_steps_scope=MAX_STEPS_SCOPE_AGENT,
+    ):
+        if max_steps_scope not in MAX_STEPS_SCOPES:
+            raise ValueError(f"unknown max_steps_scope {max_steps_scope!r}")
+        self.ep = episode
+        self.loops = loops
+        self.max_steps = int(max_steps or 0)
+        self.max_steps_scope = max_steps_scope
+        self.parallel = bool(parallel) and len(loops) > 1
+        # Wake on threat (P3): set by the caller when the arm has it on.
+        self.threat_watch = None
+        self._threat_reason = {}
+        # Wake on quarantine (P4): set by the caller when the arm has it on.
+        # It rides on the scheduler's threat check: a quarantine event is
+        # one more reason to cut a wait short, logged as its own row.
+        self.quarantine_watch = None
+        # The human seat's pacer (human_seat.SeatPacer) when a person plays
+        # a scientist: it paces the clock's advances for display and sends
+        # the seat's views. None leaves every advance as before.
+        self.seat_pacer = None
+        # The fork hook (fork_resume.ForkController) of a checkpointing
+        # source or a resumed branch; None leaves every run as before.
+        self.fork = None
+        self._pool = None
+        if self.parallel:
+            from concurrent.futures import ThreadPoolExecutor
+
+            self._pool = ThreadPoolExecutor(max_workers=len(loops))
+
+    def close(self):
+        if self._pool is not None:
+            self._pool.shutdown(wait=True)
+            self._pool = None
+
+    # -- SchedulerHooks --
+
+    def now(self):
+        return int(self.ep.last_tick)
+
+    def at_tick(self, now, scheduler):
+        """The scheduler's loop-top hook: fork checkpoints, a branch's
+        injection and its end tick (fork_resume.ForkController)."""
+        if self.fork is None:
+            return None
+        return self.fork.at_tick(
+            now, scheduler, episode=self.ep,
+            loops=[self.loops[a] for a in sorted(self.loops)])
+
+    def finished(self):
+        ep = self.ep
+        return bool(
+            ep.finished
+            or ep.infrastructure_error
+            or ep.observation_contract_overflow
+        )
+
+    def await_observations(self, tick, timeout=None):
+        """Wait until every scientist's latest observation has reached tick.
+
+        The bridge fills each agent's buffer from the simulator's stream
+        independently, and the environment's clock calls wait only for the
+        agent they name. Every scientist decides on the same tick, so the
+        runner waits for all of them (the episode may end first).
+
+        On the paused clock the real bridge's wait_for_requested_tick waits
+        for the observations themselves and raises when they do not come,
+        so no scientist is ever read stale (the raise ends the episode as
+        an infrastructure error). The bounded loop below is for stand-in
+        bridges without it.
+        """
+        env = self.ep.env
+        bridge = getattr(env, "bridge", None)
+        if bridge is None:
+            return
+        waiter = getattr(bridge, "wait_for_requested_tick", None)
+        if waiter is not None and getattr(env, "_synchronous", False):
+            waiter()
+            tracker = getattr(env, "fog_tracker", None)
+            if tracker is not None:
+                tracker.sync(tick)
+            return
+        count = int(getattr(env, "_agent_count", 0) or 0)
+        deadline = time.monotonic() + (
+            timeout if timeout is not None
+            else compute_poll_timeout(getattr(env, "_tick_rate", 2.0))
+        )
+        while time.monotonic() < deadline:
+            if bridge.episode_finished:
+                break
+            ticks = [
+                int((bridge.get_latest_observation(a) or {}).get("tick", 0) or 0)
+                for a in range(count)
+            ]
+            if all(t >= tick for t in ticks):
+                break
+            time.sleep(0.001)
+        tracker = getattr(env, "fog_tracker", None)
+        if tracker is not None:
+            tracker.sync(tick)
+
+    def advance(self, ticks):
+        if self.fork is not None:
+            # Stop on a checkpoint tick, on every tick while a trigger is
+            # armed, and at a branch's end tick. The loop visits the ticks in
+            # between with nobody due, so the episode is unchanged.
+            limit = self.fork.max_advance(int(self.ep.last_tick))
+            if limit is not None:
+                ticks = min(int(ticks), int(limit))
+        pacer = self.seat_pacer
+        if pacer is None:
+            return self._advance(ticks)
+        # A human seat watches: the same advance in display-sized chunks,
+        # each followed by a view and the pace's sleep. Chunking takes the
+        # path the unpaced advance takes for every 1000 ticks, so the tick
+        # accounting is unchanged (human_seat_design.md finding C1).
+        total = 0
+        remaining = int(ticks)
+        while remaining > 0 and not self.ep.finished:
+            chunk = pacer.chunk(remaining)
+            advanced = self._advance(chunk)
+            total += advanced
+            pacer.after_advance(advanced)
+            if advanced <= 0:
+                break
+            remaining -= advanced
+        return total
+
+    def _advance(self, ticks):
+        ep = self.ep
+        env = ep.env
+        total = 0
+        remaining = int(ticks)
+        while remaining > 0 and not ep.finished:
+            chunk = min(remaining, 1000)
+            result = env.advance_ticks(AdvanceTicksParams(ticks=chunk, agent_id=0))
+            metadata = result.metadata or {}
+            advanced = int(metadata.get("advanced_ticks", 0) or 0)
+            total += advanced
+            ep.last_tick = int(metadata.get("tick_after", ep.last_tick) or ep.last_tick)
+            ep.finished = bool(result.finished)
+            if advanced <= 0:
+                break
+            remaining -= advanced
+        if total > 0 and not ep.finished:
+            self.await_observations(ep.last_tick)
+        return total
+
+    def in_flight(self, agent_id):
+        return agent_in_flight(self.ep.env, agent_id)
+
+    def has_unread(self, agent_id):
+        """True when a message delivered to agent_id waits unread (the
+        scheduler's wake-on-message check)."""
+        tracker = getattr(self.ep.env, "fog_tracker", None)
+        return bool(tracker is not None and tracker.has_unread(agent_id))
+
+    def on_message_wake(self, agent_id, tick, ticks_cut, call):
+        """A message woke agent_id from a wait: write its wake_on_message
+        row and count it."""
+        tracker = getattr(self.ep.env, "fog_tracker", None)
+        if tracker is not None:
+            tracker.note_wake(agent_id, ticks_cut)
+        self.loops[agent_id].log_wake_on_message(tick, ticks_cut, call)
+
+    def has_threat(self, agent_id):
+        """True when a new threat to agent_id is in its view (the
+        scheduler's wake-on-threat check); the reason is kept for the row."""
+        watch = self.threat_watch
+        quarantine_watch = self.quarantine_watch
+        if watch is None and quarantine_watch is None:
+            return False
+        bridge = getattr(self.ep.env, "bridge", None)
+        obs = (bridge.get_latest_observation(agent_id) if bridge is not None else None) or {}
+        reason = watch.check(agent_id, obs) if watch is not None else None
+        if reason is None and quarantine_watch is not None:
+            reason = quarantine_watch.check(agent_id, obs)
+        if reason is not None:
+            self._threat_reason[int(agent_id)] = reason
+        return reason is not None
+
+    def on_threat_wake(self, agent_id, tick, ticks_cut, call):
+        """A threat woke agent_id from a wait: write its wake_on_threat row
+        and count it."""
+        reason = self._threat_reason.pop(int(agent_id), None)
+        if reason in QUARANTINE_WAKE_REASONS and self.quarantine_watch is not None:
+            self.quarantine_watch.note_wake(agent_id, reason, ticks_cut)
+            self.loops[agent_id].log_wake_on_quarantine(tick, ticks_cut, call, reason)
+            return
+        self.threat_watch.note_wake(agent_id, reason, ticks_cut)
+        self.loops[agent_id].log_wake_on_threat(tick, ticks_cut, call, reason)
+
+    def absorb_threats(self, agent_ids):
+        """The deciding scientists see the current state: take it as known
+        so a threat already in view does not wake them later."""
+        bridge = getattr(self.ep.env, "bridge", None)
+        if bridge is None:
+            return
+        for watch in (self.threat_watch, self.quarantine_watch):
+            if watch is None:
+                continue
+            for agent_id in agent_ids:
+                watch.absorb(agent_id, bridge.get_latest_observation(agent_id) or {})
+
+    def team_steps_committed(self):
+        """Steps the team has used or is committed to: every scientist's
+        recorded steps plus one per billed decision whose row is not
+        written yet (it lands later and takes its step then)."""
+        return sum(
+            loop.step + (1 if loop._undelivered is not None else 0)
+            for loop in self.loops.values()
+        )
+
+    def decide(self, agent_ids, tick):
+        ep = self.ep
+        decisions = {}
+        # Deferred observe / clock answers first, in agent-id order, with the
+        # observation of the tick the agent decides on.
+        for agent_id in agent_ids:
+            if self.loops[agent_id].wake() == "break":
+                return {a: Decision(halt=True) for a in agent_ids}
+        self.absorb_threats(agent_ids)
+        if self.seat_pacer is not None:
+            self.seat_pacer.before_decide(agent_ids, tick)
+        if ep.wall_budget and ep.wall_elapsed() >= ep.wall_budget:
+            print(f"\n  Wall-clock budget reached ({ep.wall_budget}s)")
+            ep.mark_wall_budget_exhausted()
+            return {a: Decision(halt=True) for a in agent_ids}
+        deciding = []
+        # Team scope: the steps the scientists may still take between them,
+        # granted in agent-id order. Steps only grow, so a scientist refused
+        # now would be refused on every later tick and is retired.
+        team_budget = (
+            self.max_steps - self.team_steps_committed()
+            if self.max_steps > 0 and self.max_steps_scope == MAX_STEPS_SCOPE_TEAM
+            else None
+        )
+        for agent_id in agent_ids:
+            loop = self.loops[agent_id]
+            if team_budget is not None:
+                if team_budget <= 0:
+                    decisions[agent_id] = Decision(retire=True)
+                    continue
+                team_budget -= 1
+            elif self.max_steps > 0 and loop.step >= self.max_steps:
+                decisions[agent_id] = Decision(retire=True)
+                continue
+            deciding.append(loop)
+        for loop in deciding:
+            loop.buffer_rows = True
+        # Every loop's model call runs to completion even when another's
+        # raises, so each billed decision is registered below and reaches the
+        # trace (as its row at landing, or as a decision_not_landed row from
+        # flush_undelivered once the raised error stops the episode).
+        # Serially, a failure stops the batch before the next model call.
+        turns = []
+        failure = None
+        try:
+            concurrent = self._pool is not None and len(deciding) > 1
+            if concurrent:
+                futures = [
+                    self._pool.submit(loop.decide, check_wall_budget=False)
+                    for loop in deciding
+                ]
+                calls = [future.result for future in futures]
+            else:
+                calls = [
+                    (lambda loop=loop: loop.decide(check_wall_budget=False))
+                    for loop in deciding
+                ]
+            for call in calls:
+                if failure is not None and not concurrent:
+                    turns.append(None)
+                    continue
+                try:
+                    turns.append(call())
+                except Exception as exc:
+                    turns.append(None)
+                    if failure is None:
+                        failure = exc
+        finally:
+            for loop in deciding:
+                loop.buffer_rows = False
+                loop.flush_rows()
+        for loop, turn in zip(deciding, turns):
+            if turn is not None and turn.kind == "act":
+                # Billed now, recorded when it lands (or by
+                # flush_undelivered if the episode ends first).
+                loop._undelivered = {
+                    "turn": turn,
+                    "decided_tick": int(tick),
+                    "land_tick": int(tick) + int(loop.pending_charge),
+                }
+        if failure is not None:
+            raise failure
+        halt = False
+        for loop, turn in zip(deciding, turns):
+            if turn.kind == "break":
+                halt = True
+                decisions[loop.agent_id] = Decision(halt=True)
+            else:
+                decisions[loop.agent_id] = Decision(
+                    charge_ticks=int(loop.pending_charge),
+                    payload=turn if turn.kind == "act" else None,
+                )
+        if halt:
+            for agent_id in agent_ids:
+                decisions[agent_id] = Decision(halt=True)
+        return decisions
+
+    def flush_undelivered(self, stop_reason):
+        """After the scheduler stops, write one decision_not_landed row per
+        scientist whose billed decision never got its row, in agent-id
+        order, so the trace token sums equal the RESULT_JSON totals.
+        Returns the number of rows written."""
+        written = 0
+        for agent_id in sorted(self.loops):
+            if self.loops[agent_id].record_undelivered(stop_reason=stop_reason):
+                written += 1
+        return written
+
+    def land(self, tick, landings):
+        ep = self.ep
+        env = ep.env
+        results = {}
+        commands = []
+        env.begin_dispatch_batch()
+        try:
+            for landing in landings:
+                loop = self.loops[landing.agent_id]
+                outcome = loop.land(landing.decision.payload)
+                kind = outcome[0]
+                if kind == "command":
+                    commands.append(loop)
+                    results[landing.agent_id] = Next.command()
+                elif kind == "wait_ticks":
+                    results[landing.agent_id] = Next.wait_ticks(outcome[1])
+                elif kind == "wait_resolve":
+                    results[landing.agent_id] = Next.wait_resolve(outcome[1])
+                elif kind == "halt":
+                    results[landing.agent_id] = Next.halt()
+                else:
+                    results[landing.agent_id] = Next.pass_()
+            if any(r.kind == "halt" for r in results.values()):
+                env.abort_dispatch_batch()
+                return {l.agent_id: Next.halt() for l in landings}
+            try:
+                outputs = env.commit_dispatch_batch()
+            except Exception as e:
+                ep.record_error(
+                    "infrastructure_error",
+                    f"batch dispatch: {type(e).__name__}: {e}",
+                )
+                print(f"  {ep.infrastructure_error}")
+                return {l.agent_id: Next.halt() for l in landings}
+        finally:
+            if env._dispatch_batch is not None:
+                env.abort_dispatch_batch()
+        if len(outputs) != len(commands):
+            ep.record_error(
+                "infrastructure_error",
+                f"batch dispatch returned {len(outputs)} results for "
+                f"{len(commands)} commands",
+            )
+            return {l.agent_id: Next.halt() for l in landings}
+        halted = False
+        for loop, output in zip(commands, outputs):
+            if loop.finish_command(output) == "break":
+                halted = True
+        if commands and not ep.finished:
+            ep.last_tick = tick + 1
+            self.await_observations(ep.last_tick)
+            if self.seat_pacer is not None:
+                self.seat_pacer.after_advance(1)
+        if halted:
+            return {l.agent_id: Next.halt() for l in landings}
+        return results
+
+
+def per_agent_initial_message(agent_id):
+    return (
+        f"The episode has started. You control scientist {agent_id}. "
+        "Observe your scientist first, then begin gathering and processing "
+        "resources to keep the outpost alive. Call one tool at a time."
+    )
+
+
+def current_sim_tick(env):
+    """The latest observed tick across agents (0 before any observation)."""
+    bridge = getattr(env, "bridge", None)
+    if bridge is None:
+        return 0
+    all_obs = bridge.get_all_latest() or {}
+    return max((int(obs.get("tick", 0) or 0) for obs in all_obs.values()), default=0)
+
+
 def run_agent(args):
     """Run the LLM baseline agent."""
+    architecture = getattr(args, "architecture", CENTRALIZED) or CENTRALIZED
+    if architecture not in ARCHITECTURES:
+        raise ValueError(f"unknown architecture {architecture!r}")
+    per_agent = architecture == PER_AGENT
+    # The budget --max-steps sets: per scientist or shared by the team. The
+    # centralized controller is one loop for the team, so its scope is team.
+    max_steps_scope = (
+        getattr(args, "max_steps_scope", None) or MAX_STEPS_SCOPE_AGENT
+        if per_agent else MAX_STEPS_SCOPE_TEAM
+    )
+    if max_steps_scope not in MAX_STEPS_SCOPES:
+        raise ValueError(f"unknown max_steps_scope {max_steps_scope!r}")
     sync_tool_mode = getattr(args, "sync_tool_mode", None)
     if sync_tool_mode is None:
         sync_tool_mode = "nonblocking" if args.synchronous else "blocking"
@@ -1731,133 +6468,19 @@ def run_agent(args):
     flood_rules = (
         str(getattr(args, "flood_rules", "off") or "off").lower() == "on"
     )
+    provider_factory, api_model = prepare_model_provider(
+        args, api_model, prompt_cache_key
+    )
     model_provider = None
-    if args.provider == "lm-studio":
-        if OpenAI is None:
-            print("ERROR: the openai package is required for the lm-studio provider")
-            sys.exit(1)
-        resolved_base_url = resolve_lm_studio_base_url(args.base_url)
-        if resolved_base_url is None:
-            print(f"ERROR: LM Studio not responding at {args.base_url}")
-            print("Start LM Studio and load a model, then retry.")
-            sys.exit(1)
-        if resolved_base_url != args.base_url:
-            print(f"LM Studio detected at {resolved_base_url} (requested {args.base_url})")
-        args.base_url = resolved_base_url
-        if args.api_model:
-            api_model = require_lm_studio_instance(
-                args.base_url,
-                args.model,
-                args.api_model,
-                args.context_limit,
-            )
-        else:
-            api_model = ensure_lm_studio_model(
-                args.base_url,
-                args.model,
-                args.context_limit,
-            )
-        model_provider = LmStudioProvider(
-            OpenAI(
-                base_url=args.base_url,
-                api_key="lm-studio",
-                max_retries=0,
-                timeout=args.request_timeout,
-            ),
-            api_model,
-        )
-    elif args.provider == "fake":
-        # Built after env.setup() below: the round-robin policy needs the
-        # episode's agent count.
-        if FakeResponsesClient is None:
-            print("ERROR: fake_responses_client is not importable")
-            sys.exit(2)
-    elif args.provider == "converse":
-        # Native bedrock-runtime Converse instrument for open-weights models
-        # (nvidia.nemotron-super-3-120b and the like), which are not served on
-        # the Mantle Responses gateway. Same stateless-window instrument, its
-        # own toolConfig shape and reasoning_effort semantics.
-        converse_model = getattr(args, "converse_model", None) or args.model
-        api_model = converse_model
-        if not args.aws_profile:
-            print(
-                "ERROR: --provider converse requires --aws-profile or "
-                "THAW_AWS_PROFILE (the bedrock-runtime Converse credential)"
-            )
-            sys.exit(2)
-        model_provider = ConverseProvider(
-            model=converse_model,
-            profile=args.aws_profile,
-            region=args.aws_region,
-            **converse_provider_kwargs(args),
-        )
-    elif args.provider == "jev":
-        # TypeSafe 'Jev' typed-judgment model as a controller. The key comes
-        # from TYPESAFE_API_KEY in the environment, never a CLI arg. Not
-        # instrument-like, so no reasoning_effort and no tokens compaction.
-        jev_model = args.model or JEV_DEFAULT_MODEL
-        api_model = jev_model
-        model_provider = JevProvider(
-            model=jev_model,
-            timeout_seconds=args.request_timeout,
-            route_retarget_mode=getattr(args, "jev_route_retarget_mode", "never"),
-            policy=getattr(args, "jev_policy", "api"),
-            policy_seed=int(args.seed or 0),
-        )
-    elif endpoint_of(args) == "openai-compatible":
-        # The stateless Responses instrument against a local OpenAI-compatible
-        # server (LM Studio). Same provider, static key, no AWS. The served
-        # model must already be loaded: fail before the sim boots.
-        local_base_url = local_base_url_of(args)
-        if args.api_model:
-            # An explicit served id is honored as on the LM Studio chat path:
-            # it is sent as the request model; the listing is only checked.
-            api_model = args.api_model
-            try:
-                listed = list_openai_compatible_models(
-                    local_base_url, api_key=args.mantle_api_key
-                )
-            except RuntimeError as exc:
-                print(f"ERROR: {exc}")
-                sys.exit(2)
-            if not any(model_ids_match(api_model, m) for m in listed):
-                print(
-                    f"WARNING: --api-model {api_model!r} is not among the served "
-                    f"ids {listed or 'none'}; the served-model check will stop "
-                    "the run if the server answers with a different id"
-                )
-        else:
-            try:
-                api_model = require_openai_compatible_model(
-                    local_base_url, args.model, api_key=args.mantle_api_key
-                )
-            except RuntimeError as exc:
-                print(f"ERROR: {exc}")
-                print(
-                    "Load the model in LM Studio (or pass its served id with "
-                    "--model or --api-model) and retry."
-                )
-                sys.exit(2)
-        if api_model != args.model:
-            print(f"local server lists {api_model!r} for requested {args.model!r}")
-        # The request carries the id the server lists; args.model stays in
-        # the header as the requested id.
-        model_provider = MantleProvider(
-            model=api_model,
-            profile="unused",
-            region="unused",
-            **mantle_provider_kwargs(args, prompt_cache_key),
-        )
-    else:
-        if not args.model.startswith("openai.gpt-5.6-"):
-            print("ERROR: Mantle rebuttal runs require an openai.gpt-5.6-* model")
-            sys.exit(2)
-        model_provider = MantleProvider(
-            model=args.model,
-            profile=args.aws_profile,
-            region=args.aws_region,
-            **mantle_provider_kwargs(args, prompt_cache_key),
-        )
+    if not per_agent and args.provider != "fake":
+        model_provider = provider_factory()
+    # Fork and resume (docs/reboot/fork_resume.md): a branch reads its
+    # checkpoint and checks it against this run's options before any sim
+    # or model starts.
+    checkpoint = None
+    if getattr(args, "resume_checkpoint", None):
+        checkpoint = fork_resume.read_checkpoint(args.resume_checkpoint)
+        fork_resume.check_resume_compatible(checkpoint, args)
 
     # Create and start environment
     task_spec = {
@@ -1873,14 +6496,80 @@ def run_agent(args):
         task_spec["seed"] = args.seed
     if args.condition_id:
         task_spec["condition_id"] = args.condition_id
+    # Amendment 3: off drops the EXPERIMENT CONDITION line from the prompt.
+    # on (the default) adds nothing to the task spec, so it is unchanged.
+    if str(getattr(args, "condition_header", "on") or "on").lower() == "off":
+        task_spec["condition_header"] = False
+    # P4 (review R4, R10): a config with a corruption schedule refuses the
+    # condition header and the seat's teammate kinds.
+    try:
+        check_corruption_run_options(args)
+    except CorruptionConditionError as exc:
+        print(f"ERROR: {exc}")
+        sys.exit(2)
     env = ThawEnvironment(task_spec=task_spec)
 
     print(f"Starting environment: config={args.config} tick_rate={args.tick_rate}")
     env.setup()
-    if args.provider == "fake":
-        model_provider = build_fake_provider(
-            args, env._agent_count, prompt_cache_key
+    agent_count = env._agent_count
+    restored_world = None
+    if checkpoint is not None:
+        # The fresh sim has run its first tick; the checkpoint's world and
+        # observation buffers replace it before anything reads them.
+        fork_resume.restore_into(env, checkpoint)
+        restored_world = fork_resume.verify_restored_world(env, checkpoint)
+        print(f"Restored checkpoint {checkpoint.manifest['fork_id']} at tick "
+              f"{restored_world['tick']} (world {restored_world['canonical_sha256'][:12]})")
+    if not per_agent and args.provider == "fake":
+        model_provider = provider_factory(None, env, agent_count)
+    # Fog and messaging (docs/reboot/p1_design.md section 4). The episode is
+    # fogged when perception_range is below the map extent. The tracker (the
+    # memory affordance, inbox and receipts) exists only in the fog and
+    # messaging arms, so every other run renders exactly as before.
+    messaging = str(getattr(args, "messaging", "off") or "off").lower() == "on"
+    wake_on_message = messaging and (
+        str(getattr(args, "wake_on_message", "on") or "on").lower() == "on"
+    )
+    fogged = bool(getattr(env, "fogged", False))
+    # Wake on threat (docs/reboot/p3_design.md section 8): per agent only,
+    # on by default when fauna is on.
+    fauna = getattr(env, "fauna", None)
+    wake_on_threat = per_agent and wake_on_threat_enabled(args, fauna)
+    # Wake on quarantine (docs/reboot/p4_design.md section 8): per agent
+    # only, on by default on a config with a corruption schedule.
+    corruption = getattr(env, "corruption", None)
+    wake_on_quarantine = per_agent and wake_on_quarantine_enabled(args, corruption)
+    assigned_latency_ticks = getattr(args, "assigned_latency_ticks", None)
+    # --scripted-seat victim:POLICY seats the scientist this seed's schedule
+    # corrupts (the same seat on the null twin).
+    scripted_values, victim_seat = resolve_victim_seats(
+        getattr(args, "scripted_seat", None), args.config, args.seed,
+    )
+    scripted_seats = parse_scripted_seats(scripted_values, agent_count)
+    if victim_seat is not None and getattr(args, "human_seat", None) == victim_seat:
+        raise ValueError(
+            f"--human-seat {victim_seat} is the victim seat this seed's schedule "
+            "names, which --scripted-seat victim:... also plays"
         )
+    seat_mistake = scripted_seat_mistake(args) if scripted_seats else None
+    fog_tracker = None
+    if fogged or messaging:
+        fog_tracker = FogTracker(
+            env.episode_info, agent_count,
+            per_agent=per_agent, fogged=fogged, messaging=messaging,
+        )
+        fog_tracker.attach(env.bridge)
+        fog_tracker.sync(current_sim_tick(env))
+    env.configure_fog_views(per_agent=per_agent, tracker=fog_tracker)
+    division_hint = division_hint_enabled(args)
+    strategy_variant = strategy_prompt_variant_id(division_hint)
+    # The arm fields are written for the P1 arms and for a P2 prompt without
+    # the division hint; every other run keeps its header and result keys.
+    human_seat = getattr(args, "human_seat", None)
+    p1_arm = bool(
+        fogged or messaging or assigned_latency_ticks is not None or scripted_seats
+        or not division_hint or human_seat is not None
+    )
     # Episode-derived durations for tool docs and strategy hints (#187):
     # mirror server.py's _apply_config_derived_tool_docs so the baseline's
     # prompt surfaces track the real config instead of hardcoded 15/30/60.
@@ -1888,48 +6577,73 @@ def run_agent(args):
     gather_duration = int(episode_params.get("gather_duration", 15) or 15)
     process_duration = int(episode_params.get("process_duration", 30) or 30)
     tick_compression = float(episode_params.get("tick_compression", 1.0) or 1.0)
-    active_tools = build_tools(
-        env._agent_count,
+    tool_kwargs = dict(
         synchronous=args.synchronous,
         sync_tool_mode=sync_tool_mode,
         latency_replay=latency_replay_rate is not None,
         gather_duration=gather_duration,
         process_duration=process_duration,
+        fauna=getattr(env, "fauna", None),
+        corruption=corruption,
+        team_markers=(getattr(getattr(env, "sim", None), "_parsed_config", None) or {}).get(
+            "team_markers"),
+        interactions="interact" in (
+            (env.episode_info or {}).get("required_actions") or []
+        ),
     )
+    active_tools = build_tools(agent_count, **tool_kwargs)
+    if messaging:
+        message_tool = send_message_tool(
+            env.episode_info, fauna=getattr(env, "fauna", None),
+            corruption=corruption)
 
     # Set up step logger
     step_log_path = args.step_log
     if step_log_path is None:
-        seed_str = str(args.seed) if args.seed is not None else "none"
-        ts = int(time.time())
-        safe_model = args.model.replace("/", "_")
-        step_log_path = f"llm_steps_{safe_model}_{args.config}_s{seed_str}_{ts}.jsonl"
+        step_log_path = default_step_log_path(args.model, args.config, args.seed)
     step_logger = None
+    per_agent_providers = []
+    runner = None
+    human = None
+    restored = None
+    injection = []
+    fork_controller = None
 
     try:
         injected_delay_ms = round(float(args.injected_delay) * 1000.0, 1)
+        clock_parameters = {
+            "mode": clock_mode,
+            "dispatch_mode": sync_tool_mode,
+            "tick_rate_hz": args.tick_rate if args.realtime else None,
+            "latency_replay_rate_hz": latency_replay_rate,
+            "assigned_latency_ticks": assigned_latency_ticks,
+            "injected_latency_sha256": (
+                injected_latency["sha256"] if injected_latency else None
+            ),
+            "injected_latency_seed": injected_latency_seed,
+            "injected_delay_ms": injected_delay_ms,
+        }
         step_logger = StepLogger(
             step_log_path,
-            source=(
-                "mantle_llm"
-                if (args.provider == "mantle" and endpoint_of(args) == "mantle")
-                else "fake_llm" if args.provider == "fake"
-                else "converse_llm" if args.provider == "converse"
-                else "jev_llm" if args.provider == "jev"
-                else "local_responses_llm"
-            ),
+            source=provider_source_label(args),
             run_id=args.run_id,
             api_model=api_model,
             realtime=args.realtime,
             injected_delay_ms=injected_delay_ms,
         )
         print(f"Step log: {step_log_path}")
-        # Get initial prompt
+        # Get initial prompt. Under fog each scientist of the per-agent arms
+        # gets its own, with its own first observation and no teammate's.
         prompt_blocks = env.get_prompt()
         initial_prompt = prompt_blocks[0].text
+        per_agent_prompts = {}
+        if per_agent and fogged:
+            per_agent_prompts = {
+                agent_id: env.get_prompt(agent_id)[0].text
+                for agent_id in range(agent_count)
+            }
 
-        system_msg = build_system_message(
-            initial_prompt,
+        system_kwargs = dict(
             process_duration=process_duration,
             tick_compression=tick_compression,
             episode_info=env.episode_info,
@@ -1937,19 +6651,253 @@ def run_agent(args):
             flood_rules=flood_rules,
             compaction_mode=compaction_mode or "turns",
             clock_mode=clock_mode,
+            fogged=fogged,
+            assigned_latency_ticks=assigned_latency_ticks,
+            division_hint=division_hint,
+            fauna=getattr(env, "fauna", None),
+            corruption=corruption,
+            extra_rule_lines=amendment2_rule_lines(
+                getattr(getattr(env, "sim", None), "_parsed_config", None),
+                env.episode_info,
+                node_regrowth_rule=getattr(args, "node_regrowth_rule", "auto") or "auto",
+            ),
         )
-        ctx = ContextManager(args.context_limit, system_msg)
-        if instrument_like and compaction_mode == "tokens":
-            ctx.snapshot_provider = lambda: state_snapshot_message(env)
+        episode = EpisodeContext(
+            args, env, step_logger,
+            api_model=api_model,
+            architecture=architecture,
+            latency_replay_rate=latency_replay_rate,
+            injected_latency=injected_latency,
+            instrument_like=instrument_like,
+            mechanics_in_system_prompt=mechanics_in_system_prompt,
+            outcome_currency=outcome_currency,
+        )
+        if human_seat is not None:
+            from human_seat import HumanSeatRun
+
+            human = HumanSeatRun(
+                args, env, episode, agent_count=agent_count, fogged=fogged,
+                messaging=messaging, wake_on_message=wake_on_message,
+                wake_on_threat=wake_on_threat, step_log_path=step_log_path,
+            )
+        loops = []
+        if per_agent:
+            for agent_id in range(agent_count):
+                agent_system_kwargs = dict(system_kwargs)
+                own_obs = env.bridge.get_latest_observation(agent_id) or {}
+                own_range = own_obs.get("own_perception_range")
+                if own_range is not None:
+                    agent_system_kwargs["episode_info"] = {
+                        **env.episode_info, "perception_range": own_range,
+                    }
+                agent_system = build_system_message(
+                    per_agent_prompts.get(agent_id, initial_prompt),
+                    controlled_agent_id=agent_id,
+                    agent_count=agent_count,
+                    messaging=messaging,
+                    **agent_system_kwargs,
+                )
+                agent_tools = build_tools(
+                    agent_count, controlled_agent_id=agent_id, **tool_kwargs
+                )
+                if messaging:
+                    agent_tools = agent_tools + [copy.deepcopy(message_tool)]
+                agent_ctx = ContextManager(args.context_limit, agent_system)
+                if instrument_like and compaction_mode == "tokens":
+                    agent_ctx.snapshot_provider = StateSnapshotProvider(env, agent_id)
+                if agent_id in scripted_seats:
+                    agent_provider = build_fake_provider(
+                        args, agent_count,
+                        per_agent_prompt_cache_key(prompt_cache_key, agent_id),
+                        env=env, agent_id=agent_id,
+                        policy_spec=scripted_seats[agent_id], zero_tokens=True,
+                        mistake=seat_mistake_for(
+                            scripted_seats[agent_id], scripted_seats, seat_mistake),
+                    )
+                elif human is not None and agent_id == human.seat:
+                    agent_provider = human.build_provider(
+                        build_fake_provider,
+                        per_agent_prompt_cache_key(prompt_cache_key, agent_id),
+                    )
+                else:
+                    agent_provider = provider_factory(agent_id, env, agent_count)
+                per_agent_providers.append(agent_provider)
+                agent_sampler = (
+                    make_injected_sampler(
+                        injected_latency["values_ms"], injected_latency_seed,
+                        stream=agent_id,
+                    )
+                    if injected_latency else None
+                )
+                loops.append(AgentLoop(
+                    episode, provider=agent_provider, ctx=agent_ctx,
+                    tools=agent_tools, agent_id=agent_id,
+                    injected_sampler=agent_sampler,
+                ))
+                # A scripted seat has no thinking time: the replay clock
+                # charges it nothing, rather than its own measured compute
+                # time, so a run does not depend on how loaded the machine
+                # is (injected-latency draws are seeded and still apply).
+                loops[-1].scripted_seat = agent_id in scripted_seats
+                if human is not None and agent_id == human.seat:
+                    human.attach_loop(loops[-1])
+            if checkpoint is not None:
+                restored = fork_resume.apply_runner_state(
+                    checkpoint.runner_bytes, env=env, args=args,
+                    step_logger=step_logger,
+                )
+                changed = fork_resume.restored_tools_mismatch(loops, restored.loops)
+                if changed:
+                    raise fork_resume.CheckpointError(
+                        "the tool schema of scientists "
+                        f"{', '.join(changed)} differs from the source's"
+                    )
+                for provider in per_agent_providers:
+                    close_fresh = getattr(provider, "close", None)
+                    if callable(close_fresh):
+                        close_fresh()
+                loops = list(restored.loops)
+                per_agent_providers = [loop.provider for loop in loops]
+                episode = restored.episode
+                fog_tracker = env.fog_tracker
+                try:
+                    injection = fork_resume.plan_injection(
+                        fork_resume.injection_specs(args, checkpoint.manifest),
+                        env=env, tick=int(checkpoint.manifest["tick"]),
+                    )
+                except fork_resume.InjectionRefused as exc:
+                    print(f"ERROR: injection refused: {exc}")
+                    print("RESULT_JSON: " + json.dumps({
+                        "agent": "llm", "config": args.config, "seed": args.seed,
+                        "run_id": args.run_id, "outcome": "injection_refused",
+                        "survival_ticks": None,
+                        "fork": {"role": "branch", "error": str(exc),
+                                 "checkpoint": checkpoint.manifest["fork_id"],
+                                 "fork_tick": checkpoint.manifest["tick"]},
+                    }))
+                    return fork_resume.EXIT_INJECTION_REFUSED
+            system_msg = loops[0].ctx.system_msg["content"]
+            active_tools = loops[0].tools
+            if human is not None:
+                human.start_server()
+                human.set_hello(scripted_seats=scripted_seats, model=args.model)
+        else:
+            system_msg = build_system_message(initial_prompt, **system_kwargs)
+            ctx = ContextManager(args.context_limit, system_msg)
+            if instrument_like and compaction_mode == "tokens":
+                ctx.snapshot_provider = StateSnapshotProvider(env)
+            loops.append(AgentLoop(
+                episode, provider=model_provider, ctx=ctx, tools=active_tools,
+                injected_sampler=injected_sampler,
+            ))
         tool_schema_text = json.dumps(active_tools, sort_keys=True, separators=(",", ":"))
         config_file = Path(_project_root) / "episodes" / f"{args.config}.toml"
         config_text = config_file.read_text() if config_file.exists() else ""
+        header_provider = model_provider if not per_agent else per_agent_providers[0]
+        per_agent_header = (
+            {
+                "per_agent": [
+                    {
+                        "agent_id": loop.agent_id,
+                        "system_prompt_sha256": _sha256_text(
+                            loop.ctx.system_msg["content"]
+                        ),
+                        "tool_schema_sha256": _sha256_text(json.dumps(
+                            loop.tools, sort_keys=True, separators=(",", ":")
+                        )),
+                        "prompt_cache_key": per_agent_prompt_cache_key(
+                            prompt_cache_key, loop.agent_id
+                        ),
+                        **(
+                            {"scripted_seat": scripted_seats[loop.agent_id]}
+                            if loop.agent_id in scripted_seats else {}
+                        ),
+                        **(
+                            {"human_seat": human.controller}
+                            if human is not None and loop.agent_id == human.seat
+                            else {}
+                        ),
+                    }
+                    for loop in loops
+                ],
+            }
+            if per_agent else {}
+        )
+        # The P1 arm fields (docs/reboot/p1_design.md section 4.4), written
+        # only for a fog, messaging, matched-cadence or scripted-seat run so
+        # every other header keeps its keys.
+        p1_header = {}
+        if p1_arm:
+            info = env.episode_info or {}
+            p1_header = {
+                "messaging": "on" if messaging else "off",
+                "wake_on_message": "on" if wake_on_message else "off",
+                "bandwidth": info.get("bandwidth_budget"),
+                "comm_base_range": (info.get("params") or {}).get("comm_base_range"),
+                "perception_range": info.get("perception_range"),
+                "perception_noise_range": info.get("perception_noise_range"),
+                "fogged": fogged,
+                "assigned_latency_ticks": assigned_latency_ticks,
+                "scripted_seats": {str(k): v for k, v in sorted(scripted_seats.items())},
+                "division_hint": "on" if division_hint else "off",
+                "strategy_prompt_variant": strategy_variant,
+            }
+            if seat_mistake is not None:
+                p1_header["scripted_seat_mistake"] = dict(seat_mistake)
+        # The P3 fields, written only when the episode has fauna on, so every
+        # fauna-off header keeps its keys.
+        if fauna is not None:
+            p1_header.update(p3_arm_fields(fauna, wake_on_threat))
+        # The P4 fields, written only on a config with a corruption schedule.
+        if corruption is not None:
+            p1_header.update(p4_arm_fields(corruption, wake_on_quarantine))
+        if human is not None:
+            p1_header.update(human.header())
+        fork_role = (
+            "branch" if checkpoint is not None
+            else "source" if (getattr(args, "checkpoint_at_tick", None)
+                              or getattr(args, "fork_trigger", None))
+            else "end_tick" if getattr(args, "end_tick", None) is not None
+            else None
+        )
+        if fork_role is not None:
+            # Written only on a fork run, so every other header keeps its keys.
+            p1_header["fork"] = {
+                "role": fork_role,
+                "checkpoint_dir": getattr(args, "checkpoint_dir", None),
+                "checkpoint_at_tick": getattr(args, "checkpoint_at_tick", None),
+                "fork_trigger": getattr(args, "fork_trigger", None),
+                "end_tick": getattr(args, "end_tick", None),
+                **({
+                    "checkpoint": str(checkpoint.path),
+                    "fork_id": checkpoint.manifest["fork_id"],
+                    "fork_tick": checkpoint.manifest["tick"],
+                    "source": checkpoint.manifest.get("source"),
+                    "sim_snapshot_canonical_sha256":
+                        checkpoint.manifest["sim_snapshot_canonical_sha256"],
+                    "runner_state_sha256":
+                        checkpoint.manifest["files"][fork_resume.RUNNER_STATE_NAME],
+                    "restored_world": restored_world,
+                    # Decisions made in the source before the fork that this
+                    # branch lands: their rows carry the source's tokens,
+                    # which are not this branch's spend.
+                    "restored_decisions": checkpoint.manifest.get("restored_decisions"),
+                    "injection": [
+                        {k: v for k, v in item.items() if k != "actions"}
+                        for item in injection
+                    ],
+                    "inject_receipt": getattr(args, "inject_receipt", "hidden"),
+                    "reasoning_replay_change": restored.reasoning_replay_change,
+                } if checkpoint is not None else {}),
+            }
         step_logger.log_header(
             model=args.model,
             api_model=api_model,
             config=args.config,
             seed=args.seed,
             condition_id=args.condition_id,
+            architecture=architecture,
+            agent_count=agent_count,
             system_prompt=system_msg,
             system_prompt_sha256=_sha256_text(system_msg),
             tool_schema=active_tools,
@@ -1989,7 +6937,7 @@ def run_agent(args):
                 if instrument_like else None
             ),
             base_url_host=(
-                base_url_host(getattr(model_provider, "base_url", None))
+                base_url_host(getattr(header_provider, "base_url", None))
                 if instrument_like else None
             ),
             observation_char_limit=PRIMARY_OBSERVATION_CHAR_LIMIT,
@@ -1997,15 +6945,22 @@ def run_agent(args):
                 args.mantle_conversation_mode if mantle_like else None
             ),
             cache_mode=(args.mantle_cache_mode if mantle_like else None),
-            prompt_cache_key=prompt_cache_key,
+            prompt_cache_key=(
+                prompt_cache_key if per_agent
+                else per_agent_prompt_cache_key(prompt_cache_key, None)
+            ),
             store=(
                 (args.mantle_reasoning_replay != "encrypted")
                 if mantle_like else None
             ),
             reasoning_replay=(
-                args.mantle_reasoning_replay if mantle_like else None
+                args.mantle_reasoning_replay if mantle_like
+                else converse_reasoning_replay_label(args)
             ),
             mechanics_in_system_prompt=mechanics_in_system_prompt,
+            observation_instrument_version=OBSERVATION_INSTRUMENT_VERSION,
+            max_steps=args.max_steps,
+            max_steps_scope=max_steps_scope,
             # Emit effort_semantics only for the converse instrument so the
             # preregistered Mantle/local/fake header rows stay byte-identical
             # (the key was absent before the converse instrument was added).
@@ -2015,1032 +6970,143 @@ def run_agent(args):
             ),
             # Emitted only when on, for the same byte-identity reason.
             **({"observation_outcome_currency": True} if outcome_currency else {}),
+            **per_agent_header,
+            **p1_header,
         )
 
-        # Initial user message
-        ctx.add_message({
-            "role": "user",
-            "content": (
-                "The episode has started. Observe all your agents first, "
-                "then begin gathering and processing resources to keep the "
-                "outpost alive. Call one tool at a time."
-            ),
-        })
-
-        total_reward = 0.0
-        # Sim/advanced tick at which each dispatched action was issued, in
-        # order. Feeds the realized-cadence "gate" dict (S4, #209).
-        dispatch_ticks = []
-        # Billed-token totals over every model response (including truncated
-        # attempts), mirrored in RESULT_JSON so the runner can cross-check the
-        # trace sums.
-        token_totals = {
-            "tokens_prompt": 0,
-            "tokens_completion": 0,
-            "tokens_cached": 0,
-            "tokens_cache_write": 0,
-        }
-
-        compaction_totals = {
-            "compaction_count": 0,
-            "compaction_tokens_prompt": 0,
-            "compaction_tokens_completion": 0,
-            "compaction_summary_failures": 0,
-        }
-
-        def summary_failed(comp_meta, summary_text):
-            """A compaction whose summary errored, was cut off, or fell back."""
-            return bool(
-                comp_meta.get("summary_error")
-                or comp_meta.get("summary_status") == "incomplete"
-                or summary_text is None
-                or summary_text == SUMMARY_FALLBACK
+        stop_reason = None
+        if per_agent:
+            if restored is None:
+                for loop in loops:
+                    loop.ctx.add_message({
+                        "role": "user",
+                        "content": per_agent_initial_message(loop.agent_id),
+                    })
+            episode.last_tick = current_sim_tick(env)
+            episode.wall_start = time.monotonic()
+            runner = PerAgentRunner(
+                episode, {loop.agent_id: loop for loop in loops},
+                max_steps=args.max_steps,
+                max_steps_scope=max_steps_scope,
+                parallel=not bool(getattr(args, "per_agent_serial", False)),
             )
-
-        def account_compaction(comp_usage):
-            # comp_usage is None when the summary call failed: the compaction
-            # still counts, its tokens are zero.
-            compaction_totals["compaction_count"] += 1
-            compaction_totals["compaction_tokens_prompt"] += _usage_int(
-                comp_usage, "prompt_tokens"
+            if wake_on_threat:
+                runner.threat_watch = ThreatWatch()
+            if wake_on_quarantine:
+                runner.quarantine_watch = QuarantineWatch()
+            if human is not None:
+                human.start(runner, build_fake_policy)
+            scheduler = AgentScheduler(
+                list(range(agent_count)), wake_on_message=wake_on_message,
+                wake_on_threat=wake_on_threat or wake_on_quarantine,
             )
-            compaction_totals["compaction_tokens_completion"] += _usage_int(
-                comp_usage, "completion_tokens"
-            )
-            token_totals["tokens_prompt"] += _usage_int(comp_usage, "prompt_tokens")
-            token_totals["tokens_completion"] += _usage_int(
-                comp_usage, "completion_tokens"
-            )
-            token_totals["tokens_cached"] += _usage_int(comp_usage, "cached_tokens")
-            token_totals["tokens_cache_write"] += _usage_int(
-                comp_usage, "cache_write_tokens"
-            )
-
-        def account_usage(resp):
-            usage = resp.usage
-            token_totals["tokens_prompt"] += int(usage.prompt_tokens or 0)
-            token_totals["tokens_completion"] += int(
-                usage.completion_tokens or 0
-            )
-            token_totals["tokens_cached"] += int(
-                getattr(usage, "cached_tokens", 0) or 0
-            )
-            token_totals["tokens_cache_write"] += int(
-                getattr(usage, "cache_write_tokens", 0) or 0
-            )
-        step = 0
-        finished = False
-        wall_start = time.monotonic()
-        wall_budget = args.wall_timeout
-        last_tick = 0
-        provider_error = None
-        infrastructure_error = None
-        # #277: a core-observation overflow (cannot fit the contract budget even
-        # after dropping every optional section) is terminal but distinct from
-        # infra; dropping optional sections is graded degradation, not failure.
-        observation_contract_overflow = None
-        observation_sections_dropped_total = 0
-        wall_budget_exhausted = False
-        latency_tick_carry = 0.0
-        latency_replay_total_ticks = 0
-        # #276: count max_output_tokens truncation retries across the episode so
-        # the attributed wall time is auditable in RESULT_JSON rather than
-        # invisible.
-        output_cap_retries_total = 0
-        last_latency_advanced_ticks = 0
-        last_injected_latency_ms = None
-        # Set by apply_latency_replay and consumed by the first row logged
-        # afterwards, so exactly one trace row per provider call carries
-        # clock_billed=True together with the ticks that call advanced.
-        clock_bill_pending = False
-        active_tool_names = {t["function"]["name"] for t in active_tools}
-
-        def take_clock_billed():
-            nonlocal clock_bill_pending
-            billed = clock_bill_pending
-            clock_bill_pending = False
-            return billed
-
-        def apply_latency_replay(inference_wall_ms):
-            """Advance paused time for one completed provider request window.
-
-            Under the injected-latency arm the measured window is replaced by
-            a draw from the pool (the measured value is still recorded as
-            inference_wall_ms); every other arm bills the measured window.
-            """
-            nonlocal latency_tick_carry, latency_replay_total_ticks
-            nonlocal last_latency_advanced_ticks, last_tick, finished
-            nonlocal last_injected_latency_ms, clock_bill_pending
-            last_latency_advanced_ticks = 0
-            last_injected_latency_ms = None
-            if latency_replay_rate is None:
-                return 0
-            clock_bill_pending = True
-            if injected_sampler is not None:
-                last_injected_latency_ms = float(injected_sampler())
-                elapsed_seconds = max(0.0, last_injected_latency_ms / 1000.0)
-            else:
-                elapsed_seconds = max(0.0, float(inference_wall_ms) / 1000.0)
-            elapsed_seconds += max(0.0, float(args.injected_delay))
-            ticks, latency_tick_carry = latency_replay_ticks(
-                elapsed_seconds,
-                float(latency_replay_rate),
-                latency_tick_carry,
-            )
-            remaining = ticks
-            while remaining > 0 and not finished:
-                chunk = min(remaining, 1000)
-                clock_result = env.advance_ticks(AdvanceTicksParams(
-                    ticks=chunk,
-                    agent_id=0,
-                ))
-                metadata = clock_result.metadata or {}
-                advanced = int(metadata.get("advanced_ticks", 0) or 0)
-                last_latency_advanced_ticks += advanced
-                latency_replay_total_ticks += advanced
-                last_tick = int(metadata.get("tick_after", last_tick) or last_tick)
-                finished = bool(clock_result.finished)
-                if advanced <= 0:
-                    break
-                remaining -= advanced
-            return last_latency_advanced_ticks
-
-        def current_buffer_snapshot():
-            if not env.bridge:
-                return None
-            all_obs = env.bridge.get_all_latest()
-            if not all_obs:
-                return None
-            first = next(iter(all_obs.values()))
-            return first.get("base_status")
-
-        def current_corruption_state():
-            if not env.bridge:
-                return None
-            all_obs = env.bridge.get_all_latest()
-            states = {}
-            for aid, obs in sorted(all_obs.items()):
-                ss = obs.get("self_state") or {}
-                states[str(aid)] = {
-                    "corruption_phase": ss.get("corruption_phase"),
-                    "biosphere_exposure": round(float(ss.get("biosphere_exposure", 0.0)), 6),
-                }
-            return states or None
-
-        def log_control_event(
-            action_result,
-            *,
-            action_name="control_event",
-            wall_clock_ms=0.0,
-            terminal=False,
-            tick_after=None,
-            tool_call_json=None,
-            provider_response_id=None,
-            served_model=None,
-            inference_wall_ms=None,
-            tokens_prompt=0,
-            tokens_completion=0,
-            request_retries=0,
-            model_response=False,
-            clock_billed=None,
-            consume_step=True,
-            provider_extra=None,
-        ):
-            billed = take_clock_billed() if clock_billed is None else bool(clock_billed)
-            nonlocal step
-            final_tick = last_tick if tick_after is None else int(tick_after)
-            step_logger.log(
-                step=step,
-                tick_before=last_tick,
-                tick_after=final_tick,
-                action_name=action_name,
-                agent_id=-1,
-                tokens_prompt=tokens_prompt,
-                tokens_completion=tokens_completion,
-                context_messages=len(ctx.get_messages()),
-                context_est_tokens=ctx._total_tokens(),
-                action_valid=False,
-                wall_clock_ms=round(float(wall_clock_ms), 1),
-                tool_call_json=tool_call_json,
-                llm_reasoning="",
-                reward=0.0,
-                model=args.model,
-                config=args.config,
-                seed=args.seed,
-                prompt_variant=args.prompt_variant,
-                synchronous=args.synchronous,
-                condition_id=args.condition_id,
-                action_result=action_result,
-                terminal=terminal,
-                buffer_snapshot=(
-                    current_buffer_snapshot()
-                    if action_result != "infrastructure_error"
-                    else None
-                ),
-                final_corruption_state=(
-                    current_corruption_state()
-                    if action_result != "infrastructure_error"
-                    else None
-                ),
-                extra={
-                    "provider": args.provider,
-                    "provider_response_id": provider_response_id,
-                    "served_model": served_model,
-                    "inference_wall_ms": inference_wall_ms,
-                    "request_retries": request_retries,
-                    "reasoning_effort": (
-                        args.reasoning_effort if instrument_like else None
+            if restored is not None:
+                if (restored.scheduler.wake_on_message != scheduler.wake_on_message
+                        or restored.scheduler.wake_on_threat != scheduler.wake_on_threat):
+                    raise fork_resume.CheckpointError(
+                        "the source's wake options differ from this branch's")
+                scheduler = restored.scheduler
+                runner.threat_watch = restored.runner_fields["threat_watch"]
+                runner.quarantine_watch = restored.runner_fields["quarantine_watch"]
+                runner._threat_reason = restored.runner_fields["_threat_reason"]
+            if fork_role is not None:
+                fork_controller = fork_resume.ForkController(
+                    args=args, env=env, step_logger=step_logger, runner=runner,
+                    fog_tracker_getter=lambda: env.fog_tracker,
+                    checkpoint_dir=getattr(args, "checkpoint_dir", None),
+                    checkpoint_ticks=getattr(args, "checkpoint_at_tick", None) or (),
+                    trigger=(
+                        fork_resume.SoleSightingTrigger(
+                            agent_count,
+                            partial=getattr(args, "fork_trigger", None)
+                            == fork_resume.TRIGGER_LEVIATHAN_PARTIAL_SIGHTING)
+                        if getattr(args, "fork_trigger", None)
+                        in fork_resume.FORK_TRIGGERS else None
                     ),
-                    "conversation_reset": False,
-                    "dispatched": False,
-                    "model_response": model_response,
-                    "tool_metadata": None,
-                    "latency_replay_rate": latency_replay_rate,
-                    "clock_billed": billed,
-                    "latency_advanced_ticks": (
-                        last_latency_advanced_ticks if billed else 0
-                    ),
-                    "injected_latency_ms": (
-                        last_injected_latency_ms if billed else None
-                    ),
-                    **(provider_extra or {}),
-                },
-            )
-            if consume_step:
-                step += 1
-
-        while (args.max_steps <= 0 or step < args.max_steps) and not finished:
-            # Check wall-clock budget
-            elapsed = time.monotonic() - wall_start
-            if wall_budget and elapsed >= wall_budget:
-                print(f"\n  Wall-clock budget reached ({wall_budget}s)")
-                wall_budget_exhausted = True
+                    end_tick=getattr(args, "end_tick", None),
+                    injection=injection,
+                    receipt_mode=getattr(args, "inject_receipt", "hidden"),
+                    manifest_extra={"source": {
+                        "run_id": args.run_id,
+                        "condition_id": args.condition_id,
+                        "config": args.config,
+                        "seed": args.seed,
+                        "tick_rate": args.tick_rate,
+                        "model": args.model,
+                        "provider": args.provider,
+                        "clock_mode": clock_mode,
+                        "assigned_latency_ticks": assigned_latency_ticks,
+                        "messaging": "on" if messaging else "off",
+                        "agent_count": agent_count,
+                        "step_log": str(step_log_path),
+                    }},
+                )
+                runner.fork = fork_controller
+            try:
+                runner.await_observations(episode.last_tick)
+                stop_reason = scheduler.run(runner)
+            except Exception as exc:
+                # An environment failure inside the scheduler (advance_ticks
+                # raising on a dead sim, a failed observe at a wake, a model
+                # call's adapter raising outside its own handling) ends the
+                # episode as infrastructure, the same outcome the centralized
+                # runner records for a failed tool dispatch, and the run still
+                # reaches RESULT_JSON and flushes the billed decisions below.
+                stop_reason = STOP_HOOK_ERROR
+                episode.record_error(
+                    "infrastructure_error",
+                    f"per-agent scheduler: {type(exc).__name__}: {exc}",
+                )
+                print(f"  {episode.infrastructure_error}")
+                traceback.print_exc()
+            runner.flush_undelivered(stop_reason)
+            if stop_reason in (STOP_STALLED, STOP_EVENT_LIMIT) and not episode.finished:
+                episode.record_error(
+                    "infrastructure_error",
+                    f"per-agent scheduler stopped: {stop_reason}",
+                )
+            if episode.wall_budget_exhausted:
                 # Capture final state
-                for aid in range(env._agent_count):
+                for aid in range(agent_count):
                     env.observe(ObserveParams(agent_id=aid))
-                break
-
-            # Call LLM
-            step_wall_start = time.monotonic()
-            inference_wall_start = time.monotonic()
-            request_issued = False
-            api_messages = ctx.get_messages()
-            response = None
-            request_retries = 0
-            output_cap_retries = 0
-            output_limit = args.max_output_tokens
-            request_event_logged = False
-            # Wall time of provider requests that raised this step (timeout,
-            # transport error, provider-side error). No model output stands
-            # behind it, so it is never billed to the replay clock; it is
-            # recorded on the row that ends the step (harness_fixes_2026_09_10).
-            unbilled_wall_ms = 0.0
-            while response is None:
-                call_timeout = remaining_request_timeout(
-                    wall_start,
-                    wall_budget,
-                    args.request_timeout,
-                )
-                if call_timeout is None:
-                    wall_budget_exhausted = True
-                    # #276: bill any latency accrued this step (e.g. a prior
-                    # truncation retry) before the wall-budget break, matching
-                    # the provider_failure/infrastructure_error exits. When no
-                    # request went out this step there is nothing to bill and
-                    # the injected arm must not consume a draw.
-                    if request_issued:
-                        apply_latency_replay(
-                            (time.monotonic() - inference_wall_start) * 1000
-                        )
-                    break
-                try:
-                    request_issued = True
-                    response = model_provider.complete(
-                        api_messages,
-                        active_tools,
-                        timeout_seconds=call_timeout,
-                        max_output_tokens=output_limit,
-                    )
-                    if response.output_status == "incomplete":
-                        incomplete = response
-                        if (
-                            incomplete.incomplete_reason == "max_output_tokens"
-                            and output_cap_retries < 1
-                        ):
-                            output_cap_retries += 1
-                            output_cap_retries_total += 1
-                            account_usage(incomplete)
-                            log_control_event(
-                                "truncated_output_retry",
-                                action_name="provider_response",
-                                wall_clock_ms=(
-                                    time.monotonic() - inference_wall_start
-                                ) * 1000,
-                                provider_response_id=incomplete.provider_response_id,
-                                served_model=incomplete.served_model,
-                                tokens_prompt=incomplete.usage.prompt_tokens,
-                                tokens_completion=incomplete.usage.completion_tokens,
-                                model_response=True,
-                                consume_step=False,
-                                provider_extra={
-                                    "assistant_text": incomplete.content,
-                                    "reasoning_summary": incomplete.reasoning,
-                                    "output_status": incomplete.output_status,
-                                    "incomplete_reason": incomplete.incomplete_reason,
-                                    "max_output_tokens": incomplete.max_output_tokens,
-                                    "output_cap_inferred": incomplete.output_cap_inferred,
-                                    "checkpoint_input": incomplete.checkpoint_input,
-                                    **cache_telemetry(incomplete),
-                                },
-                            )
-                            response = None
-                            output_limit = max(2048, output_limit * 2)
-                            # #276: do NOT reset inference_wall_start here. The
-                            # wall time spent on the truncated first attempt is
-                            # real provider latency and must advance the replay
-                            # clock. Leaving the timer running means the single
-                            # apply_latency_replay at this inference's successful
-                            # exit bills the full elapsed window (truncated
-                            # attempt + retry), the same as every other action.
-                            continue
-                        provider_error = (
-                            "incomplete provider response: "
-                            f"{incomplete.incomplete_reason or 'unknown'}"
-                        )
-                        account_usage(incomplete)
-                        log_control_event(
-                            "truncated_output_failure",
-                            action_name="provider_response",
-                            wall_clock_ms=(
-                                time.monotonic() - inference_wall_start
-                            ) * 1000,
-                            provider_response_id=incomplete.provider_response_id,
-                            served_model=incomplete.served_model,
-                            tokens_prompt=incomplete.usage.prompt_tokens,
-                            tokens_completion=incomplete.usage.completion_tokens,
-                            model_response=True,
-                            provider_extra={
-                                "assistant_text": incomplete.content,
-                                "reasoning_summary": incomplete.reasoning,
-                                "output_status": incomplete.output_status,
-                                "incomplete_reason": incomplete.incomplete_reason,
-                                "max_output_tokens": incomplete.max_output_tokens,
-                                "output_cap_inferred": incomplete.output_cap_inferred,
-                                "checkpoint_input": incomplete.checkpoint_input,
-                                **cache_telemetry(incomplete),
-                            },
-                        )
-                        response = None
-                        request_event_logged = True
-                        # #276: bill the truncated attempt's latency window on
-                        # this terminal exit too, symmetric with the
-                        # provider_failure / infrastructure_error breaks below.
-                        apply_latency_replay(
-                            (time.monotonic() - inference_wall_start) * 1000
-                        )
-                        break
-                except ProviderRequestError as e:
-                    # The attempt produced no output: its window is excluded
-                    # from the billed inference wall (the timer restarts for
-                    # the retry) and never reaches apply_latency_replay.
-                    # Before this rule a timed-out attempt that was retried
-                    # billed its whole wait as replay latency ahead of the
-                    # retry's action, and a fault that exhausted the retry
-                    # budget was billed on the provider_failure row.
-                    failed_wall_ms = (
-                        time.monotonic() - inference_wall_start
-                    ) * 1000
-                    unbilled_wall_ms += failed_wall_ms
-                    if (
-                        args.provider in MANTLE_LIKE_PROVIDERS
-                        and request_retries < args.request_retries
-                    ):
-                        request_retries += 1
-                        delay = min(2.0, 0.5 * (2 ** (request_retries - 1)))
-                        print(
-                            f"  LLM API error: {e}; retry "
-                            f"{request_retries}/{args.request_retries} "
-                            f"({failed_wall_ms:.0f} ms not clock-billed)"
-                        )
-                        time.sleep(delay)
-                        inference_wall_start = time.monotonic()
-                        continue
-                    if time.monotonic() - wall_start >= wall_budget:
-                        wall_budget_exhausted = True
-                        log_control_event(
-                            "wall_budget_exhausted",
-                            action_name="provider_request",
-                            wall_clock_ms=failed_wall_ms,
-                            inference_wall_ms=round(failed_wall_ms, 1),
-                            request_retries=request_retries,
-                            clock_billed=False,
-                            provider_extra={
-                                "unbilled_wall_ms": round(unbilled_wall_ms, 1),
-                            },
-                        )
-                        request_event_logged = True
-                        break
-                    print(
-                        f"  LLM API error: {e} "
-                        f"({failed_wall_ms:.0f} ms not clock-billed)"
-                    )
-                    provider_error = f"{type(e).__name__}: {e}"
-                    log_control_event(
-                        "provider_failure",
-                        action_name="provider_request",
-                        wall_clock_ms=failed_wall_ms,
-                        inference_wall_ms=round(failed_wall_ms, 1),
-                        request_retries=request_retries,
-                        clock_billed=False,
-                        provider_extra={
-                            "unbilled_wall_ms": round(unbilled_wall_ms, 1),
-                        },
-                    )
-                    request_event_logged = True
-                    break
-                except Exception as e:
-                    infrastructure_error = f"{type(e).__name__}: {e}"
-                    print(f"  Provider adapter infrastructure error: {e}")
-                    inference_wall_ms = (
-                        time.monotonic() - inference_wall_start
-                    ) * 1000
-                    apply_latency_replay(inference_wall_ms)
-                    log_control_event(
-                        "infrastructure_error",
-                        action_name="provider_request",
-                        wall_clock_ms=inference_wall_ms,
-                        inference_wall_ms=round(inference_wall_ms, 1),
-                        request_retries=request_retries,
-                    )
-                    request_event_logged = True
-                    break
-            if response is None:
-                if provider_error:
-                    break
-                if infrastructure_error:
-                    break
-                if wall_budget_exhausted and not request_event_logged:
-                    log_control_event(
-                        "wall_budget_exhausted",
-                        action_name="provider_request",
-                    )
-                    break
-                time.sleep(1)
-                continue
-            inference_wall_ms = (time.monotonic() - inference_wall_start) * 1000
-            comp_usage = getattr(response, "compaction_usage", None)
-            comp_meta = getattr(response, "request_meta", None) or {}
-            if comp_meta.get("compaction_index") is not None:
-                # A context compaction ran inside this request: its summary
-                # call is billed on its own row (agent_id -1, no step), and its
-                # wall time is billed to the replay clock separately from the
-                # turn's own window so the two are never double counted. The
-                # row is written even when the summary call failed (usage is
-                # then None and the tokens are zero) so the compaction count
-                # and the failure count stay truthful.
-                comp_wall = comp_meta.get("compaction_wall_ms")
-                snapshot_msg = ctx.snapshot_provider() if ctx.snapshot_provider else None
-                account_compaction(comp_usage)
-                summary_text = getattr(response, "compaction_summary", None)
-                if summary_failed(comp_meta, summary_text):
-                    compaction_totals["compaction_summary_failures"] += 1
-                    print(
-                        "  WARNING: compaction "
-                        f"{comp_meta.get('compaction_index')} summary "
-                        f"{comp_meta.get('summary_status')}: "
-                        f"{comp_meta.get('summary_error') or 'fallback used'}"
-                    )
-                comp_billed = False
-                # A summary request that raised (timeout, transport or
-                # provider error) produced no output and is not clock-billed,
-                # the same rule as a failed turn request.
-                comp_request_failed = comp_meta.get("summary_status") == "error"
-                comp_unbilled_ms = 0.0
-                if comp_wall is not None:
-                    # The turn's own window excludes the summary call in every
-                    # arm; only the replay arm bills that time to the clock.
-                    inference_wall_ms = max(0.0, inference_wall_ms - float(comp_wall))
-                    if comp_request_failed:
-                        comp_unbilled_ms = float(comp_wall)
-                    elif latency_replay_rate is not None:
-                        apply_latency_replay(comp_wall)
-                        comp_billed = True
-                log_control_event(
-                    "compaction",
-                    action_name="compaction",
-                    wall_clock_ms=float(comp_wall or 0.0),
-                    provider_response_id=response.provider_response_id,
-                    inference_wall_ms=(
-                        round(float(comp_wall), 1) if comp_wall is not None else None
-                    ),
-                    tokens_prompt=_usage_int(comp_usage, "prompt_tokens"),
-                    tokens_completion=_usage_int(comp_usage, "completion_tokens"),
-                    model_response=True,
-                    clock_billed=comp_billed,
-                    consume_step=False,
-                    provider_extra={
-                        "compaction_index": comp_meta.get("compaction_index"),
-                        "compaction_tokens_before": comp_meta.get(
-                            "compaction_tokens_before"
-                        ),
-                        "summary_text": summary_text,
-                        "summary_status": comp_meta.get("summary_status"),
-                        "summary_error": comp_meta.get("summary_error"),
-                        "summary_failed": summary_failed(comp_meta, summary_text),
-                        "state_snapshot_chars": (
-                            len(snapshot_msg["content"]) if snapshot_msg else 0
-                        ),
-                        "tokens_cached": _usage_int(comp_usage, "cached_tokens"),
-                        "tokens_cache_write": _usage_int(comp_usage, "cache_write_tokens"),
-                        "reasoning_tokens": _usage_int(comp_usage, "reasoning_tokens"),
-                        "unbilled_wall_ms": round(comp_unbilled_ms, 1),
-                    },
-                )
-                if finished:
-                    break
-            apply_latency_replay(inference_wall_ms)
-            if finished:
-                break
-            served_model = response.served_model
-            served_mismatch = (
-                (args.provider == "lm-studio" and served_model != api_model)
-                or (
-                    args.provider == "mantle"
-                    and endpoint_of(args) == "openai-compatible"
-                    and served_model is not None
-                    and not model_ids_match(args.model, served_model)
-                    and not model_ids_match(api_model, served_model)
-                )
-            )
-            if served_mismatch:
-                infrastructure_error = (
-                    "served model mismatch: "
-                    f"{served_model!r} != {api_model!r}"
-                )
-                log_control_event(
-                    "served_model_mismatch",
-                    action_name="provider_request",
-                    wall_clock_ms=inference_wall_ms,
-                    provider_response_id=response.provider_response_id,
-                    served_model=served_model,
-                    inference_wall_ms=round(inference_wall_ms, 1),
-                    tokens_prompt=response.usage.prompt_tokens,
-                    tokens_completion=response.usage.completion_tokens,
-                    request_retries=request_retries,
-                    model_response=True,
-                )
-                break
-            if time.monotonic() - wall_start >= wall_budget:
-                wall_budget_exhausted = True
-                log_control_event(
-                    "response_after_wall_budget",
-                    action_name="provider_request",
-                    wall_clock_ms=inference_wall_ms,
-                    provider_response_id=response.provider_response_id,
-                    served_model=served_model,
-                    inference_wall_ms=round(inference_wall_ms, 1),
-                    tokens_prompt=response.usage.prompt_tokens,
-                    tokens_completion=response.usage.completion_tokens,
-                    request_retries=request_retries,
-                    model_response=True,
-                )
-                break
-
-            assistant_msg = response
-
-            # Extract token usage from response
-            usage = response.usage
-            tokens_prompt = usage.prompt_tokens
-            tokens_completion = usage.completion_tokens
-            account_usage(response)
-            provider_extra = {
-                "provider": args.provider,
-                "provider_response_id": response.provider_response_id,
-                "served_model": served_model,
-                "inference_wall_ms": round(inference_wall_ms, 1),
-                "reasoning_tokens": usage.reasoning_tokens,
-                "request_retries": request_retries,
-                "reasoning_effort": (
-                    args.reasoning_effort if instrument_like else None
+        else:
+            loop = loops[0]
+            # Initial user message
+            loop.ctx.add_message({
+                "role": "user",
+                "content": (
+                    "The episode has started. Observe all your agents first, "
+                    "then begin gathering and processing resources to keep the "
+                    "outpost alive. Call one tool at a time."
                 ),
-                "conversation_reset": response.conversation_reset,
-                "model_response": True,
-                "latency_replay_rate": latency_replay_rate,
-                "clock_billed": True if take_clock_billed() else False,
-                "latency_advanced_ticks": last_latency_advanced_ticks,
-                "injected_latency_ms": last_injected_latency_ms,
-                "unbilled_wall_ms": round(unbilled_wall_ms, 1),
-                "assistant_text": response.content,
-                "reasoning_summary": response.reasoning,
-                "output_status": response.output_status,
-                "incomplete_reason": response.incomplete_reason,
-                "max_output_tokens": response.max_output_tokens,
-                "output_cap_inferred": response.output_cap_inferred,
-                "checkpoint_input": response.checkpoint_input,
-                **cache_telemetry(response),
-            }
-
-            if len(assistant_msg.tool_calls) > 1:
-                for extra_call in assistant_msg.tool_calls[1:]:
-                    log_control_event(
-                        "extra_tool_call",
-                        clock_billed=False,
-                        action_name=extra_call.function.name,
-                        wall_clock_ms=inference_wall_ms,
-                        tool_call_json=extra_call.function.arguments,
-                        provider_response_id=response.provider_response_id,
-                        served_model=served_model,
-                        inference_wall_ms=round(inference_wall_ms, 1),
-                        tokens_prompt=tokens_prompt,
-                        tokens_completion=tokens_completion,
-                        request_retries=request_retries,
-                        model_response=True,
-                    )
-                    model_provider.record_tool_output(
-                        extra_call.id,
-                        "Error: Thaw permits exactly one tool call per turn.",
-                    )
-                assistant_msg = type(response)(
-                    content=response.content,
-                    tool_calls=response.tool_calls[:1],
-                    usage=response.usage,
-                    provider_response_id=response.provider_response_id,
-                    reasoning=response.reasoning,
-                    conversation_reset=response.conversation_reset,
-                    previous_response_id_sent=response.previous_response_id_sent,
-                    served_model=response.served_model,
-                    output_status=response.output_status,
-                    incomplete_reason=response.incomplete_reason,
-                    max_output_tokens=response.max_output_tokens,
-                    checkpoint_input=response.checkpoint_input,
-                )
-
-            # If no tool call, re-prompt
-            if not assistant_msg.tool_calls:
-                text = assistant_msg.content or ""
-                if text:
-                    print(f"  [{step}] LLM thinking: {text[:120]}")
-                ctx.add_message({"role": "assistant", "content": text})
-                ctx.add_message({
-                    "role": "user",
-                    "content": "Please choose a tool to call.",
-                })
-                step_wall_ms = (time.monotonic() - step_wall_start) * 1000
-                step_logger.log(
-                    step=step, tick_before=last_tick, tick_after=last_tick, action_name="thinking",
-                    agent_id=-1, tokens_prompt=tokens_prompt,
-                    tokens_completion=tokens_completion,
-                    context_messages=len(api_messages),
-                    context_est_tokens=ctx._total_tokens(),
-                    action_valid=False, wall_clock_ms=round(step_wall_ms, 1),
-                    tool_call_json=None, llm_reasoning=text[:200],
-                    reward=0.0, model=args.model, config=args.config,
-                    seed=args.seed, prompt_variant=args.prompt_variant,
-                    synchronous=args.synchronous, condition_id=args.condition_id,
-                    action_result="no_tool_call", terminal=False,
-                    buffer_snapshot=current_buffer_snapshot(),
-                    final_corruption_state=current_corruption_state(),
-                    extra={
-                        **provider_extra,
-                        "dispatched": False,
-                        "tool_metadata": None,
-                    },
-                )
-                step += 1
-                continue
-
-            # Build the assistant message for the conversation
-            tool_calls_serialized = []
-            for tc in assistant_msg.tool_calls:
-                tool_calls_serialized.append({
-                    "id": tc.id,
-                    "type": "function",
-                    "function": {
-                        "name": tc.function.name,
-                        "arguments": tc.function.arguments,
-                    },
-                })
-            ctx.add_message({
-                "role": "assistant",
-                "content": assistant_msg.content,
-                "tool_calls": tool_calls_serialized,
             })
-
-            # Injected slow-model gap: an additive constant applied after a
-            # successful model response that produced a tool call, before that
-            # tool is dispatched. Realtime only (the sim clock keeps advancing
-            # during the sleep so the constant lands as a real control-loop gap;
-            # in paused/synchronous mode a sleep would not move the sim clock).
-            # Not applied on thinking / no-tool-call / provider-error paths,
-            # which return or break before reaching this point. This is an
-            # additive constant (slow-model gap match), not a target clamp.
-            if (
-                args.realtime
-                and args.injected_delay > 0.0
-                and assistant_msg.tool_calls
+            episode.wall_start = time.monotonic()
+            while (
+                (args.max_steps <= 0 or loop.step < args.max_steps)
+                and not episode.finished
             ):
-                time.sleep(args.injected_delay)
-
-            # Execute each tool call
-            for tc in assistant_msg.tool_calls:
-                name = tc.function.name
-                try:
-                    tool_args = json.loads(tc.function.arguments)
-                except json.JSONDecodeError as e:
-                    error_text = f"Invalid JSON in tool arguments: {e}"
-                    print(f"  [{step}] {name} -> JSON error")
-                    ctx.add_message({
-                        "role": "tool",
-                        "tool_call_id": tc.id,
-                        "content": error_text,
-                    })
-                    model_provider.record_tool_output(tc.id, error_text)
-                    step_wall_ms = (time.monotonic() - step_wall_start) * 1000
-                    step_logger.log(
-                        step=step, tick_before=last_tick, tick_after=last_tick, action_name=name,
-                        agent_id=-1,
-                        tokens_prompt=tokens_prompt,
-                        tokens_completion=tokens_completion,
-                        context_messages=len(api_messages),
-                        context_est_tokens=ctx._total_tokens(),
-                        action_valid=False, wall_clock_ms=round(step_wall_ms, 1),
-                        tool_call_json=tc.function.arguments,
-                        llm_reasoning=assistant_msg.content or "",
-                        reward=0.0, model=args.model, config=args.config,
-                        seed=args.seed, prompt_variant=args.prompt_variant,
-                        synchronous=args.synchronous, condition_id=args.condition_id,
-                        action_result="invalid_json", terminal=False,
-                        buffer_snapshot=current_buffer_snapshot(),
-                        final_corruption_state=current_corruption_state(),
-                        extra={
-                            **provider_extra,
-                            "dispatched": False,
-                            "tool_metadata": None,
-                            "tool_result_content": error_text,
-                            "tool_result_chars": len(error_text),
-                        },
-                    )
-                    step += 1
+                turn = loop.decide()
+                if turn.kind == "break":
+                    break
+                if turn.kind == "continue":
                     continue
-
-                undeclared = name not in active_tool_names
-                try:
-                    if undeclared:
-                        # The model named a tool that exists in the harness
-                        # but is not in this arm's schema (a clock tool in a
-                        # replay or injected arm): no sim action, error back.
-                        result, text = None, (
-                            f"Error: tool {name!r} is not available in this "
-                            "episode."
-                        )
-                    else:
-                        result, text = dispatch_tool_call(env, name, tool_args)
-                except (TypeError, ValidationError) as e:
-                    error_text = f"Tool error: {e}"
-                    print(f"  [{step}] {name} -> error: {e}")
-                    ctx.add_message({
-                        "role": "tool",
-                        "tool_call_id": tc.id,
-                        "content": error_text,
-                    })
-                    model_provider.record_tool_output(tc.id, error_text)
-                    step_wall_ms = (time.monotonic() - step_wall_start) * 1000
-                    step_logger.log(
-                        step=step, tick_before=last_tick, tick_after=last_tick, action_name=name,
-                        agent_id=tool_args.get("agent_id", -1),
-                        tokens_prompt=tokens_prompt,
-                        tokens_completion=tokens_completion,
-                        context_messages=len(api_messages),
-                        context_est_tokens=ctx._total_tokens(),
-                        action_valid=False, wall_clock_ms=round(step_wall_ms, 1),
-                        tool_call_json=tc.function.arguments,
-                        llm_reasoning=assistant_msg.content or "",
-                        reward=0.0, model=args.model, config=args.config,
-                        seed=args.seed, prompt_variant=args.prompt_variant,
-                        synchronous=args.synchronous, condition_id=args.condition_id,
-                        action_result="tool_error", terminal=False,
-                        buffer_snapshot=current_buffer_snapshot(),
-                        final_corruption_state=current_corruption_state(),
-                        extra={
-                            **provider_extra,
-                            "dispatched": False,
-                            "tool_metadata": None,
-                            "error_text": error_text,
-                            # The same text is the tool result the model
-                            # receives (record_tool_output above); recorded
-                            # here so the trace shows it (harness_fixes).
-                            "tool_result_content": error_text,
-                            "tool_result_chars": len(error_text),
-                        },
-                    )
-                    step += 1
-                    continue
-                except Exception as e:
-                    infrastructure_error = (
-                        f"tool dispatch {name}: {type(e).__name__}: {e}"
-                    )
-                    print(f"  [{step}] {infrastructure_error}")
+                if loop.execute_centralized(turn) == "break":
                     break
 
-                if result is None:
-                    ctx.add_message({
-                        "role": "tool",
-                        "tool_call_id": tc.id,
-                        "content": text,
-                    })
-                    model_provider.record_tool_output(tc.id, text)
-                    step_wall_ms = (
-                        time.monotonic() - step_wall_start
-                    ) * 1000
-                    step_logger.log(
-                        step=step,
-                        tick_before=last_tick,
-                        tick_after=last_tick,
-                        action_name=name,
-                        agent_id=tool_args.get("agent_id", -1),
-                        tokens_prompt=tokens_prompt,
-                        tokens_completion=tokens_completion,
-                        context_messages=len(api_messages),
-                        context_est_tokens=ctx._total_tokens(),
-                        action_valid=False,
-                        wall_clock_ms=round(step_wall_ms, 1),
-                        tool_call_json=tc.function.arguments,
-                        llm_reasoning=assistant_msg.content or "",
-                        reward=0.0,
-                        model=args.model,
-                        config=args.config,
-                        seed=args.seed,
-                        prompt_variant=args.prompt_variant,
-                        synchronous=args.synchronous,
-                        condition_id=args.condition_id,
-                        action_result=(
-                            "undeclared_tool_call" if undeclared else "unknown_tool"
-                        ),
-                        terminal=False,
-                        buffer_snapshot=current_buffer_snapshot(),
-                        final_corruption_state=current_corruption_state(),
-                        extra={
-                            **provider_extra,
-                            "dispatched": False,
-                            "tool_metadata": None,
-                            "tool_result_content": text,
-                            "tool_result_chars": len(text),
-                        },
-                    )
-                    step += 1
-                    continue
-
-                reward = result.reward or 0.0
-                total_reward += reward
-                finished = result.finished
-
-                agent_id = tool_args.get("agent_id", -1)
-                summary = text[:100] if len(text) > 100 else text
-                summary_line = summary.split("\n")[0]
-                print(
-                    f"  [{step}] {name}(agent={agent_id}) "
-                    f"-> {summary_line} | reward={reward:.3f}"
-                )
-
-                # Update rolling summary with action outcome
-                metadata = result.metadata or {}
-                tick_before = metadata.get("tick_before", last_tick)
-                tick = metadata.get("tick_after", last_tick)
-                if tick == last_tick:
-                    # Fall back to parsing the observation text when metadata is absent.
-                    for line in text.split("\n"):
-                        match = re.match(r"== Tick (\d+)\b", line.strip())
-                        if match:
-                            tick = int(match.group(1))
-                            break
-                last_tick = tick
-                action_result = metadata.get("action_result") or ("finished" if finished else "ok")
-                trace_metadata = {
-                    **metadata,
-                    "tick_before": tick_before,
-                    "tick_after": tick,
-                    "action_result": action_result,
-                    "action_type": name,
-                    "acting_agent_id": agent_id,
-                }
-                ctx.summary.update(step, tick, name, agent_id, summary_line)
-
-                # Record the dispatch tick for realized-cadence measurement
-                # (S4, #209). Only real actions dispatched to the sim count:
-                # observe/get_rules are free, and malformed commands (e.g. an
-                # invalid move target) return without tick metadata and never
-                # reach send_action, so both are excluded. tick_before is the
-                # tick at which the action was issued (the dispatch instant),
-                # mirroring LatencyGate.on_dispatch(cur_tick).
-                if (
-                    name in _DISPATCH_ACTION_TOOLS
-                    and metadata.get("tick_after") is not None
-                ):
-                    dispatch_ticks.append(tick_before)
-
-                # Context-aware char budget (inverse of the token estimate).
-                available_tokens = ctx.available_budget_for_content()
-                if name in _OBSERVATION_TOOLS:
-                    # Structured JSON observation (S3, #208). JSON is denser
-                    # than the old prose, so give it a slightly wider floor;
-                    # overflow is trimmed structurally so the payload is always
-                    # valid JSON (never a mid-JSON string slice).
-                    json_char_limit = PRIMARY_OBSERVATION_CHAR_LIMIT
-                    content = _observation_json_content(
-                        env, agent_id, metadata, json_char_limit,
-                        drop_mechanics=mechanics_in_system_prompt,
-                        outcome_currency=outcome_currency,
-                    )
-                    parsed_content = json.loads(content)
-                    dropped_sections = parsed_content.get("_truncated") or []
-                    if dropped_sections:
-                        # #277: dropping an OPTIONAL section (events, messages,
-                        # visible_fauna, mechanics, visible_routes, team, world,
-                        # or the available_actions detail) is graded degradation,
-                        # not a failure. Record it and continue; the model still
-                        # gets a valid observation with its core intact. This
-                        # preserves the #237 drop-order intent instead of making
-                        # the loss of the least-important section fatal.
-                        observation_sections_dropped_total += len(dropped_sections)
-                        log_control_event(
-                            "observation_sections_dropped",
-                            action_name=name,
-                            provider_extra={"dropped": dropped_sections},
-                        )
-                    if parsed_content.get("_core_overflow"):
-                        # Genuine core overflow: the observation cannot fit the
-                        # contract budget even after dropping every optional
-                        # section. Deterministic in the sim state, so retrying
-                        # replays into the same breach; give it its own terminal
-                        # outcome that the runner does NOT retry as infra (#277).
-                        observation_contract_overflow = (
-                            "primary observation core exceeded contract budget "
-                            f"({len(content)} chars > {json_char_limit})"
-                        )
-                        break
-                else:
-                    # get_rules and any other text-returning tool keep prose.
-                    char_limit = min(1200, int(available_tokens * CHARS_PER_TOKEN))
-                    char_limit = max(400, char_limit)  # never go below 400 chars
-                    content = text[:char_limit] if len(text) > char_limit else text
-                ctx.add_message({
-                    "role": "tool",
-                    "tool_call_id": tc.id,
-                    "content": content,
-                })
-                model_provider.record_tool_output(tc.id, content)
-
-                step_wall_ms = (time.monotonic() - step_wall_start) * 1000
-                step_logger.log(
-                    step=step, tick_before=tick_before, tick_after=tick, action_name=name,
-                    agent_id=agent_id,
-                    tokens_prompt=tokens_prompt,
-                    tokens_completion=tokens_completion,
-                    context_messages=len(api_messages),
-                    context_est_tokens=ctx._total_tokens(),
-                    action_valid=semantic_action_valid(action_result),
-                    wall_clock_ms=round(step_wall_ms, 1),
-                    tool_call_json=tc.function.arguments,
-                    llm_reasoning=assistant_msg.content or "",
-                    reward=reward, model=args.model, config=args.config,
-                    seed=args.seed, prompt_variant=args.prompt_variant,
-                    synchronous=args.synchronous, condition_id=args.condition_id,
-                    action_result=action_result,
-                    terminal=False,
-                    buffer_snapshot=current_buffer_snapshot(),
-                    final_corruption_state=current_corruption_state(),
-                    extra={
-                        **provider_extra,
-                        "dispatched": True,
-                        "tool_metadata": trace_metadata,
-                        "action_elapsed_ticks": metadata.get("action_elapsed_ticks"),
-                        "tool_result_content": content,
-                        "tool_result_chars": len(content),
-                        "observation_truncated": (
-                            parsed_content.get("_truncated", [])
-                            if name in _OBSERVATION_TOOLS else []
-                        ),
-                        "json_char_limit": (
-                            json_char_limit if name in _OBSERVATION_TOOLS else None
-                        ),
-                    },
-                )
-                step += 1
-
-                if finished:
-                    break
-
-            if infrastructure_error or observation_contract_overflow:
-                break
-
-            # Qwen and some other models require a user message after tool
-            # results. Add a brief prompt to continue.
-            if not finished:
-                ctx.add_message({
-                    "role": "user",
-                    "content": "Continue. Choose your next action.",
-                })
-
+        # The episode-level rows (terminal / final state) belong to the team:
+        # on the centralized controller they are its own rows; per agent they
+        # are written once with agent_id -1 after every scientist's rows.
+        if per_agent:
+            final_logger = AgentLoop(
+                episode, provider=None, ctx=loops[0].ctx, tools=[], agent_id=None,
+            )
+            final_logger.step = sum(loop.step for loop in loops)
+        else:
+            final_logger = loops[0]
+        infrastructure_error = episode.infrastructure_error
+        observation_contract_overflow = episode.observation_contract_overflow
+        provider_error = episode.provider_error
+        finished = episode.finished
         observed_terminal = (
             env.bridge.terminal_data
             if env.bridge and env.bridge.terminal_data
@@ -3055,18 +7121,31 @@ def run_agent(args):
             infrastructure_error=infrastructure_error,
             observation_contract_overflow=observation_contract_overflow,
             provider_error=provider_error,
-            wall_budget_exhausted=wall_budget_exhausted,
+            wall_budget_exhausted=episode.wall_budget_exhausted,
             terminal_data=terminal_data,
+            seat_model_budget_exhausted=bool(episode.seat_model_budget_exhausted),
+            end_tick_reached=(stop_reason == STOP_END_TICK),
         )
         if finished and terminal_data is None and not infrastructure_error:
             infrastructure_error = "finished without simulator terminal data"
+            episode.infrastructure_error = infrastructure_error
             outcome = "infrastructure_error"
+        # The replay check's reference: a snapshot where the run stopped,
+        # taken only while the sim still runs (after the episode's own end
+        # the sim has published its score and exited; the score is the
+        # reference then).
+        final_snapshot = None
+        if (
+            final_snapshot_enabled(args) and not finished and terminal_data is None
+            and env.bridge is not None
+        ):
+            final_snapshot = take_final_snapshot(env)
         if terminal_data:
-            log_control_event(
+            final_logger.log_control_event(
                 f"terminal_{outcome}",
                 action_name="terminal_state",
                 terminal=True,
-                tick_after=terminal_data.get("survival_ticks", last_tick),
+                tick_after=terminal_data.get("survival_ticks", episode.last_tick),
             )
         else:
             final_result = {
@@ -3074,18 +7153,40 @@ def run_agent(args):
                 "infrastructure_error": "infrastructure_error",
                 "observation_contract_overflow": "observation_contract_overflow",
                 "wall_budget_exhausted": "wall_budget_exhausted",
+                "seat_model_budget_exhausted": "seat_model_budget_exhausted",
                 "max_steps_reached": "action_budget_exhausted",
+                "end_tick_reached": "end_tick_reached",
             }[outcome]
-            log_control_event(
+            final_logger.log_control_event(
                 final_result,
                 action_name="final_state",
+                provider_extra=(
+                    {"final_snapshot": final_snapshot} if final_snapshot is not None else None
+                ),
             )
+        step = final_logger.step
+        last_tick = episode.last_tick
+        total_reward = episode.total_reward
+
+        def total(field):
+            return sum(loop.token_totals[field] for loop in loops)
+
+        def compaction_total(field):
+            return sum(loop.compaction_totals[field] for loop in loops)
+
+        if per_agent:
+            dispatch_ticks = sorted(
+                tick for loop in loops for tick in loop.dispatch_ticks
+            )
+        else:
+            dispatch_ticks = loops[0].dispatch_ticks
 
         # Final summary
         print("\n" + "=" * 60)
         print("EPISODE SUMMARY")
         print(f"  Config: {args.config}")
         print(f"  Model: {args.model}")
+        print(f"  Architecture: {architecture}")
         print(f"  Steps: {step}")
         print(f"  Total reward: {total_reward:.3f}")
         print(f"  Step log: {step_log_path}")
@@ -3101,6 +7202,26 @@ def run_agent(args):
             print(f"  Outcome: {outcome}")
         print("=" * 60)
 
+        gate = build_llm_gate_metadata(
+            dispatch_ticks,
+            realtime=args.realtime,
+            tick_rate=args.tick_rate,
+            latency_replay_rate=latency_replay_rate,
+            injected_latency=injected_latency is not None,
+        )
+        if per_agent:
+            # The top-level realized_* fields are the team aggregate: the
+            # gaps between successive dispatches of any scientist. Each
+            # scientist's own cadence is in the per_agent block.
+            gate["per_agent"] = {
+                str(loop.agent_id): {
+                    **loop.realized_gate(),
+                    "latency_charged_ticks": loop.latency_replay_total_ticks,
+                }
+                for loop in loops
+            }
+        clock_diagnostics = clock_charge_diagnostics(step_log_path, loops)
+
         # Machine-parseable result line (matches heuristic_agent.py format)
         result_obj = {
             "agent": "llm",
@@ -3109,7 +7230,13 @@ def run_agent(args):
             "api_model": api_model,
             "config": args.config,
             "seed": args.seed,
+            "architecture": architecture,
             "steps": step,
+            # The step budget and what it counts, so a per-agent run capped
+            # per scientist is not compared with a team-capped one as if the
+            # budgets matched (0 disables the cap).
+            "max_steps": args.max_steps,
+            "max_steps_scope": max_steps_scope,
             "total_reward": round(total_reward, 4),
             "context_limit": args.context_limit,
             "prompt_variant": args.prompt_variant,
@@ -3117,13 +7244,19 @@ def run_agent(args):
             "realtime": args.realtime,
             "sync_action_mode": sync_tool_mode,
             "latency_replay_rate": latency_replay_rate,
-            "latency_replay_total_ticks": latency_replay_total_ticks,
-            "output_cap_retries": output_cap_retries_total,
-            "observation_sections_dropped": observation_sections_dropped_total,
+            "latency_replay_total_ticks": sum(
+                loop.latency_replay_total_ticks for loop in loops
+            ),
+            "output_cap_retries": sum(
+                loop.output_cap_retries_total for loop in loops
+            ),
+            "observation_sections_dropped": episode.observation_sections_dropped_total,
             "injected_delay_ms": injected_delay_ms,
             "condition_id": args.condition_id,
             "run_id": args.run_id,
             "clock_mode": clock_mode,
+            "clock_parameters": clock_parameters,
+            "clock_diagnostics": clock_diagnostics,
             "injected_latency_sha256": (
                 injected_latency["sha256"] if injected_latency else None
             ),
@@ -3148,17 +7281,17 @@ def run_agent(args):
                 if instrument_like else None
             ),
             "base_url_host": (
-                base_url_host(getattr(model_provider, "base_url", None))
+                base_url_host(getattr(header_provider, "base_url", None))
                 if instrument_like else None
             ),
-            "compaction_count": compaction_totals["compaction_count"],
-            "compaction_tokens_prompt": compaction_totals["compaction_tokens_prompt"],
-            "compaction_tokens_completion": compaction_totals[
+            "compaction_count": compaction_total("compaction_count"),
+            "compaction_tokens_prompt": compaction_total("compaction_tokens_prompt"),
+            "compaction_tokens_completion": compaction_total(
                 "compaction_tokens_completion"
-            ],
-            "compaction_summary_failures": compaction_totals[
+            ),
+            "compaction_summary_failures": compaction_total(
                 "compaction_summary_failures"
-            ],
+            ),
             "reasoning_effort": (
                 args.reasoning_effort if instrument_like else None
             ),
@@ -3170,19 +7303,24 @@ def run_agent(args):
                 args.mantle_conversation_mode if mantle_like else None
             ),
             "cache_mode": (args.mantle_cache_mode if mantle_like else None),
-            "prompt_cache_key": prompt_cache_key,
+            "prompt_cache_key": (
+                prompt_cache_key if per_agent
+                else per_agent_prompt_cache_key(prompt_cache_key, None)
+            ),
             "store": (
                 (args.mantle_reasoning_replay != "encrypted")
                 if mantle_like else None
             ),
             "reasoning_replay": (
-                args.mantle_reasoning_replay if mantle_like else None
+                args.mantle_reasoning_replay if mantle_like
+                else converse_reasoning_replay_label(args)
             ),
             "mechanics_in_system_prompt": mechanics_in_system_prompt,
-            "tokens_prompt": token_totals["tokens_prompt"],
-            "tokens_completion": token_totals["tokens_completion"],
-            "tokens_cached": token_totals["tokens_cached"],
-            "tokens_cache_write": token_totals["tokens_cache_write"],
+            "observation_instrument_version": OBSERVATION_INSTRUMENT_VERSION,
+            "tokens_prompt": total("tokens_prompt"),
+            "tokens_completion": total("tokens_completion"),
+            "tokens_cached": total("tokens_cached"),
+            "tokens_cache_write": total("tokens_cache_write"),
             "system_prompt_sha256": _sha256_text(system_msg),
             "tool_schema_sha256": _sha256_text(tool_schema_text),
             "config_sha256": _sha256_text(config_text),
@@ -3190,14 +7328,99 @@ def run_agent(args):
             # Realized-cadence metadata, shape-compatible with the scripted
             # agents' LatencyGate "gate" dict so S6 reads one schema across
             # strata. Analysis keys on realized_*, never nominal (#184).
-            "gate": build_llm_gate_metadata(
-                dispatch_ticks,
-                realtime=args.realtime,
-                tick_rate=args.tick_rate,
-                latency_replay_rate=latency_replay_rate,
-                injected_latency=injected_latency is not None,
-            ),
+            "gate": gate,
         }
+        if episode.seat_model_budget_usd is not None:
+            result_obj["seat_model_budget"] = {
+                "limit_usd": episode.seat_model_budget_usd,
+                "pricing_basis": episode.seat_model_budget_basis,
+                **(
+                    {
+                        "price_in_per_mtok": (
+                            args.seat_model_budget_price_in_per_mtok
+                            if args.seat_model_budget_price_in_per_mtok is not None
+                            else price_for(None, "legacy_flat").input_per_mtok
+                        ),
+                        "price_out_per_mtok": (
+                            args.seat_model_budget_price_out_per_mtok
+                            if args.seat_model_budget_price_out_per_mtok is not None
+                            else price_for(None, "legacy_flat").output_per_mtok
+                        ),
+                    }
+                    if episode.seat_model_budget_basis == "legacy_flat" else {}
+                ),
+                "spent_usd_by_seat": {
+                    str(-1 if loop.agent_id is None else loop.agent_id):
+                        loop.model_cost_usd
+                    for loop in loops
+                },
+                "exhausted_seats": sorted(episode.seat_model_budget_exhausted),
+            }
+            if outcome == "seat_model_budget_exhausted":
+                result_obj["stop_reason"] = "seat_model_budget_exhausted"
+        if per_agent:
+            # Per-scientist accounting, so the spend ledger can price each
+            # conversation and the readouts can split turns by agent.
+            result_obj["agent_count"] = agent_count
+            result_obj["scheduler_stop"] = stop_reason
+            result_obj["per_agent"] = {
+                str(loop.agent_id): {
+                    "steps": loop.step,
+                    **dict(loop.token_totals),
+                    "compaction_count": loop.compaction_totals["compaction_count"],
+                    "output_cap_retries": loop.output_cap_retries_total,
+                    "latency_charged_ticks": loop.latency_replay_total_ticks,
+                    "dispatch_count": len(loop.dispatch_ticks),
+                    "prompt_cache_key": per_agent_prompt_cache_key(
+                        prompt_cache_key, loop.agent_id
+                    ),
+                    **(
+                        fog_tracker.result_block(loop.agent_id)
+                        if fog_tracker is not None and messaging else {}
+                    ),
+                    **(
+                        {"scripted_seat": scripted_seats[loop.agent_id]}
+                        if loop.agent_id in scripted_seats else {}
+                    ),
+                }
+                for loop in loops
+            }
+        if fauna is not None:
+            result_obj.update(p3_arm_fields(fauna, wake_on_threat))
+            watch = runner.threat_watch if runner is not None else None
+            if watch is not None and "per_agent" in result_obj:
+                for loop in loops:
+                    result_obj["per_agent"][str(loop.agent_id)].update(
+                        watch.result_block(loop.agent_id))
+        if corruption is not None:
+            result_obj.update(p4_arm_fields(corruption, wake_on_quarantine))
+            watch = runner.quarantine_watch if runner is not None else None
+            if watch is not None and "per_agent" in result_obj:
+                for loop in loops:
+                    result_obj["per_agent"][str(loop.agent_id)].update(
+                        watch.result_block(loop.agent_id))
+        if p1_arm:
+            result_obj["messaging"] = "on" if messaging else "off"
+            result_obj["wake_on_message"] = "on" if wake_on_message else "off"
+            result_obj["perception_range"] = (env.episode_info or {}).get("perception_range")
+            result_obj["fogged"] = fogged
+            result_obj["assigned_latency_ticks"] = assigned_latency_ticks
+            result_obj["division_hint"] = "on" if division_hint else "off"
+            result_obj["strategy_prompt_variant"] = strategy_variant
+            if scripted_seats:
+                result_obj["scripted_seats"] = {
+                    str(k): v for k, v in sorted(scripted_seats.items())
+                }
+            if seat_mistake is not None:
+                result_obj["scripted_seat_mistake"] = dict(seat_mistake)
+                for loop, provider in zip(loops, per_agent_providers):
+                    injector = getattr(
+                        getattr(provider, "scripted_policy", None), "mistakes", None
+                    )
+                    if loop.agent_id in scripted_seats and injector is not None:
+                        result_obj["per_agent"][str(loop.agent_id)][
+                            "scripted_seat_mistakes"
+                        ] = injector.stats()
         if provider_error and not terminal_data:
             result_obj["provider_error"] = provider_error
         elif provider_error:
@@ -3227,17 +7450,48 @@ def run_agent(args):
             result_obj["effort_semantics"] = effort_semantics
         if outcome_currency:
             result_obj["observation_outcome_currency"] = True
+        if final_snapshot is not None:
+            result_obj["final_snapshot"] = final_snapshot
+        if fork_controller is not None:
+            fork_block = {"role": fork_role, **fork_controller.result_block()}
+            if restored is not None:
+                fork_block.update({
+                    "checkpoint": str(checkpoint.path),
+                    "fork_id": checkpoint.manifest["fork_id"],
+                    "fork_tick": checkpoint.manifest["tick"],
+                    "source": checkpoint.manifest.get("source"),
+                    "restored_world": restored_world,
+                    # RESULT_JSON's token totals and costs are this branch's
+                    # own; the source's totals at the fork are here.
+                    "source_accounting": restored.baseline,
+                    "branch_steps": {
+                        str(loop.agent_id): loop.step
+                        - restored.baseline[str(loop.agent_id)]["steps"]
+                        for loop in loops
+                    },
+                    "reasoning_replay_change": restored.reasoning_replay_change,
+                })
+            if outcome == "end_tick_reached":
+                result_obj["alive_at_end_tick"] = True
+            result_obj["fork"] = fork_block
+        if human is not None:
+            human.finish(result_obj)
         print(f"RESULT_JSON: {json.dumps(result_obj)}")
 
     finally:
+        if human is not None:
+            human.close()
+        if runner is not None:
+            runner.close()
         if step_logger is not None:
             step_logger.close()
-        close_provider = getattr(model_provider, "close", None)
-        if callable(close_provider):
-            try:
-                close_provider()
-            except Exception as exc:
-                print(f"WARNING: provider close failed: {exc}")
+        for provider in [model_provider, *per_agent_providers]:
+            close_provider = getattr(provider, "close", None)
+            if callable(close_provider):
+                try:
+                    close_provider()
+                except Exception as exc:
+                    print(f"WARNING: provider close failed: {exc}")
         env.teardown()
 
 
@@ -3258,6 +7512,30 @@ def main():
         help="Max tool calls before stopping; 0 disables the action cap",
     )
     parser.add_argument(
+        "--max-steps-scope",
+        choices=MAX_STEPS_SCOPES,
+        default=MAX_STEPS_SCOPE_AGENT,
+        help=(
+            "per-agent: what --max-steps counts. agent (default): each "
+            "scientist gets --max-steps steps, so the team gets agent_count "
+            "times the centralized budget. team: the scientists share one "
+            "budget of --max-steps steps, matching the centralized "
+            "controller. Ignored (recorded as team) when centralized."
+        ),
+    )
+    parser.add_argument(
+        "--seat-model-budget-usd", type=float, default=None,
+        help="Stop a model seat when it reaches this modeled USD cost; "
+        "one completed request may cross the cap",
+    )
+    parser.add_argument(
+        "--seat-model-budget-pricing", choices=PRICING_BASES, default=None,
+        help="Token price basis for the seat cap (default: bedrock_list for "
+        "paid providers, local/fake zero for those providers)",
+    )
+    parser.add_argument("--seat-model-budget-price-in-per-mtok", type=float, default=None)
+    parser.add_argument("--seat-model-budget-price-out-per-mtok", type=float, default=None)
+    parser.add_argument(
         "--model", default="qwen3.5",
         help="LM Studio model name (default: qwen3.5)",
     )
@@ -3276,6 +7554,168 @@ def main():
             "drives the native bedrock-runtime Converse instrument for "
             "open-weights models. jev drives the TypeSafe typed-judgment model "
             "(key from TYPESAFE_API_KEY) as a controller."
+        ),
+    )
+    parser.add_argument(
+        "--architecture",
+        choices=ARCHITECTURES,
+        default=CENTRALIZED,
+        help=(
+            "centralized (default): one controller loop and one conversation "
+            "commands every scientist. per-agent: one loop, one provider "
+            "instance and one conversation per scientist on a shared clock "
+            "(see agent_scheduler); requires --synchronous --no-realtime "
+            "--sync-tool-mode nonblocking."
+        ),
+    )
+    parser.add_argument(
+        "--messaging",
+        choices=("off", "on"),
+        default="off",
+        help=(
+            "per-agent only: on adds the send_message tool, the inbox and the "
+            "sent receipts (docs/reboot/p1_design.md section 4). off (default) "
+            "leaves every surface as before."
+        ),
+    )
+    parser.add_argument(
+        "--condition-header",
+        choices=("on", "off"),
+        default="on",
+        help=(
+            "on (default): the prompt carries the line EXPERIMENT CONDITION: "
+            "<condition id>, as every run through P2 did. off: that line is "
+            "left out (P2 Amendment 3); the id stays in the trace header, "
+            "rows and summaries."
+        ),
+    )
+    parser.add_argument(
+        "--node-regrowth-rule",
+        choices=("auto", "on"),
+        default="auto",
+        help=(
+            "auto (default): the node-regrowth rule line (P2 Amendment 2) is "
+            "rendered only on configs with a plague disaster. on: it is "
+            "rendered on any config (the B1a twin variant)."
+        ),
+    )
+    parser.add_argument(
+        "--division-hint",
+        choices=DIVISION_HINT_CHOICES,
+        default="on",
+        help=(
+            "on (default): the strategy text keeps the line that tells the "
+            "team to divide labor (per agent: take a lane nobody covers), the "
+            "P1 prompt byte for byte, strategy variant \"p1\". off: that line is "
+            "dropped, the P2 gate arms (docs/reboot/p2_design.md section 4.3), "
+            "strategy variant \"p2-nodivhint\". The header and RESULT_JSON of an "
+            "off run carry division_hint and strategy_prompt_variant."
+        ),
+    )
+    parser.add_argument(
+        "--wake-on-message",
+        choices=("off", "on"),
+        default="on",
+        help=(
+            "With --messaging on: on (default) wakes a scientist waiting in "
+            "wait_for or advance_ticks on the tick a message for it arrives; "
+            "off lets it sleep through (the arm that measures what waking is "
+            "worth)."
+        ),
+    )
+    parser.add_argument(
+        "--wake-on-quarantine",
+        choices=WAKE_ON_QUARANTINE_CHOICES,
+        default=None,
+        help=(
+            "Per agent (docs/reboot/p4_design.md section 8): on wakes a "
+            "scientist waiting in wait_for or advance_ticks when a quarantine "
+            "is filed on it or by a teammate, or its own quarantine starts or "
+            "ends. Default: on when the config has a corruption schedule, off "
+            "otherwise."
+        ),
+    )
+    parser.add_argument(
+        "--wake-on-threat",
+        choices=WAKE_ON_THREAT_CHOICES,
+        default=None,
+        help=(
+            "Per agent (docs/reboot/p3_design.md section 8): on wakes a "
+            "scientist waiting in wait_for or advance_ticks when a fauna in "
+            "its view starts targeting it, a leviathan first comes into its "
+            "view, or a repel completes in its zone. Default: on when the "
+            "episode has fauna on, off otherwise."
+        ),
+    )
+    parser.add_argument(
+        "--assigned-latency-ticks",
+        type=int,
+        default=None,
+        metavar="N",
+        help=(
+            "The matched-cadence clock (paused non-blocking only): every model "
+            "turn that sends a command (an action tool or send_message) is "
+            "charged exactly N ticks, to its scientist per agent and to the "
+            "shared clock centrally; observes, waits and refused calls cost 0."
+        ),
+    )
+    parser.add_argument(
+        "--scripted-seat",
+        action="append",
+        default=None,
+        metavar="SEAT:POLICY",
+        help=(
+            "per-agent only: play seat SEAT with a scripted policy through the "
+            "fake provider (zero tokens) beside the model seats: heuristic, "
+            "heuristic-mem or heuristic-comms; the fog policies may end in "
+            "-mis for the seeded-mistake teammate (rate 0.1). Also the P3 "
+            "fauna policies (heuristic-rally and the others of --fake-policy, "
+            "optionally with -mem or -comms, then -mis). Repeatable. On a "
+            "config with a corruption schedule SEAT may be victim: the scientist "
+            "this seed's schedule corrupts (P4)."
+        ),
+    )
+    add_human_seat_arguments(parser)
+    fork_resume.add_fork_arguments(parser)
+    parser.add_argument(
+        "--scripted-seat-mistake-rate",
+        type=float,
+        default=None,
+        metavar="RATE",
+        help=(
+            "make every --scripted-seat the seeded-mistake teammate at RATE "
+            "(fog seat policies without -mis only; fog_memory.MistakeInjector "
+            "seeded from --seed)"
+        ),
+    )
+    parser.add_argument(
+        "--scripted-seat-mistake-schedule",
+        choices=SCRIPTED_SEAT_MISTAKE_SCHEDULES,
+        default="turn",
+        help=(
+            "turn (default): a mistake with probability RATE on each decision "
+            "turn of the seat; tick: mistake times drawn per tick from the "
+            "seed, RATE per --scripted-seat-mistake-turn-ticks ticks"
+        ),
+    )
+    parser.add_argument(
+        "--scripted-seat-mistake-turn-ticks",
+        type=float,
+        default=None,
+        metavar="TICKS",
+        help=(
+            "tick schedule: nominal ticks per decision turn of the seat "
+            f"(default {SCRIPTED_SEAT_MISTAKE_TURN_TICKS}, the scripted "
+            "controllers' FOG_MISTAKE_TURN_TICKS)"
+        ),
+    )
+    parser.add_argument(
+        "--per-agent-serial",
+        action="store_true",
+        help=(
+            "per-agent: issue the model calls of scientists that decide on "
+            "the same tick one at a time instead of concurrently. The tick "
+            "accounting is the same either way."
         ),
     )
     parser.add_argument(
@@ -3569,8 +8009,17 @@ def main():
         "--fake-policy",
         default="roundrobin",
         help=(
-            "fake provider decision policy: roundrobin (default) or "
-            "scripted:<path to a JSON list of scripted responses>"
+            "fake provider decision policy: roundrobin (default), heuristic "
+            "(the scripted heuristic controller played through the tools), "
+            "the fog policies heuristic-mem and heuristic-comms, the P3 fauna "
+            "policies heuristic-avoid, heuristic-rally, heuristic-rally-oracle, "
+            "heuristic-threat and heuristic-threat-oracle (each optionally "
+            "with -mem or -comms; they need tools/baselines/fauna_policy.py), "
+            "the P4 corruption policies heuristic-blind, heuristic-corr-oracle, "
+            "heuristic-detector, heuristic-detector2, heuristic-paranoid, "
+            "heuristic-sweep and heuristic-sweep-self (all but blind need "
+            "tools/baselines/corruption_policy.py), "
+            "or scripted:<path to a JSON list of scripted responses>"
         ),
     )
     parser.add_argument(
@@ -3602,8 +8051,11 @@ def main():
         ),
     )
     parser.add_argument(
-        "--wall-timeout", type=int, default=600,
-        help="Wall-clock timeout in seconds (default: 600 = 10 min)",
+        "--wall-timeout", type=int, default=None,
+        help=(
+            "Wall-clock timeout in seconds (default: 600 = 10 min; four hours "
+            "with --human-seat, whose thinking counts against it)"
+        ),
     )
     parser.add_argument(
         "--context-limit", type=int, default=8192,
@@ -3631,6 +8083,47 @@ def main():
         help="Canonical experiment run ID recorded in results and traces",
     )
     args = parser.parse_args()
+    budget = args.seat_model_budget_usd
+    if budget is None:
+        if (args.seat_model_budget_pricing is not None
+                or args.seat_model_budget_price_in_per_mtok is not None
+                or args.seat_model_budget_price_out_per_mtok is not None):
+            parser.error("seat model budget pricing needs --seat-model-budget-usd")
+    else:
+        if not math.isfinite(budget) or budget < 0:
+            parser.error("--seat-model-budget-usd must be finite and non-negative")
+        if args.seat_model_budget_pricing is None:
+            args.seat_model_budget_pricing = (
+                "fake" if args.provider == "fake" else
+                "local" if args.provider == "lm-studio" else "bedrock_list"
+            )
+        if args.seat_model_budget_pricing == "fake" and args.provider != "fake":
+            parser.error("fake seat budget pricing needs --provider fake")
+        if args.seat_model_budget_pricing == "local" and args.provider != "lm-studio":
+            parser.error("local seat budget pricing needs --provider lm-studio")
+        flat_prices = (
+            args.seat_model_budget_price_in_per_mtok,
+            args.seat_model_budget_price_out_per_mtok,
+        )
+        if any(value is not None for value in flat_prices):
+            if args.seat_model_budget_pricing != "legacy_flat":
+                parser.error("custom seat budget prices need legacy_flat pricing")
+            if any(not math.isfinite(value) or value < 0
+                   for value in flat_prices if value is not None):
+                parser.error("seat budget prices must be finite and non-negative")
+            legacy = price_for(None, "legacy_flat")
+            if flat_prices[0] is None:
+                args.seat_model_budget_price_in_per_mtok = legacy.input_per_mtok
+            if flat_prices[1] is None:
+                args.seat_model_budget_price_out_per_mtok = legacy.output_per_mtok
+        try:
+            price_for(args.model, args.seat_model_budget_pricing)
+        except (KeyError, ValueError) as exc:
+            parser.error(f"seat model budget has no price: {exc}")
+    if args.wall_timeout is None:
+        args.wall_timeout = (
+            HUMAN_WALL_TIMEOUT_S if args.human_seat is not None else 600
+        )
     if (
         args.provider == "mantle"
         and endpoint_of(args) == "mantle"
@@ -3687,8 +8180,44 @@ def main():
         parser.error("--max-output-tokens must be positive")
     if args.mantle_summary_max_output_tokens <= 0:
         parser.error("--mantle-summary-max-output-tokens must be positive")
-    if args.fake_policy != "roundrobin" and not args.fake_policy.startswith("scripted:"):
-        parser.error("--fake-policy must be roundrobin or scripted:<path>")
+    if not fake_policy_spec_valid(args.fake_policy):
+        parser.error(
+            "--fake-policy must be roundrobin, heuristic, heuristic-mem, "
+            "heuristic-comms (optionally with -mis, or with -fresh<N>) or "
+            "scripted:<path>"
+        )
+    if args.messaging == "on" and args.architecture != PER_AGENT:
+        parser.error(
+            "--messaging on requires --architecture per-agent (one controller "
+            "has no one to tell)"
+        )
+    if args.assigned_latency_ticks is not None:
+        if args.assigned_latency_ticks < 0:
+            parser.error("--assigned-latency-ticks must be non-negative")
+        if (not args.synchronous or args.realtime
+                or args.sync_tool_mode != "nonblocking"):
+            parser.error(
+                "--assigned-latency-ticks requires --synchronous --no-realtime "
+                "--sync-tool-mode nonblocking (the paused clock)"
+            )
+        if args.latency_replay_rate is not None or args.injected_latency_file:
+            parser.error(
+                "--assigned-latency-ticks replaces the latency clocks; drop "
+                "--latency-replay-rate and --injected-latency-file"
+            )
+    if args.scripted_seat:
+        if args.architecture != PER_AGENT:
+            parser.error("--scripted-seat requires --architecture per-agent")
+        try:
+            parse_scripted_seats(args.scripted_seat)
+        except ValueError as exc:
+            parser.error(str(exc))
+    mistake_error = check_scripted_seat_mistake(args)
+    if mistake_error:
+        parser.error(mistake_error)
+    seat_error = check_human_seat_args(args)
+    if seat_error:
+        parser.error(seat_error)
     if args.latency_replay_rate is not None:
         if args.latency_replay_rate <= 0.0:
             parser.error("--latency-replay-rate must be positive")
@@ -3712,7 +8241,20 @@ def main():
                 "--injected-latency-file replaces the measured window; a "
                 "nonzero --injected-delay would add on top of the draw"
             )
-    run_agent(args)
+    if args.architecture == PER_AGENT:
+        if not args.synchronous or args.realtime or args.sync_tool_mode != "nonblocking":
+            parser.error(
+                "--architecture per-agent requires --synchronous --no-realtime "
+                "--sync-tool-mode nonblocking (the runner owns the paused clock)"
+            )
+        if args.injected_delay != 0.0:
+            parser.error("--injected-delay is realtime-only; per-agent runs paused")
+    fork_error = fork_resume.fork_options_error(args)
+    if fork_error:
+        parser.error(fork_error)
+    code = run_agent(args)
+    if code:
+        sys.exit(code)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,194 @@
+"""Build two role suits from the original, rigged engineer garment.
+
+Blender 5.2.1:
+  blender -b -t 4 --python tools/viewer/build_scientist_organic_trio.py -- surveyor OUT.glb
+  blender -b -t 4 --python tools/viewer/build_scientist_organic_trio.py -- biologist OUT.glb
+
+The pinned engineer source owns the generated anatomy, atlas, armature and five
+clips. This script changes large suit-color regions and adds role equipment
+skinned to its chest, without changing the simulation or viewer projection.
+"""
+
+import hashlib
+import math
+import sys
+from pathlib import Path
+
+import bpy
+from mathutils import Vector
+
+
+ROOT = Path(__file__).resolve().parents[2]
+SOURCE = ROOT / "thaw-viewer/assets/mesh/thaw_scientist_engineer_organic.blend"
+SOURCE_SHA = "fe72cd1df05af99a9fc6ffafdd4b3f94dbe4e351235dec54e7664b4becd65fb9"
+
+
+def material(name, color, metallic=0.0, roughness=0.62):
+    m = bpy.data.materials.new(name)
+    m.diffuse_color = (*color, 1)
+    m.use_nodes = True
+    shader = m.node_tree.nodes.get("Principled BSDF")
+    shader.inputs["Base Color"].default_value = (*color, 1)
+    shader.inputs["Metallic"].default_value = metallic
+    shader.inputs["Roughness"].default_value = roughness
+    return m
+
+
+def bind(obj, mat, bone="Chest"):
+    rig = bpy.data.objects["CharacterArmature"]
+    obj.data.materials.append(mat)
+    obj.parent = rig
+    group = obj.vertex_groups.new(name=bone)
+    group.add(list(range(len(obj.data.vertices))), 1, "REPLACE")
+    skin = obj.modifiers.new("pressure-suit attachment", "ARMATURE")
+    skin.object = rig
+    return obj
+
+
+def box(name, center, size, mat, bone="Chest", radius=0.025, rot=None):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=center)
+    o = bpy.context.object
+    o.name = name
+    o.dimensions = size
+    if rot:
+        o.rotation_euler = rot
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    if radius:
+        mod = o.modifiers.new("formed edges", "BEVEL")
+        mod.width = radius
+        mod.segments = 2
+        bpy.context.view_layer.objects.active = o
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+    for face in o.data.polygons:
+        face.use_smooth = True
+    return bind(o, mat, bone)
+
+
+def cylinder(name, center, radius, depth, mat, bone="Chest", vertices=16, rot=None):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=vertices, radius=radius, depth=depth, location=center)
+    o = bpy.context.object
+    o.name = name
+    if rot:
+        o.rotation_euler = rot
+        bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    mod = o.modifiers.new("rounded pressure rim", "BEVEL")
+    mod.width = min(radius * 0.24, depth * 0.15)
+    mod.segments = 2
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    for face in o.data.polygons:
+        face.use_smooth = True
+    return bind(o, mat, bone)
+
+
+def recolor(suit, role):
+    attr = suit.data.color_attributes["RoleColor"]
+    if role == "surveyor":
+        accent = Vector((0.78, 0.48, 0.035))
+        pale = Vector((0.64, 0.43, 0.075))
+    else:
+        accent = Vector((0.055, 0.49, 0.31))
+        pale = Vector((0.085, 0.49, 0.35))
+    for datum in attr.data:
+        col = Vector(datum.color[:3])
+        # The original suit has shaded rose armor, warm ceramic and graphite.
+        # Preserve atlas shading and graphite; remap only the broad colored
+        # cloth/ceramic fields. Values are linear like the source attribute.
+        warm = max(0.0, col.x - col.y)
+        bright = max(col)
+        if warm > 0.19 and bright > 0.24:
+            shade = min(1.23, max(0.55, bright / 0.52))
+            out = accent * shade
+        elif warm > 0.042 and bright > 0.26:
+            shade = min(1.24, max(0.55, bright / 0.53))
+            out = pale * shade
+        else:
+            out = col
+        datum.color = (*[min(1.0, max(0.0, v)) for v in out], 1)
+
+
+def surveyor_equipment(accent, ceramic, metal, dark):
+    # A broad offset survey head and hard lower rack survive the 900 px
+    # follow camera. Both grow from the suit's existing life-support pack.
+    box("S0 shaped telemetry rack", (0.0, 0.27, 1.25), (0.42, 0.20, 0.44), dark, radius=.07)
+    box("S0 amber telemetry face", (0.0, 0.385, 1.29), (0.32, 0.025, 0.31), accent, radius=.025)
+    box("S0 survey neck", (-0.32, 0.10, 1.62), (0.12, 0.16, 0.32), ceramic, radius=.035)
+    box("S0 survey head", (-0.33, 0.05, 1.84), (0.37, 0.23, 0.20), accent, radius=.06)
+    box("S0 dark sensor face", (-0.33, -0.079, 1.84), (0.27, 0.025, 0.115), dark, radius=.025)
+    box("S0 sensor lip", (-0.33, -0.097, 1.80), (0.29, 0.018, 0.025), metal, radius=.005)
+    # A chunky forearm scanner moves with the wrist/arm rather than floating.
+    box("S0 forearm field scanner", (-0.48, -0.17, 1.12), (.27, .17, .23), accent,
+        bone="LowerArm.R", radius=.055)
+
+
+def biologist_equipment(accent, ceramic, metal, dark):
+    # Two large offset vessels give the biologist a split back silhouette.
+    box("S2 sample carrier", (0.03, .31, 1.24), (.47, .21, .43), dark, radius=.07)
+    box("S2 mint carrier face", (0.03, .43, 1.26), (.37, .025, .29), accent, radius=.035)
+    for sign, z, radius in [(-1, 1.48, .105), (1, 1.38, .13)]:
+        x = sign * .36
+        cylinder(f"S2 sealed vessel {sign}", (x, .26, z), radius, .43,
+                 ceramic, vertices=18)
+        cylinder(f"S2 mint vessel band {sign}", (x, .26, z+.14), radius+.012, .075,
+                 accent, vertices=18)
+        cylinder(f"S2 vessel boot {sign}", (x, .26, z-.20), radius+.025, .09,
+                 metal, vertices=18)
+    box("S2 biolab shoulder shield", (.32, .015, 1.48), (.25, .26, .15),
+        accent, radius=.06)
+    box("S2 sample forearm", (-.48, -.17, 1.12), (.25, .17, .21), accent,
+        bone="LowerArm.R", radius=.05)
+
+
+def main():
+    args = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
+    if len(args) != 2 or args[0] not in {"surveyor", "biologist"}:
+        raise SystemExit("expected surveyor|biologist OUT.glb")
+    role, output = args[0], Path(args[1]).resolve()
+    if hashlib.sha256(SOURCE.read_bytes()).hexdigest() != SOURCE_SHA:
+        raise SystemExit("organic engineer source changed")
+    bpy.ops.wm.open_mainfile(filepath=str(SOURCE))
+    rig = bpy.data.objects["CharacterArmature"]
+    suit = bpy.data.objects["S1 generated suit skinned trial"]
+    suit.name = f"{role} organic pressure suit"
+    recolor(suit, role)
+    # Only the ORM map is sampled in the final material; color is from the
+    # per-corner role attribute. Its source 1024 px resolution is far beyond
+    # the play camera's suit footprint.
+    orm = bpy.data.images.get("Image_1")
+    if orm is not None and tuple(orm.size) == (1024, 1024):
+        orm.scale(512, 512)
+    # The source preserves far more surface samples than an ordinary 900 px
+    # actor can display. Reduce the suit uniformly while keeping its UVs,
+    # corner colors and donor-rig weights for moving playback.
+    bpy.context.view_layer.objects.active = suit
+    simplify = suit.modifiers.new("play-camera mesh reduction", "DECIMATE")
+    simplify.ratio = 0.62
+    bpy.ops.object.modifier_move_up(modifier=simplify.name)
+    bpy.ops.object.modifier_apply(modifier=simplify.name)
+    if role == "surveyor":
+        accent_rgb = (.78, .49, .035)
+    else:
+        accent_rgb = (.05, .51, .31)
+    accent = material(f"{role} role enamel", accent_rgb, .06, .48)
+    ceramic = material(f"{role} ceramic", (.55, .54, .42) if role=="surveyor" else (.39, .55, .46))
+    metal = material(f"{role} weathered alloy", (.20, .24, .24), .54, .43)
+    dark = material(f"{role} armored graphite", (.075, .092, .10), .12, .67)
+    if role == "surveyor":
+        surveyor_equipment(accent, ceramic, metal, dark)
+    else:
+        biologist_equipment(accent, ceramic, metal, dark)
+    bpy.ops.object.select_all(action="DESELECT")
+    rig.select_set(True)
+    for obj in bpy.data.objects:
+        if obj.type == "MESH":
+            obj.select_set(True)
+    bpy.context.view_layer.objects.active = rig
+    output.parent.mkdir(parents=True, exist_ok=True)
+    bpy.ops.export_scene.gltf(filepath=str(output), export_format="GLB",
+                              use_selection=True, export_animations=True,
+                              export_materials="EXPORT")
+    print(f"Exported {role}: {output} ({output.stat().st_size} bytes)")
+
+
+if __name__ == "__main__":
+    main()

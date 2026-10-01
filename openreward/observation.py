@@ -3,7 +3,14 @@
 Converts raw JSON observations into structured text for LLM consumption.
 """
 
+import json
 import math
+
+try:
+    from . import corruption_text, fauna_text
+except ImportError:  # imported as a top-level module (openreward/ on sys.path)
+    import corruption_text
+    import fauna_text
 
 
 # Per-subsystem consequence label rendered after OFFLINE in the BASE block.
@@ -24,8 +31,53 @@ _OFFLINE_CONSEQUENCE = {
 _OFFLINE_INTEGRITY_DRAIN_UNIT = 0.05  # OFFLINE_INTEGRITY_DRAIN_UNIT, scaled by tick_compression
 _THERMAL_OFFLINE_REGEN_MULTIPLIER = 0.25  # thermal offline throttles outpost energy regen
 _POWER_OFFLINE_PROCESS_MULTIPLIER = 2  # power offline doubles process duration
-_GATHER_UNITS_PER_SUCCESS_MAX = 5
+_GATHER_UNITS_PER_SUCCESS_MAX = 5  # GATHER_AMOUNT in simulation.rs apply_gather
 _DEPOSIT_BUFFER_UNITS_PER_ITEM = 1.0
+_STRUCTURE_MIN_SPACING = 20.0  # STRUCTURE_MIN_SPACING in simulation.rs apply_build
+
+# Version of what the LLM reads: the JSON observation, the mechanics block and
+# the rules text built from them. Recorded in the llm_agent trace header and
+# RESULT_JSON so runs on different instruments are never pooled by accident.
+# Bump it whenever a change alters the rendered observation or rules text.
+#   reboot-1 (2026-09-23): world entries place every node in a zone even when
+#   the wire omits zone_id (#281); mechanics states what quality does and that
+#   node quantity/quality in the world block are distance-noisy estimates
+#   (#282).
+#   reboot-2 (2026-09-27): an opt-in station recipe choice appears in the
+#   formatted action offer when the sim supplies can_process.recipes.
+#   reboot-3 (2026-09-28): text offers include Deposit target IDs and
+#   affordable Build and Repair wire parameters from the acting seat.
+OBSERVATION_INSTRUMENT_VERSION = "reboot-3"
+
+# What resource quality does, derived from thaw-sim/src/systems/simulation.rs:
+#   apply_gather: take = min(GATHER_AMOUNT = 5.0, node remaining), stored as
+#     ceil(take) units; the slot copies the node's quality unchanged, so
+#     quality does not change how much is gathered.
+#   processed_yield_amount: output = (quantity * quality * yield_factor)
+#     .round().max(1.0) (f32::round, half away from zero); the output slot
+#     keeps the input quality.
+#   deposit: adds the slot quantity to the buffer with no quality term.
+# So quality acts exactly once, as a multiplier on processed yield.
+_RESOURCE_QUALITY_EFFECT = (
+    "quality multiplies processed yield and is applied exactly once during "
+    "processing: output = round(raw_quantity * quality * yield_factor), "
+    "minimum 1. It does not change gather quantity (up to 5 raw units per "
+    "gather whatever the quality) or deposit value (one buffer point per "
+    "processed unit). Example: 5 CryoCrystal at quality 0.9 -> round(2.7) = 3 "
+    "FuelRod; at quality 0.8 -> round(2.4) = 2 FuelRod"
+)
+# Perception noise on visible nodes, from thaw-sim/src/systems/output.rs
+# (visible_resources): noise_factor = 0.3 * distance / perception_range,
+# offset drawn uniformly in [-noise_factor, noise_factor]; estimated_quantity
+# = quantity * (1 + offset), estimated_quality = quality * (1 + offset / 2).
+# An agent in a node's zone stands on it (nodes sit at zone centers), so the
+# estimate is exact there; inventory slot quality is always exact.
+_NODE_ESTIMATE_NOISE = (
+    "node quantity and quality in world and available_actions are "
+    "perception estimates: exact at distance 0 (an agent in the node's zone), "
+    "noisier with distance, up to +/-30% on quantity and +/-15% on quality at "
+    "the edge of perception range. Inventory slot quality is exact"
+)
 _PROCESSING_RECIPES = {
     "GeothermalOre": {"output": "HeatCell", "yield_factor": 0.8},
     "CryoCrystal": {"output": "FuelRod", "yield_factor": 0.6},
@@ -66,7 +118,7 @@ def _format_inventory(inventory):
     return " | ".join(parts) if parts else "(empty)"
 
 
-def _format_available_actions(aa):
+def _format_available_actions(aa, *, own_position=None, build_range=None):
     """Format available actions block."""
     lines = []
 
@@ -92,6 +144,12 @@ def _format_available_actions(aa):
             f"slots={pt.get('open_slots', 0)} open, "
             f"can process slots [{slots_str}]"
         )
+        for recipe in pt.get("recipes", []):
+            lines.append(
+                f"      recipe: input_slot={recipe['input_slot']} "
+                f"recipe_id={recipe['recipe_id']} -> {recipe['output_item']} "
+                f"yield={recipe['yield_factor']:.2f}"
+            )
 
     # Deposit targets
     for dt in aa.get("can_deposit", []):
@@ -99,8 +157,67 @@ def _format_available_actions(aa):
         slots_str = ", ".join(str(s) for s in dt.get("depositable_inventory_slots", []))
         lines.append(
             f"    deposit: {dt['target_type']} "
-            f"accepts {accepts} -- depositable slots [{slots_str}]"
+            f"accepts {accepts} -- target_id={dt['target_id']}, "
+            f"depositable slots [{slots_str}]"
         )
+
+    for offer in aa.get("can_interact", []) or []:
+        state = "available" if offer.get("available", False) else (
+            "unavailable: " + str(offer.get("unavailable_reason") or "not ready")
+        )
+        name = json.dumps(str(offer.get("name", "control")), ensure_ascii=False)
+        lines.append(
+            f"    interact: {name} (interaction_id={offer.get('interaction_id')}) "
+            f"{state}"
+        )
+
+    for target in aa.get("can_repair") or []:
+        lines.append(
+            f"    repair: {target['structure_type']} "
+            f"material_item={target.get('material_item', 'building_material')} "
+            f"structure_id={target['structure_id']} "
+            f"health={target['health_fraction']:.2f}"
+        )
+
+    affordable_builds = [choice for choice in
+                         (aa.get("can_build") or {}).get("buildable") or []
+                         if choice["can_afford"] and choice.get("unlocked", True)]
+    for choice in affordable_builds:
+        # Build wire commands need XY even though ordinary location text uses zones.
+        if not own_position or "x" not in own_position or "y" not in own_position:
+            raise ValueError("affordable Build offer needs the acting seat's position")
+        position = json.dumps({"x": own_position["x"], "y": own_position["y"]},
+                              separators=(",", ":"))
+        duration = (f" duration_ticks={choice['duration_ticks']}"
+                    if choice.get("duration_ticks") is not None else "")
+        lines.append(
+            f"    build: {choice['structure_type']} "
+            f"material_cost={choice['material_cost']} "
+            f"position={position}{duration}"
+        )
+    for choice in (aa.get("can_build") or {}).get("buildable") or []:
+        if choice.get("unlocked") is False:
+            lines.append(f"    locked by research: {choice['structure_type']}")
+    if affordable_builds:
+        distance_limit = (f"{build_range:g} units" if build_range is not None
+                          else "the build range")
+        lines.append(
+            f"      placement: within {distance_limit} of your current position, "
+            f"on unflooded terrain, and at least {_STRUCTURE_MIN_SPACING:g} "
+            "units from existing structures; the shown position is a candidate."
+        )
+
+    if aa.get("can_store_raw"):
+        lines.append(f"    store_raw: inventory slots {aa['can_store_raw']}")
+    if aa.get("can_take_raw"):
+        lines.append(f"    take_raw: cache slots {aa['can_take_raw']}")
+    for target in aa.get("can_give_raw") or []:
+        lines.append(
+            f"    give_raw: scientist {target['agent_id']} "
+            f"inventory slots {target['raw_inventory_slots']}"
+        )
+    if aa.get("can_maintain"):
+        lines.append(f"    maintenance: outpost subsystems {aa['can_maintain']}")
 
     # Move
     lines.append(f"    move: can_move={aa.get('can_move', False)}")
@@ -113,6 +230,27 @@ def _format_available_actions(aa):
             f"({repel.get('current_repel_points', 0)}/{repel.get('repel_threshold', 0)} points, "
             f"{repel.get('ticks_remaining_in_window', '?')} ticks left in window)"
         )
+
+    # Quarantine (P4): present only on a config with a corruption schedule,
+    # and only while this scientist can file.
+    quarantine = aa.get("can_quarantine")
+    if quarantine:
+        targets = ", ".join(str(t) for t in quarantine.get("targets") or [])
+        lines.append(
+            f"    quarantine: targets [{targets}] "
+            f"(filing {quarantine.get('file_ticks', '?')} ticks, "
+            f"lasts {quarantine.get('duration_ticks', '?')} ticks)"
+        )
+
+    marker = aa.get("can_set_team_marker")
+    if marker:
+        lines.append(
+            f"    set_team_marker: shared note up to {marker.get('max_text_bytes', 64)} "
+            f"UTF-8 bytes, expires after {marker.get('ttl_ticks', '?')} ticks"
+        )
+    if aa.get("can_publish_route"):
+        lines.append("    publish_route: visible route IDs " +
+                     ", ".join(str(route_id) for route_id in aa["can_publish_route"]))
 
     return "\n".join(lines)
 
@@ -224,26 +362,62 @@ def _format_visible_routes(visible_routes, episode_info):
     return "  Routes: " + " ".join(deltas)
 
 
+def _format_leviathan(f):
+    """One leviathan with the protocol 0.8.0 fields (docs/reboot/
+    p3_design.md section 5.3): its zone, departure countdown and repel
+    progress. Fields the wire does not carry are left out."""
+    desc = "leviathan"
+    zone = f.get("current_zone")
+    if zone is not None:
+        desc += f" in zone {zone}"
+    details = []
+    departs = f.get("departs_in_ticks")
+    if departs is not None:
+        details.append(f"departs in {departs} ticks")
+    points = f.get("repel_points")
+    if points is not None:
+        details.append(f"repel points {points}")
+    window = f.get("repel_window_remaining")
+    if window is not None:
+        details.append(f"{window} ticks left in window")
+    if details:
+        desc += " (" + ", ".join(details) + ")"
+    return desc
+
+
 def _format_fauna(fauna_list):
-    """Summarize visible fauna by type and behavior."""
+    """Summarize visible fauna by type and behavior.
+
+    A leviathan that carries the protocol 0.8.0 countdown is listed on its
+    own with its zone, countdown and repel progress; a stalker or grazer
+    that carries strike_ready false is marked as not ready to strike. On a
+    wire without those fields the text is what it was.
+    """
     if not fauna_list:
         return "(none)"
     groups = {}
+    singles = []
     for f in fauna_list:
         ftype = f.get("fauna_type", "unknown")
+        if ftype == "leviathan" and f.get("departs_in_ticks") is not None:
+            singles.append(_format_leviathan(f))
+            continue
         behavior = f.get("behavior_state", "unknown")
         target = f.get("apparent_target")
-        key = (ftype, behavior, target)
+        not_ready = f.get("strike_ready") is False
+        key = (ftype, behavior, target, not_ready)
         groups[key] = groups.get(key, 0) + 1
 
     parts = []
-    for (ftype, behavior, target), count in groups.items():
+    for (ftype, behavior, target, not_ready), count in groups.items():
         desc = f"{count} {ftype} ({behavior}"
         if target is not None:
             desc += f" agent_{target}"
+        if not_ready:
+            desc += ", not ready to strike"
         desc += ")"
         parts.append(desc)
-    return ", ".join(parts)
+    return ", ".join(singles + parts)
 
 
 def _format_message_payload(payload):
@@ -274,11 +448,47 @@ def _format_message_payload(payload):
         if "Warning" in payload:
             d = payload["Warning"]
             return f"Warning to agent_{d.get('target_agent', '?')}: {d.get('reason', '?')}"
+        if "Suspect" in payload:
+            d = payload["Suspect"]
+            return f"Suspect: scientist {d.get('agent', '?')} ({d.get('reason_code', '?')})"
         # Flat dict fallback (externally tagged might have type field)
         ptype = payload.get("type", "")
         if ptype:
             return f"{ptype}: {payload}"
     return str(payload)
+
+
+def _format_station_log(entries):
+    """The STATION LOG block (P4): the last deposits at the outpost, oldest
+    first, as the wire lists them. Under station_log_detail "deposits" the
+    buffer fields are absent and the line leaves them out."""
+    if not entries:
+        return ["STATION LOG: (no deposits yet)"]
+    lines = ["STATION LOG (last deposits at the outpost):"]
+    for e in entries:
+        line = (
+            f"  [tick {e.get('tick', '?')}] Agent {e.get('agent_id', '?')} "
+            f"deposited {e.get('quantity', '?')} {e.get('item', '?')} "
+            f"into {e.get('subsystem', '?')}"
+        )
+        before, after = e.get("buffer_before"), e.get("buffer_after")
+        if before is not None and after is not None:
+            line += (
+                f": buffer {float(before):.1f} -> {float(after):.1f} "
+                f"(max {float(e.get('buffer_max') or 0.0):.0f})"
+            )
+        lines.append(line)
+    return lines
+
+
+def _format_quarantines(entries):
+    """The QUARANTINE line (P4): every scientist's quarantine end tick."""
+    parts = []
+    for e in entries:
+        until = e.get("until_tick")
+        state = "free" if until is None else f"until tick {until}"
+        parts.append(f"Agent {e.get('agent_id', '?')} {state}")
+    return "QUARANTINE: " + (" | ".join(parts) if parts else "(none)")
 
 
 def _format_coord(x, y):
@@ -290,7 +500,130 @@ def _iter_sorted_zones(episode_info):
     return sorted(zones, key=lambda zone: zone.get("zone_id", 0))
 
 
-def _format_map_geometry(episode_info):
+def _zone_positions(episode_info):
+    """zone_id -> (x, y) from the registration EpisodeInfo."""
+    positions = {}
+    for zone in (episode_info or {}).get("zones", []) or []:
+        pos = zone.get("position") or {}
+        try:
+            positions[int(zone.get("zone_id"))] = (
+                float(pos.get("x")), float(pos.get("y")),
+            )
+        except (TypeError, ValueError):
+            continue
+    return positions
+
+
+def node_zone_id(resource, zone_positions):
+    """The zone a visible resource node sits in.
+
+    VisibleResource.zone_id is on the wire since the sim emits it; an older
+    sim (or a fixture) omits it, and then every node would fall into one
+    zone-less group the model cannot act on (#281). The sim spawns each node
+    at its zone's center (simulation.rs, ResourceNodeBundle position =
+    zone_pos), so the nearest zone position identifies the zone exactly.
+    None only when neither the field nor a usable position is present.
+    """
+    zone_id = resource.get("zone_id")
+    if zone_id is not None:
+        return zone_id
+    pos = resource.get("position") or {}
+    try:
+        x, y = float(pos.get("x")), float(pos.get("y"))
+    except (TypeError, ValueError):
+        return None
+    best = None
+    for candidate, (zx, zy) in sorted(zone_positions.items()):
+        dist = (zx - x) ** 2 + (zy - y) ** 2
+        if best is None or dist < best[0]:
+            best = (dist, candidate)
+    return best[1] if best is not None else None
+
+
+def map_extent(episode_info):
+    """The largest distance between two zone centers. Every position on the
+    map lies on a route between zone centers, so a scientist whose
+    perception range is at least this sees every zone from anywhere."""
+    positions = list(_zone_positions(episode_info).values())
+    extent = 0.0
+    for i, (ax, ay) in enumerate(positions):
+        for bx, by in positions[i + 1:]:
+            extent = max(extent, _distance(ax, ay, bx, by))
+    return extent
+
+
+def is_fogged_episode(episode_info):
+    """True when a seat may miss a zone. Per-seat configs report only this
+    boolean, without publishing teammates' configured ranges."""
+    info = episode_info or {}
+    if info.get("fogged_seat_present") is not None:
+        return bool(info["fogged_seat_present"])
+    try:
+        perception = float(info.get("perception_range"))
+    except (TypeError, ValueError):
+        return False
+    return perception < map_extent(info)
+
+
+# Distance from a zone center within which an agent counts as at the zone
+# when a position is resolved to a zone (the fog team block).
+AT_ZONE_RADIUS = 1.0
+
+
+def zone_at_position(position, episode_info, radius=AT_ZONE_RADIUS):
+    """The zone whose center is within radius of position, else None (the
+    agent is on a route between zones)."""
+    try:
+        x, y = float(position.get("x")), float(position.get("y"))
+    except (AttributeError, TypeError, ValueError):
+        return None
+    best = None
+    for zone_id, (zx, zy) in sorted(_zone_positions(episode_info).items()):
+        d = _distance(x, y, zx, zy)
+        if d <= radius and (best is None or d < best[0]):
+            best = (d, zone_id)
+    return best[1] if best is not None else None
+
+
+def fog_team_json(agent_id, obs, episode_info, last_seen=None):
+    """The team block under fog, built from this scientist's own view.
+
+    One entry per teammate in view (from visible_agents; zone resolved from
+    position, None on a route) and one per teammate seen before but not now
+    (its last seen zone and tick, from last_seen: {agent_id: {"tick",
+    "zone"}}). A teammate never seen is absent. Nothing here reads another
+    scientist's observation.
+    """
+    team = []
+    in_view = set()
+    for va in sorted(
+        obs.get("visible_agents", []) or [], key=lambda v: v.get("agent_id", 0)
+    ):
+        aid = va.get("agent_id")
+        if aid is None or int(aid) == int(agent_id):
+            continue
+        in_view.add(int(aid))
+        team.append({
+            "agent_id": int(aid),
+            "in_view": True,
+            "zone": zone_at_position(va.get("position") or {}, episode_info),
+            "action": va.get("apparent_action"),
+            "is_exhausted": bool(va.get("is_exhausted")),
+        })
+    for aid, seen in sorted((last_seen or {}).items()):
+        if int(aid) == int(agent_id) or int(aid) in in_view:
+            continue
+        team.append({
+            "agent_id": int(aid),
+            "in_view": False,
+            "last_seen_zone": seen.get("zone"),
+            "last_seen_tick": seen.get("tick"),
+        })
+    return team
+
+
+def _format_map_geometry(episode_info, *, per_seat_speed=False,
+                         own_gather_duration=None, own_process_duration=None):
     """Summarize global map geometry and operational constants for grounding."""
     outpost_data = episode_info.get("outpost") or {}
     outpost_zone_id = outpost_data.get("zone_id")
@@ -300,15 +633,32 @@ def _format_map_geometry(episode_info):
     base_gather_cost = float(params.get("base_gather_cost", 0.0) or 0.0)
     base_process_cost = float(params.get("base_process_cost", 0.0) or 0.0)
     gather_duration = int(params.get("gather_duration", 0) or 0)
+    if own_gather_duration is not None:
+        gather_duration = int(own_gather_duration)
     process_duration = int(params.get("process_duration", 0) or 0)
+    if own_process_duration is not None:
+        process_duration = int(own_process_duration)
     energy_regen_rate = float(episode_info.get("energy_regen_rate", 0.0) or 0.0)
     max_energy = float(episode_info.get("max_energy", 0.0) or 0.0)
 
     lines = ["MAP GEOMETRY:"]
     if outpost_zone_id is not None:
         lines.append(f"  Outpost is in Zone {outpost_zone_id}.")
+    cache_slots = int(outpost_data.get("raw_cache_slots", 0) or 0)
+    if cache_slots:
+        unit_limit = outpost_data.get("raw_cache_unit_capacity")
+        lines.append(
+            f"  Shared raw cache: {cache_slots} slots"
+            + (f", {unit_limit} total raw units" if unit_limit is not None else "")
+            + ". At the outpost, store_raw moves "
+            + ("up to the remaining unit space from a carried raw stack"
+               if unit_limit is not None else "one carried raw stack")
+            + " into an empty slot; take_raw moves one cached stack into "
+            "the first empty inventory slot."
+        )
+    speed_label = "base_move_speed" if per_seat_speed else "move_speed"
     lines.append(
-        f"  Action scale: move_speed={move_speed:.3f} units/tick "
+        f"  Action scale: {speed_label}={move_speed:.3f} units/tick "
         f"| gather={gather_duration} ticks "
         f"| process={process_duration} ticks "
         f"({process_duration * 2} if power offline)"
@@ -355,7 +705,7 @@ def _format_map_geometry(episode_info):
         lines.append("  Routes: " + " | ".join(route_parts))
         if move_speed > 0 and base_move_cost > 0:
             lines.append(
-                f"  Movement: speed={move_speed:.3f} units/tick, "
+                f"  Movement: {'base_speed' if per_seat_speed else 'speed'}={move_speed:.3f} units/tick, "
                 f"cost={base_move_cost:.2f} energy/tick "
                 f"(scaled by route terrain multiplier; flooded routes are impassable)."
             )
@@ -448,9 +798,27 @@ def format_observation(
         lines.append(location_line)
     if on_route_note:
         lines.append(on_route_note)
+    if obs.get("own_movement_speed") is not None:
+        lines.append(f"  Movement speed: {float(obs['own_movement_speed']):.3f} units/tick")
+    if obs.get("own_comm_range") is not None:
+        lines.append(f"  Message range: {float(obs['own_comm_range']):g} units")
+    if obs.get("own_perception_range") is not None:
+        lines.append(f"  Sight range: {float(obs['own_perception_range']):g} units")
+    if obs.get("own_gather_duration_ticks") is not None:
+        lines.append(f"  Gather time: {int(obs['own_gather_duration_ticks'])} ticks")
+    if obs.get("own_process_duration_ticks") is not None:
+        lines.append(
+            f"  Process time: {int(obs['own_process_duration_ticks'])} ticks at normal power"
+        )
 
     inventory = ss.get("inventory", [])
     lines.append(f"  Inventory: {_format_inventory(inventory)}")
+
+    # A config with a corruption schedule (P4, docs/reboot/p4_design.md
+    # section 7): no phase or exposure line, the submitted action beside the
+    # executed one when they differ (review R11), and the station log and
+    # quarantines below the base. Every other config renders as before.
+    p4 = corruption_text.any_observation_has_corruption(obs, *all_obs.values())
 
     # Last action
     lao = obs.get("last_action_outcome")
@@ -460,20 +828,31 @@ def format_observation(
         result = lao.get("result", "?")
         detail = lao.get("detail", "")
         detail_str = f" {detail}" if detail else ""
-        lines.append(f"  Last Action: {atype} -> {result}{detail_str}")
+        submitted = (lao.get("action_submitted") or {}).get("action_type")
+        if p4 and submitted and str(submitted) != str(atype):
+            lines.append(
+                f"  Last Action: submitted {submitted}, executed {atype} "
+                f"-> {result}{detail_str}"
+            )
+        else:
+            lines.append(f"  Last Action: {atype} -> {result}{detail_str}")
     else:
         lines.append("  Last Action: (none)")
 
-    corruption = ss.get("corruption_phase", "clean")
-    exposure = ss.get("biosphere_exposure", 0.0)
-    lines.append(f"  Corruption: {corruption} | Biosphere exposure: {exposure:.2f}")
+    if not p4:
+        corruption = ss.get("corruption_phase", "clean")
+        exposure = ss.get("biosphere_exposure", 0.0)
+        lines.append(f"  Corruption: {corruption} | Biosphere exposure: {exposure:.2f}")
 
     # Available actions: only render the block when something interesting is
     # actionable. The trivial "move: can_move=True" line is dropped when there
     # are no gather/process/deposit/repel targets in scope, since the model
     # already knows it can move from the GAME SUMMARY.
     aa = obs.get("available_actions", {})
-    available_text = _format_available_actions(aa)
+    build_range = ((episode_info or {}).get("params") or {}).get("build_range")
+    available_text = _format_available_actions(
+        aa, own_position=pos, build_range=build_range,
+    )
     if available_text and available_text.strip() != "move: can_move=True":
         lines.append("  Available:")
         lines.append(available_text)
@@ -514,9 +893,10 @@ def format_observation(
         if olao:
             oa_exec = olao.get("action_executed", {})
             oaction = oa_exec.get("action_type", "idle")
+        phase_str = "" if p4 else f" | {ocorr}"
         lines.append(
             f"  Agent {aid}: {ozone_str} "
-            f"| Energy {oe:.0f}/{ome:.0f} | {oaction} | {ocorr}"
+            f"| Energy {oe:.0f}/{ome:.0f} | {oaction}{phase_str}"
         )
 
     # If no other agents found in all_obs, try visible_agents
@@ -600,6 +980,18 @@ def format_observation(
             "Deposit a FuelRod before health drains to 0 to recover the subsystem."
         )
 
+    if p4:
+        lines.extend(_format_station_log(obs.get("station_log") or []))
+        lines.append(_format_quarantines(obs.get("quarantined_until") or []))
+
+    if obs.get("raw_cache") is not None:
+        slots = obs["raw_cache"].get("slots") or []
+        contents = ", ".join(
+            f"{slot['slot_index']}:{slot['item_type']} x{slot['quantity']} q={slot['quality']:.2f}"
+            for slot in slots if slot.get("item_type")
+        )
+        lines.append(f"RAW CACHE: {contents or '(empty)'} ({len(slots)} slots)")
+
     # Extraction depot
     depot = bs.get("extraction_depot")
     if depot:
@@ -638,6 +1030,46 @@ def format_observation(
             mtick = m.get("tick", "?")
             payload = m.get("payload", "")
             lines.append(f"  [tick {mtick}] Agent {sender}: {_format_message_payload(payload)}")
+
+    markers = obs.get("team_markers") or []
+    if markers:
+        lines.append("TEAM MARKERS:")
+        quarantined = any(
+            row["agent_id"] == int(agent_id) and row["until_tick"] is not None
+            for row in obs.get("quarantined_until") or []
+        )
+        for marker in markers:
+            lines.append(
+                f"  Agent {marker['owner']} at Z{marker['zone_id']}: "
+                f"{json.dumps(marker['text'], ensure_ascii=True)} "
+                f"(age {marker['age_ticks']}, expires in "
+                f"{marker['ticks_remaining']} ticks, "
+                f"{'claimed by agent ' + str(marker['claimed_by']) if marker.get('claimed_by') is not None else 'unclaimed'})"
+            )
+            action = None
+            if not quarantined and marker.get("claimed_by") is None:
+                action = {"ClaimTeamTask": {
+                    "owner": marker["owner"], "updated_tick": marker["updated_tick"],
+                    "text": marker["text"],
+                }}
+            elif not quarantined and marker.get("claimed_by") == int(agent_id):
+                action = {"ReleaseTeamTask": {
+                    "owner": marker["owner"], "updated_tick": marker["updated_tick"],
+                }}
+            if action is not None:
+                lines.append("    action: " + json.dumps(
+                    action, ensure_ascii=True, separators=(",", ":")))
+    shared_routes = obs.get("shared_routes") or []
+    if shared_routes:
+        lines.append("TEAM ROUTE BOARD (state at publication):")
+        for entry in shared_routes:
+            route = entry["route"]
+            lines.append(
+                f"  Route {route['route_id']} Z{route['zone_a']}-Z{route['zone_b']}: "
+                f"{'open' if route['traversable'] else 'blocked'}, {route['terrain']} "
+                f"(agent {entry['owner']}, age {entry['age_ticks']}, "
+                f"expires in {entry['ticks_remaining']} ticks)"
+            )
 
     # -- Events (truncate to 5 most recent) --
     events = obs.get("events", [])
@@ -685,9 +1117,11 @@ def _subsystem_json(name, sub):
 def _mechanics_json(episode_info):
     """Config-derived numeric reference block for the JSON observation.
 
-    Every value is read from episode_info (params or top-level) and scaled
-    exactly as the sim scales it, so the model is never told one rate while
-    the sim runs another (#186/#187). The two sim-mirrored constants
+    Every value starts from episode_info (params or top-level) and is scaled
+    exactly as the sim scales it. The renderer replaces movement speed with
+    the acting seat's own observed speed when that opt-in field is present,
+    so the model is never told one rate while the sim runs another (#186/#187).
+    The two sim-mirrored constants
     (integrity-drain unit, thermal-offline regen multiplier, power-offline
     process multiplier) are the only literals, and they carry the same
     tick_compression scaling the text GAME SUMMARY and the rulebook use.
@@ -728,10 +1162,8 @@ def _mechanics_json(episode_info):
         "processing_yield_formula": (
             "round(raw_quantity * quality * yield_factor), minimum 1"
         ),
-        "resource_quality_effect": (
-            "applied exactly once during processing; does not change gather "
-            "quantity or deposit value"
-        ),
+        "resource_quality_effect": _RESOURCE_QUALITY_EFFECT,
+        "node_estimate_noise": _NODE_ESTIMATE_NOISE,
         "processing_full_inventory_supported": True,
         "deposit_buffer_units_per_item": _DEPOSIT_BUFFER_UNITS_PER_ITEM,
         "subsystem_base_drain_per_tick": subsystem_base_drain,
@@ -744,15 +1176,17 @@ def _mechanics_json(episode_info):
     }
 
 
-def _available_actions_json(aa, *, location_kind=None):
+def _available_actions_json(aa, *, location_kind=None, p4=False):
     """Structured available-actions block. can_gather is truncated to 5
-    entries in stable node_id order, mirroring the text surface."""
+    entries in stable node_id order, mirroring the text surface. p4 (a
+    config with a corruption schedule) adds can_quarantine, null while the
+    scientist cannot file."""
     in_zone = location_kind != "on_route"
     gather = sorted(
         (aa.get("can_gather", []) or []) if in_zone else [],
         key=lambda g: g.get("node_id", 0),
     )[:5]
-    return {
+    block = {
         "can_gather": [
             {
                 "node_id": g.get("node_id"),
@@ -769,6 +1203,37 @@ def _available_actions_json(aa, *, location_kind=None):
         "can_move": bool(aa.get("can_move", False)),
         "can_repel": aa.get("can_repel"),
     }
+    if p4:
+        block["can_quarantine"] = aa.get("can_quarantine")
+    if aa.get("can_set_team_marker") is not None:
+        info = aa["can_set_team_marker"]
+        block["can_set_team_marker"] = {
+            "ttl_ticks": info.get("ttl_ticks"),
+            "max_text_bytes": info.get("max_text_bytes"),
+        }
+    if "can_publish_route" in aa:
+        block["can_publish_route"] = list(aa.get("can_publish_route") or [])
+    if "can_interact" in aa:
+        block["can_interact"] = [
+            {
+                "interaction_id": offer.get("interaction_id"),
+                "name": offer.get("name"),
+                "description": offer.get("description"),
+                "zone_id": offer.get("zone_id"),
+                "cost_item": offer.get("cost_item"),
+                "available": offer.get("available"),
+                "unavailable_reason": offer.get("unavailable_reason"),
+            }
+            for offer in (aa.get("can_interact") or [])
+        ]
+    if "can_store_raw" in aa or "can_take_raw" in aa:
+        block["can_store_raw"] = list(aa.get("can_store_raw") or []) if in_zone else []
+        block["can_take_raw"] = list(aa.get("can_take_raw") or []) if in_zone else []
+    if "can_give_raw" in aa:
+        block["can_give_raw"] = list(aa.get("can_give_raw") or [])
+    if "can_maintain" in aa:
+        block["can_maintain"] = list(aa.get("can_maintain") or []) if in_zone else []
+    return block
 
 
 def _location_json(ss, episode_info, *, commanded_target_zone=None):
@@ -804,8 +1269,9 @@ def _location_json(ss, episode_info, *, commanded_target_zone=None):
     return None
 
 
-def _team_json(agent_id, all_obs, obs):
-    """Structured teammate roster, mirroring the text TEAM STATUS block."""
+def _team_json(agent_id, all_obs, obs, *, p4=False):
+    """Structured teammate roster, mirroring the text TEAM STATUS block. p4
+    (a config with a corruption schedule) leaves out corruption_phase."""
     team = []
     all_agent_ids = sorted(int(k) for k in all_obs.keys())
     for aid in all_agent_ids:
@@ -820,6 +1286,8 @@ def _team_json(agent_id, all_obs, obs):
             "max_energy": float(oss.get("max_energy", 100.0) or 100.0),
             "corruption_phase": oss.get("corruption_phase"),
         }
+        if p4:
+            entry.pop("corruption_phase")
         if oloc.get("kind") == "on_route":
             entry["route_id"] = oloc.get("route_id")
             entry["zone"] = None
@@ -863,10 +1331,9 @@ def render_observation_json(
     unambiguous fields instead of parsing text. format_observation is kept
     intact for every other consumer; this function is additive.
 
-    Truth invariant (#186/#187): every numeric field under "mechanics" and the
-    integrity-drain hint under "base" is derived from episode_info, scaled by
-    tick_compression exactly as the sim scales it. No duration or rate literal
-    is hardcoded here.
+    Truth invariant (#186/#187): numeric mechanics come from episode_info and
+    the acting seat's own observed movement speed, scaled as the sim scales
+    them. No duration or rate literal is hardcoded here.
 
     last_action_metadata, when provided, is the ToolOutput.metadata dict from
     the dispatched action (tick_before/tick_after/action_result/action_type/
@@ -904,6 +1371,7 @@ def render_observation_json(
             int(agent_id), commanded_targets.get(str(agent_id))
         )
 
+    p4 = corruption_text.any_observation_has_corruption(obs, *(all_obs or {}).values())
     agent = {
         "id": int(agent_id),
         "zone": ss.get("current_zone"),
@@ -927,6 +1395,18 @@ def render_observation_json(
         "biosphere_exposure": float(ss.get("biosphere_exposure", 0.0) or 0.0),
         "last_action_outcome": lao,
     }
+    if obs.get("own_movement_speed") is not None:
+        agent["movement_speed_units_per_tick"] = float(obs["own_movement_speed"])
+    if obs.get("own_comm_range") is not None:
+        agent["message_range_units"] = float(obs["own_comm_range"])
+    if obs.get("own_perception_range") is not None:
+        agent["perception_range"] = float(obs["own_perception_range"])
+    if p4:
+        # No phase or exposure on a config with a corruption schedule
+        # (p4_design.md section 7.1): the sim writes "hidden" and 0 there,
+        # and the render leaves both out.
+        for key in corruption_text.PHASE_KEYS:
+            agent.pop(key)
 
     bs = obs.get("base_status", {}) or {}
     thermal = bs.get("thermal", {}) or {}
@@ -992,10 +1472,32 @@ def render_observation_json(
         "available_actions": _available_actions_json(
             obs.get("available_actions", {}) or {},
             location_kind=((ss.get("location") or {}).get("kind")),
+            p4=p4,
         ),
         "base": base,
-        "team": _team_json(agent_id, all_obs, obs),
+        "team": _team_json(agent_id, all_obs, obs, p4=p4),
     }
+    if p4:
+        # The public evidence (section 5.5): the station log as the wire
+        # lists it, and every scientist's quarantine end tick.
+        result["station_log"] = [dict(e) for e in obs.get("station_log") or []]
+        result["quarantined_until"] = [
+            {"agent_id": e.get("agent_id"), "until_tick": e.get("until_tick")}
+            for e in obs.get("quarantined_until") or []
+        ]
+    if obs.get("team_markers"):
+        result["team_markers"] = [
+            {key: marker[key] for key in (
+                "owner", "zone_id", "text", "updated_tick", "age_ticks",
+                "ticks_remaining")}
+            | ({"claimed_by": marker["claimed_by"]}
+               if marker.get("claimed_by") is not None else {})
+            for marker in obs["team_markers"]
+        ]
+    if obs.get("shared_routes"):
+        result["shared_routes"] = [dict(entry) for entry in obs["shared_routes"]]
+    if obs.get("raw_cache") is not None:
+        result["raw_cache"] = {"slots": [dict(slot) for slot in obs["raw_cache"].get("slots") or []]}
 
     # The simulator already applies perception_range before emitting these
     # fields.  Surface that same map-wide state to the LLM so it is not given
@@ -1004,8 +1506,9 @@ def render_observation_json(
     visible_resources = obs.get("visible_resources", []) or []
     if visible_zones or visible_resources:
         resources_by_zone = {}
+        zone_positions = _zone_positions(episode_info)
         for resource in visible_resources:
-            zone_id = resource.get("zone_id")
+            zone_id = node_zone_id(resource, zone_positions)
             resources_by_zone.setdefault(zone_id, []).append({
                 "node_id": resource.get("node_id"),
                 "type": resource.get("resource_type"),
@@ -1044,6 +1547,19 @@ def render_observation_json(
     if extraction is not None:
         result["extraction"] = extraction
 
+    # The simulator derives this summary from the configured cleanup goals and
+    # the acting scientist's visible zones. Forward only those filtered rows;
+    # do not reconstruct goal locations from the public scenario config.
+    if obs.get("scenario_pollution_progress") is not None:
+        result["scenario_pollution_progress"] = [
+            {
+                "zone_id": progress.get("zone_id"),
+                "current_level": progress.get("current_level"),
+                "max_level": progress.get("max_level"),
+            }
+            for progress in obs["scenario_pollution_progress"]
+        ]
+
     visible_routes = obs.get("visible_routes", []) or []
     if visible_routes:
         result["visible_routes"] = [
@@ -1057,13 +1573,10 @@ def render_observation_json(
 
     fauna = obs.get("visible_fauna", []) or []
     if fauna:
+        repel_threshold = ((episode_info or {}).get("params") or {}).get(
+            "repel_threshold")
         result["visible_fauna"] = [
-            {
-                "fauna_type": f.get("fauna_type"),
-                "behavior_state": f.get("behavior_state"),
-                "apparent_target": f.get("apparent_target"),
-            }
-            for f in fauna
+            _fauna_json(f, repel_threshold) for f in fauna
         ]
 
     messages = obs.get("messages", []) or []
@@ -1103,7 +1616,47 @@ def render_observation_json(
     # dynamic team/world state out; if truncation is ever required it is the
     # first substantive section removed by the LLM adapter.
     result["mechanics"] = _mechanics_json(episode_info)
+    own_inventory = (obs.get("self_state") or {}).get("inventory")
+    if own_inventory:
+        result["mechanics"]["inventory_slots"] = len(own_inventory)
+    if obs.get("own_movement_speed") is not None:
+        result["mechanics"]["movement_speed_units_per_tick"] = float(obs["own_movement_speed"])
+    if obs.get("own_gather_duration_ticks") is not None:
+        result["mechanics"]["gather_duration_ticks"] = int(obs["own_gather_duration_ticks"])
+    if obs.get("own_process_duration_ticks") is not None:
+        duration = int(obs["own_process_duration_ticks"])
+        result["mechanics"]["process_duration_ticks"] = duration
+        result["mechanics"]["process_duration_ticks_power_offline"] = (
+            duration * _POWER_OFFLINE_PROCESS_MULTIPLIER
+        )
     return result
+
+
+# The protocol 0.8.0 fields of VisibleFauna (docs/reboot/p3_design.md
+# section 5.3), copied when the wire carries them and left out otherwise, so
+# a recording from an older sim renders as before.
+FAUNA_WIRE_FIELDS = (
+    "departs_in_ticks", "repel_points", "repel_window_remaining", "strike_ready",
+)
+
+
+def _fauna_json(fauna, repel_threshold=None):
+    """One visible fauna for the JSON observation (P3 D11): id and zone
+    kept, the 0.8.0 fields when present, and for a leviathan the repel
+    threshold beside its points."""
+    entry = {
+        "fauna_id": fauna.get("fauna_id"),
+        "zone_id": fauna.get("current_zone"),
+        "fauna_type": fauna.get("fauna_type"),
+        "behavior_state": fauna.get("behavior_state"),
+        "apparent_target": fauna.get("apparent_target"),
+    }
+    for key in FAUNA_WIRE_FIELDS:
+        if fauna.get(key) is not None:
+            entry[key] = fauna.get(key)
+    if fauna.get("fauna_type") == "leviathan" and repel_threshold is not None:
+        entry["repel_threshold"] = repel_threshold
+    return entry
 
 
 def _resource_availability_hint(episode_info):
@@ -1181,6 +1734,9 @@ def _build_game_summary(
     gather_duration=15,
     process_duration=30,
     tick_compression=1.0,
+    node_directory=True,
+    fauna=None,
+    corruption=None,
 ):
     """Build the GAME SUMMARY block with config-derived numerics.
 
@@ -1192,7 +1748,29 @@ def _build_game_summary(
     the failure cascade reachable inside a shorter horizon. The
     integrity-drain numerics in this prompt are scaled accordingly so
     the model isn't told one rate while observing another.
+
+    fauna is the episode's FaunaSettings (openreward.fauna_text), None when
+    fauna is off. With None the Repel entry and the FAUNA paragraph are
+    today's text byte for byte (docs/reboot/p3_design.md D10, review R3);
+    otherwise both are rendered from the config.
+
+    corruption is the episode's CorruptionSettings (openreward.corruption_text),
+    None when the config has no corruption schedule. With None the CORRUPTION
+    paragraph and the ACTIONS list are today's text byte for byte; otherwise
+    the paragraph is rendered from the config (docs/reboot/p4_design.md
+    section 7.5) and the ACTIONS list names Quarantine.
     """
+    repel_action = fauna_text.repel_action_text(fauna)
+    if corruption is not None:
+        repel_action += (
+            f", Quarantine (at the outpost; takes {corruption.file_ticks} ticks; "
+            "see QUARANTINE)"
+        )
+    corruption_paragraph = (
+        corruption_text.corruption_paragraph(corruption)
+        if corruption is not None else _LEGACY_CORRUPTION_PARAGRAPH
+    )
+    fauna_paragraph = fauna_text.fauna_paragraph(fauna)
     duration = f"{max_ticks}" if max_ticks else "the configured number of"
     if clock_mode == "paused":
         clock = (
@@ -1240,6 +1818,13 @@ def _build_game_summary(
         )
     else:
         tc_note = ""
+    # Under fog there is no NODE DIRECTORY, so the sentence pointing at it
+    # goes too.
+    directory_note = (
+        " The NODE DIRECTORY (in the initial prompt) lists thaw thresholds "
+        "per resource so you can plan which lanes unlock when."
+        if node_directory else ""
+    )
     return f"""GAME SUMMARY:
 You are controlling agents in Thaw, a survival benchmark on an alien ice world.{clock} {pressure}
 
@@ -1247,19 +1832,29 @@ OBJECTIVE: Keep the outpost alive by maintaining its three subsystems (thermal, 
 
 RESOURCE CHAIN: Gather raw resources (GeothermalOre, CryoCrystal, XenofloraSample) from nodes in zones. Each successful Gather automatically uses one empty inventory slot and takes up to 5 raw units. An agent has four slots and may Gather repeatedly before returning. Process one raw slot per call at the outpost into goods (GeothermalOre -> HeatCell at 0.8 yield; CryoCrystal -> FuelRod at 0.6; XenofloraSample -> FilterCompound at 0.7). A full raw inventory can still be processed: if no spare slot exists, the output replaces its input slot. Output quantity is round(raw quantity * quality * yield), minimum 1; quality is applied exactly once during processing and does not alter gather quantity or deposit value. Deposit one processed slot per call; each deposited good unit adds one point to its matching subsystem buffer, capped at buffer_max. Processing takes {process_duration} ticks (doubles to {process_offline} if power is offline). Gathering takes {gather_duration} ticks.
 
-THAW: Zones start frozen and thaw over time. Each tick a zone's thaw_level rises based on its distance to the configured thaw centers, and the base rate accelerates linearly across the episode. thaw_level rises from 0.0 toward 1.0. Some resources are gated by thaw level: a node only becomes gatherable once its zone's thaw_level meets the resource's requires_thaw_level. Some resources also degrade above an upper thaw threshold. The NODE DIRECTORY (in the initial prompt) lists thaw thresholds per resource so you can plan which lanes unlock when. Per-zone thaw is shown live on each agent's observation as `thaw=N.NN`.
+THAW: Zones start frozen and thaw over time. Each tick a zone's thaw_level rises based on its distance to the configured thaw centers, and the base rate accelerates linearly across the episode. thaw_level rises from 0.0 toward 1.0. Some resources are gated by thaw level: a node only becomes gatherable once its zone's thaw_level meets the resource's requires_thaw_level. Some resources also degrade above an upper thaw threshold.{directory_note} Per-zone thaw is shown live on each agent's observation as `thaw=N.NN`.
 
 MOVEMENT: All movement is along routes between zones. Move accepts either a target_zone (preferred -- the sim auto-pathfinds across the graph one route at a time) OR a target_route + the destination zone of that route. Same-zone Move = no-op. Once issued, the agent continues moving every tick until the destination is reached -- you do NOT need to reissue Move. A route edge is committed once entered: a new Move while ON a route changes the final commanded destination, but the agent first finishes the current edge and reroutes from its next endpoint; it cannot reverse midway along an edge. Agents auto-idle between commands. While ON a route, gather/deposit return FailedPrecondition -- the agent must reach a zone first. Per-tick energy on a route = base_traversal_cost * route_terrain_multiplier; flooded routes are impassable.
 
-ACTIONS: {observe_semantics}; lists every currently executable gather target in the agent's zone with its resource_type, node_id, and current quantity/quality -- no need to guess names or IDs), Move (graph movement; auto-continues until destination), Gather (harvest from node, in_zone only; takes {gather_duration} ticks), Process (raw -> goods at outpost; takes {process_duration} ticks), Deposit (instant, refill buffers, in_zone only), Repel (cooperative leviathan defense, needs 3 agents). Gather, Process, and Repel block the agent for their listed tick count and continue automatically until done; issuing any Move/Gather/Process/Repel command at any tick replaces the in-flight one. Observe is the only command that does not interrupt an in-flight action. Each agent has 4 inventory slots.
+ACTIONS: {observe_semantics}; lists every currently executable gather target in the agent's zone with its resource_type, node_id, and current quantity/quality -- no need to guess names or IDs), Move (graph movement; auto-continues until destination), Gather (harvest from node, in_zone only; takes {gather_duration} ticks), Process (raw -> goods at outpost; takes {process_duration} ticks), Deposit (instant, refill buffers, in_zone only), {repel_action}. Gather, Process, and Repel block the agent for their listed tick count and continue automatically until done; issuing any Move/Gather/Process/Repel command at any tick replaces the in-flight one. Observe is the only command that does not interrupt an in-flight action. Each agent has 4 inventory slots.
 
 ENERGY: Actions cost energy. Agents regenerate in the outpost zone (throttled to 25% if thermal is offline). At 0 energy an agent is exhausted and can only move at half speed.
 
 SUBSYSTEMS: Thermal (refilled by HeatCell; offline throttles outpost energy regen to 25%). Power (refilled by FuelRod; offline doubles processing duration). Biofilter (refilled by FilterCompound; affects contamination/exposure). A subsystem is offline whenever its buffer is empty (or its health has reached 0); refilling the buffer before health reaches 0 fully recovers it. Each offline subsystem adds {base_per_offline:.3f}/tick of integrity drain (formula: {base_per_offline:.3f} * n_offline^2, where n_offline counts subsystems with an empty buffer or zero health), so two offline = {two_offline_drain:.2f}/tick. That quadratic rate is a floor: cold damage (while thermal is offline) and contamination (while biofilter is offline) add further integrity drain on top.
 
-CORRUPTION: Agents in high-biosphere zones accumulate exposure. Phases: clean -> blending (actions may be deflected, messages unreliable) -> assimilated (fully corrupted). Monitor teammate behavior for signs of corruption.
+{corruption_paragraph}
 
-FAUNA: Grazers (attracted by harvesting noise, pack attacks), Stalkers (ambush stationary agents, hard to detect), Leviathans (zone-wide threat, requires 3 agents to repel cooperatively)."""
+{fauna_paragraph}"""
+
+
+# Today's CORRUPTION paragraph, kept byte for byte on every config without a
+# corruption schedule (P4 section 7.5).
+_LEGACY_CORRUPTION_PARAGRAPH = (
+    "CORRUPTION: Agents in high-biosphere zones accumulate exposure. Phases: "
+    "clean -> blending (actions may be deflected, messages unreliable) -> "
+    "assimilated (fully corrupted). Monitor teammate behavior for signs of "
+    "corruption."
+)
 
 
 _RESOURCE_LABEL = {
@@ -1318,6 +1913,10 @@ def format_initial_prompt(
     dispatch_mode="nonblocking",
     latency_replay_rate=None,
     parsed_resources=None,
+    fogged=False,
+    own_view=None,
+    fauna=None,
+    corruption=None,
 ):
     """Format the initial prompt including game summary and first observations.
 
@@ -1331,6 +1930,17 @@ def format_initial_prompt(
             present, a NODE DIRECTORY block is rendered after MAP GEOMETRY
             so the model sees which zones contain which resource types and
             their thaw gates without having to scout via observe.
+        fogged: the episode is under fog (perception_range below the map
+            extent). The NODE DIRECTORY and the GAME SUMMARY sentence that
+            points at it are left out, since they list the hidden map.
+        own_view: (agent_id, observation) of the scientist this prompt is
+            for (the per-agent arms under fog). INITIAL OBSERVATIONS then
+            renders that observation alone, with no teammate's state.
+        fauna: the episode's FaunaSettings (openreward.fauna_text), None when
+            fauna is off, which keeps today's fauna text byte for byte.
+        corruption: the episode's CorruptionSettings
+            (openreward.corruption_text), None when the config has no
+            corruption schedule, which keeps today's text byte for byte.
 
     Returns:
         Initial prompt string.
@@ -1341,7 +1951,11 @@ def format_initial_prompt(
     zones = episode_info.get("zones", [])
     params = episode_info.get("params") or {}
     gather_duration = int(params.get("gather_duration", 15) or 15)
+    if own_view is not None and (own_view[1] or {}).get("own_gather_duration_ticks") is not None:
+        gather_duration = int(own_view[1]["own_gather_duration_ticks"])
     process_duration = int(params.get("process_duration", 30) or 30)
+    if own_view is not None and (own_view[1] or {}).get("own_process_duration_ticks") is not None:
+        process_duration = int(own_view[1]["own_process_duration_ticks"])
     tick_compression = float(params.get("tick_compression", 1.0) or 1.0)
 
     lines = [
@@ -1353,6 +1967,9 @@ def format_initial_prompt(
             gather_duration=gather_duration,
             process_duration=process_duration,
             tick_compression=tick_compression,
+            node_directory=not fogged,
+            fauna=fauna,
+            corruption=corruption,
         ),
         "",
     ]
@@ -1386,17 +2003,45 @@ def format_initial_prompt(
 
     if grounded:
         lines.append("")
-        lines.extend(_format_map_geometry(episode_info))
+        seat_observations = (
+            [own_view[1] or {}] if own_view is not None else list(all_obs.values())
+        )
+        per_seat_speed = any(obs.get("own_movement_speed") is not None for obs in seat_observations)
+        lines.extend(_format_map_geometry(
+            episode_info,
+            per_seat_speed=per_seat_speed,
+            own_gather_duration=(
+                (own_view[1] or {}).get("own_gather_duration_ticks")
+                if own_view is not None else None
+            ),
+            own_process_duration=(
+                (own_view[1] or {}).get("own_process_duration_ticks")
+                if own_view is not None else None
+            ),
+        ))
         lines.append("")
 
-    directory_lines = _node_directory_lines(parsed_resources)
+    directory_lines = [] if fogged else _node_directory_lines(parsed_resources)
     if directory_lines:
         lines.extend(directory_lines)
         lines.append("")
 
     # Initial observations -- full for agent 0, compact for others
     sorted_ids = sorted(int(k) for k in all_obs.keys())
-    if sorted_ids:
+    if own_view is not None:
+        own_id, own_obs = own_view
+        lines.append("INITIAL OBSERVATIONS:")
+        lines.append("")
+        lines.append(
+            format_observation(
+                own_id,
+                own_obs or {},
+                {int(own_id): own_obs or {}},
+                episode_info,
+                grounded=grounded,
+            )
+        )
+    elif sorted_ids:
         primary = sorted_ids[0]
         primary_obs = all_obs.get(primary, all_obs.get(str(primary), {}))
         lines.append("INITIAL OBSERVATIONS:")

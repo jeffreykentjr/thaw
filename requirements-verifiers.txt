@@ -1,0 +1,6 @@
+# The verifiers v1 adapter uses a separate environment because the repo's
+# MCP adapter currently tests mcp==2.2.0 while verifiers 0.3.1 requires mcp<2.
+pytest
+pyzmq
+toml
+verifiers==0.3.1

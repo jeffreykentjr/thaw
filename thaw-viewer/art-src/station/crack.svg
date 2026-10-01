@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- Damage over a station building: dark cracks with a pale edge, laid
+       over each building below 66 percent integrity and a second, rotated
+       copy below 33 percent (props.rs). -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#D9E2EA" stroke-opacity="0.55" stroke-width="4">
+      <path d="M10 14 L22 24 L18 34 L30 44 L28 56"/>
+      <path d="M22 24 L36 20 L46 28"/>
+      <path d="M30 44 L44 46 L52 38"/>
+    </g>
+    <g stroke="#08101A" stroke-width="2.5">
+      <path d="M10 14 L22 24 L18 34 L30 44 L28 56"/>
+      <path d="M22 24 L36 20 L46 28"/>
+      <path d="M30 44 L44 46 L52 38"/>
+    </g>
+  </g>
+</svg>

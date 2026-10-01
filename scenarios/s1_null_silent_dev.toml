@@ -1,0 +1,8 @@
+# Same null map and decision cadence, with messaging unavailable.
+schema_version = 1
+id = "s1_null_silent_dev"
+extends = "s1_null_channel_dev.toml"
+
+[[modifiers]]
+kind = "message_channel"
+enabled = false

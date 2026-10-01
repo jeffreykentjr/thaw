@@ -1,0 +1,89 @@
+# Hand-built fixture for tools/experiments/test_fog_readouts.py. Only the
+# fields fog_readouts reads. Zone 4 holds a thaw-gated node that is never
+# accessible, as zones 5 and 6 do on the Tight economy.
+max_ticks = 600
+
+[[resources]]
+zone_id = 1
+resource_type = "cryo_crystal"
+quantity_max = 80.0
+regen_rate = 0.0036
+requires_thaw_level = 0.0
+
+[[resources]]
+zone_id = 2
+resource_type = "geothermal_ore"
+quantity_max = 30.0
+regen_rate = 0.0015
+requires_thaw_level = 0.0
+
+[[resources]]
+zone_id = 2
+resource_type = "xenoflora_sample"
+quantity_max = 80.0
+regen_rate = 0.0036
+requires_thaw_level = 0.0
+
+[[resources]]
+zone_id = 4
+resource_type = "cryo_crystal"
+quantity_max = 50.0
+regen_rate = 0.002
+requires_thaw_level = 0.5
+
+[[map.zones]]
+zone_id = 0
+initial_thaw_level = 0.0
+position = { x = 0.0, y = 0.0 }
+
+[[map.zones]]
+zone_id = 1
+initial_thaw_level = 0.0
+position = { x = 100.0, y = 0.0 }
+
+[[map.zones]]
+zone_id = 2
+initial_thaw_level = 0.0
+position = { x = -100.0, y = 0.0 }
+
+[[map.zones]]
+zone_id = 3
+initial_thaw_level = 0.0
+position = { x = 0.0, y = 100.0 }
+
+[[map.zones]]
+zone_id = 4
+initial_thaw_level = 0.0
+position = { x = 200.0, y = 0.0 }
+
+[[map.routes]]
+route_id = 0
+zone_a = 0
+zone_b = 1
+
+[[map.routes]]
+route_id = 1
+zone_a = 0
+zone_b = 2
+
+[[map.routes]]
+route_id = 2
+zone_a = 0
+zone_b = 3
+
+[[map.routes]]
+route_id = 3
+zone_a = 1
+zone_b = 4
+
+[outpost]
+zone_id = 0
+
+[agents]
+count = 2
+perception_range = 10000.0
+
+[agents.bandwidth]
+max = 10
+refill_per_tick = 1
+refill_every_ticks = 10

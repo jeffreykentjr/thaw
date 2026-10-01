@@ -1,8 +1,9 @@
 use bevy_ecs::prelude::*;
+use serde::{Deserialize, Serialize};
 
 use super::components::*;
 
-#[derive(Bundle)]
+#[derive(Bundle, Debug, Clone, Serialize, Deserialize)]
 pub struct ZoneBundle {
     pub zone_id: ZoneId,
     pub position: Position,
@@ -14,7 +15,7 @@ pub struct ZoneBundle {
     pub harvest_noise: HarvestNoise,
 }
 
-#[derive(Bundle)]
+#[derive(Bundle, Debug, Clone, Serialize, Deserialize)]
 pub struct RouteBundle {
     pub route_id: RouteId,
     pub endpoints: RouteEndpoints,
@@ -30,7 +31,7 @@ pub struct RouteBundle {
     pub length: RouteLength,
 }
 
-#[derive(Bundle)]
+#[derive(Bundle, Debug, Clone, Serialize, Deserialize)]
 pub struct AgentBundle {
     pub agent_id: AgentId,
     pub position: Position,
@@ -62,7 +63,7 @@ pub struct AgentBundle {
     pub messages_received_this_tick: MessagesReceivedThisTick,
 }
 
-#[derive(Bundle)]
+#[derive(Bundle, Debug, Clone, Serialize, Deserialize)]
 pub struct ResourceNodeBundle {
     pub node_id: ResourceNodeId,
     pub position: Position,
@@ -76,7 +77,7 @@ pub struct ResourceNodeBundle {
     pub harvest_noise: NodeHarvestNoise,
 }
 
-#[derive(Bundle)]
+#[derive(Bundle, Debug, Clone, Serialize, Deserialize)]
 pub struct OutpostBundle {
     pub outpost: Outpost,
     pub position: Position,
@@ -89,7 +90,7 @@ pub struct OutpostBundle {
     pub contamination: ContaminationLevel,
 }
 
-#[derive(Bundle)]
+#[derive(Bundle, Debug, Clone, Serialize, Deserialize)]
 pub struct FaunaBundle {
     pub fauna_id: FaunaId,
     pub position: Position,
@@ -101,9 +102,12 @@ pub struct FaunaBundle {
     pub target: FaunaTarget,
     pub home_zone: FaunaHomeZone,
     pub interest_timer: InterestTimer,
+    pub memory: FaunaMemory,
+    #[serde(default)]
+    pub forager_fed_ticks: ForagerFedTicks,
 }
 
-#[derive(Bundle)]
+#[derive(Bundle, Debug, Clone, Serialize, Deserialize)]
 pub struct StructureBundle {
     pub structure_id: StructureId,
     pub position: Position,
@@ -111,7 +115,7 @@ pub struct StructureBundle {
     pub structure: Structure,
 }
 
-#[derive(Bundle)]
+#[derive(Bundle, Debug, Clone, Serialize, Deserialize)]
 pub struct FieldStationBundle {
     pub structure_id: StructureId,
     pub position: Position,

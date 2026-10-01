@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thaw action effects, matched replay frames</title>
+  <style>
+    body { margin: 0; padding: 24px; background: #101d2d; color: #e5edf5; font: 16px system-ui, sans-serif; }
+    main { max-width: 1280px; margin: auto; }
+    h1 { font-size: 24px; }
+    section { margin: 28px 0 38px; }
+    h2 { font-size: 19px; }
+    p { color: #b7c6d6; }
+    .pair { display: flex; flex-wrap: wrap; gap: 16px; }
+    figure { margin: 0; }
+    figcaption { margin: 0 0 8px; font-weight: 600; }
+    .crop { width: 400px; height: 240px; overflow: hidden; position: relative; border: 1px solid #58718a; }
+    .crop img { position: absolute; width: 1440px; height: 860px; max-width: none; }
+    .gather img { left: -390px; top: -270px; }
+    .process img { left: -350px; top: -240px; }
+    .warning img { left: -350px; top: -240px; }
+    a { color: #94d8ff; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Action effects at the actual follow scale</h1>
+  <p>Each pair uses the same recorded tick or seat sequence at 1440 by 860. The crops show native Vulkan captures on the AMD Radeon 8060S. Open each image for the whole scene and HUD.</p>
+  <section>
+    <h2>Seat gathering, sequence 188</h2>
+    <div class="pair">
+      <figure><figcaption>Before</figcaption><div class="crop gather"><img src="art_shots/commercial_action_before_seat_gather.png" alt="Gathering before the legibility pass"></div></figure>
+      <figure><figcaption>After</figcaption><div class="crop gather"><img src="art_shots/commercial_action_seat_gather.png" alt="Own scientist scanning the ore outcrop"></div></figure>
+    </div>
+    <p><a href="art_shots/commercial_action_seat_gather.png">Full seat frame</a></p>
+  </section>
+  <section>
+    <h2>Processing, replay tick 61</h2>
+    <div class="pair">
+      <figure><figcaption>Before</figcaption><div class="crop process"><img src="art_shots/commercial_action_before_process.png" alt="Processing before the legibility pass"></div></figure>
+      <figure><figcaption>After</figcaption><div class="crop process"><img src="art_shots/commercial_action_process.png" alt="Amber work lights above both processing bays"></div></figure>
+    </div>
+    <p><a href="art_shots/commercial_action_process.png">Full processing frame</a></p>
+  </section>
+  <section>
+    <h2>Power warning, replay tick 2500</h2>
+    <div class="pair">
+      <figure><figcaption>Before</figcaption><div class="crop warning"><img src="art_shots/commercial_action_before_warning.png" alt="Station before the warning mast"></div></figure>
+      <figure><figcaption>After</figcaption><div class="crop warning"><img src="art_shots/commercial_action_warning.png" alt="Amber warning mast on the low power bank"></div></figure>
+    </div>
+    <p><a href="art_shots/commercial_action_warning.png">Full warning frame</a></p>
+  </section>
+</main>
+</body>
+</html>

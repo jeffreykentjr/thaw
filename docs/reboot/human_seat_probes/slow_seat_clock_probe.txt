@@ -1,0 +1,10 @@
+paused_fast      lat=   0ms wall=  10.0s rows= 81 trace=99fc8e05acca9d16 last_tick=773 charged={'0': 0, '1': 0} clock=paused
+paused_slow      lat= 400ms wall=  32.0s rows= 81 trace=99fc8e05acca9d16 last_tick=773 charged={'0': 0, '1': 0} clock=paused
+assigned16_fast  lat=   0ms wall=  11.2s rows= 81 trace=2f274f566a81d4a5 last_tick=1008 charged={'0': 208, '1': 224} clock=paused
+assigned16_slow  lat= 400ms wall=  32.1s rows= 81 trace=2f274f566a81d4a5 last_tick=1008 charged={'0': 208, '1': 224} clock=paused
+replay20_fast    lat=   0ms wall=   1.8s rows= 81 trace=6589efb7535ef22c last_tick=41 charged={'0': 0, '1': 0} clock=latency_replay
+replay20_slow    lat= 400ms wall=  21.0s rows= 81 trace=2d8ced69b32fd676 last_tick=330 charged={'0': 322, '1': 322} clock=latency_replay
+
+paused    : slow seat trace IDENTICAL to fast seat trace
+assigned16: slow seat trace IDENTICAL to fast seat trace
+replay20  : slow seat trace DIFFERS from fast seat trace

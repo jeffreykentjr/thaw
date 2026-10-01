@@ -1,0 +1,85 @@
+# Add a player-operated control
+
+An episode can place a visible, one-use control in an existing zone. A
+scientist can use it to release one route gate or to add a small, bounded
+amount of a resource to one existing node. This gives a team a direct choice
+that can change how it reaches or supplies a site.
+
+Try the [ice-gate mission](../../episodes/operate_ice_gate_dev.toml). The
+scientist sees the control at the outpost, opens the crossing, gathers
+CryoCrystal beyond it, makes a FuelRod, and delivers it.
+
+## Configure a control
+
+Add an interaction to the episode TOML:
+
+```toml
+[[interactions]]
+id = 1
+name = "Release the ice gate"
+description = "Open the crossing to the northern shelf."
+zone_id = 0
+position = { x = 0.0, y = 0.0 }
+interaction_range = 12.0
+
+[interactions.effect]
+type = "release_route_gate"
+route_id = 7
+```
+
+The matching route must opt into the closed gate:
+
+```toml
+[[map.routes]]
+route_id = 7
+zone_a = 0
+zone_b = 1
+initial_traversable = true
+interaction_gate = true
+```
+
+The other supported effect deposits a bounded quantity into an existing
+resource node:
+
+```toml
+[interactions.effect]
+type = "deposit_resource"
+resource_type = "cryo_crystal"
+amount = 2.0
+```
+
+The control's `zone_id` and resource type must identify exactly one node.
+The amount must be greater than zero and at most five. If a processed cost
+item is configured with `cost_item`, it is paid only when the effect can be
+applied. A full node, missing item, stale request, or already used control
+does not consume anything.
+
+## Use offers in a client
+
+Observations list visible controls under `available_actions.can_interact`.
+Each offer includes its numeric ID, name, description, location, range, cost,
+and whether it is currently usable. Submit only an offered ID:
+
+```json
+{"Interact":{"interaction_id":1}}
+```
+
+Controls outside the scientist's view are omitted. Visible controls can be
+unavailable because they are out of range, already used, unaffordable, or
+their target is full. The simulator checks the conditions again when it
+applies the action.
+
+Every scientist registering for an episode with controls must advertise the
+`interact` action:
+
+```json
+{"type":"register","agent_id":0,"supported_actions":["move","gather","process","deposit","interact"]}
+```
+
+Older clients may continue to omit `supported_actions` for episodes without
+interactions. An interaction episode rejects unsupported clients before play.
+
+The current slice supports one use per control and two effect types. Gate
+release does not override a flood or script that closes the route. Resource
+deposits do not create a new node. Controls cannot run scripts or arbitrary
+expressions.

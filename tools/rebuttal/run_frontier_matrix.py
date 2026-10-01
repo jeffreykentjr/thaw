@@ -40,7 +40,7 @@ except ImportError:
 
 def _resolve_simulator() -> Path:
     """Locate thaw-sim via the shared helper (THAW_SIM_BINARY override,
-    newest of debug/release, then PATH; see common.find_thaw_sim)."""
+    release build, else the debug build, then PATH; see common.find_thaw_sim)."""
     return find_thaw_sim()
 
 

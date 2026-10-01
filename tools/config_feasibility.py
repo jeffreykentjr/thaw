@@ -475,7 +475,10 @@ def load_episode(path: Path) -> Episode:
             (parse_point(center["position"]), float(center["intensity"]))
             for center in raw["thaw"].get("thaw_centers", [])
         ],
-        corruption={key: float(value) for key, value in raw["corruption"].items()},
+        # The exposure machine's numbers; the P4 corruption blocks (schedule,
+        # schedule_draw, program, quarantine) are tables and are not read here.
+        corruption={key: float(value) for key, value in raw["corruption"].items()
+                    if not isinstance(value, (dict, list))},
         disasters=disasters,
         routes=routes,
         extraction={key: int(value) for key, value in extraction.items()} if extraction else None,

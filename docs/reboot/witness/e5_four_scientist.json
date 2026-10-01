@@ -1,0 +1,120 @@
+{
+  "conditions": {
+    "corrm4quiet_1x": {
+      "command": "python tools/baselines/dp_replay_agent.py --config corrm4quiet_1x --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_scalem4_1x_exhaustive.json --overrun-tolerance-ticks 12 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report --snapshot-at-tick 9000 --snapshot-out /var/folders/yz/99pk93ns5gsfbk64n228b3t80000gn/T/thaw-witness-lyx_c_yq/attempt1/corrm4quiet_1x.mid.snapshot --snapshot-at-tick 17999 --snapshot-out /var/folders/yz/99pk93ns5gsfbk64n228b3t80000gn/T/thaw-witness-lyx_c_yq/attempt1/corrm4quiet_1x.final.snapshot",
+      "condition": "corrm4quiet_1x",
+      "episode_score_sha256": "9dbfec3b8fe365a60cca87a78981c280e5cbf2657d45bc7d5e2f1b083c1c403e",
+      "metrics_records_hashed": 9463,
+      "metrics_records_total": 9463,
+      "metrics_sha256_nowall": "ba27d355694de84967ffa4564892fc03c362dc1e6c88605ec23ef0fbeb10a0e3",
+      "outcome": "loss",
+      "replay_schedule_of": "scalem4_1x",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "snapshot_final_sha256": null,
+      "snapshot_final_tick": null,
+      "snapshot_mid_sha256": "ec8300682fe01581247c4212f0e3eeebb36d9134d0f14403de52296758bb11e1",
+      "snapshot_mid_tick": 9000,
+      "survival_ticks": 9463
+    },
+    "corrm4quietnull_1x": {
+      "command": "python tools/baselines/dp_replay_agent.py --config corrm4quietnull_1x --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_scalem4_1x_exhaustive.json --overrun-tolerance-ticks 12 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report --snapshot-at-tick 9000 --snapshot-out /var/folders/yz/99pk93ns5gsfbk64n228b3t80000gn/T/thaw-witness-lyx_c_yq/attempt1/corrm4quietnull_1x.mid.snapshot --snapshot-at-tick 17999 --snapshot-out /var/folders/yz/99pk93ns5gsfbk64n228b3t80000gn/T/thaw-witness-lyx_c_yq/attempt1/corrm4quietnull_1x.final.snapshot",
+      "condition": "corrm4quietnull_1x",
+      "episode_score_sha256": "f4bf6230516e471ea88ea2a311c04cc76aaaa1b693f1e665e3d230c23f8f7c49",
+      "metrics_records_hashed": 18000,
+      "metrics_records_total": 18002,
+      "metrics_sha256_nowall": "89faad3016f50fd550efb1de50b11baa7ff954cb641c3a318965066f5e57f0f1",
+      "outcome": "win",
+      "replay_schedule_of": "scalem4_1x",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "snapshot_final_sha256": "505e4dac22393b6a899a8cc0c7d40c399ec3f33fbf1f6fef58e664890262d5ca",
+      "snapshot_final_tick": 17999,
+      "snapshot_mid_sha256": "a9c68589a8ef0e3b2ca09fbca607847c5f35ccdfa465f9c43c07286373ac30d7",
+      "snapshot_mid_tick": 9000,
+      "survival_ticks": 18000
+    },
+    "foglev4_1x": {
+      "command": "python tools/baselines/dp_replay_agent.py --config foglev4_1x --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_scalem4_1x_exhaustive.json --overrun-tolerance-ticks 12 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report --snapshot-at-tick 9000 --snapshot-out /var/folders/yz/99pk93ns5gsfbk64n228b3t80000gn/T/thaw-witness-lyx_c_yq/attempt1/foglev4_1x.mid.snapshot --snapshot-at-tick 17999 --snapshot-out /var/folders/yz/99pk93ns5gsfbk64n228b3t80000gn/T/thaw-witness-lyx_c_yq/attempt1/foglev4_1x.final.snapshot",
+      "condition": "foglev4_1x",
+      "episode_score_sha256": "b55e6f6fcff6652e7541717598eb33175828d46fd735b45a3a8713183b0c59ab",
+      "metrics_records_hashed": 18000,
+      "metrics_records_total": 18002,
+      "metrics_sha256_nowall": "ef5b09943073e6d90f68b2d07ba8c43f87c7c259dc8006439edc0b5d056af260",
+      "outcome": "win",
+      "replay_schedule_of": "scalem4_1x",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "snapshot_final_sha256": "c704888129fe29a567801eeb2238dc62a2bd5e085036376486bc69e6721827f8",
+      "snapshot_final_tick": 17999,
+      "snapshot_mid_sha256": "6409050ff9529468a604ea8f8cade516f0d1bbe44ed7b306219f480c242638b4",
+      "snapshot_mid_tick": 9000,
+      "survival_ticks": 18000
+    },
+    "fogm4_1x": {
+      "command": "python tools/baselines/dp_replay_agent.py --config fogm4_1x --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_scalem4_1x_exhaustive.json --overrun-tolerance-ticks 12 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report --snapshot-at-tick 9000 --snapshot-out /var/folders/yz/99pk93ns5gsfbk64n228b3t80000gn/T/thaw-witness-lyx_c_yq/attempt1/fogm4_1x.mid.snapshot --snapshot-at-tick 17999 --snapshot-out /var/folders/yz/99pk93ns5gsfbk64n228b3t80000gn/T/thaw-witness-lyx_c_yq/attempt1/fogm4_1x.final.snapshot",
+      "condition": "fogm4_1x",
+      "episode_score_sha256": "f4bf6230516e471ea88ea2a311c04cc76aaaa1b693f1e665e3d230c23f8f7c49",
+      "metrics_records_hashed": 18000,
+      "metrics_records_total": 18003,
+      "metrics_sha256_nowall": "89faad3016f50fd550efb1de50b11baa7ff954cb641c3a318965066f5e57f0f1",
+      "outcome": "win",
+      "replay_schedule_of": "scalem4_1x",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "snapshot_final_sha256": "4364720e2e8b6f93b27bc379add3569d984cbb41e855634511a015ea2eb4b203",
+      "snapshot_final_tick": 17999,
+      "snapshot_mid_sha256": "60266e82e93992bad3692d03cc5baed94af3d03adfc4e11068f5a9ebae0bfe63",
+      "snapshot_mid_tick": 9000,
+      "survival_ticks": 18000
+    },
+    "levm4_1x": {
+      "command": "python tools/baselines/dp_replay_agent.py --config levm4_1x --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_scalem4_1x_exhaustive.json --overrun-tolerance-ticks 12 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy report --snapshot-at-tick 9000 --snapshot-out /var/folders/yz/99pk93ns5gsfbk64n228b3t80000gn/T/thaw-witness-lyx_c_yq/attempt1/levm4_1x.mid.snapshot --snapshot-at-tick 17999 --snapshot-out /var/folders/yz/99pk93ns5gsfbk64n228b3t80000gn/T/thaw-witness-lyx_c_yq/attempt1/levm4_1x.final.snapshot",
+      "condition": "levm4_1x",
+      "episode_score_sha256": "b55e6f6fcff6652e7541717598eb33175828d46fd735b45a3a8713183b0c59ab",
+      "metrics_records_hashed": 18000,
+      "metrics_records_total": 18002,
+      "metrics_sha256_nowall": "ef5b09943073e6d90f68b2d07ba8c43f87c7c259dc8006439edc0b5d056af260",
+      "outcome": "win",
+      "replay_schedule_of": "scalem4_1x",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "snapshot_final_sha256": "0cd2f738f92d4ae2110a90ecad5d3a28221279f7e51f668dbcf1e175efbd0154",
+      "snapshot_final_tick": 17999,
+      "snapshot_mid_sha256": "85c4c01408bfa7baaa6319cc4123828f3aaa49328b2d84225dd6ddb99189e848",
+      "snapshot_mid_tick": 9000,
+      "survival_ticks": 18000
+    }
+  },
+  "created_utc": "2026-09-28T18:32:16.517178+00:00",
+  "format_version": 2,
+  "platform": {
+    "machine": "arm64",
+    "python": "3.12.14",
+    "system": "Darwin"
+  },
+  "score_excluded_fields": [
+    "action_staleness_mean",
+    "decision_latency_p50",
+    "decision_latency_p95",
+    "decision_latency_p99"
+  ],
+  "seed": 1,
+  "sim_binary": "/tmp/session/scratchpad/bin/thaw-sim",
+  "sim_binary_sha256": "60c8997661662d1a1523e20ec0b0f90c6f7c3a9b48d358f9725c67c3a3067a13",
+  "snapshot_excluded_fields": [
+    "format_version",
+    "protocol_version",
+    "config_fingerprint"
+  ],
+  "source": {
+    "commit": "c04f5dd896c1848867dcb6b2ec6c6f4b9bebaf43",
+    "sim_source_commit": "54d99680ec347e829364b8f98894563574650785",
+    "sim_source_dirty": false
+  }
+}

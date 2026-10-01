@@ -1,0 +1,7 @@
+# B2 public development holdout; derived from the provisional Classic candidate.
+schema_version = 1
+id = "eval_classic_heldout_dev"
+extends = "classic_candidate.toml"
+
+[overrides]
+max_ticks = 2400

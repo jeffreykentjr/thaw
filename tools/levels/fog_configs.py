@@ -1,0 +1,333 @@
+#!/usr/bin/env python3
+"""Generate and verify the P1 fog condition family.
+
+Every member is ``econ_m133_b50_1x`` (the certified Tight economy) with one
+axis changed: how far a scientist sees. The construction, from
+docs/reboot/p1_design.md section 3.5 and 3.6:
+
+* ``agents.perception_range`` is set to the member's range R;
+* the fogged members (R below 10000) also set
+  ``agents.perception_noise_range = 10000``, so estimate noise at a given
+  distance is what full vision would give and fog changes only what a
+  scientist sees;
+* every member, the full-vision twin included, carries the fog messaging
+  budget in ``[agents.bandwidth]``: 10 units banked, one unit every 10 ticks.
+
+Nothing else changes. The world never reads perception or the messaging
+budget, so every member plays the same world as the base condition under the
+same actions, and each gets a byte copy of the base condition's exhaustive
+schedule that differs from it only in its ``config`` field.
+
+  .venv/bin/python tools/levels/fog_configs.py --write
+  .venv/bin/python tools/levels/fog_configs.py --verify
+
+Economy invariance (section 3.6 step 2) on a witness record of the members:
+
+  .venv/bin/python tools/engine/witness.py --record OUT.json \\
+      --conditions fog_open_1x,fog_r140_1x,fog_r100_1x,fog_r60_1x \\
+      --sim-binary target/release/thaw-sim
+  .venv/bin/python tools/levels/fog_configs.py --compare-witness OUT.json
+
+With OUT.json = docs/reboot/witness/fog_p1.json and --annotate, the check also
+writes the section 7 statement into the record. Recording that reference is
+the owner's decision (section 10, decision 10).
+"""
+
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import sys
+import tomllib
+from pathlib import Path
+from typing import Any
+
+import toml
+
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from tools.levels.phase3_axis_configs import structural_differences  # noqa: E402
+
+EPISODES = ROOT / "episodes"
+SCHEDULES = EPISODES / "schedules"
+BASE_NAME = "econ_m133_b50_1x"
+BASE_CONFIG = EPISODES / f"{BASE_NAME}.toml"
+BASE_SCHEDULE = SCHEDULES / f"schedule_{BASE_NAME}_exhaustive.json"
+
+FULL_VISION_RANGE = 10000.0
+# Fogged members compute estimate noise against this range instead of their
+# perception range (section 4.1, the perception_noise_range field).
+NOISE_RANGE = 10000.0
+# The fog messaging budget (section 4.1): refill_per_tick units on every
+# refill_every_ticks-th tick.
+FOG_BANDWIDTH = {"max": 10, "refill_per_tick": 1, "refill_every_ticks": 10}
+
+# stem -> perception range, in the order of the spec's member table.
+MEMBERS: dict[str, float] = {
+    "fog_open_1x": FULL_VISION_RANGE,
+    "fog_r140_1x": 140.0,
+    "fog_r100_1x": 100.0,
+    "fog_r60_1x": 60.0,
+}
+ROLES = {
+    "fog_open_1x": "full-vision twin; the oracle and the DP run here",
+    "fog_r140_1x": "the outpost sees every zone but 4 and 6",
+    "fog_r100_1x": "the outpost sees zones 2, 3 and 5",
+    "fog_r60_1x": "own zone only; primary fogged condition",
+}
+# The only keys a member may change, as dotted paths from the config root.
+CHANGED_KEYS = (
+    "agents.perception_range",
+    "agents.perception_noise_range",
+    "agents.bandwidth",
+)
+
+
+class VerificationError(ValueError):
+    """A committed fog file differs from its declared construction."""
+
+
+def load_config(path: Path) -> dict[str, Any]:
+    with path.open("rb") as handle:
+        return tomllib.load(handle)
+
+
+def is_fogged(perception_range: float) -> bool:
+    return perception_range < FULL_VISION_RANGE
+
+
+def build_fog_member(base: dict[str, Any], perception_range: float) -> dict[str, Any]:
+    """base with the perception range, the noise range (fogged members only)
+    and the fog messaging budget set. Nothing else changes."""
+    result = copy.deepcopy(base)
+    agents: dict[str, Any] = {}
+    for key, value in result["agents"].items():
+        if key in ("perception_noise_range", "bandwidth"):
+            continue
+        agents[key] = value
+        if key == "perception_range":
+            agents["perception_range"] = float(perception_range)
+            if is_fogged(perception_range):
+                agents["perception_noise_range"] = NOISE_RANGE
+    if "perception_range" not in agents:
+        raise VerificationError("base config has no agents.perception_range")
+    agents["bandwidth"] = dict(FOG_BANDWIDTH)
+    result["agents"] = agents
+    return result
+
+
+def expected_config(name: str) -> dict[str, Any]:
+    try:
+        perception_range = MEMBERS[name]
+    except KeyError as exc:
+        raise VerificationError(f"unknown fog member: {name}") from exc
+    return build_fog_member(load_config(BASE_CONFIG), perception_range)
+
+
+def header(name: str) -> str:
+    perception_range = MEMBERS[name]
+    noise = (
+        f", agents.perception_noise_range = {NOISE_RANGE:g}"
+        if is_fogged(perception_range) else ""
+    )
+    return (
+        "# Generated by tools/levels/fog_configs.py. Do not hand-edit.\n"
+        f"# Fog member of {BASE_NAME}: {ROLES[name]}.\n"
+        f"# Transform: agents.perception_range = {perception_range:g}{noise}, "
+        "agents.bandwidth = {max = 10, refill_per_tick = 1, "
+        "refill_every_ticks = 10}.\n"
+        "# Design: docs/reboot/p1_design.md section 3.5\n\n"
+    )
+
+
+def config_path(name: str, output_dir: Path = EPISODES) -> Path:
+    return output_dir / f"{name}.toml"
+
+
+def schedule_path(name: str, schedule_dir: Path = SCHEDULES) -> Path:
+    return schedule_dir / f"schedule_{name}_exhaustive.json"
+
+
+def config_field(name: str) -> str:
+    return f'"config": "episodes/{name}.toml"'
+
+
+def expected_schedule_bytes(name: str) -> bytes:
+    """The base schedule, byte for byte, with its config field renamed."""
+    source = BASE_SCHEDULE.read_bytes()
+    old = config_field(BASE_NAME).encode()
+    if source.count(old) != 1:
+        raise VerificationError(
+            f"{BASE_SCHEDULE.name} must name its config exactly once"
+        )
+    return source.replace(old, config_field(name).encode())
+
+
+def generate(
+    output_dir: Path = EPISODES, schedule_dir: Path = SCHEDULES
+) -> tuple[Path, ...]:
+    output_dir.mkdir(parents=True, exist_ok=True)
+    schedule_dir.mkdir(parents=True, exist_ok=True)
+    written = []
+    for name in MEMBERS:
+        path = config_path(name, output_dir)
+        path.write_text(
+            header(name) + toml.dumps(expected_config(name)), encoding="utf-8"
+        )
+        written.append(path)
+        schedule = schedule_path(name, schedule_dir)
+        schedule.write_bytes(expected_schedule_bytes(name))
+        written.append(schedule)
+    return tuple(written)
+
+
+def verify(
+    output_dir: Path = EPISODES, schedule_dir: Path = SCHEDULES
+) -> tuple[Path, ...]:
+    checked = []
+    for name in MEMBERS:
+        path = config_path(name, output_dir)
+        if not path.is_file():
+            raise VerificationError(f"missing generated config: {path}")
+        text = path.read_text(encoding="utf-8")
+        if not text.startswith(header(name)):
+            raise VerificationError(f"{path.name} has a stale or missing header")
+        differences = structural_differences(
+            expected_config(name), tomllib.loads(text)
+        )
+        if differences:
+            preview = "\n".join(f"- {item}" for item in differences[:20])
+            raise VerificationError(
+                f"{path.name} differs from its recipe:\n{preview}"
+            )
+        checked.append(path)
+        schedule = schedule_path(name, schedule_dir)
+        if not schedule.is_file():
+            raise VerificationError(f"missing schedule copy: {schedule}")
+        if schedule.read_bytes() != expected_schedule_bytes(name):
+            raise VerificationError(
+                f"{schedule.name} is not a byte copy of {BASE_SCHEDULE.name} "
+                "with its config field renamed"
+            )
+        checked.append(schedule)
+    return tuple(checked)
+
+
+def compare_witness(
+    record: dict[str, Any], reference: dict[str, Any]
+) -> tuple[list[str], list[str]]:
+    """Check a witness record of the fog members against the base condition.
+
+    Returns (problems, notes). Every member's outcome, survival, metrics hash
+    and score hash must equal the base condition's in the reference record
+    (economy invariance, section 3.6 step 2). The full-vision twin's snapshot
+    hashes must equal the base's too. A fogged member's snapshot hashes
+    differ by design (saved PerceptionRange, perception stream position;
+    section 7), so they are reported as notes and never compared.
+    """
+    base = reference["conditions"][BASE_NAME]
+    conditions = record["conditions"]
+    problems: list[str] = []
+    notes: list[str] = []
+    economy_fields = ("outcome", "survival_ticks", "metrics_sha256_nowall",
+                      "metrics_records_hashed", "episode_score_sha256")
+    snapshot_fields = ("snapshot_mid_tick", "snapshot_mid_sha256",
+                       "snapshot_final_tick", "snapshot_final_sha256")
+    for name, perception_range in MEMBERS.items():
+        member = conditions.get(name)
+        if member is None:
+            problems.append(f"{name}: not in the record")
+            continue
+        fields = economy_fields
+        if not is_fogged(perception_range):
+            fields = economy_fields + snapshot_fields
+        for field in fields:
+            if member.get(field) != base.get(field):
+                problems.append(
+                    f"{name}: {field} {member.get(field)!r} != "
+                    f"{BASE_NAME} {base.get(field)!r}"
+                )
+        if is_fogged(perception_range):
+            same = [f for f in ("snapshot_mid_sha256", "snapshot_final_sha256")
+                    if member.get(f) == base.get(f)]
+            notes.append(
+                f"{name}: snapshot hashes not compared (fogged); "
+                + (f"equal to the base for {same}" if same
+                   else "both differ from the base, as expected")
+            )
+    return problems, notes
+
+
+def witness_statement(reference: Path) -> str:
+    """What the fog witness record claims (docs/reboot/p1_design.md section 7)."""
+    fogged = ", ".join(n for n, r in MEMBERS.items() if is_fogged(r))
+    return (
+        f"The four fog members replay {BASE_NAME}'s exhaustive schedule with "
+        "dp_replay at K = 1. Their outcomes, survival ticks, metrics hashes and "
+        f"score hashes equal each other and {BASE_NAME}'s in "
+        f"{reference.name}, checked by tools/levels/fog_configs.py "
+        "--compare-witness: fog changes nothing the planned schedule does. "
+        f"fog_open_1x's snapshot hashes equal {BASE_NAME}'s as well. The "
+        f"snapshot hashes of {fogged} differ from those by design: "
+        "PerceptionRange is a saved component, and the perception stream "
+        "advances once per node in view, so it sits at a different position."
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description="Generate or verify the P1 fog condition family."
+    )
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--write", action="store_true",
+                      help="Write the member configs and schedule copies.")
+    mode.add_argument("--verify", action="store_true",
+                      help="Check committed files against the construction.")
+    mode.add_argument("--compare-witness", type=Path, metavar="RECORD.json",
+                      help="Check a witness record of the four members "
+                      "against the base condition in --reference.")
+    parser.add_argument("--annotate", action="store_true",
+                        help="With --compare-witness: when the check passes, "
+                        "write the section 7 statement into the record as its "
+                        "top-level 'statement' field.")
+    parser.add_argument("--reference", type=Path,
+                        default=ROOT / "docs" / "reboot" / "witness"
+                        / "bevy019_full.json")
+    parser.add_argument("--output-dir", type=Path, default=EPISODES)
+    parser.add_argument("--schedule-dir", type=Path, default=SCHEDULES)
+    args = parser.parse_args(argv)
+    if args.compare_witness:
+        problems, notes = compare_witness(
+            json.loads(args.compare_witness.read_text()),
+            json.loads(args.reference.read_text()),
+        )
+        for line in notes:
+            print(line)
+        if problems:
+            print(f"economy invariance FAILED against {BASE_NAME} in "
+                  f"{args.reference}:", file=sys.stderr)
+            for line in problems:
+                print(f"  {line}", file=sys.stderr)
+            return 1
+        print(f"economy invariance holds: {len(MEMBERS)} members match "
+              f"{BASE_NAME} in {args.reference.name}")
+        if args.annotate:
+            record = json.loads(args.compare_witness.read_text())
+            record["statement"] = witness_statement(args.reference)
+            args.compare_witness.write_text(
+                json.dumps(record, indent=2, sort_keys=True) + "\n")
+            print(f"annotated {args.compare_witness}")
+        return 0
+    if args.write:
+        generate(args.output_dir, args.schedule_dir)
+    paths = verify(args.output_dir, args.schedule_dir)
+    for path in paths:
+        print(path.relative_to(ROOT) if path.is_relative_to(ROOT) else path)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

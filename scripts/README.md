@@ -1,5 +1,7 @@
 # Thaw experiment tooling
 
+> HISTORICAL. The sweep scripts described here (`run_sweep.py`, `pull_or_traces.py`, `run_xref.py`) drove OpenReward and Tinker runs in April 2026 and are no longer used. `scripts/quickstart.sh` is current and is described in the root `README.md`; `scripts/play.sh` (the human-seat launcher, `tools/seat/play.py`) is current and is described in `thaw-viewer/README.md`. Index of historical docs: `docs/archive/README.md`.
+
 Scripts for running sweeps + analyzing their results, sharing a single
 on-disk convention.
 

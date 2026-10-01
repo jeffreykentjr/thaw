@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!-- The WebGPU build of the viewer, loaded by index.html. trunk_post_build.sh
+         builds it into dist/webgpu on release builds. -->
+    <link data-trunk rel="rust" data-bin="thaw-viewer" data-cargo-profile="wasm-release" data-wasm-opt="z"
+          data-target-name="thaw-viewer" data-cargo-no-default-features data-cargo-features="webgpu"
+          data-wasm-no-import />
+  </head>
+</html>

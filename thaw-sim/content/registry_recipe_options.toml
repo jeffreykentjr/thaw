@@ -1,0 +1,100 @@
+# Built-in content registry schema 1. Entries describe existing handlers.
+schema_version = 1
+
+[[events]]
+id = "plague"
+kind = "plague"
+mechanic = "resource_plague"
+resource_types = ["geothermal_ore", "cryo_crystal", "xenoflora_sample"]
+
+[[conditions]]
+id = "recover_from_plague"
+kind = "recover_from_plague"
+requires_event = "plague"
+
+# Existing processing items and recipes. Xenoflora conversion remains compiled
+# in thaw-protocol until its own registry slice.
+[[items]]
+id = "geothermal_ore"
+kind = "raw"
+
+[[items]]
+id = "heat_cell"
+kind = "processed"
+
+[[items]]
+id = "fuel_rod"
+kind = "processed"
+
+[[items]]
+id = "cryo_crystal"
+kind = "raw"
+
+[[items]]
+id = "xenoflora_sample"
+kind = "raw"
+
+[[items]]
+id = "filter_compound"
+kind = "processed"
+
+[[recipes]]
+id = "geothermal_ore_to_heat_cell"
+input = "geothermal_ore"
+output = "heat_cell"
+yield_factor = 0.8
+
+[[recipes]]
+id = "geothermal_ore_to_fuel_rod"
+input = "geothermal_ore"
+output = "fuel_rod"
+yield_factor = 0.4
+
+[[recipes]]
+id = "cryo_crystal_to_fuel_rod"
+input = "cryo_crystal"
+output = "fuel_rod"
+yield_factor = 0.6
+
+[[recipes]]
+id = "cryo_crystal_to_filter_compound"
+input = "cryo_crystal"
+output = "filter_compound"
+yield_factor = 0.35
+
+# Material consumed, processing slots, and default duration. Normal
+# episodes retain their own configured durations. A development candidate can
+# set override_episode_duration = true beside a positive duration_ticks to
+# replace an episode's value through --content-registry. A field station's
+# processing_slots controls concurrent work in newly built stations.
+[[buildings]]
+id = "field_station"
+material_cost = 3
+processing_slots = 1
+duration_ticks = 60
+
+[[buildings]]
+id = "comm_relay"
+material_cost = 1
+duration_ticks = 30
+
+# Zero keeps the original extraction result: any incomplete shipment is
+# partial. A local candidate may require a nonzero fraction for partial.
+[scoring]
+extraction_partial_threshold = 0.0
+
+# An alternate cold-region supply chain: cryo crystal can be processed into
+# heat cells as well as fuel rods or filter compound.
+[[recipes]]
+id = "cryo_crystal_to_heat_cell"
+input = "cryo_crystal"
+output = "heat_cell"
+yield_factor = 0.45
+
+# A blend route demonstrates how recipes can require more than one raw good.
+[[recipes]]
+id = "cryo_xenoflora_to_filter_compound"
+input = "cryo_crystal"
+additional_inputs = [{ item = "xenoflora_sample", quantity_per_input = 1 }]
+output = "filter_compound"
+yield_factor = 0.35

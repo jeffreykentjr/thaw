@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "source_generator": "tools/generate_spatial_episode.py",
+  "profile": "train",
+  "goal": "seat_0_delivers_two_filter_compounds_to_outpost",
+  "good": "FilterCompound",
+  "raw": "XenofloraSample",
+  "subsystem": "biofilter",
+  "minimum_quantity": 2,
+  "deadline_tick": 900
+}

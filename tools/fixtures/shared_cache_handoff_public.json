@@ -1,0 +1,16 @@
+{
+  "base_episode": "episodes/level0_1x.toml",
+  "seed": 42,
+  "deadline_tick": 12,
+  "outpost_zone": 1,
+  "raw_cache_slots": 1,
+  "gather_duration": 2,
+  "process_duration": 2,
+  "reference_actions": [
+    {"tick": 1, "seat": 0, "action": {"Gather": {"resource_node": 7}}},
+    {"tick": 4, "seat": 0, "action": {"StoreRaw": {"slot": 0}}},
+    {"tick": 5, "seat": 1, "action": {"TakeRaw": {"cache_slot": 0}}},
+    {"tick": 6, "seat": 1, "action": {"Process": {"input_slot": 0, "station": 0, "building_material": false}}},
+    {"tick": 9, "seat": 1, "action": {"Deposit": {"target": 0, "slot": 1}}}
+  ]
+}

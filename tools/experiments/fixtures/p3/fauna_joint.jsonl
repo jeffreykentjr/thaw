@@ -1,0 +1,9 @@
+{"tick": 1, "event": "spawn", "fauna_id": 7, "fauna_type": "stalker", "zone": 1}
+{"tick": 1000, "event": "spawn", "fauna_id": 41, "fauna_type": "leviathan", "zone": 3, "departs_at": 1600}
+{"tick": 1080, "event": "repel_complete", "fauna_id": 41, "zone": 3, "agent": 2, "counted": true}
+{"tick": 1230, "event": "repel_complete", "fauna_id": 41, "zone": 3, "agent": 0, "counted": true}
+{"tick": 1250, "event": "repel_complete", "fauna_id": 41, "zone": 3, "agent": 1, "counted": true}
+{"tick": 1270, "event": "repel_complete", "fauna_id": 41, "zone": 3, "agent": 2, "counted": true}
+{"tick": 1270, "event": "leviathan_repelled", "fauna_id": 41, "zone": 3, "contributors": [0, 1, 2]}
+{"tick": 3000, "event": "spawn", "fauna_id": 42, "fauna_type": "leviathan", "zone": 3, "departs_at": 3600}
+{"tick": 3600, "event": "leviathan_departed", "fauna_id": 42, "zone": 3}

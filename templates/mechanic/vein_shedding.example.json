@@ -1,0 +1,5 @@
+{
+  "schema_version": 1,
+  "mechanic_id": "vein_shedding",
+  "content_registry": "thaw-sim/content/registry_v1.toml"
+}

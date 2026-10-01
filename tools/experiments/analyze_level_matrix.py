@@ -416,17 +416,35 @@ def build_cell(
     return cell
 
 
+def row_controller_key(row: dict):
+    """The controller a row is grouped under. A per-agent LLM row (summary
+    field architecture, run_level_matrix --architecture) is its own
+    controller, controller + its condition-id suffix from "_peragent" on
+    ("_peragent", or with the P1 messaging and scripted-seat suffixes
+    "_peragentmsg", "_peragentmsgnowake", "_peragent_seat1heuristiccomms"
+    and so on), so it is never pooled with the centralized rows of the same
+    arm or with another per-agent variant."""
+    controller = row.get("controller")
+    if row.get("architecture") == "per-agent" and controller is not None:
+        condition_id = str(row.get("condition_id") or "")
+        index = condition_id.find("_peragent")
+        if index >= 0:
+            return controller + condition_id[index:]
+        return f"{controller}_peragent"
+    return controller
+
+
 def build_cells(
     rows: list[dict], base_seed: int, repeats: int,
     *, all_attempt_rows: list[dict] | None = None,
 ) -> list[dict]:
     groups: dict[tuple, list[dict]] = defaultdict(list)
     for row in rows:
-        key = (row.get("controller"), row.get("level"), row.get("cadence_arm"))
+        key = (row_controller_key(row), row.get("level"), row.get("cadence_arm"))
         groups[key].append(row)
     attempt_groups: dict[tuple, list[dict]] = defaultdict(list)
     for row in all_attempt_rows or rows:
-        key = (row.get("controller"), row.get("level"), row.get("cadence_arm"))
+        key = (row_controller_key(row), row.get("level"), row.get("cadence_arm"))
         attempt_groups[key].append(row)
     cells = [
         build_cell(

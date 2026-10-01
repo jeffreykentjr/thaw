@@ -1,0 +1,58 @@
+# Seed carriers establish nearby habitats
+
+A seed carrier is a distinct scheduled wildlife type. It eats Xenoflora in its
+current zone, stores a configured amount of seed cargo, then replenishes an
+underfilled Xenoflora patch in a nearby zone. This can make an otherwise empty
+zone usable without a resource-spread pulse. Seed carriers are opt-in, so
+episodes without them keep their current wildlife behavior.
+
+Run the example from the repository root:
+
+```sh
+cargo run --bin thaw-sim -- --config episodes/seed_carrier_dev.toml
+```
+
+This is a short mechanic demo, not a mission with a player victory objective.
+
+The example schedules one carrier beside a stocked patch and starts a second
+patch empty in the neighboring zone. Its settings are:
+
+```toml
+[fauna.seed_carrier]
+consumption_per_tick = 1.0
+seeds_per_feed = 1.0
+deposit_amount = 2.0
+carrying_capacity = 4.0
+dispersal_range = 20.0
+deposit_quantity = 4.0
+perception_range = 20.0
+speed_multiplier = 1.0
+
+[[fauna.schedule]]
+kind = "seed_carrier"
+zone = 0
+at_tick = 1
+```
+
+Each feeding tick reduces the source Xenoflora stock by
+`consumption_per_tick` and adds `seeds_per_feed` to the carrier's cargo, up to
+`carrying_capacity`. Once it carries at least `deposit_amount`, it finds the
+nearest accessible Xenoflora node in a different zone that is below capacity
+and within `dispersal_range` of the feeding site. A tie goes to the lower node
+ID. It adds up to `deposit_quantity`, capped by the target node's capacity,
+then spends `deposit_amount` cargo. If it cannot find a target, it keeps its
+cargo until a target becomes available.
+
+This first version disperses seeds between nearby zones, but does not travel
+along routes or search beyond the configured range. A target must be an
+already configured Xenoflora node; the carrier restores an empty or depleted
+site rather than creating a new node. Route connectivity does not affect its
+search. The cargo is part of the saved fauna state, so restoring between
+feeding and dispersal continues the same behavior. It uses no random draws.
+Scientists see the new stock and the dispersal event only when both patches
+and the carrier are within their normal perception.
+
+Seed carriers are a compiled built-in denizen, with behavior tuned by episode
+data. This does not yet let an episode define an arbitrary species or provide
+one shared behavior, perception, memory, and needs contract for wildlife,
+NPCs, rivals, and automatons. Those remain separate roadmap work.

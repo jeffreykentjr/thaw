@@ -27,6 +27,7 @@ import math
 import os
 import sys
 import time as _time
+import tomllib
 from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -265,6 +266,39 @@ def wait_for_complete_observations(
     raise ObservationRefreshError(
         f"timed out waiting for complete observations: {last_error}"
     ) from last_error
+
+
+def refresh_initial_observations(
+    env,
+    *,
+    agent_count: int,
+    synchronous: bool,
+    tick_period: float,
+    first_wait_s: float | None = None,
+) -> dict[int, dict]:
+    """A complete observation snapshot for the first dispatch.
+
+    env.setup() already ran the first tick in synchronous mode, so wait for
+    its observations first. Advancing while some were still in flight ran a
+    second tick before the first dispatch, and under load the replay then
+    dispatched a tick late (the startup race behind issue #292). Advance one
+    tick only when they never arrive.
+    """
+    if first_wait_s is None:
+        first_wait_s = max(5.0, tick_period * 30)
+    try:
+        return wait_for_complete_observations(
+            env, agent_count=agent_count, timeout_s=first_wait_s,
+        )
+    except ObservationRefreshError:
+        if not synchronous:
+            raise
+    resp = env.bridge.request_advance_ticks(1)
+    if resp.get("status") != "ok":
+        raise ObservationRefreshError(f"initial advance_ticks response: {resp}")
+    return wait_for_complete_observations(
+        env, agent_count=agent_count, timeout_s=max(2.0, tick_period * 30),
+    )
 
 
 def dispatch_adherent_action(
@@ -550,8 +584,37 @@ def build_action_payload(agent_id: int, action_name: str, params) -> Any:
 
 
 # ---------------------------------------------------------------------------
-# DP node_id <-> sim node_id mapping (lazy)
+# DP node_id <-> sim node_id mapping
 # ---------------------------------------------------------------------------
+
+# The resource types the sim spawns (spawn_world in
+# thaw-sim/src/systems/simulation.rs). A config node of any other type is
+# skipped there without taking an id, so it is skipped here too.
+_SIM_RESOURCE_TYPES = ("geothermal_ore", "cryo_crystal", "xenoflora_sample")
+
+
+def config_node_id_map(raw_config: dict) -> dict[str, int]:
+    """The sim node id of every config node, from the episode config alone.
+
+    spawn_world allocates ids past the largest zone id, route id and agent
+    count, then gives each [[resources]] entry of a known type the next id in
+    TOML order. `config:N` is the DP's name for the N-th entry
+    (config_feasibility.load_episode). The map never depends on what any
+    scientist sees, so a replay under fog knows every node from tick 0.
+    """
+    zones = (raw_config.get("map") or {}).get("zones") or []
+    routes = (raw_config.get("map") or {}).get("routes") or []
+    max_zone = max((int(z["zone_id"]) for z in zones), default=0)
+    max_route = max((int(r["route_id"]) for r in routes), default=0)
+    agent_count = int((raw_config.get("agents") or {}).get("count", 0))
+    next_id = max(max_zone, max_route, agent_count) + 1
+    mapping: dict[str, int] = {}
+    for index, resource in enumerate(raw_config.get("resources") or []):
+        if resource.get("resource_type") not in _SIM_RESOURCE_TYPES:
+            continue
+        mapping[f"config:{index}"] = next_id
+        next_id += 1
+    return mapping
 
 
 def update_node_id_map(
@@ -559,41 +622,37 @@ def update_node_id_map(
     dp_nodes: dict[str, cf.ResourceNode],
     all_obs: dict[int, dict],
 ) -> None:
-    """Walk every agent's visible_resources, match (zone_id, resource_type)
-    against the DP's known resource nodes, and populate mapping entries.
+    """Map the nodes a disaster spawns mid-episode from what scientists see.
 
-    Uses position tiebreaker when multiple DP nodes share the same
-    (zone_id, resource_type). This is fine for point-zones, where the
-    sim node position equals the zone center.
-
-    After the per-observation matches, if all observed mappings agree on
-    a single sim_id offset (sim_id == base + dp_index), extrapolate to
-    fill in the still-unmapped DP nodes. The thaw-sim assigns
-    resource node_ids contiguously starting from a fixed base
-    (outpost/agent entities first, then resources in TOML order), so
-    once we've nailed down `base` from one observation we can resolve
-    far-zone gathers before any agent has visited the zone.
+    Config nodes are mapped from the config before the loop starts
+    (config_node_id_map) and are never matched here. A node spawned by a
+    disaster (the DP's `plague_xenoflora:` and `resource_boom:` instances)
+    takes an id only when it spawns, so it is matched on first sight by
+    (zone, resource_type), nearest zone center first. Episodes without such
+    disasters return before reading any observation.
     """
+    dynamic = [nid for nid in dp_nodes if nid not in dp_to_sim]
+    if not dynamic:
+        return
+    known_sim_ids = set(dp_to_sim.values())
     for obs in all_obs.values():
-        ss = obs.get("self_state") or {}
         for vr in obs.get("visible_resources", []) or []:
             sim_id = vr.get("node_id")
             rtype = vr.get("resource_type")
-            if sim_id is None or rtype is None:
+            if sim_id is None or rtype is None or sim_id in known_sim_ids:
                 continue
             # Convert "GeothermalOre" -> "geothermal_ore" (DP uses snake_case).
             rtype_dp = _wire_to_dp_resource_type(rtype)
             pos = vr.get("position") or {}
             px, py = pos.get("x", 0.0), pos.get("y", 0.0)
-            # Find the DP node with matching rtype nearest to this position.
             best = None
             best_dist = float("inf")
-            for nid, node in dp_nodes.items():
-                if nid in dp_to_sim.values() and dp_to_sim.get(nid) == sim_id:
+            for nid in dynamic:
+                if nid in dp_to_sim:
                     continue
+                node = dp_nodes[nid]
                 if node.resource_type != rtype_dp:
                     continue
-                # zone_id match via position: pull zone center.
                 zone_node = _zone_pos_for_node(node, dp_nodes)
                 if zone_node is None:
                     continue
@@ -602,49 +661,9 @@ def update_node_id_map(
                 if d < best_dist:
                     best = nid
                     best_dist = d
-            if best is not None and best not in dp_to_sim:
+            if best is not None:
                 dp_to_sim[best] = sim_id
-
-    _extrapolate_offset(dp_to_sim, dp_nodes)
-
-
-def _extrapolate_offset(
-    dp_to_sim: dict[str, int], dp_nodes: dict[str, cf.ResourceNode],
-) -> None:
-    """Fill in unmapped DP nodes if observed mappings agree on a fixed offset.
-
-    `dp_node_id` is `config:N` where N is the index in the episode's
-    `[[resources]]` list. The sim assigns sim_ids in that same order from
-    a fixed base. If every existing entry in `dp_to_sim` satisfies
-    `sim_id == base + N` for the same base, propagate that base to the
-    unmapped nodes. If observed mappings disagree on the base (e.g. sim
-    is using a different scheme), leave the unmapped entries to the
-    lazy-fill path.
-    """
-    if not dp_to_sim:
-        return
-    bases: set[int] = set()
-    for nid, sim_id in dp_to_sim.items():
-        if not nid.startswith("config:"):
-            return  # unknown id format; bail out of extrapolation
-        try:
-            idx = int(nid.split(":", 1)[1])
-        except ValueError:
-            return
-        bases.add(sim_id - idx)
-    if len(bases) != 1:
-        return  # observed offsets disagree; don't risk wrong extrapolation
-    base = next(iter(bases))
-    for nid in dp_nodes:
-        if nid in dp_to_sim:
-            continue
-        if not nid.startswith("config:"):
-            continue
-        try:
-            idx = int(nid.split(":", 1)[1])
-        except ValueError:
-            continue
-        dp_to_sim[nid] = base + idx
+                known_sim_ids.add(sim_id)
 
 
 def _wire_to_dp_resource_type(wire: str) -> str:
@@ -980,6 +999,26 @@ def _prepare_replay_runtime(
     }
 
 
+
+def snapshot_requests(snapshot_at_tick, snapshot_out) -> list[tuple[int, str]]:
+    """(tick, path) pairs of the requested world snapshots, sorted by tick.
+    Each argument is None, one value, or a list; the n-th tick pairs with
+    the n-th path."""
+    ticks = [] if snapshot_at_tick is None else (
+        list(snapshot_at_tick) if isinstance(snapshot_at_tick, (list, tuple))
+        else [snapshot_at_tick]
+    )
+    outs = [] if snapshot_out is None else (
+        list(snapshot_out) if isinstance(snapshot_out, (list, tuple))
+        else [snapshot_out]
+    )
+    if len(ticks) != len(outs):
+        raise ValueError("--snapshot-at-tick and --snapshot-out go together")
+    return sorted(
+        ((int(tick), str(out)) for tick, out in zip(ticks, outs)),
+        key=lambda pair: pair[0],
+    )
+
 def run(
     config: str,
     tick_rate: int,
@@ -1002,6 +1041,8 @@ def run(
     guidance_adapter_factory=None,
     overrun_tolerance_ticks: int = 0,
     divergence_policy: str = "gate",
+    snapshot_at_tick: int | list[int] | None = None,
+    snapshot_out: str | list[str] | None = None,
 ) -> int:
     """Run the replay. Returns a process exit code: 0 on a clean replay,
     1 when the divergence gate fired (outcome plan_divergence, #197).
@@ -1015,6 +1056,9 @@ def run(
     is how survival degrades, not whether the replay is a feasibility
     witness. Roofline certification cells must keep "gate"."""
     run_wall_start = _time.monotonic()
+    snapshot_plan = snapshot_requests(snapshot_at_tick, snapshot_out)
+    if snapshot_plan and not synchronous:
+        raise ValueError("--snapshot-at-tick needs --synchronous")
     if guided_mantle:
         validate_guided_settings(
             config=config,
@@ -1146,7 +1190,10 @@ def run(
         raise
     forced_outcome: str | None = None
     forced_error: str | None = None
-    dp_to_sim_node: dict[str, int] = {}
+    # Every config node is mapped from the config; only disaster-spawned
+    # nodes are left for update_node_id_map.
+    with episode_path.open("rb") as _cfg_fh:
+        dp_to_sim_node: dict[str, int] = config_node_id_map(tomllib.load(_cfg_fh))
 
     def _round_idx_for_tick(tick: int) -> int:
         """Find the schedule round whose [start_tick, end_tick) contains tick."""
@@ -1419,16 +1466,11 @@ def run(
                     for aid in range(agent_count):
                         if aid not in all_obs:
                             env.observe(ObserveParams(agent_id=aid))
-                    if synchronous:
-                        resp = env.bridge.request_advance_ticks(1)
-                        if resp.get("status") != "ok":
-                            raise ObservationRefreshError(
-                                f"initial advance_ticks response: {resp}"
-                            )
-                    all_obs = wait_for_complete_observations(
+                    all_obs = refresh_initial_observations(
                         env,
                         agent_count=agent_count,
-                        timeout_s=max(2.0, tick_period * 30),
+                        synchronous=synchronous,
+                        tick_period=tick_period,
                     )
                 except Exception as exc:
                     forced_outcome = "infrastructure_failure"
@@ -1440,6 +1482,28 @@ def run(
 
             update_node_id_map(dp_to_sim_node, dp_nodes, all_obs)
             cur_tick = max((obs.get("tick", 0) for obs in all_obs.values()), default=0)
+
+            # World snapshots for tools/engine/snapshot.py and the witness:
+            # each taken once, at the first tick >= its requested tick,
+            # before this tick's dispatch, so the dispatches logged at this
+            # tick and later are the remainder of the episode.
+            due = [out for at, out in snapshot_plan if cur_tick >= at]
+            if due:
+                reply = env.bridge.request_snapshot()
+                if reply.get("status") != "ok":
+                    forced_outcome = "infrastructure_failure"
+                    forced_error = f"snapshot failed: {reply}"
+                    break
+                for out in due:
+                    Path(out).write_bytes(reply["snapshot"])
+                    print(
+                        f"SNAPSHOT tick={reply['tick']} "
+                        f"bytes={len(reply['snapshot'])} path={out}",
+                        flush=True,
+                    )
+                snapshot_plan = [
+                    (at, out) for at, out in snapshot_plan if cur_tick < at
+                ]
 
             # --- Dispatch at most one action ---
             dispatched_aid = None
@@ -1843,6 +1907,14 @@ def run(
                 advance_n = max(1, min(skip, max_steps - step))
             else:
                 advance_n = 1
+            if snapshot_plan and advance_n > 1:
+                # Stop a skip on the next requested snapshot tick, so a
+                # snapshot lands on the tick asked for even when the replay
+                # is idling past it (a skip carries no dispatches, so
+                # splitting it leaves the world unchanged).
+                ahead = min(at for at, _ in snapshot_plan) - cur_tick
+                if ahead > 0:
+                    advance_n = min(advance_n, ahead)
 
             if synchronous:
                 try:
@@ -1981,6 +2053,11 @@ def run(
                     "synchronous": synchronous,
                     "planned_tick": dispatched_spec.planned_tick if dispatched_spec else None,
                     "reward": reward_this_tick,
+                    # The wire action and the tick it was sent after, so a
+                    # restored sim can be driven with the same command
+                    # stream (tools/engine/snapshot.py).
+                    "payload": dispatched_payload,
+                    "dispatch_tick": cur_tick,
                 }
                 log_action(record)
                 # JSONL `dispatch` records are emitted inside the dispatch
@@ -2366,6 +2443,17 @@ if __name__ == "__main__":
     parser.add_argument("--aws-profile", default=default_aws_profile())
     parser.add_argument("--aws-region", default="us-east-2")
     parser.add_argument("--wall-timeout", type=float, default=3600.0)
+    parser.add_argument(
+        "--snapshot-at-tick", type=int, action="append", default=None,
+        help="Save a world snapshot at the first tick >= this one, before "
+             "that tick's dispatch (needs --synchronous and --snapshot-out). "
+             "With --action-log, the dispatches logged from that tick on are "
+             "the remainder tools/engine/snapshot.py replays after a restore. "
+             "Repeatable; the n-th tick pairs with the n-th --snapshot-out.",
+    )
+    parser.add_argument("--snapshot-out", action="append", default=None,
+                        help="Path for the --snapshot-at-tick snapshot "
+                             "(repeatable, paired in order).")
     args = parser.parse_args()
     exit_code = run(
         args.config, args.tick_rate, args.max_steps,
@@ -2386,5 +2474,7 @@ if __name__ == "__main__":
         wall_timeout_seconds=args.wall_timeout,
         overrun_tolerance_ticks=args.overrun_tolerance_ticks,
         divergence_policy=args.divergence_policy,
+        snapshot_at_tick=args.snapshot_at_tick,
+        snapshot_out=args.snapshot_out,
     )
     raise SystemExit(exit_code)

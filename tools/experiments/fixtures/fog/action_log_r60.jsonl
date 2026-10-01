@@ -1,0 +1,11 @@
+{"step": 0, "agent_id": 0, "tick": 10, "action_name": "move_to", "config": "fog_tiny_r60", "seed": 1, "params": {"target_zone": 1}, "gather_type": "CryoCrystal"}
+{"step": 1, "agent_id": 0, "tick": 11, "action_name": "send_message", "config": "fog_tiny_r60", "seed": 1, "params": {"to": 1, "kind": "claim", "zone": 1, "resource_type": "CryoCrystal"}, "message_receipts": [{"tick": 12, "target": {"Agent": 1}, "kind": "Intent", "cost": 1, "status": "delivered", "delivered_to": [1]}]}
+{"step": 2, "agent_id": 1, "tick": 20, "action_name": "move_to", "config": "fog_tiny_r60", "seed": 1, "params": {"target_zone": 1}, "gather_type": "CryoCrystal", "inbox_rendered": [{"from": 0, "tick": 12, "seq": 0, "kind": "claim", "zone": 1, "resource_type": "CryoCrystal"}]}
+{"step": 3, "agent_id": 0, "tick": 115, "action_name": "gather", "config": "fog_tiny_r60", "seed": 1, "params": {"resource_node": 3}, "resource_type": "CryoCrystal", "zone_id": 1}
+{"step": 4, "agent_id": 1, "tick": 125, "action_name": "gather", "config": "fog_tiny_r60", "seed": 1, "params": {"resource_node": 3}, "resource_type": "CryoCrystal", "zone_id": 1}
+{"step": 5, "agent_id": 0, "tick": 150, "action_name": "move_to", "config": "fog_tiny_r60", "seed": 1, "params": {"target_zone": 0}}
+{"step": 6, "agent_id": 1, "tick": 200, "action_name": "move_to", "config": "fog_tiny_r60", "seed": 1, "params": {"target_zone": 2}, "gather_type": "XenofloraSample"}
+{"step": 7, "agent_id": 0, "tick": 300, "action_name": "move_to", "config": "fog_tiny_r60", "seed": 1, "params": {"target_zone": 3}}
+{"step": 8, "agent_id": 1, "tick": 405, "action_name": "gather", "config": "fog_tiny_r60", "seed": 1, "params": {"resource_node": 5}, "resource_type": "XenofloraSample", "zone_id": 2}
+{"step": 9, "agent_id": 1, "tick": 410, "action_name": "move_to", "config": "fog_tiny_r60", "seed": 1, "params": {"target_zone": 0}}
+{"step": 10, "agent_id": 0, "tick": 420, "action_name": "move_to", "config": "fog_tiny_r60", "seed": 1, "params": {"target_zone": 0}}

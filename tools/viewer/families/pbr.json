@@ -1,0 +1,858 @@
+{
+  "comment": "Direction-1 stylized PBR families for restyle_family.py, with tokens from the art bible (tools/viewer/art_bible/README.md sections 4, 6 and 7). Albedo hints there are linear; the hex values here are their sRGB encodings. Sources named git:REV:PATH are read from that commit, so a restyled GLB that replaced its source is never restyled twice.",
+  "scale_chart": {
+    "_unit": "su = one scientist height = the 1.82 m suit x 7.3 x 1.4 (the agent scale 7.3 and SCIENTIST_SHELL_SCALE in iso_world.rs) = 18.6 viewer units. Heights unless measure says footprint (max plan extent) or length (max horizontal extent). The station, props, flora, rocks and the leviathan match the direction-1 target frames; grazers and stalkers are 1.8 su long so a threat reads beside a scientist; dressing near an actor stays under one scientist. Measured on wip/game-look at 1920 x 1080, a scientist is about 12.5% of frame height at the follow camera and 5.4% on the full map, above the art bible's 9% and 4.5% floor.",
+    "scientist": {
+      "su": 1.0
+    },
+    "station": {
+      "su": 5.37,
+      "measure": "footprint",
+      "note": "camp precinct, the current 100-unit footprint; hab dome about 1.9 su, stack under 2.7 su"
+    },
+    "field_hub": {
+      "su": 0.54
+    },
+    "crawler": {
+      "su": 0.77
+    },
+    "pylon": {
+      "su": 0.81
+    },
+    "sampler": {
+      "su": 0.56
+    },
+    "crystal_growth": {
+      "su": 0.95,
+      "note": "tallest spire; the footprint keeps the sampling seam at SEAM_LOCAL"
+    },
+    "cryo_outcrop_legacy": {
+      "su": 0.51
+    },
+    "fungus_adult": {
+      "su": 1.43
+    },
+    "fungus_juvenile": {
+      "su": 0.43
+    },
+    "fungus_spent": {
+      "su": 0.32
+    },
+    "fungus_frond": {
+      "su": 0.75
+    },
+    "fungus_colony": {
+      "su": 0.48,
+      "note": "the xenoflora node the scientist gathers at: stays under one scientist so the actor reads"
+    },
+    "rock_patch": {
+      "su": 0.31
+    },
+    "scree": {
+      "su": 0.15,
+      "note": "spawned with a non-uniform stretch; left at its current size"
+    },
+    "geothermal_exposure": {
+      "su": 0.27
+    },
+    "grazer": {
+      "su": 1.8,
+      "measure": "length"
+    },
+    "stalker": {
+      "su": 1.8,
+      "measure": "length"
+    },
+    "leviathan": {
+      "su": 3.64,
+      "measure": "length"
+    },
+    "crystal_cluster": {
+      "su": 0.8
+    }
+  },
+  "default_palette": "neutral",
+  "palettes": {
+    "kit": {
+      "swatches": [
+        "#7BBCAD",
+        "#CCBFAD",
+        "#C4A668",
+        "#6F4630",
+        "#595E62"
+      ],
+      "hue_pull": 0.6,
+      "sat": [
+        0.0,
+        0.45
+      ],
+      "value": [
+        0.14,
+        0.86
+      ],
+      "value_gain": 1.15,
+      "value_bias": 0.03,
+      "tint": "#DDCBB0",
+      "tint_amount": 0.06
+    },
+    "props": {
+      "swatches": [
+        "#7BBCAD",
+        "#CCBFAD",
+        "#C4A668",
+        "#595E62"
+      ],
+      "hue_pull": 0.55,
+      "sat": [
+        0.0,
+        0.35
+      ],
+      "value": [
+        0.14,
+        0.8
+      ],
+      "value_gain": 1.1,
+      "value_bias": 0.03,
+      "tint": "#DDCBB0",
+      "tint_amount": 0.08
+    },
+    "flora": {
+      "swatches": [
+        "#C48745",
+        "#7B6140",
+        "#A48847",
+        "#7F7351"
+      ],
+      "hue_pull": 0.5,
+      "sat": [
+        0.0,
+        0.78
+      ],
+      "value": [
+        0.1,
+        0.85
+      ],
+      "sat_gain": 1.35,
+      "value_gain": 1.45,
+      "value_bias": 0.0
+    },
+    "crystal": {
+      "swatches": [
+        "#BCE1DD",
+        "#9CCFCB",
+        "#7B705E"
+      ],
+      "hue_pull": 0.6,
+      "sat": [
+        0.0,
+        0.3
+      ],
+      "value": [
+        0.2,
+        0.92
+      ],
+      "value_gain": 1.1,
+      "value_bias": 0.03
+    },
+    "rock": {
+      "swatches": [
+        "#7B705E",
+        "#4C5860"
+      ],
+      "hue_pull": 0.5,
+      "sat": [
+        0.0,
+        0.3
+      ],
+      "value": [
+        0.12,
+        0.6
+      ],
+      "value_gain": 1.05,
+      "value_bias": 0.0,
+      "tint": "#7B705E",
+      "tint_amount": 0.08
+    },
+    "fauna": {
+      "swatches": [
+        "#5A4A6A",
+        "#7B705E",
+        "#5F8F8C",
+        "#C48745",
+        "#CCBFAD"
+      ],
+      "hue_pull": 0.25,
+      "sat": [
+        0.0,
+        0.5
+      ],
+      "value": [
+        0.1,
+        0.82
+      ],
+      "value_gain": 1.1,
+      "value_bias": 0.0
+    }
+  },
+  "families": {
+    "station": {
+      "palette": "kit",
+      "roughness": [
+        0.45,
+        0.85
+      ],
+      "metallic_max": 0.3,
+      "texture_size": 512,
+      "tri_budget": 20000,
+      "ao": {
+        "strength": 0.75,
+        "floor": 0.35,
+        "samples": 32
+      },
+      "drop_mr_texture": true,
+      "png_colors": 192
+    },
+    "outpost_kit": {
+      "palette": "kit",
+      "roughness": [
+        0.4,
+        0.85
+      ],
+      "metallic_max": 0.35,
+      "texture_size": 256,
+      "tri_budget": 24000,
+      "ao": {
+        "strength": 0.9,
+        "floor": 0.3,
+        "samples": 48,
+        "distance": 12.0
+      },
+      "materials": {
+        "hut shell ivory": {
+          "color": "#CBC2B8",
+          "roughness": 0.75,
+          "metallic": 0.0
+        },
+        "hut rib pale steel": {
+          "color": "#8C7F6E",
+          "roughness": 0.7,
+          "metallic": 0.0
+        },
+        "safety orange": {
+          "color": "#C2B6A6",
+          "roughness": 0.75,
+          "metallic": 0.0
+        },
+        "hab dome teal": {
+          "color": "#6CB8B8",
+          "roughness": 0.4,
+          "metallic": 0.0
+        },
+        "deck dark steel": {
+          "color": "#595E62",
+          "roughness": 0.4,
+          "metallic": 0.9
+        },
+        "tube pale grey": {
+          "color": "#A89A86",
+          "roughness": 0.7,
+          "metallic": 0.0
+        },
+        "stack oxide red": {
+          "color": "#6F4630",
+          "roughness": 0.7,
+          "metallic": 0.3
+        },
+        "tank amber": {
+          "color": "#E2BA6C",
+          "roughness": 0.4,
+          "metallic": 0.35
+        },
+        "window glow": {
+          "color": "#FFC870",
+          "roughness": 0.4,
+          "emission": 5.0,
+          "separate_name": "station_windows"
+        },
+        "door charcoal": {
+          "color": "#3A3632",
+          "roughness": 0.7
+        },
+        "dome seam snow": {
+          "color": "#EEF3F7",
+          "roughness": 0.65
+        },
+        "panel seam": {
+          "color": "#6B5F52",
+          "roughness": 0.8
+        },
+        "trim steel": {
+          "color": "#4C5860",
+          "roughness": 0.4,
+          "metallic": 0.6
+        },
+        "roof snow": {
+          "color": "#D4E0EC",
+          "roughness": 0.65
+        }
+      },
+      "snow": {
+        "color": "#D8E6F0",
+        "roughness": 0.65,
+        "normal": [
+          0.55,
+          0.85
+        ],
+        "coverage": 0.7,
+        "exclude": [
+          "dome seam snow",
+          "door charcoal",
+          "hab dome teal",
+          "hut rib pale steel",
+          "hut shell ivory",
+          "panel seam",
+          "roof snow",
+          "trim steel",
+          "window glow"
+        ],
+        "cell": 3.0
+      },
+      "wear": {
+        "jitter": 0.07,
+        "edge_width": 0.9,
+        "edge_lighten": 0.14,
+        "grime": 0.2,
+        "grime_height": 4.0
+      }
+    },
+    "props": {
+      "palette": "props",
+      "roughness": [
+        0.4,
+        0.85
+      ],
+      "metallic_max": 0.35,
+      "texture_size": 256,
+      "tri_budget": 4000,
+      "bevel": {
+        "width": 0.06,
+        "segments": 1,
+        "angle": 40
+      },
+      "ao": {
+        "strength": 0.75,
+        "floor": 0.4,
+        "samples": 32
+      },
+      "snow": {
+        "color": "#EEF3F7",
+        "roughness": 0.65,
+        "normal": [
+          0.55,
+          0.8
+        ],
+        "coverage": 0.45
+      },
+      "wear": {
+        "jitter": 0.06,
+        "edge_width": 0.5,
+        "edge_lighten": 0.12,
+        "grime": 0.15,
+        "grime_height": 2.0
+      }
+    },
+    "crystals": {
+      "palette": "crystal",
+      "roughness": [
+        0.1,
+        0.9
+      ],
+      "metallic_max": 0.05,
+      "texture_size": 256,
+      "tri_budget": 4000,
+      "ao": {
+        "strength": 0.7,
+        "floor": 0.4,
+        "samples": 32
+      },
+      "materials": {
+        "slate root": {
+          "color": "#7B705E",
+          "roughness": 0.85
+        },
+        "frosted slate": {
+          "color": "#A7A092",
+          "roughness": 0.8
+        },
+        "crystal body": {
+          "color": "#9CCFCB",
+          "roughness": 0.2,
+          "emission": 0.3,
+          "emit": "#9FE0E0"
+        },
+        "crystal fracture face": {
+          "color": "#BCE1DD",
+          "roughness": 0.15,
+          "emission": 0.3,
+          "emit": "#9FE0E0"
+        },
+        "crystal tip": {
+          "color": "#DDF1EF",
+          "roughness": 0.2,
+          "emission": 0.3,
+          "emit": "#9FE0E0"
+        },
+        "mineral seam": {
+          "color": "#FFB35C",
+          "roughness": 0.5,
+          "emission": 2.5
+        }
+      }
+    },
+    "flora": {
+      "palette": "flora",
+      "roughness": [
+        0.6,
+        0.95
+      ],
+      "metallic_max": 0.05,
+      "texture_size": 512,
+      "tri_budget": 8000,
+      "ao": {
+        "strength": 0.7,
+        "floor": 0.4,
+        "samples": 32
+      },
+      "drop_mr_texture": true,
+      "png_colors": 192
+    },
+    "rocks": {
+      "palette": "rock",
+      "roughness": [
+        0.7,
+        0.9
+      ],
+      "metallic_max": 0.0,
+      "texture_size": 256,
+      "tri_budget": 5000,
+      "ao": {
+        "strength": 0.7,
+        "floor": 0.4,
+        "samples": 32
+      },
+      "drop_mr_texture": true,
+      "png_colors": 128
+    },
+    "fauna": {
+      "palette": "fauna",
+      "roughness": [
+        0.45,
+        0.85
+      ],
+      "metallic_max": 0.1,
+      "texture_size": 512,
+      "tri_budget": 12000,
+      "ao": {
+        "strength": 0.6,
+        "floor": 0.45,
+        "samples": 32
+      },
+      "png_colors": 192
+    },
+    "suits": {
+      "in_place": true,
+      "palette": "kit",
+      "suit": {
+        "role_min_sat": 0.12,
+        "role_hue_band": 0.2,
+        "role_hue_pull": 0.6,
+        "role_sat": [
+          0.85,
+          1.0
+        ],
+        "role_value": [
+          0.66,
+          0.8
+        ],
+        "neutral": "#E8E4DA",
+        "neutral_sat_max": 0.08,
+        "neutral_value": [
+          0.02,
+          0.88
+        ],
+        "neutral_gain": 1.15,
+        "role_emissive": 0.2,
+        "dark_cut": 0.38,
+        "dark_gain": 0.3
+      },
+      "materials": {
+        "role enamel": {
+          "color": "role",
+          "roughness": 0.45,
+          "metallic": 0.05
+        },
+        "armored graphite": {
+          "color": "#1E1D1C",
+          "roughness": 0.6,
+          "metallic": 0.1
+        },
+        "weathered alloy": {
+          "color": "#6F6C66",
+          "roughness": 0.45,
+          "metallic": 0.5
+        },
+        "ceramic": {
+          "color": "#D8D4CA",
+          "roughness": 0.6
+        }
+      }
+    },
+    "fungus": {
+      "palette": "flora",
+      "roughness": [
+        0.6,
+        0.9
+      ],
+      "metallic_max": 0.0,
+      "texture_size": 64,
+      "tri_budget": 14000,
+      "ao": {
+        "strength": 0.85,
+        "floor": 0.3,
+        "samples": 48
+      },
+      "materials": {
+        "fungus cap": {
+          "color": "#D2782C",
+          "roughness": 0.62,
+          "emission": 0.12,
+          "emit": "#FF8A40"
+        },
+        "fungus rim": {
+          "color": "#D2782C",
+          "roughness": 0.6
+        },
+        "fungus gill": {
+          "color": "#6A3520",
+          "roughness": 0.85
+        },
+        "fungus cap underside": {
+          "color": "#6A3A22",
+          "roughness": 0.8
+        },
+        "fungus stalk": {
+          "color": "#6E4A2C",
+          "roughness": 0.85
+        },
+        "fungus root": {
+          "color": "#4A3020",
+          "roughness": 0.9
+        },
+        "fungus seed pod": {
+          "color": "#AA693F",
+          "roughness": 0.7
+        },
+        "fungus pod pore": {
+          "color": "#3F2719",
+          "roughness": 0.9
+        },
+        "fungus nodule": {
+          "color": "#7A8A2A",
+          "roughness": 0.55
+        },
+        "fungus gill edge": {
+          "color": "#8E4A26",
+          "roughness": 0.78
+        }
+      }
+    }
+  },
+  "assets": [
+    {
+      "name": "thaw_station",
+      "source": "git:f0f9717f:thaw-viewer/assets/mesh/thaw_station.glb",
+      "family": "station",
+      "game_scale": 1.0,
+      "chart": "station",
+      "light_range": 55.0
+    },
+    {
+      "name": "thaw_station_kit",
+      "source": "target/art/thaw_station_kit_raw.glb",
+      "family": "outpost_kit",
+      "output": "candidates/kit/mesh/thaw_station.glb",
+      "game_scale": 1.0,
+      "chart": "station",
+      "light_range": 55.0,
+      "fixed_scale": true
+    },
+    {
+      "name": "thaw_transect_hub",
+      "source": "git:f0f9717f:thaw-viewer/assets/mesh/thaw_transect_hub.glb",
+      "family": "props",
+      "game_scale": 1.0,
+      "chart": "field_hub"
+    },
+    {
+      "name": "thaw_transect_crawler",
+      "source": "git:f0f9717f:thaw-viewer/assets/mesh/thaw_transect_crawler.glb",
+      "family": "props",
+      "game_scale": 1.25,
+      "chart": "crawler"
+    },
+    {
+      "name": "thaw_transect_pylon",
+      "source": "git:f0f9717f:thaw-viewer/assets/mesh/thaw_transect_pylon.glb",
+      "family": "props",
+      "game_scale": 1.0,
+      "chart": "pylon"
+    },
+    {
+      "name": "thaw_transect_sampler",
+      "source": "git:f0f9717f:thaw-viewer/assets/mesh/thaw_transect_sampler.glb",
+      "family": "props",
+      "game_scale": 1.0,
+      "chart": "sampler"
+    },
+    {
+      "name": "thaw_cryo_outcrop",
+      "source": "git:f0f9717f:thaw-viewer/assets/mesh/thaw_cryo_outcrop.glb",
+      "family": "crystals",
+      "game_scale": 0.78,
+      "chart": "cryo_outcrop_legacy"
+    },
+    {
+      "name": "thaw_crystal_growth",
+      "source": "target/art/thaw_crystal_growth_raw.glb",
+      "family": "crystals",
+      "output": "candidates/crystals/mesh/thaw_cryo_outcrop.glb",
+      "game_scale": 0.78,
+      "chart": "crystal_growth",
+      "fixed_scale": true
+    },
+    {
+      "name": "thaw_moss_colony",
+      "source": "target/art/thaw_fungus_colony_raw.glb",
+      "family": "fungus",
+      "game_scale": 0.42,
+      "chart": "fungus_colony"
+    },
+    {
+      "name": "thaw_trellis_moss_adult",
+      "source": "target/art/thaw_fungus_adult_raw.glb",
+      "family": "fungus",
+      "game_scale": 1.4,
+      "chart": "fungus_adult"
+    },
+    {
+      "name": "thaw_trellis_moss_juvenile",
+      "source": "target/art/thaw_fungus_juvenile_raw.glb",
+      "family": "fungus",
+      "game_scale": 1.0,
+      "chart": "fungus_juvenile"
+    },
+    {
+      "name": "thaw_trellis_moss_spent",
+      "source": "target/art/thaw_fungus_spent_raw.glb",
+      "family": "fungus",
+      "game_scale": 1.0,
+      "chart": "fungus_spent"
+    },
+    {
+      "name": "thaw_trellis_moss_frond",
+      "source": "git:f0f9717f:thaw-viewer/assets/mesh/thaw_trellis_moss_frond.glb",
+      "family": "flora",
+      "game_scale": 1.0,
+      "tri_budget": 5000,
+      "texture_size": 256,
+      "chart": "fungus_frond"
+    },
+    {
+      "name": "thaw_moss_rocks",
+      "source": "git:f0f9717f:thaw-viewer/assets/mesh/thaw_moss_rocks.glb",
+      "family": "rocks",
+      "game_scale": 3.2,
+      "chart": "rock_patch"
+    },
+    {
+      "name": "thaw_scree_cluster",
+      "source": "git:f0f9717f:thaw-viewer/assets/mesh/thaw_scree_cluster.glb",
+      "family": "rocks",
+      "game_scale": 1.8,
+      "tri_budget": 2000,
+      "chart": "scree"
+    },
+    {
+      "name": "thaw_geothermal_site",
+      "source": "git:f0f9717f:thaw-viewer/assets/mesh/thaw_geothermal_site.glb",
+      "family": "rocks",
+      "game_scale": 1.0,
+      "tri_budget": 6000,
+      "chart": "geothermal_exposure"
+    },
+    {
+      "name": "thaw_grazer",
+      "source": "git:f0f9717f:thaw-viewer/assets/mesh/thaw_grazer.glb",
+      "family": "fauna",
+      "game_scale": 1.2,
+      "tri_budget": 6000,
+      "chart": "grazer"
+    },
+    {
+      "name": "thaw_stalker",
+      "source": "git:f0f9717f:thaw-viewer/assets/mesh/thaw_stalker.glb",
+      "family": "fauna",
+      "game_scale": 1.0,
+      "tri_budget": 10000,
+      "texture_size": 256,
+      "chart": "stalker"
+    },
+    {
+      "name": "thaw_leviathan",
+      "source": "git:f0f9717f:thaw-viewer/assets/mesh/thaw_leviathan.glb",
+      "family": "fauna",
+      "game_scale": 0.49,
+      "flying": true,
+      "tri_budget": 12000,
+      "chart": "leviathan"
+    },
+    {
+      "name": "thaw_crystal_cluster",
+      "source": "target/art/thaw_crystal_cluster_raw.glb",
+      "family": "crystals",
+      "output": "candidates/crystals/mesh/thaw_crystal_cluster.glb",
+      "game_scale": 1.0,
+      "chart": "crystal_cluster"
+    },
+    {
+      "name": "thaw_scientist_surveyor",
+      "source": "git:f0f9717f:thaw-viewer/assets/mesh/thaw_scientist_surveyor.glb",
+      "family": "suits",
+      "role_color": "#DCE03A",
+      "role_source_hue": 0.1,
+      "chart": "scientist",
+      "role_hue_pull": 0.9,
+      "role_regions": [
+        {
+          "y": [
+            0.13,
+            0.43
+          ]
+        },
+        {
+          "y": [
+            0.53,
+            0.86
+          ]
+        },
+        {
+          "y": [
+            0.95,
+            1.22
+          ],
+          "min_abs_x": 0.3
+        },
+        {
+          "y": [
+            1.28,
+            1.45
+          ],
+          "min_abs_x": 0.34
+        }
+      ],
+      "role_sat": [
+        0.95,
+        1.0
+      ]
+    },
+    {
+      "name": "thaw_scientist_engineer",
+      "source": "git:f0f9717f:thaw-viewer/assets/mesh/thaw_scientist_engineer.glb",
+      "family": "suits",
+      "role_color": "#E08A98",
+      "role_source_hue": 0.93,
+      "chart": "scientist",
+      "role_regions": [
+        {
+          "y": [
+            0.13,
+            0.43
+          ]
+        },
+        {
+          "y": [
+            0.53,
+            0.86
+          ]
+        },
+        {
+          "y": [
+            0.95,
+            1.22
+          ],
+          "min_abs_x": 0.3
+        },
+        {
+          "y": [
+            1.28,
+            1.45
+          ],
+          "min_abs_x": 0.34
+        }
+      ],
+      "role_sat": [
+        0.66,
+        0.74
+      ],
+      "role_value": [
+        0.88,
+        1.0
+      ]
+    },
+    {
+      "name": "thaw_scientist_biologist",
+      "source": "git:f0f9717f:thaw-viewer/assets/mesh/thaw_scientist_biologist.glb",
+      "family": "suits",
+      "role_color": "#58F0C8",
+      "role_source_hue": 0.5,
+      "chart": "scientist",
+      "role_regions": [
+        {
+          "y": [
+            0.13,
+            0.43
+          ]
+        },
+        {
+          "y": [
+            0.53,
+            0.86
+          ]
+        },
+        {
+          "y": [
+            0.95,
+            1.22
+          ],
+          "min_abs_x": 0.3
+        },
+        {
+          "y": [
+            1.28,
+            1.45
+          ],
+          "min_abs_x": 0.34
+        }
+      ],
+      "role_value": [
+        0.92,
+        1.0
+      ],
+      "role_sat": [
+        0.92,
+        1.0
+      ],
+      "role_emissive": 0.12
+    }
+  ]
+}

@@ -151,14 +151,14 @@ def test_reconcile_schema5_row_uses_cache_aware_basis(tmp_path):
 
 def test_unknown_model_under_bedrock_list_is_a_mismatch(tmp_path):
     run = tmp_path / "run_unknown_model"
-    row = _row("sol_L1_paused", "sol", 1, 1, 1_000_000, 0, 999.0,
+    row = _row("nova_L1_paused", "nova", 1, 1, 1_000_000, 0, 999.0,
                schema_version=5, pricing_basis="bedrock_list",
                tokens_cached=0, tokens_cache_write=0, cost_usd_legacy_flat=2.5)
-    row["served_model"] = "openai.gpt-5.6-sol"
+    row["served_model"] = "openai.gpt-5.6-nova"
     _write_jsonl(run / "summary.jsonl", [row])
     report = rs.reconcile_run(run)
     assert report["mismatch_count"] == 1
-    assert any("cannot recompute" in m and "sol" in m
+    assert any("cannot recompute" in m and "nova" in m
                for m in report["episodes"][0]["mismatches"])
     assert rs.main([str(run)]) == 1
 
@@ -187,7 +187,7 @@ def test_controller_model_beats_dated_served_model(tmp_path):
     assert report["episodes"][0]["model"] == TERRA
     # No controller at all: served_model is the fallback.
     assert rs.resolve_model({"served_model": LUNA}) == LUNA
-    assert rs.resolve_model({"controller": "sol", "served_model": "openai.gpt-5.6-sol"}) == "openai.gpt-5.6-sol"
+    assert rs.resolve_model({"controller": "nova", "served_model": "openai.gpt-5.6-nova"}) == "openai.gpt-5.6-nova"
     assert rs.resolve_model({}) == rs.UNKNOWN_MODEL
 
 

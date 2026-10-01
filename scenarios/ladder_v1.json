@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "tiers": [
+    {
+      "id": "classic_candidate",
+      "label": "Classic candidate",
+      "manifest": "scenarios/classic_candidate.toml",
+      "status": "provisional"
+    },
+    {
+      "id": "intermediate_route",
+      "label": "Intermediate route",
+      "manifest": "scenarios/intermediate_route.toml",
+      "status": "provisional"
+    },
+    {
+      "id": "flagship_route",
+      "label": "Full flagship route",
+      "manifest": "scenarios/flagship_route.toml",
+      "status": "provisional"
+    }
+  ]
+}

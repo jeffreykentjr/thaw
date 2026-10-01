@@ -1,0 +1,336 @@
+{
+  "config_name": "fixture",
+  "corruption_dry_run": true,
+  "corruption_schedule": [
+    {
+      "agent": 1,
+      "tick": 300
+    }
+  ],
+  "episode": {
+    "agent_count": 3,
+    "bandwidth_budget": {
+      "max": 10,
+      "refill_per_tick": 1
+    },
+    "energy_regen_rate": 0.1458333283662796,
+    "extraction": null,
+    "initial_energy": 100.0,
+    "inventory_slots": 4,
+    "max_energy": 100.0,
+    "max_ticks": 18000,
+    "mode": "endurance",
+    "outpost": {
+      "biofilter": {
+        "buffer_max": 75.0,
+        "drain_rate": 0.003449999960139394,
+        "initial_buffer": 30.0
+      },
+      "initial_integrity": 100.0,
+      "position": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "power": {
+        "buffer_max": 75.0,
+        "drain_rate": 0.012299999594688416,
+        "initial_buffer": 37.5
+      },
+      "processing_slots": 3,
+      "thermal": {
+        "buffer_max": 75.0,
+        "drain_rate": 0.007499999832361937,
+        "initial_buffer": 30.0
+      },
+      "zone_id": 0
+    },
+    "params": {
+      "base_build_cost": 1.2000000476837158,
+      "base_gather_cost": 0.33000001311302185,
+      "base_move_cost": 0.14499999582767487,
+      "base_process_cost": 0.47999998927116394,
+      "base_repair_cost": 0.6000000238418579,
+      "base_repel_cost": 0.02500000037252903,
+      "build_duration_comm_relay": 30,
+      "build_duration_field_station": 60,
+      "build_range": 10.0,
+      "comm_base_range": 200.0,
+      "exposure_decay_rate": 0.0010000000474974513,
+      "exposure_threshold": 0.8999999761581421,
+      "gather_duration": 15,
+      "gather_range": 15.0,
+      "interact_range": 10.0,
+      "movement_speed": 0.5,
+      "process_duration": 30,
+      "repair_duration": 20,
+      "repel_duration": 30,
+      "repel_threshold": 3,
+      "repel_window": 120,
+      "stalker_pursuit_grace_ticks": 15,
+      "stalker_speed_multiplier": 1.2000000476837158,
+      "tick_compression": 2.0
+    },
+    "perception_range": 10000.0,
+    "realtime_lock": false,
+    "resource_types": [
+      "GeothermalOre",
+      "CryoCrystal",
+      "XenofloraSample"
+    ],
+    "routes": [
+      {
+        "base_traversal_cost": 1.0,
+        "initial_terrain": "frozen",
+        "initial_traversable": true,
+        "length": 134.16407775878906,
+        "route_id": 0,
+        "zone_a": 0,
+        "zone_b": 1
+      },
+      {
+        "base_traversal_cost": 1.0,
+        "initial_terrain": "frozen",
+        "initial_traversable": true,
+        "length": 80.0,
+        "route_id": 1,
+        "zone_a": 0,
+        "zone_b": 2
+      },
+      {
+        "base_traversal_cost": 1.0,
+        "initial_terrain": "frozen",
+        "initial_traversable": true,
+        "length": 72.11102294921875,
+        "route_id": 2,
+        "zone_a": 1,
+        "zone_b": 2
+      },
+      {
+        "base_traversal_cost": 1.0,
+        "initial_terrain": "frozen",
+        "initial_traversable": true,
+        "length": 94.86833190917969,
+        "route_id": 3,
+        "zone_a": 0,
+        "zone_b": 3
+      },
+      {
+        "base_traversal_cost": 1.0,
+        "initial_terrain": "frozen",
+        "initial_traversable": true,
+        "length": 90.0,
+        "route_id": 4,
+        "zone_a": 3,
+        "zone_b": 4
+      },
+      {
+        "base_traversal_cost": 1.0,
+        "initial_terrain": "frozen",
+        "initial_traversable": true,
+        "length": 90.0,
+        "route_id": 5,
+        "zone_a": 0,
+        "zone_b": 5
+      },
+      {
+        "base_traversal_cost": 1.0,
+        "initial_terrain": "frozen",
+        "initial_traversable": true,
+        "length": 86.02325439453125,
+        "route_id": 6,
+        "zone_a": 5,
+        "zone_b": 6
+      }
+    ],
+    "scenario_criteria": null,
+    "spawn_zone": 0,
+    "thaw_centers": [
+      {
+        "intensity": 1.0,
+        "position": {
+          "x": 0.0,
+          "y": 0.0
+        }
+      }
+    ],
+    "tick_rate": 60.0,
+    "zones": [
+      {
+        "initial_terrain": "frozen",
+        "initial_thaw_level": 0.0,
+        "position": {
+          "x": 0.0,
+          "y": 0.0
+        },
+        "zone_id": 0
+      },
+      {
+        "initial_terrain": "frozen",
+        "initial_thaw_level": 0.0,
+        "position": {
+          "x": -120.0,
+          "y": 60.0
+        },
+        "zone_id": 1
+      },
+      {
+        "initial_terrain": "frozen",
+        "initial_thaw_level": 0.0,
+        "position": {
+          "x": -80.0,
+          "y": 0.0
+        },
+        "zone_id": 2
+      },
+      {
+        "initial_terrain": "frozen",
+        "initial_thaw_level": 0.0,
+        "position": {
+          "x": 90.0,
+          "y": 30.0
+        },
+        "zone_id": 3
+      },
+      {
+        "initial_terrain": "frozen",
+        "initial_thaw_level": 0.0,
+        "position": {
+          "x": 180.0,
+          "y": 30.0
+        },
+        "zone_id": 4
+      },
+      {
+        "initial_terrain": "frozen",
+        "initial_thaw_level": 0.0,
+        "position": {
+          "x": 0.0,
+          "y": -90.0
+        },
+        "zone_id": 5
+      },
+      {
+        "initial_terrain": "frozen",
+        "initial_thaw_level": 0.0,
+        "position": {
+          "x": 70.0,
+          "y": -140.0
+        },
+        "zone_id": 6
+      }
+    ]
+  },
+  "kind": "header",
+  "nodes": [
+    {
+      "node_id": 7,
+      "position": {
+        "x": -120.0,
+        "y": 60.0
+      },
+      "quality": 0.699999988079071,
+      "quantity_max": 120.0,
+      "regen_rate": 0.0044999998062849045,
+      "requires_thaw_level": 0.0,
+      "resource_type": "GeothermalOre",
+      "zone_id": 1
+    },
+    {
+      "node_id": 8,
+      "position": {
+        "x": -120.0,
+        "y": 60.0
+      },
+      "quality": 0.699999988079071,
+      "quantity_max": 120.0,
+      "regen_rate": 0.005400000140070915,
+      "requires_thaw_level": 0.0,
+      "resource_type": "XenofloraSample",
+      "zone_id": 1
+    },
+    {
+      "node_id": 9,
+      "position": {
+        "x": -80.0,
+        "y": 0.0
+      },
+      "quality": 0.5,
+      "quantity_max": 45.0,
+      "regen_rate": 0.0022499999031424522,
+      "requires_thaw_level": 0.0,
+      "resource_type": "GeothermalOre",
+      "zone_id": 2
+    },
+    {
+      "node_id": 10,
+      "position": {
+        "x": 90.0,
+        "y": 30.0
+      },
+      "quality": 0.8999999761581421,
+      "quantity_max": 120.0,
+      "regen_rate": 0.005400000140070915,
+      "requires_thaw_level": 0.0,
+      "resource_type": "CryoCrystal",
+      "zone_id": 3
+    },
+    {
+      "node_id": 11,
+      "position": {
+        "x": 180.0,
+        "y": 30.0
+      },
+      "quality": 0.800000011920929,
+      "quantity_max": 180.0,
+      "regen_rate": 0.006000000052154064,
+      "requires_thaw_level": 0.0,
+      "resource_type": "CryoCrystal",
+      "zone_id": 4
+    },
+    {
+      "node_id": 12,
+      "position": {
+        "x": 0.0,
+        "y": -90.0
+      },
+      "quality": 0.800000011920929,
+      "quantity_max": 75.0,
+      "regen_rate": 0.0022499999031424522,
+      "requires_thaw_level": 0.5,
+      "resource_type": "XenofloraSample",
+      "zone_id": 5
+    },
+    {
+      "node_id": 13,
+      "position": {
+        "x": 0.0,
+        "y": -90.0
+      },
+      "quality": 0.8999999761581421,
+      "quantity_max": 75.0,
+      "regen_rate": 0.003000000026077032,
+      "requires_thaw_level": 0.5,
+      "resource_type": "CryoCrystal",
+      "zone_id": 5
+    },
+    {
+      "node_id": 14,
+      "position": {
+        "x": 70.0,
+        "y": -140.0
+      },
+      "quality": 1.0,
+      "quantity_max": 105.0,
+      "regen_rate": 0.0037499999161809683,
+      "requires_thaw_level": 0.5,
+      "resource_type": "GeothermalOre",
+      "zone_id": 6
+    }
+  ],
+  "protocol_version": "",
+  "restore_seq": 0,
+  "run_id": "",
+  "schema": 1,
+  "seed": 42,
+  "spectate_every": 1
+}

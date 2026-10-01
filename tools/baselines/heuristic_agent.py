@@ -80,6 +80,21 @@ from heuristic_common import (
     lanes_for_agent, validate_drain_rates, inv_items, has_empty_slot,
     nearest_zone_id,
 )
+from fog_memory import (
+    FOG_MODES,
+    MISTAKE_SCHEDULES,
+    FogController,
+    MistakeInjector,
+    RouteGraph,
+)
+from fauna_policy import FAUNA_MODES, FaunaPolicy
+from corruption_policy import (
+    CORRUPTION_MODES,
+    SENDER_FILTERS,
+    CorruptionPolicy,
+    CorruptionRules,
+    load_config as _load_episode_toml,
+)
 
 # heuristic-v2 lane-assignment toggle (phase 3 R2, #219). Set from the
 # --lane-assignment CLI flag; _AGENT_COUNT is read from the episode config.
@@ -108,7 +123,9 @@ def select_critical_lane(bs, agent_id):
 # Sim-side action types that take more than one tick to complete. Mirrors
 # openreward.server._SYNC_BLOCKING_ACTION_TYPES; duplicated locally so the
 # heuristic doesn't depend on a private server constant.
-_BLOCKING_ACTION_TYPES = frozenset({"move", "gather", "process", "build", "repair", "repel"})
+_BLOCKING_ACTION_TYPES = frozenset(
+    {"move", "gather", "process", "build", "repair", "repel", "quarantine"}
+)
 
 # When every agent reports "nothing to do" and nothing is in flight, advance
 # this many ticks before re-polling (~0.2 s at 60 Hz). Collapses post-cascade
@@ -387,6 +404,19 @@ def pick_action(obs, agent_id, outpost_zone_id, zones_by_id):
     return "observe", None
 
 
+def _with_bandwidth_spent(obs, cost):
+    """A copy of obs whose can_send_message budget is reduced by cost."""
+    aa = dict(obs.get("available_actions") or {})
+    send = dict(aa.get("can_send_message") or {})
+    send["bandwidth_remaining"] = max(
+        0, int(send.get("bandwidth_remaining", 0) or 0) - int(cost)
+    )
+    aa["can_send_message"] = send
+    out = dict(obs)
+    out["available_actions"] = aa
+    return out
+
+
 def _round_float(value, digits=3):
     if value is None:
         return None
@@ -454,11 +484,67 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
         action_interval_jitter_cv=0.0, action_interval_scope="global",
         commit_window=False,
         lane_assignment=False,
-        priority="ratio"):
+        priority="ratio",
+        fog_memory="off",
+        mistake_agent=None,
+        mistake_rate=0.0,
+        mistake_schedule="turn",
+        mistake_turn_ticks=None,
+        fauna_policy="blind",
+        fauna_comms="off",
+        deaf_agent=None,
+        oracle_plan=None,
+        corruption_policy="blind",
+        oracle_latency=None,
+        false_accuser=None,
+        sender_filter="off"):
     if priority not in PRIORITY_RULES:
         raise ValueError(
             f"unknown --priority {priority!r}; expected one of {PRIORITY_RULES}"
         )
+    if fog_memory not in FOG_MODES:
+        raise ValueError(
+            f"unknown --fog-memory {fog_memory!r}; expected one of {FOG_MODES}"
+        )
+    if mistake_rate and mistake_agent is None:
+        raise ValueError("--mistake-rate needs --mistake-agent")
+    if mistake_schedule not in MISTAKE_SCHEDULES:
+        raise ValueError(
+            f"unknown --mistake-schedule {mistake_schedule!r}; expected one of "
+            f"{MISTAKE_SCHEDULES}"
+        )
+    if normalized_policy and (fog_memory != "off" or mistake_agent is not None):
+        raise ValueError(
+            "--normalized-policy does not support --fog-memory or "
+            "--mistake-agent"
+        )
+    if fauna_policy not in FAUNA_MODES:
+        raise ValueError(
+            f"unknown --fauna-policy {fauna_policy!r}; expected one of {FAUNA_MODES}"
+        )
+    if fauna_comms not in ("on", "off"):
+        raise ValueError(f"--fauna-comms must be on or off, got {fauna_comms!r}")
+    if fauna_comms == "on" and fog_memory != "channel":
+        raise ValueError("--fauna-comms on needs --fog-memory channel")
+    if deaf_agent is not None and fauna_policy == "blind":
+        raise ValueError("--deaf-agent needs a --fauna-policy other than blind")
+    if normalized_policy and fauna_policy != "blind":
+        raise ValueError("--normalized-policy does not support --fauna-policy")
+    if corruption_policy not in CORRUPTION_MODES:
+        raise ValueError(
+            f"unknown --corruption-policy {corruption_policy!r}; expected one of "
+            f"{CORRUPTION_MODES}"
+        )
+    if sender_filter not in SENDER_FILTERS:
+        raise ValueError(f"unknown --sender-filter {sender_filter!r}")
+    if sender_filter != "off" and fauna_policy == "blind":
+        raise ValueError("--sender-filter needs a --fauna-policy other than blind")
+    uses_corruption = (
+        corruption_policy != "blind" or false_accuser is not None
+        or sender_filter != "off"
+    )
+    if normalized_policy and uses_corruption:
+        raise ValueError("--normalized-policy does not support --corruption-policy")
     env = ThawEnvironment(
         task_spec={
             "config": config,
@@ -478,12 +564,7 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
         env.setup()
         if synchronous and startup_advance_ticks > 0:
             env.bridge.request_advance_ticks(startup_advance_ticks)
-            wait_deadline = _time.monotonic() + max(2.0, tick_period * (startup_advance_ticks + 30))
-            while _time.monotonic() < wait_deadline:
-                all_obs = env.bridge.get_all_latest()
-                if all_obs and min(obs.get("tick", 0) for obs in all_obs.values()) >= startup_advance_ticks:
-                    break
-                _time.sleep(0.001)
+            env.bridge.wait_for_requested_tick()
         prompt = env.get_prompt()
         print(prompt[0].text[:200] + "...\n")
 
@@ -533,6 +614,12 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
             ),
             "repair":  _duration("repair_duration",  "repair"),
         }
+        if uses_corruption:
+            # P4: filing a quarantine blocks for the config's file_ticks. Only
+            # a corruption policy files, so every other run keeps its table.
+            ACTION_DURATIONS["quarantine"] = CorruptionRules.from_config(
+                _load_episode_toml(config)
+            ).file_ticks
 
         movement_speed = float(
             ep_params.get("movement_speed", MOVE_POLL_BASE_MOVEMENT_SPEED)
@@ -629,6 +716,153 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
             "commit_window": bool(commit_window),
             "lane_assignment": bool(lane_assignment),
         }
+        # Fog memory and the seeded-mistake teammate (docs/reboot/p1_design.md
+        # section 5). Both are absent by default, and then every dispatch,
+        # log record and result line is what it was before they existed.
+        fog = None
+        if fog_memory != "off":
+            variant["fog_memory"] = fog_memory
+            fog = FogController(
+                fog_memory, agent_count, zones_by_id, outpost_zone_id,
+                RouteGraph.from_episode_info(info), select_critical_lane,
+                movement_speed=movement_speed,
+                lane_assignment=lane_assignment,
+                make_move=lambda aid, zone: MoveParams(agent_id=aid, target_zone=zone),
+            )
+            fog.attach(env.bridge)
+        mistakes = None
+        if mistake_agent is not None:
+            variant["mistake_agent"] = int(mistake_agent)
+            variant["mistake_rate"] = float(mistake_rate)
+            turn_ticks = None
+            if mistake_schedule != "turn":
+                # The tick schedule's nominal ticks per decision turn of the
+                # mistaken scientist: --mistake-turn-ticks, else the gate's
+                # nominal slot for one scientist (K per scientist, or K times
+                # the team size under the global gate), else 1.
+                if mistake_turn_ticks is not None:
+                    turn_ticks = float(mistake_turn_ticks)
+                elif action_interval_ticks:
+                    turn_ticks = float(action_interval_ticks) * (
+                        1 if action_interval_scope == "per_agent" else agent_count
+                    )
+                else:
+                    turn_ticks = 1.0
+                variant["mistake_schedule"] = mistake_schedule
+                variant["mistake_turn_ticks"] = turn_ticks
+            mistakes = MistakeInjector(
+                mistake_agent, mistake_rate, seed,
+                schedule=mistake_schedule, turn_ticks=turn_ticks,
+            )
+
+        # P3 fauna policy (docs/reboot/p3_design.md section 7). Absent under
+        # the default blind policy, so every other run is what it was.
+        fauna = None
+        if fauna_policy != "blind":
+            variant["fauna_policy"] = fauna_policy
+            if fauna_comms == "on":
+                variant["fauna_comms"] = "on"
+            if deaf_agent is not None:
+                variant["deaf_agent"] = int(deaf_agent)
+            if oracle_plan is not None:
+                variant["oracle_plan"] = oracle_plan
+            fauna = FaunaPolicy(
+                fauna_policy, agent_count=agent_count, episode_info=info,
+                config=config, seed=seed, comms=(fauna_comms == "on"),
+                memory=(
+                    "full" if fog_memory == "off"
+                    else "shared" if fog_memory == "shared" else "private"
+                ),
+                deaf_agent=deaf_agent, base_pick=pick_action,
+                oracle_plan=oracle_plan,
+                make_move=lambda aid, zone: MoveParams(agent_id=aid, target_zone=zone),
+            )
+            fauna.attach(env.bridge)
+            if fog is not None:
+                fog.fauna = fauna
+
+        # P4 corruption policy (docs/reboot/p4_design.md sections 6.1 and 8).
+        # Absent under the default blind policy, so every other run is what
+        # it was.
+        corr_policy = None
+        if uses_corruption:
+            variant["corruption_policy"] = corruption_policy
+            if oracle_latency is not None:
+                variant["oracle_latency"] = str(oracle_latency)
+            if false_accuser is not None:
+                variant["false_accuser"] = int(false_accuser)
+            if sender_filter != "off":
+                variant["sender_filter"] = sender_filter
+            corr_policy = CorruptionPolicy(
+                corruption_policy, agent_count=agent_count, episode_info=info,
+                config=config, seed=seed, oracle_latency=oracle_latency,
+                false_accuser=false_accuser, sender_filter=sender_filter,
+                make_move=lambda aid, zone: MoveParams(agent_id=aid, target_zone=zone),
+            )
+            corr_policy.attach(env.bridge)
+            if fauna is not None and sender_filter != "off":
+                fauna.sender_filter = corr_policy.distrusts
+
+        def extra_result():
+            extra = {}
+            if fog is not None:
+                fog.sync()
+                extra["fog"] = fog.stats()
+            if mistakes is not None:
+                extra["mistake"] = mistakes.stats()
+            if fauna is not None:
+                fauna.sync()
+                extra["fauna"] = fauna.stats()
+            if corr_policy is not None:
+                corr_policy.sync()
+                extra["corruption"] = corr_policy.stats()
+            return extra or None
+
+        def base_decision(obs, aid):
+            """(action_name, params) of the stock, fauna and fog policies."""
+            base_pick = pick_action
+            if fauna is not None:
+                fauna.sync()
+                base_pick = fauna.pick_action
+            if fog is not None:
+                name, params = fog.pick(
+                    obs, aid, outpost_zone_id, zones_by_id, base_pick,
+                )
+                if fauna is not None:
+                    name, params = fauna.filter_decision(
+                        obs, aid, (name, params), outpost_zone_id, zones_by_id,
+                    )
+            else:
+                name, params = base_pick(
+                    obs, aid, outpost_zone_id, zones_by_id,
+                )
+            return name, params
+
+        def decide(obs, aid):
+            """(action_name, params, mistaken) for one decision turn."""
+            if corr_policy is not None:
+                corr_policy.sync()
+                name, params = corr_policy.pick_action(
+                    obs, aid, outpost_zone_id, zones_by_id,
+                    lambda o: base_decision(o, aid),
+                )
+            else:
+                name, params = base_decision(obs, aid)
+            mistaken = False
+            # A decision turn is one that dispatches an action; an observe
+            # (params None) sends nothing.
+            if mistakes is not None and (params is not None or name == "noop"):
+                ss = obs.get("self_state") or {}
+                cur = ss.get("current_zone")
+                if cur is None:
+                    pos = ss.get("position") or {"x": 0.0, "y": 0.0}
+                    cur = nearest_zone_id(pos["x"], pos["y"], zones_by_id)
+                name, params, mistaken = mistakes.apply(
+                    aid, name, params, cur, zones_by_id,
+                    lambda a, z: MoveParams(agent_id=a, target_zone=z),
+                    tick=obs.get("tick", 0),
+                )
+            return name, params, mistaken
 
         def wait_for_exact_agent_tick(agent_id, target_tick, timeout_s=2.0):
             """Wait until the exact tick for one agent is available in history."""
@@ -644,7 +878,14 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
             return obs
 
         def wait_for_all_agents_tick(min_tick, timeout_s=2.0, require_coherent=False):
-            """Wait until every buffered observation reaches the requested tick."""
+            """Wait until every buffered observation reaches the requested tick.
+
+            Synchronous: wait for every scientist's observation of the last
+            tick the bridge asked for, with no short cutoff; the bridge
+            raises rather than let the policy read a scientist stale."""
+            if synchronous:
+                env.bridge.wait_for_requested_tick()
+                return env.bridge.get_all_latest()
             deadline = _time.monotonic() + timeout_s
             latest = env.bridge.get_all_latest()
             while _time.monotonic() < deadline:
@@ -696,6 +937,8 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                 return {"Deposit": {"target": params.target, "slot": params.slot}}
             if action_name == "repel":
                 return {"Repel": {"zone": params.zone}}
+            if action_name == "quarantine":
+                return {"Quarantine": {"target": params.target}}
             raise ValueError(f"Unsupported normalized action: {action_name}")
 
         def execute_exact_action(agent_id, action_name, params, current_tick):
@@ -766,7 +1009,7 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                                        synchronous=synchronous,
                                        action_interval_ticks=gate.interval_K, action_interval_jitter_cv=gate.jitter_cv,
                                    max_ticks=max_ticks, gate_metadata=gate.result_metadata(),
-                                   variant=variant)
+                                   variant=variant, extra=extra_result())
                         return
                     all_obs = env.bridge.get_all_latest()
                     if len(all_obs) != agent_count:
@@ -854,7 +1097,7 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                                    synchronous=synchronous,
                                    action_interval_ticks=gate.interval_K, action_interval_jitter_cv=gate.jitter_cv,
                                    max_ticks=max_ticks, gate_metadata=gate.result_metadata(),
-                                   variant=variant)
+                                   variant=variant, extra=extra_result())
                     return
 
             print(f"\nReached max steps ({max_steps})")
@@ -862,7 +1105,7 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                            synchronous=synchronous,
                            action_interval_ticks=gate.interval_K, action_interval_jitter_cv=gate.jitter_cv,
                            max_ticks=max_ticks, gate_metadata=gate.result_metadata(),
-                           variant=variant)
+                           variant=variant, extra=extra_result())
 
         if normalized_policy:
             # The normalized-policy code path predates the K-gate and does
@@ -921,9 +1164,17 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                     # Still not ready; advance a tick and retry
                     if synchronous:
                         env.bridge.request_advance_ticks(1)
+                        env.bridge.wait_for_requested_tick()
                     continue
 
             cur_tick = max((obs.get("tick", 0) for obs in all_obs.values()), default=0)
+            if fog is not None:
+                # Memory is fed by every observation, every tick.
+                fog.sync()
+            if fauna is not None:
+                fauna.sync()
+            if corr_policy is not None:
+                corr_policy.sync()
 
             # --- Try to dispatch at most one action from the idle queue ---
             dispatched_aid = None
@@ -931,6 +1182,8 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
             dispatched_params = None
             dispatched_obs = None
             dispatched_payload = None
+            dispatched_mistaken = False
+            dispatched_messages = []
 
             # Global latency K-gate: across the whole population, at most one
             # dispatch every K ticks. If we're inside the silent-gap window,
@@ -975,16 +1228,12 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                 if decision_interval is not None:
                     last_tick = last_decision_tick.get(next_aid, -decision_interval)
                     if obs.get("tick", 0) - last_tick < decision_interval:
-                        action_name, params = "noop", None
+                        action_name, params, mistaken = "noop", None, False
                     else:
-                        action_name, params = pick_action(
-                            obs, next_aid, outpost_zone_id, zones_by_id,
-                        )
+                        action_name, params, mistaken = decide(obs, next_aid)
                         last_decision_tick[next_aid] = obs.get("tick", 0)
                 else:
-                    action_name, params = pick_action(
-                        obs, next_aid, outpost_zone_id, zones_by_id,
-                    )
+                    action_name, params, mistaken = decide(obs, next_aid)
 
                 # Agent wants to wait (regen at outpost). Don't dispatch, but
                 # re-enqueue so we retry on a future tick after energy has
@@ -999,6 +1248,24 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                     idle_agents.append(next_aid)
                     continue
                 env.bridge.send_action(next_aid, payload)
+                # heuristic_comms: messages ride the decision turn, after its
+                # action. They go to the sender's outbox, not its action slot.
+                # A fauna policy's alerts and rallies go first, and the fog
+                # controller plans within the bandwidth they leave.
+                if fog is not None:
+                    fauna_messages = (
+                        fauna.outgoing(next_aid, obs) if fauna is not None else []
+                    )
+                    fog_obs = obs
+                    if fauna_messages:
+                        fog_obs = _with_bandwidth_spent(
+                            obs, FaunaPolicy.messages_cost(fauna_messages)
+                        )
+                    dispatched_messages = fauna_messages + fog.outgoing(
+                        next_aid, fog_obs, action_name, params, mistaken=mistaken,
+                    )
+                    for message in dispatched_messages:
+                        env.bridge.send_action(next_aid, message)
                 if action_interval_scope == "per_agent":
                     gate.on_dispatch(cur_tick, next_aid)
                 else:
@@ -1032,6 +1299,7 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                 dispatched_params = params
                 dispatched_obs = obs
                 dispatched_payload = payload
+                dispatched_mistaken = mistaken
 
             # If the K-boundary passed without a dispatch (no idle agent
             # could act this slot), draw the next gap so we don't spin on
@@ -1187,14 +1455,41 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                     record["expected_completion_tick"] = pending[dispatched_aid].get("expected_tick")
                 if dispatched_params is not None:
                     record["params"] = dispatched_params.model_dump()
+                if fog is not None:
+                    decision = fog.decisions.get(dispatched_aid)
+                    record["fog"] = {
+                        "explore": bool(decision and decision.explore),
+                        "target_zone": decision.target_zone if decision else None,
+                        "target_type": decision.target_type if decision else None,
+                        "messages": [
+                            m["SendMessage"]["message"]["payload"]
+                            for m in dispatched_messages
+                        ],
+                    }
+                    # Fields the fog readouts read (fog_readouts.py): the
+                    # raw type a move is for, and what a gather takes.
+                    if dispatched_action_name == "move_to":
+                        record["gather_type"] = (
+                            None if dispatched_mistaken or decision is None
+                            else decision.target_type
+                        )
+                    elif dispatched_action_name == "gather":
+                        record.update(fog.gather_fields(
+                            dispatched_obs, dispatched_params.resource_node,
+                        ))
+                if mistakes is not None:
+                    record["mistake"] = bool(dispatched_mistaken)
                 log_action(record)
+            if fog is not None:
+                for event in fog.drain_log_events():
+                    log_action(event)
 
             if finished:
                 _print_summary(config, step, final_result_obj, total_reward, seed,
                                synchronous=synchronous,
                                action_interval_ticks=gate.interval_K, action_interval_jitter_cv=gate.jitter_cv,
                                max_ticks=max_ticks, gate_metadata=gate.result_metadata(),
-                               variant=variant)
+                               variant=variant, extra=extra_result())
                 return
 
             # --- Scan pending for resolutions + corruption + deadlines ---
@@ -1221,6 +1516,24 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                 # Drop them and do NOT re-enqueue (permanent removal).
                 if corruption == "assimilated":
                     del pending[aid]
+                    continue
+
+                # A fauna policy may take back a scientist whose move a rally
+                # or a block overrides, or whose gather a stalker hunts. It
+                # is asked again at its next command slot.
+                if fauna is not None and fauna.wants_interrupt(
+                    aid, obs, entry["requested"], entry.get("payload"),
+                ):
+                    del pending[aid]
+                    idle_agents.append(aid)
+                    continue
+                # A corruption policy may take back a filer on a trip away
+                # from the station once it should leave for it.
+                if corr_policy is not None and corr_policy.wants_interrupt(
+                    aid, obs, entry["requested"], entry.get("payload"),
+                ):
+                    del pending[aid]
+                    idle_agents.append(aid)
                     continue
 
                 # Not yet past the expected completion tick -- keep waiting
@@ -1286,7 +1599,7 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
                        synchronous=synchronous,
                        action_interval_ticks=gate.interval_K, action_interval_jitter_cv=gate.jitter_cv,
                        max_ticks=max_ticks, gate_metadata=gate.result_metadata(),
-                       variant=variant)
+                       variant=variant, extra=extra_result())
 
     except KeyboardInterrupt:
         print("\nInterrupted by user")
@@ -1299,7 +1612,7 @@ def run(config, tick_rate, max_steps, realtime=True, seed=None,
 def _print_summary(config, steps, final_result, total_reward, seed=None,
                     synchronous=False, action_interval_ticks=None,
                     action_interval_jitter_cv=0.0, max_ticks=None,
-                    gate_metadata=None, variant=None):
+                    gate_metadata=None, variant=None, extra=None):
     # `total_reward` is the raw dispatch-time SHAPING sum accumulated by the
     # main loop. The terminal survival reward is added here (A4) so scripted
     # total_reward is commensurable with the LLM/RL reward, while the raw
@@ -1372,6 +1685,9 @@ def _print_summary(config, steps, final_result, total_reward, seed=None,
         # Controller-variant provenance: which lane-ranking rule, and whether
         # the commit-window and lane-assignment toggles were on.
         result_obj["variant"] = dict(variant)
+    if extra:
+        # Fog-memory and mistake counters; absent unless those are enabled.
+        result_obj.update(extra)
     if terminal_data:
         for k, v in terminal_data.items():
             if k not in result_obj:
@@ -1445,6 +1761,75 @@ if __name__ == "__main__":
                              "estimated completion tick. Tests whether the K=0 "
                              "loss is caused by the reactive tree switching "
                              "focus before a chain completes.")
+    parser.add_argument("--fog-memory", choices=FOG_MODES, default="off",
+                        help="Memory and messaging under fog (P1 spec section "
+                             "5). off (default): the stock policy. private: "
+                             "heuristic_mem, each scientist remembers what it "
+                             "saw and explores unseen zones. channel: "
+                             "heuristic_comms, private plus sightings and "
+                             "claims over the message channel (needs a sim "
+                             "with the message side channel). shared: "
+                             "heuristic_shared, one free team memory, a "
+                             "diagnostic ceiling.")
+    parser.add_argument("--mistake-agent", type=int, default=None,
+                        help="Seeded-mistake teammate: this scientist replaces "
+                             "its action, with probability --mistake-rate per "
+                             "decision turn, by a move to a random other zone.")
+    parser.add_argument("--mistake-rate", type=float, default=0.0,
+                        help="Per-decision-turn mistake probability for "
+                             "--mistake-agent (default 0).")
+    parser.add_argument("--mistake-schedule", choices=MISTAKE_SCHEDULES,
+                        default="turn",
+                        help="turn (default): one draw per decision turn, so "
+                             "diverging trajectories draw different mistakes. "
+                             "tick: mistake times drawn per tick from the seed "
+                             "(hazard --mistake-rate / --mistake-turn-ticks), "
+                             "each taken at the scientist's next decision turn, "
+                             "so diverging trajectories face the same mistake "
+                             "times.")
+    parser.add_argument("--mistake-turn-ticks", type=float, default=None,
+                        help="Tick schedule only: nominal ticks per decision "
+                             "turn of the mistaken scientist, which turns the "
+                             "per-turn rate into a per-tick hazard. Default: "
+                             "the gate's K per scientist (K times the team "
+                             "size under the global gate).")
+    parser.add_argument("--fauna-policy", choices=FAUNA_MODES, default="blind",
+                        help="P3 fauna policy (docs/reboot/p3_design.md "
+                             "section 7, tools/baselines/fauna_policy.py). "
+                             "blind (default) is today's heuristic, which "
+                             "repels whenever it stands in a leviathan zone.")
+    parser.add_argument("--fauna-comms", choices=("on", "off"), default="off",
+                        help="With --fog-memory channel and a rally policy: "
+                             "send FaunaAlert and Rally on a sighting, relay "
+                             "once and answer with an Intent (section 6.3).")
+    parser.add_argument("--deaf-agent", type=int, default=None,
+                        help="This scientist ignores rallies and alerts and "
+                             "plays the base heuristic (it still repels when "
+                             "it stands in a leviathan zone).")
+    parser.add_argument("--oracle-plan", default=None,
+                        help="rally-oracle only: R (rally) or W (wait it out) "
+                             "for each scheduled leviathan in spawn order, "
+                             "for example RW. Default: rally on every one.")
+    parser.add_argument("--corruption-policy", choices=CORRUPTION_MODES,
+                        default="blind",
+                        help="P4 corruption policy (docs/reboot/p4_design.md "
+                             "sections 6.1 and 8, "
+                             "tools/baselines/corruption_policy.py). blind "
+                             "(default) is today's heuristic.")
+    parser.add_argument("--oracle-latency", default=None,
+                        help="oracle only: file this many ticks after onset "
+                             "(O-late): an integer or a sum with mimic "
+                             "(mimic_ticks) and assim (mimic_ticks + "
+                             "sabotage_ticks), for example mimic+600.")
+    parser.add_argument("--false-accuser", type=int, default=None,
+                        help="This scientist files one quarantine on a "
+                             "teammate other than the victim, at a tick in "
+                             "the onset window, both drawn from --seed.")
+    parser.add_argument("--sender-filter", choices=SENDER_FILTERS, default="off",
+                        help="With a fauna policy (A3b): ignore rallies and "
+                             "alerts from a quarantined or suspected sender "
+                             "(evidence) or from the victim after onset "
+                             "(oracle).")
     args = parser.parse_args()
     run(args.config, args.tick_rate, args.max_steps, realtime=not args.no_realtime,
         seed=args.seed, throttle_hz=args.throttle_hz,
@@ -1459,4 +1844,17 @@ if __name__ == "__main__":
         action_interval_scope=args.action_interval_scope,
         commit_window=args.commit_window,
         lane_assignment=args.lane_assignment,
-        priority=args.priority)
+        priority=args.priority,
+        fog_memory=args.fog_memory,
+        mistake_agent=args.mistake_agent,
+        mistake_rate=args.mistake_rate,
+        mistake_schedule=args.mistake_schedule,
+        mistake_turn_ticks=args.mistake_turn_ticks,
+        fauna_policy=args.fauna_policy,
+        fauna_comms=args.fauna_comms,
+        deaf_agent=args.deaf_agent,
+        oracle_plan=args.oracle_plan,
+        corruption_policy=args.corruption_policy,
+        oracle_latency=args.oracle_latency,
+        false_accuser=args.false_accuser,
+        sender_filter=args.sender_filter)

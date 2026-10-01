@@ -1,0 +1,226 @@
+{
+  "binary_sha256": "0da6956a7e223f2635d5cd96e88a10aab6dedd7b4bd389007fd820eb5ab6ce77",
+  "controller": "heuristic_v2_lane_assignment_runway_commit_window",
+  "date": "2026-09-27",
+  "measurement_script_sha256": "159c1c54fde2ba40608568af6e54a3187efc9b6ee68f972f03b0487a0c2401e4",
+  "memory_method": "50 ms sampled sum of controller and descendant VmRSS on Linux",
+  "registry_sha256": "67186b236e4eb05a60710fe850a0f5f73f666799852a6720ff5763675ecd0bd9",
+  "schema_version": 1,
+  "seeds": [
+    42,
+    123
+  ],
+  "status": "free_provisional_scripted_sample",
+  "tiers": [
+    {
+      "id": "classic_candidate",
+      "runs": [
+        {
+          "config_sha256": "ae4063b660a1e215a9e5bdb3be779c291e8bce2a43591714ca38bfb3eaa93996",
+          "max_ticks": 3000,
+          "outcome": "win",
+          "peak_process_tree_rss_mib": 83.844,
+          "scenario_sha256": "51cb242165071820a563b19cc8d5cd108179fa1c9dd11f6e6d9bfe4f6f95d8f6",
+          "seed": 42,
+          "sources": {
+            "certification_card": null,
+            "content_registry": {
+              "path": "thaw-sim/content/registry_v1.toml",
+              "sha256": "645e1e977f939d558dd13620175e236abef1c2acc9dae4ae8bf7c19e1ebaf923"
+            },
+            "episode": {
+              "path": "episodes/level0_1x.toml",
+              "sha256": "f8f464e4b57d3d851d0e027267a68a41ff9eaef0c2f643960453cd0a4d94d545"
+            },
+            "manifests": [
+              {
+                "path": "scenarios/classic_candidate.toml",
+                "sha256": "0272955428501a754fb039cdbd488aa06d51e398b489c2d8961724d0ad71d32d"
+              }
+            ]
+          },
+          "survival_ticks": 3000,
+          "wall_seconds": 7.674
+        },
+        {
+          "config_sha256": "8819f4a1b61439cf49bcc33fa77a5c4d4f2fb75903c88af0f35b32621b3a9057",
+          "max_ticks": 3000,
+          "outcome": "win",
+          "peak_process_tree_rss_mib": 83.891,
+          "scenario_sha256": "7cf6b401736baadfca67424da677816b3567b809c5b2a2b3cfb348fb8cf3a3db",
+          "seed": 123,
+          "sources": {
+            "certification_card": null,
+            "content_registry": {
+              "path": "thaw-sim/content/registry_v1.toml",
+              "sha256": "645e1e977f939d558dd13620175e236abef1c2acc9dae4ae8bf7c19e1ebaf923"
+            },
+            "episode": {
+              "path": "episodes/level0_1x.toml",
+              "sha256": "f8f464e4b57d3d851d0e027267a68a41ff9eaef0c2f643960453cd0a4d94d545"
+            },
+            "manifests": [
+              {
+                "path": "scenarios/classic_candidate.toml",
+                "sha256": "0272955428501a754fb039cdbd488aa06d51e398b489c2d8961724d0ad71d32d"
+              }
+            ]
+          },
+          "survival_ticks": 3000,
+          "wall_seconds": 7.244
+        }
+      ],
+      "status": "provisional",
+      "summary": {
+        "peak_process_tree_rss_mib_median": 83.868,
+        "scripted_win_fraction_proxy": 1.0,
+        "survival_ticks": {
+          "max": 3000,
+          "median": 3000.0,
+          "min": 3000
+        },
+        "wall_seconds_median": 7.459
+      }
+    },
+    {
+      "id": "intermediate_route",
+      "runs": [
+        {
+          "config_sha256": "03a419ee153e365c42490d13bea75addda6dab0d6d45de0dc05975081fdfedd5",
+          "max_ticks": 18000,
+          "outcome": "win",
+          "peak_process_tree_rss_mib": 83.898,
+          "scenario_sha256": "e2004575950ff0b180f58c2e3b86591d9a575a837a0bf1de04fdecc86932af62",
+          "seed": 42,
+          "sources": {
+            "certification_card": null,
+            "content_registry": {
+              "path": "thaw-sim/content/registry_v1.toml",
+              "sha256": "645e1e977f939d558dd13620175e236abef1c2acc9dae4ae8bf7c19e1ebaf923"
+            },
+            "episode": {
+              "path": "episodes/route_phased.toml",
+              "sha256": "a340bbcfd55fbd189da9d464563efd927ea313e7abf96ce6c69ceab367def3a5"
+            },
+            "manifests": [
+              {
+                "path": "scenarios/intermediate_route.toml",
+                "sha256": "a1184545126f4107ba2fcac9f9a4092964bb03b2581bb094ed4bd07009426159"
+              }
+            ]
+          },
+          "survival_ticks": 18000,
+          "wall_seconds": 37.827
+        },
+        {
+          "config_sha256": "c4b1a735b55793fd58be67111326ba606f0925c622d67283272813deaf80e6fd",
+          "max_ticks": 18000,
+          "outcome": "win",
+          "peak_process_tree_rss_mib": 83.949,
+          "scenario_sha256": "75d1ca4eb228064fcc79601e9f82741312187e2fbb73aae00f8cd4dd47309ccd",
+          "seed": 123,
+          "sources": {
+            "certification_card": null,
+            "content_registry": {
+              "path": "thaw-sim/content/registry_v1.toml",
+              "sha256": "645e1e977f939d558dd13620175e236abef1c2acc9dae4ae8bf7c19e1ebaf923"
+            },
+            "episode": {
+              "path": "episodes/route_phased.toml",
+              "sha256": "a340bbcfd55fbd189da9d464563efd927ea313e7abf96ce6c69ceab367def3a5"
+            },
+            "manifests": [
+              {
+                "path": "scenarios/intermediate_route.toml",
+                "sha256": "a1184545126f4107ba2fcac9f9a4092964bb03b2581bb094ed4bd07009426159"
+              }
+            ]
+          },
+          "survival_ticks": 18000,
+          "wall_seconds": 37.823
+        }
+      ],
+      "status": "provisional",
+      "summary": {
+        "peak_process_tree_rss_mib_median": 83.923,
+        "scripted_win_fraction_proxy": 1.0,
+        "survival_ticks": {
+          "max": 18000,
+          "median": 18000.0,
+          "min": 18000
+        },
+        "wall_seconds_median": 37.825
+      }
+    },
+    {
+      "id": "flagship_route",
+      "runs": [
+        {
+          "config_sha256": "cd7d7b7677b5a3bbd12227f814d558e1ab273778b5b10db42fc923ac93d197ee",
+          "max_ticks": 36000,
+          "outcome": "win",
+          "peak_process_tree_rss_mib": 135.848,
+          "scenario_sha256": "67698f92dd19aea7cf39e8d978f3bf68055d2d91581e3bce8b8ecc68adcc06f9",
+          "seed": 42,
+          "sources": {
+            "certification_card": null,
+            "content_registry": {
+              "path": "thaw-sim/content/registry_v1.toml",
+              "sha256": "645e1e977f939d558dd13620175e236abef1c2acc9dae4ae8bf7c19e1ebaf923"
+            },
+            "episode": {
+              "path": "episodes/route_interconnected.toml",
+              "sha256": "7bab2404655353caf77ee35a5ee3d7cd798b968371b3afbd907d4d868b19d51f"
+            },
+            "manifests": [
+              {
+                "path": "scenarios/flagship_route.toml",
+                "sha256": "9f6be6fe5453d8488be0a4bbfddfa18e942406c6ca8aeb0bb2ab585137e0ad90"
+              }
+            ]
+          },
+          "survival_ticks": 36000,
+          "wall_seconds": 72.923
+        },
+        {
+          "config_sha256": "3d97249b9aa2f8cabb533ea972b43c5cb51e1f06f9bd1c079a084181967f1798",
+          "max_ticks": 36000,
+          "outcome": "win",
+          "peak_process_tree_rss_mib": 135.887,
+          "scenario_sha256": "6d9607d36131fbabfa732b75b26f34f93e975cbe3b52daa79cfd2646be12934d",
+          "seed": 123,
+          "sources": {
+            "certification_card": null,
+            "content_registry": {
+              "path": "thaw-sim/content/registry_v1.toml",
+              "sha256": "645e1e977f939d558dd13620175e236abef1c2acc9dae4ae8bf7c19e1ebaf923"
+            },
+            "episode": {
+              "path": "episodes/route_interconnected.toml",
+              "sha256": "7bab2404655353caf77ee35a5ee3d7cd798b968371b3afbd907d4d868b19d51f"
+            },
+            "manifests": [
+              {
+                "path": "scenarios/flagship_route.toml",
+                "sha256": "9f6be6fe5453d8488be0a4bbfddfa18e942406c6ca8aeb0bb2ab585137e0ad90"
+              }
+            ]
+          },
+          "survival_ticks": 36000,
+          "wall_seconds": 72.921
+        }
+      ],
+      "status": "provisional",
+      "summary": {
+        "peak_process_tree_rss_mib_median": 135.868,
+        "scripted_win_fraction_proxy": 1.0,
+        "survival_ticks": {
+          "max": 36000,
+          "median": 36000.0,
+          "min": 36000
+        },
+        "wall_seconds_median": 72.922
+      }
+    }
+  ]
+}

@@ -1,0 +1,589 @@
+// Layered terrain: height-blended splat layers from two texture arrays,
+// triplanar on steep faces, with snow and ice shading. See
+// iso_thermal_material.rs for the parameter meanings.
+
+#import bevy_pbr::{
+    mesh_functions,
+    mesh_types::MESH_FLAGS_SHADOW_RECEIVER_BIT,
+    mesh_view_bindings::{lights, view},
+    mesh_view_types::DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT,
+    view_transformations::position_world_to_clip,
+    forward_io::{VertexOutput, FragmentOutput},
+    pbr_fragment::pbr_input_from_standard_material,
+    pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
+    shadows,
+}
+
+const LAYERS: u32 = 7u;
+const ROCK: u32 = 0u;
+const GRAVEL: u32 = 1u;
+const SNOW: u32 = 2u;
+const ICE: u32 = 3u;
+const VENT: u32 = 6u;
+const ALBEDO_SCALE: f32 = 0.4;
+const PI: f32 = 3.14159265;
+const luma: vec3<f32> = vec3<f32>(0.2126, 0.7152, 0.0722);
+
+struct TerrainParams {
+    tint: array<vec4<f32>, 7>,
+    surface: array<vec4<f32>, 7>,
+    blend: vec4<f32>,
+    snow: vec4<f32>,
+    snow_shadow: vec4<f32>,
+    sparkle: vec4<f32>,
+    ice: vec4<f32>,
+    ice_deep: vec4<f32>,
+    route: vec4<f32>,
+    rock_cold: vec4<f32>,
+    vent_glow: vec4<f32>,
+    vent_crack: vec4<f32>,
+    ambient_a: vec4<f32>,
+    ambient_b: vec4<f32>,
+    basin: vec4<f32>,
+    rock_shadow: vec4<f32>,
+    drift: vec4<f32>,
+    rock_lit: vec4<f32>,
+    snow_detail: vec4<f32>,
+    snow_fill: vec4<f32>,
+    ice_shadow: vec4<f32>,
+    ice_neutral: vec4<f32>,
+    slope_edge: vec4<f32>,
+    snow_fill_falloff: vec4<f32>,
+    rock_shadow_warm: vec4<f32>,
+    rock_strata: vec4<f32>,
+}
+
+@group(#{MATERIAL_BIND_GROUP}) @binding(100) var layers_albedo: texture_2d_array<f32>;
+@group(#{MATERIAL_BIND_GROUP}) @binding(101) var layers_albedo_sampler: sampler;
+@group(#{MATERIAL_BIND_GROUP}) @binding(102) var layers_normal: texture_2d_array<f32>;
+@group(#{MATERIAL_BIND_GROUP}) @binding(103) var layers_normal_sampler: sampler;
+@group(#{MATERIAL_BIND_GROUP}) @binding(104) var macro_noise: texture_2d<f32>;
+@group(#{MATERIAL_BIND_GROUP}) @binding(105) var macro_noise_sampler: sampler;
+@group(#{MATERIAL_BIND_GROUP}) @binding(106) var route_distance: texture_2d<f32>;
+@group(#{MATERIAL_BIND_GROUP}) @binding(107) var route_distance_sampler: sampler;
+@group(#{MATERIAL_BIND_GROUP}) @binding(108) var coastal_face: texture_2d<f32>;
+@group(#{MATERIAL_BIND_GROUP}) @binding(109) var coastal_face_sampler: sampler;
+const VENT_MOUTHS: u32 = 8u;
+const CRACK_RAYS: u32 = 4u;
+
+struct TerrainSite {
+    coastal_axis: vec4<f32>,
+    coastal_side: vec4<f32>,
+    route_rect: vec4<f32>,
+    field_enabled: vec4<f32>,
+    vent_mouths: array<vec4<f32>, 8>,
+}
+
+struct TerrainUniform {
+    look: TerrainParams,
+    site: TerrainSite,
+}
+
+@group(#{MATERIAL_BIND_GROUP}) @binding(110) var<uniform> terrain: TerrainUniform;
+
+// Distance from p to the segment a..b, and the share of the way along it.
+fn segment(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> vec2<f32> {
+    let ab = b - a;
+    let t = saturate(dot(p - a, ab) / max(dot(ab, ab), 1e-6));
+    return vec2<f32>(length(p - a - ab * t), t);
+}
+
+fn hash11(x: f32) -> f32 {
+    return fract(sin(x * 127.1 + 311.7) * 43758.5453);
+}
+
+// One vent mouth's fracture at offset p from the mouth, as (glow, halo,
+// edge):
+// rays out to vent_crack.x meters, each three straight pieces with two
+// kinks and a branch off each kink, so the lines never close into loops.
+// Width (vent_crack.y at the mouth) and brightness fall toward the tips
+// (vent_crack.z is the tip brightness); fw is the pixel footprint in
+// meters, so a line under a pixel fades rather than aliasing. The halo is
+// a wider, dimmer red band round each line, and the edge a dark band
+// beyond it.
+fn fracture(p: vec2<f32>, seed: f32, fw: f32) -> vec3<f32> {
+    let reach = terrain.look.vent_crack.x;
+    let width = terrain.look.vent_crack.y;
+    let tip = terrain.look.vent_crack.z;
+    var glow = 0.0;
+    var halo = 0.0;
+    var edge = 0.0;
+    let turn = hash11(seed) * 6.2832;
+    for (var r = 0u; r < CRACK_RAYS; r++) {
+        let k = seed + f32(r) * 7.13;
+        let angle = turn + f32(r) * 6.2832 / f32(CRACK_RAYS) + (hash11(k) - 0.5) * 0.8;
+        let length_m = reach * mix(0.55, 1.0, hash11(k + 1.0));
+        let bend_a = (hash11(k + 2.0) - 0.5) * 0.8;
+        let bend_b = bend_a + (hash11(k + 6.0) - 0.5) * 0.8;
+        let d0 = vec2<f32>(cos(angle), sin(angle));
+        let d1 = vec2<f32>(cos(angle + bend_a), sin(angle + bend_a));
+        let d2 = vec2<f32>(cos(angle + bend_b), sin(angle + bend_b));
+        let kink_a = d0 * length_m * 0.35;
+        let kink_b = kink_a + d1 * length_m * 0.35;
+        let end = kink_b + d2 * length_m * 0.3;
+        let side = select(-1.0, 1.0, hash11(k + 3.0) > 0.5);
+        let branch_a = angle + bend_a + side * mix(0.5, 0.9, hash11(k + 4.0));
+        let branch_b = angle + bend_b - side * mix(0.5, 0.9, hash11(k + 5.0));
+        let end_a = kink_a + vec2<f32>(cos(branch_a), sin(branch_a)) * length_m * 0.3;
+        let end_b = kink_b + vec2<f32>(cos(branch_b), sin(branch_b)) * length_m * 0.22;
+        let s0 = segment(p, vec2<f32>(0.0), kink_a);
+        let s1 = segment(p, kink_a, kink_b);
+        let s2 = segment(p, kink_b, end);
+        let s3 = segment(p, kink_a, end_a);
+        let s4 = segment(p, kink_b, end_b);
+        // Distance to each piece and the share of the way to a tip.
+        let pieces = array<vec2<f32>, 5>(
+            vec2<f32>(s0.x, s0.y * 0.35),
+            vec2<f32>(s1.x, 0.35 + s1.y * 0.35),
+            vec2<f32>(s2.x, 0.7 + s2.y * 0.3),
+            vec2<f32>(s3.x, 0.45 + s3.y * 0.55),
+            vec2<f32>(s4.x, 0.75 + s4.y * 0.25),
+        );
+        for (var j = 0u; j < 5u; j++) {
+            let along = pieces[j].y;
+            let w = width * mix(1.0, 0.25, along);
+            let half_w = max(w, fw) * 0.5;
+            let line = (1.0 - smoothstep(half_w * 0.5, half_w, pieces[j].x)) * min(1.0, w / fw);
+            glow = max(glow, line * mix(1.0, tip, along));
+            halo = max(halo, (1.0 - smoothstep(half_w * 0.5, half_w * 3.0 + fw, pieces[j].x))
+                * mix(1.0, tip, along));
+            edge = max(edge, 1.0 - smoothstep(half_w, half_w * 4.0 + fw, pieces[j].x));
+        }
+    }
+    return vec3<f32>(glow, halo, edge);
+}
+
+struct TerrainVertex {
+    @builtin(instance_index) instance_index: u32,
+    @location(0) position: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(5) color: vec4<f32>,
+    @location(8) splat_a: vec4<f32>,
+    @location(9) splat_b: vec4<f32>,
+}
+
+struct TerrainVarying {
+    @builtin(position) position: vec4<f32>,
+    @location(0) world_position: vec4<f32>,
+    @location(1) world_normal: vec3<f32>,
+    @location(5) color: vec4<f32>,
+#ifdef VERTEX_OUTPUT_INSTANCE_INDEX
+    @location(6) @interpolate(flat) instance_index: u32,
+#endif
+#ifdef VISIBILITY_RANGE_DITHER
+    @location(7) @interpolate(flat) visibility_range_dither: i32,
+#endif
+    @location(8) splat_a: vec4<f32>,
+    @location(9) splat_b: vec4<f32>,
+}
+
+@vertex
+fn vertex(vertex: TerrainVertex) -> TerrainVarying {
+    var out: TerrainVarying;
+    let world_from_local = mesh_functions::get_world_from_local(vertex.instance_index);
+    out.world_position = mesh_functions::mesh_position_local_to_world(
+        world_from_local,
+        vec4<f32>(vertex.position, 1.0),
+    );
+    out.position = position_world_to_clip(out.world_position.xyz);
+    out.world_normal = mesh_functions::mesh_normal_local_to_world(
+        vertex.normal,
+        vertex.instance_index,
+    );
+    out.color = vertex.color;
+    out.splat_a = vertex.splat_a;
+    out.splat_b = vertex.splat_b;
+#ifdef VERTEX_OUTPUT_INSTANCE_INDEX
+    out.instance_index = vertex.instance_index;
+#endif
+#ifdef VISIBILITY_RANGE_DITHER
+    out.visibility_range_dither = mesh_functions::get_visibility_range_dither_level(
+        vertex.instance_index,
+        world_from_local[3],
+    );
+#endif
+    return out;
+}
+
+fn hash22(p: vec2<f32>) -> vec2<f32> {
+    var p3 = fract(vec3<f32>(p.xyx) * vec3<f32>(0.1031, 0.1030, 0.0973));
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.xx + p3.yz) * p3.zy);
+}
+
+// Move `amount` of every other layer's weight onto `layer`.
+fn paint(w: ptr<function, array<f32, 7>>, layer: u32, amount: f32) {
+    for (var i = 0u; i < LAYERS; i++) {
+        (*w)[i] *= 1.0 - amount;
+    }
+    (*w)[layer] += amount;
+}
+
+// One projection of a layer array: uv plus its screen gradients.
+struct Projection {
+    uv: vec2<f32>,
+    ddx: vec2<f32>,
+    ddy: vec2<f32>,
+}
+
+fn sample_albedo(p: Projection, layer: u32, scale: f32) -> vec4<f32> {
+    return textureSampleGrad(layers_albedo, layers_albedo_sampler, p.uv / scale, layer,
+        p.ddx / scale, p.ddy / scale);
+}
+
+fn sample_normal(p: Projection, layer: u32, scale: f32) -> vec4<f32> {
+    return textureSampleGrad(layers_normal, layers_normal_sampler, p.uv / scale, layer,
+        p.ddx / scale, p.ddy / scale);
+}
+
+@fragment
+fn fragment(in: TerrainVarying, @builtin(front_facing) is_front: bool) -> FragmentOutput {
+    var vo: VertexOutput;
+    vo.position = in.position;
+    vo.world_position = in.world_position;
+    vo.world_normal = in.world_normal;
+    vo.color = vec4<f32>(1.0);
+#ifdef VERTEX_OUTPUT_INSTANCE_INDEX
+    vo.instance_index = in.instance_index;
+#endif
+#ifdef VISIBILITY_RANGE_DITHER
+    vo.visibility_range_dither = in.visibility_range_dither;
+#endif
+    var pbr_input = pbr_input_from_standard_material(vo, is_front);
+
+    let wp = in.world_position.xyz;
+    let ng = normalize(in.world_normal);
+    let dx = dpdx(wp);
+    let dy = dpdy(wp);
+    let top = Projection(wp.xz, dx.xz, dy.xz);
+    let side_x = Projection(wp.zy, dx.zy, dy.zy);
+    let side_z = Projection(wp.xy, dx.xy, dy.xy);
+    var tri = pow(abs(ng), vec3<f32>(6.0));
+    tri /= tri.x + tri.y + tri.z;
+    tri = select(tri, vec3<f32>(0.0), tri < vec3<f32>(0.02));
+    tri /= tri.x + tri.y + tri.z;
+
+    let macro_a = textureSample(macro_noise, macro_noise_sampler, wp.xz / 190.0);
+    let macro_b = textureSample(macro_noise, macro_noise_sampler, wp.xz / 47.0 + 0.37);
+    let route_uv = (wp.xz - terrain.site.route_rect.xy) / terrain.site.route_rect.zw;
+    let route_d = textureSample(route_distance, route_distance_sampler, route_uv).r * 32.0
+        + (macro_b.w - 0.5) * 1.6;
+    let fw = length(fwidth(wp.xz));
+
+    // CPU weights, broken up below the vertex spacing by noise, then the
+    // public route tread painted per fragment.
+    var w = array<f32, 7>(in.splat_a.x, in.splat_a.y, in.splat_a.z, in.splat_a.w,
+        in.splat_b.x, in.splat_b.y, in.splat_b.z);
+    let macro_c = textureSample(macro_noise, macro_noise_sampler, wp.xz / 13.0 + 0.71);
+    let wobble = macro_b * 0.6 + macro_c * 0.4;
+    for (var i = 0u; i < LAYERS; i++) {
+        w[i] *= max(1.0 + (wobble[i % 4u] - 0.5) * 2.0 * terrain.look.blend.y, 0.0);
+    }
+    // Snow leaves steep ground per fragment on the geometric normal, over a
+    // soft noisy band, so rock and snow meet in a smooth line instead of
+    // the stair steps of per-vertex weights on 2 m triangles.
+    let shed_edge = (macro_b.x - 0.5) * terrain.look.slope_edge.z;
+    let hold = smoothstep(terrain.look.slope_edge.x, terrain.look.slope_edge.y, ng.y + shed_edge);
+    w[ROCK] += w[SNOW] * (1.0 - hold);
+    w[SNOW] *= hold;
+    // Warm ground on steep faces is rock: the bowl walls and ridge flanks
+    // read as carved rock rather than one sand.
+    let steep_rock = smoothstep(terrain.look.rock_strata.x, terrain.look.rock_strata.y, 1.0 - ng.y)
+        * terrain.look.rock_strata.z;
+    w[ROCK] += (w[VENT] + w[GRAVEL]) * steep_rock;
+    w[VENT] *= 1.0 - steep_rock;
+    w[GRAVEL] *= 1.0 - steep_rock;
+    let tread = 1.0 - smoothstep(2.8, 4.5, route_d);
+    let shoulder = smoothstep(3.3, 5.2, route_d) * (1.0 - smoothstep(7.5, 11.5, route_d));
+    paint(&w, GRAVEL, tread * terrain.look.route.x);
+    paint(&w, GRAVEL, shoulder * terrain.look.route.y * (0.4 + macro_b.x));
+
+    // Height blend: each layer's height map lifts its weight, and only the
+    // layers within `blend.x` of the highest survive.
+    var albedo_h: array<vec4<f32>, 7>;
+    var key: array<f32, 7>;
+    var top_key = -1.0;
+    for (var i = 0u; i < LAYERS; i++) {
+        key[i] = -1.0;
+        if w[i] > 0.004 {
+            let scale = terrain.look.surface[i].x;
+            var a = vec4<f32>(0.0);
+            if tri.y > 0.0 { a += sample_albedo(top, i, scale) * tri.y; }
+            if tri.x > 0.0 { a += sample_albedo(side_x, i, scale) * tri.x; }
+            if tri.z > 0.0 { a += sample_albedo(side_z, i, scale) * tri.z; }
+            albedo_h[i] = a;
+            key[i] = w[i] + a.a * terrain.look.surface[i].w * terrain.look.blend.z * 0.5;
+            top_key = max(top_key, key[i]);
+        }
+    }
+    var b: array<f32, 7>;
+    var total = 0.0;
+    for (var i = 0u; i < LAYERS; i++) {
+        b[i] = max(key[i] - (top_key - terrain.look.blend.x), 0.0);
+        total += b[i];
+    }
+    var base = vec3<f32>(0.0);
+    var roughness = 0.0;
+    var cavity = 0.0;
+    var t_top = vec2<f32>(0.0);
+    var t_x = vec2<f32>(0.0);
+    var t_z = vec2<f32>(0.0);
+    for (var i = 0u; i < LAYERS; i++) {
+        b[i] /= max(total, 1e-4);
+        if b[i] > 0.004 {
+            let tint = terrain.look.tint[i];
+            var hue = tint.rgb;
+            if i == ROCK {
+                hue = mix(hue, terrain.look.rock_cold.rgb, terrain.site.field_enabled.x * smoothstep(12.0, 85.0, wp.x));
+            }
+            let detail = mix(vec3<f32>(1.0), albedo_h[i].rgb / ALBEDO_SCALE, tint.a);
+            var layer = hue * detail;
+            if i == ROCK {
+                // Planar strata on steep faces: bands by height, warped a
+                // little by noise (flat ground would sit in one band).
+                let band = sin(wp.y * 2.2 + (macro_b.y - 0.5) * 6.0);
+                let face = smoothstep(0.15, 0.35, 1.0 - ng.y);
+                layer *= 1.0 + band * terrain.look.rock_strata.w * face;
+            }
+            base += layer * b[i];
+            let scale = terrain.look.surface[i].x;
+            let strength = terrain.look.surface[i].y;
+            var n = vec4<f32>(0.0);
+            if tri.y > 0.0 {
+                let s = sample_normal(top, i, scale);
+                t_top += (s.xy * 2.0 - 1.0) * vec2<f32>(1.0, -1.0) * strength * b[i];
+                n += s * tri.y;
+                // Snow gets a finer second octave so it keeps crisp grain
+                // at the seat cameras instead of a soft low-frequency smear.
+                if i == SNOW {
+                    let fine = sample_normal(top, i, scale * terrain.look.snow_detail.x);
+                    t_top += (fine.xy * 2.0 - 1.0) * vec2<f32>(1.0, -1.0)
+                        * terrain.look.snow_detail.y * b[i];
+                }
+            }
+            if tri.x > 0.0 {
+                let s = sample_normal(side_x, i, scale);
+                t_x += (s.xy * 2.0 - 1.0) * vec2<f32>(1.0, -1.0) * strength * b[i];
+                n += s * tri.x;
+            }
+            if tri.z > 0.0 {
+                let s = sample_normal(side_z, i, scale);
+                t_z += (s.xy * 2.0 - 1.0) * vec2<f32>(1.0, -1.0) * strength * b[i];
+                n += s * tri.z;
+            }
+            roughness += n.z * terrain.look.surface[i].z * b[i];
+            cavity += n.w * b[i];
+        }
+    }
+
+    // Blue ice: dark and glossy, with fracture sheets sampled again below
+    // the surface along the view ray so the cracks read as depth.
+    let ice = b[ICE];
+    if ice > 0.004 {
+        let V = pbr_input.V;
+        let march = -V.xz / max(V.y, 0.25) * terrain.look.ice.x;
+        let scale = terrain.look.surface[ICE].x;
+        var interior = vec3<f32>(0.0);
+        var fall = 1.0;
+        let steps = u32(terrain.look.ice.y);
+        for (var k = 1u; k <= steps; k++) {
+            fall *= 0.55;
+            let deep = Projection(top.uv + march * f32(k), top.ddx, top.ddy);
+            let s = sample_albedo(deep, ICE, scale);
+            interior += terrain.look.ice_deep.rgb * (s.r / ALBEDO_SCALE) * fall;
+        }
+        let surface = base;
+        base = mix(base, surface * (1.0 - terrain.look.ice.z) + interior, ice);
+    }
+
+    // A section's basin floor: darker, smoother ice against its walls.
+    let basin = saturate(in.color.g) * ice;
+    base *= mix(vec3<f32>(1.0), terrain.look.basin.rgb, basin);
+    roughness *= mix(1.0, terrain.look.basin.a, basin);
+
+    // The scanned coastal face over the seat-known thermal exposure.
+    let exposure = smoothstep(0.04, 0.83, in.color.a);
+    let relative = wp.xz - terrain.site.coastal_axis.xy;
+    let along = dot(relative, terrain.site.coastal_axis.zw) / max(terrain.site.coastal_side.z, 1.0);
+    let across = dot(relative, terrain.site.coastal_side.xy);
+    let outer = across + sin(along * 10.9) * 2.7 + sin(along * 23.2 + across * 0.04) * 1.2;
+    let scan_reach = smoothstep(-0.29, -0.16, along)
+        * (1.0 - smoothstep(0.31, 0.49, along))
+        * smoothstep(9.0, 15.0, outer)
+        * (1.0 - smoothstep(40.0, 49.0, outer))
+        * terrain.site.coastal_side.w;
+    let scan_uv = vec2<f32>((along + 0.29) / 0.78, (outer - 9.0) / 40.0);
+    let scanned = textureSample(coastal_face, coastal_face_sampler, scan_uv).rgb;
+    base = mix(base, scanned * vec3<f32>(0.94, 0.89, 0.83), scan_reach * exposure * terrain.look.route.z);
+
+    // Large-scale variation so no layer tiles visibly across the map.
+    base *= 1.0 + ((macro_a.x - 0.5) * 1.2 + (macro_b.z - 0.5) * 0.5) * terrain.look.blend.w;
+
+    // Drift flutes on snow: long waves running down the slope (across the
+    // wind on flats), with their phase wandered by broad noise so they read
+    // as sculpted drifts, not a single tiled frequency.
+    let slope_xz = ng.xz;
+    let slope_len = length(slope_xz);
+    let wind = normalize(vec2<f32>(0.42, 0.91));
+    let flute_dir = mix(wind, slope_xz / max(slope_len, 1e-4), smoothstep(0.05, 0.25, slope_len));
+    let wander = textureSample(macro_noise, macro_noise_sampler, wp.xz / 260.0).x * 9.0;
+    let phase = dot(wp.xz, flute_dir) / terrain.look.drift.y * 6.2831853 + wander;
+    let flute = cos(phase) * (0.6 + 0.4 * macro_a.y);
+    t_top += flute_dir * flute * terrain.look.drift.x * b[SNOW];
+    let n_top = normalize(vec3<f32>(t_top.x + ng.x, ng.y, t_top.y + ng.z));
+    let n_x = normalize(vec3<f32>(ng.x, t_x.y + ng.y, t_x.x + ng.z));
+    let n_z = normalize(vec3<f32>(t_z.x + ng.x, t_z.y + ng.y, ng.z));
+    let N = normalize(n_x * tri.x + n_top * tri.y + n_z * tri.z);
+
+    let baked = in.splat_b.w;
+    let occlusion = baked * mix(1.0, cavity, 0.6);
+    pbr_input.N = N;
+    pbr_input.material.base_color = vec4<f32>(base, 1.0);
+    pbr_input.material.perceptual_roughness = clamp(roughness, 0.08, 1.0);
+    pbr_input.material.metallic = 0.0;
+    pbr_input.material.reflectance = vec3<f32>(mix(0.5, terrain.look.ice.w, ice));
+    let ambient_share = dot(vec4<f32>(b[0], b[1], b[2], b[3]), terrain.look.ambient_a)
+        + dot(vec3<f32>(b[4], b[5], b[6]), terrain.look.ambient_b.xyz);
+    pbr_input.diffuse_occlusion = vec3<f32>(mix(1.0, occlusion, terrain.look.ice_deep.a))
+        * ambient_share;
+    pbr_input.specular_occlusion = mix(1.0, occlusion, terrain.look.ice_deep.a);
+
+    // Vent cracks: a fracture pattern round each known vent mouth, a few
+    // kinked straight rays with one branch each (no closed loops), thinner
+    // and dimmer toward the tips, on bare ground only.
+    let heat = saturate(in.color.r);
+    let bare = saturate(1.0 - b[SNOW] - b[ICE]);
+    var crack = vec3<f32>(0.0);
+    for (var i = 0u; i < VENT_MOUTHS; i++) {
+        let mouth = terrain.site.vent_mouths[i];
+        if mouth.z > 0.0 && distance(wp.xz, mouth.xy) < terrain.look.vent_crack.x + 1.0 {
+            crack = max(crack, fracture(wp.xz - mouth.xy, mouth.w, fw));
+        }
+    }
+    crack *= bare;
+    // The ground either side of a fissure is dark (rock.shadow).
+    base = mix(base, terrain.look.rock_shadow.rgb, crack.z * 0.8);
+    // Heated ground round a vent mouth is darker, scorched brown.
+    let scorch = terrain.look.vent_crack.w * vec3<f32>(1.2, 1.0, 0.7);
+    base *= mix(vec3<f32>(1.0), scorch, sqrt(heat) * bare);
+    let glow = crack.x;
+    // Orange core over a deep red glow band.
+    pbr_input.material.emissive = vec4<f32>(terrain.look.vent_glow.a
+        * (terrain.look.vent_glow.rgb * glow + vec3<f32>(0.5, 0.03, 0.0) * crack.y * 0.35), 0.0);
+    pbr_input.material.base_color = vec4<f32>(base * (1.0 - glow), 1.0);
+
+    var out: FragmentOutput;
+    out.color = apply_pbr_lighting(pbr_input);
+
+    // Snow: wrapped diffuse, a cold tint in shadow and creases, sparkle and
+    // a faint rim. The orthographic camera has one view direction, so the
+    // sparkle is hashed from world position rather than from the view.
+    let snow = b[SNOW];
+    let view_z = dot(vec4<f32>(
+        view.view_from_world[0].z,
+        view.view_from_world[1].z,
+        view.view_from_world[2].z,
+        view.view_from_world[3].z,
+    ), in.world_position);
+    var lit = 1.0;
+    // In the sun or not: 1 on any face the key reaches at a useful angle,
+    // unlike `lit`, which also carries the N.L falloff.
+    var sunlit = 1.0;
+    var sun = vec3<f32>(0.0);
+    var n_dot_l = 1.0;
+    if lights.n_directional_lights > 0u {
+        // The key is the brightest directional light; the look also adds a
+        // cool fill, and the order of the two is not fixed.
+        var key = 0u;
+        var key_luma = -1.0;
+        for (var i = 0u; i < lights.n_directional_lights; i++) {
+            let l = dot(lights.directional_lights[i].color.rgb, luma);
+            if l > key_luma {
+                key_luma = l;
+                key = i;
+            }
+        }
+        let light = lights.directional_lights[key];
+        sun = light.color.rgb * view.exposure;
+        n_dot_l = dot(N, light.direction_to_light);
+        var shadow = 1.0;
+        if (pbr_input.flags & MESH_FLAGS_SHADOW_RECEIVER_BIT) != 0u
+            && (light.flags & DIRECTIONAL_LIGHT_FLAGS_SHADOWS_ENABLED_BIT) != 0u {
+            shadow = shadows::fetch_directional_shadow(key, in.world_position, ng, view_z,
+                in.position.xy);
+        }
+        lit = shadow * saturate(n_dot_l);
+        sunlit = mix(lit, shadow * smoothstep(0.0, terrain.look.snow_fill_falloff.x, n_dot_l),
+            terrain.look.snow_fill_falloff.y);
+        let wrap = terrain.look.snow.x;
+        let wrapped = saturate((n_dot_l + wrap) / (1.0 + wrap)) - saturate(n_dot_l);
+        out.color += vec4<f32>(base * sun * wrapped * mix(0.35, 1.0, shadow) / PI * snow, 0.0);
+    }
+    // Snow out of direct light takes the shadow token's hue and saturation
+    // at its own luminance (lifted a little); rock and ground keep theirs.
+    let token = terrain.look.snow_shadow.rgb;
+    let shaded = token * (dot(out.color.rgb, luma) / max(dot(token, luma), 1e-4))
+        * terrain.look.snow_shadow.a;
+    let cold = snow * terrain.look.snow.y * saturate((1.0 - sunlit) * (2.0 - occlusion));
+    out.color = vec4<f32>(mix(out.color.rgb, shaded, cold), out.color.a);
+    // Shadow-only cerulean fill on snow: open-sky light scaled by the sun,
+    // so snow in shadow rises toward snow.shadow.open without touching lit
+    // snow or any other layer.
+    let shade = saturate(1.0 - sunlit);
+    // Ice keeps its own blue under a coloured key: its sunlit diffuse is
+    // re-lit with the sun's luminance instead of its hue
+    // (TerrainParams.ice_neutral).
+    let sun_grey = vec3<f32>(dot(sun, luma));
+    out.color += vec4<f32>(base * (sun_grey - sun) * lit * ice * terrain.look.ice_neutral.x / PI, 0.0);
+    // Scaled by the key's brightness, not its colour: a yellow seat key
+    // must not turn the cerulean fill green.
+    out.color += vec4<f32>(terrain.look.snow_fill.rgb * dot(sun, luma) * terrain.look.snow_fill.a
+        * snow * shade * base / PI, 0.0);
+    // Ice faces out of the sun take the ice.face.shadow token's hue and
+    // saturation at their own luminance, lifted, so they read deep blue.
+    let ice_token = terrain.look.ice_shadow.rgb;
+    let ice_shaded = ice_token * (dot(out.color.rgb, luma) / max(dot(ice_token, luma), 1e-4))
+        * terrain.look.ice_shadow.a;
+    // Only the darker shaded ice takes the tint; bright glancing faces stay
+    // pale so the cliff does not turn into one saturated blue sheet.
+    let ice_dark = 1.0 - smoothstep(0.12, 0.26, dot(out.color.rgb, luma));
+    out.color = vec4<f32>(mix(out.color.rgb, ice_shaded, ice * shade * ice_dark), out.color.a);
+    // Ground bounce: warm ground out of the key round a vent (the heated
+    // bowls) takes the warm-dark rock.shadow variant at its own luminance,
+    // so the bowl shadows read brown while snow, rock and the open ochre
+    // field keep their cool shadows.
+    let ground = b[GRAVEL] + b[4] + b[5] + b[6];
+    let bounce_token = terrain.look.rock_shadow_warm.rgb;
+    let bounced = bounce_token * (dot(out.color.rgb, luma) / max(dot(bounce_token, luma), 1e-4));
+    out.color = vec4<f32>(mix(out.color.rgb, bounced,
+        ground * terrain.look.rock_shadow_warm.a * saturate(1.0 - lit) * sqrt(saturate(in.color.r))),
+        out.color.a);
+    // Round a vent the rock shadow is the warm-dark variant, not slate.
+    let rock_token = mix(terrain.look.rock_shadow.rgb, terrain.look.rock_shadow_warm.rgb,
+        sqrt(saturate(in.color.r)));
+    let rock_shaded = rock_token * (dot(out.color.rgb, luma) / max(dot(rock_token, luma), 1e-4));
+    let rock_cold = b[ROCK] * terrain.look.rock_shadow.a * saturate(1.0 - lit);
+    out.color = vec4<f32>(mix(out.color.rgb, rock_shaded, rock_cold), out.color.a);
+    let warm_token = terrain.look.rock_lit.rgb;
+    let rock_warmed = warm_token * (dot(out.color.rgb, luma) / max(dot(warm_token, luma), 1e-4));
+    // The warm lit-rock tint only on solid rock: thin rock in a snow or
+    // ground fringe stays the colour of its neighbours instead of a tan wash.
+    let solid_rock = smoothstep(0.35, 0.75, b[ROCK]);
+    let rock_sun = solid_rock * terrain.look.rock_lit.a * lit;
+    out.color = vec4<f32>(mix(out.color.rgb, rock_warmed, rock_sun), out.color.a);
+
+    let cells = wp.xz * terrain.look.sparkle.x;
+    let cell = floor(cells);
+    let pick = hash22(cell);
+    let spot = 0.2 + 0.6 * hash22(cell + 17.0);
+    let radius = max(terrain.look.sparkle.w, fw * terrain.look.sparkle.x * 0.75);
+    let glint = (1.0 - smoothstep(0.0, radius, length(fract(cells) - spot)))
+        * pow(terrain.look.sparkle.w / radius, 2.0)
+        * step(pick.x, terrain.look.sparkle.y);
+    out.color += vec4<f32>(sun * glint * terrain.look.sparkle.z * lit * snow / PI, 0.0);
+    let rim = pow(1.0 - saturate(dot(N, pbr_input.V)), terrain.look.snow.w) * terrain.look.snow.z;
+    out.color += vec4<f32>(sun * terrain.look.snow_shadow.rgb * rim * snow / PI, 0.0);
+
+    out.color = main_pass_post_lighting_processing(pbr_input, out.color);
+    return out;
+}

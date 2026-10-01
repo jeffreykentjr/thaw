@@ -3,6 +3,7 @@
 # tooling); CI pins 3.12. Install with:
 #   python3 -m pip install -r requirements-dev.txt
 pytest
+pettingzoo==1.27.0
 pyzmq
 msgpack
 # Pinned, and it is the only pin here that is about the paper rather than the
@@ -12,11 +13,15 @@ msgpack
 # the reproduction check into noise. 3.11.1 is what the committed figures
 # were drawn with.
 matplotlib==3.11.1
-numpy
+# numpy 2.3 or newer: older numpy on Python 3.14 reuses temporaries it must
+# not (its temporary elision misreads the new reference counts) and returns
+# wrong values on large arrays without any error.
+numpy>=2.3
+Pillow
 pandas
 PyYAML
 toml
-pydantic
+pydantic>=2,<3
 requests
 boto3
 # >=3.6: Responses API with prompt_cache_key, include, and

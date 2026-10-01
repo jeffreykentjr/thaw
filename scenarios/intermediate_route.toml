@@ -1,0 +1,4 @@
+# Existing two-scientist phased-route condition, provisionally intermediate.
+schema_version = 1
+id = "intermediate_route"
+episode = "episodes/route_phased.toml"
