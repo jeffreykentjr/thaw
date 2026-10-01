@@ -2827,17 +2827,7 @@ fn fed_foragers_reproduce_to_a_configured_cap_and_restore_exactly() {
             .count()
     }
 
-    let mut config = load_config("forager_population_dev");
-    config
-        .fauna
-        .schedule
-        .push(thaw_sim::config::FaunaScheduleEntry {
-            kind: thaw_sim::config::FaunaKind::Forager,
-            zone: 1,
-            at_tick: 32,
-            departure_ticks: None,
-            species_id: None,
-        });
+    let config = load_config("forager_population_dev");
     let mut population = Sim::new(config.clone());
     population.run(&Script::new(), 40);
     assert_eq!(
@@ -2852,14 +2842,43 @@ fn fed_foragers_reproduce_to_a_configured_cap_and_restore_exactly() {
     load_world(restored.world(), &saved).unwrap();
     assert_eq!(restored.run(&Script::new(), 10), expected);
     assert_eq!(count_foragers(&mut restored), 4);
+}
 
-    // The same scheduled forager remains solitary when the optional
-    // reproduction settings are absent.
-    let mut control_config = config;
+#[test]
+fn late_scheduled_forager_waits_until_its_configured_tick() {
+    fn count_foragers(sim: &mut Sim) -> usize {
+        let world = sim.world();
+        let mut fauna = world.query::<&FaunaType>();
+        fauna
+            .iter(world)
+            .filter(|kind| **kind == FaunaType::Forager)
+            .count()
+    }
+
+    let mut config = load_config("forager_population_dev");
+    config.fauna.forager.as_mut().unwrap().reproduction = None;
+    config
+        .fauna
+        .schedule
+        .push(thaw_sim::config::FaunaScheduleEntry {
+            kind: thaw_sim::config::FaunaKind::Forager,
+            zone: 1,
+            at_tick: 32,
+            departure_ticks: None,
+            species_id: None,
+        });
+    let mut population = Sim::new(config);
+    population.run(&Script::new(), 31);
+    assert_eq!(count_foragers(&mut population), 1);
+    population.run(&Script::new(), 32);
+    assert_eq!(count_foragers(&mut population), 2);
+
+    // Without reproduction, the original scheduled forager remains solitary.
+    let mut control_config = load_config("forager_population_dev");
     control_config.fauna.forager.as_mut().unwrap().reproduction = None;
     let mut control = Sim::new(control_config);
     control.run(&Script::new(), 40);
-    assert_eq!(count_foragers(&mut control), 2);
+    assert_eq!(count_foragers(&mut control), 1);
 }
 
 #[test]
