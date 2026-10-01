@@ -8,7 +8,7 @@ import toml
 from gymnasium.utils.env_checker import check_env
 
 from openreward import sim_manager
-from openreward.discrete_seat_mapping import DiscreteSeatMapper
+from openreward.discrete_seat_mapping import DiscreteSeatMapper, INTERACT_VERB
 from openreward.gymnasium_discrete_single import (
     ACTION_COUNT, DEPOSIT_SLOT, GATHER_START, PROCESS_SLOT, ZONE_CAPACITY,
     ThawDiscreteSeatEnv,
@@ -76,7 +76,7 @@ def test_discrete_offers_use_filtered_ids_and_declared_action_bounds():
         assert candidates[PROCESS_SLOT]["slot"] == 1
         assert candidates[DEPOSIT_SLOT]["slot"] == 2
         assert candidates[ACTION_COUNT]["entity_id"] == 51
-        assert candidates[ACTION_COUNT]["verb"] == 5
+        assert candidates[ACTION_COUNT]["verb"] == INTERACT_VERB
         assert candidates[ACTION_COUNT + 1] is None
 
 
@@ -112,6 +112,24 @@ def test_discrete_zone_overflow_closes_binding():
         with pytest.raises(RuntimeError, match="17 zones.*capacity of 16"):
             env.reset(seed=1)
         assert fake.closed
+
+
+@requires_sim
+def test_discrete_interaction_candidate_reaches_the_sim_as_interact():
+    with ThawDiscreteSeatEnv("operate_ice_gate_dev") as env:
+        env.reset(seed=42)
+        wire = env._wire()
+        assert wire["available_actions"]["can_interact"][0]["available"] is True
+        assert wire["visible_routes"][0]["traversable"] is False
+
+        candidate = env._candidates[ACTION_COUNT]
+        assert candidate["verb"] == INTERACT_VERB
+        env.step(ACTION_COUNT)
+
+        after = env._wire()
+        action_type = after["last_action_outcome"]["action_executed"]["action_type"]
+        assert action_type == "interact"
+        assert after["visible_routes"][0]["traversable"] is True
 
 
 @requires_sim

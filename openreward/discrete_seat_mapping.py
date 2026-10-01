@@ -7,7 +7,7 @@ import math
 import numpy as np
 from gymnasium import spaces
 
-from openreward.pettingzoo_parallel import RESOURCE_TYPES
+from openreward.pettingzoo_parallel import ACTION_NAMES, RESOURCE_TYPES
 
 ZONE_CAPACITY = 16
 GATHER_START = 1 + ZONE_CAPACITY
@@ -15,6 +15,9 @@ PROCESS_SLOT = GATHER_START + len(RESOURCE_TYPES)
 DEPOSIT_SLOT = PROCESS_SLOT + 1
 ACTION_COUNT = DEPOSIT_SLOT + 1
 INTERACT_START = ACTION_COUNT
+# Authored controls are appended to the basic PettingZoo action list. The
+# discrete candidate index is separate from the wrapped action's verb code.
+INTERACT_VERB = len(ACTION_NAMES)
 
 
 def episode_interaction_count(config: str) -> int:
@@ -177,7 +180,7 @@ class DiscreteSeatMapper:
             raise RuntimeError("seat sees more interactions than the configured action space")
         for offset, row in enumerate(interactions):
             candidates[INTERACT_START + offset] = _action(
-                5, entity_id=row["interaction_id"])
+                INTERACT_VERB, entity_id=row["interaction_id"])
         return candidates, neighbors
 
     def project(self, numeric: dict, wire: dict, *, space: spaces.Dict,

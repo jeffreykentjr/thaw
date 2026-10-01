@@ -128,3 +128,236 @@ fn a_condition_that_becomes_true_after_the_scheduled_tick_does_not_fire() {
             .contains_key(&0)
     );
 }
+
+#[test]
+fn shipped_research_build_thaw_example_opens_its_route_from_the_start() {
+    fn observation(sim: &mut Sim, actions: &[(u32, Action)]) -> Observation {
+        sim.tick(actions)
+            .into_iter()
+            .find(|message| u32::from_le_bytes(message[..4].try_into().unwrap()) == 0)
+            .map(|message| rmp_serde::from_slice(&message[12..]).unwrap())
+            .expect("scientist zero observation")
+    }
+
+    fn item_slot(observation: &Observation, item: &str) -> Option<usize> {
+        observation
+            .self_state
+            .as_ref()?
+            .inventory
+            .iter()
+            .find(|slot| slot.item_type.as_deref() == Some(item) && slot.quantity > 0)
+            .map(|slot| slot.slot_index as usize)
+    }
+
+    fn move_to(
+        sim: &mut Sim,
+        mut current: Observation,
+        zone: u32,
+        target: Position2D,
+    ) -> Observation {
+        if current.self_state.as_ref().unwrap().location.zone_id == Some(zone) {
+            return current;
+        }
+        let from = current
+            .self_state
+            .as_ref()
+            .unwrap()
+            .location
+            .zone_id
+            .unwrap();
+        assert!(current.visible_routes.iter().any(|route| {
+            route.traversable
+                && ((route.zone_a == from && route.zone_b == zone)
+                    || (route.zone_b == from && route.zone_a == zone))
+        }));
+        current = observation(sim, &[(0, Action::Move { target })]);
+        for _ in 0..500 {
+            if current.self_state.as_ref().unwrap().location.zone_id == Some(zone) {
+                return current;
+            }
+            current = observation(sim, &[]);
+        }
+        panic!("scientist did not reach zone {zone}");
+    }
+
+    fn gather_from_offer(sim: &mut Sim, mut current: Observation, item: &str) -> Observation {
+        let node = current
+            .available_actions
+            .can_gather
+            .iter()
+            .find(|target| target.resource_type == item)
+            .expect("the episode offers the requested resource")
+            .node_id;
+        current = observation(
+            sim,
+            &[(
+                0,
+                Action::Gather {
+                    resource_node: node,
+                },
+            )],
+        );
+        for _ in 0..100 {
+            if item_slot(&current, item).is_some() {
+                return current;
+            }
+            current = observation(sim, &[]);
+        }
+        panic!("gathering {item} did not finish");
+    }
+
+    fn process_from_offer(
+        sim: &mut Sim,
+        mut current: Observation,
+        input: &str,
+        output: &str,
+        building_material: bool,
+    ) -> Observation {
+        let slot = item_slot(&current, input).expect("gathered input is in inventory");
+        let station = current
+            .available_actions
+            .can_process
+            .iter()
+            .find(|station| station.processable_inventory_slots.contains(&(slot as u32)))
+            .expect("a processing station offers the gathered input")
+            .station_id;
+        current = observation(
+            sim,
+            &[(
+                0,
+                Action::Process {
+                    input_slot: slot,
+                    station,
+                    building_material,
+                    recipe_id: None,
+                },
+            )],
+        );
+        for _ in 0..100 {
+            if item_slot(&current, output).is_some() {
+                return current;
+            }
+            current = observation(sim, &[]);
+        }
+        panic!("processing {input} did not produce {output}");
+    }
+
+    let config = load_config("research_build_thaw_unlock_dev");
+    let horizon = config.max_ticks.expect("example has a bounded horizon");
+    let base = config.outpost.position;
+    let zone_position = |zone_id| {
+        config
+            .map
+            .zones
+            .iter()
+            .find(|zone| zone.zone_id == zone_id)
+            .expect("configured zone")
+            .position
+    };
+    let ore_site = zone_position(1);
+    let relay_site = zone_position(3);
+    let mut sim = Sim::new(config);
+    let mut current = observation(&mut sim, &[]);
+
+    current = move_to(&mut sim, current, 1, ore_site);
+    current = gather_from_offer(&mut sim, current, "GeothermalOre");
+    current = move_to(&mut sim, current, 0, base);
+    current = process_from_offer(&mut sim, current, "GeothermalOre", "HeatCell", false);
+    let heat_cell = item_slot(&current, "HeatCell").unwrap();
+    let deposit = current
+        .available_actions
+        .can_deposit
+        .iter()
+        .find(|target| {
+            target.accepts.iter().any(|item| item == "HeatCell")
+                && target
+                    .depositable_inventory_slots
+                    .contains(&(heat_cell as u32))
+        })
+        .expect("outpost offers the HeatCell deposit");
+    current = observation(
+        &mut sim,
+        &[(
+            0,
+            Action::Deposit {
+                target: deposit.target_id,
+                slot: heat_cell,
+            },
+        )],
+    );
+    assert!(
+        current
+            .research_unlocked
+            .as_ref()
+            .unwrap()
+            .iter()
+            .any(|node| node == "thermal_focus")
+    );
+
+    current = move_to(&mut sim, current, 3, relay_site);
+    current = gather_from_offer(&mut sim, current, "CryoCrystal");
+    current = move_to(&mut sim, current, 0, base);
+    current = process_from_offer(&mut sim, current, "CryoCrystal", "BuildingMaterial", true);
+    current = move_to(&mut sim, current, 3, relay_site);
+    assert!(
+        current
+            .available_actions
+            .can_build
+            .as_ref()
+            .unwrap()
+            .buildable
+            .iter()
+            .any(|offer| offer.structure_type == "CommRelay" && offer.can_afford)
+    );
+    current = observation(
+        &mut sim,
+        &[(
+            0,
+            Action::Build {
+                structure_type: StructureType::CommRelay,
+                position: relay_site,
+            },
+        )],
+    );
+    let mut relay_built = false;
+    for _ in 0..100 {
+        relay_built = current.visible_structures.iter().any(|structure| {
+            structure.structure_type == "CommRelay"
+                && (structure.position.x - relay_site.x).abs() < 0.01
+                && (structure.position.y - relay_site.y).abs() < 0.01
+        });
+        if relay_built {
+            break;
+        }
+        current = observation(&mut sim, &[]);
+    }
+    assert!(relay_built, "the offered build completes in the basin");
+
+    let mut route_opened = false;
+    while current.tick < horizon {
+        route_opened = current
+            .visible_routes
+            .iter()
+            .any(|route| route.route_id == 4 && route.traversable);
+        if route_opened {
+            break;
+        }
+        current = observation(&mut sim, &[]);
+    }
+    assert!(
+        route_opened,
+        "research, relay and thaw open the CryoCrystal route"
+    );
+    assert!(
+        sim.world()
+            .resource::<DisasterTracker>()
+            .fired
+            .contains_key(&0)
+    );
+    assert!(
+        current
+            .visible_zones
+            .iter()
+            .any(|zone| zone.zone_id == 3 && zone.thaw_level >= 0.3)
+    );
+}

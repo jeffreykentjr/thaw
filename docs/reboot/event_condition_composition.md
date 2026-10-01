@@ -51,5 +51,14 @@ which adds the combined trigger to the research-driven route example:
 cargo run --bin thaw-sim -- --config episodes/research_build_thaw_unlock_dev.toml
 ```
 
+The simulator test starts from that unchanged episode, gathers and processes
+the offered materials, commits thermal research, builds the relay, and waits
+for the basin to thaw. It confirms the crossing opens only after the example
+has reached all three conditions:
+
+```sh
+cargo test -p thaw-sim shipped_research_build_thaw_example_opens_its_route_from_the_start
+```
+
 This combines existing world conditions and effects. It does not add custom
 effects or a general event scripting language.
