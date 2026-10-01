@@ -87,6 +87,9 @@ the crew's histories and relationships, the changing basin, and campaign frames.
   A radio branch can also extend how far scientists can message each other;
   try the [radio research mission](episodes/research_radio_range_dev.toml) and
   its [guide](docs/reboot/research_communication_range.md).
+  Seeded research missions can also be checked in the live simulator with
+  legal actions; see the
+  [generated mission guide](docs/reboot/platform_g1_slice.md#check-whether-a-generated-mission-is-playable).
 - **Shape an ecosystem.** Pollution can spread between zones, affect
   communication and regrowth, and directly erode living Xenoflora stock. Teams
   can clean it by harvesting Xenoflora. Try the
