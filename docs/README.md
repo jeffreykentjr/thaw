@@ -126,9 +126,9 @@ changes from supported game pieces. Each example below is runnable.
   [custom materials guide](reboot/custom_materials.md).
 - **Change the world during a run.** Scheduled weather can drain scientists'
   energy while they work in a storm, as well as change energy recovery,
-  selected resource growth, travel speed, team radio range, and pollution in
-  configured zones and routes. Rain can wash extraction pollution from a site
-  over several ticks. Other events can start a resource boom or open a route
+  selected resource growth, route speed, and team radio range. A storm can add
+  pollution to a zone, while rain can wash it from a site over several ticks.
+  Other events can start a resource boom or open a route
   after the team picks the right research, builds a relay, and thaws the basin.
   Try the [rain-cleanup mission](../episodes/weather_cleaned_ecology_dev.toml),
   the [weather episode](../episodes/cold_snap_dev.toml), and its

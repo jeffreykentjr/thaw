@@ -6,6 +6,9 @@ regrowth, communication range, travel speed, pollution, or a combination of
 them.
 
 ```toml
+[params]
+extraction_pollution_per_gather = 0.25
+
 [weather]
 
 [[weather.events]]
@@ -29,6 +32,12 @@ start_tick = 12
 end_tick = 18
 zone_id = 1
 pollution_delta_per_tick = -0.1
+
+[[weather.events]]
+start_tick = 24
+end_tick = 28
+zone_id = 1
+pollution_delta_per_tick = 0.1
 ```
 
 The start tick is included and the end tick is excluded. A zone event defaults
