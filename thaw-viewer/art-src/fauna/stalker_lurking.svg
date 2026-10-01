@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">
+  <!-- Stalker, lurking: pressed flat to the ground, only the red rim and
+       the eye showing. -->
+  <ellipse cx="36" cy="60" rx="30" ry="5" fill="#000000" fill-opacity="0.45"/>
+  <path d="M4 56 C10 54 14 52 18 52" fill="none" stroke="#2A1840" stroke-width="3" stroke-linecap="round"/>
+  <path d="M14 56 L22 48 L46 46 L60 48 L68 54 L60 58 L24 59 Z" fill="#2A1840" stroke="#08101A" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M22 48 L46 46 L60 48 L68 54" fill="none" stroke="#FF5454" stroke-width="2" stroke-linejoin="round" stroke-opacity="0.8"/>
+  <path d="M60 51 L66 53 L61 55 Z" fill="#FF5454"/>
+</svg>

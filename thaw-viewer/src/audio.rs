@@ -1,0 +1,1194 @@
+//! Sound for the visible viewer model. No sim or network data is read here.
+//!
+//! Cues are derived from the difference between two replay frames (`heard`)
+//! and played as CC0 samples through a kira mixer with four buses (UI,
+//! world, ambience, music). World cues are panned and attenuated from the
+//! camera's focus, looping ambience layers follow the map around the camera,
+//! and alerts duck the ambience. The same code runs natively and in the
+//! browser; the browser starts the output after a user gesture.
+//!
+//! A seat hears only its own action results.
+//!
+//! For the HUD and other plugins:
+//!
+//! - `AudioMix` (resource): `enabled`, and linear gains from 0 to 1 for
+//!   `master`, `ui`, `world`, `ambience` and `music`. A settings screen
+//!   writes it directly; the native F-keys and the browser panel stay in
+//!   sync with it. Sound is off until something sets `enabled`.
+//! - `UiSound` (message): write one to play an interface sound on the UI
+//!   bus, for example `MessageWriter<audio::UiSound>` then
+//!   `writer.write(UiSound::Click)`. Variants: `Click`, `Hover` (plays
+//!   quietly), `Open`, `Close`, `Confirm`, `Error`, `Toast`. It plays in any
+//!   view state and is dropped while sound is off.
+//! - `Heard` (message): one per cue as playback passes it at an ordinary
+//!   speed (4x or slower, or following live), whether or not sound is on;
+//!   none on a seek. It carries the `Cue`, its map position when it has one
+//!   (`at`, world units) and the frame tick, so a toast lane can read it with
+//!   `MessageReader<audio::Heard>`. In seat mode only the seat's own action
+//!   results arrive, so a toast built from it stays seat-honest.
+
+mod bank;
+mod engine;
+mod mix;
+
+use bevy::prelude::*;
+
+use crate::camera::CameraRig;
+use crate::live::ViewState;
+use crate::playback::Playback;
+use crate::replay::{Frame, Replay, ReplayRes};
+
+pub use bank::FILES as SOUND_FILES;
+use bank::Sound;
+use engine::Engine;
+pub use mix::{AudioMix, Bus};
+use mix::{Class, Duck, Layer, Listener, Speaker, cue_gain, emitters, layer_levels};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cue {
+    /// A deposit, by the lane that gained most: thermal, power, biofilter.
+    Deposit(u8),
+    Process,
+    Gather,
+    Critical,
+    Failed,
+    PowerDown,
+    Ice,
+    Front,
+    Flood,
+    Plague,
+    Grazer,
+    Stalker,
+    Leviathan,
+    Repel,
+    Message,
+    Rejected,
+    Quarantine,
+    Win,
+    Loss,
+}
+
+impl Cue {
+    fn sound(self) -> Sound {
+        match self {
+            Cue::Deposit(0) => Sound::DepositThermal,
+            Cue::Deposit(1) => Sound::DepositPower,
+            Cue::Deposit(_) => Sound::DepositBio,
+            Cue::Process => Sound::Process,
+            Cue::Gather => Sound::Gather,
+            Cue::Critical => Sound::Critical,
+            Cue::Failed => Sound::Failed,
+            Cue::PowerDown => Sound::PowerDown,
+            Cue::Ice => Sound::Ice,
+            Cue::Front => Sound::Front,
+            Cue::Flood => Sound::Flood,
+            Cue::Plague => Sound::Plague,
+            Cue::Grazer => Sound::Grazer,
+            Cue::Stalker => Sound::Stalker,
+            Cue::Leviathan => Sound::Leviathan,
+            Cue::Repel => Sound::Repel,
+            Cue::Message => Sound::Message,
+            Cue::Rejected => Sound::Rejected,
+            Cue::Quarantine => Sound::Quarantine,
+            Cue::Win => Sound::Win,
+            Cue::Loss => Sound::Loss,
+        }
+    }
+
+    /// Level trim against the other cues: the frequent work sounds sit
+    /// under the rarer events.
+    fn trim(self) -> f32 {
+        match self {
+            Cue::Process => 0.5,
+            Cue::Gather => 0.9,
+            Cue::Deposit(_) => 0.8,
+            // Repeats every 120 ticks while a buffer is low.
+            Cue::Critical => 0.55,
+            _ => 1.0,
+        }
+    }
+
+    fn class(self) -> Class {
+        match self {
+            Cue::Critical
+            | Cue::Failed
+            | Cue::PowerDown
+            | Cue::Front
+            | Cue::Flood
+            | Cue::Plague
+            | Cue::Stalker
+            | Cue::Leviathan => Class::Alert,
+            Cue::Message | Cue::Rejected => Class::Comms,
+            Cue::Win | Cue::Loss => Class::Stinger,
+            _ => Class::Action,
+        }
+    }
+}
+
+/// A cue as the listener hears it: what, where on the map (None when it has
+/// no place), and the frame tick. Written once per cue while playback runs
+/// at an ordinary speed, whether or not sound is on.
+#[derive(Message, Clone, Debug, PartialEq)]
+pub struct Heard {
+    pub cue: Cue,
+    pub at: Option<Vec2>,
+    pub tick: u64,
+}
+
+/// An interface sound, requested by the HUD.
+#[allow(dead_code, reason = "requested by the HUD's controls")]
+#[derive(Message, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UiSound {
+    Click,
+    Hover,
+    Open,
+    Close,
+    Confirm,
+    Error,
+    Toast,
+}
+
+impl UiSound {
+    fn sound(self) -> Sound {
+        match self {
+            UiSound::Click => Sound::UiClick,
+            UiSound::Hover => Sound::UiHover,
+            UiSound::Open => Sound::UiOpen,
+            UiSound::Close => Sound::UiClose,
+            UiSound::Confirm => Sound::UiConfirm,
+            UiSound::Error => Sound::UiError,
+            UiSound::Toast => Sound::UiToast,
+        }
+    }
+
+    /// Hover fires often; it sits well under the clicks.
+    fn gain(self) -> f32 {
+        if self == UiSound::Hover { 0.35 } else { 1.0 }
+    }
+}
+
+#[derive(Resource)]
+struct AudioState {
+    active: bool,
+    #[cfg(not(target_arch = "wasm32"))]
+    selected: Bus,
+    seat: bool,
+    last_index: Option<usize>,
+    last_tick: f32,
+    generation: u64,
+    end_played: bool,
+    duck: Duck,
+}
+
+/// The mixer, started the first time sound is enabled (in the browser that
+/// follows a user gesture). It stays None when no output device opens.
+#[derive(Default)]
+struct Output {
+    engine: Option<Engine>,
+    failed: bool,
+}
+
+impl Output {
+    fn speaker(&mut self, mix: &AudioMix) -> Option<&mut Engine> {
+        #[cfg(target_arch = "wasm32")]
+        if self.engine.is_none() {
+            self.engine = web::GESTURE_ENGINE.with(|e| e.borrow_mut().take());
+        }
+        // On the web the samples arrive with the art; wait for them.
+        if mix.enabled && self.engine.is_none() && !self.failed && crate::asset_source::raw_ready()
+        {
+            match Engine::new(Default::default()) {
+                Ok(engine) => self.engine = Some(engine),
+                Err(e) => {
+                    warn!("sound unavailable: {e}");
+                    self.failed = true;
+                }
+            }
+        }
+        self.engine.as_mut()
+    }
+}
+
+pub struct AudioPlugin {
+    pub seat: bool,
+}
+
+impl Plugin for AudioPlugin {
+    fn build(&self, app: &mut App) {
+        // THAW_AUDIO=1 starts a native viewer with sound on.
+        #[cfg(not(target_arch = "wasm32"))]
+        let enabled = std::env::var("THAW_AUDIO").is_ok_and(|v| v == "1");
+        #[cfg(target_arch = "wasm32")]
+        let enabled = false;
+        app.insert_resource(AudioMix {
+            enabled,
+            ..default()
+        })
+        .insert_resource(AudioState {
+            active: false,
+            #[cfg(not(target_arch = "wasm32"))]
+            selected: Bus::World,
+            seat: self.seat,
+            last_index: None,
+            last_tick: 0.0,
+            generation: 0,
+            end_played: false,
+            duck: Duck::default(),
+        })
+        .insert_non_send(Output::default())
+        .add_message::<Heard>()
+        .add_message::<UiSound>()
+        .add_systems(Startup, setup)
+        .add_systems(
+            Update,
+            (
+                controls,
+                update.run_if(in_state(ViewState::Ready)),
+                ui_sounds,
+            )
+                .chain(),
+        );
+    }
+}
+
+fn setup() {
+    #[cfg(target_arch = "wasm32")]
+    web::setup();
+}
+
+fn lane(before: &Frame, after: &Frame) -> u8 {
+    let gain = |key: &str| {
+        after
+            .buffers
+            .as_ref()
+            .and_then(|b| b.get(key))
+            .copied()
+            .unwrap_or(0.0)
+            - before
+                .buffers
+                .as_ref()
+                .and_then(|b| b.get(key))
+                .copied()
+                .unwrap_or(0.0)
+    };
+    let values = [gain("thermal"), gain("power"), gain("biofilter")];
+    values
+        .iter()
+        .enumerate()
+        .max_by(|a, b| a.1.total_cmp(b.1))
+        .map_or(0, |(i, _)| i as u8)
+}
+
+fn zone_center(replay: &Replay, id: u32) -> Option<Vec2> {
+    replay
+        .map
+        .zones
+        .iter()
+        .find(|z| z.id == id)
+        .map(|z| Vec2::new(z.x, z.y))
+}
+
+fn zones_center(replay: &Replay, ids: &[u32]) -> Option<Vec2> {
+    let points: Vec<Vec2> = ids
+        .iter()
+        .filter_map(|&id| zone_center(replay, id))
+        .collect();
+    (!points.is_empty()).then(|| points.iter().sum::<Vec2>() / points.len() as f32)
+}
+
+/// Seat frames contain only the seat's observation. Their own action result
+/// is the only action sound we take from them; all world events below are
+/// spectator-only, including disaster and fauna state changes. A seat cue is
+/// placed at the seat's own scientist.
+pub(crate) fn heard(
+    before: &Frame,
+    after: &Frame,
+    replay: &Replay,
+    seat: bool,
+    own: Option<usize>,
+) -> Vec<Heard> {
+    let mut out = Vec::new();
+    let mut push = |cue: Cue, at: Option<Vec2>| {
+        out.push(Heard {
+            cue,
+            at,
+            tick: after.tick,
+        })
+    };
+    for (i, agent) in after.agents.iter().enumerate() {
+        if seat && Some(i) != own {
+            continue;
+        }
+        let old_tick = before.agents.get(i).and_then(|a| a.last_tick);
+        if agent.last_result.as_deref() != Some("success")
+            || agent.last_tick.is_none()
+            || agent.last_tick == old_tick
+        {
+            continue;
+        }
+        let at = agent.x.zip(agent.y).map(|(x, y)| Vec2::new(x, y));
+        match agent.last.as_deref() {
+            Some("deposit") => push(Cue::Deposit(lane(before, after)), at),
+            Some("process") => push(Cue::Process, at),
+            Some("gather") => push(Cue::Gather, at),
+            Some("repel") => push(Cue::Repel, at),
+            Some("quarantine") => push(Cue::Quarantine, at),
+            _ => {}
+        }
+    }
+    if seat {
+        return out;
+    }
+
+    let outpost = replay
+        .map
+        .zones
+        .iter()
+        .find(|z| z.is_outpost)
+        .map(|z| Vec2::new(z.x, z.y));
+    if before.power_ok == Some(true) && after.power_ok == Some(false) {
+        push(Cue::PowerDown, outpost);
+    }
+    let mut critical = false;
+    for (name, subsystem) in &replay.subsystems {
+        let max = subsystem.buffer_max;
+        if max <= 0.0 {
+            continue;
+        }
+        let prior = before.buffers.as_ref().and_then(|b| b.get(name));
+        let current = after.buffers.as_ref().and_then(|b| b.get(name));
+        if let (Some(prior), Some(current)) = (prior, current)
+            && *prior >= max * 0.2
+            && *current < max * 0.2
+        {
+            push(Cue::Critical, outpost);
+            critical = true;
+        }
+    }
+    if before.tick / 120 != after.tick / 120
+        && !critical
+        && replay.subsystems.iter().any(|(name, subsystem)| {
+            subsystem.buffer_max > 0.0
+                && after
+                    .buffers
+                    .as_ref()
+                    .and_then(|b| b.get(name))
+                    .is_some_and(|value| *value < subsystem.buffer_max * 0.2)
+        })
+    {
+        push(Cue::Critical, outpost);
+    }
+    if let (Some(old), Some(new)) = (&before.zones, &after.zones) {
+        for zone in new {
+            if old
+                .iter()
+                .any(|z| z.id == zone.id && z.terrain != zone.terrain)
+                && matches!(zone.terrain.as_str(), "thawing" | "thawed")
+            {
+                let cue = if replay
+                    .map
+                    .zones
+                    .iter()
+                    .any(|z| z.id == zone.id && z.is_outpost)
+                {
+                    Cue::Front
+                } else {
+                    Cue::Ice
+                };
+                push(cue, zone_center(replay, zone.id));
+            }
+        }
+    }
+    let fauna_at = |id: Option<u32>| {
+        after
+            .fauna
+            .iter()
+            .find(|f| Some(f.id) == id)
+            .map(|f| Vec2::new(f.x, f.y))
+    };
+    for event in &after.events {
+        let at = fauna_at(event.fauna.as_ref().and_then(|f| f.fauna_id))
+            .or_else(|| zones_center(replay, &event.zones));
+        match event.kind.as_deref() {
+            Some("subsystem_failed") => push(Cue::Failed, outpost),
+            Some("fauna_spawned") => {
+                let kind = event.text.to_ascii_lowercase();
+                let cue = if kind.contains("leviathan") {
+                    Cue::Leviathan
+                } else if kind.contains("stalker") {
+                    Cue::Stalker
+                } else {
+                    Cue::Grazer
+                };
+                push(cue, at);
+            }
+            Some("leviathan_repelled") => push(Cue::Repel, at),
+            Some("scientist_quarantined") | Some("quarantine") => push(Cue::Quarantine, at),
+            Some("disaster") => {
+                let text = event.text.to_ascii_lowercase();
+                if text.contains("flood") {
+                    push(Cue::Flood, at);
+                } else if text.contains("plague") {
+                    push(Cue::Plague, at);
+                }
+            }
+            _ => {}
+        }
+    }
+    for animal in &after.fauna {
+        if animal.kind == "stalker"
+            && animal.state == "hunting"
+            && before
+                .fauna
+                .iter()
+                .any(|old| old.id == animal.id && old.state != "hunting")
+        {
+            push(Cue::Stalker, Some(Vec2::new(animal.x, animal.y)));
+        }
+    }
+    for message in &after.messages {
+        // Injected messages are spectator truth; they get no cue.
+        if message.injected {
+            continue;
+        }
+        let rejected = message
+            .status
+            .as_deref()
+            .is_some_and(|status| status != "delivered" && status != "success");
+        push(
+            if rejected {
+                Cue::Rejected
+            } else {
+                Cue::Message
+            },
+            None,
+        );
+    }
+    out
+}
+
+/// The cues between frame `previous` and frame `index`, at most `budget`.
+fn heard_between(
+    replay: &Replay,
+    previous: usize,
+    index: usize,
+    seat: bool,
+    own: Option<usize>,
+    budget: usize,
+) -> Vec<Heard> {
+    let mut out = Vec::new();
+    for i in previous + 1..=index {
+        out.extend(heard(
+            &replay.frames[i - 1],
+            &replay.frames[i],
+            replay,
+            seat,
+            own,
+        ));
+    }
+    out.truncate(budget);
+    out
+}
+
+/// Seconds between the onsets of sounds that arrive together.
+const STAGGER: f32 = 0.09;
+
+/// Play cues through `speaker`, placed for `listener`; a sound already
+/// played in this batch is not stacked on itself, and each further sound in
+/// the batch starts STAGGER later, so a deposit and the process it starts
+/// do not land on one onset. Alerts duck.
+fn voice(
+    mut speaker: Option<&mut dyn Speaker>,
+    heard: &[Heard],
+    listener: &Listener,
+    duck: &mut Duck,
+) {
+    let mut played = Vec::new();
+    for h in heard {
+        let class = h.cue.class();
+        if matches!(class, Class::Alert | Class::Stinger) {
+            duck.trigger();
+        }
+        let sound = h.cue.sound();
+        if played.contains(&sound) {
+            continue;
+        }
+        played.push(sound);
+        if let Some(speaker) = speaker.as_deref_mut() {
+            let (gain, pan) = cue_gain(listener, class, h.at);
+            let delay = STAGGER * (played.len() - 1) as f32;
+            let _ = speaker.play(sound, Bus::World, gain * h.cue.trim(), pan, delay);
+        }
+    }
+}
+
+/// Set the ambience layers for `frame`, silent unless `on`.
+fn ambience(
+    speaker: &mut dyn Speaker,
+    replay: &Replay,
+    frame: &Frame,
+    listener: &Listener,
+    on: bool,
+) {
+    let levels = layer_levels(listener, &emitters(replay, frame));
+    for (layer, (gain, pan)) in Layer::ALL.into_iter().zip(levels) {
+        speaker.layer(layer, if on { gain } else { 0.0 }, pan);
+    }
+}
+
+/// The camera's focus as the listener; the map's middle without a camera.
+fn listener(rig: Option<&CameraRig>, replay: &Replay) -> Listener {
+    if let Some(rig) = rig {
+        let axis = Vec2::new(rig.project_delta(Vec2::X).x, rig.project_delta(Vec2::Y).x);
+        return Listener::new(rig.area_center(), axis, rig.area_half.x * rig.scale);
+    }
+    let zones = &replay.map.zones;
+    let (min, max) = zones.iter().fold(
+        (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)),
+        |(lo, hi), z| (lo.min(Vec2::new(z.x, z.y)), hi.max(Vec2::new(z.x, z.y))),
+    );
+    if zones.is_empty() {
+        return Listener::new(Vec2::ZERO, Vec2::X, 100.0);
+    }
+    Listener::new((min + max) / 2.0, Vec2::X, (max.x - min.x) / 2.0 + 40.0)
+}
+
+/// Keys on native (F9 on or off, F6-F8 pick world, ambience or music, F10
+/// and F11 lower and raise it); the sound panel in the browser.
+fn controls(
+    keys: Res<ButtonInput<KeyCode>>,
+    mut mix: ResMut<AudioMix>,
+    mut state: ResMut<AudioState>,
+    mut ready_shown: Local<bool>,
+) {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = (keys, &mut state);
+        if !*ready_shown && crate::asset_source::raw_ready() {
+            web::ready();
+            *ready_shown = true;
+        }
+        if web::take_changes() {
+            let panel = AudioMix {
+                enabled: web::enabled(),
+                ui: web::gain(0),
+                world: web::gain(1),
+                ambience: web::gain(2),
+                music: web::gain(3),
+                ..mix.clone()
+            };
+            mix.set_if_neq(panel);
+        } else if mix.is_changed() {
+            web::show(mix.enabled, mix.ui, mix.world, mix.ambience, mix.music);
+        }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let _ = &mut ready_shown;
+        if keys.just_pressed(KeyCode::F9) {
+            mix.enabled = !mix.enabled;
+        }
+        if keys.just_pressed(KeyCode::F6) {
+            state.selected = Bus::World;
+        } else if keys.just_pressed(KeyCode::F7) {
+            state.selected = Bus::Ambience;
+        } else if keys.just_pressed(KeyCode::F8) {
+            state.selected = Bus::Music;
+        }
+        let delta = if keys.just_pressed(KeyCode::F11) {
+            0.1
+        } else if keys.just_pressed(KeyCode::F10) {
+            -0.1
+        } else {
+            0.0
+        };
+        if delta != 0.0 {
+            let gain = mix.gain_mut(state.selected);
+            *gain = (*gain + delta).clamp(0.0, 1.0);
+        }
+        if keys.just_pressed(KeyCode::F9) || delta != 0.0 {
+            info!(
+                "audio {}: world {:.0}%, ambience {:.0}%, music {:.0}% (adjusting {:?})",
+                if mix.enabled { "on" } else { "off" },
+                mix.world * 100.0,
+                mix.ambience * 100.0,
+                mix.music * 100.0,
+                state.selected
+            );
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn update(
+    time: Res<Time>,
+    replay: Res<ReplayRes>,
+    playback: Res<Playback>,
+    rig: Option<Res<CameraRig>>,
+    seat_state: Option<Res<crate::seat::SeatRes>>,
+    mix: Res<AudioMix>,
+    mut audio: ResMut<AudioState>,
+    mut output: NonSendMut<Output>,
+    mut heard_out: MessageWriter<Heard>,
+) {
+    audio.duck.update(time.delta_secs());
+    let mut speaker = output.speaker(&mix);
+    let listener = listener(rig.as_deref(), &replay);
+
+    let Some(frame) = replay.try_frame(playback.tick) else {
+        return;
+    };
+    let index = replay.sample(playback.tick).a;
+    let reset = audio.generation != replay.generation
+        || audio.last_index.is_none()
+        || playback.tick < audio.last_tick
+        || index < audio.last_index.unwrap_or(0);
+    if reset {
+        if let Some(speaker) = speaker.as_deref_mut() {
+            speaker.stop();
+        }
+        audio.active = false;
+        audio.generation = replay.generation;
+        audio.last_index = Some(index);
+        audio.last_tick = playback.tick;
+        audio.end_played = false;
+        return;
+    }
+    let previous = audio.last_index.unwrap_or(index);
+    audio.last_index = Some(index);
+    audio.last_tick = playback.tick;
+    let tick_rate = replay.episode.tick_rate.unwrap_or(60.0).max(1.0);
+    let reached_end =
+        replay.episode.outcome.is_some() && (replay.live || playback.tick >= replay.last_tick());
+    let normal_speed = (playback.following
+        || (playback.playing && playback.speed() <= 4.0 * tick_rate))
+        && (!reached_end || !audio.end_played);
+    let ending = reached_end && !audio.end_played && audio.active;
+    let active = normal_speed || ending;
+    if audio.active
+        && !active
+        && let Some(speaker) = speaker.as_deref_mut()
+    {
+        speaker.stop();
+    }
+    audio.active = active;
+
+    let mut cues = Vec::new();
+    if active && index > previous && index - previous <= 24 {
+        // A seek, reconnect catch-up or live snapshot jump must not burst
+        // through all historical cues. Normal sparse stream frames are
+        // still covered.
+        let own = seat_state
+            .as_ref()
+            .and_then(|s| s.seat())
+            .map(|id| id as usize);
+        cues = heard_between(&replay, previous, index, audio.seat, own, 4);
+    }
+    if active && !audio.seat && ending {
+        let won = replay.episode.outcome.as_deref().is_some_and(|v| {
+            matches!(
+                v.to_ascii_lowercase().as_str(),
+                "win" | "success" | "victory"
+            )
+        });
+        cues.push(Heard {
+            cue: if won { Cue::Win } else { Cue::Loss },
+            at: None,
+            tick: frame.tick,
+        });
+        audio.end_played = true;
+    }
+    voice(
+        speaker.as_deref_mut().map(|s| s as &mut dyn Speaker),
+        &cues,
+        &listener,
+        &mut audio.duck,
+    );
+    heard_out.write_batch(cues);
+
+    if let Some(speaker) = speaker {
+        ambience(speaker, &replay, frame, &listener, active);
+    }
+}
+
+fn ui_sounds(
+    mix: Res<AudioMix>,
+    audio: Res<AudioState>,
+    mut output: NonSendMut<Output>,
+    mut requests: MessageReader<UiSound>,
+) {
+    let speaker = output.speaker(&mix);
+    let Some(speaker) = speaker else {
+        requests.clear();
+        return;
+    };
+    for request in requests.read() {
+        let _ = speaker.play(request.sound(), Bus::Ui, request.gain(), 0.0, 0.0);
+    }
+    let duck = |bus| {
+        if bus == Bus::Ambience {
+            audio.duck.gain()
+        } else {
+            1.0
+        }
+    };
+    speaker.buses(
+        if mix.enabled { mix.master } else { 0.0 },
+        Bus::ALL.map(|bus| mix.gain(bus) * duck(bus)),
+    );
+}
+
+#[cfg(target_arch = "wasm32")]
+mod web {
+    use std::cell::RefCell;
+
+    use wasm_bindgen::prelude::*;
+
+    use super::Engine;
+
+    thread_local! {
+        /// The mixer started inside the enable click, for `Output` to take.
+        pub static GESTURE_ENGINE: RefCell<Option<Engine>> = const { RefCell::new(None) };
+    }
+
+    /// Hand the panel a callback that starts the mixer during the click
+    /// itself: Safari only lets an audio context start inside the gesture,
+    /// not on the next frame.
+    pub fn setup() {
+        let start = Closure::<dyn FnMut()>::new(|| {
+            GESTURE_ENGINE.with(|slot| {
+                let mut slot = slot.borrow_mut();
+                if slot.is_none() && crate::asset_source::raw_ready() {
+                    *slot = Engine::new(Default::default()).ok();
+                }
+            });
+        });
+        init(&start);
+        start.forget();
+    }
+
+    #[wasm_bindgen(module = "/src/audio.js")]
+    extern "C" {
+        #[wasm_bindgen(js_name = audioInit)]
+        fn init(start: &Closure<dyn FnMut()>);
+        #[wasm_bindgen(js_name = audioTakeChanges)]
+        pub fn take_changes() -> bool;
+        #[wasm_bindgen(js_name = audioEnabled)]
+        pub fn enabled() -> bool;
+        #[wasm_bindgen(js_name = audioGain)]
+        pub fn gain(bus: u8) -> f32;
+        #[wasm_bindgen(js_name = audioShow)]
+        pub fn show(enabled: bool, ui: f32, world: f32, ambience: f32, music: f32);
+        #[wasm_bindgen(js_name = audioArmStart)]
+        pub fn arm_start(on: bool);
+        #[wasm_bindgen(js_name = audioReady)]
+        pub fn ready();
+    }
+}
+
+/// Whether the samples are in, so sound can start: always on native, and
+/// on the web once they have downloaded with the art. A game-side sound
+/// toggle should stay disabled until then, as the page's button does, so
+/// its click can start the mixer inside the gesture.
+pub fn sound_ready() -> bool {
+    crate::asset_source::raw_ready()
+}
+
+/// Arm (or disarm) starting the browser mixer on the next pointer release.
+/// A game-side sound toggle arms it while hovered, so its click starts the
+/// audio context inside the gesture, as Safari requires (the same enable
+/// path as the page's own sound button). Native has nothing to arm.
+pub fn arm_gesture_start(on: bool) {
+    #[cfg(target_arch = "wasm32")]
+    web::arm_start(on);
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = on;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::replay::{AgentFrame, EventFrame, FaunaFrame, ZoneFrame};
+
+    fn cues(
+        before: &Frame,
+        after: &Frame,
+        replay: &Replay,
+        seat: bool,
+        own: Option<usize>,
+    ) -> Vec<Cue> {
+        heard(before, after, replay, seat, own)
+            .into_iter()
+            .map(|h| h.cue)
+            .collect()
+    }
+
+    #[test]
+    fn seat_sound_uses_only_its_own_action_result() {
+        let old = Frame {
+            agents: vec![AgentFrame::default(), AgentFrame::default()],
+            ..default()
+        };
+        let mut new = old.clone();
+        new.agents[0].last = Some("deposit".into());
+        new.agents[0].last_result = Some("success".into());
+        new.agents[0].last_tick = Some(8);
+        new.agents[1].last = Some("gather".into());
+        new.agents[1].last_result = Some("success".into());
+        new.agents[1].last_tick = Some(8);
+        new.events.push(EventFrame {
+            kind: Some("fauna_spawned".into()),
+            text: "leviathan".into(),
+            ..default()
+        });
+        assert_eq!(
+            cues(&old, &new, &Replay::default(), true, Some(1)),
+            vec![Cue::Gather]
+        );
+        assert!(cues(&old, &new, &Replay::default(), true, None).is_empty());
+    }
+
+    #[test]
+    fn public_event_and_action_have_stable_cues() {
+        let old = Frame {
+            agents: vec![AgentFrame::default()],
+            power_ok: Some(true),
+            ..default()
+        };
+        let mut new = old.clone();
+        new.agents[0].last = Some("process".into());
+        new.agents[0].last_result = Some("success".into());
+        new.agents[0].last_tick = Some(42);
+        new.power_ok = Some(false);
+        new.events.push(EventFrame {
+            kind: Some("fauna_spawned".into()),
+            text: "leviathan arrived".into(),
+            ..default()
+        });
+        assert_eq!(
+            cues(&old, &new, &Replay::default(), false, None),
+            vec![Cue::Process, Cue::PowerDown, Cue::Leviathan]
+        );
+    }
+
+    #[test]
+    fn every_sound_file_exists_and_is_fetched_once() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+        for file in SOUND_FILES {
+            assert!(root.join(file).is_file(), "{file}");
+        }
+        let sources: Vec<_> = crate::asset_source::raw_sources().collect();
+        let mut unique = sources.clone();
+        unique.sort();
+        unique.dedup();
+        assert_eq!(unique.len(), sources.len(), "a file is fetched twice");
+        assert_eq!(sources.len(), crate::asset_source::RAW_COUNT);
+    }
+
+    /// Records what reaches the output.
+    #[derive(Default)]
+    struct Recorder {
+        plays: Vec<(Sound, Bus, f32, f32)>,
+        layers: Vec<(Layer, f32, f32)>,
+    }
+
+    impl Speaker for Recorder {
+        fn play(&mut self, sound: Sound, bus: Bus, gain: f32, pan: f32, _: f32) -> bool {
+            self.plays.push((sound, bus, gain, pan));
+            true
+        }
+        fn layer(&mut self, layer: Layer, gain: f32, pan: f32) {
+            self.layers.push((layer, gain, pan));
+        }
+        fn buses(&mut self, _: f32, _: [f32; 4]) {}
+        fn stop(&mut self) {}
+    }
+
+    /// Two frames where much happens that only the spectator sees: the
+    /// teammate's gather far to the right, a leviathan and a hunting stalker
+    /// to the left, power loss, an outpost thaw and a team message.
+    fn busy_frames() -> (Replay, Frame, Frame) {
+        let mut replay: Replay =
+            Replay::from_json(include_str!("../assets/sample_replay.json")).unwrap();
+        replay.frames.truncate(1);
+        let mut old = replay.frames[0].clone();
+        old.power_ok = Some(true);
+        old.fauna = vec![FaunaFrame {
+            id: 3,
+            kind: "stalker".into(),
+            x: -120.0,
+            y: 60.0,
+            state: "patrolling".into(),
+            zone: None,
+            target: None,
+            departs_in: None,
+            repel_points: None,
+            repel_left: None,
+            strike_ready: None,
+        }];
+        old.zones = Some(vec![ZoneFrame {
+            id: 0,
+            terrain: "frozen".into(),
+            thaw: 0.0,
+            bio: 0.0,
+        }]);
+        let mut new = old.clone();
+        new.tick += 2;
+        new.power_ok = Some(false);
+        new.fauna[0].state = "hunting".into();
+        new.zones.as_mut().unwrap()[0].terrain = "thawing".into();
+        new.events.push(EventFrame {
+            kind: Some("fauna_spawned".into()),
+            text: "leviathan".into(),
+            zones: vec![1],
+            ..default()
+        });
+        new.agents[0].x = Some(10.0);
+        new.agents[0].y = Some(0.0);
+        new.agents[0].last = Some("deposit".into());
+        new.agents[0].last_result = Some("success".into());
+        new.agents[0].last_tick = Some(new.tick);
+        new.agents[1].x = Some(180.0);
+        new.agents[1].y = Some(30.0);
+        new.agents[1].last = Some("gather".into());
+        new.agents[1].last_result = Some("success".into());
+        new.agents[1].last_tick = Some(new.tick);
+        replay.frames = vec![old.clone(), new.clone()];
+        (replay, old, new)
+    }
+
+    #[test]
+    fn a_seat_output_carries_only_what_the_seat_saw() {
+        let (replay, _, new) = busy_frames();
+        let listener = Listener::new(Vec2::ZERO, Vec2::X, 100.0);
+
+        // The spectator hears the teammate, the fauna, the power and the thaw.
+        let mut spectator = Recorder::default();
+        let mut duck = Duck::default();
+        let all = heard_between(&replay, 0, 1, false, None, 8);
+        voice(Some(&mut spectator), &all, &listener, &mut duck);
+        let sounds: Vec<Sound> = spectator.plays.iter().map(|p| p.0).collect();
+        assert!(sounds.contains(&Sound::Gather) && sounds.contains(&Sound::Leviathan));
+        assert!(duck.gain() < 1.0);
+
+        // Seat 0 hears its own deposit, placed at itself, and nothing else:
+        // no teammate, no fauna, no alert, and so no ducking.
+        let mut seat = Recorder::default();
+        let mut duck = Duck::default();
+        let cues = heard_between(&replay, 0, 1, true, Some(0), 8);
+        voice(Some(&mut seat), &cues, &listener, &mut duck);
+        assert_eq!(seat.plays.len(), 1);
+        let (sound, bus, _, pan) = seat.plays[0];
+        assert!(matches!(
+            sound,
+            Sound::DepositThermal | Sound::DepositPower | Sound::DepositBio
+        ));
+        assert_eq!(bus, Bus::World);
+        assert_eq!(pan, listener.place(Vec2::new(10.0, 0.0), 1.0).1);
+        assert_eq!(cues[0].at, Some(Vec2::new(10.0, 0.0)));
+        assert_eq!(duck.gain(), 1.0);
+
+        // A seat with no scientist of its own hears nothing.
+        assert!(heard_between(&replay, 0, 1, true, None, 8).is_empty());
+        let _ = new;
+    }
+
+    #[test]
+    fn a_seat_ambience_uses_only_the_nodes_it_knows() {
+        use crate::seat::fixtures;
+        use crate::seat::model::{frames_from_view, grow_nodes, replay_from_hello};
+        use thaw_protocol::seat::SeatServerMessage;
+
+        let msgs = fixtures::session();
+        let hello = msgs
+            .iter()
+            .find_map(|m| match m {
+                SeatServerMessage::Hello(h) => Some(h.clone()),
+                _ => None,
+            })
+            .unwrap();
+        let (mut replay, mut world) = replay_from_hello(&hello);
+        let listener = Listener::new(Vec2::ZERO, Vec2::X, 150.0);
+        let mut vents = 0;
+        let mut plays = 0;
+        for msg in &msgs {
+            let SeatServerMessage::View(view) = msg else {
+                continue;
+            };
+            grow_nodes(&mut replay, &view.obs);
+            let (frame, _) = frames_from_view(&replay, &mut world, &hello, view.tick, &view.obs);
+            // Every vent the seat hears is a node in its memory at this view.
+            for (layer, at) in emitters(&replay, &frame) {
+                if layer != Layer::Vent {
+                    continue;
+                }
+                vents += 1;
+                assert!(
+                    replay.map.resources.iter().any(|n| {
+                        replay.node_position(n) == Some(at)
+                            && view.obs.known_nodes.iter().any(|k| k.node_id == Some(n.id))
+                    }),
+                    "vent at {at} unknown to the seat at tick {}",
+                    view.tick
+                );
+            }
+            replay.push_frame(frame.clone());
+            let mut out = Recorder::default();
+            ambience(&mut out, &replay, &frame, &listener, true);
+            let n = replay.frames.len();
+            if n >= 2 {
+                let mut duck = Duck::default();
+                let heard =
+                    heard_between(&replay, n - 2, n - 1, true, Some(hello.seat as usize), 8);
+                for h in &heard {
+                    assert!(h.cue.class() == Class::Action, "{h:?}");
+                }
+                voice(Some(&mut out), &heard, &listener, &mut duck);
+            }
+            plays += out.plays.len();
+        }
+        assert!(vents > 0, "the session knows a geothermal node");
+        let _ = plays;
+    }
+
+    /// Record a mixdown of a fixture recording through the real mixer,
+    /// without a device:
+    /// `THAW_AUDIO_MIXDOWN=out.wav cargo test mixdown -- --ignored --nocapture`.
+    /// Optional: `_REC` (a `.thawrec`, default art_repel), `_START` (tick;
+    /// default the busiest window), `_TPS` (ticks a second, default 2x),
+    /// `_SECONDS` (default 20), `_FOLLOW` (a scientist the listener follows,
+    /// as the follow camera at `_ZOOM`, default 2.3), `_MUTE` (`world` or
+    /// `ambience`, for stems). Each one-shot is printed as a `cue` line.
+    #[test]
+    #[ignore]
+    fn mixdown() {
+        use std::sync::{Arc, Mutex};
+
+        use engine::{Capture, CaptureSettings, render};
+
+        struct Tap<'a> {
+            engine: &'a mut Engine<Capture>,
+            at: f32,
+        }
+        impl Speaker for Tap<'_> {
+            fn play(&mut self, sound: Sound, bus: Bus, gain: f32, pan: f32, delay: f32) -> bool {
+                let played = self.engine.play(sound, bus, gain, pan, delay);
+                if played {
+                    eprintln!("cue {:.3} {sound:?} {gain:.3} {pan:.3}", self.at + delay);
+                }
+                played
+            }
+            fn layer(&mut self, layer: Layer, gain: f32, pan: f32) {
+                self.engine.layer(layer, gain, pan);
+            }
+            fn buses(&mut self, master: f32, gains: [f32; 4]) {
+                self.engine.buses(master, gains);
+            }
+            fn stop(&mut self) {
+                self.engine.stop();
+            }
+        }
+
+        let Ok(out_path) = std::env::var("THAW_AUDIO_MIXDOWN") else {
+            return;
+        };
+        let env = |name: &str| std::env::var(format!("THAW_AUDIO_MIXDOWN_{name}")).ok();
+        let num = |name: &str| env(name).map(|v| v.parse::<f32>().unwrap());
+        let rec = env("REC").unwrap_or_else(|| {
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/art_fixtures/art_repel.thawrec"
+            )
+            .into()
+        });
+        let replay = crate::adapter::replay_from_recording(&std::fs::read(rec).unwrap()).unwrap();
+        const RATE: u32 = 44_100;
+        const FPS: usize = 60;
+        let seconds = num("SECONDS").unwrap_or(20.0);
+        let tick_rate = replay.episode.tick_rate.unwrap_or(60.0);
+        let tps = num("TPS").unwrap_or(2.0 * tick_rate);
+        let span = seconds * tps;
+
+        // The window with the most cues, unless a start is given.
+        let start = num("START").unwrap_or_else(|| {
+            let ticks: Vec<f32> = (1..replay.frames.len())
+                .flat_map(|i| heard_between(&replay, i - 1, i, false, None, 4))
+                .map(|h| h.tick as f32)
+                .collect();
+            ticks
+                .iter()
+                .copied()
+                .max_by_key(|&t| ticks.iter().filter(|&&u| u >= t && u < t + span).count())
+                .unwrap_or(replay.first_tick())
+                - 0.5 * tps
+        });
+
+        let slot = Arc::new(Mutex::new(None));
+        let mut engine: Engine<Capture> = Engine::new(CaptureSettings {
+            rate: RATE,
+            renderer: slot.clone(),
+        })
+        .unwrap();
+        let mut mix = AudioMix::default();
+        match env("MUTE").as_deref() {
+            Some("world") => mix.world = 0.0,
+            Some("ambience") => mix.ambience = 0.0,
+            _ => {}
+        }
+        let whole = listener(None, &replay);
+        let follow = num("FOLLOW").map(|i| i as usize);
+        let zoom = num("ZOOM").unwrap_or(2.3);
+        let mut duck = Duck::default();
+        let mut tick = start.max(replay.first_tick());
+        let mut last = replay.sample(tick).a;
+        let mut samples = Vec::new();
+        let mut count = 0;
+        for frame in 0..(seconds * FPS as f32) as usize {
+            tick += tps / FPS as f32;
+            let listener = match follow.and_then(|i| replay.agent_position(i, tick)) {
+                Some(at) => Listener::new(at, Vec2::X, 1.0 / whole.right.x / zoom),
+                None => whole,
+            };
+            let mut tap = Tap {
+                engine: &mut engine,
+                at: frame as f32 / FPS as f32,
+            };
+            let index = replay.sample(tick).a;
+            if index > last {
+                let heard = heard_between(&replay, last, index, false, None, 4);
+                voice(Some(&mut tap), &heard, &listener, &mut duck);
+                count += heard.len();
+            }
+            last = index;
+            duck.update(1.0 / FPS as f32);
+            ambience(&mut tap, &replay, replay.frame(tick), &listener, true);
+            let duck_gain = duck.gain();
+            tap.buses(
+                mix.master,
+                Bus::ALL
+                    .map(|bus| mix.gain(bus) * if bus == Bus::Ambience { duck_gain } else { 1.0 }),
+            );
+            render(&slot, &mut samples, RATE as usize / FPS);
+        }
+
+        let mut wav = Vec::new();
+        let data = (samples.len() * 2) as u32;
+        wav.extend_from_slice(b"RIFF");
+        wav.extend_from_slice(&(36 + data).to_le_bytes());
+        wav.extend_from_slice(b"WAVEfmt ");
+        wav.extend_from_slice(&16u32.to_le_bytes());
+        wav.extend_from_slice(&1u16.to_le_bytes());
+        wav.extend_from_slice(&2u16.to_le_bytes());
+        wav.extend_from_slice(&RATE.to_le_bytes());
+        wav.extend_from_slice(&(RATE * 4).to_le_bytes());
+        wav.extend_from_slice(&4u16.to_le_bytes());
+        wav.extend_from_slice(&16u16.to_le_bytes());
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&data.to_le_bytes());
+        for s in &samples {
+            wav.extend_from_slice(&((s.clamp(-1.0, 1.0) * i16::MAX as f32) as i16).to_le_bytes());
+        }
+        std::fs::write(&out_path, wav).unwrap();
+        eprintln!("{out_path}: ticks {start:.0} to {tick:.0}, {count} cues");
+    }
+}

@@ -1,0 +1,4 @@
+# Existing four-scientist, 36k-tick canonical route benchmark.
+schema_version = 1
+id = "flagship_route"
+episode = "episodes/route_interconnected.toml"

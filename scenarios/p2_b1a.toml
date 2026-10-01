@@ -1,0 +1,5 @@
+# K4 first slice: the existing scheduled-plague member and K1 card.
+schema_version = 1
+id = "p2_b1a"
+episode = "episodes/deplete_1x.toml"
+certification_card = "docs/reboot/certification/p2_b1a.json"

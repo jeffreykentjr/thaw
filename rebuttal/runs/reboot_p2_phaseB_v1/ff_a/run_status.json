@@ -1,0 +1,13 @@
+{
+  "cap_hit": false,
+  "completed": true,
+  "conditions": {
+    "luna_FRONTFOG_assigned16_peragentmsg": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-25T03:52:52.523903+00:00"
+    }
+  },
+  "cumulative_spend_usd": 3.477502457,
+  "written": "2026-09-25T03:52:52.523903+00:00"
+}

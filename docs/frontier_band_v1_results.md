@@ -1,5 +1,7 @@
 # Frontier band results: frontier_band_v1
 
+> HISTORICAL. Rescue-era frontier band output (August 2026). It stays at this path because `tools/rebuttal/analyze_frontier_band.py` and the paper record link to it. Index of historical docs: `docs/archive/README.md`.
+
 Win-rate is over VALID runs (win|loss); provider_failure is reported but excluded from the denominator (preregistration). `median_call_gap` is the measured K-equivalent dispatch gap (ticks) for the D1 overlay -- place it on the scripted sweep's realized-cadence axis (plain heuristic wins at realized ~25-28 ticks; max viable dispatch gap ~40).
 
 | condition | n | win | loss | prov_fail | win_rate(valid) | median_call_gap | mean_survival | mean_deposits | mean_calls |

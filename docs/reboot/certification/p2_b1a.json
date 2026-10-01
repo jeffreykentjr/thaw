@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "id": "P2 B1a",
+  "mechanic_id": "resource_plague",
+  "adapter": "p2_plague",
+  "member": "deplete_1x",
+  "twin": "econ_m133_b50_1x",
+  "source_commit": "524d570b",
+  "controls": {
+    "oracle": "exhaustive_dp_with_known_plague_tick",
+    "blind": "v1_reactive_per_agent_k32",
+    "null_twin": "econ_m133_b50_1x",
+    "negative_reference": "nonstat_1x"
+  },
+  "sources": {
+    "spec": "docs/reboot/p2_design.md",
+    "card": "docs/reboot/mechanics.md",
+    "scripted_evidence": "docs/reboot/p2_wp1/README.md",
+    "model_evidence": "docs/reboot/p2_phaseB.md"
+  },
+  "artifacts": {
+    "docs/reboot/p2_wp1/plague_rows.jsonl": "d38b82bc6326fb00e4b57219d7f350cba5fb8d53ca3b14fadecb13ff66896f5d",
+    "docs/reboot/p2_wp1/plague_dp.json": "fc4cc7365aea949fd951efc1fcad3e062e0b33eb686441b597715d0190a3166f",
+    "episodes/deplete_1x.toml": "1ca39419888a352e672df9a85d40f5bb562758d982dbefeb8aac0aa01a10c402",
+    "episodes/econ_m133_b50_1x.toml": "4ce3d8ac15f757c3e00e1395b8aa276184d515bd2281e67f3ab17eaabfe5e451",
+    "tools/levels/p2_axis_configs.py": "fcca15eb2ac9b6b4d4edc970e2e008ad2aac0f094b59857a5af818dbccc01ba6"
+  },
+  "gates": {
+    "plague_tick": 12000,
+    "oracle_verified_min": 5.0,
+    "paired_seeds": 30,
+    "scripted_cost_lower_min": 0.0,
+    "twin_median_min": 0.9,
+    "witness_reference": "docs/reboot/witness/p2_axes.json",
+    "legibility": "passed_after_regrowth_rule_fix",
+    "model_discrimination": "not_demonstrated_at_gate_arm"
+  }
+}

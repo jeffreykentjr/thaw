@@ -1,0 +1,693 @@
+//! Native capture tooling for the look loop (tools/viewer/shotset.sh):
+//!
+//! - [`Settle`]: whether the frame is complete, meaning no world asset or
+//!   material texture is still loading and the render pipelines have all
+//!   compiled. `--screenshot` waits for it, so a capture never shows a
+//!   half-loaded world however slowly a loaded machine starts.
+//! - [`CaptureStep`]: a capture's clocks (real and virtual) stand still
+//!   until the view settles and then advance a fixed step a frame, so every
+//!   animation, tween and pulse is in the same phase on every run, however
+//!   many frames loading took. A capture also runs its main schedules
+//!   single-threaded, so systems without a declared order between them
+//!   run in the same order on every run.
+//! - `--clip OUT.rgba --clip-seconds S --clip-fps F`: play from the start
+//!   tick at an ordinary speed on a fixed clock of F frames a second and
+//!   write every frame as raw RGBA, in order, to OUT (a file or a FIFO that
+//!   ffmpeg reads). The motion is the same on every run and on any machine.
+//! - `--live-shot OUT.png`: write OUT once the view settles, again after
+//!   every hot reload (dev-assets builds), and whenever OUT is deleted, so
+//!   an agent sees an edited GLB, texture or shader, or a component changed
+//!   over the remote protocol (dev-brp), without restarting the viewer.
+
+use std::collections::BTreeMap;
+use std::io::Write;
+use std::sync::mpsc;
+use std::time::Duration;
+
+use bevy::asset::VisitAssetDependencies;
+use bevy::camera::RenderTarget;
+use bevy::ecs::schedule::SingleThreadedExecutor;
+use bevy::prelude::*;
+use bevy::render::render_resource::PipelineCache;
+use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured};
+use bevy::render::{ExtractSchedule, MainWorld, RenderApp};
+use bevy::time::TimeUpdateStrategy;
+use bevy::world_serialization::WorldAssetRoot;
+
+use crate::art::iso_thermal_material::ThermalTerrainMaterial;
+use crate::live::ViewState;
+use crate::playback::{Playback, SPEEDS};
+
+/// Consecutive complete frames before the view counts as settled.
+const SETTLE_FRAMES: u32 = 3;
+
+/// Whether the view is complete; see the module docs.
+#[derive(Resource, Default)]
+pub struct Settle {
+    pipelines_idle: bool,
+    complete_frames: u32,
+}
+
+impl Settle {
+    pub fn settled(&self) -> bool {
+        self.complete_frames >= SETTLE_FRAMES
+    }
+}
+
+/// The fixed clock step of a capture, once settled (see the module docs).
+#[derive(Resource, Clone, Copy)]
+pub struct CaptureStep(pub Duration);
+
+impl Default for CaptureStep {
+    fn default() -> Self {
+        CaptureStep(Duration::from_secs_f64(1.0 / 60.0))
+    }
+}
+
+/// `fixed_clock` puts a one-shot capture (a screenshot or a clip) on the
+/// capture clock; a live shot keeps real time.
+pub struct SettlePlugin {
+    pub fixed_clock: bool,
+}
+
+impl Plugin for SettlePlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<Settle>()
+            .add_systems(Last, update_settle);
+        if self.fixed_clock {
+            // The multi-threaded executor runs systems with no declared
+            // order between them in a different order from run to run, so
+            // a label or a particle can land a frame apart between two
+            // captures. A capture runs its main schedules on one thread in
+            // their fixed build order instead.
+            for_each_main_schedule(app, |s| {
+                s.set_executor(SingleThreadedExecutor::new());
+            });
+            app.init_resource::<CaptureStep>()
+                .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO))
+                .add_systems(Last, step_clock.after(update_settle));
+        }
+        if let Some(render_app) = app.get_sub_app_mut(RenderApp) {
+            render_app.add_systems(ExtractSchedule, report_pipelines);
+        }
+    }
+}
+
+fn for_each_main_schedule(app: &mut App, f: impl Fn(&mut Schedule)) {
+    app.edit_schedule(First, &f)
+        .edit_schedule(PreUpdate, &f)
+        .edit_schedule(Update, &f)
+        .edit_schedule(PostUpdate, &f)
+        .edit_schedule(Last, &f);
+}
+
+/// Hold the clocks until the view first settles, then step them.
+fn step_clock(
+    settle: Res<Settle>,
+    step: Res<CaptureStep>,
+    mut strategy: ResMut<TimeUpdateStrategy>,
+    mut started: Local<bool>,
+) {
+    if !*started && settle.settled() {
+        *started = true;
+        *strategy = TimeUpdateStrategy::ManualDuration(step.0);
+    }
+}
+
+/// The pipeline cache lives in the render world; copy its state out.
+fn report_pipelines(mut main_world: ResMut<MainWorld>, pipelines: Res<PipelineCache>) {
+    if let Some(mut settle) = main_world.get_resource_mut::<Settle>() {
+        settle.pipelines_idle = pipelines.waiting_pipelines().next().is_none();
+    }
+}
+
+/// Whether any asset `value` refers to is still loading. Assets the server
+/// does not manage (made in code) count as loaded; a failed load counts as
+/// finished, so it cannot hold a capture forever.
+fn loading(server: &AssetServer, value: &impl VisitAssetDependencies) -> bool {
+    let mut pending = false;
+    value.visit_dependencies(&mut |id| {
+        if let Some((state, _, recursive)) = server.get_load_states(id)
+            && (state.is_loading() || recursive.is_loading())
+        {
+            pending = true;
+        }
+    });
+    pending
+}
+
+fn update_settle(
+    mut settle: ResMut<Settle>,
+    server: Res<AssetServer>,
+    roots: Query<&WorldAssetRoot>,
+    standard: Res<Assets<StandardMaterial>>,
+    thermal: Option<Res<Assets<ThermalTerrainMaterial>>>,
+) {
+    let assets_loading = roots.iter().any(|root| {
+        server
+            .get_load_states(root.id())
+            .is_some_and(|(state, _, recursive)| state.is_loading() || recursive.is_loading())
+    }) || standard.iter().any(|(_, m)| loading(&server, m))
+        || thermal
+            .as_ref()
+            .is_some_and(|t| t.iter().any(|(_, m)| loading(&server, m)));
+    if assets_loading || !settle.pipelines_idle {
+        settle.complete_frames = 0;
+    } else {
+        settle.complete_frames = settle.complete_frames.saturating_add(1);
+    }
+}
+
+/// `--clip`: see the module docs.
+#[derive(Resource)]
+pub struct Clip {
+    pub path: String,
+    pub frames: u32,
+    pub fps: u32,
+    /// Playback speed in ticks a second; `None` plays at the recording's
+    /// own tick rate.
+    pub speed: Option<f32>,
+    /// Frames to hold still first, once the view has settled.
+    pub lead_in: u32,
+    /// The tick the clip starts on (`--at-tick`); the playhead is put back
+    /// there when recording starts, whatever the lead-in did.
+    pub start_tick: Option<f32>,
+}
+
+#[derive(Resource)]
+struct ClipState {
+    settled_frames: u32,
+    started: bool,
+    requested: u32,
+    sender: Option<mpsc::Sender<(u32, Vec<u8>)>>,
+    writer: Option<std::thread::JoinHandle<u32>>,
+}
+
+pub struct ClipPlugin(pub Clip);
+
+impl Plugin for ClipPlugin {
+    fn build(&self, app: &mut App) {
+        let clip = &self.0;
+        let (sender, receiver) = mpsc::channel::<(u32, Vec<u8>)>();
+        let path = clip.path.clone();
+        let total = clip.frames;
+        // Screenshots can finish out of order; the writer puts them back in
+        // order before they reach the file.
+        let writer = std::thread::spawn(move || {
+            let file = std::fs::File::create(&path)
+                .unwrap_or_else(|e| panic!("cannot open clip output {path}: {e}"));
+            let mut out = std::io::BufWriter::with_capacity(1 << 22, file);
+            let mut pending = BTreeMap::new();
+            let mut next = 0;
+            while next < total {
+                let Ok((index, bytes)) = receiver.recv() else {
+                    break;
+                };
+                pending.insert(index, bytes);
+                while let Some(bytes) = pending.remove(&next) {
+                    out.write_all(&bytes).expect("clip write failed");
+                    next += 1;
+                }
+            }
+            out.flush().expect("clip write failed");
+            next
+        });
+        app.insert_resource(CaptureStep(Duration::from_secs_f64(
+            1.0 / f64::from(clip.fps.max(1)),
+        )))
+        .insert_resource(Clip {
+            path: clip.path.clone(),
+            frames: clip.frames,
+            fps: clip.fps,
+            speed: clip.speed,
+            lead_in: clip.lead_in,
+            start_tick: clip.start_tick,
+        })
+        .insert_resource(ClipState {
+            settled_frames: 0,
+            started: false,
+            requested: 0,
+            sender: Some(sender),
+            writer: Some(writer),
+        })
+        .add_systems(
+            PreUpdate,
+            record_clip
+                .in_set(crate::playback::StateWrite::Playback)
+                .after(crate::playback::advance)
+                .run_if(in_state(ViewState::Ready)),
+        )
+        .add_systems(Last, (log_clip_frame, finish_clip).chain());
+    }
+}
+
+/// The offscreen image the cameras draw into (`capture::render_offscreen`).
+fn offscreen_target(targets: &Query<&RenderTarget>) -> Option<Handle<Image>> {
+    targets.iter().find_map(|target| match target {
+        RenderTarget::Image(image) => Some(image.handle.clone()),
+        _ => None,
+    })
+}
+
+fn record_clip(
+    mut commands: Commands,
+    clip: Res<Clip>,
+    mut state: ResMut<ClipState>,
+    settle: Res<Settle>,
+    replay: Res<crate::replay::ReplayRes>,
+    mut pb: ResMut<Playback>,
+    targets: Query<&RenderTarget>,
+) {
+    if !state.started {
+        pb.playing = false;
+        if !settle.settled() {
+            return;
+        }
+        state.settled_frames += 1;
+        if state.settled_frames < clip.lead_in {
+            return;
+        }
+        let speed = clip
+            .speed
+            .unwrap_or(replay.episode.tick_rate.unwrap_or(60.0));
+        pb.speed_idx = SPEEDS
+            .iter()
+            .enumerate()
+            .min_by(|a, b| (a.1 - speed).abs().total_cmp(&(b.1 - speed).abs()))
+            .map_or(0, |(i, _)| i);
+        pb.following = false;
+        pb.playing = true;
+        if let Some(tick) = clip.start_tick {
+            pb.tick = tick;
+        }
+        state.started = true;
+        println!(
+            "clip: {} frames at {} fps from tick {:.0} at {} ticks/s",
+            clip.frames,
+            clip.fps,
+            pb.tick,
+            pb.speed()
+        );
+    }
+    if state.requested >= clip.frames {
+        return;
+    }
+    let Some(target) = offscreen_target(&targets) else {
+        return;
+    };
+    let Some(sender) = state.sender.clone() else {
+        return;
+    };
+    let index = state.requested;
+    state.requested += 1;
+    commands
+        .spawn(Screenshot::image(target))
+        .observe(move |shot: On<ScreenshotCaptured>| {
+            let image = &shot.image;
+            let bytes = image.data.clone().unwrap_or_default();
+            let _ = sender.send((index, bytes));
+        });
+}
+
+/// One line per recorded frame in the clip log: the frame, the tick, the
+/// art camera's position as drawn (`camera`) and before the effect shake
+/// (`rig`, what the follow camera itself did), and each scientist's screen
+/// position, so motion can be checked against the camera without reading
+/// pixels.
+#[allow(clippy::too_many_arguments)]
+fn log_clip_frame(
+    state: Res<ClipState>,
+    pb: Option<Res<Playback>>,
+    actors: Option<Res<ActorScreen>>,
+    camera: Query<&Transform, With<crate::camera::IsoCamera>>,
+    shake: Option<Res<crate::fx::shake::ShakeState>>,
+    fx: Option<Res<crate::fx::FxSettings>>,
+    clock: Option<Res<crate::fx::FxClock>>,
+    rig: Option<Res<crate::camera::CameraRig>>,
+    mut logged: Local<u32>,
+) {
+    let Some(pb) = pb else {
+        return;
+    };
+    if *logged >= state.requested {
+        return;
+    }
+    *logged = state.requested;
+    let Ok(t) = camera.single() else {
+        return;
+    };
+    let cam = t.translation;
+    // The same offset fx::shake::apply added this frame, taken back out.
+    let mut shake_offset = Vec3::ZERO;
+    if let (Some(shake), Some(fx), Some(clock), Some(rig)) = (shake, fx, clock, rig)
+        && let Some(jolt) = shake.jolt.filter(|_| !clock.fast)
+        && fx.shake > 0.0
+    {
+        let px = crate::fx::shake::offset(jolt.strength * fx.shake, jolt.tick, shake.since);
+        shake_offset = (t.right().as_vec3() * px.x + t.up().as_vec3() * px.y) * rig.scale;
+    }
+    let base = cam - shake_offset;
+    let actors = actors.map_or(String::new(), |a| {
+        a.0.iter()
+            .map(|(k, p)| format!(" s{k} {:.1} {:.1}", p.x, p.y))
+            .collect()
+    });
+    println!(
+        "clip frame {} tick {:.3} camera {:.4} {:.4} {:.4} rig {:.4} {:.4} {:.4}{actors}",
+        *logged - 1,
+        pb.tick,
+        cam.x,
+        cam.y,
+        cam.z,
+        base.x,
+        base.y,
+        base.z
+    );
+}
+
+fn finish_clip(mut state: ResMut<ClipState>, clip: Res<Clip>, mut exit: MessageWriter<AppExit>) {
+    if state.requested < clip.frames || state.writer.is_none() {
+        return;
+    }
+    // Drop the resource's sender; the observers hold the others, and the
+    // writer ends once every frame is in.
+    state.sender = None;
+    if state.writer.as_ref().is_some_and(|w| w.is_finished()) {
+        let written = state.writer.take().map_or(0, |w| w.join().unwrap_or(0));
+        println!("clip: wrote {written} frames to {}", clip.path);
+        exit.write(AppExit::Success);
+    }
+}
+
+/// `--live-shot`: see the module docs.
+#[derive(Resource)]
+pub struct LiveShot {
+    pub path: String,
+    /// A reload was seen since the last shot (the first shot is pending
+    /// from the start).
+    dirty: bool,
+    /// Frames the view has stayed settled since the last reload.
+    quiet: u32,
+    /// A shot is on its way to disk.
+    writing: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl LiveShot {
+    pub fn new(path: String) -> Self {
+        LiveShot {
+            path,
+            dirty: true,
+            quiet: 0,
+            writing: default(),
+        }
+    }
+}
+
+pub struct LiveShotPlugin;
+
+impl Plugin for LiveShotPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(
+            Last,
+            live_shot
+                .after(update_settle)
+                .run_if(in_state(ViewState::Ready)),
+        );
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn live_shot(
+    mut commands: Commands,
+    mut live: ResMut<LiveShot>,
+    settle: Res<Settle>,
+    mut images: MessageReader<AssetEvent<Image>>,
+    mut worlds: MessageReader<AssetEvent<bevy::world_serialization::WorldAsset>>,
+    mut shaders: MessageReader<AssetEvent<bevy::shader::Shader>>,
+    mut meshes: MessageReader<AssetEvent<Mesh>>,
+    targets: Query<&RenderTarget>,
+) {
+    let modified = images
+        .read()
+        .any(|e| matches!(e, AssetEvent::Modified { .. }))
+        | worlds
+            .read()
+            .any(|e| matches!(e, AssetEvent::Modified { .. }))
+        | shaders
+            .read()
+            .any(|e| matches!(e, AssetEvent::Modified { .. }))
+        | meshes
+            .read()
+            .any(|e| matches!(e, AssetEvent::Modified { .. }));
+    let writing = live.writing.load(std::sync::atomic::Ordering::Acquire);
+    // Deleting the file asks for a fresh shot.
+    let requested = !live.dirty && !writing && !std::path::Path::new(&live.path).exists();
+    if modified || requested {
+        live.dirty = true;
+        live.quiet = 0;
+    }
+    if !live.dirty || !settle.settled() {
+        return;
+    }
+    // A few more frames let respawned scenes and their materials land.
+    live.quiet += 1;
+    if live.quiet < 10 {
+        return;
+    }
+    let Some(target) = offscreen_target(&targets) else {
+        return;
+    };
+    live.dirty = false;
+    live.quiet = 0;
+    live.writing
+        .store(true, std::sync::atomic::Ordering::Release);
+    let writing = live.writing.clone();
+    let path = live.path.clone();
+    commands
+        .spawn(Screenshot::image(target))
+        .observe(move |shot: On<ScreenshotCaptured>| {
+            // Write beside the target and rename, so a reader never sees a
+            // half-written file.
+            let tmp = format!("{path}.tmp.png");
+            let saved = shot
+                .image
+                .clone()
+                .try_into_dynamic()
+                .map_err(|e| e.to_string())
+                .and_then(|image| image.to_rgb8().save(&tmp).map_err(|e| e.to_string()))
+                .and_then(|()| std::fs::rename(&tmp, &path).map_err(|e| e.to_string()));
+            match saved {
+                Ok(()) => println!("live-shot: {path}"),
+                Err(e) => eprintln!("live-shot: cannot write {path}: {e}"),
+            }
+            writing.store(false, std::sync::atomic::Ordering::Release);
+        });
+}
+
+/// `--world-only`: hide the HUD so the frame holds the world alone, for
+/// measuring against targets that have no HUD. That is every root UI node
+/// (the look's screen-space sun-corner glare and edge clouds included, as
+/// the pass-band baselines were measured without them) and everything the
+/// overlay camera draws in world space: zone markers and plates, role and
+/// edge markers, labels and speech bubbles (`Text2d`, `Mesh2d`, `Sprite`).
+/// World effects (particles, ground rings, telegraphs) are 3D and stay.
+/// Runs after every HUD system has set its visibility for the frame.
+pub struct WorldOnlyPlugin;
+
+impl Plugin for WorldOnlyPlugin {
+    fn build(&self, app: &mut App) {
+        app.add_systems(
+            PostUpdate,
+            hide_hud.before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
+        );
+    }
+}
+
+/// The look's screen-space atmosphere (sun glare, edge haze) is part of
+/// the world frame and stays.
+#[allow(clippy::type_complexity)]
+fn hide_hud(
+    mut roots: Query<
+        &mut Visibility,
+        (
+            With<Node>,
+            Without<ChildOf>,
+            Without<crate::look::WorldOverlay>,
+        ),
+    >,
+    mut overlay: Query<
+        &mut Visibility,
+        (
+            Or<(With<Text2d>, With<Mesh2d>, With<Sprite>)>,
+            Without<Node>,
+        ),
+    >,
+) {
+    for mut visibility in roots.iter_mut().chain(overlay.iter_mut()) {
+        if *visibility != Visibility::Hidden {
+            *visibility = Visibility::Hidden;
+        }
+    }
+}
+
+/// Where each scientist stands on screen (its ground contact projected by
+/// the art camera, in 1920x1080-style viewport pixels), for the framing
+/// guard in shotset.sh.
+#[derive(Resource, Default)]
+pub struct ActorScreen(pub Vec<(usize, Vec2)>);
+
+impl ActorScreen {
+    /// One line per scientist, as `capture actor: K X Y`.
+    pub fn lines(&self) -> String {
+        self.0
+            .iter()
+            .map(|(k, p)| format!("capture actor: {k} {:.1} {:.1}", p.x, p.y))
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+}
+
+pub struct ActorScreenPlugin;
+
+impl Plugin for ActorScreenPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<ActorScreen>().add_systems(
+            PostUpdate,
+            project_actors.after(bevy::transform::TransformSystems::Propagate),
+        );
+    }
+}
+
+fn project_actors(
+    mut screen: ResMut<ActorScreen>,
+    camera: Query<(&Camera, &GlobalTransform), With<crate::camera::IsoCamera>>,
+    agents: Query<(&crate::art::iso_world::IsoAgent, &GlobalTransform)>,
+) {
+    screen.0.clear();
+    let Ok((camera, at)) = camera.single() else {
+        return;
+    };
+    let mut found: Vec<_> = agents
+        .iter()
+        .filter_map(|(agent, t)| {
+            camera
+                .world_to_viewport(at, t.translation())
+                .ok()
+                .map(|p| (agent.index(), p))
+        })
+        .collect();
+    found.sort_by_key(|(k, _)| *k);
+    found.dedup_by_key(|(k, _)| *k);
+    screen.0 = found;
+}
+
+/// Screen rectangles of HUD panels that shotset crops for close review, as
+/// `(name, x, y, width, height)` in physical pixels: today the seat's call
+/// log (`seat::controls::LogBox`, as `log`) and the panel stack it sits in
+/// (`log_stack`).
+#[derive(Resource, Default)]
+pub struct UiRects(pub Vec<(&'static str, Vec4)>);
+
+impl UiRects {
+    /// One line per panel, as `capture ui: NAME X Y W H`.
+    pub fn lines(&self) -> String {
+        self.0
+            .iter()
+            .map(|(name, r)| {
+                format!(
+                    "capture ui: {name} {:.0} {:.0} {:.0} {:.0}",
+                    r.x, r.y, r.z, r.w
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+}
+
+pub struct UiRectsPlugin;
+
+impl Plugin for UiRectsPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<UiRects>().add_systems(
+            PostUpdate,
+            record_ui_rects.after(bevy::ui::UiSystems::Layout),
+        );
+    }
+}
+
+fn record_ui_rects(
+    mut rects: ResMut<UiRects>,
+    logs: Query<Entity, With<crate::seat::controls::LogBox>>,
+    nodes: Query<(
+        &ComputedNode,
+        &bevy::ui::UiGlobalTransform,
+        &InheritedVisibility,
+    )>,
+    parents: Query<&ChildOf>,
+) {
+    rects.0.clear();
+    let rect = |entity: Entity| {
+        let (node, at, visible) = nodes.get(entity).ok()?;
+        (visible.get() && node.size.x >= 1.0).then(|| {
+            let (center, size) = (at.translation, node.size);
+            Vec4::new(
+                center.x - size.x / 2.0,
+                center.y - size.y / 2.0,
+                size.x,
+                size.y,
+            )
+        })
+    };
+    for log in &logs {
+        let Some(r) = rect(log) else {
+            continue;
+        };
+        rects.0.push(("log", r));
+        // Ancestors up to the tallest one that is not full-screen: the
+        // whole panel stack the log sits in.
+        let mut stack = r;
+        let mut at = log;
+        while let Ok(parent) = parents.get(at) {
+            at = parent.parent();
+            match rect(at) {
+                Some(p) if p.z < 1200.0 && p.w < 1000.0 => stack = p,
+                _ => break,
+            }
+        }
+        rects.0.push(("log_stack", stack));
+    }
+}
+
+/// `--sun-azimuth DEG` / `--fill-azimuth DEG`: override the look's key and
+/// fill azimuths (`look::DirLight::azimuth_deg`) and keep everything else
+/// the build has. shotset renders the seat_3244 world frame a second time
+/// with the rig mirrored, because that target was painted with the key on
+/// the screen right while the rig lights from the left.
+#[derive(Resource, Clone, Copy)]
+pub struct RigOverride {
+    pub sun: Option<f32>,
+    pub fill: Option<f32>,
+}
+
+pub struct RigOverridePlugin(pub RigOverride);
+
+impl Plugin for RigOverridePlugin {
+    fn build(&self, app: &mut App) {
+        app.insert_resource(self.0)
+            .add_systems(PreStartup, override_rig)
+            .add_systems(PreUpdate, override_rig);
+    }
+}
+
+fn override_rig(rig: Res<RigOverride>, mut look: ResMut<crate::look::LookConfig>) {
+    if let Some(sun) = rig.sun
+        && look.look.sun.azimuth_deg != sun
+    {
+        look.look.sun.azimuth_deg = sun;
+    }
+    if let Some(fill) = rig.fill
+        && look.look.fill.azimuth_deg != fill
+    {
+        look.look.fill.azimuth_deg = fill;
+    }
+}

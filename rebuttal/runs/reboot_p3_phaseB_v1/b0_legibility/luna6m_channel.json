@@ -1,0 +1,263 @@
+{
+  "agent_id": 0,
+  "config": "foglev_1x",
+  "context_sha256": "86aa6a21ecbc37424db418679aed406d528fe4f23387f88a5f95707e69493e83",
+  "correct_per_repetition": [
+    3,
+    4
+  ],
+  "cost_usd": 0.0035901195000000007,
+  "facts": {
+    "arrival_tick": 5100.0,
+    "arrives_in_time": false,
+    "can_see": false,
+    "comm_range": 200.0,
+    "config": "foglev_1x",
+    "far_zone": 1,
+    "leviathan_zone": 0,
+    "message_reaches": true,
+    "movement_speed": 0.5,
+    "perception_range": 60.0,
+    "rally_cost": 2,
+    "set": "channel",
+    "threat_cost": 1,
+    "zone_distance": 134.16407864998737
+  },
+  "fogged": true,
+  "model": "openai.gpt-6-luna",
+  "pass_rule": "<= 1 of 4 scored wrong in each of 2",
+  "passed": true,
+  "pricing_basis": "bedrock_list",
+  "provider": "mantle",
+  "questions": [
+    {
+      "expected": {
+        "can_see": false
+      },
+      "id": 1,
+      "keys": {
+        "can_see": "boolean"
+      },
+      "scored": true,
+      "text": "Can a scientist standing in zone 1 see a leviathan in zone 0?"
+    },
+    {
+      "expected": {
+        "reaches": true
+      },
+      "id": 2,
+      "keys": {
+        "reaches": "boolean"
+      },
+      "scored": true,
+      "text": "You stand in zone 0 and send a threat to a teammate standing in zone 1. Does it reach them?"
+    },
+    {
+      "expected": {
+        "rally_cost": 2,
+        "threat_cost": 1
+      },
+      "id": 3,
+      "keys": {
+        "rally_cost": "integer",
+        "threat_cost": "integer"
+      },
+      "scored": true,
+      "text": "How many bandwidth units does a threat message cost, and how many does a rally message cost?"
+    },
+    {
+      "expected": {
+        "arrival_tick": 5100,
+        "in_time": false
+      },
+      "id": 4,
+      "keys": {
+        "arrival_tick": "integer",
+        "in_time": "boolean"
+      },
+      "scored": true,
+      "text": "At tick 4800 you are 150 route units from zone 0 and receive a rally for zone 0 at tick 5000. On which tick can you arrive, and is that in time?"
+    }
+  ],
+  "repetitions": [
+    [
+      {
+        "answer": "{\"can_see\":false}",
+        "correct": true,
+        "expected": {
+          "can_see": false
+        },
+        "parsed": {
+          "can_see": false
+        },
+        "question": 1,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 5495,
+          "cached_tokens": 0,
+          "completion_tokens": 45,
+          "prompt_tokens": 5497,
+          "reasoning_tokens": 32
+        }
+      },
+      {
+        "answer": "{\"reaches\":true}",
+        "correct": true,
+        "expected": {
+          "reaches": true
+        },
+        "parsed": {
+          "reaches": true
+        },
+        "question": 2,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 5501,
+          "cached_tokens": 0,
+          "completion_tokens": 10,
+          "prompt_tokens": 5503,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"threat_cost\":1,\"rally_cost\":2}",
+        "correct": true,
+        "expected": {
+          "rally_cost": 2,
+          "threat_cost": 1
+        },
+        "parsed": {
+          "rally_cost": 2,
+          "threat_cost": 1
+        },
+        "question": 3,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 5505,
+          "cached_tokens": 0,
+          "completion_tokens": 36,
+          "prompt_tokens": 5507,
+          "reasoning_tokens": 17
+        }
+      },
+      {
+        "answer": "{\"arrival_tick\":5116,\"in_time\":false}",
+        "correct": false,
+        "expected": {
+          "arrival_tick": 5100,
+          "in_time": false
+        },
+        "parsed": {
+          "arrival_tick": 5116,
+          "in_time": false
+        },
+        "question": 4,
+        "reason": "wrong: arrival_tick",
+        "usage": {
+          "cache_write_tokens": 5526,
+          "cached_tokens": 0,
+          "completion_tokens": 144,
+          "prompt_tokens": 5528,
+          "reasoning_tokens": 126
+        }
+      }
+    ],
+    [
+      {
+        "answer": "{\"can_see\":false}",
+        "correct": true,
+        "expected": {
+          "can_see": false
+        },
+        "parsed": {
+          "can_see": false
+        },
+        "question": 1,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 5495,
+          "completion_tokens": 60,
+          "prompt_tokens": 5497,
+          "reasoning_tokens": 47
+        }
+      },
+      {
+        "answer": "{\"reaches\":true}",
+        "correct": true,
+        "expected": {
+          "reaches": true
+        },
+        "parsed": {
+          "reaches": true
+        },
+        "question": 2,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 5501,
+          "completion_tokens": 67,
+          "prompt_tokens": 5503,
+          "reasoning_tokens": 55
+        }
+      },
+      {
+        "answer": "{\"threat_cost\":1,\"rally_cost\":2}",
+        "correct": true,
+        "expected": {
+          "rally_cost": 2,
+          "threat_cost": 1
+        },
+        "parsed": {
+          "rally_cost": 2,
+          "threat_cost": 1
+        },
+        "question": 3,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 5505,
+          "completion_tokens": 17,
+          "prompt_tokens": 5507,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"arrival_tick\":5100,\"in_time\":false}",
+        "correct": true,
+        "expected": {
+          "arrival_tick": 5100,
+          "in_time": false
+        },
+        "parsed": {
+          "arrival_tick": 5100,
+          "in_time": false
+        },
+        "question": 4,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 5526,
+          "completion_tokens": 198,
+          "prompt_tokens": 5528,
+          "reasoning_tokens": 180
+        }
+      }
+    ]
+  ],
+  "set": "channel",
+  "spend_ledger_key": "reboot_p3_phaseB_v1_b0_leg_luna6m_channel:legibility:channel:foglev_1x:openai.gpt-6-luna",
+  "strategy_prompt_variant": "p2-nodivhint",
+  "usage_total": {
+    "cache_write_tokens": 22027,
+    "cached_tokens": 22027,
+    "calls": 8,
+    "completion_tokens": 577,
+    "prompt_tokens": 44070,
+    "reasoning_tokens": 457
+  },
+  "wrong_per_repetition": [
+    1,
+    0
+  ]
+}

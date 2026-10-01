@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "name": "rime_glass_section_v1",
+  "heights": "rime_glass_section_v1.f32",
+  "classes": "rime_glass_section_v1_classes.png",
+  "regions": "rime_glass_section_v1_regions.png",
+  "mesh_cell": 1.5,
+  "min": [
+    26.0,
+    -110.0
+  ],
+  "cell": 1.0,
+  "nx": 311,
+  "ny": 337,
+  "falloff": 6.0,
+  "sites": [
+    {
+      "id": 3,
+      "x": 90.0,
+      "y": 30.0
+    },
+    {
+      "id": 4,
+      "x": 180.0,
+      "y": 30.0
+    }
+  ],
+  "anchors": [
+    {
+      "kind": "mineral",
+      "x": 214,
+      "y": 20,
+      "size": 1.0
+    },
+    {
+      "kind": "mineral",
+      "x": 236,
+      "y": 52,
+      "size": 0.85
+    },
+    {
+      "kind": "mineral",
+      "x": 196,
+      "y": 68,
+      "size": 0.75
+    }
+  ]
+}

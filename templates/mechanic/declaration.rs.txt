@@ -1,0 +1,19 @@
+// Copy into a compiled mechanic module and fill every access surface.
+use super::MechanicDeclaration;
+
+pub const DECLARATION: MechanicDeclaration = MechanicDeclaration {
+    id: "replace_with_declared_mechanic_id",
+    reads: &[],
+    writes: &[],
+    // Record inputs prepared by the caller separately from system params.
+    prepared_reads: &[],
+    prepared_writes: &[],
+    // List bundles or components changed through deferred Commands.
+    deferred_writes: &[],
+    streams: &[],
+    observations: &[],
+    actions: &[],
+    events: &[],
+    snapshot_version: 1,
+    certification: Some("replace_with_card_id: docs/path/to/card.json"),
+};

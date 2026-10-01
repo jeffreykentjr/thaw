@@ -1,0 +1,5 @@
+registration none: preregistration checks skipped (recorded in the manifest as prereg_check=skipped); this run is a probe, not paper evidence
+batch_id: reboot_p2_terra_v1_spec64_s5
+terra_SPEC_assigned64_peragentnohint seed=5 attempt=1 outcome=loss S=0.5850555555555556
+projection: remaining=0 est_observed=$0.0000 (0 episodes) est_floor=$0.0000 in_flight=0 committed=$204.3166 cap=300.0
+done: cumulative_spend=$2.5254 cap_hit=False

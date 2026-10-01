@@ -1,0 +1,831 @@
+{
+  "bridge_120k_s11_20": {
+    "busy_sum": {
+      "mean": 1.363519217590166,
+      "median": 1.3677514272475324,
+      "n": 10
+    },
+    "crossings_per_scientist_per_ktick": {
+      "mean": 0.5352227712144672,
+      "median": 0.5279850198805699,
+      "n": 10
+    },
+    "division_score": {
+      "mean": 0.2854116541741796,
+      "median": 0.2901460782816715,
+      "n": 10
+    },
+    "duplicate_rate": {
+      "mean": 0.06522699987096273,
+      "median": 0.06428571428571428,
+      "n": 10
+    },
+    "effective_agents": {
+      "mean": 1.9906584020400893,
+      "median": 1.9915933064901652,
+      "n": 10
+    },
+    "lane_assignment_error": {
+      "mean": 0.5829813999298783,
+      "median": 0.5971349228242704,
+      "n": 10
+    },
+    "n": 10
+  },
+  "bridge_40k_s11_20": {
+    "busy_sum": {
+      "mean": 1.4484578904039156,
+      "median": 1.4627964450564863,
+      "n": 10
+    },
+    "crossings_per_scientist_per_ktick": {
+      "mean": 0.5161610703494401,
+      "median": 0.5407489996013013,
+      "n": 10
+    },
+    "division_score": {
+      "mean": 0.3101160952565314,
+      "median": 0.2737781876993533,
+      "n": 10
+    },
+    "duplicate_rate": {
+      "mean": 0.0757565293500116,
+      "median": 0.06349206349206349,
+      "n": 10
+    },
+    "effective_agents": {
+      "mean": 1.989091973732641,
+      "median": 1.9938121521459609,
+      "n": 10
+    },
+    "lane_assignment_error": {
+      "mean": 0.5679317806718511,
+      "median": 0.5678592141167365,
+      "n": 10
+    },
+    "n": 10
+  },
+  "hdr_off_ctl": {
+    "busy_sum": {
+      "mean": 1.2869157928179693,
+      "median": 1.2856388888888888,
+      "n": 10
+    },
+    "crossings_per_scientist_per_ktick": {
+      "mean": 0.28886004848888647,
+      "median": 0.25,
+      "n": 10
+    },
+    "division_score": {
+      "mean": 0.5564224038460793,
+      "median": 0.5679487179487179,
+      "n": 10
+    },
+    "duplicate_rate": {
+      "mean": 0.09945584812221761,
+      "median": 0.07151979565772669,
+      "n": 10
+    },
+    "effective_agents": {
+      "mean": 1.9859043020731124,
+      "median": 1.9917202318479768,
+      "n": 10
+    },
+    "lane_assignment_error": {
+      "mean": 0.5341361111111111,
+      "median": 0.5389444444444444,
+      "n": 10
+    },
+    "n": 10
+  },
+  "hdr_off_open": {
+    "busy_sum": {
+      "mean": 1.2679132514951212,
+      "median": 1.2894551463644948,
+      "n": 10
+    },
+    "crossings_per_scientist_per_ktick": {
+      "mean": 0.1041627321372364,
+      "median": 0.05555555555555555,
+      "n": 10
+    },
+    "division_score": {
+      "mean": 0.8355785343031489,
+      "median": 0.9363636363636364,
+      "n": 10
+    },
+    "duplicate_rate": {
+      "mean": 0.010722610722610723,
+      "median": 0.0,
+      "n": 10
+    },
+    "effective_agents": {
+      "mean": 1.947832061662373,
+      "median": 1.9749522051664319,
+      "n": 10
+    },
+    "lane_assignment_error": {
+      "mean": 0.535910725527227,
+      "median": 0.5190555555555556,
+      "n": 10
+    },
+    "n": 10
+  },
+  "hdr_off_r60": {
+    "busy_sum": {
+      "mean": 1.4211617459925634,
+      "median": 1.393864788738435,
+      "n": 10
+    },
+    "crossings_per_scientist_per_ktick": {
+      "mean": 0.5221432700232819,
+      "median": 0.5277044956647845,
+      "n": 10
+    },
+    "division_score": {
+      "mean": 0.36498036613480017,
+      "median": 0.3847862198468872,
+      "n": 10
+    },
+    "duplicate_rate": {
+      "mean": 0.09423420093249316,
+      "median": 0.1055299539170507,
+      "n": 10
+    },
+    "effective_agents": {
+      "mean": 1.9776910453914993,
+      "median": 1.9863220951177993,
+      "n": 10
+    },
+    "lane_assignment_error": {
+      "mean": 0.5383563362041626,
+      "median": 0.5367477001925085,
+      "n": 10
+    },
+    "n": 10
+  },
+  "hdr_off_thaw": {
+    "busy_sum": {
+      "mean": 1.3187175602174788,
+      "median": 1.3242799110350894,
+      "n": 10
+    },
+    "crossings_per_scientist_per_ktick": {
+      "mean": 0.325366770079534,
+      "median": 0.3193850539604969,
+      "n": 10
+    },
+    "division_score": {
+      "mean": 0.579506571467719,
+      "median": 0.6366633388455247,
+      "n": 10
+    },
+    "duplicate_rate": {
+      "mean": 0.11612761261345472,
+      "median": 0.09099264705882354,
+      "n": 10
+    },
+    "effective_agents": {
+      "mean": 1.9699317277299493,
+      "median": 1.9835165454532877,
+      "n": 10
+    },
+    "lane_assignment_error": {
+      "mean": 0.5750116454851167,
+      "median": 0.5583750000000001,
+      "n": 10
+    },
+    "late_supply_from_unlocked": {
+      "mean": 0.4610060704632349,
+      "median": 0.5202991452991452,
+      "n": 10
+    },
+    "median_unlock_uptake_lag": {
+      "mean": 1628.8,
+      "median": 1598.5,
+      "n": 10
+    },
+    "n": 10
+  },
+  "luna_DEP": {
+    "busy_sum": {
+      "mean": 1.3395526382712457,
+      "median": 1.3173634533133365,
+      "n": 10
+    },
+    "crossings_per_scientist_per_ktick": {
+      "mean": 0.2405026420163916,
+      "median": 0.2777777777777778,
+      "n": 10
+    },
+    "division_score": {
+      "mean": 0.5968000446128137,
+      "median": 0.6355166217430369,
+      "n": 10
+    },
+    "dry_gathers": {
+      "mean": 0.0,
+      "median": 0.0,
+      "n": 10
+    },
+    "dry_moves": {
+      "mean": 0.0,
+      "median": 0.0,
+      "n": 10
+    },
+    "duplicate_rate": {
+      "mean": 0.08806625868569695,
+      "median": 0.07402597402597402,
+      "n": 10
+    },
+    "effective_agents": {
+      "mean": 1.993707697229382,
+      "median": 1.9979133780766039,
+      "n": 10
+    },
+    "lag_minus_dp": {
+      "mean": -1595.8,
+      "median": -1631.5,
+      "n": 10
+    },
+    "lane_assignment_error": {
+      "mean": 0.524175593906246,
+      "median": 0.5156666666666667,
+      "n": 10
+    },
+    "n": 10,
+    "power_share_after": {
+      "mean": 0.5137050008864634,
+      "median": 0.5031884057971014,
+      "n": 10
+    },
+    "power_share_before": {
+      "mean": 0.4647926450510241,
+      "median": 0.4641605473965287,
+      "n": 10
+    },
+    "reassignment_lag": {
+      "mean": 615.2,
+      "median": 579.5,
+      "n": 10
+    }
+  },
+  "luna_FRONTFOG": {
+    "busy_sum": {
+      "mean": 1.5412303232677642,
+      "median": 1.5178031187342425,
+      "n": 10
+    },
+    "crossings_per_scientist_per_ktick": {
+      "mean": 0.6234462718364918,
+      "median": 0.5734844821873466,
+      "n": 10
+    },
+    "division_score": {
+      "mean": 0.23793005909674764,
+      "median": 0.2607285995160315,
+      "n": 10
+    },
+    "duplicate_rate": {
+      "mean": 0.048498970988983606,
+      "median": 0.036375661375661374,
+      "n": 10
+    },
+    "effective_agents": {
+      "mean": 1.9758843881153525,
+      "median": 1.987926606805468,
+      "n": 10
+    },
+    "lane_assignment_error": {
+      "mean": 0.6243400352958381,
+      "median": 0.635504804701958,
+      "n": 10
+    },
+    "late_supply_from_unlocked": {
+      "mean": 0.276063962170234,
+      "median": 0.21747967479674796,
+      "n": 10
+    },
+    "median_unlock_uptake_lag": {
+      "mean": 1234.5833333333333,
+      "median": 530.5,
+      "n": 6
+    },
+    "n": 10
+  },
+  "luna_L0_nohint": {
+    "busy_sum": {
+      "mean": 1.2804814814814816,
+      "median": 1.2954444444444446,
+      "n": 3
+    },
+    "crossings_per_scientist_per_ktick": {
+      "mean": 0.13888888888888887,
+      "median": 0.1111111111111111,
+      "n": 3
+    },
+    "division_score": {
+      "mean": 0.7698161851805398,
+      "median": 0.7857142857142857,
+      "n": 3
+    },
+    "duplicate_rate": {
+      "mean": 0.0742831541218638,
+      "median": 0.06451612903225806,
+      "n": 3
+    },
+    "effective_agents": {
+      "mean": 1.9767856933829229,
+      "median": 1.9933096409465152,
+      "n": 3
+    },
+    "lane_assignment_error": {
+      "mean": 0.6041481481481482,
+      "median": 0.6083611111111111,
+      "n": 3
+    },
+    "n": 3
+  },
+  "luna_SPEC": {
+    "busy_sum": {
+      "mean": 1.4443349481560042,
+      "median": 1.4769166666666669,
+      "n": 10
+    },
+    "crossings_per_scientist_per_ktick": {
+      "mean": 0.28393431272787667,
+      "median": 0.3055555555555556,
+      "n": 10
+    },
+    "division_score": {
+      "mean": 0.5757557250574086,
+      "median": 0.604495380241649,
+      "n": 10
+    },
+    "duplicate_rate": {
+      "mean": 0.12126789364749843,
+      "median": 0.10168067226890756,
+      "n": 10
+    },
+    "effective_agents": {
+      "mean": 1.9879633636644574,
+      "median": 1.9930294725885345,
+      "n": 10
+    },
+    "lane_assignment_error": {
+      "mean": 0.5220446118730232,
+      "median": 0.5273611111111112,
+      "n": 10
+    },
+    "n": 10
+  },
+  "luna_SPEC64": {
+    "busy_sum": {
+      "mean": 1.0905546552105707,
+      "median": 1.0793027598351808,
+      "n": 10
+    },
+    "crossings_per_scientist_per_ktick": {
+      "mean": 0.36387246961072484,
+      "median": 0.38860340351592015,
+      "n": 10
+    },
+    "division_score": {
+      "mean": 0.35325576800768616,
+      "median": 0.22349206349206352,
+      "n": 10
+    },
+    "duplicate_rate": {
+      "mean": 0.20484487734487736,
+      "median": 0.125,
+      "n": 10
+    },
+    "effective_agents": {
+      "mean": 1.9981087530101473,
+      "median": 1.9997801897200076,
+      "n": 10
+    },
+    "lane_assignment_error": {
+      "mean": 0.6162120300178768,
+      "median": 0.6267721371506589,
+      "n": 10
+    },
+    "n": 10
+  },
+  "luna_SPEC64_hint": {
+    "busy_sum": {
+      "mean": 1.084478317264292,
+      "median": 1.08205597590317,
+      "n": 8
+    },
+    "crossings_per_scientist_per_ktick": {
+      "mean": 0.3826663907974857,
+      "median": 0.4004137107042829,
+      "n": 8
+    },
+    "division_score": {
+      "mean": 0.2563675213675214,
+      "median": 0.15689865689865695,
+      "n": 8
+    },
+    "duplicate_rate": {
+      "mean": 0.28206845238095235,
+      "median": 0.2761904761904762,
+      "n": 8
+    },
+    "effective_agents": {
+      "mean": 1.9986941033531438,
+      "median": 1.9998596951841465,
+      "n": 8
+    },
+    "lane_assignment_error": {
+      "mean": 0.6140256973746188,
+      "median": 0.6126934511749048,
+      "n": 8
+    },
+    "n": 8
+  },
+  "luna_SPEC64_seat": {
+    "busy_sum": {
+      "mean": 1.1143441957116298,
+      "median": 1.1152840780169972,
+      "n": 6
+    },
+    "crossings_per_scientist_per_ktick": {
+      "mean": 0.02877646985738946,
+      "median": 0.020166169234492215,
+      "n": 6
+    },
+    "division_score": {
+      "mean": 0.9297161172161172,
+      "median": 0.9375,
+      "n": 6
+    },
+    "duplicate_rate": {
+      "mean": 0.034126984126984124,
+      "median": 0.03333333333333333,
+      "n": 6
+    },
+    "effective_agents": {
+      "mean": 1.988873893467179,
+      "median": 1.9889186534760275,
+      "n": 6
+    },
+    "lane_assignment_error": {
+      "mean": 0.44267158016114044,
+      "median": 0.4337804647647837,
+      "n": 6
+    },
+    "n": 6
+  },
+  "luna_SPEC64_seatmis": {
+    "busy_sum": {
+      "mean": 1.2398447749579338,
+      "median": 1.2185869331739663,
+      "n": 6
+    },
+    "crossings_per_scientist_per_ktick": {
+      "mean": 0.20762122556256213,
+      "median": 0.22810693912806307,
+      "n": 6
+    },
+    "division_score": {
+      "mean": 0.8471946354299296,
+      "median": 0.786904761904762,
+      "n": 6
+    },
+    "duplicate_rate": {
+      "mean": 0.04015151515151515,
+      "median": 0.03333333333333333,
+      "n": 6
+    },
+    "effective_agents": {
+      "mean": 1.8908426361860406,
+      "median": 1.9495973703176417,
+      "n": 6
+    },
+    "lane_assignment_error": {
+      "mean": 0.522467418527906,
+      "median": 0.5136905536708478,
+      "n": 6
+    },
+    "n": 6
+  },
+  "luna_SPEC_hint": {
+    "busy_sum": {
+      "mean": 1.3611386677282378,
+      "median": 1.3209444444444445,
+      "n": 8
+    },
+    "crossings_per_scientist_per_ktick": {
+      "mean": 0.24856245576786978,
+      "median": 0.2222222222222222,
+      "n": 8
+    },
+    "division_score": {
+      "mean": 0.74619848899848,
+      "median": 0.7336914850686037,
+      "n": 8
+    },
+    "duplicate_rate": {
+      "mean": 0.09889947601676934,
+      "median": 0.10044642857142858,
+      "n": 8
+    },
+    "effective_agents": {
+      "mean": 1.9576012072430442,
+      "median": 1.9954668887863896,
+      "n": 8
+    },
+    "lane_assignment_error": {
+      "mean": 0.5537599964614296,
+      "median": 0.5664583333333333,
+      "n": 8
+    },
+    "n": 8
+  },
+  "luna_SPEC_seat": {
+    "busy_sum": {
+      "mean": 1.5828586419657553,
+      "median": 1.5878095436452837,
+      "n": 6
+    },
+    "crossings_per_scientist_per_ktick": {
+      "mean": 0.05092335462371563,
+      "median": 0.05554784164892468,
+      "n": 6
+    },
+    "division_score": {
+      "mean": 0.8848024252436018,
+      "median": 0.8990384615384616,
+      "n": 6
+    },
+    "duplicate_rate": {
+      "mean": 0.009663865546218488,
+      "median": 0.0,
+      "n": 6
+    },
+    "effective_agents": {
+      "mean": 1.9688781350046127,
+      "median": 1.9625161110794767,
+      "n": 6
+    },
+    "lane_assignment_error": {
+      "mean": 0.5435126402517806,
+      "median": 0.5491441332411249,
+      "n": 6
+    },
+    "n": 6
+  },
+  "luna_SPEC_seatmis": {
+    "busy_sum": {
+      "mean": 1.611554661195233,
+      "median": 1.6016510809451985,
+      "n": 6
+    },
+    "crossings_per_scientist_per_ktick": {
+      "mean": 0.19222635985475367,
+      "median": 0.20776682346371114,
+      "n": 6
+    },
+    "division_score": {
+      "mean": 0.907778944911298,
+      "median": 0.9333333333333333,
+      "n": 6
+    },
+    "duplicate_rate": {
+      "mean": 0.005376344086021505,
+      "median": 0.0,
+      "n": 6
+    },
+    "effective_agents": {
+      "mean": 1.888854145791029,
+      "median": 1.9237461397429092,
+      "n": 6
+    },
+    "lane_assignment_error": {
+      "mean": 0.5473275637637257,
+      "median": 0.5705416666666667,
+      "n": 6
+    },
+    "n": 6
+  },
+  "luna_THAW": {
+    "busy_sum": {
+      "mean": 1.362583286401502,
+      "median": 1.3661666666666665,
+      "n": 10
+    },
+    "crossings_per_scientist_per_ktick": {
+      "mean": 0.25261058312800655,
+      "median": 0.2638888888888889,
+      "n": 10
+    },
+    "division_score": {
+      "mean": 0.6397833674882759,
+      "median": 0.6755406549862943,
+      "n": 10
+    },
+    "duplicate_rate": {
+      "mean": 0.07500089845322293,
+      "median": 0.07628676470588236,
+      "n": 10
+    },
+    "effective_agents": {
+      "mean": 1.979664125565333,
+      "median": 1.9931258013377375,
+      "n": 10
+    },
+    "lane_assignment_error": {
+      "mean": 0.512752704446791,
+      "median": 0.5104305555555555,
+      "n": 10
+    },
+    "late_supply_from_unlocked": {
+      "mean": 0.4051036968187368,
+      "median": 0.3969979296066253,
+      "n": 10
+    },
+    "median_unlock_uptake_lag": {
+      "mean": 1343.45,
+      "median": 1017.5,
+      "n": 10
+    },
+    "n": 10
+  },
+  "luna_ctl_hint": {
+    "busy_sum": {
+      "mean": 1.3723888888888889,
+      "median": 1.3426111111111112,
+      "n": 3
+    },
+    "crossings_per_scientist_per_ktick": {
+      "mean": 0.16666666666666666,
+      "median": 0.19444444444444445,
+      "n": 3
+    },
+    "division_score": {
+      "mean": 0.6940155377907598,
+      "median": 0.6739305891848265,
+      "n": 3
+    },
+    "duplicate_rate": {
+      "mean": 0.030618686868686868,
+      "median": 0.030303030303030304,
+      "n": 3
+    },
+    "effective_agents": {
+      "mean": 1.9881245414923665,
+      "median": 1.9864005239961366,
+      "n": 3
+    },
+    "lane_assignment_error": {
+      "mean": 0.49002777777777773,
+      "median": 0.4509722222222222,
+      "n": 3
+    },
+    "n": 3
+  },
+  "luna_ctl_nohint": {
+    "busy_sum": {
+      "mean": 1.2901722222222223,
+      "median": 1.2890833333333334,
+      "n": 10
+    },
+    "crossings_per_scientist_per_ktick": {
+      "mean": 0.2611111111111111,
+      "median": 0.2361111111111111,
+      "n": 10
+    },
+    "division_score": {
+      "mean": 0.5289341532947403,
+      "median": 0.5442483892331916,
+      "n": 10
+    },
+    "duplicate_rate": {
+      "mean": 0.12546311873419608,
+      "median": 0.08697478991596638,
+      "n": 10
+    },
+    "effective_agents": {
+      "mean": 1.9839505344966113,
+      "median": 1.9896283896366844,
+      "n": 10
+    },
+    "lane_assignment_error": {
+      "mean": 0.52455,
+      "median": 0.5355138888888888,
+      "n": 10
+    },
+    "n": 10
+  },
+  "luna_twin_regrow": {
+    "busy_sum": {
+      "mean": 1.3032222222222223,
+      "median": 1.3174166666666667,
+      "n": 10
+    },
+    "crossings_per_scientist_per_ktick": {
+      "mean": 0.2611111111111111,
+      "median": 0.25,
+      "n": 10
+    },
+    "division_score": {
+      "mean": 0.5635395192906211,
+      "median": 0.5886868686868687,
+      "n": 10
+    },
+    "duplicate_rate": {
+      "mean": 0.11058369523330591,
+      "median": 0.09545454545454546,
+      "n": 10
+    },
+    "effective_agents": {
+      "mean": 1.9661636298031926,
+      "median": 1.9844743706947794,
+      "n": 10
+    },
+    "lane_assignment_error": {
+      "mean": 0.5079916666666666,
+      "median": 0.5124305555555555,
+      "n": 10
+    },
+    "n": 10
+  },
+  "terra_FRONTFOG": {
+    "busy_sum": {
+      "mean": 1.5349743539151646,
+      "median": 1.5278333333333334,
+      "n": 6
+    },
+    "crossings_per_scientist_per_ktick": {
+      "mean": 0.7080426032912502,
+      "median": 0.8048746384437693,
+      "n": 6
+    },
+    "division_score": {
+      "mean": 0.3452232282535029,
+      "median": 0.3482278574113724,
+      "n": 6
+    },
+    "duplicate_rate": {
+      "mean": 0.029532241014799152,
+      "median": 0.03409090909090909,
+      "n": 6
+    },
+    "effective_agents": {
+      "mean": 1.989372441073158,
+      "median": 1.9897176835972323,
+      "n": 6
+    },
+    "lane_assignment_error": {
+      "mean": 0.5797281949325866,
+      "median": 0.6042083333333333,
+      "n": 6
+    },
+    "late_supply_from_unlocked": {
+      "mean": 0.24732448534969542,
+      "median": 0.29166666666666663,
+      "n": 6
+    },
+    "median_unlock_uptake_lag": {
+      "mean": 2241.4,
+      "median": 923,
+      "n": 5
+    },
+    "n": 6
+  },
+  "terra_SPEC64": {
+    "busy_sum": {
+      "mean": 1.1625651186861474,
+      "median": 1.1548797577609153,
+      "n": 6
+    },
+    "crossings_per_scientist_per_ktick": {
+      "mean": 0.2582138911760506,
+      "median": 0.33601179429338146,
+      "n": 6
+    },
+    "division_score": {
+      "mean": 0.7685388239116309,
+      "median": 0.7280701754385965,
+      "n": 6
+    },
+    "duplicate_rate": {
+      "mean": 0.05718954248366013,
+      "median": 0.041666666666666664,
+      "n": 6
+    },
+    "effective_agents": {
+      "mean": 1.996373945136316,
+      "median": 1.9969570623553496,
+      "n": 6
+    },
+    "lane_assignment_error": {
+      "mean": 0.5252422688017983,
+      "median": 0.512116275369364,
+      "n": 6
+    },
+    "n": 6
+  }
+}

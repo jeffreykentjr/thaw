@@ -1,0 +1,331 @@
+{
+  "aggregate_spend_ledger": "~/code/thaw/.worktrees/w-acd8024345ff6882b/rebuttal/runs/reboot_p2_spend.jsonl",
+  "allow_prereg_divergence": false,
+  "batch_id": "reboot_p2_terra_v1_ff_s2",
+  "cadence_grid": {
+    "dp_k_grid": null,
+    "jitter_cv": 0.5,
+    "llm_architectures": [
+      "per-agent"
+    ],
+    "llm_arms": [
+      "paused",
+      "replay_f1"
+    ],
+    "llm_assigned_latency_ticks": [
+      16
+    ],
+    "llm_injected_latency_file": null,
+    "llm_injected_latency_sha256": null,
+    "llm_messaging": [
+      "on"
+    ],
+    "llm_replay_rates": [
+      2.0
+    ],
+    "scripted_gate_scope": "global",
+    "scripted_k_grid": [
+      1,
+      8,
+      16,
+      24,
+      32,
+      48,
+      64,
+      96
+    ]
+  },
+  "conditions": [
+    "terra_FRONTFOG_assigned16_peragentmsg"
+  ],
+  "controllers": {
+    "llm": {
+      "terra": "openai.gpt-5.6-terra"
+    },
+    "scripted": [
+      "heuristic",
+      "dp_replay",
+      "heuristic_v2",
+      "heuristic_mis03_tick",
+      "heuristic_v2_mis03_tick",
+      "heuristic_mem",
+      "heuristic_comms"
+    ]
+  },
+  "cost_references": [],
+  "created": "2026-09-25T09:15:06.141669+00:00",
+  "episode_cost_estimate_usd": 5.0,
+  "family": "thawfront",
+  "git": {
+    "allow_unpushed": true,
+    "clean_status": "",
+    "commit": "1a44b413266f558da310b636305263a2c211a529",
+    "ignored_status": [
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_bridge120/luna_FOGR60_assigned16_peragentmsg/traces/luna_FOGR60_assigned16_peragentmsg_s11_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_bridge120/luna_FOGR60_assigned16_peragentmsg/traces/luna_FOGR60_assigned16_peragentmsg_s12_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_bridge120/luna_FOGR60_assigned16_peragentmsg/traces/luna_FOGR60_assigned16_peragentmsg_s13_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_bridge120/luna_FOGR60_assigned16_peragentmsg/traces/luna_FOGR60_assigned16_peragentmsg_s14_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_bridge120/luna_FOGR60_assigned16_peragentmsg/traces/luna_FOGR60_assigned16_peragentmsg_s15_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_bridge120/luna_FOGR60_assigned16_peragentmsg/traces/luna_FOGR60_assigned16_peragentmsg_s16_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_bridge120/luna_FOGR60_assigned16_peragentmsg/traces/luna_FOGR60_assigned16_peragentmsg_s17_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_bridge120/luna_FOGR60_assigned16_peragentmsg/traces/luna_FOGR60_assigned16_peragentmsg_s18_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_bridge120/luna_FOGR60_assigned16_peragentmsg/traces/luna_FOGR60_assigned16_peragentmsg_s19_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_bridge120/luna_FOGR60_assigned16_peragentmsg/traces/luna_FOGR60_assigned16_peragentmsg_s20_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_bridge120/readouts.err",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_bridge40/luna_FOGR60_assigned16_peragentmsg/traces/luna_FOGR60_assigned16_peragentmsg_s11_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_bridge40/luna_FOGR60_assigned16_peragentmsg/traces/luna_FOGR60_assigned16_peragentmsg_s12_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_bridge40/luna_FOGR60_assigned16_peragentmsg/traces/luna_FOGR60_assigned16_peragentmsg_s13_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_bridge40/luna_FOGR60_assigned16_peragentmsg/traces/luna_FOGR60_assigned16_peragentmsg_s14_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_bridge40/luna_FOGR60_assigned16_peragentmsg/traces/luna_FOGR60_assigned16_peragentmsg_s15_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_bridge40/luna_FOGR60_assigned16_peragentmsg/traces/luna_FOGR60_assigned16_peragentmsg_s16_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_bridge40/luna_FOGR60_assigned16_peragentmsg/traces/luna_FOGR60_assigned16_peragentmsg_s17_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_bridge40/luna_FOGR60_assigned16_peragentmsg/traces/luna_FOGR60_assigned16_peragentmsg_s18_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_bridge40/luna_FOGR60_assigned16_peragentmsg/traces/luna_FOGR60_assigned16_peragentmsg_s19_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_bridge40/luna_FOGR60_assigned16_peragentmsg/traces/luna_FOGR60_assigned16_peragentmsg_s20_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_bridge40/readouts.err",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_ctl/luna_E133B50_assigned16_peragent/metrics/luna_E133B50_assigned16_peragent_s1_a1.bin",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_ctl/luna_E133B50_assigned16_peragent/traces/luna_E133B50_assigned16_peragent_s1_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_ctl/luna_E133B50_assigned16_peragent/traces/luna_E133B50_assigned16_peragent_s2_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_ctl/luna_E133B50_assigned16_peragent/traces/luna_E133B50_assigned16_peragent_s3_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_ctl/luna_E133B50_assigned16_peragentnohint/metrics/luna_E133B50_assigned16_peragentnohint_s1_a1.bin",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_ctl/luna_E133B50_assigned16_peragentnohint/traces/luna_E133B50_assigned16_peragentnohint_s1_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_ctl/luna_E133B50_assigned16_peragentnohint/traces/luna_E133B50_assigned16_peragentnohint_s2_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_ctl/luna_E133B50_assigned16_peragentnohint/traces/luna_E133B50_assigned16_peragentnohint_s3_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_ctl/readouts.err",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_spec/luna_L0_assigned16_peragentnohint/metrics/luna_L0_assigned16_peragentnohint_s1_a1.bin",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_spec/luna_L0_assigned16_peragentnohint/traces/luna_L0_assigned16_peragentnohint_s1_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_spec/luna_L0_assigned16_peragentnohint/traces/luna_L0_assigned16_peragentnohint_s2_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_spec/luna_L0_assigned16_peragentnohint/traces/luna_L0_assigned16_peragentnohint_s3_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_spec/luna_SPEC_assigned16_peragentnohint/metrics/luna_SPEC_assigned16_peragentnohint_s1_a1.bin",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_spec/luna_SPEC_assigned16_peragentnohint/traces/luna_SPEC_assigned16_peragentnohint_s1_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_spec/luna_SPEC_assigned16_peragentnohint/traces/luna_SPEC_assigned16_peragentnohint_s2_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_spec/luna_SPEC_assigned16_peragentnohint/traces/luna_SPEC_assigned16_peragentnohint_s3_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_spec/readouts.err",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_thaw/luna_THAW_assigned16_peragentnohint/metrics/luna_THAW_assigned16_peragentnohint_s1_a1.bin",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_thaw/luna_THAW_assigned16_peragentnohint/traces/luna_THAW_assigned16_peragentnohint_s1_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b0_thaw/readouts.err",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b1_ctl/luna_E133B50_assigned16_peragentnohint/traces/luna_E133B50_assigned16_peragentnohint_s10_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b1_ctl/luna_E133B50_assigned16_peragentnohint/traces/luna_E133B50_assigned16_peragentnohint_s4_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b1_ctl/luna_E133B50_assigned16_peragentnohint/traces/luna_E133B50_assigned16_peragentnohint_s5_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b1_ctl/luna_E133B50_assigned16_peragentnohint/traces/luna_E133B50_assigned16_peragentnohint_s6_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b1_ctl/luna_E133B50_assigned16_peragentnohint/traces/luna_E133B50_assigned16_peragentnohint_s7_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b1_ctl/luna_E133B50_assigned16_peragentnohint/traces/luna_E133B50_assigned16_peragentnohint_s8_a1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p2_phaseB_v1/b1_ctl/luna_E133B50_assigned16_peragentnohint/traces/luna_E133B50_assigned16_peragentnohint_s9_a1.jsonl.gz"
+    ],
+    "ignored_status_count": 226,
+    "upstream_commit": "1a44b413266f558da310b636305263a2c211a529"
+  },
+  "invocations": [
+    {
+      "conditions": [
+        "terra_FRONTFOG_assigned16_peragentmsg"
+      ],
+      "created": "2026-09-25T09:15:06.141669+00:00",
+      "host": "localhost",
+      "manifest": "manifests/2026-09-25T09-15-06.141669-00-00.json",
+      "pid": 73583,
+      "runner_command": [
+        "tools/experiments/run_level_matrix.py",
+        "--out-dir",
+        "rebuttal/runs/reboot_p2_terra_v1/ff_s2",
+        "--batch-id",
+        "reboot_p2_terra_v1_ff_s2",
+        "--registration",
+        "none",
+        "--family",
+        "thawfront",
+        "--architecture",
+        "per-agent",
+        "--llm-controllers",
+        "terra",
+        "--llm-context-budget",
+        "40000",
+        "--conditions",
+        "terra_FRONTFOG_assigned16_peragentmsg",
+        "--seeds",
+        "2",
+        "--max-spend-usd",
+        "300",
+        "--spend-ledger",
+        "rebuttal/runs/reboot_p2_spend.jsonl",
+        "--episode-cost-estimate-usd",
+        "5",
+        "--sim-binary",
+        "target/release/thaw-sim",
+        "--allow-unpushed",
+        "--llm-assigned-latency-ticks",
+        "16",
+        "--messaging",
+        "on"
+      ]
+    }
+  ],
+  "levels": {
+    "FRONTFOG": "frontfog_1x"
+  },
+  "llm_instrument": {
+    "architectures": [
+      "per-agent"
+    ],
+    "base_url_host": null,
+    "cache_mode": "explicit",
+    "compaction_mode": "tokens",
+    "context_budget_tokens": 40000,
+    "controller_labels": null,
+    "conversation_mode": "stateless",
+    "converse_handling": null,
+    "converse_model": null,
+    "effort_semantics": null,
+    "endpoint": "mantle",
+    "fake_latency_ms": 0.0,
+    "jev_policy": null,
+    "jev_route_retarget_mode": null,
+    "latency_semantics": null,
+    "local_models": null,
+    "mantle_reset_interval": null,
+    "max_output_tokens": 1024,
+    "mechanics_in_system_prompt": true,
+    "provider": "mantle",
+    "reasoning_effort": "low",
+    "reasoning_replay": "by_id",
+    "request_timeout": 180,
+    "send_prompt_cache_key": null,
+    "summary_max_output_tokens": 800,
+    "wall_cap_seconds": 14400
+  },
+  "llm_max_steps": 0,
+  "llm_max_steps_scope": "agent",
+  "llm_wall_cap_seconds": 14400,
+  "llm_workers": 1,
+  "max_attempts": 2,
+  "overrun_tolerance_ticks": {
+    "frontfog_1x": 0
+  },
+  "prereg": null,
+  "prereg_check": "skipped",
+  "prereg_divergences": [],
+  "prices": {
+    "basis": "bedrock_list",
+    "per_model": {
+      "openai.gpt-5.6-luna": {
+        "cache_read_per_mtok": 0.022,
+        "cache_write_per_mtok": 0.275,
+        "input_per_mtok": 0.22,
+        "output_per_mtok": 1.32
+      },
+      "openai.gpt-5.6-terra": {
+        "cache_read_per_mtok": 0.22,
+        "cache_write_per_mtok": 2.75,
+        "input_per_mtok": 2.2,
+        "output_per_mtok": 13.2
+      }
+    }
+  },
+  "projection_abort_factor": 1.5,
+  "registration": "none",
+  "runner_command": [
+    "tools/experiments/run_level_matrix.py",
+    "--out-dir",
+    "rebuttal/runs/reboot_p2_terra_v1/ff_s2",
+    "--batch-id",
+    "reboot_p2_terra_v1_ff_s2",
+    "--registration",
+    "none",
+    "--family",
+    "thawfront",
+    "--architecture",
+    "per-agent",
+    "--llm-controllers",
+    "terra",
+    "--llm-context-budget",
+    "40000",
+    "--conditions",
+    "terra_FRONTFOG_assigned16_peragentmsg",
+    "--seeds",
+    "2",
+    "--max-spend-usd",
+    "300",
+    "--spend-ledger",
+    "rebuttal/runs/reboot_p2_spend.jsonl",
+    "--episode-cost-estimate-usd",
+    "5",
+    "--sim-binary",
+    "target/release/thaw-sim",
+    "--allow-unpushed",
+    "--llm-assigned-latency-ticks",
+    "16",
+    "--messaging",
+    "on"
+  ],
+  "runtime": {
+    "packages": {
+      "PyYAML": "6.0.3",
+      "Pygments": "2.21.0",
+      "annotated-types": "0.8.0",
+      "anyio": "4.15.1",
+      "aws-bedrock-token-generator": "1.1.0",
+      "boto3": "1.43.102",
+      "botocore": "1.43.102",
+      "certifi": "2026.7.22",
+      "charset-normalizer": "3.5.1",
+      "contourpy": "1.4.0",
+      "cycler": "0.12.1",
+      "fonttools": "4.66.0",
+      "h11": "0.16.0",
+      "httpcore2": "2.13.1",
+      "httpx2": "2.13.1",
+      "idna": "3.20",
+      "iniconfig": "2.3.0",
+      "jiter": "0.17.0",
+      "jmespath": "1.1.0",
+      "kiwisolver": "1.5.1",
+      "matplotlib": "3.11.1",
+      "msgpack": "1.2.2",
+      "numpy": "2.5.3",
+      "openai": "3.19.2",
+      "packaging": "26.3",
+      "pandas": "3.0.6",
+      "pillow": "12.3.0",
+      "pip": "25.0.1",
+      "pluggy": "1.6.0",
+      "pydantic": "2.13.5",
+      "pydantic_core": "2.46.5",
+      "pyparsing": "3.3.3",
+      "pytest": "9.1.1",
+      "python-dateutil": "2.9.0.post0",
+      "pyzmq": "27.2.0",
+      "requests": "2.34.2",
+      "s3transfer": "0.19.2",
+      "six": "1.17.0",
+      "sniffio": "1.3.1",
+      "toml": "0.10.2",
+      "truststore": "0.10.4",
+      "typing-inspection": "0.4.4",
+      "typing_extensions": "4.16.0",
+      "urllib3": "2.8.0"
+    },
+    "platform": "macOS-26.5-arm64-arm-64bit",
+    "python": "3.12.14 (main, Sep  1 2026, 14:09:38) [Clang 22.1.3 ]",
+    "simulator_path": "~/code/thaw/.worktrees/w-acd8024345ff6882b/target/release/thaw-sim",
+    "simulator_sha256": "0ab01bc7c688035438634960c8940803585dd4cb83d1de1f2a83ed6c76a64050",
+    "tick_compression": 2.0
+  },
+  "s3_destination": null,
+  "scripted_workers": 1,
+  "seed_sets": {
+    "include_smoke_seed": false,
+    "llm": [
+      2
+    ],
+    "scripted": [
+      2
+    ],
+    "smoke_seed": 0
+  },
+  "simulator_selection": {
+    "path": "~/code/thaw/.worktrees/w-acd8024345ff6882b/target/release/thaw-sim",
+    "profile": "release",
+    "source": "flag"
+  },
+  "spend_cap_usd": 300.0
+}

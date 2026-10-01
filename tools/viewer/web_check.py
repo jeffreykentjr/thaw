@@ -1,0 +1,182 @@
+#!/usr/bin/env python3
+"""Load a built web bundle in headless Chromium on the real GPU and check it.
+
+Usage:
+    uv run --no-project --with websocket-client python tools/viewer/web_check.py \
+        DIST OUTDIR [--wait 25] [--early 1.5] [--renderers webgpu,webgl2] [--query follow=0]
+
+Serves DIST (a `trunk build --release` output with both bundles) on a free
+local port, opens index.html once per renderer (`?renderer=`), and after
+--wait seconds of real time saves OUTDIR/web_<renderer>.png. Prints the
+viewer's art timing lines (fetch finished, views built, in ms after page
+load) and every HTTP response of 400 or more, so a bundle that fetches its
+art from the wrong place shows up as 404s, and page exceptions, panics
+and art fetch errors count as failures too. Virtual-time screenshots
+(`--screenshot --virtual-time-budget`) stop the clock while the art
+downloads and catch the page before the world is built, so this drives the
+page over the DevTools protocol instead. Exits 1 on any failure.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import functools
+import http.server
+import json
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import urllib.request
+
+import websocket
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def serve(root: str) -> tuple[http.server.ThreadingHTTPServer, int]:
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+    port = free_port()
+    server = http.server.ThreadingHTTPServer(
+        ("127.0.0.1", port), functools.partial(Quiet, directory=root)
+    )
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, port
+
+
+def check(url: str, out: str, wait: float, early: float | None) -> list[tuple[int, str]]:
+    profile = tempfile.mkdtemp()
+    port = free_port()
+    chrome = subprocess.Popen(
+        [
+            "chromium-browser",
+            "--headless=new",
+            "--no-sandbox",
+            "--use-angle=vulkan",
+            "--enable-features=Vulkan,WebGPU",
+            "--enable-unsafe-webgpu",
+            "--ignore-gpu-blocklist",
+            "--enable-gpu",
+            "--window-size=1280,720",
+            f"--user-data-dir={profile}",
+            f"--remote-debugging-port={port}",
+            "--remote-allow-origins=*",
+            "about:blank",
+        ],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        tabs = None
+        for _ in range(100):
+            try:
+                tabs = json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/json"))
+                break
+            except OSError:
+                time.sleep(0.1)
+        page = next(t for t in tabs or [] if t["type"] == "page")
+        ws = websocket.create_connection(page["webSocketDebuggerUrl"], timeout=60)
+        next_id = [0]
+        failures: list[tuple[int, str]] = []
+        start = time.time()
+
+        def handle(event: dict) -> None:
+            method = event.get("method")
+            if method == "Network.responseReceived":
+                response = event["params"]["response"]
+                if response["status"] >= 400 and not response["url"].endswith("favicon.ico"):
+                    failures.append((response["status"], response["url"]))
+            elif method == "Runtime.exceptionThrown":
+                details = event["params"]["exceptionDetails"]
+                text = details.get("exception", {}).get("description") or details.get("text", "")
+                print(f"  {time.time() - start:5.1f} s  EXCEPTION {text[:300]}")
+                failures.append((0, f"page exception: {text.splitlines()[0][:120]}"))
+            elif method == "Runtime.consoleAPICalled":
+                text = " ".join(str(a.get("value", "")) for a in event["params"]["args"])
+                for key in ("art:", "thaw:", "panicked", "not fetched", "cannot fetch", "ERROR"):
+                    if key in text:
+                        line = text[text.index(key) :].split(" color:")[0]
+                        print(f"  {time.time() - start:5.1f} s  {line[:120]}")
+                        if key in ("panicked", "not fetched", "cannot fetch"):
+                            failures.append((0, line[:120]))
+                        break
+
+        def call(method: str, **params):
+            # Events that arrive while waiting for the reply still count.
+            next_id[0] += 1
+            ws.send(json.dumps({"id": next_id[0], "method": method, "params": params}))
+            while True:
+                reply = json.loads(ws.recv())
+                if reply.get("id") == next_id[0]:
+                    return reply
+                handle(reply)
+
+        def screenshot(path: str) -> None:
+            ws.settimeout(60)
+            shot = call("Page.captureScreenshot", format="png")
+            with open(path, "wb") as f:
+                f.write(base64.b64decode(shot["result"]["data"]))
+            ws.settimeout(0.5)
+
+        call("Runtime.enable")
+        call("Network.enable")
+        start = time.time()
+        call("Page.navigate", url=url)
+        ws.settimeout(0.5)
+        while time.time() - start < wait:
+            if early is not None and time.time() - start >= early:
+                screenshot(out.removesuffix(".png") + "_early.png")
+                early = None
+            try:
+                handle(json.loads(ws.recv()))
+            except (websocket.WebSocketTimeoutException, TimeoutError):
+                continue
+        screenshot(out)
+        return failures
+    finally:
+        chrome.terminate()
+        chrome.wait()
+        shutil.rmtree(profile, ignore_errors=True)
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("dist")
+    parser.add_argument("outdir")
+    parser.add_argument("--wait", type=float, default=25.0)
+    parser.add_argument(
+        "--early", type=float, help="also save web_<renderer>_early.png this many seconds in"
+    )
+    parser.add_argument("--renderers", default="webgpu,webgl2")
+    parser.add_argument("--query", default="", help="extra query string, e.g. follow=0")
+    args = parser.parse_args(argv)
+    server, port = serve(args.dist)
+    bad = 0
+    try:
+        for renderer in args.renderers.split(","):
+            query = f"renderer={renderer}" + (f"&{args.query}" if args.query else "")
+            out = f"{args.outdir}/web_{renderer}.png"
+            print(f"== {renderer}")
+            failures = check(f"http://127.0.0.1:{port}/index.html?{query}", out, args.wait, args.early)
+            for status, url in failures:
+                print(f"  {'HTTP ' + str(status) if status else 'FAIL'} {url}")
+            print(f"  {len(failures)} failures (requests, exceptions, panics); screenshot {out}")
+            bad += len(failures)
+    finally:
+        server.shutdown()
+    return 1 if bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

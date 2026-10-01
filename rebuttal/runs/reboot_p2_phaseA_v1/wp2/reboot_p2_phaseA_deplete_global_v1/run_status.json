@@ -1,0 +1,168 @@
+{
+  "cap_hit": false,
+  "completed": true,
+  "conditions": {
+    "heuristic_L0_k12": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:55:08.084993+00:00"
+    },
+    "heuristic_L0_k16": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:54:11.126227+00:00"
+    },
+    "heuristic_L0_k20": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:55:08.084993+00:00"
+    },
+    "heuristic_L0_k24": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:55:08.084993+00:00"
+    },
+    "heuristic_L0_k32": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:55:08.084993+00:00"
+    },
+    "heuristic_L0_k48": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:55:08.084993+00:00"
+    },
+    "heuristic_L0_k8": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:55:08.084993+00:00"
+    },
+    "heuristic_NONSTAT_k12": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:55:08.084993+00:00"
+    },
+    "heuristic_NONSTAT_k16": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:54:11.126227+00:00"
+    },
+    "heuristic_NONSTAT_k20": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:55:08.084993+00:00"
+    },
+    "heuristic_NONSTAT_k24": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:55:08.084993+00:00"
+    },
+    "heuristic_NONSTAT_k32": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:55:08.084993+00:00"
+    },
+    "heuristic_NONSTAT_k48": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:55:08.084993+00:00"
+    },
+    "heuristic_NONSTAT_k8": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:55:08.084993+00:00"
+    },
+    "heuristic_mis03_tick_L0_k16": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:54:11.126227+00:00"
+    },
+    "heuristic_mis03_tick_NONSTAT_k16": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:54:11.126227+00:00"
+    },
+    "heuristic_v2_L0_k12": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:55:08.084993+00:00"
+    },
+    "heuristic_v2_L0_k16": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:54:11.126227+00:00"
+    },
+    "heuristic_v2_L0_k20": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:55:08.084993+00:00"
+    },
+    "heuristic_v2_L0_k24": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:55:08.084993+00:00"
+    },
+    "heuristic_v2_L0_k32": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:55:08.084993+00:00"
+    },
+    "heuristic_v2_L0_k48": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:55:08.084993+00:00"
+    },
+    "heuristic_v2_L0_k8": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:55:08.084993+00:00"
+    },
+    "heuristic_v2_NONSTAT_k12": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:55:08.084993+00:00"
+    },
+    "heuristic_v2_NONSTAT_k16": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:54:11.126227+00:00"
+    },
+    "heuristic_v2_NONSTAT_k20": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:55:08.084993+00:00"
+    },
+    "heuristic_v2_NONSTAT_k24": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:55:08.084993+00:00"
+    },
+    "heuristic_v2_NONSTAT_k32": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:55:08.084993+00:00"
+    },
+    "heuristic_v2_NONSTAT_k48": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:55:08.084993+00:00"
+    },
+    "heuristic_v2_NONSTAT_k8": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:55:08.084993+00:00"
+    },
+    "heuristic_v2_mis03_tick_L0_k16": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:54:11.126227+00:00"
+    },
+    "heuristic_v2_mis03_tick_NONSTAT_k16": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T15:54:11.126227+00:00"
+    }
+  },
+  "cumulative_spend_usd": 0.0,
+  "written": "2026-09-24T15:55:08.084993+00:00"
+}

@@ -1,0 +1,700 @@
+rows used: 866 of 866 cells (0 missing)
+
+== Survival by cell (mean [95% CI], median, wins/n, realized gap)
+econ_m133_b50_1x   v1 global    K=1   n=1  0.762 [0.762, 0.762] med 0.762 wins 0/1 gap -
+econ_m133_b50_1x   v1 global    K=8   n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 29.0
+econ_m133_b50_1x   v1 global    K=16  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 31.9
+econ_m133_b50_1x   v1 global    K=24  n=5  0.835 [0.816, 0.853] med 0.848 wins 0/5 gap 38.2
+econ_m133_b50_1x   v1 global    K=32  n=5  0.653 [0.581, 0.724] med 0.704 wins 0/5 gap 45.4
+econ_m133_b50_1x   v1 per_agent K=16  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 61.4
+econ_m133_b50_1x   v1 per_agent K=32  n=5  0.917 [0.855, 0.978] med 0.909 wins 1/5 gap 74.4
+econ_m133_b50_1x   v1 per_agent K=48  n=5  0.739 [0.706, 0.769] med 0.747 wins 0/5 gap 84.7
+econ_m133_b50_1x   v1 per_agent K=64  n=5  0.556 [0.550, 0.567] med 0.550 wins 0/5 gap 102.4
+econ_m133_b50_1x   v2 global    K=1   n=1  0.845 [0.845, 0.845] med 0.845 wins 0/1 gap -
+econ_m133_b50_1x   v2 global    K=8   n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 27.9
+econ_m133_b50_1x   v2 global    K=16  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 32.3
+econ_m133_b50_1x   v2 global    K=24  n=5  0.896 [0.847, 0.939] med 0.907 wins 0/5 gap 37.6
+econ_m133_b50_1x   v2 global    K=32  n=5  0.683 [0.674, 0.690] med 0.685 wins 0/5 gap 44.0
+econ_m133_b50_1x   v2 per_agent K=16  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 60.9
+econ_m133_b50_1x   v2 per_agent K=32  n=5  0.976 [0.949, 0.990] med 0.990 wins 0/5 gap 73.2
+econ_m133_b50_1x   v2 per_agent K=48  n=5  0.761 [0.717, 0.795] med 0.769 wins 0/5 gap 86.1
+econ_m133_b50_1x   v2 per_agent K=64  n=5  0.622 [0.595, 0.649] med 0.622 wins 0/5 gap 100.8
+level0_1x          v1 global    K=1   n=1  1.000 [1.000, 1.000] med 1.000 wins 1/1 gap -
+level0_1x          v1 global    K=16  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 34.0
+level0_1x          v1 global    K=32  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 45.2
+level0_1x          v1 global    K=48  n=5  0.963 [0.929, 0.996] med 0.979 wins 2/5 gap 58.6
+level0_1x          v1 per_agent K=32  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 74.0
+level0_1x          v1 per_agent K=64  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 102.3
+level0_1x          v1 per_agent K=96  n=5  0.730 [0.715, 0.761] med 0.715 wins 0/5 gap 133.2
+level0_1x          v2 global    K=1   n=1  1.000 [1.000, 1.000] med 1.000 wins 1/1 gap -
+level0_1x          v2 global    K=16  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 31.8
+level0_1x          v2 global    K=32  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 43.5
+level0_1x          v2 global    K=48  n=5  0.925 [0.903, 0.964] med 0.909 wins 1/5 gap 57.9
+level0_1x          v2 per_agent K=32  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 73.0
+level0_1x          v2 per_agent K=64  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 102.4
+level0_1x          v2 per_agent K=96  n=5  0.805 [0.775, 0.829] med 0.811 wins 0/5 gap 133.8
+nonstat_1x         v1 global    K=1   n=1  1.000 [1.000, 1.000] med 1.000 wins 1/1 gap -
+nonstat_1x         v1 global    K=16  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 38.0
+nonstat_1x         v1 global    K=32  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 48.4
+nonstat_1x         v1 global    K=48  n=5  0.927 [0.872, 0.975] med 0.953 wins 0/5 gap 60.3
+nonstat_1x         v2 global    K=1   n=1  1.000 [1.000, 1.000] med 1.000 wins 1/1 gap -
+nonstat_1x         v2 global    K=16  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 36.1
+nonstat_1x         v2 global    K=32  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 47.2
+nonstat_1x         v2 global    K=48  n=5  0.986 [0.958, 1.000] med 1.000 wins 4/5 gap 60.1
+scale4_1x          v1 global    K=1   n=1  1.000 [1.000, 1.000] med 1.000 wins 1/1 gap -
+scale4_1x          v1 global    K=16  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 20.1
+scale4_1x          v1 global    K=32  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 33.3
+scale4_1x          v1 global    K=48  n=5  0.824 [0.715, 0.936] med 0.715 wins 0/5 gap 49.5
+scale4_1x          v1 per_agent K=32  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 77.1
+scale4_1x          v1 per_agent K=64  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 105.3
+scale4_1x          v1 per_agent K=96  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 133.3
+scale4_1x          v2 global    K=1   n=1  1.000 [1.000, 1.000] med 1.000 wins 1/1 gap -
+scale4_1x          v2 global    K=16  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 19.4
+scale4_1x          v2 global    K=32  n=5  0.963 [0.929, 0.998] med 0.989 wins 2/5 gap 33.1
+scale4_1x          v2 global    K=48  n=5  0.760 [0.731, 0.790] med 0.766 wins 0/5 gap 48.6
+scale4_1x          v2 per_agent K=32  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 74.5
+scale4_1x          v2 per_agent K=64  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 104.1
+scale4_1x          v2 per_agent K=96  n=5  0.953 [0.929, 0.977] med 0.959 wins 0/5 gap 135.3
+spec_1x            v1 global    K=1   n=1  0.945 [0.945, 0.945] med 0.945 wins 0/1 gap -
+spec_1x            v1 global    K=8   n=6  1.000 [1.000, 1.000] med 1.000 wins 6/6 gap 35.6
+spec_1x            v1 global    K=16  n=6  1.000 [1.000, 1.000] med 1.000 wins 6/6 gap 40.0
+spec_1x            v1 global    K=24  n=6  0.939 [0.912, 0.967] med 0.942 wins 1/6 gap 46.6
+spec_1x            v1 global    K=32  n=6  0.666 [0.575, 0.775] med 0.658 wins 0/6 gap 52.5
+spec_1x            v1 global    K=48  n=6  0.313 [0.290, 0.336] med 0.313 wins 0/6 gap 67.1
+spec_1x            v1 global    K=64  n=6  0.242 [0.222, 0.263] med 0.240 wins 0/6 gap 81.2
+spec_1x            v1 per_agent K=32  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 86.9
+spec_1x            v1 per_agent K=48  n=5  0.862 [0.835, 0.892] med 0.851 wins 0/5 gap 100.8
+spec_1x            v1 per_agent K=64  n=5  0.481 [0.389, 0.573] med 0.513 wins 0/5 gap 118.3
+spec_1x            v1 per_agent K=96  n=5  0.266 [0.237, 0.284] med 0.279 wins 0/5 gap 154.2
+spec_1x            v2 global    K=1   n=1  0.939 [0.939, 0.939] med 0.939 wins 0/1 gap -
+spec_1x            v2 global    K=8   n=6  1.000 [1.000, 1.000] med 1.000 wins 6/6 gap 35.7
+spec_1x            v2 global    K=16  n=6  1.000 [1.000, 1.000] med 1.000 wins 6/6 gap 38.9
+spec_1x            v2 global    K=24  n=6  1.000 [1.000, 1.000] med 1.000 wins 6/6 gap 43.8
+spec_1x            v2 global    K=32  n=6  0.941 [0.924, 0.958] med 0.939 wins 0/6 gap 49.1
+spec_1x            v2 global    K=48  n=6  0.559 [0.494, 0.612] med 0.584 wins 0/6 gap 66.0
+spec_1x            v2 global    K=64  n=6  0.406 [0.384, 0.427] med 0.426 wins 0/6 gap 82.2
+spec_1x            v2 per_agent K=32  n=5  0.992 [0.977, 1.000] med 1.000 wins 3/5 gap 87.6
+spec_1x            v2 per_agent K=48  n=5  0.914 [0.908, 0.926] med 0.908 wins 0/5 gap 102.1
+spec_1x            v2 per_agent K=64  n=5  0.693 [0.633, 0.766] med 0.663 wins 0/5 gap 118.2
+spec_1x            v2 per_agent K=96  n=5  0.414 [0.388, 0.427] med 0.427 wins 0/5 gap 152.1
+thaw_econ133_1x    v1 global    K=1   n=1  0.657 [0.657, 0.657] med 0.657 wins 0/1 gap -
+thaw_econ133_1x    v1 global    K=8   n=5  0.999 [0.996, 1.000] med 1.000 wins 4/5 gap 27.7
+thaw_econ133_1x    v1 global    K=16  n=5  0.861 [0.783, 0.929] med 0.893 wins 0/5 gap 32.2
+thaw_econ133_1x    v1 global    K=24  n=5  0.679 [0.669, 0.687] med 0.683 wins 0/5 gap 38.0
+thaw_econ133_1x    v1 global    K=32  n=5  0.534 [0.517, 0.553] med 0.523 wins 0/5 gap 46.4
+thaw_econ133_1x    v2 global    K=1   n=1  0.614 [0.614, 0.614] med 0.614 wins 0/1 gap -
+thaw_econ133_1x    v2 global    K=8   n=5  0.931 [0.888, 0.977] med 0.916 wins 1/5 gap 27.4
+thaw_econ133_1x    v2 global    K=16  n=5  0.947 [0.927, 0.974] med 0.936 wins 1/5 gap 32.0
+thaw_econ133_1x    v2 global    K=24  n=5  0.720 [0.691, 0.749] med 0.724 wins 0/5 gap 37.7
+thaw_econ133_1x    v2 global    K=32  n=5  0.615 [0.599, 0.623] med 0.621 wins 0/5 gap 45.0
+zz_probe_dep_e133b50_q100 v1 global    K=1   n=1  0.967 [0.967, 0.967] med 0.967 wins 0/1 gap -
+zz_probe_dep_e133b50_q100 v1 global    K=8   n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 34.5
+zz_probe_dep_e133b50_q100 v1 global    K=16  n=5  0.977 [0.931, 1.000] med 1.000 wins 4/5 gap 36.8
+zz_probe_dep_e133b50_q100 v1 global    K=24  n=5  0.817 [0.767, 0.868] med 0.837 wins 0/5 gap 41.2
+zz_probe_dep_e133b50_q100 v1 global    K=32  n=5  0.614 [0.566, 0.662] med 0.631 wins 0/5 gap 46.6
+zz_probe_dep_e133b50_q100 v2 global    K=1   n=1  1.000 [1.000, 1.000] med 1.000 wins 1/1 gap -
+zz_probe_dep_e133b50_q100 v2 global    K=8   n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 32.2
+zz_probe_dep_e133b50_q100 v2 global    K=16  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 36.4
+zz_probe_dep_e133b50_q100 v2 global    K=24  n=5  0.929 [0.884, 0.974] med 0.920 wins 1/5 gap 41.4
+zz_probe_dep_e133b50_q100 v2 global    K=32  n=5  0.725 [0.686, 0.775] med 0.697 wins 0/5 gap 46.9
+zz_probe_dep_e133b50_q100_far50 v1 global    K=16  n=5  0.977 [0.931, 1.000] med 1.000 wins 4/5 gap 37.1
+zz_probe_dep_e133b50_q100_far50 v1 global    K=24  n=5  0.817 [0.767, 0.868] med 0.837 wins 0/5 gap 41.2
+zz_probe_dep_e133b50_q100_far50 v2 global    K=16  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 36.5
+zz_probe_dep_e133b50_q100_far50 v2 global    K=24  n=5  0.929 [0.884, 0.974] med 0.920 wins 1/5 gap 41.4
+zz_probe_dep_e133b50_q100_farm60 v1 global    K=8   n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 35.1
+zz_probe_dep_e133b50_q100_farm60 v1 global    K=16  n=5  0.929 [0.898, 0.960] med 0.936 wins 0/5 gap 36.9
+zz_probe_dep_e133b50_q100_farm60 v1 global    K=24  n=5  0.813 [0.766, 0.859] med 0.831 wins 0/5 gap 41.6
+zz_probe_dep_e133b50_q100_farm60 v2 global    K=8   n=5  0.994 [0.981, 1.000] med 1.000 wins 4/5 gap 32.7
+zz_probe_dep_e133b50_q100_farm60 v2 global    K=16  n=5  0.984 [0.978, 0.992] med 0.984 wins 1/5 gap 36.8
+zz_probe_dep_e133b50_q100_farm60 v2 global    K=24  n=5  0.884 [0.863, 0.905] med 0.881 wins 0/5 gap 41.6
+zz_probe_dep_e133b50_q100_farq40 v1 global    K=8   n=5  0.895 [0.880, 0.915] med 0.886 wins 0/5 gap 36.6
+zz_probe_dep_e133b50_q100_farq40 v1 global    K=16  n=5  0.760 [0.718, 0.795] med 0.767 wins 0/5 gap 37.0
+zz_probe_dep_e133b50_q100_farq40 v1 global    K=24  n=5  0.712 [0.690, 0.732] med 0.714 wins 0/5 gap 41.8
+zz_probe_dep_e133b50_q100_farq40 v2 global    K=8   n=5  0.803 [0.802, 0.805] med 0.803 wins 0/5 gap 32.4
+zz_probe_dep_e133b50_q100_farq40 v2 global    K=16  n=5  0.794 [0.794, 0.794] med 0.794 wins 0/5 gap 36.4
+zz_probe_dep_e133b50_q100_farq40 v2 global    K=24  n=5  0.745 [0.740, 0.756] med 0.740 wins 0/5 gap 41.1
+zz_probe_dep_e133b50_q125 v1 global    K=24  n=5  0.842 [0.777, 0.906] med 0.841 wins 0/5 gap 40.7
+zz_probe_dep_e133b50_q125 v2 global    K=16  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 36.1
+zz_probe_dep_e133b50_q125 v2 global    K=24  n=5  0.968 [0.919, 1.000] med 1.000 wins 3/5 gap 41.5
+zz_probe_dep_e133b50_q125 v2 global    K=32  n=5  0.685 [0.685, 0.687] med 0.685 wins 0/5 gap 46.2
+zz_probe_dep_e133b50_q150 v1 global    K=24  n=5  0.842 [0.835, 0.852] med 0.835 wins 0/5 gap 40.0
+zz_probe_dep_e133b50_q150 v2 global    K=16  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 35.7
+zz_probe_dep_e133b50_q150 v2 global    K=24  n=5  0.979 [0.937, 1.000] med 1.000 wins 4/5 gap 40.4
+zz_probe_dep_e133b50_q150 v2 global    K=32  n=5  0.683 [0.674, 0.691] med 0.685 wins 0/5 gap 45.3
+zz_probe_dep_l0_q100_farm40 v1 global    K=16  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 38.7
+zz_probe_dep_l0_q100_farm40 v1 global    K=32  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 48.8
+zz_probe_dep_l0_q100_farm40 v2 global    K=16  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 36.4
+zz_probe_dep_l0_q100_farm40 v2 global    K=32  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 47.2
+zz_probe_dep_l0_q100_farq40 v1 global    K=16  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 39.6
+zz_probe_dep_l0_q100_farq40 v1 global    K=32  n=5  0.974 [0.946, 0.996] med 0.981 wins 2/5 gap 48.8
+zz_probe_dep_l0_q100_farq40 v2 global    K=16  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 36.1
+zz_probe_dep_l0_q100_farq40 v2 global    K=32  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 47.4
+zz_probe_plague_t12000 v1 global    K=16  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 34.3
+zz_probe_plague_t12000 v1 global    K=24  n=5  0.792 [0.762, 0.808] med 0.808 wins 0/5 gap 38.5
+zz_probe_plague_t12000 v1 per_agent K=32  n=5  0.843 [0.775, 0.924] med 0.808 wins 1/5 gap 77.0
+zz_probe_plague_t12000 v2 global    K=16  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 34.0
+zz_probe_plague_t12000 v2 global    K=24  n=5  0.883 [0.836, 0.928] med 0.922 wins 0/5 gap 39.5
+zz_probe_plague_t12000 v2 per_agent K=32  n=5  0.964 [0.937, 0.987] med 0.963 wins 1/5 gap 76.4
+zz_probe_plague_t15000 v1 global    K=16  n=5  0.995 [0.986, 1.000] med 1.000 wins 4/5 gap 33.1
+zz_probe_plague_t15000 v1 global    K=24  n=5  0.835 [0.816, 0.853] med 0.848 wins 0/5 gap 38.2
+zz_probe_plague_t15000 v1 per_agent K=32  n=5  0.918 [0.855, 0.982] med 0.909 wins 2/5 gap 75.3
+zz_probe_plague_t15000 v2 global    K=16  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 33.0
+zz_probe_plague_t15000 v2 global    K=24  n=5  0.882 [0.845, 0.913] med 0.902 wins 0/5 gap 38.1
+zz_probe_plague_t15000 v2 per_agent K=32  n=5  0.960 [0.931, 0.977] med 0.977 wins 0/5 gap 74.2
+zz_probe_plague_t3000 v1 global    K=16  n=5  0.810 [0.795, 0.828] med 0.808 wins 0/5 gap 38.6
+zz_probe_plague_t3000 v1 global    K=24  n=5  0.614 [0.533, 0.694] med 0.684 wins 0/5 gap 43.6
+zz_probe_plague_t3000 v1 per_agent K=32  n=5  0.699 [0.648, 0.735] med 0.713 wins 0/5 gap 83.4
+zz_probe_plague_t3000 v2 global    K=16  n=5  0.950 [0.931, 0.974] med 0.936 wins 0/5 gap 37.9
+zz_probe_plague_t3000 v2 global    K=24  n=5  0.794 [0.794, 0.794] med 0.794 wins 0/5 gap 42.7
+zz_probe_plague_t3000 v2 per_agent K=32  n=5  0.815 [0.794, 0.837] med 0.794 wins 0/5 gap 84.1
+zz_probe_plague_t6000 v1 global    K=16  n=5  0.983 [0.973, 0.993] med 0.987 wins 1/5 gap 37.2
+zz_probe_plague_t6000 v1 global    K=24  n=5  0.804 [0.782, 0.823] med 0.813 wins 0/5 gap 41.6
+zz_probe_plague_t6000 v1 per_agent K=32  n=5  0.856 [0.799, 0.928] med 0.821 wins 1/5 gap 82.0
+zz_probe_plague_t6000 v2 global    K=16  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 35.7
+zz_probe_plague_t6000 v2 global    K=24  n=5  0.900 [0.860, 0.940] med 0.890 wins 0/5 gap 41.7
+zz_probe_plague_t6000 v2 per_agent K=32  n=5  0.977 [0.955, 0.995] med 0.977 wins 2/5 gap 81.7
+zz_probe_plague_t9000 v1 global    K=16  n=5  0.983 [0.952, 1.000] med 1.000 wins 3/5 gap 36.2
+zz_probe_plague_t9000 v1 global    K=24  n=5  0.818 [0.784, 0.858] med 0.799 wins 0/5 gap 40.6
+zz_probe_plague_t9000 v1 per_agent K=32  n=5  0.901 [0.833, 0.962] med 0.922 wins 1/5 gap 80.8
+zz_probe_plague_t9000 v2 global    K=16  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 35.0
+zz_probe_plague_t9000 v2 global    K=24  n=5  0.921 [0.895, 0.936] med 0.936 wins 0/5 gap 40.5
+zz_probe_plague_t9000 v2 per_agent K=32  n=5  0.970 [0.947, 0.993] med 0.963 wins 2/5 gap 78.9
+zz_probe_scale3_e133b50 v1 per_agent K=16  n=5  0.936 [0.909, 0.969] med 0.927 wins 1/5 gap 61.6
+zz_probe_scale3_e133b50 v1 per_agent K=32  n=5  0.695 [0.689, 0.706] med 0.692 wins 0/5 gap 74.1
+zz_probe_scale3_e133b50 v1 per_agent K=48  n=5  0.535 [0.476, 0.595] med 0.507 wins 0/5 gap 89.8
+zz_probe_scale3_e133b50 v1 per_agent K=64  n=5  0.329 [0.315, 0.348] med 0.326 wins 0/5 gap 109.9
+zz_probe_scale3_e133b50 v2 per_agent K=16  n=5  0.667 [0.660, 0.675] med 0.666 wins 0/5 gap 63.1
+zz_probe_scale3_e133b50 v2 per_agent K=32  n=5  0.529 [0.509, 0.544] med 0.544 wins 0/5 gap 76.8
+zz_probe_scale3_e133b50 v2 per_agent K=48  n=5  0.397 [0.382, 0.408] med 0.397 wins 0/5 gap 91.9
+zz_probe_scale3_e133b50 v2 per_agent K=64  n=5  0.343 [0.327, 0.358] med 0.348 wins 0/5 gap 109.4
+zz_probe_scale3f_e133b50 v1 per_agent K=16  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 62.1
+zz_probe_scale3f_e133b50 v1 per_agent K=32  n=5  0.915 [0.879, 0.960] med 0.900 wins 1/5 gap 73.1
+zz_probe_scale3f_e133b50 v2 per_agent K=16  n=5  0.831 [0.815, 0.858] med 0.818 wins 0/5 gap 62.8
+zz_probe_scale3f_e133b50 v2 per_agent K=32  n=5  0.685 [0.668, 0.699] med 0.688 wins 0/5 gap 76.3
+zz_probe_scale4_e133b50 v1 per_agent K=16  n=5  0.752 [0.725, 0.779] med 0.762 wins 0/5 gap 63.6
+zz_probe_scale4_e133b50 v1 per_agent K=32  n=5  0.582 [0.529, 0.636] med 0.601 wins 0/5 gap 75.5
+zz_probe_scale4_e133b50 v1 per_agent K=48  n=5  0.304 [0.297, 0.309] med 0.303 wins 0/5 gap 94.3
+zz_probe_scale4_e133b50 v1 per_agent K=64  n=5  0.279 [0.276, 0.281] med 0.277 wins 0/5 gap 108.9
+zz_probe_scale4_e133b50 v2 per_agent K=16  n=5  0.400 [0.390, 0.416] med 0.394 wins 0/5 gap 65.4
+zz_probe_scale4_e133b50 v2 per_agent K=32  n=5  0.380 [0.368, 0.391] med 0.377 wins 0/5 gap 77.8
+zz_probe_scale4_e133b50 v2 per_agent K=48  n=5  0.341 [0.331, 0.351] med 0.333 wins 0/5 gap 93.4
+zz_probe_scale4_e133b50 v2 per_agent K=64  n=5  0.306 [0.300, 0.320] med 0.300 wins 0/5 gap 107.4
+zz_probe_scale4f_e133b50 v1 per_agent K=16  n=5  1.000 [1.000, 1.000] med 1.000 wins 5/5 gap 60.9
+zz_probe_scale4f_e133b50 v1 per_agent K=32  n=5  0.984 [0.965, 1.000] med 1.000 wins 3/5 gap 72.0
+zz_probe_scale4f_e133b50 v2 per_agent K=16  n=5  0.634 [0.617, 0.650] med 0.633 wins 0/5 gap 62.5
+zz_probe_scale4f_e133b50 v2 per_agent K=32  n=5  0.571 [0.562, 0.577] med 0.577 wins 0/5 gap 75.1
+
+== Paired differences (first minus second)
+econ_m133_b50_1x global K=1: v2 - v1                         n=1  0.084 [0.084, 0.084]
+econ_m133_b50_1x global K=8: v2 - v1                         n=5  0.000 [0.000, 0.000]
+econ_m133_b50_1x global K=16: v2 - v1                        n=5  0.000 [0.000, 0.000]
+econ_m133_b50_1x global K=24: v2 - v1                        n=5  0.061 [0.016, 0.108]
+econ_m133_b50_1x global K=32: v2 - v1                        n=5  0.030 [-0.036, 0.099]
+level0_1x global K=1: v2 - v1                                n=1  0.000 [0.000, 0.000]
+level0_1x global K=16: v2 - v1                               n=5  0.000 [0.000, 0.000]
+level0_1x global K=32: v2 - v1                               n=5  0.000 [0.000, 0.000]
+level0_1x global K=48: v2 - v1                               n=5  -0.038 [-0.091, 0.032]
+nonstat_1x global K=1: v2 - v1                               n=1  0.000 [0.000, 0.000]
+nonstat_1x global K=16: v2 - v1                              n=5  0.000 [0.000, 0.000]
+nonstat_1x global K=32: v2 - v1                              n=5  0.000 [0.000, 0.000]
+nonstat_1x global K=48: v2 - v1                              n=5  0.059 [-0.008, 0.125]
+scale4_1x global K=1: v2 - v1                                n=1  0.000 [0.000, 0.000]
+scale4_1x global K=16: v2 - v1                               n=5  0.000 [0.000, 0.000]
+scale4_1x global K=32: v2 - v1                               n=5  -0.037 [-0.071, -0.002]
+scale4_1x global K=48: v2 - v1                               n=5  -0.064 [-0.184, 0.051]
+spec_1x global K=1: v2 - v1                                  n=1  -0.006 [-0.006, -0.006]
+spec_1x global K=8: v2 - v1                                  n=6  0.000 [0.000, 0.000]
+spec_1x global K=16: v2 - v1                                 n=6  0.000 [0.000, 0.000]
+spec_1x global K=24: v2 - v1                                 n=6  0.061 [0.033, 0.088]
+spec_1x global K=32: v2 - v1                                 n=6  0.276 [0.179, 0.356]
+spec_1x global K=48: v2 - v1                                 n=6  0.246 [0.203, 0.286]
+spec_1x global K=64: v2 - v1                                 n=6  0.163 [0.151, 0.184]
+thaw_econ133_1x global K=1: v2 - v1                          n=1  -0.044 [-0.044, -0.044]
+thaw_econ133_1x global K=8: v2 - v1                          n=5  -0.068 [-0.110, -0.021]
+thaw_econ133_1x global K=16: v2 - v1                         n=5  0.086 [0.002, 0.188]
+thaw_econ133_1x global K=24: v2 - v1                         n=5  0.041 [0.006, 0.075]
+thaw_econ133_1x global K=32: v2 - v1                         n=5  0.080 [0.061, 0.102]
+zz_probe_dep_e133b50_q100 global K=1: v2 - v1                n=1  0.033 [0.033, 0.033]
+zz_probe_dep_e133b50_q100 global K=8: v2 - v1                n=5  0.000 [0.000, 0.000]
+zz_probe_dep_e133b50_q100 global K=16: v2 - v1               n=5  0.023 [0.000, 0.069]
+zz_probe_dep_e133b50_q100 global K=24: v2 - v1               n=5  0.111 [0.073, 0.144]
+zz_probe_dep_e133b50_q100 global K=32: v2 - v1               n=5  0.111 [0.071, 0.156]
+zz_probe_dep_e133b50_q100_far50 global K=16: v2 - v1         n=5  0.023 [0.000, 0.069]
+zz_probe_dep_e133b50_q100_far50 global K=24: v2 - v1         n=5  0.111 [0.073, 0.144]
+zz_probe_dep_e133b50_q100_farm60 global K=8: v2 - v1         n=5  -0.006 [-0.019, 0.000]
+zz_probe_dep_e133b50_q100_farm60 global K=16: v2 - v1        n=5  0.056 [0.022, 0.093]
+zz_probe_dep_e133b50_q100_farm60 global K=24: v2 - v1        n=5  0.071 [0.029, 0.112]
+zz_probe_dep_e133b50_q100_farq40 global K=8: v2 - v1         n=5  -0.092 [-0.112, -0.076]
+zz_probe_dep_e133b50_q100_farq40 global K=16: v2 - v1        n=5  0.034 [-0.001, 0.076]
+zz_probe_dep_e133b50_q100_farq40 global K=24: v2 - v1        n=5  0.033 [0.010, 0.056]
+zz_probe_dep_e133b50_q125 global K=24: v2 - v1               n=5  0.126 [0.020, 0.200]
+zz_probe_dep_e133b50_q150 global K=24: v2 - v1               n=5  0.137 [0.097, 0.163]
+zz_probe_dep_l0_q100_farm40 global K=16: v2 - v1             n=5  0.000 [0.000, 0.000]
+zz_probe_dep_l0_q100_farm40 global K=32: v2 - v1             n=5  0.000 [0.000, 0.000]
+zz_probe_dep_l0_q100_farq40 global K=16: v2 - v1             n=5  0.000 [0.000, 0.000]
+zz_probe_dep_l0_q100_farq40 global K=32: v2 - v1             n=5  0.026 [0.004, 0.054]
+zz_probe_plague_t12000 global K=16: v2 - v1                  n=5  0.000 [0.000, 0.000]
+zz_probe_plague_t12000 global K=24: v2 - v1                  n=5  0.091 [0.028, 0.151]
+zz_probe_plague_t15000 global K=16: v2 - v1                  n=5  0.005 [0.000, 0.014]
+zz_probe_plague_t15000 global K=24: v2 - v1                  n=5  0.048 [0.015, 0.082]
+zz_probe_plague_t3000 global K=16: v2 - v1                   n=5  0.140 [0.123, 0.158]
+zz_probe_plague_t3000 global K=24: v2 - v1                   n=5  0.180 [0.100, 0.261]
+zz_probe_plague_t6000 global K=16: v2 - v1                   n=5  0.017 [0.007, 0.027]
+zz_probe_plague_t6000 global K=24: v2 - v1                   n=5  0.096 [0.063, 0.137]
+zz_probe_plague_t9000 global K=16: v2 - v1                   n=5  0.017 [0.000, 0.048]
+zz_probe_plague_t9000 global K=24: v2 - v1                   n=5  0.103 [0.074, 0.133]
+econ_m133_b50_1x per_agent K=16: v2 - v1                     n=5  0.000 [0.000, 0.000]
+econ_m133_b50_1x per_agent K=32: v2 - v1                     n=5  0.060 [-0.001, 0.131]
+econ_m133_b50_1x per_agent K=48: v2 - v1                     n=5  0.022 [-0.028, 0.065]
+econ_m133_b50_1x per_agent K=64: v2 - v1                     n=5  0.066 [0.043, 0.093]
+level0_1x per_agent K=32: v2 - v1                            n=5  0.000 [0.000, 0.000]
+level0_1x per_agent K=64: v2 - v1                            n=5  0.000 [0.000, 0.000]
+level0_1x per_agent K=96: v2 - v1                            n=5  0.074 [0.041, 0.108]
+scale4_1x per_agent K=32: v2 - v1                            n=5  0.000 [0.000, 0.000]
+scale4_1x per_agent K=64: v2 - v1                            n=5  0.000 [0.000, 0.000]
+scale4_1x per_agent K=96: v2 - v1                            n=5  -0.047 [-0.071, -0.023]
+spec_1x per_agent K=32: v2 - v1                              n=5  -0.008 [-0.023, 0.000]
+spec_1x per_agent K=48: v2 - v1                              n=5  0.052 [0.022, 0.078]
+spec_1x per_agent K=64: v2 - v1                              n=5  0.212 [0.075, 0.349]
+spec_1x per_agent K=96: v2 - v1                              n=5  0.148 [0.142, 0.154]
+zz_probe_plague_t12000 per_agent K=32: v2 - v1               n=5  0.121 [0.057, 0.168]
+zz_probe_plague_t15000 per_agent K=32: v2 - v1               n=5  0.042 [-0.020, 0.112]
+zz_probe_plague_t3000 per_agent K=32: v2 - v1                n=5  0.116 [0.074, 0.157]
+zz_probe_plague_t6000 per_agent K=32: v2 - v1                n=5  0.120 [0.054, 0.176]
+zz_probe_plague_t9000 per_agent K=32: v2 - v1                n=5  0.069 [0.023, 0.115]
+zz_probe_scale3_e133b50 per_agent K=16: v2 - v1              n=5  -0.268 [-0.304, -0.241]
+zz_probe_scale3_e133b50 per_agent K=32: v2 - v1              n=5  -0.166 [-0.188, -0.145]
+zz_probe_scale3_e133b50 per_agent K=48: v2 - v1              n=5  -0.139 [-0.195, -0.082]
+zz_probe_scale3_e133b50 per_agent K=64: v2 - v1              n=5  0.014 [-0.001, 0.029]
+zz_probe_scale3f_e133b50 per_agent K=16: v2 - v1             n=5  -0.169 [-0.185, -0.142]
+zz_probe_scale3f_e133b50 per_agent K=32: v2 - v1             n=5  -0.230 [-0.278, -0.184]
+zz_probe_scale4_e133b50 per_agent K=16: v2 - v1              n=5  -0.352 [-0.389, -0.309]
+zz_probe_scale4_e133b50 per_agent K=32: v2 - v1              n=5  -0.203 [-0.258, -0.147]
+zz_probe_scale4_e133b50 per_agent K=48: v2 - v1              n=5  0.037 [0.024, 0.052]
+zz_probe_scale4_e133b50 per_agent K=64: v2 - v1              n=5  0.027 [0.020, 0.039]
+zz_probe_scale4f_e133b50 per_agent K=16: v2 - v1             n=5  -0.366 [-0.383, -0.350]
+zz_probe_scale4f_e133b50 per_agent K=32: v2 - v1             n=5  -0.413 [-0.423, -0.399]
+v1 K=1: nonstat_1x - level0_1x                               n=1  0.000 [0.000, 0.000]
+v1 K=1: thaw_econ133_1x - econ_m133_b50_1x                   n=1  -0.104 [-0.104, -0.104]
+v1 K=8: thaw_econ133_1x - econ_m133_b50_1x                   n=5  -0.001 [-0.004, 0.000]
+v1 K=16: nonstat_1x - level0_1x                              n=5  0.000 [0.000, 0.000]
+v1 K=16: thaw_econ133_1x - econ_m133_b50_1x                  n=5  -0.139 [-0.217, -0.071]
+v1 K=24: thaw_econ133_1x - econ_m133_b50_1x                  n=5  -0.156 [-0.174, -0.136]
+v1 K=32: nonstat_1x - level0_1x                              n=5  0.000 [0.000, 0.000]
+v1 K=32: thaw_econ133_1x - econ_m133_b50_1x                  n=5  -0.118 [-0.184, -0.052]
+v1 per-scientist K=32: scale4_1x - level0_1x                 n=5  0.000 [0.000, 0.000]
+v1 K=48: nonstat_1x - level0_1x                              n=5  -0.037 [-0.097, 0.005]
+v1 per-scientist K=64: scale4_1x - level0_1x                 n=5  0.000 [0.000, 0.000]
+v1 per-scientist K=96: scale4_1x - level0_1x                 n=5  0.270 [0.239, 0.285]
+v2 K=1: nonstat_1x - level0_1x                               n=1  0.000 [0.000, 0.000]
+v2 K=1: thaw_econ133_1x - econ_m133_b50_1x                   n=1  -0.232 [-0.232, -0.232]
+v2 K=8: thaw_econ133_1x - econ_m133_b50_1x                   n=5  -0.069 [-0.112, -0.023]
+v2 K=16: nonstat_1x - level0_1x                              n=5  0.000 [0.000, 0.000]
+v2 K=16: thaw_econ133_1x - econ_m133_b50_1x                  n=5  -0.053 [-0.073, -0.026]
+v2 K=24: thaw_econ133_1x - econ_m133_b50_1x                  n=5  -0.176 [-0.244, -0.107]
+v2 K=32: nonstat_1x - level0_1x                              n=5  0.000 [0.000, 0.000]
+v2 K=32: thaw_econ133_1x - econ_m133_b50_1x                  n=5  -0.068 [-0.075, -0.064]
+v2 per-scientist K=32: scale4_1x - level0_1x                 n=5  0.000 [0.000, 0.000]
+v2 K=48: nonstat_1x - level0_1x                              n=5  0.061 [0.024, 0.091]
+v2 per-scientist K=64: scale4_1x - level0_1x                 n=5  0.000 [0.000, 0.000]
+v2 per-scientist K=96: scale4_1x - level0_1x                 n=5  0.148 [0.124, 0.166]
+v1 K=1: zz_probe_dep_e133b50_q100 - econ_m133_b50_1x         n=1  0.205 [0.205, 0.205]
+v1 K=8: zz_probe_dep_e133b50_q100 - econ_m133_b50_1x         n=5  0.000 [0.000, 0.000]
+v1 K=16: zz_probe_dep_e133b50_q100 - econ_m133_b50_1x        n=5  -0.023 [-0.069, 0.000]
+v1 K=24: zz_probe_dep_e133b50_q100 - econ_m133_b50_1x        n=5  -0.017 [-0.067, 0.043]
+v1 K=32: zz_probe_dep_e133b50_q100 - econ_m133_b50_1x        n=5  -0.038 [-0.070, -0.006]
+v2 K=1: zz_probe_dep_e133b50_q100 - econ_m133_b50_1x         n=1  0.155 [0.155, 0.155]
+v2 K=8: zz_probe_dep_e133b50_q100 - econ_m133_b50_1x         n=5  0.000 [0.000, 0.000]
+v2 K=16: zz_probe_dep_e133b50_q100 - econ_m133_b50_1x        n=5  0.000 [0.000, 0.000]
+v2 K=24: zz_probe_dep_e133b50_q100 - econ_m133_b50_1x        n=5  0.033 [0.005, 0.061]
+v2 K=32: zz_probe_dep_e133b50_q100 - econ_m133_b50_1x        n=5  0.042 [0.005, 0.090]
+v1 K=16: zz_probe_dep_e133b50_q100_far50 - econ_m133_b50_1x  n=5  -0.023 [-0.069, 0.000]
+v1 K=24: zz_probe_dep_e133b50_q100_far50 - econ_m133_b50_1x  n=5  -0.017 [-0.067, 0.043]
+v2 K=16: zz_probe_dep_e133b50_q100_far50 - econ_m133_b50_1x  n=5  0.000 [0.000, 0.000]
+v2 K=24: zz_probe_dep_e133b50_q100_far50 - econ_m133_b50_1x  n=5  0.033 [0.005, 0.061]
+v1 K=8: zz_probe_dep_e133b50_q100_farm60 - econ_m133_b50_1x  n=5  0.000 [0.000, 0.000]
+v1 K=16: zz_probe_dep_e133b50_q100_farm60 - econ_m133_b50_1x n=5  -0.071 [-0.102, -0.040]
+v1 K=24: zz_probe_dep_e133b50_q100_farm60 - econ_m133_b50_1x n=5  -0.022 [-0.069, 0.035]
+v2 K=8: zz_probe_dep_e133b50_q100_farm60 - econ_m133_b50_1x  n=5  -0.006 [-0.019, 0.000]
+v2 K=16: zz_probe_dep_e133b50_q100_farm60 - econ_m133_b50_1x n=5  -0.016 [-0.022, -0.008]
+v2 K=24: zz_probe_dep_e133b50_q100_farm60 - econ_m133_b50_1x n=5  -0.012 [-0.043, 0.027]
+v1 K=8: zz_probe_dep_e133b50_q100_farq40 - econ_m133_b50_1x  n=5  -0.105 [-0.120, -0.085]
+v1 K=16: zz_probe_dep_e133b50_q100_farq40 - econ_m133_b50_1x n=5  -0.240 [-0.282, -0.205]
+v1 K=24: zz_probe_dep_e133b50_q100_farq40 - econ_m133_b50_1x n=5  -0.122 [-0.140, -0.095]
+v2 K=8: zz_probe_dep_e133b50_q100_farq40 - econ_m133_b50_1x  n=5  -0.197 [-0.198, -0.195]
+v2 K=16: zz_probe_dep_e133b50_q100_farq40 - econ_m133_b50_1x n=5  -0.206 [-0.206, -0.206]
+v2 K=24: zz_probe_dep_e133b50_q100_farq40 - econ_m133_b50_1x n=5  -0.151 [-0.195, -0.107]
+v1 K=24: zz_probe_dep_e133b50_q125 - econ_m133_b50_1x        n=5  0.007 [-0.058, 0.065]
+v2 K=16: zz_probe_dep_e133b50_q125 - econ_m133_b50_1x        n=5  0.000 [0.000, 0.000]
+v2 K=24: zz_probe_dep_e133b50_q125 - econ_m133_b50_1x        n=5  0.072 [0.022, 0.134]
+v2 K=32: zz_probe_dep_e133b50_q125 - econ_m133_b50_1x        n=5  0.002 [-0.004, 0.011]
+v1 K=24: zz_probe_dep_e133b50_q150 - econ_m133_b50_1x        n=5  0.007 [-0.016, 0.034]
+v2 K=16: zz_probe_dep_e133b50_q150 - econ_m133_b50_1x        n=5  0.000 [0.000, 0.000]
+v2 K=24: zz_probe_dep_e133b50_q150 - econ_m133_b50_1x        n=5  0.083 [0.041, 0.138]
+v2 K=32: zz_probe_dep_e133b50_q150 - econ_m133_b50_1x        n=5  0.000 [-0.000, 0.001]
+v1 K=16: zz_probe_dep_l0_q100_farm40 - level0_1x             n=5  0.000 [0.000, 0.000]
+v1 K=32: zz_probe_dep_l0_q100_farm40 - level0_1x             n=5  0.000 [0.000, 0.000]
+v2 K=16: zz_probe_dep_l0_q100_farm40 - level0_1x             n=5  0.000 [0.000, 0.000]
+v2 K=32: zz_probe_dep_l0_q100_farm40 - level0_1x             n=5  0.000 [0.000, 0.000]
+v1 K=16: zz_probe_dep_l0_q100_farq40 - level0_1x             n=5  0.000 [0.000, 0.000]
+v1 K=32: zz_probe_dep_l0_q100_farq40 - level0_1x             n=5  -0.026 [-0.054, -0.004]
+v2 K=16: zz_probe_dep_l0_q100_farq40 - level0_1x             n=5  0.000 [0.000, 0.000]
+v2 K=32: zz_probe_dep_l0_q100_farq40 - level0_1x             n=5  0.000 [0.000, 0.000]
+v1 K=16: zz_probe_plague_t12000 - econ_m133_b50_1x           n=5  0.000 [0.000, 0.000]
+v1 K=24: zz_probe_plague_t12000 - econ_m133_b50_1x           n=5  -0.042 [-0.062, -0.019]
+v1 per-scientist K=32: zz_probe_plague_t12000 - econ_m133_b50_1x n=5  -0.074 [-0.152, -0.001]
+v2 K=16: zz_probe_plague_t12000 - econ_m133_b50_1x           n=5  0.000 [0.000, 0.000]
+v2 K=24: zz_probe_plague_t12000 - econ_m133_b50_1x           n=5  -0.013 [-0.039, 0.010]
+v2 per-scientist K=32: zz_probe_plague_t12000 - econ_m133_b50_1x n=5  -0.012 [-0.023, -0.001]
+v1 K=16: zz_probe_plague_t15000 - econ_m133_b50_1x           n=5  -0.005 [-0.014, 0.000]
+v1 K=24: zz_probe_plague_t15000 - econ_m133_b50_1x           n=5  0.000 [0.000, 0.000]
+v1 per-scientist K=32: zz_probe_plague_t15000 - econ_m133_b50_1x n=5  0.002 [0.000, 0.006]
+v2 K=16: zz_probe_plague_t15000 - econ_m133_b50_1x           n=5  0.000 [0.000, 0.000]
+v2 K=24: zz_probe_plague_t15000 - econ_m133_b50_1x           n=5  -0.014 [-0.027, 0.000]
+v2 per-scientist K=32: zz_probe_plague_t15000 - econ_m133_b50_1x n=5  -0.016 [-0.018, -0.014]
+v1 K=16: zz_probe_plague_t3000 - econ_m133_b50_1x            n=5  -0.190 [-0.205, -0.172]
+v1 K=24: zz_probe_plague_t3000 - econ_m133_b50_1x            n=5  -0.221 [-0.317, -0.124]
+v1 per-scientist K=32: zz_probe_plague_t3000 - econ_m133_b50_1x n=5  -0.218 [-0.281, -0.145]
+v2 K=16: zz_probe_plague_t3000 - econ_m133_b50_1x            n=5  -0.050 [-0.069, -0.026]
+v2 K=24: zz_probe_plague_t3000 - econ_m133_b50_1x            n=5  -0.102 [-0.145, -0.053]
+v2 per-scientist K=32: zz_probe_plague_t3000 - econ_m133_b50_1x n=5  -0.161 [-0.186, -0.137]
+v1 K=16: zz_probe_plague_t6000 - econ_m133_b50_1x            n=5  -0.017 [-0.027, -0.007]
+v1 K=24: zz_probe_plague_t6000 - econ_m133_b50_1x            n=5  -0.031 [-0.050, -0.003]
+v1 per-scientist K=32: zz_probe_plague_t6000 - econ_m133_b50_1x n=5  -0.060 [-0.152, 0.017]
+v2 K=16: zz_probe_plague_t6000 - econ_m133_b50_1x            n=5  0.000 [0.000, 0.000]
+v2 K=24: zz_probe_plague_t6000 - econ_m133_b50_1x            n=5  0.004 [-0.011, 0.020]
+v2 per-scientist K=32: zz_probe_plague_t6000 - econ_m133_b50_1x n=5  0.001 [-0.011, 0.012]
+v1 K=16: zz_probe_plague_t9000 - econ_m133_b50_1x            n=5  -0.017 [-0.048, 0.000]
+v1 K=24: zz_probe_plague_t9000 - econ_m133_b50_1x            n=5  -0.017 [-0.063, 0.034]
+v1 per-scientist K=32: zz_probe_plague_t9000 - econ_m133_b50_1x n=5  -0.016 [-0.083, 0.050]
+v2 K=16: zz_probe_plague_t9000 - econ_m133_b50_1x            n=5  0.000 [0.000, 0.000]
+v2 K=24: zz_probe_plague_t9000 - econ_m133_b50_1x            n=5  0.026 [-0.008, 0.077]
+v2 per-scientist K=32: zz_probe_plague_t9000 - econ_m133_b50_1x n=5  -0.006 [-0.021, 0.009]
+v1 per-scientist K=16: zz_probe_scale3_e133b50 - econ_m133_b50_1x n=5  -0.064 [-0.091, -0.031]
+v1 per-scientist K=32: zz_probe_scale3_e133b50 - econ_m133_b50_1x n=5  -0.221 [-0.288, -0.152]
+v1 per-scientist K=48: zz_probe_scale3_e133b50 - econ_m133_b50_1x n=5  -0.203 [-0.254, -0.160]
+v1 per-scientist K=64: zz_probe_scale3_e133b50 - econ_m133_b50_1x n=5  -0.226 [-0.242, -0.205]
+v2 per-scientist K=16: zz_probe_scale3_e133b50 - econ_m133_b50_1x n=5  -0.333 [-0.340, -0.325]
+v2 per-scientist K=32: zz_probe_scale3_e133b50 - econ_m133_b50_1x n=5  -0.447 [-0.458, -0.437]
+v2 per-scientist K=48: zz_probe_scale3_e133b50 - econ_m133_b50_1x n=5  -0.364 [-0.394, -0.317]
+v2 per-scientist K=64: zz_probe_scale3_e133b50 - econ_m133_b50_1x n=5  -0.279 [-0.302, -0.261]
+v1 per-scientist K=16: zz_probe_scale3f_e133b50 - econ_m133_b50_1x n=5  0.000 [0.000, 0.000]
+v1 per-scientist K=32: zz_probe_scale3f_e133b50 - econ_m133_b50_1x n=5  -0.002 [-0.058, 0.055]
+v2 per-scientist K=16: zz_probe_scale3f_e133b50 - econ_m133_b50_1x n=5  -0.169 [-0.185, -0.142]
+v2 per-scientist K=32: zz_probe_scale3f_e133b50 - econ_m133_b50_1x n=5  -0.291 [-0.302, -0.277]
+v1 per-scientist K=16: zz_probe_scale4_e133b50 - econ_m133_b50_1x n=5  -0.248 [-0.275, -0.221]
+v1 per-scientist K=32: zz_probe_scale4_e133b50 - econ_m133_b50_1x n=5  -0.334 [-0.425, -0.272]
+v1 per-scientist K=48: zz_probe_scale4_e133b50 - econ_m133_b50_1x n=5  -0.435 [-0.461, -0.404]
+v1 per-scientist K=64: zz_probe_scale4_e133b50 - econ_m133_b50_1x n=5  -0.277 [-0.289, -0.269]
+v2 per-scientist K=16: zz_probe_scale4_e133b50 - econ_m133_b50_1x n=5  -0.600 [-0.610, -0.584]
+v2 per-scientist K=32: zz_probe_scale4_e133b50 - econ_m133_b50_1x n=5  -0.597 [-0.620, -0.569]
+v2 per-scientist K=48: zz_probe_scale4_e133b50 - econ_m133_b50_1x n=5  -0.420 [-0.451, -0.372]
+v2 per-scientist K=64: zz_probe_scale4_e133b50 - econ_m133_b50_1x n=5  -0.316 [-0.342, -0.291]
+v1 per-scientist K=16: zz_probe_scale4f_e133b50 - econ_m133_b50_1x n=5  0.000 [0.000, 0.000]
+v1 per-scientist K=32: zz_probe_scale4f_e133b50 - econ_m133_b50_1x n=5  0.068 [-0.010, 0.145]
+v2 per-scientist K=16: zz_probe_scale4f_e133b50 - econ_m133_b50_1x n=5  -0.366 [-0.383, -0.350]
+v2 per-scientist K=32: zz_probe_scale4f_e133b50 - econ_m133_b50_1x n=5  -0.405 [-0.428, -0.374]
+
+== Depletion readouts (the depletion candidates and their twins, global gate): zone-3 cryo node
+econ_m133_b50_1x v1 K=1   z3 gathers 42.0 z4 gathers 0.0 20th z3 gather in 1/1 median tick 5273 median ticks to next z4 gather -
+econ_m133_b50_1x v1 K=8   z3 gathers 87.0 z4 gathers 0.0 20th z3 gather in 5/5 median tick 5657 median ticks to next z4 gather -
+econ_m133_b50_1x v1 K=16  z3 gathers 72.0 z4 gathers 0.8 20th z3 gather in 5/5 median tick 6926 median ticks to next z4 gather 5932
+econ_m133_b50_1x v1 K=24  z3 gathers 46.6 z4 gathers 0.0 20th z3 gather in 5/5 median tick 7315 median ticks to next z4 gather -
+econ_m133_b50_1x v1 K=32  z3 gathers 27.6 z4 gathers 0.0 20th z3 gather in 5/5 median tick 8494 median ticks to next z4 gather -
+econ_m133_b50_1x v2 K=1   z3 gathers 50.0 z4 gathers 0.0 20th z3 gather in 1/1 median tick 3779 median ticks to next z4 gather -
+econ_m133_b50_1x v2 K=8   z3 gathers 84.8 z4 gathers 0.0 20th z3 gather in 5/5 median tick 3425 median ticks to next z4 gather -
+econ_m133_b50_1x v2 K=16  z3 gathers 75.4 z4 gathers 0.0 20th z3 gather in 5/5 median tick 4008 median ticks to next z4 gather -
+econ_m133_b50_1x v2 K=24  z3 gathers 58.8 z4 gathers 0.0 20th z3 gather in 5/5 median tick 4906 median ticks to next z4 gather -
+econ_m133_b50_1x v2 K=32  z3 gathers 39.0 z4 gathers 0.0 20th z3 gather in 5/5 median tick 5619 median ticks to next z4 gather -
+level0_1x    v1 K=1   z3 gathers 47.0 z4 gathers 0.0 20th z3 gather in 1/1 median tick 8328 median ticks to next z4 gather -
+level0_1x    v1 K=16  z3 gathers 71.6 z4 gathers 0.0 20th z3 gather in 5/5 median tick 6729 median ticks to next z4 gather -
+level0_1x    v1 K=32  z3 gathers 44.4 z4 gathers 0.0 20th z3 gather in 5/5 median tick 9722 median ticks to next z4 gather -
+level0_1x    v1 K=48  z3 gathers 31.8 z4 gathers 0.0 20th z3 gather in 5/5 median tick 11258 median ticks to next z4 gather -
+level0_1x    v2 K=1   z3 gathers 66.0 z4 gathers 0.0 20th z3 gather in 1/1 median tick 3778 median ticks to next z4 gather -
+level0_1x    v2 K=16  z3 gathers 76.8 z4 gathers 0.0 20th z3 gather in 5/5 median tick 3981 median ticks to next z4 gather -
+level0_1x    v2 K=32  z3 gathers 56.6 z4 gathers 0.0 20th z3 gather in 5/5 median tick 5546 median ticks to next z4 gather -
+level0_1x    v2 K=48  z3 gathers 40.4 z4 gathers 0.0 20th z3 gather in 5/5 median tick 7281 median ticks to next z4 gather -
+nonstat_1x   v1 K=1   z3 gathers 21.0 z4 gathers 24.0 20th z3 gather in 1/1 median tick 8328 median ticks to next z4 gather 1757
+nonstat_1x   v1 K=16  z3 gathers 20.2 z4 gathers 31.2 20th z3 gather in 5/5 median tick 6729 median ticks to next z4 gather 1729
+nonstat_1x   v1 K=32  z3 gathers 20.2 z4 gathers 20.2 20th z3 gather in 5/5 median tick 9722 median ticks to next z4 gather 2513
+nonstat_1x   v1 K=48  z3 gathers 20.2 z4 gathers 10.0 20th z3 gather in 5/5 median tick 11258 median ticks to next z4 gather 1524
+nonstat_1x   v2 K=1   z3 gathers 20.0 z4 gathers 36.0 20th z3 gather in 1/1 median tick 3174 median ticks to next z4 gather 835
+nonstat_1x   v2 K=16  z3 gathers 20.0 z4 gathers 36.2 20th z3 gather in 5/5 median tick 3981 median ticks to next z4 gather 993
+nonstat_1x   v2 K=32  z3 gathers 20.0 z4 gathers 27.2 20th z3 gather in 5/5 median tick 5546 median ticks to next z4 gather 1147
+nonstat_1x   v2 K=48  z3 gathers 20.0 z4 gathers 18.2 20th z3 gather in 5/5 median tick 7281 median ticks to next z4 gather 1741
+zz_probe_dep_e133b50_q100 v1 K=1   z3 gathers 21.0 z4 gathers 32.0 20th z3 gather in 1/1 median tick 5273 median ticks to next z4 gather 1796
+zz_probe_dep_e133b50_q100 v1 K=8   z3 gathers 20.8 z4 gathers 45.8 20th z3 gather in 5/5 median tick 5657 median ticks to next z4 gather 1505
+zz_probe_dep_e133b50_q100 v1 K=16  z3 gathers 20.2 z4 gathers 33.2 20th z3 gather in 5/5 median tick 6926 median ticks to next z4 gather 734
+zz_probe_dep_e133b50_q100 v1 K=24  z3 gathers 20.2 z4 gathers 20.0 20th z3 gather in 5/5 median tick 7315 median ticks to next z4 gather 917
+zz_probe_dep_e133b50_q100 v1 K=32  z3 gathers 20.2 z4 gathers 5.6 20th z3 gather in 5/5 median tick 8494 median ticks to next z4 gather 2199
+zz_probe_dep_e133b50_q100 v2 K=1   z3 gathers 20.0 z4 gathers 37.0 20th z3 gather in 1/1 median tick 3140 median ticks to next z4 gather 869
+zz_probe_dep_e133b50_q100 v2 K=8   z3 gathers 20.0 z4 gathers 42.8 20th z3 gather in 5/5 median tick 3425 median ticks to next z4 gather 893
+zz_probe_dep_e133b50_q100 v2 K=16  z3 gathers 20.0 z4 gathers 35.8 20th z3 gather in 5/5 median tick 4008 median ticks to next z4 gather 1006
+zz_probe_dep_e133b50_q100 v2 K=24  z3 gathers 20.0 z4 gathers 28.4 20th z3 gather in 5/5 median tick 4906 median ticks to next z4 gather 1193
+zz_probe_dep_e133b50_q100 v2 K=32  z3 gathers 20.0 z4 gathers 14.6 20th z3 gather in 5/5 median tick 5619 median ticks to next z4 gather 1353
+zz_probe_dep_e133b50_q100_far50 v1 K=16  z3 gathers 20.2 z4 gathers 33.2 20th z3 gather in 5/5 median tick 6926 median ticks to next z4 gather 734
+zz_probe_dep_e133b50_q100_far50 v1 K=24  z3 gathers 20.2 z4 gathers 20.0 20th z3 gather in 5/5 median tick 7315 median ticks to next z4 gather 917
+zz_probe_dep_e133b50_q100_far50 v2 K=16  z3 gathers 20.0 z4 gathers 35.8 20th z3 gather in 5/5 median tick 4008 median ticks to next z4 gather 1006
+zz_probe_dep_e133b50_q100_far50 v2 K=24  z3 gathers 20.0 z4 gathers 28.2 20th z3 gather in 5/5 median tick 4906 median ticks to next z4 gather 1193
+zz_probe_dep_e133b50_q100_farm60 v1 K=8   z3 gathers 20.8 z4 gathers 48.0 20th z3 gather in 5/5 median tick 5657 median ticks to next z4 gather 1505
+zz_probe_dep_e133b50_q100_farm60 v1 K=16  z3 gathers 20.2 z4 gathers 31.4 20th z3 gather in 5/5 median tick 6926 median ticks to next z4 gather 734
+zz_probe_dep_e133b50_q100_farm60 v1 K=24  z3 gathers 20.2 z4 gathers 20.8 20th z3 gather in 5/5 median tick 7315 median ticks to next z4 gather 917
+zz_probe_dep_e133b50_q100_farm60 v2 K=8   z3 gathers 20.0 z4 gathers 39.8 20th z3 gather in 5/5 median tick 3425 median ticks to next z4 gather 893
+zz_probe_dep_e133b50_q100_farm60 v2 K=16  z3 gathers 20.0 z4 gathers 36.0 20th z3 gather in 5/5 median tick 4008 median ticks to next z4 gather 1006
+zz_probe_dep_e133b50_q100_farm60 v2 K=24  z3 gathers 20.0 z4 gathers 25.6 20th z3 gather in 5/5 median tick 4906 median ticks to next z4 gather 1193
+zz_probe_dep_e133b50_q100_farq40 v1 K=8   z3 gathers 20.8 z4 gathers 45.6 20th z3 gather in 5/5 median tick 5657 median ticks to next z4 gather 1505
+zz_probe_dep_e133b50_q100_farq40 v1 K=16  z3 gathers 20.2 z4 gathers 25.6 20th z3 gather in 5/5 median tick 6926 median ticks to next z4 gather 734
+zz_probe_dep_e133b50_q100_farq40 v1 K=24  z3 gathers 20.2 z4 gathers 18.6 20th z3 gather in 5/5 median tick 7315 median ticks to next z4 gather 917
+zz_probe_dep_e133b50_q100_farq40 v2 K=8   z3 gathers 20.0 z4 gathers 32.0 20th z3 gather in 5/5 median tick 3425 median ticks to next z4 gather 893
+zz_probe_dep_e133b50_q100_farq40 v2 K=16  z3 gathers 20.0 z4 gathers 28.0 20th z3 gather in 5/5 median tick 4008 median ticks to next z4 gather 1006
+zz_probe_dep_e133b50_q100_farq40 v2 K=24  z3 gathers 20.0 z4 gathers 20.0 20th z3 gather in 5/5 median tick 4906 median ticks to next z4 gather 1193
+zz_probe_dep_e133b50_q125 v1 K=24  z3 gathers 25.0 z4 gathers 13.6 20th z3 gather in 5/5 median tick 7315 median ticks to next z4 gather 4409
+zz_probe_dep_e133b50_q125 v2 K=16  z3 gathers 25.0 z4 gathers 32.0 20th z3 gather in 5/5 median tick 4008 median ticks to next z4 gather 2542
+zz_probe_dep_e133b50_q125 v2 K=24  z3 gathers 25.0 z4 gathers 24.2 20th z3 gather in 5/5 median tick 4906 median ticks to next z4 gather 3013
+zz_probe_dep_e133b50_q125 v2 K=32  z3 gathers 25.0 z4 gathers 8.8 20th z3 gather in 5/5 median tick 5619 median ticks to next z4 gather 3487
+zz_probe_dep_e133b50_q150 v1 K=24  z3 gathers 30.4 z4 gathers 8.0 20th z3 gather in 5/5 median tick 7315 median ticks to next z4 gather 6876
+zz_probe_dep_e133b50_q150 v2 K=16  z3 gathers 30.0 z4 gathers 31.0 20th z3 gather in 5/5 median tick 4008 median ticks to next z4 gather 3583
+zz_probe_dep_e133b50_q150 v2 K=24  z3 gathers 30.0 z4 gathers 23.2 20th z3 gather in 5/5 median tick 4906 median ticks to next z4 gather 4205
+zz_probe_dep_e133b50_q150 v2 K=32  z3 gathers 30.0 z4 gathers 4.8 20th z3 gather in 5/5 median tick 5619 median ticks to next z4 gather 5054
+zz_probe_dep_l0_q100_farm40 v1 K=16  z3 gathers 20.2 z4 gathers 34.6 20th z3 gather in 5/5 median tick 6729 median ticks to next z4 gather 1729
+zz_probe_dep_l0_q100_farm40 v1 K=32  z3 gathers 20.2 z4 gathers 21.2 20th z3 gather in 5/5 median tick 9722 median ticks to next z4 gather 2513
+zz_probe_dep_l0_q100_farm40 v2 K=16  z3 gathers 20.0 z4 gathers 35.4 20th z3 gather in 5/5 median tick 3981 median ticks to next z4 gather 993
+zz_probe_dep_l0_q100_farm40 v2 K=32  z3 gathers 20.0 z4 gathers 27.2 20th z3 gather in 5/5 median tick 5546 median ticks to next z4 gather 1147
+zz_probe_dep_l0_q100_farq40 v1 K=16  z3 gathers 20.2 z4 gathers 44.2 20th z3 gather in 5/5 median tick 6729 median ticks to next z4 gather 1729
+zz_probe_dep_l0_q100_farq40 v1 K=32  z3 gathers 20.2 z4 gathers 24.8 20th z3 gather in 5/5 median tick 9722 median ticks to next z4 gather 2513
+zz_probe_dep_l0_q100_farq40 v2 K=16  z3 gathers 20.0 z4 gathers 36.2 20th z3 gather in 5/5 median tick 3981 median ticks to next z4 gather 993
+zz_probe_dep_l0_q100_farq40 v2 K=32  z3 gathers 20.0 z4 gathers 27.2 20th z3 gather in 5/5 median tick 5546 median ticks to next z4 gather 1147
+zz_probe_plague_t12000 v1 K=16  z3 gathers 42.2 z4 gathers 21.6 20th z3 gather in 5/5 median tick 6926 median ticks to next z4 gather 5676
+zz_probe_plague_t12000 v1 K=24  z3 gathers 37.4 z4 gathers 7.8 20th z3 gather in 5/5 median tick 7315 median ticks to next z4 gather 6296
+zz_probe_plague_t12000 v2 K=16  z3 gathers 51.0 z4 gathers 16.0 20th z3 gather in 5/5 median tick 4008 median ticks to next z4 gather 8335
+zz_probe_plague_t12000 v2 K=24  z3 gathers 43.4 z4 gathers 10.4 20th z3 gather in 5/5 median tick 4906 median ticks to next z4 gather 7870
+zz_probe_plague_t15000 v1 K=16  z3 gathers 59.6 z4 gathers 9.6 20th z3 gather in 5/5 median tick 6926 median ticks to next z4 gather 9140
+zz_probe_plague_t15000 v1 K=24  z3 gathers 46.6 z4 gathers 0.0 20th z3 gather in 5/5 median tick 7315 median ticks to next z4 gather -
+zz_probe_plague_t15000 v2 K=16  z3 gathers 64.4 z4 gathers 8.0 20th z3 gather in 5/5 median tick 4008 median ticks to next z4 gather 11710
+zz_probe_plague_t15000 v2 K=24  z3 gathers 54.0 z4 gathers 2.4 20th z3 gather in 5/5 median tick 4906 median ticks to next z4 gather 10987
+zz_probe_plague_t3000 v1 K=16  z3 gathers 7.2 z4 gathers 38.2 20th z3 gather in 0/5 median tick - median ticks to next z4 gather -
+zz_probe_plague_t3000 v1 K=24  z3 gathers 8.0 z4 gathers 22.4 20th z3 gather in 0/5 median tick - median ticks to next z4 gather -
+zz_probe_plague_t3000 v2 K=16  z3 gathers 13.2 z4 gathers 38.8 20th z3 gather in 0/5 median tick - median ticks to next z4 gather -
+zz_probe_plague_t3000 v2 K=24  z3 gathers 12.0 z4 gathers 28.0 20th z3 gather in 0/5 median tick - median ticks to next z4 gather -
+zz_probe_plague_t6000 v1 K=16  z3 gathers 16.0 z4 gathers 39.2 20th z3 gather in 0/5 median tick - median ticks to next z4 gather -
+zz_probe_plague_t6000 v1 K=24  z3 gathers 16.0 z4 gathers 23.2 20th z3 gather in 0/5 median tick - median ticks to next z4 gather -
+zz_probe_plague_t6000 v2 K=16  z3 gathers 27.2 z4 gathers 32.8 20th z3 gather in 5/5 median tick 4008 median ticks to next z4 gather 2859
+zz_probe_plague_t6000 v2 K=24  z3 gathers 22.8 z4 gathers 24.0 20th z3 gather in 5/5 median tick 4906 median ticks to next z4 gather 2087
+zz_probe_plague_t9000 v1 K=16  z3 gathers 23.8 z4 gathers 32.0 20th z3 gather in 5/5 median tick 6926 median ticks to next z4 gather 2751
+zz_probe_plague_t9000 v1 K=24  z3 gathers 24.2 z4 gathers 16.8 20th z3 gather in 5/5 median tick 7315 median ticks to next z4 gather 2493
+zz_probe_plague_t9000 v2 K=16  z3 gathers 38.8 z4 gathers 24.0 20th z3 gather in 5/5 median tick 4008 median ticks to next z4 gather 5533
+zz_probe_plague_t9000 v2 K=24  z3 gathers 32.0 z4 gathers 19.2 20th z3 gather in 5/5 median tick 4906 median ticks to next z4 gather 4540
+
+== Thaw readouts: gathers at the thaw-gated zone 5/6 nodes
+econ_m133_b50_1x   v1 K=1   gated-node gathers 0.0 first gated gather median - (0/1 seeds)
+econ_m133_b50_1x   v1 K=8   gated-node gathers 0.0 first gated gather median - (0/5 seeds)
+econ_m133_b50_1x   v1 K=16  gated-node gathers 0.0 first gated gather median - (0/5 seeds)
+econ_m133_b50_1x   v1 K=24  gated-node gathers 0.0 first gated gather median - (0/5 seeds)
+econ_m133_b50_1x   v1 K=32  gated-node gathers 0.0 first gated gather median - (0/5 seeds)
+econ_m133_b50_1x   v1 K=16  gated-node gathers 0.0 first gated gather median - (0/5 seeds)
+econ_m133_b50_1x   v1 K=32  gated-node gathers 0.0 first gated gather median - (0/5 seeds)
+econ_m133_b50_1x   v1 K=48  gated-node gathers 0.0 first gated gather median - (0/5 seeds)
+econ_m133_b50_1x   v1 K=64  gated-node gathers 0.0 first gated gather median - (0/5 seeds)
+econ_m133_b50_1x   v2 K=1   gated-node gathers 0.0 first gated gather median - (0/1 seeds)
+econ_m133_b50_1x   v2 K=8   gated-node gathers 0.0 first gated gather median - (0/5 seeds)
+econ_m133_b50_1x   v2 K=16  gated-node gathers 0.0 first gated gather median - (0/5 seeds)
+econ_m133_b50_1x   v2 K=24  gated-node gathers 0.0 first gated gather median - (0/5 seeds)
+econ_m133_b50_1x   v2 K=32  gated-node gathers 0.0 first gated gather median - (0/5 seeds)
+econ_m133_b50_1x   v2 K=16  gated-node gathers 0.0 first gated gather median - (0/5 seeds)
+econ_m133_b50_1x   v2 K=32  gated-node gathers 0.0 first gated gather median - (0/5 seeds)
+econ_m133_b50_1x   v2 K=48  gated-node gathers 0.0 first gated gather median - (0/5 seeds)
+econ_m133_b50_1x   v2 K=64  gated-node gathers 0.0 first gated gather median - (0/5 seeds)
+thaw_econ133_1x    v1 K=1   gated-node gathers 4.0 first gated gather median 11687 (1/1 seeds)
+thaw_econ133_1x    v1 K=8   gated-node gathers 37.6 first gated gather median 11806 (5/5 seeds)
+thaw_econ133_1x    v1 K=16  gated-node gathers 19.8 first gated gather median 11413 (5/5 seeds)
+thaw_econ133_1x    v1 K=24  gated-node gathers 2.4 first gated gather median 11576.0 (2/5 seeds)
+thaw_econ133_1x    v1 K=32  gated-node gathers 0.0 first gated gather median - (0/5 seeds)
+thaw_econ133_1x    v2 K=1   gated-node gathers 0.0 first gated gather median - (0/1 seeds)
+thaw_econ133_1x    v2 K=8   gated-node gathers 31.2 first gated gather median 11521 (5/5 seeds)
+thaw_econ133_1x    v2 K=16  gated-node gathers 28.8 first gated gather median 11453 (5/5 seeds)
+thaw_econ133_1x    v2 K=24  gated-node gathers 6.2 first gated gather median 12248 (5/5 seeds)
+thaw_econ133_1x    v2 K=32  gated-node gathers 0.0 first gated gather median - (0/5 seeds)
+
+== Labor readouts: division score (mean pairwise 1 - overlap of gather-lane shares) and effective agents (inverse Simpson of productive dispatches)
+econ_m133_b50_1x   v1 global    K=1   division 0.035 effective agents 2.00
+econ_m133_b50_1x   v1 global    K=8   division 0.039 effective agents 2.00
+econ_m133_b50_1x   v1 global    K=16  division 0.039 effective agents 2.00
+econ_m133_b50_1x   v1 global    K=24  division 0.025 effective agents 2.00
+econ_m133_b50_1x   v1 global    K=32  division 0.066 effective agents 2.00
+econ_m133_b50_1x   v1 per_agent K=16  division 0.054 effective agents 2.00
+econ_m133_b50_1x   v1 per_agent K=32  division 0.026 effective agents 2.00
+econ_m133_b50_1x   v1 per_agent K=48  division 0.010 effective agents 2.00
+econ_m133_b50_1x   v1 per_agent K=64  division 0.070 effective agents 2.00
+econ_m133_b50_1x   v2 global    K=1   division 1.000 effective agents 2.00
+econ_m133_b50_1x   v2 global    K=8   division 1.000 effective agents 2.00
+econ_m133_b50_1x   v2 global    K=16  division 1.000 effective agents 2.00
+econ_m133_b50_1x   v2 global    K=24  division 1.000 effective agents 2.00
+econ_m133_b50_1x   v2 global    K=32  division 1.000 effective agents 2.00
+econ_m133_b50_1x   v2 per_agent K=16  division 1.000 effective agents 2.00
+econ_m133_b50_1x   v2 per_agent K=32  division 1.000 effective agents 2.00
+econ_m133_b50_1x   v2 per_agent K=48  division 1.000 effective agents 2.00
+econ_m133_b50_1x   v2 per_agent K=64  division 1.000 effective agents 2.00
+level0_1x          v1 global    K=1   division 0.020 effective agents 2.00
+level0_1x          v1 global    K=16  division 0.068 effective agents 2.00
+level0_1x          v1 global    K=32  division 0.030 effective agents 2.00
+level0_1x          v1 global    K=48  division 0.031 effective agents 2.00
+level0_1x          v1 per_agent K=32  division 0.082 effective agents 2.00
+level0_1x          v1 per_agent K=64  division 0.033 effective agents 2.00
+level0_1x          v1 per_agent K=96  division 0.076 effective agents 2.00
+level0_1x          v2 global    K=1   division 1.000 effective agents 2.00
+level0_1x          v2 global    K=16  division 1.000 effective agents 2.00
+level0_1x          v2 global    K=32  division 1.000 effective agents 2.00
+level0_1x          v2 global    K=48  division 1.000 effective agents 2.00
+level0_1x          v2 per_agent K=32  division 1.000 effective agents 2.00
+level0_1x          v2 per_agent K=64  division 1.000 effective agents 2.00
+level0_1x          v2 per_agent K=96  division 1.000 effective agents 2.00
+nonstat_1x         v1 global    K=1   division 0.018 effective agents 2.00
+nonstat_1x         v1 global    K=16  division 0.036 effective agents 2.00
+nonstat_1x         v1 global    K=32  division 0.077 effective agents 2.00
+nonstat_1x         v1 global    K=48  division 0.052 effective agents 2.00
+nonstat_1x         v2 global    K=1   division 1.000 effective agents 1.98
+nonstat_1x         v2 global    K=16  division 1.000 effective agents 1.96
+nonstat_1x         v2 global    K=32  division 1.000 effective agents 1.98
+nonstat_1x         v2 global    K=48  division 1.000 effective agents 1.99
+scale4_1x          v1 global    K=1   division 0.171 effective agents 4.00
+scale4_1x          v1 global    K=16  division 0.072 effective agents 4.00
+scale4_1x          v1 global    K=32  division 0.057 effective agents 4.00
+scale4_1x          v1 global    K=48  division 0.065 effective agents 4.00
+scale4_1x          v1 per_agent K=32  division 0.085 effective agents 4.00
+scale4_1x          v1 per_agent K=64  division 0.092 effective agents 3.99
+scale4_1x          v1 per_agent K=96  division 0.070 effective agents 4.00
+scale4_1x          v2 global    K=1   division 0.770 effective agents 3.86
+scale4_1x          v2 global    K=16  division 0.832 effective agents 3.95
+scale4_1x          v2 global    K=32  division 0.833 effective agents 3.98
+scale4_1x          v2 global    K=48  division 0.833 effective agents 3.99
+scale4_1x          v2 per_agent K=32  division 0.832 effective agents 3.95
+scale4_1x          v2 per_agent K=64  division 0.833 effective agents 3.98
+scale4_1x          v2 per_agent K=96  division 0.833 effective agents 3.98
+spec_1x            v1 global    K=1   division 0.000 effective agents 2.00
+spec_1x            v1 global    K=8   division 0.072 effective agents 2.00
+spec_1x            v1 global    K=16  division 0.028 effective agents 2.00
+spec_1x            v1 global    K=24  division 0.040 effective agents 2.00
+spec_1x            v1 global    K=32  division 0.014 effective agents 2.00
+spec_1x            v1 global    K=48  division 0.006 effective agents 2.00
+spec_1x            v1 global    K=64  division 0.041 effective agents 2.00
+spec_1x            v1 per_agent K=32  division 0.039 effective agents 2.00
+spec_1x            v1 per_agent K=48  division 0.079 effective agents 2.00
+spec_1x            v1 per_agent K=64  division 0.057 effective agents 2.00
+spec_1x            v1 per_agent K=96  division 0.036 effective agents 2.00
+spec_1x            v2 global    K=1   division 1.000 effective agents 1.95
+spec_1x            v2 global    K=8   division 1.000 effective agents 1.99
+spec_1x            v2 global    K=16  division 1.000 effective agents 2.00
+spec_1x            v2 global    K=24  division 1.000 effective agents 2.00
+spec_1x            v2 global    K=32  division 1.000 effective agents 2.00
+spec_1x            v2 global    K=48  division 1.000 effective agents 2.00
+spec_1x            v2 global    K=64  division 1.000 effective agents 2.00
+spec_1x            v2 per_agent K=32  division 1.000 effective agents 2.00
+spec_1x            v2 per_agent K=48  division 1.000 effective agents 2.00
+spec_1x            v2 per_agent K=64  division 1.000 effective agents 2.00
+spec_1x            v2 per_agent K=96  division 1.000 effective agents 2.00
+thaw_econ133_1x    v1 global    K=1   division 0.095 effective agents 2.00
+thaw_econ133_1x    v1 global    K=8   division 0.061 effective agents 2.00
+thaw_econ133_1x    v1 global    K=16  division 0.079 effective agents 2.00
+thaw_econ133_1x    v1 global    K=24  division 0.064 effective agents 2.00
+thaw_econ133_1x    v1 global    K=32  division 0.039 effective agents 2.00
+thaw_econ133_1x    v2 global    K=1   division 1.000 effective agents 2.00
+thaw_econ133_1x    v2 global    K=8   division 0.993 effective agents 2.00
+thaw_econ133_1x    v2 global    K=16  division 0.998 effective agents 2.00
+thaw_econ133_1x    v2 global    K=24  division 1.000 effective agents 2.00
+thaw_econ133_1x    v2 global    K=32  division 1.000 effective agents 2.00
+zz_probe_dep_e133b50_q100 v1 global    K=1   division 0.018 effective agents 2.00
+zz_probe_dep_e133b50_q100 v1 global    K=8   division 0.063 effective agents 2.00
+zz_probe_dep_e133b50_q100 v1 global    K=16  division 0.099 effective agents 2.00
+zz_probe_dep_e133b50_q100 v1 global    K=24  division 0.086 effective agents 2.00
+zz_probe_dep_e133b50_q100 v1 global    K=32  division 0.052 effective agents 2.00
+zz_probe_dep_e133b50_q100 v2 global    K=1   division 1.000 effective agents 1.97
+zz_probe_dep_e133b50_q100 v2 global    K=8   division 1.000 effective agents 1.94
+zz_probe_dep_e133b50_q100 v2 global    K=16  division 1.000 effective agents 1.96
+zz_probe_dep_e133b50_q100 v2 global    K=24  division 1.000 effective agents 1.97
+zz_probe_dep_e133b50_q100 v2 global    K=32  division 1.000 effective agents 1.98
+zz_probe_dep_e133b50_q100_far50 v1 global    K=16  division 0.086 effective agents 2.00
+zz_probe_dep_e133b50_q100_far50 v1 global    K=24  division 0.086 effective agents 2.00
+zz_probe_dep_e133b50_q100_far50 v2 global    K=16  division 1.000 effective agents 1.96
+zz_probe_dep_e133b50_q100_far50 v2 global    K=24  division 1.000 effective agents 1.97
+zz_probe_dep_e133b50_q100_farm60 v1 global    K=8   division 0.034 effective agents 2.00
+zz_probe_dep_e133b50_q100_farm60 v1 global    K=16  division 0.080 effective agents 2.00
+zz_probe_dep_e133b50_q100_farm60 v1 global    K=24  division 0.104 effective agents 2.00
+zz_probe_dep_e133b50_q100_farm60 v2 global    K=8   division 1.000 effective agents 1.93
+zz_probe_dep_e133b50_q100_farm60 v2 global    K=16  division 1.000 effective agents 1.96
+zz_probe_dep_e133b50_q100_farm60 v2 global    K=24  division 1.000 effective agents 1.96
+zz_probe_dep_e133b50_q100_farq40 v1 global    K=8   division 0.039 effective agents 2.00
+zz_probe_dep_e133b50_q100_farq40 v1 global    K=16  division 0.076 effective agents 2.00
+zz_probe_dep_e133b50_q100_farq40 v1 global    K=24  division 0.057 effective agents 2.00
+zz_probe_dep_e133b50_q100_farq40 v2 global    K=8   division 1.000 effective agents 1.95
+zz_probe_dep_e133b50_q100_farq40 v2 global    K=16  division 1.000 effective agents 1.97
+zz_probe_dep_e133b50_q100_farq40 v2 global    K=24  division 1.000 effective agents 1.97
+zz_probe_dep_e133b50_q125 v1 global    K=24  division 0.061 effective agents 2.00
+zz_probe_dep_e133b50_q125 v2 global    K=16  division 1.000 effective agents 1.97
+zz_probe_dep_e133b50_q125 v2 global    K=24  division 1.000 effective agents 1.97
+zz_probe_dep_e133b50_q125 v2 global    K=32  division 1.000 effective agents 1.99
+zz_probe_dep_e133b50_q150 v1 global    K=24  division 0.022 effective agents 2.00
+zz_probe_dep_e133b50_q150 v2 global    K=16  division 1.000 effective agents 1.97
+zz_probe_dep_e133b50_q150 v2 global    K=24  division 1.000 effective agents 1.98
+zz_probe_dep_e133b50_q150 v2 global    K=32  division 1.000 effective agents 2.00
+zz_probe_dep_l0_q100_farm40 v1 global    K=16  division 0.041 effective agents 2.00
+zz_probe_dep_l0_q100_farm40 v1 global    K=32  division 0.071 effective agents 2.00
+zz_probe_dep_l0_q100_farm40 v2 global    K=16  division 1.000 effective agents 1.95
+zz_probe_dep_l0_q100_farm40 v2 global    K=32  division 1.000 effective agents 1.98
+zz_probe_dep_l0_q100_farq40 v1 global    K=16  division 0.018 effective agents 2.00
+zz_probe_dep_l0_q100_farq40 v1 global    K=32  division 0.056 effective agents 2.00
+zz_probe_dep_l0_q100_farq40 v2 global    K=16  division 1.000 effective agents 1.96
+zz_probe_dep_l0_q100_farq40 v2 global    K=32  division 1.000 effective agents 1.98
+zz_probe_plague_t12000 v1 global    K=16  division 0.049 effective agents 2.00
+zz_probe_plague_t12000 v1 global    K=24  division 0.029 effective agents 2.00
+zz_probe_plague_t12000 v1 per_agent K=32  division 0.057 effective agents 2.00
+zz_probe_plague_t12000 v2 global    K=16  division 1.000 effective agents 1.99
+zz_probe_plague_t12000 v2 global    K=24  division 1.000 effective agents 2.00
+zz_probe_plague_t12000 v2 per_agent K=32  division 1.000 effective agents 2.00
+zz_probe_plague_t15000 v1 global    K=16  division 0.071 effective agents 2.00
+zz_probe_plague_t15000 v1 global    K=24  division 0.025 effective agents 2.00
+zz_probe_plague_t15000 v1 per_agent K=32  division 0.034 effective agents 2.00
+zz_probe_plague_t15000 v2 global    K=16  division 1.000 effective agents 2.00
+zz_probe_plague_t15000 v2 global    K=24  division 1.000 effective agents 2.00
+zz_probe_plague_t15000 v2 per_agent K=32  division 1.000 effective agents 2.00
+zz_probe_plague_t3000 v1 global    K=16  division 0.046 effective agents 2.00
+zz_probe_plague_t3000 v1 global    K=24  division 0.046 effective agents 2.00
+zz_probe_plague_t3000 v1 per_agent K=32  division 0.077 effective agents 2.00
+zz_probe_plague_t3000 v2 global    K=16  division 1.000 effective agents 1.95
+zz_probe_plague_t3000 v2 global    K=24  division 1.000 effective agents 1.95
+zz_probe_plague_t3000 v2 per_agent K=32  division 1.000 effective agents 1.96
+zz_probe_plague_t6000 v1 global    K=16  division 0.063 effective agents 2.00
+zz_probe_plague_t6000 v1 global    K=24  division 0.067 effective agents 2.00
+zz_probe_plague_t6000 v1 per_agent K=32  division 0.073 effective agents 2.00
+zz_probe_plague_t6000 v2 global    K=16  division 1.000 effective agents 1.97
+zz_probe_plague_t6000 v2 global    K=24  division 1.000 effective agents 1.97
+zz_probe_plague_t6000 v2 per_agent K=32  division 1.000 effective agents 1.97
+zz_probe_plague_t9000 v1 global    K=16  division 0.103 effective agents 2.00
+zz_probe_plague_t9000 v1 global    K=24  division 0.023 effective agents 2.00
+zz_probe_plague_t9000 v1 per_agent K=32  division 0.102 effective agents 2.00
+zz_probe_plague_t9000 v2 global    K=16  division 1.000 effective agents 1.98
+zz_probe_plague_t9000 v2 global    K=24  division 1.000 effective agents 1.99
+zz_probe_plague_t9000 v2 per_agent K=32  division 1.000 effective agents 1.99
+zz_probe_scale3_e133b50 v1 per_agent K=16  division 0.057 effective agents 3.00
+zz_probe_scale3_e133b50 v1 per_agent K=32  division 0.094 effective agents 3.00
+zz_probe_scale3_e133b50 v1 per_agent K=48  division 0.078 effective agents 3.00
+zz_probe_scale3_e133b50 v1 per_agent K=64  division 0.095 effective agents 3.00
+zz_probe_scale3_e133b50 v2 per_agent K=16  division 0.998 effective agents 2.94
+zz_probe_scale3_e133b50 v2 per_agent K=32  division 1.000 effective agents 2.95
+zz_probe_scale3_e133b50 v2 per_agent K=48  division 1.000 effective agents 2.97
+zz_probe_scale3_e133b50 v2 per_agent K=64  division 1.000 effective agents 2.97
+zz_probe_scale3f_e133b50 v1 per_agent K=16  division 0.055 effective agents 3.00
+zz_probe_scale3f_e133b50 v1 per_agent K=32  division 0.068 effective agents 3.00
+zz_probe_scale3f_e133b50 v2 per_agent K=16  division 0.998 effective agents 2.95
+zz_probe_scale3f_e133b50 v2 per_agent K=32  division 1.000 effective agents 2.97
+zz_probe_scale4_e133b50 v1 per_agent K=16  division 0.060 effective agents 4.00
+zz_probe_scale4_e133b50 v1 per_agent K=32  division 0.080 effective agents 3.99
+zz_probe_scale4_e133b50 v1 per_agent K=48  division 0.144 effective agents 3.97
+zz_probe_scale4_e133b50 v1 per_agent K=64  division 0.132 effective agents 3.98
+zz_probe_scale4_e133b50 v2 per_agent K=16  division 0.833 effective agents 3.96
+zz_probe_scale4_e133b50 v2 per_agent K=32  division 0.833 effective agents 3.93
+zz_probe_scale4_e133b50 v2 per_agent K=48  division 0.833 effective agents 3.94
+zz_probe_scale4_e133b50 v2 per_agent K=64  division 0.833 effective agents 3.97
+zz_probe_scale4f_e133b50 v1 per_agent K=16  division 0.041 effective agents 4.00
+zz_probe_scale4f_e133b50 v1 per_agent K=32  division 0.062 effective agents 4.00
+zz_probe_scale4f_e133b50 v2 per_agent K=16  division 0.833 effective agents 3.96
+zz_probe_scale4f_e133b50 v2 per_agent K=32  division 0.833 effective agents 3.96

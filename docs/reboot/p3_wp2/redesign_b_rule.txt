@@ -1,0 +1,8 @@
+B3b ladder, scalem3_1x, zone 3, per-scientist K = 16, 30 seeds; 95 percent percentile bootstrap, 10,000 resamples, RNG seed 0; differences paired by seed
+twin under v1: 1.000 [1.000, 1.000], median 1.000, 30 at horizon; holds: True
+O is the choosing oracle (best of W and every rally plan per seed); O always = the oracle that rallies on every leviathan
+| rung | W | R | O | wait-out cost (twin - W) | R - W | O - R | O holds | eligible | O always |
+|---|---|---|---|---|---|---|---|---|---|
+| D3600 c2 | 1.000 [1.000, 1.000], median 1.000, 30 at horizon | 1.000 [1.000, 1.000], median 1.000, 30 at horizon | 1.000 [1.000, 1.000], median 1.000, 30 at horizon | +0.000 [+0.000, +0.000] | +0.000 [+0.000, +0.000] | +0.000 [+0.000, +0.000] | True | False | 1.000 [1.000, 1.000], median 1.000, 30 at horizon |
+| D7200 c2 | 0.996 [0.992, 1.000], median 1.000, 26 at horizon | 1.000 [1.000, 1.000], median 1.000, 30 at horizon | 1.000 [1.000, 1.000], median 1.000, 30 at horizon | +0.004 [+0.000, +0.008] | +0.004 [+0.000, +0.008] | +0.000 [+0.000, +0.000] | True | True | 1.000 [1.000, 1.000], median 1.000, 30 at horizon |
+eligible: [(7200, 2, 2000, 14000, 2000)]; picked: (7200, 2, 2000, 14000, 2000); accepted

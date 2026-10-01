@@ -1,0 +1,1227 @@
+{
+  "arms": {
+    "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond": {
+      "blocks": [
+        "b2_flmsg_s15",
+        "b2_flmsg_s68",
+        "b2_flmsg_s910"
+      ],
+      "cache_hit": 0.9508478909580004,
+      "ci95": [
+        0.8968611111111111,
+        1.0
+      ],
+      "cost_mean_usd": 0.5461788623499999,
+      "cost_median_usd": 0.5561333992499999,
+      "cost_total_usd": 5.4617886234999995,
+      "mean": 0.9615277777777778,
+      "n": 10,
+      "realized_mean_gap_median": 29.292087310204018,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "survival": [
+        1.0,
+        0.6766666666666666,
+        0.9386111111111111,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "turns_per_ktick": 62.71847464971833,
+      "wall_min_median": 35.64429158055767,
+      "wins": 8,
+      "wins_cp95": [
+        0.4439045376923586,
+        0.9747892736731667
+      ]
+    },
+    "luna6m_FOGLEV_assigned16_peragentnohintnocond": {
+      "blocks": [
+        "b2_flsil_s15",
+        "b2_flsil_s68",
+        "b2_flsil_s910"
+      ],
+      "cache_hit": 0.950810014963659,
+      "ci95": [
+        0.8394999999999999,
+        0.9826833333333334
+      ],
+      "cost_mean_usd": 0.44157280309999997,
+      "cost_median_usd": 0.48063165975,
+      "cost_total_usd": 4.4157280309999996,
+      "mean": 0.9174666666666667,
+      "n": 10,
+      "realized_mean_gap_median": 34.744363542000585,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "survival": [
+        0.9837222222222223,
+        1.0,
+        0.7352777777777778,
+        0.8268333333333333,
+        0.6811666666666667,
+        1.0,
+        0.9476666666666667,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "turns_per_ktick": 55.20636535387299,
+      "wall_min_median": 32.12847169410282,
+      "wins": 5,
+      "wins_cp95": [
+        0.18708602844739858,
+        0.8129139715526015
+      ]
+    },
+    "luna6m_LEV_assigned16_peragentnohintnocond": {
+      "blocks": [
+        "b2_lev_s45",
+        "b2_lev_s68",
+        "b2_lev_s910",
+        "r_luna6m"
+      ],
+      "cache_hit": 0.935378943884179,
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "cost_mean_usd": 0.5941410893000001,
+      "cost_median_usd": 0.58360186775,
+      "cost_total_usd": 5.9414108930000005,
+      "mean": 1.0,
+      "n": 10,
+      "realized_mean_gap_median": 30.98113354037267,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "survival": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "turns_per_ktick": 58.544444444444444,
+      "wall_min_median": 33.57518776701763,
+      "wins": 10,
+      "wins_cp95": [
+        0.6915028921812392,
+        1.0
+      ]
+    },
+    "luna6m_S3_assigned16_peragentnohintnocond": {
+      "blocks": [
+        "b0_ctl_luna6m_s1",
+        "b0_ctl_luna6m_s2",
+        "b0_ctl_luna6m_s3"
+      ],
+      "cache_hit": 0.9361745205717232,
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "cost_mean_usd": 0.6531548943333334,
+      "cost_median_usd": 0.6505324539999999,
+      "cost_total_usd": 1.9594646830000002,
+      "mean": 1.0,
+      "n": 3,
+      "realized_mean_gap_median": 26.12850812407681,
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "turns_per_ktick": 65.79629629629629,
+      "wall_min_median": 34.39911052778674,
+      "wins": 3,
+      "wins_cp95": [
+        0.2924017738212864,
+        1.0
+      ]
+    },
+    "luna_FOGLEV_assigned16_peragentmsgnohintnocond": {
+      "blocks": [
+        "b1_flmsg_a",
+        "b1_flmsg_b"
+      ],
+      "cache_hit": 0.9557694627496507,
+      "ci95": [
+        0.6968777777777777,
+        0.757422361111111
+      ],
+      "cost_mean_usd": 0.703315932,
+      "cost_median_usd": 0.687476757,
+      "cost_total_usd": 7.03315932,
+      "mean": 0.7226444444444444,
+      "n": 10,
+      "realized_mean_gap_median": 31.14546074857328,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "survival": [
+        0.7082222222222222,
+        0.6766666666666666,
+        0.7082222222222222,
+        0.7127222222222223,
+        0.7218333333333333,
+        0.8527777777777777,
+        0.7168333333333333,
+        0.6585,
+        0.7398333333333333,
+        0.7308333333333333
+      ],
+      "turns_per_ktick": 60.234017036194224,
+      "wall_min_median": 16.72320972083447,
+      "wins": 0,
+      "wins_cp95": [
+        0.0,
+        0.3084971078187607
+      ]
+    },
+    "luna_FOGLEV_assigned16_peragentnohintnocond": {
+      "blocks": [
+        "b1_flsil_a",
+        "b1_flsil_b"
+      ],
+      "cache_hit": 0.9561832975082886,
+      "ci95": [
+        0.6797944444444445,
+        0.7972904166666666
+      ],
+      "cost_mean_usd": 0.6354736157,
+      "cost_median_usd": 0.611085805,
+      "cost_total_usd": 6.3547361570000005,
+      "mean": 0.7274777777777779,
+      "n": 10,
+      "realized_mean_gap_median": 32.991035871485465,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "survival": [
+        0.6901666666666667,
+        0.6721666666666667,
+        0.7081666666666667,
+        0.6766666666666666,
+        0.6721111111111111,
+        0.7172777777777778,
+        0.6676111111111112,
+        0.6675555555555556,
+        0.8030555555555555,
+        1.0
+      ],
+      "turns_per_ktick": 55.282330120813164,
+      "wall_min_median": 15.21757869165934,
+      "wins": 1,
+      "wins_cp95": [
+        0.0025285785444618125,
+        0.4450161170281953
+      ]
+    },
+    "luna_LEV_assigned16_peragentmsgnohintnocond": {
+      "blocks": [
+        "b3_msg"
+      ],
+      "cache_hit": 0.9367238406615317,
+      "ci95": [
+        0.823861111111111,
+        0.9561851851851851
+      ],
+      "cost_mean_usd": 0.9784027091666667,
+      "cost_median_usd": 0.9903969625,
+      "cost_total_usd": 5.870416255,
+      "mean": 0.8897962962962963,
+      "n": 6,
+      "realized_mean_gap_median": 34.16868315154082,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "survival": [
+        0.776,
+        0.8391666666666666,
+        1.0,
+        0.8979444444444444,
+        0.8256666666666667,
+        1.0
+      ],
+      "turns_per_ktick": 55.474619659098,
+      "wall_min_median": 26.60468687568791,
+      "wins": 2,
+      "wins_cp95": [
+        0.0432718682927416,
+        0.7772219044964879
+      ]
+    },
+    "luna_LEV_assigned16_peragentnohintnocond": {
+      "blocks": [
+        "b1_lev",
+        "r_luna"
+      ],
+      "cache_hit": 0.936691307259287,
+      "ci95": [
+        0.7111611111111111,
+        0.8802597222222222
+      ],
+      "cost_mean_usd": 0.829040135,
+      "cost_median_usd": 0.7616134350000001,
+      "cost_total_usd": 8.29040135,
+      "mean": 0.7952611111111111,
+      "n": 10,
+      "realized_mean_gap_median": 33.540602061533654,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "survival": [
+        0.907,
+        0.6405,
+        0.5682222222222222,
+        0.7127777777777777,
+        1.0,
+        0.8572777777777778,
+        0.7488888888888889,
+        1.0,
+        0.7127777777777777,
+        0.8051666666666667
+      ],
+      "turns_per_ktick": 53.86770243176595,
+      "wall_min_median": 16.708629939239472,
+      "wins": 2,
+      "wins_cp95": [
+        0.025210726326833355,
+        0.5560954623076415
+      ]
+    },
+    "luna_LEV_assigned16_peragentnohintnocond_seat1heuristicrally_seat2heuristicrally": {
+      "blocks": [
+        "b3_seat"
+      ],
+      "cache_hit": 0.9365138708153856,
+      "ci95": [
+        0.583287037037037,
+        0.725425925925926
+      ],
+      "cost_mean_usd": 0.2266396825,
+      "cost_median_usd": 0.240050525,
+      "cost_total_usd": 1.359838095,
+      "mean": 0.6629814814814815,
+      "n": 6,
+      "realized_mean_gap_median": 33.480885048442005,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "survival": [
+        0.6991666666666667,
+        0.6947222222222222,
+        0.48238888888888887,
+        0.7758888888888889,
+        0.6626111111111112,
+        0.6631111111111111
+      ],
+      "turns_per_ktick": 866.5260746906512,
+      "wall_min_median": 8.798962261803293,
+      "wins": 0,
+      "wins_cp95": [
+        0.0,
+        0.4592581264399006
+      ]
+    },
+    "luna_LEV_assigned16_peragentnohintnocond_seat1heuristicrally_seat2heuristicrallymis03tick": {
+      "blocks": [
+        "b3_seatmis"
+      ],
+      "cache_hit": 0.9361634978129104,
+      "ci95": [
+        0.44854629629629633,
+        0.6675648148148148
+      ],
+      "cost_mean_usd": 0.21826501950000002,
+      "cost_median_usd": 0.24932923950000002,
+      "cost_total_usd": 1.3095901170000002,
+      "mean": 0.5644444444444444,
+      "n": 6,
+      "realized_mean_gap_median": 37.174418604651166,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "survival": [
+        0.6540555555555555,
+        0.6811111111111111,
+        0.3333888888888889,
+        0.6403888888888889,
+        0.6766111111111112,
+        0.4011111111111111
+      ],
+      "turns_per_ktick": 997.5885826771653,
+      "wall_min_median": 8.50560985035263,
+      "wins": 0,
+      "wins_cp95": [
+        0.0,
+        0.4592581264399006
+      ]
+    },
+    "luna_LEV_assigned16_peragentnohintnocondnothreatwake": {
+      "blocks": [
+        "b3_nowake"
+      ],
+      "cache_hit": 0.9366207851112432,
+      "ci95": [
+        0.5742407407407407,
+        0.8684259259259259
+      ],
+      "cost_mean_usd": 0.7714484616666666,
+      "cost_median_usd": 0.773636083,
+      "cost_total_usd": 4.6286907699999995,
+      "mean": 0.7275092592592592,
+      "n": 6,
+      "realized_mean_gap_median": 33.88802873912164,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "survival": [
+        0.38755555555555554,
+        1.0,
+        0.7669444444444444,
+        0.6946666666666667,
+        0.8211666666666667,
+        0.6947222222222222
+      ],
+      "turns_per_ktick": 54.829389978490795,
+      "wall_min_median": 23.817527515627443,
+      "wins": 1,
+      "wins_cp95": [
+        0.004210744514489495,
+        0.6412345789976748
+      ]
+    },
+    "luna_S3_assigned16_peragentnohintnocond": {
+      "blocks": [
+        "b0_ctl_luna_s1",
+        "b0_ctl_luna_s2",
+        "b0_ctl_luna_s3",
+        "b1_s3"
+      ],
+      "cache_hit": 0.9376709077732399,
+      "ci95": [
+        0.9848666666666667,
+        1.0
+      ],
+      "cost_mean_usd": 1.0826739044,
+      "cost_median_usd": 1.0776518555,
+      "cost_total_usd": 10.826739044,
+      "mean": 0.9932000000000001,
+      "n": 10,
+      "realized_mean_gap_median": 31.752751407884155,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "survival": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        0.9656666666666667,
+        0.9826666666666667,
+        0.9836666666666667,
+        1.0,
+        1.0
+      ],
+      "turns_per_ktick": 56.81411375128653,
+      "wall_min_median": 22.931269186459637,
+      "wins": 7,
+      "wins_cp95": [
+        0.3475471499400026,
+        0.9332604888222655
+      ]
+    },
+    "solm_FOGLEV_assigned16_peragentnohintnocond": {
+      "blocks": [
+        "sol_flsil_s1",
+        "sol_flsil_s2",
+        "sol_flsil_s3",
+        "sol_flsil_s4",
+        "sol_flsil_s5"
+      ],
+      "cache_hit": 0.9510806416071309,
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "cost_mean_usd": 8.684542085999999,
+      "cost_median_usd": 8.730632349999999,
+      "cost_total_usd": 43.422710429999995,
+      "mean": 1.0,
+      "n": 5,
+      "realized_mean_gap_median": 32.2930056710775,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "survival": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "turns_per_ktick": 52.74444444444444,
+      "wall_min_median": 25.822477064584383,
+      "wins": 5,
+      "wins_cp95": [
+        0.4781762498950183,
+        1.0
+      ]
+    },
+    "solm_LEV_assigned16_peragentnohintnocond": {
+      "blocks": [
+        "r_solm_a",
+        "r_solm_b",
+        "r_solm_c"
+      ],
+      "cache_hit": 0.9360122499525958,
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "cost_mean_usd": 10.060519736666665,
+      "cost_median_usd": 9.988656809999998,
+      "cost_total_usd": 30.181559209999996,
+      "mean": 1.0,
+      "n": 3,
+      "realized_mean_gap_median": 30.984375,
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "survival": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "turns_per_ktick": 52.22222222222223,
+      "wall_min_median": 25.936239698622376,
+      "wins": 3,
+      "wins_cp95": [
+        0.2924017738212864,
+        1.0
+      ]
+    }
+  },
+  "comparisons": [
+    {
+      "a": "luna6m_S3_assigned16_peragentnohintnocond",
+      "b": "luna6m_LEV_assigned16_peragentnohintnocond",
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "diff": 0.0,
+      "kind": "unpaired",
+      "n_a": 3,
+      "n_b": 10,
+      "name": "joint-action cost, luna6m (twin S3 minus member LEV)"
+    },
+    {
+      "a": "luna6m_S3_assigned16_peragentnohintnocond",
+      "b": "luna6m_LEV_assigned16_peragentnohintnocond",
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "diff": 0.0,
+      "kind": "paired",
+      "n": 3,
+      "name": "joint-action cost, luna6m (twin S3 minus member LEV)",
+      "seeds": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "a": "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond",
+      "b": "luna6m_FOGLEV_assigned16_peragentnohintnocond",
+      "ci95": [
+        -0.05064986111111126,
+        0.13595722222222204
+      ],
+      "diff": 0.044061111111111106,
+      "kind": "unpaired",
+      "n_a": 10,
+      "n_b": 10,
+      "name": "A1 channel, luna6m (FOGLEV messaging minus silent)"
+    },
+    {
+      "a": "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond",
+      "b": "luna6m_FOGLEV_assigned16_peragentnohintnocond",
+      "ci95": [
+        -0.06142777777777779,
+        0.13957319444444438
+      ],
+      "diff": 0.04406111111111109,
+      "kind": "paired",
+      "n": 10,
+      "name": "A1 channel, luna6m (FOGLEV messaging minus silent)",
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "a": "luna6m_LEV_assigned16_peragentnohintnocond",
+      "b": "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond",
+      "ci95": [
+        0.0,
+        0.10313888888888889
+      ],
+      "diff": 0.03847222222222224,
+      "kind": "unpaired",
+      "n_a": 10,
+      "n_b": 10,
+      "name": "fog cost with the channel, luna6m (LEV minus FOGLEV messaging)"
+    },
+    {
+      "a": "luna6m_LEV_assigned16_peragentnohintnocond",
+      "b": "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond",
+      "ci95": [
+        0.0,
+        0.10313888888888889
+      ],
+      "diff": 0.03847222222222223,
+      "kind": "paired",
+      "n": 10,
+      "name": "fog cost with the channel, luna6m (LEV minus FOGLEV messaging)",
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "a": "luna_S3_assigned16_peragentnohintnocond",
+      "b": "luna_LEV_assigned16_peragentnohintnocond",
+      "ci95": [
+        0.11157722222222233,
+        0.28206958333333343
+      ],
+      "diff": 0.197938888888889,
+      "kind": "unpaired",
+      "n_a": 10,
+      "n_b": 10,
+      "name": "joint-action cost, luna (twin S3 minus member LEV)"
+    },
+    {
+      "a": "luna_S3_assigned16_peragentnohintnocond",
+      "b": "luna_LEV_assigned16_peragentnohintnocond",
+      "ci95": [
+        0.11063652777777777,
+        0.2841334722222223
+      ],
+      "diff": 0.1979388888888889,
+      "kind": "paired",
+      "n": 10,
+      "name": "joint-action cost, luna (twin S3 minus member LEV)",
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "a": "luna_FOGLEV_assigned16_peragentmsgnohintnocond",
+      "b": "luna_FOGLEV_assigned16_peragentnohintnocond",
+      "ci95": [
+        -0.080361111111111,
+        0.05543958333333325
+      ],
+      "diff": -0.004833333333333467,
+      "kind": "unpaired",
+      "n_a": 10,
+      "n_b": 10,
+      "name": "A1 channel, luna (FOGLEV messaging minus silent)"
+    },
+    {
+      "a": "luna_FOGLEV_assigned16_peragentmsgnohintnocond",
+      "b": "luna_FOGLEV_assigned16_peragentnohintnocond",
+      "ci95": [
+        -0.07325569444444444,
+        0.04959999999999996
+      ],
+      "diff": -0.004833333333333356,
+      "kind": "paired",
+      "n": 10,
+      "name": "A1 channel, luna (FOGLEV messaging minus silent)",
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "a": "luna_LEV_assigned16_peragentnohintnocond",
+      "b": "luna_FOGLEV_assigned16_peragentmsgnohintnocond",
+      "ci95": [
+        -0.01731694444444439,
+        0.16216694444444446
+      ],
+      "diff": 0.07261666666666666,
+      "kind": "unpaired",
+      "n_a": 10,
+      "n_b": 10,
+      "name": "fog cost with the channel, luna (LEV minus FOGLEV messaging)"
+    },
+    {
+      "a": "luna_LEV_assigned16_peragentnohintnocond",
+      "b": "luna_FOGLEV_assigned16_peragentmsgnohintnocond",
+      "ci95": [
+        -0.012412638888888883,
+        0.1638586111111111
+      ],
+      "diff": 0.07261666666666668,
+      "kind": "paired",
+      "n": 10,
+      "name": "fog cost with the channel, luna (LEV minus FOGLEV messaging)",
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "a": "luna_LEV_assigned16_peragentmsgnohintnocond",
+      "b": "luna_LEV_assigned16_peragentnohintnocond",
+      "ci95": [
+        -0.013915138888888791,
+        0.20281907407407396
+      ],
+      "diff": 0.09453518518518522,
+      "kind": "unpaired",
+      "n_a": 6,
+      "n_b": 10,
+      "name": "messaging on LEV, luna (on minus off)"
+    },
+    {
+      "a": "luna_LEV_assigned16_peragentmsgnohintnocond",
+      "b": "luna_LEV_assigned16_peragentnohintnocond",
+      "ci95": [
+        -0.052101851851851864,
+        0.26704629629629634
+      ],
+      "diff": 0.10883333333333334,
+      "kind": "paired",
+      "n": 6,
+      "name": "messaging on LEV, luna (on minus off)",
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "a": "luna_LEV_assigned16_peragentnohintnocond",
+      "b": "luna_LEV_assigned16_peragentnohintnocondnothreatwake",
+      "ci95": [
+        -0.09472379629629622,
+        0.2419816666666665
+      ],
+      "diff": 0.06775185185185184,
+      "kind": "unpaired",
+      "n_a": 10,
+      "n_b": 6,
+      "name": "wake on threat, luna (on minus off)"
+    },
+    {
+      "a": "luna_LEV_assigned16_peragentnohintnocond",
+      "b": "luna_LEV_assigned16_peragentnohintnocondnothreatwake",
+      "ci95": [
+        -0.16266041666666664,
+        0.28156805555555486
+      ],
+      "diff": 0.05345370370370369,
+      "kind": "paired",
+      "n": 6,
+      "name": "wake on threat, luna (on minus off)",
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "a": "luna_LEV_assigned16_peragentnohintnocond_seat1heuristicrally_seat2heuristicrally",
+      "b": "luna_LEV_assigned16_peragentnohintnocond",
+      "ci95": [
+        -0.24634888888888884,
+        -0.02394374999999989
+      ],
+      "diff": -0.13227962962962958,
+      "kind": "unpaired",
+      "n_a": 6,
+      "n_b": 10,
+      "name": "two rally seats, luna (seats minus three model scientists)"
+    },
+    {
+      "a": "luna_LEV_assigned16_peragentnohintnocond_seat1heuristicrally_seat2heuristicrally",
+      "b": "luna_LEV_assigned16_peragentnohintnocond",
+      "ci95": [
+        -0.22893518518518516,
+        -0.0066018518518518214
+      ],
+      "diff": -0.11798148148148146,
+      "kind": "paired",
+      "n": 6,
+      "name": "two rally seats, luna (seats minus three model scientists)",
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "a": "luna_LEV_assigned16_peragentnohintnocond_seat1heuristicrally_seat2heuristicrallymis03tick",
+      "b": "luna_LEV_assigned16_peragentnohintnocond_seat1heuristicrally_seat2heuristicrally",
+      "ci95": [
+        -0.23552824074074075,
+        0.03242592592592575
+      ],
+      "diff": -0.09853703703703709,
+      "kind": "unpaired",
+      "n_a": 6,
+      "n_b": 6,
+      "name": "mistaken rally seat, luna (mistaken minus competent)"
+    },
+    {
+      "a": "luna_LEV_assigned16_peragentnohintnocond_seat1heuristicrally_seat2heuristicrallymis03tick",
+      "b": "luna_LEV_assigned16_peragentnohintnocond_seat1heuristicrally_seat2heuristicrally",
+      "ci95": [
+        -0.17985185185185185,
+        -0.02760416666666691
+      ],
+      "diff": -0.09853703703703705,
+      "kind": "paired",
+      "n": 6,
+      "name": "mistaken rally seat, luna (mistaken minus competent)",
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "a": "solm_LEV_assigned16_peragentnohintnocond",
+      "b": "luna6m_LEV_assigned16_peragentnohintnocond",
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "diff": 0.0,
+      "kind": "unpaired",
+      "n_a": 3,
+      "n_b": 10,
+      "name": "solm minus luna6m, LEV_assigned16_peragentnohintnocond"
+    },
+    {
+      "a": "solm_LEV_assigned16_peragentnohintnocond",
+      "b": "luna6m_LEV_assigned16_peragentnohintnocond",
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "diff": 0.0,
+      "kind": "paired",
+      "n": 3,
+      "name": "solm minus luna6m, LEV_assigned16_peragentnohintnocond",
+      "seeds": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "a": "solm_FOGLEV_assigned16_peragentnohintnocond",
+      "b": "luna6m_FOGLEV_assigned16_peragentnohintnocond",
+      "ci95": [
+        0.01894444444444443,
+        0.1608666666666666
+      ],
+      "diff": 0.08253333333333335,
+      "kind": "unpaired",
+      "n_a": 5,
+      "n_b": 10,
+      "name": "solm minus luna6m, FOGLEV_assigned16_peragentnohintnocond"
+    },
+    {
+      "a": "solm_FOGLEV_assigned16_peragentnohintnocond",
+      "b": "luna6m_FOGLEV_assigned16_peragentnohintnocond",
+      "ci95": [
+        0.04114444444444443,
+        0.26805555555555555
+      ],
+      "diff": 0.1546,
+      "kind": "paired",
+      "n": 5,
+      "name": "solm minus luna6m, FOGLEV_assigned16_peragentnohintnocond",
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "a": "solm_LEV_assigned16_peragentnohintnocond",
+      "b": "luna_LEV_assigned16_peragentnohintnocond",
+      "ci95": [
+        0.11927736111111108,
+        0.2896968055555552
+      ],
+      "diff": 0.20473888888888891,
+      "kind": "unpaired",
+      "n_a": 3,
+      "n_b": 10,
+      "name": "solm minus luna, LEV_assigned16_peragentnohintnocond"
+    },
+    {
+      "a": "solm_LEV_assigned16_peragentnohintnocond",
+      "b": "luna_LEV_assigned16_peragentnohintnocond",
+      "ci95": [
+        0.09299999999999997,
+        0.4317777777777778
+      ],
+      "diff": 0.2947592592592593,
+      "kind": "paired",
+      "n": 3,
+      "name": "solm minus luna, LEV_assigned16_peragentnohintnocond",
+      "seeds": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "a": "solm_FOGLEV_assigned16_peragentnohintnocond",
+      "b": "luna_FOGLEV_assigned16_peragentnohintnocond",
+      "ci95": [
+        0.20377777777777772,
+        0.32019444444444445
+      ],
+      "diff": 0.2725222222222221,
+      "kind": "unpaired",
+      "n_a": 5,
+      "n_b": 10,
+      "name": "solm minus luna, FOGLEV_assigned16_peragentnohintnocond"
+    },
+    {
+      "a": "solm_FOGLEV_assigned16_peragentnohintnocond",
+      "b": "luna_FOGLEV_assigned16_peragentnohintnocond",
+      "ci95": [
+        0.30263333333333325,
+        0.3269444444444445
+      ],
+      "diff": 0.31614444444444445,
+      "kind": "paired",
+      "n": 5,
+      "name": "solm minus luna, FOGLEV_assigned16_peragentnohintnocond",
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "a": "luna6m_S3_assigned16_peragentnohintnocond",
+      "b": "luna_S3_assigned16_peragentnohintnocond",
+      "ci95": [
+        0.0,
+        0.013766666666666816
+      ],
+      "diff": 0.006799999999999917,
+      "kind": "unpaired",
+      "n_a": 3,
+      "n_b": 10,
+      "name": "luna6m minus luna, S3_assigned16_peragentnohintnocond"
+    },
+    {
+      "a": "luna6m_S3_assigned16_peragentnohintnocond",
+      "b": "luna_S3_assigned16_peragentnohintnocond",
+      "ci95": [
+        0.0,
+        0.0
+      ],
+      "diff": 0.0,
+      "kind": "paired",
+      "n": 3,
+      "name": "luna6m minus luna, S3_assigned16_peragentnohintnocond",
+      "seeds": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "a": "luna6m_LEV_assigned16_peragentnohintnocond",
+      "b": "luna_LEV_assigned16_peragentnohintnocond",
+      "ci95": [
+        0.11790694444444452,
+        0.2888279166666667
+      ],
+      "diff": 0.20473888888888891,
+      "kind": "unpaired",
+      "n_a": 10,
+      "n_b": 10,
+      "name": "luna6m minus luna, LEV_assigned16_peragentnohintnocond"
+    },
+    {
+      "a": "luna6m_LEV_assigned16_peragentnohintnocond",
+      "b": "luna_LEV_assigned16_peragentnohintnocond",
+      "ci95": [
+        0.11974027777777779,
+        0.28883888888888887
+      ],
+      "diff": 0.2047388888888889,
+      "kind": "paired",
+      "n": 10,
+      "name": "luna6m minus luna, LEV_assigned16_peragentnohintnocond",
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "a": "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond",
+      "b": "luna_FOGLEV_assigned16_peragentmsgnohintnocond",
+      "ci95": [
+        0.16138249999999998,
+        0.2931055555555555
+      ],
+      "diff": 0.23888333333333334,
+      "kind": "unpaired",
+      "n_a": 10,
+      "n_b": 10,
+      "name": "luna6m minus luna, FOGLEV_assigned16_peragentmsgnohintnocond"
+    },
+    {
+      "a": "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond",
+      "b": "luna_FOGLEV_assigned16_peragentmsgnohintnocond",
+      "ci95": [
+        0.17402125000000002,
+        0.28716708333333335
+      ],
+      "diff": 0.23888333333333334,
+      "kind": "paired",
+      "n": 10,
+      "name": "luna6m minus luna, FOGLEV_assigned16_peragentmsgnohintnocond",
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "a": "luna6m_FOGLEV_assigned16_peragentnohintnocond",
+      "b": "luna_FOGLEV_assigned16_peragentnohintnocond",
+      "ci95": [
+        0.08968388888888894,
+        0.27593541666666666
+      ],
+      "diff": 0.18998888888888876,
+      "kind": "unpaired",
+      "n_a": 10,
+      "n_b": 10,
+      "name": "luna6m minus luna, FOGLEV_assigned16_peragentnohintnocond"
+    },
+    {
+      "a": "luna6m_FOGLEV_assigned16_peragentnohintnocond",
+      "b": "luna_FOGLEV_assigned16_peragentnohintnocond",
+      "ci95": [
+        0.10875291666666669,
+        0.26718847222222214
+      ],
+      "diff": 0.1899888888888889,
+      "kind": "paired",
+      "n": 10,
+      "name": "luna6m minus luna, FOGLEV_assigned16_peragentnohintnocond",
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    }
+  ]
+}

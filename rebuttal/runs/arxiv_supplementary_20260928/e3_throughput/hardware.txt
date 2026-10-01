@@ -1,0 +1,12 @@
+Apple M3
+8
+8
+4
+4
+25769803776
+ProductName:		macOS
+ProductVersion:		26.5
+BuildVersion:		25F71
+rustc 1.97.1 (8bab26f4f 2026-07-14)
+60c8997661662d1a1523e20ec0b0f90c6f7c3a9b48d358f9725c67c3a3067a13  target/release/thaw-sim
+333a46c9bbe41184aed4121a93ac88b095f4d656

@@ -1,0 +1,235 @@
+registration none: preregistration checks skipped (recorded in the manifest as prereg_check=skipped); this run is a probe, not paper evidence
+batch_id: arxiv_supp_v1_e1_main
+luna6m_FOGLEV_assigned16_peragentmsgnohintnocond seed=12 attempt=1 outcome=win S=1.0
+projection: remaining=8 est_observed=$9.4777 (8 episodes) est_floor=$0.0000 in_flight=0 committed=$2.1327 cap=40.0
+registration none: preregistration checks skipped (recorded in the manifest as prereg_check=skipped); this run is a probe, not paper evidence
+registration none: preregistration checks skipped (recorded in the manifest as prereg_check=skipped); this run is a probe, not paper evidence
+registration none: preregistration checks skipped (recorded in the manifest as prereg_check=skipped); this run is a probe, not paper evidence
+batch_id: arxiv_supp_v1_e1_main
+batch_id: arxiv_supp_v1_e1_c
+batch_id: arxiv_supp_v1_e1_b
+WARNING: ~/code/thaw-fork/rebuttal/runs/arxiv_supp_v1/e1_main/sources now holds invocations that differ in git.commit, seed_sets; see manifest.json invocations and the per-invocation copies in manifests/
+SPEND LEDGER: recovered orphaned reservation arxiv_supp_v1_e1_main:luna6m_FOGLEV_assigned16_peragentmsgnohintnocond:seed=13:attempt=1: recorded attempt 1 as infrastructure_failure, settled at $0.5588 from its trace
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s19_a1/fork_t008951/true_alert/r1 attempt=1 outcome=end_tick_reached S=11351 cost=$0.0610
+luna6m_FOGLEV_assigned16_peragentmsgnohintnocond seed=16 attempt=1 outcome=provider_failure S=0.7578333333333334
+projection: remaining=3 est_observed=$1.1939 (3 episodes) est_floor=$0.0000 in_flight=0 committed=$6.8690 cap=40.0
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s19_a1/fork_t008951/none/r1 attempt=1 outcome=end_tick_reached S=11351 cost=$0.0546
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s19_a1/fork_t008951/true_alert/r2 attempt=1 outcome=end_tick_reached S=11351 cost=$0.0592
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s19_a1/fork_t008951/none/r0 attempt=1 outcome=provider_error S=15027 cost=$0.1958
+luna6m_FOGLEV_assigned16_peragentmsgnohintnocond seed=13 attempt=2 outcome=loss S=0.9068888888888889
+projection: remaining=2 est_observed=$2.3694 (2 episodes) est_floor=$0.0000 in_flight=0 committed=$7.3849 cap=40.0
+luna6m_FOGLEV_assigned16_peragentmsgnohintnocond seed=19 attempt=1 outcome=loss S=0.9296111111111112
+projection: remaining=1 est_observed=$0.5408 (1 episodes) est_floor=$0.0000 in_flight=0 committed=$7.9257 cap=40.0
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s19_a1/fork_t008951/true_alert/r0 attempt=1 outcome=loss S=16570 cost=$0.2429
+registration none: preregistration checks skipped (recorded in the manifest as prereg_check=skipped); this run is a probe, not paper evidence
+registration none: preregistration checks skipped (recorded in the manifest as prereg_check=skipped); this run is a probe, not paper evidence
+registration none: preregistration checks skipped (recorded in the manifest as prereg_check=skipped); this run is a probe, not paper evidence
+batch_id: arxiv_supp_v1_e1_p1
+batch_id: arxiv_supp_v1_e1_p3
+batch_id: arxiv_supp_v1_e1_p2
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s19_a1/fork_t008951/none/r2 attempt=1 outcome=end_tick_reached S=11351 cost=$0.0699
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s19_a1/fork_t013947/true_alert/r0 attempt=1 outcome=win S=18000 cost=$0.1212
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s19_a1/fork_t013947/true_alert/r1 attempt=1 outcome=provider_error S=15767 cost=$0.0595
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s16_a2/fork_t007850/true_alert/r1 attempt=1 outcome=end_tick_reached S=10250 cost=$0.0661
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s28_a1/fork_t004129/none/r0 attempt=1 outcome=provider_error S=4298 cost=$0.0167
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s19_a1/fork_t013947/none/r0 attempt=1 outcome=win S=18000 cost=$0.1309
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s19_a1/fork_t013947/none/r1 attempt=1 outcome=end_tick_reached S=16347 cost=$0.0928
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s16_a2/fork_t007850/none/r1 attempt=1 outcome=end_tick_reached S=10250 cost=$0.0832
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s19_a1/fork_t013947/true_alert/r2 attempt=1 outcome=end_tick_reached S=16347 cost=$0.1002
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s19_a1/fork_t013947/none/r2 attempt=1 outcome=end_tick_reached S=16347 cost=$0.0761
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s28_a1/fork_t004129/true_alert/r1 attempt=1 outcome=end_tick_reached S=6529 cost=$0.1111
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s25_a1/fork_t006101/true_alert/r1 attempt=1 outcome=end_tick_reached S=8501 cost=$0.0699
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s28_a1/fork_t004129/none/r1 attempt=1 outcome=end_tick_reached S=6529 cost=$0.0944
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s16_a2/fork_t007850/true_alert/r2 attempt=1 outcome=end_tick_reached S=10250 cost=$0.0605
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s28_a1/fork_t004129/none/r2 attempt=1 outcome=provider_error S=4267 cost=$0.0109
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s21_a1/fork_t007917/true_alert/r1 attempt=1 outcome=end_tick_reached S=10317 cost=$0.0937
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s20_a1/fork_t009419/true_alert/r1 attempt=1 outcome=end_tick_reached S=11819 cost=$0.0937
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s28_a1/fork_t004129/true_alert/r2 attempt=1 outcome=end_tick_reached S=6529 cost=$0.0960
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s16_a2/fork_t007850/none/r2 attempt=1 outcome=end_tick_reached S=10250 cost=$0.0522
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s25_a1/fork_t006101/none/r1 attempt=1 outcome=end_tick_reached S=8501 cost=$0.0895
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s16_a2/fork_t007850/true_alert/r0 attempt=1 outcome=win S=18000 cost=$0.2926
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s16_a2/fork_t007850/none/r0 attempt=1 outcome=win S=18000 cost=$0.3192
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s21_a1/fork_t007917/none/r1 attempt=1 outcome=end_tick_reached S=10317 cost=$0.0602
+luna6m_FOGLEV_assigned16_peragentmsgnohintnocond seed=16 attempt=2 outcome=win S=1.0
+projection: remaining=2 est_observed=$1.1767 (2 episodes) est_floor=$0.0000 in_flight=0 committed=$18.9611 cap=40.0
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s25_a1/fork_t006101/true_alert/r2 attempt=1 outcome=end_tick_reached S=8501 cost=$0.0536
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s20_a1/fork_t009419/none/r1 attempt=1 outcome=end_tick_reached S=11819 cost=$0.0865
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s21_a1/fork_t007917/true_alert/r2 attempt=1 outcome=end_tick_reached S=10317 cost=$0.0907
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s21_a1/fork_t007917/true_alert/r0 attempt=1 outcome=win S=18000 cost=$0.3201
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s25_a1/fork_t006101/none/r0 attempt=1 outcome=win S=18000 cost=$0.3204
+luna6m_FOGLEV_assigned16_peragentmsgnohintnocond seed=14 attempt=1 outcome=win S=1.0
+projection: remaining=1 est_observed=$1.1847 (1 episodes) est_floor=$0.0000 in_flight=0 committed=$19.5293 cap=40.0
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s20_a1/fork_t009419/none/r0 attempt=1 outcome=win S=18000 cost=$0.2493
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s21_a1/fork_t007917/none/r0 attempt=1 outcome=win S=18000 cost=$0.3011
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s25_a1/fork_t006101/none/r2 attempt=1 outcome=end_tick_reached S=8501 cost=$0.0570
+luna6m_FOGLEV_assigned16_peragentmsgnohintnocond seed=21 attempt=1 outcome=win S=1.0
+projection: remaining=3 est_observed=$1.7267 (3 episodes) est_floor=$0.0000 in_flight=0 committed=$20.1059 cap=40.0
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s25_a1/fork_t006101/true_alert/r0 attempt=1 outcome=win S=18000 cost=$0.3541
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s21_a1/fork_t007917/none/r2 attempt=1 outcome=end_tick_reached S=10317 cost=$0.0581
+luna6m_FOGLEV_assigned16_peragentmsgnohintnocond seed=20 attempt=1 outcome=win S=1.0
+projection: remaining=0 est_observed=$0.0000 (0 episodes) est_floor=$0.0000 in_flight=0 committed=$22.4289 cap=40.0
+done: cumulative_spend=$1.1094 cap_hit=False
+luna6m_FOGLEV_assigned16_peragentmsgnohintnocond seed=25 attempt=1 outcome=win S=1.0
+projection: remaining=2 est_observed=$1.1488 (2 episodes) est_floor=$0.0000 in_flight=0 committed=$21.8185 cap=40.0
+luna6m_FOGLEV_assigned16_peragentmsgnohintnocond seed=28 attempt=1 outcome=win S=1.0
+projection: remaining=2 est_observed=$1.1400 (2 episodes) est_floor=$0.0000 in_flight=0 committed=$22.3885 cap=40.0
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s20_a1/fork_t009419/true_alert/r0 attempt=1 outcome=win S=18000 cost=$0.2846
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s20_a1/fork_t009419/true_alert/r2 attempt=1 outcome=end_tick_reached S=11819 cost=$0.0800
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s28_a1/fork_t004129/true_alert/r0 attempt=1 outcome=win S=18000 cost=$0.4458
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s20_a1/fork_t009419/none/r2 attempt=1 outcome=end_tick_reached S=11819 cost=$0.0692
+fork probe: 3 fork points (0 passed the continuation checks), 18 branches, spend $2.1272
+e1_c seeds 19-20 exit 1
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s25_a1/fork_t012593/true_alert/r1 attempt=1 outcome=end_tick_reached S=14993 cost=$0.0777
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s21_a1/fork_t013954/true_alert/r1 attempt=1 outcome=end_tick_reached S=16354 cost=$0.0548
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s17_a1/fork_t004255/true_alert/r1 attempt=1 outcome=end_tick_reached S=6655 cost=$0.1026
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s21_a1/fork_t013954/true_alert/r0 attempt=1 outcome=win S=18000 cost=$0.1531
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s21_a1/fork_t013954/none/r0 attempt=1 outcome=win S=18000 cost=$0.1166
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s25_a1/fork_t012593/true_alert/r0 attempt=1 outcome=win S=18000 cost=$0.1579
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s25_a1/fork_t012593/none/r0 attempt=1 outcome=win S=18000 cost=$0.1551
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s25_a1/fork_t012593/none/r1 attempt=1 outcome=end_tick_reached S=14993 cost=$0.0904
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s29_a1/fork_t003001/true_alert/r1 attempt=1 outcome=end_tick_reached S=5401 cost=$0.0667
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s21_a1/fork_t013954/none/r1 attempt=1 outcome=end_tick_reached S=16354 cost=$0.0779
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s25_a1/fork_t012593/true_alert/r2 attempt=1 outcome=end_tick_reached S=14993 cost=$0.0717
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s21_a1/fork_t013954/none/r2 attempt=1 outcome=end_tick_reached S=16354 cost=$0.0670
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s17_a1/fork_t004255/none/r1 attempt=1 outcome=end_tick_reached S=6655 cost=$0.1070
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s21_a1/fork_t013954/true_alert/r2 attempt=1 outcome=end_tick_reached S=16354 cost=$0.0924
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s25_a1/fork_t012593/none/r2 attempt=1 outcome=end_tick_reached S=14993 cost=$0.0804
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s29_a1/fork_t003001/none/r1 attempt=1 outcome=end_tick_reached S=5401 cost=$0.0543
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s17_a1/fork_t004255/true_alert/r2 attempt=1 outcome=end_tick_reached S=6655 cost=$0.0872
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s29_a1/fork_t003001/true_alert/r2 attempt=1 outcome=end_tick_reached S=5401 cost=$0.0468
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s22_a1/fork_t002168/true_alert/r1 attempt=1 outcome=end_tick_reached S=4568 cost=$0.0574
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s26_a1/fork_t005056/true_alert/r1 attempt=1 outcome=end_tick_reached S=7456 cost=$0.0756
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s29_a1/fork_t003001/none/r2 attempt=1 outcome=end_tick_reached S=5401 cost=$0.0511
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s17_a1/fork_t004255/none/r2 attempt=1 outcome=end_tick_reached S=6655 cost=$0.0944
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s22_a1/fork_t002168/none/r1 attempt=1 outcome=end_tick_reached S=4568 cost=$0.0610
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s26_a1/fork_t005056/none/r1 attempt=1 outcome=end_tick_reached S=7456 cost=$0.0784
+luna6m_FOGLEV_assigned16_peragentmsgnohintnocond seed=15 attempt=1 outcome=loss S=0.7444444444444445
+projection: remaining=0 est_observed=$0.0000 (0 episodes) est_floor=$0.0000 in_flight=0 committed=$29.1010 cap=40.0
+done: cumulative_spend=$3.2219 cap_hit=False
+fork probe: 0 fork points (0 passed the continuation checks), 0 branches, spend $0.0000
+e1_main seeds 13-15 exit 0
+luna6m_FOGLEV_assigned16_peragentmsgnohintnocond seed=22 attempt=1 outcome=loss S=0.7353333333333333
+projection: remaining=2 est_observed=$1.1511 (2 episodes) est_floor=$0.0000 in_flight=0 committed=$28.3314 cap=40.0
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s22_a1/fork_t002168/true_alert/r2 attempt=1 outcome=end_tick_reached S=4568 cost=$0.0486
+luna6m_FOGLEV_assigned16_peragentmsgnohintnocond seed=17 attempt=1 outcome=win S=1.0
+projection: remaining=1 est_observed=$0.5883 (1 episodes) est_floor=$0.0000 in_flight=0 committed=$28.9412 cap=40.0
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s17_a1/fork_t004255/true_alert/r0 attempt=1 outcome=win S=18000 cost=$0.4389
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s26_a1/fork_t005056/true_alert/r2 attempt=1 outcome=end_tick_reached S=7456 cost=$0.0793
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s17_a1/fork_t013868/true_alert/r0 attempt=1 outcome=win S=18000 cost=$0.1204
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s22_a1/fork_t002168/none/r2 attempt=1 outcome=end_tick_reached S=4568 cost=$0.0632
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s17_a1/fork_t004255/none/r0 attempt=1 outcome=win S=18000 cost=$0.4865
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s29_a1/fork_t003001/none/r0 attempt=1 outcome=win S=18000 cost=$0.4266
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s22_a1/fork_t002168/true_alert/r0 attempt=1 outcome=loss S=13397 cost=$0.3434
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s26_a1/fork_t005056/true_alert/r0 attempt=1 outcome=loss S=17056 cost=$0.3549
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s17_a1/fork_t013868/none/r0 attempt=1 outcome=win S=18000 cost=$0.0926
+luna6m_FOGLEV_assigned16_peragentmsgnohintnocond seed=29 attempt=1 outcome=win S=1.0
+projection: remaining=1 est_observed=$0.5866 (1 episodes) est_floor=$0.0000 in_flight=0 committed=$27.6983 cap=40.0
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s29_a1/fork_t011750/true_alert/r0 attempt=1 outcome=win S=18000 cost=$0.1820
+luna6m_FOGLEV_assigned16_peragentmsgnohintnocond seed=26 attempt=1 outcome=win S=1.0
+projection: remaining=1 est_observed=$0.5744 (1 episodes) est_floor=$0.0000 in_flight=0 committed=$28.1844 cap=40.0
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s26_a1/fork_t005056/none/r2 attempt=1 outcome=end_tick_reached S=7456 cost=$0.0648
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s29_a1/fork_t003001/true_alert/r0 attempt=1 outcome=win S=18000 cost=$0.4868
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s22_a1/fork_t002168/none/r0 attempt=1 outcome=loss S=12342 cost=$0.3079
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s17_a1/fork_t013868/true_alert/r1 attempt=1 outcome=end_tick_reached S=16268 cost=$0.0557
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s26_a1/fork_t005056/none/r0 attempt=1 outcome=win S=18000 cost=$0.3757
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s17_a1/fork_t013868/none/r1 attempt=1 outcome=end_tick_reached S=16268 cost=$0.0591
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s17_a1/fork_t013868/none/r2 attempt=1 outcome=end_tick_reached S=16268 cost=$0.0605
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s17_a1/fork_t013868/true_alert/r2 attempt=1 outcome=end_tick_reached S=16268 cost=$0.0809
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s29_a1/fork_t011750/true_alert/r1 attempt=1 outcome=end_tick_reached S=14150 cost=$0.0788
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s29_a1/fork_t011750/none/r1 attempt=1 outcome=end_tick_reached S=14150 cost=$0.1058
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s29_a1/fork_t011750/none/r0 attempt=1 outcome=win S=18000 cost=$0.3611
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s29_a1/fork_t011750/none/r2 attempt=1 outcome=end_tick_reached S=14150 cost=$0.1726
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s29_a1/fork_t011750/true_alert/r2 attempt=1 outcome=end_tick_reached S=14150 cost=$0.1578
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s27_a1/fork_t004095/true_alert/r1 attempt=1 outcome=end_tick_reached S=6495 cost=$0.2563
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s27_a1/fork_t004095/none/r1 attempt=1 outcome=end_tick_reached S=6495 cost=$0.1787
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s30_a1/fork_t004830/true_alert/r1 attempt=1 outcome=end_tick_reached S=7230 cost=$0.1555
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s18_a1/fork_t013310/true_alert/r1 attempt=1 outcome=end_tick_reached S=15710 cost=$0.1431
+luna6m_FOGLEV_assigned16_peragentmsgnohintnocond seed=23 attempt=1 outcome=loss S=0.7862222222222223
+projection: remaining=1 est_observed=$0.6950 (1 episodes) est_floor=$0.0000 in_flight=0 committed=$32.5535 cap=40.0
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s27_a1/fork_t004095/true_alert/r2 attempt=1 outcome=end_tick_reached S=6495 cost=$0.1306
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s30_a1/fork_t004830/none/r1 attempt=1 outcome=end_tick_reached S=7230 cost=$0.1456
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s18_a1/fork_t013310/none/r0 attempt=1 outcome=win S=18000 cost=$0.1958
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s18_a1/fork_t013310/true_alert/r0 attempt=1 outcome=win S=18000 cost=$0.1625
+luna6m_FOGLEV_assigned16_peragentmsgnohintnocond seed=18 attempt=1 outcome=win S=1.0
+projection: remaining=0 est_observed=$0.0000 (0 episodes) est_floor=$0.0000 in_flight=0 committed=$33.7858 cap=40.0
+done: cumulative_spend=$2.4468 cap_hit=False
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s18_a1/fork_t013310/none/r1 attempt=1 outcome=end_tick_reached S=15710 cost=$0.1060
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s27_a1/fork_t004095/none/r2 attempt=1 outcome=end_tick_reached S=6495 cost=$0.0986
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s30_a1/fork_t004830/true_alert/r2 attempt=1 outcome=end_tick_reached S=7230 cost=$0.1018
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s18_a1/fork_t013310/none/r2 attempt=1 outcome=end_tick_reached S=15710 cost=$0.0687
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s18_a1/fork_t013310/true_alert/r2 attempt=1 outcome=end_tick_reached S=15710 cost=$0.0931
+fork probe: 4 fork points (3 passed the continuation checks), 24 branches, spend $3.4287
+e1_b seeds 16-18 exit 1
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s30_a1/fork_t004830/none/r0 attempt=1 outcome=loss S=13887 cost=$0.4674
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s27_a1/fork_t004095/none/r0 attempt=1 outcome=win S=18000 cost=$0.7719
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s30_a1/fork_t004830/true_alert/r0 attempt=1 outcome=win S=18000 cost=$0.6418
+luna6m_FOGLEV_assigned16_peragentmsgnohintnocond seed=30 attempt=1 outcome=win S=1.0
+projection: remaining=0 est_observed=$0.0000 (0 episodes) est_floor=$0.0000 in_flight=0 committed=$34.3254 cap=40.0
+done: cumulative_spend=$2.1515 cap_hit=False
+luna6m_FOGLEV_assigned16_peragentmsgnohintnocond seed=27 attempt=1 outcome=win S=1.0
+projection: remaining=0 est_observed=$0.0000 (0 episodes) est_floor=$0.0000 in_flight=0 committed=$34.1471 cap=40.0
+done: cumulative_spend=$2.1383 cap_hit=False
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s30_a1/fork_t004830/none/r2 attempt=1 outcome=end_tick_reached S=7230 cost=$0.0930
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s27_a1/fork_t004095/true_alert/r0 attempt=1 outcome=win S=18000 cost=$0.7758
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s30_a1/fork_t011773/true_alert/r1 attempt=1 outcome=end_tick_reached S=14173 cost=$0.0720
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s24_a1/fork_t008419/true_alert/r1 attempt=1 outcome=end_tick_reached S=10819 cost=$0.0510
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s27_a1/fork_t011612/true_alert/r1 attempt=1 outcome=provider_error S=13508 cost=$0.0773
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s27_a1/fork_t011612/true_alert/r0 attempt=1 outcome=win S=18000 cost=$0.2014
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s30_a1/fork_t011773/none/r1 attempt=1 outcome=end_tick_reached S=14173 cost=$0.0631
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s24_a1/fork_t008419/none/r1 attempt=1 outcome=end_tick_reached S=10819 cost=$0.0514
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s30_a1/fork_t011773/none/r0 attempt=1 outcome=win S=18000 cost=$0.1780
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s30_a1/fork_t011773/true_alert/r0 attempt=1 outcome=win S=18000 cost=$0.2186
+luna6m_FOGLEV_assigned16_peragentmsgnohintnocond seed=24 attempt=1 outcome=provider_failure S=0.7087777777777777
+projection: remaining=1 est_observed=$0.6950 (1 episodes) est_floor=$0.0000 in_flight=0 committed=$34.9438 cap=40.0
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s27_a1/fork_t011612/none/r1 attempt=1 outcome=end_tick_reached S=14012 cost=$0.0781
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s24_a1/fork_t008419/true_alert/r2 attempt=1 outcome=end_tick_reached S=10819 cost=$0.0517
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s27_a1/fork_t011612/true_alert/r2 attempt=1 outcome=end_tick_reached S=14012 cost=$0.0578
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s27_a1/fork_t011612/none/r0 attempt=1 outcome=win S=18000 cost=$0.2448
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s27_a1/fork_t011612/none/r2 attempt=1 outcome=provider_error S=11787 cost=$0.0169
+fork probe: 5 fork points (4 passed the continuation checks), 30 branches, spend $5.4947
+e1_p2 seeds 25-27 exit 1
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s30_a1/fork_t011773/true_alert/r2 attempt=1 outcome=end_tick_reached S=14173 cost=$0.0748
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s30_a1/fork_t011773/none/r2 attempt=1 outcome=end_tick_reached S=14173 cost=$0.0927
+fork probe: 5 fork points (3 passed the continuation checks), 30 branches, spend $5.2699
+e1_p3 seeds 28-30 exit 1
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s24_a1/fork_t008419/none/r2 attempt=1 outcome=end_tick_reached S=10819 cost=$0.0654
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s24_a1/fork_t008419/none/r0 attempt=1 outcome=win S=18000 cost=$0.3136
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s24_a1/fork_t008419/true_alert/r0 attempt=1 outcome=win S=18000 cost=$0.3294
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s24_a2/fork_t012534/true_alert/r1 attempt=1 outcome=end_tick_reached S=14934 cost=$0.0607
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s24_a2/fork_t012534/none/r1 attempt=1 outcome=end_tick_reached S=14934 cost=$0.0562
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s24_a2/fork_t012534/true_alert/r0 attempt=1 outcome=win S=18000 cost=$0.1702
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s24_a2/fork_t012534/true_alert/r2 attempt=1 outcome=end_tick_reached S=14934 cost=$0.0621
+luna6m_FOGLEV_assigned16_peragentmsgnohintnocond seed=24 attempt=2 outcome=loss S=0.9791111111111112
+projection: remaining=0 est_observed=$0.0000 (0 episodes) est_floor=$0.0000 in_flight=0 committed=$35.2123 cap=40.0
+done: cumulative_spend=$2.6955 cap_hit=False
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s24_a2/fork_t012534/none/r0 attempt=1 outcome=win S=18000 cost=$0.1828
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s24_a2/fork_t012534/none/r2 attempt=1 outcome=end_tick_reached S=14934 cost=$0.0580
+fork probe: 5 fork points (2 passed the continuation checks), 30 branches, spend $3.8200
+e1_p1 seeds 21-24 exit 1
+alert experiment top-up done
+fork probe: 0 fork points (0 passed the continuation checks), 0 branches, spend $0.0000
+{"fork_points": 0, "fork_points_passed": 0, "branches": 0, "spend_usd": 0}
+e1_main repaired and re-checked, exit 0
+fork probe: 3 fork points (3 passed the continuation checks), 18 branches, spend $2.1513
+fork probe: 4 fork points (4 passed the continuation checks), 24 branches, spend $3.4287
+fork probe: 5 fork points (5 passed the continuation checks), 30 branches, spend $3.8200
+{"fork_points": 3, "fork_points_passed": 3, "branches": 18, "spend_usd": 2.151325}
+e1_c repaired and re-checked, exit 0
+{"fork_points": 4, "fork_points_passed": 4, "branches": 24, "spend_usd": 3.428705}
+e1_b repaired and re-checked, exit 0
+{"fork_points": 5, "fork_points_passed": 5, "branches": 30, "spend_usd": 3.820003}
+e1_p1 repaired and re-checked, exit 0
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s27_a1/fork_t011612/true_alert/r1 attempt=2 outcome=provider_error S=11866 cost=$0.0332
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s27_a1/fork_t011612/none/r2 attempt=2 outcome=end_tick_reached S=14012 cost=$0.0731
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s28_a1/fork_t004129/none/r2 attempt=2 outcome=end_tick_reached S=6529 cost=$0.0841
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s27_a1/fork_t011612/true_alert/r1 attempt=3 outcome=end_tick_reached S=14012 cost=$0.0858
+fork probe: 5 fork points (5 passed the continuation checks), 30 branches, spend $5.5594
+{"fork_points": 5, "fork_points_passed": 5, "branches": 30, "spend_usd": 5.559424}
+e1_p2 repaired and re-checked, exit 0
+branch luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s28_a1/fork_t004129/none/r0 attempt=2 outcome=win S=18000 cost=$0.4460
+fork probe: 5 fork points (5 passed the continuation checks), 30 branches, spend $5.7724
+{"fork_points": 5, "fork_points_passed": 5, "branches": 30, "spend_usd": 5.772381}
+e1_p3 repaired and re-checked, exit 0
+{"fork_points": 22, "fork_points_passed": 22, "branches": 132, "spend_usd": 20.731838}
+{"fork_points": 7, "fork_points_passed": 7, "branches": 42, "spend_usd": 5.58003}
+alert experiment pooled

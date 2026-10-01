@@ -1,0 +1,15 @@
+registration none: preregistration checks skipped (recorded in the manifest as prereg_check=skipped); this run is a probe, not paper evidence
+batch_id: reboot_p2_phaseB_v1_hdr_thaw_b
+luna_THAW_assigned16_peragentnohintnocond seed=6 attempt=1 outcome=win S=1.0
+projection: remaining=4 est_observed=$3.1684 (4 episodes) est_floor=$0.0000 in_flight=0 committed=$112.0689 cap=300.0
+luna_THAW_assigned16_peragentnohintnocond seed=7 attempt=1 outcome=win S=1.0
+projection: remaining=3 est_observed=$2.4314 (3 episodes) est_floor=$0.0000 in_flight=0 committed=$123.6257 cap=300.0
+luna_THAW_assigned16_peragentnohintnocond seed=8 attempt=1 outcome=win S=1.0
+projection: remaining=2 est_observed=$1.6230 (2 episodes) est_floor=$0.0000 in_flight=0 committed=$133.0371 cap=300.0
+luna_THAW_assigned16_peragentnohintnocond seed=9 attempt=1 outcome=win S=1.0
+projection: remaining=1 est_observed=$0.8196 (1 episodes) est_floor=$0.0000 in_flight=0 committed=$139.9540 cap=300.0
+luna_THAW_assigned16_peragentnohintnocond seed=10 attempt=1 outcome=provider_failure S=0.1807777777777778
+projection: remaining=1 est_observed=$0.8196 (1 episodes) est_floor=$0.0000 in_flight=0 committed=$141.6569 cap=300.0
+luna_THAW_assigned16_peragentnohintnocond seed=10 attempt=2 outcome=win S=1.0
+projection: remaining=0 est_observed=$0.0000 (0 episodes) est_floor=$0.0000 in_flight=0 committed=$141.9574 cap=300.0
+done: cumulative_spend=$4.2297 cap_hit=False

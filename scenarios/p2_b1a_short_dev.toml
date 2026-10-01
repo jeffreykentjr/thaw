@@ -1,0 +1,8 @@
+# Short local scenario derived from P2 B1a. Its changed config is not certified.
+schema_version = 1
+id = "p2_b1a_short_dev"
+extends = "p2_b1a.toml"
+
+[overrides]
+max_ticks = 60
+plague_tick = 30

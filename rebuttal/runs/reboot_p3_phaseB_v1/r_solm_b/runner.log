@@ -1,0 +1,5 @@
+registration none: preregistration checks skipped (recorded in the manifest as prereg_check=skipped); this run is a probe, not paper evidence
+batch_id: reboot_p3_phaseB_v1_r_solm_b
+solm_LEV_assigned16_peragentnohintnocond seed=2 attempt=1 outcome=win S=1.0
+projection: remaining=0 est_observed=$0.0000 (0 episodes) est_floor=$0.0000 in_flight=0 committed=$33.9863 cap=270.0
+done: cumulative_spend=$9.9887 cap_hit=False

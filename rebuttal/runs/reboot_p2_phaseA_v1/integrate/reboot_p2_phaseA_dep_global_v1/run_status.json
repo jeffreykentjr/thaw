@@ -1,0 +1,38 @@
+{
+  "cap_hit": false,
+  "completed": true,
+  "conditions": {
+    "heuristic_DEP_k16": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T13:59:11.344777+00:00"
+    },
+    "heuristic_DEP_k24": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T13:59:11.344777+00:00"
+    },
+    "heuristic_mis03_tick_DEP_k16": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T13:59:11.344777+00:00"
+    },
+    "heuristic_v2_DEP_k16": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T13:59:11.344777+00:00"
+    },
+    "heuristic_v2_DEP_k24": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T13:59:11.344777+00:00"
+    },
+    "heuristic_v2_mis03_tick_DEP_k16": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T13:59:11.344777+00:00"
+    }
+  },
+  "cumulative_spend_usd": 0.0,
+  "written": "2026-09-24T13:59:11.344777+00:00"
+}

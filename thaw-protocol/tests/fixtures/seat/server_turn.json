@@ -1,0 +1,15 @@
+{
+  "queue_len": 1,
+  "reason": "command_landed",
+  "reminded": true,
+  "reminder_in_s": 60.0,
+  "seq": 3,
+  "tick": 120,
+  "timeout_in_s": 600.0,
+  "tools": [
+    "move_to",
+    "wait_for"
+  ],
+  "turn_id": 7,
+  "type": "turn"
+}

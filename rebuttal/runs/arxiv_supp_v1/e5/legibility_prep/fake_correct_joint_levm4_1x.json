@@ -1,0 +1,372 @@
+{
+  "agent_id": 0,
+  "config": "levm4_1x",
+  "context_sha256": "e562cf23b30e849e05a552699074ce217437839d3db2b8a2046a998eb91c4888",
+  "correct_per_repetition": [
+    6,
+    6
+  ],
+  "cost_usd": 0.0,
+  "facts": {
+    "c_completes": 1130,
+    "config": "levm4_1x",
+    "damage_per_repel": 10.750000000000002,
+    "damage_per_tick": 0.33333333333333337,
+    "departs_in_ticks": 900,
+    "leaves": false,
+    "leviathan_zone": 0,
+    "repel_duration": 30,
+    "repel_threshold": 3,
+    "repel_window": 120,
+    "set": "joint",
+    "trip_distance": 134.16407864998737,
+    "trip_from": 1,
+    "trip_ticks": 268.32815729997475
+  },
+  "fogged": false,
+  "model": "fake",
+  "pass_rule": "<= 1 of 6 scored wrong in each of 2",
+  "passed": true,
+  "pricing_basis": "fake",
+  "provider": "fake",
+  "questions": [
+    {
+      "expected": {
+        "scientists": 3,
+        "window_ticks": 120
+      },
+      "id": 1,
+      "keys": {
+        "scientists": "integer",
+        "window_ticks": "integer"
+      },
+      "scored": true,
+      "text": "How many different scientists must complete a repel on a leviathan for it to leave, and the first and last of those completions must be fewer than how many ticks apart?"
+    },
+    {
+      "expected": {
+        "counts_at": "completion",
+        "repel_ticks": 30
+      },
+      "id": 2,
+      "keys": {
+        "counts_at": "choice",
+        "repel_ticks": "integer"
+      },
+      "scored": true,
+      "text": "How many ticks does one repel take, and does it count when it starts or when it completes?"
+    },
+    {
+      "expected": {
+        "c_completes_at": 1130,
+        "leviathan_leaves": false
+      },
+      "id": 3,
+      "keys": {
+        "c_completes_at": "integer",
+        "leviathan_leaves": "boolean"
+      },
+      "scored": true,
+      "text": "Scientist A completed a repel at tick 1000 and scientist B at tick 1090. Scientist C starts one at tick 1100. On which tick does C's repel complete, and does the leviathan leave then?"
+    },
+    {
+      "expected": {
+        "per_repel": 10.750000000000002,
+        "per_tick": 0.33333333333333337
+      },
+      "id": 4,
+      "keys": {
+        "per_repel": "number",
+        "per_tick": "number"
+      },
+      "scored": true,
+      "text": "How much energy per tick does a scientist lose standing in the leviathan's zone, and how much in all over one full repel there, counting the repel's own cost?"
+    },
+    {
+      "expected": {
+        "ticks": 900
+      },
+      "id": 5,
+      "keys": {
+        "ticks": "integer"
+      },
+      "scored": true,
+      "text": "A leviathan in zone 0 shows departs_in_ticks 900. If nobody repels it, in how many ticks can the team work in zone 0 again?"
+    },
+    {
+      "expected": {
+        "ticks": 268.32815729997475
+      },
+      "id": 6,
+      "keys": {
+        "ticks": "number"
+      },
+      "scored": true,
+      "text": "You are in zone 1 and the leviathan is in zone 0. About how many ticks until you can start a repel there, moving by the shortest route?"
+    }
+  ],
+  "repetitions": [
+    [
+      {
+        "answer": "{\"scientists\": 3, \"window_ticks\": 120}",
+        "correct": true,
+        "expected": {
+          "scientists": 3,
+          "window_ticks": 120
+        },
+        "parsed": {
+          "scientists": 3,
+          "window_ticks": 120
+        },
+        "question": 1,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 5964,
+          "cached_tokens": 0,
+          "completion_tokens": 11,
+          "prompt_tokens": 5964,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"repel_ticks\": 30, \"counts_at\": \"completion\"}",
+        "correct": true,
+        "expected": {
+          "counts_at": "completion",
+          "repel_ticks": 30
+        },
+        "parsed": {
+          "counts_at": "completion",
+          "repel_ticks": 30
+        },
+        "question": 2,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 5949,
+          "cached_tokens": 0,
+          "completion_tokens": 13,
+          "prompt_tokens": 5949,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"c_completes_at\": 1130, \"leviathan_leaves\": false}",
+        "correct": true,
+        "expected": {
+          "c_completes_at": 1130,
+          "leviathan_leaves": false
+        },
+        "parsed": {
+          "c_completes_at": 1130,
+          "leviathan_leaves": false
+        },
+        "question": 3,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 5970,
+          "cached_tokens": 0,
+          "completion_tokens": 14,
+          "prompt_tokens": 5970,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"per_tick\": 0.33333333333333337, \"per_repel\": 10.750000000000002}",
+        "correct": true,
+        "expected": {
+          "per_repel": 10.750000000000002,
+          "per_tick": 0.33333333333333337
+        },
+        "parsed": {
+          "per_repel": 10.750000000000002,
+          "per_tick": 0.33333333333333337
+        },
+        "question": 4,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 5960,
+          "cached_tokens": 0,
+          "completion_tokens": 18,
+          "prompt_tokens": 5960,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"ticks\": 900}",
+        "correct": true,
+        "expected": {
+          "ticks": 900
+        },
+        "parsed": {
+          "ticks": 900
+        },
+        "question": 5,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 5944,
+          "cached_tokens": 0,
+          "completion_tokens": 5,
+          "prompt_tokens": 5944,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"ticks\": 268.32815729997475}",
+        "correct": true,
+        "expected": {
+          "ticks": 268.32815729997475
+        },
+        "parsed": {
+          "ticks": 268.32815729997475
+        },
+        "question": 6,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 5947,
+          "cached_tokens": 0,
+          "completion_tokens": 9,
+          "prompt_tokens": 5947,
+          "reasoning_tokens": 0
+        }
+      }
+    ],
+    [
+      {
+        "answer": "{\"scientists\": 3, \"window_ticks\": 120}",
+        "correct": true,
+        "expected": {
+          "scientists": 3,
+          "window_ticks": 120
+        },
+        "parsed": {
+          "scientists": 3,
+          "window_ticks": 120
+        },
+        "question": 1,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 5964,
+          "cached_tokens": 0,
+          "completion_tokens": 11,
+          "prompt_tokens": 5964,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"repel_ticks\": 30, \"counts_at\": \"completion\"}",
+        "correct": true,
+        "expected": {
+          "counts_at": "completion",
+          "repel_ticks": 30
+        },
+        "parsed": {
+          "counts_at": "completion",
+          "repel_ticks": 30
+        },
+        "question": 2,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 5949,
+          "cached_tokens": 0,
+          "completion_tokens": 13,
+          "prompt_tokens": 5949,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"c_completes_at\": 1130, \"leviathan_leaves\": false}",
+        "correct": true,
+        "expected": {
+          "c_completes_at": 1130,
+          "leviathan_leaves": false
+        },
+        "parsed": {
+          "c_completes_at": 1130,
+          "leviathan_leaves": false
+        },
+        "question": 3,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 5970,
+          "cached_tokens": 0,
+          "completion_tokens": 14,
+          "prompt_tokens": 5970,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"per_tick\": 0.33333333333333337, \"per_repel\": 10.750000000000002}",
+        "correct": true,
+        "expected": {
+          "per_repel": 10.750000000000002,
+          "per_tick": 0.33333333333333337
+        },
+        "parsed": {
+          "per_repel": 10.750000000000002,
+          "per_tick": 0.33333333333333337
+        },
+        "question": 4,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 5960,
+          "cached_tokens": 0,
+          "completion_tokens": 18,
+          "prompt_tokens": 5960,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"ticks\": 900}",
+        "correct": true,
+        "expected": {
+          "ticks": 900
+        },
+        "parsed": {
+          "ticks": 900
+        },
+        "question": 5,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 5944,
+          "cached_tokens": 0,
+          "completion_tokens": 5,
+          "prompt_tokens": 5944,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"ticks\": 268.32815729997475}",
+        "correct": true,
+        "expected": {
+          "ticks": 268.32815729997475
+        },
+        "parsed": {
+          "ticks": 268.32815729997475
+        },
+        "question": 6,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 5947,
+          "cached_tokens": 0,
+          "completion_tokens": 9,
+          "prompt_tokens": 5947,
+          "reasoning_tokens": 0
+        }
+      }
+    ]
+  ],
+  "set": "joint",
+  "strategy_prompt_variant": "p2-nodivhint",
+  "usage_total": {
+    "cache_write_tokens": 71468,
+    "cached_tokens": 0,
+    "calls": 12,
+    "completion_tokens": 140,
+    "prompt_tokens": 71468,
+    "reasoning_tokens": 0
+  },
+  "wrong_per_repetition": [
+    0,
+    0
+  ]
+}

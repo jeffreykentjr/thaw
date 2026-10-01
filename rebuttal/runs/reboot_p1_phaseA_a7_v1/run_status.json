@@ -1,0 +1,188 @@
+{
+  "cap_hit": false,
+  "completed": true,
+  "conditions": {
+    "luna_FOGOPEN_assigned12_peragent": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T01:58:25.152071+00:00"
+    },
+    "luna_FOGOPEN_assigned12_peragentmsg": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T02:02:46.763886+00:00"
+    },
+    "luna_FOGOPEN_assigned13_peragent": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T01:58:25.152071+00:00"
+    },
+    "luna_FOGOPEN_assigned13_peragentmsg": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T02:02:46.763886+00:00"
+    },
+    "luna_FOGOPEN_assigned14_peragent": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T01:58:25.152071+00:00"
+    },
+    "luna_FOGOPEN_assigned14_peragentmsg": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T02:02:46.763886+00:00"
+    },
+    "luna_FOGOPEN_assigned15_peragent": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T01:58:25.152071+00:00"
+    },
+    "luna_FOGOPEN_assigned15_peragentmsg": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T02:02:46.763886+00:00"
+    },
+    "luna_FOGOPEN_assigned16_peragent": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T01:58:25.152071+00:00"
+    },
+    "luna_FOGOPEN_assigned16_peragentmsg": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T02:02:46.763886+00:00"
+    },
+    "luna_FOGOPEN_assigned17_peragent": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T01:58:25.152071+00:00"
+    },
+    "luna_FOGOPEN_assigned17_peragentmsg": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T02:02:46.763886+00:00"
+    },
+    "luna_FOGOPEN_assigned18_peragent": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T01:58:25.152071+00:00"
+    },
+    "luna_FOGOPEN_assigned18_peragentmsg": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T02:02:46.763886+00:00"
+    },
+    "luna_FOGOPEN_assigned19_peragent": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T01:58:25.152071+00:00"
+    },
+    "luna_FOGOPEN_assigned19_peragentmsg": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T02:02:46.763886+00:00"
+    },
+    "luna_FOGOPEN_assigned20_peragent": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T01:58:25.152071+00:00"
+    },
+    "luna_FOGOPEN_assigned20_peragentmsg": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T02:02:46.763886+00:00"
+    },
+    "luna_FOGR60_assigned12_peragent": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T01:58:25.152071+00:00"
+    },
+    "luna_FOGR60_assigned12_peragentmsg": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T02:02:46.763886+00:00"
+    },
+    "luna_FOGR60_assigned13_peragent": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T01:58:25.152071+00:00"
+    },
+    "luna_FOGR60_assigned13_peragentmsg": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T02:02:46.763886+00:00"
+    },
+    "luna_FOGR60_assigned14_peragent": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T01:58:25.152071+00:00"
+    },
+    "luna_FOGR60_assigned14_peragentmsg": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T02:02:46.763886+00:00"
+    },
+    "luna_FOGR60_assigned15_peragent": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T01:58:25.152071+00:00"
+    },
+    "luna_FOGR60_assigned15_peragentmsg": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T02:02:46.763886+00:00"
+    },
+    "luna_FOGR60_assigned16_peragent": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T01:58:25.152071+00:00"
+    },
+    "luna_FOGR60_assigned16_peragentmsg": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T02:02:46.763886+00:00"
+    },
+    "luna_FOGR60_assigned17_peragent": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T01:58:25.152071+00:00"
+    },
+    "luna_FOGR60_assigned17_peragentmsg": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T02:02:46.763886+00:00"
+    },
+    "luna_FOGR60_assigned18_peragent": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T01:58:25.152071+00:00"
+    },
+    "luna_FOGR60_assigned18_peragentmsg": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T02:02:46.763886+00:00"
+    },
+    "luna_FOGR60_assigned19_peragent": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T01:58:25.152071+00:00"
+    },
+    "luna_FOGR60_assigned19_peragentmsg": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T02:02:46.763886+00:00"
+    },
+    "luna_FOGR60_assigned20_peragent": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T01:58:25.152071+00:00"
+    },
+    "luna_FOGR60_assigned20_peragentmsg": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T02:02:46.763886+00:00"
+    }
+  },
+  "cumulative_spend_usd": 0.0,
+  "written": "2026-09-24T02:02:46.763886+00:00"
+}

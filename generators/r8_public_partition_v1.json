@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "status": "public_development_only",
+  "generator_family": "g2_map_hazard",
+  "released_catalog": {
+    "path": "docs/reboot/g2_gameplay_sample_2026_09_27.json",
+    "sha256": "11511dff890440afab9d327944ad0f71fc82893cf85d279719a69dd3d95d8cda"
+  },
+  "heldout_development": {
+    "manifest": "generators/g2_map_hazard_r8_dev_v1.toml",
+    "manifest_sha256": "77acbdf44ef662bd7d426611eb7d44c55faeb0c4b17def2a6ac9353e35f006ce",
+    "profile": "heldout",
+    "named_seeds": ["dev-holdout-01", "dev-holdout-02"]
+  },
+  "benchmark_admitted": false,
+  "private_heldout_evaluation_eligible": false
+}

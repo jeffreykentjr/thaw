@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+  <!-- Geothermal ore, partial: two boulders, a thinner plume. -->
+  <ellipse cx="48" cy="84" rx="38" ry="8" fill="#000000" fill-opacity="0.4"/>
+  <ellipse cx="48" cy="80" rx="36" ry="8" fill="#5A6A7C" stroke="#08101A" stroke-width="2"/>
+  <g fill="#FFFFFF" fill-opacity="0.6">
+    <circle cx="50" cy="38" r="7"/>
+    <circle cx="44" cy="28" r="5" fill-opacity="0.4"/>
+  </g>
+  <path d="M18 80 L22 64 L32 56 L42 62 L44 80 Z" fill="#3C4250" stroke="#08101A" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M32 56 L42 62 L44 80 L34 80 Z" fill="#262A34"/>
+  <path d="M54 82 L56 60 L66 52 L78 58 L80 82 Z" fill="#434A5A" stroke="#08101A" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M66 52 L78 58 L80 82 L68 82 Z" fill="#2A2F3A"/>
+  <path d="M22 64 L32 56 L36 59 L26 64 Z" fill="#DCE6EE"/>
+  <path d="M56 60 L66 52 L71 55 L60 60 Z" fill="#DCE6EE"/>
+  <g stroke="#E08A4A" stroke-width="2.5" stroke-linecap="round">
+    <path d="M26 70 L32 67"/>
+    <path d="M62 68 L68 65"/>
+  </g>
+  <ellipse cx="48" cy="72" rx="5" ry="2.5" fill="#0C0E14"/>
+</svg>

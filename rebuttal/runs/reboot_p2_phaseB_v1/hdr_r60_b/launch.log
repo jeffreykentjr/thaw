@@ -1,0 +1,2 @@
+2026-09-25T02:05:42Z start hdr_r60_b: --out-dir rebuttal/runs/reboot_p2_phaseB_v1/hdr_r60_b --batch-id reboot_p2_phaseB_v1_hdr_r60_b --registration none --family fog --architecture per-agent --llm-controllers luna --llm-context-budget 40000 --conditions luna_FOGR60_assigned16_peragentmsgnocond --seeds 6-10 --max-spend-usd 300 --spend-ledger rebuttal/runs/reboot_p2_spend.jsonl --episode-cost-estimate-usd 0.4 --sim-binary target/release/thaw-sim --allow-unpushed --llm-assigned-latency-ticks 16 --messaging on --llm-condition-header off
+2026-09-25T03:46:22Z end hdr_r60_b rc=0

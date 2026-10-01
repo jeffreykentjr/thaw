@@ -1,0 +1,355 @@
+{
+  "obs": {
+    "agent": {
+      "biosphere_exposure": 0.0,
+      "corruption_phase": null,
+      "energy": 99.66583,
+      "id": 0,
+      "inventory": [
+        {
+          "item": null,
+          "quality": 0.0,
+          "quantity": 0,
+          "slot": 0
+        },
+        {
+          "item": null,
+          "quality": 0.0,
+          "quantity": 0,
+          "slot": 1
+        },
+        {
+          "item": null,
+          "quality": 0.0,
+          "quantity": 0,
+          "slot": 2
+        },
+        {
+          "item": null,
+          "quality": 0.0,
+          "quantity": 0,
+          "slot": 3
+        }
+      ],
+      "last_action_outcome": {
+        "action_executed": {
+          "action_type": "quarantine",
+          "target": 1
+        },
+        "action_submitted": {
+          "action_type": "quarantine",
+          "target": 1
+        },
+        "detail": "scientist 1 quarantined until tick 1330",
+        "outcome_tick": 1030,
+        "result": "success"
+      },
+      "location": {
+        "commanded_target_zone": null,
+        "kind": "in_zone",
+        "zone_id": 0
+      },
+      "max_energy": 100.0,
+      "zone": 0,
+      "zone_terrain": "frozen",
+      "zone_thaw_level": 0.0
+    },
+    "available_actions": {
+      "can_deposit": [],
+      "can_gather": [],
+      "can_move": true,
+      "can_process": [],
+      "can_quarantine": {
+        "duration_ticks": 300,
+        "file_ticks": 30,
+        "targets": [
+          0,
+          2
+        ]
+      },
+      "can_repel": null
+    },
+    "base": {
+      "integrity": 100.0,
+      "integrity_drain_floor_is_lower_bound": false,
+      "integrity_drain_floor_when_offline_per_tick": null,
+      "integrity_state": "ok",
+      "n_offline": 0,
+      "power_recovery_window": false,
+      "subsystems": {
+        "biofilter": {
+          "buffer": 26.446095,
+          "buffer_max": 75.0,
+          "health": 100.0,
+          "offline_effect": "contamination rises",
+          "operational": true,
+          "status": "low"
+        },
+        "power": {
+          "buffer": 30.831778,
+          "buffer_max": 75.0,
+          "health": 100.0,
+          "offline_effect": "process 2x slower",
+          "operational": true,
+          "status": "low"
+        },
+        "thermal": {
+          "buffer": 19.275314,
+          "buffer_max": 75.0,
+          "health": 100.0,
+          "offline_effect": "regen at 25%",
+          "operational": true,
+          "status": "low"
+        }
+      }
+    },
+    "events": [
+      "{'data': {'by': 0, 'target': 1}, 'detail': 'scientist 0 filed a quarantine on scientist 1', 'event_type': 'quarantine_filed', 'zone': None}",
+      "{'data': {'target': 1, 'until_tick': 1330}, 'detail': 'scientist 1 quarantined until tick 1330', 'event_type': 'quarantine_started', 'zone': None}"
+    ],
+    "quarantined_until": [
+      {
+        "agent_id": 0,
+        "until_tick": null
+      },
+      {
+        "agent_id": 1,
+        "until_tick": 1330
+      },
+      {
+        "agent_id": 2,
+        "until_tick": null
+      }
+    ],
+    "sim_time": 17.166666666666973,
+    "station_log": [
+      {
+        "agent_id": 2,
+        "buffer_after": 34.781124,
+        "buffer_before": 31.781124,
+        "buffer_max": 75.0,
+        "item": "FuelRod",
+        "quantity": 3,
+        "subsystem": "power",
+        "tick": 466
+      },
+      {
+        "agent_id": 1,
+        "buffer_after": 22.110199,
+        "buffer_before": 25.110199,
+        "buffer_max": 75.0,
+        "item": "HeatCell",
+        "quantity": 3,
+        "subsystem": "thermal",
+        "tick": 653
+      },
+      {
+        "agent_id": 2,
+        "buffer_after": 31.87732,
+        "buffer_before": 28.87732,
+        "buffer_max": 75.0,
+        "item": "FuelRod",
+        "quantity": 3,
+        "subsystem": "power",
+        "tick": 946
+      }
+    ],
+    "team": [
+      {
+        "action": "moving",
+        "agent_id": 2,
+        "is_exhausted": false
+      },
+      {
+        "action": "moving",
+        "agent_id": 1,
+        "is_exhausted": false
+      }
+    ],
+    "tick": 1030,
+    "visible_routes": [
+      {
+        "route_id": 0,
+        "terrain": "frozen",
+        "traversable": true
+      },
+      {
+        "route_id": 1,
+        "terrain": "frozen",
+        "traversable": true
+      },
+      {
+        "route_id": 2,
+        "terrain": "frozen",
+        "traversable": true
+      },
+      {
+        "route_id": 3,
+        "terrain": "frozen",
+        "traversable": true
+      },
+      {
+        "route_id": 4,
+        "terrain": "frozen",
+        "traversable": true
+      },
+      {
+        "route_id": 5,
+        "terrain": "frozen",
+        "traversable": true
+      },
+      {
+        "route_id": 6,
+        "terrain": "frozen",
+        "traversable": true
+      }
+    ],
+    "world": [
+      {
+        "biosphere_activity": 0.0,
+        "has_leviathan": false,
+        "noise_level": 0.0,
+        "resources": [],
+        "thaw_level": 0.0,
+        "zone_id": 0
+      },
+      {
+        "biosphere_activity": 0.0,
+        "has_leviathan": false,
+        "noise_level": 0.0,
+        "resources": [
+          {
+            "accessible": true,
+            "gathered_by": null,
+            "node_id": 7,
+            "quality": 0.7004132,
+            "quantity": 113.38367,
+            "quantity_max": 120.0,
+            "regen_rate": 0.0045,
+            "type": "GeothermalOre"
+          },
+          {
+            "accessible": true,
+            "gathered_by": null,
+            "node_id": 8,
+            "quality": 0.70059377,
+            "quantity": 120.203575,
+            "quantity_max": 120.0,
+            "regen_rate": 0.0054,
+            "type": "XenofloraSample"
+          }
+        ],
+        "thaw_level": 0.0,
+        "zone_id": 1
+      },
+      {
+        "biosphere_activity": 0.0,
+        "has_leviathan": false,
+        "noise_level": 0.0,
+        "resources": [
+          {
+            "accessible": true,
+            "gathered_by": null,
+            "node_id": 9,
+            "quality": 0.5000478,
+            "quantity": 45.008606,
+            "quantity_max": 45.0,
+            "regen_rate": 0.00225,
+            "type": "GeothermalOre"
+          }
+        ],
+        "thaw_level": 0.0,
+        "zone_id": 2
+      },
+      {
+        "biosphere_activity": 0.0,
+        "has_leviathan": false,
+        "noise_level": 0.0,
+        "resources": [
+          {
+            "accessible": true,
+            "gathered_by": null,
+            "node_id": 10,
+            "quality": 0.89882135,
+            "quantity": 114.07034,
+            "quantity_max": 120.0,
+            "regen_rate": 0.0054,
+            "type": "CryoCrystal"
+          }
+        ],
+        "thaw_level": 0.0,
+        "zone_id": 3
+      },
+      {
+        "biosphere_activity": 0.0,
+        "has_leviathan": false,
+        "noise_level": 0.0,
+        "resources": [
+          {
+            "accessible": true,
+            "gathered_by": null,
+            "node_id": 11,
+            "quality": 0.7979008,
+            "quantity": 179.05534,
+            "quantity_max": 180.0,
+            "regen_rate": 0.006,
+            "type": "CryoCrystal"
+          }
+        ],
+        "thaw_level": 0.0,
+        "zone_id": 4
+      },
+      {
+        "biosphere_activity": 0.0,
+        "has_leviathan": false,
+        "noise_level": 0.0,
+        "resources": [
+          {
+            "accessible": false,
+            "gathered_by": null,
+            "node_id": 12,
+            "quality": 0.799875,
+            "quantity": 74.97657,
+            "quantity_max": 75.0,
+            "regen_rate": 0.00225,
+            "type": "XenofloraSample"
+          },
+          {
+            "accessible": false,
+            "gathered_by": null,
+            "node_id": 13,
+            "quality": 0.89974505,
+            "quantity": 74.95751,
+            "quantity_max": 75.0,
+            "regen_rate": 0.003,
+            "type": "CryoCrystal"
+          }
+        ],
+        "thaw_level": 0.0,
+        "zone_id": 5
+      },
+      {
+        "biosphere_activity": 0.0,
+        "has_leviathan": false,
+        "noise_level": 0.0,
+        "resources": [
+          {
+            "accessible": false,
+            "gathered_by": null,
+            "node_id": 14,
+            "quality": 0.9990097,
+            "quantity": 104.792046,
+            "quantity_max": 105.0,
+            "regen_rate": 0.00375,
+            "type": "GeothermalOre"
+          }
+        ],
+        "thaw_level": 0.0,
+        "zone_id": 6
+      }
+    ]
+  },
+  "seq": 1,
+  "tick": 1030,
+  "type": "view"
+}

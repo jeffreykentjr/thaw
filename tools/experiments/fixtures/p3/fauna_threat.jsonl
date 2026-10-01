@@ -1,0 +1,5 @@
+{"tick": 1, "event": "spawn", "fauna_id": 7, "fauna_type": "stalker", "zone": 1}
+{"tick": 160, "event": "hunt", "fauna_id": 7, "fauna_type": "stalker", "zone": 1, "agent": 0}
+{"tick": 500, "event": "fauna_struck", "fauna_id": 7, "fauna_type": "stalker", "zone": 1, "agent": 1, "energy_lost": 25.0}
+{"tick": 700, "event": "exhausted", "agent": 1}
+{"tick": 837, "event": "recovered", "agent": 1}

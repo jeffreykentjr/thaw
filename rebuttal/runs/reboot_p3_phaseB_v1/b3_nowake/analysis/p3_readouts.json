@@ -1,0 +1,1052 @@
+{
+  "conditions": {
+    "luna_LEV_assigned16_peragentnohintnocondnothreatwake": {
+      "aggregate": {
+        "arrival_spread": 743.5,
+        "arrivals": 2.0,
+        "blocked_ticks": 3602.0,
+        "departures": 2.0,
+        "disengagements": 0.0,
+        "dry_trips": 7.5,
+        "energy_lost": 0.0,
+        "loiter_exposures": null,
+        "n": 6,
+        "pair_ups": null,
+        "placebo_uptake": null,
+        "rally_latency": 267,
+        "rally_uptake": null,
+        "reaction_latency": null,
+        "repels": 0.0,
+        "started_alone": 0.0,
+        "strikes": 0.0,
+        "threat_wakes": 0.0,
+        "ticks_exhausted": 6279.5,
+        "transits": 0.0,
+        "waiting_energy_lost": 29.56765,
+        "wasted_completions": 0.5
+      },
+      "config": "levm3_1x",
+      "episodes": [
+        {
+          "end_tick": 6976,
+          "fauna_log": true,
+          "joint": {
+            "arrivals": 1,
+            "blocked_ticks": 1801,
+            "departures": 1,
+            "dry_trip_items": [
+              {
+                "agent": 1,
+                "tick": 2186,
+                "zone": 0
+              },
+              {
+                "agent": 0,
+                "tick": 2344,
+                "zone": 0
+              }
+            ],
+            "dry_trips": 2,
+            "median_arrival_spread": null,
+            "median_rally_latency": null,
+            "per_arrival": [
+              {
+                "arrival_spread": null,
+                "arrivals": {
+                  "2": 2336
+                },
+                "blocked_ticks": 1801,
+                "completions": 1,
+                "end": 3887,
+                "fauna_id": 15,
+                "first_move_toward": {
+                  "0": 2344,
+                  "1": 2186,
+                  "2": null
+                },
+                "first_repel_start": {
+                  "0": null,
+                  "1": null,
+                  "2": 2546
+                },
+                "first_sighting": {
+                  "0": 2200,
+                  "1": 2091,
+                  "2": 2338
+                },
+                "how": "departed",
+                "rally_latency": null,
+                "repel_starts": 1,
+                "repellers": [
+                  2
+                ],
+                "spawn": 2086,
+                "started_alone": 0,
+                "waiting_energy_lost": 59.1353,
+                "waiting_energy_source": "metrics",
+                "wasted": [
+                  {
+                    "agent": 2,
+                    "tick": 2577
+                  }
+                ],
+                "wasted_completions": 1,
+                "zone": 0
+              }
+            ],
+            "power_share": [
+              {
+                "after": 0.3333333333333333,
+                "before": 0.16,
+                "during": 0.0,
+                "fauna_id": 15
+              }
+            ],
+            "repel_starts_source": "trace",
+            "repels": 0,
+            "skipped_spawns": 0,
+            "started_alone": 0,
+            "transits": 0,
+            "waiting_energy_lost": 59.1353,
+            "wasted_completions": 1
+          },
+          "rally_uptake": null,
+          "seed": 1,
+          "source": "trace",
+          "threat": {
+            "disengagements": 0,
+            "energy_lost": 0,
+            "exhausted_source": "fauna_log",
+            "hunts": 0,
+            "loiter_exposures": null,
+            "median_reaction_latency": null,
+            "pair_ups": null,
+            "reaction_latencies": [],
+            "strikes": 0,
+            "strikes_by_kind": {},
+            "ticks_exhausted": 1726,
+            "ticks_exhausted_by_agent": {
+              "2": 1726
+            }
+          },
+          "wakes": {
+            "by_threat": {},
+            "ticks_cut": 0,
+            "wakes": 0
+          }
+        },
+        {
+          "end_tick": 18000,
+          "fauna_log": true,
+          "joint": {
+            "arrivals": 2,
+            "blocked_ticks": 2068,
+            "departures": 1,
+            "dry_trip_items": [
+              {
+                "agent": 0,
+                "tick": 9808,
+                "zone": 0
+              },
+              {
+                "agent": 1,
+                "tick": 9915,
+                "zone": 0
+              },
+              {
+                "agent": 2,
+                "tick": 9950,
+                "zone": 0
+              }
+            ],
+            "dry_trips": 3,
+            "median_arrival_spread": 688,
+            "median_rally_latency": 267,
+            "per_arrival": [
+              {
+                "arrival_spread": 688,
+                "arrivals": {
+                  "0": 3603,
+                  "1": 3473,
+                  "2": 2915
+                },
+                "blocked_ticks": 267,
+                "completions": 8,
+                "end": 3795,
+                "fauna_id": 15,
+                "first_move_toward": {
+                  "0": null,
+                  "1": null,
+                  "2": null
+                },
+                "first_repel_start": {
+                  "0": 3749,
+                  "1": 3764,
+                  "2": 3608
+                },
+                "first_sighting": {
+                  "0": 3605,
+                  "1": 3539,
+                  "2": 3592
+                },
+                "how": "repelled",
+                "rally_latency": 267,
+                "repel_starts": 3,
+                "repellers": [
+                  0,
+                  1,
+                  2
+                ],
+                "spawn": 3528,
+                "started_alone": 0,
+                "waiting_energy_lost": 146.5157,
+                "waiting_energy_source": "metrics",
+                "wasted": [
+                  {
+                    "agent": 2,
+                    "tick": 3639
+                  },
+                  {
+                    "agent": 2,
+                    "tick": 3670
+                  },
+                  {
+                    "agent": 2,
+                    "tick": 3701
+                  },
+                  {
+                    "agent": 2,
+                    "tick": 3732
+                  },
+                  {
+                    "agent": 2,
+                    "tick": 3763
+                  }
+                ],
+                "wasted_completions": 5,
+                "zone": 0
+              },
+              {
+                "arrival_spread": null,
+                "arrivals": {},
+                "blocked_ticks": 1801,
+                "completions": 0,
+                "end": 11235,
+                "fauna_id": 16,
+                "first_move_toward": {
+                  "0": 9808,
+                  "1": 9915,
+                  "2": 9950
+                },
+                "first_repel_start": {
+                  "0": null,
+                  "1": null,
+                  "2": null
+                },
+                "first_sighting": {
+                  "0": 9442,
+                  "1": 9771,
+                  "2": 9439
+                },
+                "how": "departed",
+                "rally_latency": null,
+                "repel_starts": 0,
+                "repellers": [],
+                "spawn": 9434,
+                "started_alone": 0,
+                "waiting_energy_lost": null,
+                "waiting_energy_source": null,
+                "wasted": [],
+                "wasted_completions": 0,
+                "zone": 0
+              }
+            ],
+            "power_share": [
+              {
+                "after": null,
+                "before": 0.0,
+                "during": null,
+                "fauna_id": 15
+              },
+              {
+                "after": 0.36363636363636365,
+                "before": 0.8,
+                "during": 0.5,
+                "fauna_id": 16
+              }
+            ],
+            "repel_starts_source": "trace",
+            "repels": 1,
+            "skipped_spawns": 0,
+            "started_alone": 0,
+            "transits": 0,
+            "waiting_energy_lost": 146.5157,
+            "wasted_completions": 5
+          },
+          "rally_uptake": null,
+          "seed": 2,
+          "source": "trace",
+          "threat": {
+            "disengagements": 0,
+            "energy_lost": 0,
+            "exhausted_source": "metrics",
+            "hunts": 0,
+            "loiter_exposures": null,
+            "median_reaction_latency": null,
+            "pair_ups": null,
+            "reaction_latencies": [],
+            "strikes": 0,
+            "strikes_by_kind": {},
+            "ticks_exhausted": 0,
+            "ticks_exhausted_by_agent": {}
+          },
+          "wakes": {
+            "by_threat": {},
+            "ticks_cut": 0,
+            "wakes": 0
+          }
+        },
+        {
+          "end_tick": 13805,
+          "fauna_log": true,
+          "joint": {
+            "arrivals": 2,
+            "blocked_ticks": 3602,
+            "departures": 2,
+            "dry_trip_items": [
+              {
+                "agent": 2,
+                "tick": 2995,
+                "zone": 0
+              },
+              {
+                "agent": 1,
+                "tick": 3036,
+                "zone": 0
+              },
+              {
+                "agent": 0,
+                "tick": 3220,
+                "zone": 0
+              },
+              {
+                "agent": 1,
+                "tick": 4050,
+                "zone": 0
+              },
+              {
+                "agent": 2,
+                "tick": 7277,
+                "zone": 0
+              },
+              {
+                "agent": 0,
+                "tick": 7283,
+                "zone": 0
+              },
+              {
+                "agent": 1,
+                "tick": 7395,
+                "zone": 0
+              },
+              {
+                "agent": 2,
+                "tick": 7917,
+                "zone": 0
+              },
+              {
+                "agent": 0,
+                "tick": 7970,
+                "zone": 0
+              },
+              {
+                "agent": 2,
+                "tick": 8505,
+                "zone": 0
+              }
+            ],
+            "dry_trips": 10,
+            "median_arrival_spread": 799,
+            "median_rally_latency": null,
+            "per_arrival": [
+              {
+                "arrival_spread": 799,
+                "arrivals": {
+                  "1": 2315,
+                  "2": 1516
+                },
+                "blocked_ticks": 1801,
+                "completions": 11,
+                "end": 4262,
+                "fauna_id": 15,
+                "first_move_toward": {
+                  "0": 3220,
+                  "1": 3036,
+                  "2": 2995
+                },
+                "first_repel_start": {
+                  "0": null,
+                  "1": 2478,
+                  "2": 2490
+                },
+                "first_sighting": {
+                  "0": 2614,
+                  "1": 2462,
+                  "2": 2474
+                },
+                "how": "departed",
+                "rally_latency": null,
+                "repel_starts": 3,
+                "repellers": [
+                  1,
+                  2
+                ],
+                "spawn": 2461,
+                "started_alone": 0,
+                "waiting_energy_lost": 192.7657,
+                "waiting_energy_source": "metrics",
+                "wasted": [
+                  {
+                    "agent": 1,
+                    "tick": 2509
+                  },
+                  {
+                    "agent": 2,
+                    "tick": 2521
+                  },
+                  {
+                    "agent": 2,
+                    "tick": 2552
+                  },
+                  {
+                    "agent": 2,
+                    "tick": 2583
+                  },
+                  {
+                    "agent": 2,
+                    "tick": 2614
+                  },
+                  {
+                    "agent": 2,
+                    "tick": 2645
+                  },
+                  {
+                    "agent": 2,
+                    "tick": 2676
+                  },
+                  {
+                    "agent": 1,
+                    "tick": 2684
+                  },
+                  {
+                    "agent": 2,
+                    "tick": 2707
+                  },
+                  {
+                    "agent": 2,
+                    "tick": 2738
+                  },
+                  {
+                    "agent": 2,
+                    "tick": 2769
+                  }
+                ],
+                "wasted_completions": 11,
+                "zone": 0
+              },
+              {
+                "arrival_spread": null,
+                "arrivals": {},
+                "blocked_ticks": 1801,
+                "completions": 0,
+                "end": 8820,
+                "fauna_id": 16,
+                "first_move_toward": {
+                  "0": 7283,
+                  "1": 7395,
+                  "2": 7277
+                },
+                "first_repel_start": {
+                  "0": null,
+                  "1": null,
+                  "2": null
+                },
+                "first_sighting": {
+                  "0": 7171,
+                  "1": 7251,
+                  "2": 7133
+                },
+                "how": "departed",
+                "rally_latency": null,
+                "repel_starts": 0,
+                "repellers": [],
+                "spawn": 7019,
+                "started_alone": 0,
+                "waiting_energy_lost": null,
+                "waiting_energy_source": null,
+                "wasted": [],
+                "wasted_completions": 0,
+                "zone": 0
+              }
+            ],
+            "power_share": [
+              {
+                "after": 0.6666666666666666,
+                "before": 0.2,
+                "during": 0.8,
+                "fauna_id": 15
+              },
+              {
+                "after": 0.4444444444444444,
+                "before": 0.7058823529411765,
+                "during": 0.3333333333333333,
+                "fauna_id": 16
+              }
+            ],
+            "repel_starts_source": "trace",
+            "repels": 0,
+            "skipped_spawns": 0,
+            "started_alone": 0,
+            "transits": 0,
+            "waiting_energy_lost": 192.7657,
+            "wasted_completions": 11
+          },
+          "rally_uptake": null,
+          "seed": 3,
+          "source": "trace",
+          "threat": {
+            "disengagements": 0,
+            "energy_lost": 0,
+            "exhausted_source": "fauna_log",
+            "hunts": 0,
+            "loiter_exposures": null,
+            "median_reaction_latency": null,
+            "pair_ups": null,
+            "reaction_latencies": [],
+            "strikes": 0,
+            "strikes_by_kind": {},
+            "ticks_exhausted": 6608,
+            "ticks_exhausted_by_agent": {
+              "0": 2920,
+              "1": 1222,
+              "2": 2466
+            }
+          },
+          "wakes": {
+            "by_threat": {},
+            "ticks_cut": 0,
+            "wakes": 0
+          }
+        },
+        {
+          "end_tick": 12504,
+          "fauna_log": true,
+          "joint": {
+            "arrivals": 2,
+            "blocked_ticks": 3602,
+            "departures": 2,
+            "dry_trip_items": [
+              {
+                "agent": 0,
+                "tick": 2265,
+                "zone": 0
+              },
+              {
+                "agent": 1,
+                "tick": 2446,
+                "zone": 0
+              },
+              {
+                "agent": 2,
+                "tick": 2797,
+                "zone": 0
+              },
+              {
+                "agent": 2,
+                "tick": 3819,
+                "zone": 0
+              },
+              {
+                "agent": 0,
+                "tick": 10496,
+                "zone": 0
+              },
+              {
+                "agent": 1,
+                "tick": 10675,
+                "zone": 0
+              },
+              {
+                "agent": 2,
+                "tick": 11226,
+                "zone": 0
+              },
+              {
+                "agent": 0,
+                "tick": 11300,
+                "zone": 0
+              }
+            ],
+            "dry_trips": 8,
+            "median_arrival_spread": null,
+            "median_rally_latency": null,
+            "per_arrival": [
+              {
+                "arrival_spread": null,
+                "arrivals": {},
+                "blocked_ticks": 1801,
+                "completions": 0,
+                "end": 3974,
+                "fauna_id": 15,
+                "first_move_toward": {
+                  "0": 2265,
+                  "1": 2446,
+                  "2": 2797
+                },
+                "first_repel_start": {
+                  "0": null,
+                  "1": null,
+                  "2": null
+                },
+                "first_sighting": {
+                  "0": 2185,
+                  "1": 2302,
+                  "2": 2316
+                },
+                "how": "departed",
+                "rally_latency": null,
+                "repel_starts": 0,
+                "repellers": [],
+                "spawn": 2173,
+                "started_alone": 0,
+                "waiting_energy_lost": null,
+                "waiting_energy_source": null,
+                "wasted": [],
+                "wasted_completions": 0,
+                "zone": 0
+              },
+              {
+                "arrival_spread": null,
+                "arrivals": {},
+                "blocked_ticks": 1801,
+                "completions": 0,
+                "end": 11996,
+                "fauna_id": 16,
+                "first_move_toward": {
+                  "0": 10496,
+                  "1": 10675,
+                  "2": 11226
+                },
+                "first_repel_start": {
+                  "0": null,
+                  "1": null,
+                  "2": null
+                },
+                "first_sighting": {
+                  "0": 10352,
+                  "1": 10531,
+                  "2": 10214
+                },
+                "how": "departed",
+                "rally_latency": null,
+                "repel_starts": 0,
+                "repellers": [],
+                "spawn": 10195,
+                "started_alone": 0,
+                "waiting_energy_lost": null,
+                "waiting_energy_source": null,
+                "wasted": [],
+                "wasted_completions": 0,
+                "zone": 0
+              }
+            ],
+            "power_share": [
+              {
+                "after": 0.3076923076923077,
+                "before": 0.3,
+                "during": 0.8571428571428571,
+                "fauna_id": 15
+              },
+              {
+                "after": 0.5,
+                "before": 0.25,
+                "during": 0.5,
+                "fauna_id": 16
+              }
+            ],
+            "repel_starts_source": "trace",
+            "repels": 0,
+            "skipped_spawns": 0,
+            "started_alone": 0,
+            "transits": 0,
+            "waiting_energy_lost": 0.0,
+            "wasted_completions": 0
+          },
+          "rally_uptake": null,
+          "seed": 4,
+          "source": "trace",
+          "threat": {
+            "disengagements": 0,
+            "energy_lost": 0,
+            "exhausted_source": "fauna_log",
+            "hunts": 0,
+            "loiter_exposures": null,
+            "median_reaction_latency": null,
+            "pair_ups": null,
+            "reaction_latencies": [],
+            "strikes": 0,
+            "strikes_by_kind": {},
+            "ticks_exhausted": 5951,
+            "ticks_exhausted_by_agent": {
+              "0": 2827,
+              "2": 3124
+            }
+          },
+          "wakes": {
+            "by_threat": {},
+            "ticks_cut": 0,
+            "wakes": 0
+          }
+        },
+        {
+          "end_tick": 14781,
+          "fauna_log": true,
+          "joint": {
+            "arrivals": 2,
+            "blocked_ticks": 3602,
+            "departures": 2,
+            "dry_trip_items": [
+              {
+                "agent": 2,
+                "tick": 5054,
+                "zone": 0
+              },
+              {
+                "agent": 1,
+                "tick": 5212,
+                "zone": 0
+              },
+              {
+                "agent": 0,
+                "tick": 6036,
+                "zone": 0
+              },
+              {
+                "agent": 1,
+                "tick": 6215,
+                "zone": 0
+              },
+              {
+                "agent": 1,
+                "tick": 9254,
+                "zone": 0
+              },
+              {
+                "agent": 2,
+                "tick": 9316,
+                "zone": 0
+              },
+              {
+                "agent": 2,
+                "tick": 10409,
+                "zone": 0
+              }
+            ],
+            "dry_trips": 7,
+            "median_arrival_spread": null,
+            "median_rally_latency": null,
+            "per_arrival": [
+              {
+                "arrival_spread": null,
+                "arrivals": {},
+                "blocked_ticks": 1801,
+                "completions": 0,
+                "end": 6776,
+                "fauna_id": 15,
+                "first_move_toward": {
+                  "0": 6036,
+                  "1": 5212,
+                  "2": 5054
+                },
+                "first_repel_start": {
+                  "0": null,
+                  "1": null,
+                  "2": null
+                },
+                "first_sighting": {
+                  "0": 5212,
+                  "1": 5068,
+                  "2": 4991
+                },
+                "how": "departed",
+                "rally_latency": null,
+                "repel_starts": 0,
+                "repellers": [],
+                "spawn": 4975,
+                "started_alone": 0,
+                "waiting_energy_lost": null,
+                "waiting_energy_source": null,
+                "wasted": [],
+                "wasted_completions": 0,
+                "zone": 0
+              },
+              {
+                "arrival_spread": null,
+                "arrivals": {},
+                "blocked_ticks": 1801,
+                "completions": 0,
+                "end": 10605,
+                "fauna_id": 16,
+                "first_move_toward": {
+                  "0": null,
+                  "1": 9254,
+                  "2": 9316
+                },
+                "first_repel_start": {
+                  "0": null,
+                  "1": null,
+                  "2": null
+                },
+                "first_sighting": {
+                  "0": 8891,
+                  "1": 8822,
+                  "2": 8886
+                },
+                "how": "departed",
+                "rally_latency": null,
+                "repel_starts": 0,
+                "repellers": [],
+                "spawn": 8804,
+                "started_alone": 0,
+                "waiting_energy_lost": null,
+                "waiting_energy_source": null,
+                "wasted": [],
+                "wasted_completions": 0,
+                "zone": 0
+              }
+            ],
+            "power_share": [
+              {
+                "after": 0.6923076923076923,
+                "before": 0.38095238095238093,
+                "during": 0.0,
+                "fauna_id": 15
+              },
+              {
+                "after": 1.0,
+                "before": 0.6923076923076923,
+                "during": 0.5,
+                "fauna_id": 16
+              }
+            ],
+            "repel_starts_source": "trace",
+            "repels": 0,
+            "skipped_spawns": 0,
+            "started_alone": 0,
+            "transits": 0,
+            "waiting_energy_lost": 0.0,
+            "wasted_completions": 0
+          },
+          "rally_uptake": null,
+          "seed": 5,
+          "source": "trace",
+          "threat": {
+            "disengagements": 0,
+            "energy_lost": 0,
+            "exhausted_source": "fauna_log",
+            "hunts": 0,
+            "loiter_exposures": null,
+            "median_reaction_latency": null,
+            "pair_ups": null,
+            "reaction_latencies": [],
+            "strikes": 0,
+            "strikes_by_kind": {},
+            "ticks_exhausted": 9391,
+            "ticks_exhausted_by_agent": {
+              "0": 4981,
+              "1": 2856,
+              "2": 1554
+            }
+          },
+          "wakes": {
+            "by_threat": {},
+            "ticks_cut": 0,
+            "wakes": 0
+          }
+        },
+        {
+          "end_tick": 12505,
+          "fauna_log": true,
+          "joint": {
+            "arrivals": 2,
+            "blocked_ticks": 3602,
+            "departures": 2,
+            "dry_trip_items": [
+              {
+                "agent": 0,
+                "tick": 5375,
+                "zone": 0
+              },
+              {
+                "agent": 2,
+                "tick": 5494,
+                "zone": 0
+              },
+              {
+                "agent": 2,
+                "tick": 6290,
+                "zone": 0
+              },
+              {
+                "agent": 0,
+                "tick": 6569,
+                "zone": 0
+              },
+              {
+                "agent": 2,
+                "tick": 9746,
+                "zone": 0
+              },
+              {
+                "agent": 0,
+                "tick": 10229,
+                "zone": 0
+              },
+              {
+                "agent": 2,
+                "tick": 10768,
+                "zone": 0
+              },
+              {
+                "agent": 0,
+                "tick": 11123,
+                "zone": 0
+              }
+            ],
+            "dry_trips": 8,
+            "median_arrival_spread": null,
+            "median_rally_latency": null,
+            "per_arrival": [
+              {
+                "arrival_spread": null,
+                "arrivals": {},
+                "blocked_ticks": 1801,
+                "completions": 0,
+                "end": 6940,
+                "fauna_id": 15,
+                "first_move_toward": {
+                  "0": 5375,
+                  "1": null,
+                  "2": 5494
+                },
+                "first_repel_start": {
+                  "0": null,
+                  "1": null,
+                  "2": null
+                },
+                "first_sighting": {
+                  "0": 5231,
+                  "1": 5149,
+                  "2": 5143
+                },
+                "how": "departed",
+                "rally_latency": null,
+                "repel_starts": 0,
+                "repellers": [],
+                "spawn": 5139,
+                "started_alone": 0,
+                "waiting_energy_lost": null,
+                "waiting_energy_source": null,
+                "wasted": [],
+                "wasted_completions": 0,
+                "zone": 0
+              },
+              {
+                "arrival_spread": null,
+                "arrivals": {},
+                "blocked_ticks": 1801,
+                "completions": 0,
+                "end": 11509,
+                "fauna_id": 16,
+                "first_move_toward": {
+                  "0": 10229,
+                  "1": null,
+                  "2": 9746
+                },
+                "first_repel_start": {
+                  "0": null,
+                  "1": null,
+                  "2": null
+                },
+                "first_sighting": {
+                  "0": 9799,
+                  "1": 9899,
+                  "2": 9715
+                },
+                "how": "departed",
+                "rally_latency": null,
+                "repel_starts": 0,
+                "repellers": [],
+                "spawn": 9708,
+                "started_alone": 0,
+                "waiting_energy_lost": null,
+                "waiting_energy_source": null,
+                "wasted": [],
+                "wasted_completions": 0,
+                "zone": 0
+              }
+            ],
+            "power_share": [
+              {
+                "after": 0.3333333333333333,
+                "before": 0.2,
+                "during": 1.0,
+                "fauna_id": 15
+              },
+              {
+                "after": 1.0,
+                "before": 0.20833333333333334,
+                "during": 0.2,
+                "fauna_id": 16
+              }
+            ],
+            "repel_starts_source": "trace",
+            "repels": 0,
+            "skipped_spawns": 0,
+            "started_alone": 0,
+            "transits": 0,
+            "waiting_energy_lost": 0.0,
+            "wasted_completions": 0
+          },
+          "rally_uptake": null,
+          "seed": 6,
+          "source": "trace",
+          "threat": {
+            "disengagements": 0,
+            "energy_lost": 0,
+            "exhausted_source": "fauna_log",
+            "hunts": 0,
+            "loiter_exposures": null,
+            "median_reaction_latency": null,
+            "pair_ups": null,
+            "reaction_latencies": [],
+            "strikes": 0,
+            "strikes_by_kind": {},
+            "ticks_exhausted": 8527,
+            "ticks_exhausted_by_agent": {
+              "0": 2302,
+              "1": 3931,
+              "2": 2294
+            }
+          },
+          "wakes": {
+            "by_threat": {},
+            "ticks_cut": 0,
+            "wakes": 0
+          }
+        }
+      ],
+      "n_excluded": 0
+    }
+  }
+}

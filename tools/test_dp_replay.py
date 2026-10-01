@@ -49,6 +49,7 @@ from dp_replay_agent import (
     validate_observation_snapshot,
     wait_for_observation_tick,
     wait_for_complete_observations,
+    refresh_initial_observations,
     dispatch_adherent_action,
     guidance_result_precedence,
     ObservationRefreshError,
@@ -928,6 +929,50 @@ class GuidedRuntimeSafetyTest(unittest.TestCase):
         self.assertEqual(len(adapters[0].records), 1)
         self.assertTrue(adapters[0].closed)
         self.assertIsNone(environments[0].sim.process)
+
+
+class InitialObservationRefreshTest(unittest.TestCase):
+    """The startup race behind issue #292: env.setup() ran the first tick,
+    and a replay that found only some of its observations advanced a second
+    tick before its first dispatch."""
+
+    def _env(self, snapshots):
+        advances = []
+        snapshots = list(snapshots)
+
+        def latest():
+            return snapshots.pop(0) if len(snapshots) > 1 else snapshots[0]
+
+        bridge = SimpleNamespace(
+            get_all_latest=latest,
+            request_advance_ticks=lambda n: advances.append(n) or {"status": "ok"},
+        )
+        return SimpleNamespace(bridge=bridge, _check_finished=lambda: False), advances
+
+    def test_waits_for_observations_in_flight_instead_of_advancing(self):
+        partial = {0: {"tick": 1}}
+        complete = {0: {"tick": 1}, 1: {"tick": 1}}
+        env, advances = self._env([partial, partial, complete])
+        got = refresh_initial_observations(
+            env, agent_count=2, synchronous=True, tick_period=1 / 60)
+        self.assertEqual(got, complete)
+        self.assertEqual(advances, [])
+
+    def test_advances_once_when_observations_never_arrive(self):
+        env, advances = self._env([{0: {"tick": 1}}])
+        with self.assertRaises(ObservationRefreshError):
+            refresh_initial_observations(
+                env, agent_count=2, synchronous=True, tick_period=1 / 60,
+                first_wait_s=0.01)
+        self.assertEqual(advances, [1])
+
+    def test_realtime_never_advances(self):
+        env, advances = self._env([{}])
+        with self.assertRaises(ObservationRefreshError):
+            refresh_initial_observations(
+                env, agent_count=2, synchronous=False, tick_period=1 / 60,
+                first_wait_s=0.01)
+        self.assertEqual(advances, [])
 
 
 if __name__ == "__main__":

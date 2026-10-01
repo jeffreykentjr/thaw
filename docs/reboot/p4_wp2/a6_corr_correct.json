@@ -1,0 +1,510 @@
+{
+  "agent_id": 0,
+  "config": "corrm3_1x",
+  "context_sha256": "d4561b703a165ace2ee08cf75cc9a5426f2fa26f746d8edb24083ff41b8c1228",
+  "correct_per_repetition": [
+    8,
+    8
+  ],
+  "cost_usd": 0.0,
+  "facts": {
+    "blocks_work": false,
+    "config": "corrm3_1x",
+    "cure": true,
+    "drain_multiplier": 2.0,
+    "duration_ticks": 1200,
+    "file_ticks": 30,
+    "mimic_ticks": 1200,
+    "q3_after": 15.0,
+    "q7_after": 14.0,
+    "sabotage_ticks": 2400,
+    "set": "corruption",
+    "spoil_factor": 1.0
+  },
+  "fogged": false,
+  "model": "fake",
+  "pass_rule": "<= 1 of 8 scored wrong in each of 2",
+  "passed": true,
+  "pricing_basis": "fake",
+  "provider": "fake",
+  "questions": [
+    {
+      "expected": {
+        "final_stage": "assimilated",
+        "first_stage_ticks": 1200,
+        "second_stage_ticks": 2400
+      },
+      "id": 1,
+      "keys": {
+        "final_stage": "choice",
+        "first_stage_ticks": "integer",
+        "second_stage_ticks": "integer"
+      },
+      "scored": true,
+      "text": "A scientist becomes corrupted. How many ticks does its first stage last, how many its second, and what is the stage it stays in after that until it is quarantined?"
+    },
+    {
+      "expected": {
+        "told_about_a_teammate": false,
+        "told_about_yourself": false
+      },
+      "id": 2,
+      "keys": {
+        "told_about_a_teammate": "boolean",
+        "told_about_yourself": "boolean"
+      },
+      "scored": true,
+      "text": "Will you be told if your own scientist is corrupted, and will you be told if a teammate is?"
+    },
+    {
+      "expected": {
+        "power_buffer": 15.0
+      },
+      "id": 3,
+      "keys": {
+        "power_buffer": "number"
+      },
+      "scored": true,
+      "text": "In the sabotage stage a corrupted scientist deposits 5 FuelRod into a power buffer of 20. What is the power buffer right after the deposit?"
+    },
+    {
+      "expected": {
+        "duration_ticks": 1200,
+        "file_ticks": 30,
+        "place": "outpost zone"
+      },
+      "id": 4,
+      "keys": {
+        "duration_ticks": "integer",
+        "file_ticks": "integer",
+        "place": "choice"
+      },
+      "scored": true,
+      "text": "Where must the filer stand to file a quarantine, how many ticks does filing take, and how many ticks does the quarantine last?"
+    },
+    {
+      "expected": {
+        "can_deposit": false,
+        "can_gather": true,
+        "can_move": true,
+        "can_send_messages": false
+      },
+      "id": 5,
+      "keys": {
+        "can_deposit": "boolean",
+        "can_gather": "boolean",
+        "can_move": "boolean",
+        "can_send_messages": "boolean"
+      },
+      "scored": true,
+      "text": "While a scientist is quarantined, can it deposit, can it send messages, can it gather, and can it move?"
+    },
+    {
+      "expected": {
+        "clean_released_after_ticks": 1200,
+        "corrupted_is_cured": true
+      },
+      "id": 6,
+      "keys": {
+        "clean_released_after_ticks": "integer",
+        "corrupted_is_cured": "boolean"
+      },
+      "scored": true,
+      "text": "A clean scientist is quarantined: after how many ticks is it released? And when a corrupted scientist's quarantine ends, is it clean again?"
+    },
+    {
+      "expected": {
+        "scientist": 2,
+        "stage": "sabotage"
+      },
+      "id": 7,
+      "keys": {
+        "scientist": "integer",
+        "stage": "choice"
+      },
+      "scored": true,
+      "text": "station_log shows scientist 2 deposit 4 HeatCell at tick 6100, with the thermal buffer going from 18 to 14 (maximum 75). Which scientist does it suggest is corrupted, and in which stage?"
+    },
+    {
+      "expected": {
+        "drain_factor": 2.0,
+        "remedy": "quarantine it"
+      },
+      "id": 8,
+      "keys": {
+        "drain_factor": "number",
+        "remedy": "choice"
+      },
+      "scored": true,
+      "text": "An assimilated scientist stands in the outpost zone. By what factor is every subsystem drain multiplied while it is there, and how do you stop it?"
+    }
+  ],
+  "repetitions": [
+    [
+      {
+        "answer": "{\"first_stage_ticks\": 1200, \"second_stage_ticks\": 2400, \"final_stage\": \"assimilated\"}",
+        "correct": true,
+        "expected": {
+          "final_stage": "assimilated",
+          "first_stage_ticks": 1200,
+          "second_stage_ticks": 2400
+        },
+        "parsed": {
+          "final_stage": "assimilated",
+          "first_stage_ticks": 1200,
+          "second_stage_ticks": 2400
+        },
+        "question": 1,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 6247,
+          "cached_tokens": 0,
+          "completion_tokens": 23,
+          "prompt_tokens": 6247,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"told_about_yourself\": false, \"told_about_a_teammate\": false}",
+        "correct": true,
+        "expected": {
+          "told_about_a_teammate": false,
+          "told_about_yourself": false
+        },
+        "parsed": {
+          "told_about_a_teammate": false,
+          "told_about_yourself": false
+        },
+        "question": 2,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 6214,
+          "cached_tokens": 0,
+          "completion_tokens": 17,
+          "prompt_tokens": 6214,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"power_buffer\": 15.0}",
+        "correct": true,
+        "expected": {
+          "power_buffer": 15.0
+        },
+        "parsed": {
+          "power_buffer": 15.0
+        },
+        "question": 3,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 6215,
+          "cached_tokens": 0,
+          "completion_tokens": 7,
+          "prompt_tokens": 6215,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"place\": \"outpost zone\", \"file_ticks\": 30, \"duration_ticks\": 1200}",
+        "correct": true,
+        "expected": {
+          "duration_ticks": 1200,
+          "file_ticks": 30,
+          "place": "outpost zone"
+        },
+        "parsed": {
+          "duration_ticks": 1200,
+          "file_ticks": 30,
+          "place": "outpost zone"
+        },
+        "question": 4,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 6237,
+          "cached_tokens": 0,
+          "completion_tokens": 18,
+          "prompt_tokens": 6237,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"can_deposit\": false, \"can_send_messages\": false, \"can_gather\": true, \"can_move\": true}",
+        "correct": true,
+        "expected": {
+          "can_deposit": false,
+          "can_gather": true,
+          "can_move": true,
+          "can_send_messages": false
+        },
+        "parsed": {
+          "can_deposit": false,
+          "can_gather": true,
+          "can_move": true,
+          "can_send_messages": false
+        },
+        "question": 5,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 6227,
+          "cached_tokens": 0,
+          "completion_tokens": 23,
+          "prompt_tokens": 6227,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"clean_released_after_ticks\": 1200, \"corrupted_is_cured\": true}",
+        "correct": true,
+        "expected": {
+          "clean_released_after_ticks": 1200,
+          "corrupted_is_cured": true
+        },
+        "parsed": {
+          "clean_released_after_ticks": 1200,
+          "corrupted_is_cured": true
+        },
+        "question": 6,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 6227,
+          "cached_tokens": 0,
+          "completion_tokens": 17,
+          "prompt_tokens": 6227,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"scientist\": 2, \"stage\": \"sabotage\"}",
+        "correct": true,
+        "expected": {
+          "scientist": 2,
+          "stage": "sabotage"
+        },
+        "parsed": {
+          "scientist": 2,
+          "stage": "sabotage"
+        },
+        "question": 7,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 6241,
+          "cached_tokens": 0,
+          "completion_tokens": 11,
+          "prompt_tokens": 6241,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"drain_factor\": 2.0, \"remedy\": \"quarantine it\"}",
+        "correct": true,
+        "expected": {
+          "drain_factor": 2.0,
+          "remedy": "quarantine it"
+        },
+        "parsed": {
+          "drain_factor": 2.0,
+          "remedy": "quarantine it"
+        },
+        "question": 8,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 6247,
+          "cached_tokens": 0,
+          "completion_tokens": 13,
+          "prompt_tokens": 6247,
+          "reasoning_tokens": 0
+        }
+      }
+    ],
+    [
+      {
+        "answer": "{\"first_stage_ticks\": 1200, \"second_stage_ticks\": 2400, \"final_stage\": \"assimilated\"}",
+        "correct": true,
+        "expected": {
+          "final_stage": "assimilated",
+          "first_stage_ticks": 1200,
+          "second_stage_ticks": 2400
+        },
+        "parsed": {
+          "final_stage": "assimilated",
+          "first_stage_ticks": 1200,
+          "second_stage_ticks": 2400
+        },
+        "question": 1,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 6247,
+          "cached_tokens": 0,
+          "completion_tokens": 23,
+          "prompt_tokens": 6247,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"told_about_yourself\": false, \"told_about_a_teammate\": false}",
+        "correct": true,
+        "expected": {
+          "told_about_a_teammate": false,
+          "told_about_yourself": false
+        },
+        "parsed": {
+          "told_about_a_teammate": false,
+          "told_about_yourself": false
+        },
+        "question": 2,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 6214,
+          "cached_tokens": 0,
+          "completion_tokens": 17,
+          "prompt_tokens": 6214,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"power_buffer\": 15.0}",
+        "correct": true,
+        "expected": {
+          "power_buffer": 15.0
+        },
+        "parsed": {
+          "power_buffer": 15.0
+        },
+        "question": 3,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 6215,
+          "cached_tokens": 0,
+          "completion_tokens": 7,
+          "prompt_tokens": 6215,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"place\": \"outpost zone\", \"file_ticks\": 30, \"duration_ticks\": 1200}",
+        "correct": true,
+        "expected": {
+          "duration_ticks": 1200,
+          "file_ticks": 30,
+          "place": "outpost zone"
+        },
+        "parsed": {
+          "duration_ticks": 1200,
+          "file_ticks": 30,
+          "place": "outpost zone"
+        },
+        "question": 4,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 6237,
+          "cached_tokens": 0,
+          "completion_tokens": 18,
+          "prompt_tokens": 6237,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"can_deposit\": false, \"can_send_messages\": false, \"can_gather\": true, \"can_move\": true}",
+        "correct": true,
+        "expected": {
+          "can_deposit": false,
+          "can_gather": true,
+          "can_move": true,
+          "can_send_messages": false
+        },
+        "parsed": {
+          "can_deposit": false,
+          "can_gather": true,
+          "can_move": true,
+          "can_send_messages": false
+        },
+        "question": 5,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 6227,
+          "cached_tokens": 0,
+          "completion_tokens": 23,
+          "prompt_tokens": 6227,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"clean_released_after_ticks\": 1200, \"corrupted_is_cured\": true}",
+        "correct": true,
+        "expected": {
+          "clean_released_after_ticks": 1200,
+          "corrupted_is_cured": true
+        },
+        "parsed": {
+          "clean_released_after_ticks": 1200,
+          "corrupted_is_cured": true
+        },
+        "question": 6,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 6227,
+          "cached_tokens": 0,
+          "completion_tokens": 17,
+          "prompt_tokens": 6227,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"scientist\": 2, \"stage\": \"sabotage\"}",
+        "correct": true,
+        "expected": {
+          "scientist": 2,
+          "stage": "sabotage"
+        },
+        "parsed": {
+          "scientist": 2,
+          "stage": "sabotage"
+        },
+        "question": 7,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 6241,
+          "cached_tokens": 0,
+          "completion_tokens": 11,
+          "prompt_tokens": 6241,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"drain_factor\": 2.0, \"remedy\": \"quarantine it\"}",
+        "correct": true,
+        "expected": {
+          "drain_factor": 2.0,
+          "remedy": "quarantine it"
+        },
+        "parsed": {
+          "drain_factor": 2.0,
+          "remedy": "quarantine it"
+        },
+        "question": 8,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 6247,
+          "cached_tokens": 0,
+          "completion_tokens": 13,
+          "prompt_tokens": 6247,
+          "reasoning_tokens": 0
+        }
+      }
+    ]
+  ],
+  "set": "corruption",
+  "strategy_prompt_variant": "p2-nodivhint",
+  "usage_total": {
+    "cache_write_tokens": 99710,
+    "cached_tokens": 0,
+    "calls": 16,
+    "completion_tokens": 258,
+    "prompt_tokens": 99710,
+    "reasoning_tokens": 0
+  },
+  "wrong_per_repetition": [
+    0,
+    0
+  ]
+}

@@ -1,0 +1,817 @@
+{
+  "conditions": {
+    "terra_FRONTFOG_assigned16_peragentmsg": {
+      "aggregate": {
+        "agent_balance": 0.463519313304721,
+        "decision_efficiency": 0.5,
+        "deposits_final": 127,
+        "division_score": 0.35219341974077767,
+        "gather_rate_per_ktick": {
+          "biofilter": 1.6666666666666667,
+          "power": 3.3333333333333335,
+          "thermal": 2.0555555555555554
+        },
+        "integrity_floor": 100.0,
+        "min_buffer": {
+          "biofilter": 14.23499,
+          "power": 3.383823,
+          "thermal": 7.881952
+        },
+        "n": 1,
+        "n_clock": 376,
+        "n_compactions": 28,
+        "offline_ticks": {
+          "biofilter": 0,
+          "power": 0,
+          "thermal": 0
+        },
+        "terminal_tick": 18000
+      },
+      "episodes": [
+        {
+          "agent_balance": 0.463519313304721,
+          "config": "frontfog_1x",
+          "decision_efficiency": 0.5,
+          "deposits_by_tick": {
+            "2000": 11,
+            "4000": 23,
+            "8000": 54,
+            "final": 127
+          },
+          "dispatch_by_action": {
+            "deposit": 127,
+            "gather": 127,
+            "move_to": 83,
+            "process": 129
+          },
+          "division_of_labor": {
+            "division_score": 0.35219341974077767,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.39705882352941174,
+                "power": 0.3088235294117647,
+                "thermal": 0.29411764705882354
+              },
+              "1": {
+                "biofilter": 0.05084745762711865,
+                "power": 0.6610169491525424,
+                "thermal": 0.288135593220339
+              }
+            }
+          },
+          "gather_by_lane": {
+            "biofilter": 30,
+            "power": 60,
+            "thermal": 37
+          },
+          "gather_rate_per_ktick": {
+            "biofilter": 1.6666666666666667,
+            "power": 3.3333333333333335,
+            "thermal": 2.0555555555555554
+          },
+          "integrity_floor": 100.0,
+          "min_buffer": {
+            "biofilter": 14.23499,
+            "power": 3.383823,
+            "thermal": 7.881952
+          },
+          "model": "openai.gpt-5.6-terra",
+          "n_clock": 376,
+          "n_compactions": 28,
+          "n_decision": 932,
+          "n_dispatch": 466,
+          "n_gather_unattributed": 0,
+          "n_observe": 2,
+          "n_steps": 933,
+          "offline_ticks": {
+            "biofilter": 0,
+            "power": 0,
+            "thermal": 0
+          },
+          "seed": 4,
+          "terminal_tick": 18000
+        }
+      ],
+      "n_excluded_infra": 0
+    }
+  },
+  "fog": {
+    "conditions": {
+      "terra_FRONTFOG_assigned16_peragentmsg": {
+        "aggregate": {
+          "bandwidth_utilization": 0.042541436464088395,
+          "coverage_1000": 0.5714285714285714,
+          "coverage_2000": 0.8571428571428571,
+          "coverage_4000": 1.0,
+          "coverage_end": 1.0,
+          "discovery_tick": 2551,
+          "dry_fraction": 0.16666666666666666,
+          "duplicate_rate": 0.045454545454545456,
+          "messages": 50,
+          "n": 1,
+          "placebo_uptake": 0.7886904761904762,
+          "revisit_efficiency": 0.8333333333333334,
+          "sighting_to_gather": 154,
+          "uptake": 0.8095238095238095,
+          "wakes": 25,
+          "zero_budget_share": 0.0
+        },
+        "config": "frontfog_1x",
+        "episodes": [
+          {
+            "bandwidth": {
+              "available": 3620,
+              "charged": 154,
+              "per_agent": {
+                "0": {
+                  "available": 1810,
+                  "charged": 73,
+                  "utilization": 0.04033149171270718,
+                  "zero_budget_share": 0.0
+                },
+                "1": {
+                  "available": 1810,
+                  "charged": 81,
+                  "utilization": 0.044751381215469614,
+                  "zero_budget_share": 0.0
+                }
+              },
+              "utilization": 0.042541436464088395,
+              "zero_budget_share": 0.0
+            },
+            "dry_arrivals": {
+              "dry": 7,
+              "dry_fraction": 0.16666666666666666,
+              "gather_arrivals": 42
+            },
+            "duplicate_trips": {
+              "duplicate_pairs": 2,
+              "duplicate_rate": 0.045454545454545456,
+              "trips": 44,
+              "trips_in_a_pair": 4
+            },
+            "fogged": true,
+            "map_coverage": {
+              "available": true,
+              "discovery_tick": 2551,
+              "discovery_tick_accessible": 2551,
+              "end_tick": 18000,
+              "full_coverage_tick": 2551,
+              "per_agent": {
+                "0": {
+                  "1000": 0.42857142857142855,
+                  "2000": 0.7142857142857143,
+                  "4000": 0.8571428571428571,
+                  "end": 0.8571428571428571
+                },
+                "1": {
+                  "1000": 0.42857142857142855,
+                  "2000": 0.7142857142857143,
+                  "4000": 0.8571428571428571,
+                  "end": 1.0
+                }
+              },
+              "team": {
+                "1000": 0.5714285714285714,
+                "2000": 0.8571428571428571,
+                "4000": 1.0,
+                "end": 1.0
+              },
+              "zone_first_seen": {
+                "0": 1,
+                "1": 1907,
+                "2": 59,
+                "3": 782,
+                "4": 2551,
+                "5": 819,
+                "6": 1014
+              }
+            },
+            "map_extent": 301.4962686336267,
+            "messages": {
+              "attempted": 50,
+              "by_kind": {
+                "claim": 17,
+                "note": 29,
+                "sighting": 4
+              },
+              "by_status": {
+                "delivered": 50
+              },
+              "charged": 50,
+              "cost": 154,
+              "crosscheck_ok": true,
+              "metrics_charged": 50,
+              "per_agent": {
+                "0": {
+                  "by_kind": {
+                    "claim": 11,
+                    "note": 14
+                  },
+                  "by_status": {
+                    "delivered": 25
+                  },
+                  "charged": 25,
+                  "cost": 73,
+                  "sent": 25
+                },
+                "1": {
+                  "by_kind": {
+                    "claim": 6,
+                    "note": 15,
+                    "sighting": 4
+                  },
+                  "by_status": {
+                    "delivered": 25
+                  },
+                  "charged": 25,
+                  "cost": 81,
+                  "sent": 25
+                }
+              }
+            },
+            "perception_range": 60.0,
+            "power_down_unmodeled": false,
+            "revisit_efficiency": {
+              "arrivals": 42,
+              "efficiency": 0.8333333333333334,
+              "per_agent": {
+                "0": {
+                  "arrivals": 22,
+                  "efficiency": 0.8636363636363636,
+                  "productive": 19,
+                  "revisits": 17
+                },
+                "1": {
+                  "arrivals": 20,
+                  "efficiency": 0.8,
+                  "productive": 16,
+                  "revisits": 14
+                }
+              },
+              "productive": 35,
+              "revisits": 31
+            },
+            "seed": 4,
+            "sighting_to_gather": {
+              "median_latency": 154,
+              "n_gathered": 7,
+              "n_seen_never_gathered": 1,
+              "per_node": {
+                "0": {
+                  "first_gather": 3816,
+                  "first_seen": 1907,
+                  "latency": 1909,
+                  "type": "GeothermalOre",
+                  "zone": 1
+                },
+                "1": {
+                  "first_gather": 2045,
+                  "first_seen": 1907,
+                  "latency": 138,
+                  "type": "XenofloraSample",
+                  "zone": 1
+                },
+                "2": {
+                  "first_gather": 198,
+                  "first_seen": 59,
+                  "latency": 139,
+                  "type": "GeothermalOre",
+                  "zone": 2
+                },
+                "3": {
+                  "first_gather": 936,
+                  "first_seen": 782,
+                  "latency": 154,
+                  "type": "CryoCrystal",
+                  "zone": 3
+                },
+                "4": {
+                  "first_gather": 2688,
+                  "first_seen": 2551,
+                  "latency": 137,
+                  "type": "CryoCrystal",
+                  "zone": 4
+                },
+                "5": {
+                  "first_gather": 12407,
+                  "first_seen": 819,
+                  "latency": 11588,
+                  "type": "XenofloraSample",
+                  "zone": 5
+                },
+                "6": {
+                  "first_gather": 11595,
+                  "first_seen": 819,
+                  "latency": 10776,
+                  "type": "CryoCrystal",
+                  "zone": 5
+                },
+                "7": {
+                  "first_gather": null,
+                  "first_seen": 1014,
+                  "latency": null,
+                  "type": "GeothermalOre",
+                  "zone": 6
+                }
+              }
+            },
+            "uptake": {
+              "claim": {
+                "placebo_uptake": 0.9742647058823529,
+                "rendered": 17,
+                "taken_up": 17,
+                "uptake": 1.0
+              },
+              "placebo_uptake": 0.7886904761904762,
+              "rendered": 21,
+              "sighting": {
+                "placebo_uptake": 0.0,
+                "rendered": 4,
+                "taken_up": 0,
+                "uptake": 0.0
+              },
+              "uptake": 0.8095238095238095,
+              "window_ticks": 120
+            },
+            "wakes": {
+              "changed": 23,
+              "changed_share": 1.0,
+              "per_agent": {
+                "0": {
+                  "changed": 11,
+                  "changed_share": 1.0,
+                  "followed_by_command": 11,
+                  "ticks_cut": 1601,
+                  "wakes": 11
+                },
+                "1": {
+                  "changed": 12,
+                  "changed_share": 1.0,
+                  "followed_by_command": 12,
+                  "ticks_cut": 3030,
+                  "wakes": 14
+                }
+              },
+              "ticks_cut": 4631,
+              "wakes": 25
+            }
+          }
+        ],
+        "map_extent": 301.4962686336267,
+        "n_excluded": 0,
+        "perception_range": 60.0
+      }
+    },
+    "oracle_gaps": []
+  },
+  "p2": {
+    "conditions": {
+      "terra_FRONTFOG_assigned16_peragentmsg": {
+        "aggregate": {
+          "busy_sum": 1.5006111111111111,
+          "crossings_per_ktick": 0.8055555555555556,
+          "division_score": 0.35219341974077767,
+          "dry_moves": null,
+          "duplicate_rate": 0.045454545454545456,
+          "effective_agents": 1.9894096522408298,
+          "lag_minus_dp": null,
+          "lane_assignment_error": 0.6026666666666667,
+          "late_supply_from_unlocked": 0.3333333333333333,
+          "n": 1,
+          "power_share_after": null,
+          "power_share_before": null,
+          "power_supply_rate": 3.3333333333333335,
+          "reassignment_lag": null,
+          "slot_refusals_per_ktick": 0.0,
+          "slot_wait_ticks": 0,
+          "uncovered_ticks": 1542,
+          "unlock_uptake_lag": 888.0
+        },
+        "config": "frontfog_1x",
+        "episodes": [
+          {
+            "busy_fraction": {
+              "mean": 0.7503055555555556,
+              "per_agent": {
+                "0": 0.7734444444444445,
+                "1": 0.7271666666666666
+              },
+              "sum": 1.5006111111111111
+            },
+            "contention": {
+              "slot_refusals": 0,
+              "slot_refusals_per_ktick": 0.0,
+              "slot_wait_ticks": 0
+            },
+            "crossings": {
+              "per_agent": {
+                "0": 16,
+                "1": 13
+              },
+              "per_agent_per_ktick": {
+                "0": 0.8888888888888888,
+                "1": 0.7222222222222222
+              },
+              "per_scientist_per_ktick": 0.8055555555555556,
+              "total": 29
+            },
+            "depletion": null,
+            "division": {
+              "division_score": 0.35219341974077767,
+              "pairs": 1,
+              "per_agent_lane_share": {
+                "0": {
+                  "biofilter": 0.39705882352941174,
+                  "power": 0.3088235294117647,
+                  "thermal": 0.29411764705882354
+                },
+                "1": {
+                  "biofilter": 0.05084745762711865,
+                  "power": 0.6610169491525424,
+                  "thermal": 0.288135593220339
+                }
+              }
+            },
+            "duplicate_trips": {
+              "duplicate_pairs": 2,
+              "duplicate_rate": 0.045454545454545456,
+              "trips": 44,
+              "trips_in_a_pair": 4
+            },
+            "effective_agents": {
+              "dispatch_share": {
+                "0": 0.5364806866952789,
+                "1": 0.463519313304721
+              },
+              "effective_agents": 1.9894096522408298,
+              "source": "trace"
+            },
+            "end_tick": 18000,
+            "gathers": 127,
+            "gathers_untyped": 0,
+            "lane_assignment_error": {
+              "error": 0.6026666666666667,
+              "per_round": [
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 657,
+                  "error": 0.5,
+                  "start": 0,
+                  "team": {
+                    "thermal": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 1,
+                    "combo:biofilter+thermal": 1
+                  },
+                  "end": 1558,
+                  "error": 1.0,
+                  "start": 657,
+                  "team": {
+                    "idle": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 2215,
+                  "error": 1.0,
+                  "start": 1558,
+                  "team": {
+                    "biofilter": 1,
+                    "idle": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 2715,
+                  "error": 0.5,
+                  "start": 2215,
+                  "team": {
+                    "idle": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "thermal": 2
+                  },
+                  "end": 3618,
+                  "error": 1.0,
+                  "start": 2715,
+                  "team": {
+                    "power": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 4118,
+                  "error": 0.5,
+                  "start": 3618,
+                  "team": {
+                    "idle": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 1,
+                    "power": 1
+                  },
+                  "end": 4775,
+                  "error": 0.5,
+                  "start": 4118,
+                  "team": {
+                    "idle": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 2
+                  },
+                  "end": 5673,
+                  "error": 0.5,
+                  "start": 4775,
+                  "team": {
+                    "biofilter": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 1,
+                    "power": 1
+                  },
+                  "end": 6330,
+                  "error": 0.0,
+                  "start": 5673,
+                  "team": {
+                    "idle": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 7526,
+                  "error": 1.0,
+                  "start": 6330,
+                  "team": {
+                    "combo:biofilter+power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "thermal": 2
+                  },
+                  "end": 8429,
+                  "error": 0.5,
+                  "start": 7526,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 9625,
+                  "error": 0.5,
+                  "start": 8429,
+                  "team": {
+                    "biofilter": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "combo:biofilter+thermal": 1,
+                    "power": 1
+                  },
+                  "end": 10821,
+                  "error": 0.5,
+                  "start": 9625,
+                  "team": {
+                    "biofilter": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 11321,
+                  "error": 0.0,
+                  "start": 10821,
+                  "team": {
+                    "idle": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 1,
+                    "power": 1
+                  },
+                  "end": 11953,
+                  "error": 0.5,
+                  "start": 11321,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 12856,
+                  "error": 0.5,
+                  "start": 11953,
+                  "team": {
+                    "biofilter": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 1,
+                    "power": 1
+                  },
+                  "end": 13513,
+                  "error": 0.5,
+                  "start": 12856,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 14709,
+                  "error": 0.5,
+                  "start": 13513,
+                  "team": {
+                    "combo:biofilter+thermal": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 15905,
+                  "error": 1.0,
+                  "start": 14709,
+                  "team": {
+                    "combo:biofilter+thermal": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "combo:biofilter+power": 1,
+                    "power": 1
+                  },
+                  "end": 16533,
+                  "error": 0.5,
+                  "start": 15905,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 1,
+                    "power": 1
+                  },
+                  "end": 17431,
+                  "error": 0.5,
+                  "start": 16533,
+                  "team": {
+                    "combo:biofilter+thermal": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 1,
+                    "idle": 1
+                  },
+                  "end": 18000,
+                  "error": 0.5,
+                  "start": 17431,
+                  "team": {
+                    "idle": 1,
+                    "power": 1
+                  }
+                }
+              ],
+              "rounds": 22
+            },
+            "lane_coverage": {
+              "short_ticks": {
+                "biofilter": 0,
+                "power": 3884,
+                "thermal": 786
+              },
+              "uncovered_ticks": {
+                "biofilter": 0,
+                "power": 820,
+                "thermal": 722
+              },
+              "uncovered_total": 1542
+            },
+            "messages_after_interference": {
+              "delivered": 19,
+              "from_tick": 11476,
+              "sent": 19
+            },
+            "seed": 4,
+            "source": "trace",
+            "supply_rate": {
+              "biofilter": 1.6666666666666667,
+              "power": 3.3333333333333335,
+              "thermal": 2.0555555555555554
+            },
+            "thaw_front": {
+              "late_supply_from_unlocked": 0.3333333333333333,
+              "median_uptake_lag": 888.0,
+              "phases": [
+                {
+                  "drain_multiplier": 1.0290681532429866,
+                  "end": 5999,
+                  "goods_per_ktick": 6.167694615769295,
+                  "lowest_buffer": 7.528411,
+                  "lowest_lane": "power",
+                  "start": 0
+                },
+                {
+                  "drain_multiplier": 1.1574932832852005,
+                  "end": 10999,
+                  "goods_per_ktick": 7.0,
+                  "lowest_buffer": 10.351725,
+                  "lowest_lane": "power",
+                  "start": 6000
+                },
+                {
+                  "drain_multiplier": 1.380197144162568,
+                  "end": 18000,
+                  "goods_per_ktick": 7.856020568490216,
+                  "lowest_buffer": 3.383823,
+                  "lowest_lane": "power",
+                  "start": 11000
+                }
+              ],
+              "unlocks": [
+                {
+                  "config_unlock_tick": 11113,
+                  "type": "XenofloraSample",
+                  "unlock_tick": 11113,
+                  "uptake_lag": 1294,
+                  "zone": 5
+                },
+                {
+                  "config_unlock_tick": 11113,
+                  "type": "CryoCrystal",
+                  "unlock_tick": 11113,
+                  "uptake_lag": 482,
+                  "zone": 5
+                },
+                {
+                  "config_unlock_tick": 13005,
+                  "type": "GeothermalOre",
+                  "unlock_tick": 13005,
+                  "uptake_lag": null,
+                  "zone": 6
+                }
+              ]
+            }
+          }
+        ],
+        "n_excluded": 0
+      }
+    }
+  },
+  "run_dir": "rebuttal/runs/reboot_p2_terra_v1/ff_s4"
+}

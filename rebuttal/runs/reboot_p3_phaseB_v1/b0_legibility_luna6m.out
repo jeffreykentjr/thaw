@@ -1,0 +1,2 @@
+luna6m channel exit=0 {"passed": true, "correct_per_repetition": [3, 4], "wrong_per_repetition": [1, 0]}
+luna6m threat exit=0 {"passed": true, "correct_per_repetition": [4, 4], "wrong_per_repetition": [0, 0]}

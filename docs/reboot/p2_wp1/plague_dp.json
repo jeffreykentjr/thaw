@@ -1,0 +1,9 @@
+{
+  "3000": {"verified_min": null, "replay_win": null, "search": "none found in 30.7 million states, stopped at the 2 h budget"},
+  "4500": {"verified_min": null, "replay_win": null, "search": "none found in 38.4 million states, stopped at the 2 h budget"},
+  "6000": {"verified_min": 3.76, "replay_win": null, "search": "best 3.76 (found at 6704 s), stopped at the 2 h budget, 30.5 million states"},
+  "7500": {"verified_min": 11.24, "replay_win": null, "search": "unfinished: best 11.24 at 5115 s, 33.1 million states; still running when recorded, K = 1 replay not run"},
+  "9000": {"verified_min": 10.53, "replay_win": true, "search": "best 10.53 at 78 min, 18.8 million states; stopped early to free memory once eligible"},
+  "12000": {"verified_min": 16.42, "replay_win": true, "search": "complete, 10.0 million states, 1890 s; dp_min 16.42 (the twin's)"},
+  "15000": {"verified_min": null, "replay_win": null, "search": "unfinished: a 7 min first pass found 11.93, whose K = 1 replay diverged (4 skipped actions); the 2 h search is queued"}
+}

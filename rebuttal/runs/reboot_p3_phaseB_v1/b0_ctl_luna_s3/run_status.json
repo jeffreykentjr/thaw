@@ -1,0 +1,13 @@
+{
+  "cap_hit": false,
+  "completed": true,
+  "conditions": {
+    "luna_S3_assigned16_peragentnohintnocond": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-25T15:23:08.287337+00:00"
+    }
+  },
+  "cumulative_spend_usd": 1.029976442,
+  "written": "2026-09-25T15:23:08.287337+00:00"
+}

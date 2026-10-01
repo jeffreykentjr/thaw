@@ -1,0 +1,8 @@
+{
+  "code": "stale_turn",
+  "message_type": "command",
+  "seq": 6,
+  "text": "turn 6 is not the open turn (7)",
+  "turn_id": 6,
+  "type": "error"
+}

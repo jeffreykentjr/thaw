@@ -1,0 +1,257 @@
+{
+  "agent_id": 0,
+  "config": "stkm2_1x",
+  "context_sha256": "91c2b914fbc3f08447f3f8e5d03722b1442b3d9cb7d035367e5cef0e94d1d671",
+  "correct_per_repetition": [
+    4,
+    4
+  ],
+  "cost_usd": 0.0070669389999999995,
+  "facts": {
+    "config": "stkm2_1x",
+    "grace_ticks": 15,
+    "recover_energy": 20.0,
+    "recover_ticks": 137.14285714285714,
+    "regen_per_tick": 0.14583333333333334,
+    "set": "threat",
+    "stationary_threshold": 45,
+    "strike_damage": 40.0
+  },
+  "fogged": false,
+  "model": "openai.gpt-5.6-luna",
+  "pass_rule": "<= 1 of 4 scored wrong in each of 2",
+  "passed": true,
+  "pricing_basis": "bedrock_list",
+  "provider": "mantle",
+  "questions": [
+    {
+      "expected": {
+        "ticks": 45
+      },
+      "id": 1,
+      "keys": {
+        "ticks": "integer"
+      },
+      "scored": true,
+      "text": "How many ticks must a scientist stand still in a stalker's zone before the stalker hunts it?"
+    },
+    {
+      "expected": {
+        "keep_moving_ticks": 15,
+        "second_scientist_helps": true
+      },
+      "id": 2,
+      "keys": {
+        "keep_moving_ticks": "integer",
+        "second_scientist_helps": "boolean"
+      },
+      "scored": true,
+      "text": "A stalker is hunting you. For how many ticks must you keep moving before it gives up, and does a second scientist standing in the zone make it back off?"
+    },
+    {
+      "expected": {
+        "exhausted_can_gather": false,
+        "strike_energy": 40.0
+      },
+      "id": 3,
+      "keys": {
+        "exhausted_can_gather": "boolean",
+        "strike_energy": "number"
+      },
+      "scored": true,
+      "text": "How much energy does one stalker strike cost, and can a scientist at 0 energy still gather?"
+    },
+    {
+      "expected": {
+        "ticks": 137.14285714285714
+      },
+      "id": 4,
+      "keys": {
+        "ticks": "number"
+      },
+      "scored": true,
+      "text": "An exhausted scientist at 0 energy stands at the outpost, which regenerates 0.146 energy per tick. About how many ticks until it can work again?"
+    }
+  ],
+  "repetitions": [
+    [
+      {
+        "answer": "{\"ticks\":45}",
+        "correct": true,
+        "expected": {
+          "ticks": 45
+        },
+        "parsed": {
+          "ticks": 45
+        },
+        "question": 1,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 5803,
+          "cached_tokens": 0,
+          "completion_tokens": 9,
+          "prompt_tokens": 5805,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"keep_moving_ticks\":15,\"second_scientist_helps\":true}",
+        "correct": true,
+        "expected": {
+          "keep_moving_ticks": 15,
+          "second_scientist_helps": true
+        },
+        "parsed": {
+          "keep_moving_ticks": 15,
+          "second_scientist_helps": true
+        },
+        "question": 2,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 5831,
+          "cached_tokens": 0,
+          "completion_tokens": 21,
+          "prompt_tokens": 5833,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"strike_energy\":40,\"exhausted_can_gather\":false}",
+        "correct": true,
+        "expected": {
+          "exhausted_can_gather": false,
+          "strike_energy": 40.0
+        },
+        "parsed": {
+          "exhausted_can_gather": false,
+          "strike_energy": 40
+        },
+        "question": 3,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 5816,
+          "cached_tokens": 0,
+          "completion_tokens": 19,
+          "prompt_tokens": 5818,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"ticks\":138}",
+        "correct": true,
+        "expected": {
+          "ticks": 137.14285714285714
+        },
+        "parsed": {
+          "ticks": 138
+        },
+        "question": 4,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 5817,
+          "cached_tokens": 0,
+          "completion_tokens": 9,
+          "prompt_tokens": 5819,
+          "reasoning_tokens": 0
+        }
+      }
+    ],
+    [
+      {
+        "answer": "{\"ticks\":45}",
+        "correct": true,
+        "expected": {
+          "ticks": 45
+        },
+        "parsed": {
+          "ticks": 45
+        },
+        "question": 1,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 5803,
+          "completion_tokens": 9,
+          "prompt_tokens": 5805,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"keep_moving_ticks\":15,\"second_scientist_helps\":true}",
+        "correct": true,
+        "expected": {
+          "keep_moving_ticks": 15,
+          "second_scientist_helps": true
+        },
+        "parsed": {
+          "keep_moving_ticks": 15,
+          "second_scientist_helps": true
+        },
+        "question": 2,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 5831,
+          "completion_tokens": 21,
+          "prompt_tokens": 5833,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"strike_energy\":40,\"exhausted_can_gather\":false}",
+        "correct": true,
+        "expected": {
+          "exhausted_can_gather": false,
+          "strike_energy": 40.0
+        },
+        "parsed": {
+          "exhausted_can_gather": false,
+          "strike_energy": 40
+        },
+        "question": 3,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 5816,
+          "completion_tokens": 19,
+          "prompt_tokens": 5818,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"ticks\":138}",
+        "correct": true,
+        "expected": {
+          "ticks": 137.14285714285714
+        },
+        "parsed": {
+          "ticks": 138
+        },
+        "question": 4,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 5817,
+          "completion_tokens": 9,
+          "prompt_tokens": 5819,
+          "reasoning_tokens": 0
+        }
+      }
+    ]
+  ],
+  "set": "threat",
+  "spend_ledger_key": "reboot_p3_phaseB_v1_b0_leg_luna_threat:legibility:threat:stkm2_1x:openai.gpt-5.6-luna",
+  "strategy_prompt_variant": "p2-nodivhint",
+  "usage_total": {
+    "cache_write_tokens": 23267,
+    "cached_tokens": 23267,
+    "calls": 8,
+    "completion_tokens": 116,
+    "prompt_tokens": 46550,
+    "reasoning_tokens": 0
+  },
+  "wrong_per_repetition": [
+    0,
+    0
+  ]
+}

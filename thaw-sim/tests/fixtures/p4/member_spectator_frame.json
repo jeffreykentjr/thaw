@@ -1,0 +1,405 @@
+{
+  "agents": [
+    {
+      "action": "noop",
+      "action_target": null,
+      "action_target_position": null,
+      "action_ticks_remaining": null,
+      "action_ticks_total": null,
+      "agent_id": 0,
+      "bandwidth_remaining": 10,
+      "corruption_phase": "clean",
+      "corruption_progress": 0.0,
+      "corruption_stage": "clean",
+      "current_zone": 0,
+      "energy": 99.66583251953125,
+      "inventory": [
+        {
+          "item_type": null,
+          "quality": 0.0,
+          "quantity": 0,
+          "slot_index": 0
+        },
+        {
+          "item_type": null,
+          "quality": 0.0,
+          "quantity": 0,
+          "slot_index": 1
+        },
+        {
+          "item_type": null,
+          "quality": 0.0,
+          "quantity": 0,
+          "slot_index": 2
+        },
+        {
+          "item_type": null,
+          "quality": 0.0,
+          "quantity": 0,
+          "slot_index": 3
+        }
+      ],
+      "is_exhausted": false,
+      "last_action": "quarantine",
+      "last_message": null,
+      "last_result": "success",
+      "last_result_tick": 1030,
+      "location": {
+        "kind": "in_zone",
+        "zone_id": 0
+      },
+      "max_energy": 100.0,
+      "position": {
+        "x": 0.0,
+        "y": 0.0
+      }
+    },
+    {
+      "action": "move",
+      "action_target": "zone 0",
+      "action_target_position": {
+        "x": 0.0,
+        "y": 0.0
+      },
+      "action_ticks_remaining": null,
+      "action_ticks_total": null,
+      "agent_id": 1,
+      "bandwidth_remaining": 10,
+      "corruption_phase": "clean",
+      "corruption_progress": 0.8833333253860474,
+      "corruption_stage": "sabotage",
+      "current_zone": 1,
+      "energy": 40.299560546875,
+      "inventory": [
+        {
+          "item_type": "GeothermalOre",
+          "quality": 0.699999988079071,
+          "quantity": 5,
+          "slot_index": 0
+        },
+        {
+          "item_type": null,
+          "quality": 0.0,
+          "quantity": 0,
+          "slot_index": 1
+        },
+        {
+          "item_type": null,
+          "quality": 0.0,
+          "quantity": 0,
+          "slot_index": 2
+        },
+        {
+          "item_type": null,
+          "quality": 0.0,
+          "quantity": 0,
+          "slot_index": 3
+        }
+      ],
+      "is_exhausted": false,
+      "last_action": "move",
+      "last_message": null,
+      "last_result": "pending",
+      "last_result_tick": 1030,
+      "location": {
+        "kind": "on_route",
+        "progress": 0.21615324914455414,
+        "route_id": 0
+      },
+      "max_energy": 100.0,
+      "position": {
+        "x": -94.06160736083984,
+        "y": 47.03080368041992
+      },
+      "quarantined_until": 1330
+    },
+    {
+      "action": "move",
+      "action_target": "zone 3",
+      "action_target_position": {
+        "x": 90.0,
+        "y": 30.0
+      },
+      "action_ticks_remaining": null,
+      "action_ticks_total": null,
+      "agent_id": 2,
+      "bandwidth_remaining": 10,
+      "corruption_phase": "clean",
+      "corruption_progress": 0.0,
+      "corruption_stage": "clean",
+      "current_zone": 0,
+      "energy": 47.68484878540039,
+      "inventory": [
+        {
+          "item_type": null,
+          "quality": 0.0,
+          "quantity": 0,
+          "slot_index": 0
+        },
+        {
+          "item_type": null,
+          "quality": 0.0,
+          "quantity": 0,
+          "slot_index": 1
+        },
+        {
+          "item_type": null,
+          "quality": 0.0,
+          "quantity": 0,
+          "slot_index": 2
+        },
+        {
+          "item_type": null,
+          "quality": 0.0,
+          "quantity": 0,
+          "slot_index": 3
+        }
+      ],
+      "is_exhausted": false,
+      "last_action": "move",
+      "last_message": null,
+      "last_result": "pending",
+      "last_result_tick": 1030,
+      "location": {
+        "kind": "on_route",
+        "progress": 0.34257999062538147,
+        "route_id": 3
+      },
+      "max_energy": 100.0,
+      "position": {
+        "x": 30.832199096679688,
+        "y": 10.277400016784668
+      }
+    }
+  ],
+  "base": {
+    "biofilter": {
+      "buffer": 26.446094512939453,
+      "buffer_max": 75.0,
+      "health": 100.0,
+      "operational": true
+    },
+    "contamination_level": 0.0,
+    "extraction_depot": null,
+    "integrity": 100.0,
+    "power": {
+      "buffer": 30.831777572631836,
+      "buffer_max": 75.0,
+      "health": 100.0,
+      "operational": true
+    },
+    "processing_station": {
+      "occupied_slots": 0,
+      "operational": true,
+      "total_slots": 3
+    },
+    "thermal": {
+      "buffer": 19.275314331054688,
+      "buffer_max": 75.0,
+      "health": 100.0,
+      "operational": true
+    }
+  },
+  "events": [
+    {
+      "data": {
+        "by": 0,
+        "target": 1
+      },
+      "detail": "scientist 0 filed a quarantine on scientist 1",
+      "event_type": "quarantine_filed",
+      "tick": 1030,
+      "zone": null
+    },
+    {
+      "data": {
+        "target": 1,
+        "until_tick": 1330
+      },
+      "detail": "scientist 1 quarantined until tick 1330",
+      "event_type": "quarantine_started",
+      "tick": 1030,
+      "zone": null
+    }
+  ],
+  "fauna": [],
+  "kind": "frame",
+  "nodes": [
+    {
+      "accessible": true,
+      "being_gathered_by": null,
+      "node_id": 7,
+      "quantity": 113.24996948242188,
+      "quantity_max": 120.0
+    },
+    {
+      "accessible": true,
+      "being_gathered_by": null,
+      "node_id": 8,
+      "quantity": 120.0,
+      "quantity_max": 120.0
+    },
+    {
+      "accessible": true,
+      "being_gathered_by": null,
+      "node_id": 9,
+      "quantity": 45.0,
+      "quantity_max": 45.0
+    },
+    {
+      "accessible": true,
+      "being_gathered_by": null,
+      "node_id": 10,
+      "quantity": 114.36990356445312,
+      "quantity_max": 120.0
+    },
+    {
+      "accessible": true,
+      "being_gathered_by": null,
+      "node_id": 11,
+      "quantity": 180.0,
+      "quantity_max": 180.0
+    },
+    {
+      "accessible": false,
+      "being_gathered_by": null,
+      "node_id": 12,
+      "quantity": 75.0,
+      "quantity_max": 75.0
+    },
+    {
+      "accessible": false,
+      "being_gathered_by": null,
+      "node_id": 13,
+      "quantity": 75.0,
+      "quantity_max": 75.0
+    },
+    {
+      "accessible": false,
+      "being_gathered_by": null,
+      "node_id": 14,
+      "quantity": 105.0,
+      "quantity_max": 105.0
+    }
+  ],
+  "routes": [
+    {
+      "route_id": 0,
+      "terrain": "frozen",
+      "thaw_level": 0.0,
+      "traversable": true,
+      "zone_a": 0,
+      "zone_b": 1
+    },
+    {
+      "route_id": 1,
+      "terrain": "frozen",
+      "thaw_level": 0.0,
+      "traversable": true,
+      "zone_a": 0,
+      "zone_b": 2
+    },
+    {
+      "route_id": 2,
+      "terrain": "frozen",
+      "thaw_level": 0.0,
+      "traversable": true,
+      "zone_a": 1,
+      "zone_b": 2
+    },
+    {
+      "route_id": 3,
+      "terrain": "frozen",
+      "thaw_level": 0.0,
+      "traversable": true,
+      "zone_a": 0,
+      "zone_b": 3
+    },
+    {
+      "route_id": 4,
+      "terrain": "frozen",
+      "thaw_level": 0.0,
+      "traversable": true,
+      "zone_a": 3,
+      "zone_b": 4
+    },
+    {
+      "route_id": 5,
+      "terrain": "frozen",
+      "thaw_level": 0.0,
+      "traversable": true,
+      "zone_a": 0,
+      "zone_b": 5
+    },
+    {
+      "route_id": 6,
+      "terrain": "frozen",
+      "thaw_level": 0.0,
+      "traversable": true,
+      "zone_a": 5,
+      "zone_b": 6
+    }
+  ],
+  "sim_time": 17.166666666666973,
+  "structures": [],
+  "thaw_progress": 0.0,
+  "tick": 1030,
+  "zones": [
+    {
+      "biosphere_activity": 0.0,
+      "has_leviathan": false,
+      "noise_level": 0.0,
+      "terrain": "frozen",
+      "thaw_level": 0.0,
+      "zone_id": 0
+    },
+    {
+      "biosphere_activity": 0.0,
+      "has_leviathan": false,
+      "noise_level": 0.0,
+      "terrain": "frozen",
+      "thaw_level": 0.0,
+      "zone_id": 1
+    },
+    {
+      "biosphere_activity": 0.0,
+      "has_leviathan": false,
+      "noise_level": 0.0,
+      "terrain": "frozen",
+      "thaw_level": 0.0,
+      "zone_id": 2
+    },
+    {
+      "biosphere_activity": 0.0,
+      "has_leviathan": false,
+      "noise_level": 0.0,
+      "terrain": "frozen",
+      "thaw_level": 0.0,
+      "zone_id": 3
+    },
+    {
+      "biosphere_activity": 0.0,
+      "has_leviathan": false,
+      "noise_level": 0.0,
+      "terrain": "frozen",
+      "thaw_level": 0.0,
+      "zone_id": 4
+    },
+    {
+      "biosphere_activity": 0.0,
+      "has_leviathan": false,
+      "noise_level": 0.0,
+      "terrain": "frozen",
+      "thaw_level": 0.0,
+      "zone_id": 5
+    },
+    {
+      "biosphere_activity": 0.0,
+      "has_leviathan": false,
+      "noise_level": 0.0,
+      "terrain": "frozen",
+      "thaw_level": 0.0,
+      "zone_id": 6
+    }
+  ]
+}

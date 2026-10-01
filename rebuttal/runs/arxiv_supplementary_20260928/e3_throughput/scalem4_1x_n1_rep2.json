@@ -1,0 +1,40 @@
+{
+  "aggregate_sim_ticks_per_second": 212.316,
+  "completed_steps_per_instance": 2000,
+  "config": "scalem4_1x",
+  "effective_config_sha256_by_slot": [
+    "ce8d9ecf7e85b92ea91cd0b9bfe4e474701f2df7e1abfa3e45eb0b42a9ee9f8f"
+  ],
+  "final_ticks": [
+    2001
+  ],
+  "hardware": {
+    "logical_cpus": 8,
+    "machine": "arm64",
+    "platform": "macOS-26.5-arm64-arm-64bit",
+    "processor": "arm"
+  },
+  "instances": 1,
+  "measured_at_utc": "2026-09-28T14:09:27.816725+00:00",
+  "measurement_script_sha256": "87be87bb4682c412de71b89b78e81bf57492f6985df32651eb1b33ca72461916",
+  "memory_sampling": "Linux /proc VmRSS at reset and after every batch step; short peaks may be missed",
+  "mode": "manual_tick_render_free",
+  "python_api_version": 1,
+  "requested_steps_per_instance": 2000,
+  "runner_commit": "41231273713699158dea827d591a2c8ca008745f",
+  "sampled_peak_controller_plus_sim_rss_mib": null,
+  "schema_version": 1,
+  "seeds": [
+    1
+  ],
+  "sim_binary": "~/code/thaw-arxiv/target/release/thaw-sim",
+  "sim_binary_sha256": "60c8997661662d1a1523e20ec0b0f90c6f7c3a9b48d358f9725c67c3a3067a13",
+  "source_config_sha256": "2d53bd13a7c3d8eac1692340895004d30ed602fdc9d74fc1a157bdc4ed9454fd",
+  "startup_wall_seconds": 0.336073,
+  "status": "free_development_measurement",
+  "stepping_wall_seconds": 9.419936,
+  "terminal_results": [
+    null
+  ],
+  "workload": "one empty command batch per step; existing actions continue"
+}

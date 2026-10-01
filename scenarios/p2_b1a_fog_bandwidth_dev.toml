@@ -1,0 +1,15 @@
+# Free combined condition; outside the P1 fog and P2 B1a registered cards.
+schema_version = 1
+id = "p2_b1a_fog_bandwidth_dev"
+extends = "p2_b1a_short_dev.toml"
+
+[[modifiers]]
+kind = "fog"
+range = 60.0
+noise_range = 10000.0
+
+[[modifiers]]
+kind = "message_bandwidth"
+max = 2
+refill_per_tick = 0
+refill_every_ticks = 10

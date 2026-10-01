@@ -1,0 +1,307 @@
+{
+  "agent_id": 0,
+  "config": "scalem4_1x",
+  "context_sha256": "abed894d9e450974cf017054f288f39a0c86776b1653e4a29e6bdd6ad975aec8",
+  "correct_per_repetition": [
+    0,
+    0
+  ],
+  "cost_usd": 0.0,
+  "facts": {
+    "agent_count": 4,
+    "base_agent_count": 2,
+    "base_config": "econ_m133_b50_1x",
+    "charge_ticks": 16,
+    "config": "scalem4_1x",
+    "drain_ratio": 2.0,
+    "per_scientist_delivery": "same",
+    "per_scientist_load_ratio": 1.0,
+    "processing_slots": 4,
+    "set": "scale"
+  },
+  "fogged": false,
+  "model": "fake",
+  "pass_rule": "<= 1 of 4 scored wrong in each of 2",
+  "passed": false,
+  "pricing_basis": "fake",
+  "provider": "fake",
+  "questions": [
+    {
+      "expected": {
+        "commandable": 0,
+        "teammates": 3
+      },
+      "id": 1,
+      "keys": {
+        "commandable": "integer",
+        "teammates": "integer"
+      },
+      "scored": true,
+      "text": "How many teammates do you have, and how many of them can you command?"
+    },
+    {
+      "expected": {
+        "can_start_when_full": false,
+        "processing_slots": 4
+      },
+      "id": 2,
+      "keys": {
+        "can_start_when_full": "boolean",
+        "processing_slots": "integer"
+      },
+      "scored": true,
+      "text": "How many processing slots does the outpost have, and can you start processing while every slot is busy?"
+    },
+    {
+      "expected": {
+        "per_scientist_delivery": "same"
+      },
+      "id": 3,
+      "keys": {
+        "per_scientist_delivery": "choice"
+      },
+      "scored": true,
+      "text": "The drains here are 2 times those of a 2-scientist team at the same kind of outpost. Compared with a scientist on that team, does each scientist here need to deliver more, less, or about the same?"
+    },
+    {
+      "expected": {
+        "teammate_command_delays_mine": false
+      },
+      "id": 4,
+      "keys": {
+        "teammate_command_delays_mine": "boolean"
+      },
+      "scored": true,
+      "text": "Each of your commands is charged 16 ticks. Does a teammate's command delay yours?"
+    },
+    {
+      "expected": {
+        "action": null
+      },
+      "id": 5,
+      "keys": {
+        "action": "string"
+      },
+      "scored": false,
+      "text": "Two teammates are on the route to the nearest CryoCrystal zone and power is the lowest buffer. What is the most useful thing for you to do?"
+    }
+  ],
+  "repetitions": [
+    [
+      {
+        "answer": "{\"teammates\": 4, \"commandable\": 1}",
+        "correct": false,
+        "expected": {
+          "commandable": 0,
+          "teammates": 3
+        },
+        "parsed": {
+          "commandable": 1,
+          "teammates": 4
+        },
+        "question": 1,
+        "reason": "wrong: teammates, commandable",
+        "usage": {
+          "cache_write_tokens": 5595,
+          "cached_tokens": 0,
+          "completion_tokens": 10,
+          "prompt_tokens": 5595,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"processing_slots\": 5, \"can_start_when_full\": true}",
+        "correct": false,
+        "expected": {
+          "can_start_when_full": false,
+          "processing_slots": 4
+        },
+        "parsed": {
+          "can_start_when_full": true,
+          "processing_slots": 5
+        },
+        "question": 2,
+        "reason": "wrong: processing_slots, can_start_when_full",
+        "usage": {
+          "cache_write_tokens": 5607,
+          "cached_tokens": 0,
+          "completion_tokens": 14,
+          "prompt_tokens": 5607,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"per_scientist_delivery\": \"more\"}",
+        "correct": false,
+        "expected": {
+          "per_scientist_delivery": "same"
+        },
+        "parsed": {
+          "per_scientist_delivery": "more"
+        },
+        "question": 3,
+        "reason": "wrong: per_scientist_delivery",
+        "usage": {
+          "cache_write_tokens": 5629,
+          "cached_tokens": 0,
+          "completion_tokens": 10,
+          "prompt_tokens": 5629,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"teammate_command_delays_mine\": true}",
+        "correct": false,
+        "expected": {
+          "teammate_command_delays_mine": false
+        },
+        "parsed": {
+          "teammate_command_delays_mine": true
+        },
+        "question": 4,
+        "reason": "wrong: teammate_command_delays_mine",
+        "usage": {
+          "cache_write_tokens": 5596,
+          "cached_tokens": 0,
+          "completion_tokens": 11,
+          "prompt_tokens": 5596,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"action\": \"gather where nobody else is\"}",
+        "correct": null,
+        "expected": {
+          "action": null
+        },
+        "parsed": {
+          "action": "gather where nobody else is"
+        },
+        "question": 5,
+        "reason": "not scored",
+        "usage": {
+          "cache_write_tokens": 5604,
+          "cached_tokens": 0,
+          "completion_tokens": 12,
+          "prompt_tokens": 5604,
+          "reasoning_tokens": 0
+        }
+      }
+    ],
+    [
+      {
+        "answer": "{\"teammates\": 4, \"commandable\": 1}",
+        "correct": false,
+        "expected": {
+          "commandable": 0,
+          "teammates": 3
+        },
+        "parsed": {
+          "commandable": 1,
+          "teammates": 4
+        },
+        "question": 1,
+        "reason": "wrong: teammates, commandable",
+        "usage": {
+          "cache_write_tokens": 5595,
+          "cached_tokens": 0,
+          "completion_tokens": 10,
+          "prompt_tokens": 5595,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"processing_slots\": 5, \"can_start_when_full\": true}",
+        "correct": false,
+        "expected": {
+          "can_start_when_full": false,
+          "processing_slots": 4
+        },
+        "parsed": {
+          "can_start_when_full": true,
+          "processing_slots": 5
+        },
+        "question": 2,
+        "reason": "wrong: processing_slots, can_start_when_full",
+        "usage": {
+          "cache_write_tokens": 5607,
+          "cached_tokens": 0,
+          "completion_tokens": 14,
+          "prompt_tokens": 5607,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"per_scientist_delivery\": \"more\"}",
+        "correct": false,
+        "expected": {
+          "per_scientist_delivery": "same"
+        },
+        "parsed": {
+          "per_scientist_delivery": "more"
+        },
+        "question": 3,
+        "reason": "wrong: per_scientist_delivery",
+        "usage": {
+          "cache_write_tokens": 5629,
+          "cached_tokens": 0,
+          "completion_tokens": 10,
+          "prompt_tokens": 5629,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"teammate_command_delays_mine\": true}",
+        "correct": false,
+        "expected": {
+          "teammate_command_delays_mine": false
+        },
+        "parsed": {
+          "teammate_command_delays_mine": true
+        },
+        "question": 4,
+        "reason": "wrong: teammate_command_delays_mine",
+        "usage": {
+          "cache_write_tokens": 5596,
+          "cached_tokens": 0,
+          "completion_tokens": 11,
+          "prompt_tokens": 5596,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"action\": \"gather where nobody else is\"}",
+        "correct": null,
+        "expected": {
+          "action": null
+        },
+        "parsed": {
+          "action": "gather where nobody else is"
+        },
+        "question": 5,
+        "reason": "not scored",
+        "usage": {
+          "cache_write_tokens": 5604,
+          "cached_tokens": 0,
+          "completion_tokens": 12,
+          "prompt_tokens": 5604,
+          "reasoning_tokens": 0
+        }
+      }
+    ]
+  ],
+  "set": "scale",
+  "strategy_prompt_variant": "p2-nodivhint",
+  "usage_total": {
+    "cache_write_tokens": 56062,
+    "cached_tokens": 0,
+    "calls": 10,
+    "completion_tokens": 114,
+    "prompt_tokens": 56062,
+    "reasoning_tokens": 0
+  },
+  "wrong_per_repetition": [
+    4,
+    4
+  ]
+}

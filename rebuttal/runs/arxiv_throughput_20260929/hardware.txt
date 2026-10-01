@@ -1,0 +1,6 @@
+Apple M3
+8
+25769803776
+26.5
+d6b703a6ad39ffb3fb4a42d38be9d40e87b20357
+b072125b8bfd477ee227f792b4dcfd222fa857e54c99a3ad1a1f64d844ee47ca  target/release/thaw-sim

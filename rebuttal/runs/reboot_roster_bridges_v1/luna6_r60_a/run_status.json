@@ -1,0 +1,13 @@
+{
+  "cap_hit": false,
+  "completed": true,
+  "conditions": {
+    "luna6_FOGR60_assigned16_peragentmsg": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T19:09:24.499112+00:00"
+    }
+  },
+  "cumulative_spend_usd": 0.39924983999999997,
+  "written": "2026-09-24T19:09:24.499112+00:00"
+}

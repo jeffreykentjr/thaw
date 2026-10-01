@@ -1,0 +1,40 @@
+cell | n | mean survival [95%] | median | at horizon | onsets/ep | first blending | first assimilated | drop tick
+('p4c_e2_b3', 'v2/none', 'global', 16) | 10 | 0.538 [0.525, 0.551] | 0.536 | 0 | 1.00 | 2209 | 6208 | -
+('p4c_e2_b3', 'v2/none', 'per_agent', 16) | 10 | 0.571 [0.564, 0.578] | 0.574 | 0 | 1.00 | 2506 | 6502 | -
+('p4c_e2_b3', 'v2/none', 'per_agent', 32) | 10 | 0.504 [0.483, 0.523] | 0.517 | 0 | 1.00 | 2208 | 6208 | -
+('p4c_e2_b3', 'v2/onset', 'global', 16) | 10 | 0.343 [0.320, 0.358] | 0.365 | 0 | 1.00 | 2209 | 6507 | 1991
+('p4c_e2_b3', 'v2/onset', 'per_agent', 16) | 10 | 0.365 [0.365, 0.365] | 0.365 | 0 | 1.00 | 2504 | 6508 | 2266
+('p4c_e2_b3', 'v2/onset', 'per_agent', 32) | 10 | 0.328 [0.305, 0.350] | 0.328 | 0 | 1.00 | 2215 | 6509 | 1984
+('p4c_e2_twin', 'v2/none', 'global', 16) | 10 | 0.951 [0.910, 0.986] | 0.979 | 4 | 0.00 | - | - | -
+('p4c_e2_twin', 'v2/none', 'per_agent', 16) | 10 | 0.991 [0.977, 1.000] | 1.000 | 8 | 0.00 | - | - | -
+('p4c_e2_twin', 'v2/none', 'per_agent', 32) | 10 | 0.844 [0.823, 0.865] | 0.844 | 0 | 0.00 | - | - | -
+('p4c_e2_twin', 'v2/tick:2500:1', 'per_agent', 16) | 10 | 0.386 [0.377, 0.396] | 0.384 | 0 | 0.00 | - | - | 2513
+('p4c_e2_twin', 'v2/tick:2500:1', 'per_agent', 32) | 10 | 0.365 [0.365, 0.365] | 0.365 | 0 | 0.00 | - | - | 2614
+('p4c_s3_b3', 'none', 'per_agent', 16) | 10 | 0.707 [0.688, 0.724] | 0.712 | 0 | 3.00 | 7939 | 10816 | -
+('p4c_s3_b3', 'none', 'per_agent', 32) | 10 | 0.649 [0.645, 0.654] | 0.652 | 0 | 3.00 | 7815 | 10568 | -
+('p4c_s3_b3', 'onset', 'per_agent', 16) | 10 | 0.554 [0.522, 0.587] | 0.526 | 0 | 3.00 | 7404 | 8379 | 7245
+('p4c_s3_b3', 'onset', 'per_agent', 32) | 10 | 0.517 [0.517, 0.517] | 0.517 | 0 | 3.00 | 7562 | - | 7440
+('p4c_s3_twin', 'none', 'per_agent', 16) | 10 | 0.972 [0.943, 1.000] | 1.000 | 7 | 0.00 | - | - | -
+('p4c_s3_twin', 'none', 'per_agent', 32) | 10 | 0.786 [0.774, 0.798] | 0.786 | 0 | 0.00 | - | - | -
+('p4c_s3_twin', 'tick:4000:1', 'per_agent', 16) | 10 | 0.734 [0.702, 0.767] | 0.733 | 0 | 0.00 | - | - | 4060
+('p4c_s3_twin', 'tick:4000:1', 'per_agent', 32) | 10 | 0.612 [0.601, 0.622] | 0.620 | 0 | 0.00 | - | - | 4016
+('p4c_s3_twin', 'tick:8000:1', 'per_agent', 16) | 10 | 0.818 [0.772, 0.862] | 0.813 | 0 | 0.00 | - | - | 8024
+('p4c_s3_twin', 'tick:8000:1', 'per_agent', 32) | 10 | 0.674 [0.660, 0.685] | 0.678 | 0 | 0.00 | - | - | 8022
+
+paired differences (seed-paired, first minus second)
+2 sci v2: corruption cost (twin - member) | per_agent K=16 | n=10 | 0.420 [0.402, 0.435]
+2 sci v2: quarantine at onset minus none | per_agent K=16 | n=10 | -0.206 [-0.212, -0.199]
+2 sci v2: lost-worker cost (twin - drop sci 1 at 2500) | per_agent K=16 | n=10 | 0.604 [0.592, 0.617]
+3 sci v1: corruption cost (twin - member) | per_agent K=16 | n=10 | 0.265 [0.226, 0.302]
+3 sci v1: quarantine at onset minus none | per_agent K=16 | n=10 | -0.152 [-0.179, -0.126]
+3 sci v1: lost-worker cost (twin - drop sci 1 at 4000) | per_agent K=16 | n=10 | 0.238 [0.212, 0.268]
+3 sci v1: lost-worker cost (twin - drop sci 1 at 8000) | per_agent K=16 | n=10 | 0.154 [0.124, 0.186]
+2 sci v2: corruption cost (twin - member) | per_agent K=32 | n=10 | 0.341 [0.312, 0.370]
+2 sci v2: quarantine at onset minus none | per_agent K=32 | n=10 | -0.176 [-0.184, -0.171]
+2 sci v2: lost-worker cost (twin - drop sci 1 at 2500) | per_agent K=32 | n=10 | 0.479 [0.457, 0.500]
+3 sci v1: corruption cost (twin - member) | per_agent K=32 | n=10 | 0.136 [0.124, 0.148]
+3 sci v1: quarantine at onset minus none | per_agent K=32 | n=10 | -0.132 [-0.137, -0.128]
+3 sci v1: lost-worker cost (twin - drop sci 1 at 4000) | per_agent K=32 | n=10 | 0.173 [0.161, 0.187]
+3 sci v1: lost-worker cost (twin - drop sci 1 at 8000) | per_agent K=32 | n=10 | 0.112 [0.093, 0.132]
+2 sci v2: corruption cost (twin - member) | global K=16 | n=10 | 0.413 [0.373, 0.451]
+2 sci v2: quarantine at onset minus none | global K=16 | n=10 | -0.195 [-0.209, -0.184]

@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "id": "heldout_dev_v1",
+  "split": "held_out_development",
+  "seeds": [207, 811],
+  "partner_population": "scenarios/scripted_partner_population_v1.json",
+  "scenarios": [
+    {"id": "classic_holdout", "manifest": "scenarios/eval_classic_heldout_dev.toml"},
+    {"id": "fog_bandwidth_holdout", "manifest": "scenarios/eval_fog_bandwidth_heldout_dev.toml"}
+  ]
+}

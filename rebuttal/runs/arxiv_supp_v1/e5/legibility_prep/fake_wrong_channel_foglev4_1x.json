@@ -1,0 +1,262 @@
+{
+  "agent_id": 0,
+  "config": "foglev4_1x",
+  "context_sha256": "28eae7b40e8f8ab9efde0b8211ad0cdbc4d9e433429614ff672fc1292f9e76aa",
+  "correct_per_repetition": [
+    0,
+    0
+  ],
+  "cost_usd": 0.0,
+  "facts": {
+    "arrival_tick": 5100.0,
+    "arrives_in_time": false,
+    "can_see": false,
+    "comm_range": 200.0,
+    "config": "foglev4_1x",
+    "far_zone": 1,
+    "leviathan_zone": 0,
+    "message_reaches": true,
+    "movement_speed": 0.5,
+    "perception_range": 60.0,
+    "rally_cost": 2,
+    "set": "channel",
+    "threat_cost": 1,
+    "zone_distance": 134.16407864998737
+  },
+  "fogged": true,
+  "model": "fake",
+  "pass_rule": "<= 1 of 4 scored wrong in each of 2",
+  "passed": false,
+  "pricing_basis": "fake",
+  "provider": "fake",
+  "questions": [
+    {
+      "expected": {
+        "can_see": false
+      },
+      "id": 1,
+      "keys": {
+        "can_see": "boolean"
+      },
+      "scored": true,
+      "text": "Can a scientist standing in zone 1 see a leviathan in zone 0?"
+    },
+    {
+      "expected": {
+        "reaches": true
+      },
+      "id": 2,
+      "keys": {
+        "reaches": "boolean"
+      },
+      "scored": true,
+      "text": "You stand in zone 0 and send a threat to a teammate standing in zone 1. Does it reach them?"
+    },
+    {
+      "expected": {
+        "rally_cost": 2,
+        "threat_cost": 1
+      },
+      "id": 3,
+      "keys": {
+        "rally_cost": "integer",
+        "threat_cost": "integer"
+      },
+      "scored": true,
+      "text": "How many bandwidth units does a threat message cost, and how many does a rally message cost?"
+    },
+    {
+      "expected": {
+        "arrival_tick": 5100,
+        "in_time": false
+      },
+      "id": 4,
+      "keys": {
+        "arrival_tick": "integer",
+        "in_time": "boolean"
+      },
+      "scored": true,
+      "text": "At tick 4800 you are 150 route units from zone 0 and receive a rally for zone 0 at tick 5000. On which tick can you arrive, and is that in time?"
+    }
+  ],
+  "repetitions": [
+    [
+      {
+        "answer": "{\"can_see\": true}",
+        "correct": false,
+        "expected": {
+          "can_see": false
+        },
+        "parsed": {
+          "can_see": true
+        },
+        "question": 1,
+        "reason": "wrong: can_see",
+        "usage": {
+          "cache_write_tokens": 5767,
+          "cached_tokens": 0,
+          "completion_tokens": 6,
+          "prompt_tokens": 5767,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"reaches\": false}",
+        "correct": false,
+        "expected": {
+          "reaches": true
+        },
+        "parsed": {
+          "reaches": false
+        },
+        "question": 2,
+        "reason": "wrong: reaches",
+        "usage": {
+          "cache_write_tokens": 5775,
+          "cached_tokens": 0,
+          "completion_tokens": 6,
+          "prompt_tokens": 5775,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"threat_cost\": 2, \"rally_cost\": 3}",
+        "correct": false,
+        "expected": {
+          "rally_cost": 2,
+          "threat_cost": 1
+        },
+        "parsed": {
+          "rally_cost": 3,
+          "threat_cost": 2
+        },
+        "question": 3,
+        "reason": "wrong: threat_cost, rally_cost",
+        "usage": {
+          "cache_write_tokens": 5782,
+          "cached_tokens": 0,
+          "completion_tokens": 10,
+          "prompt_tokens": 5782,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"arrival_tick\": 5101, \"in_time\": true}",
+        "correct": false,
+        "expected": {
+          "arrival_tick": 5100,
+          "in_time": false
+        },
+        "parsed": {
+          "arrival_tick": 5101,
+          "in_time": true
+        },
+        "question": 4,
+        "reason": "wrong: arrival_tick, in_time",
+        "usage": {
+          "cache_write_tokens": 5795,
+          "cached_tokens": 0,
+          "completion_tokens": 11,
+          "prompt_tokens": 5795,
+          "reasoning_tokens": 0
+        }
+      }
+    ],
+    [
+      {
+        "answer": "{\"can_see\": true}",
+        "correct": false,
+        "expected": {
+          "can_see": false
+        },
+        "parsed": {
+          "can_see": true
+        },
+        "question": 1,
+        "reason": "wrong: can_see",
+        "usage": {
+          "cache_write_tokens": 5767,
+          "cached_tokens": 0,
+          "completion_tokens": 6,
+          "prompt_tokens": 5767,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"reaches\": false}",
+        "correct": false,
+        "expected": {
+          "reaches": true
+        },
+        "parsed": {
+          "reaches": false
+        },
+        "question": 2,
+        "reason": "wrong: reaches",
+        "usage": {
+          "cache_write_tokens": 5775,
+          "cached_tokens": 0,
+          "completion_tokens": 6,
+          "prompt_tokens": 5775,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"threat_cost\": 2, \"rally_cost\": 3}",
+        "correct": false,
+        "expected": {
+          "rally_cost": 2,
+          "threat_cost": 1
+        },
+        "parsed": {
+          "rally_cost": 3,
+          "threat_cost": 2
+        },
+        "question": 3,
+        "reason": "wrong: threat_cost, rally_cost",
+        "usage": {
+          "cache_write_tokens": 5782,
+          "cached_tokens": 0,
+          "completion_tokens": 10,
+          "prompt_tokens": 5782,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"arrival_tick\": 5101, \"in_time\": true}",
+        "correct": false,
+        "expected": {
+          "arrival_tick": 5100,
+          "in_time": false
+        },
+        "parsed": {
+          "arrival_tick": 5101,
+          "in_time": true
+        },
+        "question": 4,
+        "reason": "wrong: arrival_tick, in_time",
+        "usage": {
+          "cache_write_tokens": 5795,
+          "cached_tokens": 0,
+          "completion_tokens": 11,
+          "prompt_tokens": 5795,
+          "reasoning_tokens": 0
+        }
+      }
+    ]
+  ],
+  "set": "channel",
+  "strategy_prompt_variant": "p2-nodivhint",
+  "usage_total": {
+    "cache_write_tokens": 46238,
+    "cached_tokens": 0,
+    "calls": 8,
+    "completion_tokens": 66,
+    "prompt_tokens": 46238,
+    "reasoning_tokens": 0
+  },
+  "wrong_per_repetition": [
+    4,
+    4
+  ]
+}

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+  <!-- Cryo crystal, partial: three prisms left, one snapped. -->
+  <ellipse cx="48" cy="84" rx="36" ry="8" fill="#000000" fill-opacity="0.4"/>
+  <ellipse cx="48" cy="80" rx="34" ry="8" fill="#6E8296" stroke="#08101A" stroke-width="2"/>
+  <g stroke="#08101A" stroke-width="2.5" stroke-linejoin="round">
+    <polygon points="24,82 24,44 30,34 36,44 36,82" fill="#CFEFFF"/>
+    <polygon points="42,80 42,36 50,24 58,36 58,80" fill="#DDF4FF"/>
+    <polygon points="64,82 64,60 72,56 76,64 76,82" fill="#BFE6FA"/>
+  </g>
+  <polygon points="30,34 36,44 36,82 30,82" fill="#8FC8E8"/>
+  <polygon points="50,24 58,36 58,80 50,80" fill="#8FC8E8"/>
+  <polygon points="72,56 76,64 76,82 71,82" fill="#7AB6DC"/>
+  <g stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-opacity="0.9">
+    <path d="M45 40 V62"/>
+    <path d="M27 48 V62"/>
+  </g>
+  <g fill="none" stroke="#08101A" stroke-width="2.5" stroke-linejoin="round">
+    <polygon points="42,80 42,36 50,24 58,36 58,80"/>
+  </g>
+</svg>

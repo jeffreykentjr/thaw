@@ -1,0 +1,9 @@
+B3a ladder, per-scientist K = 32, 30 seeds; 95 percent percentile bootstrap, 10,000 resamples, RNG seed 0; differences paired by seed
+twin econ_m133_b50_1x under v2: 0.954 [0.935, 0.971], median 0.982, 3 at horizon; holds: True
+| rung | B (v2) | T | TO | threat cost (twin - B) | T - B | TO - T | T or TO holds | eligible |
+|---|---|---|---|---|---|---|---|---|
+| t45 s25 | 0.863 [0.853, 0.873], median 0.869, 0 at horizon | 0.461 [0.443, 0.480], median 0.448, 0 at horizon | 0.461 [0.443, 0.480], median 0.448, 0 at horizon | +0.091 [+0.072, +0.109] | -0.403 [-0.424, -0.382] | +0.000 [+0.000, +0.000] | False | False |
+| t45 s40 | 0.800 [0.787, 0.813], median 0.810, 0 at horizon | 0.433 [0.417, 0.450], median 0.428, 0 at horizon | 0.433 [0.417, 0.450], median 0.428, 0 at horizon | +0.154 [+0.129, +0.177] | -0.367 [-0.385, -0.348] | +0.000 [+0.000, +0.000] | False | False |
+| t60 s25 | 0.868 [0.856, 0.879], median 0.870, 0 at horizon | 0.634 [0.614, 0.654], median 0.648, 0 at horizon | 0.634 [0.614, 0.654], median 0.648, 0 at horizon | +0.086 [+0.064, +0.107] | -0.233 [-0.255, -0.213] | +0.000 [+0.000, +0.000] | False | False |
+| t60 s40 | 0.824 [0.809, 0.838], median 0.823, 0 at horizon | 0.560 [0.539, 0.582], median 0.540, 0 at horizon | 0.560 [0.539, 0.582], median 0.540, 0 at horizon | +0.130 [+0.106, +0.153] | -0.264 [-0.289, -0.237] | +0.000 [+0.000, +0.000] | False | False |
+eligible: []; picked: None; no eligible rung: B3a falls back (section 6.2)

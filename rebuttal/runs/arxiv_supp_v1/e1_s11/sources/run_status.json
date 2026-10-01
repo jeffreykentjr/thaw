@@ -1,0 +1,13 @@
+{
+  "cap_hit": false,
+  "completed": true,
+  "conditions": {
+    "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-28T21:27:35.111407+00:00"
+    }
+  },
+  "cumulative_spend_usd": 0.9479500085000001,
+  "written": "2026-09-28T21:27:35.111407+00:00"
+}

@@ -1,0 +1,1122 @@
+"""The per-agent architecture end to end against the real thaw-sim (USD 0).
+
+Drives llm_agent.main() with --provider fake and --architecture per-agent on
+the paused, replay and injected clocks, plus the heuristic fake policy's
+survival check against RoundRobinPolicy on latstress_1x in both
+architectures. The pure-helper tests at the bottom need no sim.
+
+Skips the sim tests when the thaw-sim binary is not built (THAW_SIM_BINARY
+or target/{debug,release}/thaw-sim).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import io
+import json
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
+
+import pytest
+
+_HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(_HERE))
+sys.path.insert(0, str(_HERE.parents[1]))
+
+import llm_agent  # noqa: E402
+
+
+def _sim_binary_available() -> bool:
+    try:
+        from openreward import sim_manager
+
+        sim_manager._find_thaw_sim_binary()
+        return True
+    except Exception:
+        return False
+
+
+requires_sim = pytest.mark.skipif(
+    not _sim_binary_available(),
+    reason="thaw-sim binary not built in this checkout",
+)
+
+
+def _run(tmp_path, *, tag, config="level1_1x", architecture="per-agent",
+         policy="heuristic", max_steps=40, seed=1, extra_args=()):
+    trace = tmp_path / f"trace_{tag}.jsonl"
+    argv = [
+        "llm_agent.py",
+        "--provider", "fake",
+        "--model", "openai.gpt-5.6-fake",
+        "--config", config,
+        "--seed", str(seed),
+        "--synchronous", "--no-realtime", "--sync-tool-mode", "nonblocking",
+        "--architecture", architecture,
+        "--fake-policy", policy,
+        "--max-steps", str(max_steps),
+        "--step-log", str(trace),
+        "--run-id", f"per-agent/{tag}/seed-{seed}",
+        "--wall-timeout", "900",
+        *extra_args,
+    ]
+    out = io.StringIO()
+    with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(out):
+        llm_agent.main()
+    stdout = out.getvalue()
+    lines = [l for l in stdout.splitlines() if l.startswith("RESULT_JSON: ")]
+    assert len(lines) == 1, stdout[-2000:]
+    result = json.loads(lines[0][len("RESULT_JSON: "):])
+    rows = [json.loads(l) for l in trace.read_text().splitlines() if l.strip()]
+    header = [r for r in rows if r.get("record_type") == "episode_header"]
+    steps = [r for r in rows if r.get("record_type") == "step"]
+    assert len(header) == 1
+    return result, header[0], steps
+
+
+def _write_pool(tmp_path, values, model="openai.gpt-5.6-fake"):
+    payload = {
+        "schema_version": 1,
+        "kind": llm_agent.INJECTED_LATENCY_KIND,
+        "model": model,
+        "source_run": "synthetic",
+        "source_condition_id": "fake_L1_replay_f1",
+        "n": len(values),
+        "values_ms": values,
+        "values_sha256": llm_agent.injected_values_sha256(values),
+    }
+    path = tmp_path / "pool.json"
+    path.write_text(json.dumps(payload))
+    return path
+
+
+def _model_rows(steps):
+    return [r for r in steps if r.get("model_response")]
+
+
+def _assert_per_agent_common(result, header, steps, *, agent_count=2):
+    assert result["architecture"] == "per-agent"
+    assert header["architecture"] == "per-agent"
+    assert header["agent_count"] == result["agent_count"] == agent_count
+    per_agent = result["per_agent"]
+    assert sorted(per_agent) == [str(a) for a in range(agent_count)]
+    # One conversation per scientist, each with its own cache key and prompt.
+    keys = {entry["prompt_cache_key"] for entry in header["per_agent"]}
+    assert len(keys) == agent_count
+    assert len({e["system_prompt_sha256"] for e in header["per_agent"]}) == agent_count
+    assert "agent_id" not in json.dumps(header["tool_schema"])
+    assert header["system_prompt"].startswith("ARCHITECTURE: per-agent. You control scientist 0")
+    # Every row but the team's final row carries a real scientist id.
+    assert steps[-1]["action_name"] in ("terminal_state", "final_state")
+    assert steps[-1]["agent_id"] == -1
+    assert {r["agent_id"] for r in steps[:-1]} <= set(range(agent_count))
+    for agent_id in range(agent_count):
+        own = [r for r in steps[:-1] if r["agent_id"] == agent_id]
+        assert own, agent_id
+        # Compaction and truncation-retry rows do not consume a step.
+        consumed = [r for r in own if r.get("action_name") != "compaction"
+                    and r.get("action_result") != "truncated_output_retry"]
+        assert per_agent[str(agent_id)]["steps"] == len(consumed)
+        assert [r["step"] for r in consumed] == list(range(len(consumed)))
+    # Token totals equal the trace sums, per scientist and for the team.
+    for key in ("tokens_prompt", "tokens_completion", "tokens_cached",
+                "tokens_cache_write"):
+        team = sum(int(r.get(key, 0) or 0) for r in _model_rows(steps))
+        assert result[key] == team, key
+        for agent_id in range(agent_count):
+            own = sum(int(r.get(key, 0) or 0) for r in _model_rows(steps)
+                      if r["agent_id"] == agent_id)
+            assert result["per_agent"][str(agent_id)][key] == own, (key, agent_id)
+    assert result["steps"] == sum(e["steps"] for e in per_agent.values()) + 1
+    # Gate: the team aggregate plus one block per scientist.
+    gate = result["gate"]
+    assert sorted(gate["per_agent"]) == [str(a) for a in range(agent_count)]
+    team_dispatches = sum(
+        gate["per_agent"][str(a)]["realized_dispatch_count"] for a in range(agent_count)
+    )
+    assert gate["realized_dispatch_count"] == team_dispatches
+
+
+def _command_rows(steps, agent_id):
+    return [
+        r for r in steps
+        if r.get("agent_id") == agent_id
+        and r.get("action_name") in llm_agent._DISPATCH_ACTION_TOOLS
+        and (r.get("tool_metadata") or {}).get("tick_after") is not None
+    ]
+
+
+@requires_sim
+@pytest.mark.parametrize("architecture, expected_seats", [
+    ("per-agent", {0, 1}),
+    ("centralized", {-1}),
+])
+def test_model_seat_budget_stops_before_dispatch(tmp_path, architecture, expected_seats):
+    result, _header, steps = _run(
+        tmp_path, tag=f"budget-{architecture}", architecture=architecture,
+        max_steps=3, extra_args=(
+            "--seat-model-budget-usd", "0.000001",
+            "--seat-model-budget-pricing", "legacy_flat",
+        ),
+    )
+    assert result["outcome"] == "seat_model_budget_exhausted"
+    assert result["stop_reason"] == "seat_model_budget_exhausted"
+    budget = result["seat_model_budget"]
+    assert budget["limit_usd"] == 0.000001
+    assert budget["pricing_basis"] == "legacy_flat"
+    assert budget["price_in_per_mtok"] > 0
+    assert budget["price_out_per_mtok"] > 0
+    assert set(budget["exhausted_seats"]) == expected_seats
+    assert {int(seat) for seat in budget["spent_usd_by_seat"]} == expected_seats
+    assert all(cost >= budget["limit_usd"] for cost in budget["spent_usd_by_seat"].values())
+    responses = [row for row in steps if row.get("model_response")]
+    assert {row["agent_id"] for row in responses} == expected_seats
+    assert all(row["action_result"] == "seat_model_budget_exhausted" for row in responses)
+    assert not any(row.get("dispatched") for row in steps)
+    assert result["tokens_prompt"] == sum(row["tokens_prompt"] for row in responses)
+    assert result["tokens_completion"] == sum(row["tokens_completion"] for row in responses)
+    for seat in expected_seats:
+        seat_rows = [row for row in responses if row["agent_id"] == seat]
+        expected_cost = sum(llm_agent.seat_model_call_cost(
+            SimpleNamespace(
+                prompt_tokens=row["tokens_prompt"],
+                completion_tokens=row["tokens_completion"],
+            ), model=row["model"], basis="legacy_flat",
+        ) for row in seat_rows)
+        assert budget["spent_usd_by_seat"][str(seat)] == pytest.approx(expected_cost)
+
+
+@requires_sim
+def test_uncapped_result_keeps_legacy_budget_fields_absent(tmp_path):
+    result, _header, _steps = _run(
+        tmp_path, tag="uncapped", architecture="centralized", max_steps=1,
+    )
+    assert "seat_model_budget" not in result
+    assert "stop_reason" not in result
+
+
+@requires_sim
+def test_zero_model_seat_budget_sends_no_model_request(tmp_path):
+    result, _header, steps = _run(
+        tmp_path, tag="zero-budget", architecture="centralized", max_steps=3,
+        extra_args=("--seat-model-budget-usd", "0"),
+    )
+    assert result["stop_reason"] == "seat_model_budget_exhausted"
+    assert result["seat_model_budget"]["spent_usd_by_seat"] == {"-1": 0.0}
+    assert not any(row.get("model_response") for row in steps)
+
+
+def test_model_seat_budget_cost_uses_cache_aware_campaign_terms():
+    usage = SimpleNamespace(
+        prompt_tokens=1000, completion_tokens=50,
+        cached_tokens=400, cache_write_tokens=100,
+    )
+    assert llm_agent.seat_model_call_cost(
+        usage, model="openai.gpt-5.6-terra", basis="bedrock_list",
+    ) == pytest.approx(llm_agent.call_cost_usd(
+        "openai.gpt-5.6-terra", 1000, 50,
+        cached_tokens=400, cache_write_tokens=100,
+        basis="bedrock_list",
+    ))
+    assert llm_agent.seat_model_call_cost(
+        usage, model="synthetic", basis="legacy_flat",
+        price_in=1.0, price_out=2.0,
+    ) == pytest.approx(0.0011)
+
+
+@requires_sim
+def test_per_agent_paused_rounds_share_one_tick(tmp_path):
+    result, header, steps = _run(
+        tmp_path, tag="paused", config="latstress_1x", max_steps=40,
+    )
+    _assert_per_agent_common(result, header, steps)
+    assert result["clock_mode"] == "paused"
+    assert result["clock_parameters"]["mode"] == "paused"
+    assert result["clock_parameters"]["tick_rate_hz"] is None
+    assert result["clock_diagnostics"]["charges_match"]
+    assert result["latency_replay_total_ticks"] == 0
+    # The clock tools exist on the paused clock and pass one scientist's turn.
+    names = {t["function"]["name"] for t in header["tool_schema"]}
+    assert {"advance_ticks", "wait_for"} <= names
+    # Commands landing on one tick went out in one batch: same tick_before,
+    # one tick advanced, sent in agent-id order.
+    by_tick = {}
+    for agent_id in (0, 1):
+        for row in _command_rows(steps, agent_id):
+            by_tick.setdefault(row["tick_before"], []).append(row)
+    shared = [rows for rows in by_tick.values() if len(rows) > 1]
+    assert shared, "expected at least one round where both scientists commanded"
+    for rows in shared:
+        assert {r["tick_after"] for r in rows} == {rows[0]["tick_before"] + 1}
+        order = [r["agent_id"] for r in steps if r in rows]
+        assert order == sorted(order)
+    # On the stopped clock a command is answered on the next tick and the
+    # scientist decides again there: back-to-back commands are one tick apart.
+    for agent_id in (0, 1):
+        own = [r for r in steps if r.get("agent_id") == agent_id]
+        for prev, nxt in zip(own, own[1:]):
+            if prev in _command_rows(steps, agent_id) and nxt in _command_rows(steps, agent_id):
+                assert nxt["tick_before"] == prev["tick_after"]
+    # No scientist takes two turns on one tick.
+    for agent_id in (0, 1):
+        decided = [r["tick_before"] for r in _command_rows(steps, agent_id)]
+        assert len(decided) == len(set(decided))
+
+
+@requires_sim
+def test_per_agent_replay_charges_each_scientist_its_own_latency(tmp_path):
+    result, header, steps = _run(
+        tmp_path, tag="replay", config="latstress_1x", max_steps=40,
+        extra_args=("--latency-replay-rate", "40", "--fake-latency-ms", "50",
+                    "--mantle-conversation-mode", "stateless",
+                    "--mantle-cache-mode", "implicit"),
+    )
+    _assert_per_agent_common(result, header, steps)
+    assert result["clock_mode"] == "latency_replay"
+    assert result["clock_parameters"]["latency_replay_rate_hz"] == 40.0
+    assert result["clock_diagnostics"]["charges_match"]
+    names = {t["function"]["name"] for t in header["tool_schema"]}
+    assert not names & {"advance_ticks", "wait_for"}
+    billed = [r for r in steps if r.get("clock_billed")]
+    assert len(billed) == len([r for r in _model_rows(steps) if r["agent_id"] >= 0
+                               and r.get("action_name") != "compaction"])
+    assert all(r["latency_advanced_ticks"] >= 1 for r in billed)
+    for agent_id in (0, 1):
+        charged = sum(r["latency_advanced_ticks"] for r in billed if r["agent_id"] == agent_id)
+        assert result["per_agent"][str(agent_id)]["latency_charged_ticks"] == charged
+        assert result["gate"]["per_agent"][str(agent_id)]["latency_charged_ticks"] == charged
+    assert result["latency_replay_total_ticks"] == sum(
+        r["latency_advanced_ticks"] for r in billed
+    )
+    # A command lands its charge after the tick its scientist decided on.
+    # The scientist decides on the tick its previous result was observed
+    # (a command's result tick, or the tick an observe was answered), so
+    # the landing tick is that tick plus the charge.
+    pairs = 0
+    for agent_id in (0, 1):
+        own = [r for r in steps if r.get("agent_id") == agent_id]
+        commands = _command_rows(steps, agent_id)
+        for prev, nxt in zip(own, own[1:]):
+            if nxt in commands and (prev in commands or prev["action_name"] == "observe"):
+                pairs += 1
+                assert nxt["tick_before"] == prev["tick_after"] + nxt["latency_advanced_ticks"]
+    assert pairs > 0
+
+
+@requires_sim
+def test_per_agent_injected_arm_draws_one_stream_per_scientist(tmp_path):
+    values = [100.0, 250.0, 400.0]
+    pool = _write_pool(tmp_path, values)
+    rate = 20.0
+    result, header, steps = _run(
+        tmp_path, tag="injected", config="latstress_1x", max_steps=30,
+        extra_args=("--latency-replay-rate", str(rate), "--fake-latency-ms", "5",
+                    "--injected-latency-file", str(pool),
+                    "--injected-latency-seed", "11"),
+    )
+    _assert_per_agent_common(result, header, steps)
+    assert result["clock_mode"] == "injected_latency"
+    assert result["clock_parameters"]["injected_latency_seed"] == 11
+    assert result["clock_diagnostics"]["charges_match"]
+    assert result["gate"]["mode"] == "injected_latency"
+    billed = [r for r in steps if r.get("clock_billed")]
+    assert billed and all(r["injected_latency_ms"] in values for r in billed)
+    assert all(r.get("injected_latency_ms") is None for r in steps if not r.get("clock_billed"))
+    # Each scientist draws its own deterministic stream (seed 11, stream id).
+    for agent_id in (0, 1):
+        draws = [r["injected_latency_ms"] for r in billed if r["agent_id"] == agent_id]
+        sampler = llm_agent.make_injected_sampler(values, 11, stream=agent_id)
+        assert draws == [sampler() for _ in draws]
+        carry = 0.0
+        for row in [r for r in billed if r["agent_id"] == agent_id]:
+            ticks, carry = llm_agent.latency_replay_ticks(
+                row["injected_latency_ms"] / 1000.0, rate, carry
+            )
+            assert row["latency_advanced_ticks"] == ticks
+
+
+@requires_sim
+def test_per_agent_pins_the_scientist_and_rejects_undeclared_tools(tmp_path):
+    """A model that names another scientist still commands its own; a clock
+    tool in a latency arm is rejected without moving the sim."""
+    turn = lambda i, name, args: {"output": [  # noqa: E731
+        {"type": "function_call", "id": f"fc-{i}", "call_id": f"c{i}",
+         "name": name, "arguments": json.dumps(args)},
+    ]}
+    script = {"agents": {
+        "0": [turn(0, "move_to", {"agent_id": 1, "target_zone": 1}),
+              turn(1, "advance_ticks", {"ticks": 50}),
+              turn(2, "observe", {})],
+        "1": [turn(0, "observe", {}), turn(1, "observe", {}), turn(2, "observe", {})],
+    }}
+    path = tmp_path / "script.json"
+    path.write_text(json.dumps(script))
+    result, header, steps = _run(
+        tmp_path, tag="pinned", policy=f"scripted:{path}", max_steps=3,
+        extra_args=("--latency-replay-rate", "2.0", "--fake-latency-ms", "5"),
+    )
+    moves = [r for r in steps if r.get("action_name") == "move_to"]
+    assert len(moves) == 1
+    assert moves[0]["agent_id"] == 0
+    assert moves[0]["tool_metadata"]["acting_agent_id"] == 0
+    undeclared = [r for r in steps if r.get("action_name") == "advance_ticks"]
+    assert undeclared and undeclared[0]["action_result"] == "undeclared_tool_call"
+    assert undeclared[0]["tick_after"] == undeclared[0]["tick_before"]
+
+
+@requires_sim
+def test_centralized_heuristic_policy_runs_and_records_the_architecture(tmp_path):
+    result, header, steps = _run(
+        tmp_path, tag="central", architecture="centralized", max_steps=40,
+    )
+    assert result["architecture"] == "centralized"
+    assert header["architecture"] == "centralized"
+    assert "per_agent" not in result and "per_agent" not in result["gate"]
+    assert '"agent_id"' in json.dumps(header["tool_schema"])
+    commanded = {r["agent_id"] for r in steps if r.get("action_name") in ("move_to", "gather")}
+    assert commanded == {0, 1}
+    assert result["gate"]["realized_dispatch_count"] > 0
+
+
+@requires_sim
+def test_per_agent_trace_tokens_match_result_when_the_episode_ends_mid_decision(tmp_path):
+    """Run latstress_1x to the base's death with long injected latencies, so
+    at the end some scientist has a billed decision that has not landed. Its
+    row is flushed as decision_not_landed and the trace token sums equal the
+    RESULT_JSON totals, per scientist and for the team."""
+    pool = _write_pool(tmp_path, [4000.0, 9000.0, 15000.0])
+    result, header, steps = _run(
+        tmp_path, tag="undelivered", config="latstress_1x", max_steps=0,
+        extra_args=("--latency-replay-rate", "2.0", "--fake-latency-ms", "1",
+                    "--injected-latency-file", str(pool),
+                    "--injected-latency-seed", "3"),
+    )
+    assert result["outcome"] == "loss"
+    flushed = [r for r in steps if r.get("action_result") == "decision_not_landed"]
+    assert flushed, "expected a decision still pending when the base died"
+    for row in flushed:
+        assert row["agent_id"] in (0, 1)
+        assert row["dispatched"] is False
+        assert row["decision_status"] in (
+            "not_landed", "command_not_sent", "answer_not_delivered",
+            "landed_not_recorded",
+        )
+        assert row["scheduler_stop"] == "finished"
+        assert row["land_tick"] >= row["decided_tick"]
+        assert row["tokens_prompt"] > 0
+    # At most one flushed row per scientist, and the team's final row stays last.
+    assert len({r["agent_id"] for r in flushed}) == len(flushed)
+    assert steps[-1]["agent_id"] == -1
+    _assert_per_agent_common(result, header, steps)
+    for agent_id in (0, 1):
+        own_billed = [r for r in steps if r.get("clock_billed") and r["agent_id"] == agent_id]
+        assert result["per_agent"][str(agent_id)]["latency_charged_ticks"] == sum(
+            r["latency_advanced_ticks"] for r in own_billed
+        )
+
+
+# ---------------------------------------------------------------------------
+# Survival: the heuristic fake policy is a competent controller.
+# ---------------------------------------------------------------------------
+
+@requires_sim
+def test_heuristic_policy_outlives_roundrobin_on_latstress_in_both_architectures(tmp_path):
+    """On the stopped clock, with no step cap, RoundRobinPolicy sends
+    malformed arguments and deposits nothing: per agent the clock still moves
+    one tick per round and the base dies when its buffers drain; centralized,
+    only accepted dispatches move the clock, so it barely moves at all. The
+    heuristic policy keeps the outpost alive several times longer in both
+    architectures, and the two architectures land close to each other."""
+    rr_per_agent, _, _ = _run(
+        tmp_path, tag="rr_pa", config="latstress_1x", policy="roundrobin",
+        max_steps=0,
+    )
+    rr_central, _, _ = _run(
+        tmp_path, tag="rr_c", config="latstress_1x", policy="roundrobin",
+        architecture="centralized", max_steps=2000,
+    )
+    h_per_agent, _, _ = _run(
+        tmp_path, tag="h_pa", config="latstress_1x", max_steps=0,
+    )
+    h_central, _, _ = _run(
+        tmp_path, tag="h_c", config="latstress_1x", architecture="centralized",
+        max_steps=0,
+    )
+    print(
+        "latstress_1x seed 1 survival_ticks:",
+        {"roundrobin_per_agent": rr_per_agent["survival_ticks"],
+         "roundrobin_centralized_2000_steps": rr_central["survival_ticks"],
+         "heuristic_per_agent": h_per_agent["survival_ticks"],
+         "heuristic_centralized": h_central["survival_ticks"]},
+    )
+    assert rr_per_agent["outcome"] == "loss"
+    assert rr_per_agent["gate"]["realized_dispatch_count"] == 0
+    assert rr_central["survival_ticks"] < 50
+    for heuristic in (h_per_agent, h_central):
+        assert heuristic["survival_ticks"] >= 2 * rr_per_agent["survival_ticks"]
+        assert heuristic["gate"]["realized_dispatch_count"] > 100
+    gap = abs(h_per_agent["survival_ticks"] - h_central["survival_ticks"])
+    assert gap <= 0.25 * max(h_per_agent["survival_ticks"], h_central["survival_ticks"])
+
+
+# ---------------------------------------------------------------------------
+# Pure helpers (no sim)
+# ---------------------------------------------------------------------------
+
+def _tools(**kwargs):
+    base = dict(synchronous=True, sync_tool_mode="nonblocking",
+                gather_duration=3, process_duration=5)
+    base.update(kwargs)
+    return llm_agent.build_tools(2, **base)
+
+
+def test_per_agent_schema_drops_agent_id_and_keeps_the_tool_set():
+    central = _tools()
+    mine = _tools(controlled_agent_id=1)
+    assert [t["function"]["name"] for t in mine] == [t["function"]["name"] for t in central]
+    for tool in mine:
+        params = tool["function"]["parameters"]
+        assert "agent_id" not in params["properties"]
+        assert "agent_id" not in params.get("required", [])
+        assert "scientist 1" in tool["function"]["description"].lower() or tool["function"]["name"] == "get_rules"
+    # The centralized schema is untouched by building a per-agent one.
+    assert central == _tools()
+    replay = _tools(latency_replay=True, controlled_agent_id=0)
+    assert "advance_ticks" not in {t["function"]["name"] for t in replay}
+
+
+def test_authored_interaction_tool_is_opt_in_and_uses_the_current_offer_id():
+    ordinary = _tools()
+    authored = _tools(interactions=True)
+    central = {tool["function"]["name"]: tool["function"] for tool in authored}
+    assert "interact" not in {tool["function"]["name"] for tool in ordinary}
+    assert "interact" in llm_agent.COMMAND_TOOLS
+    assert "interact" in llm_agent._OBSERVATION_TOOLS
+    assert "interact" in llm_agent._DISPATCH_ACTION_TOOLS
+    assert central["interact"]["parameters"]["required"] == [
+        "agent_id", "interaction_id",
+    ]
+    field = central["interact"]["parameters"]["properties"]["interaction_id"]
+    assert field["minimum"] == 0 and field["maximum"] == 4_294_967_295
+    assert "current available_actions.can_interact offer" in field["description"]
+
+    own = _tools(controlled_agent_id=1, interactions=True)
+    tool = next(tool["function"] for tool in own
+                if tool["function"]["name"] == "interact")
+    assert "agent_id" not in tool["parameters"]["properties"]
+    assert tool["parameters"]["required"] == ["interaction_id"]
+    assert "scientist 1" in tool["description"]
+
+
+def test_assigned_latency_only_charges_a_current_available_interaction():
+    class Bridge:
+        def __init__(self, offers):
+            self.offers = offers
+
+        def get_latest_observation(self, agent_id):
+            assert agent_id == 0
+            return {"available_actions": {"can_interact": self.offers}}
+
+    def charge(offers):
+        loop = object.__new__(llm_agent.AgentLoop)
+        loop.ep = SimpleNamespace(
+            assigned_latency_ticks=12,
+            env=SimpleNamespace(
+                _agent_count=1,
+                episode_info={},
+                bridge=Bridge(offers),
+            ),
+        )
+        loop.agent_id = 0
+        loop.active_tool_names = {"interact"}
+        call = SimpleNamespace(function=SimpleNamespace(
+            name="interact", arguments='{"interaction_id": 7}',
+        ))
+        return loop.assigned_charge(call)
+
+    assert charge([]) == 0
+    assert charge([{"interaction_id": 7, "available": False}]) == 0
+    assert charge([{"interaction_id": 7, "available": True}]) == 12
+
+
+def test_per_agent_system_prompt_names_the_scientist_and_leaves_centralized_alone():
+    central = llm_agent.build_system_message("PROMPT", clock_mode="paused")
+    mine = llm_agent.build_system_message(
+        "PROMPT", clock_mode="paused", controlled_agent_id=2, agent_count=4,
+    )
+    assert mine.startswith("ARCHITECTURE: per-agent. You control scientist 2 only.")
+    assert "scientists 0, 1, 3" in mine
+    assert "Every tool acts on your scientist." in mine
+    assert "Each tool call commands one agent." in central
+    assert "Each tool call commands one agent." not in mine
+    assert central == llm_agent.build_system_message("PROMPT", clock_mode="paused")
+    replay = llm_agent.build_system_message(
+        "PROMPT", clock_mode="latency_replay", controlled_agent_id=0, agent_count=2,
+    )
+    assert "charged to you alone" in replay and "scientist 1)" in replay
+
+
+def test_run_coroutine_sync_works_inside_a_running_loop():
+    async def value():
+        await asyncio.sleep(0)
+        return 7
+
+    assert llm_agent.run_coroutine_sync(value()) == 7
+
+    async def outer():
+        return llm_agent.run_coroutine_sync(value())
+
+    assert asyncio.run(outer()) == 7
+
+
+def test_cli_requires_the_paused_nonblocking_clock_for_per_agent():
+    argv = ["llm_agent.py", "--provider", "fake", "--model", "m",
+            "--architecture", "per-agent"]
+    with mock.patch.object(sys, "argv", argv), \
+            mock.patch.object(llm_agent, "run_agent") as run_agent, \
+            contextlib.redirect_stderr(io.StringIO()), \
+            pytest.raises(SystemExit):
+        llm_agent.main()
+    run_agent.assert_not_called()
+    captured = {}
+    argv = ["llm_agent.py", "--provider", "fake", "--model", "m",
+            "--architecture", "per-agent", "--synchronous", "--no-realtime",
+            "--fake-policy", "heuristic"]
+    with mock.patch.object(sys, "argv", argv), \
+            mock.patch.object(llm_agent, "run_agent",
+                              side_effect=lambda a: captured.update(vars(a))):
+        llm_agent.main()
+    assert captured["architecture"] == "per-agent"
+    assert captured["sync_tool_mode"] == "nonblocking"
+
+
+def test_per_agent_prompt_cache_keys_are_distinct():
+    assert llm_agent.per_agent_prompt_cache_key("run/1", None) == "run/1"
+    assert llm_agent.per_agent_prompt_cache_key("run/1", 3) == "run/1/agent-3"
+    assert llm_agent.per_agent_prompt_cache_key(None, 3) is None
+
+
+class _RowSink:
+    def __init__(self):
+        self.rows = []
+
+    def log(self, **record):
+        self.rows.append(record)
+
+
+def _stub_episode(sink):
+    from types import SimpleNamespace
+
+    args = SimpleNamespace(
+        model="m", config="c", seed=1, prompt_variant="v", synchronous=True,
+        condition_id="cond",
+    )
+    return SimpleNamespace(
+        args=args, env=SimpleNamespace(bridge=None), step_logger=sink,
+        wall_budget=0, finished=False, infrastructure_error=None,
+        observation_contract_overflow=None, last_tick=17,
+        current_buffer_snapshot=lambda: None,
+        current_corruption_state=lambda: None,
+    )
+
+
+def _act_turn(name, tokens_prompt, tokens_completion):
+    from types import SimpleNamespace
+
+    call = SimpleNamespace(
+        id="c1", function=SimpleNamespace(name=name, arguments="{}"),
+    )
+    return llm_agent.Turn(
+        "act",
+        assistant_msg=SimpleNamespace(content="why", tool_calls=[call]),
+        provider_extra={"tokens_cached": 3, "tokens_cache_write": 1,
+                        "clock_billed": True, "latency_advanced_ticks": 5},
+        tokens_prompt=tokens_prompt, tokens_completion=tokens_completion,
+        api_messages=[{}, {}], step_wall_start=0.0, inference_wall_ms=12.34,
+    )
+
+
+def test_decisions_discarded_by_a_halt_are_flushed_with_their_tokens():
+    """One scientist's call fails (halt) while the other's succeeded: the
+    succeeding decision never lands, and flush_undelivered writes its row
+    with its tokens. A loop with nothing pending writes nothing."""
+    from types import SimpleNamespace
+
+    sink = _RowSink()
+    ep = _stub_episode(sink)
+    ctx = SimpleNamespace(_total_tokens=lambda: 0)
+    loops = {
+        a: llm_agent.AgentLoop(ep, provider=None, ctx=ctx, tools=[], agent_id=a)
+        for a in (0, 1)
+    }
+    loops[0].decide = lambda **_: _act_turn("gather", 100, 7)
+    loops[0].pending_charge = 5
+    loops[1].decide = lambda **_: llm_agent.Turn("break")
+    runner = llm_agent.PerAgentRunner(ep, loops, max_steps=0, parallel=False)
+    decisions = runner.decide([0, 1], 17)
+    assert all(d.halt for d in decisions.values())
+    assert runner.flush_undelivered("halted") == 1
+    assert runner.flush_undelivered("halted") == 0
+    [row] = sink.rows
+    assert row["agent_id"] == 0
+    assert row["action_name"] == "gather"
+    assert row["action_result"] == "decision_not_landed"
+    assert row["tokens_prompt"] == 100 and row["tokens_completion"] == 7
+    assert row["tick_before"] == 17
+    extra = row["extra"]
+    assert extra["tokens_cached"] == 3 and extra["tokens_cache_write"] == 1
+    assert extra["decision_status"] == "not_landed"
+    assert extra["decided_tick"] == 17 and extra["land_tick"] == 22
+    assert extra["scheduler_stop"] == "halted"
+    assert extra["dispatched"] is False
+    assert loops[0].step == 1 and loops[1].step == 0
+
+
+def test_a_recorded_decision_is_not_flushed_again():
+    from types import SimpleNamespace
+
+    sink = _RowSink()
+    ep = _stub_episode(sink)
+    ctx = SimpleNamespace(_total_tokens=lambda: 0, add_message=lambda m: None)
+    loop = llm_agent.AgentLoop(
+        ep, provider=SimpleNamespace(record_tool_output=lambda *a: None),
+        ctx=ctx, tools=[], agent_id=0,
+    )
+    turn = _act_turn("gather", 10, 2)
+    loop.decide = lambda **_: turn
+    runner = llm_agent.PerAgentRunner(ep, {0: loop}, max_steps=0, parallel=False)
+    runner.decide([0], 17)
+    # The tool call is rejected at landing: its row is written then.
+    loop._tool_text_row(turn, turn.assistant_msg.tool_calls[0], "gather", 0,
+                        "tool_error", "Tool error: x")
+    assert len(sink.rows) == 1
+    assert runner.flush_undelivered("finished") == 0
+
+
+def test_per_agent_prompt_cache_key_fits_the_api_limit():
+    PROMPT_CACHE_KEY_MAX_LEN = llm_agent.PROMPT_CACHE_KEY_MAX_LEN
+    per_agent_prompt_cache_key = llm_agent.per_agent_prompt_cache_key
+
+    short = "batch/cond/seed-1"
+    assert per_agent_prompt_cache_key(short, 0) == "batch/cond/seed-1/agent-0"
+    long_key = "phase1-level-matrix-v1/luna_E133B50_paused_peragent/seed-1"
+    keys = {per_agent_prompt_cache_key(long_key, a) for a in range(4)}
+    assert len(keys) == 4
+    for key in keys:
+        assert len(key) <= PROMPT_CACHE_KEY_MAX_LEN
+    assert per_agent_prompt_cache_key(long_key, 1) == per_agent_prompt_cache_key(long_key, 1)
+    other = per_agent_prompt_cache_key(long_key.replace("seed-1", "seed-2"), 1)
+    assert other != per_agent_prompt_cache_key(long_key, 1)
+    assert per_agent_prompt_cache_key(None, 1) is None
+
+
+def test_centralized_prompt_cache_key_fits_the_api_limit():
+    limit = llm_agent.PROMPT_CACHE_KEY_MAX_LEN
+    key_of = llm_agent.per_agent_prompt_cache_key
+    # Keys of 64 or fewer characters are sent byte-identical, so paper-era
+    # centralized runs keep their cache routing.
+    for short in ("batch/terra_L1_paused/seed-3", "x" * limit):
+        assert key_of(short, None) == short
+    long_key = (
+        "reboot_p1_B3_central_a-20260924T042127Z/luna_FOGR60_assigned8/seed-1"
+    )
+    assert len(long_key) == 68
+    bounded = key_of(long_key, None)
+    assert len(bounded) == limit
+    assert bounded.startswith("reboot_p1_B3_central_a-")
+    assert bounded == key_of(long_key, None)
+    assert bounded != key_of(long_key.replace("seed-1", "seed-2"), None)
+    # The per-agent keys of a long episode key are unchanged by the bound.
+    assert key_of(long_key, 1).endswith("/agent-1")
+    assert key_of(long_key, 1).startswith(bounded[: limit - len("/agent-1") - 17])
+
+
+@requires_sim
+def test_centralized_long_run_id_sends_a_bounded_key(tmp_path):
+    run_id = (
+        "reboot_p1_B3_central_a-20260924T042127Z/luna_FOGR60_assigned8/seed-1"
+    )
+    result, header, steps = _run(
+        tmp_path, tag="central_long_key", architecture="centralized",
+        max_steps=4,
+        extra_args=("--run-id", run_id, "--mantle-cache-mode", "implicit"),
+    )
+    expected = llm_agent.per_agent_prompt_cache_key(run_id, None)
+    assert len(expected) == llm_agent.PROMPT_CACHE_KEY_MAX_LEN
+    assert header["prompt_cache_key"] == expected
+    assert result["prompt_cache_key"] == expected
+    sent = {r.get("prompt_cache_key") for r in _model_rows(steps)}
+    assert sent == {expected}
+
+
+# -- P1 WP4: full-vision surfaces unchanged, the matched-cadence clock --
+
+
+def _surface_hashes(tmp_path, architecture):
+    """Hashes of everything a fake full-vision run shows the model and writes
+    to its trace: system prompt, tool schema, header keys, every tool result
+    payload, the row keys, and every request the provider sends (compaction
+    records included)."""
+    import hashlib
+
+    calls = []
+    base_client = llm_agent.FakeResponsesClient
+
+    class Recording(base_client):
+        def _create(self, **kwargs):
+            calls.append({
+                "key": str(kwargs.get("prompt_cache_key") or "").split("/")[-1],
+                "instructions": kwargs.get("instructions"),
+                "input": kwargs.get("input"),
+            })
+            return super()._create(**kwargs)
+
+    trace = tmp_path / f"bytes_{architecture}.jsonl"
+    argv = [
+        "llm_agent.py", "--provider", "fake", "--model", "openai.gpt-5.6-fake",
+        "--config", "level1_1x", "--seed", "1", "--synchronous", "--no-realtime",
+        "--sync-tool-mode", "nonblocking", "--architecture", architecture,
+        "--fake-policy", "heuristic", "--max-steps", "60", "--step-log", str(trace),
+        "--run-id", "bytes/x", "--wall-timeout", "900",
+        "--mantle-conversation-mode", "stateless", "--per-agent-serial",
+        "--mantle-context-budget", "9000",
+    ]
+    out = io.StringIO()
+    with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(out), \
+            mock.patch.object(llm_agent, "FakeResponsesClient", Recording):
+        llm_agent.main()
+    rows = [json.loads(line) for line in trace.read_text().splitlines()]
+    header = rows[0]
+    steps = [r for r in rows if r.get("record_type") == "step"]
+
+    def sha(value):
+        return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()[:16]
+
+    return {
+        "system": sha(header["system_prompt"]),
+        "tools": sha(header["tool_schema"]),
+        "header_keys": sha(sorted(header)),
+        "contents": sha([r.get("tool_result_content") for r in steps]),
+        "row_keys": sha(sorted({k for r in steps for k in r})),
+        "rows": len(steps),
+        "requests": sha(sorted(json.dumps(c, sort_keys=True, default=str) for c in calls)),
+        "request_count": len(calls),
+        "compactions": sum(1 for r in steps if r.get("action_name") == "compaction"),
+    }
+
+
+# Recorded on the build before WP4 (97dd7cda) with the same command. A
+# full-vision run that sends no message must show the model, and write to
+# its trace, exactly what it did before the fog views, the memory, the inbox
+# and the matched-cadence clock existed. If a later change to the surface is
+# intended, record the new values here with the reason.
+PRE_WP4_SURFACE_HASHES = {
+    "per-agent": {
+        "system": "b869d93bc59a38e9", "tools": "a1aa2cf0f925a4f0",
+        "header_keys": "3121249911a461e3", "contents": "b4399fa1c0a25831",
+        "row_keys": "29c666062466e11a", "rows": 161,
+        "requests": "8b0ad43fa9d89a3b", "request_count": 160, "compactions": 40,
+    },
+    "centralized": {
+        "system": "52b028483b7f3b01", "tools": "92a0cba761e36e7b",
+        "header_keys": "a3024d046847fb24", "contents": "9b7cbd6dd2a5591e",
+        "row_keys": "29c666062466e11a", "rows": 80,
+        "requests": "8b442299bb2dc1f5", "request_count": 79, "compactions": 19,
+    },
+}
+
+
+@requires_sim
+@pytest.mark.parametrize("architecture", ["per-agent", "centralized"])
+def test_full_vision_surfaces_are_unchanged_byte_for_byte(tmp_path, architecture):
+    assert _surface_hashes(tmp_path, architecture) == PRE_WP4_SURFACE_HASHES[architecture]
+
+
+def _assigned_rows(steps, agent_id=None):
+    return [
+        r for r in steps
+        if (agent_id is None or r.get("agent_id") == agent_id)
+        and r.get("model_response") and "assigned_charge_ticks" in r
+    ]
+
+
+@requires_sim
+def test_assigned_latency_charges_every_command_exactly_n_ticks_per_scientist(tmp_path):
+    result, header, steps = _run(
+        tmp_path, tag="assigned32", config="latstress_1x", max_steps=30,
+        extra_args=("--assigned-latency-ticks", "32"),
+    )
+    assert result["clock_parameters"]["assigned_latency_ticks"] == 32
+    assert result["clock_diagnostics"]["charges_match"]
+    _assert_per_agent_common(result, header, steps)
+    assert header["assigned_latency_ticks"] == 32
+    assert result["assigned_latency_ticks"] == 32
+    commands = 0
+    for agent_id in (0, 1):
+        for row in _assigned_rows(steps, agent_id):
+            name = row["action_name"]
+            if name in llm_agent.COMMAND_TOOLS and row.get("dispatched"):
+                commands += 1
+                assert row["assigned_charge_ticks"] == 32, row
+                # The command lands exactly 32 ticks after the observation
+                # it answered.
+                assert row["tick_before"] - row["decided_tick"] == 32, row
+            elif name in ("observe", "wait_for", "advance_ticks", "get_rules"):
+                assert row["assigned_charge_ticks"] == 0, row
+        charged = sum(r["assigned_charge_ticks"] for r in _assigned_rows(steps, agent_id))
+        assert result["per_agent"][str(agent_id)]["latency_charged_ticks"] == charged
+    assert commands >= 4
+    # The clock tools stay available.
+    names = {t["function"]["name"] for t in header["tool_schema"]}
+    assert {"advance_ticks", "wait_for"} <= names
+
+
+@requires_sim
+def test_assigned_latency_advances_the_shared_clock_centrally(tmp_path):
+    result, header, steps = _run(
+        tmp_path, tag="assigned16", config="latstress_1x", architecture="centralized",
+        max_steps=12, extra_args=("--assigned-latency-ticks", "16"),
+    )
+    assert result["clock_parameters"]["assigned_latency_ticks"] == 16
+    audit = result["clock_diagnostics"]
+    assert audit["charges_match"]
+    assert audit["reported_ticks_by_agent"]["-1"] == audit["recorded_ticks_by_agent"]["-1"]
+    rows = [r for r in _assigned_rows(steps)
+            if r["action_name"] in llm_agent.COMMAND_TOOLS and r.get("dispatched")]
+    assert rows
+    for row in rows:
+        assert row["assigned_charge_ticks"] == 16
+        assert row["tick_before"] - row["decided_tick"] == 16, row
+
+
+def test_assigned_latency_needs_the_paused_clock():
+    for extra in (
+        ["--synchronous", "--sync-tool-mode", "nonblocking"],
+        ["--synchronous", "--no-realtime", "--sync-tool-mode", "nonblocking",
+         "--latency-replay-rate", "2"],
+    ):
+        argv = ["llm_agent.py", "--provider", "fake", "--assigned-latency-ticks", "32", *extra]
+        with mock.patch.object(sys, "argv", argv), pytest.raises(SystemExit), \
+                contextlib.redirect_stderr(io.StringIO()):
+            llm_agent.main()
+
+
+@requires_sim
+def test_a_scripted_seat_plays_beside_a_model_seat_at_no_token_cost(tmp_path):
+    result, header, steps = _run(
+        tmp_path, tag="seat", config="latstress_1x", policy="heuristic", max_steps=20,
+        extra_args=("--scripted-seat", "1:heuristic"),
+    )
+    assert header["scripted_seats"] == {"1": "heuristic"}
+    assert header["per_agent"][1]["scripted_seat"] == "heuristic"
+    assert "scripted_seat" not in header["per_agent"][0]
+    seat = result["per_agent"]["1"]
+    assert seat["scripted_seat"] == "heuristic"
+    assert seat["tokens_prompt"] == seat["tokens_completion"] == 0
+    assert result["per_agent"]["0"]["tokens_prompt"] > 0
+    assert any(r["agent_id"] == 1 and r["action_name"] in llm_agent.COMMAND_TOOLS
+               for r in steps)
+
+
+# -- P2 WP3: the division-hint flag, the pinned P1 prompts, gather_node_id --
+
+
+def _strategy_kwargs(**extra):
+    info = {"outpost": {
+        "thermal": {"drain_rate": 0.005}, "power": {"drain_rate": 0.0082},
+        "biofilter": {"drain_rate": 0.0023},
+    }}
+    return dict(clock_mode="paused", episode_info=info, **extra)
+
+
+@pytest.mark.parametrize("per_agent", [False, True])
+def test_the_division_hint_is_on_by_default_and_off_drops_exactly_its_line(per_agent):
+    kwargs = _strategy_kwargs(
+        **({"controlled_agent_id": 0, "agent_count": 2} if per_agent else {}),
+    )
+    default = llm_agent.build_system_message("PROMPT", **kwargs)
+    on = llm_agent.build_system_message("PROMPT", division_hint=True, **kwargs)
+    off = llm_agent.build_system_message("PROMPT", division_hint=False, **kwargs)
+    line = (
+        llm_agent.DIVISION_HINT_PER_AGENT_LINE if per_agent
+        else llm_agent.DIVISION_HINT_LINE
+    )
+    assert default == on
+    assert on.count(line) == 1
+    assert off == on.replace(line, "")
+    assert "different resource types" not in off
+    assert "nobody is covering" not in off
+    # The runway sentence the B2a card records as leaning toward v1 stays.
+    assert "Prioritize the subsystem with the shortest runway" in off
+
+
+def test_the_division_hint_is_dropped_with_messaging_and_four_scientists():
+    kwargs = _strategy_kwargs(controlled_agent_id=1, agent_count=4, messaging=True,
+                              assigned_latency_ticks=16)
+    on = llm_agent.build_system_message("PROMPT", **kwargs)
+    off = llm_agent.build_system_message("PROMPT", division_hint=False, **kwargs)
+    assert off == on.replace(llm_agent.DIVISION_HINT_PER_AGENT_LINE, "")
+    assert off != on
+
+
+def test_the_strategy_variant_ids():
+    assert llm_agent.strategy_prompt_variant_id() == "p1"
+    assert llm_agent.strategy_prompt_variant_id(True) == "p1"
+    assert llm_agent.strategy_prompt_variant_id(False) == "p2-nodivhint"
+    assert llm_agent.division_hint_enabled(argparse_namespace())
+    assert not llm_agent.division_hint_enabled(argparse_namespace(division_hint="off"))
+
+
+def argparse_namespace(**kwargs):
+    import argparse
+
+    return argparse.Namespace(**kwargs)
+
+
+# The system prompts of recorded paid P1 arms (Luna, seed 1), from the
+# summary rows in rebuttal/runs/: the B1 full-vision arm
+# (reboot_p1_B1_open_a), the B1 fogged arm (reboot_p1_B1_r60_a) and the B3
+# silent arm (reboot_p1_B3_silent_a). The default prompt, and an explicit
+# --division-hint on, must rebuild each byte for byte. If an intended change
+# to the P1 surface ever breaks this, the P1 prompts are no longer
+# reproducible: record the reason and pin the new variant beside these.
+P1_RECORDED_PROMPT_SHA256 = {
+    "luna_FOGOPEN_assigned16_peragentmsg": (
+        "fog_open_1x", "on",
+        "b84599a7cc0c7bcd37ce1caca1af5cd2cf7eda21032b8e0db8bb3d797cfcd2a9",
+    ),
+    "luna_FOGR60_assigned16_peragentmsg": (
+        "fog_r60_1x", "on",
+        "d483f1342064fdd434ea4cc401cb4ced39bbf34ac6aa835c973901a372481250",
+    ),
+    "luna_FOGR60_assigned16_peragent": (
+        "fog_r60_1x", "off",
+        "e306379ead4dbf1e3c326791d3e9d2f8438de4907c13a80513bc0b4f71bcc46b",
+    ),
+}
+
+
+def _p1_gate_arm(tmp_path, condition_id, *, extra_args=()):
+    config, messaging, _ = P1_RECORDED_PROMPT_SHA256[condition_id]
+    return _run(
+        tmp_path, tag=condition_id + "".join(extra_args), config=config,
+        max_steps=1, extra_args=(
+            "--messaging", messaging, "--assigned-latency-ticks", "16",
+            "--reasoning-effort", "low", "--max-output-tokens", "1024",
+            "--mantle-summary-max-output-tokens", "800",
+            "--mantle-compaction-mode", "tokens", "--mantle-context-budget", "120000",
+            "--mantle-conversation-mode", "stateless", "--mantle-cache-mode", "explicit",
+            "--mantle-reasoning-replay", "by_id", "--mechanics-in-system-prompt",
+            "--flood-rules", "off", "--condition-id", condition_id, *extra_args,
+        ),
+    )
+
+
+def _episodes_present(*names):
+    return all(
+        (_HERE.parents[1] / "episodes" / f"{name}.toml").is_file() for name in names
+    )
+
+
+@requires_sim
+@pytest.mark.skipif(not _episodes_present("fog_open_1x", "fog_r60_1x"),
+                    reason="needs the P1 fog configs")
+@pytest.mark.parametrize("condition_id", sorted(P1_RECORDED_PROMPT_SHA256))
+def test_the_p1_gate_prompts_rebuild_byte_for_byte(tmp_path, condition_id):
+    expected = P1_RECORDED_PROMPT_SHA256[condition_id][2]
+    result, header, _ = _p1_gate_arm(tmp_path, condition_id)
+    assert header["system_prompt_sha256"] == expected
+    assert header["division_hint"] == "on"
+    assert header["strategy_prompt_variant"] == result["strategy_prompt_variant"] == "p1"
+    _, explicit, _ = _p1_gate_arm(tmp_path, condition_id,
+                                  extra_args=("--division-hint", "on"))
+    assert explicit["system_prompt_sha256"] == expected
+
+
+@requires_sim
+@pytest.mark.skipif(not _episodes_present("fog_open_1x"), reason="needs fog_open_1x")
+def test_the_hint_off_prompt_differs_from_p1_by_the_one_sentence(tmp_path):
+    condition_id = "luna_FOGOPEN_assigned16_peragentmsg"
+    _, on, _ = _p1_gate_arm(tmp_path, condition_id)
+    result, off, _ = _p1_gate_arm(tmp_path, condition_id,
+                                  extra_args=("--division-hint", "off"))
+    assert off["system_prompt"] == on["system_prompt"].replace(
+        llm_agent.DIVISION_HINT_PER_AGENT_LINE, "")
+    assert off["system_prompt_sha256"] != on["system_prompt_sha256"]
+    assert off["division_hint"] == result["division_hint"] == "off"
+    assert off["strategy_prompt_variant"] == result["strategy_prompt_variant"] == "p2-nodivhint"
+    before = {e["agent_id"]: e["system_prompt_sha256"] for e in on["per_agent"]}
+    for entry in off["per_agent"]:
+        assert entry["system_prompt_sha256"] != before[entry["agent_id"]]
+
+
+def _gather_rows(steps):
+    return [
+        r for r in steps
+        if r.get("action_name") == "gather"
+        and (r.get("tool_metadata") or {}).get("action_type") == "gather"
+    ]
+
+
+def _assert_gather_node_ids(steps):
+    gathers = _gather_rows(steps)
+    assert gathers
+    for row in gathers:
+        node = row["tool_metadata"]["gather_node_id"]
+        outcome = json.loads(row["tool_result_content"])["agent"]["last_action_outcome"]
+        assert outcome["action_submitted"] == {"action_type": "gather", "target": node}
+    ids = {id(r) for r in gathers}
+    assert not any(
+        "gather_node_id" in (r.get("tool_metadata") or {})
+        for r in steps if id(r) not in ids
+    )
+
+
+@requires_sim
+def test_gather_node_id_names_the_dispatched_node_per_agent(tmp_path):
+    _, _, steps = _run(
+        tmp_path, tag="gathernode", config="econ_m133_b50_1x", max_steps=40,
+        extra_args=("--assigned-latency-ticks", "16", "--division-hint", "off"),
+    )
+    _assert_gather_node_ids(steps)
+    assert {r["agent_id"] for r in _gather_rows(steps)} == {0, 1}
+
+
+@requires_sim
+def test_gather_node_id_names_the_dispatched_node_centralized(tmp_path):
+    _, _, steps = _run(
+        tmp_path, tag="gathernode_c", config="econ_m133_b50_1x",
+        architecture="centralized", max_steps=400,
+    )
+    _assert_gather_node_ids(steps)
+
+
+# A4 (docs/reboot/p2_design.md section 6): the gate arm on every P2 member,
+# including three and four scientists. WP1 builds deplete_1x, scalem3_1x and
+# scalem4_1x; each case skips until its config is in episodes/.
+P2_A4_CONFIGS = {
+    "thaw_econ133_1x": 2, "spec_1x": 2, "deplete_1x": 2,
+    "scalem3_1x": 3, "scalem4_1x": 4,
+}
+
+
+@requires_sim
+@pytest.mark.parametrize("config", sorted(P2_A4_CONFIGS))
+def test_the_p2_gate_arm_runs_on_each_member(tmp_path, config):
+    if not _episodes_present(config):
+        pytest.skip(f"episodes/{config}.toml is not built yet (WP1)")
+    agents = P2_A4_CONFIGS[config]
+    result, header, steps = _run(
+        tmp_path, tag=f"a4_{config}", config=config, max_steps=30,
+        extra_args=("--assigned-latency-ticks", "16", "--division-hint", "off"),
+    )
+    _assert_per_agent_common(result, header, steps, agent_count=agents)
+    assert header["strategy_prompt_variant"] == "p2-nodivhint"
+    assert "nobody is covering" not in header["system_prompt"]
+    for agent_id in range(agents):
+        assert _command_rows(steps, agent_id), agent_id
+    for row in _gather_rows(steps):
+        assert isinstance(row["tool_metadata"]["gather_node_id"], int)

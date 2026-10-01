@@ -1,0 +1,600 @@
+//! Station effects from the kit's named anchors (`thaw_station.glb`): the
+//! condenser stack's steam column and the plant exhaust, the Process beat's
+//! puff and window brightening, and the airlock door the Deposit beat
+//! lands on. The anchors are empty glTF nodes, found by name once the
+//! station scene has spawned; until then nothing here draws.
+//!
+//! Everything reads only public station state: the outpost zone's fog
+//! state and the power flag, as the station lights do.
+
+use bevy::gltf::GltfMaterialName;
+use bevy::prelude::*;
+
+use crate::overlay_fog::FogView;
+use crate::playback::Playback;
+use crate::replay::ReplayRes;
+
+use super::atlas;
+use super::particles::{FxBuffer, Particle, hash3, stream};
+use super::{FxClock, steam_color};
+
+/// The window material's name in the kit.
+const WINDOWS: &str = "station_windows";
+
+/// World positions of the kit's effect anchors, refreshed every frame.
+#[derive(Resource, Default, Clone)]
+pub struct StationAnchors {
+    pub stack_top: Option<Vec3>,
+    pub exhaust_plant: Option<Vec3>,
+    pub exhaust_hab: Option<Vec3>,
+    pub door: Option<Vec3>,
+    entities: Vec<(Entity, &'static str)>,
+}
+
+/// How bright the station windows are relative to their authored glow,
+/// written by the Process beat (1 at rest); how far they flush red for a
+/// hit on the station (0 at rest); and the power gain (1 with power, .15
+/// once the station goes dark).
+#[derive(Resource)]
+pub struct WindowBoost(pub f32, pub f32, pub f32);
+
+impl Default for WindowBoost {
+    fn default() -> Self {
+        WindowBoost(1.0, 0.0, 1.0)
+    }
+}
+
+/// The window material, the emissive it had before the boost and the
+/// emissive this module last wrote.
+#[derive(Resource, Default)]
+pub(super) struct WindowMaterial {
+    handle: Option<Handle<StandardMaterial>>,
+    base: LinearRgba,
+    written: LinearRgba,
+}
+
+const ANCHORS: [&str; 4] = [
+    "fx_stack_top",
+    "fx_exhaust_plant",
+    "fx_exhaust_hab",
+    "fx_door",
+];
+
+pub(super) fn find_anchors(
+    mut anchors: ResMut<StationAnchors>,
+    named: Query<(Entity, &Name), Added<Name>>,
+    transforms: Query<&GlobalTransform>,
+) {
+    for (entity, name) in &named {
+        if let Some(anchor) = ANCHORS.iter().find(|a| name.as_str() == **a) {
+            anchors.entities.retain(|(_, n)| n != anchor);
+            anchors.entities.push((entity, anchor));
+        }
+    }
+    let mut found = StationAnchors {
+        entities: std::mem::take(&mut anchors.entities),
+        ..default()
+    };
+    found
+        .entities
+        .retain(|(entity, _)| transforms.get(*entity).is_ok());
+    for (entity, name) in &found.entities {
+        let Ok(t) = transforms.get(*entity) else {
+            continue;
+        };
+        let at = Some(t.translation());
+        match *name {
+            "fx_stack_top" => found.stack_top = at,
+            "fx_exhaust_plant" => found.exhaust_plant = at,
+            "fx_exhaust_hab" => found.exhaust_hab = at,
+            _ => found.door = at,
+        }
+    }
+    *anchors = found;
+}
+
+/// Whether this view may show the station's own effects, and whether the
+/// station has power.
+fn station_state(replay: &ReplayRes, fog: &FogView, tick: f32) -> (bool, bool) {
+    let Some(outpost) = replay.map.zones.iter().find(|z| z.is_outpost) else {
+        return (false, false);
+    };
+    let known = crate::art::regions::region_known(fog, outpost.id);
+    let powered = replay
+        .try_frame(tick)
+        .is_some_and(|frame| frame.power_ok != Some(false));
+    (known, powered)
+}
+
+/// The condenser stack's steady steam column, and a thinner exhaust from
+/// the plant, while the station has power: puffs up to 0.65 su, about 75 px
+/// at the follow camera, with added light on the sun side.
+pub(super) fn station_steam(
+    replay: Res<ReplayRes>,
+    pb: Res<Playback>,
+    fog: Res<FogView>,
+    clock: Res<FxClock>,
+    anchors: Res<StationAnchors>,
+    mut buffer: ResMut<FxBuffer>,
+) {
+    if clock.fast {
+        return;
+    }
+    let (known, powered) = station_state(&replay, &fog, pb.tick);
+    if !known || !powered {
+        return;
+    }
+    // A thin steady trickle from the stack and the plant exhaust; the
+    // Process puff (`process_puffs`) is the event.
+    for (origin, rate, seed) in [
+        (anchors.stack_top, 2.5, 0x51a7_u32),
+        (anchors.exhaust_plant, 2.0, 0x9e1d_u32),
+    ] {
+        let Some(origin) = origin else {
+            continue;
+        };
+        stream(rate, 2.0, clock.t + hash3(seed, 0, 0) * 10.0, |i, age| {
+            let lateral = Vec2::new(hash3(seed, i, 1) - 0.5, hash3(seed, i, 2) - 0.5) * 1.5;
+            let offset = Vec3::new(
+                lateral.x + WIND_DRIFT.x * age,
+                1.2 * SU * age.powf(0.8),
+                lateral.y + WIND_DRIFT.y * age,
+            );
+            let alpha = 0.3 * (age * 6.0).min(1.0) * (1.0 - age);
+            // A little added light on the sun side, so the trickle reads
+            // brighter than the snow behind it rather than as a grey smudge
+            // over it.
+            let across = Vec2::new(offset.x, offset.z).normalize_or_zero();
+            let toward = Vec2::new(clock.sun.x, clock.sun.z).normalize_or_zero();
+            let lit = (0.5 + 0.5 * across.dot(toward)).clamp(0.0, 1.0);
+            buffer.particles.push(
+                Particle::new(
+                    origin + offset,
+                    (0.25 + 0.4 * age) * SU,
+                    steam_color(offset, clock.sun).with_alpha(alpha),
+                    atlas::smoke(age),
+                )
+                .glow(0.6 * lit)
+                .spin(hash3(seed, i, 3) * 6.0 + age),
+            );
+        });
+    }
+}
+
+/// One scientist height, in world units.
+const SU: f32 = 18.6;
+/// How far a stack puff drifts with the wind over its life.
+const WIND_DRIFT: Vec2 = Vec2::new(14.0, 6.0);
+
+/// One Process puff from the stack, `since` seconds after the Process event:
+/// 18 soft quads born over 600 ms, each living 1.2-2 s, growing from 0.3 to
+/// 1 su (about 110 px at the follow camera) and rising 1.5 su with a wind
+/// drift, alpha .55 falling to 0, with added light on the sun side so it
+/// reads as a bright burst over the thin idle trickle. `fade` scales it out
+/// when a newer puff takes over.
+pub fn process_puff(buffer: &mut FxBuffer, seed: u32, since: f32, top: Vec3, sun: Vec3, fade: f32) {
+    const QUADS: u32 = 18;
+    const BIRTHS: f32 = 0.6;
+    let toward = Vec2::new(sun.x, sun.z).normalize_or_zero();
+    for i in 0..QUADS {
+        let born = BIRTHS * i as f32 / QUADS as f32;
+        let life = 1.2 + 0.8 * hash3(seed, i, 1);
+        let age = (since - born) / life;
+        if !(0.0..1.0).contains(&age) {
+            continue;
+        }
+        let lateral = Vec2::new(hash3(seed, i, 2) - 0.5, hash3(seed, i, 3) - 0.5) * 0.4 * SU;
+        let offset = Vec3::new(
+            lateral.x + WIND_DRIFT.x * age,
+            1.5 * SU * (1.0 - (1.0 - age) * (1.0 - age)),
+            lateral.y + WIND_DRIFT.y * age,
+        );
+        let alpha = 0.55 * (age * 8.0).min(1.0) * (1.0 - age) * fade;
+        let lit = (0.5
+            + 0.5
+                * Vec2::new(offset.x, offset.z)
+                    .normalize_or_zero()
+                    .dot(toward))
+        .clamp(0.0, 1.0);
+        buffer.particles.push(
+            Particle::new(
+                top + offset,
+                (0.3 + 0.7 * age) * SU,
+                steam_color(offset, sun).with_alpha(alpha),
+                atlas::smoke(age),
+            )
+            .glow(0.6 * lit)
+            .spin(hash3(seed, i, 4) * 6.0 + age),
+        );
+    }
+}
+
+/// How long an older puff takes to clear once a newer one starts.
+const PUFF_RETIRE: f32 = 0.4;
+
+/// The puffs to draw from Process events (tick, scientist), newest first:
+/// one per tick, the lowest scientist index seeding it, each with the tick
+/// of the next newer puff, if there is one.
+fn puffs(events: &[(u64, usize)]) -> Vec<(u64, usize, Option<u64>)> {
+    let mut out: Vec<(u64, usize, Option<u64>)> = Vec::new();
+    for &(tick, k) in events {
+        match out.iter_mut().find(|p| p.0 == tick) {
+            Some(same) => same.1 = same.1.min(k),
+            None => out.push((tick, k, None)),
+        }
+    }
+    out.sort_by_key(|p| std::cmp::Reverse(p.0));
+    for n in 1..out.len() {
+        out[n].2 = Some(out[n - 1].0);
+    }
+    out
+}
+
+/// A stack puff for each Process event in the last 2.6 s, while the
+/// station is known to this view. Scientists processing on the same tick
+/// share one puff, and a newer puff retires the older ones over
+/// `PUFF_RETIRE`, so a run of Process events reads as separate puffs rather
+/// than piling into a standing cloud over the station.
+pub(super) fn process_puffs(
+    replay: Res<ReplayRes>,
+    pb: Res<Playback>,
+    fog: Res<FogView>,
+    clock: Res<FxClock>,
+    anchors: Res<StationAnchors>,
+    mut buffer: ResMut<FxBuffer>,
+) {
+    if clock.fast {
+        return;
+    }
+    let (known, _) = station_state(&replay, &fog, pb.tick);
+    let (Some(top), true) = (anchors.stack_top, known) else {
+        return;
+    };
+    let Some(table) = replay.table::<super::beats::BeatTable>() else {
+        return;
+    };
+    let outpost = replay.map.zones.iter().find(|z| z.is_outpost).map(|z| z.id);
+    let window = 2.6 * clock.rate;
+    let events: Vec<(u64, usize)> = table
+        .recent(super::beats::BeatKind::Process, pb.tick, window)
+        .filter(|(_, event)| event.zone.is_some() && event.zone == outpost)
+        .map(|(k, event)| (event.event_tick, k))
+        .collect();
+    for (tick, k, newer) in puffs(&events) {
+        let since = (pb.tick - tick as f32) / clock.rate;
+        let fade = newer.map_or(1.0, |n| {
+            let after = (pb.tick - n as f32) / clock.rate;
+            1.0 - (after / PUFF_RETIRE).clamp(0.0, 1.0)
+        });
+        if fade <= 0.0 {
+            continue;
+        }
+        let seed = tick as u32 ^ (k as u32).wrapping_mul(0x2c1b_3c6d);
+        process_puff(&mut buffer, seed, since, top, clock.sun, fade);
+    }
+}
+
+/// Scale the window material's glow by the Process beat's boost. The look
+/// may rewrite the emissive (at load or on a look change); a value this
+/// module did not write becomes the new base.
+pub(super) fn boost_windows(
+    boost: Res<WindowBoost>,
+    mut state: ResMut<WindowMaterial>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    named: Query<(&GltfMaterialName, &MeshMaterial3d<StandardMaterial>)>,
+) {
+    if state.handle.is_none() {
+        state.handle = named
+            .iter()
+            .find(|(name, _)| name.0 == WINDOWS)
+            .map(|(_, m)| m.0.clone());
+    }
+    let Some(handle) = state.handle.clone() else {
+        return;
+    };
+    let Some(current) = materials.get(&handle).map(|m| m.emissive) else {
+        return;
+    };
+    if current != state.written {
+        state.base = current;
+    }
+    let b = state.base;
+    // The boost lifts red fully, green by half and blue not at all, so a
+    // brighter window stays amber instead of washing toward cream in the
+    // tonemapper; the pulse reads mostly as a wider warm bloom.
+    let k = boost.0 - 1.0;
+    let hot = LinearRgba::new(
+        b.red * (1.0 + k),
+        b.green * (1.0 + 0.5 * k),
+        b.blue,
+        b.alpha,
+    );
+    // A hit flushes the windows red at the same brightness.
+    let red = LinearRgba::new(
+        hot.red.max(hot.green),
+        hot.green * 0.12,
+        hot.blue * 0.1,
+        b.alpha,
+    );
+    let lit = hot.mix(&red, boost.1.clamp(0.0, 1.0));
+    let g = boost.2;
+    let want = LinearRgba::new(lit.red * g, lit.green * g, lit.blue * g, lit.alpha);
+    if want != current
+        && let Some(mut m) = materials.get_mut(&handle)
+    {
+        m.emissive = want;
+    }
+    state.written = want;
+}
+
+/// Peak window glow for a Process beat, relative to the authored glow.
+pub const PROCESS_PEAK: f32 = 3.0;
+
+/// The window boost over a Process beat, `since` seconds after it starts:
+/// a pulse to `PROCESS_PEAK` and back over 600 ms (art bible section 8:
+/// smoothstep in over 150 ms, a 250 ms hold, smoothstep out over 200 ms).
+/// The windows sit high on the tonemapper's shoulder, so a peak this far
+/// above the authored glow is what reads on screen as a clear brightening.
+pub fn process_boost(since: f32) -> f32 {
+    const RISE: f32 = 0.15;
+    const HOLD: f32 = 0.4;
+    const FALL: f32 = 0.2;
+    let smooth = |x: f32| {
+        let x = x.clamp(0.0, 1.0);
+        x * x * (3.0 - 2.0 * x)
+    };
+    let w = if since < 0.0 {
+        0.0
+    } else if since < RISE {
+        smooth(since / RISE)
+    } else if since < HOLD {
+        1.0
+    } else {
+        1.0 - smooth((since - HOLD) / FALL)
+    };
+    1.0 + (PROCESS_PEAK - 1.0) * w
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_window_boost_rises_holds_and_returns() {
+        assert_eq!(process_boost(-0.1), 1.0);
+        assert!((process_boost(0.15) - PROCESS_PEAK).abs() < 1e-5);
+        assert!((process_boost(0.35) - PROCESS_PEAK).abs() < 1e-5);
+        assert!(process_boost(0.5) < PROCESS_PEAK && process_boost(0.5) > 1.0);
+        assert!((process_boost(0.6) - 1.0).abs() < 1e-5);
+        assert_eq!(process_boost(2.0), 1.0);
+    }
+}
+
+/// How long a hit on the station keeps its telegraph up, and how long its
+/// window flicker lasts, in seconds.
+const HIT_HOLD: f32 = 1.5;
+const FLICKER: f32 = 0.15;
+/// The station footprint's radius (5.37 su across).
+const FOOTPRINT: f32 = 5.37 * 18.6 / 2.0;
+
+/// The station's integrity steps: a flicker marks each 10-point step down.
+const STEP: f32 = 10.0;
+
+/// The station's recent damage, from frames at or before `tick` only: the
+/// last tick its integrity fell, and the last tick it crossed a
+/// `STEP`-point mark, each within `window` ticks.
+pub fn recent_hits(replay: &ReplayRes, tick: f32, window: f32) -> (Option<u64>, Option<u64>) {
+    if replay.frames.is_empty() {
+        return (None, None);
+    }
+    let a = replay.sample(tick).a;
+    let frames = &replay.frames[..=a];
+    let (mut fell, mut stepped) = (None, None);
+    for pair in frames.windows(2).rev() {
+        let (before, after) = (&pair[0], &pair[1]);
+        if (after.tick as f32) < tick - window || (fell.is_some() && stepped.is_some()) {
+            break;
+        }
+        if let (Some(b), Some(c)) = (before.base_health, after.base_health)
+            && c < b - 1e-3
+        {
+            fell = fell.or(Some(after.tick));
+            if (c / STEP).floor() < (b / STEP).floor() {
+                stepped = stepped.or(Some(after.tick));
+            }
+        }
+    }
+    (fell, stepped)
+}
+
+/// The Threat beat for the station (art bible section 8): while its
+/// integrity is falling, an amber ring around the station footprint that
+/// turns red as integrity runs low, and a short red flush of the windows on
+/// every 10-point step down. The station's health is public, and only past frames count.
+pub(super) fn station_threat(
+    replay: Res<ReplayRes>,
+    pb: Res<Playback>,
+    fog: Res<FogView>,
+    clock: Res<FxClock>,
+    mut windows: ResMut<WindowBoost>,
+    mut buffer: ResMut<FxBuffer>,
+) {
+    windows.1 = 0.0;
+    windows.2 = power_gain(&replay, pb.tick);
+    let (known, _) = station_state(&replay, &fog, pb.tick);
+    let Some(outpost) = replay.map.zones.iter().find(|z| z.is_outpost) else {
+        return;
+    };
+    if !known {
+        return;
+    }
+    let window = HIT_HOLD * clock.rate;
+    let (fell, stepped) = recent_hits(&replay, pb.tick, window);
+    let Some(last) = fell else {
+        return;
+    };
+    let since = (pb.tick - last as f32) / clock.rate;
+    let since_step = stepped.map(|step| (pb.tick - step as f32) / clock.rate);
+    if let Some(t) = since_step
+        && t < FLICKER
+    {
+        windows.1 = 1.0 - t / FLICKER;
+    }
+    let integrity = replay
+        .try_frame(pb.tick)
+        .and_then(|f| f.base_health)
+        .map_or(1.0, |h| h / replay.episode.initial_integrity.max(1e-6));
+    let danger = (1.0 - integrity).clamp(0.0, 1.0);
+    let fade = (1.0 - since / HIT_HOLD).clamp(0.0, 1.0);
+    // A slow 1.2 s pulse on the rim's alpha (.45 to .75); each 10-point
+    // loss flashes it red for 200 ms.
+    let pulse = 0.5 + 0.5 * (clock.t * std::f32::consts::TAU / 1.2).sin();
+    let flash = since_step.map_or(0.0, |t| (1.0 - t / RIM_FLASH).clamp(0.0, 1.0));
+    let color = super::decals::threat_color(danger)
+        .to_linear()
+        .mix(&super::decals::threat_color(1.0).to_linear(), flash);
+    buffer.decals.push(super::particles::Decal {
+        rotation: clock.t * 0.2,
+        glow: 0.3,
+        ..super::particles::Decal::new(
+            Vec2::new(outpost.x, outpost.y),
+            FOOTPRINT,
+            (color * 1.4).with_alpha(RIM_ALPHA * fade * (0.6 + 0.4 * pulse)),
+            super::atlas::THREAT_ZONE,
+        )
+    });
+}
+
+/// The telegraph rim's peak alpha; the atlas fill under it is a fifth of
+/// that (about .15).
+const RIM_ALPHA: f32 = 0.75;
+/// How long a 10-point loss flashes the rim red, in seconds.
+const RIM_FLASH: f32 = 0.2;
+
+/// The station windows' gain from its power: 1 with power, .15 once the
+/// station goes dark, with a 400 ms two-step flicker at each change. Power
+/// is public station state, and only past frames count.
+pub fn power_gain(replay: &ReplayRes, tick: f32) -> f32 {
+    const DARK: f32 = 0.15;
+    const FLICKER_S: f32 = 0.4;
+    if replay.frames.is_empty() {
+        return 1.0;
+    }
+    let a = replay.sample(tick).a;
+    let frames = &replay.frames[..=a];
+    let now = frames[a].power_ok != Some(false);
+    // When the power last changed.
+    let changed = frames
+        .windows(2)
+        .rev()
+        .find(|p| (p[0].power_ok != Some(false)) != (p[1].power_ok != Some(false)))
+        .map(|p| p[1].tick);
+    let settled = if now { 1.0 } else { DARK };
+    let Some(at) = changed else {
+        return settled;
+    };
+    let since = (tick - at as f32) / super::tick_rate(&replay.episode);
+    if !(0.0..FLICKER_S).contains(&since) {
+        return settled;
+    }
+    // Two steps: the new level, back to the old one, then the new level.
+    let old = if now { DARK } else { 1.0 };
+    let step = (since / (FLICKER_S / 4.0)) as u32;
+    if step == 1 { old } else { settled }
+}
+
+#[cfg(test)]
+mod hit_tests {
+    use super::*;
+    use crate::replay::{Frame, Replay};
+
+    #[test]
+    fn hits_come_only_from_past_frames() {
+        let mut replay = Replay::default();
+        for (tick, health) in [
+            (0u64, 98.0),
+            (60, 98.0),
+            (120, 95.0),
+            (180, 88.0),
+            (240, 86.0),
+        ] {
+            replay.frames.push(Frame {
+                tick,
+                base_health: Some(health),
+                ..default()
+            });
+        }
+        let replay = ReplayRes(replay);
+        // 98 to 95 falls but crosses no 10-point mark.
+        assert_eq!(recent_hits(&replay, 150.0, 180.0), (Some(120), None));
+        // 95 to 88 crosses 90; the fall at 240 is still in the future.
+        assert_eq!(recent_hits(&replay, 200.0, 180.0), (Some(180), Some(180)));
+        assert_eq!(recent_hits(&replay, 250.0, 180.0), (Some(240), Some(180)));
+        assert_eq!(recent_hits(&replay, 100.0, 180.0), (None, None));
+    }
+}
+
+#[cfg(test)]
+mod power_tests {
+    use super::*;
+    use crate::replay::{Frame, Replay};
+
+    #[test]
+    fn windows_go_dark_with_a_flicker_and_come_back() {
+        let mut replay = Replay::default();
+        for (tick, ok) in [
+            (0u64, true),
+            (120, true),
+            (240, false),
+            (600, false),
+            (720, true),
+        ] {
+            replay.frames.push(Frame {
+                tick,
+                power_ok: Some(ok),
+                ..default()
+            });
+        }
+        let replay = ReplayRes(replay);
+        assert_eq!(power_gain(&replay, 100.0), 1.0);
+        // Dark at once, back up for the second step, then dark.
+        assert_eq!(power_gain(&replay, 242.5), 0.15);
+        assert_eq!(power_gain(&replay, 247.5), 1.0);
+        assert_eq!(power_gain(&replay, 257.5), 0.15);
+        assert_eq!(power_gain(&replay, 400.0), 0.15);
+        assert_eq!(power_gain(&replay, 800.0), 1.0);
+    }
+}
+
+#[cfg(test)]
+mod puff_tests {
+    use super::*;
+
+    #[test]
+    fn scientists_processing_on_one_tick_share_a_puff_and_newer_retires_older() {
+        let p = puffs(&[(1109, 1), (1077, 1), (1109, 0), (1075, 0)]);
+        assert_eq!(
+            p,
+            vec![
+                (1109, 0, None),
+                (1077, 1, Some(1109)),
+                (1075, 0, Some(1077)),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_retired_puff_fades_rather_than_pops() {
+        let alpha = |fade: f32| {
+            let mut buffer = FxBuffer::default();
+            process_puff(&mut buffer, 7, 0.5, Vec3::ZERO, Vec3::Y, fade);
+            buffer
+                .particles
+                .iter()
+                .map(|p| p.color.alpha)
+                .fold(0.0, f32::max)
+        };
+        assert!(alpha(0.5) > 0.0 && alpha(0.5) < alpha(1.0));
+        assert_eq!(alpha(0.0), 0.0);
+    }
+}

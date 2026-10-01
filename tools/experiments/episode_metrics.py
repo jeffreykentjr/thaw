@@ -218,6 +218,12 @@ def _nearest_rank(values, fraction):
     return float(ordered[rank - 1])
 
 
+# Control rows of a human seat (tools/baselines/human_seat.py).
+SEAT_CONTROL_EVENTS = frozenset({
+    "seat_attached", "seat_detached", "seat_reminder", "seat_takeover",
+})
+
+
 def episode_behavior(trace_path) -> dict:
     """Turn accounting over the trace's step rows with agent_id >= 0.
 
@@ -246,6 +252,10 @@ def episode_behavior(trace_path) -> dict:
             resets += 1
         if row.get("action_name") == COMPACTION_EVENT:
             compactions += 1
+            continue
+        if row.get("action_name") in SEAT_CONTROL_EVENTS:
+            # A human seat's attach, detach, reminder and takeover rows:
+            # the seat's, not a decision (they consume no step).
             continue
         wall = row.get("inference_wall_ms")
         has_wall = isinstance(wall, (int, float)) and not isinstance(wall, bool)

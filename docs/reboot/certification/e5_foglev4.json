@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "id": "E5 FOGLEV4",
+  "adapter": "e5_channel",
+  "member": "foglev4_1x",
+  "twin": "fogm4_1x",
+  "controls": {
+    "avoid_memory": "Wm",
+    "rally_memory": "Rm",
+    "rally_channel": "Rc",
+    "shared_ceiling": "Rs"
+  },
+  "sources": {
+    "card": "docs/reboot/four_scientist_setup.md",
+    "scripted_evidence": "docs/reboot/e5_calib/a1_rows.jsonl",
+    "three_scientist_card": "docs/reboot/p3_calibration.md"
+  },
+  "gates": {
+    "rung": [
+      1800,
+      2,
+      2000,
+      14000,
+      2000
+    ],
+    "zone": 0,
+    "quorum": null,
+    "k": 16,
+    "paired_seeds": 30,
+    "witness_reference": "docs/reboot/witness/e5_four_scientist.json",
+    "legibility": "prepared_not_run",
+    "model_discrimination": "not_run"
+  },
+  "artifacts": {
+    "episodes/foglev4_1x.toml": "913a26ea3bb32cdfd7b43e694fe9b67ec60285c5ce1dc1491a613fae23074398",
+    "episodes/fogm4_1x.toml": "85be3b47f4c24914f0f79776b365124bd6b98b5ad0c15aa6589a3c00a0521055",
+    "docs/reboot/e5_calib/a1_rows.jsonl": "dc4467531f4277c72849677b107c32368b24afa622c35558d986e2768f5f6234",
+    "tools/levels/p3_fauna_configs.py": "006c89f3c5ce48a9da39d3a7268a385eaa557bfa253890607a9f614e0f8465e4"
+  }
+}

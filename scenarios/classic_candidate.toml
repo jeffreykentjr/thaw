@@ -1,0 +1,7 @@
+# Cheap provisional Classic candidate on the existing level 0 economy.
+schema_version = 1
+id = "classic_candidate"
+episode = "episodes/level0_1x.toml"
+
+[overrides]
+max_ticks = 3000

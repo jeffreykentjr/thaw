@@ -1,0 +1,98 @@
+# Four-season ecology example. Xenoflora at the remote site moves through
+# dormancy, spring recovery, summer growth, and a slower autumn before
+# repeating. This short free-play episode has no mission objective.
+seed = 42
+tick_rate = 60
+realtime_lock = false
+mode = "endurance"
+max_ticks = 240
+
+[map]
+[[map.zones]]
+zone_id = 0
+position = { x = 0.0, y = 0.0 }
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.zones]]
+zone_id = 1
+position = { x = 100.0, y = 0.0 }
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[[map.routes]]
+route_id = 0
+zone_a = 0
+zone_b = 1
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[thaw]
+thaw_rate = 0.000016666666666666667
+acceleration = 0.00000002777777777777778
+[[thaw.thaw_centers]]
+position = { x = 100.0, y = 0.0 }
+intensity = 1.0
+
+[outpost]
+zone_id = 0
+position = { x = 0.0, y = 0.0 }
+initial_integrity = 100.0
+processing_slots = 2
+[outpost.thermal]
+initial_buffer = 50.0
+buffer_max = 100.0
+drain_rate = 0.0016666666666666668
+[outpost.power]
+initial_buffer = 50.0
+buffer_max = 100.0
+drain_rate = 0.0016666666666666668
+[outpost.biofilter]
+initial_buffer = 50.0
+buffer_max = 100.0
+drain_rate = 0.0016666666666666668
+
+[agents]
+count = 1
+spawn_zone = 1
+initial_energy = 100.0
+max_energy = 100.0
+energy_regen_rate = 0.008333333333333333
+perception_range = 100.0
+inventory_slots = 4
+[agents.bandwidth]
+max = 10
+refill_per_tick = 1
+
+[[resources]]
+zone_id = 1
+resource_type = "xenoflora_sample"
+quantity_max = 80.0
+initial_quantity = 0.0
+quality = 0.7
+regen_rate = 0.0036
+requires_thaw_level = 0.0
+harvest_noise = 1.5
+seasonal_regrowth = { period_ticks = 15, multipliers = [0.0, 0.5, 1.5, 0.25] }
+
+[fauna]
+grazer_noise_threshold = 999999.0
+grazer_pack_size_min = 1
+grazer_pack_size_max = 1
+stalker_stationary_threshold = 999999
+stalker_biosphere_threshold = 999999.0
+leviathan_biosphere_threshold = 999999.0
+leviathan_spawn_chance_per_tick = 0.0
+leviathan_departure_ticks = 90
+repel_threshold = 3
+repel_window = 30
+natural_spawns = false
+
+[corruption]
+exposure_threshold = 1.0
+base_rate = 0.0
+onset_threshold = 999999.0
+assimilation_rate = 0.0
+decay_rate = 0.0
+mimic_ceiling = 0.0
+sabotage_ceiling = 0.0

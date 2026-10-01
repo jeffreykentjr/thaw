@@ -1,0 +1,13 @@
+{
+  "cap_hit": false,
+  "completed": true,
+  "conditions": {
+    "luna_LEV_assigned16_peragentnohintnocondnothreatwake": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-25T20:30:17.251570+00:00"
+    }
+  },
+  "cumulative_spend_usd": 4.62869077,
+  "written": "2026-09-25T20:30:17.251570+00:00"
+}

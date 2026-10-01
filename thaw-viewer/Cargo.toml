@@ -1,0 +1,146 @@
+[package]
+name = "thaw-viewer"
+version = "0.1.0"
+edition = "2024"
+description = "Replay viewer for recorded Thaw episodes (native and wasm)"
+publish = false
+
+# Standalone workspace: the root workspace excludes this crate so the sim's
+# build and test commands never pull in the rendering stack.
+[workspace]
+
+# The web build picks its renderer at compile time. The default is WebGL2;
+# the WebGPU bundle builds with `--no-default-features --features webgpu`
+# (index.html loads it when the browser has a WebGPU adapter). Neither
+# feature changes the native build.
+[features]
+default = ["webgl2"]
+webgl2 = ["bevy/webgl2"]
+webgpu = ["bevy/webgpu"]
+# Native development only: read art and shaders from thaw-viewer/ at startup
+# and hot reload them on change instead of compiling them in
+# (src/asset_source.rs). Release, wasm and CI builds leave it off.
+dev-assets = ["bevy/embedded_watcher", "bevy/file_watcher"]
+# Native development only: the Bevy Remote Protocol with bevy_brp_extras
+# (screenshots, input, live component edits through bevy_brp_mcp), on port
+# 15702 or BRP_EXTRAS_PORT.
+dev-brp = ["dep:bevy_brp_extras"]
+
+[dependencies]
+# Only the parts the viewer uses. The "2d" and "ui" collections also pull
+# in scenes, picking, animation, gizmos, gamepads, the
+# clipboard and reflection auto-registration, none of which it needs.
+bevy = { version = "0.19.1", default-features = false, features = [
+    "async_executor",
+    "bevy_asset",
+    "bevy_log",
+    "bevy_state",
+    "std",
+    "multi_threaded",
+    "bevy_winit",
+    "x11",
+    "wayland",
+    "default_font",
+    "png",
+    "bevy_window",
+    "bevy_camera",
+    "bevy_color",
+    "bevy_image",
+    "bevy_mesh",
+    "bevy_shader",
+    "bevy_material",
+    "bevy_render",
+    "bevy_core_pipeline",
+    "bevy_pbr",
+    "bevy_scene",
+    "bevy_gltf",
+    "gltf_animation",
+    "reflect_auto_register",
+    "bevy_sprite",
+    "bevy_sprite_render",
+    "bevy_text",
+    "bevy_ui",
+    "bevy_ui_render",
+    "bevy_input_focus",
+    # The render stack (look.rs): HDR bloom, vignette, SMAA and the
+    # tonemapping and SMAA lookup tables, which ship as zstd KTX2 files
+    # (the pure Rust decoder, so the wasm build needs no C toolchain).
+    "bevy_post_process",
+    "bevy_anti_alias",
+    "tonemapping_luts",
+    "smaa_luts",
+    "ktx2",
+    "zstd_rust",
+] }
+ron = "0.12"
+# Half floats for the sky cubemap (look.rs); already in the tree via Bevy.
+half = "2"
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = "1"
+# Spectator stream types, shared with the sim (no Bevy dependency).
+thaw-protocol = { path = "../thaw-protocol" }
+# Audio mixer (tracks as buses, OGG samples) on native and the browser.
+kira = { version = "0.12.5", default-features = false, features = ["cpal", "ogg", "vorbis"] }
+
+# Live stream client on native: blocking WebSocket on a std thread.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+tungstenite = "0.29"
+bevy_brp_extras = { version = "0.22.8", optional = true }
+
+# Browser platform glue (timers, web task pool) for the wasm build, and the
+# browser WebSocket for the live stream.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+bevy = { version = "0.19.1", default-features = false, features = ["web"] }
+wasm-bindgen = "0.2"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = [
+    "BinaryType",
+    "CloseEvent",
+    "console",
+    "Document",
+    "Element",
+    "ErrorEvent",
+    "HtmlElement",
+    "HtmlInputElement",
+    "KeyboardEvent",
+    "Location",
+    "MessageEvent",
+    "Node",
+    "Performance",
+    "UrlSearchParams",
+    "WebSocket",
+    "Window",
+] }
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+# The Bevy viewer test binary is large. Keep CI and local test artifacts lean;
+# the default profile hit a linker SIGBUS on the hosted runner.
+[profile.test]
+debug = 0
+incremental = false
+
+[profile.test.package."*"]
+opt-level = 0
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+
+# Size-optimized profile for the web build (index.html asks trunk for it,
+# then runs wasm-opt -Oz). Native release stays on the fast profile above.
+[profile.wasm-release]
+inherits = "release"
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+# No `strip`: it drops the target_features section that tells wasm-opt the
+# module uses bulk memory, and wasm-opt then rejects it. The release wasm
+# carries no debug or name sections to strip anyway.
+panic = "abort"
+debug = false
+incremental = false

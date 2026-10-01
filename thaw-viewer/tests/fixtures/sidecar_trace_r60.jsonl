@@ -1,0 +1,65 @@
+{"clock": null, "config": "fog_tiny_r60", "controller": "fixture", "counts": {"bandwidth": 18, "decisions": 20, "dry_arrivals": 2, "duplicate_trips": 1, "inbox": 5, "messages": 8, "sighting_to_gather": 1, "uptake_rendered": 5, "uptake_taken_up": 3, "wakes": 4}, "episode_config": "fog_tiny_r60", "kind": "header", "messaging": "on", "perception_range": 60.0, "power_modeled": false, "run_id": "fixture-run", "schema": 1, "seed": 1, "source": "trace", "spectate_every": 1}
+{"agent": 0, "kind": "bandwidth", "max": 10, "remaining": 10, "tick": 0}
+{"agent": 1, "kind": "bandwidth", "max": 10, "remaining": 10, "tick": 0}
+{"action": "move_to", "agent": 0, "args": {"target_zone": 1}, "kind": "decision", "land_tick": 10, "latency_ticks": 0, "note": null, "obs_tick": 10, "reasoning": null, "reasoning_summary": null, "result": "pending", "tick": 10, "tokens": null, "valid": true, "wall_ms": null}
+{"action": "send_message", "agent": 0, "args": {"eta_ticks": 100, "kind": "claim", "resource_type": "CryoCrystal", "to": 1, "zone": 1}, "kind": "decision", "land_tick": 11, "latency_ticks": 0, "note": null, "obs_tick": 11, "reasoning": null, "reasoning_summary": null, "result": "delivered", "tick": 11, "tokens": null, "valid": true, "wall_ms": null}
+{"agent": 0, "content": {"kind": "claim", "resource_type": "CryoCrystal", "zone": 1}, "cost": 1, "delivered_to": [1], "kind": "message", "payload": {"eta_ticks": 100, "kind": "claim", "resource_type": "CryoCrystal", "to": 1, "zone": 1}, "seq": 0, "status": "delivered", "target": {"Agent": 1}, "tick": 12}
+{"agent": 0, "kind": "bandwidth", "max": 10, "remaining": 9, "tick": 12}
+{"action": "move_to", "agent": 1, "args": {"target_zone": 1}, "kind": "decision", "land_tick": 20, "latency_ticks": 0, "note": null, "obs_tick": 20, "reasoning": null, "reasoning_summary": null, "result": "pending", "tick": 20, "tokens": null, "valid": true, "wall_ms": null}
+{"agent": 1, "keys": [[0, 12, 0]], "kind": "inbox", "tick": 20}
+{"agent": 1, "kind": "uptake", "message_kind": "claim", "move_tick": 20, "msg": [0, 12, 0], "resource_type": "CryoCrystal", "taken_up": false, "tick": 20, "zone": 1}
+{"agents": [0, 1], "kind": "readout", "name": "duplicate_trip", "span": [20, 110], "tick": 20, "type": "CryoCrystal", "zone": 1}
+{"agent": 0, "kind": "bandwidth", "max": 10, "remaining": 10, "tick": 20}
+{"agents": [0], "kind": "readout", "latency": 65, "name": "sighting_to_gather", "node": 0, "span": [50, 115], "tick": 50, "type": "CryoCrystal", "zone": 1}
+{"action": "send_message", "agent": 0, "args": {"kind": "sighting", "note": "cryo here", "quantity": 80, "resource_type": "CryoCrystal", "to": "all", "zone": 1}, "kind": "decision", "land_tick": 112, "latency_ticks": 0, "note": null, "obs_tick": 112, "reasoning": null, "reasoning_summary": null, "result": "delivered", "tick": 112, "tokens": null, "valid": true, "wall_ms": null}
+{"agent": 0, "content": {"kind": "sighting", "resource_type": "CryoCrystal", "zone": 1}, "cost": 2, "delivered_to": [1], "kind": "message", "payload": {"kind": "sighting", "note": "cryo here", "quantity": 80, "resource_type": "CryoCrystal", "to": "all", "zone": 1}, "seq": 0, "status": "delivered", "target": "Broadcast", "tick": 113}
+{"agent": 0, "content": {"kind": "note", "resource_type": "CryoCrystal", "zone": 1}, "cost": 1, "delivered_to": [1], "kind": "message", "payload": {"kind": "sighting", "note": "cryo here", "quantity": 80, "resource_type": "CryoCrystal", "to": "all", "zone": 1}, "seq": 1, "status": "delivered", "target": "Broadcast", "tick": 113}
+{"agent": 0, "kind": "bandwidth", "max": 10, "remaining": 7, "tick": 113}
+{"action": "gather", "agent": 0, "args": {"resource_type": "CryoCrystal"}, "kind": "decision", "land_tick": 115, "latency_ticks": 0, "note": null, "obs_tick": 115, "reasoning": null, "reasoning_summary": null, "result": "success", "tick": 115, "tokens": null, "valid": true, "wall_ms": null}
+{"agent": 0, "kind": "bandwidth", "max": 10, "remaining": 8, "tick": 120}
+{"action": "gather", "agent": 1, "args": {"resource_node": 7}, "kind": "decision", "land_tick": 125, "latency_ticks": 0, "note": null, "obs_tick": 125, "reasoning": null, "reasoning_summary": null, "result": "success", "tick": 125, "tokens": null, "valid": true, "wall_ms": null}
+{"agent": 1, "keys": [[0, 113, 0], [0, 113, 1]], "kind": "inbox", "tick": 125}
+{"agent": 1, "kind": "uptake", "message_kind": "sighting", "move_tick": 200, "msg": [0, 113, 0], "resource_type": "CryoCrystal", "taken_up": false, "tick": 125, "zone": 1}
+{"agent": 0, "kind": "bandwidth", "max": 10, "remaining": 9, "tick": 130}
+{"agent": 0, "kind": "bandwidth", "max": 10, "remaining": 10, "tick": 140}
+{"action": "move_to", "agent": 0, "args": {"target_zone": 0}, "kind": "decision", "land_tick": 150, "latency_ticks": 0, "note": null, "obs_tick": 150, "reasoning": null, "reasoning_summary": null, "result": "pending", "tick": 150, "tokens": null, "valid": true, "wall_ms": null}
+{"action": "send_message", "agent": 0, "args": {"kind": "sighting", "quantity": 60, "resource_type": "XenofloraSample", "to": 1, "zone": 2}, "kind": "decision", "land_tick": 159, "latency_ticks": 0, "note": null, "obs_tick": 159, "reasoning": null, "reasoning_summary": null, "result": "delivered", "tick": 159, "tokens": null, "valid": true, "wall_ms": null}
+{"agent": 0, "content": {"kind": "sighting", "resource_type": "XenofloraSample", "zone": 2}, "cost": 2, "delivered_to": [1], "kind": "message", "payload": {"kind": "sighting", "quantity": 60, "resource_type": "XenofloraSample", "to": 1, "zone": 2}, "seq": 0, "status": "delivered", "target": {"Agent": 1}, "tick": 160}
+{"agent": 0, "kind": "bandwidth", "max": 10, "remaining": 8, "tick": 160}
+{"agent": 0, "kind": "bandwidth", "max": 10, "remaining": 9, "tick": 170}
+{"action": "observe", "agent": 1, "args": {}, "kind": "decision", "land_tick": 180, "latency_ticks": 0, "note": null, "obs_tick": 180, "reasoning": null, "reasoning_summary": null, "result": "success", "tick": 180, "tokens": null, "valid": true, "wall_ms": null}
+{"agent": 1, "keys": [[0, 160, 0]], "kind": "inbox", "tick": 180}
+{"agent": 1, "kind": "uptake", "message_kind": "sighting", "move_tick": 200, "msg": [0, 160, 0], "resource_type": "XenofloraSample", "taken_up": true, "tick": 180, "zone": 2}
+{"agent": 1, "call": "wait_for", "cut_ticks": 20, "kind": "wake", "tick": 180}
+{"agent": 0, "kind": "bandwidth", "max": 10, "remaining": 10, "tick": 180}
+{"action": "send_message", "agent": 1, "args": {"eta_ticks": 200, "kind": "claim", "resource_type": "GeothermalOre", "to": 0, "zone": 2}, "kind": "decision", "land_tick": 199, "latency_ticks": 0, "note": null, "obs_tick": 199, "reasoning": null, "reasoning_summary": null, "result": "delivered", "tick": 199, "tokens": null, "valid": true, "wall_ms": null}
+{"action": "move_to", "agent": 1, "args": {"target_zone": 2}, "kind": "decision", "land_tick": 200, "latency_ticks": 0, "note": null, "obs_tick": 200, "reasoning": null, "reasoning_summary": null, "result": "pending", "tick": 200, "tokens": null, "valid": true, "wall_ms": null}
+{"agent": 1, "content": {"kind": "claim", "resource_type": "GeothermalOre", "zone": 2}, "cost": 1, "delivered_to": [0], "kind": "message", "payload": {"eta_ticks": 200, "kind": "claim", "resource_type": "GeothermalOre", "to": 0, "zone": 2}, "seq": 0, "status": "delivered", "target": {"Agent": 0}, "tick": 200}
+{"agent": 1, "kind": "bandwidth", "max": 10, "remaining": 9, "tick": 200}
+{"agent": 1, "kind": "bandwidth", "max": 10, "remaining": 10, "tick": 210}
+{"action": "send_message", "agent": 1, "args": {"kind": "sighting", "to": 0, "zone": 3}, "kind": "decision", "land_tick": 249, "latency_ticks": 0, "note": null, "obs_tick": 249, "reasoning": null, "reasoning_summary": null, "result": "delivered", "tick": 249, "tokens": null, "valid": true, "wall_ms": null}
+{"agent": 1, "content": {"kind": "sighting", "zone": 3}, "cost": 2, "delivered_to": [0], "kind": "message", "payload": {"kind": "sighting", "to": 0, "zone": 3}, "seq": 0, "status": "delivered", "target": {"Agent": 0}, "tick": 250}
+{"agent": 1, "kind": "bandwidth", "max": 10, "remaining": 8, "tick": 250}
+{"agent": 1, "kind": "bandwidth", "max": 10, "remaining": 9, "tick": 260}
+{"agent": 1, "kind": "bandwidth", "max": 10, "remaining": 10, "tick": 270}
+{"action": "observe", "agent": 0, "args": {}, "kind": "decision", "land_tick": 290, "latency_ticks": 0, "note": null, "obs_tick": 290, "reasoning": null, "reasoning_summary": null, "result": "success", "tick": 290, "tokens": null, "valid": true, "wall_ms": null}
+{"agent": 0, "keys": [[1, 200, 0], [1, 250, 0]], "kind": "inbox", "tick": 290}
+{"agent": 0, "kind": "uptake", "message_kind": "claim", "move_tick": 300, "msg": [1, 200, 0], "resource_type": "GeothermalOre", "taken_up": true, "tick": 290, "zone": 2}
+{"agent": 0, "kind": "uptake", "message_kind": "sighting", "move_tick": 300, "msg": [1, 250, 0], "resource_type": null, "taken_up": true, "tick": 290, "zone": 3}
+{"agent": 0, "call": "advance_ticks", "cut_ticks": 30, "kind": "wake", "tick": 290}
+{"action": "move_to", "agent": 0, "args": {"target_zone": 3}, "kind": "decision", "land_tick": 300, "latency_ticks": 0, "note": null, "obs_tick": 300, "reasoning": null, "reasoning_summary": null, "result": "pending", "tick": 300, "tokens": null, "valid": true, "wall_ms": null}
+{"agent": 0, "keys": [[1, 250, 0]], "kind": "inbox", "tick": 300}
+{"agent": 0, "kind": "readout", "name": "dry_arrival", "span": [300, 400], "tick": 400, "type": "any", "zone": 3}
+{"agent": 1, "kind": "readout", "name": "dry_arrival", "span": [200, 400], "tick": 400, "type": "GeothermalOre", "zone": 2}
+{"action": "send_message", "agent": 1, "args": {"kind": "sighting", "resource_type": "GeothermalOre", "to": 0, "zone": 2}, "kind": "decision", "land_tick": 402, "latency_ticks": 0, "note": null, "obs_tick": 402, "reasoning": null, "reasoning_summary": null, "result": "no_bandwidth", "tick": 402, "tokens": null, "valid": true, "wall_ms": null}
+{"agent": 1, "content": {"kind": "sighting", "resource_type": "GeothermalOre", "zone": 2}, "cost": 0, "delivered_to": [], "kind": "message", "payload": {"kind": "sighting", "resource_type": "GeothermalOre", "to": 0, "zone": 2}, "seq": 0, "status": "no_bandwidth", "target": {"Agent": 0}, "tick": 403}
+{"action": "gather", "agent": 1, "args": {"resource_type": "GeothermalOre"}, "kind": "decision", "land_tick": 405, "latency_ticks": 0, "note": null, "obs_tick": 405, "reasoning": null, "reasoning_summary": null, "result": "failed_precondition", "tick": 405, "tokens": null, "valid": true, "wall_ms": null}
+{"action": "move_to", "agent": 1, "args": {"target_route": 1}, "kind": "decision", "land_tick": 410, "latency_ticks": 0, "note": null, "obs_tick": 410, "reasoning": null, "reasoning_summary": null, "result": "pending", "tick": 410, "tokens": null, "valid": true, "wall_ms": null}
+{"action": "move_to", "agent": 0, "args": {"target_zone": 0}, "kind": "decision", "land_tick": 420, "latency_ticks": 0, "note": null, "obs_tick": 420, "reasoning": null, "reasoning_summary": null, "result": "pending", "tick": 420, "tokens": null, "valid": true, "wall_ms": null}
+{"agent": 0, "call": "wait_for", "cut_ticks": 3, "kind": "wake", "tick": 422}
+{"action": "move_to", "agent": 0, "args": {"target_zone": 0}, "kind": "decision", "land_tick": 425, "latency_ticks": 0, "note": null, "obs_tick": 425, "reasoning": null, "reasoning_summary": null, "result": "pending", "tick": 425, "tokens": null, "valid": true, "wall_ms": null}
+{"action": "send_message", "agent": 0, "args": {"kind": "note", "note": "heading home", "to": 1}, "kind": "decision", "land_tick": 430, "latency_ticks": 0, "note": null, "obs_tick": 430, "reasoning": null, "reasoning_summary": null, "result": "out_of_range", "tick": 430, "tokens": null, "valid": true, "wall_ms": null}
+{"agent": 0, "content": {"kind": "note"}, "cost": 1, "delivered_to": [], "kind": "message", "payload": {"kind": "note", "note": "heading home", "to": 1}, "seq": 0, "status": "out_of_range", "target": {"Agent": 1}, "tick": 431}
+{"agent": 0, "kind": "bandwidth", "max": 10, "remaining": 9, "tick": 431}
+{"agent": 0, "kind": "bandwidth", "max": 10, "remaining": 10, "tick": 440}
+{"agent": 1, "call": "wait_for", "cut_ticks": 10, "kind": "wake", "tick": 590}

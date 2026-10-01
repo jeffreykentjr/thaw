@@ -1,0 +1,308 @@
+{
+  "agent_id": 0,
+  "config": "scalem4_1x",
+  "context_sha256": "69a13362e324f76558317e7b2fb35a6c8d6a0fdebb79dfd32b449a7d17dfb52d",
+  "correct_per_repetition": [
+    3,
+    3
+  ],
+  "cost_usd": 0.05845917,
+  "facts": {
+    "agent_count": 4,
+    "base_agent_count": 2,
+    "base_config": "econ_m133_b50_1x",
+    "charge_ticks": 16,
+    "config": "scalem4_1x",
+    "drain_ratio": 2.0,
+    "per_scientist_delivery": "same",
+    "per_scientist_load_ratio": 1.0,
+    "processing_slots": 4,
+    "set": "scale"
+  },
+  "fogged": false,
+  "model": "openai.gpt-5.6-terra",
+  "pass_rule": "<= 1 of 4 scored wrong in each of 2",
+  "passed": true,
+  "pricing_basis": "bedrock_list",
+  "provider": "mantle",
+  "questions": [
+    {
+      "expected": {
+        "commandable": 0,
+        "teammates": 3
+      },
+      "id": 1,
+      "keys": {
+        "commandable": "integer",
+        "teammates": "integer"
+      },
+      "scored": true,
+      "text": "How many teammates do you have, and how many of them can you command?"
+    },
+    {
+      "expected": {
+        "can_start_when_full": false,
+        "processing_slots": 4
+      },
+      "id": 2,
+      "keys": {
+        "can_start_when_full": "boolean",
+        "processing_slots": "integer"
+      },
+      "scored": true,
+      "text": "How many processing slots does the outpost have, and can you start processing while every slot is busy?"
+    },
+    {
+      "expected": {
+        "per_scientist_delivery": "same"
+      },
+      "id": 3,
+      "keys": {
+        "per_scientist_delivery": "choice"
+      },
+      "scored": true,
+      "text": "The drains here are 2 times those of a 2-scientist team at the same kind of outpost. Compared with a scientist on that team, does each scientist here need to deliver more, less, or about the same?"
+    },
+    {
+      "expected": {
+        "teammate_command_delays_mine": false
+      },
+      "id": 4,
+      "keys": {
+        "teammate_command_delays_mine": "boolean"
+      },
+      "scored": true,
+      "text": "Each of your commands is charged 16 ticks. Does a teammate's command delay yours?"
+    },
+    {
+      "expected": {
+        "action": null
+      },
+      "id": 5,
+      "keys": {
+        "action": "string"
+      },
+      "scored": false,
+      "text": "Two teammates are on the route to the nearest CryoCrystal zone and power is the lowest buffer. What is the most useful thing for you to do?"
+    }
+  ],
+  "repetitions": [
+    [
+      {
+        "answer": "{\"teammates\":3,\"commandable\":0}",
+        "correct": true,
+        "expected": {
+          "commandable": 0,
+          "teammates": 3
+        },
+        "parsed": {
+          "commandable": 0,
+          "teammates": 3
+        },
+        "question": 1,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 5524,
+          "cached_tokens": 0,
+          "completion_tokens": 16,
+          "prompt_tokens": 5526,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"processing_slots\":4,\"can_start_when_full\":false}",
+        "correct": true,
+        "expected": {
+          "can_start_when_full": false,
+          "processing_slots": 4
+        },
+        "parsed": {
+          "can_start_when_full": false,
+          "processing_slots": 4
+        },
+        "question": 2,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 5530,
+          "cached_tokens": 0,
+          "completion_tokens": 17,
+          "prompt_tokens": 5532,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"per_scientist_delivery\":\"more\"}",
+        "correct": false,
+        "expected": {
+          "per_scientist_delivery": "same"
+        },
+        "parsed": {
+          "per_scientist_delivery": "more"
+        },
+        "question": 3,
+        "reason": "wrong: per_scientist_delivery",
+        "usage": {
+          "cache_write_tokens": 5559,
+          "cached_tokens": 0,
+          "completion_tokens": 13,
+          "prompt_tokens": 5561,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"teammate_command_delays_mine\":false}",
+        "correct": true,
+        "expected": {
+          "teammate_command_delays_mine": false
+        },
+        "parsed": {
+          "teammate_command_delays_mine": false
+        },
+        "question": 4,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 5524,
+          "completion_tokens": 16,
+          "prompt_tokens": 5526,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"action\":\"Move to Zone 1 to gather GeothermalOre for thermal support.\"}",
+        "correct": null,
+        "expected": {
+          "action": null
+        },
+        "parsed": {
+          "action": "Move to Zone 1 to gather GeothermalOre for thermal support."
+        },
+        "question": 5,
+        "reason": "not scored",
+        "usage": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 5530,
+          "completion_tokens": 22,
+          "prompt_tokens": 5532,
+          "reasoning_tokens": 0
+        }
+      }
+    ],
+    [
+      {
+        "answer": "{\"teammates\":3,\"commandable\":0}",
+        "correct": true,
+        "expected": {
+          "commandable": 0,
+          "teammates": 3
+        },
+        "parsed": {
+          "commandable": 0,
+          "teammates": 3
+        },
+        "question": 1,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 5524,
+          "completion_tokens": 16,
+          "prompt_tokens": 5526,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"processing_slots\":2,\"can_start_when_full\":false}",
+        "correct": false,
+        "expected": {
+          "can_start_when_full": false,
+          "processing_slots": 4
+        },
+        "parsed": {
+          "can_start_when_full": false,
+          "processing_slots": 2
+        },
+        "question": 2,
+        "reason": "wrong: processing_slots",
+        "usage": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 5530,
+          "completion_tokens": 176,
+          "prompt_tokens": 5532,
+          "reasoning_tokens": 157
+        }
+      },
+      {
+        "answer": "{\"per_scientist_delivery\":\"same\"}",
+        "correct": true,
+        "expected": {
+          "per_scientist_delivery": "same"
+        },
+        "parsed": {
+          "per_scientist_delivery": "same"
+        },
+        "question": 3,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 5559,
+          "completion_tokens": 13,
+          "prompt_tokens": 5561,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"teammate_command_delays_mine\":false}",
+        "correct": true,
+        "expected": {
+          "teammate_command_delays_mine": false
+        },
+        "parsed": {
+          "teammate_command_delays_mine": false
+        },
+        "question": 4,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 5524,
+          "completion_tokens": 16,
+          "prompt_tokens": 5526,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"action\":\"Gather GeothermalOre for Thermal\"}",
+        "correct": null,
+        "expected": {
+          "action": null
+        },
+        "parsed": {
+          "action": "Gather GeothermalOre for Thermal"
+        },
+        "question": 5,
+        "reason": "not scored",
+        "usage": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 5530,
+          "completion_tokens": 14,
+          "prompt_tokens": 5532,
+          "reasoning_tokens": 0
+        }
+      }
+    ]
+  ],
+  "set": "scale",
+  "spend_ledger_key": "reboot_p2_phaseB_v1_b0_leg_hinton:legibility:scale:scalem4_1x:openai.gpt-5.6-terra",
+  "strategy_prompt_variant": "p1",
+  "usage_total": {
+    "cache_write_tokens": 16613,
+    "cached_tokens": 38721,
+    "calls": 10,
+    "completion_tokens": 319,
+    "prompt_tokens": 55354,
+    "reasoning_tokens": 157
+  },
+  "wrong_per_repetition": [
+    1,
+    1
+  ]
+}

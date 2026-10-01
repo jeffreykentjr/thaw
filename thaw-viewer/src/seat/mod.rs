@@ -1,0 +1,485 @@
+//! Seat mode (HS-4a, `docs/reboot/human_seat_design.md` sections 3 and 15):
+//! the viewer shows one scientist's seat, built only from the seat
+//! messages the runner sends, never from the spectator stream.
+//!
+//! - `state.rs`: what the seat knows (hello, turns, results, clock, end, the
+//!   team log from the tool results) and `answer`, the one way a command
+//!   leaves the seat, once per turn id.
+//! - `model.rs`: the seat's messages as the viewer's model: the map without
+//!   nodes, a node table that grows, scientists placed by zone and route
+//!   progress, and the fog states of each view.
+//! - `link.rs`: the connection through the bridge's seat route, and the
+//!   capture feed the tests and the screenshots use.
+//! - `hud.rs`: the seat panel, the clock strip, teammates by zone or last
+//!   seen zone, and the end screen.
+//! - `input.rs`, `composer.rs`, `desk.rs`, `controls.rs` (HS-4b): gestures
+//!   and the tool calls they make, the message composer, the staging and
+//!   sending of a call, and the action bar, keys and map clicks.
+//!
+//! Seat mode runs the map, the scientists, the fauna and the art with the
+//! follow camera on the seat's scientist, and leaves out every spectator
+//! layer: the analysis marks, fog derived from true frames, messages,
+//! decisions, markers, the comparison, the inspector and the timeline.
+//! The watching mode (`--watch`, `?watch=1`, and a capture unless
+//! `--seat-play`) sends nothing and hides the controls.
+
+pub mod composer;
+pub mod controls;
+pub mod desk;
+#[cfg(target_arch = "wasm32")]
+pub mod dom;
+#[cfg(test)]
+mod e2e;
+pub mod hud;
+pub mod input;
+pub mod link;
+pub mod model;
+pub mod offline;
+pub mod state;
+
+#[cfg(test)]
+pub mod fixtures;
+
+use bevy::prelude::*;
+use thaw_protocol::seat::{SeatClientMessage, SeatPing, SeatResume};
+
+use crate::focus::{Focus, Layers};
+use crate::live::{self, Conn, ViewState};
+use crate::overlay_fog::{FogCompute, FogView};
+use crate::playback::Playback;
+use crate::replay::ReplayRes;
+
+use link::{LinkEvent, PING_SECONDS, SeatLink};
+use model::{SeatFrames, SeatWorld};
+use state::{Change, SeatState};
+
+/// Where the seat's messages come from.
+pub enum SeatSource {
+    /// A seat route, `ws://HOST:PORT/seat/<id>?token=...`.
+    Live(String),
+    /// A recorded session (`--seat-capture`, native only), fed at start.
+    #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
+    Capture {
+        name: String,
+        messages: Vec<thaw_protocol::seat::SeatServerMessage>,
+    },
+}
+
+#[derive(Resource, Deref, DerefMut)]
+pub struct SeatRes(pub SeatState);
+
+/// The zone and route state carried between views.
+#[derive(Resource, Default)]
+pub struct SeatWorldRes(pub SeatWorld);
+
+pub struct SeatPlugin {
+    pub source: std::sync::Mutex<Option<SeatSource>>,
+    /// The watching mode: no command leaves the seat.
+    pub watch: bool,
+    /// Scripted steps (`--seat-keys`), for demos and screenshots.
+    pub script: Vec<String>,
+}
+
+impl SeatPlugin {
+    pub fn new(source: SeatSource, watch: bool, script: Vec<String>) -> Self {
+        SeatPlugin {
+            source: std::sync::Mutex::new(Some(source)),
+            watch,
+            script,
+        }
+    }
+}
+
+impl Plugin for SeatPlugin {
+    fn build(&self, app: &mut App) {
+        let link = match self.source.lock().ok().and_then(|mut s| s.take()) {
+            Some(SeatSource::Live(url)) => SeatLink::connect(&url),
+            Some(SeatSource::Capture { name, messages }) => SeatLink::from_capture(&name, messages),
+            None => SeatLink::from_capture("none", Vec::new()),
+        };
+        app.insert_resource(link)
+            .insert_resource(SeatRes(SeatState::new(self.watch)))
+            .insert_resource(controls::SeatScript(self.script.iter().cloned().collect()))
+            .init_resource::<SeatWorldRes>()
+            .init_resource::<SeatFrames>()
+            .init_resource::<FogView>()
+            .init_resource::<Focus>()
+            .init_resource::<Layers>()
+            .add_plugins((hud::SeatHudPlugin, controls::SeatControlsPlugin))
+            .add_systems(
+                PreUpdate,
+                (
+                    ingest,
+                    live::check_ready.run_if(in_state(ViewState::Waiting)),
+                )
+                    .chain()
+                    .in_set(crate::playback::StateWrite::Ingest),
+            )
+            .add_systems(Update, (keep_alive, flush_outbox).chain())
+            .add_systems(
+                PreUpdate,
+                seat_fog
+                    .in_set(FogCompute)
+                    .in_set(crate::playback::StateWrite::Fog)
+                    .run_if(in_state(ViewState::Ready)),
+            );
+    }
+}
+
+/// Drain the link into the seat state and the model. A new session builds
+/// the map; a view whose nodes grow the table rebuilds the views, since the
+/// map, props and regions are spawned from it.
+#[allow(clippy::too_many_arguments)]
+pub fn ingest(
+    mut link: ResMut<SeatLink>,
+    mut seat: ResMut<SeatRes>,
+    mut replay: ResMut<ReplayRes>,
+    mut world: ResMut<SeatWorldRes>,
+    mut frames: ResMut<SeatFrames>,
+    mut focus: ResMut<Focus>,
+    state: Res<State<ViewState>>,
+    mut next: ResMut<NextState<ViewState>>,
+) {
+    let mut rebuild = false;
+    for event in link.queue.drain() {
+        match event {
+            LinkEvent::Status(s) => link.status = s,
+            LinkEvent::Conn(conn, detail) => {
+                if conn == Conn::Open && !link.capture {
+                    // Attach, or reattach after a drop: the runner answers
+                    // with hello, the results after last_seq, the latest
+                    // view and the open turn.
+                    let resume = SeatClientMessage::Resume(SeatResume {
+                        last_seq: seat.last_seq,
+                    });
+                    link.send(&resume);
+                    link.since_ping = 0.0;
+                    // The link dropped what it had not sent: a command
+                    // still without its result goes again (the runner
+                    // takes one per turn id, so it never lands twice).
+                    for msg in seat.reconnected() {
+                        link.send(&msg);
+                    }
+                }
+                link.conn = conn;
+                link.status = detail;
+            }
+            LinkEvent::TakenOver => {
+                link.taken_over = true;
+                link.status = "this seat was opened in another window".into();
+            }
+            LinkEvent::Message(msg) => match seat.apply(*msg) {
+                Change::NewSession => {
+                    let Some(hello) = seat.hello.as_ref() else {
+                        continue;
+                    };
+                    let (mut fresh, carried) = model::replay_from_hello(hello);
+                    fresh.live = !link.capture;
+                    fresh.generation = replay.generation + 1;
+                    fresh.derived = std::mem::take(&mut replay.derived).emptied();
+                    replay.0 = fresh;
+                    world.0 = carried;
+                    frames.0.clear();
+                    *focus = Focus::Scientist(hello.seat as usize);
+                    rebuild = true;
+                }
+                Change::View(v) => {
+                    let Some(hello) = seat.hello.as_ref() else {
+                        continue;
+                    };
+                    if replay.subsystems.is_empty() {
+                        replay.subsystems = model::subsystems(&v.obs);
+                    }
+                    if model::grow_nodes(&mut replay.0, &v.obs) {
+                        replay.generation += 1;
+                        rebuild = true;
+                    }
+                    let (frame, seat_frame) =
+                        model::frames_from_view(&replay.0, &mut world.0, hello, v.tick, &v.obs);
+                    replay.push_frame(frame);
+                    frames.push(seat_frame);
+                }
+                Change::End => {
+                    if let Some(end) = &seat.end {
+                        replay.episode.outcome = Some(end.outcome.clone());
+                    }
+                    replay.live = false;
+                }
+                _ => {}
+            },
+        }
+    }
+    for msg in std::mem::take(&mut seat.outgoing) {
+        link.send(&msg);
+    }
+    if rebuild && *state.get() == ViewState::Ready {
+        next.set(ViewState::Waiting);
+    }
+}
+
+/// Ping while connected, so the runner does not take the seat for
+/// detached.
+fn keep_alive(time: Res<Time>, mut link: ResMut<SeatLink>) {
+    if link.capture || link.taken_over || link.conn != Conn::Open {
+        return;
+    }
+    link.since_ping += time.delta_secs();
+    if link.since_ping >= PING_SECONDS {
+        link.since_ping = 0.0;
+        link.nonce += 1;
+        let ping = SeatClientMessage::Ping(SeatPing { nonce: link.nonce });
+        link.send(&ping);
+    }
+}
+
+pub fn flush_outbox(link: Res<SeatLink>) {
+    link::flush(&link.outbox);
+}
+
+/// The fog view from the seat's own data at the playhead.
+fn seat_fog(
+    frames: Res<SeatFrames>,
+    seat: Res<SeatRes>,
+    pb: Res<Playback>,
+    mut fog: ResMut<FogView>,
+) {
+    let Some(k) = seat.seat() else { return };
+    let view = frames.fog_view(pb.tick, k as usize);
+    if *fog != view {
+        *fog = view;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every seat source file, for the boundary test.
+    const SOURCES: [(&str, &str); 11] = [
+        ("mod.rs", include_str!("mod.rs")),
+        ("state.rs", include_str!("state.rs")),
+        ("model.rs", include_str!("model.rs")),
+        ("offline.rs", include_str!("offline.rs")),
+        ("link.rs", include_str!("link.rs")),
+        ("hud.rs", include_str!("hud.rs")),
+        ("input.rs", include_str!("input.rs")),
+        ("composer.rs", include_str!("composer.rs")),
+        ("desk.rs", include_str!("desk.rs")),
+        ("controls.rs", include_str!("controls.rs")),
+        ("dom.rs", include_str!("dom.rs")),
+    ];
+
+    /// The seat view never reads spectator-only data. Its code names no
+    /// spectator type, no spectator decoder or live feed, no derived
+    /// visibility from true frames, and no field the spectator stream
+    /// alone carries (the fauna schedule, thaw centers, true node
+    /// positions, anyone's corruption phase).
+    #[test]
+    fn no_spectator_reads() {
+        let forbidden = [
+            "Spectator",
+            "spectator::",
+            "adapter::apply",
+            "adapter::replay_from",
+            "frame_from_spectator",
+            "LiveFeed",
+            "FogTable",
+            "derived::",
+            "fauna_schedule",
+            "thaw_centers",
+            "corruption",
+            "sidecar",
+        ];
+        for (name, text) in SOURCES {
+            // The test module itself lists the words.
+            let code = text.split("#[cfg(test)]").next().unwrap_or(text);
+            for word in forbidden {
+                assert!(!code.contains(word), "{name} mentions {word}");
+            }
+        }
+    }
+
+    fn app(messages: Vec<thaw_protocol::seat::SeatServerMessage>) -> App {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, bevy::state::app::StatesPlugin))
+            .init_state::<ViewState>()
+            .insert_resource(ReplayRes::default())
+            .insert_resource(SeatLink::from_capture("test", messages))
+            .insert_resource(SeatRes(SeatState::new(true)))
+            .init_resource::<SeatWorldRes>()
+            .init_resource::<SeatFrames>()
+            .init_resource::<Focus>()
+            .add_systems(
+                Update,
+                (
+                    ingest,
+                    live::check_ready.run_if(in_state(ViewState::Waiting)),
+                )
+                    .chain(),
+            );
+        app
+    }
+
+    #[test]
+    fn a_capture_builds_the_model_from_seat_data_only() {
+        let mut app = app(fixtures::session());
+        app.update();
+        app.update();
+        let world = app.world();
+        let replay = world.resource::<ReplayRes>();
+        assert!(replay.ready());
+        assert_eq!(
+            *world.resource::<State<ViewState>>().get(),
+            ViewState::Ready
+        );
+        assert_eq!(*world.resource::<Focus>(), Focus::Scientist(0));
+        assert!(replay.episode.fauna_schedule.is_empty());
+        assert!(replay.episode.thaw_centers.is_empty());
+        assert!(replay.map.resources.iter().all(|n| n.position().is_none()));
+        assert!(
+            replay
+                .frames
+                .iter()
+                .flat_map(|f| &f.agents)
+                .all(|a| a.corruption.is_none() && a.msg.is_none())
+        );
+        assert!(replay.frames.iter().all(|f| f.structures.is_empty()));
+        assert!(replay.frames.iter().flat_map(|f| &f.agents).any(|agent| {
+            agent.last.as_deref() == Some("gather")
+                && agent
+                    .target
+                    .as_deref()
+                    .is_some_and(|target| target.starts_with("node "))
+        }));
+        let frames = world.resource::<SeatFrames>();
+        assert_eq!(frames.0.len(), replay.frames.len());
+        assert_eq!(replay.episode.outcome.as_deref(), Some("max_steps_reached"));
+        let seat = world.resource::<SeatRes>();
+        assert!(seat.log.len() > 10);
+        assert!(seat.answered.is_empty(), "read-only: nothing answered");
+    }
+
+    /// The reconnect rule end to end in the app: the link drops with a
+    /// command in its outbox, and on the next open the seat sends `resume`
+    /// and then that command again, once.
+    #[test]
+    fn a_reconnect_resends_the_unanswered_command_after_resume() {
+        let msgs = fixtures::session();
+        let queue = link::LinkQueue::default();
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, bevy::state::app::StatesPlugin))
+            .init_state::<ViewState>()
+            .insert_resource(ReplayRes::default())
+            .insert_resource(SeatLink::new("ws://h/seat/0?token=t", queue.clone()))
+            .insert_resource(SeatRes(SeatState::new(false)))
+            .init_resource::<SeatWorldRes>()
+            .init_resource::<SeatFrames>()
+            .init_resource::<Focus>()
+            .add_systems(Update, ingest);
+        queue.push(LinkEvent::Conn(Conn::Open, "open".into()));
+        // Up to the first turn the seat must answer.
+        for m in msgs {
+            let is_turn = matches!(m, thaw_protocol::seat::SeatServerMessage::Turn(_));
+            queue.push(LinkEvent::Message(Box::new(m)));
+            if is_turn {
+                app.update();
+                let s = app.world().resource::<SeatRes>();
+                if s.hello.is_some() && s.open_turn().is_some() {
+                    break;
+                }
+            }
+        }
+        let outbox = app.world().resource::<SeatLink>().outbox.clone();
+        assert_eq!(
+            outbox.take(),
+            vec![r#"{"type":"resume","last_seq":0}"#.to_string()]
+        );
+        let id = app
+            .world()
+            .resource::<SeatRes>()
+            .open_turn()
+            .unwrap()
+            .turn_id;
+        let cmd = app
+            .world_mut()
+            .resource_mut::<SeatRes>()
+            .answer(
+                id,
+                "wait_for",
+                serde_json::json!({"max_ticks": 1000}),
+                "key",
+            )
+            .unwrap();
+        app.world().resource::<SeatLink>().send(&cmd);
+        // The socket drops before the command goes; the next open clears
+        // the outbox (as both clients do) and the seat resumes.
+        queue.push(LinkEvent::Conn(
+            Conn::Retrying {
+                attempt: 1,
+                delay_ms: 500,
+            },
+            "x".into(),
+        ));
+        app.update();
+        outbox.clear();
+        queue.push(LinkEvent::Conn(Conn::Open, "open".into()));
+        app.update();
+        let sent = outbox.take();
+        let last_seq = app.world().resource::<SeatRes>().last_seq;
+        assert_eq!(sent.len(), 2, "{sent:?}");
+        assert_eq!(
+            sent[0],
+            format!(r#"{{"type":"resume","last_seq":{last_seq}}}"#)
+        );
+        assert_eq!(sent[1], serde_json::to_string(&cmd).unwrap());
+        // A second reconnect with the result in: nothing to resend.
+        let result: thaw_protocol::seat::SeatServerMessage =
+            serde_json::from_value(serde_json::json!({
+                "type": "result", "seq": last_seq + 1, "turn_id": id, "tool": "wait_for",
+                "arguments": {"max_ticks": 1000}, "source": "key", "content": "",
+                "charge_ticks": 0, "decided_tick": 1, "land_tick": 1
+            }))
+            .unwrap();
+        queue.push(LinkEvent::Message(Box::new(result)));
+        queue.push(LinkEvent::Conn(Conn::Open, "open".into()));
+        app.update();
+        let sent = outbox.take();
+        assert_eq!(sent.len(), 1, "{sent:?}");
+        assert!(sent[0].starts_with(r#"{"type":"resume""#));
+    }
+
+    #[test]
+    fn a_growing_node_table_rebuilds_the_views() {
+        let msgs = fixtures::session();
+        let hello = msgs
+            .iter()
+            .position(|m| matches!(m, thaw_protocol::seat::SeatServerMessage::Hello(_)))
+            .unwrap();
+        let first_view = hello
+            + msgs[hello..]
+                .iter()
+                .position(|m| matches!(m, thaw_protocol::seat::SeatServerMessage::View(_)))
+                .unwrap();
+        let mut app = app(msgs[..=first_view].to_vec());
+        app.update();
+        app.update();
+        assert_eq!(
+            *app.world().resource::<State<ViewState>>().get(),
+            ViewState::Ready
+        );
+        let before = app.world().resource::<ReplayRes>().generation;
+        // Feed views until a node joins the table.
+        let link = app.world().resource::<SeatLink>().queue.clone();
+        for m in msgs[first_view + 1..].iter().cloned() {
+            link.push(LinkEvent::Message(Box::new(m)));
+        }
+        app.update();
+        assert!(app.world().resource::<ReplayRes>().generation > before);
+        app.update();
+        app.update();
+        assert_eq!(
+            *app.world().resource::<State<ViewState>>().get(),
+            ViewState::Ready
+        );
+    }
+}

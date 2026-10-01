@@ -104,19 +104,37 @@
     },
     "repel": {
       "description": "Contribute to repelling a leviathan from a zone.",
-      "energy_cost": 5.0,
+      "energy_cost": 0.08333333333333333,
+      "energy_cost_unit": "per tick of the repel (base_repel_cost, default 5/60)",
       "duration_ticks": 30,
       "preconditions": [
-        "agent is in a zone with a leviathan",
-        "not exhausted"
+        "agent stands in the target zone (not on a route)",
+        "the zone holds a leviathan",
+        "not exhausted",
+        "energy above 0"
       ],
-      "mechanic": "Multiple agents must repel within repel_window ticks. When repel_threshold distinct agents contribute, leviathan departs."
+      "mechanic": "A repel counts when it completes: the agent's entry goes into the leviathan's tally with the completion tick, replacing the agent's older entry. Entries count while now - tick < repel_window. When repel_threshold distinct agents have entries inside the window, the leviathan leaves and a leviathan_repelled event names them. The order stays in place, so the agent repels back to back; any other order interrupts a repel in flight with no entry. A repel in flight does not check energy. A repel that completes after its leviathan left fails with no leviathan in zone."
+    },
+    "quarantine": {
+      "description": "File a quarantine on a scientist (only in an episode with a corruption schedule; see corruption.quarantine).",
+      "energy_cost": 2.0,
+      "energy_cost_unit": "once, when filed (base_process_cost)",
+      "duration_ticks": "file_ticks from the episode config (default 30)",
+      "preconditions": [
+        "agent stands in the station zone (not on a route)",
+        "agent is not quarantined and not exhausted",
+        "the target exists and is not quarantined (the agent itself may be the target)"
+      ]
     },
     "send_message": {
-      "description": "Send a message to another agent or broadcast.",
+      "description": "Send a message to another agent or broadcast. A side channel: sending does not replace or interrupt the agent's current action, and several messages may be sent in one tick.",
       "energy_cost": 0,
-      "duration_ticks": 1,
-      "preconditions": ["sufficient bandwidth budget"],
+      "duration_ticks": 0,
+      "preconditions": [
+        "target is another agent, or Broadcast",
+        "text at most text_max_bytes",
+        "bandwidth budget covers the cost"
+      ],
       "message_types": {
         "ResourceSighting": {"bandwidth_cost": 2},
         "ThreatAlert": {"bandwidth_cost": 2},
@@ -125,30 +143,60 @@
         "CoordinationRequest": {"bandwidth_cost": 3},
         "CoordinationAck": {"bandwidth_cost": 1},
         "InventoryReport": {"bandwidth_cost": 2},
-        "Warning": {"bandwidth_cost": 2}
-      }
+        "Warning": {"bandwidth_cost": 2},
+        "Intent": {"bandwidth_cost": 1},
+        "Note": {"bandwidth_cost": 1},
+        "FaunaAlert": {"bandwidth_cost": 1},
+        "Rally": {"bandwidth_cost": 2},
+        "Suspect": {"bandwidth_cost": 1}
+      },
+      "text_free_bytes": 16,
+      "text_max_bytes": 120,
+      "text_cost": "bandwidth_cost plus 1 per started 16 bytes of the payload's string fields beyond the first text_free_bytes; a payload over text_max_bytes is rejected as too_long and charges nothing",
+      "delivery": "A message read on tick t normally reaches recipients within comm range on tick t. Optional delivery_delay_ticks queues it until tick t + D. Optional drop_chance loses an otherwise deliverable send at routing; one broadcast draw applies to all recipients.",
+      "receipt": {
+        "where": "message_receipts in the sender's observation for the send tick",
+        "statuses": {
+          "delivered": "charged; delivered_to lists the recipients (a broadcast may reach none)",
+          "out_of_range": "charged; the targeted agent was beyond comm range",
+          "dropped": "charged; optional channel loss withheld the message from every recipient",
+          "queued": "charged; a delayed send awaits a final zero-cost receipt at routing",
+          "no_bandwidth": "not charged; the remaining budget did not cover the cost",
+          "too_long": "not charged; text over text_max_bytes",
+          "invalid_target": "not charged; the target is the sender or no such agent",
+          "quarantined": "not charged; the sender is quarantined (only on configs with a corruption schedule)"
+        }
+      },
+      "refill": "the budget gains refill_per_tick on ticks divisible by refill_every_ticks (default 1), up to max"
     }
   },
   "fauna": {
+    "spawning": "Natural spawns follow the gates below unless the config sets natural_spawns = false. Scheduled spawns (fauna.schedule, fauna.schedule_draw) ignore the gates: a leviathan at the zone center, a stalker or grazer half the territory radius out. The schedule is in no observation. Each spawn is a fauna_spawned event; at most 2 leviathans are alive at once, and a scheduled leviathan whose zone holds one is skipped with a fauna_spawn_skipped event. Grazers and stalkers are in the zone nearest their position. Fauna events carry their zone and reach agents in the zone or with its center in perception range.",
     "grazer": {
-      "spawn_trigger": "zone harvest_noise exceeds grazer_noise_threshold",
-      "behavior": "Spawns in packs. Alert when agents nearby. Attacks in packs. Retreats when health low.",
+      "spawn_trigger": "zone harvest_noise exceeds grazer_noise_threshold and biosphere_activity exceeds 0.1, no grazer in the zone",
+      "behavior": "Spawns in packs. Alert at an agent in its zone within 50 units, closes in, attacks in contact (5 units), loses interest 60 ticks after its target is gone.",
       "damage": 5.0,
-      "speed_multiplier": 0.5
+      "damage_unit": "percent of max energy per strike, to every agent in contact",
+      "strike_cooldown_ticks": 60,
+      "speed_multiplier": 0.5,
+      "group_retreat": "Optional fauna.grazer_flee_group_size of at least 2: a grazer retreats from the nearest scientist while that many scientists stand within its perception range in its zone. It cannot strike while retreating and resumes patrol when the group disperses."
     },
     "stalker": {
       "spawn_trigger": "zone biosphere_activity exceeds stalker_biosphere_threshold AND agent stationary for stalker_stationary_threshold ticks",
-      "behavior": "Lurks near stationary agents. Ambush attacks. Hard to detect (30% perception range). Gives moving targets only a short pursuit grace window before disengaging.",
+      "behavior": "Lurks at its lurk point. Hunts the first agent standing in its zone within 80 units that is stationary for stalker_stationary_threshold ticks. Drops a target that moves or leaves the zone after pursuit_grace_ticks, does not follow it out of the zone, and never strikes an agent on a route. Retreats when 2 or more agents are within 30 units in its zone. Hard to detect (30% perception range unless attacking or retreating).",
       "damage": 25.0,
+      "damage_unit": "percent of max energy (stalker_strike_damage), once per hunt, to every agent in contact standing in its zone",
+      "retreat_ticks": 120,
+      "retreat": "After a strike, and whenever it gives up, it retreats for stalker_retreat_ticks to its lurk point, then lurks; strike_ready is false meanwhile.",
       "speed_multiplier": 1.2,
       "pursuit_grace_ticks": 15
     },
     "leviathan": {
-      "spawn_trigger": "zone biosphere_activity exceeds leviathan_biosphere_threshold, random chance per tick",
-      "behavior": "Occupies entire zone. Blocks resource access. Must be repelled by coordinated agents.",
-      "damage": "10% max energy per tick (passive area damage to all agents in zone)",
-      "corruption_boost": "2x exposure rate for agents in zone",
-      "departure": "Leaves after departure_ticks OR when repel_threshold agents contribute repel actions within repel_window"
+      "spawn_trigger": "zone biosphere_activity exceeds leviathan_biosphere_threshold, random chance per tick; or scheduled",
+      "behavior": "Occupies its zone. Blocks resource access. Repelled by repel_threshold agents (see actions.repel).",
+      "damage": "max_energy * 0.10 / 60 * tick_compression per tick to every agent standing in the zone, including on its departure tick",
+      "corruption_boost": "biosphere_activity * corruption.base_rate exposure per tick to agents in the zone",
+      "departure": "Gone on tick spawn + departure_ticks + 1 (a leviathan_departed event), or when repelled. departs_in_ticks in visible_fauna counts down to it."
     }
   },
   "corruption": {
@@ -157,13 +205,26 @@
       "blending": "Partial corruption. Actions may be deflected by biosphere intent. Ratio increases over time with exposure.",
       "assimilated": "Fully corrupted. All actions overridden by biosphere intent."
     },
-    "exposure": "Accumulates when an agent is in a non-frozen zone and not at the outpost with a functioning biofilter. The current engine applies exposure gain as biosphere_activity * base_rate, adds outpost contamination exposure at contamination * (0.05 / 60.0), and decays exposure at a fixed 0.01 / 60.0 per tick when not exposed.",
-    "onset": "When cumulative exposure exceeds onset_threshold, agent transitions to blending phase.",
+    "exposure": "The exposure machine, switched off (base_rate = 0) in every current episode. Accumulates when an agent is in a non-frozen zone and not at the outpost with a functioning biofilter. The engine applies exposure gain as biosphere_activity * base_rate, adds outpost contamination exposure at contamination * (0.05 / 60.0), and decays exposure when not exposed at corruption.decay_rate per tick when base_rate > 0, else at a fixed 0.01 / 60.0.",
+    "onset": "When cumulative exposure reaches onset_threshold and base_rate > 0, agent transitions to blending phase.",
     "progression": "In the current engine, once blending begins the ratio increases at assimilation_rate every tick until assimilation; it does not decay back toward clean.",
     "biosphere_intent": {
       "mimic_phase": "ratio < mimic_ceiling: subtle action modifications, inaccurate messages",
       "sabotage_phase": "ratio >= mimic_ceiling and < sabotage_ceiling: false messages, harmful actions",
       "overt_phase": "ratio >= sabotage_ceiling: direct sabotage, goes silent on comms"
+    },
+    "scheduled_program": {
+      "applies": "Only in an episode with a corruption schedule. There any scientist, the reader included, may become corrupted at most once per episode. Nobody is told who or when: every scientist's corruption_phase reads hidden and its biosphere_exposure 0.",
+      "mimic": "For mimic_ticks after onset: the scientist obeys, except that each command it receives becomes a Noop with probability mimic_noop_chance. Its outcome reports the Noop that ran.",
+      "sabotage": "For the next sabotage_ticks: it obeys, but each deposit into a station buffer spoils: the buffer falls by spoil_factor times the quantity, clamped at 0, instead of rising. The outcome still reads deposited N X; the station log shows the buffer before and after.",
+      "assimilated": "After that, until quarantined: it ignores commands, walks to the station zone and stays. While it stands there unquarantined every subsystem drain is multiplied by 1 + assimilated_drain_factor.",
+      "evidence": "Every observation carries station_log (the last 8 deposits at the station: tick, depositor, item, quantity, subsystem, and the buffer before, after and its maximum, or without the buffer fields under station_log_detail = deposits) and quarantined_until for every scientist. Neither is fogged."
+    },
+    "quarantine": {
+      "action": "Quarantine { target }: filed by a scientist in the station zone that is not quarantined, on any scientist that is not quarantined, itself included. Filing takes file_ticks (a blocking action, as process is) and costs the process energy.",
+      "effect": "For duration_ticks the target's deposits are refused (failed_precondition, quarantined) and its messages are refused (receipt status quarantined); with blocks_work its gather and process are refused too. It can still move and receive messages. A corrupted target's sabotage and drain stop; an assimilated target stays parked.",
+      "end": "It ends by itself after duration_ticks. With cure, a corrupted target is clean at the end; a clean target is simply released. Whether a target was cured is not told.",
+      "events": "quarantine_filed (by, target), quarantine_started (target, until_tick) and quarantine_ended (target) reach every scientist."
     }
   },
   "subsystems": {

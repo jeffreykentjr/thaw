@@ -1,0 +1,98 @@
+{
+  "cap_hit": false,
+  "completed": true,
+  "conditions": {
+    "heuristic_mem_FOGOPEN_k12": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-23T19:51:30.278227+00:00"
+    },
+    "heuristic_mem_FOGOPEN_k16": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-23T19:51:30.278227+00:00"
+    },
+    "heuristic_mem_FOGOPEN_k20": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-23T19:51:30.278227+00:00"
+    },
+    "heuristic_mem_FOGOPEN_k24": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-23T19:51:30.278227+00:00"
+    },
+    "heuristic_mem_FOGOPEN_k32": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-23T19:51:30.278227+00:00"
+    },
+    "heuristic_mem_FOGOPEN_k8": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-23T19:51:30.278227+00:00"
+    },
+    "heuristic_mem_FOGR60_k12": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-23T19:51:30.278227+00:00"
+    },
+    "heuristic_mem_FOGR60_k16": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-23T19:51:30.278227+00:00"
+    },
+    "heuristic_mem_FOGR60_k20": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-23T19:51:30.278227+00:00"
+    },
+    "heuristic_mem_FOGR60_k24": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-23T19:51:30.278227+00:00"
+    },
+    "heuristic_mem_FOGR60_k32": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-23T19:51:30.278227+00:00"
+    },
+    "heuristic_mem_FOGR60_k8": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-23T19:51:30.278227+00:00"
+    },
+    "heuristic_shared_FOGR60_k12": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-23T19:51:30.278227+00:00"
+    },
+    "heuristic_shared_FOGR60_k16": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-23T19:51:30.278227+00:00"
+    },
+    "heuristic_shared_FOGR60_k20": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-23T19:51:30.278227+00:00"
+    },
+    "heuristic_shared_FOGR60_k24": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-23T19:51:30.278227+00:00"
+    },
+    "heuristic_shared_FOGR60_k32": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-23T19:51:30.278227+00:00"
+    },
+    "heuristic_shared_FOGR60_k8": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-23T19:51:30.278227+00:00"
+    }
+  },
+  "cumulative_spend_usd": 0.0,
+  "written": "2026-09-23T19:51:30.278227+00:00"
+}

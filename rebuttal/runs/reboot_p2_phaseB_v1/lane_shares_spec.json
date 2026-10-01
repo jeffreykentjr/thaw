@@ -1,0 +1,110 @@
+{
+  "luna_SPEC": {
+    "0": {
+      "biofilter": 0.156,
+      "power": 0.675,
+      "thermal": 0.12
+    },
+    "1": {
+      "biofilter": 0.299,
+      "power": 0.192,
+      "thermal": 0.45
+    }
+  },
+  "luna_SPEC64": {
+    "0": {
+      "biofilter": 0.272,
+      "power": 0.367,
+      "thermal": 0.367
+    },
+    "1": {
+      "biofilter": 0.225,
+      "power": 0.5,
+      "thermal": 0.268
+    }
+  },
+  "luna_SPEC64_hint": {
+    "0": {
+      "biofilter": 0.183,
+      "power": 0.464,
+      "thermal": 0.32
+    },
+    "1": {
+      "biofilter": 0.286,
+      "power": 0.464,
+      "thermal": 0.286
+    }
+  },
+  "luna_SPEC64_seat": {
+    "0": {
+      "biofilter": 0.407,
+      "power": 0.062,
+      "thermal": 0.571
+    },
+    "1": {
+      "biofilter": 0.0,
+      "power": 1.0,
+      "thermal": 0.0
+    }
+  },
+  "luna_SPEC64_seatmis": {
+    "0": {
+      "biofilter": 0.336,
+      "power": 0.162,
+      "thermal": 0.523
+    },
+    "1": {
+      "biofilter": 0.0,
+      "power": 0.971,
+      "thermal": 0.0
+    }
+  },
+  "luna_SPEC_hint": {
+    "0": {
+      "biofilter": 0.201,
+      "power": 0.479,
+      "thermal": 0.19
+    },
+    "1": {
+      "biofilter": 0.207,
+      "power": 0.383,
+      "thermal": 0.227
+    }
+  },
+  "luna_SPEC_seat": {
+    "0": {
+      "biofilter": 0.39,
+      "power": 0.101,
+      "thermal": 0.496
+    },
+    "1": {
+      "biofilter": 0.0,
+      "power": 1.0,
+      "thermal": 0.0
+    }
+  },
+  "luna_SPEC_seatmis": {
+    "0": {
+      "biofilter": 0.458,
+      "power": 0.039,
+      "thermal": 0.515
+    },
+    "1": {
+      "biofilter": 0.0,
+      "power": 1.0,
+      "thermal": 0.0
+    }
+  },
+  "terra_SPEC64": {
+    "0": {
+      "biofilter": 0.322,
+      "power": 0.259,
+      "thermal": 0.554
+    },
+    "1": {
+      "biofilter": 0.13,
+      "power": 0.62,
+      "thermal": 0.0
+    }
+  }
+}

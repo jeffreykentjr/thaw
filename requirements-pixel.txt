@@ -1,0 +1,6 @@
+# Optional P6 dataset writer/loader environment. Install alongside pytest.
+lerobot[dataset]==0.6.1
+# The artifact assembler reads canonical snapshots and recorded command traces.
+msgpack
+pyzmq
+pydantic

@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "E5 SM4 development",
+  "adapter": "p2_scale",
+  "member": "scalem4_1x",
+  "twin": "econ_m133_b50_1x",
+  "controls": {
+    "scripted": "heuristic_per_agent_k16",
+    "reference_twin": "econ_m133_b50_1x"
+  },
+  "sources": {
+    "card": "docs/reboot/four_scientist_setup.md",
+    "scripted_evidence": "docs/reboot/p2_phaseA.md",
+    "model_evidence": "docs/reboot/four_scientist_setup.md",
+    "member_rows": "rebuttal/runs/reboot_p2_phaseA_v1/integrate/reboot_p2_phaseA_scale_pa_v1/summary.jsonl.gz",
+    "twin_rows": "rebuttal/runs/reboot_p2_phaseA_v1/integrate/reboot_p2_phaseA_thaw_pa_v1/summary.jsonl.gz"
+  },
+  "artifacts": {
+    "episodes/scalem4_1x.toml": "2d53bd13a7c3d8eac1692340895004d30ed602fdc9d74fc1a157bdc4ed9454fd",
+    "episodes/econ_m133_b50_1x.toml": "4ce3d8ac15f757c3e00e1395b8aa276184d515bd2281e67f3ab17eaabfe5e451",
+    "rebuttal/runs/reboot_p2_phaseA_v1/integrate/reboot_p2_phaseA_scale_pa_v1/summary.jsonl.gz": "57f4c33c24bbd36def55d29913b3e020920dd17a22b30a2b6838e321804c461a",
+    "rebuttal/runs/reboot_p2_phaseA_v1/integrate/reboot_p2_phaseA_thaw_pa_v1/summary.jsonl.gz": "3f5e62e121a0084f86558d7582cf9b3c926fa8db8a7deb975de90eb13a98a1f2"
+  },
+  "gates": {
+    "paired_seeds": 30,
+    "member_median_min": 0.9,
+    "twin_median_min": 0.9,
+    "witness_reference": "docs/reboot/witness/p2_axes.json",
+    "legibility": "prepared_not_run",
+    "model_discrimination": "not_run"
+  }
+}

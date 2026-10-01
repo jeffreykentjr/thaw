@@ -483,7 +483,10 @@ def test_continuous_long_actions_return_pending():
         assert move_meta.get("blocking_synchronous_action") is False, move_meta
         assert move_meta.get("action_type") == "move", move_meta
         assert move_meta.get("action_result") == "pending", move_meta
-        assert move_meta.get("action_elapsed_ticks") == 1, move_meta
+        # Realtime mode can publish another tick before the tool reads its
+        # latest observation. Only manual-step mode promises exactly one.
+        assert move_meta.get("action_elapsed_ticks", 0) >= 1, move_meta
+        assert move_meta["tick_after"] - move_meta["tick_before"] == move_meta["action_elapsed_ticks"]
         print(f"move_result={move_meta.get('action_result')}", end=" ", flush=True)
         print("PASS")
         return True
@@ -1997,7 +2000,7 @@ def test_format_available_actions_drops_node_xy():
         ],
         "can_deposit": [
             {
-                "target_type": "outpost", "position": {"x": 0.0, "y": 0.0},
+                "target_id": 0, "target_type": "outpost", "position": {"x": 0.0, "y": 0.0},
                 "accepts": ["HeatCell", "FuelRod"],
                 "depositable_inventory_slots": [2],
             },
@@ -3257,6 +3260,152 @@ def test_observation_json_mechanics_derive_from_config_params():
     return True
 
 
+def test_observation_json_carries_only_filtered_pollution_goal_rows():
+    episode_info, _ = _minimal_episode_info_from_toml("route_phased_6x")
+    obs = _minimal_obs()
+    assert "scenario_pollution_progress" not in render_observation_json(
+        0, obs, {0: obs}, episode_info,
+    )
+
+    obs["scenario_pollution_progress"] = [{
+        "zone_id": 2,
+        "current_level": 0.31,
+        "max_level": 0.25,
+        "hidden_zone_name": "Private Basin",
+        "world_pollution": {"unseen": 0.9},
+    }]
+    rendered = render_observation_json(0, obs, {0: obs}, episode_info)
+    assert rendered["scenario_pollution_progress"] == [{
+        "zone_id": 2, "current_level": 0.31, "max_level": 0.25,
+    }]
+
+    obs["scenario_pollution_progress"] = []
+    assert render_observation_json(0, obs, {0: obs}, episode_info)[
+        "scenario_pollution_progress"
+    ] == []
+
+
+def test_per_seat_movement_speed_uses_own_filtered_observation():
+    episode_info, params = _minimal_episode_info_from_toml("route_phased_6x")
+    own = _minimal_obs()
+    teammate = _minimal_obs()
+    own["own_movement_speed"] = float(params["movement_speed"]) * 2
+    teammate["own_movement_speed"] = float(params["movement_speed"]) / 2
+    all_obs = {0: own, 1: teammate}
+
+    rendered = render_observation_json(0, own, all_obs, episode_info)
+    assert rendered["agent"]["movement_speed_units_per_tick"] == own["own_movement_speed"]
+    assert rendered["mechanics"]["movement_speed_units_per_tick"] == own["own_movement_speed"]
+    assert all("movement_speed_units_per_tick" not in member for member in rendered["team"])
+    text = format_observation(0, own, all_obs, episode_info)
+    assert f"Movement speed: {own['own_movement_speed']:.3f} units/tick" in text
+    prompt = format_initial_prompt(all_obs, episode_info, own_view=(0, own))
+    assert "Action scale: base_move_speed=" in prompt
+    assert f"Movement speed: {own['own_movement_speed']:.3f} units/tick" in prompt
+
+    legacy = _minimal_obs()
+    legacy_rendered = render_observation_json(0, legacy, {0: legacy}, episode_info)
+    assert "movement_speed_units_per_tick" not in legacy_rendered["agent"]
+    assert legacy_rendered["mechanics"]["movement_speed_units_per_tick"] == float(params["movement_speed"])
+
+
+def test_research_message_range_uses_only_the_acting_seats_observation():
+    episode_info, _params = _minimal_episode_info_from_toml("route_phased_6x")
+    own = _minimal_obs()
+    teammate = _minimal_obs()
+    own["own_comm_range"] = 105.0
+    teammate["own_comm_range"] = 40.0
+    all_obs = {0: own, 1: teammate}
+
+    rendered = render_observation_json(0, own, all_obs, episode_info)
+    assert rendered["agent"]["message_range_units"] == 105.0
+    assert all("message_range_units" not in member for member in rendered["team"])
+    text = format_observation(0, own, all_obs, episode_info)
+    assert "Message range: 105 units" in text
+    prompt = format_initial_prompt(all_obs, episode_info, own_view=(0, own))
+    assert "Message range: 105 units" in prompt
+
+    legacy = _minimal_obs()
+    legacy_rendered = render_observation_json(0, legacy, {0: legacy}, episode_info)
+    assert "message_range_units" not in legacy_rendered["agent"]
+
+
+def test_per_seat_gather_duration_uses_own_filtered_observation():
+    episode_info, params = _minimal_episode_info_from_toml("route_phased_6x")
+    own = _minimal_obs()
+    teammate = _minimal_obs()
+    own["own_gather_duration_ticks"] = 3
+    teammate["own_gather_duration_ticks"] = 12
+    all_obs = {0: own, 1: teammate}
+
+    rendered = render_observation_json(0, own, all_obs, episode_info)
+    assert rendered["mechanics"]["gather_duration_ticks"] == 3
+    assert all("gather_duration_ticks" not in member for member in rendered["team"])
+    text = format_observation(0, own, all_obs, episode_info)
+    assert "Gather time: 3 ticks" in text
+    prompt = format_initial_prompt(all_obs, episode_info, own_view=(0, own))
+    assert "Gather time: 3 ticks" in prompt
+    assert "Gather (harvest from node, in_zone only; takes 3 ticks)" in prompt
+    assert "| gather=3 ticks" in prompt
+    assert "12 ticks" not in prompt
+
+    legacy = _minimal_obs()
+    legacy_rendered = render_observation_json(0, legacy, {0: legacy}, episode_info)
+    assert legacy_rendered["mechanics"]["gather_duration_ticks"] == int(params["gather_duration"])
+
+
+def test_per_seat_process_duration_uses_own_filtered_observation():
+    episode_info, params = _minimal_episode_info_from_toml("route_phased_6x")
+    own = _minimal_obs()
+    teammate = _minimal_obs()
+    own["own_process_duration_ticks"] = 3
+    teammate["own_process_duration_ticks"] = 12
+    all_obs = {0: own, 1: teammate}
+
+    rendered = render_observation_json(0, own, all_obs, episode_info)
+    assert rendered["mechanics"]["process_duration_ticks"] == 3
+    assert rendered["mechanics"]["process_duration_ticks_power_offline"] == 6
+    assert all("process_duration_ticks" not in member for member in rendered["team"])
+    text = format_observation(0, own, all_obs, episode_info)
+    assert "Process time: 3 ticks at normal power" in text
+    prompt = format_initial_prompt(all_obs, episode_info, own_view=(0, own))
+    assert "Process time: 3 ticks at normal power" in prompt
+    assert "Process (raw -> goods at outpost; takes 3 ticks)" in prompt
+    assert "| process=3 ticks" in prompt
+    assert "12 ticks" not in prompt
+
+    legacy = _minimal_obs()
+    legacy_rendered = render_observation_json(0, legacy, {0: legacy}, episode_info)
+    assert legacy_rendered["mechanics"]["process_duration_ticks"] == int(params["process_duration"])
+
+
+def test_per_seat_inventory_capacity_uses_own_filtered_observation():
+    episode_info, _ = _minimal_episode_info_from_toml("route_phased_6x")
+    episode_info["inventory_slots"] = 1
+    own = _minimal_obs()
+    teammate = _minimal_obs()
+    own["self_state"]["inventory"] = [
+        {"slot_index": 0, "item_type": None, "quantity": 0, "quality": 0.0}
+    ]
+    teammate["self_state"]["inventory"] = [
+        {"slot_index": index, "item_type": None, "quantity": 0, "quality": 0.0}
+        for index in range(3)
+    ]
+    all_obs = {0: own, 1: teammate}
+
+    own_rendered = render_observation_json(0, own, all_obs, episode_info)
+    teammate_rendered = render_observation_json(1, teammate, all_obs, episode_info)
+    assert own_rendered["mechanics"]["inventory_slots"] == 1
+    assert teammate_rendered["mechanics"]["inventory_slots"] == 3
+    assert all("inventory_slots" not in member for member in own_rendered["team"])
+    text = format_observation(0, own, all_obs, episode_info)
+    assert "[0] empty" in text
+    assert "[2] empty" not in text
+    prompt = format_initial_prompt(all_obs, episode_info, own_view=(0, own))
+    assert "[0] empty" in prompt
+    assert "[2] empty" not in prompt
+
+
 def test_observation_json_surfaces_visible_world_state():
     episode_info, _ = _minimal_episode_info_from_toml("route_phased_6x")
     obs = _minimal_obs()
@@ -3280,6 +3429,89 @@ def test_observation_json_surfaces_visible_world_state():
     assert rendered["world"][1]["resources"][0]["accessible"] is True
     assert rendered["world"][1]["resources"][0]["quantity_max"] == 80.0
     assert rendered["world"][1]["resources"][0]["regen_rate"] == 0.003
+
+
+def test_raw_cache_is_public_in_both_agent_surfaces():
+    episode_info, _ = _minimal_episode_info_from_toml("route_phased_6x")
+    obs = _minimal_obs()
+    obs["raw_cache"] = {"slots": [
+        {"slot_index": 0, "item_type": "GeothermalOre", "quantity": 5, "quality": 0.8},
+        {"slot_index": 1, "item_type": None, "quantity": 0, "quality": 0.0},
+    ]}
+    obs["available_actions"]["can_take_raw"] = [0]
+    rendered = render_observation_json(0, obs, {0: obs}, episode_info)
+    assert rendered["raw_cache"] == obs["raw_cache"]
+    assert rendered["available_actions"]["can_take_raw"] == [0]
+    text = format_observation(0, obs, {0: obs}, episode_info)
+    assert "RAW CACHE: 0:GeothermalOre x5 q=0.80 (2 slots)" in text
+    assert "take_raw: cache slots [0]" in text
+
+
+def test_observation_json_world_places_nodes_without_wire_zone_id():
+    """#281: a node whose wire record lacks zone_id (an older sim) must still
+    land in its zone, found from its position (nodes sit at zone centers),
+    never in a zone-less group the Move tool cannot target."""
+    episode_info, _ = _minimal_episode_info_from_toml("route_phased_6x")
+    episode_info["zones"] = [
+        {"zone_id": 0, "position": {"x": 0.0, "y": 0.0}},
+        {"zone_id": 3, "position": {"x": 120.0, "y": 40.0}},
+        {"zone_id": 4, "position": {"x": 210.0, "y": 40.0}},
+    ]
+    obs = _minimal_obs()
+    obs["visible_zones"] = [{"zone_id": 0, "thaw_level": 0.0}]
+    obs["visible_resources"] = [
+        {
+            "node_id": 10, "resource_type": "CryoCrystal",
+            "position": {"x": 120.0, "y": 40.0},
+            "estimated_quantity": 80.0, "estimated_quality": 0.9,
+            "accessible": True,
+        },
+        {
+            "node_id": 11, "resource_type": "CryoCrystal",
+            "position": {"x": 210.0, "y": 40.0},
+            "estimated_quantity": 120.0, "estimated_quality": 0.8,
+            "accessible": True,
+        },
+        # The wire field wins over the position when both are present.
+        {
+            "node_id": 12, "zone_id": 0, "resource_type": "GeothermalOre",
+            "position": {"x": 118.0, "y": 40.0},
+            "estimated_quantity": 5.0, "estimated_quality": 0.5,
+            "accessible": True,
+        },
+    ]
+    rendered = render_observation_json(0, obs, {0: obs}, episode_info)
+    world = rendered["world"]
+    assert all(zone["zone_id"] is not None for zone in world), world
+    by_zone = {
+        zone["zone_id"]: [r["node_id"] for r in zone["resources"]]
+        for zone in world
+    }
+    assert by_zone == {0: [12], 3: [10], 4: [11]}, by_zone
+
+
+def test_mechanics_state_what_quality_does_and_estimate_noise():
+    """#282: the mechanics block (appended once to the LLM system prompt) says
+    quality multiplies processed yield with round() and a floor of one, and
+    that node quantity/quality are distance-noisy estimates."""
+    from observation import OBSERVATION_INSTRUMENT_VERSION, _mechanics_json
+
+    episode_info, _ = _minimal_episode_info_from_toml("route_phased")
+    mech = _mechanics_json(episode_info)
+    effect = mech["resource_quality_effect"]
+    assert "round(raw_quantity * quality * yield_factor)" in effect
+    assert "minimum 1" in effect
+    assert "does not change gather quantity" in effect
+    # The worked example must match the sim's rounding (f32::round).
+    assert "round(2.7) = 3" in effect and "round(2.4) = 2" in effect
+    assert int(5 * 0.9 * 0.6 + 0.5) == 3 and int(5 * 0.8 * 0.6 + 0.5) == 2
+    assert mech["processing_yield_formula"] == (
+        "round(raw_quantity * quality * yield_factor), minimum 1"
+    )
+    noise = mech["node_estimate_noise"]
+    assert "+/-30% on quantity" in noise and "+/-15% on quality" in noise
+    assert "Inventory slot quality is exact" in noise
+    assert OBSERVATION_INSTRUMENT_VERSION == "reboot-3"
 
 
 def test_observation_json_filters_route_only_affordances_and_surfaces_target():

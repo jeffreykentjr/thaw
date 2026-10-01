@@ -1,0 +1,73 @@
+# Run archive (S3)
+
+Git holds each batch's small records (README, summaries, manifests,
+analysis). The files it does not hold (model traces, runner logs, metrics
+logs of model runs, recordings) are archived to S3 so another machine can
+read them.
+
+- Bucket: `s3://thaw-reboot-runs-ACCOUNT_ID` (us-east-2; private, public
+  access blocked, SSE-S3 encryption, versioning on, tagged `project=thaw`).
+- Access: the admin SSO profile, `AWS_PROFILE=AdminAccess-ACCOUNT_ID`
+  (`aws sso login --profile AdminAccess-ACCOUNT_ID` first).
+  The Fedora P4 checkout used its configured `AdminAccess` profile.
+- Layout: `s3://thaw-reboot-runs-ACCOUNT_ID/<label>/rebuttal/runs/<batch>/...`,
+  the same relative paths as in a checkout.
+- Tool: `tools/archive_runs_s3.sh CHECKOUT LABEL [--dry-run]` uploads every
+  file under `rebuttal/runs` that git does not track, except metrics logs of
+  scripted cells (`heuristic*` and `dp_*` condition directories), which
+  regenerate exactly from the committed code.
+
+Fetch a batch:
+
+```
+aws s3 sync s3://thaw-reboot-runs-ACCOUNT_ID/<label>/rebuttal/runs/<batch> rebuttal/runs/<batch>
+```
+
+## What is archived
+
+Labels start with the machine (`mac1`, the machine the reboot ran on until
+2026-09-26) and name the checkout the batches ran in. A batch can appear
+under two labels when it ran from two checkouts; the committed records say
+which cells ran where.
+
+| label | checkout | what it holds | objects | GB |
+|---|---|---|---:|---:|
+| `mac1-thaw-alt` | the coordinator's checkout | paper-era runs (guided, frontier, compaction and cost-floor probes, jev), P0 fairness, P1 phase A (A6, A7), P2 phase A step A4 | 1045 | 2.15 |
+| `mac1-thaw-integrate` | the integration checkout | P1 and P2 phase A scripted runs (logs), the DEP batches | 3812 | 0.92 |
+| `mac1-p1-armcheck` | P1 arm-check agent | `reboot_p1_armcheck_v1` (Luna and fake runs behind `p1_arm_check.md`) | 1273 | 6.03 |
+| `mac1-p1-phaseA` | P1 phase A agent | `reboot_p1_phaseA_*_v2` logs | 4086 | 0.52 |
+| `mac1-p2-wp2-phaseA` | P2 WP2 agent | `reboot_p2_phaseA_*_v1` logs | 10368 | 1.46 |
+| `mac1-p2-phaseB` | P2 phase B agent | `reboot_p2_phaseB_v1`, `reboot_p2_terra_v1`: Luna and Terra traces | 448 | 0.21 |
+| `mac1-roster` | roster agent | `reboot_roster_check_v1`, `reboot_roster_bridges_v1`: GPT-5.6, GPT-6 and Opus 5.5 traces | 242 | 0.25 |
+| `mac1-gpt6-debug` | GPT-6 debugging agent | `reboot_gpt6_debug_v1`: GPT-6 traces on Converse and Mantle | 107 | 0.18 |
+| `mac1-p3-phaseB` | P3 phase B agent | `reboot_p3_phaseB_v1`: GPT-5.6 Luna, GPT-6 Luna medium and GPT-6 Sol traces (gzipped), runner and sim logs, fauna logs, seed-1 metrics logs | 333 | 0.14 |
+| `fedora-p4-phaseb` | P4 isolated worktree | `reboot_p4_phaseA_free_v1` A7 fake traces and `reboot_p4_phaseB_v1` GPT-6 raw traces, sim and runner logs, metrics, local fake smoke | 457 | 2.04 |
+| `mac-thaw-runs-arxiv-supp` | `thaw-runs` (`arxiv/supplementary-runs`) | summary-length test and GPT-6 Luna on every modifier: traces, sim and runner logs, metrics, fauna logs | 1176 | 1.54 |
+| `mac-thaw-4sci-arxiv-supp` | `thaw-4sci` (`arxiv/four-scientist-setup`) | four-scientist GPT-6 Luna runs: traces, logs, metrics, fauna and corruption logs | 1338 | 1.82 |
+| `mac-thaw-fork-arxiv-supp` | `thaw-fork` (`arxiv/fork-resume`) | fork-and-inject alert experiment: source traces, branch traces and logs (checkpoints included) | 754 | 0.71 |
+
+Uploaded 2026-09-25. The P4 calibration is scripted only; its rows are committed under `docs/reboot/p4_wp2/` and it has nothing to archive.
+
+The `fedora-p4-phaseb` upload completed 2026-09-26. Remote recursive listing
+reported 457 objects and 2,041,713,996 bytes. A `HeadObject` check found
+the Sol quiet-member seed-8 trace at its expected key. Small summaries,
+manifests, checksums, analysis and the spend ledger are committed in git.
+
+The three `arxiv-supp` uploads completed 2026-09-29, one per checkout, with
+the object counts and sizes the script reported. Summaries, manifests,
+reports, analysis and the spend ledgers of these batches are committed in git
+on `arxiv/platform-paper`.
+
+## Media
+
+Large media (videos and full-resolution renders) are kept out of git and
+backed up here at milestones, under `media/<label>/`.
+
+| label | what it holds | objects | GB |
+|---|---|---:|---:|
+| `promo-2026-10-01` | the game-look promo set: the sizzle reel (`reel/`), twelve 1080p clips (`clips/`), the 4K hero PNGs and HUD frames (`stills/`), and the studio renders with their Blender scripts (`showcase/`). JPEG copies are committed in `docs/promo/`. | 85 | 0.61 |
+
+Uploaded 2026-10-01 with `aws s3 sync` (profile `AdminAccess`); the recursive
+listing reported 85 objects and 605,670,833 bytes, matching the local file
+count. Fetch with
+`aws s3 sync s3://thaw-reboot-runs-ACCOUNT_ID/media/promo-2026-10-01 thaw-promo`.

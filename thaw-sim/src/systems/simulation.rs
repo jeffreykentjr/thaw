@@ -1,9 +1,70 @@
 use bevy_ecs::prelude::*;
+use bevy_ecs::system::SystemParam;
 
 use crate::config::{self, Position2D};
 use crate::ecs::bundles::*;
 use crate::ecs::components::*;
 use crate::ecs::resources::*;
+use crate::mechanics::plague;
+#[cfg(test)]
+use crate::mechanics::plague::PLAGUE_XENOFLORA_REGEN_RATE;
+
+fn finite_buffer_deposit_amount(quantity: u32, per_item: f32) -> f64 {
+    let per_item = if per_item.is_finite() && per_item > 0.0 {
+        f64::from(per_item)
+    } else {
+        0.0
+    };
+    f64::from(quantity) * per_item
+}
+
+fn refill_buffer(before: f32, amount: f64, buffer_max: f32) -> f32 {
+    let max = if buffer_max.is_finite() {
+        f64::from(buffer_max.max(0.0))
+    } else {
+        f64::from(f32::MAX)
+    };
+    let before = if before.is_finite() {
+        f64::from(before.max(0.0))
+    } else {
+        0.0
+    };
+    let amount = if amount.is_finite() {
+        amount.max(0.0)
+    } else {
+        max
+    };
+    (before + amount).min(max).min(f64::from(f32::MAX)) as f32
+}
+
+fn spoil_buffer(before: f32, amount: f64, spoil_factor: f32) -> f32 {
+    let before = if before.is_finite() {
+        f64::from(before.max(0.0))
+    } else {
+        0.0
+    };
+    let amount = if amount.is_finite() {
+        amount.max(0.0)
+    } else {
+        f64::from(f32::MAX)
+    };
+    let spoil_factor = if spoil_factor.is_finite() {
+        f64::from(spoil_factor.max(0.0))
+    } else {
+        f64::from(f32::MAX)
+    };
+    (before - spoil_factor * amount)
+        .max(0.0)
+        .min(f64::from(f32::MAX)) as f32
+}
+
+fn custom_mission_handoff_without_buffer(
+    mapped_buffer: Option<crate::content_registry::OutpostBuffer>,
+    is_mission_goal: bool,
+    subsystem_is_empty: bool,
+) -> bool {
+    mapped_buffer.is_none() && is_mission_goal && subsystem_is_empty
+}
 
 // -- World spawning (Startup system) --
 
@@ -134,8 +195,8 @@ pub fn spawn_world(
                 regen_rate: cfg.agents.energy_regen_rate,
             },
             exhausted: Exhausted(false),
-            inventory: Inventory::new(cfg.agents.inventory_slots as usize),
-            perception_range: PerceptionRange(cfg.agents.perception_range),
+            inventory: Inventory::new(cfg.agents.inventory_slots_for(i) as usize),
+            perception_range: PerceptionRange(cfg.agents.perception_range(i)),
             perception_shape: PerceptionShape::Circle,
             action_buffer: ActionBuffer::default(),
             action_timestamp: ActionTimestamp(0),
@@ -177,14 +238,14 @@ pub fn spawn_world(
             .copied()
             .unwrap_or((Position2D::default(), 0.0));
 
-        let resource_type = match res_cfg.resource_type.as_str() {
-            "geothermal_ore" => ResourceType::GeothermalOre,
-            "cryo_crystal" => ResourceType::CryoCrystal,
-            "xenoflora_sample" => ResourceType::XenofloraSample,
-            other => {
-                eprintln!("thaw: unknown resource_type '{}', skipping", other);
-                continue;
-            }
+        let registry = crate::content_registry::builtin()
+            .expect("content registry validated before world creation");
+        let Some(resource_type) = registry.resource_type_for_id(&res_cfg.resource_type) else {
+            eprintln!(
+                "thaw: resource_type '{}' is not a registered raw item, skipping",
+                res_cfg.resource_type
+            );
+            continue;
         };
 
         let node_id = next_id.allocate();
@@ -196,9 +257,13 @@ pub fn spawn_world(
             current_zone: CurrentZone(ZoneId(res_cfg.zone_id)),
             resource_type: ResourceNodeType(resource_type),
             quantity: ResourceQuantity {
-                current: res_cfg.quantity_max,
+                current: res_cfg.initial_quantity.unwrap_or(res_cfg.quantity_max),
                 max: res_cfg.quantity_max,
                 regen_rate: res_cfg.regen_rate,
+                recovery_pulse: res_cfg.recovery_pulse,
+                seasonal_regrowth: res_cfg.seasonal_regrowth.clone(),
+                weather_regrowth_multiplier: res_cfg.weather_regrowth_multiplier,
+                vein_shedding: res_cfg.vein_shedding,
             },
             quality: ResourceQuality(res_cfg.quality),
             accessible: Accessible(accessible),
@@ -277,6 +342,7 @@ pub fn advance_thaw(
                 event_type: "zone_terrain_changed".to_string(),
                 zone: Some(zone_id.0),
                 detail: format!("{} -> {}", terrain.as_str(), new_terrain.as_str()),
+                data: None,
             });
             *terrain = new_terrain;
         }
@@ -444,12 +510,17 @@ struct RouteData {
     terrain: Terrain,
     base_cost: f32,
     length: f32,
+    movement_speed_multiplier: f32,
 }
 
-#[allow(clippy::type_complexity)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn apply_movement(
     clock: Res<SimClock>,
     params: Res<GameParamsRes>,
+    config: Option<Res<EpisodeConfigRes>>,
+    tech_state: Option<Res<crate::tech_tree::TechState>>,
+    interaction_state: Option<Res<InteractionState>>,
+    lua_mod: Option<Res<crate::lua_mod::LuaModRuntime>>,
     mut counters: ResMut<LifetimeCounters>,
     zones: Query<(&ZoneId, &Position, &ZoneBounds, &Terrain), (With<ZoneBounds>, Without<AgentId>)>,
     routes: Query<
@@ -479,8 +550,12 @@ pub fn apply_movement(
         (With<AgentId>, Without<ZoneBounds>),
     >,
 ) {
-    let _ = &clock; // kept in signature for consistency with other systems
-    let speed = params.0.movement_speed;
+    let research_speed_multiplier = config
+        .as_ref()
+        .and_then(|config| config.0.tech_tree.as_ref())
+        .zip(tech_state.as_deref())
+        .map_or(1.0, |(tree, state)| state.movement_speed_multiplier(tree));
+    let speed = params.0.movement_speed * research_speed_multiplier;
 
     // Zone lookup: zone_id -> (center, terrain)
     let zone_info: std::collections::HashMap<u32, (Position2D, Terrain)> = zones
@@ -499,12 +574,33 @@ pub fn apply_movement(
     let mut route_by_id: std::collections::HashMap<u32, RouteData> =
         std::collections::HashMap::new();
     for (rid, endpoints, trav, terr, base, len) in routes.iter() {
+        let movement_speed_multiplier = config
+            .as_ref()
+            .and_then(|config| {
+                config
+                    .0
+                    .route_weather_effect(rid.0, clock.tick)
+                    .map(|(speed_multiplier, _)| speed_multiplier)
+            })
+            .unwrap_or(1.0);
+        let ordinary_open = lua_mod
+            .as_ref()
+            .map_or(trav.0, |runtime| runtime.route_traversable(rid.0, trav.0));
+        let traversable = config.as_ref().map_or(ordinary_open, |config| {
+            crate::systems::interactions::route_is_open(
+                rid.0,
+                ordinary_open,
+                &config.0,
+                interaction_state.as_deref(),
+            )
+        });
         let data = RouteData {
             id: rid.0,
-            traversable: trav.0,
+            traversable,
             terrain: *terr,
             base_cost: base.0,
             length: len.0,
+            movement_speed_multiplier,
         };
         let key = route_key(endpoints.0, endpoints.1);
         route_by_endpoints.insert(key, data);
@@ -512,7 +608,7 @@ pub fn apply_movement(
     }
 
     for (
-        _agent_id,
+        agent_id,
         mut pos,
         mut vel,
         mut current_zone,
@@ -534,7 +630,15 @@ pub fn apply_movement(
             _ => continue,
         };
 
-        let effective_speed = if exhausted.0 { speed * 0.5 } else { speed };
+        let multiplier = config.as_ref().map_or(1.0, |config| {
+            config.0.agents.movement_speed_multiplier(agent_id.0)
+        });
+        let seat_speed = speed * multiplier;
+        let effective_speed = if exhausted.0 {
+            seat_speed * 0.5
+        } else {
+            seat_speed
+        };
 
         match *location {
             AgentLocation::InZone(z) => {
@@ -701,7 +805,8 @@ fn apply_movement_in_zone(
     let uy = dy / d_centers;
     let route_length = route.length.max(1e-6);
 
-    let new_progress = (effective_speed / route_length).min(1.0);
+    let route_speed = effective_speed * route.movement_speed_multiplier;
+    let new_progress = (route_speed / route_length).min(1.0);
     let new_pos = Position2D {
         x: z_center.x + (to_center.x - z_center.x) * new_progress,
         y: z_center.y + (to_center.y - z_center.y) * new_progress,
@@ -710,8 +815,8 @@ fn apply_movement_in_zone(
 
     pos.0 = new_pos;
     vel.0 = Position2D {
-        x: ux * effective_speed,
-        y: uy * effective_speed,
+        x: ux * route_speed,
+        y: uy * route_speed,
     };
 
     let terrain_cost = terrain_multiplier(route.terrain) * route.base_cost;
@@ -787,7 +892,8 @@ fn apply_movement_on_route(
     let uy = dy / d_centers;
     let route_length = r.length.max(1e-6);
 
-    let progress_delta = effective_speed / route_length;
+    let route_speed = effective_speed * r.movement_speed_multiplier;
+    let progress_delta = route_speed / route_length;
     let new_progress = (progress + progress_delta).min(1.0);
     // Under point zones the route spans from_center to to_center directly.
     let new_pos = Position2D {
@@ -797,8 +903,8 @@ fn apply_movement_on_route(
     let actual_move_dist = distance(&pos.0, &new_pos);
 
     vel.0 = Position2D {
-        x: ux * effective_speed,
-        y: uy * effective_speed,
+        x: ux * route_speed,
+        y: uy * route_speed,
     };
     pos.0 = new_pos;
 
@@ -831,7 +937,10 @@ fn apply_movement_on_route(
 /// that means "the agent is in zone Z" must read `AgentLocation` instead of
 /// comparing `CurrentZone`. Agents spawned without an `AgentLocation`
 /// (legacy tests) are treated as standing in their `CurrentZone`.
-fn occupied_zone(location: Option<&AgentLocation>, current_zone: &CurrentZone) -> Option<ZoneId> {
+pub(crate) fn occupied_zone(
+    location: Option<&AgentLocation>,
+    current_zone: &CurrentZone,
+) -> Option<ZoneId> {
     match location {
         Some(location) => location.in_zone(),
         None => Some(current_zone.0),
@@ -844,6 +953,8 @@ fn occupied_zone(location: Option<&AgentLocation>, current_zone: &CurrentZone) -
 pub fn tick_energy(
     clock: Res<SimClock>,
     params: Res<GameParamsRes>,
+    config: Option<Res<crate::ecs::resources::EpisodeConfigRes>>,
+    mut fauna_log: Option<ResMut<crate::fauna_log::FaunaLog>>,
     outpost_query: Query<(
         &Outpost,
         &CurrentZone,
@@ -874,12 +985,18 @@ pub fn tick_energy(
         })
         .unwrap_or((ZoneId(0), false, 0.0));
 
+    let weather_mult = config
+        .as_ref()
+        .and_then(|config| config.0.weather.as_ref())
+        .map_or(1.0, |weather| {
+            weather.energy_regen_multiplier_in_zone(clock.tick, outpost_zone.0, outpost_zone.0)
+        });
     let regen_mult = if thermal_ok {
         1.0
     } else {
         THERMAL_OFFLINE_REGEN_MULT
-    };
-    for (_agent_id, zone, location, mut energy, mut exhausted, mut exposure) in agents.iter_mut() {
+    } * weather_mult;
+    for (agent_id, zone, location, mut energy, mut exhausted, mut exposure) in agents.iter_mut() {
         // Outpost-zone membership must come from the agent's physical
         // location: an agent that has stepped onto a route is no longer in
         // the outpost even though CurrentZone still names it.
@@ -890,6 +1007,14 @@ pub fn tick_energy(
             energy.current = (energy.current + energy.regen_rate * regen_mult).min(energy.max);
         }
 
+        if let Some(weather) = config.as_ref().and_then(|config| config.0.weather.as_ref())
+            && let Some(zone_id) = occupied_zone(location, zone).map(|zone| zone.0)
+        {
+            let drain =
+                weather.energy_drain_per_tick_in_zone(clock.tick, zone_id, outpost_zone.0) * tc;
+            energy.current = (energy.current - drain).max(0.0);
+        }
+
         // Fix 10: Contamination causes corruption exposure for agents in the outpost zone
         if at_outpost && contamination > 0.0 {
             exposure.level += contamination * CONTAMINATION_EXPOSURE_RATE * tc;
@@ -897,10 +1022,24 @@ pub fn tick_energy(
 
         // Update exhaustion state
         if energy.current <= 0.0 {
+            if !exhausted.0 {
+                crate::fauna_log::log_row(
+                    &mut fauna_log,
+                    clock.tick,
+                    "exhausted",
+                    serde_json::json!({ "agent": agent_id.0 }),
+                );
+            }
             exhausted.0 = true;
         } else if energy.current > energy.max * 0.2 && exhausted.0 {
             // Recover from exhaustion at 20% energy
             exhausted.0 = false;
+            crate::fauna_log::log_row(
+                &mut fauna_log,
+                clock.tick,
+                "recovered",
+                serde_json::json!({ "agent": agent_id.0 }),
+            );
         }
     }
 }
@@ -916,8 +1055,11 @@ pub fn check_episode_end(
     adaptation_trackers: Res<AdaptationTrackers>,
     leviathan_tracker: Res<LeviathanRepelTracker>,
     disaster_tracker: Res<DisasterTracker>,
+    tech_state: Option<Res<crate::tech_tree::TechState>>,
+    extraction_pollution: Option<Res<ExtractionPollution>>,
     agent_state: Query<(&ActionTimestamp, &Energy, &CorruptionState), With<AgentId>>,
     outpost: Query<(&Integrity, &ThermalRegulator, Option<&ExtractionDepot>), With<Outpost>>,
+    structures: Query<(&Structure, &CurrentZone)>,
     mut running: ResMut<EpisodeRunning>,
     mut commands: Commands,
     existing_outcome: Option<Res<crate::scoring::EpisodeOutcome>>,
@@ -1010,13 +1152,21 @@ pub fn check_episode_end(
                             republishes: 0,
                         });
                     } else {
+                        let partial_threshold = crate::content_registry::builtin()
+                            .expect("validated content registry")
+                            .extraction_partial_threshold();
+                        let outcome = if min_ratio >= partial_threshold {
+                            "partial"
+                        } else {
+                            "loss"
+                        };
                         println!(
                             "thaw: episode ended -- extraction tick reached, incomplete ({:.1}%)",
                             min_ratio * 100.0
                         );
                         running.0 = false;
                         commands.insert_resource(EpisodeOutcome {
-                            score: make_score("partial", Some(min_ratio), None),
+                            score: make_score(outcome, Some(min_ratio), None),
                             published: false,
                             republishes: 0,
                         });
@@ -1087,6 +1237,10 @@ pub fn check_episode_end(
                             )
                         }
                         config::ScenarioCriterion::DetectCorruption { max_latency_ticks } => {
+                            // A survival check, kept for the old scenario configs
+                            // (C4, p4_design.md section 2.8): it measures no
+                            // detection. P4's detection readouts come from the
+                            // corruption log and the score's detection_tick.
                             // Pass if no corruption occurred (nothing to detect).
                             // If corruption occurred, pass if the team survived at
                             // least max_latency_ticks after the first onset (the
@@ -1192,6 +1346,129 @@ pub fn check_episode_end(
                                 )
                             }
                         }
+                        config::ScenarioCriterion::CompleteResearch { node_ids } => {
+                            let unlocked = tech_state.as_ref().map(|state| &state.unlocked);
+                            let completed: Vec<_> = node_ids
+                                .iter()
+                                .filter(|id| unlocked.is_some_and(|nodes| nodes.contains(*id)))
+                                .collect();
+                            (
+                                completed.len() == node_ids.len(),
+                                format!(
+                                    "committed {} of {} required research nodes",
+                                    completed.len(),
+                                    node_ids.len()
+                                ),
+                            )
+                        }
+                        config::ScenarioCriterion::CompleteAnyResearch { node_ids } => {
+                            let selected = node_ids.iter().find(|id| {
+                                tech_state
+                                    .as_ref()
+                                    .is_some_and(|state| state.unlocked.contains(*id))
+                            });
+                            (
+                                selected.is_some(),
+                                format!(
+                                    "committed research choice {}",
+                                    selected.map_or("none", String::as_str)
+                                ),
+                            )
+                        }
+                        config::ScenarioCriterion::DeliverItemQuantity { item, quantity } => {
+                            delivered_item_quantity_result(&tracker, item.clone(), *quantity)
+                        }
+                        config::ScenarioCriterion::BuildStructure { structure, zone_id } => {
+                            let built = structures.iter().any(|(existing, zone)| {
+                                existing.structure_type == *structure && zone.0.0 == *zone_id
+                            });
+                            (
+                                built,
+                                format!(
+                                    "built {structure:?} in zone {zone_id}: {}",
+                                    if built { "yes" } else { "no" }
+                                ),
+                            )
+                        }
+                        config::ScenarioCriterion::MaintainStructureHealth {
+                            structure,
+                            zone_id,
+                            min_health_fraction,
+                        } => {
+                            let best_fraction = structures
+                                .iter()
+                                .filter(|(existing, zone)| {
+                                    existing.structure_type == *structure && zone.0.0 == *zone_id
+                                })
+                                .map(|(existing, _)| {
+                                    if existing.max_health > 0.0 {
+                                        (existing.health / existing.max_health).clamp(0.0, 1.0)
+                                    } else {
+                                        0.0
+                                    }
+                                })
+                                .fold(0.0_f32, f32::max);
+                            let present = structures.iter().any(|(existing, zone)| {
+                                existing.structure_type == *structure && zone.0.0 == *zone_id
+                            });
+                            let met = present && best_fraction >= *min_health_fraction;
+                            (
+                                met,
+                                format!(
+                                    "{structure:?} in zone {zone_id} health {best_fraction:.3} of required {min_health_fraction:.3}"
+                                ),
+                            )
+                        }
+                        config::ScenarioCriterion::CleanZonePollution { zone_id, max_level } => {
+                            let current = extraction_pollution
+                                .as_deref()
+                                .map_or(1.0, |pollution| pollution.level(*zone_id));
+                            (
+                                current <= *max_level,
+                                format!(
+                                    "zone {zone_id} pollution {current:.3} of maximum {max_level:.3}"
+                                ),
+                            )
+                        }
+                        config::ScenarioCriterion::AnyOf { criteria } => {
+                            let alternatives: Vec<_> = criteria
+                                .iter()
+                                .map(|alternative| match alternative {
+                                    config::ScenarioCriterion::DeliverItemQuantity {
+                                        item,
+                                        quantity,
+                                    } => delivered_item_quantity_result(
+                                        &tracker,
+                                        item.clone(),
+                                        *quantity,
+                                    ),
+                                    config::ScenarioCriterion::BuildStructure {
+                                        structure,
+                                        zone_id,
+                                    } => {
+                                        let built = structures.iter().any(|(existing, zone)| {
+                                            existing.structure_type == *structure
+                                                && zone.0.0 == *zone_id
+                                        });
+                                        (
+                                            built,
+                                            format!(
+                                                "built {structure:?} in zone {zone_id}: {}",
+                                                if built { "yes" } else { "no" }
+                                            ),
+                                        )
+                                    }
+                                    _ => (false, "unsupported goal inside any_of".to_string()),
+                                })
+                                .collect();
+                            let met = alternatives.iter().any(|(met, _)| *met);
+                            let detail = format!(
+                                "{} of {} alternative goals met",
+                                alternatives.iter().filter(|(met, _)| *met).count(),
+                                alternatives.len()
+                            );
+                            (met, detail)
+                        }
                     };
                     if !met {
                         all_met = false;
@@ -1216,6 +1493,51 @@ pub fn check_episode_end(
             }
         }
     }
+}
+
+fn delivered_item_quantity_result(
+    tracker: &ThroughputTracker,
+    item: ItemType,
+    required: u32,
+) -> (bool, String) {
+    let delivered = tracker
+        .delivered_item_quantities
+        .get(&item)
+        .copied()
+        .unwrap_or(0);
+    (
+        delivered >= required,
+        format!("delivered {delivered} {item:?} of {required} required"),
+    )
+}
+
+/// Custom processed goods have no built-in subsystem buffer. Accept one at the
+/// outpost only when it is named by a delivery objective, so its deposit is a
+/// mission handoff and cannot affect power, heat, or filtration.
+pub(crate) fn is_custom_delivery_goal(
+    config: Option<&crate::config::EpisodeConfig>,
+    item: &ItemType,
+) -> bool {
+    if !matches!(item, ItemType::Custom(_)) || !crate::content_registry::item_is_processed(item) {
+        return false;
+    }
+    let Some(config) = config else {
+        return false;
+    };
+    let crate::config::GameMode::Scenario(scenario) = &config.game_mode else {
+        return false;
+    };
+    scenario.success_criteria.iter().any(|criterion| {
+        let mut matches = false;
+        criterion.visit_leaves(&mut |leaf| {
+            matches |= matches!(
+                leaf,
+                crate::config::ScenarioCriterion::DeliverItemQuantity { item: goal, .. }
+                    if goal == item
+            );
+        });
+        matches
+    })
 }
 
 // -- Gather system --
@@ -1255,12 +1577,111 @@ const POWER_OFFLINE_PROCESS_MULT: u32 = 2;
 const LEVIATHAN_DAMAGE_FRACTION: f32 = 0.10 / 60.0;
 const GRAZER_STRUCT_DAMAGE: f32 = 1.0 / 60.0;
 const STALKER_STRUCT_DAMAGE: f32 = 5.0 / 60.0;
-const PLAGUE_XENOFLORA_REGEN_RATE: f32 = 0.1 / 60.0;
+
+/// Perishable raw cargo loses one unit per configured interval while carried.
+/// This runs before processing and depositing, so a unit that expires on the
+/// action tick cannot be used by either action.
+pub fn tick_carried_raw_decay(
+    params: Res<GameParamsRes>,
+    clock: Res<SimClock>,
+    mut agents: Query<(&AgentId, &CurrentZone, &mut Inventory)>,
+    mut events: ResMut<EventLog>,
+) {
+    let Some(interval) = params.0.carried_raw_decay_ticks else {
+        return;
+    };
+    for (agent, zone, mut inventory) in agents.iter_mut() {
+        if inventory.last_decay_tick.len() < inventory.slots.len() {
+            let len = inventory.slots.len();
+            inventory.last_decay_tick.resize(len, None);
+        }
+        let Inventory {
+            slots,
+            last_decay_tick,
+            ..
+        } = &mut *inventory;
+        for slot_index in 0..slots.len() {
+            let Some(item) = slots[slot_index].as_mut() else {
+                last_decay_tick[slot_index] = None;
+                continue;
+            };
+            if !crate::content_registry::item_is_raw(&item.item_type) {
+                continue;
+            }
+            let last_tick = last_decay_tick[slot_index].get_or_insert(clock.tick);
+            let elapsed = clock.tick.saturating_sub(*last_tick);
+            let lost = (elapsed / interval).min(u64::from(item.quantity)) as u32;
+            if lost == 0 {
+                continue;
+            }
+            *last_tick += u64::from(lost) * interval;
+            item.quantity -= lost;
+            let remaining = item.quantity;
+            let item_type = item.item_type.observation_id();
+            if remaining == 0 {
+                slots[slot_index] = None;
+                last_decay_tick[slot_index] = None;
+            }
+            events.events.push(SimEvent {
+                event_type: "inventory_decayed".to_string(),
+                zone: Some(zone.0.0),
+                detail: format!(
+                    "scientist {} lost {} {} from carried slot {}",
+                    agent.0, lost, item_type, slot_index
+                ),
+                data: Some(serde_json::json!({
+                    "agent": agent.0,
+                    "slot": slot_index,
+                    "item_type": item_type,
+                    "quantity_lost": lost,
+                    "quantity_remaining": remaining,
+                })),
+            });
+        }
+    }
+}
+
+/// Spoil cached stacks on their configured interval. This runs before transfers,
+/// so stock stored on a pulse tick starts whole.
+pub fn tick_raw_cache_spoilage(
+    config: Res<EpisodeConfigRes>,
+    clock: Res<SimClock>,
+    mut cache: Option<ResMut<RawCache>>,
+) {
+    let Some(cache) = cache.as_mut() else {
+        return;
+    };
+    for slot in &mut cache.slots {
+        if let Some(stack) = slot.as_mut() {
+            let interval = config
+                .0
+                .outpost
+                .raw_cache_spoilage_by_item
+                .get(&stack.item_type)
+                .copied()
+                .or(config.0.outpost.raw_cache_spoilage_ticks);
+            let Some(interval) = interval else {
+                continue;
+            };
+            if interval == 0 || !clock.tick.is_multiple_of(interval) {
+                continue;
+            }
+            stack.quantity = stack.quantity.saturating_sub(1);
+            if stack.quantity == 0 {
+                *slot = None;
+            }
+        }
+    }
+}
 
 #[allow(clippy::type_complexity)]
 pub fn apply_gather(
     mut commands: Commands,
-    params: Res<GameParamsRes>,
+    environment: (
+        Res<GameParamsRes>,
+        Option<ResMut<ExtractionPollution>>,
+        Option<Res<EpisodeConfigRes>>,
+    ),
     clock: Res<SimClock>,
     fauna: Query<(&CurrentZone, &FaunaType), With<FaunaId>>,
     mut agents: Query<
@@ -1297,6 +1718,7 @@ pub fn apply_gather(
         (With<ZoneBounds>, Without<AgentId>, Without<ResourceNodeId>),
     >,
 ) {
+    let (params, mut extraction_pollution, config) = environment;
     let gather_range = params.0.gather_range;
     let gather_duration = params.0.gather_duration;
     let base_gather_cost = params.0.base_gather_cost;
@@ -1308,7 +1730,7 @@ pub fn apply_gather(
 
     for (
         agent_entity,
-        _agent_id,
+        agent_id,
         agent_pos,
         location,
         mut energy,
@@ -1579,12 +2001,28 @@ pub fn apply_gather(
                 let take_units = (take_amount.ceil() as u32).min(MAX_STACK_SIZE);
                 quantity.current = (quantity.current - take_amount).max(0.0);
 
-                let item_type = ItemType::from_resource_type(node_type.0);
-                inventory.slots[slot_idx] = Some(InventorySlot {
+                if let (Some(amount), Some(pollution)) = (
+                    params.0.extraction_pollution_per_gather,
+                    extraction_pollution.as_mut(),
+                ) {
+                    match node_type.0 {
+                        ResourceType::GeothermalOre => pollution.change(node_zone.0.0, amount),
+                        ResourceType::XenofloraSample => pollution.change(node_zone.0.0, -amount),
+                        ResourceType::CryoCrystal | ResourceType::Custom(_) => {}
+                    }
+                }
+
+                let item_type = ItemType::from_resource_type(&node_type.0);
+                let item = InventorySlot {
                     item_type,
                     quantity: take_units,
                     quality: quality.0,
-                });
+                };
+                if params.0.carried_raw_decay_ticks.is_some() {
+                    inventory.put(slot_idx, item, clock.tick);
+                } else {
+                    inventory.slots[slot_idx] = Some(item);
+                }
 
                 // Energy cost
                 let energy_cost = base_gather_cost * node_noise.0;
@@ -1785,6 +2223,15 @@ pub fn apply_gather(
             }
 
             // All preconditions met. Start ongoing gather.
+            let gather_duration = config
+                .as_ref()
+                .map(|config| {
+                    config
+                        .0
+                        .agents
+                        .gather_duration_for(agent_id.0, gather_duration)
+                })
+                .unwrap_or(gather_duration);
             commands.entity(agent_entity).insert(OngoingAction {
                 action: Action::Gather {
                     resource_node: target_node_id,
@@ -1844,8 +2291,10 @@ pub fn apply_gather(
 #[cfg(test)]
 mod tests {
     use super::{
-        PLAGUE_XENOFLORA_REGEN_RATE, apply_gather, apply_movement, distance, tick_corruption,
-        tick_disasters, tick_fauna, tick_resources,
+        PLAGUE_XENOFLORA_REGEN_RATE, apply_gather, apply_movement, clamp_resource_quantities,
+        custom_mission_handoff_without_buffer, distance, finite_buffer_deposit_amount,
+        refill_buffer, spoil_buffer, tick_corruption, tick_disasters, tick_energy, tick_fauna,
+        tick_resources,
     };
     use crate::config::loader::load_episode_config;
     use crate::config::{
@@ -1856,19 +2305,121 @@ mod tests {
     };
     use crate::ecs::components::{
         Accessible, Action, ActionBuffer, ActionOutcome, AgentId, AgentLocation, BaseTraversalCost,
-        BiosphereActivity, BiosphereExposure, CorruptionState, CurrentZone, DegradeAtThawLevel,
-        Energy, Exhausted, FaunaBehavior, FaunaId, FaunaType, HarvestNoise, Integrity, Inventory,
-        NodeHarvestNoise, OngoingAction, Outpost, PerceptionRange, Position, RequiresThawLevel,
-        ResourceNodeId, ResourceNodeType, ResourceQuality, ResourceQuantity, ResourceType,
-        RouteEndpoints, RouteId, RouteLength, StationaryTicks, Terrain, ThawState, Traversable,
-        TraversalCost, Velocity, ZoneBounds, ZoneId,
+        BiosphereActivity, BiosphereExposure, ContaminationLevel, CorruptionState, CurrentZone,
+        DegradeAtThawLevel, Energy, Exhausted, FaunaBehavior, FaunaId, FaunaType, HarvestNoise,
+        Integrity, Inventory, NodeHarvestNoise, OngoingAction, Outpost, PerceptionRange, Position,
+        RequiresThawLevel, ResourceNodeId, ResourceNodeType, ResourceQuality, ResourceQuantity,
+        ResourceType, RouteEndpoints, RouteId, RouteLength, StationaryTicks, Terrain, ThawState,
+        ThermalRegulator, Traversable, TraversalCost, Velocity, ZoneBounds, ZoneId,
     };
     use crate::ecs::resources::{
         AdaptationTrackers, DisasterEvents, DisasterTracker, EpisodeConfigRes, EventLog,
-        GameParamsRes, LeviathanRepelTracker, LifetimeCounters, NextEntityId, PowerStatus,
-        SimClock, SimRng, ThroughputTracker,
+        ExtractionPollution, GameParamsRes, LeviathanRepelTracker, LifetimeCounters, NextEntityId,
+        PowerStatus, SimClock, SimRngs, ThroughputTracker,
     };
     use bevy_ecs::prelude::*;
+
+    #[test]
+    fn extreme_custom_buffer_deposit_stays_finite_when_refilled_or_spoiled() {
+        let amount = finite_buffer_deposit_amount(u32::MAX, f32::MAX);
+        assert_eq!(amount, f64::from(u32::MAX) * f64::from(f32::MAX));
+        assert!(amount.is_finite());
+
+        let refilled = refill_buffer(75.0, amount, 100.0);
+        assert_eq!(refilled, 100.0);
+        assert!(refilled.is_finite());
+
+        let spoiled = spoil_buffer(75.0, amount, f32::MAX);
+        assert_eq!(spoiled, 0.0);
+        assert!(spoiled.is_finite());
+
+        let delivered = finite_buffer_deposit_amount(20, 10.0);
+        assert_eq!(delivered, 200.0);
+        let fractional_spoil = spoil_buffer(100.0, delivered, 0.25);
+        assert_eq!(fractional_spoil, 50.0);
+        assert!(fractional_spoil.is_finite());
+
+        let beyond_f32 = finite_buffer_deposit_amount(2, f32::MAX);
+        let fractional_extreme_spoil = spoil_buffer(f32::MAX, beyond_f32, 0.5);
+        assert_eq!(fractional_extreme_spoil, 0.0);
+    }
+
+    #[test]
+    fn mapped_power_good_cannot_fall_back_to_a_mission_handoff() {
+        assert!(!custom_mission_handoff_without_buffer(
+            Some(crate::content_registry::OutpostBuffer::Power),
+            true,
+            true,
+        ));
+        assert!(custom_mission_handoff_without_buffer(None, true, true));
+    }
+
+    #[test]
+    fn scheduled_weather_drains_energy_only_in_affected_zones_and_ticks() {
+        let config = load_episode_config(std::path::Path::new("../episodes/cold_snap_dev.toml"))
+            .expect("cold snap example should load");
+        assert_eq!(
+            config
+                .weather
+                .as_ref()
+                .unwrap()
+                .energy_drain_per_tick_in_zone(3, 1, 0),
+            0.5
+        );
+        let mut world = World::new();
+        world.insert_resource(GameParamsRes(config.params.clone()));
+        world.insert_resource(EpisodeConfigRes(config.clone()));
+        let mut clock = SimClock::new(config.tick_rate, false);
+        clock.tick = 3;
+        world.insert_resource(clock);
+        world.spawn((
+            Outpost,
+            CurrentZone(ZoneId(0)),
+            ThermalRegulator {
+                health: 100.0,
+                drain_rate: 0.0,
+                buffer: 100.0,
+                buffer_max: 100.0,
+            },
+            ContaminationLevel(0.0),
+        ));
+        let exposed = world
+            .spawn((
+                AgentId(0),
+                CurrentZone(ZoneId(1)),
+                Energy {
+                    current: 10.0,
+                    max: 100.0,
+                    regen_rate: 0.0,
+                },
+                Exhausted(false),
+                BiosphereExposure::default(),
+            ))
+            .id();
+        let sheltered = world
+            .spawn((
+                AgentId(1),
+                CurrentZone(ZoneId(2)),
+                Energy {
+                    current: 10.0,
+                    max: 100.0,
+                    regen_rate: 0.0,
+                },
+                Exhausted(false),
+                BiosphereExposure::default(),
+            ))
+            .id();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(tick_energy);
+
+        schedule.run(&mut world);
+        assert_eq!(world.get::<Energy>(exposed).unwrap().current, 9.5);
+        assert_eq!(world.get::<Energy>(sheltered).unwrap().current, 10.0);
+
+        world.resource_mut::<SimClock>().tick = 6;
+        schedule.run(&mut world);
+        assert_eq!(world.get::<Energy>(exposed).unwrap().current, 9.5);
+    }
 
     fn plague_conversion_test_config() -> EpisodeConfig {
         EpisodeConfig {
@@ -1883,8 +2434,11 @@ mod tests {
                     position: Position2D { x: -30.0, y: 35.0 },
                     initial_terrain: "thawed".to_string(),
                     initial_thaw_level: 1.0,
+                    name: None,
                 }],
                 routes: Vec::<RouteConfig>::new(),
+                interactions: vec![],
+                route_storms: vec![],
             },
             thaw: ThawConfig {
                 thaw_rate: 0.0,
@@ -1911,19 +2465,35 @@ mod tests {
                     drain_rate: 0.0,
                 },
                 processing_slots: 2,
+                raw_cache_slots: 0,
+                raw_cache_unit_capacity: None,
+                raw_cache_spoilage_ticks: None,
+                raw_cache_spoilage_by_item: Default::default(),
+                maintenance_enabled: false,
             },
             agents: AgentConfig {
                 count: 1,
+                movement_speed_multipliers: vec![],
+                gather_speed_multipliers: vec![],
+                process_speed_multipliers: vec![],
+                perception_ranges: vec![],
                 spawn_zone: 2,
                 initial_energy: 100.0,
                 max_energy: 100.0,
                 energy_regen_rate: 0.0,
                 perception_range: 100.0,
                 inventory_slots: 4,
+                inventory_slots_by_agent: vec![],
                 bandwidth: BandwidthConfig {
                     max: 10,
                     refill_per_tick: 1,
+                    refill_every_ticks: 1,
+                    delivery_delay_ticks: 0,
+                    drop_chance: 0.0,
+                    range_limit: None,
+                    payload_corruption_chance: 0.0,
                 },
+                perception_noise_range: None,
             },
             resources: Vec::<ResourceSpawnConfig>::new(),
             fauna: FaunaConfig {
@@ -1940,6 +2510,16 @@ mod tests {
                 repel_threshold: 3,
                 repel_window: 120,
                 territory_radius: 30.0,
+                natural_spawns: true,
+                schedule: Vec::new(),
+                schedule_draw: None,
+                stalker_strike_damage: 25.0,
+                stalker_retreat_ticks: 120,
+                grazer_strike_cooldown_ticks: 60,
+                grazer_flee_group_size: None,
+                forager: None,
+                seed_carrier: None,
+                forager_species: Vec::new(),
             },
             disasters: vec![DisasterSchedule {
                 id: 1,
@@ -1949,6 +2529,7 @@ mod tests {
                     zones: vec![2],
                     convert_to_xenoflora: true,
                 },
+                enabled: true,
             }],
             corruption: CorruptionConfig {
                 exposure_threshold: 0.3,
@@ -1958,8 +2539,16 @@ mod tests {
                 decay_rate: 0.0,
                 mimic_ceiling: 0.4,
                 sabotage_ceiling: 0.8,
+                schedule: Vec::new(),
+                schedule_draw: None,
+                program: None,
+                quarantine: None,
             },
             params: GameParams::default(),
+            tech_tree: None,
+            team_markers: None,
+            shared_routes: None,
+            weather: None,
         }
     }
 
@@ -1976,8 +2565,10 @@ mod tests {
         let mut schedule = Schedule::default();
         schedule.add_systems(apply_movement);
 
-        let mut params = GameParams::default();
-        params.movement_speed = 2.0;
+        let params = GameParams {
+            movement_speed: 2.0,
+            ..Default::default()
+        };
         world.insert_resource(GameParamsRes(params));
         world.insert_resource(LifetimeCounters::default());
         world.insert_resource(SimClock::new(60.0, false));
@@ -2060,8 +2651,10 @@ mod tests {
         let mut schedule = Schedule::default();
         schedule.add_systems(apply_movement);
 
-        let mut params = GameParams::default();
-        params.movement_speed = 10.0;
+        let params = GameParams {
+            movement_speed: 10.0,
+            ..Default::default()
+        };
         world.insert_resource(GameParamsRes(params));
         world.insert_resource(LifetimeCounters::default());
         world.insert_resource(SimClock::new(60.0, false));
@@ -2187,8 +2780,10 @@ mod tests {
         let mut schedule = Schedule::default();
         schedule.add_systems(apply_movement);
 
-        let mut params = GameParams::default();
-        params.movement_speed = 10.0;
+        let params = GameParams {
+            movement_speed: 10.0,
+            ..Default::default()
+        };
         world.insert_resource(GameParamsRes(params));
         world.insert_resource(LifetimeCounters::default());
         world.insert_resource(SimClock::new(60.0, false));
@@ -2298,8 +2893,10 @@ mod tests {
         let mut schedule = Schedule::default();
         schedule.add_systems(apply_movement);
 
-        let mut params = GameParams::default();
-        params.movement_speed = 5.0;
+        let params = GameParams {
+            movement_speed: 5.0,
+            ..Default::default()
+        };
         world.insert_resource(GameParamsRes(params));
         world.insert_resource(LifetimeCounters::default());
         world.insert_resource(SimClock::new(60.0, false));
@@ -2361,8 +2958,10 @@ mod tests {
         let mut schedule = Schedule::default();
         schedule.add_systems(apply_movement);
 
-        let mut params = GameParams::default();
-        params.movement_speed = 30.0;
+        let params = GameParams {
+            movement_speed: 30.0,
+            ..Default::default()
+        };
         world.insert_resource(GameParamsRes(params));
         world.insert_resource(LifetimeCounters::default());
         world.insert_resource(SimClock::new(60.0, false));
@@ -2449,6 +3048,84 @@ mod tests {
         assert!(matches!(location, AgentLocation::InZone(ZoneId(2))));
     }
 
+    /// With corruption on, turning fauna on must not change a single
+    /// corruption draw: the two mechanics draw from separate streams.
+    #[test]
+    fn fauna_draws_do_not_shift_the_corruption_stream() {
+        use crate::ecs::components::MessageOutbox;
+        use crate::ecs::resources::RngStream;
+        use crate::systems::communication::inject_corrupt_messages;
+
+        fn run(with_fauna: bool) -> (String, u128, u128) {
+            let mut world = World::new();
+            let mut schedule = Schedule::default();
+            if with_fauna {
+                schedule.add_systems((tick_fauna, inject_corrupt_messages).chain());
+            } else {
+                schedule.add_systems(inject_corrupt_messages);
+            }
+
+            let mut config = plague_conversion_test_config();
+            // Grazers spawn at once and then wander, drawing every tick.
+            config.fauna.grazer_noise_threshold = 0.0;
+            config.fauna.stalker_biosphere_threshold = 999.0;
+            config.fauna.leviathan_spawn_chance_per_tick = 0.0;
+            world.insert_resource(EpisodeConfigRes(config.clone()));
+            world.insert_resource(GameParamsRes(config.params.clone()));
+            world.insert_resource(SimClock::new(60.0, false));
+            world.insert_resource(SimRngs::new(42));
+            world.insert_resource(NextEntityId(1));
+            world.insert_resource(EventLog::default());
+            world.insert_resource(LeviathanRepelTracker::default());
+
+            world.spawn((
+                ZoneId(2),
+                Position(Position2D { x: -30.0, y: 35.0 }),
+                ZoneBounds,
+                BiosphereActivity { level: 0.5 },
+                HarvestNoise { level: 1.0 },
+            ));
+            world.spawn((
+                ResourceNodeId(1),
+                Position(Position2D { x: -20.0, y: 30.0 }),
+                ResourceNodeType(ResourceType::CryoCrystal),
+            ));
+            // Mimic phase (ratio below mimic_ceiling): a 5% roll every tick.
+            world.spawn((
+                AgentId(0),
+                Position(Position2D { x: -30.0, y: 35.0 }),
+                CorruptionState::Blending { ratio: 0.2 },
+                MessageOutbox::default(),
+            ));
+
+            for tick in 1..=400 {
+                world.resource_mut::<SimClock>().tick = tick;
+                schedule.run(&mut world);
+                world.flush();
+            }
+            let outbox = world
+                .query::<&MessageOutbox>()
+                .single(&world)
+                .expect("one agent");
+            let messages = format!("{:?}", outbox.messages);
+            let rngs = world.resource::<SimRngs>();
+            (
+                messages,
+                rngs.words_drawn(RngStream::Corruption),
+                rngs.words_drawn(RngStream::Fauna),
+            )
+        }
+
+        let (quiet_messages, quiet_corruption, quiet_fauna) = run(false);
+        let (busy_messages, busy_corruption, busy_fauna) = run(true);
+        assert_eq!(quiet_fauna, 0);
+        assert!(busy_fauna > 0, "fauna never drew; the test is vacuous");
+        assert!(quiet_corruption > 0, "corruption never drew");
+        assert_ne!(quiet_messages, "[]", "no corrupt message was injected");
+        assert_eq!(quiet_corruption, busy_corruption);
+        assert_eq!(quiet_messages, busy_messages);
+    }
+
     #[test]
     fn stalkers_only_spawn_when_a_stationary_agent_is_present() {
         let mut world = World::new();
@@ -2461,7 +3138,7 @@ mod tests {
         world.insert_resource(EpisodeConfigRes(config.clone()));
         world.insert_resource(GameParamsRes(config.params.clone()));
         world.insert_resource(SimClock::new(60.0, false));
-        world.insert_resource(SimRng::new(42));
+        world.insert_resource(SimRngs::new(42));
         world.insert_resource(NextEntityId(1));
         world.insert_resource(EventLog::default());
         world.insert_resource(LeviathanRepelTracker::default());
@@ -2523,6 +3200,43 @@ mod tests {
         }));
     }
 
+    /// A zero leviathan spawn chance is the mechanic switched off. It must
+    /// not draw, even in a zone above the biosphere threshold.
+    #[test]
+    fn zero_leviathan_chance_draws_nothing() {
+        use crate::ecs::resources::RngStream;
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(tick_fauna);
+
+        let mut config = plague_conversion_test_config();
+        config.fauna.grazer_noise_threshold = 999_999.0;
+        config.fauna.stalker_biosphere_threshold = 999.0;
+        config.fauna.leviathan_biosphere_threshold = 0.99;
+        config.fauna.leviathan_spawn_chance_per_tick = 0.0;
+        world.insert_resource(EpisodeConfigRes(config.clone()));
+        world.insert_resource(GameParamsRes(config.params.clone()));
+        world.insert_resource(SimClock::new(60.0, false));
+        world.insert_resource(SimRngs::new(42));
+        world.insert_resource(NextEntityId(1));
+        world.insert_resource(EventLog::default());
+        world.insert_resource(LeviathanRepelTracker::default());
+        world.spawn((
+            ZoneId(2),
+            Position(Position2D { x: -30.0, y: 35.0 }),
+            ZoneBounds,
+            BiosphereActivity { level: 1.0 },
+            HarvestNoise { level: 0.0 },
+        ));
+
+        for _ in 0..100 {
+            schedule.run(&mut world);
+            world.flush();
+        }
+        assert_eq!(world.query::<&FaunaType>().iter(&world).count(), 0);
+        assert_eq!(world.resource::<SimRngs>().words_drawn(RngStream::Fauna), 0);
+    }
+
     #[test]
     fn lack_of_stationary_agents_does_not_block_leviathan_spawn() {
         let mut world = World::new();
@@ -2537,7 +3251,7 @@ mod tests {
         world.insert_resource(EpisodeConfigRes(config.clone()));
         world.insert_resource(GameParamsRes(config.params.clone()));
         world.insert_resource(SimClock::new(60.0, false));
-        world.insert_resource(SimRng::new(42));
+        world.insert_resource(SimRngs::new(42));
         world.insert_resource(NextEntityId(1));
         world.insert_resource(EventLog::default());
         world.insert_resource(LeviathanRepelTracker::default());
@@ -2594,6 +3308,8 @@ mod tests {
         let mut config = plague_conversion_test_config();
         config.corruption.exposure_threshold = 0.3;
         config.corruption.base_rate = 0.4;
+        // C1: with base_rate > 0 the config's decay applies.
+        config.corruption.decay_rate = 0.1;
         world.insert_resource(EpisodeConfigRes(config));
         world.insert_resource(SimClock::new(60.0, false));
         world.insert_resource(crate::ecs::resources::CorruptionTracker::default());
@@ -2638,9 +3354,11 @@ mod tests {
         let mut schedule = Schedule::default();
         schedule.add_systems(apply_gather);
 
-        let mut params = GameParams::default();
-        params.gather_duration = 2;
-        params.gather_range = 20.0;
+        let params = GameParams {
+            gather_duration: 2,
+            gather_range: 20.0,
+            ..Default::default()
+        };
         world.insert_resource(GameParamsRes(params));
         world.insert_resource(SimClock::new(60.0, false));
 
@@ -2671,6 +3389,10 @@ mod tests {
                 current: 20.0,
                 max: 20.0,
                 regen_rate: 0.0,
+                recovery_pulse: None,
+                seasonal_regrowth: None,
+                weather_regrowth_multiplier: None,
+                vein_shedding: None,
             },
             ResourceQuality(0.8),
             Accessible(true),
@@ -2704,9 +3426,11 @@ mod tests {
         let mut schedule = Schedule::default();
         schedule.add_systems(apply_gather);
 
-        let mut params = GameParams::default();
-        params.gather_duration = 2;
-        params.gather_range = 20.0;
+        let params = GameParams {
+            gather_duration: 2,
+            gather_range: 20.0,
+            ..Default::default()
+        };
         world.insert_resource(GameParamsRes(params));
         world.insert_resource(SimClock::new(60.0, false));
 
@@ -2738,6 +3462,10 @@ mod tests {
                     current: 20.0,
                     max: 20.0,
                     regen_rate: 0.0,
+                    recovery_pulse: None,
+                    seasonal_regrowth: None,
+                    weather_regrowth_multiplier: None,
+                    vein_shedding: None,
                 },
                 ResourceQuality(0.8),
                 Accessible(true),
@@ -2818,9 +3546,11 @@ mod tests {
         let mut schedule = Schedule::default();
         schedule.add_systems(apply_gather);
 
-        let mut params = GameParams::default();
-        params.gather_duration = 1; // resolve in a single tick
-        params.gather_range = 20.0;
+        let params = GameParams {
+            gather_duration: 1, // resolve in a single tick
+            gather_range: 20.0,
+            ..Default::default()
+        };
         world.insert_resource(GameParamsRes(params));
         let mut clock = SimClock::new(60.0, false);
         clock.tick = 42; // distinctive non-zero, non-default
@@ -2852,6 +3582,10 @@ mod tests {
                 current: 20.0,
                 max: 20.0,
                 regen_rate: 0.0,
+                recovery_pulse: None,
+                seasonal_regrowth: None,
+                weather_regrowth_multiplier: None,
+                vein_shedding: None,
             },
             ResourceQuality(0.8),
             Accessible(true),
@@ -2894,9 +3628,11 @@ mod tests {
         let mut schedule = Schedule::default();
         schedule.add_systems(apply_gather);
 
-        let mut params = GameParams::default();
-        params.gather_duration = 2;
-        params.gather_range = 20.0;
+        let params = GameParams {
+            gather_duration: 2,
+            gather_range: 20.0,
+            ..Default::default()
+        };
         world.insert_resource(GameParamsRes(params));
         world.insert_resource(SimClock::new(60.0, false));
 
@@ -2928,6 +3664,10 @@ mod tests {
                     current: 20.0,
                     max: 20.0,
                     regen_rate: 0.0,
+                    recovery_pulse: None,
+                    seasonal_regrowth: None,
+                    weather_regrowth_multiplier: None,
+                    vein_shedding: None,
                 },
                 ResourceQuality(0.8),
                 Accessible(true),
@@ -2978,6 +3718,60 @@ mod tests {
     }
 
     #[test]
+    fn resource_pulse_runs_before_negative_outlier_clamp() {
+        let mut world = World::new();
+        let mut clock = SimClock::new(60.0, false);
+        clock.tick = 4;
+        world.insert_resource(clock);
+        world.spawn((ZoneId(1), ZoneBounds, ThawState { level: 1.0 }));
+        let pulse_node = world
+            .spawn((
+                ResourceNodeId(1),
+                CurrentZone(ZoneId(1)),
+                ResourceQuantity {
+                    current: -10.0,
+                    max: 10.0,
+                    regen_rate: 0.0,
+                    recovery_pulse: Some(crate::config::ResourceRecoveryPulse {
+                        interval_ticks: 4,
+                        amount: 5.0,
+                    }),
+                    seasonal_regrowth: None,
+                    weather_regrowth_multiplier: None,
+                    vein_shedding: None,
+                },
+                Accessible(true),
+                RequiresThawLevel(0.0),
+                DegradeAtThawLevel(None),
+            ))
+            .id();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(
+            (
+                tick_resources,
+                crate::mechanics::recovery::tick_recovery,
+                clamp_resource_quantities,
+            )
+                .chain(),
+        );
+        schedule.run(&mut world);
+        assert_eq!(
+            world.get::<ResourceQuantity>(pulse_node).unwrap().current,
+            0.0
+        );
+
+        world
+            .get_mut::<ResourceQuantity>(pulse_node)
+            .unwrap()
+            .current = -3.0;
+        schedule.run(&mut world);
+        assert_eq!(
+            world.get::<ResourceQuantity>(pulse_node).unwrap().current,
+            2.0
+        );
+    }
+
+    #[test]
     fn plague_converted_xenoflora_regen_is_tick_based() {
         let mut world = World::new();
         let mut disaster_schedule = Schedule::default();
@@ -2990,7 +3784,7 @@ mod tests {
         world.insert_resource(clock);
         world.insert_resource(EpisodeConfigRes(plague_conversion_test_config()));
         world.insert_resource(GameParamsRes(GameParams::default()));
-        world.insert_resource(SimRng::new(42));
+        world.insert_resource(SimRngs::new(42));
         world.insert_resource(NextEntityId(100));
         world.insert_resource(DisasterTracker::default());
         world.insert_resource(DisasterEvents::default());
@@ -3014,6 +3808,13 @@ mod tests {
                 current: 30.0,
                 max: 30.0,
                 regen_rate: 0.0,
+                recovery_pulse: Some(crate::config::ResourceRecoveryPulse {
+                    interval_ticks: 4,
+                    amount: 5.0,
+                }),
+                seasonal_regrowth: None,
+                weather_regrowth_multiplier: None,
+                vein_shedding: None,
             },
             Accessible(true),
             RequiresThawLevel(0.0),
@@ -3032,6 +3833,10 @@ mod tests {
             &Accessible,
         )>();
         for (entity, zone, node_type, quantity, accessible) in query.iter(&world) {
+            if zone.0 == ZoneId(2) && node_type.0 == ResourceType::CryoCrystal {
+                assert_eq!(quantity.current, 0.0);
+                assert!(quantity.recovery_pulse.is_none());
+            }
             if zone.0 == ZoneId(2) && node_type.0 == ResourceType::XenofloraSample {
                 converted_entity = Some(entity);
                 assert!(accessible.0);
@@ -3067,7 +3872,7 @@ mod tests {
         world.insert_resource(GameParamsRes(config.params.clone()));
         world.insert_resource(NextEntityId(1));
         world.insert_resource(SimClock::new(config.tick_rate, false));
-        world.insert_resource(SimRng::new(config.seed));
+        world.insert_resource(SimRngs::new(config.seed));
         world.insert_resource(LifetimeCounters::default());
         world.insert_resource(EventLog::default());
         world.insert_resource(DisasterTracker::default());
@@ -3178,31 +3983,199 @@ mod tests {
         let quantity_after_regen = world.get::<ResourceQuantity>(converted_entity).unwrap();
         assert!((quantity_after_regen.current - (15.0 + PLAGUE_XENOFLORA_REGEN_RATE)).abs() < 1e-6);
     }
+
+    #[test]
+    fn regrowth_without_pollution_state_uses_clean_rate() {
+        let quantity = ResourceQuantity {
+            current: 0.0,
+            max: 10.0,
+            regen_rate: 2.0,
+            recovery_pulse: None,
+            seasonal_regrowth: None,
+            weather_regrowth_multiplier: None,
+            vein_shedding: None,
+        };
+        assert_eq!(
+            super::effective_resource_regen_rate(
+                &quantity,
+                &ResourceType::XenofloraSample,
+                1,
+                1,
+                Some(0.5),
+                None,
+                1.0,
+                None,
+            ),
+            2.0
+        );
+    }
+
+    #[test]
+    fn xenoflora_research_multiplier_preserves_season_and_pollution_factors() {
+        let quantity = ResourceQuantity {
+            current: 0.0,
+            max: 10.0,
+            regen_rate: 2.0,
+            recovery_pulse: None,
+            seasonal_regrowth: Some(crate::config::SeasonalRegrowth {
+                period_ticks: 10,
+                multipliers: vec![0.5, 1.5],
+            }),
+            weather_regrowth_multiplier: None,
+            vein_shedding: None,
+        };
+        let mut pollution = ExtractionPollution::default();
+        pollution.change(1, 0.25);
+        let effective = |resource_type: &ResourceType, tick, research_multiplier| {
+            super::effective_resource_regen_rate(
+                &quantity,
+                resource_type,
+                1,
+                tick,
+                Some(0.8),
+                Some(&pollution),
+                research_multiplier,
+                None,
+            )
+        };
+
+        assert_eq!(
+            effective(&ResourceType::XenofloraSample, 15, 1.0),
+            2.0 * 1.5 * 0.8
+        );
+        assert_eq!(
+            effective(&ResourceType::XenofloraSample, 15, 2.0),
+            2.0 * 1.5 * 0.8 * 2.0
+        );
+        assert_eq!(
+            effective(&ResourceType::XenofloraSample, 21, 2.0),
+            2.0 * 0.5 * 0.8 * 2.0
+        );
+        assert_eq!(effective(&ResourceType::GeothermalOre, 15, 2.0), 2.0 * 1.5);
+    }
 }
 
 // -- Resource tick system --
 
+#[allow(clippy::too_many_arguments)]
+pub fn effective_resource_regen_rate(
+    quantity: &ResourceQuantity,
+    resource_type: &ResourceType,
+    zone_id: u32,
+    tick: u64,
+    pollution_penalty: Option<f32>,
+    pollution: Option<&ExtractionPollution>,
+    research_multiplier: f32,
+    weather_multiplier: Option<f32>,
+) -> f32 {
+    let season = quantity
+        .seasonal_regrowth
+        .as_ref()
+        .map_or(1.0, |schedule| schedule.multiplier_at(tick));
+    let pollution_factor = match (resource_type, pollution_penalty) {
+        (ResourceType::XenofloraSample, Some(penalty)) => {
+            let level = pollution.map_or(0.0, |state| state.level(zone_id));
+            (1.0 - penalty * level).clamp(0.0, 1.0)
+        }
+        _ => 1.0,
+    };
+    let research_factor = if resource_type == &ResourceType::XenofloraSample {
+        research_multiplier
+    } else {
+        1.0
+    };
+    let weather_factor = weather_multiplier
+        .map(|multiplier| {
+            (quantity.weather_regrowth_multiplier.unwrap_or(1.0) * multiplier).min(4.0)
+        })
+        .unwrap_or(1.0);
+    quantity.regen_rate * season * pollution_factor * research_factor * weather_factor
+}
+
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn tick_resources(
     clock: Res<SimClock>,
+    params: Option<Res<GameParamsRes>>,
+    config: Option<Res<EpisodeConfigRes>>,
+    tech_state: Option<Res<crate::tech_tree::TechState>>,
+    interaction_state: Option<Res<InteractionState>>,
+    mut pollution: Option<ResMut<ExtractionPollution>>,
     zones: Query<(&ZoneId, &ThawState), With<ZoneBounds>>,
+    routes: Query<(&RouteId, &RouteEndpoints, &Traversable), With<RouteId>>,
     mut nodes: Query<
         (
+            &ResourceNodeId,
             &CurrentZone,
             &mut ResourceQuantity,
             &mut Accessible,
             &RequiresThawLevel,
             &DegradeAtThawLevel,
+            &ResourceNodeType,
         ),
         With<ResourceNodeId>,
     >,
 ) {
-    let _ = &clock; // clock kept in signature for consistency
-
+    let research_multiplier = config
+        .as_ref()
+        .and_then(|config| config.0.tech_tree.as_ref())
+        .zip(tech_state.as_deref())
+        .map_or(1.0, |(tree, state)| {
+            state.xenoflora_regrowth_multiplier(tree)
+        });
+    if let Some(amount) = params
+        .as_ref()
+        .and_then(|value| value.0.extraction_pollution_decay_per_tick)
+        && let Some(state) = pollution.as_deref_mut()
+    {
+        state.dissipate(amount);
+    }
+    if let Some(fraction) = params
+        .as_ref()
+        .and_then(|value| value.0.extraction_pollution_spread_per_tick)
+        && let (Some(state), Some(config)) = (pollution.as_deref_mut(), config.as_deref())
+    {
+        let routes: Vec<(u32, u32)> = config
+            .0
+            .map
+            .routes
+            .iter()
+            .map(|route| (route.zone_a, route.zone_b))
+            .collect();
+        state.spread(fraction, &routes);
+    }
+    if let (Some(state), Some(config), Some(weather)) = (
+        pollution.as_deref_mut(),
+        config.as_deref(),
+        config
+            .as_deref()
+            .and_then(|config| config.0.weather.as_ref()),
+    ) {
+        for zone in &config.0.map.zones {
+            let delta = weather.pollution_delta_per_tick_in_zone(
+                clock.tick,
+                zone.zone_id,
+                config.0.outpost.zone_id,
+            );
+            if delta != 0.0 {
+                state.change(zone.zone_id, delta);
+            }
+        }
+    }
     // Build zone thaw lookup
     let zone_thaw: std::collections::HashMap<u32, f32> =
         zones.iter().map(|(id, thaw)| (id.0, thaw.level)).collect();
 
-    for (zone, mut quantity, mut accessible, requires_thaw, degrade_at) in nodes.iter_mut() {
+    let spread_enabled = config.as_deref().is_some_and(|config| {
+        config
+            .0
+            .resources
+            .iter()
+            .any(|resource| resource.spread.is_some())
+    });
+    let mut sites = Vec::new();
+    for (node_id, zone, mut quantity, mut accessible, requires_thaw, degrade_at, resource_type) in
+        nodes.iter_mut()
+    {
         let thaw_level = zone_thaw.get(&zone.0.0).copied().unwrap_or(0.0);
 
         // Accessibility based on thaw level
@@ -3221,11 +4194,132 @@ pub fn tick_resources(
         // previous `> 0.0` guard turned routine over-extraction into
         // permanent node death, which the DP scheduler's continuous-
         // regen supply model has no way to anticipate and which doesn't
-        // match the ecological priors of the rest of the sim. Clamping
-        // to `>= 0.0` afterwards keeps any negative outliers safe.
+        // match the ecological priors of the rest of the sim. Negative
+        // outliers are clamped after the adjacent recovery pulse system.
         if quantity.current < quantity.max {
-            quantity.current = (quantity.current + quantity.regen_rate).min(quantity.max);
+            let rate = effective_resource_regen_rate(
+                &quantity,
+                &resource_type.0,
+                zone.0.0,
+                clock.tick,
+                params
+                    .as_ref()
+                    .and_then(|value| value.0.xenoflora_pollution_regen_penalty),
+                pollution.as_deref(),
+                research_multiplier,
+                config.as_ref().and_then(|config| {
+                    config.0.weather.as_ref().and_then(|weather| {
+                        weather.resource_regrowth_multiplier_in_zone(
+                            clock.tick,
+                            zone.0.0,
+                            config.0.outpost.zone_id,
+                        )
+                    })
+                }),
+            );
+            quantity.current = (quantity.current + rate).min(quantity.max);
         }
+        if resource_type.0 == ResourceType::XenofloraSample
+            && let Some(loss) = params
+                .as_ref()
+                .and_then(|value| value.0.xenoflora_pollution_loss_per_tick)
+        {
+            let pollution_level = pollution
+                .as_deref()
+                .map_or(0.0, |state| state.level(zone.0.0));
+            // Growth happens above; pollution then erodes the stock that remains.
+            quantity.current = (quantity.current * (1.0 - loss * pollution_level)).max(0.0);
+        }
+        if spread_enabled {
+            sites.push((
+                node_id.0,
+                zone.0.0,
+                resource_type.0.clone(),
+                quantity.current,
+                quantity.max,
+                accessible.0,
+            ));
+        }
+    }
+
+    // Resource spread uses the episode's route graph as habitat adjacency.
+    // The calculation reads a fixed site snapshot, so a colony cannot cascade
+    // through several zones in one tick, and no RNG stream is consumed.
+    if spread_enabled && let Some(config) = config.as_deref() {
+        let neighbors: std::collections::BTreeSet<(u32, u32)> = routes
+            .iter()
+            .filter(|(route, _, traversable)| {
+                crate::systems::interactions::route_is_open(
+                    route.0,
+                    traversable.0,
+                    &config.0,
+                    interaction_state.as_deref(),
+                )
+            })
+            .map(|(_, endpoints, _)| {
+                let a = endpoints.0.0;
+                let b = endpoints.1.0;
+                (a.min(b), a.max(b))
+            })
+            .collect();
+        let mut additions: std::collections::BTreeMap<u32, f32> = std::collections::BTreeMap::new();
+        let registry = crate::content_registry::builtin()
+            .expect("content registry validated before world creation");
+        for (source_id, source_zone, source_type, source_quantity, _, source_accessible) in &sites {
+            let Some(source_config) = config.0.resources.iter().find(|resource| {
+                resource.zone_id == *source_zone
+                    && resource.spread.is_some()
+                    && registry.resource_id(source_type) == Some(resource.resource_type.as_str())
+            }) else {
+                continue;
+            };
+            let Some(spread) = source_config.spread else {
+                continue;
+            };
+            if !clock.tick.is_multiple_of(spread.interval_ticks)
+                || !source_accessible
+                || *source_quantity < spread.source_threshold
+            {
+                continue;
+            }
+            for (
+                target_id,
+                target_zone,
+                target_type,
+                target_quantity,
+                target_max,
+                target_accessible,
+            ) in &sites
+            {
+                let route = (
+                    (*source_zone).min(*target_zone),
+                    (*source_zone).max(*target_zone),
+                );
+                if *target_id == *source_id
+                    || *target_type != *source_type
+                    || !target_accessible
+                    || *target_quantity >= *target_max
+                    || !neighbors.contains(&route)
+                {
+                    continue;
+                }
+                *additions.entry(*target_id).or_default() += spread.amount;
+            }
+        }
+        if !additions.is_empty() {
+            for (node_id, _, mut quantity, _, _, _, _) in nodes.iter_mut() {
+                if let Some(amount) = additions.get(&node_id.0) {
+                    quantity.current = (quantity.current + amount).min(quantity.max);
+                }
+            }
+        }
+    }
+}
+
+/// Keep the legacy order: continuous regeneration, optional recovery pulse,
+/// then clamp any negative outlier. This remains generic resource cleanup.
+pub fn clamp_resource_quantities(mut nodes: Query<&mut ResourceQuantity, With<ResourceNodeId>>) {
+    for mut quantity in nodes.iter_mut() {
         if quantity.current < 0.0 {
             quantity.current = 0.0;
         }
@@ -3264,10 +4358,76 @@ fn adjust_processing_occupancy(
     }
 }
 
+fn recipe_extra_input_plan(
+    inventory: &Inventory,
+    primary_slot: usize,
+    primary_quantity: u32,
+    requirements: &[(ItemType, u32)],
+) -> Result<Vec<(usize, u32)>, String> {
+    let mut plan = Vec::new();
+    for (item_type, per_primary_unit) in requirements {
+        let required = per_primary_unit
+            .checked_mul(primary_quantity)
+            .ok_or_else(|| {
+                format!(
+                    "recipe requirement for {} exceeds inventory limits",
+                    item_type.observation_id()
+                )
+            })?;
+        let mut remaining = required;
+        for (slot, item) in inventory.slots.iter().enumerate() {
+            if slot == primary_slot {
+                continue;
+            }
+            let Some(item) = item.as_ref().filter(|item| item.item_type == *item_type) else {
+                continue;
+            };
+            let used = item.quantity.min(remaining);
+            if used > 0 {
+                plan.push((slot, used));
+                remaining -= used;
+            }
+            if remaining == 0 {
+                break;
+            }
+        }
+        if remaining > 0 {
+            return Err(format!(
+                "recipe needs {required} units of {}, but the scientist carries {}",
+                item_type.observation_id(),
+                required - remaining
+            ));
+        }
+    }
+    Ok(plan)
+}
+
+fn consume_recipe_inputs(inventory: &mut Inventory, plan: &[(usize, u32)]) {
+    for &(slot, quantity) in plan {
+        let became_empty = if let Some(item) = inventory.slots[slot].as_mut() {
+            item.quantity -= quantity;
+            item.quantity == 0
+        } else {
+            false
+        };
+        if became_empty {
+            inventory.slots[slot] = None;
+            if let Some(last_decay_tick) = inventory.last_decay_tick.get_mut(slot) {
+                *last_decay_tick = None;
+            }
+        }
+    }
+}
+
 #[allow(clippy::type_complexity)]
 pub fn apply_process(
     mut commands: Commands,
-    params: Res<GameParamsRes>,
+    context: (
+        Res<GameParamsRes>,
+        Option<Res<EpisodeConfigRes>>,
+        Option<Res<crate::tech_tree::TechState>>,
+        Option<ResMut<crate::ecs::resources::ExtractionPollution>>,
+    ),
     power_status: Res<PowerStatus>,
     clock: Res<SimClock>,
     mut agents: Query<
@@ -3275,6 +4435,7 @@ pub fn apply_process(
             Entity,
             &AgentId,
             &Position,
+            Option<&CurrentZone>,
             &mut Energy,
             &Exhausted,
             &mut ActionBuffer,
@@ -3294,9 +4455,16 @@ pub fn apply_process(
         (With<StructureId>, Without<Outpost>, Without<AgentId>),
     >,
 ) {
+    let (params, config, tech_state, mut extraction_pollution) = context;
     let interact_range = params.0.interact_range;
     let process_duration = params.0.process_duration;
     let base_process_cost = params.0.base_process_cost;
+    let recipe_available = |id: &str| {
+        config
+            .as_ref()
+            .and_then(|config| config.0.tech_tree.as_ref())
+            .is_none_or(|tree| tree.recipe_available(tech_state.as_deref(), id))
+    };
 
     // #40: occupancy is recounted from live OngoingAction components each
     // tick rather than trusted as a running total. Systems that can run
@@ -3304,7 +4472,7 @@ pub fn apply_process(
     // may overwrite an agent's ongoing Process without this system observing
     // the cancellation, which would permanently leak a stored counter.
     let mut occupied_now: std::collections::HashMap<u64, u32> = std::collections::HashMap::new();
-    for (_, _, _, _, _, _, _, _, ongoing, _) in agents.iter() {
+    for (_, _, _, _, _, _, _, _, _, ongoing, _) in agents.iter() {
         if let Some(ongoing) = ongoing
             && let Action::Process { station, .. } = ongoing.action
         {
@@ -3340,8 +4508,9 @@ pub fn apply_process(
 
     for (
         agent_entity,
-        _agent_id,
+        agent_id,
         agent_pos,
+        current_zone,
         mut energy,
         exhausted,
         mut action_buffer,
@@ -3351,52 +4520,54 @@ pub fn apply_process(
         mut interrupted_prior,
     ) in agents.iter_mut()
     {
-        let (target_slot, target_station, want_building_material) = match &action_buffer.0 {
-            Action::Process {
-                input_slot,
-                station,
-                building_material,
-            } => (*input_slot, *station, *building_material),
-            _ => {
-                // If agent has an ongoing process but switched actions, cancel it
-                if let Some(ongoing) = ongoing_opt
-                    && let Action::Process {
-                        station: cancelled_station,
-                        ..
-                    } = ongoing.action
-                {
-                    commands.entity(agent_entity).remove::<OngoingAction>();
-                    adjust_processing_occupancy(
-                        cancelled_station,
-                        -1,
-                        &mut occupied_now,
-                        &mut outpost,
-                        &mut field_stations,
-                    );
-                    note_interrupted_prior(
-                        &mut interrupted_prior,
-                        "process",
-                        ongoing.started_tick,
-                        "redispatch",
-                        clock.tick,
-                    );
-                    *outcome = ActionOutcome {
-                        action_submitted: ActionSummary {
-                            action_type: action_buffer.0.action_type_str().to_string(),
-                            target: None,
-                        },
-                        action_executed: ActionSummary {
-                            action_type: "process".to_string(),
-                            target: None,
-                        },
-                        result: ActionResult::Interrupted,
-                        detail: Some("action changed".to_string()),
-                        outcome_tick: clock.tick,
-                    };
+        let (target_slot, target_station, want_building_material, wanted_recipe_id) =
+            match &action_buffer.0 {
+                Action::Process {
+                    input_slot,
+                    station,
+                    building_material,
+                    recipe_id,
+                } => (*input_slot, *station, *building_material, recipe_id.clone()),
+                _ => {
+                    // If agent has an ongoing process but switched actions, cancel it
+                    if let Some(ongoing) = ongoing_opt
+                        && let Action::Process {
+                            station: cancelled_station,
+                            ..
+                        } = ongoing.action
+                    {
+                        commands.entity(agent_entity).remove::<OngoingAction>();
+                        adjust_processing_occupancy(
+                            cancelled_station,
+                            -1,
+                            &mut occupied_now,
+                            &mut outpost,
+                            &mut field_stations,
+                        );
+                        note_interrupted_prior(
+                            &mut interrupted_prior,
+                            "process",
+                            ongoing.started_tick,
+                            "redispatch",
+                            clock.tick,
+                        );
+                        *outcome = ActionOutcome {
+                            action_submitted: ActionSummary {
+                                action_type: action_buffer.0.action_type_str().to_string(),
+                                target: None,
+                            },
+                            action_executed: ActionSummary {
+                                action_type: "process".to_string(),
+                                target: None,
+                            },
+                            result: ActionResult::Interrupted,
+                            detail: Some("action changed".to_string()),
+                            outcome_tick: clock.tick,
+                        };
+                    }
+                    continue;
                 }
-                continue;
-            }
-        };
+            };
 
         // In-flight action of a different kind that a successful fresh
         // process start would displace (#182).
@@ -3409,9 +4580,14 @@ pub fn apply_process(
                 input_slot: ongoing_slot,
                 station: ongoing_station,
                 building_material: ongoing_bm,
+                recipe_id: ongoing_recipe_id,
             } = &ongoing.action
         {
-            if *ongoing_slot != target_slot || *ongoing_station != target_station {
+            if *ongoing_slot != target_slot
+                || *ongoing_station != target_station
+                || *ongoing_bm != want_building_material
+                || *ongoing_recipe_id != wanted_recipe_id
+            {
                 // Target changed, cancel
                 commands.entity(agent_entity).remove::<OngoingAction>();
                 adjust_processing_occupancy(
@@ -3438,7 +4614,16 @@ pub fn apply_process(
                         target: Some(*ongoing_station),
                     },
                     result: ActionResult::Interrupted,
-                    detail: Some("target changed".to_string()),
+                    detail: Some(
+                        if *ongoing_recipe_id != wanted_recipe_id {
+                            "recipe changed"
+                        } else if *ongoing_bm != want_building_material {
+                            "conversion changed"
+                        } else {
+                            "target changed"
+                        }
+                        .to_string(),
+                    ),
                     outcome_tick: clock.tick,
                 };
                 continue;
@@ -3481,7 +4666,7 @@ pub fn apply_process(
             // Re-validate inventory slot at completion
             let slot_contents = inventory.slots.get(target_slot).cloned().flatten();
             let slot_item = match slot_contents {
-                Some(item) if item.item_type.is_raw() => item,
+                Some(item) if crate::content_registry::item_is_raw(&item.item_type) => item,
                 _ => {
                     // Consume the command on failure so it cannot silently
                     // re-fire next tick. Mirrors apply_gather (#160). Applied
@@ -3504,6 +4689,51 @@ pub fn apply_process(
                 }
             };
 
+            // Extra recipe ingredients remain in inventory while processing
+            // is underway. Recheck them at completion so that any inventory
+            // change during the work cannot produce a free output.
+            let extra_input_plan = if !*ongoing_bm {
+                ongoing_recipe_id
+                    .as_deref()
+                    .and_then(|id| {
+                        crate::content_registry::builtin()
+                            .expect("built-in content registry validated at episode loading")
+                            .processing_recipe_additional_inputs(&slot_item.item_type, id)
+                    })
+                    .map(|requirements| {
+                        recipe_extra_input_plan(
+                            &inventory,
+                            target_slot,
+                            slot_item.quantity,
+                            &requirements,
+                        )
+                    })
+                    .transpose()
+            } else {
+                Ok(None)
+            };
+            let extra_input_plan = match extra_input_plan {
+                Ok(Some(plan)) => plan,
+                Ok(None) => Vec::new(),
+                Err(detail) => {
+                    action_buffer.0 = Action::Noop;
+                    *outcome = ActionOutcome {
+                        action_submitted: ActionSummary {
+                            action_type: "process".to_string(),
+                            target: Some(target_station),
+                        },
+                        action_executed: ActionSummary {
+                            action_type: "process".to_string(),
+                            target: Some(target_station),
+                        },
+                        result: ActionResult::FailedPrecondition,
+                        detail: Some(detail),
+                        outcome_tick: clock.tick,
+                    };
+                    continue;
+                }
+            };
+
             let output_slot = inventory
                 .slots
                 .iter()
@@ -3516,8 +4746,36 @@ pub fn apply_process(
             let (processed_type, yield_factor) = if *ongoing_bm {
                 (ItemType::BuildingMaterial, 1.0)
             } else {
-                match slot_item.item_type.processed_form() {
-                    Some(pt) => (pt, slot_item.item_type.processing_yield_factor()),
+                let recipe = if let Some(id) = ongoing_recipe_id.as_deref() {
+                    let registry = crate::content_registry::builtin()
+                        .expect("built-in content registry validated at episode loading");
+                    if (params.0.geothermal_fuel_recipe
+                        || matches!(&slot_item.item_type, ItemType::Custom(_)))
+                        && recipe_available(id)
+                    {
+                        registry.processing_recipe_by_id(&slot_item.item_type, id)
+                    } else {
+                        None
+                    }
+                } else if matches!(
+                    slot_item.item_type,
+                    ItemType::GeothermalOre | ItemType::CryoCrystal
+                ) {
+                    // These conversions require a validated registry recipe.
+                    Some(
+                        crate::content_registry::builtin()
+                            .expect("built-in content registry validated at episode loading")
+                            .processing_recipe(&slot_item.item_type)
+                            .expect("built-in default processing recipe is required"),
+                    )
+                } else {
+                    slot_item
+                        .item_type
+                        .processed_form()
+                        .map(|output| (output, slot_item.item_type.processing_yield_factor()))
+                };
+                match recipe {
+                    Some(recipe) => recipe,
                     None => {
                         action_buffer.0 = Action::Noop;
                         *outcome = ActionOutcome {
@@ -3538,19 +4796,50 @@ pub fn apply_process(
                 }
             };
 
-            let yield_amount =
-                processed_yield_amount(slot_item.quantity, slot_item.quality, yield_factor);
+            let yield_multiplier = ongoing_recipe_id
+                .as_deref()
+                .zip(
+                    config
+                        .as_ref()
+                        .and_then(|config| config.0.tech_tree.as_ref()),
+                )
+                .zip(tech_state.as_deref())
+                .map_or(1.0, |((recipe_id, tree), state)| {
+                    state.recipe_yield_multiplier(tree, recipe_id)
+                });
+            let yield_amount = processed_yield_amount(
+                slot_item.quantity,
+                slot_item.quality,
+                yield_factor * yield_multiplier,
+            );
+
+            // Consume extra ingredients only after every completion check has
+            // succeeded and immediately before committing the output.
+            consume_recipe_inputs(&mut inventory, &extra_input_plan);
 
             // If there is no spare slot, overwrite the input slot so a full raw
             // inventory can still be processed instead of deadlocking the agent.
             if output_slot != target_slot {
                 inventory.slots[target_slot] = None;
             }
-            inventory.slots[output_slot] = Some(InventorySlot {
-                item_type: processed_type,
+            let output_item = InventorySlot {
+                item_type: processed_type.clone(),
                 quantity: yield_amount,
                 quality: slot_item.quality,
-            });
+            };
+            if params.0.carried_raw_decay_ticks.is_some() {
+                inventory.put(output_slot, output_item, clock.tick);
+            } else {
+                inventory.slots[output_slot] = Some(output_item);
+            }
+
+            if let (Some(amount_per_unit), Some(pollution), Some(zone)) = (
+                params.0.processing_pollution_per_unit,
+                extraction_pollution.as_deref_mut(),
+                current_zone,
+            ) {
+                pollution.change(zone.0.0, amount_per_unit * yield_amount as f32);
+            }
 
             // Energy cost
             energy.current = (energy.current - base_process_cost).max(0.0);
@@ -3566,8 +4855,11 @@ pub fn apply_process(
                 },
                 result: ActionResult::Success,
                 detail: Some(format!(
-                    "produced {} units of {:?}",
-                    yield_amount, processed_type
+                    "produced {} units of {}",
+                    yield_amount,
+                    crate::content_registry::builtin()
+                        .expect("content registry validated at episode loading")
+                        .item_name(&processed_type)
                 )),
                 outcome_tick: clock.tick,
             };
@@ -3695,7 +4987,64 @@ pub fn apply_process(
         // Validate input slot
         let slot_contents = inventory.slots.get(target_slot).cloned().flatten();
         match slot_contents {
-            Some(item) if item.item_type.is_raw() => {}
+            Some(item) if crate::content_registry::item_is_raw(&item.item_type) => {
+                if let Some(id) = wanted_recipe_id.as_deref()
+                    && ((!params.0.geothermal_fuel_recipe
+                        && !matches!(&item.item_type, ItemType::Custom(_)))
+                        || want_building_material
+                        || crate::content_registry::builtin()
+                            .expect("built-in content registry validated at episode loading")
+                            .processing_recipe_by_id(&item.item_type, id)
+                            .is_none()
+                        || !recipe_available(id))
+                {
+                    action_buffer.0 = Action::Noop;
+                    *outcome = ActionOutcome {
+                        action_submitted: ActionSummary {
+                            action_type: "process".to_string(),
+                            target: Some(target_station),
+                        },
+                        action_executed: ActionSummary {
+                            action_type: "noop".to_string(),
+                            target: None,
+                        },
+                        result: ActionResult::FailedPrecondition,
+                        detail: Some(format!("recipe {id:?} is unavailable for this input")),
+                        outcome_tick: clock.tick,
+                    };
+                    continue;
+                }
+
+                if let Some(id) = wanted_recipe_id.as_deref() {
+                    let registry = crate::content_registry::builtin()
+                        .expect("built-in content registry validated at episode loading");
+                    if let Some(requirements) =
+                        registry.processing_recipe_additional_inputs(&item.item_type, id)
+                        && let Err(detail) = recipe_extra_input_plan(
+                            &inventory,
+                            target_slot,
+                            item.quantity,
+                            &requirements,
+                        )
+                    {
+                        action_buffer.0 = Action::Noop;
+                        *outcome = ActionOutcome {
+                            action_submitted: ActionSummary {
+                                action_type: "process".to_string(),
+                                target: Some(target_station),
+                            },
+                            action_executed: ActionSummary {
+                                action_type: "noop".to_string(),
+                                target: None,
+                            },
+                            result: ActionResult::FailedPrecondition,
+                            detail: Some(detail),
+                            outcome_tick: clock.tick,
+                        };
+                        continue;
+                    }
+                }
+            }
             _ => {
                 action_buffer.0 = Action::Noop;
                 *outcome = ActionOutcome {
@@ -3717,6 +5066,15 @@ pub fn apply_process(
 
         // All preconditions met. Start ongoing process. When outpost power is offline,
         // the total duration doubles.
+        let process_duration = config
+            .as_ref()
+            .map(|config| {
+                config
+                    .0
+                    .agents
+                    .process_duration_for(agent_id.0, process_duration)
+            })
+            .unwrap_or(process_duration);
         let effective_duration = if power_status.operational {
             process_duration
         } else {
@@ -3727,6 +5085,7 @@ pub fn apply_process(
                 input_slot: target_slot,
                 station: target_station,
                 building_material: want_building_material,
+                recipe_id: wanted_recipe_id,
             },
             ticks_remaining: effective_duration,
             target_entity: None,
@@ -3798,7 +5157,20 @@ pub fn apply_deposit(
         ),
         (With<Outpost>, Without<AgentId>),
     >,
+    corruption: (
+        Option<Res<EpisodeConfigRes>>,
+        Option<ResMut<crate::corruption_program::CorruptionProgram>>,
+        Option<ResMut<crate::corruption_log::CorruptionLog>>,
+        Option<ResMut<EventLog>>,
+        Option<ResMut<crate::tech_tree::TechState>>,
+    ),
 ) {
+    let (config, mut program, mut corruption_log, mut event_log, mut tech_state) = corruption;
+    // A world with a program always has the config and the event log; the
+    // unit tests that run this system alone have neither.
+    if program.is_some() && (config.is_none() || event_log.is_none()) {
+        program = None;
+    }
     let interact_range = params.0.interact_range;
 
     // Get outpost data
@@ -3808,9 +5180,16 @@ pub fn apply_deposit(
     }
     let (outpost_pos, mut thermal, mut power, mut biofilter, mut depot) = outpost_data.unwrap();
     let outpost_pos = outpost_pos.0;
+    // The station log (P4): only on a config with a corruption schedule.
+    let logging = program.as_ref().is_some_and(|p| p.configured);
+    let program_cfg = config
+        .as_ref()
+        .map(|c| c.0.corruption.program_or_default())
+        .unwrap_or_default();
+    let mut station_records: Vec<crate::corruption_program::StationRecord> = Vec::new();
 
     for (
-        _agent_id,
+        agent_id,
         agent_pos,
         location,
         _exhausted,
@@ -3851,6 +5230,53 @@ pub fn apply_deposit(
         if ongoing.is_some() {
             continue;
         }
+
+        // P4 (p4_design.md section 5.3): a quarantined scientist's deposits
+        // are refused.
+        if program
+            .as_ref()
+            .is_some_and(|p| p.configured && p.is_quarantined(agent_id.0))
+        {
+            action_buffer.0 = Action::Noop;
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "deposit".to_string(),
+                    target: Some(target_id),
+                },
+                action_executed: ActionSummary {
+                    action_type: "noop".to_string(),
+                    target: None,
+                },
+                result: ActionResult::FailedPrecondition,
+                detail: Some("quarantined".to_string()),
+                outcome_tick: clock.tick,
+            };
+            crate::corruption_log::log_row(
+                &mut corruption_log,
+                clock.tick,
+                "action_refused",
+                serde_json::json!({
+                    "agent": agent_id.0,
+                    "action": "deposit",
+                    "reason": "quarantined",
+                }),
+            );
+            if let Some(event_log) = event_log.as_mut() {
+                event_log
+                    .spectator_only
+                    .push(crate::systems::input::action_refused_event(
+                        agent_id.0, "deposit",
+                    ));
+            }
+            continue;
+        }
+        // In the sabotage stage a deposit into a station buffer spoils.
+        let spoils = target_id == 0
+            && program.as_ref().is_some_and(|p| {
+                p.applies()
+                    && p.active_stage(agent_id.0, clock.tick, &program_cfg)
+                        == crate::corruption_program::Stage::Sabotage
+            });
 
         // Range check to outpost
         let dist = distance(&agent_pos.0, &outpost_pos);
@@ -3897,28 +5323,109 @@ pub fn apply_deposit(
 
         // Route deposit based on target_id: 0 = outpost subsystem buffers, 1 = extraction depot
         let deposited = if target_id == 0 {
-            // Deposit to outpost subsystem buffers
-            match item.item_type {
-                ItemType::HeatCell => {
-                    let amount = item.quantity as f32;
-                    thermal.buffer = (thermal.buffer + amount).min(thermal.buffer_max);
-                    true
-                }
-                ItemType::FuelRod => {
-                    if power.health <= 0.0 {
-                        false
-                    } else {
-                        let amount = item.quantity as f32;
-                        power.buffer = (power.buffer + amount).min(power.buffer_max);
-                        true
-                    }
+            // Deposit to outpost subsystem buffers. The buffer's name, and
+            // its value before and after, go to the station log.
+            let (thermal_max, power_max, biofilter_max) =
+                (thermal.buffer_max, power.buffer_max, biofilter.buffer_max);
+            let custom_mission_handoff =
+                is_custom_delivery_goal(config.as_ref().map(|config| &config.0), &item.item_type);
+            let custom_buffer = crate::content_registry::outpost_buffer_for_item(&item.item_type);
+            let power_accepts_deposit = custom_buffer.is_some_and(|buffer| {
+                crate::content_registry::outpost_buffer_can_accept(buffer, power.health)
+            });
+            let amount = finite_buffer_deposit_amount(
+                item.quantity,
+                crate::content_registry::outpost_buffer_amount_for_item(&item.item_type)
+                    .unwrap_or(1.0),
+            );
+            let (subsystem, buffer, buffer_max) = match &item.item_type {
+                ItemType::HeatCell => ("thermal", Some(&mut thermal.buffer), thermal_max),
+                ItemType::FuelRod if power_accepts_deposit => {
+                    ("power", Some(&mut power.buffer), power_max)
                 }
                 ItemType::FilterCompound => {
-                    let amount = item.quantity as f32;
-                    biofilter.buffer = (biofilter.buffer + amount).min(biofilter.buffer_max);
+                    ("biofilter", Some(&mut biofilter.buffer), biofilter_max)
+                }
+                ItemType::Custom(_) => match custom_buffer {
+                    Some(crate::content_registry::OutpostBuffer::Thermal) => {
+                        ("thermal", Some(&mut thermal.buffer), thermal_max)
+                    }
+                    Some(crate::content_registry::OutpostBuffer::Power) => {
+                        if power_accepts_deposit {
+                            ("power", Some(&mut power.buffer), power_max)
+                        } else {
+                            ("", None, 0.0)
+                        }
+                    }
+                    Some(crate::content_registry::OutpostBuffer::Biofilter) => {
+                        ("biofilter", Some(&mut biofilter.buffer), biofilter_max)
+                    }
+                    None if custom_mission_handoff => ("", None, 0.0),
+                    None => ("", None, 0.0),
+                },
+                _ => ("", None, 0.0),
+            };
+            match buffer {
+                Some(buffer) => {
+                    let before = *buffer;
+                    if spoils {
+                        // The buffer falls by spoil_factor times the amount,
+                        // clamped at 0, instead of rising (section 5.1).
+                        *buffer = spoil_buffer(*buffer, amount, program_cfg.spoil_factor);
+                        crate::corruption_log::log_row(
+                            &mut corruption_log,
+                            clock.tick,
+                            "deposit_spoiled",
+                            serde_json::json!({
+                                "agent": agent_id.0,
+                                "item": item.item_type.observation_id(),
+                                "quantity": item.quantity,
+                                "subsystem": subsystem,
+                                "buffer_before": before,
+                                "buffer_after": *buffer,
+                                "stock_lost": before - *buffer,
+                            }),
+                        );
+                        let event_log = event_log.as_mut().expect("a program has an event log");
+                        event_log.spectator_only.push(SimEvent {
+                            event_type: "deposit_spoiled".to_string(),
+                            zone: None,
+                            detail: format!(
+                                "scientist {}'s {} {} spoiled",
+                                agent_id.0,
+                                item.quantity,
+                                item.item_type.observation_id()
+                            ),
+                            data: Some(serde_json::json!({
+                                "agent": agent_id.0,
+                                "item": item.item_type.observation_id(),
+                                "amount": item.quantity,
+                                "subsystem": subsystem,
+                            })),
+                        });
+                    } else {
+                        *buffer = refill_buffer(*buffer, amount, buffer_max);
+                    }
+                    if logging {
+                        station_records.push(crate::corruption_program::StationRecord {
+                            tick: clock.tick,
+                            agent: agent_id.0,
+                            item: item.item_type.clone(),
+                            quantity: item.quantity,
+                            subsystem: subsystem.to_string(),
+                            buffer_before: before,
+                            buffer_after: *buffer,
+                            buffer_max,
+                            spoiled: spoils,
+                        });
+                    }
                     true
                 }
-                _ => false,
+                None => custom_mission_handoff_without_buffer(
+                    custom_buffer,
+                    custom_mission_handoff,
+                    subsystem.is_empty(),
+                ),
             }
         } else if target_id == 1 {
             // Deposit to extraction depot
@@ -3951,9 +5458,47 @@ pub fn apply_deposit(
             // count toward delivery throughput. Done here, atomically with
             // the success outcome, so the next-tick clear of ActionBuffer
             // doesn't hide the delivery from update_throughput_tracker.
-            if target_id == 0 {
+            // A spoiled deposit is not a delivery (p4_design.md section 7.6).
+            if target_id == 0 && !spoils {
                 tracker.recent_deliveries.push_back((clock.tick, 1.0));
                 tracker.total_lifetime_deliveries += 1.0;
+                let tracks_delivery_goal = config.as_ref().is_some_and(|config| {
+                    matches!(&config.0.game_mode, config::GameMode::Scenario(scenario)
+                        if scenario.success_criteria.iter().any(|criterion| {
+                            let mut found = false;
+                            criterion.visit_leaves(&mut |leaf| {
+                                found |= matches!(leaf, config::ScenarioCriterion::DeliverItemQuantity { .. });
+                            });
+                            found
+                        }))
+                });
+                if tracks_delivery_goal {
+                    let delivered = tracker
+                        .delivered_item_quantities
+                        .entry(item.item_type.clone())
+                        .or_default();
+                    *delivered = delivered.saturating_add(item.quantity);
+                }
+                if let (Some(tree), Some(state)) = (
+                    config.as_ref().and_then(|c| c.0.tech_tree.as_ref()),
+                    tech_state.as_mut(),
+                ) {
+                    for node in state.on_station_deposit(tree, item.item_type.clone()) {
+                        if let Some(log) = event_log.as_mut() {
+                            log.events.push(SimEvent {
+                                event_type: "tech_committed".to_string(),
+                                zone: None,
+                                detail: format!("research committed: {node}"),
+                                data: Some(serde_json::json!({
+                                    "node": node,
+                                    "agent": agent_id.0,
+                                    "cause": {"action": "deposit", "target": target_id,
+                                              "slot": slot_idx},
+                                })),
+                            });
+                        }
+                    }
+                }
             }
             // Consume the command after one completed deposit so a single
             // submitted deposit cannot silently re-fire next tick against
@@ -3970,16 +5515,33 @@ pub fn apply_deposit(
                     target: Some(target_id),
                 },
                 result: ActionResult::Success,
-                detail: Some(format!("deposited {} {:?}", item.quantity, item.item_type)),
+                detail: Some(format!(
+                    "deposited {} {}",
+                    item.quantity,
+                    item.item_type.observation_id()
+                )),
                 outcome_tick: clock.tick,
             };
         } else {
-            let detail =
-                if target_id == 0 && item.item_type == ItemType::FuelRod && power.health <= 0.0 {
-                    "power subsystem permanently collapsed".to_string()
+            let blocked_power_deposit = target_id == 0
+                && crate::content_registry::outpost_buffer_for_item(&item.item_type)
+                    == Some(crate::content_registry::OutpostBuffer::Power)
+                && !crate::content_registry::outpost_buffer_can_accept(
+                    crate::content_registry::OutpostBuffer::Power,
+                    power.health,
+                );
+            let detail = if blocked_power_deposit {
+                if config
+                    .as_ref()
+                    .is_some_and(|cfg| cfg.0.outpost.maintenance_enabled)
+                {
+                    "power subsystem has zero health; maintain before deposit".to_string()
                 } else {
-                    "target does not accept this item type".to_string()
-                };
+                    "power subsystem permanently collapsed".to_string()
+                }
+            } else {
+                "target does not accept this item type".to_string()
+            };
             action_buffer.0 = Action::Noop;
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
@@ -3996,6 +5558,269 @@ pub fn apply_deposit(
             };
         }
     }
+    // In the order the deposits were applied, so each entry's buffer
+    // before is the previous entry's after on the same buffer.
+    if let Some(program) = program.as_mut() {
+        for record in station_records {
+            program.record_deposit(record);
+        }
+    }
+}
+
+/// Instant shared raw-stack transfer. Agent ID order resolves simultaneous
+/// claims on the last empty or occupied cache slot.
+#[allow(clippy::type_complexity)]
+pub fn apply_raw_cache(
+    clock: Res<SimClock>,
+    config: Res<EpisodeConfigRes>,
+    params: Res<GameParamsRes>,
+    outpost: Query<(&Position, &CurrentZone), With<Outpost>>,
+    mut cache: Option<ResMut<RawCache>>,
+    mut agents: Query<
+        (
+            Entity,
+            &AgentId,
+            &Position,
+            Option<&AgentLocation>,
+            &mut Inventory,
+            &mut ActionBuffer,
+            &mut ActionOutcome,
+            Option<&OngoingAction>,
+        ),
+        With<AgentId>,
+    >,
+) {
+    let outpost_state = outpost
+        .iter()
+        .next()
+        .map(|(position, zone)| (position.0, zone.0));
+    let mut order: Vec<(u32, Entity)> = agents
+        .iter()
+        .map(|(entity, id, ..)| (id.0, entity))
+        .collect();
+    order.sort_by_key(|(id, _)| *id);
+    for (_, entity) in order {
+        let Ok((_, _, pos, location, mut inventory, mut action, mut outcome, ongoing)) =
+            agents.get_mut(entity)
+        else {
+            continue;
+        };
+        let (kind, requested_slot) = match action.0 {
+            Action::StoreRaw { slot } => ("store_raw", slot),
+            Action::TakeRaw { cache_slot } => ("take_raw", cache_slot),
+            _ => continue,
+        };
+        let summary = ActionSummary {
+            action_type: kind.to_string(),
+            target: Some(requested_slot as u64),
+        };
+        let failure = if cache.is_none() {
+            Some("raw cache disabled")
+        } else if location.and_then(AgentLocation::in_zone) != outpost_state.map(|(_, zone)| zone) {
+            Some("agent is not in the outpost zone")
+        } else if outpost_state
+            .is_none_or(|(center, _)| distance(&pos.0, &center) > params.0.interact_range)
+        {
+            Some("out of outpost range")
+        } else if ongoing.is_some() {
+            Some("agent has an ongoing action")
+        } else {
+            None
+        };
+        let result = if let Some(reason) = failure {
+            Err(reason)
+        } else {
+            let cache = cache.as_mut().expect("checked above");
+            match action.0 {
+                Action::StoreRaw { slot } => {
+                    let item = inventory.slots.get(slot).cloned().flatten();
+                    if !item
+                        .as_ref()
+                        .is_some_and(|item| crate::content_registry::item_is_raw(&item.item_type))
+                    {
+                        Err("slot does not hold raw material")
+                    } else if let Some(open) = cache.slots.iter().position(Option::is_none) {
+                        let item = item.expect("checked above");
+                        let remaining_capacity = config
+                            .0
+                            .outpost
+                            .raw_cache_unit_capacity
+                            .map(|limit| {
+                                u64::from(limit).saturating_sub(cache.stored_units()) as u32
+                            })
+                            .unwrap_or(item.quantity);
+                        if remaining_capacity == 0 {
+                            Err("raw cache unit capacity reached")
+                        } else {
+                            let stored = item.quantity.min(remaining_capacity);
+                            let mut cached = item.clone();
+                            cached.quantity = stored;
+                            cache.slots[open] = Some(cached);
+                            if stored == item.quantity {
+                                inventory.slots[slot] = None;
+                                if let Some(last) = inventory.last_decay_tick.get_mut(slot) {
+                                    *last = None;
+                                }
+                                Ok(format!("stored in cache slot {open}"))
+                            } else {
+                                inventory.slots[slot]
+                                    .as_mut()
+                                    .expect("checked above")
+                                    .quantity -= stored;
+                                Ok(format!(
+                                    "stored {stored} raw units in cache slot {open}; {} remain in inventory slot {slot}",
+                                    item.quantity - stored
+                                ))
+                            }
+                        }
+                    } else {
+                        Err("raw cache full")
+                    }
+                }
+                Action::TakeRaw { cache_slot } => {
+                    if cache.slots.get(cache_slot).is_none_or(Option::is_none) {
+                        Err("cache slot empty or invalid")
+                    } else if let Some(open) = inventory.first_empty_slot() {
+                        let item = cache.slots[cache_slot].take().expect("checked above");
+                        inventory.put(open, item, clock.tick);
+                        Ok(format!("taken into inventory slot {open}"))
+                    } else {
+                        Err("inventory full")
+                    }
+                }
+                _ => unreachable!(),
+            }
+        };
+        action.0 = Action::Noop;
+        *outcome = ActionOutcome {
+            action_submitted: summary.clone(),
+            action_executed: if result.is_ok() {
+                summary
+            } else {
+                ActionSummary {
+                    action_type: "noop".to_string(),
+                    target: None,
+                }
+            },
+            result: if result.is_ok() {
+                ActionResult::Success
+            } else {
+                ActionResult::FailedPrecondition
+            },
+            detail: Some(match result {
+                Ok(detail) => detail,
+                Err(reason) => reason.to_string(),
+            }),
+            outcome_tick: clock.tick,
+        };
+    }
+}
+
+/// Instant direct raw transfer. Scientist ID order resolves simultaneous
+/// transfers, including two givers competing for a receiver's final slot.
+#[allow(clippy::type_complexity)]
+pub fn apply_direct_raw_handoff(
+    clock: Res<SimClock>,
+    params: Res<GameParamsRes>,
+    power: Res<PowerStatus>,
+    mut agents: Query<(
+        Entity,
+        &AgentId,
+        &Position,
+        &PerceptionRange,
+        &mut Inventory,
+        &mut ActionBuffer,
+        &mut ActionOutcome,
+        Option<&OngoingAction>,
+    )>,
+) {
+    let mut actions: Vec<(u32, Entity, u32, usize)> = agents
+        .iter()
+        .filter_map(|(entity, id, _, _, _, action, _, _)| match action.0 {
+            Action::GiveRaw { target, slot } => Some((id.0, entity, target, slot)),
+            _ => None,
+        })
+        .collect();
+    actions.sort_by_key(|(id, ..)| *id);
+    let by_id: std::collections::BTreeMap<u32, Entity> = agents
+        .iter()
+        .map(|(entity, id, ..)| (id.0, entity))
+        .collect();
+
+    for (giver_id, giver_entity, target, slot) in actions {
+        let result = if !params.0.direct_raw_handoff {
+            Err("direct raw handoff disabled")
+        } else if target == giver_id {
+            Err("cannot give raw material to self")
+        } else if let Some(&target_entity) = by_id.get(&target) {
+            let Ok([giver, receiver]) = agents.get_many_mut([giver_entity, target_entity]) else {
+                continue;
+            };
+            let (_, _, giver_pos, perception, mut giver_inventory, _, _, ongoing) = giver;
+            let (_, _, receiver_pos, _, mut receiver_inventory, _, _, _) = receiver;
+            if ongoing.is_some() {
+                Err("agent has an ongoing action")
+            } else if distance(&giver_pos.0, &receiver_pos.0)
+                > params
+                    .0
+                    .interact_range
+                    .min(perception.0 * power.perception_factor)
+            {
+                Err("teammate is outside visible handoff range")
+            } else if !giver_inventory
+                .slots
+                .get(slot)
+                .cloned()
+                .flatten()
+                .is_some_and(|item| crate::content_registry::item_is_raw(&item.item_type))
+            {
+                Err("slot does not hold raw material")
+            } else if let Some(open) = receiver_inventory.first_empty_slot() {
+                let item = giver_inventory.slots[slot].take().expect("checked above");
+                let last_decay = giver_inventory
+                    .last_decay_tick
+                    .get_mut(slot)
+                    .and_then(Option::take);
+                receiver_inventory.put(open, item, clock.tick);
+                receiver_inventory.last_decay_tick[open] = last_decay;
+                Ok(format!("given to scientist {target} inventory slot {open}"))
+            } else {
+                Err("recipient inventory full")
+            }
+        } else {
+            Err("unknown teammate")
+        };
+        let Ok((_, _, _, _, _, mut action, mut outcome, _)) = agents.get_mut(giver_entity) else {
+            continue;
+        };
+        action.0 = Action::Noop;
+        let success = result.is_ok();
+        let summary = ActionSummary {
+            action_type: "give_raw".to_string(),
+            target: Some(u64::from(target)),
+        };
+        *outcome = ActionOutcome {
+            action_submitted: summary.clone(),
+            action_executed: if success {
+                summary
+            } else {
+                ActionSummary {
+                    action_type: "noop".to_string(),
+                    target: None,
+                }
+            },
+            result: if success {
+                ActionResult::Success
+            } else {
+                ActionResult::FailedPrecondition
+            },
+            detail: Some(match result {
+                Ok(detail) => detail,
+                Err(reason) => reason.to_string(),
+            }),
+            outcome_tick: clock.tick,
+        };
+    }
 }
 
 // -- Base tick system --
@@ -4003,7 +5828,7 @@ pub fn apply_deposit(
 #[allow(clippy::type_complexity)]
 pub fn tick_base(
     clock: Res<SimClock>,
-    params: Res<GameParamsRes>,
+    environment: (Res<GameParamsRes>, Option<Res<ExtractionPollution>>),
     zones: Query<(&ZoneId, &ThawState, &BiosphereActivity), With<ZoneBounds>>,
     mut power_status: ResMut<PowerStatus>,
     mut event_log: ResMut<EventLog>,
@@ -4019,9 +5844,37 @@ pub fn tick_base(
         ),
         With<Outpost>,
     >,
+    corruption: (
+        Option<Res<EpisodeConfigRes>>,
+        Option<ResMut<crate::corruption_program::CorruptionProgram>>,
+        Option<ResMut<crate::corruption_log::CorruptionLog>>,
+        Query<(&AgentId, Option<&AgentLocation>, &CurrentZone), (With<AgentId>, Without<Outpost>)>,
+        Option<Res<crate::tech_tree::TechState>>,
+    ),
 ) {
-    let _ = &clock; // clock kept in signature for consistency
+    let (params, extraction_pollution) = environment;
+    let (config, mut program, mut corruption_log, scientists, tech_state) = corruption;
     let tc = params.0.tick_compression;
+
+    // P4 (p4_design.md section 5.1): while the assimilated scientist stands
+    // in the station zone, unquarantined, every drain is multiplied by
+    // 1 + assimilated_drain_factor.
+    let assimilated: Option<(u32, f32)> = match (&program, &config) {
+        (Some(program), Some(config)) if program.applies() => {
+            let program_cfg = config.0.corruption.program_or_default();
+            let station = config.0.outpost.zone_id;
+            scientists
+                .iter()
+                .find(|(id, location, zone)| {
+                    program.active_stage(id.0, clock.tick, &program_cfg)
+                        == crate::corruption_program::Stage::Assimilated
+                        && occupied_zone(*location, zone).map(|z| z.0) == Some(station)
+                })
+                .map(|(id, ..)| (id.0, program_cfg.assimilated_drain_factor))
+                .filter(|(_, factor)| *factor > 0.0)
+        }
+        _ => None,
+    };
 
     // Compute global thaw progress for drain scaling
     let zone_count = zones.iter().count() as f32;
@@ -4032,6 +5885,17 @@ pub fn tick_base(
     };
 
     let drain_multiplier = 1.0 + thaw_progress * 0.5;
+    let tech_multiplier = match (
+        config.as_ref().and_then(|c| c.0.tech_tree.as_ref()),
+        tech_state.as_ref(),
+    ) {
+        (Some(tree), Some(state)) => (
+            state.drain_multiplier(tree, crate::tech_tree::TechSubsystem::Thermal),
+            state.drain_multiplier(tree, crate::tech_tree::TechSubsystem::Power),
+            state.drain_multiplier(tree, crate::tech_tree::TechSubsystem::Biofilter),
+        ),
+        _ => (1.0, 1.0, 1.0),
+    };
 
     // Build zone biosphere activity lookup
     let zone_bio: std::collections::HashMap<u32, f32> =
@@ -4052,15 +5916,65 @@ pub fn tick_base(
         let power_was_ok = power.buffer > 0.0;
         let biofilter_was_ok = biofilter.buffer > 0.0;
 
-        thermal.buffer = (thermal.buffer - thermal.drain_rate * drain_multiplier).max(0.0);
-        power.buffer = (power.buffer - power.drain_rate * drain_multiplier).max(0.0);
-        biofilter.buffer = (biofilter.buffer - biofilter.drain_rate * drain_multiplier).max(0.0);
+        match assimilated {
+            None => {
+                thermal.buffer = (thermal.buffer
+                    - thermal.drain_rate * drain_multiplier * tech_multiplier.0)
+                    .max(0.0);
+                power.buffer = (power.buffer
+                    - power.drain_rate * drain_multiplier * tech_multiplier.1)
+                    .max(0.0);
+                biofilter.buffer = (biofilter.buffer
+                    - biofilter.drain_rate * drain_multiplier * tech_multiplier.2)
+                    .max(0.0);
+            }
+            Some((_, factor)) => {
+                let mut extra = 0.0;
+                let rates = (thermal.drain_rate, power.drain_rate, biofilter.drain_rate);
+                for (buffer, rate) in [
+                    (&mut thermal.buffer, rates.0 * tech_multiplier.0),
+                    (&mut power.buffer, rates.1 * tech_multiplier.1),
+                    (&mut biofilter.buffer, rates.2 * tech_multiplier.2),
+                ] {
+                    let normal = (*buffer - rate * drain_multiplier).max(0.0);
+                    *buffer = (*buffer - rate * drain_multiplier * (1.0 + factor)).max(0.0);
+                    extra += normal - *buffer;
+                }
+                if let Some(program) = program.as_mut() {
+                    program.extra_drain += extra;
+                }
+            }
+        }
+        // Each polluted zone adds a bounded ongoing filtration load. Gathering
+        // xenoflora in the same zone can lower that load on a later tick.
+        if let Some(pollution) = &extraction_pollution {
+            biofilter.buffer = (biofilter.buffer - pollution.total() * 0.01 * tc).max(0.0);
+        }
+        // The corruption log's extra drain, per 100 ticks.
+        if let Some(program) = program.as_mut()
+            && clock
+                .tick
+                .is_multiple_of(crate::systems::corruption::EXTRA_DRAIN_LOG_EVERY)
+            && program.extra_drain > 0.0
+        {
+            crate::corruption_log::log_row(
+                &mut corruption_log,
+                clock.tick,
+                "extra_drain",
+                serde_json::json!({
+                    "amount": program.extra_drain,
+                    "ticks": crate::systems::corruption::EXTRA_DRAIN_LOG_EVERY,
+                }),
+            );
+            program.extra_drain = 0.0;
+        }
 
         if thermal_was_ok && thermal.buffer <= 0.0 {
             event_log.events.push(SimEvent {
                 event_type: "subsystem_failed".to_string(),
                 zone: Some(outpost_zone.0.0),
                 detail: "thermal buffer depleted".to_string(),
+                data: None,
             });
         }
         if power_was_ok && power.buffer <= 0.0 {
@@ -4068,6 +5982,7 @@ pub fn tick_base(
                 event_type: "subsystem_failed".to_string(),
                 zone: Some(outpost_zone.0.0),
                 detail: "power buffer depleted".to_string(),
+                data: None,
             });
         }
         if biofilter_was_ok && biofilter.buffer <= 0.0 {
@@ -4075,6 +5990,7 @@ pub fn tick_base(
                 event_type: "subsystem_failed".to_string(),
                 zone: Some(outpost_zone.0.0),
                 detail: "biofilter buffer depleted".to_string(),
+                data: None,
             });
         }
 
@@ -4142,8 +6058,53 @@ const GRAZER_INTEREST_TIMEOUT: u64 = 60;
 /// Stalkers retreat when this many agents are within this radius.
 const STALKER_RETREAT_AGENT_COUNT: usize = 2;
 const STALKER_RETREAT_RADIUS: f32 = 30.0;
-/// Leviathans spawn at most this many per episode.
-const MAX_LEVIATHANS_PER_EPISODE: usize = 2;
+/// At most this many leviathans are alive at once (D9: the old name,
+/// `MAX_LEVIATHANS_PER_EPISODE`, said per episode, but it counts live ones).
+use crate::config::MAX_LIVE_LEVIATHANS;
+
+struct ForagerSettings<'a> {
+    consumption_per_tick: f32,
+    perception_range: f32,
+    speed_multiplier: f32,
+    resource_type: &'a str,
+    reproduction: Option<&'a crate::config::ForagerReproduction>,
+}
+
+fn forager_settings<'a>(
+    config: &'a crate::config::FaunaConfig,
+    species_id: Option<&str>,
+) -> Option<ForagerSettings<'a>> {
+    if let Some(species_id) = species_id {
+        let species = config
+            .forager_species
+            .iter()
+            .find(|species| species.id == species_id)?;
+        Some(ForagerSettings {
+            consumption_per_tick: species.consumption_per_tick,
+            perception_range: species.perception_range,
+            speed_multiplier: species.speed_multiplier,
+            resource_type: &species.resource_type,
+            reproduction: species.reproduction.as_ref(),
+        })
+    } else {
+        config.forager.as_ref().map(|forager| ForagerSettings {
+            consumption_per_tick: forager.consumption_per_tick,
+            perception_range: forager.perception_range,
+            speed_multiplier: forager.speed_multiplier,
+            resource_type: "xenoflora_sample",
+            reproduction: forager.reproduction.as_ref(),
+        })
+    }
+}
+
+fn resource_config_name(resource: &ResourceType) -> String {
+    match resource {
+        ResourceType::GeothermalOre => "geothermal_ore".to_string(),
+        ResourceType::CryoCrystal => "cryo_crystal".to_string(),
+        ResourceType::XenofloraSample => "xenoflora_sample".to_string(),
+        ResourceType::Custom(id) => id.clone(),
+    }
+}
 
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn tick_fauna(
@@ -4151,10 +6112,12 @@ pub fn tick_fauna(
     clock: Res<SimClock>,
     config: Res<EpisodeConfigRes>,
     params: Res<GameParamsRes>,
-    mut rng: ResMut<SimRng>,
+    mut rngs: ResMut<SimRngs>,
     mut next_id: ResMut<NextEntityId>,
     mut event_log: ResMut<EventLog>,
     mut leviathan_tracker: ResMut<LeviathanRepelTracker>,
+    mut schedule: Option<ResMut<crate::fauna_schedule::FaunaSchedule>>,
+    mut fauna_log: Option<ResMut<crate::fauna_log::FaunaLog>>,
     zones: Query<
         (
             &ZoneId,
@@ -4171,13 +6134,15 @@ pub fn tick_fauna(
             &FaunaId,
             &mut Position,
             &mut Velocity,
-            &CurrentZone,
+            &mut CurrentZone,
             &FaunaType,
             &mut FaunaBehavior,
             &FaunaStats,
             &mut FaunaTarget,
             &FaunaHomeZone,
             &mut InterestTimer,
+            &mut FaunaMemory,
+            &mut ForagerFedTicks,
         ),
         (With<FaunaId>, Without<AgentId>, Without<ZoneBounds>),
     >,
@@ -4205,11 +6170,27 @@ pub fn tick_fauna(
             Without<ZoneBounds>,
         ),
     >,
+    mut forage_nodes: Query<
+        (
+            Entity,
+            &ResourceNodeId,
+            &Position,
+            &CurrentZone,
+            &ResourceNodeType,
+            &Accessible,
+            &mut ResourceQuantity,
+        ),
+        (With<ResourceNodeId>, Without<FaunaId>),
+    >,
 ) {
     use rand::Rng;
 
     let fauna_cfg = &config.0.fauna;
     let base_speed = params.0.movement_speed;
+    let due_spawns: Vec<_> = schedule
+        .as_ref()
+        .map(|schedule| schedule.due(clock.tick).cloned().collect())
+        .unwrap_or_default();
 
     // Build zone lookup (BTreeMap for deterministic iteration with RNG).
     // Under point zones all fauna share a global `territory_radius` instead
@@ -4224,9 +6205,52 @@ pub fn tick_fauna(
 
     // Count existing leviathans
     let mut leviathan_count: usize = 0;
-    for (_, _, _, _, _, ft, _, _, _, _, _) in fauna.iter() {
+    let mut forager_population: u32 = 0;
+    let mut scheduled_foragers_remaining = fauna_cfg
+        .schedule
+        .iter()
+        .filter(|entry| {
+            entry.kind == crate::config::FaunaKind::Forager
+                && entry.species_id.is_none()
+                && entry.at_tick >= clock.tick
+        })
+        .count() as u32;
+    let mut custom_forager_population: std::collections::BTreeMap<String, u32> =
+        std::collections::BTreeMap::new();
+    for (_, fauna_id, _, _, _, ft, _, _, _, _, _, _, _) in fauna.iter() {
         if *ft == FaunaType::Leviathan {
             leviathan_count += 1;
+        } else if *ft == FaunaType::Forager {
+            let species_id = schedule
+                .as_ref()
+                .and_then(|schedule| schedule.species_by_fauna_id.get(&fauna_id.0));
+            if let Some(species_id) = species_id {
+                *custom_forager_population
+                    .entry(species_id.clone())
+                    .or_default() += 1;
+            } else {
+                forager_population = forager_population.saturating_add(1);
+            }
+        }
+    }
+    let mut scheduled_custom_foragers_remaining: std::collections::BTreeMap<String, u32> =
+        std::collections::BTreeMap::new();
+    for spawn in &due_spawns {
+        if let Some(species_id) = &spawn.species_id {
+            *scheduled_custom_foragers_remaining
+                .entry(species_id.clone())
+                .or_default() += 1;
+        }
+    }
+    if let Some(schedule) = schedule.as_ref() {
+        for spawn in schedule.spawns.iter().filter(|spawn| {
+            spawn.kind == crate::config::FaunaKind::Forager && spawn.at_tick > clock.tick
+        }) {
+            if let Some(species_id) = &spawn.species_id {
+                *scheduled_custom_foragers_remaining
+                    .entry(species_id.clone())
+                    .or_default() += 1;
+            }
         }
     }
 
@@ -4251,32 +6275,45 @@ pub fn tick_fauna(
         .collect();
 
     // -- Fauna spawning --
-    for (zone_id, zone_info) in &zone_map {
+    // Leviathans spawned this tick: their spawn commands have not run, so
+    // the fauna query does not see them yet.
+    let mut new_leviathan_zones: Vec<u32> = Vec::new();
+    // Spawns for the fauna log: id, kind, zone and a leviathan's stay.
+    let mut spawn_rows: Vec<(u32, FaunaType, u32, Option<u64>)> = Vec::new();
+    // The biosphere-gated spawns, unless the config leaves only the
+    // schedule (`natural_spawns = false`).
+    for (zone_id, zone_info) in zone_map.iter().filter(|_| fauna_cfg.natural_spawns) {
         let (_zone_pos, zone_radius, bio_activity, noise_level) = *zone_info;
 
         // Grazer spawning: noise exceeds threshold
         if noise_level > fauna_cfg.grazer_noise_threshold && bio_activity > 0.1 {
             // Only spawn if no grazers already in this zone
-            let has_grazers = fauna.iter().any(|(_, _, _, _, cz, ft, _, _, _, _, _)| {
-                cz.0.0 == *zone_id && *ft == FaunaType::Grazer
-            });
+            let has_grazers = fauna
+                .iter()
+                .any(|(_, _, _, _, cz, ft, _, _, _, _, _, _, _)| {
+                    cz.0.0 == *zone_id && *ft == FaunaType::Grazer
+                });
             if !has_grazers {
                 let activity_scale = bio_activity.clamp(0.0, 1.0);
                 let min = fauna_cfg.grazer_pack_size_min;
                 let max = fauna_cfg.grazer_pack_size_max;
                 let range = max - min + 1;
                 let scaled_max = min + ((range as f32 * activity_scale) as u32).min(range);
-                let pack_size = rng.0.random_range(min..=scaled_max);
+                let pack_size = rngs.fauna().random_range(min..=scaled_max);
 
                 for _ in 0..pack_size {
                     let fid = next_id.allocate();
-                    let angle: f32 = rng.0.random_range(0.0..std::f32::consts::TAU);
-                    let dist: f32 = rng.0.random_range(0.0..zone_radius * 0.8);
+                    let angle: f32 = rngs.fauna().random_range(0.0..std::f32::consts::TAU);
+                    let dist: f32 = rngs.fauna().random_range(0.0..zone_radius * 0.8);
                     let spawn_pos = Position2D {
                         x: _zone_pos.x + angle.cos() * dist,
                         y: _zone_pos.y + angle.sin() * dist,
                     };
 
+                    crate::snapshot::create_family(
+                        &mut commands,
+                        &crate::snapshot::Shape::FAUNA_FAMILY,
+                    );
                     commands.spawn(crate::ecs::bundles::FaunaBundle {
                         fauna_id: FaunaId(fid),
                         position: Position(spawn_pos),
@@ -4292,12 +6329,16 @@ pub fn tick_fauna(
                         target: FaunaTarget(None),
                         home_zone: FaunaHomeZone(ZoneId(*zone_id)),
                         interest_timer: InterestTimer(GRAZER_INTEREST_TIMEOUT),
+                        memory: FaunaMemory::at(spawn_pos),
+                        forager_fed_ticks: ForagerFedTicks::default(),
                     });
+                    spawn_rows.push((fid, FaunaType::Grazer, *zone_id, None));
                 }
                 event_log.events.push(SimEvent {
                     event_type: "fauna_spawned".to_string(),
                     zone: Some(*zone_id),
                     detail: format!("grazer pack of {} spawned", pack_size),
+                    data: None,
                 });
             }
         }
@@ -4311,20 +6352,26 @@ pub fn tick_fauna(
                         *agent_zone == *zone_id
                             && *stationary_ticks >= fauna_cfg.stalker_stationary_threshold
                     });
-            let has_stalker = fauna.iter().any(|(_, _, _, _, cz, ft, _, _, _, _, _)| {
-                cz.0.0 == *zone_id && *ft == FaunaType::Stalker
-            });
+            let has_stalker = fauna
+                .iter()
+                .any(|(_, _, _, _, cz, ft, _, _, _, _, _, _, _)| {
+                    cz.0.0 == *zone_id && *ft == FaunaType::Stalker
+                });
             if has_stationary_agent && !has_stalker {
                 let spawn_chance = (bio_activity - fauna_cfg.stalker_biosphere_threshold) * 0.01;
-                if rng.0.random::<f32>() < spawn_chance {
+                if rngs.fauna().random::<f32>() < spawn_chance {
                     let fid = next_id.allocate();
-                    let angle: f32 = rng.0.random_range(0.0..std::f32::consts::TAU);
-                    let dist: f32 = rng.0.random_range(0.0..zone_radius * 0.8);
+                    let angle: f32 = rngs.fauna().random_range(0.0..std::f32::consts::TAU);
+                    let dist: f32 = rngs.fauna().random_range(0.0..zone_radius * 0.8);
                     let spawn_pos = Position2D {
                         x: _zone_pos.x + angle.cos() * dist,
                         y: _zone_pos.y + angle.sin() * dist,
                     };
 
+                    crate::snapshot::create_family(
+                        &mut commands,
+                        &crate::snapshot::Shape::FAUNA_FAMILY,
+                    );
                     commands.spawn(crate::ecs::bundles::FaunaBundle {
                         fauna_id: FaunaId(fid),
                         position: Position(spawn_pos),
@@ -4334,31 +6381,46 @@ pub fn tick_fauna(
                         behavior: FaunaBehavior::Lurking,
                         stats: FaunaStats {
                             speed_multiplier: fauna_cfg.stalker_speed_multiplier,
-                            damage: 25.0,
+                            damage: fauna_cfg.stalker_strike_damage,
                             perception_range: 80.0,
                         },
                         target: FaunaTarget(None),
                         home_zone: FaunaHomeZone(ZoneId(*zone_id)),
                         interest_timer: InterestTimer(0),
+                        memory: FaunaMemory::at(spawn_pos),
+                        forager_fed_ticks: ForagerFedTicks::default(),
                     });
                     event_log.events.push(SimEvent {
                         event_type: "fauna_spawned".to_string(),
                         zone: Some(*zone_id),
                         detail: "stalker spawned".to_string(),
+                        data: None,
                     });
+                    spawn_rows.push((fid, FaunaType::Stalker, *zone_id, None));
                 }
             }
         }
 
         // Leviathan spawning: BiosphereActivity > threshold, very rare
         if bio_activity > fauna_cfg.leviathan_biosphere_threshold
-            && leviathan_count < MAX_LEVIATHANS_PER_EPISODE
+            && leviathan_count < MAX_LIVE_LEVIATHANS
         {
-            let has_leviathan = fauna.iter().any(|(_, _, _, _, cz, ft, _, _, _, _, _)| {
-                cz.0.0 == *zone_id && *ft == FaunaType::Leviathan
-            });
-            if !has_leviathan && rng.0.random::<f32>() < fauna_cfg.leviathan_spawn_chance_per_tick {
+            let has_leviathan = fauna
+                .iter()
+                .any(|(_, _, _, _, cz, ft, _, _, _, _, _, _, _)| {
+                    cz.0.0 == *zone_id && *ft == FaunaType::Leviathan
+                });
+            // Roll only when a spawn is possible, so a zero spawn chance (the
+            // mechanic switched off) draws nothing from the fauna stream.
+            if !has_leviathan
+                && fauna_cfg.leviathan_spawn_chance_per_tick > 0.0
+                && rngs.fauna().random::<f32>() < fauna_cfg.leviathan_spawn_chance_per_tick
+            {
                 let fid = next_id.allocate();
+                crate::snapshot::create_family(
+                    &mut commands,
+                    &crate::snapshot::Shape::FAUNA_FAMILY,
+                );
                 let mut entity_cmd = commands.spawn(crate::ecs::bundles::FaunaBundle {
                     fauna_id: FaunaId(fid),
                     position: Position(_zone_pos),
@@ -4374,6 +6436,8 @@ pub fn tick_fauna(
                     target: FaunaTarget(None),
                     home_zone: FaunaHomeZone(ZoneId(*zone_id)),
                     interest_timer: InterestTimer(fauna_cfg.leviathan_departure_ticks),
+                    memory: FaunaMemory::at(_zone_pos),
+                    forager_fed_ticks: ForagerFedTicks::default(),
                 });
                 entity_cmd.insert(RepelAccumulator {
                     contributors: Vec::new(),
@@ -4381,19 +6445,248 @@ pub fn tick_fauna(
                     window: fauna_cfg.repel_window,
                 });
                 leviathan_count += 1;
+                new_leviathan_zones.push(*zone_id);
                 // Always update spawn_tick so the RepelLeviathan criterion
                 // measures elapsed time from the most recent spawn.
                 leviathan_tracker.spawn_tick = Some(clock.tick);
+                spawn_rows.push((
+                    fid,
+                    FaunaType::Leviathan,
+                    *zone_id,
+                    Some(fauna_cfg.leviathan_departure_ticks),
+                ));
                 event_log.events.push(SimEvent {
                     event_type: "fauna_spawned".to_string(),
                     zone: Some(*zone_id),
                     detail: "leviathan spawned".to_string(),
+                    data: None,
                 });
             }
         }
     }
 
+    // Scheduled spawns (`p3_design.md` section 5): no biosphere or
+    // stationarity gate and no draw. A leviathan obeys the live cap and
+    // is skipped, with an event, when its zone already holds one.
+    for spawn in due_spawns {
+        let Some((zone_pos, zone_radius, _, _)) = zone_map.get(&spawn.zone).copied() else {
+            continue;
+        };
+        let zone_id = spawn.zone;
+        match spawn.kind {
+            crate::config::FaunaKind::Leviathan => {
+                let occupied = new_leviathan_zones.contains(&zone_id)
+                    || fauna
+                        .iter()
+                        .any(|(_, _, _, _, cz, ft, _, _, _, _, _, _, _)| {
+                            cz.0.0 == zone_id && *ft == FaunaType::Leviathan
+                        });
+                let reason = if occupied {
+                    Some("zone already holds a leviathan")
+                } else if leviathan_count >= MAX_LIVE_LEVIATHANS {
+                    Some("live leviathan cap reached")
+                } else {
+                    None
+                };
+                if let Some(reason) = reason {
+                    event_log.events.push(SimEvent {
+                        event_type: "fauna_spawn_skipped".to_string(),
+                        zone: Some(zone_id),
+                        detail: format!("scheduled leviathan skipped: {reason}"),
+                        data: None,
+                    });
+                    crate::fauna_log::log_row(
+                        &mut fauna_log,
+                        clock.tick,
+                        "spawn_skipped",
+                        serde_json::json!({
+                            "fauna_type": "leviathan",
+                            "zone": zone_id,
+                            "reason": reason,
+                        }),
+                    );
+                    continue;
+                }
+                let fid = next_id.allocate();
+                crate::snapshot::create_family(
+                    &mut commands,
+                    &crate::snapshot::Shape::FAUNA_FAMILY,
+                );
+                let stay = spawn
+                    .departure_ticks
+                    .unwrap_or(fauna_cfg.leviathan_departure_ticks);
+                let mut entity_cmd = commands.spawn(crate::ecs::bundles::FaunaBundle {
+                    fauna_id: FaunaId(fid),
+                    position: Position(zone_pos),
+                    velocity: Velocity(Position2D::default()),
+                    current_zone: CurrentZone(ZoneId(zone_id)),
+                    fauna_type: FaunaType::Leviathan,
+                    behavior: FaunaBehavior::Patrolling,
+                    stats: FaunaStats {
+                        speed_multiplier: 0.0,
+                        damage: 10.0,
+                        perception_range: 0.0,
+                    },
+                    target: FaunaTarget(None),
+                    home_zone: FaunaHomeZone(ZoneId(zone_id)),
+                    interest_timer: InterestTimer(stay),
+                    memory: FaunaMemory::at(zone_pos),
+                    forager_fed_ticks: ForagerFedTicks::default(),
+                });
+                entity_cmd.insert(RepelAccumulator {
+                    contributors: Vec::new(),
+                    threshold: fauna_cfg.repel_threshold,
+                    window: fauna_cfg.repel_window,
+                });
+                leviathan_count += 1;
+                new_leviathan_zones.push(zone_id);
+                leviathan_tracker.spawn_tick = Some(clock.tick);
+                spawn_rows.push((fid, FaunaType::Leviathan, zone_id, Some(stay)));
+                event_log.events.push(SimEvent {
+                    event_type: "fauna_spawned".to_string(),
+                    zone: Some(zone_id),
+                    detail: "leviathan spawned".to_string(),
+                    data: None,
+                });
+            }
+            kind => {
+                let (dx, dy) =
+                    crate::fauna_schedule::slot_offset(spawn.slot.unwrap_or(0), zone_radius);
+                let spawn_pos = Position2D {
+                    x: zone_pos.x + dx,
+                    y: zone_pos.y + dy,
+                };
+                let (fauna_type, behavior, stats, timer, detail) =
+                    if kind == crate::config::FaunaKind::Stalker {
+                        (
+                            FaunaType::Stalker,
+                            FaunaBehavior::Lurking,
+                            FaunaStats {
+                                speed_multiplier: fauna_cfg.stalker_speed_multiplier,
+                                damage: fauna_cfg.stalker_strike_damage,
+                                perception_range: 80.0,
+                            },
+                            InterestTimer(0),
+                            "stalker spawned",
+                        )
+                    } else if kind == crate::config::FaunaKind::Forager {
+                        let forager = forager_settings(fauna_cfg, spawn.species_id.as_deref())
+                            .expect("validated forager schedule has settings");
+                        (
+                            FaunaType::Forager,
+                            FaunaBehavior::Patrolling,
+                            FaunaStats {
+                                speed_multiplier: forager.speed_multiplier,
+                                damage: 0.0,
+                                perception_range: forager.perception_range,
+                            },
+                            InterestTimer(0),
+                            "forager spawned",
+                        )
+                    } else if kind == crate::config::FaunaKind::SeedCarrier {
+                        let carrier = fauna_cfg
+                            .seed_carrier
+                            .as_ref()
+                            .expect("validated seed-carrier schedule has config");
+                        (
+                            FaunaType::SeedCarrier,
+                            FaunaBehavior::Patrolling,
+                            FaunaStats {
+                                speed_multiplier: carrier.speed_multiplier,
+                                damage: 0.0,
+                                perception_range: carrier.perception_range,
+                            },
+                            InterestTimer(0),
+                            "seed carrier spawned",
+                        )
+                    } else {
+                        (
+                            FaunaType::Grazer,
+                            FaunaBehavior::Patrolling,
+                            FaunaStats {
+                                speed_multiplier: 0.5,
+                                damage: 5.0,
+                                perception_range: 50.0,
+                            },
+                            InterestTimer(GRAZER_INTEREST_TIMEOUT),
+                            "grazer pack of 1 spawned",
+                        )
+                    };
+                let fid = next_id.allocate();
+                crate::snapshot::create_family(
+                    &mut commands,
+                    &crate::snapshot::Shape::FAUNA_FAMILY,
+                );
+                commands.spawn(crate::ecs::bundles::FaunaBundle {
+                    fauna_id: FaunaId(fid),
+                    position: Position(spawn_pos),
+                    velocity: Velocity(Position2D::default()),
+                    current_zone: CurrentZone(ZoneId(zone_id)),
+                    fauna_type,
+                    behavior,
+                    stats,
+                    target: FaunaTarget(None),
+                    home_zone: FaunaHomeZone(ZoneId(zone_id)),
+                    interest_timer: timer,
+                    memory: FaunaMemory::at(spawn_pos),
+                    forager_fed_ticks: ForagerFedTicks::default(),
+                });
+                if let Some(species_id) = spawn.species_id.as_ref()
+                    && let Some(schedule) = schedule.as_mut()
+                {
+                    schedule.species_by_fauna_id.insert(fid, species_id.clone());
+                }
+                if kind == crate::config::FaunaKind::Forager {
+                    if let Some(species_id) = spawn.species_id.as_ref() {
+                        *custom_forager_population
+                            .entry(species_id.clone())
+                            .or_default() += 1;
+                        if let Some(remaining) =
+                            scheduled_custom_foragers_remaining.get_mut(species_id)
+                        {
+                            *remaining = remaining.saturating_sub(1);
+                        }
+                    } else {
+                        forager_population = forager_population.saturating_add(1);
+                        scheduled_foragers_remaining =
+                            scheduled_foragers_remaining.saturating_sub(1);
+                    }
+                }
+                spawn_rows.push((fid, fauna_type, zone_id, None));
+                event_log.events.push(SimEvent {
+                    event_type: "fauna_spawned".to_string(),
+                    zone: Some(zone_id),
+                    detail: detail.to_string(),
+                    data: matches!(fauna_type, FaunaType::Forager | FaunaType::SeedCarrier)
+                        .then(|| serde_json::json!({
+                            "fauna_id": fid,
+                            "fauna_type": spawn.species_id.as_deref().unwrap_or(fauna_type_name(fauna_type)),
+                        })),
+                });
+            }
+        }
+    }
+
+    // A leviathan's countdown ends on the tick `stay` after its spawn, and
+    // it is gone the tick after.
+    for (fid, kind, zone, stay) in spawn_rows {
+        crate::fauna_log::log_row(
+            &mut fauna_log,
+            clock.tick,
+            "spawn",
+            serde_json::json!({
+                "fauna_id": fid,
+                "fauna_type": fauna_type_name(kind),
+                "zone": zone,
+                "departs_at": stay.map(|s| clock.tick + s + 1),
+            }),
+        );
+    }
+
     // -- Fauna behavior and movement --
+    let retreat_ticks = fauna_cfg.stalker_retreat_ticks;
+    type FeedIntent = (Entity, u32, Entity, u32, FaunaType, bool, Option<String>);
+    let mut feed_intents: Vec<FeedIntent> = Vec::new();
     for (
         fauna_entity,
         _fauna_id,
@@ -4406,12 +6699,127 @@ pub fn tick_fauna(
         mut ftarget,
         fhome,
         mut ftimer,
+        mut fmemory,
+        mut _fed_ticks,
     ) in fauna.iter_mut()
     {
         let fauna_speed = base_speed * fstats.speed_multiplier;
+        let species_id = schedule
+            .as_ref()
+            .and_then(|schedule| schedule.species_by_fauna_id.get(&_fauna_id.0));
 
         match *ftype {
+            FaunaType::Forager | FaunaType::SeedCarrier => {
+                let diet = if *ftype == FaunaType::Forager {
+                    forager_settings(fauna_cfg, species_id.map(String::as_str))
+                        .map(|settings| settings.resource_type)
+                        .unwrap_or("xenoflora_sample")
+                } else {
+                    "xenoflora_sample"
+                };
+                let nearest = forage_nodes
+                    .iter()
+                    .filter(|(_, _, _, zone, kind, accessible, quantity)| {
+                        zone.0.0 == fzone.0.0
+                            && resource_config_name(&kind.0) == diet
+                            && accessible.0
+                            && quantity.current > 0.0
+                    })
+                    .filter_map(|(entity, node_id, node_pos, _, _, _, _)| {
+                        let dist = distance(&fpos.0, &node_pos.0);
+                        (dist <= fstats.perception_range)
+                            .then_some((entity, node_id.0, node_pos.0, dist))
+                    })
+                    .min_by(|a, b| a.3.total_cmp(&b.3).then(a.1.cmp(&b.1)));
+                ftarget.0 = None;
+                if let Some((node_entity, _, node_pos, dist)) = nearest {
+                    if dist <= FAUNA_CONTACT_RANGE {
+                        let started = *fbehavior != FaunaBehavior::Foraging;
+                        *fbehavior = FaunaBehavior::Foraging;
+                        fvel.0 = Position2D::default();
+                        feed_intents.push((
+                            fauna_entity,
+                            _fauna_id.0,
+                            node_entity,
+                            fzone.0.0,
+                            *ftype,
+                            started,
+                            species_id.cloned(),
+                        ));
+                    } else {
+                        let step = fauna_speed.min(dist - FAUNA_CONTACT_RANGE);
+                        let dx = (node_pos.x - fpos.0.x) / dist;
+                        let dy = (node_pos.y - fpos.0.y) / dist;
+                        fpos.0.x += dx * step;
+                        fpos.0.y += dy * step;
+                        fvel.0 = Position2D {
+                            x: dx * step,
+                            y: dy * step,
+                        };
+                        *fbehavior = FaunaBehavior::Patrolling;
+                    }
+                } else {
+                    *fbehavior = FaunaBehavior::Dormant;
+                    fvel.0 = Position2D::default();
+                }
+            }
             FaunaType::Grazer => {
+                // One strike per cooldown (D4): count down toward the next.
+                if fmemory.strike_cooldown > 0 {
+                    fmemory.strike_cooldown -= 1;
+                }
+                if let Some(group_size) = fauna_cfg.grazer_flee_group_size {
+                    let nearby: Vec<_> = agent_data
+                        .iter()
+                        .filter(|(entity, _, apos, zone, _, _)| {
+                            *zone == fzone.0.0
+                                && !agents_on_route.contains(entity)
+                                && distance(&fpos.0, apos) <= fstats.perception_range
+                        })
+                        .collect();
+                    if nearby.len() >= group_size as usize {
+                        let closest = nearby
+                            .into_iter()
+                            .min_by(|a, b| {
+                                distance(&fpos.0, &a.2)
+                                    .total_cmp(&distance(&fpos.0, &b.2))
+                                    .then(a.1.cmp(&b.1))
+                            })
+                            .expect("a nearby group has a member");
+                        let dx = fpos.0.x - closest.2.x;
+                        let dy = fpos.0.y - closest.2.y;
+                        let length = (dx * dx + dy * dy).sqrt();
+                        let (nx, ny) = if length > 0.0 {
+                            (dx / length, dy / length)
+                        } else {
+                            (1.0, 0.0)
+                        };
+                        let proposed = Position2D {
+                            x: fpos.0.x + nx * fauna_speed,
+                            y: fpos.0.y + ny * fauna_speed,
+                        };
+                        if let Some((center, radius, _, _)) = zone_map.get(&fhome.0.0)
+                            && distance(&proposed, center) <= radius * 0.9
+                        {
+                            fpos.0 = proposed;
+                            fvel.0 = Position2D {
+                                x: nx * fauna_speed,
+                                y: ny * fauna_speed,
+                            };
+                        } else {
+                            fvel.0 = Position2D::default();
+                        }
+                        *fbehavior = FaunaBehavior::Retreating;
+                        ftarget.0 = None;
+                        ftimer.0 = 0;
+                        // Hold the grazer's strike until the group disperses.
+                        fmemory.strike_cooldown = fmemory.strike_cooldown.max(1);
+                        continue;
+                    }
+                    if *fbehavior == FaunaBehavior::Retreating {
+                        *fbehavior = FaunaBehavior::Patrolling;
+                    }
+                }
                 // Find nearest agent in zone within perception range
                 let nearest_agent = agent_data
                     .iter()
@@ -4433,7 +6841,8 @@ pub fn tick_fauna(
                         } else {
                             // Wander randomly in home zone
                             if let Some((zone_pos, zone_radius, _, _)) = zone_map.get(&fhome.0.0) {
-                                let angle: f32 = rng.0.random_range(0.0..std::f32::consts::TAU);
+                                let angle: f32 =
+                                    rngs.fauna().random_range(0.0..std::f32::consts::TAU);
                                 let wander_dist = fauna_speed;
                                 let new_x = fpos.0.x + angle.cos() * wander_dist;
                                 let new_y = fpos.0.y + angle.sin() * wander_dist;
@@ -4506,12 +6915,16 @@ pub fn tick_fauna(
                 }
             }
             FaunaType::Stalker => {
-                // Find stationary agents in zone
+                // A stalker hunts only scientists standing in its zone: one
+                // on a route is in no zone, and one that leaves counts as
+                // moving (D2).
+                let in_my_zone =
+                    |e: &Entity, azone: u32| azone == fzone.0.0 && !agents_on_route.contains(e);
                 // Fix 15: Use StationaryTicks (position-based) instead of ActionTimestamp
                 let stationary_agents: Vec<&(Entity, u32, Position2D, u32, u64, f32)> = agent_data
                     .iter()
-                    .filter(|(_, _, apos, azone, stationary_ticks, _)| {
-                        *azone == fzone.0.0
+                    .filter(|(e, _, apos, azone, stationary_ticks, _)| {
+                        in_my_zone(e, *azone)
                             && distance(&fpos.0, apos) <= fstats.perception_range
                             && *stationary_ticks >= fauna_cfg.stalker_stationary_threshold
                     })
@@ -4519,17 +6932,30 @@ pub fn tick_fauna(
 
                 let agents_nearby: usize = agent_data
                     .iter()
-                    .filter(|(_, _, apos, azone, _, _)| {
-                        *azone == fzone.0.0 && distance(&fpos.0, apos) <= STALKER_RETREAT_RADIUS
+                    .filter(|(e, _, apos, azone, _, _)| {
+                        in_my_zone(e, *azone) && distance(&fpos.0, apos) <= STALKER_RETREAT_RADIUS
                     })
                     .count();
 
                 match *fbehavior {
                     FaunaBehavior::Lurking => {
-                        if let Some((agent_entity, _, apos, _, _, _)) = stationary_agents.first() {
+                        if let Some((agent_entity, agent_id, apos, _, _, _)) =
+                            stationary_agents.first()
+                        {
                             ftarget.0 = Some(*agent_entity);
                             ftimer.0 = fauna_cfg.stalker_pursuit_grace_ticks;
                             *fbehavior = FaunaBehavior::Hunting;
+                            crate::fauna_log::log_row(
+                                &mut fauna_log,
+                                clock.tick,
+                                "hunt",
+                                serde_json::json!({
+                                    "fauna_id": _fauna_id.0,
+                                    "fauna_type": "stalker",
+                                    "zone": fzone.0.0,
+                                    "agent": agent_id,
+                                }),
+                            );
                             // Move toward target
                             let dx = apos.x - fpos.0.x;
                             let dy = apos.y - fpos.0.y;
@@ -4548,72 +6974,55 @@ pub fn tick_fauna(
                         }
                     }
                     FaunaBehavior::Hunting => {
-                        if agents_nearby >= STALKER_RETREAT_AGENT_COUNT {
-                            *fbehavior = FaunaBehavior::Retreating;
-                            ftarget.0 = None;
-                        } else if let Some(target_entity) = ftarget.0 {
-                            // Find target position
-                            if let Some((_, _, apos, _, stationary_ticks, _)) = agent_data
+                        let target = ftarget.0.and_then(|target_entity| {
+                            agent_data
                                 .iter()
                                 .find(|(e, _, _, _, _, _)| *e == target_entity)
-                            {
-                                let target_is_stationary =
-                                    *stationary_ticks >= fauna_cfg.stalker_stationary_threshold;
-                                if target_is_stationary {
-                                    ftimer.0 = fauna_cfg.stalker_pursuit_grace_ticks;
-                                } else if ftimer.0 > 0 {
-                                    ftimer.0 -= 1;
-                                } else {
-                                    *fbehavior = FaunaBehavior::Retreating;
-                                    ftarget.0 = None;
-                                    fvel.0 = Position2D::default();
-                                    continue;
-                                }
-
-                                let dx = apos.x - fpos.0.x;
-                                let dy = apos.y - fpos.0.y;
-                                let d = (dx * dx + dy * dy).sqrt();
-                                if d <= FAUNA_CONTACT_RANGE {
-                                    *fbehavior = FaunaBehavior::Attacking;
-                                    fvel.0 = Position2D::default();
-                                } else {
-                                    let move_dist = fauna_speed.min(d);
-                                    let nx = dx / d;
-                                    let ny = dy / d;
-                                    fpos.0.x += nx * move_dist;
-                                    fpos.0.y += ny * move_dist;
-                                    fvel.0 = Position2D {
-                                        x: nx * fauna_speed,
-                                        y: ny * fauna_speed,
-                                    };
-                                }
-                            } else {
-                                // Target gone, retreat
-                                *fbehavior = FaunaBehavior::Retreating;
-                                ftarget.0 = None;
-                            }
-                        } else {
-                            *fbehavior = FaunaBehavior::Lurking;
-                        }
-                    }
-                    FaunaBehavior::Attacking => {
+                        });
                         if agents_nearby >= STALKER_RETREAT_AGENT_COUNT {
                             *fbehavior = FaunaBehavior::Retreating;
                             ftarget.0 = None;
-                        }
-                        // Damage applied below. After strike, retreat.
-                        // (Stalkers strike once then retreat)
-                        if *fbehavior == FaunaBehavior::Attacking {
-                            // Will apply damage below, then transition to retreating
-                        }
-                    }
-                    FaunaBehavior::Retreating => {
-                        // Move away from agents, back toward zone center
-                        if let Some((zone_pos, _, _, _)) = zone_map.get(&fhome.0.0) {
-                            let dx = zone_pos.x - fpos.0.x;
-                            let dy = zone_pos.y - fpos.0.y;
+                            ftimer.0 = retreat_ticks;
+                        } else if let Some((target_entity, _, apos, azone, stationary_ticks, _)) =
+                            target
+                        {
+                            let in_zone = in_my_zone(target_entity, *azone);
+                            let target_is_stationary = in_zone
+                                && *stationary_ticks >= fauna_cfg.stalker_stationary_threshold;
+                            if target_is_stationary {
+                                ftimer.0 = fauna_cfg.stalker_pursuit_grace_ticks;
+                            } else if ftimer.0 > 0 {
+                                ftimer.0 -= 1;
+                            } else {
+                                *fbehavior = FaunaBehavior::Retreating;
+                                ftarget.0 = None;
+                                ftimer.0 = retreat_ticks;
+                                fvel.0 = Position2D::default();
+                                crate::fauna_log::log_row(
+                                    &mut fauna_log,
+                                    clock.tick,
+                                    "disengaged",
+                                    serde_json::json!({
+                                        "fauna_id": _fauna_id.0,
+                                        "fauna_type": "stalker",
+                                        "zone": fzone.0.0,
+                                    }),
+                                );
+                                continue;
+                            }
+
+                            if !in_zone {
+                                // Do not follow it out of the zone.
+                                fvel.0 = Position2D::default();
+                                continue;
+                            }
+                            let dx = apos.x - fpos.0.x;
+                            let dy = apos.y - fpos.0.y;
                             let d = (dx * dx + dy * dy).sqrt();
-                            if d > 5.0 {
+                            if d <= FAUNA_CONTACT_RANGE {
+                                *fbehavior = FaunaBehavior::Attacking;
+                                fvel.0 = Position2D::default();
+                            } else {
                                 let move_dist = fauna_speed.min(d);
                                 let nx = dx / d;
                                 let ny = dy / d;
@@ -4623,13 +7032,50 @@ pub fn tick_fauna(
                                     x: nx * fauna_speed,
                                     y: ny * fauna_speed,
                                 };
-                            } else {
-                                *fbehavior = FaunaBehavior::Lurking;
-                                fvel.0 = Position2D::default();
                             }
+                        } else if ftarget.0.is_some() {
+                            // Target gone, retreat
+                            *fbehavior = FaunaBehavior::Retreating;
+                            ftarget.0 = None;
+                            ftimer.0 = retreat_ticks;
                         } else {
                             *fbehavior = FaunaBehavior::Lurking;
+                        }
+                    }
+                    FaunaBehavior::Attacking => {
+                        if agents_nearby >= STALKER_RETREAT_AGENT_COUNT {
+                            *fbehavior = FaunaBehavior::Retreating;
+                            ftarget.0 = None;
+                            ftimer.0 = retreat_ticks;
+                        }
+                        // Otherwise the strike lands below and the stalker
+                        // then retreats.
+                    }
+                    FaunaBehavior::Retreating => {
+                        // D3: the retreat lasts `stalker_retreat_ticks`,
+                        // wherever the stalker is, heading back to its lurk
+                        // point (off the zone center where scientists
+                        // stand), and it lurks there when the time is up.
+                        let home = fmemory.lurk_point;
+                        let dx = home.x - fpos.0.x;
+                        let dy = home.y - fpos.0.y;
+                        let d = (dx * dx + dy * dy).sqrt();
+                        if d > fauna_speed {
+                            let nx = dx / d;
+                            let ny = dy / d;
+                            fpos.0.x += nx * fauna_speed;
+                            fpos.0.y += ny * fauna_speed;
+                            fvel.0 = Position2D {
+                                x: nx * fauna_speed,
+                                y: ny * fauna_speed,
+                            };
+                        } else {
+                            fpos.0 = home;
                             fvel.0 = Position2D::default();
+                        }
+                        ftimer.0 = ftimer.0.saturating_sub(1);
+                        if ftimer.0 == 0 {
+                            *fbehavior = FaunaBehavior::Lurking;
                         }
                     }
                     _ => {}
@@ -4642,10 +7088,278 @@ pub fn tick_fauna(
                 } else {
                     // Depart
                     commands.entity(fauna_entity).despawn();
+                    event_log.events.push(SimEvent {
+                        event_type: "leviathan_departed".to_string(),
+                        zone: Some(fzone.0.0),
+                        detail: "leviathan departed".to_string(),
+                        data: None,
+                    });
+                    crate::fauna_log::log_row(
+                        &mut fauna_log,
+                        clock.tick,
+                        "leviathan_departed",
+                        serde_json::json!({ "fauna_id": _fauna_id.0, "zone": fzone.0.0 }),
+                    );
                     continue;
                 }
                 // Leviathans don't move; damage is passive area effect applied below
             }
+        }
+    }
+
+    // Foragers and seed carriers consume the same finite node quantity.
+    // Gather runs before fauna, so a same-tick scientist gets first claim.
+    if fauna_cfg.forager.is_some()
+        || !fauna_cfg.forager_species.is_empty()
+        || fauna_cfg.seed_carrier.is_some()
+    {
+        feed_intents.sort_by_key(|(_, fauna_id, _, _, _, _, _)| *fauna_id);
+        let mut fed_foragers = std::collections::HashSet::new();
+        for (fauna_entity, fauna_id, node_entity, zone, kind, started, species_id) in feed_intents {
+            let consumption = match kind {
+                FaunaType::Forager => {
+                    forager_settings(fauna_cfg, species_id.as_deref())
+                        .expect("forager schedule has settings")
+                        .consumption_per_tick
+                }
+                FaunaType::SeedCarrier => {
+                    fauna_cfg
+                        .seed_carrier
+                        .as_ref()
+                        .expect("seed-carrier schedule has config")
+                        .consumption_per_tick
+                }
+                _ => continue,
+            };
+            let (eaten, source, resource_name) =
+                if let Ok((_, node_id, position, _, resource_type, _, mut quantity)) =
+                    forage_nodes.get_mut(node_entity)
+                {
+                    let eaten = quantity.current.min(consumption);
+                    quantity.current -= eaten;
+                    (
+                        eaten,
+                        Some((node_id.0, position.0)),
+                        resource_config_name(&resource_type.0),
+                    )
+                } else {
+                    (0.0, None, "resource".to_string())
+                };
+            let ate = eaten > 0.0;
+            if let Some((node_id, _)) = source.as_ref()
+                && eaten > 0.0
+                && started
+            {
+                event_log.events.push(SimEvent {
+                    event_type: if kind == FaunaType::Forager {
+                        "forager_fed".to_string()
+                    } else {
+                        "seed_carrier_fed".to_string()
+                    },
+                    zone: Some(zone),
+                    detail: format!(
+                        "{} {fauna_id} ate {eaten:.2} {}",
+                        species_id.as_deref().unwrap_or(fauna_type_name(kind)),
+                        resource_name
+                    ),
+                    data: Some(serde_json::json!({
+                        "fauna_id": fauna_id,
+                        "fauna_type": species_id.as_deref().unwrap_or(fauna_type_name(kind)),
+                        "resource_node": *node_id,
+                        "amount": eaten,
+                    })),
+                });
+            }
+
+            let mut birth = None;
+            if let Ok((
+                _,
+                _,
+                position,
+                _,
+                current_zone,
+                fauna_type,
+                _,
+                _,
+                _,
+                _,
+                _,
+                mut memory,
+                mut fed_ticks,
+            )) = fauna.get_mut(fauna_entity)
+            {
+                if *fauna_type == FaunaType::Forager {
+                    if ate {
+                        fed_foragers.insert(fauna_id);
+                        if let Some(settings) = forager_settings(fauna_cfg, species_id.as_deref())
+                            && let Some(reproduction) = settings.reproduction
+                        {
+                            fed_ticks.0 = fed_ticks.0.saturating_add(1);
+                            let can_reproduce = if let Some(species_id) = species_id.as_ref() {
+                                custom_forager_population
+                                    .get(species_id)
+                                    .copied()
+                                    .unwrap_or_default()
+                                    .saturating_add(
+                                        scheduled_custom_foragers_remaining
+                                            .get(species_id)
+                                            .copied()
+                                            .unwrap_or_default(),
+                                    )
+                                    < reproduction.max_population
+                            } else {
+                                forager_population.saturating_add(scheduled_foragers_remaining)
+                                    < reproduction.max_population
+                            };
+                            if fed_ticks.0 >= reproduction.fed_ticks && can_reproduce {
+                                birth = Some((position.0, current_zone.0, species_id.clone()));
+                                fed_ticks.0 = 0;
+                            }
+                        }
+                    } else {
+                        fed_ticks.0 = 0;
+                    }
+                } else if *fauna_type == FaunaType::SeedCarrier
+                    && ate
+                    && let (Some((source_id, source_position)), Some(carrier)) =
+                        (source, fauna_cfg.seed_carrier.as_ref())
+                {
+                    memory.seed_cargo =
+                        (memory.seed_cargo + carrier.seeds_per_feed).min(carrier.carrying_capacity);
+                    if memory.seed_cargo >= carrier.deposit_amount {
+                        let target = forage_nodes
+                            .iter()
+                            .filter(
+                                |(
+                                    entity,
+                                    node_id,
+                                    node_position,
+                                    node_zone,
+                                    node_type,
+                                    accessible,
+                                    quantity,
+                                )| {
+                                    entity.index() != node_entity.index()
+                                        && node_id.0 != source_id
+                                        && node_zone.0.0 != zone
+                                        && node_type.0 == ResourceType::XenofloraSample
+                                        && accessible.0
+                                        && quantity.current < quantity.max
+                                        && distance(&source_position, &node_position.0)
+                                            <= carrier.dispersal_range
+                                },
+                            )
+                            .map(|(entity, node_id, node_position, _, _, _, quantity)| {
+                                (
+                                    entity,
+                                    node_id.0,
+                                    node_position.0,
+                                    quantity.current,
+                                    quantity.max,
+                                    distance(&source_position, &node_position.0),
+                                )
+                            })
+                            .min_by(|a, b| a.5.total_cmp(&b.5).then(a.1.cmp(&b.1)));
+                        if let Some((target_entity, target_id, _, _, _, _)) = target
+                            && let Ok((_, _, _, _, _, _, mut quantity)) =
+                                forage_nodes.get_mut(target_entity)
+                        {
+                            let deposited = carrier
+                                .deposit_quantity
+                                .min(quantity.max - quantity.current);
+                            quantity.current += deposited;
+                            memory.seed_cargo -= carrier.deposit_amount;
+                            event_log.events.push(SimEvent {
+                                event_type: "seed_carrier_dispersed".to_string(),
+                                zone: Some(zone),
+                                detail: format!("seed carrier {fauna_id} established xenoflora at node {target_id}"),
+                                data: Some(serde_json::json!({
+                                    "fauna_id": fauna_id,
+                                    "source_node": source_id,
+                                    "resource_node": target_id,
+                                    "amount": deposited,
+                                })),
+                            });
+                        }
+                    }
+                }
+            }
+            if let Some((position, zone, species_id)) = birth {
+                let forager = forager_settings(fauna_cfg, species_id.as_deref())
+                    .expect("forager config exists");
+                let child_id = next_id.allocate();
+                crate::snapshot::create_family(
+                    &mut commands,
+                    &crate::snapshot::Shape::FAUNA_FAMILY,
+                );
+                commands.spawn(crate::ecs::bundles::FaunaBundle {
+                    fauna_id: FaunaId(child_id),
+                    position: Position(position),
+                    velocity: Velocity(Position2D::default()),
+                    current_zone: CurrentZone(zone),
+                    fauna_type: FaunaType::Forager,
+                    behavior: FaunaBehavior::Patrolling,
+                    stats: FaunaStats {
+                        speed_multiplier: forager.speed_multiplier,
+                        damage: 0.0,
+                        perception_range: forager.perception_range,
+                    },
+                    target: FaunaTarget(None),
+                    home_zone: FaunaHomeZone(zone),
+                    interest_timer: InterestTimer(0),
+                    memory: FaunaMemory::at(position),
+                    forager_fed_ticks: ForagerFedTicks::default(),
+                });
+                if let Some(species_id) = species_id.as_ref() {
+                    if let Some(schedule) = schedule.as_mut() {
+                        schedule
+                            .species_by_fauna_id
+                            .insert(child_id, species_id.clone());
+                    }
+                    *custom_forager_population
+                        .entry(species_id.clone())
+                        .or_default() += 1;
+                } else {
+                    forager_population = forager_population.saturating_add(1);
+                }
+                event_log.events.push(SimEvent {
+                    event_type: "forager_born".to_string(),
+                    zone: Some(zone.0),
+                    detail: format!(
+                        "{} {child_id} was born after feeding",
+                        species_id.as_deref().unwrap_or("forager")
+                    ),
+                    data: Some(serde_json::json!({
+                        "fauna_id": child_id,
+                        "parent_id": fauna_id,
+                        "zone": zone.0,
+                    })),
+                });
+            }
+        }
+
+        // Feeding progress represents consecutive successful meals. A tick
+        // spent moving, or beside an empty node, breaks the streak.
+        for (_, fauna_id, _, _, _, kind, _, _, _, _, _, _, mut fed_ticks) in fauna.iter_mut() {
+            if *kind == FaunaType::Forager && !fed_foragers.contains(&fauna_id.0) {
+                fed_ticks.0 = 0;
+            }
+        }
+    }
+
+    // D1 (#120): a grazer or stalker that moved is in the zone nearest its
+    // position, as a scientist is. A leviathan never moves, so its zone
+    // never changes.
+    let zone_points: Vec<(ZoneId, Position2D)> = zone_map
+        .iter()
+        .map(|(id, (pos, _, _, _))| (ZoneId(*id), *pos))
+        .collect();
+    for (_, _, fpos, _, mut fzone, ftype, _, _, _, _, _, _, _) in fauna.iter_mut() {
+        if *ftype != FaunaType::Leviathan
+            && let Some(zone) = find_zone_for_position(&fpos.0, &zone_points)
+            && zone != fzone.0
+        {
+            fzone.0 = zone;
         }
     }
 
@@ -4654,12 +7368,15 @@ pub fn tick_fauna(
     // Instead, collect fauna damage data from the fauna query above.
     // We need to iterate fauna again for damage. Since we already have the mutable
     // borrow, collect damage events into a vec and apply after.
-    let mut damage_events: Vec<(Entity, f32)> = Vec::new();
+    // (scientist, damage, and for a strike the striker's id, kind and zone)
+    type Strike = Option<(u32, FaunaType, u32)>;
+    let mut damage_events: Vec<(Entity, f32, Strike)> = Vec::new();
     let mut stalker_post_attack: Vec<Entity> = Vec::new();
+    let mut grazer_struck: Vec<Entity> = Vec::new();
 
     for (
         fauna_entity,
-        _fauna_id,
+        fauna_id,
         fpos,
         _fvel,
         fzone,
@@ -4669,26 +7386,45 @@ pub fn tick_fauna(
         _ftarget,
         _fhome,
         _ftimer,
+        fmemory,
+        _fed_ticks,
     ) in fauna.iter()
     {
+        let strike = Some((fauna_id.0, *ftype, fzone.0.0));
         match *ftype {
+            FaunaType::Forager | FaunaType::SeedCarrier => {}
             FaunaType::Grazer => {
-                if *fbehavior == FaunaBehavior::Attacking {
+                // One strike per `grazer_strike_cooldown_ticks` (D4).
+                if *fbehavior == FaunaBehavior::Attacking && fmemory.strike_cooldown == 0 {
                     // Damage all agents in contact range
                     for (agent_entity, _, apos, _, energy, _, _, _, _) in agents.iter() {
                         if distance(&fpos.0, &apos.0) <= FAUNA_CONTACT_RANGE {
                             // 5% of max energy
-                            damage_events.push((agent_entity, energy.max * fstats.damage / 100.0));
+                            damage_events.push((
+                                agent_entity,
+                                energy.max * fstats.damage / 100.0,
+                                strike,
+                            ));
                         }
                     }
+                    grazer_struck.push(fauna_entity);
                 }
             }
             FaunaType::Stalker => {
                 if *fbehavior == FaunaBehavior::Attacking {
-                    // Damage target agent in contact range
-                    for (agent_entity, _, apos, _, energy, _, _, _, _) in agents.iter() {
-                        if distance(&fpos.0, &apos.0) <= FAUNA_CONTACT_RANGE {
-                            damage_events.push((agent_entity, energy.max * fstats.damage / 100.0));
+                    // Every scientist in contact range standing in the
+                    // stalker's zone is struck, not only its target; one on
+                    // a route is not (D2).
+                    for (agent_entity, _, apos, azone, energy, _, _, _, _) in agents.iter() {
+                        if distance(&fpos.0, &apos.0) <= FAUNA_CONTACT_RANGE
+                            && azone.0.0 == fzone.0.0
+                            && !agents_on_route.contains(&agent_entity)
+                        {
+                            damage_events.push((
+                                agent_entity,
+                                energy.max * fstats.damage / 100.0,
+                                strike,
+                            ));
                         }
                     }
                     // After striking, retreat
@@ -4703,6 +7439,7 @@ pub fn tick_fauna(
                         damage_events.push((
                             agent_entity,
                             energy.max * LEVIATHAN_DAMAGE_FRACTION * params.0.tick_compression,
+                            None,
                         ));
                     }
                 }
@@ -4711,9 +7448,42 @@ pub fn tick_fauna(
     }
 
     // Apply damage events
-    for (agent_entity, damage) in &damage_events {
-        if let Ok((_, _, _, _, mut energy, _, _, _, _)) = agents.get_mut(*agent_entity) {
+    for (agent_entity, damage, strike) in &damage_events {
+        if let Ok((_, agent_id, _, _, mut energy, _, _, _, _)) = agents.get_mut(*agent_entity) {
+            let before = energy.current;
             energy.current = (energy.current - damage).max(0.0);
+            // A stalker's or grazer's strike is an event (D7); a
+            // leviathan's area damage every tick is not.
+            if let Some((fid, kind, zone)) = strike {
+                let lost = before - energy.current;
+                let kind = fauna_type_name(*kind);
+                event_log.events.push(SimEvent {
+                    event_type: "fauna_struck".to_string(),
+                    zone: Some(*zone),
+                    detail: format!(
+                        "{kind} struck scientist {} for {lost:.2} energy",
+                        agent_id.0
+                    ),
+                    data: Some(serde_json::json!({
+                        "fauna_id": fid,
+                        "fauna_type": kind,
+                        "agent": agent_id.0,
+                        "energy_lost": lost,
+                    })),
+                });
+                crate::fauna_log::log_row(
+                    &mut fauna_log,
+                    clock.tick,
+                    "fauna_struck",
+                    serde_json::json!({
+                        "fauna_id": fid,
+                        "fauna_type": kind,
+                        "zone": zone,
+                        "agent": agent_id.0,
+                        "energy_lost": lost,
+                    }),
+                );
+            }
         }
     }
 
@@ -4731,9 +7501,12 @@ pub fn tick_fauna(
         _ftarget,
         _fhome,
         _ftimer,
+        _fmemory,
+        _fed_ticks,
     ) in fauna.iter()
     {
         let struct_damage = match *ftype {
+            FaunaType::Forager | FaunaType::SeedCarrier => 0.0,
             FaunaType::Grazer => GRAZER_STRUCT_DAMAGE,
             FaunaType::Stalker => STALKER_STRUCT_DAMAGE,
             FaunaType::Leviathan => 0.0, // Leviathans don't damage structures directly
@@ -4766,6 +7539,8 @@ pub fn tick_fauna(
         _ftarget,
         _fhome,
         _ftimer,
+        _fmemory,
+        _fed_ticks,
     ) in fauna.iter()
     {
         if *ftype != FaunaType::Leviathan {
@@ -4790,24 +7565,43 @@ pub fn tick_fauna(
 
     // Transition stalkers to retreating after attack
     for fauna_entity in stalker_post_attack {
-        if let Ok((_, _, _, _, _, _, mut fbehavior, _, mut ftarget, _, _)) =
+        if let Ok((_, _, _, _, _, _, mut fbehavior, _, mut ftarget, _, mut ftimer, _, _)) =
             fauna.get_mut(fauna_entity)
         {
             *fbehavior = FaunaBehavior::Retreating;
             ftarget.0 = None;
+            ftimer.0 = fauna_cfg.stalker_retreat_ticks;
         }
+    }
+    // A grazer that struck waits out its cooldown.
+    for fauna_entity in grazer_struck {
+        if let Ok((_, _, _, _, _, _, _, _, _, _, _, mut fmemory, _)) = fauna.get_mut(fauna_entity) {
+            fmemory.strike_cooldown = fauna_cfg.grazer_strike_cooldown_ticks;
+        }
+    }
+}
+
+/// The wire name of a fauna type.
+fn fauna_type_name(kind: FaunaType) -> &'static str {
+    match kind {
+        FaunaType::Forager => "forager",
+        FaunaType::SeedCarrier => "seed_carrier",
+        FaunaType::Grazer => "grazer",
+        FaunaType::Stalker => "stalker",
+        FaunaType::Leviathan => "leviathan",
     }
 }
 
 // -- Repel system --
 
-#[allow(clippy::type_complexity)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn apply_repel(
     mut commands: Commands,
     clock: Res<SimClock>,
     params: Res<GameParamsRes>,
     config: Res<EpisodeConfigRes>,
     mut leviathan_tracker: ResMut<LeviathanRepelTracker>,
+    (mut event_log, mut fauna_log): (ResMut<EventLog>, Option<ResMut<crate::fauna_log::FaunaLog>>),
     mut agents: Query<
         (
             Entity,
@@ -4837,6 +7631,9 @@ pub fn apply_repel(
     let repel_duration = params.0.repel_duration;
     let base_repel_cost = params.0.base_repel_cost;
     let _fauna_cfg = &config.0.fauna;
+    let mut repelled_this_tick: std::collections::HashSet<Entity> =
+        std::collections::HashSet::new();
+    let mut repelled_rows: Vec<(u32, Vec<u32>)> = Vec::new();
 
     for (
         agent_entity,
@@ -4944,13 +7741,20 @@ pub fn apply_repel(
             // Completion
             commands.entity(agent_entity).remove::<OngoingAction>();
 
-            // Add repel contribution to the leviathan in this zone
+            // Add repel contribution to the leviathan in this zone. One
+            // repelled earlier this tick is gone, though its despawn is
+            // still queued.
             let mut repelled = false;
-            for (leviathan_entity, _lev_id, lev_zone, lev_type, mut accumulator) in fauna.iter_mut()
+            let mut found = None;
+            for (leviathan_entity, lev_id, lev_zone, lev_type, mut accumulator) in fauna.iter_mut()
             {
-                if *lev_type != FaunaType::Leviathan || lev_zone.0.0 != target_zone {
+                if *lev_type != FaunaType::Leviathan
+                    || lev_zone.0.0 != target_zone
+                    || repelled_this_tick.contains(&leviathan_entity)
+                {
                     continue;
                 }
+                found = Some(lev_id.0);
 
                 // Prune expired contributions
                 let window = accumulator.window;
@@ -4958,25 +7762,80 @@ pub fn apply_repel(
                     .contributors
                     .retain(|(_, tick)| clock.tick.saturating_sub(*tick) < window);
 
-                // Add contribution (only count each agent once)
-                if !accumulator
+                // Each agent counts once; its newest completion replaces its
+                // older entry (D6), so the list stays in tick order.
+                accumulator
                     .contributors
-                    .iter()
-                    .any(|(aid, _)| *aid == *agent_id)
-                {
-                    accumulator.contributors.push((*agent_id, clock.tick));
-                }
+                    .retain(|(aid, _)| *aid != *agent_id);
+                accumulator.contributors.push((*agent_id, clock.tick));
 
                 // Check if threshold reached
                 let distinct_count = accumulator.contributors.len() as u32;
                 if distinct_count >= accumulator.threshold {
                     // Leviathan departs
                     commands.entity(leviathan_entity).despawn();
+                    repelled_this_tick.insert(leviathan_entity);
                     repelled = true;
                     leviathan_tracker.repelled = true;
                     leviathan_tracker.repel_tick = Some(clock.tick);
+                    let contributors: Vec<u32> =
+                        accumulator.contributors.iter().map(|(a, _)| a.0).collect();
+                    let names: Vec<String> = contributors.iter().map(|a| a.to_string()).collect();
+                    event_log.events.push(SimEvent {
+                        event_type: "leviathan_repelled".to_string(),
+                        zone: Some(target_zone),
+                        detail: format!("leviathan repelled by scientists {}", names.join(", ")),
+                        data: Some(serde_json::json!({
+                            "fauna_id": lev_id.0,
+                            "contributors": contributors,
+                        })),
+                    });
+                    repelled_rows.push((lev_id.0, contributors));
                 }
                 break;
+            }
+            crate::fauna_log::log_row(
+                &mut fauna_log,
+                clock.tick,
+                "repel_complete",
+                serde_json::json!({
+                    "fauna_id": found,
+                    "zone": target_zone,
+                    "agent": agent_id.0,
+                    "counted": found.is_some(),
+                }),
+            );
+            for (fid, contributors) in repelled_rows.drain(..) {
+                crate::fauna_log::log_row(
+                    &mut fauna_log,
+                    clock.tick,
+                    "leviathan_repelled",
+                    serde_json::json!({
+                        "fauna_id": fid,
+                        "zone": target_zone,
+                        "contributors": contributors,
+                    }),
+                );
+            }
+
+            // The leviathan left (departed or repelled) while this repel
+            // was in flight: nothing to contribute to (D14).
+            if found.is_none() {
+                action_buffer.0 = Action::Noop;
+                *outcome = ActionOutcome {
+                    action_submitted: ActionSummary {
+                        action_type: "repel".to_string(),
+                        target: Some(target_zone as u64),
+                    },
+                    action_executed: ActionSummary {
+                        action_type: "repel".to_string(),
+                        target: Some(target_zone as u64),
+                    },
+                    result: ActionResult::FailedPrecondition,
+                    detail: Some("no leviathan in zone".to_string()),
+                    outcome_tick: clock.tick,
+                };
+                continue;
             }
 
             let detail = if repelled {
@@ -5184,18 +8043,33 @@ pub fn tick_corruption(
             // Accumulate exposure based on biosphere activity
             exposure.level += bio_activity * corruption_cfg.base_rate;
         } else {
-            // Decay when in frozen zones or at outpost with functional biofilter
-            exposure.level = (exposure.level - exposure.decay_rate).max(0.0);
+            // Decay when in frozen zones or at outpost with functional biofilter.
+            // C1 (p4_design.md section 2.8, review R7): the config's decay
+            // applies only with the machine on; with base_rate 0 the fixed
+            // component rate stays, so no switched-off config changes.
+            let decay = if corruption_cfg.base_rate > 0.0 {
+                corruption_cfg.decay_rate
+            } else {
+                exposure.decay_rate
+            };
+            exposure.level = (exposure.level - decay).max(0.0);
         }
 
         // State transitions
         match *corruption {
             CorruptionState::Clean => {
-                if exposure.level >= corruption_cfg.onset_threshold {
+                // C7 (p4_design.md section 2.8): onset from exposure needs
+                // the machine on. With base_rate 0 exposure still rises at
+                // a contaminated outpost, and the threshold alone was the
+                // off switch.
+                if corruption_cfg.base_rate > 0.0
+                    && exposure.level >= corruption_cfg.onset_threshold
+                {
                     *corruption = CorruptionState::Blending { ratio: 0.0 };
                     corruption_tracker.onsets.push(CorruptionOnset {
                         agent_id: agent_id.0,
                         onset_tick: clock.tick,
+                        detection_tick: None,
                     });
                 }
             }
@@ -5419,17 +8293,25 @@ fn find_next_hop(
 
 // -- Disaster system (Phase 10) --
 
+#[derive(SystemParam)]
+pub struct DisasterTickInputs<'w, 's> {
+    throughput: Res<'w, ThroughputTracker>,
+    tech_state: Option<Res<'w, crate::tech_tree::TechState>>,
+    extraction_pollution: Option<ResMut<'w, ExtractionPollution>>,
+    agents: Query<'w, 's, (&'static CurrentZone, Option<&'static AgentLocation>), With<AgentId>>,
+}
+
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn tick_disasters(
     mut commands: Commands,
     clock: Res<SimClock>,
     config: Res<EpisodeConfigRes>,
     params: Res<GameParamsRes>,
-    mut rng: ResMut<SimRng>,
+    mut rngs: ResMut<SimRngs>,
     mut next_id: ResMut<NextEntityId>,
     mut tracker: ResMut<DisasterTracker>,
     mut events: ResMut<DisasterEvents>,
-    throughput: Res<ThroughputTracker>,
+    inputs: DisasterTickInputs<'_, '_>,
     mut zones: Query<
         (
             &ZoneId,
@@ -5456,8 +8338,8 @@ pub fn tick_disasters(
         (&RouteId, &RouteEndpoints, &mut Traversable, &mut Terrain),
         (With<RouteId>, Without<ZoneBounds>),
     >,
-    structure_entities: Query<
-        (Entity, &CurrentZone),
+    mut structure_entities: Query<
+        (Entity, &CurrentZone, &mut Structure),
         (
             With<StructureId>,
             Without<AgentId>,
@@ -5479,6 +8361,13 @@ pub fn tick_disasters(
     mut adaptation: ResMut<AdaptationTrackers>,
 ) {
     use rand::Rng;
+
+    let DisasterTickInputs {
+        throughput,
+        tech_state,
+        mut extraction_pollution,
+        agents,
+    } = inputs;
 
     events.events_this_tick.clear();
 
@@ -5502,6 +8391,37 @@ pub fn tick_disasters(
         .iter()
         .map(|(id, _, _, thaw, _, _)| (id.0, thaw.level))
         .collect();
+    let needs_structure_snapshot =
+        config
+            .0
+            .disasters
+            .iter()
+            .any(|schedule| match &schedule.trigger {
+                config::DisasterTrigger::WhenStructureBuilt { .. } => true,
+                config::DisasterTrigger::AllOf { conditions } => {
+                    conditions.iter().any(|condition| {
+                        matches!(
+                            condition,
+                            config::DisasterTrigger::WhenStructureBuilt { .. }
+                        )
+                    })
+                }
+                _ => false,
+            });
+    let built_structures: Vec<(StructureType, u32)> = if needs_structure_snapshot {
+        structure_entities
+            .iter()
+            .map(|(_, zone, structure)| (structure.structure_type, zone.0.0))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let occupied_zones: Vec<u32> = agents
+        .iter()
+        .filter_map(|(current_zone, location)| {
+            occupied_zone(location, current_zone).map(|zone| zone.0)
+        })
+        .collect();
 
     // Safety cap on same-tick cascade chain length. Primary loop prevention
     // is via the fired map (one-shot disasters cannot re-fire). This cap
@@ -5510,8 +8430,15 @@ pub fn tick_disasters(
     let mut cascade_count = 0u32;
     const MAX_CASCADE_DEPTH: u32 = 10;
 
+    // Conditions inside `all_of` are deliberately stateless predicates. Random
+    // and windowed-throughput triggers need separate semantics and stay as
+    // top-level triggers in this first composition slice.
+
     // Evaluate each disaster schedule
     for schedule in &config.0.disasters {
+        if !schedule.enabled {
+            continue;
+        }
         // Skip if already fired (one-shot disasters)
         let is_repeatable = matches!(schedule.trigger, config::DisasterTrigger::Random { .. });
         if !is_repeatable && tracker.fired.contains_key(&schedule.id) {
@@ -5532,18 +8459,83 @@ pub fn tick_disasters(
             continue;
         }
 
-        let should_fire = match &schedule.trigger {
+        let needs_resource_stock = match &schedule.trigger {
+            config::DisasterTrigger::WhenResourceBelow { .. } => true,
+            config::DisasterTrigger::AllOf { conditions } => conditions.iter().any(|condition| {
+                matches!(condition, config::DisasterTrigger::WhenResourceBelow { .. })
+            }),
+            _ => false,
+        };
+        let mut resource_stock: Vec<(u32, ResourceType, f32, f32)> = Vec::new();
+        if needs_resource_stock {
+            for (_, zone, kind, quantity, _) in resource_nodes.iter() {
+                if let Some((_, _, current, capacity)) =
+                    resource_stock
+                        .iter_mut()
+                        .find(|(stock_zone, stock_kind, _, _)| {
+                            *stock_zone == zone.0.0 && *stock_kind == kind.0
+                        })
+                {
+                    *current += quantity.current;
+                    *capacity += quantity.max;
+                } else {
+                    resource_stock.push((zone.0.0, kind.0.clone(), quantity.current, quantity.max));
+                }
+            }
+        }
+        let condition_matches = |condition: &config::DisasterTrigger| match condition {
             config::DisasterTrigger::AtTick { tick } => clock.tick == *tick,
             config::DisasterTrigger::AtThawLevel { zone, level } => {
-                let zone_level = zone_thaw.get(zone).copied().unwrap_or(0.0);
-                let prev_check = !tracker.fired.contains_key(&schedule.id);
-                prev_check && zone_level >= *level
+                zone_thaw.get(zone).copied().unwrap_or(0.0) >= *level
             }
+            config::DisasterTrigger::WhenBaseHealth { below } => base_integrity < *below,
+            config::DisasterTrigger::WhenResearchComplete { node_id } => tech_state
+                .as_ref()
+                .is_some_and(|state| state.unlocked.contains(node_id)),
+            config::DisasterTrigger::WhenStructureBuilt { structure, zone_id } => {
+                built_structures.contains(&(*structure, *zone_id))
+            }
+            config::DisasterTrigger::WhenZonePollutionAbove { zone_id, threshold } => {
+                extraction_pollution
+                    .as_deref()
+                    .is_some_and(|pollution| pollution.level(*zone_id) >= *threshold)
+            }
+            config::DisasterTrigger::WhenAgentInZone { zone_id } => {
+                occupied_zones.contains(zone_id)
+            }
+            config::DisasterTrigger::WhenResourceBelow {
+                zone,
+                resource_type,
+                below_fraction,
+            } => {
+                let resource_type = match resource_type.as_str() {
+                    "geothermal_ore" => Some(ResourceType::GeothermalOre),
+                    "cryo_crystal" => Some(ResourceType::CryoCrystal),
+                    "xenoflora_sample" => Some(ResourceType::XenofloraSample),
+                    _ => None,
+                };
+                resource_type
+                    .and_then(|resource_type| {
+                        resource_stock
+                            .iter()
+                            .find(|(stock_zone, stock_type, _, _)| {
+                                *stock_zone == *zone && *stock_type == resource_type
+                            })
+                    })
+                    .is_some_and(|(_, _, current, capacity)| {
+                        *capacity > 0.0 && *current < *capacity * below_fraction
+                    })
+            }
+            _ => false,
+        };
+
+        let should_fire = match &schedule.trigger {
             config::DisasterTrigger::Random {
                 probability_per_tick,
-            } => rng.0.random::<f32>() < *probability_per_tick,
-            config::DisasterTrigger::WhenBaseHealth { below } => {
-                !tracker.fired.contains_key(&schedule.id) && base_integrity < *below
+            } => {
+                // A zero probability draws nothing from the disasters stream.
+                *probability_per_tick > 0.0
+                    && rngs.disasters().random::<f32>() < *probability_per_tick
             }
             config::DisasterTrigger::AfterDisaster { disaster_id, delay } => {
                 if let Some(fired_tick) = tracker.fired.get(disaster_id) {
@@ -5569,12 +8561,15 @@ pub fn tick_disasters(
                 let rate = recent_sum / (window as f32 / config.0.tick_rate);
                 !tracker.fired.contains_key(&schedule.id) && rate > *above && consec >= *for_ticks
             }
+            config::DisasterTrigger::AllOf { conditions } => {
+                conditions.iter().all(&condition_matches)
+            }
+            condition => condition_matches(condition),
         };
 
         if !should_fire {
             continue;
         }
-
         if is_cascade {
             cascade_count += 1;
         }
@@ -5594,55 +8589,25 @@ pub fn tick_disasters(
                 zones: affected_zones,
                 convert_to_xenoflora,
             } => {
-                let target_type = match resource_type.as_str() {
-                    "geothermal_ore" => ResourceType::GeothermalOre,
-                    "cryo_crystal" => ResourceType::CryoCrystal,
-                    "xenoflora_sample" => ResourceType::XenofloraSample,
-                    _ => continue,
+                let zone_positions: Vec<(u32, Position2D)> = if *convert_to_xenoflora {
+                    zones
+                        .iter()
+                        .map(|(id, pos, _, _, _, _)| (id.0, pos.0))
+                        .collect()
+                } else {
+                    Vec::new()
                 };
-
-                for (_node_id, node_zone, node_type, mut quantity, mut accessible) in
-                    resource_nodes.iter_mut()
-                {
-                    if !affected_zones.contains(&node_zone.0.0) {
-                        continue;
-                    }
-                    if node_type.0 == target_type {
-                        // Blight: set quantity to 0, make inaccessible
-                        quantity.current = 0.0;
-                        quantity.regen_rate = 0.0;
-                        accessible.0 = false;
-                    }
-                }
-
-                if *convert_to_xenoflora {
-                    // Spawn xenoflora nodes in affected zones
-                    for zone_id in affected_zones {
-                        let zone_pos = zones
-                            .iter()
-                            .find(|(zid, _, _, _, _, _)| zid.0 == *zone_id)
-                            .map(|(_, pos, _, _, _, _)| pos.0);
-                        if let Some(zpos) = zone_pos {
-                            let nid = next_id.allocate();
-                            commands.spawn(crate::ecs::bundles::ResourceNodeBundle {
-                                node_id: ResourceNodeId(nid),
-                                position: Position(zpos),
-                                current_zone: CurrentZone(ZoneId(*zone_id)),
-                                resource_type: ResourceNodeType(ResourceType::XenofloraSample),
-                                quantity: ResourceQuantity {
-                                    current: 20.0,
-                                    max: 20.0,
-                                    regen_rate: PLAGUE_XENOFLORA_REGEN_RATE
-                                        * params.0.tick_compression,
-                                },
-                                quality: ResourceQuality(0.5),
-                                accessible: Accessible(true),
-                                requires_thaw: RequiresThawLevel(0.0),
-                                degrade_at: DegradeAtThawLevel(None),
-                                harvest_noise: NodeHarvestNoise(2.0),
-                            });
-                        }
-                    }
+                if !plague::apply(
+                    &mut commands,
+                    &params,
+                    &mut next_id,
+                    &zone_positions,
+                    &mut resource_nodes,
+                    resource_type,
+                    affected_zones,
+                    *convert_to_xenoflora,
+                ) {
+                    continue;
                 }
 
                 events.events_this_tick.push((
@@ -5680,7 +8645,7 @@ pub fn tick_disasters(
                 }
 
                 // Destroy structures (field stations, comm relays) in flooded zones
-                for (entity, zone) in structure_entities.iter() {
+                for (entity, zone, _) in structure_entities.iter() {
                     if affected_zones.contains(&zone.0.0) {
                         commands.entity(entity).despawn();
                     }
@@ -5725,15 +8690,21 @@ pub fn tick_disasters(
                 for zone_id in affected_zones {
                     let zone_info = zones.iter().find(|(zid, _, _, _, _, _)| zid.0 == *zone_id);
                     if let Some((_, zpos, _zbounds, _, _, _)) = zone_info {
-                        let pack_size = rng.0.random_range(3u32..=6);
+                        let pack_size = rngs.disasters().random_range(3u32..=6);
                         for _ in 0..pack_size {
                             let fid = next_id.allocate();
-                            let angle: f32 = rng.0.random_range(0.0..std::f32::consts::TAU);
-                            let dist: f32 = rng.0.random_range(0.0..fauna_territory * 0.8);
+                            let angle: f32 =
+                                rngs.disasters().random_range(0.0..std::f32::consts::TAU);
+                            let dist: f32 =
+                                rngs.disasters().random_range(0.0..fauna_territory * 0.8);
                             let spawn_pos = Position2D {
                                 x: zpos.0.x + angle.cos() * dist,
                                 y: zpos.0.y + angle.sin() * dist,
                             };
+                            crate::snapshot::create_family(
+                                &mut commands,
+                                &crate::snapshot::Shape::FAUNA_FAMILY,
+                            );
                             commands.spawn(crate::ecs::bundles::FaunaBundle {
                                 fauna_id: FaunaId(fid),
                                 position: Position(spawn_pos),
@@ -5749,6 +8720,8 @@ pub fn tick_disasters(
                                 target: FaunaTarget(None),
                                 home_zone: FaunaHomeZone(ZoneId(*zone_id)),
                                 interest_timer: InterestTimer(*duration_ticks),
+                                memory: FaunaMemory::at(spawn_pos),
+                                forager_fed_ticks: ForagerFedTicks::default(),
                             });
                         }
                     }
@@ -5789,11 +8762,15 @@ pub fn tick_disasters(
                             node_id: ResourceNodeId(nid),
                             position: Position(zpos),
                             current_zone: CurrentZone(ZoneId(*zone_id)),
-                            resource_type: ResourceNodeType(rt),
+                            resource_type: ResourceNodeType(rt.clone()),
                             quantity: ResourceQuantity {
                                 current: *quantity,
                                 max: *quantity,
                                 regen_rate: 0.0,
+                                recovery_pulse: None,
+                                seasonal_regrowth: None,
+                                weather_regrowth_multiplier: None,
+                                vein_shedding: None,
                             },
                             quality: ResourceQuality(*quality),
                             accessible: Accessible(true),
@@ -5812,6 +8789,35 @@ pub fn tick_disasters(
                 println!(
                     "thaw: disaster {} fired: resource boom in zones {:?}",
                     schedule.id, affected_zones
+                );
+            }
+
+            config::DisasterEffect::SetRouteOpen { route_id, open } => {
+                let mut changed_route = None;
+                for (rid, endpoints, mut traversable, _) in routes.iter_mut() {
+                    if rid.0 == *route_id {
+                        traversable.0 = *open;
+                        changed_route = Some((endpoints.0.0, endpoints.1.0));
+                        break;
+                    }
+                }
+                let Some((zone_a, zone_b)) = changed_route else {
+                    bevy_log::error!(
+                        "validated route event {} references missing route {}",
+                        schedule.id,
+                        route_id
+                    );
+                    continue;
+                };
+                let state = if *open { "opened" } else { "closed" };
+                events.events_this_tick.push((
+                    schedule.id,
+                    format!("route_{state}:{route_id}"),
+                    vec![zone_a, zone_b],
+                ));
+                println!(
+                    "thaw: event {} {} route {} between zones {} and {}",
+                    schedule.id, state, route_id, zone_a, zone_b
                 );
             }
 
@@ -5846,6 +8852,46 @@ pub fn tick_disasters(
                 ));
                 println!(
                     "thaw: disaster {} fired: biosphere surge in zones {:?}",
+                    schedule.id, affected_zones
+                );
+            }
+
+            config::DisasterEffect::PollutionCleanup {
+                zones: affected_zones,
+                amount,
+            } => {
+                if let Some(pollution) = extraction_pollution.as_deref_mut() {
+                    crate::mechanics::pollution_cleanup::apply(pollution, affected_zones, *amount);
+                }
+                events.events_this_tick.push((
+                    schedule.id,
+                    "pollution_cleanup".to_string(),
+                    affected_zones.clone(),
+                ));
+                println!(
+                    "thaw: disaster {} fired: pollution cleanup in zones {:?}",
+                    schedule.id, affected_zones
+                );
+            }
+
+            config::DisasterEffect::StructureDamage {
+                zones: affected_zones,
+                damage_fraction,
+            } => {
+                crate::mechanics::structure_damage::apply(
+                    structure_entities
+                        .iter_mut()
+                        .map(|(_, zone, structure)| (zone, structure)),
+                    affected_zones,
+                    *damage_fraction,
+                );
+                events.events_this_tick.push((
+                    schedule.id,
+                    "structure_damage".to_string(),
+                    affected_zones.clone(),
+                ));
+                println!(
+                    "thaw: disaster {} damaged structures in zones {:?}",
                     schedule.id, affected_zones
                 );
             }
@@ -5890,6 +8936,9 @@ pub fn update_throughput_tracker(
     tracker.throughput_history.push(rate);
 
     for schedule in &config.0.disasters {
+        if !schedule.enabled {
+            continue;
+        }
         if let config::DisasterTrigger::WhenThroughput { above, .. } = &schedule.trigger {
             let counter = tracker.consecutive_above.entry(schedule.id).or_insert(0);
             if rate > *above {
@@ -5995,9 +9044,6 @@ pub fn revert_temporary_disasters(
 
 // -- Build system (Phase 11) --
 
-/// Material costs for structures.
-const FIELD_STATION_MATERIAL_COST: u32 = 3;
-const COMM_RELAY_MATERIAL_COST: u32 = 1;
 /// Max health values.
 const FIELD_STATION_MAX_HEALTH: f32 = 50.0;
 const COMM_RELAY_MAX_HEALTH: f32 = 25.0;
@@ -6007,9 +9053,13 @@ const STRUCTURE_MIN_SPACING: f32 = 20.0;
 #[allow(clippy::type_complexity)]
 pub fn apply_build(
     mut commands: Commands,
-    params: Res<GameParamsRes>,
-    clock: Res<SimClock>,
-    mut next_id: ResMut<NextEntityId>,
+    context: (
+        Res<GameParamsRes>,
+        Res<SimClock>,
+        Res<crate::ecs::resources::EpisodeConfigRes>,
+        Option<Res<crate::tech_tree::TechState>>,
+        ResMut<NextEntityId>,
+    ),
     zones: Query<
         (&ZoneId, &Position, &ZoneBounds, &Terrain),
         (With<ZoneBounds>, Without<AgentId>, Without<StructureId>),
@@ -6035,6 +9085,7 @@ pub fn apply_build(
         (With<AgentId>, Without<StructureId>, Without<ZoneBounds>),
     >,
 ) {
+    let (params, clock, config, tech_state, mut next_id) = context;
     let build_range = params.0.build_range;
     let build_cost_energy = params.0.base_build_cost;
 
@@ -6097,6 +9148,29 @@ pub fn apply_build(
                 continue;
             }
         };
+
+        if config
+            .0
+            .tech_tree
+            .as_ref()
+            .is_some_and(|tree| !tree.structure_available(tech_state.as_deref(), structure_type))
+        {
+            action_buffer.0 = Action::Noop;
+            *outcome = ActionOutcome {
+                action_submitted: ActionSummary {
+                    action_type: "build".to_string(),
+                    target: None,
+                },
+                action_executed: ActionSummary {
+                    action_type: "build".to_string(),
+                    target: None,
+                },
+                result: ActionResult::FailedPrecondition,
+                detail: Some(format!("{structure_type:?} is locked by research")),
+                outcome_tick: clock.tick,
+            };
+            continue;
+        }
 
         // Precondition: agent must be in a zone to build.
         if location.and_then(|l| l.route()).is_some() {
@@ -6222,9 +9296,16 @@ pub fn apply_build(
                 .map(|(id, _, _)| *id)
                 .unwrap_or(ZoneId(0));
 
+            crate::snapshot::create_family(
+                &mut commands,
+                &crate::snapshot::Shape::STRUCTURE_FAMILY,
+            );
             let sid = next_id.allocate();
             match structure_type {
                 StructureType::FieldStation => {
+                    let slots = crate::content_registry::builtin()
+                        .expect("validated content registry")
+                        .field_station_processing_slots();
                     commands.spawn(crate::ecs::bundles::FieldStationBundle {
                         structure_id: StructureId(sid),
                         position: Position(build_pos),
@@ -6236,12 +9317,12 @@ pub fn apply_build(
                             operational: true,
                         },
                         processing_station: ProcessingStation {
-                            slots: 1,
+                            slots,
                             occupied: 0,
                             operational: true,
                         },
                         field_station_slots: FieldStationSlots {
-                            total: 1,
+                            total: slots,
                             occupied: 0,
                         },
                     });
@@ -6380,15 +9461,18 @@ pub fn apply_build(
         }
 
         // Material check
-        let material_cost = match structure_type {
-            StructureType::FieldStation => FIELD_STATION_MATERIAL_COST,
-            StructureType::CommRelay => COMM_RELAY_MATERIAL_COST,
-        };
+        let registry = crate::content_registry::builtin().expect("validated content registry");
+        let material_cost = registry
+            .building_material_cost(structure_type)
+            .expect("registered building");
+        let material_item = registry
+            .building_material_item(structure_type)
+            .expect("registered building material");
 
         let mut total_materials: u32 = 0;
         for slot in &inventory.slots {
             if let Some(item) = slot
-                && item.item_type == ItemType::BuildingMaterial
+                && item.item_type == material_item
             {
                 total_materials += item.quantity;
             }
@@ -6407,8 +9491,10 @@ pub fn apply_build(
                 },
                 result: ActionResult::FailedPrecondition,
                 detail: Some(format!(
-                    "need {} BuildingMaterial, have {}",
-                    material_cost, total_materials
+                    "need {} {}, have {}",
+                    material_cost,
+                    registry.item_name(&material_item),
+                    total_materials
                 )),
                 outcome_tick: clock.tick,
             };
@@ -6422,7 +9508,7 @@ pub fn apply_build(
                 break;
             }
             if let Some(item) = slot
-                && item.item_type == ItemType::BuildingMaterial
+                && item.item_type == material_item
             {
                 if item.quantity <= remaining_cost {
                     remaining_cost -= item.quantity;
@@ -6479,6 +9565,233 @@ pub fn apply_build(
     }
 }
 
+// -- Outpost subsystem maintenance --
+
+#[allow(clippy::type_complexity)]
+pub fn apply_maintenance(
+    mut commands: Commands,
+    config: Res<EpisodeConfigRes>,
+    params: Res<GameParamsRes>,
+    clock: Res<SimClock>,
+    mut agents: Query<
+        (
+            Entity,
+            &Position,
+            &AgentLocation,
+            &mut Energy,
+            &Exhausted,
+            &mut ActionBuffer,
+            &mut ActionOutcome,
+            &mut Inventory,
+            Option<&mut OngoingAction>,
+            Option<&mut InterruptedPrior>,
+        ),
+        With<AgentId>,
+    >,
+    mut outpost: Query<
+        (
+            &Position,
+            &mut ThermalRegulator,
+            &mut PowerGenerator,
+            &mut Biofilter,
+        ),
+        With<Outpost>,
+    >,
+) {
+    let Some((outpost_pos, mut thermal, mut power, mut biofilter)) = outpost.iter_mut().next()
+    else {
+        return;
+    };
+    for (
+        entity,
+        pos,
+        location,
+        mut energy,
+        exhausted,
+        mut action,
+        mut outcome,
+        mut inventory,
+        ongoing,
+        mut interrupted_prior,
+    ) in agents.iter_mut()
+    {
+        let subsystem = match &action.0 {
+            Action::Maintenance { subsystem } => subsystem.clone(),
+            _ => {
+                if let Some(ongoing) = ongoing
+                    && matches!(ongoing.action, Action::Maintenance { .. })
+                {
+                    commands.entity(entity).remove::<OngoingAction>();
+                    note_interrupted_prior(
+                        &mut interrupted_prior,
+                        "maintenance",
+                        ongoing.started_tick,
+                        "redispatch",
+                        clock.tick,
+                    );
+                    *outcome = ActionOutcome {
+                        action_submitted: ActionSummary {
+                            action_type: action.0.action_type_str().to_string(),
+                            target: None,
+                        },
+                        action_executed: ActionSummary {
+                            action_type: "maintenance".to_string(),
+                            target: Some(0),
+                        },
+                        result: ActionResult::Interrupted,
+                        detail: Some("action changed".to_string()),
+                        outcome_tick: clock.tick,
+                    };
+                }
+                continue;
+            }
+        };
+        let summary = ActionSummary {
+            action_type: "maintenance".to_string(),
+            target: Some(0),
+        };
+        let failed = |detail: &str| ActionOutcome {
+            action_submitted: summary.clone(),
+            action_executed: ActionSummary {
+                action_type: "noop".to_string(),
+                target: None,
+            },
+            result: ActionResult::FailedPrecondition,
+            detail: Some(detail.to_string()),
+            outcome_tick: clock.tick,
+        };
+
+        if !config.0.outpost.maintenance_enabled {
+            action.0 = Action::Noop;
+            *outcome = failed("outpost maintenance is disabled");
+            continue;
+        }
+        if !location.is_in_zone(ZoneId(config.0.outpost.zone_id))
+            || distance(&pos.0, &outpost_pos.0) > params.0.interact_range
+        {
+            action.0 = Action::Noop;
+            *outcome = failed("must be at the outpost to maintain a subsystem");
+            continue;
+        }
+
+        let displaced =
+            displaced_ongoing_info(&ongoing, |a| matches!(a, Action::Maintenance { .. }));
+        if let Some(mut ongoing) = ongoing
+            && let Action::Maintenance { subsystem: prior } = &ongoing.action
+        {
+            if *prior != subsystem {
+                commands.entity(entity).remove::<OngoingAction>();
+                note_interrupted_prior(
+                    &mut interrupted_prior,
+                    "maintenance",
+                    ongoing.started_tick,
+                    "redispatch",
+                    clock.tick,
+                );
+                *outcome = ActionOutcome {
+                    action_submitted: summary.clone(),
+                    action_executed: summary.clone(),
+                    result: ActionResult::Interrupted,
+                    detail: Some("maintenance target changed".to_string()),
+                    outcome_tick: clock.tick,
+                };
+                continue;
+            }
+            if ongoing.ticks_remaining > 1 {
+                ongoing.ticks_remaining -= 1;
+                *outcome = ActionOutcome {
+                    action_submitted: summary.clone(),
+                    action_executed: summary.clone(),
+                    result: ActionResult::Pending,
+                    detail: Some(format!("ticks_remaining={}", ongoing.ticks_remaining)),
+                    outcome_tick: clock.tick,
+                };
+                continue;
+            }
+            let health = match subsystem.as_str() {
+                "Thermal" => &mut thermal.health,
+                "Power" => &mut power.health,
+                "Biofilter" => &mut biofilter.health,
+                _ => unreachable!("validated maintenance target changed in flight"),
+            };
+            *health = (*health + 25.0).min(100.0);
+            energy.current = (energy.current - params.0.base_repair_cost).max(0.0);
+            commands.entity(entity).remove::<OngoingAction>();
+            action.0 = Action::Noop;
+            *outcome = ActionOutcome {
+                action_submitted: summary.clone(),
+                action_executed: summary,
+                result: ActionResult::Success,
+                detail: Some(format!(
+                    "{subsystem} health restored by 25; buffer unchanged"
+                )),
+                outcome_tick: clock.tick,
+            };
+            continue;
+        }
+
+        if exhausted.0 {
+            action.0 = Action::Noop;
+            *outcome = failed("agent is exhausted");
+            continue;
+        }
+        let health = match subsystem.as_str() {
+            "Thermal" => Some(thermal.health),
+            "Power" => Some(power.health),
+            "Biofilter" => Some(biofilter.health),
+            _ => None,
+        };
+        if health.is_none() {
+            action.0 = Action::Noop;
+            *outcome = failed("unknown outpost subsystem");
+            continue;
+        }
+        if health.is_some_and(|health| health >= 100.0) {
+            action.0 = Action::Noop;
+            *outcome = failed("subsystem is undamaged");
+            continue;
+        }
+        let Some(slot) = inventory.slots.iter_mut().find(|slot| {
+            slot.as_ref().is_some_and(|item| {
+                item.item_type == ItemType::BuildingMaterial && item.quantity > 0
+            })
+        }) else {
+            action.0 = Action::Noop;
+            *outcome = failed("need 1 BuildingMaterial for maintenance");
+            continue;
+        };
+        let item = slot.as_mut().unwrap();
+        item.quantity -= 1;
+        if item.quantity == 0 {
+            *slot = None;
+        }
+        commands.entity(entity).insert(OngoingAction {
+            action: Action::Maintenance {
+                subsystem: subsystem.clone(),
+            },
+            ticks_remaining: params.0.repair_duration.max(1),
+            target_entity: None,
+            started_tick: clock.tick,
+        });
+        if let Some((kind, started)) = displaced {
+            note_interrupted_prior(
+                &mut interrupted_prior,
+                kind,
+                started,
+                "redispatch",
+                clock.tick,
+            );
+        }
+        *outcome = ActionOutcome {
+            action_submitted: summary.clone(),
+            action_executed: summary,
+            result: ActionResult::Pending,
+            detail: Some(format!("{subsystem} maintenance started")),
+            outcome_tick: clock.tick,
+        };
+    }
+}
+
 // -- Repair system (Phase 11) --
 
 #[allow(clippy::type_complexity)]
@@ -6512,9 +9825,9 @@ pub fn apply_repair(
     let base_repair_cost = params.0.base_repair_cost;
 
     // Collect structure data for lookup
-    let structure_data: Vec<(u32, Position2D, f32, f32)> = structures
+    let structure_data: Vec<(u32, Position2D, StructureType, f32, f32)> = structures
         .iter()
-        .map(|(sid, pos, s)| (sid.0, pos.0, s.health, s.max_health))
+        .map(|(sid, pos, s)| (sid.0, pos.0, s.structure_type, s.health, s.max_health))
         .collect();
 
     for (
@@ -6710,8 +10023,8 @@ pub fn apply_repair(
         // Find target structure
         let target_info = structure_data
             .iter()
-            .find(|(sid, _, _, _)| *sid as u64 == target_id);
-        let (_, struct_pos, struct_health, struct_max) = match target_info {
+            .find(|(sid, _, _, _, _)| *sid as u64 == target_id);
+        let (_, struct_pos, structure_type, struct_health, struct_max) = match target_info {
             Some(info) => info,
             None => {
                 action_buffer.0 = Action::Noop;
@@ -6771,11 +10084,16 @@ pub fn apply_repair(
             continue;
         }
 
-        // Material check: 1 BuildingMaterial per repair
+        let registry = crate::content_registry::builtin()
+            .expect("built-in content registry validated at episode loading");
+        let repair_material = registry
+            .repair_material_item(*structure_type)
+            .expect("registered structure repair material");
+
+        // Material check: one configured repair material per repair.
         let has_material = inventory.slots.iter().any(|s| {
-            s.as_ref().is_some_and(|item| {
-                item.item_type == ItemType::BuildingMaterial && item.quantity > 0
-            })
+            s.as_ref()
+                .is_some_and(|item| item.item_type == repair_material && item.quantity > 0)
         });
         if !has_material {
             action_buffer.0 = Action::Noop;
@@ -6789,16 +10107,19 @@ pub fn apply_repair(
                     target: None,
                 },
                 result: ActionResult::FailedPrecondition,
-                detail: Some("need 1 BuildingMaterial for repair".to_string()),
+                detail: Some(format!(
+                    "need 1 {} for repair",
+                    registry.item_name(&repair_material)
+                )),
                 outcome_tick: clock.tick,
             };
             continue;
         }
 
-        // Consume 1 BuildingMaterial
+        // Consume one configured repair material.
         for slot in inventory.slots.iter_mut() {
             if let Some(item) = slot
-                && item.item_type == ItemType::BuildingMaterial
+                && item.item_type == repair_material
             {
                 if item.quantity > 1 {
                     item.quantity -= 1;
@@ -6867,7 +10188,7 @@ pub fn collect_staleness_samples(
     clock: Res<SimClock>,
     config: Res<EpisodeConfigRes>,
     mut counters: ResMut<LifetimeCounters>,
-    mut rng: ResMut<SimRng>,
+    mut rngs: ResMut<SimRngs>,
     agents: Query<&ActionTimestamp, With<AgentId>>,
 ) {
     const MAX_STALENESS_SAMPLES: usize = 10_000;
@@ -6881,7 +10202,9 @@ pub fn collect_staleness_samples(
         } else {
             // Reservoir sampling: replace a random existing entry.
             use rand::Rng;
-            let idx = rng.0.random_range(0..counters.staleness_samples.len());
+            let idx = rngs
+                .telemetry()
+                .random_range(0..counters.staleness_samples.len());
             counters.staleness_samples[idx] = value;
         }
     }
@@ -6961,10 +10284,10 @@ pub fn track_adaptation(
 #[cfg(test)]
 mod regression_tests {
     use super::{
-        OFFLINE_INTEGRITY_DRAIN_UNIT, POWER_OFFLINE_PROCESS_MULT, SUBSYSTEM_HEALTH_DEGRADE_RATE,
-        THERMAL_OFFLINE_REGEN_MULT, advance_thaw, apply_deposit, apply_gather, apply_movement,
-        apply_process, check_episode_end, processed_yield_amount, spawn_world, tick_base,
-        tick_fauna, tick_resources,
+        POWER_OFFLINE_PROCESS_MULT, SUBSYSTEM_HEALTH_DEGRADE_RATE, THERMAL_OFFLINE_REGEN_MULT,
+        advance_thaw, apply_deposit, apply_gather, apply_movement, apply_process, apply_raw_cache,
+        check_episode_end, delivered_item_quantity_result, processed_yield_amount, spawn_world,
+        tick_base, tick_fauna, tick_resources,
     };
     use crate::config::{
         AgentConfig, BandwidthConfig, CorruptionConfig, EpisodeConfig, FaunaConfig, GameMode,
@@ -6972,18 +10295,18 @@ mod regression_tests {
         SubsystemConfig, ThawCenter, ThawConfig, ZoneConfig,
     };
     use crate::ecs::components::{
-        Accessible, Action, ActionBuffer, ActionOutcome, ActionTimestamp, AgentId, Biofilter,
-        BiosphereActivity, BiosphereExposure, ContaminationLevel, CorruptionState, CurrentZone,
-        Energy, Exhausted, ExtractionDepot, FaunaBehavior, FaunaHomeZone, FaunaId, FaunaStats,
-        FaunaTarget, FaunaType, HarvestNoise, Integrity, InterestTimer, Inventory, InventorySlot,
-        ItemType, OngoingAction, Outpost, PerceptionRange, Position, PowerGenerator,
-        ProcessingStation, ResourceNodeId, StationaryTicks, ThawState, ThermalRegulator, Velocity,
-        ZoneBounds, ZoneId,
+        Accessible, Action, ActionBuffer, ActionOutcome, ActionResult, ActionTimestamp, AgentId,
+        Biofilter, BiosphereActivity, BiosphereExposure, ContaminationLevel, CorruptionState,
+        CurrentZone, Energy, Exhausted, ExtractionDepot, FaunaBehavior, FaunaHomeZone, FaunaId,
+        FaunaStats, FaunaTarget, FaunaType, ForagerFedTicks, HarvestNoise, Integrity,
+        InterestTimer, Inventory, InventorySlot, ItemType, OngoingAction, Outpost, PerceptionRange,
+        Position, PowerGenerator, ProcessingStation, ResourceNodeId, StationaryTicks, ThawState,
+        ThermalRegulator, Velocity, ZoneBounds, ZoneId,
     };
     use crate::ecs::resources::{
         AdaptationTrackers, CorruptionTracker, DisasterTracker, EpisodeConfigRes, EpisodeRunning,
         EventLog, GameParamsRes, LeviathanRepelTracker, LifetimeCounters, NextEntityId,
-        PowerStatus, SimClock, SimRng, ThroughputTracker,
+        PowerStatus, RawCache, SimClock, SimRngs, ThroughputTracker,
     };
     use bevy_ecs::prelude::*;
 
@@ -6996,6 +10319,90 @@ mod regression_tests {
         let xeno_factor = ItemType::XenofloraSample.processing_yield_factor();
         assert_eq!(processed_yield_amount(5, 1.0, xeno_factor), 4);
         assert_eq!(processed_yield_amount(1, 0.01, xeno_factor), 1);
+    }
+
+    #[test]
+    fn delivery_goal_passes_at_required_quantity_and_fails_below_it() {
+        let mut tracker = ThroughputTracker::default();
+        tracker
+            .delivered_item_quantities
+            .insert(ItemType::FuelRod, 2);
+        assert_eq!(
+            delivered_item_quantity_result(&tracker, ItemType::FuelRod, 2),
+            (true, "delivered 2 FuelRod of 2 required".to_string())
+        );
+        assert_eq!(
+            delivered_item_quantity_result(&tracker, ItemType::FuelRod, 3),
+            (false, "delivered 2 FuelRod of 3 required".to_string())
+        );
+        assert!(!delivered_item_quantity_result(&tracker, ItemType::HeatCell, 1).0);
+    }
+
+    #[test]
+    fn geothermal_process_uses_the_registered_recipe_to_complete() {
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(apply_process);
+        let params = GameParams {
+            process_duration: 1,
+            ..GameParams::default()
+        };
+        world.insert_resource(GameParamsRes(params));
+        world.insert_resource(SimClock::new(60.0, false));
+        world.insert_resource(PowerStatus::default());
+
+        let mut inventory = Inventory::new(2);
+        inventory.slots[0] = Some(InventorySlot {
+            item_type: ItemType::GeothermalOre,
+            quantity: 5,
+            quality: 0.9,
+        });
+        let agent = world
+            .spawn((
+                AgentId(0),
+                Position(Position2D { x: 0.0, y: 0.0 }),
+                Energy {
+                    current: 100.0,
+                    max: 100.0,
+                    regen_rate: 0.0,
+                },
+                Exhausted(false),
+                ActionBuffer(Action::Process {
+                    input_slot: 0,
+                    station: 0,
+                    building_material: false,
+                    recipe_id: None,
+                }),
+                ActionOutcome::default(),
+                inventory,
+            ))
+            .id();
+        world.spawn((
+            Outpost,
+            Position(Position2D { x: 0.0, y: 0.0 }),
+            ProcessingStation {
+                slots: 1,
+                occupied: 0,
+                operational: true,
+            },
+        ));
+
+        schedule.run(&mut world);
+        world.flush();
+        world.resource_mut::<SimClock>().tick += 1;
+        schedule.run(&mut world);
+        world.flush();
+
+        let inventory = world.get::<Inventory>(agent).unwrap();
+        assert!(inventory.slots[0].is_none());
+        let output = inventory.slots[1].as_ref().unwrap();
+        assert_eq!(output.item_type, ItemType::HeatCell);
+        assert_eq!(output.quantity, 4); // round(5 * 0.9 * 0.8)
+        assert_eq!(output.quality, 0.9);
+        assert!(matches!(
+            world.get::<ActionOutcome>(agent).unwrap().result,
+            crate::ecs::components::ActionResult::Success
+        ));
     }
 
     fn regression_config() -> EpisodeConfig {
@@ -7011,8 +10418,11 @@ mod regression_tests {
                     position: Position2D { x: 0.0, y: 0.0 },
                     initial_terrain: "thawed".to_string(),
                     initial_thaw_level: 1.0,
+                    name: None,
                 }],
                 routes: Vec::<RouteConfig>::new(),
+                interactions: vec![],
+                route_storms: vec![],
             },
             thaw: ThawConfig {
                 thaw_rate: 0.0,
@@ -7039,19 +10449,35 @@ mod regression_tests {
                     drain_rate: 0.0,
                 },
                 processing_slots: 2,
+                raw_cache_slots: 0,
+                raw_cache_unit_capacity: None,
+                raw_cache_spoilage_ticks: None,
+                raw_cache_spoilage_by_item: Default::default(),
+                maintenance_enabled: false,
             },
             agents: AgentConfig {
                 count: 2,
+                movement_speed_multipliers: vec![],
+                gather_speed_multipliers: vec![],
+                process_speed_multipliers: vec![],
+                perception_ranges: vec![],
                 spawn_zone: 2,
                 initial_energy: 100.0,
                 max_energy: 100.0,
                 energy_regen_rate: 0.0,
                 perception_range: 100.0,
                 inventory_slots: 4,
+                inventory_slots_by_agent: vec![],
                 bandwidth: BandwidthConfig {
                     max: 10,
                     refill_per_tick: 1,
+                    refill_every_ticks: 1,
+                    delivery_delay_ticks: 0,
+                    drop_chance: 0.0,
+                    range_limit: None,
+                    payload_corruption_chance: 0.0,
                 },
+                perception_noise_range: None,
             },
             resources: Vec::<ResourceSpawnConfig>::new(),
             fauna: FaunaConfig {
@@ -7068,6 +10494,16 @@ mod regression_tests {
                 repel_threshold: 3,
                 repel_window: 120,
                 territory_radius: 30.0,
+                natural_spawns: true,
+                schedule: Vec::new(),
+                schedule_draw: None,
+                stalker_strike_damage: 25.0,
+                stalker_retreat_ticks: 120,
+                grazer_strike_cooldown_ticks: 60,
+                grazer_flee_group_size: None,
+                forager: None,
+                seed_carrier: None,
+                forager_species: Vec::new(),
             },
             disasters: vec![],
             corruption: CorruptionConfig {
@@ -7078,8 +10514,16 @@ mod regression_tests {
                 decay_rate: 0.0,
                 mimic_ceiling: 0.4,
                 sabotage_ceiling: 0.8,
+                schedule: Vec::new(),
+                schedule_draw: None,
+                program: None,
+                quarantine: None,
             },
             params: GameParams::default(),
+            tech_tree: None,
+            team_markers: None,
+            shared_routes: None,
+            weather: None,
         }
     }
 
@@ -7118,6 +10562,7 @@ mod regression_tests {
                     input_slot: 0,
                     station: 0,
                     building_material: false,
+                    recipe_id: None,
                 }),
                 ActionOutcome::default(),
                 crate::ecs::components::InterruptedPrior::default(),
@@ -7311,6 +10756,7 @@ mod regression_tests {
                     input_slot: 0,
                     station: 0,
                     building_material: false,
+                    recipe_id: None,
                 }),
                 ActionOutcome::default(),
                 inventory,
@@ -7385,6 +10831,7 @@ mod regression_tests {
                     input_slot: 0,
                     station: 0,
                     building_material: false,
+                    recipe_id: None,
                 }),
                 ActionOutcome::default(),
                 inventory,
@@ -7408,6 +10855,45 @@ mod regression_tests {
             outcome.outcome_tick, 99,
             "apply_process should set outcome_tick from clock.tick (was 0 before fix)",
         );
+    }
+
+    #[test]
+    fn raw_cache_rejects_agent_without_location() {
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(apply_raw_cache);
+        world.insert_resource(EpisodeConfigRes(regression_config()));
+        world.insert_resource(GameParamsRes(GameParams::default()));
+        world.insert_resource(SimClock::new(60.0, false));
+        world.insert_resource(RawCache::new(1));
+        let mut inventory = Inventory::new(1);
+        inventory.slots[0] = Some(thaw_protocol::InventorySlot {
+            item_type: thaw_protocol::ItemType::GeothermalOre,
+            quantity: 2,
+            quality: 0.8,
+        });
+        let agent = world
+            .spawn((
+                AgentId(0),
+                Position(Position2D { x: 0.0, y: 0.0 }),
+                inventory,
+                ActionBuffer(Action::StoreRaw { slot: 0 }),
+                ActionOutcome::default(),
+            ))
+            .id();
+        world.spawn((
+            Outpost,
+            Position(Position2D { x: 0.0, y: 0.0 }),
+            CurrentZone(ZoneId(1)),
+        ));
+
+        schedule.run(&mut world);
+        assert!(matches!(
+            world.get::<ActionOutcome>(agent).unwrap().result,
+            ActionResult::FailedPrecondition
+        ));
+        assert!(world.resource::<RawCache>().slots[0].is_none());
+        assert!(world.get::<Inventory>(agent).unwrap().slots[0].is_some());
     }
 
     #[test]
@@ -7577,7 +11063,7 @@ mod regression_tests {
         world.insert_resource(EpisodeConfigRes(config));
         world.insert_resource(GameParamsRes(params));
         world.insert_resource(SimClock::new(60.0, false));
-        world.insert_resource(SimRng::new(42));
+        world.insert_resource(SimRngs::new(42));
         world.insert_resource(NextEntityId(1));
         world.insert_resource(EventLog::default());
         world.insert_resource(LeviathanRepelTracker::default());
@@ -7622,6 +11108,8 @@ mod regression_tests {
                 FaunaTarget(Some(agent)),
                 FaunaHomeZone(zone),
                 InterestTimer(2),
+                crate::ecs::components::FaunaMemory::at(Position2D { x: 0.0, y: 0.0 }),
+                ForagerFedTicks::default(),
             ))
             .id();
 
@@ -7659,7 +11147,7 @@ mod regression_tests {
         world.insert_resource(EpisodeConfigRes(config));
         world.insert_resource(GameParamsRes(params));
         world.insert_resource(SimClock::new(60.0, false));
-        world.insert_resource(SimRng::new(42));
+        world.insert_resource(SimRngs::new(42));
         world.insert_resource(NextEntityId(1));
         world.insert_resource(EventLog::default());
         world.insert_resource(LeviathanRepelTracker::default());
@@ -7703,6 +11191,8 @@ mod regression_tests {
             FaunaTarget(Some(agent)),
             FaunaHomeZone(zone),
             InterestTimer(2),
+            crate::ecs::components::FaunaMemory::at(Position2D { x: 0.0, y: 0.0 }),
+            ForagerFedTicks::default(),
         ));
 
         schedule.run(&mut world);
@@ -7908,6 +11398,12 @@ mod regression_tests {
         assert!(power.buffer > 0.0);
         let inventory = world.get::<Inventory>(agent).unwrap();
         assert!(inventory.slots[0].is_none());
+        assert!(
+            world
+                .resource::<ThroughputTracker>()
+                .delivered_item_quantities
+                .is_empty()
+        );
     }
 
     #[test]
@@ -8093,9 +11589,11 @@ mod regression_tests {
 
         // Route length 10 at speed 2.5: progress 0.25 per tick, 4 ticks per
         // leg, every intermediate progress value exactly representable.
-        let mut params = GameParams::default();
-        params.movement_speed = 2.5;
-        params.base_move_cost = 1.0;
+        let params = GameParams {
+            movement_speed: 2.5,
+            base_move_cost: 1.0,
+            ..Default::default()
+        };
         world.insert_resource(GameParamsRes(params));
         world.insert_resource(LifetimeCounters::default());
         world.insert_resource(SimClock::new(60.0, false));
@@ -8278,6 +11776,7 @@ mod regression_tests {
                     input_slot: 0,
                     station: 0,
                     building_material: false,
+                    recipe_id: None,
                 }),
                 ActionOutcome::default(),
                 inventory,
@@ -8431,6 +11930,7 @@ mod regression_tests {
                         input_slot: 0,
                         station: 0,
                         building_material: false,
+                        recipe_id: None,
                     }),
                     ActionOutcome::default(),
                     inventory,
@@ -8543,6 +12043,7 @@ mod regression_tests {
                     input_slot: 0,
                     station: 0,
                     building_material: false,
+                    recipe_id: None,
                 }),
                 ActionOutcome::default(),
                 inventory,
@@ -8626,6 +12127,7 @@ mod regression_tests {
                         input_slot: 0,
                         station: 0,
                         building_material: false,
+                        recipe_id: None,
                     },
                     ticks_remaining: 12,
                     target_entity: None,
@@ -8641,6 +12143,10 @@ mod regression_tests {
                 current: 20.0,
                 max: 20.0,
                 regen_rate: 0.0,
+                recovery_pulse: None,
+                seasonal_regrowth: None,
+                weather_regrowth_multiplier: None,
+                vein_shedding: None,
             },
             ResourceQuality(0.8),
             Accessible(true),
@@ -8706,6 +12212,7 @@ mod regression_tests {
                         input_slot: 0,
                         station: 0,
                         building_material: false,
+                        recipe_id: None,
                     },
                     ticks_remaining: 10,
                     target_entity: None,
@@ -8823,15 +12330,19 @@ mod regression_tests {
                         position: Position2D { x: 0.0, y: 0.0 },
                         initial_terrain: "frozen".to_string(),
                         initial_thaw_level: 0.0,
+                        name: None,
                     },
                     ZoneConfig {
                         zone_id: 2,
                         position: Position2D { x: 10.0, y: 0.0 },
                         initial_terrain: "frozen".to_string(),
                         initial_thaw_level: 0.0,
+                        name: None,
                     },
                 ],
                 routes: Vec::<RouteConfig>::new(),
+                interactions: vec![],
+                route_storms: vec![],
             },
             thaw: ThawConfig {
                 // Production-scale ramp: a small base rate plus acceleration that
@@ -8866,19 +12377,35 @@ mod regression_tests {
                     drain_rate: 0.001,
                 },
                 processing_slots: 2,
+                raw_cache_slots: 0,
+                raw_cache_unit_capacity: None,
+                raw_cache_spoilage_ticks: None,
+                raw_cache_spoilage_by_item: Default::default(),
+                maintenance_enabled: false,
             },
             agents: AgentConfig {
                 count: 1,
+                movement_speed_multipliers: vec![],
+                gather_speed_multipliers: vec![],
+                process_speed_multipliers: vec![],
+                perception_ranges: vec![],
                 spawn_zone: 1,
                 initial_energy: 100.0,
                 max_energy: 100.0,
                 energy_regen_rate: 0.0,
                 perception_range: 100.0,
                 inventory_slots: 4,
+                inventory_slots_by_agent: vec![],
                 bandwidth: BandwidthConfig {
                     max: 10,
                     refill_per_tick: 1,
+                    refill_every_ticks: 1,
+                    delivery_delay_ticks: 0,
+                    drop_chance: 0.0,
+                    range_limit: None,
+                    payload_corruption_chance: 0.0,
                 },
+                perception_noise_range: None,
             },
             resources: vec![ResourceSpawnConfig {
                 zone_id: 2,
@@ -8886,6 +12413,12 @@ mod regression_tests {
                 quantity_max: 100.0,
                 quality: 1.0,
                 regen_rate: 0.0,
+                initial_quantity: None,
+                recovery_pulse: None,
+                seasonal_regrowth: None,
+                weather_regrowth_multiplier: None,
+                vein_shedding: None,
+                spread: None,
                 requires_thaw_level: 0.5,
                 degrade_at_thaw_level: None,
                 harvest_noise: 0.0,
@@ -8904,6 +12437,16 @@ mod regression_tests {
                 repel_threshold: 3,
                 repel_window: 120,
                 territory_radius: 30.0,
+                natural_spawns: true,
+                schedule: Vec::new(),
+                schedule_draw: None,
+                stalker_strike_damage: 25.0,
+                stalker_retreat_ticks: 120,
+                grazer_strike_cooldown_ticks: 60,
+                grazer_flee_group_size: None,
+                forager: None,
+                seed_carrier: None,
+                forager_species: Vec::new(),
             },
             disasters: vec![],
             corruption: CorruptionConfig {
@@ -8914,8 +12457,16 @@ mod regression_tests {
                 decay_rate: 0.0,
                 mimic_ceiling: 0.4,
                 sabotage_ceiling: 0.8,
+                schedule: Vec::new(),
+                schedule_draw: None,
+                program: None,
+                quarantine: None,
             },
             params: GameParams::default(),
+            tech_tree: None,
+            team_markers: None,
+            shared_routes: None,
+            weather: None,
         }
     }
 

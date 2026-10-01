@@ -1,0 +1,2 @@
+2026-09-25T09:15:05Z start ff_s1: --out-dir rebuttal/runs/reboot_p2_terra_v1/ff_s1 --batch-id reboot_p2_terra_v1_ff_s1 --registration none --family thawfront --architecture per-agent --llm-controllers terra --llm-context-budget 40000 --conditions terra_FRONTFOG_assigned16_peragentmsg --seeds 1 --max-spend-usd 300 --spend-ledger rebuttal/runs/reboot_p2_spend.jsonl --episode-cost-estimate-usd 5 --sim-binary target/release/thaw-sim --allow-unpushed --llm-assigned-latency-ticks 16 --messaging on
+2026-09-25T09:35:27Z end ff_s1 rc=0

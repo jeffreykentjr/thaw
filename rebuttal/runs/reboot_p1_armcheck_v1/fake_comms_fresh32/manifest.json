@@ -1,0 +1,544 @@
+{
+  "aggregate_spend_ledger": null,
+  "allow_prereg_divergence": false,
+  "batch_id": "fake_comms_fresh32-20260923T222014Z",
+  "cadence_grid": {
+    "dp_k_grid": null,
+    "jitter_cv": 0.5,
+    "llm_architectures": [
+      "per-agent"
+    ],
+    "llm_arms": [
+      "paused",
+      "replay_f1"
+    ],
+    "llm_fake_policy": "heuristic-comms-fresh32",
+    "llm_injected_latency_file": null,
+    "llm_injected_latency_sha256": null,
+    "llm_messaging": [
+      "on"
+    ],
+    "llm_replay_rates": [
+      2.0
+    ],
+    "scripted_gate_scope": "global",
+    "scripted_k_grid": [
+      1,
+      8,
+      16,
+      24,
+      32,
+      48,
+      64,
+      96
+    ]
+  },
+  "conditions": [
+    "luna_FOGOPEN_paused_peragentmsg",
+    "luna_FOGR60_paused_peragentmsg"
+  ],
+  "controllers": {
+    "llm": {
+      "luna": "openai.gpt-5.6-luna",
+      "terra": "openai.gpt-5.6-terra"
+    },
+    "scripted": [
+      "heuristic",
+      "dp_replay",
+      "heuristic_mem",
+      "heuristic_comms",
+      "heuristic_shared",
+      "heuristic_mem_mis",
+      "heuristic_mem_mis_tick",
+      "heuristic_mem_mis03",
+      "heuristic_mem_mis03_tick",
+      "heuristic_comms_mis",
+      "heuristic_comms_mis_tick",
+      "heuristic_comms_mis03",
+      "heuristic_comms_mis03_tick"
+    ]
+  },
+  "cost_references": [],
+  "created": "2026-09-23T22:20:14.648380+00:00",
+  "episode_cost_estimate_usd": 2.0,
+  "family": "fog",
+  "git": {
+    "allow_unpushed": false,
+    "clean_status": "",
+    "commit": "42d0f641c7a2726a94ede542065783dd5d0155b0",
+    "ignored_status": [
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/fake_comms/batch_id",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/fake_comms/luna_FOGOPEN_assigned8_peragentmsg/metrics/luna_FOGOPEN_assigned8_peragentmsg_s1_a1.bin",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/fake_comms/luna_FOGOPEN_assigned8_peragentmsg/metrics/luna_FOGOPEN_assigned8_peragentmsg_s1_a1.pid",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/fake_comms/luna_FOGOPEN_assigned8_peragentmsg/traces/luna_FOGOPEN_assigned8_peragentmsg_s1_a1.jsonl",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/fake_comms/luna_FOGOPEN_paused_peragentmsg/metrics/luna_FOGOPEN_paused_peragentmsg_s1_a1.bin",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/fake_comms/luna_FOGOPEN_paused_peragentmsg/metrics/luna_FOGOPEN_paused_peragentmsg_s1_a1.pid",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/fake_comms/luna_FOGOPEN_paused_peragentmsg/traces/luna_FOGOPEN_paused_peragentmsg_s1_a1.jsonl",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/fake_comms/manifest.json",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/fake_comms/manifests/2026-09-23T22-18-59.264049-00-00.json",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/fake_comms/summary.jsonl",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/fake_mem/batch_id",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/fake_mem/luna_FOGOPEN_assigned8_peragent/metrics/luna_FOGOPEN_assigned8_peragent_s1_a1.bin",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/fake_mem/luna_FOGOPEN_assigned8_peragent/metrics/luna_FOGOPEN_assigned8_peragent_s1_a1.pid",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/fake_mem/luna_FOGOPEN_assigned8_peragent/traces/luna_FOGOPEN_assigned8_peragent_s1_a1.jsonl",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/fake_mem/luna_FOGOPEN_paused_peragent/metrics/luna_FOGOPEN_paused_peragent_s1_a1.bin",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/fake_mem/luna_FOGOPEN_paused_peragent/metrics/luna_FOGOPEN_paused_peragent_s1_a1.pid",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/fake_mem/luna_FOGOPEN_paused_peragent/traces/luna_FOGOPEN_paused_peragent_s1_a1.jsonl",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/fake_mem/manifest.json",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/fake_mem/manifests/2026-09-23T22-19-00.281411-00-00.json",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/fake_mem/summary.jsonl",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/scripted/batch_id",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/scripted/heuristic_mem_FOGOPEN_per_agent_k1/actions/heuristic_mem_FOGOPEN_per_agent_k1_s1_a1.jsonl",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/scripted/heuristic_mem_FOGOPEN_per_agent_k1/actions/heuristic_mem_FOGOPEN_per_agent_k1_s2_a1.jsonl",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/scripted/heuristic_mem_FOGOPEN_per_agent_k1/metrics/heuristic_mem_FOGOPEN_per_agent_k1_s1_a1.bin",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/scripted/heuristic_mem_FOGOPEN_per_agent_k1/metrics/heuristic_mem_FOGOPEN_per_agent_k1_s2_a1.bin",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/scripted/heuristic_mem_FOGOPEN_per_agent_k1/metrics/heuristic_mem_FOGOPEN_per_agent_k1_s2_a1.pid",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/scripted/heuristic_mem_FOGOPEN_per_agent_k64/actions/heuristic_mem_FOGOPEN_per_agent_k64_s1_a1.jsonl",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/scripted/heuristic_mem_FOGOPEN_per_agent_k64/actions/heuristic_mem_FOGOPEN_per_agent_k64_s2_a1.jsonl",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/scripted/heuristic_mem_FOGOPEN_per_agent_k64/actions/heuristic_mem_FOGOPEN_per_agent_k64_s3_a1.jsonl",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/scripted/heuristic_mem_FOGOPEN_per_agent_k64/actions/heuristic_mem_FOGOPEN_per_agent_k64_s4_a1.jsonl",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/scripted/heuristic_mem_FOGOPEN_per_agent_k64/actions/heuristic_mem_FOGOPEN_per_agent_k64_s5_a1.jsonl",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/scripted/heuristic_mem_FOGOPEN_per_agent_k64/metrics/heuristic_mem_FOGOPEN_per_agent_k64_s1_a1.bin",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/scripted/heuristic_mem_FOGOPEN_per_agent_k64/metrics/heuristic_mem_FOGOPEN_per_agent_k64_s2_a1.bin",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/scripted/heuristic_mem_FOGOPEN_per_agent_k64/metrics/heuristic_mem_FOGOPEN_per_agent_k64_s3_a1.bin",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/scripted/heuristic_mem_FOGOPEN_per_agent_k64/metrics/heuristic_mem_FOGOPEN_per_agent_k64_s4_a1.bin",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/scripted/heuristic_mem_FOGOPEN_per_agent_k64/metrics/heuristic_mem_FOGOPEN_per_agent_k64_s5_a1.bin",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/scripted/heuristic_mem_FOGOPEN_per_agent_k64/metrics/heuristic_mem_FOGOPEN_per_agent_k64_s5_a1.pid",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/scripted/heuristic_mem_FOGOPEN_per_agent_k80/actions/heuristic_mem_FOGOPEN_per_agent_k80_s1_a1.jsonl",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/scripted/heuristic_mem_FOGOPEN_per_agent_k80/actions/heuristic_mem_FOGOPEN_per_agent_k80_s2_a1.jsonl",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/scripted/heuristic_mem_FOGOPEN_per_agent_k80/actions/heuristic_mem_FOGOPEN_per_agent_k80_s3_a1.jsonl",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/scripted/heuristic_mem_FOGOPEN_per_agent_k80/actions/heuristic_mem_FOGOPEN_per_agent_k80_s4_a1.jsonl",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/scripted/heuristic_mem_FOGOPEN_per_agent_k80/actions/heuristic_mem_FOGOPEN_per_agent_k80_s5_a1.jsonl",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/scripted/heuristic_mem_FOGOPEN_per_agent_k80/actions/heuristic_mem_FOGOPEN_per_agent_k80_s6_a1.jsonl",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/scripted/heuristic_mem_FOGOPEN_per_agent_k80/metrics/heuristic_mem_FOGOPEN_per_agent_k80_s1_a1.bin",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/scripted/heuristic_mem_FOGOPEN_per_agent_k80/metrics/heuristic_mem_FOGOPEN_per_agent_k80_s2_a1.bin",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/scripted/heuristic_mem_FOGOPEN_per_agent_k80/metrics/heuristic_mem_FOGOPEN_per_agent_k80_s3_a1.bin",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/scripted/heuristic_mem_FOGOPEN_per_agent_k80/metrics/heuristic_mem_FOGOPEN_per_agent_k80_s4_a1.bin",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/scripted/heuristic_mem_FOGOPEN_per_agent_k80/metrics/heuristic_mem_FOGOPEN_per_agent_k80_s5_a1.bin",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/scripted/heuristic_mem_FOGOPEN_per_agent_k80/metrics/heuristic_mem_FOGOPEN_per_agent_k80_s6_a1.bin",
+      "?? rebuttal/runs/reboot_p1_armcheck_v1/scripted/heuristic_mem_FOGOPEN_per_agent_k80/metrics/heuristic_mem_FOGOPEN_per_agent_k80_s6_a1.pid"
+    ],
+    "ignored_status_count": 53,
+    "upstream_commit": "42d0f641c7a2726a94ede542065783dd5d0155b0"
+  },
+  "invocations": [
+    {
+      "conditions": [
+        "luna_FOGOPEN_paused_peragentmsg",
+        "luna_FOGR60_paused_peragentmsg"
+      ],
+      "created": "2026-09-23T22:20:14.648380+00:00",
+      "host": "localhost",
+      "manifest": "manifests/2026-09-23T22-20-14.648380-00-00.json",
+      "pid": 69354,
+      "runner_command": [
+        "tools/experiments/run_level_matrix.py",
+        "--out-dir",
+        "rebuttal/runs/reboot_p1_armcheck_v1/fake_comms_fresh32",
+        "--family",
+        "fog",
+        "--architecture",
+        "per-agent",
+        "--messaging",
+        "on",
+        "--llm-provider",
+        "fake",
+        "--llm-fake-policy",
+        "heuristic-comms-fresh32",
+        "--conditions",
+        "luna_FOGR60_paused_peragentmsg,luna_FOGOPEN_paused_peragentmsg",
+        "--seeds",
+        "1",
+        "--llm-workers",
+        "2",
+        "--llm-wall-cap-seconds",
+        "14400",
+        "--sim-binary",
+        "target/release/thaw-sim"
+      ]
+    }
+  ],
+  "levels": {
+    "FOGOPEN": "fog_open_1x",
+    "FOGR60": "fog_r60_1x"
+  },
+  "llm_instrument": {
+    "architectures": [
+      "per-agent"
+    ],
+    "base_url_host": null,
+    "cache_mode": "explicit",
+    "compaction_mode": "tokens",
+    "context_budget_tokens": 120000,
+    "controller_labels": null,
+    "conversation_mode": "stateless",
+    "converse_handling": null,
+    "converse_model": null,
+    "effort_semantics": null,
+    "endpoint": "mantle",
+    "fake_latency_ms": 0.0,
+    "jev_policy": null,
+    "jev_route_retarget_mode": null,
+    "latency_semantics": null,
+    "local_models": null,
+    "mantle_reset_interval": null,
+    "max_output_tokens": 1024,
+    "mechanics_in_system_prompt": true,
+    "provider": "fake",
+    "reasoning_effort": "low",
+    "reasoning_replay": "by_id",
+    "request_timeout": 180,
+    "send_prompt_cache_key": null,
+    "summary_max_output_tokens": 800,
+    "wall_cap_seconds": 14400
+  },
+  "llm_max_steps": 0,
+  "llm_max_steps_scope": "agent",
+  "llm_wall_cap_seconds": 14400,
+  "llm_workers": 2,
+  "max_attempts": 2,
+  "overrun_tolerance_ticks": {
+    "fog_open_1x": 0,
+    "fog_r60_1x": 0
+  },
+  "prereg": {
+    "analysis": {
+      "bands_calibrated": true,
+      "cache_writes_per_call_band": [
+        800.0,
+        1852.0
+      ],
+      "cached_fraction_band": [
+        0.948,
+        1.0
+      ],
+      "cadence_tolerance": 0.2,
+      "clock_tick_tolerance_base": 2.0,
+      "clock_tick_tolerance_per_call": 0.001,
+      "cost_projection_factor": 1.5,
+      "infra_invalid_threshold": 0.2,
+      "per_call_cost_usd": {
+        "luna": 0.00188,
+        "terra": 0.01887
+      }
+    },
+    "design": {
+      "ablation": {
+        "arm": "paused",
+        "controller": "terra",
+        "level": "L1",
+        "seeds": [
+          1,
+          2,
+          3
+        ],
+        "windows": [
+          {
+            "budget": 8,
+            "mode": "turns"
+          },
+          {
+            "budget": 32000,
+            "mode": "tokens"
+          },
+          {
+            "budget": 64000,
+            "mode": "tokens"
+          },
+          {
+            "budget": 120000,
+            "mode": "tokens"
+          }
+        ]
+      },
+      "campaign_seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ],
+      "descriptive": [
+        {
+          "alpha": 0.05,
+          "arms": [
+            "paused",
+            "replay_f1"
+          ],
+          "controller": "terra",
+          "level": "L0",
+          "n": 6
+        }
+      ],
+      "effort_levels": [
+        "none",
+        "low",
+        "medium",
+        "high"
+      ],
+      "envelope_usd": 1500.0,
+      "episode_cost_estimate_usd": {
+        "luna_L0_paused": 1.5,
+        "luna_L0_replay_f1": 12.2,
+        "luna_L1_paused": 1.5,
+        "luna_L1_replay_f1": 12.2,
+        "terra_L0_paused": 15.0,
+        "terra_L0_replay_f1": 200.0,
+        "terra_L1_injected": 118.0,
+        "terra_L1_paused": 13.5,
+        "terra_L1_replay_f1": 118.0
+      },
+      "equivalence": [
+        {
+          "alpha": 0.05,
+          "arms": [
+            "paused",
+            "replay_f1"
+          ],
+          "controller": "luna",
+          "level": "L1",
+          "margin": 0.1,
+          "n": 12,
+          "secondary_margin": 0.163
+        },
+        {
+          "alpha": 0.05,
+          "arms": [
+            "paused",
+            "replay_f1"
+          ],
+          "controller": "luna",
+          "level": "L0",
+          "margin": 0.1,
+          "n": 12,
+          "secondary_margin": 0.163
+        }
+      ],
+      "futility": {
+        "after_n": 6,
+        "controller": "terra",
+        "level": "L1",
+        "min_mean_diff": 0.05
+      },
+      "injected": {
+        "controller": "terra",
+        "gate": "primary",
+        "k": 8,
+        "level": "L1",
+        "source_arm": "replay_f1"
+      },
+      "primary": {
+        "alpha": 0.05,
+        "arms": [
+          "paused",
+          "replay_f1"
+        ],
+        "controller": "terra",
+        "level": "L1",
+        "n": 12
+      },
+      "smoke_seed": 0
+    },
+    "document": "rebuttal/reset8_2hz_rerun_preregistration.md#amendment-1-2026-09-02",
+    "drains": {
+      "L0": {
+        "biofilter": 0.001725,
+        "power": 0.00615,
+        "thermal": 0.00375
+      },
+      "L1": {
+        "biofilter": 0.001725,
+        "power": 0.007995,
+        "thermal": 0.00375
+      }
+    },
+    "instrument": {
+      "cache_mode": "explicit",
+      "compaction_mode": "tokens",
+      "context_budget_tokens": 120000,
+      "conversation_mode": "stateless",
+      "llm_max_steps": 0,
+      "max_attempts": 2,
+      "max_output_tokens": 1024,
+      "mechanics_in_system_prompt": true,
+      "models": {
+        "luna": "openai.gpt-5.6-luna",
+        "terra": "openai.gpt-5.6-terra"
+      },
+      "observation_char_limit": 6000,
+      "pricing_basis": "bedrock_list",
+      "projection_abort_factor": 1.5,
+      "reasoning_effort": "low",
+      "reasoning_replay": "by_id",
+      "replay_rate": 2.0,
+      "request_retries": 2,
+      "request_timeout": 180,
+      "reset_interval": null,
+      "schema_version": 8,
+      "tool_count_paused": 9,
+      "tool_count_replay": 7,
+      "wall_cap_seconds": 14400,
+      "workers": 1
+    },
+    "name": "reset8_2hz_amendment1",
+    "prices": {
+      "openai.gpt-5.6-luna": {
+        "cache_read_per_mtok": 0.022,
+        "cache_write_per_mtok": 0.275,
+        "input_per_mtok": 0.22,
+        "output_per_mtok": 1.32
+      },
+      "openai.gpt-5.6-terra": {
+        "cache_read_per_mtok": 0.22,
+        "cache_write_per_mtok": 2.75,
+        "input_per_mtok": 2.2,
+        "output_per_mtok": 13.2
+      }
+    },
+    "task": {
+      "agents": 2,
+      "buffers": {
+        "biofilter": 20.0,
+        "power": 25.0,
+        "thermal": 20.0
+      },
+      "compression": 1,
+      "configs": {
+        "L0": "level0_1x",
+        "L1": "level1_1x"
+      },
+      "drain_relax": 0.75,
+      "drains": {
+        "L0": {
+          "biofilter": 0.001725,
+          "power": 0.00615,
+          "thermal": 0.00375
+        },
+        "L1": {
+          "biofilter": 0.001725,
+          "power": 0.007995,
+          "thermal": 0.00375
+        }
+      },
+      "family": "1x",
+      "gather_duration": 15,
+      "horizon": 18000,
+      "lambda_1": 1.3,
+      "process_duration": 30
+    }
+  },
+  "prereg_check": "run",
+  "prereg_divergences": [],
+  "prices": {
+    "basis": "fake",
+    "per_model": {
+      "openai.gpt-5.6-luna": {
+        "cache_read_per_mtok": 0.0,
+        "cache_write_per_mtok": 0.0,
+        "input_per_mtok": 0.0,
+        "output_per_mtok": 0.0
+      },
+      "openai.gpt-5.6-terra": {
+        "cache_read_per_mtok": 0.0,
+        "cache_write_per_mtok": 0.0,
+        "input_per_mtok": 0.0,
+        "output_per_mtok": 0.0
+      }
+    }
+  },
+  "projection_abort_factor": 1.5,
+  "registration": "paper",
+  "runner_command": [
+    "tools/experiments/run_level_matrix.py",
+    "--out-dir",
+    "rebuttal/runs/reboot_p1_armcheck_v1/fake_comms_fresh32",
+    "--family",
+    "fog",
+    "--architecture",
+    "per-agent",
+    "--messaging",
+    "on",
+    "--llm-provider",
+    "fake",
+    "--llm-fake-policy",
+    "heuristic-comms-fresh32",
+    "--conditions",
+    "luna_FOGR60_paused_peragentmsg,luna_FOGOPEN_paused_peragentmsg",
+    "--seeds",
+    "1",
+    "--llm-workers",
+    "2",
+    "--llm-wall-cap-seconds",
+    "14400",
+    "--sim-binary",
+    "target/release/thaw-sim"
+  ],
+  "runtime": {
+    "packages": {
+      "PyYAML": "6.0.3",
+      "Pygments": "2.21.0",
+      "annotated-types": "0.8.0",
+      "anyio": "4.14.2",
+      "aws-bedrock-token-generator": "1.1.0",
+      "boto3": "1.43.86",
+      "botocore": "1.43.86",
+      "h11": "0.16.0",
+      "httpcore2": "2.12.0",
+      "httpx2": "2.12.0",
+      "idna": "3.19",
+      "iniconfig": "2.3.0",
+      "jiter": "0.16.0",
+      "jmespath": "1.1.0",
+      "msgpack": "1.2.2",
+      "numpy": "2.5.2",
+      "openai": "3.7.0",
+      "packaging": "26.3",
+      "pandas": "3.0.5",
+      "pip": "26.2.1",
+      "pluggy": "1.6.0",
+      "pydantic": "2.13.5",
+      "pydantic_core": "2.46.5",
+      "pytest": "9.1.1",
+      "python-dateutil": "2.9.0.post0",
+      "pyzmq": "27.2.0",
+      "s3transfer": "0.19.2",
+      "six": "1.17.0",
+      "sniffio": "1.3.1",
+      "toml": "0.10.2",
+      "truststore": "0.10.4",
+      "typing-inspection": "0.4.4",
+      "typing_extensions": "4.16.0",
+      "urllib3": "2.7.0"
+    },
+    "platform": "macOS-26.5-arm64-arm-64bit-Mach-O",
+    "python": "3.14.7 (main, Aug 25 2026, 13:50:14) [Clang 22.1.3 ]",
+    "simulator_path": "~/code/thaw/.worktrees/w-a17edd875921ec66d/target/release/thaw-sim",
+    "simulator_sha256": "25c59779ac2e79f7cf276c4753f3dba550a635014399153720ae82af55fa0c0c",
+    "tick_compression": 2.0
+  },
+  "s3_destination": null,
+  "scripted_workers": 1,
+  "seed_sets": {
+    "include_smoke_seed": false,
+    "llm": [
+      1
+    ],
+    "scripted": [
+      1
+    ],
+    "smoke_seed": 0
+  },
+  "simulator_selection": {
+    "path": "~/code/thaw/.worktrees/w-a17edd875921ec66d/target/release/thaw-sim",
+    "profile": "release",
+    "source": "flag"
+  },
+  "spend_cap_usd": null
+}

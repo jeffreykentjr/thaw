@@ -1,0 +1,253 @@
+{
+  "agent_id": 0,
+  "config": "thaw_econ133_1x",
+  "context_sha256": "63a27740c21c797a3a5a4943714be14cc96f3df849fd847cd7a288b6201e7e62",
+  "correct_per_repetition": [
+    3,
+    3
+  ],
+  "cost_usd": 0.006842935,
+  "facts": {
+    "config": "thaw_econ133_1x",
+    "drain_multiplier": 1.29,
+    "first_zone": 0,
+    "gate_level": 0.5,
+    "gate_type": "CryoCrystal",
+    "gate_zone": 5,
+    "mean_thaw": 0.58,
+    "set": "thaw",
+    "shown_level": 0.46,
+    "thaws_at_all": true
+  },
+  "fogged": false,
+  "model": "openai.gpt-5.6-luna",
+  "pass_rule": "<= 1 of 4 scored wrong in each of 2",
+  "passed": true,
+  "pricing_basis": "bedrock_list",
+  "provider": "mantle",
+  "questions": [
+    {
+      "expected": {
+        "drain_multiplier": 1.29
+      },
+      "id": 1,
+      "keys": {
+        "drain_multiplier": "number"
+      },
+      "scored": true,
+      "text": "The mean thaw level over all zones is 0.58. By what factor are the subsystem drains multiplied?"
+    },
+    {
+      "expected": {
+        "can_gather_now": false,
+        "required_thaw_level": 0.5
+      },
+      "id": 2,
+      "keys": {
+        "can_gather_now": "boolean",
+        "required_thaw_level": "number"
+      },
+      "scored": true,
+      "text": "Zone 5 shows thaw_level 0.46. Can you gather its CryoCrystal node now, and what thaw level does that node require?"
+    },
+    {
+      "expected": {
+        "zone": 0
+      },
+      "id": 3,
+      "keys": {
+        "zone": "integer"
+      },
+      "scored": true,
+      "text": "Which zone thaws first? Give its zone id."
+    },
+    {
+      "expected": {
+        "quantity": "contamination"
+      },
+      "id": 4,
+      "keys": {
+        "quantity": "keyword"
+      },
+      "scored": true,
+      "text": "Late in the episode the biofilter goes offline. Besides the offline subsystem itself, what quantity builds up and adds integrity drain? Answer with one word."
+    }
+  ],
+  "repetitions": [
+    [
+      {
+        "answer": "{\"drain_multiplier\":1.29}",
+        "correct": true,
+        "expected": {
+          "drain_multiplier": 1.29
+        },
+        "parsed": {
+          "drain_multiplier": 1.29
+        },
+        "question": 1,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 5421,
+          "cached_tokens": 0,
+          "completion_tokens": 62,
+          "prompt_tokens": 5423,
+          "reasoning_tokens": 47
+        }
+      },
+      {
+        "answer": "{\"can_gather_now\":false,\"required_thaw_level\":0.5}",
+        "correct": true,
+        "expected": {
+          "can_gather_now": false,
+          "required_thaw_level": 0.5
+        },
+        "parsed": {
+          "can_gather_now": false,
+          "required_thaw_level": 0.5
+        },
+        "question": 2,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 5439,
+          "cached_tokens": 0,
+          "completion_tokens": 21,
+          "prompt_tokens": 5441,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"zone\":1}",
+        "correct": false,
+        "expected": {
+          "zone": 0
+        },
+        "parsed": {
+          "zone": 1
+        },
+        "question": 3,
+        "reason": "wrong: zone",
+        "usage": {
+          "cache_write_tokens": 5408,
+          "cached_tokens": 0,
+          "completion_tokens": 9,
+          "prompt_tokens": 5410,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"quantity\":\"contamination\"}",
+        "correct": true,
+        "expected": {
+          "quantity": "contamination"
+        },
+        "parsed": {
+          "quantity": "contamination"
+        },
+        "question": 4,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 5427,
+          "cached_tokens": 0,
+          "completion_tokens": 10,
+          "prompt_tokens": 5429,
+          "reasoning_tokens": 0
+        }
+      }
+    ],
+    [
+      {
+        "answer": "{\"drain_multiplier\":1.29}",
+        "correct": true,
+        "expected": {
+          "drain_multiplier": 1.29
+        },
+        "parsed": {
+          "drain_multiplier": 1.29
+        },
+        "question": 1,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 5421,
+          "completion_tokens": 13,
+          "prompt_tokens": 5423,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"can_gather_now\":false,\"required_thaw_level\":0.5}",
+        "correct": true,
+        "expected": {
+          "can_gather_now": false,
+          "required_thaw_level": 0.5
+        },
+        "parsed": {
+          "can_gather_now": false,
+          "required_thaw_level": 0.5
+        },
+        "question": 2,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 5439,
+          "completion_tokens": 21,
+          "prompt_tokens": 5441,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"zone\":2}",
+        "correct": false,
+        "expected": {
+          "zone": 0
+        },
+        "parsed": {
+          "zone": 2
+        },
+        "question": 3,
+        "reason": "wrong: zone",
+        "usage": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 5408,
+          "completion_tokens": 154,
+          "prompt_tokens": 5410,
+          "reasoning_tokens": 143
+        }
+      },
+      {
+        "answer": "{\"quantity\":\"contamination\"}",
+        "correct": true,
+        "expected": {
+          "quantity": "contamination"
+        },
+        "parsed": {
+          "quantity": "contamination"
+        },
+        "question": 4,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 5427,
+          "completion_tokens": 10,
+          "prompt_tokens": 5429,
+          "reasoning_tokens": 0
+        }
+      }
+    ]
+  ],
+  "set": "thaw",
+  "spend_ledger_key": "reboot_p2_phaseB_v1_b0_leg_hintoff:legibility:thaw:thaw_econ133_1x:openai.gpt-5.6-luna",
+  "strategy_prompt_variant": "p2-nodivhint",
+  "usage_total": {
+    "cache_write_tokens": 21695,
+    "cached_tokens": 21695,
+    "calls": 8,
+    "completion_tokens": 300,
+    "prompt_tokens": 43406,
+    "reasoning_tokens": 190
+  },
+  "wrong_per_repetition": [
+    1,
+    1
+  ]
+}

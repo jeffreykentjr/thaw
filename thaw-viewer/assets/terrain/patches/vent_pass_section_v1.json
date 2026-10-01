@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "name": "vent_pass_section_v1",
+  "heights": "vent_pass_section_v1.f32",
+  "classes": "vent_pass_section_v1_classes.png",
+  "regions": "vent_pass_section_v1_regions.png",
+  "layers": [
+    "snow",
+    "rock",
+    "gravel",
+    "vent"
+  ],
+  "min": [
+    -230.0,
+    -70.0
+  ],
+  "cell": 1.0,
+  "nx": 207,
+  "ny": 240,
+  "falloff": 6.0,
+  "sites": [
+    {
+      "id": 1,
+      "x": -120.0,
+      "y": 60.0
+    },
+    {
+      "id": 2,
+      "x": -80.0,
+      "y": 0.0
+    }
+  ]
+}

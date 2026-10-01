@@ -596,3 +596,58 @@ def test_outcome_currency_flag_adds_is_current_to_last_action_outcome(tmp_path):
         if r.get("json_char_limit"):
             assert r["tool_result_chars"] <= r["json_char_limit"]
             assert not r["observation_truncated"]
+
+
+# ---------------------------------------------------------------------------
+# Default step-log path
+# ---------------------------------------------------------------------------
+
+def test_default_step_log_path_is_unique_and_outside_cwd(tmp_path, monkeypatch):
+    monkeypatch.setattr(llm_agent.tempfile, "tempdir", str(tmp_path))
+    cwd = Path.cwd().resolve()
+    paths = {
+        llm_agent.default_step_log_path("openai/gpt-x", "level1_1x", 3)
+        for _ in range(50)
+    }
+    assert len(paths) == 50
+    for p in paths:
+        p = Path(p)
+        assert p.parent == tmp_path / "thaw-traces"
+        assert p.parent.is_dir()
+        assert cwd not in p.parents
+        assert p.name.startswith("llm_steps_openai_gpt-x_level1_1x_s3_")
+        assert f"_p{llm_agent.os.getpid()}_" in p.name
+        assert p.suffix == ".jsonl"
+    assert "_snone_" in llm_agent.default_step_log_path("m", "c", None)
+
+
+@requires_sim
+def test_run_without_step_log_writes_under_temp_not_cwd(tmp_path, monkeypatch):
+    temp_root = tmp_path / "tmp"
+    temp_root.mkdir()
+    work = tmp_path / "work"
+    work.mkdir()
+    monkeypatch.setattr(llm_agent.tempfile, "tempdir", str(temp_root))
+    monkeypatch.chdir(work)
+    argv = [
+        "llm_agent.py",
+        "--provider", "fake",
+        "--model", "openai.gpt-5.6-fake",
+        "--config", "level1_1x",
+        "--seed", "0",
+        "--synchronous", "--no-realtime", "--sync-tool-mode", "nonblocking",
+        "--max-steps", "6",
+        "--fake-latency-ms", "0",
+        "--run-id", "fake-loop/default-step-log/seed-0",
+        "--wall-timeout", "300",
+    ]
+    out = io.StringIO()
+    with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(out):
+        llm_agent.main()
+    stdout = out.getvalue()
+    printed = [l for l in stdout.splitlines() if l.startswith("Step log: ")]
+    assert printed, stdout[-2000:]
+    path = Path(printed[0][len("Step log: "):])
+    assert path.parent == temp_root / "thaw-traces"
+    assert path.is_file() and path.stat().st_size > 0
+    assert not list(work.glob("llm_steps_*"))

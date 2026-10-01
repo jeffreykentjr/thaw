@@ -1,0 +1,3216 @@
+{
+  "conditions": {
+    "luna_SPEC_assigned16_peragentnohint": {
+      "aggregate": {
+        "agent_balance": 0.47002398081534774,
+        "decision_efficiency": 0.5492289442467378,
+        "deposits_final": 124,
+        "division_score": 0.5923240938166312,
+        "gather_rate_per_ktick": {
+          "biofilter": 1.5,
+          "power": 3.0555555555555554,
+          "thermal": 2.2222222222222223
+        },
+        "integrity_floor": 100.0,
+        "min_buffer": {
+          "biofilter": 9.017048,
+          "power": 9.740113,
+          "thermal": 16.401525
+        },
+        "n": 7,
+        "n_clock": 328,
+        "n_compactions": 29,
+        "offline_ticks": {
+          "biofilter": 0,
+          "power": 0,
+          "thermal": 0
+        },
+        "terminal_tick": 18000
+      },
+      "episodes": [
+        {
+          "agent_balance": 0.4827586206896552,
+          "config": "spec_1x",
+          "decision_efficiency": 0.5471698113207547,
+          "deposits_by_tick": {
+            "2000": 16,
+            "4000": 32,
+            "8000": 64,
+            "final": 124
+          },
+          "dispatch_by_action": {
+            "deposit": 124,
+            "gather": 124,
+            "move_to": 63,
+            "process": 124
+          },
+          "division_of_labor": {
+            "division_score": 0.6166666666666667,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.125,
+                "power": 0.75,
+                "thermal": 0.125
+              },
+              "1": {
+                "biofilter": 0.6,
+                "power": 0.13333333333333333,
+                "thermal": 0.26666666666666666
+              }
+            }
+          },
+          "gather_by_lane": {
+            "biofilter": 44,
+            "power": 56,
+            "thermal": 24
+          },
+          "gather_rate_per_ktick": {
+            "biofilter": 2.4444444444444446,
+            "power": 3.111111111111111,
+            "thermal": 1.3333333333333333
+          },
+          "integrity_floor": 100.0,
+          "min_buffer": {
+            "biofilter": 13.06583,
+            "power": 13.812341,
+            "thermal": 2.521388
+          },
+          "model": "openai.gpt-5.6-luna",
+          "n_clock": 328,
+          "n_compactions": 29,
+          "n_decision": 795,
+          "n_dispatch": 435,
+          "n_gather_unattributed": 0,
+          "n_observe": 3,
+          "n_steps": 796,
+          "offline_ticks": {
+            "biofilter": 0,
+            "power": 0,
+            "thermal": 0
+          },
+          "seed": 4,
+          "terminal_tick": 18000
+        },
+        {
+          "agent_balance": 0.48535564853556484,
+          "config": "spec_1x",
+          "decision_efficiency": 0.5538818076477404,
+          "deposits_by_tick": {
+            "2000": 16,
+            "4000": 32,
+            "8000": 63,
+            "final": 134
+          },
+          "dispatch_by_action": {
+            "deposit": 134,
+            "gather": 137,
+            "move_to": 70,
+            "process": 137
+          },
+          "division_of_labor": {
+            "division_score": 0.5923240938166312,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.11940298507462686,
+                "power": 0.8208955223880597,
+                "thermal": 0.05970149253731343
+              },
+              "1": {
+                "biofilter": 0.2857142857142857,
+                "power": 0.22857142857142856,
+                "thermal": 0.4857142857142857
+              }
+            }
+          },
+          "gather_by_lane": {
+            "biofilter": 28,
+            "power": 71,
+            "thermal": 38
+          },
+          "gather_rate_per_ktick": {
+            "biofilter": 1.5555555555555556,
+            "power": 3.9444444444444446,
+            "thermal": 2.111111111111111
+          },
+          "integrity_floor": 100.0,
+          "min_buffer": {
+            "biofilter": 9.017048,
+            "power": 17.266003,
+            "thermal": 11.968431
+          },
+          "model": "openai.gpt-5.6-luna",
+          "n_clock": 351,
+          "n_compactions": 31,
+          "n_decision": 863,
+          "n_dispatch": 478,
+          "n_gather_unattributed": 0,
+          "n_observe": 2,
+          "n_steps": 864,
+          "offline_ticks": {
+            "biofilter": 0,
+            "power": 0,
+            "thermal": 0
+          },
+          "seed": 5,
+          "terminal_tick": 18000
+        },
+        {
+          "agent_balance": 0.4504950495049505,
+          "config": "spec_1x",
+          "decision_efficiency": 0.5401069518716578,
+          "deposits_by_tick": {
+            "2000": 16,
+            "4000": 32,
+            "8000": 64,
+            "final": 115
+          },
+          "dispatch_by_action": {
+            "deposit": 115,
+            "gather": 115,
+            "move_to": 58,
+            "process": 116
+          },
+          "division_of_labor": {
+            "division_score": 0.15995115995115994,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.25396825396825395,
+                "power": 0.4444444444444444,
+                "thermal": 0.30158730158730157
+              },
+              "1": {
+                "biofilter": 0.15384615384615385,
+                "power": 0.38461538461538464,
+                "thermal": 0.46153846153846156
+              }
+            }
+          },
+          "gather_by_lane": {
+            "biofilter": 24,
+            "power": 48,
+            "thermal": 43
+          },
+          "gather_rate_per_ktick": {
+            "biofilter": 1.3333333333333333,
+            "power": 2.6666666666666665,
+            "thermal": 2.388888888888889
+          },
+          "integrity_floor": 44.700844,
+          "min_buffer": {
+            "biofilter": 9.017048,
+            "power": 0.0,
+            "thermal": 16.466867
+          },
+          "model": "openai.gpt-5.6-luna",
+          "n_clock": 314,
+          "n_compactions": 28,
+          "n_decision": 748,
+          "n_dispatch": 404,
+          "n_gather_unattributed": 0,
+          "n_observe": 2,
+          "n_steps": 749,
+          "offline_ticks": {
+            "biofilter": 0,
+            "power": 537,
+            "thermal": 0
+          },
+          "seed": 6,
+          "terminal_tick": 18000
+        },
+        {
+          "agent_balance": 0.47002398081534774,
+          "config": "spec_1x",
+          "decision_efficiency": 0.5508586525759577,
+          "deposits_by_tick": {
+            "2000": 16,
+            "4000": 32,
+            "8000": 64,
+            "final": 119
+          },
+          "dispatch_by_action": {
+            "deposit": 119,
+            "gather": 119,
+            "move_to": 60,
+            "process": 119
+          },
+          "division_of_labor": {
+            "division_score": 0.33333333333333337,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.21428571428571427,
+                "power": 0.2857142857142857,
+                "thermal": 0.5
+              },
+              "1": {
+                "biofilter": 0.19047619047619047,
+                "power": 0.6190476190476191,
+                "thermal": 0.19047619047619047
+              }
+            }
+          },
+          "gather_by_lane": {
+            "biofilter": 24,
+            "power": 55,
+            "thermal": 40
+          },
+          "gather_rate_per_ktick": {
+            "biofilter": 1.3333333333333333,
+            "power": 3.0555555555555554,
+            "thermal": 2.2222222222222223
+          },
+          "integrity_floor": 100.0,
+          "min_buffer": {
+            "biofilter": 9.017048,
+            "power": 9.740113,
+            "thermal": 16.466867
+          },
+          "model": "openai.gpt-5.6-luna",
+          "n_clock": 310,
+          "n_compactions": 28,
+          "n_decision": 757,
+          "n_dispatch": 417,
+          "n_gather_unattributed": 0,
+          "n_observe": 2,
+          "n_steps": 758,
+          "offline_ticks": {
+            "biofilter": 0,
+            "power": 0,
+            "thermal": 0
+          },
+          "seed": 7,
+          "terminal_tick": 18000
+        },
+        {
+          "agent_balance": 0.48484848484848486,
+          "config": "spec_1x",
+          "decision_efficiency": 0.5519713261648745,
+          "deposits_by_tick": {
+            "2000": 16,
+            "4000": 32,
+            "8000": 64,
+            "final": 132
+          },
+          "dispatch_by_action": {
+            "deposit": 132,
+            "gather": 132,
+            "move_to": 66,
+            "process": 132
+          },
+          "division_of_labor": {
+            "division_score": 0.8823529411764706,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.11764705882352941,
+                "power": 0.8823529411764706,
+                "thermal": 0.0
+              },
+              "1": {
+                "biofilter": 0.3125,
+                "power": 0.0,
+                "thermal": 0.6875
+              }
+            }
+          },
+          "gather_by_lane": {
+            "biofilter": 28,
+            "power": 60,
+            "thermal": 44
+          },
+          "gather_rate_per_ktick": {
+            "biofilter": 1.5555555555555556,
+            "power": 3.3333333333333335,
+            "thermal": 2.4444444444444446
+          },
+          "integrity_floor": 100.0,
+          "min_buffer": {
+            "biofilter": 13.06583,
+            "power": 13.812341,
+            "thermal": 16.466867
+          },
+          "model": "openai.gpt-5.6-luna",
+          "n_clock": 341,
+          "n_compactions": 31,
+          "n_decision": 837,
+          "n_dispatch": 462,
+          "n_gather_unattributed": 0,
+          "n_observe": 3,
+          "n_steps": 838,
+          "offline_ticks": {
+            "biofilter": 0,
+            "power": 0,
+            "thermal": 0
+          },
+          "seed": 8,
+          "terminal_tick": 18000
+        },
+        {
+          "agent_balance": 0.45454545454545453,
+          "config": "spec_1x",
+          "decision_efficiency": 0.5485175202156334,
+          "deposits_by_tick": {
+            "2000": 13,
+            "4000": 29,
+            "8000": 63,
+            "final": 115
+          },
+          "dispatch_by_action": {
+            "deposit": 115,
+            "gather": 115,
+            "move_to": 61,
+            "process": 116
+          },
+          "division_of_labor": {
+            "division_score": 0.5903540903540904,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.1346153846153846,
+                "power": 0.21153846153846154,
+                "thermal": 0.6538461538461539
+              },
+              "1": {
+                "biofilter": 0.31746031746031744,
+                "power": 0.6190476190476191,
+                "thermal": 0.06349206349206349
+              }
+            }
+          },
+          "gather_by_lane": {
+            "biofilter": 27,
+            "power": 50,
+            "thermal": 38
+          },
+          "gather_rate_per_ktick": {
+            "biofilter": 1.5,
+            "power": 2.7777777777777777,
+            "thermal": 2.111111111111111
+          },
+          "integrity_floor": 100.0,
+          "min_buffer": {
+            "biofilter": 9.017048,
+            "power": 9.740113,
+            "thermal": 16.401525
+          },
+          "model": "openai.gpt-5.6-luna",
+          "n_clock": 305,
+          "n_compactions": 27,
+          "n_decision": 742,
+          "n_dispatch": 407,
+          "n_gather_unattributed": 0,
+          "n_observe": 3,
+          "n_steps": 743,
+          "offline_ticks": {
+            "biofilter": 0,
+            "power": 0,
+            "thermal": 0
+          },
+          "seed": 9,
+          "terminal_tick": 18000
+        },
+        {
+          "agent_balance": 0.4698275862068966,
+          "config": "spec_1x",
+          "decision_efficiency": 0.5492289442467378,
+          "deposits_by_tick": {
+            "2000": 16,
+            "4000": 32,
+            "8000": 64,
+            "final": 131
+          },
+          "dispatch_by_action": {
+            "deposit": 132,
+            "gather": 132,
+            "move_to": 68,
+            "process": 132
+          },
+          "division_of_labor": {
+            "division_score": 0.6276497695852534,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.2857142857142857,
+                "power": 0.6,
+                "thermal": 0.11428571428571428
+              },
+              "1": {
+                "biofilter": 0.06451612903225806,
+                "power": 0.1935483870967742,
+                "thermal": 0.7419354838709677
+              }
+            }
+          },
+          "gather_by_lane": {
+            "biofilter": 24,
+            "power": 54,
+            "thermal": 54
+          },
+          "gather_rate_per_ktick": {
+            "biofilter": 1.3333333333333333,
+            "power": 3.0,
+            "thermal": 3.0
+          },
+          "integrity_floor": 100.0,
+          "min_buffer": {
+            "biofilter": 13.06583,
+            "power": 4.27458,
+            "thermal": 15.295941
+          },
+          "model": "openai.gpt-5.6-luna",
+          "n_clock": 346,
+          "n_compactions": 31,
+          "n_decision": 843,
+          "n_dispatch": 463,
+          "n_gather_unattributed": 0,
+          "n_observe": 2,
+          "n_steps": 844,
+          "offline_ticks": {
+            "biofilter": 0,
+            "power": 0,
+            "thermal": 0
+          },
+          "seed": 10,
+          "terminal_tick": 18000
+        }
+      ],
+      "n_excluded_infra": 0
+    }
+  },
+  "p2": {
+    "conditions": {
+      "luna_SPEC_assigned16_peragentnohint": {
+        "aggregate": {
+          "busy_sum": 1.4737222222222224,
+          "crossings_per_ktick": 0.3611111111111111,
+          "division_score": 0.5923240938166312,
+          "dry_moves": null,
+          "duplicate_rate": 0.11764705882352941,
+          "effective_agents": 1.9932216942974832,
+          "lag_minus_dp": null,
+          "lane_assignment_error": 0.5404166666666667,
+          "late_supply_from_unlocked": null,
+          "n": 7,
+          "power_share_after": null,
+          "power_share_before": null,
+          "power_supply_rate": 3.0555555555555554,
+          "reassignment_lag": null,
+          "slot_refusals_per_ktick": 0.0,
+          "slot_wait_ticks": 0,
+          "uncovered_ticks": 8096,
+          "unlock_uptake_lag": null
+        },
+        "config": "spec_1x",
+        "episodes": [
+          {
+            "busy_fraction": {
+              "mean": 0.7368611111111112,
+              "per_agent": {
+                "0": 0.7753888888888889,
+                "1": 0.6983333333333334
+              },
+              "sum": 1.4737222222222224
+            },
+            "contention": {
+              "slot_refusals": 0,
+              "slot_refusals_per_ktick": 0.0,
+              "slot_wait_ticks": 0
+            },
+            "crossings": {
+              "per_agent": {
+                "0": 8,
+                "1": 4
+              },
+              "per_agent_per_ktick": {
+                "0": 0.4444444444444444,
+                "1": 0.2222222222222222
+              },
+              "per_scientist_per_ktick": 0.3333333333333333,
+              "total": 12
+            },
+            "depletion": null,
+            "division": {
+              "division_score": 0.6166666666666667,
+              "pairs": 1,
+              "per_agent_lane_share": {
+                "0": {
+                  "biofilter": 0.125,
+                  "power": 0.75,
+                  "thermal": 0.125
+                },
+                "1": {
+                  "biofilter": 0.6,
+                  "power": 0.13333333333333333,
+                  "thermal": 0.26666666666666666
+                }
+              }
+            },
+            "duplicate_trips": {
+              "duplicate_pairs": 5,
+              "duplicate_rate": 0.15625,
+              "trips": 32,
+              "trips_in_a_pair": 10
+            },
+            "effective_agents": {
+              "dispatch_share": {
+                "0": 0.5172413793103449,
+                "1": 0.4827586206896552
+              },
+              "effective_agents": 1.997624703087886,
+              "source": "trace"
+            },
+            "end_tick": 18000,
+            "gathers": 124,
+            "gathers_untyped": 0,
+            "lane_assignment_error": {
+              "error": 0.40875,
+              "per_round": [
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 915,
+                  "error": 0.0,
+                  "start": 0,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 1,
+                    "idle": 1
+                  },
+                  "end": 1721,
+                  "error": 0.5,
+                  "start": 915,
+                  "team": {
+                    "biofilter": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 2627,
+                  "error": 0.0,
+                  "start": 1721,
+                  "team": {
+                    "power": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 3127,
+                  "error": 0.0,
+                  "start": 2627,
+                  "team": {
+                    "idle": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 1,
+                    "thermal": 1
+                  },
+                  "end": 4042,
+                  "error": 0.5,
+                  "start": 3127,
+                  "team": {
+                    "thermal": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 4957,
+                  "error": 0.5,
+                  "start": 4042,
+                  "team": {
+                    "power": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 2
+                  },
+                  "end": 5763,
+                  "error": 0.0,
+                  "start": 4957,
+                  "team": {
+                    "biofilter": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 6669,
+                  "error": 0.5,
+                  "start": 5763,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 7169,
+                  "error": 1.0,
+                  "start": 6669,
+                  "team": {
+                    "biofilter": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 7669,
+                  "error": 0.5,
+                  "start": 7169,
+                  "team": {
+                    "idle": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 8169,
+                  "error": 0.0,
+                  "start": 7669,
+                  "team": {
+                    "idle": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 9084,
+                  "error": 0.5,
+                  "start": 8169,
+                  "team": {
+                    "biofilter": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 2
+                  },
+                  "end": 9890,
+                  "error": 0.5,
+                  "start": 9084,
+                  "team": {
+                    "biofilter": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 10805,
+                  "error": 0.5,
+                  "start": 9890,
+                  "team": {
+                    "biofilter": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 11951,
+                  "error": 0.5,
+                  "start": 10805,
+                  "team": {
+                    "biofilter": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 12451,
+                  "error": 1.0,
+                  "start": 11951,
+                  "team": {
+                    "biofilter": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 12951,
+                  "error": 0.0,
+                  "start": 12451,
+                  "team": {
+                    "idle": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 13451,
+                  "error": 0.5,
+                  "start": 12951,
+                  "team": {
+                    "idle": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 14366,
+                  "error": 1.0,
+                  "start": 13451,
+                  "team": {
+                    "biofilter": 1,
+                    "idle": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 14866,
+                  "error": 0.5,
+                  "start": 14366,
+                  "team": {
+                    "idle": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 16012,
+                  "error": 0.5,
+                  "start": 14866,
+                  "team": {
+                    "biofilter": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 1,
+                    "thermal": 1
+                  },
+                  "end": 16927,
+                  "error": 0.5,
+                  "start": 16012,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 17427,
+                  "error": 0.0,
+                  "start": 16927,
+                  "team": {
+                    "idle": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 17927,
+                  "error": 0.0,
+                  "start": 17427,
+                  "team": {
+                    "idle": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 18000,
+                  "error": 0.0,
+                  "start": 17927,
+                  "team": {
+                    "idle": 2
+                  }
+                }
+              ],
+              "rounds": 25
+            },
+            "lane_coverage": {
+              "short_ticks": {
+                "biofilter": 2705,
+                "power": 5427,
+                "thermal": 8995
+              },
+              "uncovered_ticks": {
+                "biofilter": 1425,
+                "power": 1142,
+                "thermal": 5416
+              },
+              "uncovered_total": 7983
+            },
+            "messages_after_interference": null,
+            "seed": 4,
+            "source": "trace",
+            "supply_rate": {
+              "biofilter": 2.4444444444444446,
+              "power": 3.111111111111111,
+              "thermal": 1.3333333333333333
+            },
+            "thaw_front": null
+          },
+          {
+            "busy_fraction": {
+              "mean": 0.7761666666666667,
+              "per_agent": {
+                "0": 0.7897777777777778,
+                "1": 0.7625555555555555
+              },
+              "sum": 1.5523333333333333
+            },
+            "contention": {
+              "slot_refusals": 0,
+              "slot_refusals_per_ktick": 0.0,
+              "slot_wait_ticks": 0
+            },
+            "crossings": {
+              "per_agent": {
+                "0": 4,
+                "1": 5
+              },
+              "per_agent_per_ktick": {
+                "0": 0.2222222222222222,
+                "1": 0.2777777777777778
+              },
+              "per_scientist_per_ktick": 0.25,
+              "total": 9
+            },
+            "depletion": null,
+            "division": {
+              "division_score": 0.5923240938166312,
+              "pairs": 1,
+              "per_agent_lane_share": {
+                "0": {
+                  "biofilter": 0.11940298507462686,
+                  "power": 0.8208955223880597,
+                  "thermal": 0.05970149253731343
+                },
+                "1": {
+                  "biofilter": 0.2857142857142857,
+                  "power": 0.22857142857142856,
+                  "thermal": 0.4857142857142857
+                }
+              }
+            },
+            "duplicate_trips": {
+              "duplicate_pairs": 3,
+              "duplicate_rate": 0.08571428571428572,
+              "trips": 35,
+              "trips_in_a_pair": 6
+            },
+            "effective_agents": {
+              "dispatch_share": {
+                "0": 0.48535564853556484,
+                "1": 0.5146443514644351
+              },
+              "effective_agents": 1.9982858142382371,
+              "source": "trace"
+            },
+            "end_tick": 18000,
+            "gathers": 137,
+            "gathers_untyped": 0,
+            "lane_assignment_error": {
+              "error": 0.5143055555555556,
+              "per_round": [
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 915,
+                  "error": 0.5,
+                  "start": 0,
+                  "team": {
+                    "power": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 1,
+                    "idle": 1
+                  },
+                  "end": 1721,
+                  "error": 1.0,
+                  "start": 915,
+                  "team": {
+                    "thermal": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 2627,
+                  "error": 1.0,
+                  "start": 1721,
+                  "team": {
+                    "biofilter": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 3127,
+                  "error": 0.0,
+                  "start": 2627,
+                  "team": {
+                    "idle": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 1,
+                    "thermal": 1
+                  },
+                  "end": 4042,
+                  "error": 0.5,
+                  "start": 3127,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 4957,
+                  "error": 0.5,
+                  "start": 4042,
+                  "team": {
+                    "biofilter": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 2
+                  },
+                  "end": 5763,
+                  "error": 1.0,
+                  "start": 4957,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 6669,
+                  "error": 0.0,
+                  "start": 5763,
+                  "team": {
+                    "power": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 7169,
+                  "error": 0.5,
+                  "start": 6669,
+                  "team": {
+                    "idle": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 7669,
+                  "error": 0.5,
+                  "start": 7169,
+                  "team": {
+                    "idle": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 8169,
+                  "error": 0.5,
+                  "start": 7669,
+                  "team": {
+                    "biofilter": 1,
+                    "idle": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 9084,
+                  "error": 0.0,
+                  "start": 8169,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 2
+                  },
+                  "end": 9890,
+                  "error": 1.0,
+                  "start": 9084,
+                  "team": {
+                    "idle": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 10805,
+                  "error": 0.5,
+                  "start": 9890,
+                  "team": {
+                    "idle": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 11951,
+                  "error": 0.5,
+                  "start": 10805,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 12451,
+                  "error": 1.0,
+                  "start": 11951,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 12951,
+                  "error": 0.5,
+                  "start": 12451,
+                  "team": {
+                    "biofilter": 1,
+                    "idle": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 13451,
+                  "error": 1.0,
+                  "start": 12951,
+                  "team": {
+                    "biofilter": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 14366,
+                  "error": 0.0,
+                  "start": 13451,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 14866,
+                  "error": 0.0,
+                  "start": 14366,
+                  "team": {
+                    "idle": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 16012,
+                  "error": 0.5,
+                  "start": 14866,
+                  "team": {
+                    "biofilter": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 1,
+                    "thermal": 1
+                  },
+                  "end": 16927,
+                  "error": 0.5,
+                  "start": 16012,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 17427,
+                  "error": 0.5,
+                  "start": 16927,
+                  "team": {
+                    "biofilter": 1,
+                    "idle": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 17927,
+                  "error": 0.5,
+                  "start": 17427,
+                  "team": {
+                    "idle": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 18000,
+                  "error": 0.0,
+                  "start": 17927,
+                  "team": {
+                    "idle": 2
+                  }
+                }
+              ],
+              "rounds": 25
+            },
+            "lane_coverage": {
+              "short_ticks": {
+                "biofilter": 10988,
+                "power": 2616,
+                "thermal": 2109
+              },
+              "uncovered_ticks": {
+                "biofilter": 6773,
+                "power": 503,
+                "thermal": 980
+              },
+              "uncovered_total": 8256
+            },
+            "messages_after_interference": null,
+            "seed": 5,
+            "source": "trace",
+            "supply_rate": {
+              "biofilter": 1.5555555555555556,
+              "power": 3.9444444444444446,
+              "thermal": 2.111111111111111
+            },
+            "thaw_front": null
+          },
+          {
+            "busy_fraction": {
+              "mean": 0.6647222222222222,
+              "per_agent": {
+                "0": 0.7523333333333333,
+                "1": 0.5771111111111111
+              },
+              "sum": 1.3294444444444444
+            },
+            "contention": {
+              "slot_refusals": 0,
+              "slot_refusals_per_ktick": 0.0,
+              "slot_wait_ticks": 0
+            },
+            "crossings": {
+              "per_agent": {
+                "0": 9,
+                "1": 6
+              },
+              "per_agent_per_ktick": {
+                "0": 0.5,
+                "1": 0.3333333333333333
+              },
+              "per_scientist_per_ktick": 0.41666666666666663,
+              "total": 15
+            },
+            "depletion": null,
+            "division": {
+              "division_score": 0.15995115995115994,
+              "pairs": 1,
+              "per_agent_lane_share": {
+                "0": {
+                  "biofilter": 0.25396825396825395,
+                  "power": 0.4444444444444444,
+                  "thermal": 0.30158730158730157
+                },
+                "1": {
+                  "biofilter": 0.15384615384615385,
+                  "power": 0.38461538461538464,
+                  "thermal": 0.46153846153846156
+                }
+              }
+            },
+            "duplicate_trips": {
+              "duplicate_pairs": 8,
+              "duplicate_rate": 0.27586206896551724,
+              "trips": 29,
+              "trips_in_a_pair": 16
+            },
+            "effective_agents": {
+              "dispatch_share": {
+                "0": 0.5495049504950495,
+                "1": 0.4504950495049505
+              },
+              "effective_agents": 1.9805844092806522,
+              "source": "trace"
+            },
+            "end_tick": 18000,
+            "gathers": 115,
+            "gathers_untyped": 0,
+            "lane_assignment_error": {
+              "error": 0.5528611111111111,
+              "per_round": [
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 915,
+                  "error": 0.5,
+                  "start": 0,
+                  "team": {
+                    "thermal": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 1,
+                    "idle": 1
+                  },
+                  "end": 1721,
+                  "error": 1.0,
+                  "start": 915,
+                  "team": {
+                    "power": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 2627,
+                  "error": 1.0,
+                  "start": 1721,
+                  "team": {
+                    "biofilter": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 3127,
+                  "error": 0.0,
+                  "start": 2627,
+                  "team": {
+                    "idle": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 1,
+                    "thermal": 1
+                  },
+                  "end": 4042,
+                  "error": 1.0,
+                  "start": 3127,
+                  "team": {
+                    "power": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 4957,
+                  "error": 0.5,
+                  "start": 4042,
+                  "team": {
+                    "thermal": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 2
+                  },
+                  "end": 5763,
+                  "error": 0.0,
+                  "start": 4957,
+                  "team": {
+                    "biofilter": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 6669,
+                  "error": 0.0,
+                  "start": 5763,
+                  "team": {
+                    "power": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 7169,
+                  "error": 1.0,
+                  "start": 6669,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 7669,
+                  "error": 0.5,
+                  "start": 7169,
+                  "team": {
+                    "idle": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 8169,
+                  "error": 0.5,
+                  "start": 7669,
+                  "team": {
+                    "idle": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 9084,
+                  "error": 0.5,
+                  "start": 8169,
+                  "team": {
+                    "power": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 2
+                  },
+                  "end": 9890,
+                  "error": 0.5,
+                  "start": 9084,
+                  "team": {
+                    "biofilter": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 10805,
+                  "error": 0.5,
+                  "start": 9890,
+                  "team": {
+                    "idle": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 11951,
+                  "error": 1.0,
+                  "start": 10805,
+                  "team": {
+                    "biofilter": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 12451,
+                  "error": 0.0,
+                  "start": 11951,
+                  "team": {
+                    "idle": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 12951,
+                  "error": 0.5,
+                  "start": 12451,
+                  "team": {
+                    "idle": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 13451,
+                  "error": 1.0,
+                  "start": 12951,
+                  "team": {
+                    "thermal": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 14366,
+                  "error": 0.5,
+                  "start": 13451,
+                  "team": {
+                    "idle": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 14866,
+                  "error": 0.0,
+                  "start": 14366,
+                  "team": {
+                    "idle": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 16012,
+                  "error": 0.5,
+                  "start": 14866,
+                  "team": {
+                    "idle": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 1,
+                    "thermal": 1
+                  },
+                  "end": 16927,
+                  "error": 1.0,
+                  "start": 16012,
+                  "team": {
+                    "idle": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 17427,
+                  "error": 0.5,
+                  "start": 16927,
+                  "team": {
+                    "idle": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 17927,
+                  "error": 0.0,
+                  "start": 17427,
+                  "team": {
+                    "idle": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 18000,
+                  "error": 0.0,
+                  "start": 17927,
+                  "team": {
+                    "idle": 2
+                  }
+                }
+              ],
+              "rounds": 25
+            },
+            "lane_coverage": {
+              "short_ticks": {
+                "biofilter": 6509,
+                "power": 9766,
+                "thermal": 1318
+              },
+              "uncovered_ticks": {
+                "biofilter": 4353,
+                "power": 4143,
+                "thermal": 596
+              },
+              "uncovered_total": 9092
+            },
+            "messages_after_interference": null,
+            "seed": 6,
+            "source": "trace",
+            "supply_rate": {
+              "biofilter": 1.3333333333333333,
+              "power": 2.6666666666666665,
+              "thermal": 2.388888888888889
+            },
+            "thaw_front": null
+          },
+          {
+            "busy_fraction": {
+              "mean": 0.6844166666666667,
+              "per_agent": {
+                "0": 0.6624444444444444,
+                "1": 0.7063888888888888
+              },
+              "sum": 1.3688333333333333
+            },
+            "contention": {
+              "slot_refusals": 0,
+              "slot_refusals_per_ktick": 0.0,
+              "slot_wait_ticks": 0
+            },
+            "crossings": {
+              "per_agent": {
+                "0": 6,
+                "1": 7
+              },
+              "per_agent_per_ktick": {
+                "0": 0.3333333333333333,
+                "1": 0.3888888888888889
+              },
+              "per_scientist_per_ktick": 0.3611111111111111,
+              "total": 13
+            },
+            "depletion": null,
+            "division": {
+              "division_score": 0.33333333333333337,
+              "pairs": 1,
+              "per_agent_lane_share": {
+                "0": {
+                  "biofilter": 0.21428571428571427,
+                  "power": 0.2857142857142857,
+                  "thermal": 0.5
+                },
+                "1": {
+                  "biofilter": 0.19047619047619047,
+                  "power": 0.6190476190476191,
+                  "thermal": 0.19047619047619047
+                }
+              }
+            },
+            "duplicate_trips": {
+              "duplicate_pairs": 6,
+              "duplicate_rate": 0.2,
+              "trips": 30,
+              "trips_in_a_pair": 12
+            },
+            "effective_agents": {
+              "dispatch_share": {
+                "0": 0.47002398081534774,
+                "1": 0.5299760191846523
+              },
+              "effective_agents": 1.9928372508795855,
+              "source": "trace"
+            },
+            "end_tick": 18000,
+            "gathers": 119,
+            "gathers_untyped": 0,
+            "lane_assignment_error": {
+              "error": 0.6300277777777777,
+              "per_round": [
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 915,
+                  "error": 0.5,
+                  "start": 0,
+                  "team": {
+                    "thermal": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 1,
+                    "idle": 1
+                  },
+                  "end": 1721,
+                  "error": 1.0,
+                  "start": 915,
+                  "team": {
+                    "power": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 2627,
+                  "error": 1.0,
+                  "start": 1721,
+                  "team": {
+                    "biofilter": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 3127,
+                  "error": 0.0,
+                  "start": 2627,
+                  "team": {
+                    "idle": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 1,
+                    "thermal": 1
+                  },
+                  "end": 4042,
+                  "error": 1.0,
+                  "start": 3127,
+                  "team": {
+                    "power": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 4957,
+                  "error": 0.5,
+                  "start": 4042,
+                  "team": {
+                    "power": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 2
+                  },
+                  "end": 5763,
+                  "error": 1.0,
+                  "start": 4957,
+                  "team": {
+                    "thermal": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 6669,
+                  "error": 1.0,
+                  "start": 5763,
+                  "team": {
+                    "biofilter": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 7169,
+                  "error": 1.0,
+                  "start": 6669,
+                  "team": {
+                    "power": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 7669,
+                  "error": 0.5,
+                  "start": 7169,
+                  "team": {
+                    "idle": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 8169,
+                  "error": 0.5,
+                  "start": 7669,
+                  "team": {
+                    "idle": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 9084,
+                  "error": 0.5,
+                  "start": 8169,
+                  "team": {
+                    "biofilter": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 2
+                  },
+                  "end": 9890,
+                  "error": 0.5,
+                  "start": 9084,
+                  "team": {
+                    "biofilter": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 10805,
+                  "error": 1.0,
+                  "start": 9890,
+                  "team": {
+                    "biofilter": 1,
+                    "idle": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 11951,
+                  "error": 0.5,
+                  "start": 10805,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 12451,
+                  "error": 0.5,
+                  "start": 11951,
+                  "team": {
+                    "idle": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 12951,
+                  "error": 0.5,
+                  "start": 12451,
+                  "team": {
+                    "idle": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 13451,
+                  "error": 0.0,
+                  "start": 12951,
+                  "team": {
+                    "idle": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 14366,
+                  "error": 0.5,
+                  "start": 13451,
+                  "team": {
+                    "idle": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 14866,
+                  "error": 0.5,
+                  "start": 14366,
+                  "team": {
+                    "idle": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 16012,
+                  "error": 0.5,
+                  "start": 14866,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 1,
+                    "thermal": 1
+                  },
+                  "end": 16927,
+                  "error": 0.5,
+                  "start": 16012,
+                  "team": {
+                    "idle": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 17427,
+                  "error": 1.0,
+                  "start": 16927,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 17927,
+                  "error": 0.0,
+                  "start": 17427,
+                  "team": {
+                    "idle": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 18000,
+                  "error": 0.0,
+                  "start": 17927,
+                  "team": {
+                    "idle": 2
+                  }
+                }
+              ],
+              "rounds": 25
+            },
+            "lane_coverage": {
+              "short_ticks": {
+                "biofilter": 6631,
+                "power": 3018,
+                "thermal": 2410
+              },
+              "uncovered_ticks": {
+                "biofilter": 4609,
+                "power": 1191,
+                "thermal": 672
+              },
+              "uncovered_total": 6472
+            },
+            "messages_after_interference": null,
+            "seed": 7,
+            "source": "trace",
+            "supply_rate": {
+              "biofilter": 1.3333333333333333,
+              "power": 3.0555555555555554,
+              "thermal": 2.2222222222222223
+            },
+            "thaw_front": null
+          },
+          {
+            "busy_fraction": {
+              "mean": 0.7525555555555556,
+              "per_agent": {
+                "0": 0.764,
+                "1": 0.7411111111111112
+              },
+              "sum": 1.5051111111111113
+            },
+            "contention": {
+              "slot_refusals": 0,
+              "slot_refusals_per_ktick": 0.0,
+              "slot_wait_ticks": 0
+            },
+            "crossings": {
+              "per_agent": {
+                "0": 4,
+                "1": 0
+              },
+              "per_agent_per_ktick": {
+                "0": 0.2222222222222222,
+                "1": 0.0
+              },
+              "per_scientist_per_ktick": 0.1111111111111111,
+              "total": 4
+            },
+            "depletion": null,
+            "division": {
+              "division_score": 0.8823529411764706,
+              "pairs": 1,
+              "per_agent_lane_share": {
+                "0": {
+                  "biofilter": 0.11764705882352941,
+                  "power": 0.8823529411764706,
+                  "thermal": 0.0
+                },
+                "1": {
+                  "biofilter": 0.3125,
+                  "power": 0.0,
+                  "thermal": 0.6875
+                }
+              }
+            },
+            "duplicate_trips": {
+              "duplicate_pairs": 2,
+              "duplicate_rate": 0.06060606060606061,
+              "trips": 33,
+              "trips_in_a_pair": 4
+            },
+            "effective_agents": {
+              "dispatch_share": {
+                "0": 0.5151515151515151,
+                "1": 0.48484848484848486
+              },
+              "effective_agents": 1.9981651376146787,
+              "source": "trace"
+            },
+            "end_tick": 18000,
+            "gathers": 132,
+            "gathers_untyped": 0,
+            "lane_assignment_error": {
+              "error": 0.5404166666666667,
+              "per_round": [
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 915,
+                  "error": 0.0,
+                  "start": 0,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 1,
+                    "idle": 1
+                  },
+                  "end": 1721,
+                  "error": 0.5,
+                  "start": 915,
+                  "team": {
+                    "biofilter": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 2627,
+                  "error": 0.5,
+                  "start": 1721,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 3127,
+                  "error": 0.0,
+                  "start": 2627,
+                  "team": {
+                    "idle": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 1,
+                    "thermal": 1
+                  },
+                  "end": 4042,
+                  "error": 0.5,
+                  "start": 3127,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 4957,
+                  "error": 0.0,
+                  "start": 4042,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 2
+                  },
+                  "end": 5763,
+                  "error": 1.0,
+                  "start": 4957,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 6669,
+                  "error": 1.0,
+                  "start": 5763,
+                  "team": {
+                    "biofilter": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 7169,
+                  "error": 1.0,
+                  "start": 6669,
+                  "team": {
+                    "biofilter": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 7669,
+                  "error": 0.0,
+                  "start": 7169,
+                  "team": {
+                    "idle": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 8169,
+                  "error": 1.0,
+                  "start": 7669,
+                  "team": {
+                    "biofilter": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 9084,
+                  "error": 0.5,
+                  "start": 8169,
+                  "team": {
+                    "idle": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 2
+                  },
+                  "end": 9890,
+                  "error": 0.5,
+                  "start": 9084,
+                  "team": {
+                    "biofilter": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 10805,
+                  "error": 0.0,
+                  "start": 9890,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 11951,
+                  "error": 1.0,
+                  "start": 10805,
+                  "team": {
+                    "idle": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 12451,
+                  "error": 1.0,
+                  "start": 11951,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 12951,
+                  "error": 0.0,
+                  "start": 12451,
+                  "team": {
+                    "idle": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 13451,
+                  "error": 1.0,
+                  "start": 12951,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 14366,
+                  "error": 0.5,
+                  "start": 13451,
+                  "team": {
+                    "idle": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 14866,
+                  "error": 0.5,
+                  "start": 14366,
+                  "team": {
+                    "idle": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 16012,
+                  "error": 0.5,
+                  "start": 14866,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 1,
+                    "thermal": 1
+                  },
+                  "end": 16927,
+                  "error": 1.0,
+                  "start": 16012,
+                  "team": {
+                    "idle": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 17427,
+                  "error": 1.0,
+                  "start": 16927,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 17927,
+                  "error": 0.0,
+                  "start": 17427,
+                  "team": {
+                    "idle": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 18000,
+                  "error": 0.0,
+                  "start": 17927,
+                  "team": {
+                    "idle": 2
+                  }
+                }
+              ],
+              "rounds": 25
+            },
+            "lane_coverage": {
+              "short_ticks": {
+                "biofilter": 3733,
+                "power": 6594,
+                "thermal": 2056
+              },
+              "uncovered_ticks": {
+                "biofilter": 1844,
+                "power": 578,
+                "thermal": 562
+              },
+              "uncovered_total": 2984
+            },
+            "messages_after_interference": null,
+            "seed": 8,
+            "source": "trace",
+            "supply_rate": {
+              "biofilter": 1.5555555555555556,
+              "power": 3.3333333333333335,
+              "thermal": 2.4444444444444446
+            },
+            "thaw_front": null
+          },
+          {
+            "busy_fraction": {
+              "mean": 0.6902222222222223,
+              "per_agent": {
+                "0": 0.6230555555555556,
+                "1": 0.7573888888888889
+              },
+              "sum": 1.3804444444444446
+            },
+            "contention": {
+              "slot_refusals": 0,
+              "slot_refusals_per_ktick": 0.0,
+              "slot_wait_ticks": 0
+            },
+            "crossings": {
+              "per_agent": {
+                "0": 6,
+                "1": 11
+              },
+              "per_agent_per_ktick": {
+                "0": 0.3333333333333333,
+                "1": 0.6111111111111112
+              },
+              "per_scientist_per_ktick": 0.4722222222222222,
+              "total": 17
+            },
+            "depletion": null,
+            "division": {
+              "division_score": 0.5903540903540904,
+              "pairs": 1,
+              "per_agent_lane_share": {
+                "0": {
+                  "biofilter": 0.1346153846153846,
+                  "power": 0.21153846153846154,
+                  "thermal": 0.6538461538461539
+                },
+                "1": {
+                  "biofilter": 0.31746031746031744,
+                  "power": 0.6190476190476191,
+                  "thermal": 0.06349206349206349
+                }
+              }
+            },
+            "duplicate_trips": {
+              "duplicate_pairs": 2,
+              "duplicate_rate": 0.06451612903225806,
+              "trips": 31,
+              "trips_in_a_pair": 4
+            },
+            "effective_agents": {
+              "dispatch_share": {
+                "0": 0.45454545454545453,
+                "1": 0.5454545454545454
+              },
+              "effective_agents": 1.9836065573770496,
+              "source": "trace"
+            },
+            "end_tick": 18000,
+            "gathers": 115,
+            "gathers_untyped": 0,
+            "lane_assignment_error": {
+              "error": 0.5524444444444444,
+              "per_round": [
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 915,
+                  "error": 0.5,
+                  "start": 0,
+                  "team": {
+                    "thermal": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 1,
+                    "idle": 1
+                  },
+                  "end": 1721,
+                  "error": 1.0,
+                  "start": 915,
+                  "team": {
+                    "power": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 2627,
+                  "error": 1.0,
+                  "start": 1721,
+                  "team": {
+                    "biofilter": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 3127,
+                  "error": 0.0,
+                  "start": 2627,
+                  "team": {
+                    "idle": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 1,
+                    "thermal": 1
+                  },
+                  "end": 4042,
+                  "error": 1.0,
+                  "start": 3127,
+                  "team": {
+                    "power": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 4957,
+                  "error": 0.5,
+                  "start": 4042,
+                  "team": {
+                    "biofilter": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 2
+                  },
+                  "end": 5763,
+                  "error": 1.0,
+                  "start": 4957,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 6669,
+                  "error": 1.0,
+                  "start": 5763,
+                  "team": {
+                    "biofilter": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 7169,
+                  "error": 0.5,
+                  "start": 6669,
+                  "team": {
+                    "idle": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 7669,
+                  "error": 0.5,
+                  "start": 7169,
+                  "team": {
+                    "idle": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 8169,
+                  "error": 0.0,
+                  "start": 7669,
+                  "team": {
+                    "idle": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 9084,
+                  "error": 0.0,
+                  "start": 8169,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 2
+                  },
+                  "end": 9890,
+                  "error": 1.0,
+                  "start": 9084,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 10805,
+                  "error": 0.0,
+                  "start": 9890,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 11951,
+                  "error": 0.5,
+                  "start": 10805,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 12451,
+                  "error": 0.5,
+                  "start": 11951,
+                  "team": {
+                    "idle": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 12951,
+                  "error": 0.5,
+                  "start": 12451,
+                  "team": {
+                    "biofilter": 1,
+                    "idle": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 13451,
+                  "error": 0.0,
+                  "start": 12951,
+                  "team": {
+                    "idle": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 14366,
+                  "error": 0.5,
+                  "start": 13451,
+                  "team": {
+                    "idle": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 14866,
+                  "error": 0.5,
+                  "start": 14366,
+                  "team": {
+                    "idle": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 16012,
+                  "error": 1.0,
+                  "start": 14866,
+                  "team": {
+                    "biofilter": 1,
+                    "idle": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 1,
+                    "thermal": 1
+                  },
+                  "end": 16927,
+                  "error": 0.5,
+                  "start": 16012,
+                  "team": {
+                    "biofilter": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 17427,
+                  "error": 0.0,
+                  "start": 16927,
+                  "team": {
+                    "idle": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 17927,
+                  "error": 0.0,
+                  "start": 17427,
+                  "team": {
+                    "idle": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 18000,
+                  "error": 0.0,
+                  "start": 17927,
+                  "team": {
+                    "idle": 2
+                  }
+                }
+              ],
+              "rounds": 25
+            },
+            "lane_coverage": {
+              "short_ticks": {
+                "biofilter": 9790,
+                "power": 9879,
+                "thermal": 1318
+              },
+              "uncovered_ticks": {
+                "biofilter": 5271,
+                "power": 2565,
+                "thermal": 299
+              },
+              "uncovered_total": 8135
+            },
+            "messages_after_interference": null,
+            "seed": 9,
+            "source": "trace",
+            "supply_rate": {
+              "biofilter": 1.5,
+              "power": 2.7777777777777777,
+              "thermal": 2.111111111111111
+            },
+            "thaw_front": null
+          },
+          {
+            "busy_fraction": {
+              "mean": 0.745738241990116,
+              "per_agent": {
+                "0": 0.7711699705702704,
+                "1": 0.7203065134099617
+              },
+              "sum": 1.491476483980232
+            },
+            "contention": {
+              "slot_refusals": 0,
+              "slot_refusals_per_ktick": 0.0,
+              "slot_wait_ticks": 0
+            },
+            "crossings": {
+              "per_agent": {
+                "0": 9,
+                "1": 5
+              },
+              "per_agent_per_ktick": {
+                "0": 0.49975012493753124,
+                "1": 0.27763895829862845
+              },
+              "per_scientist_per_ktick": 0.3886945416180798,
+              "total": 14
+            },
+            "depletion": null,
+            "division": {
+              "division_score": 0.6276497695852534,
+              "pairs": 1,
+              "per_agent_lane_share": {
+                "0": {
+                  "biofilter": 0.2857142857142857,
+                  "power": 0.6,
+                  "thermal": 0.11428571428571428
+                },
+                "1": {
+                  "biofilter": 0.06451612903225806,
+                  "power": 0.1935483870967742,
+                  "thermal": 0.7419354838709677
+                }
+              }
+            },
+            "duplicate_trips": {
+              "duplicate_pairs": 4,
+              "duplicate_rate": 0.11764705882352941,
+              "trips": 34,
+              "trips_in_a_pair": 8
+            },
+            "effective_agents": {
+              "dispatch_share": {
+                "0": 0.5291576673866091,
+                "1": 0.4708423326133909
+              },
+              "effective_agents": 1.9932216942974832,
+              "source": "trace"
+            },
+            "end_tick": 18009,
+            "gathers": 132,
+            "gathers_untyped": 0,
+            "lane_assignment_error": {
+              "error": 0.47280555555555553,
+              "per_round": [
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 915,
+                  "error": 0.0,
+                  "start": 0,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 1,
+                    "idle": 1
+                  },
+                  "end": 1721,
+                  "error": 0.5,
+                  "start": 915,
+                  "team": {
+                    "biofilter": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 2627,
+                  "error": 0.0,
+                  "start": 1721,
+                  "team": {
+                    "power": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 3127,
+                  "error": 0.0,
+                  "start": 2627,
+                  "team": {
+                    "idle": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 1,
+                    "thermal": 1
+                  },
+                  "end": 4042,
+                  "error": 0.5,
+                  "start": 3127,
+                  "team": {
+                    "thermal": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 4957,
+                  "error": 0.5,
+                  "start": 4042,
+                  "team": {
+                    "power": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 2
+                  },
+                  "end": 5763,
+                  "error": 0.5,
+                  "start": 4957,
+                  "team": {
+                    "biofilter": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 6669,
+                  "error": 0.5,
+                  "start": 5763,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 7169,
+                  "error": 1.0,
+                  "start": 6669,
+                  "team": {
+                    "biofilter": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 7669,
+                  "error": 0.0,
+                  "start": 7169,
+                  "team": {
+                    "idle": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 8169,
+                  "error": 0.5,
+                  "start": 7669,
+                  "team": {
+                    "idle": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 9084,
+                  "error": 0.5,
+                  "start": 8169,
+                  "team": {
+                    "biofilter": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 2
+                  },
+                  "end": 9890,
+                  "error": 0.5,
+                  "start": 9084,
+                  "team": {
+                    "biofilter": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 10805,
+                  "error": 1.0,
+                  "start": 9890,
+                  "team": {
+                    "biofilter": 1,
+                    "idle": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 11951,
+                  "error": 0.5,
+                  "start": 10805,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 12451,
+                  "error": 1.0,
+                  "start": 11951,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 12951,
+                  "error": 0.0,
+                  "start": 12451,
+                  "team": {
+                    "idle": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 13451,
+                  "error": 1.0,
+                  "start": 12951,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 1,
+                    "thermal": 1
+                  },
+                  "end": 14366,
+                  "error": 0.5,
+                  "start": 13451,
+                  "team": {
+                    "idle": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 14866,
+                  "error": 1.0,
+                  "start": 14366,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "power": 2
+                  },
+                  "end": 16012,
+                  "error": 0.5,
+                  "start": 14866,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "biofilter": 1,
+                    "thermal": 1
+                  },
+                  "end": 16927,
+                  "error": 0.5,
+                  "start": 16012,
+                  "team": {
+                    "power": 1,
+                    "thermal": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 17427,
+                  "error": 0.5,
+                  "start": 16927,
+                  "team": {
+                    "idle": 1,
+                    "power": 1
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 17927,
+                  "error": 0.0,
+                  "start": 17427,
+                  "team": {
+                    "idle": 2
+                  }
+                },
+                {
+                  "dp": {
+                    "idle": 2
+                  },
+                  "end": 18000,
+                  "error": 0.0,
+                  "start": 17927,
+                  "team": {
+                    "idle": 2
+                  }
+                }
+              ],
+              "rounds": 25
+            },
+            "lane_coverage": {
+              "short_ticks": {
+                "biofilter": 4898,
+                "power": 11718,
+                "thermal": 3020
+              },
+              "uncovered_ticks": {
+                "biofilter": 3506,
+                "power": 3048,
+                "thermal": 1542
+              },
+              "uncovered_total": 8096
+            },
+            "messages_after_interference": null,
+            "seed": 10,
+            "source": "trace",
+            "supply_rate": {
+              "biofilter": 1.3326669998334166,
+              "power": 2.998500749625187,
+              "thermal": 2.998500749625187
+            },
+            "thaw_front": null
+          }
+        ],
+        "n_excluded": 0
+      }
+    }
+  },
+  "run_dir": "rebuttal/runs/reboot_p2_phaseB_v1/b1_spec"
+}

@@ -1,5 +1,12 @@
 [workspace]
-members = ["thaw-sim", "thaw-protocol"]
+members = ["thaw-sim", "thaw-protocol", "thaw-bridge"]
+# Plain `cargo run` (README, smoke_test.py) must keep
+# resolving to the sim now that thaw-bridge is a second binary; use
+# --workspace to build, lint and test every member.
+default-members = ["thaw-sim", "thaw-protocol"]
+# thaw-viewer is its own workspace (Bevy rendering stack); keep it out of the
+# sim build.
+exclude = ["thaw-viewer"]
 resolver = "2"
 
 [profile.release]

@@ -1,0 +1,7 @@
+# Optional local RLDS/TFDS export environment, separate from LeRobot.
+tensorflow-cpu==2.21.0
+tensorflow-datasets==4.9.9
+datasets==4.8.5
+importlib_resources==7.1.0
+protobuf==6.33.5
+pillow

@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "source_generator": "tools/generate_spatial_episode.py",
+  "profile": "train",
+  "goal": "seat_0_delivers_two_heat_cells_to_outpost",
+  "good": "HeatCell",
+  "raw": "GeothermalOre",
+  "subsystem": "thermal",
+  "minimum_quantity": 2,
+  "deadline_tick": 900
+}

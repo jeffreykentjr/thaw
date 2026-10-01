@@ -1,0 +1,178 @@
+## Cells: survival fraction
+controller level scope K n mean [95% CI] median wins
+heuristic_comms FOGOPEN global 16 30 1.000 [1.000, 1.000] 1.000 30
+heuristic_comms FOGOPEN per_agent 32 30 0.954 [0.935, 0.971] 0.982 3
+heuristic_comms FOGR60 global 16 30 0.969 [0.950, 0.987] 1.000 21
+heuristic_comms FOGR60 per_agent 32 30 0.842 [0.822, 0.861] 0.862 0
+heuristic_comms_mis FOGOPEN global 16 30 0.418 [0.369, 0.469] 0.408 0
+heuristic_comms_mis FOGOPEN per_agent 32 30 0.395 [0.355, 0.438] 0.388 0
+heuristic_comms_mis FOGR60 global 16 30 0.383 [0.353, 0.414] 0.377 0
+heuristic_comms_mis FOGR60 per_agent 32 30 0.367 [0.336, 0.398] 0.344 0
+heuristic_comms_mis03 FOGOPEN global 16 30 0.879 [0.844, 0.912] 0.875 3
+heuristic_comms_mis03 FOGOPEN per_agent 32 30 0.808 [0.773, 0.839] 0.831 0
+heuristic_comms_mis03 FOGR60 global 16 30 0.809 [0.770, 0.846] 0.818 1
+heuristic_comms_mis03 FOGR60 per_agent 32 30 0.691 [0.634, 0.740] 0.743 0
+heuristic_comms_mis03_tick FOGOPEN global 16 30 0.777 [0.710, 0.837] 0.811 2
+heuristic_comms_mis03_tick FOGOPEN per_agent 32 30 0.713 [0.649, 0.769] 0.777 0
+heuristic_comms_mis03_tick FOGR60 global 16 30 0.703 [0.645, 0.757] 0.747 0
+heuristic_comms_mis03_tick FOGR60 per_agent 32 30 0.599 [0.538, 0.658] 0.679 0
+heuristic_comms_mis_tick FOGOPEN global 16 30 0.328 [0.294, 0.366] 0.306 0
+heuristic_comms_mis_tick FOGOPEN per_agent 32 30 0.313 [0.287, 0.340] 0.306 0
+heuristic_comms_mis_tick FOGR60 global 16 30 0.368 [0.334, 0.407] 0.306 0
+heuristic_comms_mis_tick FOGR60 per_agent 32 30 0.347 [0.315, 0.381] 0.306 0
+heuristic_mem FOGOPEN global 8 30 1.000 [1.000, 1.000] 1.000 30
+heuristic_mem FOGOPEN global 12 30 1.000 [1.000, 1.000] 1.000 30
+heuristic_mem FOGOPEN global 16 30 1.000 [1.000, 1.000] 1.000 30
+heuristic_mem FOGOPEN global 20 30 0.976 [0.963, 0.987] 1.000 19
+heuristic_mem FOGOPEN global 24 30 0.914 [0.896, 0.930] 0.932 0
+heuristic_mem FOGOPEN global 32 30 0.689 [0.682, 0.699] 0.685 0
+heuristic_mem FOGOPEN per_agent 16 30 1.000 [1.000, 1.000] 1.000 30
+heuristic_mem FOGOPEN per_agent 24 30 1.000 [0.999, 1.000] 1.000 29
+heuristic_mem FOGOPEN per_agent 32 30 0.954 [0.935, 0.971] 0.982 3
+heuristic_mem FOGOPEN per_agent 48 30 0.737 [0.717, 0.757] 0.723 0
+heuristic_mem FOGR60 global 8 30 1.000 [1.000, 1.000] 1.000 30
+heuristic_mem FOGR60 global 12 30 1.000 [1.000, 1.000] 1.000 30
+heuristic_mem FOGR60 global 16 30 0.969 [0.952, 0.985] 1.000 16
+heuristic_mem FOGR60 global 20 30 0.875 [0.850, 0.899] 0.888 0
+heuristic_mem FOGR60 global 24 30 0.734 [0.709, 0.760] 0.685 0
+heuristic_mem FOGR60 global 32 30 0.550 [0.539, 0.562] 0.557 0
+heuristic_mem FOGR60 per_agent 16 30 0.997 [0.991, 1.000] 1.000 29
+heuristic_mem FOGR60 per_agent 24 30 0.969 [0.952, 0.984] 0.997 13
+heuristic_mem FOGR60 per_agent 32 30 0.840 [0.824, 0.857] 0.832 0
+heuristic_mem FOGR60 per_agent 48 30 0.611 [0.597, 0.625] 0.610 0
+heuristic_mem_mis FOGOPEN global 16 30 0.418 [0.369, 0.469] 0.408 0
+heuristic_mem_mis FOGOPEN per_agent 32 30 0.395 [0.355, 0.438] 0.388 0
+heuristic_mem_mis FOGR60 global 16 30 0.438 [0.399, 0.480] 0.408 0
+heuristic_mem_mis FOGR60 per_agent 32 30 0.426 [0.393, 0.461] 0.408 0
+heuristic_mem_mis03 FOGOPEN global 16 30 0.879 [0.844, 0.912] 0.875 3
+heuristic_mem_mis03 FOGOPEN per_agent 32 30 0.808 [0.773, 0.839] 0.831 0
+heuristic_mem_mis03 FOGR60 global 16 30 0.816 [0.781, 0.851] 0.811 1
+heuristic_mem_mis03 FOGR60 per_agent 32 30 0.718 [0.684, 0.747] 0.716 0
+heuristic_mem_mis03_tick FOGOPEN global 16 30 0.777 [0.710, 0.837] 0.811 2
+heuristic_mem_mis03_tick FOGOPEN per_agent 32 30 0.713 [0.649, 0.769] 0.777 0
+heuristic_mem_mis03_tick FOGR60 global 16 30 0.686 [0.616, 0.749] 0.750 0
+heuristic_mem_mis03_tick FOGR60 per_agent 32 30 0.611 [0.544, 0.674] 0.683 0
+heuristic_mem_mis_tick FOGOPEN global 16 30 0.328 [0.294, 0.366] 0.306 0
+heuristic_mem_mis_tick FOGOPEN per_agent 32 30 0.313 [0.287, 0.340] 0.306 0
+heuristic_mem_mis_tick FOGR60 global 16 30 0.377 [0.345, 0.410] 0.313 0
+heuristic_mem_mis_tick FOGR60 per_agent 32 30 0.354 [0.330, 0.380] 0.306 0
+heuristic_shared FOGOPEN global 16 30 1.000 [1.000, 1.000] 1.000 30
+heuristic_shared FOGOPEN per_agent 32 30 0.954 [0.935, 0.971] 0.982 3
+heuristic_shared FOGR60 global 8 30 1.000 [1.000, 1.000] 1.000 30
+heuristic_shared FOGR60 global 12 30 1.000 [1.000, 1.000] 1.000 30
+heuristic_shared FOGR60 global 16 30 0.998 [0.996, 1.000] 1.000 26
+heuristic_shared FOGR60 global 20 30 0.955 [0.941, 0.968] 0.957 1
+heuristic_shared FOGR60 global 24 30 0.875 [0.863, 0.886] 0.877 0
+heuristic_shared FOGR60 global 32 30 0.723 [0.704, 0.745] 0.688 0
+heuristic_shared FOGR60 per_agent 16 30 1.000 [1.000, 1.000] 1.000 30
+heuristic_shared FOGR60 per_agent 24 30 0.991 [0.982, 0.998] 1.000 24
+heuristic_shared FOGR60 per_agent 32 30 0.897 [0.889, 0.905] 0.896 0
+heuristic_shared FOGR60 per_agent 48 30 0.714 [0.700, 0.729] 0.689 0
+
+## Seed-paired differences, mean [95% CI] n (zero-difference seeds)
+oracle - blind                           global    K=8   +0.000 [+0.000, +0.000] n=30 (30)
+shared - blind                           global    K=8   +0.000 [+0.000, +0.000] n=30 (30)
+oracle - shared                          global    K=8   +0.000 [+0.000, +0.000] n=30 (30)
+oracle - blind                           global    K=12  +0.000 [+0.000, +0.000] n=30 (30)
+shared - blind                           global    K=12  +0.000 [+0.000, +0.000] n=30 (30)
+oracle - shared                          global    K=12  +0.000 [+0.000, +0.000] n=30 (30)
+oracle - blind                           global    K=16  +0.031 [+0.015, +0.048] n=30 (16)
+shared - blind                           global    K=16  +0.029 [+0.012, +0.047] n=30 (14)
+oracle - shared                          global    K=16  +0.002 [+0.000, +0.004] n=30 (26)
+oracle - blind                           global    K=20  +0.101 [+0.076, +0.126] n=30 (0)
+shared - blind                           global    K=20  +0.080 [+0.053, +0.108] n=30 (2)
+oracle - shared                          global    K=20  +0.020 [+0.005, +0.034] n=30 (1)
+oracle - blind                           global    K=24  +0.180 [+0.148, +0.210] n=30 (0)
+shared - blind                           global    K=24  +0.142 [+0.115, +0.166] n=30 (0)
+oracle - shared                          global    K=24  +0.038 [+0.019, +0.057] n=30 (0)
+oracle - blind                           global    K=32  +0.139 [+0.125, +0.154] n=30 (0)
+shared - blind                           global    K=32  +0.173 [+0.154, +0.193] n=30 (0)
+oracle - shared                          global    K=32  -0.034 [-0.055, -0.014] n=30 (2)
+oracle - blind                           per_agent K=16  +0.003 [+0.000, +0.009] n=30 (29)
+shared - blind                           per_agent K=16  +0.003 [+0.000, +0.009] n=30 (29)
+oracle - shared                          per_agent K=16  +0.000 [+0.000, +0.000] n=30 (30)
+oracle - blind                           per_agent K=24  +0.030 [+0.015, +0.047] n=30 (13)
+shared - blind                           per_agent K=24  +0.022 [+0.003, +0.042] n=30 (9)
+oracle - shared                          per_agent K=24  +0.008 [+0.002, +0.018] n=30 (23)
+oracle - blind                           per_agent K=32  +0.114 [+0.085, +0.141] n=30 (0)
+shared - blind                           per_agent K=32  +0.057 [+0.038, +0.076] n=30 (0)
+oracle - shared                          per_agent K=32  +0.057 [+0.038, +0.074] n=30 (0)
+oracle - blind                           per_agent K=48  +0.126 [+0.110, +0.142] n=30 (0)
+shared - blind                           per_agent K=48  +0.103 [+0.088, +0.118] n=30 (0)
+oracle - shared                          per_agent K=48  +0.023 [+0.009, +0.038] n=30 (6)
+comms - mem FOGR60                       global    K=16  -0.000 [-0.027, +0.025] n=30 (11)
+shared - comms FOGR60                    global    K=16  +0.029 [+0.011, +0.049] n=30 (18)
+comms - mem FOGOPEN                      global    K=16  +0.000 [+0.000, +0.000] n=30 (30)
+shared - comms FOGOPEN                   global    K=16  +0.000 [+0.000, +0.000] n=30 (30)
+comms oracle gap (FOGOPEN - FOGR60)      global    K=16  +0.031 [+0.013, +0.050] n=30 (21)
+comms - mem FOGR60                       per_agent K=32  +0.002 [-0.026, +0.030] n=30 (1)
+shared - comms FOGR60                    per_agent K=32  +0.055 [+0.035, +0.076] n=30 (0)
+comms - mem FOGOPEN                      per_agent K=32  +0.000 [+0.000, +0.000] n=30 (30)
+shared - comms FOGOPEN                   per_agent K=32  +0.000 [+0.000, +0.000] n=30 (30)
+comms oracle gap (FOGOPEN - FOGR60)      per_agent K=32  +0.112 [+0.084, +0.140] n=30 (0)
+
+## A4: comms - mem on FOGOPEN, 90% interval against [-0.02, 0.02] (TOST at 5%)
+global K=16: +0.0000 90% [+0.000, +0.000] n=30 zero-diff seeds 30: PASS
+per_agent K=32: +0.0000 90% [+0.000, +0.000] n=30 zero-diff seeds 30: PASS
+
+## Error survival: mistaken teammate (scientist 1)
+variant: mis = rate 0.1, mis03 = rate 0.03; _tick = per-tick schedule
+global    K=16  FOGR60  mis03      mem 0.816 comms 0.809 comms-mem -0.007 [-0.034, +0.018] n=30 (8) | cost of the mistakes: mem +0.153 [+0.115, +0.191], comms +0.160 [+0.128, +0.194]
+global    K=16  FOGR60  mis03_tick mem 0.686 comms 0.703 comms-mem +0.017 [-0.061, +0.097] n=30 (1) | cost of the mistakes: mem +0.283 [+0.219, +0.356], comms +0.266 [+0.207, +0.329]
+global    K=16  FOGR60  mis        mem 0.438 comms 0.383 comms-mem -0.055 [-0.093, -0.023] n=30 (8) | cost of the mistakes: mem +0.531 [+0.487, +0.572], comms +0.586 [+0.551, +0.621]
+global    K=16  FOGR60  mis_tick   mem 0.377 comms 0.368 comms-mem -0.009 [-0.034, +0.017] n=30 (11) | cost of the mistakes: mem +0.592 [+0.557, +0.625], comms +0.601 [+0.561, +0.638]
+global    K=16  FOGOPEN mis03      mem 0.879 comms 0.879 comms-mem +0.000 [+0.000, +0.000] n=30 (30) | cost of the mistakes: mem +0.121 [+0.088, +0.156], comms +0.121 [+0.088, +0.156]
+global    K=16  FOGOPEN mis03_tick mem 0.777 comms 0.777 comms-mem +0.000 [+0.000, +0.000] n=30 (30) | cost of the mistakes: mem +0.223 [+0.163, +0.290], comms +0.223 [+0.163, +0.290]
+global    K=16  FOGOPEN mis        mem 0.418 comms 0.418 comms-mem +0.000 [+0.000, +0.000] n=30 (30) | cost of the mistakes: mem +0.582 [+0.531, +0.631], comms +0.582 [+0.531, +0.631]
+global    K=16  FOGOPEN mis_tick   mem 0.328 comms 0.328 comms-mem +0.000 [+0.000, +0.000] n=30 (30) | cost of the mistakes: mem +0.672 [+0.634, +0.706], comms +0.672 [+0.634, +0.706]
+per_agent K=32  FOGR60  mis03      mem 0.718 comms 0.691 comms-mem -0.027 [-0.081, +0.014] n=30 (4) | cost of the mistakes: mem +0.122 [+0.089, +0.159], comms +0.151 [+0.099, +0.209]
+per_agent K=32  FOGR60  mis03_tick mem 0.611 comms 0.599 comms-mem -0.012 [-0.068, +0.043] n=30 (6) | cost of the mistakes: mem +0.230 [+0.161, +0.302], comms +0.243 [+0.179, +0.309]
+per_agent K=32  FOGR60  mis        mem 0.426 comms 0.367 comms-mem -0.059 [-0.095, -0.029] n=30 (6) | cost of the mistakes: mem +0.414 [+0.375, +0.451], comms +0.475 [+0.433, +0.516]
+per_agent K=32  FOGR60  mis_tick   mem 0.354 comms 0.347 comms-mem -0.007 [-0.033, +0.018] n=30 (13) | cost of the mistakes: mem +0.486 [+0.454, +0.517], comms +0.495 [+0.457, +0.531]
+per_agent K=32  FOGOPEN mis03      mem 0.808 comms 0.808 comms-mem +0.000 [+0.000, +0.000] n=30 (30) | cost of the mistakes: mem +0.146 [+0.107, +0.188], comms +0.146 [+0.107, +0.188]
+per_agent K=32  FOGOPEN mis03_tick mem 0.713 comms 0.713 comms-mem +0.000 [+0.000, +0.000] n=30 (30) | cost of the mistakes: mem +0.241 [+0.181, +0.308], comms +0.241 [+0.181, +0.308]
+per_agent K=32  FOGOPEN mis        mem 0.395 comms 0.395 comms-mem +0.000 [+0.000, +0.000] n=30 (30) | cost of the mistakes: mem +0.559 [+0.511, +0.604], comms +0.559 [+0.511, +0.604]
+per_agent K=32  FOGOPEN mis_tick   mem 0.313 comms 0.313 comms-mem +0.000 [+0.000, +0.000] n=30 (30) | cost of the mistakes: mem +0.641 [+0.611, +0.671], comms +0.641 [+0.611, +0.671]
+
+## D8-v3 tolerance on the nominal K axis, [95% seed bootstrap]
+heuristic_mem FOGOPEN global status crossing value 25.03 [23.80, 25.51] defined 1.0 | medians 8:1.000 12:1.000 16:1.000 20:1.000 24:0.932 32:0.685
+heuristic_mem FOGOPEN per_agent status crossing value 37.08 [35.33, 38.33] defined 1.0 | medians 16:1.000 24:1.000 32:0.982 48:0.723
+heuristic_mem FOGR60 global status crossing value 19.58 [18.45, 20.08] defined 1.0 | medians 8:1.000 12:1.000 16:1.000 20:0.888 24:0.685 32:0.557
+heuristic_mem FOGR60 per_agent status crossing value 28.71 [27.99, 30.26] defined 1.0 | medians 16:1.000 24:0.997 32:0.832 48:0.610
+heuristic_shared FOGR60 global status crossing value 22.86 [22.45, 23.75] defined 1.0 | medians 8:1.000 12:1.000 16:1.000 20:0.957 24:0.877 32:0.688
+heuristic_shared FOGR60 per_agent status crossing value 31.66 [31.20, 33.14] defined 1.0 | medians 16:1.000 24:1.000 32:0.896 48:0.689
+
+## Mistake cells: scientist 1 decision turns and mistakes per episode (action logs)
+heuristic_comms_mis03_FOGOPEN_k16                n=30 turns 201 mistakes 5.5 per turn 0.027 per 1000 ticks 0.35
+heuristic_comms_mis03_FOGOPEN_per_agent_k32      n=30 turns 167 mistakes 4.7 per turn 0.028 per 1000 ticks 0.33
+heuristic_comms_mis03_FOGR60_k16                 n=30 turns 177 mistakes 4.7 per turn 0.027 per 1000 ticks 0.33
+heuristic_comms_mis03_FOGR60_per_agent_k32       n=30 turns 134 mistakes 3.9 per turn 0.029 per 1000 ticks 0.31
+heuristic_comms_mis03_tick_FOGOPEN_k16           n=30 turns 166 mistakes 6.2 per turn 0.037 per 1000 ticks 0.45
+heuristic_comms_mis03_tick_FOGOPEN_per_agent_k32 n=30 turns 137 mistakes 5.5 per turn 0.040 per 1000 ticks 0.43
+heuristic_comms_mis03_tick_FOGR60_k16            n=30 turns 136 mistakes 5.7 per turn 0.042 per 1000 ticks 0.45
+heuristic_comms_mis03_tick_FOGR60_per_agent_k32  n=30 turns 104 mistakes 4.7 per turn 0.045 per 1000 ticks 0.44
+heuristic_comms_mis_FOGOPEN_k16                  n=30 turns 61 mistakes 6.3 per turn 0.103 per 1000 ticks 0.84
+heuristic_comms_mis_FOGOPEN_per_agent_k32        n=30 turns 54 mistakes 5.8 per turn 0.107 per 1000 ticks 0.82
+heuristic_comms_mis_FOGR60_k16                   n=30 turns 51 mistakes 5.6 per turn 0.110 per 1000 ticks 0.82
+heuristic_comms_mis_FOGR60_per_agent_k32         n=30 turns 46 mistakes 5.2 per turn 0.114 per 1000 ticks 0.80
+heuristic_comms_mis_tick_FOGOPEN_k16             n=30 turns 39 mistakes 6.5 per turn 0.166 per 1000 ticks 1.11
+heuristic_comms_mis_tick_FOGOPEN_per_agent_k32   n=30 turns 35 mistakes 6.3 per turn 0.182 per 1000 ticks 1.14
+heuristic_comms_mis_tick_FOGR60_k16              n=30 turns 37 mistakes 6.8 per turn 0.183 per 1000 ticks 1.04
+heuristic_comms_mis_tick_FOGR60_per_agent_k32    n=30 turns 32 mistakes 6.5 per turn 0.205 per 1000 ticks 1.05
+heuristic_mem_mis03_FOGOPEN_k16                  n=30 turns 201 mistakes 5.5 per turn 0.027 per 1000 ticks 0.35
+heuristic_mem_mis03_FOGOPEN_per_agent_k32        n=30 turns 167 mistakes 4.7 per turn 0.028 per 1000 ticks 0.33
+heuristic_mem_mis03_FOGR60_k16                   n=30 turns 181 mistakes 4.9 per turn 0.027 per 1000 ticks 0.33
+heuristic_mem_mis03_FOGR60_per_agent_k32         n=30 turns 141 mistakes 4.1 per turn 0.029 per 1000 ticks 0.32
+heuristic_mem_mis03_tick_FOGOPEN_k16             n=30 turns 166 mistakes 6.2 per turn 0.037 per 1000 ticks 0.45
+heuristic_mem_mis03_tick_FOGOPEN_per_agent_k32   n=30 turns 137 mistakes 5.5 per turn 0.040 per 1000 ticks 0.43
+heuristic_mem_mis03_tick_FOGR60_k16              n=30 turns 135 mistakes 5.1 per turn 0.038 per 1000 ticks 0.42
+heuristic_mem_mis03_tick_FOGR60_per_agent_k32    n=30 turns 110 mistakes 4.6 per turn 0.042 per 1000 ticks 0.42
+heuristic_mem_mis_FOGOPEN_k16                    n=30 turns 61 mistakes 6.3 per turn 0.103 per 1000 ticks 0.84
+heuristic_mem_mis_FOGOPEN_per_agent_k32          n=30 turns 54 mistakes 5.8 per turn 0.107 per 1000 ticks 0.82
+heuristic_mem_mis_FOGR60_k16                     n=30 turns 62 mistakes 6.7 per turn 0.108 per 1000 ticks 0.86
+heuristic_mem_mis_FOGR60_per_agent_k32           n=30 turns 58 mistakes 6.2 per turn 0.108 per 1000 ticks 0.82
+heuristic_mem_mis_tick_FOGOPEN_k16               n=30 turns 39 mistakes 6.5 per turn 0.166 per 1000 ticks 1.11
+heuristic_mem_mis_tick_FOGOPEN_per_agent_k32     n=30 turns 35 mistakes 6.3 per turn 0.182 per 1000 ticks 1.14
+heuristic_mem_mis_tick_FOGR60_k16                n=30 turns 42 mistakes 7.3 per turn 0.175 per 1000 ticks 1.09
+heuristic_mem_mis_tick_FOGR60_per_agent_k32      n=30 turns 37 mistakes 6.8 per turn 0.182 per 1000 ticks 1.08
+

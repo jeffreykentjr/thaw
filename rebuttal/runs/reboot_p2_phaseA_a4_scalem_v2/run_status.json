@@ -1,0 +1,18 @@
+{
+  "cap_hit": false,
+  "completed": true,
+  "conditions": {
+    "luna_SM3_assigned16_peragent": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T19:12:01.762818+00:00"
+    },
+    "luna_SM4_assigned16_peragent": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T19:12:01.762818+00:00"
+    }
+  },
+  "cumulative_spend_usd": 0.0,
+  "written": "2026-09-24T19:12:01.762818+00:00"
+}

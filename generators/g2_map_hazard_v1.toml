@@ -1,0 +1,14 @@
+schema_version = 1
+base_episode = "episodes/level0_1x.toml"
+
+[profiles.train]
+max_route_length = 210.0
+extra_routes = 2
+hazard_tick_min = 6000
+hazard_tick_max = 10000
+
+[profiles.heldout]
+max_route_length = 240.0
+extra_routes = 1
+hazard_tick_min = 3000
+hazard_tick_max = 7000

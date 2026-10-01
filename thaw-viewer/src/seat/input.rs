@@ -1,0 +1,1111 @@
+//! The seat's gestures and the tool calls they become (HS-4b,
+//! `docs/reboot/human_seat_design.md` section 4.1).
+//!
+//! Every gesture is exactly one of the model's tool calls, with the model's
+//! argument shape, and nothing else: a click on a zone is `move_to` with
+//! `target_zone`, the gather button `gather` with `resource_node`, and so
+//! on. A gesture is enabled only when the open turn offers its tool and the
+//! newest view's `available_actions` allows it, the same list the model is
+//! given. This module is plain logic with no Bevy systems, so every mapping
+//! and every enable rule is tested here; `controls.rs` draws it and reads
+//! the keys and the mouse.
+
+use std::collections::{BTreeMap, BinaryHeap};
+
+use serde_json::{Value, json};
+use thaw_protocol::seat::{SeatArm, SeatAvailableActions, SeatEpisode, SeatObservation, SeatTurn};
+
+/// The cap an automatic or "until done" wait carries (the runner's
+/// `AUTO_WAIT_TICKS` and the tool's maximum).
+pub const WAIT_CAP_TICKS: u32 = 1000;
+/// The ticks an explicit wait starts at.
+pub const DEFAULT_WAIT_TICKS: u32 = 100;
+
+/// One tool call, as a model makes it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Call {
+    pub tool: String,
+    pub arguments: Value,
+}
+
+impl Call {
+    fn new(tool: &str, arguments: Value) -> Self {
+        Call {
+            tool: tool.to_string(),
+            arguments,
+        }
+    }
+
+    /// `move_to {"target_zone":3}`: the call as the model makes it.
+    #[cfg(test)]
+    pub fn text(&self) -> String {
+        format!(
+            "{} {}",
+            self.tool,
+            serde_json::to_string(&self.arguments).unwrap_or_default()
+        )
+    }
+
+    /// The call as a player reads it: "Move to Moss Hollow", "Gather",
+    /// "Wait 2 s". `hello` names the zones.
+    pub fn words(&self, hello: Option<&thaw_protocol::seat::SeatHello>) -> String {
+        let zone = |key: &str| {
+            let id = self.arguments.get(key).and_then(Value::as_u64)? as u32;
+            Some(match hello {
+                Some(h) => {
+                    let name = h
+                        .episode
+                        .zones
+                        .iter()
+                        .find(|z| z.zone_id == id)
+                        .and_then(|z| z.name.as_deref());
+                    super::model::zone_name(name, id, h.episode.outpost.zone_id)
+                }
+                None => format!("Zone {id}"),
+            })
+        };
+        match self.tool.as_str() {
+            "move_to" => match zone("target_zone") {
+                Some(z) => format!("Move to {z}"),
+                None => "Move along a route".into(),
+            },
+            "gather" => "Gather".into(),
+            "process" => match self.arguments.get("recipe_id").and_then(Value::as_str) {
+                // Registry recipes are named "<input>_to_<output>"; the player reads the output.
+                Some(id) => {
+                    let product = id.rsplit_once("_to_").map_or(id, |(_, out)| out);
+                    format!("Process into {}", product.replace('_', " "))
+                }
+                None => "Process cargo".into(),
+            },
+            "deposit" => "Deposit cargo".into(),
+            "repel" => match zone("zone") {
+                Some(z) => format!("Repel at {z}"),
+                None => "Repel".into(),
+            },
+            "interact" => "Use world control".into(),
+            "wait_for" => "Wait".into(),
+            "advance_ticks" => {
+                let ticks = self
+                    .arguments
+                    .get("ticks")
+                    .and_then(Value::as_u64)
+                    .unwrap_or(0);
+                format!(
+                    "Wait {}",
+                    crate::ui::words::span(ticks, crate::ui::words::DEFAULT_TICK_RATE)
+                )
+            }
+            "send_message" => "Send a message".into(),
+            other => crate::ui::words::verb(other).to_string(),
+        }
+    }
+}
+
+/// What a person can do on the seat's turn.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Gesture {
+    /// Click a zone (on the map or its edge marker).
+    MoveZone(u32),
+    /// Click a route.
+    MoveRoute(u32),
+    /// A node in view, from the gather button.
+    Gather(u64),
+    /// A raw slot processed at a station.
+    Process { slot: u32, station: u64 },
+    /// A raw slot processed with one of the recipes offered by the sim.
+    ProcessRecipe {
+        slot: u32,
+        station: u64,
+        recipe_id: String,
+        output_item: String,
+        yield_factor: f64,
+    },
+    /// A goods slot deposited into a target (the outpost).
+    Deposit { target: u64, slot: u32 },
+    /// Help repel the leviathan in a zone.
+    Repel(u32),
+    /// Use one of the episode's visible world controls.
+    Interact(u32),
+    /// Wait until the scientist's action resolves.
+    WaitDone,
+    /// Wait until a message wakes the seat (arms with wake on message).
+    WaitMessage,
+    /// Pass the turn for a number of ticks.
+    WaitTicks(u32),
+    /// A message from the composer, in the tool's argument shape.
+    Send(Value),
+}
+
+impl Gesture {
+    /// The tool call this gesture makes: the model's call, byte for byte.
+    pub fn call(&self) -> Call {
+        match self {
+            Gesture::MoveZone(z) => Call::new("move_to", json!({ "target_zone": z })),
+            Gesture::MoveRoute(r) => Call::new("move_to", json!({ "target_route": r })),
+            Gesture::Gather(n) => Call::new("gather", json!({ "resource_node": n })),
+            Gesture::Process { slot, station } => {
+                Call::new("process", json!({ "input_slot": slot, "station": station }))
+            }
+            Gesture::ProcessRecipe {
+                slot,
+                station,
+                recipe_id,
+                ..
+            } => Call::new(
+                "process",
+                json!({ "input_slot": slot, "station": station, "recipe_id": recipe_id }),
+            ),
+            Gesture::Deposit { target, slot } => {
+                Call::new("deposit", json!({ "target": target, "slot": slot }))
+            }
+            Gesture::Repel(z) => Call::new("repel", json!({ "zone": z })),
+            Gesture::Interact(id) => Call::new("interact", json!({ "interaction_id": id })),
+            Gesture::WaitDone | Gesture::WaitMessage => {
+                Call::new("wait_for", json!({ "max_ticks": WAIT_CAP_TICKS }))
+            }
+            Gesture::WaitTicks(n) => Call::new(
+                "advance_ticks",
+                json!({ "ticks": (*n).clamp(1, WAIT_CAP_TICKS) }),
+            ),
+            Gesture::Send(args) => Call::new("send_message", args.clone()),
+        }
+    }
+
+    /// A concise human-readable confirmation for a registry recipe choice.
+    pub fn recipe_selection(&self) -> Option<String> {
+        match self {
+            Gesture::ProcessRecipe {
+                slot,
+                station,
+                output_item,
+                yield_factor,
+                ..
+            } => Some(format!(
+                "selected {output_item} (effective yield x{yield_factor:.2}) from slot {slot} at station {station}"
+            )),
+            _ => None,
+        }
+    }
+
+    /// The source the runner records for this gesture when it is sent.
+    pub fn source(&self, key: bool) -> &'static str {
+        match (self, key) {
+            (Gesture::Send(_), _) => "composer",
+            (_, true) => "key",
+            (_, false) => "click",
+        }
+    }
+}
+
+/// The action bar's entries, each with its key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ActionKind {
+    Move,
+    Gather,
+    Process,
+    Deposit,
+    Repel,
+    WaitDone,
+    WaitMessage,
+    WaitTicks,
+    Message,
+}
+
+impl ActionKind {
+    #[cfg(test)]
+    pub const ALL: [ActionKind; 9] = [
+        ActionKind::Move,
+        ActionKind::Gather,
+        ActionKind::Process,
+        ActionKind::Deposit,
+        ActionKind::Repel,
+        ActionKind::WaitDone,
+        ActionKind::WaitMessage,
+        ActionKind::WaitTicks,
+        ActionKind::Message,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            ActionKind::Move => "move",
+            ActionKind::Gather => "gather",
+            ActionKind::Process => "process",
+            ActionKind::Deposit => "deposit",
+            ActionKind::Repel => "repel",
+            ActionKind::WaitDone => "wait until done",
+            ActionKind::WaitMessage => "wait for a message",
+            ActionKind::WaitTicks => "wait ticks",
+            ActionKind::Message => "message",
+        }
+    }
+
+    pub fn tool(self) -> &'static str {
+        match self {
+            ActionKind::Move => "move_to",
+            ActionKind::Gather => "gather",
+            ActionKind::Process => "process",
+            ActionKind::Deposit => "deposit",
+            ActionKind::Repel => "repel",
+            ActionKind::WaitDone | ActionKind::WaitMessage => "wait_for",
+            ActionKind::WaitTicks => "advance_ticks",
+            ActionKind::Message => "send_message",
+        }
+    }
+
+    /// Whether the arm has this entry at all: waiting for a message needs
+    /// the arm's wake on message, and the composer needs messaging.
+    pub fn in_arm(self, arm: &SeatArm) -> bool {
+        match self {
+            ActionKind::WaitMessage => arm.wake_on_message,
+            ActionKind::Message => arm.messaging,
+            _ => true,
+        }
+    }
+}
+
+/// Why a gesture is not enabled.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Off {
+    /// The turn does not offer the tool.
+    Unoffered(&'static str),
+    /// `available_actions` does not allow it now.
+    Unavailable(String),
+    /// The arm has no such entry.
+    OutsideArm,
+}
+
+impl Off {
+    pub fn words(&self) -> String {
+        match self {
+            Off::Unoffered(t) => format!("{t} is not offered on this turn"),
+            Off::Unavailable(why) => why.clone(),
+            Off::OutsideArm => "not in this arm".into(),
+        }
+    }
+}
+
+/// The inputs every enable rule reads: the tools the turn offers (or,
+/// with no turn open, every tool of the seat, for the queue) and the
+/// newest view.
+pub struct Offer<'a> {
+    pub tools: &'a [String],
+    pub obs: Option<&'a SeatObservation>,
+    pub arm: &'a SeatArm,
+}
+
+impl<'a> Offer<'a> {
+    fn offered(&self, tool: &'static str) -> Result<(), Off> {
+        if self.tools.iter().any(|t| t == tool) {
+            Ok(())
+        } else {
+            Err(Off::Unoffered(tool))
+        }
+    }
+
+    fn actions(&self) -> Result<&'a SeatAvailableActions, Off> {
+        self.obs
+            .map(|o| &o.available_actions)
+            .ok_or_else(|| Off::Unavailable("no view yet".into()))
+    }
+
+    /// Whether the bar entry has anything to do now.
+    pub fn kind(&self, kind: ActionKind) -> Result<(), Off> {
+        if !kind.in_arm(self.arm) {
+            return Err(Off::OutsideArm);
+        }
+        self.offered(kind.tool())?;
+        let aa = self.actions();
+        match kind {
+            ActionKind::Move => {
+                if aa?.can_move {
+                    Ok(())
+                } else {
+                    Err(Off::Unavailable("cannot move now".into()))
+                }
+            }
+            ActionKind::Gather => {
+                if aa?.can_gather.iter().any(|g| g.node_id.is_some()) {
+                    Ok(())
+                } else {
+                    Err(Off::Unavailable("no node to gather here".into()))
+                }
+            }
+            ActionKind::Process => {
+                if process_options(self.obs).is_empty() {
+                    Err(Off::Unavailable("nothing to process here".into()))
+                } else {
+                    Ok(())
+                }
+            }
+            ActionKind::Deposit => {
+                if deposit_options(self.obs).is_empty() {
+                    Err(Off::Unavailable("nothing to deposit here".into()))
+                } else {
+                    Ok(())
+                }
+            }
+            ActionKind::Repel => {
+                if repel_zone(aa?).is_some() {
+                    Ok(())
+                } else {
+                    Err(Off::Unavailable("no leviathan here to repel".into()))
+                }
+            }
+            ActionKind::Message => {
+                if aa?.can_send_message.is_some() {
+                    Ok(())
+                } else {
+                    Err(Off::Unavailable("no channel now".into()))
+                }
+            }
+            ActionKind::WaitDone | ActionKind::WaitMessage | ActionKind::WaitTicks => Ok(()),
+        }
+    }
+
+    /// Whether this exact gesture is allowed now.
+    pub fn gesture(&self, g: &Gesture, ep: &SeatEpisode) -> Result<(), Off> {
+        match g {
+            Gesture::MoveZone(z) => {
+                self.kind(ActionKind::Move)?;
+                if ep.zones.iter().any(|q| q.zone_id == *z) {
+                    Ok(())
+                } else {
+                    Err(Off::Unavailable(format!("no zone {z}")))
+                }
+            }
+            Gesture::MoveRoute(r) => {
+                self.kind(ActionKind::Move)?;
+                let here = self.obs.and_then(|o| o.agent.zone);
+                let route = ep.routes.iter().find(|q| q.route_id == *r);
+                match (route, here) {
+                    (None, _) => Err(Off::Unavailable(format!("no route {r}"))),
+                    (Some(q), Some(z)) if q.zone_a == z || q.zone_b == z => Ok(()),
+                    _ => Err(Off::Unavailable(format!(
+                        "route {r} does not leave your zone"
+                    ))),
+                }
+            }
+            Gesture::Gather(n) => {
+                self.kind(ActionKind::Gather)?;
+                if self
+                    .actions()?
+                    .can_gather
+                    .iter()
+                    .any(|o| o.node_id == Some(*n))
+                {
+                    Ok(())
+                } else {
+                    Err(Off::Unavailable(format!("node {n} is not gatherable")))
+                }
+            }
+            Gesture::Process { .. } | Gesture::ProcessRecipe { .. } => {
+                self.kind(ActionKind::Process)?;
+                if process_options(self.obs).iter().any(|(o, _)| o == g) {
+                    Ok(())
+                } else {
+                    Err(Off::Unavailable("that slot cannot be processed".into()))
+                }
+            }
+            Gesture::Deposit { .. } => {
+                self.kind(ActionKind::Deposit)?;
+                if deposit_options(self.obs).iter().any(|(o, _)| o == g) {
+                    Ok(())
+                } else {
+                    Err(Off::Unavailable("that slot cannot be deposited".into()))
+                }
+            }
+            Gesture::Repel(z) => {
+                self.kind(ActionKind::Repel)?;
+                if repel_zone(self.actions()?) == Some(*z) {
+                    Ok(())
+                } else {
+                    Err(Off::Unavailable(format!("no leviathan in zone {z}")))
+                }
+            }
+            Gesture::Interact(id) => {
+                self.offered("interact")?;
+                if self
+                    .actions()?
+                    .can_interact
+                    .iter()
+                    .any(|offer| offer.interaction_id == *id && offer.available)
+                {
+                    Ok(())
+                } else {
+                    Err(Off::Unavailable(format!(
+                        "world control {id} is not available now"
+                    )))
+                }
+            }
+            Gesture::WaitDone => self.kind(ActionKind::WaitDone),
+            Gesture::WaitMessage => self.kind(ActionKind::WaitMessage),
+            Gesture::WaitTicks(_) => self.kind(ActionKind::WaitTicks),
+            Gesture::Send(_) => self.kind(ActionKind::Message),
+        }
+    }
+}
+
+/// The tools the seat can be offered at all (the hello's tool list): what
+/// the queue checks against when no turn is open.
+pub fn all_tools(tools: &[thaw_protocol::seat::SeatTool]) -> Vec<String> {
+    tools.iter().map(|t| t.name.clone()).collect()
+}
+
+/// The open turn's tools, else none.
+pub fn turn_tools(turn: Option<&SeatTurn>) -> Vec<String> {
+    turn.map(|t| t.tools.clone()).unwrap_or_default()
+}
+
+/// The zone of the leviathan the seat can help repel, from `can_repel`
+/// (`in_leviathan_zone` and `leviathan_zone`, as the sim sends it).
+pub fn repel_zone(aa: &SeatAvailableActions) -> Option<u32> {
+    let r = aa.can_repel.as_ref()?;
+    if r.get("in_leviathan_zone").and_then(Value::as_bool) != Some(true) {
+        return None;
+    }
+    r.get("leviathan_zone")
+        .and_then(Value::as_u64)
+        .map(|z| z as u32)
+}
+
+fn words(item: &str) -> String {
+    crate::seat::state::resource_words(item)
+}
+
+fn slot_words(obs: &SeatObservation, slot: u32) -> String {
+    obs.agent
+        .inventory
+        .iter()
+        .find(|s| s.slot == slot)
+        .and_then(|s| {
+            s.item
+                .as_deref()
+                .map(|i| format!("{} x{:.0}", words(i), s.quantity))
+        })
+        .unwrap_or_else(|| "empty".into())
+}
+
+fn u64_list(v: &Value, key: &str) -> Vec<u64> {
+    v.get(key)
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_u64)
+        .collect()
+}
+
+/// Every node the seat can gather from, with a label.
+pub fn gather_options(obs: Option<&SeatObservation>) -> Vec<(Gesture, String)> {
+    let Some(obs) = obs else { return Vec::new() };
+    obs.available_actions
+        .can_gather
+        .iter()
+        .filter_map(|o| {
+            let n = o.node_id?;
+            let what = crate::ui::words::node(
+                o.resource_type.as_deref().unwrap_or("resource"),
+                o.estimated_quantity.map(|q| q as f32),
+                o.estimated_quality.map(|q| q as f32),
+            );
+            let mut chars = what.chars();
+            let what: String = chars
+                .next()
+                .map(|f| f.to_uppercase().chain(chars).collect())
+                .unwrap_or_default();
+            Some((Gesture::Gather(n), what))
+        })
+        .collect()
+}
+
+/// Every valid (slot, station, recipe) the seat can process, from `can_process`.
+pub fn process_options(obs: Option<&SeatObservation>) -> Vec<(Gesture, String)> {
+    let Some(obs) = obs else { return Vec::new() };
+    let mut out = Vec::new();
+    for station in &obs.available_actions.can_process {
+        let Some(id) = station.get("station_id").and_then(Value::as_u64) else {
+            continue;
+        };
+        let slots = u64_list(station, "processable_inventory_slots");
+        if let Some(recipe_data) = station.get("recipes") {
+            let Some(recipes) = recipe_data.as_array() else {
+                continue;
+            };
+            for recipe in recipes {
+                let Some(slot) = recipe.get("input_slot").and_then(Value::as_u64) else {
+                    continue;
+                };
+                let Some(recipe_id) = recipe.get("recipe_id").and_then(Value::as_str) else {
+                    continue;
+                };
+                let Some(output_item) = recipe.get("output_item").and_then(Value::as_str) else {
+                    continue;
+                };
+                let Some(yield_factor) = recipe.get("yield_factor").and_then(Value::as_f64) else {
+                    continue;
+                };
+                if !slots.contains(&slot) || yield_factor <= 0.0 {
+                    continue;
+                }
+                let slot = slot as u32;
+                let output = words(output_item);
+                out.push((
+                    Gesture::ProcessRecipe {
+                        slot,
+                        station: id,
+                        recipe_id: recipe_id.to_string(),
+                        output_item: output.clone(),
+                        yield_factor,
+                    },
+                    format!(
+                        "slot {slot}: {} -> {output} (yield x{yield_factor:.2}) at station {id}",
+                        slot_words(obs, slot),
+                    ),
+                ));
+            }
+        } else {
+            for slot in slots {
+                let slot = slot as u32;
+                out.push((
+                    Gesture::Process { slot, station: id },
+                    format!("slot {slot}: {} at station {id}", slot_words(obs, slot)),
+                ));
+            }
+        }
+    }
+    out
+}
+
+/// Every (target, slot) the seat can deposit, from `can_deposit`.
+pub fn deposit_options(obs: Option<&SeatObservation>) -> Vec<(Gesture, String)> {
+    let Some(obs) = obs else { return Vec::new() };
+    let mut out = Vec::new();
+    for target in &obs.available_actions.can_deposit {
+        let Some(id) = target.get("target_id").and_then(Value::as_u64) else {
+            continue;
+        };
+        let kind = target
+            .get("target_type")
+            .and_then(Value::as_str)
+            .unwrap_or("target");
+        for slot in u64_list(target, "depositable_inventory_slots") {
+            let slot = slot as u32;
+            out.push((
+                Gesture::Deposit { target: id, slot },
+                format!("slot {slot}: {} into the {kind}", slot_words(obs, slot)),
+            ));
+        }
+    }
+    out
+}
+
+/// Whether the seat's own action is still running in this view: the sim's
+/// last outcome is started or pending (the runner's own test for "in
+/// flight"), or the scientist is on a route.
+pub fn in_flight(obs: Option<&SeatObservation>) -> bool {
+    let Some(obs) = obs else { return false };
+    let result = obs
+        .agent
+        .last_action_outcome
+        .as_ref()
+        .and_then(|o| o.get("result"))
+        .and_then(Value::as_str);
+    let on_route = obs
+        .agent
+        .location
+        .as_ref()
+        .is_some_and(|l| l.kind == "on_route");
+    matches!(result, Some("started" | "pending")) || on_route
+}
+
+/// The movement speed the seat's rules state ("speed=0.500 units/tick"),
+/// which the model reads in the same prompt.
+pub fn move_speed(system_prompt: &str) -> Option<f64> {
+    for (i, _) in system_prompt.match_indices("speed=") {
+        let rest = &system_prompt[i + "speed=".len()..];
+        let num: String = rest
+            .chars()
+            .take_while(|c| c.is_ascii_digit() || *c == '.')
+            .collect();
+        if let Ok(v) = num.parse::<f64>()
+            && v > 0.0
+            && rest[num.len()..].trim_start().starts_with("units/tick")
+        {
+            return Some(v);
+        }
+    }
+    None
+}
+
+#[derive(PartialEq)]
+struct Visit(f64, u32);
+
+impl Eq for Visit {}
+
+impl PartialOrd for Visit {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Visit {
+    // A min-heap on distance, then zone id, so ties resolve the same way
+    // on every run.
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        other
+            .0
+            .total_cmp(&self.0)
+            .then_with(|| other.1.cmp(&self.1))
+    }
+}
+
+/// The shortest way between two zones over the routes `open` allows: its
+/// length and the routes in order.
+pub fn shortest(
+    ep: &SeatEpisode,
+    open: &dyn Fn(u32) -> bool,
+    from: u32,
+    to: u32,
+) -> Option<(f64, Vec<u32>)> {
+    let mut best: BTreeMap<u32, (f64, Option<(u32, u32)>)> = BTreeMap::new();
+    let mut heap = BinaryHeap::new();
+    best.insert(from, (0.0, None));
+    heap.push(Visit(0.0, from));
+    while let Some(Visit(d, z)) = heap.pop() {
+        if z == to {
+            break;
+        }
+        if best.get(&z).is_some_and(|(b, _)| d > *b) {
+            continue;
+        }
+        for r in &ep.routes {
+            if !open(r.route_id) {
+                continue;
+            }
+            let next = if r.zone_a == z {
+                r.zone_b
+            } else if r.zone_b == z {
+                r.zone_a
+            } else {
+                continue;
+            };
+            let nd = d + r.length;
+            if best.get(&next).is_none_or(|(b, _)| nd < *b) {
+                best.insert(next, (nd, Some((z, r.route_id))));
+                heap.push(Visit(nd, next));
+            }
+        }
+    }
+    let (total, _) = *best.get(&to)?;
+    let mut routes = Vec::new();
+    let mut at = to;
+    while let Some((_, Some((prev, route)))) = best.get(&at) {
+        routes.push(*route);
+        at = *prev;
+    }
+    routes.reverse();
+    Some((total, routes))
+}
+
+/// The way from where the seat's scientist is to a zone: from its zone,
+/// or along its route to the zone it is heading for first (the current
+/// edge is committed, as the tool says).
+pub fn way_to(
+    ep: &SeatEpisode,
+    obs: &SeatObservation,
+    open: &dyn Fn(u32) -> bool,
+    to: u32,
+) -> Option<(f64, Vec<u32>)> {
+    let loc = obs.agent.location.as_ref();
+    if let Some(l) = loc.filter(|l| l.kind == "on_route")
+        && let (Some(route), Some(head)) = (l.route_id, l.heading_to_zone)
+    {
+        let len = ep
+            .routes
+            .iter()
+            .find(|r| r.route_id == route)
+            .map_or(0.0, |r| r.length);
+        let left = len * (1.0 - l.progress.unwrap_or(0.0)).clamp(0.0, 1.0);
+        let (rest, mut routes) = shortest(ep, open, head, to)?;
+        routes.insert(0, route);
+        return Some((left + rest, routes));
+    }
+    let here = obs.agent.zone.or_else(|| loc.and_then(|l| l.zone_id))?;
+    shortest(ep, open, here, to)
+}
+
+/// Ticks to cover a distance at the stated speed, rounded up.
+pub fn eta_ticks(distance: f64, speed: f64) -> u64 {
+    if speed <= 0.0 {
+        return 0;
+    }
+    (distance / speed - 1e-9).ceil().max(0.0) as u64
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::seat::fixtures;
+    use thaw_protocol::seat::{SeatHello, SeatServerMessage, SeatView};
+
+    fn session() -> (SeatHello, Vec<SeatView>) {
+        let mut hello = None;
+        let mut views = Vec::new();
+        for m in fixtures::session() {
+            match m {
+                SeatServerMessage::Hello(h) => hello = Some(h),
+                SeatServerMessage::View(v) => views.push(v),
+                _ => {}
+            }
+        }
+        (hello.unwrap(), views)
+    }
+
+    /// The exact call of every gesture, as the model's tool schema shapes
+    /// it (compare `server_hello.json` and the runner capture's tools).
+    #[test]
+    fn every_gesture_makes_the_models_tool_call() {
+        let cases = [
+            (Gesture::MoveZone(3), r#"move_to {"target_zone":3}"#),
+            (Gesture::MoveRoute(1), r#"move_to {"target_route":1}"#),
+            (Gesture::Gather(9), r#"gather {"resource_node":9}"#),
+            (
+                Gesture::Process {
+                    slot: 2,
+                    station: 0,
+                },
+                r#"process {"input_slot":2,"station":0}"#,
+            ),
+            (
+                Gesture::Deposit { target: 0, slot: 1 },
+                r#"deposit {"slot":1,"target":0}"#,
+            ),
+            (Gesture::Repel(4), r#"repel {"zone":4}"#),
+            (Gesture::Interact(12), r#"interact {"interaction_id":12}"#),
+            (Gesture::WaitDone, r#"wait_for {"max_ticks":1000}"#),
+            (Gesture::WaitMessage, r#"wait_for {"max_ticks":1000}"#),
+            (Gesture::WaitTicks(40), r#"advance_ticks {"ticks":40}"#),
+            (Gesture::WaitTicks(0), r#"advance_ticks {"ticks":1}"#),
+            (Gesture::WaitTicks(5000), r#"advance_ticks {"ticks":1000}"#),
+            (
+                Gesture::Send(json!({"to": "all", "kind": "claim", "zone": 2, "eta_ticks": 160})),
+                r#"send_message {"eta_ticks":160,"kind":"claim","to":"all","zone":2}"#,
+            ),
+        ];
+        for (g, want) in cases {
+            assert_eq!(g.call().text(), want, "{g:?}");
+        }
+        assert_eq!(Gesture::MoveZone(1).source(false), "click");
+        assert_eq!(Gesture::WaitDone.source(true), "key");
+        assert_eq!(Gesture::Send(json!({})).source(true), "composer");
+    }
+
+    /// The runner's own calls in the recorded session use these shapes:
+    /// every argument name a gesture makes appears in the session's
+    /// results for that tool, and in the tool's schema.
+    #[test]
+    fn gesture_arguments_match_the_schemas_and_the_recorded_calls() {
+        let (hello, _) = session();
+        let schema = |tool: &str| -> Vec<String> {
+            hello
+                .tools
+                .iter()
+                .find(|t| t.name == tool)
+                .and_then(|t| t.parameters.get("properties"))
+                .and_then(Value::as_object)
+                .map(|o| o.keys().cloned().collect())
+                .unwrap_or_default()
+        };
+        let gestures = [
+            Gesture::MoveZone(3),
+            Gesture::MoveRoute(1),
+            Gesture::Gather(9),
+            Gesture::Process {
+                slot: 0,
+                station: 0,
+            },
+            Gesture::Deposit { target: 0, slot: 0 },
+            Gesture::Repel(4),
+            Gesture::WaitDone,
+            Gesture::WaitTicks(12),
+        ];
+        for g in gestures {
+            let call = g.call();
+            let props = schema(&call.tool);
+            for key in call.arguments.as_object().unwrap().keys() {
+                assert!(props.contains(key), "{} has no {key}", call.tool);
+            }
+        }
+        let mut recorded = BTreeMap::new();
+        for m in fixtures::session() {
+            if let SeatServerMessage::Result(r) = m {
+                recorded
+                    .entry(r.tool.clone())
+                    .or_insert(r.arguments.clone());
+            }
+        }
+        // The heuristic bot's calls: the same shape as the gestures'.
+        assert_eq!(recorded["move_to"], Gesture::MoveZone(2).call().arguments);
+        assert_eq!(recorded["gather"], Gesture::Gather(9).call().arguments);
+        assert_eq!(
+            recorded["process"],
+            Gesture::Process {
+                slot: 0,
+                station: 0
+            }
+            .call()
+            .arguments
+        );
+        assert_eq!(
+            recorded["deposit"],
+            Gesture::Deposit { target: 0, slot: 0 }.call().arguments
+        );
+        assert_eq!(recorded["wait_for"], Gesture::WaitDone.call().arguments);
+        assert_eq!(
+            recorded["advance_ticks"],
+            Gesture::WaitTicks(12).call().arguments
+        );
+    }
+
+    fn turn(tools: &[&str]) -> Vec<String> {
+        tools.iter().map(|t| t.to_string()).collect()
+    }
+
+    #[test]
+    fn gestures_are_enabled_from_the_turns_tools_and_the_newest_view() {
+        let (hello, views) = session();
+        let ep = &hello.episode;
+        // A view with a gather option, one with process options and one
+        // with a deposit option.
+        let find = |f: &dyn Fn(&SeatObservation) -> bool| {
+            views.iter().map(|v| &v.obs).find(|o| f(o)).unwrap()
+        };
+        let gather = find(&|o| !o.available_actions.can_gather.is_empty());
+        let process = find(&|o| !o.available_actions.can_process.is_empty());
+        let deposit = find(&|o| !o.available_actions.can_deposit.is_empty());
+        let all = turn(&[
+            "observe",
+            "advance_ticks",
+            "wait_for",
+            "move_to",
+            "gather",
+            "process",
+            "deposit",
+            "repel",
+            "interact",
+            "get_rules",
+            "send_message",
+        ]);
+        fn offer<'a>(tools: &'a [String], obs: &'a SeatObservation, arm: &'a SeatArm) -> Offer<'a> {
+            Offer {
+                tools,
+                obs: Some(obs),
+                arm,
+            }
+        }
+        let arm = &hello.arm;
+        let o = offer(&all, gather, arm);
+        let node = gather.available_actions.can_gather[0].node_id.unwrap();
+        assert_eq!(o.gesture(&Gesture::Gather(node), ep), Ok(()));
+        assert!(matches!(
+            o.gesture(&Gesture::Gather(node + 1000), ep),
+            Err(Off::Unavailable(_))
+        ));
+        assert!(matches!(
+            o.kind(ActionKind::Repel),
+            Err(Off::Unavailable(_))
+        ));
+        assert_eq!(o.kind(ActionKind::WaitDone), Ok(()));
+        assert_eq!(o.kind(ActionKind::WaitTicks), Ok(()));
+        assert_eq!(o.kind(ActionKind::Message), Ok(()));
+        let mut interaction_obs = gather.clone();
+        interaction_obs.available_actions.can_interact = vec![
+            serde_json::from_value(json!({
+                "interaction_id": 12,
+                "name": "Release the ice gate",
+                "description": "Open the crossing",
+                "zone_id": 0,
+                "available": true
+            }))
+            .unwrap(),
+        ];
+        let interaction_offer = offer(&all, &interaction_obs, arm);
+        assert_eq!(
+            interaction_offer.gesture(&Gesture::Interact(12), ep),
+            Ok(())
+        );
+        assert!(
+            interaction_offer
+                .gesture(&Gesture::Interact(13), ep)
+                .is_err()
+        );
+        let without_interact = turn(&["wait_for", "move_to"]);
+        assert_eq!(
+            offer(&without_interact, &interaction_obs, arm).gesture(&Gesture::Interact(12), ep),
+            Err(Off::Unoffered("interact"))
+        );
+        interaction_obs.available_actions.can_interact[0].available = false;
+        assert!(matches!(
+            offer(&all, &interaction_obs, arm).gesture(&Gesture::Interact(12), ep),
+            Err(Off::Unavailable(_))
+        ));
+        // The same view on a turn that offers no gather.
+        let no_gather = turn(&["wait_for", "move_to"]);
+        assert_eq!(
+            offer(&no_gather, gather, arm).gesture(&Gesture::Gather(node), ep),
+            Err(Off::Unoffered("gather"))
+        );
+        // No turn open: nothing.
+        let none: Vec<String> = Vec::new();
+        for k in ActionKind::ALL {
+            if k.in_arm(&hello.arm) {
+                assert!(
+                    matches!(offer(&none, gather, arm).kind(k), Err(Off::Unoffered(_))),
+                    "{k:?}"
+                );
+            }
+        }
+        // Process and deposit from the sim's own options.
+        let p = process_options(Some(process));
+        assert!(!p.is_empty());
+        assert_eq!(offer(&all, process, arm).gesture(&p[0].0, ep), Ok(()));
+        assert!(
+            offer(&all, process, arm)
+                .gesture(
+                    &Gesture::Process {
+                        slot: 99,
+                        station: 0
+                    },
+                    ep
+                )
+                .is_err()
+        );
+        let d = deposit_options(Some(deposit));
+        assert!(!d.is_empty());
+        assert_eq!(offer(&all, deposit, arm).gesture(&d[0].0, ep), Ok(()));
+        assert!(d[0].1.contains("into the outpost"), "{}", d[0].1);
+        // A route leaves the seat's zone, or it is not a gesture.
+        let at_outpost = views
+            .iter()
+            .map(|v| &v.obs)
+            .find(|o| o.agent.zone == Some(0) && o.available_actions.can_move)
+            .unwrap();
+        let o = offer(&all, at_outpost, arm);
+        assert_eq!(o.gesture(&Gesture::MoveRoute(1), ep), Ok(()));
+        assert!(o.gesture(&Gesture::MoveRoute(6), ep).is_err());
+        assert!(o.gesture(&Gesture::MoveZone(99), ep).is_err());
+        // The arm decides the message entries.
+        let mut arm = hello.arm.clone();
+        arm.messaging = false;
+        arm.wake_on_message = false;
+        let o = Offer {
+            tools: &all,
+            obs: Some(at_outpost),
+            arm: &arm,
+        };
+        assert_eq!(o.kind(ActionKind::Message), Err(Off::OutsideArm));
+        assert_eq!(o.kind(ActionKind::WaitMessage), Err(Off::OutsideArm));
+    }
+
+    #[test]
+    fn process_picker_lists_and_sends_only_offered_recipes() {
+        let (hello, views) = session();
+        let mut obs = views
+            .iter()
+            .map(|view| &view.obs)
+            .find(|obs| !obs.available_actions.can_process.is_empty())
+            .unwrap()
+            .clone();
+        obs.available_actions.can_process = vec![json!({
+            "station_id": 7,
+            "processable_inventory_slots": [0],
+            "recipes": [
+                {"input_slot": 0, "recipe_id": "ore_to_heat_cell", "output_item": "HeatCell", "yield_factor": 0.8},
+                {"input_slot": 0, "recipe_id": "ore_to_fuel_rod", "output_item": "FuelRod", "yield_factor": 0.45},
+                {"input_slot": 1, "recipe_id": "not_for_this_slot", "output_item": "FuelRod", "yield_factor": 1.0},
+                {"input_slot": 0, "output_item": "missing id", "yield_factor": 1.0}
+            ]
+        })];
+
+        let choices = process_options(Some(&obs));
+        assert_eq!(choices.len(), 2);
+        assert!(choices[0].1.contains("heat cell (yield x0.80)"));
+        assert!(choices[1].1.contains("fuel rod (yield x0.45)"));
+
+        let tools = turn(&["process"]);
+        let offer = Offer {
+            tools: &tools,
+            obs: Some(&obs),
+            arm: &hello.arm,
+        };
+        for (gesture, _) in &choices {
+            assert_eq!(offer.gesture(gesture, &hello.episode), Ok(()));
+        }
+        assert_eq!(
+            choices[1].0.call().arguments,
+            json!({"input_slot": 0, "station": 7, "recipe_id": "ore_to_fuel_rod"})
+        );
+        assert!(
+            offer
+                .gesture(
+                    &Gesture::ProcessRecipe {
+                        slot: 0,
+                        station: 7,
+                        recipe_id: "unoffered_recipe".into(),
+                        output_item: "FuelRod".into(),
+                        yield_factor: 0.45,
+                    },
+                    &hello.episode,
+                )
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn repel_reads_the_sims_option() {
+        let (_, views) = session();
+        let mut aa = views[0].obs.available_actions.clone();
+        assert_eq!(repel_zone(&aa), None);
+        aa.can_repel = Some(json!({"in_leviathan_zone": true, "leviathan_zone": 4,
+            "current_repel_points": 1, "repel_threshold": 3}));
+        assert_eq!(repel_zone(&aa), Some(4));
+        aa.can_repel = Some(json!({"in_leviathan_zone": false, "leviathan_zone": 4}));
+        assert_eq!(repel_zone(&aa), None);
+    }
+
+    #[test]
+    fn the_way_and_the_eta_come_from_public_route_lengths() {
+        let (hello, views) = session();
+        let ep = &hello.episode;
+        let open = |_: u32| true;
+        assert_eq!(move_speed(&hello.system_prompt), Some(0.5));
+        let (d, routes) = shortest(ep, &open, 0, 2).unwrap();
+        assert_eq!(routes, vec![1]);
+        assert_eq!(d, 80.0);
+        // The recorded claim: zone 2 from the outpost at speed 0.5.
+        assert_eq!(eta_ticks(d, 0.5), 160);
+        let (_, routes) = shortest(ep, &open, 2, 4).unwrap();
+        assert_eq!(routes, vec![1, 3, 4]);
+        // A closed route is avoided.
+        let closed = |r: u32| r != 1;
+        let (d2, routes) = shortest(ep, &closed, 0, 2).unwrap();
+        assert_eq!(routes, vec![0, 2]);
+        assert!(d2 > d);
+        // On a route: the rest of the edge, then the way on.
+        let on_route = views
+            .iter()
+            .map(|v| &v.obs)
+            .find(|o| {
+                o.agent
+                    .location
+                    .as_ref()
+                    .is_some_and(|l| l.kind == "on_route" && l.route_id == Some(1))
+            })
+            .unwrap();
+        let loc = on_route.agent.location.as_ref().unwrap();
+        let (d, routes) = way_to(ep, on_route, &open, loc.heading_to_zone.unwrap()).unwrap();
+        assert_eq!(routes, vec![1]);
+        assert!(d < 80.0 && d > 0.0);
+        assert_eq!(move_speed("no speed here"), None);
+    }
+}

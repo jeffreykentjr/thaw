@@ -1,0 +1,483 @@
+"""D10 byte identity (docs/reboot/p3_design.md section 4, review R3).
+
+P3 renders the fauna text of the prompt from the episode config, but only on
+conditions with fauna on. Every P1 and P2 condition has fauna off, and its
+prompt must stay what it is today byte for byte: the system prompt (with its
+FAUNA paragraph and "needs 3 agents"), the tool schemas, and the observation
+the scientist reads. Section 8 reuses P2 model results on a twin only when
+the prompt hash matches, so this is what keeps those results reusable.
+
+Each case runs the gate arm of its phase for two turns per scientist with
+the fake provider (USD 0) and compares, per scientist, the sha256 of the
+system prompt, of the tool schema, and of the first two tool results (the
+JSON observation), against the values pinned below. The pins were taken on
+reboot/manifesto at 0f023423, before any P3 text change.
+
+P4 (docs/reboot/p4_design.md section 7.5) extends the same rule to every P3
+member: the P3 cases were pinned before any P4 change, and P4 changes the
+prompt only on configs with a corruption schedule, none of which is here.
+The committed P4 members are pinned at the K = 24 gate arm beside those
+historical cases, with the condition header off.
+test_legacy_renders_keep_the_phase_lines pins the text and JSON renders of
+one legacy observation, whose self and team blocks carry the phase lines.
+
+If an intended change breaks a pin, the P1 or P2 prompt is no longer the one
+the recorded runs saw. Do not re-pin to make the test pass: record why in
+docs/reboot/p3_wp45_notes.md, and pin the new variant beside the old one.
+
+To print the table for new cases: THAW_PRINT_PROMPT_PINS=1 and -s.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import hashlib
+import io
+import json
+import os
+import sys
+from pathlib import Path
+from unittest import mock
+
+import pytest
+
+_HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(_HERE))
+sys.path.insert(0, str(_HERE.parents[1]))
+
+import llm_agent  # noqa: E402
+
+
+def _sim_binary_available() -> bool:
+    try:
+        from openreward import sim_manager
+
+        sim_manager._find_thaw_sim_binary()
+        return True
+    except Exception:
+        return False
+
+
+requires_sim = pytest.mark.skipif(
+    not _sim_binary_available(), reason="thaw-sim binary not built in this checkout",
+)
+
+# The flags every P1 and P2 gate arm shares (the recorded P1 runs; P2 kept
+# them and added --division-hint off).
+_GATE_FLAGS = (
+    "--assigned-latency-ticks", "16",
+    "--reasoning-effort", "low", "--max-output-tokens", "1024",
+    "--mantle-summary-max-output-tokens", "800",
+    "--mantle-compaction-mode", "tokens", "--mantle-context-budget", "120000",
+    "--mantle-conversation-mode", "stateless", "--mantle-cache-mode", "explicit",
+    "--mantle-reasoning-replay", "by_id", "--mechanics-in-system-prompt",
+    "--flood-rules", "off",
+)
+
+_P4_GATE_FLAGS = (
+    "--assigned-latency-ticks", "24",
+    "--reasoning-effort", "medium", "--max-output-tokens", "1024",
+    "--mantle-summary-max-output-tokens", "800",
+    "--mantle-compaction-mode", "tokens", "--mantle-context-budget", "40000",
+    "--mantle-conversation-mode", "stateless", "--mantle-cache-mode", "explicit",
+    "--mantle-reasoning-replay", "by_id", "--mechanics-in-system-prompt",
+    "--flood-rules", "off", "--division-hint", "off", "--messaging", "off",
+    "--condition-header", "off",
+)
+
+# case id -> (config, architecture, extra flags)
+CASES = {
+    # P1: the fog family at the P1 gate arm, messaging on and off.
+    **{
+        f"p1_{config}_msg{messaging}": (
+            config, "per-agent",
+            (*_GATE_FLAGS, "--messaging", messaging),
+        )
+        for config in ("fog_open_1x", "fog_r140_1x", "fog_r100_1x", "fog_r60_1x")
+        for messaging in ("on", "off")
+    },
+    # P2: every member and control at the P2 gate arm.
+    **{
+        f"p2_{config}": (
+            config, "per-agent",
+            (*_GATE_FLAGS, "--messaging", "off", "--division-hint", "off"),
+        )
+        for config in (
+            "econ_m133_b50_1x", "level0_1x", "deplete_1x", "nonstat_1x",
+            "thaw_econ133_1x", "frontfog_1x", "spec_1x", "scalem3_1x",
+            "scalem4_1x", "scale4_1x",
+        )
+    },
+    # The centralized instrument on the shared control.
+    "central_econ_m133_b50_1x": ("econ_m133_b50_1x", "centralized", ()),
+    # P3: every fauna member at the P3 gate arm (P2's flags, wake on threat
+    # at its default), messaging off, and on for the channel members. Pinned
+    # before P4 (docs/reboot/p4_design.md section 7.5), which must leave them
+    # as they are: none of them has a corruption schedule.
+    **{
+        f"p3_{config}_msg{messaging}": (
+            config, "per-agent",
+            (*_GATE_FLAGS, "--messaging", messaging, "--division-hint", "off"),
+        )
+        for config, messagings in (
+            ("levm3_1x", ("off",)),
+            ("stkm2_1x", ("off",)),
+            ("fogm3_1x", ("off", "on")),
+            ("foglev_1x", ("off", "on")),
+        )
+        for messaging in messagings
+    },
+    **{
+        f"p4_{config}": (config, "per-agent", _P4_GATE_FLAGS)
+        for config in ("corrm3_1x", "corrm3null_1x", "corrm3quiet_1x",
+                       "corrm3quietnull_1x")
+    },
+}
+
+# case id -> {"system": [...], "tools": [...], "obs": [...]}, one entry per
+# scientist (the centralized case has one entry), 16 hex chars of sha256.
+PINS = {
+    'central_econ_m133_b50_1x': {
+        'system': ["cec0769084c7ecef"],
+        'tools': ["a960ba9c8d68fb34"],
+        'obs': ["91bfaf2479d11f21"],
+    },
+    'p1_fog_open_1x_msgoff': {
+        'system': ["4ea61b4d1d0e782c", "877542c9e41cb351"],
+        'tools': ["9e850187c482d94c", "86140f0baa29933f"],
+        'obs': ["d9fb0e572e0b34ca", "7c3fabea7c8ac644"],
+    },
+    'p1_fog_open_1x_msgon': {
+        'system': ["e8ce5ce45c4dcd97", "37537fef74c0d478"],
+        'tools': ["55a619816c0de629", "b69ea911af9edb40"],
+        'obs': ["a5439b3c117e5f0c", "35c31904e53c7147"],
+    },
+    'p1_fog_r100_1x_msgoff': {
+        'system': ["65400cbca6318029", "02e48831c0b770bf"],
+        'tools': ["9e850187c482d94c", "86140f0baa29933f"],
+        'obs': ["09c30d9c8352015d", "5366600fd02ea1d1"],
+    },
+    'p1_fog_r100_1x_msgon': {
+        'system': ["907883f34ce8c66e", "a899c3fafccdbb76"],
+        'tools': ["55a619816c0de629", "b69ea911af9edb40"],
+        'obs': ["dc405ca726800ca9", "65b5f42f76a54744"],
+    },
+    'p1_fog_r140_1x_msgoff': {
+        'system': ["9d597167bfc7d81c", "cdd052dbe10af8d1"],
+        'tools': ["9e850187c482d94c", "86140f0baa29933f"],
+        'obs': ["6d7a47ef31d425d2", "19c8e9aa967673e4"],
+    },
+    'p1_fog_r140_1x_msgon': {
+        'system': ["8a97b7afc654f2ee", "08033e0c1879789f"],
+        'tools': ["55a619816c0de629", "b69ea911af9edb40"],
+        'obs': ["0f35c8bfcd1af1cb", "726eea2cddf92320"],
+    },
+    'p1_fog_r60_1x_msgoff': {
+        'system': ["4e819502ab80cacd", "e4159908218f308b"],
+        'tools': ["9e850187c482d94c", "86140f0baa29933f"],
+        'obs': ["c4e027c373ddc682", "3b6a590e6cc58ef6"],
+    },
+    'p1_fog_r60_1x_msgon': {
+        'system': ["4c11d846cde23144", "5b116b1be554e95c"],
+        'tools': ["55a619816c0de629", "b69ea911af9edb40"],
+        'obs': ["3af5a93e94411a28", "da114d6ade12baa9"],
+    },
+    'p2_deplete_1x': {
+        'system': ["9d434d32972bfc78", "af2bcd6273f84109"],
+        'tools': ["9e850187c482d94c", "86140f0baa29933f"],
+        'obs': ["d9fb0e572e0b34ca", "7c3fabea7c8ac644"],
+    },
+    'p2_econ_m133_b50_1x': {
+        'system': ["2844d3bdf2deb7d4", "7c10e21a87e4d71a"],
+        'tools': ["9e850187c482d94c", "86140f0baa29933f"],
+        'obs': ["d9fb0e572e0b34ca", "7c3fabea7c8ac644"],
+    },
+    'p2_frontfog_1x': {
+        'system': ["8ae70a61c3bc1597", "f286e46d3ed18285"],
+        'tools': ["9e850187c482d94c", "86140f0baa29933f"],
+        'obs': ["78fcdf71f59dc50d", "cf44bba210189e61"],
+    },
+    'p2_level0_1x': {
+        'system': ["4dd735790dd69d32", "f3de1d89e9371805"],
+        'tools': ["9e850187c482d94c", "86140f0baa29933f"],
+        'obs': ["f2406e8ef85888e6", "ae53ce625edf8a9c"],
+    },
+    'p2_nonstat_1x': {
+        'system': ["4dd735790dd69d32", "f3de1d89e9371805"],
+        'tools': ["9e850187c482d94c", "86140f0baa29933f"],
+        'obs': ["6c7ddb23105747f2", "2aaf85bfabc775c2"],
+    },
+    'p2_scale4_1x': {
+        'system': ["a389142e5ff9f90c", "203461b3bc4fa7b1", "dcc19b70b29cea05", "d9905298453e9de9"],
+        'tools': ["9e850187c482d94c", "86140f0baa29933f", "64669d1c105bb2cb", "4fd0aa3ee0f91b67"],
+        'obs': ["8504068341ac0d0d", "407ac2a4ae399376", "cef3fb0fc51db156", "0ee8b9be039d0766"],
+    },
+    'p2_scalem3_1x': {
+        'system': ["5da7564f34adae52", "5685ed4689d3b63c", "b824089f77bd293c"],
+        'tools': ["9e850187c482d94c", "86140f0baa29933f", "64669d1c105bb2cb"],
+        'obs': ["4c24c1053b4d1d6c", "f62f10ab5db8082d", "1b6c5b4ddf4fe657"],
+    },
+    'p2_scalem4_1x': {
+        'system': ["4ae755e98cba0575", "81a7993890914d5a", "f884befa3b59690d", "0150a528aed72461"],
+        'tools': ["9e850187c482d94c", "86140f0baa29933f", "64669d1c105bb2cb", "4fd0aa3ee0f91b67"],
+        'obs': ["0896381fd7121ba6", "b1122243092ed634", "44db131cd2435938", "714d94b755ac2b49"],
+    },
+    'p2_spec_1x': {
+        'system': ["02d86d6d665b0646", "606b5adcf94820c2"],
+        'tools': ["9e850187c482d94c", "86140f0baa29933f"],
+        'obs': ["f7c29035dc0ce017", "8d8d561852a86893"],
+    },
+    'p2_thaw_econ133_1x': {
+        'system': ["2844d3bdf2deb7d4", "7c10e21a87e4d71a"],
+        'tools': ["9e850187c482d94c", "86140f0baa29933f"],
+        'obs': ["aec3a14e6d8771a1", "aa3ef00f6747d02b"],
+    },
+    # P3 members, pinned on reboot/manifesto at 86e0e9ae before any P4
+    # render change.
+    'p3_foglev_1x_msgoff': {
+        'system': ["6a9310c9ef14bc1e", "10e78c1012562401", "9685c47c97e8ad18"],
+        'tools': ["12df25ce5ee49b61", "84a7520365d6df93", "c4edf73fd4c1e992"],
+        'obs': ["97cdcf4e99be665f", "2ba84d05910af7bc", "a947c72d9000b955"],
+    },
+    'p3_foglev_1x_msgon': {
+        'system': ["fa743cd49a95c4c6", "1610977fc7e64d13", "56c338ddc0264fee"],
+        'tools': ["13c23f0a090ea98b", "a940c70be9f30593", "aa5dc9d2d3fc9a2f"],
+        'obs': ["05778fece2bd8a23", "309b948faa75d6a1", "6255973077a3ddd5"],
+    },
+    'p3_fogm3_1x_msgoff': {
+        'system': ["2c9ba35984be0a75", "d963c76f8bdcaeab", "e27c883783bef72e"],
+        'tools': ["9e850187c482d94c", "86140f0baa29933f", "64669d1c105bb2cb"],
+        'obs': ["97cdcf4e99be665f", "2ba84d05910af7bc", "a947c72d9000b955"],
+    },
+    'p3_fogm3_1x_msgon': {
+        'system': ["65746dd0ee9e35c3", "69d2f08c914ecb29", "f72d176c4afb16ae"],
+        'tools': ["ddbc6c15ae109a31", "6450a8d5277773fd", "e9c44976fec97930"],
+        'obs': ["05778fece2bd8a23", "309b948faa75d6a1", "6255973077a3ddd5"],
+    },
+    'p3_levm3_1x_msgoff': {
+        'system': ["ce32c6430716e2bd", "0e7ea431d37a8371", "e9c4f8b87d5dab7a"],
+        'tools': ["12df25ce5ee49b61", "84a7520365d6df93", "c4edf73fd4c1e992"],
+        'obs': ["4c24c1053b4d1d6c", "f62f10ab5db8082d", "1b6c5b4ddf4fe657"],
+    },
+    'p3_stkm2_1x_msgoff': {
+        'system': ["144226f0b7663540", "eff2c379d41fa68b"],
+        'tools': ["12df25ce5ee49b61", "84a7520365d6df93"],
+        'obs': ["f2f947d0839fccf0", "b2230996b9def9f6"],
+    },
+    # P4 gate arm, K = 24, GPT-6 medium, 40k, header off. Member and null
+    # twin have the same prompt, tools and initial observations by design.
+    'p4_corrm3_1x': {
+        'system': ["c79eb2c75ce617d6", "956371855a0baec1", "9ef3c4b60130f1bb"],
+        'tools': ["01d0e38a9efccbf4", "aa9ebc4759107bf6", "66bbf019ea508676"],
+        'obs': ["aaae963a67732b3a", "d83b410a8e4f00fe", "2ce2e79c2ccf07a7"],
+    },
+    'p4_corrm3null_1x': {
+        'system': ["c79eb2c75ce617d6", "956371855a0baec1", "9ef3c4b60130f1bb"],
+        'tools': ["01d0e38a9efccbf4", "aa9ebc4759107bf6", "66bbf019ea508676"],
+        'obs': ["aaae963a67732b3a", "d83b410a8e4f00fe", "2ce2e79c2ccf07a7"],
+    },
+    'p4_corrm3quiet_1x': {
+        'system': ["23e94f73d84a7deb", "f6e16c24767b203b", "c453152782d05777"],
+        'tools': ["01d0e38a9efccbf4", "aa9ebc4759107bf6", "66bbf019ea508676"],
+        'obs': ["aaae963a67732b3a", "d83b410a8e4f00fe", "2ce2e79c2ccf07a7"],
+    },
+    'p4_corrm3quietnull_1x': {
+        'system': ["23e94f73d84a7deb", "f6e16c24767b203b", "c453152782d05777"],
+        'tools': ["01d0e38a9efccbf4", "aa9ebc4759107bf6", "66bbf019ea508676"],
+        'obs': ["aaae963a67732b3a", "d83b410a8e4f00fe", "2ce2e79c2ccf07a7"],
+    },
+}
+
+
+# P2 Amendment 2 (docs/reboot/p2_design.md; p3_wp45_notes.md) added two rule
+# lines to the system prompt on configs no model had run on: node regrowth on
+# deplete_1x, and the processing-slot rule on teams of more than two
+# (scalem3_1x, scalem4_1x, scale4_1x). Their system pins above were re-taken
+# after that change; tools and observations are unchanged. The system pins
+# before the amendment, kept for the record:
+PINS_BEFORE_AMENDMENT2 = {
+    'p2_deplete_1x': ["2844d3bdf2deb7d4", "7c10e21a87e4d71a"],
+    'p2_scale4_1x': ["1031631594ecb4b0", "351bd3f0db30f54c", "afcb95bf32b1755d", "6d85730be5a3efb5"],
+    'p2_scalem3_1x': ["ad64ccadee4f1283", "23850f0b227806ff", "9bd899eb113920f4"],
+    'p2_scalem4_1x': ["324d08902adba90d", "1067ad9cf25a28b6", "da9ff039fe174ed0", "046870163a3217d6"],
+}
+
+
+def _short(text) -> str:
+    return hashlib.sha256(str(text).encode("utf-8")).hexdigest()[:16]
+
+
+def run_case(tmp_path, case_id):
+    config, architecture, flags = CASES[case_id]
+    trace = tmp_path / f"trace_{case_id}.jsonl"
+    argv = [
+        "llm_agent.py",
+        "--provider", "fake", "--model", "openai.gpt-5.6-fake",
+        "--config", config, "--seed", "1",
+        "--synchronous", "--no-realtime", "--sync-tool-mode", "nonblocking",
+        "--architecture", architecture, "--fake-policy", "heuristic",
+        "--max-steps", "2", "--step-log", str(trace),
+        "--run-id", f"prompt-identity/{case_id}/seed-1",
+        "--wall-timeout", "600",
+        *flags,
+    ]
+    out = io.StringIO()
+    with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(out):
+        llm_agent.main()
+    rows = [json.loads(line) for line in trace.read_text().splitlines() if line.strip()]
+    header = next(r for r in rows if r.get("record_type") == "episode_header")
+    steps = [r for r in rows if r.get("record_type") == "step"]
+    if architecture == "per-agent":
+        entries = sorted(header["per_agent"], key=lambda e: e["agent_id"])
+        system = [e["system_prompt_sha256"][:16] for e in entries]
+        tools = [e["tool_schema_sha256"][:16] for e in entries]
+        agents = [e["agent_id"] for e in entries]
+    else:
+        system = [header["system_prompt_sha256"][:16]]
+        tools = [header["tool_schema_sha256"][:16]]
+        agents = [None]
+    obs = []
+    for agent_id in agents:
+        own = [
+            r for r in steps
+            if r.get("tool_result_content")
+            and (agent_id is None or r.get("agent_id") == agent_id)
+        ][:2]
+        obs.append(_short("\n".join(r["tool_result_content"] for r in own)))
+    return {"system": system, "tools": tools, "obs": obs}
+
+
+def _episode_present(config) -> bool:
+    return (_HERE.parents[1] / "episodes" / f"{config}.toml").is_file()
+
+
+@requires_sim
+@pytest.mark.parametrize("case_id", sorted(CASES))
+def test_fauna_off_prompts_are_byte_identical(tmp_path, case_id):
+    config = CASES[case_id][0]
+    if not _episode_present(config):
+        pytest.skip(f"episodes/{config}.toml is absent")
+    got = run_case(tmp_path, case_id)
+    if os.environ.get("THAW_PRINT_PROMPT_PINS"):
+        print(f"PIN {case_id!r}: {json.dumps(got)},")
+    assert case_id in PINS, f"no pin for {case_id}: {json.dumps(got)}"
+    assert got == PINS[case_id]
+
+
+def test_every_p1_and_p2_condition_is_pinned():
+    assert set(PINS) == set(CASES)
+
+
+def _system_prompts(tmp_path, tag, extra):
+    config, architecture, flags = CASES["p2_thaw_econ133_1x"]
+    trace = tmp_path / f"trace_{tag}.jsonl"
+    argv = [
+        "llm_agent.py",
+        "--provider", "fake", "--model", "openai.gpt-5.6-fake",
+        "--config", config, "--seed", "1",
+        "--synchronous", "--no-realtime", "--sync-tool-mode", "nonblocking",
+        "--architecture", architecture, "--fake-policy", "heuristic",
+        "--max-steps", "2", "--step-log", str(trace),
+        "--run-id", f"condition-header/{tag}/seed-1",
+        "--condition-id", "luna_THAW_assigned16_peragentnohint",
+        "--wall-timeout", "600",
+        *flags, *extra,
+    ]
+    out = io.StringIO()
+    with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(out):
+        llm_agent.main()
+    rows = [json.loads(line) for line in trace.read_text().splitlines() if line.strip()]
+    header = next(r for r in rows if r.get("record_type") == "episode_header")
+    return header
+
+
+@requires_sim
+def test_condition_header_off_drops_exactly_that_line(tmp_path):
+    """P2 Amendment 3: --condition-header off leaves out the EXPERIMENT
+    CONDITION line and nothing else; on (the default) is what it was."""
+    line = "EXPERIMENT CONDITION: luna_THAW_assigned16_peragentnohint\n"
+    on = _system_prompts(tmp_path, "default", ())
+    on_explicit = _system_prompts(tmp_path, "on", ("--condition-header", "on"))
+    off = _system_prompts(tmp_path, "off", ("--condition-header", "off"))
+    assert on["system_prompt"] == on_explicit["system_prompt"]
+    assert line in on["system_prompt"]
+    assert "EXPERIMENT CONDITION" not in off["system_prompt"]
+    assert off["system_prompt"] == on["system_prompt"].replace(line, "", 1)
+    assert off["condition_id"] == on["condition_id"] == "luna_THAW_assigned16_peragentnohint"
+    assert off["tool_schema_sha256"] == on["tool_schema_sha256"]
+
+
+# -- the renders of one legacy observation (P4, docs/reboot/p4_design.md 7.2) --
+#
+# P4 changes the renders only on configs with a corruption schedule. On every
+# other config the self line "Corruption: ... | Biosphere exposure: ..." and
+# the phase on each full-vision team line stay, in the text render and in the
+# JSON (agent and team). The observation is WP1's member fixture with the P4
+# fields taken out and the phase set to what a legacy sim writes, so the
+# renders see a legacy wire. The pins were taken before any P4 render change.
+
+_P4_FIXTURES = _HERE.parents[1] / "thaw-sim" / "tests" / "fixtures" / "p4"
+
+LEGACY_RENDER_PINS = {
+    "text": "904d014c7a654640",
+    "json": "015b94d351651a00",
+}
+
+
+def legacy_all_obs():
+    """Three scientists' legacy observations built from the member fixture:
+    no station_log, quarantined_until or can_quarantine, phase clean (one
+    teammate blending), and each scientist in its own zone."""
+    base = json.loads((_P4_FIXTURES / "member_observation.json").read_text())
+    for key in ("station_log", "quarantined_until"):
+        base.pop(key, None)
+    base["available_actions"].pop("can_quarantine", None)
+    base["events"] = []
+    base["self_state"]["corruption_phase"] = "clean"
+    base["self_state"]["biosphere_exposure"] = 0.25
+    base["last_action_outcome"] = {
+        "action_executed": {"action_type": "deposit", "target": 0},
+        "action_submitted": {"action_type": "deposit", "target": 0},
+        "detail": "deposited 3 FuelRod", "outcome_tick": 1030, "result": "success",
+    }
+    all_obs = {}
+    for aid in (0, 1, 2):
+        obs = json.loads(json.dumps(base))
+        obs["self_state"]["current_zone"] = aid
+        obs["self_state"]["location"] = {"kind": "in_zone", "zone_id": aid}
+        if aid == 2:
+            obs["self_state"]["corruption_phase"] = "blending"
+            obs["last_action_outcome"]["action_executed"] = {"action_type": "noop"}
+        all_obs[aid] = obs
+    return all_obs
+
+
+def _legacy_renders():
+    from openreward.observation import format_observation, render_observation_json
+
+    all_obs = legacy_all_obs()
+    info = {"params": {"tick_compression": 1.0}}
+    text = format_observation(0, all_obs[0], all_obs, info)
+    as_json = json.dumps(
+        render_observation_json(0, all_obs[0], all_obs, info), sort_keys=True,
+    )
+    return text, as_json
+
+
+def test_legacy_renders_keep_the_phase_lines():
+    text, as_json = _legacy_renders()
+    assert "  Corruption: clean | Biosphere exposure: 0.25" in text
+    assert "  Agent 1: Zone 1 | Energy 100/100 | deposit | clean" in text
+    assert "  Agent 2: Zone 2 | Energy 100/100 | noop | blending" in text
+    assert "  Last Action: deposit -> success deposited 3 FuelRod" in text
+    rendered = json.loads(as_json)
+    assert rendered["agent"]["corruption_phase"] == "clean"
+    assert rendered["agent"]["biosphere_exposure"] == 0.25
+    assert [t["corruption_phase"] for t in rendered["team"]] == ["clean", "blending"]
+    for key in ("station_log", "quarantined_until"):
+        assert key not in rendered
+    assert "can_quarantine" not in rendered["available_actions"]
+    got = {"text": _short(text), "json": _short(as_json)}
+    if os.environ.get("THAW_PRINT_PROMPT_PINS"):
+        print(f"LEGACY_RENDER_PINS = {json.dumps(got)}")
+    assert got == LEGACY_RENDER_PINS

@@ -1,0 +1,15 @@
+registration none: preregistration checks skipped (recorded in the manifest as prereg_check=skipped); this run is a probe, not paper evidence
+batch_id: reboot_p3_phaseB_v1_b3_seat
+luna_LEV_assigned16_peragentnohintnocond_seat1heuristicrally_seat2heuristicrally seed=1 attempt=1 outcome=loss S=0.6991666666666667
+projection: remaining=5 est_observed=$1.4666 (5 episodes) est_floor=$0.0000 in_flight=0 committed=$78.7181 cap=270.0
+luna_LEV_assigned16_peragentnohintnocond_seat1heuristicrally_seat2heuristicrally seed=2 attempt=1 outcome=loss S=0.6947222222222222
+projection: remaining=4 est_observed=$1.1733 (4 episodes) est_floor=$0.0000 in_flight=0 committed=$79.3318 cap=270.0
+luna_LEV_assigned16_peragentnohintnocond_seat1heuristicrally_seat2heuristicrally seed=3 attempt=1 outcome=loss S=0.48238888888888887
+projection: remaining=3 est_observed=$0.8800 (3 episodes) est_floor=$0.0000 in_flight=0 committed=$80.6587 cap=270.0
+luna_LEV_assigned16_peragentnohintnocond_seat1heuristicrally_seat2heuristicrally seed=4 attempt=1 outcome=loss S=0.7758888888888889
+projection: remaining=2 est_observed=$0.5867 (2 episodes) est_floor=$0.0000 in_flight=0 committed=$81.5504 cap=270.0
+luna_LEV_assigned16_peragentnohintnocond_seat1heuristicrally_seat2heuristicrally seed=5 attempt=1 outcome=loss S=0.6626111111111112
+projection: remaining=1 est_observed=$0.2933 (1 episodes) est_floor=$0.0000 in_flight=0 committed=$81.7799 cap=270.0
+luna_LEV_assigned16_peragentnohintnocond_seat1heuristicrally_seat2heuristicrally seed=6 attempt=1 outcome=loss S=0.6631111111111111
+projection: remaining=0 est_observed=$0.0000 (0 episodes) est_floor=$0.0000 in_flight=0 committed=$84.0122 cap=270.0
+done: cumulative_spend=$1.3598 cap_hit=False

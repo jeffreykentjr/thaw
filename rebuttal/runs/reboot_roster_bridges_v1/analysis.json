@@ -1,0 +1,462 @@
+{
+ "comparisons": [
+  {
+   "a": "luna6_r60",
+   "b": "p1_luna_r60",
+   "diff": -0.5,
+   "unpaired_ci95": [
+    -0.577,
+    -0.417
+   ]
+  },
+  {
+   "a": "luna6_open",
+   "b": "p1_luna_open",
+   "diff": -0.605,
+   "unpaired_ci95": [
+    -0.661,
+    -0.548
+   ]
+  },
+  {
+   "a": "luna6hi_r60",
+   "b": "luna6_r60",
+   "diff": 0.526,
+   "paired_ci95": [
+    0.267,
+    0.664
+   ],
+   "paired_diff": 0.478,
+   "paired_n": 5,
+   "unpaired_ci95": [
+    0.387,
+    0.661
+   ]
+  },
+  {
+   "a": "luna_b40",
+   "b": "luna_b120",
+   "diff": -0.001,
+   "paired_ci95": [
+    -0.082,
+    0.09
+   ],
+   "paired_diff": -0.001,
+   "paired_n": 10,
+   "unpaired_ci95": [
+    -0.114,
+    0.112
+   ]
+  },
+  {
+   "a": "luna_b120",
+   "b": "p1_luna_r60",
+   "diff": 0.029,
+   "unpaired_ci95": [
+    -0.074,
+    0.126
+   ]
+  }
+ ],
+ "groups": {
+  "luna6_open": {
+   "ci95": [
+    0.339,
+    0.452
+   ],
+   "compactions_mean": 1.5,
+   "cost_mean": 0.179,
+   "cost_total": 0.716,
+   "mean": 0.395,
+   "n": 4,
+   "output_cap_retries": 0,
+   "seeds": [
+    1,
+    3,
+    4,
+    5
+   ],
+   "survival": [
+    0.313,
+    0.416,
+    0.374,
+    0.477
+   ],
+   "turns_mean": 198,
+   "turns_per_1000_ticks": 27.8,
+   "wall_mean_s": 3013,
+   "win_cp95": [
+    0.0,
+    0.602
+   ],
+   "wins": 0
+  },
+  "luna6_r60": {
+   "ci95": [
+    0.309,
+    0.411
+   ],
+   "compactions_mean": 0.2,
+   "cost_mean": 0.111,
+   "cost_total": 1.114,
+   "mean": 0.354,
+   "n": 10,
+   "output_cap_retries": 0,
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "survival": [
+    0.388,
+    0.57,
+    0.299,
+    0.347,
+    0.408,
+    0.286,
+    0.266,
+    0.367,
+    0.286,
+    0.327
+   ],
+   "turns_mean": 192,
+   "turns_per_1000_ticks": 30.2,
+   "wall_mean_s": 3234,
+   "win_cp95": [
+    0.0,
+    0.308
+   ],
+   "wins": 0
+  },
+  "luna6hi_r60": {
+   "ci95": [
+    0.76,
+    1.0
+   ],
+   "compactions_mean": 4.6,
+   "cost_mean": 0.59,
+   "cost_total": 2.95,
+   "mean": 0.881,
+   "n": 5,
+   "output_cap_retries": 4,
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "survival": [
+    1.0,
+    0.698,
+    1.0,
+    1.0,
+    0.706
+   ],
+   "turns_mean": 650,
+   "turns_per_1000_ticks": 41.0,
+   "wall_mean_s": 4838,
+   "win_cp95": [
+    0.147,
+    0.947
+   ],
+   "wins": 3
+  },
+  "luna_b120": {
+   "ci95": [
+    0.797,
+    0.963
+   ],
+   "compactions_mean": 4.3,
+   "cost_mean": 1.029,
+   "cost_total": 10.286,
+   "mean": 0.883,
+   "n": 10,
+   "output_cap_retries": 0,
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "survival": [
+    0.699,
+    0.719,
+    0.93,
+    1.0,
+    1.0,
+    1.0,
+    0.686,
+    1.0,
+    0.794,
+    1.0
+   ],
+   "turns_mean": 630,
+   "turns_per_1000_ticks": 39.6,
+   "wall_mean_s": 1427,
+   "win_cp95": [
+    0.187,
+    0.813
+   ],
+   "wins": 5
+  },
+  "luna_b40": {
+   "ci95": [
+    0.806,
+    0.955
+   ],
+   "compactions_mean": 18.5,
+   "cost_mean": 0.582,
+   "cost_total": 5.822,
+   "mean": 0.882,
+   "n": 10,
+   "output_cap_retries": 0,
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "survival": [
+    0.835,
+    0.706,
+    0.72,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    0.72,
+    0.841
+   ],
+   "turns_mean": 648,
+   "turns_per_1000_ticks": 40.8,
+   "wall_mean_s": 1091,
+   "win_cp95": [
+    0.187,
+    0.813
+   ],
+   "wins": 5
+  },
+  "p1_luna_open": {
+   "ci95": [
+    1.0,
+    1.0
+   ],
+   "compactions_mean": 8.0,
+   "cost_mean": 1.309,
+   "cost_total": 13.093,
+   "mean": 1.0,
+   "n": 10,
+   "output_cap_retries": 0,
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "survival": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "turns_mean": 717,
+   "turns_per_1000_ticks": 39.8,
+   "wall_mean_s": 1459,
+   "win_cp95": [
+    0.692,
+    1.0
+   ],
+   "wins": 10
+  },
+  "p1_luna_r60": {
+   "ci95": [
+    0.796,
+    0.912
+   ],
+   "compactions_mean": 4.2,
+   "cost_mean": 0.976,
+   "cost_total": 19.528,
+   "mean": 0.854,
+   "n": 20,
+   "output_cap_retries": 0,
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20
+   ],
+   "survival": [
+    0.767,
+    0.747,
+    1.0,
+    1.0,
+    0.74,
+    1.0,
+    0.719,
+    0.706,
+    1.0,
+    0.726,
+    1.0,
+    0.726,
+    1.0,
+    0.72,
+    0.719,
+    1.0,
+    1.0,
+    1.0,
+    0.814,
+    0.692
+   ],
+   "turns_mean": 600,
+   "turns_per_1000_ticks": 39.0,
+   "wall_mean_s": 1190,
+   "win_cp95": [
+    0.231,
+    0.685
+   ],
+   "wins": 9
+  }
+ },
+ "method": "survival fraction over 18000 ticks; 95 percent percentile bootstrap over seeds, 10000 resamples, RNG seed 0; unpaired unless marked paired (same seed, same arm); wins with Clopper-Pearson 95 percent intervals; per-turn tokens from traces with extra_tool_call rows excluded and compaction calls billed but not counted as turns",
+ "per_turn": {
+  "luna6_open": {
+   "cache_hit": 0.956,
+   "cached": 57570406,
+   "completion": 26846,
+   "cost": 0.9177,
+   "episodes": 11,
+   "model": "global.openai.gpt-6-luna",
+   "output_per_turn": 22.6,
+   "prompt": 60200688,
+   "prompt_per_turn": 50674,
+   "ticks": 39597,
+   "turns": 1188,
+   "turns_per_1000_ticks": 30.0,
+   "usd_per_episode": 0.083,
+   "usd_per_turn": 0.00077,
+   "write": 2627894,
+   "write_per_turn": 2212
+  },
+  "luna6_r60": {
+   "cache_hit": 0.977,
+   "cached": 100857405,
+   "completion": 51625,
+   "cost": 1.3321,
+   "episodes": 20,
+   "model": "global.openai.gpt-6-luna",
+   "output_per_turn": 20.6,
+   "prompt": 103240845,
+   "prompt_per_turn": 41115,
+   "ticks": 77710,
+   "turns": 2511,
+   "turns_per_1000_ticks": 32.3,
+   "usd_per_episode": 0.067,
+   "usd_per_turn": 0.00053,
+   "write": 2378414,
+   "write_per_turn": 947
+  },
+  "luna6hi_r60": {
+   "cache_hit": 0.961,
+   "cached": 266651727,
+   "completion": 288191,
+   "cost": 4.1648,
+   "episodes": 14,
+   "model": "global.openai.gpt-6-luna",
+   "output_per_turn": 59.5,
+   "prompt": 277487156,
+   "prompt_per_turn": 57261,
+   "ticks": 119750,
+   "turns": 4846,
+   "turns_per_1000_ticks": 40.5,
+   "usd_per_episode": 0.297,
+   "usd_per_turn": 0.00086,
+   "write": 10825673,
+   "write_per_turn": 2234
+  },
+  "luna_b120": {
+   "cache_hit": 0.983,
+   "cached": 372922003,
+   "completion": 206106,
+   "cost": 10.286000000000001,
+   "episodes": 10,
+   "model": "openai.gpt-5.6-luna",
+   "output_per_turn": 32.8,
+   "prompt": 379504628,
+   "prompt_per_turn": 60373,
+   "ticks": 158904,
+   "turns": 6286,
+   "turns_per_1000_ticks": 39.6,
+   "usd_per_episode": 1.029,
+   "usd_per_turn": 0.00164,
+   "write": 6569967,
+   "write_per_turn": 1045
+  },
+  "luna_b40": {
+   "cache_hit": 0.955,
+   "cached": 155698216,
+   "completion": 287425,
+   "cost": 5.821999999999999,
+   "episodes": 10,
+   "model": "openai.gpt-5.6-luna",
+   "output_per_turn": 44.4,
+   "prompt": 163036184,
+   "prompt_per_turn": 25187,
+   "ticks": 158789,
+   "turns": 6473,
+   "turns_per_1000_ticks": 40.8,
+   "usd_per_episode": 0.582,
+   "usd_per_turn": 0.0009,
+   "write": 7324652,
+   "write_per_turn": 1132
+  }
+ }
+}

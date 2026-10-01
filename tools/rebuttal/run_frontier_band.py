@@ -458,7 +458,7 @@ def compute_accounting(records, specs) -> dict:
 # --------------------------------------------------------------------------- #
 def resolve_simulator() -> Path:
     """Locate thaw-sim via the shared helper (THAW_SIM_BINARY override,
-    newest of debug/release, then PATH); raise if unresolvable."""
+    release build, else the debug build, then PATH); raise if unresolvable."""
     simulator = find_thaw_sim()
     if not simulator.is_file() or not os.access(simulator, os.X_OK):
         raise RuntimeError(

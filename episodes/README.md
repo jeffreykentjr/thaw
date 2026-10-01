@@ -1,11 +1,325 @@
-# Canonical Episodes
+# Episode configs
 
-This directory is the canonical runtime surface for static playability checks. Every retained config here is expected to pass `tools/config_feasibility.py analyze episodes` as statically feasible with positive modeled demand before horizon.
+An episode file describes one playable world: its map, resources, outpost
+demands, team size, clock, and stopping condition. The shipped episodes vary
+many parts of the world, including resource supply, changing conditions,
+scientist count, environmental threats, and what the team must accomplish.
+Episodes can add a small set of bounded world controls, such as a one-use
+button that releases a route gate. They do not define arbitrary new game rules.
 
-Removed duplicate variants:
-- `or_standard_8agent_nodisaster.toml`: covered by `or_standard_8agent.toml` and `or_no_disaster.toml`.
-- `or_standard_percept30.toml`: perception-only duplicate of `or_standard.toml` for static playability.
-- `or_standard_percept60.toml`: perception-only duplicate of `or_standard.toml` for static playability.
+Pass a config file to the simulator, or use its name with the Python runners:
 
-Added canonical import:
-- `or_human.toml`: copied into this repo so the canonical set does not depend on the `thaw-2d` checkout.
+```sh
+cargo run --bin thaw-sim -- --config episodes/route_phased.toml
+.venv/bin/python tools/baselines/heuristic_agent.py \
+    --config latstress_1x --seed 42 --synchronous --no-realtime
+```
+
+## Choose a starting episode
+
+| Example | What it lets you explore |
+|---|---|
+| `nansen_first_supply.toml` | Four named scientists supply Station Nansen's heat, power, and filtration before a one-minute simulated deadline using Gather, Process, and Deposit. Start with the [player guide](../docs/play/player_guide.md). |
+| `route_phased.toml` | The default connected world and a good first look at movement, gathering, processing, and keeping the outpost supplied. |
+| `level0_1x`, `level1_1x` | Two baseline resource and demand settings. |
+| `econ_m*_1x` | A range of resource and outpost-demand pressures. |
+| `latshort_1x`, `latstress_1x` | Short and demanding runs for testing fast control loops. |
+| `old/validation_extraction.toml`, `demand/validation_extraction_demand.toml` | Compare one- and two-scientist teams racing to deliver three HeatCells, three FuelRods, and three FilterCompounds before tick 500. |
+| `flood_econ133_1x`, `thaw_econ133_1x` | Routes changing under floods and resource availability changing with thaw. |
+| `route_storm_dev.toml`, `cold_snap_dev.toml`, `weather_cleaned_ecology_dev.toml` | Scheduled weather can slow routes, tire scientists, change recovery and radio reach, alter resource growth, or add and wash away pollution over time. |
+| `four_seasons_dev.toml` | A Xenoflora patch cycles through dormancy, spring recovery, summer growth, and slower autumn recovery. See the [four-season ecology guide](../docs/reboot/four_season_ecology.md). |
+| `spec_1x`, `nonstat_1x`, `scale4_1x` | Specialist roles, resource depletion, and a larger scientist team. |
+| `levm3_1x`, `stkm2_1x` | Fauna encounters in controlled development and evaluation conditions. |
+| `corrm3_1x`, `corrm3quiet_1x` | Hidden corruption and quarantine conditions. These are research conditions with matched controls. |
+| `processing_yield_research_dev.toml` with `registry_recipe_options.toml` | Offer an alternate product or blend CryoCrystal with Xenoflora to make FilterCompound. See the [processing recipe guide](../docs/reboot/registry_processing_recipes.md). |
+| `custom_material_economy_dev.toml` with `registry_custom_materials.toml` | Gather creator-defined Obsidian and process it into Ceramic without a per-material Rust variant. This free-play demo has no mission objective; see the [custom materials guide](../docs/reboot/custom_materials.md) for its current limits. |
+| `custom_material_research_dev.toml` with `registry_custom_materials.toml` | Make Ceramic, deliver it to pay for a research choice, then use the unlocked Silica-to-Glass recipe and deliver Glass to win. See the [custom materials guide](../docs/reboot/custom_materials.md#unlock-a-custom-recipe-with-research). |
+| `custom_material_delivery_dev.toml` with `registry_custom_materials.toml` | Gather Obsidian, process it into Ceramic, and deliver Ceramic to win; this registry also refills the thermal buffer with the deposited Ceramic. See the [custom materials guide](../docs/reboot/custom_materials.md). |
+| `lua_custom_material_delivery_dev.toml` with `registry_custom_materials.toml` and `lua_custom_raw_deposit.lua` | Lua adds registered Obsidian after the episode starts; the team gathers it, makes Ceramic, and delivers Ceramic to win. See the [Lua deposit guide](../docs/reboot/lua_dynamic_deposits.md). |
+| `custom_raw_delivery_dev.toml` with `registry_custom_materials.toml` | Gather creator-named Blue Moon Ice, make Frostglass with a creator-defined recipe, and deliver it to win. The mission uses the episode as written and the normal Gather, Process, and Deposit actions. See the [custom materials guide](../docs/reboot/custom_materials.md#make-a-new-resource-and-win-a-mission). |
+| `custom_material_relay_dev.toml` with `registry_custom_materials.toml` | Make Ceramic from Obsidian and use it to build a CommRelay in the basin. The relay's construction cost comes from the registry; see the [custom materials guide](../docs/reboot/custom_materials.md#build-with-a-custom-good). |
+| `custom_material_repair_dev.toml` with `registry_custom_materials.toml` | Build a CommRelay with Ceramic, let a scheduled quake damage it, then repair it with Glass. The registry configures a separate repair material; see the [custom materials guide](../docs/reboot/custom_materials.md#repair-with-a-custom-good). |
+| `custom_material_buffer_dev.toml` with `registry_custom_materials.toml` | Gather Obsidian and process it into Ceramic, then use the offered Deposit action to refill the outpost's thermal buffer at ten points per Ceramic. This mechanic demo has no mission objective; see the [custom materials guide](../docs/reboot/custom_materials.md#refill-an-outpost-subsystem). |
+| `ecology_research_choice_dev.toml` | Experimental research paths change resource deposits while extraction pollution spreads to neighboring zones and slows seasonal regrowth. See the [scenario guide](../docs/reboot/ecology_research_choice.md). |
+| `processing_pollution_dev.toml` | A short production-and-cleanup task: processing fuel creates pollution, and gathering xenoflora cleans the zone. See the [pollution guide](../docs/reboot/platform_e4_extraction_pollution.md#pollution-from-processing). |
+| `pollution_cleanup_event_dev.toml` | Geothermal extraction pollutes the outpost zone, then a scheduled cleanup event lowers it. See the [pollution event guide](../docs/reboot/platform_e4_extraction_pollution.md#scheduled-cleanup-events). |
+| `pollution_threshold_event_dev.toml` | Two geothermal gathers cross a pollution level and trigger one-shot cleanup. See the [pollution threshold guide](../docs/reboot/platform_e4_extraction_pollution.md#pollution-threshold-events). |
+| `xenoflora_colonies_dev.toml` | A seeded patch spreads through connected, thawed zones, reaching a second habitat after the first colony grows. See the [resource spread guide](../docs/reboot/resource_colony_spread.md). |
+| `pollution_cleanup_goal_dev.toml` | A short ecology mission asks the team to mine geothermal ore, then gather Xenoflora until local pollution falls below the goal. See the [cleanup-goal guide](../docs/reboot/pollution_cleanup_goal.md). |
+| `pollution_damaged_habitat_dev.toml` | Geothermal pollution directly erodes local Xenoflora stock until the team cleans the zone; the mission starts from a full patch and proves both the loss and the legal cleanup route. See the [pollution guide](../docs/reboot/platform_e4_extraction_pollution.md#pollution-damage-to-living-stock). |
+| `forager_population_dev.toml` | A forager reproduces after sustained feeding, up to a configured population cap. See the [forager population guide](../docs/reboot/forager_population.md). |
+| `authored_forager_species_dev.toml` | Two episode-defined species forage on different resources and one reproduces while food lasts. See the [authored species guide](../docs/reboot/authored_forager_species.md). |
+| `seed_carrier_dev.toml` | A distinct seed carrier stores seeds while feeding, then restores an empty Xenoflora patch in a nearby zone. See the [seed carrier guide](../docs/reboot/seed_carrier.md). |
+| `research_travel_speed_dev.toml` | Experimental research unlocks a 50% travel-speed increase. See the [travel research guide](../docs/reboot/research_travel_speed.md). |
+| `research_radio_range_dev.toml` | A HeatCell research choice extends team radio and travel speed; a FuelRod choice lowers power drain. Either choice wins. See the [radio research guide](../docs/reboot/research_communication_range.md). |
+| `research_structure_unlock_dev.toml` | A HeatCell research choice unlocks CommRelay construction, while a FuelRod choice unlocks FieldStation construction. See the [structure unlock guide](../docs/reboot/research_structure_unlock.md). |
+| `research_route_unlock_dev.toml` | Completing thermal research opens an existing route to a CryoCrystal site. See the [route event guide](../docs/reboot/research_route_events.md). |
+| `exploration_reveals_crystal_dev.toml` | Reaching Relay Ridge fires an event that reveals the only CryoCrystal deposit; the team can then deliver a FuelRod to win. See the [exploration-trigger guide](../docs/reboot/exploration_triggered_events.md). |
+| `research_build_thaw_unlock_dev.toml` | Thermal research, a completed CommRelay, and a thawed basin together open a route to a CryoCrystal site. See the [combined event guide](../docs/reboot/event_condition_composition.md). |
+| Generated research mission | Create a seeded technology tree, including an exclusive early choice with later research gated by that branch, then check that a real team can win. Start with the [generated research guide](../docs/reboot/platform_g1_slice.md#check-whether-a-generated-mission-is-playable). |
+| `deliver_goods_dev.toml` | A short scenario goal that asks the team to deliver one processed FuelRod into the outpost's power buffer. The human-seat viewer shows live delivery progress; see the [mission progress guide](../docs/reboot/scenario_progress_viewer.md). |
+| `operate_ice_gate_dev.toml` | Use a visible one-use control to release a route gate, gather CryoCrystal beyond it, and deliver a FuelRod. See the [interaction guide](../docs/reboot/authored_player_interactions_guide.md). |
+| `cache_shelf_life_dev.toml` | A runnable storage example where CryoCrystal and GeothermalOre spoil at different rates. See the [cache shelf-life guide](../docs/reboot/cache_shelf_life.md). |
+| `build_relay_dev.toml` | A short construction scenario that asks the team to build a CommRelay in the Meltwater Basin. The human-seat viewer shows whether the relay is built; see the [mission progress guide](../docs/reboot/scenario_progress_viewer.md). |
+| `structure_repair_dev.toml` | Stalkers damage a CommRelay, and the team repairs it before the deadline to keep it above the mission's health target. |
+| `quake_repair_dev.toml` | A scheduled quake damages a CommRelay in one zone; the team repairs it before the deadline. See the [quake guide](../docs/reboot/quake_structure_damage.md). |
+| `seeded_crater_storm_dev.toml` | A generated crater-shaped map slows the remote-start route in a route storm. Rebuild other layouts and hazards from the same settings with the [seeded map guide](../docs/reboot/seeded_world_layouts.md). |
+| `alternate_scenario_goals_dev.toml` | The team can win by delivering a FuelRod or building a CommRelay. The human-seat viewer groups the live alternatives under "Complete either." See the [scenario goal guide](../docs/reboot/alternate_scenario_goals.md). |
+| `relay_boom_dev.toml` | Building a CommRelay in the Meltwater Basin triggers a xenoflora resource boom there. |
+
+Configs with `_1x` use base-tick timing. A config marked `Generated ... Do not
+hand-edit` is rewritten by the script named in its header.
+
+## Experimental scenario goals
+
+[`build_relay_dev.toml`](build_relay_dev.toml) is a construction-goal example:
+gather a resource, process one BuildingMaterial, travel to the Meltwater Basin,
+and build a CommRelay before the deadline. See the
+[construction-goal guide](../docs/reboot/build_structure_goal.md).
+
+[`structure_repair_dev.toml`](structure_repair_dev.toml) makes structure
+condition part of the mission. Stalkers damage the relay through contact, and
+the team must repair it so it meets the required health fraction at the
+deadline. See the
+[structure repair guide](../docs/reboot/structure_repair_mission.md).
+
+[`alternate_scenario_goals_dev.toml`](alternate_scenario_goals_dev.toml) offers
+two ways to complete the mission: build the relay or deliver a FuelRod. The
+[human-seat mission panel](../docs/reboot/scenario_progress_viewer.md) groups
+the options under "Complete either," and the
+[alternate goals guide](../docs/reboot/alternate_scenario_goals.md) explains
+how choice groups combine with other required goals.
+
+[`relay_boom_dev.toml`](relay_boom_dev.toml) composes that construction loop
+with a one-shot event: after the CommRelay is complete, a resource boom adds a
+visible xenoflora deposit to the basin. See the
+[structure-trigger guide](../docs/reboot/structure_event_trigger.md).
+
+[`deliver_goods_dev.toml`](deliver_goods_dev.toml) is a small scenario authoring
+example: gather the local Cryo Crystal, process it into a FuelRod, and deliver
+one FuelRod to the outpost before the deadline. Its `deliver_item_quantity`
+goal can be changed to require a different positive quantity of HeatCells,
+FuelRods, or FilterCompound. See the
+[scenario-goal reference](../docs/rulebook.md#research-choices-and-goals).
+From the repository root, run:
+
+```sh
+cargo run --bin thaw-sim -- --config episodes/deliver_goods_dev.toml
+```
+
+A controller must perform the Gather, Process, and Deposit actions for the
+scenario to pass.
+
+[`alternate_scenario_goals_dev.toml`](alternate_scenario_goals_dev.toml) lets
+the team win by either delivering one FuelRod or building a CommRelay. The
+current `any_of` goal group supports delivery and construction goals; other
+top-level goals remain required. See the
+[scenario goal guide](../docs/reboot/alternate_scenario_goals.md).
+
+[`pollution_cleanup_goal_dev.toml`](pollution_cleanup_goal_dev.toml) is an
+ecology objective: geothermal Gather raises pollution in the outpost zone, and
+Xenoflora Gather cleans it. Its `clean_zone_pollution` criterion wins when the
+zone is at or below its configured maximum by the deadline. The live goal
+progress includes a pollution value only in seats that currently see the
+target zone. See the [cleanup-goal guide](../docs/reboot/pollution_cleanup_goal.md).
+
+[`tech_choice_dev.toml`](tech_choice_dev.toml) demonstrates an opt-in branching
+research choice that can unlock a processing recipe. The research tree and
+generated research-task families are early capabilities, not a general
+world-generation system. Their current limits and example commands are in the
+[research tree walkthrough](../docs/reboot/platform_e2_slice.md) and
+[generated research task guide](../docs/reboot/platform_g1_slice.md).
+
+[`research_structure_unlock_dev.toml`](research_structure_unlock_dev.toml)
+uses a two-branch choice to unlock a CommRelay or FieldStation. The filtered
+`can_build.buildable` list reports whether construction is available, and a
+locked build request leaves the team's materials untouched. See the
+[structure unlock guide](../docs/reboot/research_structure_unlock.md).
+
+[`research_radio_range_dev.toml`](research_radio_range_dev.toml) lets the team
+choose between longer team radio and lower power drain. The radio effect only
+starts after a HeatCell deposit commits that branch; the offered recipient list
+then includes a teammate beyond the original range. Its
+[guide](../docs/reboot/research_communication_range.md) covers the multiplier
+and how observation and delivery use the same range.
+
+[`ecology_research_choice_dev.toml`](ecology_research_choice_dev.toml) combines
+a choice between two research paths with pollution that slows seasonal
+xenoflora recovery. Pollution spreads into neighboring zones, and the optional
+radio-loss setting can reduce team communication range. The [scenario
+guide](../docs/reboot/ecology_research_choice.md) includes a free live test of both
+routes, which produce different resource deposits. It demonstrates a composed
+development scenario, not an arbitrary game definition or a benchmark
+condition.
+
+[`ecology_research_regrowth_dev.toml`](ecology_research_regrowth_dev.toml) adds
+a research unlock that doubles xenoflora recovery while retaining season and
+pollution effects. Its [walkthrough](../docs/reboot/ecology_research_effect.md)
+shows the effect and the short live save/restore test.
+
+[`processing_pollution_dev.toml`](processing_pollution_dev.toml) makes each
+successfully produced fuel unit add local pollution. Gather xenoflora to clean
+the zone, then deliver a FuelRod to complete the task. The [pollution guide](../docs/reboot/platform_e4_extraction_pollution.md#pollution-from-processing)
+explains the optional setting and its current limits.
+
+[`pollution_cleanup_event_dev.toml`](pollution_cleanup_event_dev.toml) lets an
+episode schedule a bounded pollution cleanup in selected existing zones.
+Gather geothermal ore before tick 8, then watch the event reduce the visible
+local value. The [pollution event guide](../docs/reboot/platform_e4_extraction_pollution.md#scheduled-cleanup-events)
+explains the config and limits.
+
+[`weather_cleaned_ecology_dev.toml`](weather_cleaned_ecology_dev.toml) combines
+pollution from geothermal extraction with a timed rain that gradually cleans
+the outpost zone. One scientist gathers the ore while a teammate processes and
+delivers a FuelRod; the rain is needed to satisfy the pollution goal. The
+[weather guide](../docs/reboot/scheduled_weather_effects.md) explains how to
+set a bounded pollution change on any selected zone.
+
+[`xenoflora_colonies_dev.toml`](xenoflora_colonies_dev.toml) begins with a
+full xenoflora patch, an empty neighboring site, and a second empty site beyond
+it. Every two ticks, a stocked colony adds three units to an accessible
+neighboring site along a map route. The new patch can spread on a later pulse,
+so by tick 6 the far habitat has started to colonize. The
+[resource spread guide](../docs/reboot/resource_colony_spread.md) covers
+starting stocks, thresholds, capacity, and route connectivity.
+
+[`forager_population_dev.toml`](forager_population_dev.toml) adds a simple
+food-and-population loop. A forager consumes xenoflora from the same finite
+patch scientists harvest. After three consecutive feeding ticks it produces
+another forager, up to four animals in the episode. Remove
+`[fauna.forager.reproduction]` to keep the scheduled animal but disable births.
+The [forager population guide](../docs/reboot/forager_population.md) describes
+the controls and limits.
+
+[`authored_forager_species_dev.toml`](authored_forager_species_dev.toml) shows two named species sharing the built-in foraging behavior. One eats Xenoflora and can reproduce; the other targets geothermal ore and moves faster. Species names appear in observations, and each species keeps its own settings. This mechanic demo has no mission victory objective. See the [authored foraging species guide](../docs/reboot/authored_forager_species.md).
+
+[`seed_carrier_dev.toml`](seed_carrier_dev.toml) adds a different wildlife
+interaction: a scheduled seed carrier eats from one Xenoflora patch, stores a
+bounded seed load, then restores a depleted patch in a nearby zone. Its
+capacity, deposit size, and search range are episode settings. The
+[seed carrier guide](../docs/reboot/seed_carrier.md) explains the limits and
+the runnable configuration.
+
+[`processing_yield_research_dev.toml`](processing_yield_research_dev.toml) shows
+research increasing the output of one built-in recipe after the choice is
+committed. This is a mechanic demo with no mission victory objective. Run it
+with the optional
+[`registry_recipe_options.toml`](../thaw-sim/content/registry_recipe_options.toml)
+to offer an alternate product and a recipe that combines CryoCrystal with
+Xenoflora. The [recipe guide](../docs/reboot/registry_processing_recipes.md)
+shows the command and how to define the blend; the
+[research guide](../docs/reboot/research_processing_yield.md) explains the
+original example and its effective yield.
+
+[`research_travel_speed_dev.toml`](research_travel_speed_dev.toml) shows a
+research choice that makes scientists travel faster between zones. The
+[guide](../docs/reboot/research_travel_speed.md) explains the opt-in movement
+benefit and the effective speed reported to each scientist.
+
+[`research_route_unlock_dev.toml`](research_route_unlock_dev.toml) starts with
+the crossing to a CryoCrystal site closed; completing thermal research opens
+it. The [route event guide](../docs/reboot/research_route_events.md) shows the
+typed effect and its route-ID validation.
+
+[`research_build_thaw_unlock_dev.toml`](research_build_thaw_unlock_dev.toml)
+requires three things on the same tick: thermal research is committed, a
+CommRelay is complete in the basin, and the basin has thawed enough. Only then
+does its event open the crossing. The
+[combined event guide](../docs/reboot/event_condition_composition.md) explains
+how to compose existing event conditions.
+
+The experimental
+[pollution cleanup rule](../thaw-sim/content/lua_pollution_cleanup.lua)
+reduces pollution in existing zones, which can restore local xenoflora recovery
+and, when configured, radio reach. See the
+[Lua guide](../docs/reboot/platform_k6_slice.md#adjust-pollution-in-existing-zones).
+
+## Authoring and extending
+
+Episode TOML can combine the world settings supported by the simulator. Data
+registries validate content that uses existing compiled handlers. To add a
+new built-in behavior, follow the [mechanic authoring template](../templates/mechanic/README.md).
+For experiments, limited Lua rules can change resource nodes, routes, and
+research-driven resource placement. The runnable
+[thaw-front task](../docs/reboot/platform_k6_slice.md#composing-route-gates-and-recovery-race-the-thaw)
+combines route gates and local recovery. These effects build on existing game
+content; they do not create new action types or arbitrary simulation systems.
+
+The node rule can adjust the regrowth, current quantity, or quality of existing
+resources. From the repository root, try the regrowth example:
+
+```sh
+cargo run --bin thaw-sim -- --config episodes/route_phased.toml \
+  --lua-mod thaw-sim/content/lua_xenoflora_regrowth.lua
+```
+
+Replace the script path with
+[`lua_xenoflora_depletion.lua`](../thaw-sim/content/lua_xenoflora_depletion.lua)
+to try the quantity example, or with
+[`lua_high_grade_cryo.lua`](../thaw-sim/content/lua_high_grade_cryo.lua) to
+raise the quality of existing cryo crystal nodes. These node scripts see a read-only
+resource-node list and can change only the recovery rate, current quantity, or
+quality of existing nodes. These node scripts are separate from route rules,
+which can gate existing paths, and research-responsive rules, which can
+add a bounded deposit of an existing resource to an existing zone. See the
+[Lua rule guide](../docs/reboot/platform_k6_slice.md#lua-resource-regrowth-rule),
+[route gates](../docs/reboot/platform_k6_slice.md#lua-route-gates), and
+[research-driven deposits](../docs/reboot/lua_research_world_rules.md).
+Lua remains experimental and cannot add custom action types, event types, or
+resource types.
+
+## Reproduction configs
+
+The rest of this directory includes older experiment configs, generated
+families, and schedules retained for reproducing previous results. Files under
+`old/` and configs named for past campaigns are historical examples, not the
+recommended starting point.
+
+The `schedules/` directory contains solver-generated schedules retained for
+reproducibility. The determinism witness and its reference files are documented
+in the [simulator guide](../docs/reboot/engine.md).
+
+## Experimental environment example
+
+[`race_the_thaw_dev.toml`](race_the_thaw_dev.toml) pairs with the
+[`race the thaw Lua rule`](../thaw-sim/content/lua_race_the_thaw.lua) for a
+short three-zone demonstration. The thaw front opens the next route and
+increases xenoflora recovery in the zone it reaches. Its task is to process
+CryoCrystal from the outer ridge and deliver one FuelRod to the extraction
+depot by tick 80. This composes existing experimental effects; it does not
+define new terrain or resource types. Run it from the repository root with:
+
+```sh
+cargo run --bin thaw-sim -- --config episodes/race_the_thaw_dev.toml \
+  --lua-mod thaw-sim/content/lua_race_the_thaw.lua
+```
+
+See the [Lua mechanic guide](../docs/reboot/platform_k6_slice.md#composing-route-gates-and-recovery-race-the-thaw)
+for what the script changes and its limits.
+
+An episode with an accessible `xenoflora_sample` node in zone 1 can opt into a
+scheduled forager with this `[fauna]` extension:
+
+```toml
+[fauna.forager]
+consumption_per_tick = 1.0
+perception_range = 30.0
+speed_multiplier = 1.0
+
+[[fauna.schedule]]
+kind = "forager"
+zone = 1
+at_tick = 2
+```
+
+This optional forager moves to the nearest accessible xenoflora node it senses in its zone and
+consumes from the same finite node quantity scientists gather. It stops when
+the node is empty and resumes if the node recovers. Its spawn, movement, feeding
+and resource depletion are filtered by the seat's sight. This development
+option demonstrates one built-in behavior that can be enabled in an episode.
+It is a development example, not a user-authored script or a certified
+benchmark condition.
+
+Older configs, generated families, and schedules remain in this directory for
+reproducing past experiments. Use the examples above when starting a new
+experiment; the historical families are not maintained as general templates.

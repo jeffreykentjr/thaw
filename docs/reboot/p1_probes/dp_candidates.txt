@@ -1,0 +1,45 @@
+== dp_fog_a.log
+Episode: ../episodes/zz_probe_fog_a_r10000.toml
+  horizon=18000, agents=2, slots=4, processing=2
+  buffer resolution: 5.0 units
+
+FEASIBLE  dp_min=14.33  verified_min=9.40 (power @ tick 17999)
+
+  thermal   : deposited=   88, final_buffer=18.00
+  power     : deposited=  132, final_buffer=9.40
+  biofilter : deposited=   48, final_buffer=26.60
+
+== dp_fogav6.log
+Episode: ../episodes/zz_probe_fogav6_r10000.toml
+  horizon=18000, agents=2, slots=4, processing=2
+  buffer resolution: 5.0 units
+
+FEASIBLE  dp_min=14.89  verified_min=14.89 (biofilter @ tick 2221)
+
+  thermal   : deposited=   88, final_buffer=18.00
+  power     : deposited=  144, final_buffer=21.40
+  biofilter : deposited=   48, final_buffer=26.60
+
+== dp_fogam120_b.log
+Episode: ../episodes/zz_probe_fogam120_r10000.toml
+  horizon=18000, agents=2, slots=4, processing=2
+  buffer resolution: 5.0 units
+
+FEASIBLE  dp_min=14.90  verified_min=14.90 (biofilter @ tick 2463)
+
+  thermal   : deposited=   88, final_buffer=27.00
+  power     : deposited=  132, final_buffer=24.16
+  biofilter : deposited=   40, final_buffer=22.74
+
+Wrote per-round trace to <scratch>/schedule_fogam120.json
+== config_feasibility analyze
+FEASIBLE   episodes/econ_m120_b50_1x.toml (binding=none, max_agents=0.96)
+  do-nothing: first offline: power@3387, loss@4387
+FEASIBLE   episodes/econ_m133_b50_1x.toml (binding=none, max_agents=1.07)
+  do-nothing: first offline: power@3048, loss@4011
+FEASIBLE   episodes/zz_probe_fog_a_r10000.toml (binding=none, max_agents=1.39)
+  do-nothing: first offline: power@3048, loss@4011
+FEASIBLE   episodes/zz_probe_fogam120_r10000.toml (binding=none, max_agents=1.25)
+  do-nothing: first offline: power@3387, loss@4387
+FEASIBLE   episodes/zz_probe_fogav6_r10000.toml (binding=none, max_agents=1.25)
+  do-nothing: first offline: power@3048, loss@4011

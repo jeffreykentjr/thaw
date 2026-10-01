@@ -1,5 +1,7 @@
 # Delta report (B6 gate)
 
+> HISTORICAL. The B6 delta report from the August 2026 rescue. It stays at this path because `tools/rebuttal/delta_report.py` writes it here. Index of historical docs: `docs/archive/README.md`.
+
 Regenerated instrumented scripted sweep (FIXED) vs the contaminated committed baseline (COMMITTED). Only status==ok records contribute. Primary metrics are win-rate and survival; total_reward is never averaged across outcomes (terminal survival reward leaks into non-win outcomes).
 
 - committed records: 2760 (ok 2760)

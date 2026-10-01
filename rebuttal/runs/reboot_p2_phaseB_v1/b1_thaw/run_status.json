@@ -1,0 +1,13 @@
+{
+  "cap_hit": false,
+  "completed": true,
+  "conditions": {
+    "luna_THAW_assigned16_peragentnohint": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-25T02:00:48.086694+00:00"
+    }
+  },
+  "cumulative_spend_usd": 7.129402335,
+  "written": "2026-09-25T02:00:48.086694+00:00"
+}

@@ -1,0 +1,13 @@
+{
+  "cap_hit": false,
+  "completed": true,
+  "conditions": {
+    "luna_FOGR60_assigned16_peragentmsg_seat1heuristiccommsmis03tick": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T06:23:40.136919+00:00"
+    }
+  },
+  "cumulative_spend_usd": 3.6744900609999998,
+  "written": "2026-09-24T06:23:40.136919+00:00"
+}

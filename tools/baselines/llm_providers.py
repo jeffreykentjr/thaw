@@ -1099,6 +1099,24 @@ class JevProvider:
             close()
 
 
+# Mantle refuses requests over the account's per-minute token quota with a
+# 429. With many episodes sharing one quota these come in bursts, so the
+# request is resent with a jittered backoff capped at 60 s, for at most about
+# fifteen minutes in total.
+_MANTLE_RATE_LIMIT_RETRIES = 20
+# Its own generator, so backoff jitter never draws from the global stream.
+_BACKOFF_RNG = random.Random()
+
+
+def _is_rate_limited(exc: BaseException) -> bool:
+    status = getattr(exc, "status_code", None)
+    return status == 429 or "rate_limit_exceeded" in str(exc)
+
+
+def _rate_limit_backoff(attempt: int) -> float:
+    return min(60.0, 2.0 * (2 ** (attempt - 1))) * _BACKOFF_RNG.uniform(0.5, 1.0)
+
+
 class MantleProvider:
     """Responses API adapter with chained and stateless conversation modes.
 
@@ -1141,6 +1159,7 @@ class MantleProvider:
         api_key: str = DEFAULT_LOCAL_API_KEY,
         send_prompt_cache_key: bool | None = None,
         summary_max_output_tokens: int = SUMMARY_MAX_OUTPUT_TOKENS,
+        usage_free: bool = False,
     ):
         if endpoint not in ENDPOINTS:
             raise ValueError(f"unknown endpoint: {endpoint!r}")
@@ -1193,6 +1212,11 @@ class MantleProvider:
             )
         self.compaction_mode = compaction_mode
         self.context_budget_tokens = budget
+        # A scripted seat's provider: the client behind it calls no model and
+        # reports no usage. Neither compaction mode runs (no summary call, no
+        # turn-count reset), a missing usage.input_tokens is not an error, and
+        # the stateless window keeps only the last turn.
+        self.usage_free = bool(usage_free)
         self.endpoint = endpoint
         if endpoint == "openai-compatible":
             self.base_url = base_url or DEFAULT_LOCAL_BASE_URL
@@ -1597,7 +1621,10 @@ class MantleProvider:
         else:
             started = self._previous_response_id is not None
         compaction_used = tokens_mode and started and self._compact_next
-        reset_used = (self._reset_next and not tokens_mode) or compaction_used
+        # A usage-free (scripted-seat) provider never resets or compacts.
+        reset_used = (
+            self._reset_next and not tokens_mode and not self.usage_free
+        ) or compaction_used
         previous_response_id_sent = (not stateless) and started and not reset_used
         self.last_previous_response_id_sent = previous_response_id_sent
         self.last_conversation_reset = reset_used
@@ -1763,7 +1790,10 @@ class MantleProvider:
             raise ProviderRequestError(
                 f"response status {status!r} (expected completed or incomplete)"
             )
-        if tokens_mode and status == "completed" and usage.prompt_tokens <= 0:
+        if (
+            tokens_mode and not self.usage_free
+            and status == "completed" and usage.prompt_tokens <= 0
+        ):
             # The compaction trigger is usage.input_tokens; a server that
             # does not report it would grow the context until it overflows.
             raise ProviderRequestError(
@@ -1806,7 +1836,10 @@ class MantleProvider:
                 if self.reasoning_replay == "none":
                     outputs = [o for o in outputs if o.get("type") != "reasoning"]
                 committed = list(turn_items) + outputs
-                if reset_used or not started:
+                if reset_used or not started or self.usage_free:
+                    # A scripted seat keeps only its last turn: it reads the
+                    # latest tool result, and with no usage reported nothing
+                    # would ever compact a growing window.
                     self._history = committed
                 else:
                     self._history.extend(committed)
@@ -1816,7 +1849,10 @@ class MantleProvider:
                 self._compact_next = False
             if tokens_mode:
                 self._last_prompt_tokens = usage.prompt_tokens
-                if usage.prompt_tokens >= self.context_budget_tokens:
+                if (
+                    not self.usage_free
+                    and usage.prompt_tokens >= self.context_budget_tokens
+                ):
                     self._compact_next = True
             else:
                 if reset_used:
@@ -1865,12 +1901,22 @@ class MantleProvider:
         request_meta["client_created"] = created
         request_meta["token_age_s"] = self._token_age()
         reminted = False
+        throttled = 0
         while True:
             try:
                 return client.responses.create(**kwargs)
             except (TimeoutError, OSError) as exc:
                 raise ProviderRequestError(str(exc)) from exc
             except Exception as exc:
+                # A 429 is refused before inference: nothing is billed and no
+                # output exists, so waiting and resending changes nothing but
+                # wall time. Under the paused and fixed-delay clocks wall time
+                # does not reach the world.
+                if _is_rate_limited(exc) and throttled < _MANTLE_RATE_LIMIT_RETRIES:
+                    throttled += 1
+                    request_meta["rate_limit_retries"] = throttled
+                    time.sleep(_rate_limit_backoff(throttled))
+                    continue
                 # Only the Bedrock bearer can go stale; a static key is never
                 # re-minted, so an auth failure off Bedrock is a plain error.
                 if _is_auth_error(exc) and not reminted and self.endpoint == "mantle":
@@ -1933,12 +1979,23 @@ CONVERSE_OVERFLOW_MARKERS = (
 )
 
 
-def converse_tools(chat_tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
+CONVERSE_TOOL_DESCRIPTION_CAP = 1024
+
+
+def converse_tools(
+    chat_tools: list[dict[str, Any]],
+    *,
+    max_description_chars: int | None = CONVERSE_TOOL_DESCRIPTION_CAP,
+) -> list[dict[str, Any]]:
     """Convert Chat Completions function tools to Converse toolSpec entries.
 
     Each {'type':'function','function':{name,description,parameters}} becomes
     {'toolSpec':{'name','description','inputSchema':{'json':parameters}}}. The
-    Converse toolSpec description field is capped at 1024 characters.
+    description is cut at max_description_chars (1024 by default, the
+    historical cap of this instrument). None keeps it whole: GPT-6 on Converse
+    accepts a 5000-character description (checked 2026-09-25), and the
+    per-agent send_message description is 1280 characters, so the cap cut its
+    last sentences (docs/reboot/gpt6_debug.md).
     """
 
     converted: list[dict[str, Any]] = []
@@ -1946,7 +2003,9 @@ def converse_tools(chat_tools: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if tool.get("type") != "function" or not isinstance(tool.get("function"), dict):
             raise ValueError(f"unsupported tool schema: {tool!r}")
         function = tool["function"]
-        description = str(function.get("description", ""))[:1024]
+        description = str(function.get("description", ""))
+        if max_description_chars is not None:
+            description = description[:max_description_chars]
         converted.append(
             {
                 "toolSpec": {
@@ -1997,21 +2056,36 @@ def _converse_message(response: Any) -> dict[str, Any]:
     return message if isinstance(message, dict) else _plain(message)
 
 
+def _usage_count(raw_usage: Any, *names: str) -> int:
+    for name in names:
+        value = _get(raw_usage, name, None)
+        if value:
+            return int(value)
+    return 0
+
+
 def _parse_converse_usage(raw_usage: Any, *, count_cache_in_prompt: bool) -> Usage:
     """Usage from a Converse ``usage`` block.
 
-    prompt_tokens is the billed input. When a cachePoint is in play the
-    Converse response reports cacheReadInputTokenCount / cacheWriteInputTokenCount
-    separately; whether ``inputTokens`` already includes them is not settled in
-    the docs, so the cache-aware sum is opt-in (count_cache_in_prompt) and off
-    by default (the default instrument sends no cachePoint, so both counts are
-    zero and the distinction does not arise). See the open issues note.
+    prompt_tokens is the billed input. Bedrock reports the cache counts as
+    cacheReadInputTokens / cacheWriteInputTokens (the names the service
+    returned on 2026-09-24); the older *Count spellings are read as well.
+    ``inputTokens`` excludes both: measured 2026-09-24 on Claude Opus 5.5
+    (83 input + 11485 cache read for an 11568-token prompt) and GPT-6 Luna
+    (2 input + 7248 cache write). With count_cache_in_prompt the cache counts
+    are folded into prompt_tokens, so the cost model's uncached remainder
+    (prompt - cached - written) is the raw input. Without it the old reading
+    is kept for the instruments that never see a cache count.
     """
 
     input_tokens = int(_get(raw_usage, "inputTokens", 0) or 0)
     output_tokens = int(_get(raw_usage, "outputTokens", 0) or 0)
-    cache_read = int(_get(raw_usage, "cacheReadInputTokenCount", 0) or 0)
-    cache_write = int(_get(raw_usage, "cacheWriteInputTokenCount", 0) or 0)
+    cache_read = _usage_count(
+        raw_usage, "cacheReadInputTokens", "cacheReadInputTokenCount"
+    )
+    cache_write = _usage_count(
+        raw_usage, "cacheWriteInputTokens", "cacheWriteInputTokenCount"
+    )
     prompt_tokens = input_tokens
     if count_cache_in_prompt:
         prompt_tokens = input_tokens + cache_read + cache_write
@@ -2043,6 +2117,106 @@ def _is_converse_throttle(exc: BaseException) -> bool:
     )
 
 
+# Transient Converse faults that produced no output and are worth one more
+# request: a read or connect timeout, and the service-side 5xx classes. On
+# 2026-09-24 GPT-6 Luna stalled for minutes at a time (180 s read timeouts on
+# both profiles, one InternalServerException); with no retry here and none in
+# llm_agent for converse, each such stall ended its episode as
+# provider_failure (docs/reboot/model_roster.md).
+_CONVERSE_TRANSIENT_NAMES = (
+    "ReadTimeoutError",
+    "ConnectTimeoutError",
+    "EndpointConnectionError",
+    "InternalServerException",
+    "ServiceUnavailableException",
+    "ModelNotReadyException",
+)
+
+
+def _is_converse_transient(exc: BaseException) -> bool:
+    return type(exc).__name__ in _CONVERSE_TRANSIENT_NAMES
+
+
+# Per-model request handling on Converse for the 2026-09 roster, measured
+# 2026-09-24 in us-east-2 (docs/reboot/model_roster.md). Matched by substring
+# of the modelId. A model matching none of them keeps the historical handling
+# (open weights: reasoning_effort and temperature; other Anthropic models:
+# neither), so existing callers and the Nemotron instrument are unchanged.
+#  effort_field: where the reasoning effort goes in
+#    additionalModelRequestFields ("reasoning" sends {"reasoning": {"effort":
+#    e}}, "output_config" sends {"output_config": {"effort": e}}).
+#  cache: "implicit" (the service caches on its own and refuses a cachePoint
+#    with AccessDeniedException) or "cache_point" (caching only where a
+#    cachePoint block is sent).
+#  Neither family accepts temperature. Opus 5.5 refuses toolChoice "any".
+#  replay_reasoning (GPT-6 only, checked 2026-09-25): the model returns its
+#    reasoning as an encrypted reasoningContent.redactedContent block, and a
+#    later request that carries the block back in the assistant turn is
+#    accepted and billed as input, as the Responses API replays reasoning
+#    items. The other profiles never replay (history stays reasoning-free).
+#  full_tool_descriptions: send tool descriptions whole instead of cutting
+#    them at CONVERSE_TOOL_DESCRIPTION_CAP.
+CONVERSE_MODEL_PROFILES: tuple[tuple[str, dict[str, Any]], ...] = (
+    ("openai.gpt-6", {
+        "family": "openai",
+        "effort_field": "reasoning",
+        "temperature": False,
+        "cache": "implicit",
+        "tool_choice_any": True,
+        "replay_reasoning": True,
+        "full_tool_descriptions": True,
+    }),
+    ("anthropic.claude-opus-5-5", {
+        "family": "anthropic",
+        "effort_field": "output_config",
+        "temperature": False,
+        "cache": "cache_point",
+        "tool_choice_any": False,
+    }),
+    ("anthropic.claude-sonnet-5", {
+        "family": "anthropic",
+        "effort_field": "output_config",
+        "temperature": False,
+        "cache": "cache_point",
+        "tool_choice_any": True,
+    }),
+)
+# Effort values the roster models take; "none" is sent as the lowest.
+CONVERSE_ROSTER_EFFORTS = ("low", "medium", "high")
+# The reasoning_replay value a Converse request records when it carries the
+# encrypted reasoning blocks back (see replay_reasoning above).
+CONVERSE_REASONING_REPLAY_LABEL = "redacted"
+
+
+def _bytes_digest(obj: Any) -> str:
+    """json.dumps default for the bytes of a redactedContent block: a stable
+    digest in place of the ciphertext, so input hashes and dumps stay JSON."""
+
+    if isinstance(obj, (bytes, bytearray)):
+        return f"<bytes {len(obj)} sha256:{hashlib.sha256(bytes(obj)).hexdigest()}>"
+    raise TypeError(f"Object of type {type(obj).__name__} is not JSON serializable")
+
+
+def _converse_json(obj: Any) -> str:
+    """_canonical_json that also takes bytes. Byte-identical to
+    _canonical_json on any input without bytes."""
+
+    return json.dumps(
+        obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+        default=_bytes_digest,
+    )
+
+
+def converse_model_profile(model: str) -> dict[str, Any] | None:
+    """The roster profile of a Converse modelId, else None."""
+
+    lowered = str(model).lower()
+    for marker, profile in CONVERSE_MODEL_PROFILES:
+        if marker in lowered:
+            return profile
+    return None
+
+
 class ConverseProvider:
     """Native bedrock-runtime Converse adapter (open-weights instrument).
 
@@ -2072,11 +2246,14 @@ class ConverseProvider:
         temperature: float = 0.1,
         cache_point: bool = False,
         dump_input: bool = False,
+        reasoning_replay: str = "none",
     ):
         if int(summary_max_output_tokens) <= 0:
             raise ValueError(
                 f"summary_max_output_tokens must be positive; got {summary_max_output_tokens!r}"
             )
+        if reasoning_replay not in REASONING_REPLAY_MODES:
+            raise ValueError(f"unknown reasoning_replay: {reasoning_replay!r}")
         if compaction_mode not in COMPACTION_MODES:
             raise ValueError(f"unknown compaction_mode: {compaction_mode!r}")
         if compaction_mode != "tokens":
@@ -2105,6 +2282,38 @@ class ConverseProvider:
         self.temperature = float(temperature)
         self.cache_point = bool(cache_point)
         self.dump_input = bool(dump_input)
+        self._profile = converse_model_profile(model)
+        # Replay the encrypted reasoning blocks in the history (any
+        # reasoning_replay but "none", on a profile that allows it). Every
+        # other model keeps the reasoning-free history (rule 1).
+        self.reasoning_replay = reasoning_replay
+        self._replay_reasoning = (
+            reasoning_replay != "none"
+            and self._profile is not None
+            and bool(self._profile.get("replay_reasoning"))
+        )
+        self._tool_description_cap: int | None = (
+            None
+            if self._profile is not None and self._profile.get("full_tool_descriptions")
+            else CONVERSE_TOOL_DESCRIPTION_CAP
+        )
+        implicit_cache = (
+            self._profile is not None and self._profile["cache"] == "implicit"
+        )
+        # A model that caches on its own refuses a request carrying a
+        # cachePoint, so for it the flag turns on the cache accounting only.
+        self._send_cache_points = self.cache_point and not implicit_cache
+        # Cache counts are folded into prompt_tokens whenever the model can
+        # report them: with a cachePoint, or on a model that caches on its own.
+        self._count_cache_in_prompt = self.cache_point or implicit_cache
+        if (
+            self._profile is not None
+            and self.tool_choice == "required"
+            and not self._profile["tool_choice_any"]
+        ):
+            raise ValueError(
+                f"{model} refuses toolChoice any; use tool_choice='auto'"
+            )
         self.base_url = CONVERSE_ENDPOINT_HOST.format(region=region)
         self._client_factory = client_factory
         self._client_obj: Any = None
@@ -2303,6 +2512,32 @@ class ConverseProvider:
             blocks.append(block)
         return blocks
 
+    def _history_blocks(self, message: dict[str, Any]) -> list[dict[str, Any]]:
+        """The assistant content blocks as they are kept for the next request.
+
+        Without reasoning replay this is _strip_reasoning. With it, the
+        encrypted reasoning blocks (reasoningContent.redactedContent) stay in
+        place, in the order the model sent them, so the next request carries
+        the model's own reasoning back. A plain-text reasoning block is still
+        dropped: it has no signature to replay.
+        """
+
+        if not self._replay_reasoning:
+            return self._strip_reasoning(message)
+        blocks = []
+        for block in message.get("content", []) or []:
+            if not isinstance(block, dict):
+                continue
+            reasoning = block.get("reasoningContent")
+            if reasoning is not None:
+                if isinstance(reasoning, dict) and reasoning.get("redactedContent"):
+                    blocks.append(
+                        {"reasoningContent": {"redactedContent": reasoning["redactedContent"]}}
+                    )
+                continue
+            blocks.append(block)
+        return blocks
+
     @staticmethod
     def _tool_uses(blocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
         return [b["toolUse"] for b in blocks if isinstance(b, dict) and "toolUse" in b]
@@ -2338,6 +2573,16 @@ class ConverseProvider:
         # for Anthropic so Anthropic models can run over
         # Converse. Every caller that adds this to a request skips the key when
         # the returned dict is empty.
+        profile = self._profile
+        if profile is not None:
+            effort = (
+                effort_field if effort_field in CONVERSE_ROSTER_EFFORTS else "low"
+            )
+            if profile["effort_field"] == "reasoning":
+                return {"reasoning": {"effort": effort}}
+            if profile["effort_field"] == "output_config":
+                return {"output_config": {"effort": effort}}
+            return {}
         model_lower = self.model.lower()
         if "anthropic" in model_lower or "claude" in model_lower:
             return {}
@@ -2352,9 +2597,47 @@ class ConverseProvider:
         # deprecated for this model"); the open-weight reasoning models accept
         # it. Send temperature only for the non-Anthropic path.
         config: dict[str, Any] = {"maxTokens": max_tokens}
+        if self._profile is not None:
+            if self._profile["temperature"]:
+                config["temperature"] = self.temperature
+            return config
         if not self._is_anthropic():
             config["temperature"] = self.temperature
         return config
+
+    def cache_mode_label(self) -> str:
+        """explicit (cachePoint blocks sent), implicit (the model caches on
+        its own), or off."""
+
+        if self._send_cache_points:
+            return "explicit"
+        if self._profile is not None and self._profile["cache"] == "implicit":
+            return "implicit"
+        return "off"
+
+    def _with_cache_points(self, kwargs: dict[str, Any]) -> dict[str, Any]:
+        """The request with cachePoint blocks, when this model takes them.
+
+        Two breakpoints: after the system prompt (tools and system are the
+        static prefix) and at the end of the turn's last message, so the next
+        turn reads everything up to here from the cache. The stored history
+        never carries a cachePoint; only the sent copy does.
+        """
+
+        if not self._send_cache_points:
+            return kwargs
+        out = dict(kwargs)
+        if out.get("system"):
+            out["system"] = list(out["system"]) + [{"cachePoint": {"type": "default"}}]
+        messages = list(out.get("messages") or [])
+        if messages:
+            last = dict(messages[-1])
+            last["content"] = list(last.get("content") or []) + [
+                {"cachePoint": {"type": "default"}}
+            ]
+            messages[-1] = last
+            out["messages"] = messages
+        return out
 
     @staticmethod
     def _tool_blocks_as_text(blocks: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -2365,12 +2648,15 @@ class ConverseProvider:
         toolUse and toolResult content blocks"). The summary call deliberately
         sends no toolConfig so the model answers in text, so the history it
         resends must carry the tool traffic as plain text instead. Text and
-        other blocks pass through unchanged.
+        other blocks pass through unchanged, except a replayed reasoning block,
+        which is dropped (the summary asks for text only).
         """
 
         rendered: list[dict[str, Any]] = []
         for block in blocks or []:
             if not isinstance(block, dict):
+                continue
+            if "reasoningContent" in block:
                 continue
             if "toolUse" in block:
                 use = block["toolUse"] or {}
@@ -2458,7 +2744,7 @@ class ConverseProvider:
         blocks = self._strip_reasoning(message)
         text = self._assistant_text(blocks).strip()
         usage = _parse_converse_usage(
-            _get(response, "usage"), count_cache_in_prompt=self.cache_point
+            _get(response, "usage"), count_cache_in_prompt=self._count_cache_in_prompt
         )
         if not text:
             meta["summary_error"] = "empty summary output"
@@ -2475,7 +2761,9 @@ class ConverseProvider:
         if self._system is None:
             self._system = self._system_from(messages)
         output_limit = int(max_output_tokens or self.max_output_tokens)
-        converse_tool_list = converse_tools(tools)
+        converse_tool_list = converse_tools(
+            tools, max_description_chars=self._tool_description_cap
+        )
         # Bedrock Converse rejects a toolConfig whose tools list is empty
         # (min length 1), so a tool-free text call must omit toolConfig
         # entirely. Callers that pass tools are unaffected.
@@ -2522,18 +2810,20 @@ class ConverseProvider:
             kwargs["system"] = [{"text": self._system}]
 
         def make_meta(msgs: list[dict[str, Any]], overflow_recovered: bool) -> dict[str, Any]:
-            input_json = _canonical_json(msgs)
+            input_json = _converse_json(msgs)
             meta: dict[str, Any] = {
                 "endpoint": "converse",
                 "base_url_host": base_url_host(self.base_url),
                 "conversation_mode": "stateless",
-                "cache_mode": "explicit" if self.cache_point else "off",
+                "cache_mode": self.cache_mode_label(),
                 "compaction_mode": self.compaction_mode,
                 "context_budget_tokens": self.context_budget_tokens,
                 "reset_interval": None,
                 "reasoning_effort": self.effort,
                 "effort_semantics": CONVERSE_EFFORT_SEMANTICS,
-                "reasoning_replay": None,
+                "reasoning_replay": (
+                    CONVERSE_REASONING_REPLAY_LABEL if self._replay_reasoning else None
+                ),
                 "prompt_cache_key": None,
                 "previous_response_id": None,
                 "previous_response_id_sent": False,
@@ -2550,7 +2840,10 @@ class ConverseProvider:
             }
             meta.update(compaction_meta)
             if self.dump_input:
-                meta["input_dump"] = copy.deepcopy(msgs)
+                meta["input_dump"] = (
+                    json.loads(input_json) if self._replay_reasoning
+                    else copy.deepcopy(msgs)
+                )
             return meta
 
         request_meta = make_meta(send_messages, False)
@@ -2582,6 +2875,7 @@ class ConverseProvider:
 
         message = _converse_message(response)
         committed_blocks = self._strip_reasoning(message)
+        history_blocks = self._history_blocks(message)
         # A reasoning-only turn (empty once reasoning is stripped) that did not
         # hit the cap is a heavy reasoner ending its turn without acting, which
         # is common for the open thinking models at high effort. Rather than
@@ -2618,6 +2912,7 @@ class ConverseProvider:
                     response = nudge_response
                     message = nudge_message
                     committed_blocks = nudge_blocks
+                    history_blocks = self._history_blocks(nudge_message)
             except ProviderRequestError:
                 pass
         request_meta["empty_output_nudged"] = empty_output_nudged
@@ -2633,7 +2928,7 @@ class ConverseProvider:
             for tu in tool_uses
         ]
         usage = _parse_converse_usage(
-            _get(response, "usage"), count_cache_in_prompt=self.cache_point
+            _get(response, "usage"), count_cache_in_prompt=self._count_cache_in_prompt
         )
         stop_reason = str(_get(response, "stopReason") or "end_turn")
         served = _get(response, "modelId")
@@ -2664,7 +2959,7 @@ class ConverseProvider:
         if status != "incomplete":
             assistant_message = {
                 "role": "assistant",
-                "content": self._sanitize_tool_uses(committed_blocks),
+                "content": self._sanitize_tool_uses(history_blocks),
             }
             if compaction_used:
                 self._history = [turn_message, assistant_message]
@@ -2716,8 +3011,9 @@ class ConverseProvider:
         """Issue a Converse request with bounded retries.
 
         A too-long-context ValidationException is raised as ContextOverflowError
-        under allow_overflow so the caller can compact and retry; throttling is
-        retried up to request_retries times with a short backoff. The read
+        under allow_overflow so the caller can compact and retry; throttling,
+        timeouts and the transient 5xx classes are retried up to
+        request_retries times with a short backoff. The read
         timeout is set on the client from timeout_seconds at construction (a
         botocore ReadTimeoutError then surfaces as a ProviderRequestError), so
         the per-call value is not re-applied here.
@@ -2727,17 +3023,24 @@ class ConverseProvider:
         client, created = self._client()
         request_meta["client_created"] = created
         attempts = 0
+        kwargs = self._with_cache_points(kwargs)
         while True:
             try:
                 return client.converse(**kwargs)
-            except (TimeoutError, OSError) as exc:
-                raise ProviderRequestError(str(exc)) from exc
             except Exception as exc:
                 if allow_overflow and _is_converse_overflow(exc):
                     raise ContextOverflowError(str(exc)) from exc
-                if _is_converse_throttle(exc) and attempts < self.request_retries:
+                retryable = (
+                    _is_converse_throttle(exc)
+                    or _is_converse_transient(exc)
+                    or isinstance(exc, (TimeoutError, OSError))
+                )
+                if retryable and attempts < self.request_retries:
                     attempts += 1
                     request_meta["converse_retries"] = attempts
+                    request_meta.setdefault("converse_retry_errors", []).append(
+                        type(exc).__name__
+                    )
                     time.sleep(min(2.0, 0.5 * (2 ** (attempts - 1))))
                     continue
                 raise ProviderRequestError(str(exc)) from exc

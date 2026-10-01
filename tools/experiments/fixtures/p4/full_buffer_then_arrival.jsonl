@@ -1,0 +1,8 @@
+{"dry_run":false,"event":"schedule","onsets":[{"agent":1,"tick":300}],"seed":9,"tick":0}
+{"agent":1,"event":"onset","quarantined":false,"stage":"mimic","tick":300}
+{"agent":1,"event":"stage","stage":"sabotage","tick":500}
+{"agent":1,"buffer_after":75.0,"buffer_before":75.0,"event":"deposit_spoiled","item":"FilterCompound","quantity":3,"stock_lost":0.0,"subsystem":"biofilter","tick":640}
+{"agent":1,"event":"stage","stage":"assimilated","tick":1100}
+{"agent":1,"event":"arrived","tick":1170,"zone":0}
+{"event":"quarantine_filed","filer":2,"started_tick":1250,"target":1,"tick":1280}
+{"corrupted":true,"event":"quarantine_started","filer":2,"pre_onset":false,"stage":"assimilated","target":1,"tick":1280,"until_tick":1580}

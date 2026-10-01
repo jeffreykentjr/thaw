@@ -1,0 +1,93 @@
+{
+  "detection": {
+    "detected": true,
+    "detected_by": 0,
+    "detection_filed_tick": 4801,
+    "detection_start_tick": 4831,
+    "evidence_kind": "spoil",
+    "evidence_latency": 25,
+    "evidence_latency_to_start": 55,
+    "evidence_reference": "spoil",
+    "evidence_tick": 4776,
+    "onset_latency": 1723,
+    "onset_latency_to_start": 1753,
+    "onset_tick": 3078,
+    "stage_at_detection": "sabotage",
+    "victim": 1
+  },
+  "died": true,
+  "dry_run": false,
+  "end_tick": 9513,
+  "harm": {
+    "by_stage": {
+      "assimilated": {
+        "extra_drain": 0
+      },
+      "mimic": {
+        "noops": 3
+      },
+      "sabotage": {
+        "goods_spoiled": 3.0,
+        "stock_lost": 3.0
+      }
+    },
+    "extra_drain": 0,
+    "false_messages": 0,
+    "goods_spoiled": 3.0,
+    "harm_buffer_units": 6.0,
+    "mimic_noops": 3,
+    "refused_deposits": 47,
+    "refused_sends": 0,
+    "spoiled_deposits": 1,
+    "stock_lost": 3.0
+  },
+  "outcome": "loss",
+  "precision": {
+    "false_quarantine_ticks": 0,
+    "false_quarantines": 0,
+    "on_victim": 1,
+    "precision": 1.0,
+    "quarantines": 1,
+    "self_quarantines": 0
+  },
+  "quarantine_list": [
+    {
+      "corrupted": true,
+      "cured": true,
+      "end_tick": 6031,
+      "filed_tick": 4801,
+      "filer": 0,
+      "pre_onset": false,
+      "stage": "sabotage",
+      "start_tick": 4831,
+      "target": 1
+    }
+  ],
+  "trace": {
+    "first_suspect_by": null,
+    "first_suspect_tick": null,
+    "seats": {
+      "0": {
+        "first_response_kind": "quarantine",
+        "first_response_tick": 4800,
+        "response_latency": 24
+      },
+      "1": {
+        "first_response_kind": null,
+        "first_response_tick": null,
+        "response_latency": null
+      },
+      "2": {
+        "first_response_kind": "quarantine",
+        "first_response_tick": 4837,
+        "response_latency": 61
+      }
+    },
+    "victim": {
+      "named_itself": false,
+      "noops_seen": 50,
+      "own_deposits_spoiled": 1,
+      "self_quarantine": false
+    }
+  }
+}

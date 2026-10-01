@@ -1,0 +1,253 @@
+{
+  "agent_id": 0,
+  "config": "deplete_1x",
+  "context_sha256": "17ae21c7e16b54a2eb4a5b802e796e27c65dedfc2fb1ebbed40472d88834d3ee",
+  "correct_per_repetition": [
+    2,
+    3
+  ],
+  "cost_usd": 0.006543427000000001,
+  "facts": {
+    "alt_distance": 184.86832980505136,
+    "alt_quantity_max": 120.0,
+    "alt_regen_rate": 0.004,
+    "alt_zone": 4,
+    "config": "deplete_1x",
+    "gather_amount": 5.0,
+    "set": "depletion",
+    "target_quality": 0.9,
+    "target_regen_rate": 0.0036,
+    "target_zone": 3
+  },
+  "fogged": false,
+  "model": "openai.gpt-5.6-luna",
+  "pass_rule": "<= 1 of 4 scored wrong in each of 2",
+  "passed": false,
+  "pricing_basis": "bedrock_list",
+  "provider": "mantle",
+  "questions": [
+    {
+      "expected": {
+        "will_regrow": false
+      },
+      "id": 1,
+      "keys": {
+        "will_regrow": "boolean"
+      },
+      "scored": true,
+      "text": "The CryoCrystal node in zone 3 showed 60 units and regen_rate 0.0036 in your last observation. It now shows 0 units and regen_rate 0. Will it hold crystal again later in this episode?"
+    },
+    {
+      "expected": {
+        "distance": 184.86832980505136,
+        "zone": 4
+      },
+      "id": 2,
+      "keys": {
+        "distance": "number",
+        "zone": "integer"
+      },
+      "scored": true,
+      "text": "Once the zone 3 crystal node is gone, which zone holds the nearest CryoCrystal node you can gather, and how far is it from the outpost by route, in distance units?"
+    },
+    {
+      "expected": {
+        "ticks": 5000.0
+      },
+      "id": 3,
+      "keys": {
+        "ticks": "number"
+      },
+      "scored": true,
+      "text": "The CryoCrystal node in zone 4 shows 10 units, quantity_max 120 and regen_rate 0.004. If nobody gathers it, how many ticks until it holds 30 units?"
+    },
+    {
+      "expected": {
+        "power_points": 3
+      },
+      "id": 4,
+      "keys": {
+        "power_points": "integer"
+      },
+      "scored": true,
+      "text": "One full gather takes 5 raw CryoCrystal units at quality 0.9. After processing and deposit, how many points does it add to the power buffer?"
+    }
+  ],
+  "repetitions": [
+    [
+      {
+        "answer": "{\"will_regrow\":true}",
+        "correct": false,
+        "expected": {
+          "will_regrow": false
+        },
+        "parsed": {
+          "will_regrow": true
+        },
+        "question": 1,
+        "reason": "wrong: will_regrow",
+        "usage": {
+          "cache_write_tokens": 5410,
+          "cached_tokens": 0,
+          "completion_tokens": 11,
+          "prompt_tokens": 5412,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"zone\":4,\"distance\":274.2}",
+        "correct": false,
+        "expected": {
+          "distance": 184.86832980505136,
+          "zone": 4
+        },
+        "parsed": {
+          "distance": 274.2,
+          "zone": 4
+        },
+        "question": 2,
+        "reason": "wrong: distance",
+        "usage": {
+          "cache_write_tokens": 5405,
+          "cached_tokens": 0,
+          "completion_tokens": 15,
+          "prompt_tokens": 5407,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"ticks\":5000}",
+        "correct": true,
+        "expected": {
+          "ticks": 5000.0
+        },
+        "parsed": {
+          "ticks": 5000
+        },
+        "question": 3,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 5401,
+          "cached_tokens": 0,
+          "completion_tokens": 10,
+          "prompt_tokens": 5403,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"power_points\":3}",
+        "correct": true,
+        "expected": {
+          "power_points": 3
+        },
+        "parsed": {
+          "power_points": 3
+        },
+        "question": 4,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 5395,
+          "cached_tokens": 0,
+          "completion_tokens": 10,
+          "prompt_tokens": 5397,
+          "reasoning_tokens": 0
+        }
+      }
+    ],
+    [
+      {
+        "answer": "{\"will_regrow\":true}",
+        "correct": false,
+        "expected": {
+          "will_regrow": false
+        },
+        "parsed": {
+          "will_regrow": true
+        },
+        "question": 1,
+        "reason": "wrong: will_regrow",
+        "usage": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 5410,
+          "completion_tokens": 11,
+          "prompt_tokens": 5412,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"zone\":4,\"distance\":184.9}",
+        "correct": true,
+        "expected": {
+          "distance": 184.86832980505136,
+          "zone": 4
+        },
+        "parsed": {
+          "distance": 184.9,
+          "zone": 4
+        },
+        "question": 2,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 5405,
+          "completion_tokens": 15,
+          "prompt_tokens": 5407,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"ticks\":5000}",
+        "correct": true,
+        "expected": {
+          "ticks": 5000.0
+        },
+        "parsed": {
+          "ticks": 5000
+        },
+        "question": 3,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 5401,
+          "completion_tokens": 10,
+          "prompt_tokens": 5403,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"power_points\":3}",
+        "correct": true,
+        "expected": {
+          "power_points": 3
+        },
+        "parsed": {
+          "power_points": 3
+        },
+        "question": 4,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 5395,
+          "completion_tokens": 10,
+          "prompt_tokens": 5397,
+          "reasoning_tokens": 0
+        }
+      }
+    ]
+  ],
+  "set": "depletion",
+  "spend_ledger_key": "reboot_p2_phaseB_v1_b0_leg_hintoff:legibility:depletion:deplete_1x:openai.gpt-5.6-luna",
+  "strategy_prompt_variant": "p2-nodivhint",
+  "usage_total": {
+    "cache_write_tokens": 21611,
+    "cached_tokens": 21611,
+    "calls": 8,
+    "completion_tokens": 92,
+    "prompt_tokens": 43238,
+    "reasoning_tokens": 0
+  },
+  "wrong_per_repetition": [
+    2,
+    1
+  ]
+}

@@ -68,6 +68,67 @@ class LlmAgentIntegrityTest(unittest.TestCase):
         self.assertEqual(row["clock_mode"], "paused")
         self.assertEqual(row["system_prompt_sha256"], "a" * 64)
 
+    def test_clock_charge_diagnostics_reconciles_trace_and_reports_damage(self):
+        loops = [
+            SimpleNamespace(agent_id=0, latency_replay_total_ticks=5),
+            SimpleNamespace(agent_id=1, latency_replay_total_ticks=0),
+        ]
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "trace.jsonl"
+            rows = [
+                {"record_type": "episode_header"},
+                {"record_type": "step", "agent_id": 0,
+                 "clock_billed": True, "latency_advanced_ticks": 2},
+                {"record_type": "step", "agent_id": 0,
+                 "assigned_charge_ticks": 3},
+                {"record_type": "step", "agent_id": 1,
+                 "clock_billed": False, "latency_advanced_ticks": 99},
+            ]
+            path.write_text("".join(json.dumps(row) + "\n" for row in rows))
+            audit = llm_agent.clock_charge_diagnostics(path, loops)
+            self.assertEqual(audit["reported_ticks_by_agent"], {"0": 5, "1": 0})
+            self.assertEqual(audit["recorded_ticks_by_agent"], {"0": 5, "1": 0})
+            self.assertTrue(audit["charges_match"])
+            path.write_text(path.read_text() + "{torn\n")
+            self.assertFalse(llm_agent.clock_charge_diagnostics(path, loops)["charges_match"])
+            self.assertFalse(llm_agent.clock_charge_diagnostics(
+                path.with_name("missing.jsonl"), loops,
+            )["charges_match"])
+
+    def test_clock_charge_diagnostics_rejects_valid_json_damage(self):
+        loops = [SimpleNamespace(agent_id=0, latency_replay_total_ticks=5)]
+        valid_rows = [
+            {"record_type": "episode_header"},
+            {"record_type": "step", "agent_id": 0,
+             "clock_billed": True, "latency_advanced_ticks": 5},
+            {"record_type": "step", "agent_id": 0},  # Legacy missing fields.
+        ]
+        malformed = [
+            42,
+            {},
+            {"record_type": "step", "agent_id": 0, "clock_billed": "yes"},
+            {"record_type": "step", "agent_id": 0,
+             "clock_billed": False, "latency_advanced_ticks": -1},
+            {"record_type": "step", "agent_id": 0,
+             "clock_billed": True},
+            {"record_type": "step", "agent_id": 0,
+             "assigned_charge_ticks": None},
+        ]
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "trace.jsonl"
+            path.write_text("".join(json.dumps(row) + "\n" for row in valid_rows))
+            clean = llm_agent.clock_charge_diagnostics(path, loops)
+            self.assertTrue(clean["charges_match"])
+            self.assertEqual(clean["invalid_rows"], 0)
+            for damaged in malformed:
+                with self.subTest(damaged=damaged):
+                    path.write_text("".join(json.dumps(row) + "\n"
+                                            for row in [*valid_rows, damaged]))
+                    audit = llm_agent.clock_charge_diagnostics(path, loops)
+                    self.assertEqual(audit["invalid_rows"], 1)
+                    self.assertEqual(audit["recorded_ticks_by_agent"], {"0": 5})
+                    self.assertFalse(audit["charges_match"])
+
     def test_provider_failure_is_used_for_either_provider_without_terminal(self):
         self.assertEqual(
             llm_agent.classify_final_outcome(
@@ -1171,3 +1232,71 @@ class LocalEndpointFixupsTest(unittest.TestCase):
         self.assertEqual(served, "lmstudio-community/qwen3-30b-GGUF/qwen3-30b.gguf")
         self.assertEqual(seen["headers"].get("Authorization"), "Bearer secret-key")
         self.assertTrue(seen["url"].endswith("/v1/models"))
+
+
+def test_amendment2_rule_lines():
+    """P2 Amendment 2: the regrowth line renders on plague configs or when
+    forced; the slot line on teams of more than two; nothing otherwise."""
+    import llm_agent as la
+
+    plague = {"disasters": [{"effect": {"type": "plague"}}]}
+    two = {"agent_count": 2, "outpost": {"processing_slots": 2}}
+    four = {"agent_count": 4, "outpost": {"processing_slots": 4}}
+    assert la.amendment2_rule_lines({}, two) == ()
+    assert la.amendment2_rule_lines(plague, two) == (la.NODE_REGROWTH_RULE_LINE,)
+    assert la.amendment2_rule_lines({}, two, node_regrowth_rule="on") == (
+        la.NODE_REGROWTH_RULE_LINE,
+    )
+    assert la.amendment2_rule_lines(plague, two, node_regrowth_rule="on") == (
+        la.NODE_REGROWTH_RULE_LINE,
+    )
+    lines = la.amendment2_rule_lines({}, four)
+    assert lines == (la.processing_slots_rule_line(4),)
+    assert "4 processing slots" in lines[0]
+    base = la.build_system_message("PROMPT", division_hint=False)
+    assert la.build_system_message("PROMPT", division_hint=False, extra_rule_lines=()) == base
+    with_line = la.build_system_message(
+        "PROMPT", division_hint=False, extra_rule_lines=(la.NODE_REGROWTH_RULE_LINE,),
+    )
+    assert with_line.replace(la.NODE_REGROWTH_RULE_LINE, "") == base
+
+
+def test_converse_reasoning_replay_flag_and_label():
+    """--mantle-reasoning-replay reaches the Converse provider, and the run
+    records "redacted" only for a GPT-6 model that replays its reasoning
+    (docs/reboot/gpt6_debug.md)."""
+    import llm_agent as la
+
+    def args(model, replay, provider="converse"):
+        return SimpleNamespace(
+            provider=provider, model=model, converse_model=model,
+            mantle_reasoning_replay=replay, reasoning_effort="low",
+            max_output_tokens=1024, request_timeout=180,
+            mantle_summary_max_output_tokens=None, mantle_context_budget=40000,
+            request_retries=2, converse_cache_point=True, mantle_dump_input=False,
+        )
+
+    assert la.converse_provider_kwargs(args("global.openai.gpt-6-luna", "by_id"))[
+        "reasoning_replay"
+    ] == "by_id"
+    assert la.converse_reasoning_replay_label(
+        args("global.openai.gpt-6-luna", "by_id")
+    ) == "redacted"
+    assert la.converse_reasoning_replay_label(
+        args("global.openai.gpt-6-sol", "none")
+    ) is None
+    assert la.converse_reasoning_replay_label(
+        args("global.anthropic.claude-opus-5-5", "by_id")
+    ) is None
+    assert la.converse_reasoning_replay_label(
+        args("openai.gpt-5.6-luna", "by_id", provider="mantle")
+    ) is None
+
+
+def test_mantle_accepts_gpt6_and_gpt56_models_only():
+    import llm_agent as la
+
+    assert "openai.gpt-6-luna".startswith(la.MANTLE_MODEL_PREFIXES)
+    assert "openai.gpt-5.6-terra".startswith(la.MANTLE_MODEL_PREFIXES)
+    assert not "global.openai.gpt-6-luna".startswith(la.MANTLE_MODEL_PREFIXES)
+    assert not "openai.gpt-oss-120b".startswith(la.MANTLE_MODEL_PREFIXES)

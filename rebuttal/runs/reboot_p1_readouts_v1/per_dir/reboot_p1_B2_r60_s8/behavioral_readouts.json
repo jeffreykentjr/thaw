@@ -1,0 +1,367 @@
+{
+  "conditions": {
+    "terra_FOGR60_assigned16_peragentmsg": {
+      "aggregate": {
+        "agent_balance": 0.4512471655328798,
+        "decision_efficiency": 0.55893536121673,
+        "deposits_final": 123,
+        "division_score": 0.40085287846481876,
+        "gather_rate_per_ktick": {
+          "biofilter": 1.5,
+          "power": 3.388888888888889,
+          "thermal": 1.9444444444444444
+        },
+        "integrity_floor": 100.0,
+        "min_buffer": {
+          "biofilter": 14.318352,
+          "power": 15.619553,
+          "thermal": 14.862659
+        },
+        "n": 1,
+        "n_clock": 333,
+        "n_compactions": 6,
+        "offline_ticks": {
+          "biofilter": 0,
+          "power": 0,
+          "thermal": 0
+        },
+        "terminal_tick": 18000
+      },
+      "episodes": [
+        {
+          "agent_balance": 0.4512471655328798,
+          "config": "fog_r60_1x",
+          "decision_efficiency": 0.55893536121673,
+          "deposits_by_tick": {
+            "2000": 10,
+            "4000": 26,
+            "8000": 60,
+            "final": 123
+          },
+          "dispatch_by_action": {
+            "deposit": 123,
+            "gather": 123,
+            "move_to": 72,
+            "process": 123
+          },
+          "division_of_labor": {
+            "division_score": 0.40085287846481876,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.2835820895522388,
+                "power": 0.31343283582089554,
+                "thermal": 0.40298507462686567
+              },
+              "1": {
+                "biofilter": 0.14285714285714285,
+                "power": 0.7142857142857143,
+                "thermal": 0.14285714285714285
+              }
+            }
+          },
+          "gather_by_lane": {
+            "biofilter": 27,
+            "power": 61,
+            "thermal": 35
+          },
+          "gather_rate_per_ktick": {
+            "biofilter": 1.5,
+            "power": 3.388888888888889,
+            "thermal": 1.9444444444444444
+          },
+          "integrity_floor": 100.0,
+          "min_buffer": {
+            "biofilter": 14.318352,
+            "power": 15.619553,
+            "thermal": 14.862659
+          },
+          "model": "openai.gpt-5.6-terra",
+          "n_clock": 333,
+          "n_compactions": 6,
+          "n_decision": 789,
+          "n_dispatch": 441,
+          "n_gather_unattributed": 0,
+          "n_observe": 2,
+          "n_steps": 790,
+          "offline_ticks": {
+            "biofilter": 0,
+            "power": 0,
+            "thermal": 0
+          },
+          "seed": 8,
+          "terminal_tick": 18000
+        }
+      ],
+      "n_excluded_infra": 0
+    }
+  },
+  "fog": {
+    "conditions": {
+      "terra_FOGR60_assigned16_peragentmsg": {
+        "aggregate": {
+          "bandwidth_utilization": 0.004419889502762431,
+          "coverage_1000": 0.5714285714285714,
+          "coverage_2000": 0.8571428571428571,
+          "coverage_4000": 1.0,
+          "coverage_end": 1.0,
+          "discovery_tick": 2711,
+          "dry_fraction": 0.08108108108108109,
+          "duplicate_rate": 0.05405405405405406,
+          "messages": 5,
+          "n": 1,
+          "placebo_uptake": 0.5,
+          "revisit_efficiency": 0.918918918918919,
+          "sighting_to_gather": 137,
+          "uptake": 1.0,
+          "wakes": 3,
+          "zero_budget_share": 0.0
+        },
+        "config": "fog_r60_1x",
+        "episodes": [
+          {
+            "bandwidth": {
+              "available": 3620,
+              "charged": 16,
+              "per_agent": {
+                "0": {
+                  "available": 1810,
+                  "charged": 9,
+                  "utilization": 0.004972375690607734,
+                  "zero_budget_share": 0.0
+                },
+                "1": {
+                  "available": 1810,
+                  "charged": 7,
+                  "utilization": 0.0038674033149171273,
+                  "zero_budget_share": 0.0
+                }
+              },
+              "utilization": 0.004419889502762431,
+              "zero_budget_share": 0.0
+            },
+            "dry_arrivals": {
+              "dry": 3,
+              "dry_fraction": 0.08108108108108109,
+              "gather_arrivals": 37
+            },
+            "duplicate_trips": {
+              "duplicate_pairs": 2,
+              "duplicate_rate": 0.05405405405405406,
+              "trips": 37,
+              "trips_in_a_pair": 4
+            },
+            "fogged": true,
+            "map_coverage": {
+              "available": true,
+              "discovery_tick": 2711,
+              "discovery_tick_accessible": 2711,
+              "end_tick": 18000,
+              "full_coverage_tick": 2711,
+              "per_agent": {
+                "0": {
+                  "1000": 0.42857142857142855,
+                  "2000": 0.7142857142857143,
+                  "4000": 0.7142857142857143,
+                  "end": 0.7142857142857143
+                },
+                "1": {
+                  "1000": 0.42857142857142855,
+                  "2000": 0.7142857142857143,
+                  "4000": 1.0,
+                  "end": 1.0
+                }
+              },
+              "team": {
+                "1000": 0.5714285714285714,
+                "2000": 0.8571428571428571,
+                "4000": 1.0,
+                "end": 1.0
+              },
+              "zone_first_seen": {
+                "0": 1,
+                "1": 1888,
+                "2": 59,
+                "3": 634,
+                "4": 2711,
+                "5": 816,
+                "6": 1006
+              }
+            },
+            "map_extent": 301.4962686336267,
+            "messages": {
+              "attempted": 5,
+              "by_kind": {
+                "claim": 2,
+                "note": 3
+              },
+              "by_status": {
+                "delivered": 5
+              },
+              "charged": 5,
+              "cost": 16,
+              "crosscheck_ok": true,
+              "metrics_charged": 5,
+              "per_agent": {
+                "0": {
+                  "by_kind": {
+                    "claim": 1,
+                    "note": 2
+                  },
+                  "by_status": {
+                    "delivered": 3
+                  },
+                  "charged": 3,
+                  "cost": 9,
+                  "sent": 3
+                },
+                "1": {
+                  "by_kind": {
+                    "claim": 1,
+                    "note": 1
+                  },
+                  "by_status": {
+                    "delivered": 2
+                  },
+                  "charged": 2,
+                  "cost": 7,
+                  "sent": 2
+                }
+              }
+            },
+            "perception_range": 60.0,
+            "power_down_unmodeled": false,
+            "revisit_efficiency": {
+              "arrivals": 37,
+              "efficiency": 0.918918918918919,
+              "per_agent": {
+                "0": {
+                  "arrivals": 21,
+                  "efficiency": 0.9523809523809523,
+                  "productive": 20,
+                  "revisits": 17
+                },
+                "1": {
+                  "arrivals": 16,
+                  "efficiency": 0.875,
+                  "productive": 14,
+                  "revisits": 10
+                }
+              },
+              "productive": 34,
+              "revisits": 27
+            },
+            "seed": 8,
+            "sighting_to_gather": {
+              "median_latency": 137,
+              "n_gathered": 5,
+              "n_seen_never_gathered": 3,
+              "per_node": {
+                "0": {
+                  "first_gather": 2981,
+                  "first_seen": 1888,
+                  "latency": 1093,
+                  "type": "GeothermalOre",
+                  "zone": 1
+                },
+                "1": {
+                  "first_gather": 2025,
+                  "first_seen": 1888,
+                  "latency": 137,
+                  "type": "XenofloraSample",
+                  "zone": 1
+                },
+                "2": {
+                  "first_gather": 195,
+                  "first_seen": 59,
+                  "latency": 136,
+                  "type": "GeothermalOre",
+                  "zone": 2
+                },
+                "3": {
+                  "first_gather": 771,
+                  "first_seen": 634,
+                  "latency": 137,
+                  "type": "CryoCrystal",
+                  "zone": 3
+                },
+                "4": {
+                  "first_gather": 2848,
+                  "first_seen": 2711,
+                  "latency": 137,
+                  "type": "CryoCrystal",
+                  "zone": 4
+                },
+                "5": {
+                  "first_gather": null,
+                  "first_seen": 816,
+                  "latency": null,
+                  "type": "XenofloraSample",
+                  "zone": 5
+                },
+                "6": {
+                  "first_gather": null,
+                  "first_seen": 816,
+                  "latency": null,
+                  "type": "CryoCrystal",
+                  "zone": 5
+                },
+                "7": {
+                  "first_gather": null,
+                  "first_seen": 1006,
+                  "latency": null,
+                  "type": "GeothermalOre",
+                  "zone": 6
+                }
+              }
+            },
+            "uptake": {
+              "claim": {
+                "placebo_uptake": 0.5,
+                "rendered": 2,
+                "taken_up": 2,
+                "uptake": 1.0
+              },
+              "placebo_uptake": 0.5,
+              "rendered": 2,
+              "sighting": {
+                "placebo_uptake": null,
+                "rendered": 0,
+                "taken_up": 0,
+                "uptake": null
+              },
+              "uptake": 1.0,
+              "window_ticks": 120
+            },
+            "wakes": {
+              "changed": 3,
+              "changed_share": 1.0,
+              "per_agent": {
+                "0": {
+                  "changed": 1,
+                  "changed_share": 1.0,
+                  "followed_by_command": 1,
+                  "ticks_cut": 165,
+                  "wakes": 1
+                },
+                "1": {
+                  "changed": 2,
+                  "changed_share": 1.0,
+                  "followed_by_command": 2,
+                  "ticks_cut": 313,
+                  "wakes": 2
+                }
+              },
+              "ticks_cut": 478,
+              "wakes": 3
+            }
+          }
+        ],
+        "map_extent": 301.4962686336267,
+        "n_excluded": 0,
+        "perception_range": 60.0
+      }
+    },
+    "oracle_gaps": []
+  },
+  "run_dir": "~/code/thaw-alt/rebuttal/runs/reboot_p1_B2_r60_s8"
+}

@@ -1,5 +1,7 @@
 # Tinker RL training debug findings (2026-04-29 → 2026-04-30)
 
+> HISTORICAL. From the April 2026 RL era (Tinker, OpenReward), which the project no longer pursues. It stays at this path because `tools/tinker/main.py` cites it. Index of historical docs: `docs/archive/README.md`.
+
 Investigation triggered by the post-PR-167 sweep showing saturated PPO clipping
 (kl_div=17, clipped_fraction=99%, mean_ratio orders of magnitude away from 1.0)
 on the `thaw-sweep-rl_test_route_phased_20hz` campaigns.

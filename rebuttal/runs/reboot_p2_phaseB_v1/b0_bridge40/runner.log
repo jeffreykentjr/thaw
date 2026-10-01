@@ -1,0 +1,23 @@
+registration none: preregistration checks skipped (recorded in the manifest as prereg_check=skipped); this run is a probe, not paper evidence
+batch_id: reboot_p2_phaseB_v1_b0_bridge40
+luna_FOGR60_assigned16_peragentmsg seed=11 attempt=1 outcome=loss S=0.7329444444444444
+projection: remaining=9 est_observed=$4.1063 (9 episodes) est_floor=$0.0000 in_flight=0 committed=$36.3170 cap=300.0
+luna_FOGR60_assigned16_peragentmsg seed=12 attempt=1 outcome=win S=1.0
+projection: remaining=8 est_observed=$5.4726 (8 episodes) est_floor=$0.0000 in_flight=0 committed=$40.9175 cap=300.0
+luna_FOGR60_assigned16_peragentmsg seed=13 attempt=1 outcome=win S=1.0
+projection: remaining=7 est_observed=$4.7886 (7 episodes) est_floor=$0.0000 in_flight=0 committed=$45.7830 cap=300.0
+luna_FOGR60_assigned16_peragentmsg seed=14 attempt=1 outcome=loss S=0.6043333333333333
+projection: remaining=6 est_observed=$4.1045 (6 episodes) est_floor=$0.0000 in_flight=0 committed=$46.8187 cap=300.0
+luna_FOGR60_assigned16_peragentmsg seed=15 attempt=1 outcome=win S=1.0
+projection: remaining=5 est_observed=$3.4204 (5 episodes) est_floor=$0.0000 in_flight=0 committed=$58.1630 cap=300.0
+luna_FOGR60_assigned16_peragentmsg seed=16 attempt=1 outcome=win S=1.0
+projection: remaining=4 est_observed=$2.7363 (4 episodes) est_floor=$0.0000 in_flight=0 committed=$67.4116 cap=300.0
+luna_FOGR60_assigned16_peragentmsg seed=17 attempt=1 outcome=win S=1.0
+projection: remaining=3 est_observed=$2.0522 (3 episodes) est_floor=$0.0000 in_flight=0 committed=$74.7085 cap=300.0
+luna_FOGR60_assigned16_peragentmsg seed=18 attempt=1 outcome=loss S=0.7059444444444445
+projection: remaining=2 est_observed=$1.3682 (2 episodes) est_floor=$0.0000 in_flight=0 committed=$79.0498 cap=300.0
+luna_FOGR60_assigned16_peragentmsg seed=19 attempt=1 outcome=loss S=0.76
+projection: remaining=1 est_observed=$0.6841 (1 episodes) est_floor=$0.0000 in_flight=0 committed=$85.9774 cap=300.0
+luna_FOGR60_assigned16_peragentmsg seed=20 attempt=1 outcome=loss S=0.7261666666666666
+projection: remaining=0 est_observed=$0.0000 (0 episodes) est_floor=$0.0000 in_flight=0 committed=$93.7410 cap=300.0
+done: cumulative_spend=$5.7011 cap_hit=False

@@ -1,0 +1,9 @@
+B3b ladder, per-scientist K = 32, 30 seeds; 95 percent percentile bootstrap, 10,000 resamples, RNG seed 0; differences paired by seed
+twin scalem3_1x under v1: 0.936 [0.918, 0.955], median 0.942, 7 at horizon; holds: True
+| rung | W | R | O | wait-out cost (twin - W) | R - W | O - R | O holds | eligible |
+|---|---|---|---|---|---|---|---|---|
+| D900 c2 | 0.951 [0.929, 0.971], median 0.976, 13 at horizon | 0.836 [0.826, 0.847], median 0.834, 0 at horizon | 0.850 [0.837, 0.864], median 0.848, 0 at horizon | -0.015 [-0.035, +0.006] | -0.115 [-0.139, -0.089] | +0.014 [-0.003, +0.031] | False | False |
+| D1800 c2 | 0.926 [0.898, 0.952], median 0.943, 10 at horizon | 0.834 [0.820, 0.848], median 0.841, 0 at horizon | 0.840 [0.827, 0.851], median 0.843, 0 at horizon | +0.011 [-0.022, +0.045] | -0.091 [-0.117, -0.065] | +0.005 [-0.012, +0.022] | False | False |
+| D3600 c2 | 0.870 [0.838, 0.901], median 0.868, 5 at horizon | 0.825 [0.785, 0.857], median 0.832, 1 at horizon | 0.846 [0.828, 0.863], median 0.853, 0 at horizon | +0.067 [+0.035, +0.097] | -0.045 [-0.087, -0.006] | +0.021 [-0.016, +0.063] | False | False |
+| D7200 c2 | 0.763 [0.742, 0.786], median 0.767, 0 at horizon | 0.838 [0.823, 0.853], median 0.841, 0 at horizon | 0.827 [0.813, 0.843], median 0.814, 0 at horizon | +0.173 [+0.141, +0.203] | +0.075 [+0.044, +0.104] | -0.011 [-0.034, +0.013] | False | False |
+eligible: []; picked: None; no eligible rung

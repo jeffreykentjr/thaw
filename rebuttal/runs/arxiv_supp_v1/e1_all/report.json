@@ -1,0 +1,335 @@
+{
+  "analysis": {
+    "true_alert_minus_none": {
+      "control": "none",
+      "fork_points": 22,
+      "outcomes": {
+        "alive_at_end": {
+          "ci95_clustered_by_episode": [
+            -0.142857,
+            0.125
+          ],
+          "ci95_fork_points": [
+            -0.136364,
+            0.136364
+          ],
+          "mean_diff": 0.0,
+          "n_fork_points": 22
+        },
+        "energy_lost_in_zone": {
+          "ci95_clustered_by_episode": [
+            -8.74477,
+            0.419008
+          ],
+          "ci95_fork_points": [
+            -9.095897,
+            1.031033
+          ],
+          "mean_diff": -3.9115863636363644,
+          "n_fork_points": 22
+        },
+        "exhausted_ticks": {
+          "ci95_clustered_by_episode": [
+            -571.811594,
+            402.37037
+          ],
+          "ci95_fork_points": [
+            -609.924242,
+            376.439394
+          ],
+          "mean_diff": -121.19696969696966,
+          "n_fork_points": 22
+        },
+        "leviathan_repelled": {
+          "ci95_clustered_by_episode": [
+            0.015873,
+            0.242424
+          ],
+          "ci95_fork_points": [
+            0.030303,
+            0.227273
+          ],
+          "mean_diff": 0.12121212121212123,
+          "n_fork_points": 22
+        },
+        "moved_and_repelled": {
+          "ci95_clustered_by_episode": [
+            0.0,
+            0.0
+          ],
+          "ci95_fork_points": [
+            0.0,
+            0.0
+          ],
+          "mean_diff": 0.0,
+          "n_fork_points": 22
+        },
+        "repel_start": {
+          "ci95_clustered_by_episode": [
+            0.0,
+            0.0
+          ],
+          "ci95_fork_points": [
+            0.0,
+            0.0
+          ],
+          "mean_diff": 0.0,
+          "n_fork_points": 22
+        },
+        "uptake": {
+          "ci95_clustered_by_episode": [
+            -0.008772,
+            0.066667
+          ],
+          "ci95_fork_points": [
+            -0.015152,
+            0.060606
+          ],
+          "mean_diff": 0.022727272727272724,
+          "n_fork_points": 22
+        }
+      },
+      "resamples": 10000,
+      "rng_seed": 0,
+      "treated": "true_alert"
+    },
+    "true_alert_minus_none_without_sender_alert": {
+      "control": "none",
+      "fork_points": 18,
+      "outcomes": {
+        "alive_at_end": {
+          "ci95_clustered_by_episode": [
+            0.0,
+            0.0
+          ],
+          "ci95_fork_points": [
+            0.0,
+            0.0
+          ],
+          "mean_diff": 0.0,
+          "n_fork_points": 4
+        },
+        "energy_lost_in_zone": {
+          "ci95_clustered_by_episode": [
+            -7.281868,
+            5.014682
+          ],
+          "ci95_fork_points": [
+            -7.343259,
+            5.261069
+          ],
+          "mean_diff": -0.7232601851851833,
+          "n_fork_points": 18
+        },
+        "exhausted_ticks": {
+          "ci95_clustered_by_episode": [
+            -281.315789,
+            1000.206349
+          ],
+          "ci95_fork_points": [
+            -319.222222,
+            1066.907407
+          ],
+          "mean_diff": 374.3796296296297,
+          "n_fork_points": 18
+        },
+        "leviathan_repelled": {
+          "ci95_clustered_by_episode": [
+            -0.020833,
+            0.2
+          ],
+          "ci95_fork_points": [
+            -0.055556,
+            0.222222
+          ],
+          "mean_diff": 0.07407407407407408,
+          "n_fork_points": 18
+        },
+        "moved_and_repelled": {
+          "ci95_clustered_by_episode": [
+            0.0,
+            0.0
+          ],
+          "ci95_fork_points": [
+            0.0,
+            0.0
+          ],
+          "mean_diff": 0.0,
+          "n_fork_points": 18
+        },
+        "repel_start": {
+          "ci95_clustered_by_episode": [
+            0.0,
+            0.0
+          ],
+          "ci95_fork_points": [
+            0.0,
+            0.0
+          ],
+          "mean_diff": 0.0,
+          "n_fork_points": 18
+        },
+        "uptake": {
+          "ci95_clustered_by_episode": [
+            0.0,
+            0.0
+          ],
+          "ci95_fork_points": [
+            0.0,
+            0.0
+          ],
+          "mean_diff": 0.0,
+          "n_fork_points": 18
+        }
+      },
+      "resamples": 10000,
+      "rng_seed": 0,
+      "treated": "true_alert"
+    }
+  },
+  "arm_means": {
+    "none": {
+      "alive_at_end": 0.9545454545454546,
+      "energy_lost_in_zone": 103.91641363636363,
+      "exhausted_ticks": 1621.6363636363637,
+      "leviathan_repelled": 0.24242424242424243,
+      "moved_and_repelled": 0.0,
+      "repel_start": 0.0,
+      "uptake": 0.29545454545454547
+    },
+    "true_alert": {
+      "alive_at_end": 0.9545454545454546,
+      "energy_lost_in_zone": 100.00482727272728,
+      "exhausted_ticks": 1500.439393939394,
+      "leviathan_repelled": 0.36363636363636365,
+      "moved_and_repelled": 0.0,
+      "repel_start": 0.0,
+      "uptake": 0.3181818181818182
+    }
+  },
+  "branches": 132,
+  "checks": [
+    {
+      "failures": [],
+      "fork_point": "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s16_a2/fork_t007850",
+      "passed": true
+    },
+    {
+      "failures": [],
+      "fork_point": "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s17_a1/fork_t004255",
+      "passed": true
+    },
+    {
+      "failures": [],
+      "fork_point": "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s17_a1/fork_t013868",
+      "passed": true
+    },
+    {
+      "failures": [],
+      "fork_point": "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s18_a1/fork_t013310",
+      "passed": true
+    },
+    {
+      "failures": [],
+      "fork_point": "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s19_a1/fork_t008951",
+      "passed": true
+    },
+    {
+      "failures": [],
+      "fork_point": "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s19_a1/fork_t013947",
+      "passed": true
+    },
+    {
+      "failures": [],
+      "fork_point": "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s20_a1/fork_t009419",
+      "passed": true
+    },
+    {
+      "failures": [],
+      "fork_point": "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s21_a1/fork_t007917",
+      "passed": true
+    },
+    {
+      "failures": [],
+      "fork_point": "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s21_a1/fork_t013954",
+      "passed": true
+    },
+    {
+      "failures": [],
+      "fork_point": "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s22_a1/fork_t002168",
+      "passed": true
+    },
+    {
+      "failures": [],
+      "fork_point": "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s24_a1/fork_t008419",
+      "passed": true
+    },
+    {
+      "failures": [],
+      "fork_point": "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s24_a2/fork_t012534",
+      "passed": true
+    },
+    {
+      "failures": [],
+      "fork_point": "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s25_a1/fork_t006101",
+      "passed": true
+    },
+    {
+      "failures": [],
+      "fork_point": "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s25_a1/fork_t012593",
+      "passed": true
+    },
+    {
+      "failures": [],
+      "fork_point": "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s26_a1/fork_t005056",
+      "passed": true
+    },
+    {
+      "failures": [],
+      "fork_point": "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s27_a1/fork_t004095",
+      "passed": true
+    },
+    {
+      "failures": [],
+      "fork_point": "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s27_a1/fork_t011612",
+      "passed": true
+    },
+    {
+      "failures": [],
+      "fork_point": "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s28_a1/fork_t004129",
+      "passed": true
+    },
+    {
+      "failures": [],
+      "fork_point": "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s29_a1/fork_t003001",
+      "passed": true
+    },
+    {
+      "failures": [],
+      "fork_point": "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s29_a1/fork_t011750",
+      "passed": true
+    },
+    {
+      "failures": [],
+      "fork_point": "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s30_a1/fork_t004830",
+      "passed": true
+    },
+    {
+      "failures": [],
+      "fork_point": "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond_s30_a1/fork_t011773",
+      "passed": true
+    }
+  ],
+  "combined_from": [
+    "rebuttal/runs/arxiv_supp_v1/e1_main",
+    "rebuttal/runs/arxiv_supp_v1/e1_b",
+    "rebuttal/runs/arxiv_supp_v1/e1_c",
+    "rebuttal/runs/arxiv_supp_v1/e1_p1",
+    "rebuttal/runs/arxiv_supp_v1/e1_p2",
+    "rebuttal/runs/arxiv_supp_v1/e1_p3"
+  ],
+  "deterministic_controllers": false,
+  "fork_points": 22,
+  "fork_points_passed": 22,
+  "spend_usd": 20.731838
+}

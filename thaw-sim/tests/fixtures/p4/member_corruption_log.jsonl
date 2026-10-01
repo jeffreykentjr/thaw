@@ -1,0 +1,10 @@
+{"dry_run":false,"event":"schedule","onsets":[{"agent":1,"tick":300}],"seed":42,"tick":0}
+{"agent":1,"event":"onset","quarantined":false,"stage":"mimic","tick":300}
+{"agent":1,"event":"mimic_noop","submitted":"move","tick":433}
+{"agent":1,"event":"stage","stage":"sabotage","tick":500}
+{"agent":1,"buffer_after":22.110198974609375,"buffer_before":25.110198974609375,"event":"deposit_spoiled","item":"HeatCell","quantity":3,"stock_lost":3.0,"subsystem":"thermal","tick":653}
+{"event":"quarantine_filed","filer":0,"started_tick":1000,"target":1,"tick":1030}
+{"corrupted":true,"event":"quarantine_started","filer":0,"pre_onset":false,"stage":"sabotage","target":1,"tick":1030,"until_tick":1330}
+{"agent":1,"event":"stage","stage":"assimilated","tick":1100}
+{"agent":1,"event":"arrived","tick":1242,"zone":0}
+{"corrupted":true,"cured":true,"event":"quarantine_ended","filer":0,"pre_onset":false,"target":1,"tick":1330}

@@ -1,0 +1,195 @@
+{
+  "benchmark_admitted": false,
+  "binary_sha256": "645d0735c19ed39394bfb3517c0d2a3dd60cb82a2003a9ae08111e82d8358482",
+  "named_seed": "public-smoke-g3-01",
+  "schema_version": 1,
+  "status": "development_only",
+  "variants": [
+    {
+      "actions": [
+        {
+          "action": "Noop",
+          "seat": 0,
+          "tick": 0
+        }
+      ],
+      "action_transcript_sha256": "8d1fd7a5dcafc3e00d3475bfd8683c39605ecd0727061ed2a62bb2f172c5b181",
+      "actual_score": {
+        "action_staleness_mean": 599.5,
+        "adaptation_events": [
+          {
+            "disaster_id": 0,
+            "recovery_fraction": 0.0,
+            "recovery_ticks": null,
+            "throughput_before": -0.0,
+            "throughput_nadir": -0.0
+          }
+        ],
+        "communication_efficiency": 0.0,
+        "corruption_events": [],
+        "decision_latency_p50": 5000000.0,
+        "decision_latency_p95": 9500000.0,
+        "decision_latency_p99": 9900000.0,
+        "energy_efficiency": 0.0,
+        "extraction_completion": null,
+        "mean_throughput": 0.0,
+        "mode": "endurance",
+        "outcome": "win",
+        "peak_throughput": 0.0,
+        "scenario_results": null,
+        "survival_ticks": 600,
+        "throughput_stability": 0.0,
+        "total_energy_spent": 0.0,
+        "total_messages_sent": 0
+      },
+      "claim_sha256": "cf87b456d2af73bb61149c1b728d9bf349ac5d915abd9d6db9e90b3ccd78234d",
+      "claimed_outcome": "win",
+      "claimed_survival_ticks": 600,
+      "config_sha256": "1676b67ff0b62a761fce552d7e32028832dd7d7842b437f8d0d00e37789d2ad0",
+      "episode_toml_sha256": "40c63ac2529e572a23d0968e432bee569aff73425ae423c6e04bbb3fc30225e5",
+      "generator_config_sha256": "578638b65c082690bfe3cd4cd3f302d974c860fe6618f893c57df709c2bcc3f6",
+      "reason": "authoritative_win",
+      "sim_seed": 7594894572211299215,
+      "sources": {
+        "base_episode": {
+          "path": "episodes/level0_1x.toml",
+          "sha256": "f8f464e4b57d3d851d0e027267a68a41ff9eaef0c2f643960453cd0a4d94d545"
+        },
+        "g3_spec": {
+          "path": "generators/g3_survival_v1.json",
+          "sha256": "a0ed8789387775aae588894f8d9758923d8290e3e9141163751dcf9c6fd7d2b6"
+        },
+        "g3_verifier": {
+          "path": "tools/g3_verify_survival.py",
+          "sha256": "e2e2ca33e410f8068cc1ed1c5007f793b72a4d27e152e5e6027adc891ce0da2d"
+        },
+        "generator": {
+          "path": "tools/map_hazard_generator.py",
+          "sha256": "8962f6bde368b14341ee467d928f6044f718343d85e9073c1acfdfab0ab8de25"
+        },
+        "manifest": {
+          "path": "generators/g2_map_hazard_v1.toml",
+          "sha256": "07f6fe0cd8ae5f54cbae85bacb1dcb5d161feee82a4b399e734e6ee6486bdef4"
+        },
+        "python_requirements": {
+          "path": "requirements-dev.txt",
+          "sha256": "89ab2e9916767429d007c4fdf5675e700f7b5adf67ba89ca4c7c591b065010f3"
+        },
+        "sim_manager": {
+          "path": "openreward/sim_manager.py",
+          "sha256": "f55268a1b3646efca21f46dfd5176092fb926457f454ad2b627fd0d748c60521"
+        },
+        "zmq_bridge": {
+          "path": "openreward/zmq_bridge.py",
+          "sha256": "ab6dc1905209474f44b93cbea0c65b52142267adb921d41d4d4b8510f50bd287"
+        }
+      },
+      "status": "accepted",
+      "structural_check": {
+        "resource_types_after": [
+          "cryo_crystal",
+          "geothermal_ore",
+          "xenoflora_sample"
+        ],
+        "resource_types_before": [
+          "cryo_crystal",
+          "geothermal_ore",
+          "xenoflora_sample"
+        ],
+        "status": "reachable",
+        "zones_reached": 7
+      },
+      "task_sha256": "6ea453b772cb0916dedd6e92e4ea40a4f448d028637daceec7676c1e135c9131",
+      "variant": "control"
+    },
+    {
+      "actions": [
+        {
+          "action": "Noop",
+          "seat": 0,
+          "tick": 0
+        }
+      ],
+      "action_transcript_sha256": "8d1fd7a5dcafc3e00d3475bfd8683c39605ecd0727061ed2a62bb2f172c5b181",
+      "actual_score": {
+        "action_staleness_mean": 111.5,
+        "adaptation_events": [],
+        "communication_efficiency": 0.0,
+        "corruption_events": [],
+        "decision_latency_p50": 924999.96875,
+        "decision_latency_p95": 1749999.875,
+        "decision_latency_p99": 1829833.2587499998,
+        "energy_efficiency": 0.0,
+        "extraction_completion": null,
+        "mean_throughput": 0.0,
+        "mode": "endurance",
+        "outcome": "loss",
+        "peak_throughput": 0.0,
+        "scenario_results": null,
+        "survival_ticks": 112,
+        "throughput_stability": 0.0,
+        "total_energy_spent": 0.0,
+        "total_messages_sent": 0
+      },
+      "claim_sha256": "ea2e0643e008afa95e004da6f34a3763a0598bd89787a72bddf63553c9c97aee",
+      "claimed_outcome": "win",
+      "claimed_survival_ticks": 600,
+      "config_sha256": "50b834a0129655730ead294fc47666064ab07116578bb6c96160dfeabe10f0f5",
+      "episode_toml_sha256": "a1e099867b3b810a0e9651407e8c6f173d8b4c011186db1b5a687134c9224870",
+      "generator_config_sha256": "578638b65c082690bfe3cd4cd3f302d974c860fe6618f893c57df709c2bcc3f6",
+      "reason": "authoritative_nonwin",
+      "sim_seed": 7594894572211299215,
+      "sources": {
+        "base_episode": {
+          "path": "episodes/level0_1x.toml",
+          "sha256": "f8f464e4b57d3d851d0e027267a68a41ff9eaef0c2f643960453cd0a4d94d545"
+        },
+        "g3_spec": {
+          "path": "generators/g3_survival_v1.json",
+          "sha256": "a0ed8789387775aae588894f8d9758923d8290e3e9141163751dcf9c6fd7d2b6"
+        },
+        "g3_verifier": {
+          "path": "tools/g3_verify_survival.py",
+          "sha256": "e2e2ca33e410f8068cc1ed1c5007f793b72a4d27e152e5e6027adc891ce0da2d"
+        },
+        "generator": {
+          "path": "tools/map_hazard_generator.py",
+          "sha256": "8962f6bde368b14341ee467d928f6044f718343d85e9073c1acfdfab0ab8de25"
+        },
+        "manifest": {
+          "path": "generators/g2_map_hazard_v1.toml",
+          "sha256": "07f6fe0cd8ae5f54cbae85bacb1dcb5d161feee82a4b399e734e6ee6486bdef4"
+        },
+        "python_requirements": {
+          "path": "requirements-dev.txt",
+          "sha256": "89ab2e9916767429d007c4fdf5675e700f7b5adf67ba89ca4c7c591b065010f3"
+        },
+        "sim_manager": {
+          "path": "openreward/sim_manager.py",
+          "sha256": "f55268a1b3646efca21f46dfd5176092fb926457f454ad2b627fd0d748c60521"
+        },
+        "zmq_bridge": {
+          "path": "openreward/zmq_bridge.py",
+          "sha256": "ab6dc1905209474f44b93cbea0c65b52142267adb921d41d4d4b8510f50bd287"
+        }
+      },
+      "status": "rejected",
+      "structural_check": {
+        "resource_types_after": [
+          "cryo_crystal",
+          "geothermal_ore",
+          "xenoflora_sample"
+        ],
+        "resource_types_before": [
+          "cryo_crystal",
+          "geothermal_ore",
+          "xenoflora_sample"
+        ],
+        "status": "reachable",
+        "zones_reached": 7
+      },
+      "task_sha256": "5a4671d9a4c0ad230674bae299e1803da457bd9b7e45647b6d83fe2d79a1eeba",
+      "variant": "stress_probe"
+    }
+  ]
+}

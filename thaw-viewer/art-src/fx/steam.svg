@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- One puff of steam or mist, white; the viewer tints, scales and fades
+       it as it rises (art/weather.rs). -->
+  <defs>
+    <radialGradient id="p" cx="0.45" cy="0.42" r="0.55">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.95"/>
+      <stop offset="0.55" stop-color="#F2F6FA" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#E6EEF4" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="26" cy="34" r="18" fill="url(#p)"/>
+  <circle cx="40" cy="28" r="16" fill="url(#p)"/>
+  <circle cx="34" cy="40" r="14" fill="url(#p)"/>
+</svg>

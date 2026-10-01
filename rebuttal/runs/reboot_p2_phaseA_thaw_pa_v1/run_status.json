@@ -1,0 +1,58 @@
+{
+  "cap_hit": false,
+  "completed": true,
+  "conditions": {
+    "heuristic_E133B50_per_agent_k16": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T12:38:58.971233+00:00"
+    },
+    "heuristic_E133B50_per_agent_k32": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T09:42:02.340955+00:00"
+    },
+    "heuristic_THAW_per_agent_k32": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T09:42:02.340955+00:00"
+    },
+    "heuristic_mis03_tick_E133B50_per_agent_k32": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T09:42:02.340955+00:00"
+    },
+    "heuristic_mis03_tick_THAW_per_agent_k32": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T09:42:02.340955+00:00"
+    },
+    "heuristic_v2_E133B50_per_agent_k16": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T12:38:58.971233+00:00"
+    },
+    "heuristic_v2_E133B50_per_agent_k32": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T09:42:02.340955+00:00"
+    },
+    "heuristic_v2_THAW_per_agent_k32": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T09:42:02.340955+00:00"
+    },
+    "heuristic_v2_mis03_tick_E133B50_per_agent_k32": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T09:42:02.340955+00:00"
+    },
+    "heuristic_v2_mis03_tick_THAW_per_agent_k32": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T09:42:02.340955+00:00"
+    }
+  },
+  "cumulative_spend_usd": 0.0,
+  "written": "2026-09-24T12:38:58.971233+00:00"
+}

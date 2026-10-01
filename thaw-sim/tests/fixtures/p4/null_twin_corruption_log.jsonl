@@ -1,0 +1,7 @@
+{"dry_run":true,"event":"schedule","onsets":[{"agent":1,"tick":300}],"seed":42,"tick":0}
+{"event":"quarantine_filed","filer":0,"started_tick":1000,"target":1,"tick":1030}
+{"corrupted":false,"event":"quarantine_started","filer":0,"pre_onset":false,"stage":"clean","target":1,"tick":1030,"until_tick":1330}
+{"action":"deposit","agent":1,"event":"action_refused","reason":"quarantined","tick":1273}
+{"action":"deposit","agent":1,"event":"action_refused","reason":"quarantined","tick":1293}
+{"action":"deposit","agent":1,"event":"action_refused","reason":"quarantined","tick":1313}
+{"corrupted":false,"cured":false,"event":"quarantine_ended","filer":0,"pre_onset":false,"target":1,"tick":1330}

@@ -1,0 +1,13 @@
+{
+  "cap_hit": false,
+  "completed": true,
+  "conditions": {
+    "luna_FOGR60_assigned8": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T05:56:02.118506+00:00"
+    }
+  },
+  "cumulative_spend_usd": 2.6256882299999997,
+  "written": "2026-09-24T05:56:02.118506+00:00"
+}

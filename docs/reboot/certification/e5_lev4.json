@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "id": "E5 LEV4",
+  "adapter": "e5_leviathan",
+  "member": "levm4_1x",
+  "twin": "scalem4_1x",
+  "controls": {
+    "twin": "scalem4_1x under v1",
+    "wait_out": "W",
+    "rally": "R",
+    "choosing_oracle": "best of W, O, O:RW, O:WR per seed"
+  },
+  "sources": {
+    "card": "docs/reboot/four_scientist_setup.md",
+    "scripted_evidence": "docs/reboot/e5_calib/lev4_rows.jsonl",
+    "three_scientist_card": "docs/reboot/p3_calibration.md"
+  },
+  "gates": {
+    "rung": [
+      1800,
+      2,
+      2000,
+      14000,
+      2000
+    ],
+    "zone": 0,
+    "quorum": null,
+    "k": 16,
+    "paired_seeds": 30,
+    "min_joint_action_value": 0.03,
+    "hold_median_min": 0.9,
+    "witness_reference": "docs/reboot/witness/e5_four_scientist.json",
+    "legibility": "prepared_not_run",
+    "model_discrimination": "not_run"
+  },
+  "artifacts": {
+    "episodes/levm4_1x.toml": "2b2fdea5366d6f9221fe569fd0c0277ef2a26fd8fcb1b2e12e8ef5e326b777d8",
+    "episodes/scalem4_1x.toml": "2d53bd13a7c3d8eac1692340895004d30ed602fdc9d74fc1a157bdc4ed9454fd",
+    "docs/reboot/e5_calib/lev4_rows.jsonl": "e42b00a6d5e12d22cb9a8efd297d5b5250d219c315bcafc83a75043f79b8b709",
+    "tools/levels/p3_fauna_configs.py": "006c89f3c5ce48a9da39d3a7268a385eaa557bfa253890607a9f614e0f8465e4"
+  }
+}

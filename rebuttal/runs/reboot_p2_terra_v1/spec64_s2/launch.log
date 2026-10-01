@@ -1,0 +1,2 @@
+2026-09-25T09:15:05Z start spec64_s2: --out-dir rebuttal/runs/reboot_p2_terra_v1/spec64_s2 --batch-id reboot_p2_terra_v1_spec64_s2 --registration none --family spec --architecture per-agent --llm-controllers terra --llm-context-budget 40000 --conditions terra_SPEC_assigned64_peragentnohint --seeds 2 --max-spend-usd 300 --spend-ledger rebuttal/runs/reboot_p2_spend.jsonl --episode-cost-estimate-usd 5 --sim-binary target/release/thaw-sim --allow-unpushed --llm-assigned-latency-ticks 64 --llm-division-hint off
+2026-09-25T09:21:22Z end spec64_s2 rc=0

@@ -1,0 +1,14 @@
+{
+  "arguments": {
+    "target_zone": 2
+  },
+  "charge_ticks": 16,
+  "content": "{\"tick\":137}",
+  "decided_tick": 120,
+  "land_tick": 136,
+  "seq": 4,
+  "source": "click",
+  "tool": "move_to",
+  "turn_id": 7,
+  "type": "result"
+}

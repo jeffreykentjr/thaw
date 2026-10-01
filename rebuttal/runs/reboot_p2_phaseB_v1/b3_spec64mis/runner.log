@@ -1,0 +1,15 @@
+registration none: preregistration checks skipped (recorded in the manifest as prereg_check=skipped); this run is a probe, not paper evidence
+batch_id: reboot_p2_phaseB_v1_b3_spec64mis
+luna_SPEC_assigned64_peragentnohint_seat1heuristicmemmis03tick seed=1 attempt=1 outcome=loss S=0.39244444444444443
+projection: remaining=5 est_observed=$0.5363 (5 episodes) est_floor=$0.0000 in_flight=0 committed=$116.1197 cap=300.0
+luna_SPEC_assigned64_peragentnohint_seat1heuristicmemmis03tick seed=2 attempt=1 outcome=loss S=0.3813888888888889
+projection: remaining=4 est_observed=$0.4291 (4 episodes) est_floor=$0.0000 in_flight=0 committed=$117.0138 cap=300.0
+luna_SPEC_assigned64_peragentnohint_seat1heuristicmemmis03tick seed=3 attempt=1 outcome=loss S=0.6473888888888889
+projection: remaining=3 est_observed=$0.5637 (3 episodes) est_floor=$0.0000 in_flight=0 committed=$120.1763 cap=300.0
+luna_SPEC_assigned64_peragentnohint_seat1heuristicmemmis03tick seed=4 attempt=1 outcome=loss S=0.5052222222222222
+projection: remaining=2 est_observed=$0.3758 (2 episodes) est_floor=$0.0000 in_flight=0 committed=$125.1311 cap=300.0
+luna_SPEC_assigned64_peragentnohint_seat1heuristicmemmis03tick seed=5 attempt=1 outcome=loss S=0.21222222222222223
+projection: remaining=1 est_observed=$0.1879 (1 episodes) est_floor=$0.0000 in_flight=0 committed=$125.1874 cap=300.0
+luna_SPEC_assigned64_peragentnohint_seat1heuristicmemmis03tick seed=6 attempt=1 outcome=loss S=0.42694444444444446
+projection: remaining=0 est_observed=$0.0000 (0 episodes) est_floor=$0.0000 in_flight=0 committed=$127.3521 cap=300.0
+done: cumulative_spend=$0.6994 cap_hit=False

@@ -1,0 +1,143 @@
+{
+  "note": "Sequential local debug-binary samples under concurrent workstation load; no throughput regression budget or cross-machine comparison is inferred.",
+  "reports": [
+    {
+      "aggregate_sim_ticks_per_second": 314.896,
+      "completed_steps_per_instance": 300,
+      "config": "level0_1x",
+      "effective_config_sha256_by_slot": [
+        "ac9d6db4b144c9efbb0f61140a420c41f31a11dc251ba7e2815385f4e2f1e101"
+      ],
+      "final_ticks": [
+        301
+      ],
+      "hardware": {
+        "logical_cpus": 32,
+        "machine": "x86_64",
+        "platform": "Linux-7.1.5-100.fc43.x86_64-x86_64-with-glibc2.42",
+        "processor": "AMD RYZEN AI MAX+ 395 w/ Radeon 8060S"
+      },
+      "instances": 1,
+      "measured_at_utc": "2026-09-27T10:01:22.500372+00:00",
+      "measurement_script_sha256": "87be87bb4682c412de71b89b78e81bf57492f6985df32651eb1b33ca72461916",
+      "memory_sampling": "Linux /proc VmRSS at reset and after every batch step; short peaks may be missed",
+      "mode": "manual_tick_render_free",
+      "python_api_version": 1,
+      "requested_steps_per_instance": 300,
+      "runner_commit": "2bf14a94dc41d3cd5b7adc4b2d30d88c6720cb36",
+      "sampled_peak_controller_plus_sim_rss_mib": 70.934,
+      "schema_version": 1,
+      "seeds": [
+        7
+      ],
+      "sim_binary": "~/Documents/scratch/thaw-experiments/target/debug/thaw-sim",
+      "sim_binary_sha256": "83f2936d39b1716685931207e97c0f12bd5cb60cf09acf2b9557f98944baeb43",
+      "source_config_sha256": "f8f464e4b57d3d851d0e027267a68a41ff9eaef0c2f643960453cd0a4d94d545",
+      "startup_wall_seconds": 0.263574,
+      "status": "free_development_measurement",
+      "stepping_wall_seconds": 0.952696,
+      "terminal_results": [
+        null
+      ],
+      "workload": "one empty command batch per step; existing actions continue"
+    },
+    {
+      "aggregate_sim_ticks_per_second": 619.117,
+      "completed_steps_per_instance": 300,
+      "config": "level0_1x",
+      "effective_config_sha256_by_slot": [
+        "ac9d6db4b144c9efbb0f61140a420c41f31a11dc251ba7e2815385f4e2f1e101",
+        "17dfede6ea0ad1737e2307b52e9d8085aebcc13a6abc9299dc61d699ca2f3bf6"
+      ],
+      "final_ticks": [
+        301,
+        301
+      ],
+      "hardware": {
+        "logical_cpus": 32,
+        "machine": "x86_64",
+        "platform": "Linux-7.1.5-100.fc43.x86_64-x86_64-with-glibc2.42",
+        "processor": "AMD RYZEN AI MAX+ 395 w/ Radeon 8060S"
+      },
+      "instances": 2,
+      "measured_at_utc": "2026-09-27T10:01:24.117754+00:00",
+      "measurement_script_sha256": "87be87bb4682c412de71b89b78e81bf57492f6985df32651eb1b33ca72461916",
+      "memory_sampling": "Linux /proc VmRSS at reset and after every batch step; short peaks may be missed",
+      "mode": "manual_tick_render_free",
+      "python_api_version": 1,
+      "requested_steps_per_instance": 300,
+      "runner_commit": "2bf14a94dc41d3cd5b7adc4b2d30d88c6720cb36",
+      "sampled_peak_controller_plus_sim_rss_mib": 110.664,
+      "schema_version": 1,
+      "seeds": [
+        7,
+        11
+      ],
+      "sim_binary": "~/Documents/scratch/thaw-experiments/target/debug/thaw-sim",
+      "sim_binary_sha256": "83f2936d39b1716685931207e97c0f12bd5cb60cf09acf2b9557f98944baeb43",
+      "source_config_sha256": "f8f464e4b57d3d851d0e027267a68a41ff9eaef0c2f643960453cd0a4d94d545",
+      "startup_wall_seconds": 0.266656,
+      "status": "free_development_measurement",
+      "stepping_wall_seconds": 0.969123,
+      "terminal_results": [
+        null,
+        null
+      ],
+      "workload": "one empty command batch per step; existing actions continue"
+    },
+    {
+      "aggregate_sim_ticks_per_second": 975.894,
+      "completed_steps_per_instance": 300,
+      "config": "level0_1x",
+      "effective_config_sha256_by_slot": [
+        "ac9d6db4b144c9efbb0f61140a420c41f31a11dc251ba7e2815385f4e2f1e101",
+        "17dfede6ea0ad1737e2307b52e9d8085aebcc13a6abc9299dc61d699ca2f3bf6",
+        "de454f11b0e3fc5679b4504e218c9a2d5f316b735d4b8febb2e71b3974155738",
+        "4cd212674ae8ee51ffbb79a7a8ed0536b654e8988557286e1a71c9c6461f7451"
+      ],
+      "final_ticks": [
+        301,
+        301,
+        301,
+        301
+      ],
+      "hardware": {
+        "logical_cpus": 32,
+        "machine": "x86_64",
+        "platform": "Linux-7.1.5-100.fc43.x86_64-x86_64-with-glibc2.42",
+        "processor": "AMD RYZEN AI MAX+ 395 w/ Radeon 8060S"
+      },
+      "instances": 4,
+      "measured_at_utc": "2026-09-27T10:01:26.202539+00:00",
+      "measurement_script_sha256": "87be87bb4682c412de71b89b78e81bf57492f6985df32651eb1b33ca72461916",
+      "memory_sampling": "Linux /proc VmRSS at reset and after every batch step; short peaks may be missed",
+      "mode": "manual_tick_render_free",
+      "python_api_version": 1,
+      "requested_steps_per_instance": 300,
+      "runner_commit": "2bf14a94dc41d3cd5b7adc4b2d30d88c6720cb36",
+      "sampled_peak_controller_plus_sim_rss_mib": 191.918,
+      "schema_version": 1,
+      "seeds": [
+        7,
+        11,
+        13,
+        17
+      ],
+      "sim_binary": "~/Documents/scratch/thaw-experiments/target/debug/thaw-sim",
+      "sim_binary_sha256": "83f2936d39b1716685931207e97c0f12bd5cb60cf09acf2b9557f98944baeb43",
+      "source_config_sha256": "f8f464e4b57d3d851d0e027267a68a41ff9eaef0c2f643960453cd0a4d94d545",
+      "startup_wall_seconds": 0.268999,
+      "status": "free_development_measurement",
+      "stepping_wall_seconds": 1.229642,
+      "terminal_results": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "workload": "one empty command batch per step; existing actions continue"
+    }
+  ],
+  "schema_version": 1,
+  "status": "free_development_sample"
+}

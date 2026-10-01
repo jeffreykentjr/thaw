@@ -1,0 +1,99 @@
+{
+  "conditions": {
+    "fog_open_1x": {
+      "command": "python tools/baselines/dp_replay_agent.py --config fog_open_1x --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_fog_open_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy gate --snapshot-at-tick 9000 --snapshot-out /var/folders/yz/99pk93ns5gsfbk64n228b3t80000gn/T/thaw-witness-ckx2vm8a/attempt1/fog_open_1x.mid.snapshot --snapshot-at-tick 17999 --snapshot-out /var/folders/yz/99pk93ns5gsfbk64n228b3t80000gn/T/thaw-witness-ckx2vm8a/attempt1/fog_open_1x.final.snapshot",
+      "condition": "fog_open_1x",
+      "episode_score_sha256": "cc8f7688e65a14993ad5e77f4dbe83f850a4d2516b2ce4939f73a394cef7f94d",
+      "metrics_records_hashed": 18000,
+      "metrics_records_total": 18001,
+      "metrics_sha256_nowall": "3324cee2327153e3d8a16b8bf5ae3040946f37a8ad9a7ea555fcf218ef27dc21",
+      "outcome": "win",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "snapshot_final_sha256": "35d36aa47944b58881bd1f5f7725df32868d88cf04bef373ccacdc6ceef83f26",
+      "snapshot_final_tick": 17999,
+      "snapshot_mid_sha256": "34ec037b354edbc9707bc1db84a5509a6e7f433f281b17d86d42a2bd310b7c6b",
+      "snapshot_mid_tick": 9000,
+      "survival_ticks": 18000
+    },
+    "fog_r100_1x": {
+      "command": "python tools/baselines/dp_replay_agent.py --config fog_r100_1x --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_fog_r100_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy gate --snapshot-at-tick 9000 --snapshot-out /var/folders/yz/99pk93ns5gsfbk64n228b3t80000gn/T/thaw-witness-ckx2vm8a/attempt1/fog_r100_1x.mid.snapshot --snapshot-at-tick 17999 --snapshot-out /var/folders/yz/99pk93ns5gsfbk64n228b3t80000gn/T/thaw-witness-ckx2vm8a/attempt1/fog_r100_1x.final.snapshot",
+      "condition": "fog_r100_1x",
+      "episode_score_sha256": "cc8f7688e65a14993ad5e77f4dbe83f850a4d2516b2ce4939f73a394cef7f94d",
+      "metrics_records_hashed": 18000,
+      "metrics_records_total": 18002,
+      "metrics_sha256_nowall": "3324cee2327153e3d8a16b8bf5ae3040946f37a8ad9a7ea555fcf218ef27dc21",
+      "outcome": "win",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "snapshot_final_sha256": "e99bfec904ec7202ef27aebfed0ca74637d0e495a2ef9287375fc60a61fca743",
+      "snapshot_final_tick": 17999,
+      "snapshot_mid_sha256": "0397d2fd07c4bb914cb46baa468e12785b07087ad45660511c0c13ca5e7b1187",
+      "snapshot_mid_tick": 9000,
+      "survival_ticks": 18000
+    },
+    "fog_r140_1x": {
+      "command": "python tools/baselines/dp_replay_agent.py --config fog_r140_1x --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_fog_r140_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy gate --snapshot-at-tick 9000 --snapshot-out /var/folders/yz/99pk93ns5gsfbk64n228b3t80000gn/T/thaw-witness-ckx2vm8a/attempt1/fog_r140_1x.mid.snapshot --snapshot-at-tick 17999 --snapshot-out /var/folders/yz/99pk93ns5gsfbk64n228b3t80000gn/T/thaw-witness-ckx2vm8a/attempt1/fog_r140_1x.final.snapshot",
+      "condition": "fog_r140_1x",
+      "episode_score_sha256": "cc8f7688e65a14993ad5e77f4dbe83f850a4d2516b2ce4939f73a394cef7f94d",
+      "metrics_records_hashed": 18000,
+      "metrics_records_total": 18002,
+      "metrics_sha256_nowall": "3324cee2327153e3d8a16b8bf5ae3040946f37a8ad9a7ea555fcf218ef27dc21",
+      "outcome": "win",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "snapshot_final_sha256": "1bcd1d8551e28a72d97b218cd1baed092856d7be2d7a3c80aef493ef84da7136",
+      "snapshot_final_tick": 17999,
+      "snapshot_mid_sha256": "9c4b3790d974eccd787a73329f40650e997bdf61e4dffd3cd2b2c6bcb2c99246",
+      "snapshot_mid_tick": 9000,
+      "survival_ticks": 18000
+    },
+    "fog_r60_1x": {
+      "command": "python tools/baselines/dp_replay_agent.py --config fog_r60_1x --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_fog_r60_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy gate --snapshot-at-tick 9000 --snapshot-out /var/folders/yz/99pk93ns5gsfbk64n228b3t80000gn/T/thaw-witness-ckx2vm8a/attempt1/fog_r60_1x.mid.snapshot --snapshot-at-tick 17999 --snapshot-out /var/folders/yz/99pk93ns5gsfbk64n228b3t80000gn/T/thaw-witness-ckx2vm8a/attempt1/fog_r60_1x.final.snapshot",
+      "condition": "fog_r60_1x",
+      "episode_score_sha256": "cc8f7688e65a14993ad5e77f4dbe83f850a4d2516b2ce4939f73a394cef7f94d",
+      "metrics_records_hashed": 18000,
+      "metrics_records_total": 18001,
+      "metrics_sha256_nowall": "3324cee2327153e3d8a16b8bf5ae3040946f37a8ad9a7ea555fcf218ef27dc21",
+      "outcome": "win",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "snapshot_final_sha256": "908f6cd6970f87ae0429193a68519ea513d03f48f517e675cc26784101326580",
+      "snapshot_final_tick": 17999,
+      "snapshot_mid_sha256": "f29e0629edd1b1fa5de45b87eb3d817fcf7cf7af0cfbd6cc54ff846dc67591ab",
+      "snapshot_mid_tick": 9000,
+      "survival_ticks": 18000
+    }
+  },
+  "created_utc": "2026-09-23T18:13:53.883866+00:00",
+  "format_version": 2,
+  "platform": {
+    "machine": "arm64",
+    "python": "3.14.7",
+    "system": "Darwin"
+  },
+  "score_excluded_fields": [
+    "action_staleness_mean",
+    "decision_latency_p50",
+    "decision_latency_p95",
+    "decision_latency_p99"
+  ],
+  "seed": 1,
+  "sim_binary": "target/release/thaw-sim",
+  "sim_binary_sha256": "f9132195d9904c086337bf017b6c315062efffdfeb9bbf9b52341f4c54057c73",
+  "snapshot_excluded_fields": [
+    "format_version",
+    "protocol_version",
+    "config_fingerprint"
+  ],
+  "source": {
+    "commit": "c90e7a2e14dc12aedafb310be621790eb4bf8f07",
+    "sim_source_commit": "e62674fb7aaa5cda4a307a12add7d7a4088f3481",
+    "sim_source_dirty": true
+  },
+  "statement": "The four fog members replay econ_m133_b50_1x's exhaustive schedule with dp_replay at K = 1. Their outcomes, survival ticks, metrics hashes and score hashes equal each other and econ_m133_b50_1x's in bevy019_full.json, checked by tools/levels/fog_configs.py --compare-witness: fog changes nothing the planned schedule does. fog_open_1x's snapshot hashes equal econ_m133_b50_1x's as well. The snapshot hashes of fog_r140_1x, fog_r100_1x, fog_r60_1x differ from those by design: PerceptionRange is a saved component, and the perception stream advances once per node in view, so it sits at a different position."
+}

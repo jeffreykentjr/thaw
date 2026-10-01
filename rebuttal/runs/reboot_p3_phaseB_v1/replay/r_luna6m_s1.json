@@ -1,0 +1,57 @@
+{
+  "architecture": "per-agent",
+  "assigned_latency_ticks": 16,
+  "checks": {
+    "metrics": {
+      "match": true,
+      "records": [
+        18000,
+        18000
+      ],
+      "replay": "77273d5020020d259134b29c432d02d6e3c83fd5599391fa99c96cd2fb677632",
+      "session": "77273d5020020d259134b29c432d02d6e3c83fd5599391fa99c96cd2fb677632"
+    },
+    "outcome": {
+      "match": true,
+      "replay": "win",
+      "session": "win"
+    },
+    "score": {
+      "match": true,
+      "replay": "b779bcb75735aebf5d280de3e4823a7f255d1f84cdab344a3df44c08664eb808",
+      "session": "b779bcb75735aebf5d280de3e4823a7f255d1f84cdab344a3df44c08664eb808"
+    },
+    "survival_ticks": {
+      "match": true,
+      "replay": 18000,
+      "session": 18000
+    }
+  },
+  "clock_mode": "paused",
+  "command_mismatch_count": 0,
+  "command_mismatches": [],
+  "commands": 574,
+  "commands_replayed_s": 46.3,
+  "config": "levm3_1x",
+  "end": {
+    "kind": "terminal",
+    "tick": 18000
+  },
+  "failed_checks": [],
+  "human_seats": [],
+  "landing_mismatch_count": 0,
+  "landing_mismatches": [],
+  "landing_ticks": 533,
+  "metrics_file": "rebuttal/runs/reboot_p3_phaseB_v1/r_luna6m/luna6m_LEV_assigned16_peragentnohintnocond/metrics/luna6m_LEV_assigned16_peragentnohintnocond_s1_a1.bin",
+  "passed": true,
+  "references": [
+    "score",
+    "metrics"
+  ],
+  "result_file": "rebuttal/runs/reboot_p3_phaseB_v1/r_luna6m/luna6m_LEV_assigned16_peragentnohintnocond/logs/luna6m_LEV_assigned16_peragentnohintnocond_s1_a1.log",
+  "results_compared": true,
+  "seat_commands": 0,
+  "seed": 1,
+  "trace": "/var/folders/yz/99pk93ns5gsfbk64n228b3t80000gn/T/tmp.HklxvC1knd/trace.jsonl",
+  "wall_s": 49.9
+}

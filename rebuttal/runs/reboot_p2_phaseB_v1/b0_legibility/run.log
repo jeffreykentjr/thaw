@@ -1,0 +1,17 @@
+luna depletion hint=off exit=1 {"passed": false, "correct_per_repetition": [2, 3], "wrong_per_repetition": [2, 1]}
+luna thaw hint=off exit=0 {"passed": true, "correct_per_repetition": [3, 3], "wrong_per_repetition": [1, 1]}
+luna spec hint=off exit=0 {"passed": true, "correct_per_repetition": [4, 4], "wrong_per_repetition": [0, 0]}
+luna scale hint=off exit=1 {"passed": false, "correct_per_repetition": [3, 2], "wrong_per_repetition": [1, 2]}
+luna depletion hint=on exit=1 {"passed": false, "correct_per_repetition": [2, 2], "wrong_per_repetition": [2, 2]}
+luna thaw hint=on exit=0 {"passed": true, "correct_per_repetition": [4, 3], "wrong_per_repetition": [0, 1]}
+luna spec hint=on exit=0 {"passed": true, "correct_per_repetition": [4, 4], "wrong_per_repetition": [0, 0]}
+luna scale hint=on exit=1 {"passed": false, "correct_per_repetition": [3, 2], "wrong_per_repetition": [1, 2]}
+terra depletion hint=off exit=0 {"passed": true, "correct_per_repetition": [4, 4], "wrong_per_repetition": [0, 0]}
+terra thaw hint=off exit=0 {"passed": true, "correct_per_repetition": [4, 4], "wrong_per_repetition": [0, 0]}
+terra spec hint=off exit=0 {"passed": true, "correct_per_repetition": [4, 4], "wrong_per_repetition": [0, 0]}
+terra scale hint=off exit=1 {"passed": false, "correct_per_repetition": [3, 2], "wrong_per_repetition": [1, 2]}
+terra depletion hint=on exit=0 {"passed": true, "correct_per_repetition": [4, 4], "wrong_per_repetition": [0, 0]}
+terra thaw hint=on exit=0 {"passed": true, "correct_per_repetition": [4, 3], "wrong_per_repetition": [0, 1]}
+terra spec hint=on exit=0 {"passed": true, "correct_per_repetition": [4, 4], "wrong_per_repetition": [0, 0]}
+terra scale hint=on exit=0 {"passed": true, "correct_per_repetition": [3, 3], "wrong_per_repetition": [1, 1]}
+ALL-DONE

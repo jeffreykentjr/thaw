@@ -1,0 +1,400 @@
+{
+  "assessment": {
+    "claim": "development_sample_only",
+    "failed_reference_runs": [],
+    "scripted_win_fraction": 1.0,
+    "status": "sample_all_win"
+  },
+  "benchmark_admitted": false,
+  "controller": "heuristic_v2_lane_runway_commit_window",
+  "controller_sources": {
+    "openreward/__init__.py": "dbc83e40f7c88d6e7ce20db9a72363234d443b867bf8736804dff0a1fa5d1ae4",
+    "openreward/conftest.py": "a2ac041660dc80b7980ffc28096099ed646687cd4c426d88e91d9da6327ef179",
+    "openreward/corruption_text.py": "538a94bf48ea77862e35087588f3c15ca95f170d4826eab0285a2637b9b94eff",
+    "openreward/fauna_text.py": "372af392840b16084ab4fa0d2d9e1c240ee75759516a6a5c52cb3672361ae00e",
+    "openreward/observation.py": "fa419f4739c8bf85d74ee9d670f46c77ee9e22b41c2027195240d1f6d02fd880",
+    "openreward/reward.py": "3d2283e47554a5da7a6dc0bb13bc0311dcb5425555e4b31f0b5cc686c498ed7c",
+    "openreward/server.py": "ae6a91cf61e5b8f775bbba66616b219ec4d3f0488375f29552e16e47f15addd8",
+    "openreward/sim_manager.py": "408dd51a67cb209658d0fc73d3ba3f9cf16b9a35336a8a7beaf0270a1594d1ae",
+    "openreward/tasks.py": "e55df40a50eb26eab125926e15028c7f1b08a4fa35a2307dbd021ca3a5997c86",
+    "openreward/test_bridge_wait.py": "403bf029ef31a40a903cf8cf1a724e8a8fe903c4829f4ff1510c4b1ed408ab10",
+    "openreward/test_dispatch_batch.py": "463e8c91600eb298fc7e7f7d143e48f38dc71116a923de80568bfe267f6c4a99",
+    "openreward/test_local.py": "63074e3b8433d7efd1f7b1071c42095f87b39c7ce82ff97542da5242155bf39d",
+    "openreward/test_observation_currency.py": "0e5845485bcdeeaa1b447b001200d93414d38e1ef31bd7aec0ea2536dce9cc9e",
+    "openreward/test_server_rejections.py": "0e3382e0c507786f6c965c11edb4b2f74843ac69a277706091c815f9f53cdd2b",
+    "openreward/test_sim_manager_unit.py": "6da62091a7c5c135d3ef63f4704a676c7af3ebd4c9a9464630e7a35f271079fd",
+    "openreward/test_zmq_bridge_actions.py": "63cf65d654d3501ab772f981876590360b5f0c56e760b71abbd965d21be84224",
+    "openreward/zmq_bridge.py": "09c2b517a84b3edeae26e91eb27f2ffcf3e54c52c052aa2e2d5f8236f21d1819",
+    "tools/baselines/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "tools/baselines/_dispatch_reward.py": "53c0ea78c4d57aa2a4c284fa5493cfc7758066d74e7e5c3850773e328b3693dd",
+    "tools/baselines/_episode_log.py": "300eef1090c5fffe3babe308e0c7370bd9fd7dfa024966c9dc83adadf322180f",
+    "tools/baselines/_latency_gate.py": "bdcaa3d759286ada5f9523ff641a709dc2d6813d085b91d24f6dd8e05d241c10",
+    "tools/baselines/agent_scheduler.py": "11549c4cad6d5207e9d90904ccd4e6a32c2cbd9d67ee579f1a2c9ec07eae430b",
+    "tools/baselines/corruption_policy.py": "04884185716cae94bdd1e113243971c8919c0912a0b145ab11a93e13d3103e00",
+    "tools/baselines/dp_replay_agent.py": "d82f3c4a84e02ac5e6bc9d8a09761be1773e73259c7b14630f63901621995ad0",
+    "tools/baselines/fake_responses_client.py": "cdce46cc500db7230b74ddff17c774c15438aabb8742bde3acd07740990d5f8c",
+    "tools/baselines/fauna_policy.py": "78c7c8694430c5840fa07a3c9e709269fde6276e2a3f87c24df784532b24ed48",
+    "tools/baselines/fog_memory.py": "e92a67a8c86d1d621156285dd4cfccccd25e16838a1770376105884d4f1cbfc5",
+    "tools/baselines/heuristic_agent.py": "e44a2cd6c31c77ffb50386ea12bda8bfb460bbfcc040e58caf21b8db3a4997a7",
+    "tools/baselines/heuristic_common.py": "71daacb18b463858b5c522774fa3fcc04a91918009621bc358ea2508b3cc561f",
+    "tools/baselines/heuristic_fake_policy.py": "9701c9bfe30bca714f1ce1c2672c5092331d946c281bdd90c515152110a6b648",
+    "tools/baselines/human_seat.py": "e0944e09f6d28c01d582355c15fbb23e9d5e10e16c05b06e0b02265a1b49710a",
+    "tools/baselines/llm_agent.py": "f47dc911fcc1fc45023ba5f08279611979d471c54bee46cb2f74822006e02c37",
+    "tools/baselines/llm_pricing.py": "63c12f392d7d02e426f11166f9ce9d5bf7fd97cf5c6096dfd9348303ba02fab0",
+    "tools/baselines/llm_providers.py": "247b11b232f0cf4dae2e3184f1c4608d2371d10bfe070ea7f6ba4ec482eb6b58",
+    "tools/baselines/oracle_agent.py": "91f7af54cc22c6705ae1c67da8f09847a4e625862f93723f7f006395fa402d8e",
+    "tools/baselines/p4_leak.py": "90ce215f538f6c3042afd706a7d173a0b8cc93b2b0545417d7612812477c22d2",
+    "tools/baselines/p4_test_configs.py": "c5827ee7b70bd0476bd9fd1d6dcaafa6428832e0a52bfe72866e9cb88303dd29",
+    "tools/baselines/passive_agent.py": "3bdce6a5665dc26fed8833ed76cc52bca3bcc7594e6932988b363d8880859390",
+    "tools/baselines/planner_guidance.py": "08ded13a60ee5e0801fff34234123aae24eccae240b992bf4c9e1b0c4b3ce891",
+    "tools/baselines/ppo_agent.py": "3b91a09f7f3ed0b3135cdc03d93afea25380e108fc4cd1e6475021de4f26f509",
+    "tools/baselines/random_agent.py": "8e7ead95898548e2fd1b70728b5215182f8246b9d4ca55637e5b8c2446f89bd1",
+    "tools/baselines/roundrobin_agent.py": "7690634ec17a2784c1990f2c1a5afce9573c73390e79c094a15250c71e477bd2",
+    "tools/baselines/seat_bot.py": "7468de4c0c3ca73e881045fb76b054c63e15b75afdfd7dd09b9cbe04c29318e6",
+    "tools/baselines/seat_protocol.py": "9fa668f5b4f4ce8c852284e9c0dab124e8fa64fff14f26348de7691885dd4221",
+    "tools/baselines/test_agent_scheduler.py": "2dfe84142da65b2ba8cab6f6241b67efa173e89eb0ed1af34ddf2a9998689f8d",
+    "tools/baselines/test_baseline_scaling.py": "12351dea3be777369455d659961e9e0f18da09d2de75b6037a16e69f3403e046",
+    "tools/baselines/test_corruption_policy.py": "e077c089fd499273c062a994906df8a5c35ab55bf5f69e76ef11208771575290",
+    "tools/baselines/test_corruption_seats.py": "ae5fb56dd7a5d872cfdbfc59523904ebceb643ee5db736fe57e1b029c398f407",
+    "tools/baselines/test_dp_replay_move_arrival.py": "b6c96a2c03056f6e7a9f214dab406713572d3285e5559bfbc243c91338f65223",
+    "tools/baselines/test_episode_log.py": "c87ec0a2c92567391bf133dc29886703de9c4b683649f7b72227336618b1ca9d",
+    "tools/baselines/test_fake_responses_client.py": "3411a7df756651db2f96e13bbfb0b11600b3c0b67be4424737715c643d3c2cba",
+    "tools/baselines/test_fauna_policy.py": "f7beebbf568150496afc20bcbf25b12cc6f1034c7345585c76358218606f5ec8",
+    "tools/baselines/test_fog_memory.py": "a01c8d9e3810500a8c3c7eed3bb93b33bde03860bc9f59ef67395d408e69b64c",
+    "tools/baselines/test_heuristic_common.py": "d7d942941b13c9a9503d72501ae628b551b6289651d5989c8392d7b6d1a99cb0",
+    "tools/baselines/test_human_seat.py": "9379197bf70ccc2041f0bd1e77d99f1d2282889dc92ea8b3a0064de2a1f15ea4",
+    "tools/baselines/test_jev_provider.py": "ce8760b0a236bd581e23ad3d3818563f2d54b6174c33429ef57d893f7ff2af90",
+    "tools/baselines/test_latency_gate.py": "1a8cecf6a6394e69557e17ab2d4b0ec753e56eb0e237d66505695ec7fde81139",
+    "tools/baselines/test_llm_agent_fake_loop.py": "22769532b8d319a85ca1808224d07c9b660afd2c6d7de815681491064f44de25",
+    "tools/baselines/test_llm_agent_integrity.py": "abc3cfa3440cddd1aff28ed1fb017a60bf4e113e59bf0038c35d6cfe3f3cc6ab",
+    "tools/baselines/test_llm_agent_messaging.py": "cce970434908ee5480fa20e9ac9cca4613f3b0229902e59c78a704e835f600bc",
+    "tools/baselines/test_llm_agent_per_agent.py": "fa369add9f5776b83a6d7f2531e745d56b8f2df7787b106e2487ab8264d8f83a",
+    "tools/baselines/test_llm_agent_per_agent_robustness.py": "ae725652b2f39a899e7f37f50310a74e058ec32336d5e1cc18530b06a73303e5",
+    "tools/baselines/test_llm_corruption_sim.py": "b1e78d8766007eea57424764d79da2e4e37d8efc363a363d3d799bb89e5358de",
+    "tools/baselines/test_llm_corruption_surface.py": "de5c0e1188df4b68574a9abb48e58a526cc067a73ab3b3efb1b3c398aafad966",
+    "tools/baselines/test_llm_fauna_sim.py": "53ad446e8630e04123c8ed29c0ea8fd012323591919694681e54fefc9590ede7",
+    "tools/baselines/test_llm_fauna_surface.py": "97bd01ef85b9d7e26c6fa38f383ec50e35d8a26c30dc4c6bfb4d44a7d3e147fc",
+    "tools/baselines/test_llm_pricing.py": "b6a835d08483090764575a9420d138deba231a9395da2da0f7fc524e7eb0b3dc",
+    "tools/baselines/test_llm_providers.py": "bcf6ba4bb0b78494720275b4e080a8fbf82ff4dcbf352292745b2e0ef76ad86d",
+    "tools/baselines/test_p4_leak.py": "527e8cbf772d8644dcd7dfaac236cf4f36c0a14f55e875d80a3d6e760655a0f5",
+    "tools/baselines/test_p4_seat.py": "dc5e678c3f7f19d060af0ba0e7641e57c595ceb0c3a87678c946784855048383",
+    "tools/baselines/test_planner_guidance.py": "6365e43ac0481814ff6d17822bc00074a5a79dd71758f82c5709cfcb420b538d",
+    "tools/baselines/test_prompt_identity_p3.py": "3b925ede93e1df0e689f1f7eadcc66d62273cd3234174e85846346bfb74fbf1a",
+    "tools/baselines/test_seat_protocol.py": "a351933dc740d931068d925a19c70b3a9aa3b097698eb65ec13e5cd46cd8976e",
+    "tools/baselines/ws_client.py": "21503c39651c21712a24aa11470cf8fd754071cab312806235f9a10a70f5ccbd",
+    "tools/measure_ladder.py": "159c1c54fde2ba40608568af6e54a3187efc9b6ee68f972f03b0487a0c2401e4"
+  },
+  "controller_sources_sha256": "eaf764251b18d3eee67513c1ce7767b78978a6446938697713eaca57c4b6e427",
+  "heldout_evaluation_eligible": false,
+  "measurement_sources": {
+    "tools/check_g2_gameplay.py": "baf3277b0ff4537f29ba1af58e674f3ebd009f42c46b1c90366ff6e46728abe3",
+    "tools/experiments/run_level_matrix.py": "27e19003f6742020305d5dcc0e05398784d4e14700ae1311968eeb664c257188",
+    "tools/measure_ladder.py": "159c1c54fde2ba40608568af6e54a3187efc9b6ee68f972f03b0487a0c2401e4"
+  },
+  "runs": [
+    {
+      "config_sha256": "48f1d792341a4dcdf0e2b066f6a4ff1420a874166551bc23970f3fdb46368ac7",
+      "episode_toml_sha256": "b4c09da6799b3147f043f06e3a66aa81b42e73b7667d5a34aa93d38d75cbc92f",
+      "generator_sources": {
+        "base_episode": {
+          "path": "episodes/level0_1x.toml",
+          "sha256": "f8f464e4b57d3d851d0e027267a68a41ff9eaef0c2f643960453cd0a4d94d545"
+        },
+        "generator": {
+          "path": "tools/map_hazard_generator.py",
+          "sha256": "8962f6bde368b14341ee467d928f6044f718343d85e9073c1acfdfab0ab8de25"
+        },
+        "manifest": {
+          "path": "generators/g2_map_hazard_v1.toml",
+          "sha256": "07f6fe0cd8ae5f54cbae85bacb1dcb5d161feee82a4b399e734e6ee6486bdef4"
+        }
+      },
+      "hazard": {
+        "resource_type": "geothermal_ore",
+        "tick": 7402,
+        "zone_id": 2
+      },
+      "max_ticks": 18000,
+      "named_seed": "public-smoke-train-01",
+      "outcome": "win",
+      "profile": "train",
+      "route_edges": [
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          2,
+          5
+        ],
+        [
+          0,
+          4
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          2,
+          6
+        ],
+        [
+          0,
+          6
+        ],
+        [
+          0,
+          3
+        ]
+      ],
+      "sim_seed": 1000903800506461529,
+      "structural_check": {
+        "resource_types_after": [
+          "cryo_crystal",
+          "geothermal_ore",
+          "xenoflora_sample"
+        ],
+        "resource_types_before": [
+          "cryo_crystal",
+          "geothermal_ore",
+          "xenoflora_sample"
+        ],
+        "status": "reachable",
+        "zones_reached": 7
+      },
+      "survival_ticks": 18000
+    },
+    {
+      "config_sha256": "0e6350caec7dbb426a06200c57944f8f65869e3adbd6da9bd3d44af1750dcd23",
+      "episode_toml_sha256": "bb65cd4a7c5b1860752ab69bc6828907b8c59c088d91e603d082d6a923192459",
+      "generator_sources": {
+        "base_episode": {
+          "path": "episodes/level0_1x.toml",
+          "sha256": "f8f464e4b57d3d851d0e027267a68a41ff9eaef0c2f643960453cd0a4d94d545"
+        },
+        "generator": {
+          "path": "tools/map_hazard_generator.py",
+          "sha256": "8962f6bde368b14341ee467d928f6044f718343d85e9073c1acfdfab0ab8de25"
+        },
+        "manifest": {
+          "path": "generators/g2_map_hazard_v1.toml",
+          "sha256": "07f6fe0cd8ae5f54cbae85bacb1dcb5d161feee82a4b399e734e6ee6486bdef4"
+        }
+      },
+      "hazard": {
+        "resource_type": "cryo_crystal",
+        "tick": 8029,
+        "zone_id": 4
+      },
+      "max_ticks": 18000,
+      "named_seed": "public-smoke-train-02",
+      "outcome": "win",
+      "profile": "train",
+      "route_edges": [
+        [
+          0,
+          4
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          2,
+          3
+        ],
+        [
+          2,
+          6
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          1,
+          5
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          3,
+          4
+        ]
+      ],
+      "sim_seed": 7140909572082498573,
+      "structural_check": {
+        "resource_types_after": [
+          "cryo_crystal",
+          "geothermal_ore",
+          "xenoflora_sample"
+        ],
+        "resource_types_before": [
+          "cryo_crystal",
+          "geothermal_ore",
+          "xenoflora_sample"
+        ],
+        "status": "reachable",
+        "zones_reached": 7
+      },
+      "survival_ticks": 18000
+    },
+    {
+      "config_sha256": "a2e30670efa94fb03a2a84e7375e94c83cbc742d06f773447c5aa1ca583613fb",
+      "episode_toml_sha256": "e8ea183ce4c0f83502d8bda0725e3d0ff55f6c58eb024d6e2836ad4695696ec1",
+      "generator_sources": {
+        "base_episode": {
+          "path": "episodes/level0_1x.toml",
+          "sha256": "f8f464e4b57d3d851d0e027267a68a41ff9eaef0c2f643960453cd0a4d94d545"
+        },
+        "generator": {
+          "path": "tools/map_hazard_generator.py",
+          "sha256": "8962f6bde368b14341ee467d928f6044f718343d85e9073c1acfdfab0ab8de25"
+        },
+        "manifest": {
+          "path": "generators/g2_map_hazard_v1.toml",
+          "sha256": "07f6fe0cd8ae5f54cbae85bacb1dcb5d161feee82a4b399e734e6ee6486bdef4"
+        }
+      },
+      "hazard": {
+        "resource_type": "cryo_crystal",
+        "tick": 6337,
+        "zone_id": 5
+      },
+      "max_ticks": 18000,
+      "named_seed": "public-smoke-heldout-01",
+      "outcome": "win",
+      "profile": "heldout",
+      "route_edges": [
+        [
+          0,
+          5
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          0,
+          1
+        ]
+      ],
+      "sim_seed": 9023995831209629905,
+      "structural_check": {
+        "resource_types_after": [
+          "cryo_crystal",
+          "geothermal_ore",
+          "xenoflora_sample"
+        ],
+        "resource_types_before": [
+          "cryo_crystal",
+          "geothermal_ore",
+          "xenoflora_sample"
+        ],
+        "status": "reachable",
+        "zones_reached": 7
+      },
+      "survival_ticks": 18000
+    },
+    {
+      "config_sha256": "eb60b781de939a095cfa20bcf527361812f67796e7fbcc14c0c74c80f75e0437",
+      "episode_toml_sha256": "0635d6f885cec4a7b4421762e4da5c2fb6e2eb3d9fdb24beb3adde40a2bab3a7",
+      "generator_sources": {
+        "base_episode": {
+          "path": "episodes/level0_1x.toml",
+          "sha256": "f8f464e4b57d3d851d0e027267a68a41ff9eaef0c2f643960453cd0a4d94d545"
+        },
+        "generator": {
+          "path": "tools/map_hazard_generator.py",
+          "sha256": "8962f6bde368b14341ee467d928f6044f718343d85e9073c1acfdfab0ab8de25"
+        },
+        "manifest": {
+          "path": "generators/g2_map_hazard_v1.toml",
+          "sha256": "07f6fe0cd8ae5f54cbae85bacb1dcb5d161feee82a4b399e734e6ee6486bdef4"
+        }
+      },
+      "hazard": {
+        "resource_type": "cryo_crystal",
+        "tick": 6277,
+        "zone_id": 3
+      },
+      "max_ticks": 18000,
+      "named_seed": "public-smoke-heldout-02",
+      "outcome": "win",
+      "profile": "heldout",
+      "route_edges": [
+        [
+          0,
+          2
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          0,
+          3
+        ],
+        [
+          3,
+          6
+        ],
+        [
+          2,
+          5
+        ],
+        [
+          3,
+          4
+        ],
+        [
+          1,
+          3
+        ]
+      ],
+      "sim_seed": 6132435000494703457,
+      "structural_check": {
+        "resource_types_after": [
+          "cryo_crystal",
+          "geothermal_ore",
+          "xenoflora_sample"
+        ],
+        "resource_types_before": [
+          "cryo_crystal",
+          "geothermal_ore",
+          "xenoflora_sample"
+        ],
+        "status": "reachable",
+        "zones_reached": 7
+      },
+      "survival_ticks": 18000
+    }
+  ],
+  "sample_role": "public_development_smoke",
+  "schema_version": 1,
+  "sim_binary_sha256": "645d0735c19ed39394bfb3517c0d2a3dd60cb82a2003a9ae08111e82d8358482",
+  "status": "development_only"
+}

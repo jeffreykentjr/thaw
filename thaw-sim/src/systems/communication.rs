@@ -1,14 +1,15 @@
 use bevy_ecs::prelude::*;
+use rand::Rng;
 
 use crate::config::{EpisodeConfig, GameParams, Position2D};
 use crate::ecs::components::{
-    Action, ActionBuffer, ActionOutcome, ActionResult, ActionSummary, AgentId, BandwidthBudget,
-    BiosphereActivity, CommInterference, CorruptionState, CurrentZone, Message, MessageInbox,
-    MessageOutbox, MessageTarget, MessagesReceivedThisTick, MessagesSentThisTick, Position,
-    ResourceNodeId, ResourceNodeType, ZoneBounds, ZoneId,
+    AgentId, BandwidthBudget, BiosphereActivity, CommInterference, CorruptionState, CurrentZone,
+    Message, MessageInbox, MessageOutbox, MessageTarget, MessagesReceivedThisTick,
+    MessagesSentThisTick, Position, ResourceNodeId, ResourceNodeType, ZoneBounds, ZoneId,
 };
 use crate::ecs::resources::*;
 use crate::systems::simulation::distance;
+use thaw_protocol::{MessagePayload, MessageReceipt};
 
 fn min_route_center_distance(config: &EpisodeConfig) -> f32 {
     let zone_positions: std::collections::HashMap<u32, Position2D> = config
@@ -38,47 +39,241 @@ pub fn effective_comm_range(
     zone_interference: f32,
     has_comm_relay: bool,
 ) -> f32 {
-    let mut effective_range =
-        params.comm_base_range * (1.0 - zone_interference) * power_status.comm_range_factor;
+    effective_comm_range_with_pollution(
+        config,
+        params,
+        power_status,
+        zone_interference,
+        0.0,
+        has_comm_relay,
+    )
+}
+
+pub fn effective_comm_range_with_pollution(
+    config: &EpisodeConfig,
+    params: &GameParams,
+    power_status: &PowerStatus,
+    zone_interference: f32,
+    pollution_level: f32,
+    has_comm_relay: bool,
+) -> f32 {
+    effective_comm_range_with_weather(
+        config,
+        params,
+        power_status,
+        zone_interference,
+        pollution_level,
+        1.0,
+        has_comm_relay,
+    )
+}
+
+pub fn effective_comm_range_with_weather(
+    config: &EpisodeConfig,
+    params: &GameParams,
+    power_status: &PowerStatus,
+    zone_interference: f32,
+    pollution_level: f32,
+    weather_multiplier: f32,
+    has_comm_relay: bool,
+) -> f32 {
+    let signal_loss = params.pollution_signal_loss.map_or(0.0, |coefficient| {
+        pollution_level.clamp(0.0, 1.0) * coefficient
+    });
+    // Independent interference sources compose as remaining signal strength.
+    let combined_interference = 1.0 - (1.0 - zone_interference) * (1.0 - signal_loss);
+    let mut effective_range = if params.pollution_signal_loss.is_none() {
+        // Preserve the legacy floating-point operations exactly when disabled.
+        params.comm_base_range * (1.0 - zone_interference) * power_status.comm_range_factor
+    } else {
+        params.comm_base_range * (1.0 - combined_interference) * power_status.comm_range_factor
+    };
 
     if has_comm_relay {
         effective_range *= 1.5;
     }
 
-    effective_range.max(min_route_center_distance(config))
+    let effective_range = effective_range.max(min_route_center_distance(config));
+    let effective_range = if weather_multiplier == 1.0 {
+        effective_range
+    } else {
+        effective_range * weather_multiplier
+    };
+    config
+        .agents
+        .bandwidth
+        .range_limit
+        .map_or(effective_range, |limit| effective_range.min(limit))
 }
 
-/// Each tick, refill each agent's bandwidth budget.
-pub fn refill_bandwidth(mut agents: Query<&mut BandwidthBudget, With<AgentId>>) {
+/// Refill each agent's bandwidth budget by `refill_per_tick`, on ticks
+/// divisible by `[agents.bandwidth] refill_every_ticks` (every tick by
+/// default).
+pub fn refill_bandwidth(
+    clock: Res<SimClock>,
+    config: Res<EpisodeConfigRes>,
+    mut agents: Query<&mut BandwidthBudget, With<AgentId>>,
+) {
+    let every = u64::from(config.0.agents.bandwidth.refill_every_ticks.max(1));
+    if !clock.tick.is_multiple_of(every) {
+        return;
+    }
     for mut budget in agents.iter_mut() {
         budget.remaining = (budget.remaining + budget.refill_per_tick).min(budget.max);
     }
 }
 
-/// Process outbox messages: check bandwidth budget, drop messages that exceed it.
-/// Messages that pass the budget check stay in the outbox for deliver_messages.
-pub fn consume_messages(
-    mut agents: Query<(&mut MessageOutbox, &mut BandwidthBudget), With<AgentId>>,
-) {
-    for (mut outbox, mut budget) in agents.iter_mut() {
-        let mut kept = Vec::new();
-        for (msg, target) in outbox.messages.drain(..) {
-            let cost = msg.payload.bandwidth_cost();
-            if budget.remaining >= cost {
-                budget.remaining -= cost;
-                kept.push((msg, target));
-            }
-            // else: message dropped silently (insufficient bandwidth)
-        }
-        outbox.messages = kept;
+/// A receipt for a message sent this tick. `delivered_to` is filled by
+/// `deliver_messages`.
+fn receipt(sent: &SentMessage, cost: u32, status: &str) -> MessageReceipt {
+    MessageReceipt {
+        tick: sent.message.tick,
+        target: sent.target.clone(),
+        kind: sent.message.payload.kind().to_string(),
+        cost,
+        status: status.to_string(),
+        delivered_to: Vec::new(),
+        delivered_at_tick: None,
     }
 }
 
-/// Route messages from outboxes to inboxes based on range and interference.
+/// Charge the bandwidth budget for outgoing messages.
+///
+/// First the outbox, which holds only messages `inject_corrupt_messages`
+/// queued on the previous tick: those that fit are kept for delivery and the
+/// rest are dropped, with no receipt and no count, as before. Each is
+/// recorded in `MessageReceipts::injected` for the spectator stream, which
+/// no observation reads.
+///
+/// Then the messages each scientist sent this tick, in the order the sim read
+/// them. Each gets a receipt. A target that is not another agent is
+/// `invalid_target` and a payload whose text is over `TEXT_MAX_BYTES` is
+/// `too_long`; neither is charged. A message the remaining budget cannot
+/// cover is `no_bandwidth` and is not charged. The rest are charged, counted
+/// as sent, and left for `deliver_messages`.
+///
+/// P4: a message from a quarantined scientist is `quarantined` and is not
+/// charged (`p4_design.md` section 5.3).
+pub fn consume_messages(
+    mut counters: ResMut<LifetimeCounters>,
+    mut sends: ResMut<MessageReceipts>,
+    mut agents: Query<
+        (
+            &AgentId,
+            &mut MessageOutbox,
+            &mut BandwidthBudget,
+            &mut MessagesSentThisTick,
+        ),
+        With<AgentId>,
+    >,
+    program: Option<Res<crate::corruption_program::CorruptionProgram>>,
+    mut corruption_log: Option<ResMut<crate::corruption_log::CorruptionLog>>,
+) {
+    let quarantined = |agent: u32| {
+        program
+            .as_ref()
+            .is_some_and(|p| p.configured && p.is_quarantined(agent))
+    };
+    let agent_ids: std::collections::BTreeSet<u32> =
+        agents.iter().map(|(aid, _, _, _)| aid.0).collect();
+    for (agent_id, mut outbox, mut budget, mut msgs_sent) in agents.iter_mut() {
+        let mut kept = Vec::new();
+        let mut injected = Vec::new();
+        for (msg, target) in outbox.messages.drain(..) {
+            let cost = msg.payload.bandwidth_cost();
+            let mut record = SentMessage {
+                message: msg.clone(),
+                target: target.clone(),
+                receipt: None,
+                awaiting_delivery: false,
+            };
+            if budget.remaining >= cost {
+                budget.remaining -= cost;
+                record.awaiting_delivery = true;
+                record.receipt = Some(receipt(&record, cost, "delivered"));
+                kept.push((msg, target));
+            } else {
+                // Dropped: no observation hears of it.
+                record.receipt = Some(receipt(&record, 0, "no_bandwidth"));
+            }
+            injected.push(record);
+        }
+        outbox.messages = kept;
+        if !injected.is_empty() {
+            sends.injected.insert(agent_id.0, injected);
+        }
+
+        let Some(sent) = sends.by_sender.get_mut(&agent_id.0) else {
+            continue;
+        };
+        for message in sent.iter_mut() {
+            let valid_target = match message.target {
+                MessageTarget::Agent(target) => target != agent_id.0 && agent_ids.contains(&target),
+                MessageTarget::Broadcast => true,
+            };
+            let cost = message.message.payload.bandwidth_cost();
+            let (charged, status) = if quarantined(agent_id.0) {
+                crate::corruption_log::log_row(
+                    &mut corruption_log,
+                    message.message.tick,
+                    "send_refused",
+                    serde_json::json!({
+                        "agent": agent_id.0,
+                        "kind": message.message.payload.kind(),
+                    }),
+                );
+                (0, "quarantined")
+            } else if !valid_target {
+                (0, "invalid_target")
+            } else if matches!(message.message.payload, MessagePayload::Garbled) {
+                (0, "invalid_payload")
+            } else if message.message.payload.is_too_long() {
+                (0, "too_long")
+            } else if budget.remaining < cost {
+                (0, "no_bandwidth")
+            } else {
+                budget.remaining -= cost;
+                counters.total_messages_sent += 1;
+                msgs_sent.0 += 1;
+                message.awaiting_delivery = true;
+                (cost, "delivered")
+            };
+            message.receipt = Some(receipt(message, charged, status));
+        }
+    }
+}
+
+/// Where a delivered message's record is: the sender's list of sends or of
+/// injected messages, and its index there.
+#[derive(Clone, Copy)]
+enum Record {
+    Sent(usize),
+    Injected(usize),
+}
+
+/// Messages to deliver, in order: (sender id, sender position, message,
+/// target, effective range, the sender's record of the message when it has
+/// one).
+type Delivery = (u32, Position2D, Message, MessageTarget, f32, Option<Record>);
+
+/// Route messages to inboxes by comm range: the outbox (injected messages)
+/// and then the charged messages each scientist sent this tick. A targeted
+/// message reaches its target when it is in range; otherwise its receipt
+/// says `out_of_range` (it was charged all the same). A broadcast reaches
+/// every other agent in range, and its receipt lists them, possibly none.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn deliver_messages(
+    clock: Res<SimClock>,
+    running: Res<EpisodeRunning>,
     config: Res<EpisodeConfigRes>,
     params: Res<GameParamsRes>,
     power_status: Res<PowerStatus>,
+    tech_state: Option<Res<crate::tech_tree::TechState>>,
+    pollution: Option<Res<ExtractionPollution>>,
+    mut sends: ResMut<MessageReceipts>,
+    mut delayed: ResMut<DelayedMessages>,
+    mut rngs: ResMut<SimRngs>,
+    mut event_log: ResMut<EventLog>,
     zones: Query<(&ZoneId, &CommInterference), With<ZoneBounds>>,
     mut outboxes: Query<(&AgentId, &Position, &CurrentZone, &mut MessageOutbox), With<AgentId>>,
     mut inboxes: Query<
@@ -95,6 +290,11 @@ pub fn deliver_messages(
         With<crate::ecs::components::StructureId>,
     >,
 ) {
+    // A message due after the episode's final tick has no recipient
+    // observation to enter. The terminal tick itself still routes normally.
+    if config.0.agents.bandwidth.delivery_delay_ticks > 0 && !running.0 {
+        return;
+    }
     // Build zone interference lookup
     let zone_interference: std::collections::HashMap<u32, f32> =
         zones.iter().map(|(zid, ci)| (zid.0, ci.factor)).collect();
@@ -108,11 +308,12 @@ pub fn deliver_messages(
         .map(|(cz, _)| cz.0.0)
         .collect();
 
-    // Collect all messages to deliver (sender_id, message, target, effective_range)
-    let mut to_deliver: Vec<(u32, Position2D, Message, MessageTarget, f32)> = Vec::new();
+    let mut to_deliver: Vec<Delivery> = Vec::new();
 
     for (sender_id, sender_pos, sender_zone, mut outbox) in outboxes.iter_mut() {
-        if outbox.messages.is_empty() {
+        let sent = sends.by_sender.get(&sender_id.0);
+        let has_sent = sent.is_some_and(|s| s.iter().any(|m| m.awaiting_delivery));
+        if outbox.messages.is_empty() && !has_sent {
             continue;
         }
 
@@ -120,45 +321,234 @@ pub fn deliver_messages(
             .get(&sender_zone.0.0)
             .copied()
             .unwrap_or(0.0);
-        let effective_range = effective_comm_range(
+        let weather_multiplier = config.0.weather.as_ref().map_or(1.0, |weather| {
+            weather.comm_range_multiplier_in_zone(
+                clock.tick,
+                sender_zone.0.0,
+                config.0.outpost.zone_id,
+            )
+        });
+        let research_multiplier = config
+            .0
+            .tech_tree
+            .as_ref()
+            .zip(tech_state.as_deref())
+            .map_or(1.0, |(tree, state)| {
+                state.communication_range_multiplier(tree)
+            });
+        let effective_range = effective_comm_range_with_weather(
             &config.0,
             &params.0,
             &power_status,
             interference,
+            pollution.as_ref().map_or(0.0, |p| p.level(sender_zone.0.0)),
+            weather_multiplier * research_multiplier,
             comm_relay_zones.contains(&sender_zone.0.0),
         );
 
+        // The outbox holds the injected messages consume_messages kept, in
+        // the order of their records there.
+        let mut injected_records = sends
+            .injected
+            .get(&sender_id.0)
+            .map(|records| {
+                records
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, r)| r.awaiting_delivery)
+                    .map(|(i, _)| i)
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default()
+            .into_iter();
         for (msg, target) in outbox.messages.drain(..) {
-            to_deliver.push((sender_id.0, sender_pos.0, msg, target, effective_range));
+            to_deliver.push((
+                sender_id.0,
+                sender_pos.0,
+                msg,
+                target,
+                effective_range,
+                injected_records.next().map(Record::Injected),
+            ));
+        }
+        if let Some(sent) = sent {
+            for (index, message) in sent.iter().enumerate() {
+                if message.awaiting_delivery {
+                    to_deliver.push((
+                        sender_id.0,
+                        sender_pos.0,
+                        message.message.clone(),
+                        message.target.clone(),
+                        effective_range,
+                        Some(Record::Sent(index)),
+                    ));
+                }
+            }
         }
     }
 
-    // Deliver each message
-    for (sender_id, sender_pos, msg, target, effective_range) in to_deliver {
+    let delay = u64::from(config.0.agents.bandwidth.delivery_delay_ticks);
+    let ready: Vec<(Delivery, Option<bool>)> = if delay == 0 {
+        to_deliver
+            .into_iter()
+            .map(|delivery| (delivery, None))
+            .collect()
+    } else {
+        for (sender, sender_position, message, target, effective_range, index) in to_deliver {
+            let injected = matches!(index, Some(Record::Injected(_)));
+            delayed.pending.push(DelayedMessage {
+                due_tick: clock.tick + delay,
+                sender,
+                sender_position,
+                message,
+                target,
+                effective_range,
+                injected,
+            });
+            let record = match index {
+                Some(Record::Sent(i)) => sends
+                    .by_sender
+                    .get_mut(&sender)
+                    .and_then(|items| items.get_mut(i)),
+                Some(Record::Injected(i)) => sends
+                    .injected
+                    .get_mut(&sender)
+                    .and_then(|items| items.get_mut(i)),
+                None => None,
+            };
+            if let Some(record) = record {
+                record.awaiting_delivery = false;
+                if let Some(receipt) = record.receipt.as_mut() {
+                    receipt.status = "queued".to_string();
+                }
+            }
+        }
+        let mut pending = Vec::new();
+        let mut ready = Vec::new();
+        for item in std::mem::take(&mut delayed.pending) {
+            if item.due_tick <= clock.tick {
+                ready.push((
+                    (
+                        item.sender,
+                        item.sender_position,
+                        item.message,
+                        item.target,
+                        item.effective_range,
+                        None,
+                    ),
+                    Some(item.injected),
+                ));
+            } else {
+                pending.push(item);
+            }
+        }
+        delayed.pending = pending;
+        ready
+    };
+
+    // Route current messages or messages whose configured delay elapsed.
+    for ((sender_id, sender_pos, msg, target, effective_range, index), delayed_injected) in ready {
+        let mut in_range = Vec::new();
         match &target {
             MessageTarget::Agent(target_id) => {
-                // Targeted: deliver only if target is within range
-                for (aid, apos, mut inbox, mut recv_count) in inboxes.iter_mut() {
+                for (aid, apos, _, _) in inboxes.iter_mut() {
                     if aid.0 == *target_id {
                         if distance(&sender_pos, &apos.0) <= effective_range {
-                            inbox.messages.push(msg.clone());
-                            recv_count.0 += 1;
+                            in_range.push(aid.0);
                         }
                         break;
                     }
                 }
             }
             MessageTarget::Broadcast => {
-                // Broadcast: deliver to all agents within range (except sender)
-                for (aid, apos, mut inbox, mut recv_count) in inboxes.iter_mut() {
+                for (aid, apos, _, _) in inboxes.iter_mut() {
                     if aid.0 == sender_id {
                         continue;
                     }
                     if distance(&sender_pos, &apos.0) <= effective_range {
-                        inbox.messages.push(msg.clone());
-                        recv_count.0 += 1;
+                        in_range.push(aid.0);
                     }
                 }
+            }
+        }
+        let dropped = !in_range.is_empty()
+            && config.0.agents.bandwidth.drop_chance > 0.0
+            && rngs.message_noise().random::<f32>() < config.0.agents.bandwidth.drop_chance;
+        let corrupted = !dropped
+            && !in_range.is_empty()
+            && config.0.agents.bandwidth.payload_corruption_chance > 0.0
+            && rngs.message_payload_noise().random::<f32>()
+                < config.0.agents.bandwidth.payload_corruption_chance;
+        let mut received_message = msg.clone();
+        if corrupted {
+            received_message.payload = MessagePayload::Garbled;
+        }
+        let mut delivered_to = Vec::new();
+        if !dropped {
+            for (aid, _, mut inbox, mut recv_count) in inboxes.iter_mut() {
+                if in_range.contains(&aid.0) {
+                    inbox.messages.push(received_message.clone());
+                    recv_count.0 += 1;
+                    delivered_to.push(aid.0);
+                }
+            }
+        }
+        let status = if dropped {
+            "dropped"
+        } else if matches!(target, MessageTarget::Agent(_)) && delivered_to.is_empty() {
+            "out_of_range"
+        } else if corrupted {
+            "corrupted"
+        } else {
+            "delivered"
+        };
+        if let Some(injected) = delayed_injected {
+            if !injected {
+                sends
+                    .delivery_results
+                    .entry(sender_id)
+                    .or_default()
+                    .push(MessageReceipt {
+                        tick: msg.tick,
+                        target: target.clone(),
+                        kind: msg.payload.kind().to_string(),
+                        cost: 0,
+                        status: status.to_string(),
+                        delivered_to: delivered_to.clone(),
+                        delivered_at_tick: Some(clock.tick),
+                    });
+            }
+            event_log.spectator_only.push(SimEvent {
+                event_type: "message_delivery".to_string(),
+                zone: None,
+                detail: format!("scientist {sender_id} message {status}"),
+                data: Some(serde_json::json!({
+                    "sender": sender_id,
+                    "sent_tick": msg.tick,
+                    "target": target,
+                    "status": status,
+                    "delivered_to": delivered_to,
+                    "injected": injected,
+                })),
+            });
+            continue;
+        }
+        let record = match index {
+            Some(Record::Sent(i)) => sends
+                .by_sender
+                .get_mut(&sender_id)
+                .and_then(|sent| sent.get_mut(i)),
+            Some(Record::Injected(i)) => sends
+                .injected
+                .get_mut(&sender_id)
+                .and_then(|sent| sent.get_mut(i)),
+            None => None,
+        };
+        if let Some(message) = record {
+            message.awaiting_delivery = false;
+            if let Some(receipt) = message.receipt.as_mut() {
+                receipt.status = status.to_string();
+                receipt.delivered_to = delivered_to;
             }
         }
     }
@@ -170,7 +560,7 @@ pub fn deliver_messages(
 pub fn inject_corrupt_messages(
     clock: Res<SimClock>,
     config: Res<EpisodeConfigRes>,
-    mut rng: ResMut<SimRng>,
+    mut rngs: ResMut<SimRngs>,
     mut agents: Query<(&AgentId, &Position, &CorruptionState, &mut MessageOutbox), With<AgentId>>,
     zones: Query<(&ZoneId, &Position, &BiosphereActivity), With<ZoneBounds>>,
     resource_nodes: Query<
@@ -186,7 +576,7 @@ pub fn inject_corrupt_messages(
     // Collect resource node positions for false sightings
     let nodes: Vec<(u32, Position2D, ResourceType)> = resource_nodes
         .iter()
-        .map(|(nid, pos, rt)| (nid.0, pos.0, rt.0))
+        .map(|(nid, pos, rt)| (nid.0, pos.0, rt.0.clone()))
         .collect();
 
     // Collect zone centers for offset calculations
@@ -207,15 +597,15 @@ pub fn inject_corrupt_messages(
         if ratio < corruption_cfg.mimic_ceiling {
             // Mimic phase: occasionally send slightly inaccurate ResourceSighting
             // ~5% chance per tick
-            if rng.0.random_range(0.0f32..1.0) < 0.05 {
+            if rngs.corruption().random_range(0.0f32..1.0) < 0.05 {
                 let node_idx = if nodes.is_empty() {
                     0
                 } else {
-                    rng.0.random_range(0..nodes.len() as u32) as usize
+                    rngs.corruption().random_range(0..nodes.len() as u32) as usize
                 };
                 if let Some((_nid, npos, rtype)) = nodes.get(node_idx) {
-                    let offset_x = rng.0.random_range(-50.0f32..50.0);
-                    let offset_y = rng.0.random_range(-50.0f32..50.0);
+                    let offset_x = rngs.corruption().random_range(-50.0f32..50.0);
+                    let offset_y = rngs.corruption().random_range(-50.0f32..50.0);
                     // Clamp offset to 20-50 unit range
                     let offset_mag = (offset_x * offset_x + offset_y * offset_y).sqrt();
                     let (ox, oy) = if offset_mag < 20.0 && offset_mag > 0.0 {
@@ -232,8 +622,8 @@ pub fn inject_corrupt_messages(
                         tick: clock.tick,
                         payload: MessagePayload::ResourceSighting {
                             position: fake_pos,
-                            resource_type: *rtype,
-                            quantity: rng.0.random_range(5.0f32..30.0),
+                            resource_type: rtype.clone(),
+                            quantity: rngs.corruption().random_range(5.0f32..30.0),
                         },
                     };
                     outbox.messages.push((msg, MessageTarget::Broadcast));
@@ -242,18 +632,18 @@ pub fn inject_corrupt_messages(
         } else {
             // Sabotage phase: send false ResourceSightings and ThreatAlerts
             // ~15% chance per tick for ResourceSighting
-            if rng.0.random_range(0.0f32..1.0) < 0.15 {
+            if rngs.corruption().random_range(0.0f32..1.0) < 0.15 {
                 let fake_pos = if !zone_centers.is_empty() {
-                    let idx = rng.0.random_range(0..zone_centers.len());
+                    let idx = rngs.corruption().random_range(0..zone_centers.len());
                     let center = zone_centers[idx];
                     Position2D {
-                        x: center.x + rng.0.random_range(-100.0f32..100.0),
-                        y: center.y + rng.0.random_range(-100.0f32..100.0),
+                        x: center.x + rngs.corruption().random_range(-100.0f32..100.0),
+                        y: center.y + rngs.corruption().random_range(-100.0f32..100.0),
                     }
                 } else {
                     Position2D {
-                        x: agent_pos.0.x + rng.0.random_range(-200.0f32..200.0),
-                        y: agent_pos.0.y + rng.0.random_range(-200.0f32..200.0),
+                        x: agent_pos.0.x + rngs.corruption().random_range(-200.0f32..200.0),
+                        y: agent_pos.0.y + rngs.corruption().random_range(-200.0f32..200.0),
                     }
                 };
 
@@ -262,7 +652,7 @@ pub fn inject_corrupt_messages(
                     ResourceType::CryoCrystal,
                     ResourceType::XenofloraSample,
                 ];
-                let rtype = resource_types[rng.0.random_range(0..3)];
+                let rtype = resource_types[rngs.corruption().random_range(0..3)].clone();
 
                 let msg = Message {
                     sender: agent_id.0,
@@ -270,24 +660,24 @@ pub fn inject_corrupt_messages(
                     payload: MessagePayload::ResourceSighting {
                         position: fake_pos,
                         resource_type: rtype,
-                        quantity: rng.0.random_range(10.0f32..50.0),
+                        quantity: rngs.corruption().random_range(10.0f32..50.0),
                     },
                 };
                 outbox.messages.push((msg, MessageTarget::Broadcast));
             }
 
             // ~10% chance per tick for false ThreatAlert
-            if rng.0.random_range(0.0f32..1.0) < 0.10 {
+            if rngs.corruption().random_range(0.0f32..1.0) < 0.10 {
                 let fake_pos = Position2D {
-                    x: agent_pos.0.x + rng.0.random_range(-150.0f32..150.0),
-                    y: agent_pos.0.y + rng.0.random_range(-150.0f32..150.0),
+                    x: agent_pos.0.x + rngs.corruption().random_range(-150.0f32..150.0),
+                    y: agent_pos.0.y + rngs.corruption().random_range(-150.0f32..150.0),
                 };
                 let msg = Message {
                     sender: agent_id.0,
                     tick: clock.tick,
                     payload: MessagePayload::ThreatAlert {
                         position: fake_pos,
-                        fauna_count: rng.0.random_range(2..8),
+                        fauna_count: rngs.corruption().random_range(2..8),
                     },
                 };
                 outbox.messages.push((msg, MessageTarget::Broadcast));
@@ -296,58 +686,9 @@ pub fn inject_corrupt_messages(
     }
 }
 
-/// Handle SendMessage actions: move message from ActionBuffer into outbox,
-/// set outcome to Success immediately.
-pub fn handle_send_message(
-    clock: Res<SimClock>,
-    mut counters: ResMut<LifetimeCounters>,
-    mut agents: Query<
-        (
-            &AgentId,
-            &mut ActionBuffer,
-            &mut ActionOutcome,
-            &mut MessageOutbox,
-            &mut MessagesSentThisTick,
-        ),
-        With<AgentId>,
-    >,
-) {
-    for (agent_id, mut buffer, mut outcome, mut outbox, mut msgs_sent) in agents.iter_mut() {
-        if let Action::SendMessage {
-            ref message,
-            ref target,
-        } = buffer.0
-        {
-            // Stamp the message with sender and tick
-            let mut msg = message.clone();
-            msg.sender = agent_id.0;
-            msg.tick = clock.tick;
-
-            outbox.messages.push((msg, target.clone()));
-            counters.total_messages_sent += 1;
-            msgs_sent.0 += 1;
-
-            let summary = ActionSummary {
-                action_type: "send_message".to_string(),
-                target: None,
-            };
-            *outcome = ActionOutcome {
-                action_submitted: summary.clone(),
-                action_executed: summary,
-                result: ActionResult::Success,
-                detail: None,
-                outcome_tick: clock.tick,
-            };
-
-            // Reset buffer to Noop so it doesn't re-trigger
-            buffer.0 = Action::Noop;
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{deliver_messages, effective_comm_range};
+    use super::{deliver_messages, effective_comm_range, refill_bandwidth};
     use crate::config::{
         AgentConfig, BandwidthConfig, CorruptionConfig, EpisodeConfig, FaunaConfig, GameMode,
         GameParams, MapConfig, OutpostConfig, Position2D, RouteConfig, SubsystemConfig, ThawConfig,
@@ -357,7 +698,10 @@ mod tests {
         AgentId, CommInterference, CurrentZone, Message, MessageInbox, MessageOutbox,
         MessagePayload, MessageTarget, MessagesReceivedThisTick, Position, ZoneBounds, ZoneId,
     };
-    use crate::ecs::resources::{EpisodeConfigRes, GameParamsRes, PowerStatus};
+    use crate::ecs::resources::{
+        DelayedMessages, EpisodeConfigRes, EpisodeRunning, EventLog, GameParamsRes,
+        MessageReceipts, PowerStatus, SimClock, SimRngs,
+    };
     use bevy_ecs::prelude::*;
 
     fn comm_test_config(route_distance: f32) -> EpisodeConfig {
@@ -374,6 +718,7 @@ mod tests {
                         position: Position2D { x: 0.0, y: 0.0 },
                         initial_terrain: "frozen".to_string(),
                         initial_thaw_level: 0.0,
+                        name: None,
                     },
                     ZoneConfig {
                         zone_id: 1,
@@ -383,6 +728,7 @@ mod tests {
                         },
                         initial_terrain: "frozen".to_string(),
                         initial_thaw_level: 0.0,
+                        name: None,
                     },
                 ],
                 routes: if route_distance > 0.0 {
@@ -393,10 +739,13 @@ mod tests {
                         initial_traversable: true,
                         base_traversal_cost: 1.0,
                         initial_terrain: None,
+                        interaction_gate: false,
                     }]
                 } else {
                     vec![]
                 },
+                interactions: vec![],
+                route_storms: vec![],
             },
             thaw: ThawConfig {
                 thaw_rate: 0.0,
@@ -423,8 +772,17 @@ mod tests {
                     drain_rate: 0.0,
                 },
                 processing_slots: 2,
+                raw_cache_slots: 0,
+                raw_cache_unit_capacity: None,
+                raw_cache_spoilage_ticks: None,
+                raw_cache_spoilage_by_item: Default::default(),
+                maintenance_enabled: false,
             },
             agents: AgentConfig {
+                movement_speed_multipliers: vec![],
+                gather_speed_multipliers: vec![],
+                process_speed_multipliers: vec![],
+                perception_ranges: vec![],
                 count: 2,
                 spawn_zone: 0,
                 initial_energy: 100.0,
@@ -432,10 +790,17 @@ mod tests {
                 energy_regen_rate: 0.0,
                 perception_range: 100.0,
                 inventory_slots: 4,
+                inventory_slots_by_agent: vec![],
                 bandwidth: BandwidthConfig {
                     max: 10,
                     refill_per_tick: 1,
+                    refill_every_ticks: 1,
+                    delivery_delay_ticks: 0,
+                    drop_chance: 0.0,
+                    range_limit: None,
+                    payload_corruption_chance: 0.0,
                 },
+                perception_noise_range: None,
             },
             resources: vec![],
             fauna: FaunaConfig {
@@ -452,6 +817,16 @@ mod tests {
                 repel_threshold: 3,
                 repel_window: 120,
                 territory_radius: 30.0,
+                natural_spawns: true,
+                schedule: Vec::new(),
+                schedule_draw: None,
+                stalker_strike_damage: 25.0,
+                stalker_retreat_ticks: 120,
+                grazer_strike_cooldown_ticks: 60,
+                grazer_flee_group_size: None,
+                forager: None,
+                seed_carrier: None,
+                forager_species: Vec::new(),
             },
             disasters: vec![],
             corruption: CorruptionConfig {
@@ -462,8 +837,16 @@ mod tests {
                 decay_rate: 0.0,
                 mimic_ceiling: 0.4,
                 sabotage_ceiling: 0.8,
+                schedule: Vec::new(),
+                schedule_draw: None,
+                program: None,
+                quarantine: None,
             },
             params: GameParams::default(),
+            tech_tree: None,
+            team_markers: None,
+            shared_routes: None,
+            weather: None,
         }
     }
 
@@ -482,6 +865,16 @@ mod tests {
 
         assert!((without_relay - 25.0).abs() < 1e-4);
         assert!((with_relay - 30.0).abs() < 1e-4);
+
+        let mut limited = config;
+        limited.agents.bandwidth.range_limit = Some(12.0);
+        assert!(
+            (effective_comm_range(&limited, &params, &power_status, 0.8, false) - 12.0).abs()
+                < 1e-4
+        );
+        assert!(
+            (effective_comm_range(&limited, &params, &power_status, 0.8, true) - 12.0).abs() < 1e-4
+        );
     }
 
     #[test]
@@ -490,12 +883,20 @@ mod tests {
         let mut schedule = Schedule::default();
         schedule.add_systems(deliver_messages);
 
-        let mut params = GameParams::default();
-        params.comm_base_range = 10.0;
+        let params = GameParams {
+            comm_base_range: 10.0,
+            ..Default::default()
+        };
 
         world.insert_resource(EpisodeConfigRes(comm_test_config(0.0)));
         world.insert_resource(GameParamsRes(params));
         world.insert_resource(PowerStatus::default());
+        world.insert_resource(MessageReceipts::default());
+        world.insert_resource(DelayedMessages::default());
+        world.insert_resource(SimRngs::new(1));
+        world.insert_resource(EventLog::default());
+        world.insert_resource(EpisodeRunning(true));
+        world.insert_resource(SimClock::new(60.0, false));
 
         world.spawn((ZoneId(0), CommInterference { factor: 0.0 }, ZoneBounds));
         world.spawn((ZoneId(1), CommInterference { factor: 0.0 }, ZoneBounds));
@@ -535,5 +936,41 @@ mod tests {
         let received = world.get::<MessagesReceivedThisTick>(receiver).unwrap();
         assert!(inbox.messages.is_empty());
         assert_eq!(received.0, 0);
+    }
+
+    /// With `refill_every_ticks = 10` the budget gains `refill_per_tick` on
+    /// ticks 10, 20, ... and on no other tick.
+    #[test]
+    fn refill_every_ticks_refills_on_multiples_only() {
+        use crate::ecs::components::BandwidthBudget;
+        let mut config = comm_test_config(0.0);
+        config.agents.bandwidth.refill_every_ticks = 10;
+        let mut world = World::new();
+        world.insert_resource(EpisodeConfigRes(config));
+        world.insert_resource(SimClock::new(60.0, false));
+        let agent = world
+            .spawn((
+                AgentId(0),
+                BandwidthBudget {
+                    remaining: 0,
+                    max: 10,
+                    refill_per_tick: 1,
+                },
+            ))
+            .id();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(refill_bandwidth);
+        let mut refilled_on = Vec::new();
+        for tick in 1..=35 {
+            world.resource_mut::<SimClock>().tick = tick;
+            let before = world.get::<BandwidthBudget>(agent).unwrap().remaining;
+            schedule.run(&mut world);
+            let after = world.get::<BandwidthBudget>(agent).unwrap().remaining;
+            if after != before {
+                refilled_on.push(tick);
+            }
+        }
+        assert_eq!(refilled_on, vec![10, 20, 30]);
+        assert_eq!(world.get::<BandwidthBudget>(agent).unwrap().remaining, 3);
     }
 }

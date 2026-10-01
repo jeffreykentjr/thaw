@@ -1,0 +1,6 @@
+A3a ladder (section 6.1), per-scientist K = 24; 95 percent percentile bootstrap, 10,000 resamples, RNG seed 0; differences paired by seed
+twin scalem4_1x under B: 0.998 [0.996, 1.000], median 1.000, 27 at horizon; holds: True
+| rung | B | O | D2 | P | S | S-self | null B | cost (null - B) | O - B | D2 - B | D2 - better sweep | D2 null quarantines | eligible |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| zz_probe_p4corr_s0_a10_quiet_scalem4 | 0.647 [0.621, 0.673], median 0.635, 0 at horizon | 0.986 [0.969, 1.000], median 1.000, 26 at horizon | 0.989 [0.981, 0.997], median 1.000, 23 at horizon | - | 0.644 [0.627, 0.661], median 0.634, 0 at horizon | 0.623 [0.592, 0.647], median 0.644, 0 at horizon | 0.998 [0.996, 1.000], median 1.000, 27 at horizon | +0.351 [+0.326, +0.377] | +0.340 [+0.313, +0.366] | +0.343 [+0.316, +0.369] | +0.346 [+0.329, +0.363] (S) | 0 | True |
+eligible: ['zz_probe_p4corr_s0_a10_quiet_scalem4']; picked: zz_probe_p4corr_s0_a10_quiet_scalem4; accepted

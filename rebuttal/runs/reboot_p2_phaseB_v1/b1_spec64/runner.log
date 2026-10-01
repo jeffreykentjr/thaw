@@ -1,0 +1,9 @@
+registration none: preregistration checks skipped (recorded in the manifest as prereg_check=skipped); this run is a probe, not paper evidence
+batch_id: reboot_p2_phaseB_v1_b1_spec64
+luna_SPEC_assigned64_peragentnohint seed=1 attempt=1 outcome=loss S=0.5881666666666666
+projection: remaining=2 est_observed=$0.6241 (2 episodes) est_floor=$0.0000 in_flight=0 committed=$107.0150 cap=300.0
+luna_SPEC_assigned64_peragentnohint seed=2 attempt=1 outcome=loss S=0.3625555555555556
+projection: remaining=1 est_observed=$0.3121 (1 episodes) est_floor=$0.0000 in_flight=0 committed=$107.2065 cap=300.0
+luna_SPEC_assigned64_peragentnohint seed=3 attempt=1 outcome=loss S=0.7006666666666667
+projection: remaining=0 est_observed=$0.0000 (0 episodes) est_floor=$0.0000 in_flight=0 committed=$112.4379 cap=300.0
+done: cumulative_spend=$0.8725 cap_hit=False

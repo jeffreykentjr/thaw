@@ -1,0 +1,98 @@
+[
+ {
+  "day": "2026-09-24",
+  "service": "Claude Opus 5.5 (Amazon Bedrock Edition)",
+  "usage_type": "USE1-MP:USE1_cache_read_tokens_standard-Units",
+  "cost_usd": 26.195555,
+  "quantity": 119.070706,
+  "usd_per_unit": 0.22
+ },
+ {
+  "day": "2026-09-24",
+  "service": "Claude Opus 5.5 (Amazon Bedrock Edition)",
+  "usage_type": "USE1-MP:USE1_cache_write_tokens_standard-Units",
+  "cost_usd": 29.482145,
+  "quantity": 5.36039,
+  "usd_per_unit": 5.5
+ },
+ {
+  "day": "2026-09-24",
+  "service": "Claude Opus 5.5 (Amazon Bedrock Edition)",
+  "usage_type": "USE1-MP:USE1_input_tokens_standard-Units",
+  "cost_usd": 0.036269,
+  "quantity": 0.008243,
+  "usd_per_unit": 4.4
+ },
+ {
+  "day": "2026-09-24",
+  "service": "Claude Opus 5.5 (Amazon Bedrock Edition)",
+  "usage_type": "USE1-MP:USE1_output_tokens_standard-Units",
+  "cost_usd": 201.393038,
+  "quantity": 9.154229,
+  "usd_per_unit": 22.0
+ },
+ {
+  "day": "2026-09-24",
+  "service": "OpenAI GPT-5.6 Luna (Amazon Bedrock Edition)",
+  "usage_type": "USE2-MP:USE2_cache_read_tokens_standard-Units",
+  "cost_usd": 51.727887,
+  "quantity": 2351.267613,
+  "usd_per_unit": 0.022
+ },
+ {
+  "day": "2026-09-24",
+  "service": "OpenAI GPT-5.6 Luna (Amazon Bedrock Edition)",
+  "usage_type": "USE2-MP:USE2_cache_write_tokens_30m_standard-Units",
+  "cost_usd": 12.372915,
+  "quantity": 44.992419,
+  "usd_per_unit": 0.275
+ },
+ {
+  "day": "2026-09-24",
+  "service": "OpenAI GPT-5.6 Luna (Amazon Bedrock Edition)",
+  "usage_type": "USE2-MP:USE2_input_tokens_standard-Units",
+  "cost_usd": 0.017359,
+  "quantity": 0.078906,
+  "usd_per_unit": 0.22
+ },
+ {
+  "day": "2026-09-24",
+  "service": "OpenAI GPT-5.6 Luna (Amazon Bedrock Edition)",
+  "usage_type": "USE2-MP:USE2_output_tokens_standard-Units",
+  "cost_usd": 1.745684,
+  "quantity": 1.322488,
+  "usd_per_unit": 1.32
+ },
+ {
+  "day": "2026-09-24",
+  "service": "OpenAI GPT-5.6 Terra (Amazon Bedrock Edition)",
+  "usage_type": "USE2-MP:USE2_cache_read_tokens_standard-Units",
+  "cost_usd": 127.333334,
+  "quantity": 578.787883,
+  "usd_per_unit": 0.22
+ },
+ {
+  "day": "2026-09-24",
+  "service": "OpenAI GPT-5.6 Terra (Amazon Bedrock Edition)",
+  "usage_type": "USE2-MP:USE2_cache_write_tokens_30m_standard-Units",
+  "cost_usd": 31.471896,
+  "quantity": 11.444326,
+  "usd_per_unit": 2.75
+ },
+ {
+  "day": "2026-09-24",
+  "service": "OpenAI GPT-5.6 Terra (Amazon Bedrock Edition)",
+  "usage_type": "USE2-MP:USE2_input_tokens_standard-Units",
+  "cost_usd": 0.042051,
+  "quantity": 0.019114,
+  "usd_per_unit": 2.2
+ },
+ {
+  "day": "2026-09-24",
+  "service": "OpenAI GPT-5.6 Terra (Amazon Bedrock Edition)",
+  "usage_type": "USE2-MP:USE2_output_tokens_standard-Units",
+  "cost_usd": 5.244716,
+  "quantity": 0.397327,
+  "usd_per_unit": 13.2
+ }
+]

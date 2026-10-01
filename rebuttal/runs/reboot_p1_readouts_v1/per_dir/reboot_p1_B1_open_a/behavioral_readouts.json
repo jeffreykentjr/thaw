@@ -1,0 +1,351 @@
+{
+  "conditions": {
+    "luna_FOGOPEN_assigned16_peragentmsg": {
+      "aggregate": {
+        "agent_balance": 0.4057971014492754,
+        "decision_efficiency": 0.5513307984790875,
+        "deposits_final": 117,
+        "division_score": 0.38904438224710114,
+        "gather_rate_per_ktick": {
+          "biofilter": 1.2777777777777777,
+          "power": 3.3333333333333335,
+          "thermal": 1.7777777777777777
+        },
+        "integrity_floor": 100.0,
+        "min_buffer": {
+          "biofilter": 14.242443,
+          "power": 7.178978,
+          "thermal": 12.265586
+        },
+        "n": 5,
+        "n_clock": 318,
+        "n_compactions": 8,
+        "offline_ticks": {
+          "biofilter": 0,
+          "power": 0,
+          "thermal": 0
+        },
+        "terminal_tick": 18000
+      },
+      "episodes": [
+        {
+          "agent_balance": 0.32857142857142857,
+          "config": "fog_open_1x",
+          "decision_efficiency": 0.5247376311844077,
+          "deposits_by_tick": {
+            "2000": 12,
+            "4000": 24,
+            "8000": 40,
+            "final": 98
+          },
+          "dispatch_by_action": {
+            "deposit": 98,
+            "gather": 98,
+            "move_to": 53,
+            "process": 101
+          },
+          "division_of_labor": {
+            "division_score": 0.6022727272727273,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.06060606060606061,
+                "power": 0.7272727272727273,
+                "thermal": 0.21212121212121213
+              },
+              "1": {
+                "biofilter": 0.375,
+                "power": 0.125,
+                "thermal": 0.5
+              }
+            }
+          },
+          "gather_by_lane": {
+            "biofilter": 16,
+            "power": 52,
+            "thermal": 30
+          },
+          "gather_rate_per_ktick": {
+            "biofilter": 0.8888888888888888,
+            "power": 2.888888888888889,
+            "thermal": 1.6666666666666667
+          },
+          "integrity_floor": 100.0,
+          "min_buffer": {
+            "biofilter": 10.588375,
+            "power": 2.491339,
+            "thermal": 7.050466
+          },
+          "model": "openai.gpt-5.6-luna",
+          "n_clock": 290,
+          "n_compactions": 7,
+          "n_decision": 667,
+          "n_dispatch": 350,
+          "n_gather_unattributed": 0,
+          "n_observe": 2,
+          "n_steps": 668,
+          "offline_ticks": {
+            "biofilter": 0,
+            "power": 0,
+            "thermal": 0
+          },
+          "seed": 1,
+          "terminal_tick": 18000
+        },
+        {
+          "agent_balance": 0.4057971014492754,
+          "config": "fog_open_1x",
+          "decision_efficiency": 0.5572005383580081,
+          "deposits_by_tick": {
+            "2000": 16,
+            "4000": 32,
+            "8000": 66,
+            "final": 118
+          },
+          "dispatch_by_action": {
+            "deposit": 118,
+            "gather": 118,
+            "move_to": 60,
+            "process": 118
+          },
+          "division_of_labor": {
+            "division_score": 0.2952380952380953,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.11428571428571428,
+                "power": 0.6285714285714286,
+                "thermal": 0.2571428571428571
+              },
+              "1": {
+                "biofilter": 0.3333333333333333,
+                "power": 0.3333333333333333,
+                "thermal": 0.3333333333333333
+              }
+            }
+          },
+          "gather_by_lane": {
+            "biofilter": 24,
+            "power": 60,
+            "thermal": 34
+          },
+          "gather_rate_per_ktick": {
+            "biofilter": 1.3333333333333333,
+            "power": 3.3333333333333335,
+            "thermal": 1.8888888888888888
+          },
+          "integrity_floor": 100.0,
+          "min_buffer": {
+            "biofilter": 14.242443,
+            "power": 19.807734,
+            "thermal": 12.265586
+          },
+          "model": "openai.gpt-5.6-luna",
+          "n_clock": 318,
+          "n_compactions": 8,
+          "n_decision": 743,
+          "n_dispatch": 414,
+          "n_gather_unattributed": 0,
+          "n_observe": 3,
+          "n_steps": 744,
+          "offline_ticks": {
+            "biofilter": 0,
+            "power": 0,
+            "thermal": 0
+          },
+          "seed": 2,
+          "terminal_tick": 18000
+        },
+        {
+          "agent_balance": 0.4049586776859504,
+          "config": "fog_open_1x",
+          "decision_efficiency": 0.5516717325227963,
+          "deposits_by_tick": {
+            "2000": 12,
+            "4000": 22,
+            "8000": 49,
+            "final": 102
+          },
+          "dispatch_by_action": {
+            "deposit": 102,
+            "gather": 102,
+            "move_to": 57,
+            "process": 102
+          },
+          "division_of_labor": {
+            "division_score": 0.38904438224710114,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.17073170731707318,
+                "power": 0.2926829268292683,
+                "thermal": 0.5365853658536586
+              },
+              "1": {
+                "biofilter": 0.19672131147540983,
+                "power": 0.6557377049180327,
+                "thermal": 0.14754098360655737
+              }
+            }
+          },
+          "gather_by_lane": {
+            "biofilter": 19,
+            "power": 52,
+            "thermal": 31
+          },
+          "gather_rate_per_ktick": {
+            "biofilter": 1.0555555555555556,
+            "power": 2.888888888888889,
+            "thermal": 1.7222222222222223
+          },
+          "integrity_floor": 100.0,
+          "min_buffer": {
+            "biofilter": 13.868416,
+            "power": 5.405397,
+            "thermal": 10.030861
+          },
+          "model": "openai.gpt-5.6-luna",
+          "n_clock": 281,
+          "n_compactions": 7,
+          "n_decision": 658,
+          "n_dispatch": 363,
+          "n_gather_unattributed": 0,
+          "n_observe": 2,
+          "n_steps": 659,
+          "offline_ticks": {
+            "biofilter": 0,
+            "power": 0,
+            "thermal": 0
+          },
+          "seed": 3,
+          "terminal_tick": 18000
+        },
+        {
+          "agent_balance": 0.4666666666666667,
+          "config": "fog_open_1x",
+          "decision_efficiency": 0.5513307984790875,
+          "deposits_by_tick": {
+            "2000": 16,
+            "4000": 32,
+            "8000": 64,
+            "final": 121
+          },
+          "dispatch_by_action": {
+            "deposit": 121,
+            "gather": 121,
+            "move_to": 72,
+            "process": 121
+          },
+          "division_of_labor": {
+            "division_score": 0.37575757575757573,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.07272727272727272,
+                "power": 0.7090909090909091,
+                "thermal": 0.21818181818181817
+              },
+              "1": {
+                "biofilter": 0.30303030303030304,
+                "power": 0.3333333333333333,
+                "thermal": 0.36363636363636365
+              }
+            }
+          },
+          "gather_by_lane": {
+            "biofilter": 24,
+            "power": 61,
+            "thermal": 36
+          },
+          "gather_rate_per_ktick": {
+            "biofilter": 1.3333333333333333,
+            "power": 3.388888888888889,
+            "thermal": 2.0
+          },
+          "integrity_floor": 100.0,
+          "min_buffer": {
+            "biofilter": 16.441494,
+            "power": 7.178978,
+            "thermal": 16.235632
+          },
+          "model": "openai.gpt-5.6-luna",
+          "n_clock": 337,
+          "n_compactions": 9,
+          "n_decision": 789,
+          "n_dispatch": 435,
+          "n_gather_unattributed": 0,
+          "n_observe": 2,
+          "n_steps": 790,
+          "offline_ticks": {
+            "biofilter": 0,
+            "power": 0,
+            "thermal": 0
+          },
+          "seed": 4,
+          "terminal_tick": 18000
+        },
+        {
+          "agent_balance": 0.44552058111380144,
+          "config": "fog_open_1x",
+          "decision_efficiency": 0.5492021276595744,
+          "deposits_by_tick": {
+            "2000": 16,
+            "4000": 32,
+            "8000": 58,
+            "final": 117
+          },
+          "dispatch_by_action": {
+            "deposit": 117,
+            "gather": 117,
+            "move_to": 62,
+            "process": 117
+          },
+          "division_of_labor": {
+            "division_score": 0.676923076923077,
+            "per_agent_lane_share": {
+              "0": {
+                "biofilter": 0.4423076923076923,
+                "power": 0.15384615384615385,
+                "thermal": 0.40384615384615385
+              },
+              "1": {
+                "biofilter": 0.0,
+                "power": 0.8307692307692308,
+                "thermal": 0.16923076923076924
+              }
+            }
+          },
+          "gather_by_lane": {
+            "biofilter": 23,
+            "power": 62,
+            "thermal": 32
+          },
+          "gather_rate_per_ktick": {
+            "biofilter": 1.2777777777777777,
+            "power": 3.4444444444444446,
+            "thermal": 1.7777777777777777
+          },
+          "integrity_floor": 100.0,
+          "min_buffer": {
+            "biofilter": 16.363285,
+            "power": 17.747799,
+            "thermal": 16.150646
+          },
+          "model": "openai.gpt-5.6-luna",
+          "n_clock": 319,
+          "n_compactions": 9,
+          "n_decision": 752,
+          "n_dispatch": 413,
+          "n_gather_unattributed": 0,
+          "n_observe": 4,
+          "n_steps": 753,
+          "offline_ticks": {
+            "biofilter": 0,
+            "power": 0,
+            "thermal": 0
+          },
+          "seed": 5,
+          "terminal_tick": 18000
+        }
+      ],
+      "n_excluded_infra": 0
+    }
+  },
+  "run_dir": "~/code/thaw-alt/rebuttal/runs/reboot_p1_B1_open_a"
+}

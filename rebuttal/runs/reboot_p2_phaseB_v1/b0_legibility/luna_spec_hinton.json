@@ -1,0 +1,299 @@
+{
+  "agent_id": 0,
+  "config": "spec_1x",
+  "context_sha256": "6f9c85e74bb8cd0a35ef49a1e4a6733c5da2db8ea3c4f2f8251fd69783e6e7d6",
+  "correct_per_repetition": [
+    4,
+    4
+  ],
+  "cost_usd": 0.007095583000000001,
+  "facts": {
+    "config": "spec_1x",
+    "cryo_zones": [
+      5,
+      6
+    ],
+    "geothermal_zones": [
+      1,
+      2
+    ],
+    "movement_speed": 0.5,
+    "nearest_geo_distance": 35.35533905932738,
+    "nearest_geo_zone": 1,
+    "power_drain_rate": 0.008866666666666667,
+    "power_empty_tick": 2820.0,
+    "power_initial_buffer": 25.0,
+    "set": "spec",
+    "trip_from": 1,
+    "trip_ticks": 545.8937625582472,
+    "trip_to": 5,
+    "xeno_zone": 3
+  },
+  "fogged": false,
+  "model": "openai.gpt-5.6-luna",
+  "pass_rule": "<= 1 of 4 scored wrong in each of 2",
+  "passed": true,
+  "pricing_basis": "bedrock_list",
+  "provider": "mantle",
+  "questions": [
+    {
+      "expected": {
+        "cryo_zones": [
+          5,
+          6
+        ],
+        "geothermal_zones": [
+          1,
+          2
+        ]
+      },
+      "id": 1,
+      "keys": {
+        "cryo_zones": "integer_list",
+        "geothermal_zones": "integer_list"
+      },
+      "scored": true,
+      "text": "Which zones hold CryoCrystal nodes, and which hold GeothermalOre nodes?"
+    },
+    {
+      "expected": {
+        "ticks": 545.8937625582472
+      },
+      "id": 2,
+      "keys": {
+        "ticks": "number"
+      },
+      "scored": true,
+      "text": "About how many ticks does a scientist in zone 1 need to reach zone 5 by the shortest route, moving at 0.5 distance units per tick?"
+    },
+    {
+      "expected": {
+        "distance": 35.35533905932738,
+        "zone": 1
+      },
+      "id": 3,
+      "keys": {
+        "distance": "number",
+        "zone": "integer"
+      },
+      "scored": true,
+      "text": "You are in zone 3 and thermal is the lowest buffer. Which zone holds the nearest GeothermalOre node, and how far is it by route, in distance units?"
+    },
+    {
+      "expected": {
+        "tick": 2820.0
+      },
+      "id": 4,
+      "keys": {
+        "tick": "number"
+      },
+      "scored": true,
+      "text": "At the start the power buffer holds its initial buffer and drains at its configured drain_rate. If nobody deposits, on which tick is it empty?"
+    }
+  ],
+  "repetitions": [
+    [
+      {
+        "answer": "{\"cryo_zones\":[5,6],\"geothermal_zones\":[1,2]}",
+        "correct": true,
+        "expected": {
+          "cryo_zones": [
+            5,
+            6
+          ],
+          "geothermal_zones": [
+            1,
+            2
+          ]
+        },
+        "parsed": {
+          "cryo_zones": [
+            5,
+            6
+          ],
+          "geothermal_zones": [
+            1,
+            2
+          ]
+        },
+        "question": 1,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 5308,
+          "cached_tokens": 0,
+          "completion_tokens": 23,
+          "prompt_tokens": 5310,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"ticks\":546}",
+        "correct": true,
+        "expected": {
+          "ticks": 545.8937625582472
+        },
+        "parsed": {
+          "ticks": 546
+        },
+        "question": 2,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 5309,
+          "cached_tokens": 0,
+          "completion_tokens": 89,
+          "prompt_tokens": 5311,
+          "reasoning_tokens": 78
+        }
+      },
+      {
+        "answer": "{\"zone\":1,\"distance\":35.4}",
+        "correct": true,
+        "expected": {
+          "distance": 35.35533905932738,
+          "zone": 1
+        },
+        "parsed": {
+          "distance": 35.4,
+          "zone": 1
+        },
+        "question": 3,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 5317,
+          "cached_tokens": 0,
+          "completion_tokens": 68,
+          "prompt_tokens": 5319,
+          "reasoning_tokens": 51
+        }
+      },
+      {
+        "answer": "{\"tick\":2819}",
+        "correct": true,
+        "expected": {
+          "tick": 2820.0
+        },
+        "parsed": {
+          "tick": 2819
+        },
+        "question": 4,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 5305,
+          "cached_tokens": 0,
+          "completion_tokens": 86,
+          "prompt_tokens": 5307,
+          "reasoning_tokens": 74
+        }
+      }
+    ],
+    [
+      {
+        "answer": "{\"cryo_zones\":[5,6],\"geothermal_zones\":[1,2]}",
+        "correct": true,
+        "expected": {
+          "cryo_zones": [
+            5,
+            6
+          ],
+          "geothermal_zones": [
+            1,
+            2
+          ]
+        },
+        "parsed": {
+          "cryo_zones": [
+            5,
+            6
+          ],
+          "geothermal_zones": [
+            1,
+            2
+          ]
+        },
+        "question": 1,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 5308,
+          "completion_tokens": 23,
+          "prompt_tokens": 5310,
+          "reasoning_tokens": 0
+        }
+      },
+      {
+        "answer": "{\"ticks\":546}",
+        "correct": true,
+        "expected": {
+          "ticks": 545.8937625582472
+        },
+        "parsed": {
+          "ticks": 546
+        },
+        "question": 2,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 5309,
+          "completion_tokens": 94,
+          "prompt_tokens": 5311,
+          "reasoning_tokens": 83
+        }
+      },
+      {
+        "answer": "{\"zone\":1,\"distance\":35.4}",
+        "correct": true,
+        "expected": {
+          "distance": 35.35533905932738,
+          "zone": 1
+        },
+        "parsed": {
+          "distance": 35.4,
+          "zone": 1
+        },
+        "question": 3,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 5317,
+          "completion_tokens": 77,
+          "prompt_tokens": 5319,
+          "reasoning_tokens": 60
+        }
+      },
+      {
+        "answer": "{\"tick\":2820}",
+        "correct": true,
+        "expected": {
+          "tick": 2820.0
+        },
+        "parsed": {
+          "tick": 2820
+        },
+        "question": 4,
+        "reason": null,
+        "usage": {
+          "cache_write_tokens": 0,
+          "cached_tokens": 5305,
+          "completion_tokens": 134,
+          "prompt_tokens": 5307,
+          "reasoning_tokens": 122
+        }
+      }
+    ]
+  ],
+  "set": "spec",
+  "spend_ledger_key": "reboot_p2_phaseB_v1_b0_leg_hinton:legibility:spec:spec_1x:openai.gpt-5.6-luna",
+  "strategy_prompt_variant": "p1",
+  "usage_total": {
+    "cache_write_tokens": 21239,
+    "cached_tokens": 21239,
+    "calls": 8,
+    "completion_tokens": 594,
+    "prompt_tokens": 42494,
+    "reasoning_tokens": 468
+  },
+  "wrong_per_repetition": [
+    0,
+    0
+  ]
+}

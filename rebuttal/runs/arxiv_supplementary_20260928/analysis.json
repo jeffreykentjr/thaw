@@ -1,0 +1,5348 @@
+{
+  "cells": {
+    "CORRQ4": {
+      "blocks": [
+        "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_q4_m_a",
+        "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_q4_m_b"
+      ],
+      "ci95": [
+        0.7032719444444445,
+        0.811211111111111
+      ],
+      "compactions": 454,
+      "complete": true,
+      "condition": "luna6m_CORRQ4_assigned24_peragentnohintnocond_seatvictimheuristic",
+      "cost_mean_usd": 0.6803925227000001,
+      "cost_total_usd": 6.803925227000001,
+      "group": "four",
+      "incomplete_summaries": 0,
+      "mean": 0.7579666666666667,
+      "missing_seeds": [],
+      "n": 10,
+      "note": "",
+      "planned": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "summary_caps": [
+        4000
+      ],
+      "survival": [
+        0.6244444444444445,
+        0.8406666666666667,
+        0.8046666666666666,
+        0.6810555555555555,
+        0.8346666666666667,
+        0.6709444444444445,
+        0.6739444444444445,
+        0.8365555555555556,
+        0.7308888888888889,
+        0.8818333333333334
+      ],
+      "wins": 0
+    },
+    "CORRQ4000": {
+      "blocks": [
+        "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_m_s1",
+        "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_m_s10",
+        "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_m_s2",
+        "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_m_s3",
+        "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_m_s4",
+        "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_m_s5",
+        "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_m_s6",
+        "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_m_s7",
+        "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_m_s8",
+        "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_m_s9"
+      ],
+      "ci95": [
+        0.6229606944444445,
+        0.7347815277777778
+      ],
+      "compactions": 267,
+      "complete": true,
+      "condition": "luna6m_CORRQ_assigned24_peragentnohintnocond_seatvictimheuristic",
+      "cost_mean_usd": 0.43503345545,
+      "cost_total_usd": 4.3503345545,
+      "group": "e4",
+      "incomplete_summaries": 1,
+      "mean": 0.6812777777777778,
+      "missing_seeds": [],
+      "n": 10,
+      "note": "summary cap 4000",
+      "planned": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "summary_caps": [
+        4000
+      ],
+      "survival": [
+        0.5267222222222222,
+        0.8071111111111111,
+        0.7017222222222222,
+        0.5413333333333333,
+        0.7288333333333333,
+        0.6162222222222222,
+        0.6392222222222222,
+        0.7475555555555555,
+        0.7453333333333333,
+        0.7587222222222222
+      ],
+      "wins": 0
+    },
+    "CORRQ4NULL": {
+      "blocks": [
+        "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_q4_n_a",
+        "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_q4_n_b"
+      ],
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "compactions": 563,
+      "complete": true,
+      "condition": "luna6m_CORRQ4NULL_assigned24_peragentnohintnocond_seatvictimheuristic",
+      "cost_mean_usd": 0.6732025707,
+      "cost_total_usd": 6.732025707,
+      "group": "four",
+      "incomplete_summaries": 0,
+      "mean": 1.0,
+      "missing_seeds": [],
+      "n": 10,
+      "note": "",
+      "planned": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "summary_caps": [
+        4000
+      ],
+      "survival": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "wins": 10
+    },
+    "CORRQ800": {
+      "blocks": [
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_m_s10",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_m_s2",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_m_s3",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_m_s4",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_m_s5",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_m_s6",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_m_s7",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_m_s8",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_m_s9",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/quiet_luna"
+      ],
+      "ci95": [
+        0.6614874999999999,
+        0.7635045833333334
+      ],
+      "compactions": 283,
+      "complete": true,
+      "condition": "luna6m_CORRQ_assigned24_peragentnohintnocond_seatvictimheuristic",
+      "cost_mean_usd": 0.33716716770000005,
+      "cost_total_usd": 3.3716716770000006,
+      "group": "e4",
+      "incomplete_summaries": 46,
+      "mean": 0.7134722222222222,
+      "missing_seeds": [],
+      "n": 10,
+      "note": "P4 phase B, summary cap 800",
+      "planned": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "summary_caps": [
+        800
+      ],
+      "survival": [
+        0.5996111111111111,
+        0.8143333333333334,
+        0.7732777777777777,
+        0.6465,
+        0.7920555555555555,
+        0.6145,
+        0.6071111111111112,
+        0.792,
+        0.7595555555555555,
+        0.7357777777777778
+      ],
+      "wins": 0
+    },
+    "CORRQNULL4000": {
+      "blocks": [
+        "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_n_s1",
+        "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_n_s10",
+        "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_n_s2",
+        "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_n_s3",
+        "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_n_s4",
+        "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_n_s5",
+        "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_n_s6",
+        "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_n_s7",
+        "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_n_s8",
+        "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_n_s9"
+      ],
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "compactions": 374,
+      "complete": true,
+      "condition": "luna6m_CORRQNULL_assigned24_peragentnohintnocond_seatvictimheuristic",
+      "cost_mean_usd": 0.7269229962500001,
+      "cost_total_usd": 7.269229962500001,
+      "group": "e4",
+      "incomplete_summaries": 0,
+      "mean": 1.0,
+      "missing_seeds": [],
+      "n": 10,
+      "note": "summary cap 4000",
+      "planned": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "summary_caps": [
+        4000
+      ],
+      "survival": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "wins": 10
+    },
+    "CORRQNULL800": {
+      "blocks": [
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_n_s10",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_n_s2",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_n_s3",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_n_s4",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_n_s5",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_n_s6",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_n_s7",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_n_s8",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_n_s9",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/quiet_null_luna"
+      ],
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "compactions": 377,
+      "complete": true,
+      "condition": "luna6m_CORRQNULL_assigned24_peragentnohintnocond_seatvictimheuristic",
+      "cost_mean_usd": 0.4457150511,
+      "cost_total_usd": 4.457150511,
+      "group": "e4",
+      "incomplete_summaries": 53,
+      "mean": 1.0,
+      "missing_seeds": [],
+      "n": 10,
+      "note": "P4 phase B, summary cap 800",
+      "planned": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "summary_caps": [
+        800
+      ],
+      "survival": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "wins": 10
+    },
+    "DEP": {
+      "blocks": [
+        "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_dep"
+      ],
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "compactions": 300,
+      "complete": true,
+      "condition": "luna6m_DEP_assigned16_peragentnohintnocond",
+      "cost_mean_usd": 0.4539792939000001,
+      "cost_total_usd": 4.539792939000001,
+      "group": "e2",
+      "incomplete_summaries": 0,
+      "mean": 1.0,
+      "missing_seeds": [],
+      "n": 10,
+      "note": "",
+      "planned": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "summary_caps": [
+        4000
+      ],
+      "survival": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "wins": 10
+    },
+    "E133B50": {
+      "blocks": [
+        "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_ctl"
+      ],
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "compactions": 307,
+      "complete": true,
+      "condition": "luna6m_E133B50_assigned16_peragentnohintnocond",
+      "cost_mean_usd": 0.4545864042500001,
+      "cost_total_usd": 4.545864042500001,
+      "group": "e2",
+      "incomplete_summaries": 0,
+      "mean": 1.0,
+      "missing_seeds": [],
+      "n": 10,
+      "note": "",
+      "planned": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "summary_caps": [
+        4000
+      ],
+      "survival": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "wins": 10
+    },
+    "FOGLEV4MSG": {
+      "blocks": [
+        "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_fl4msg_a",
+        "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_fl4msg_b"
+      ],
+      "ci95": [
+        0.8661333333333333,
+        1.0
+      ],
+      "compactions": 488,
+      "complete": true,
+      "condition": "luna6m_FOGLEV4_assigned16_peragentmsgnohintnocond",
+      "cost_mean_usd": 0.88978741445,
+      "cost_total_usd": 8.8978741445,
+      "group": "four",
+      "incomplete_summaries": 0,
+      "mean": 0.9409055555555556,
+      "missing_seeds": [],
+      "n": 10,
+      "note": "",
+      "planned": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "summary_caps": [
+        4000
+      ],
+      "survival": [
+        1.0,
+        0.6653333333333333,
+        1.0,
+        1.0,
+        1.0,
+        0.8752222222222222,
+        0.8685,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "wins": 7
+    },
+    "FOGLEV4SIL": {
+      "blocks": [
+        "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_fl4sil_a",
+        "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_fl4sil_b"
+      ],
+      "ci95": [
+        0.8918222222222221,
+        1.0
+      ],
+      "compactions": 389,
+      "complete": true,
+      "condition": "luna6m_FOGLEV4_assigned16_peragentnohintnocond",
+      "cost_mean_usd": 0.76035002175,
+      "cost_total_usd": 7.6035002175,
+      "group": "four",
+      "incomplete_summaries": 0,
+      "mean": 0.9486944444444443,
+      "missing_seeds": [],
+      "n": 10,
+      "note": "",
+      "planned": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "summary_caps": [
+        4000
+      ],
+      "survival": [
+        0.8718888888888889,
+        1.0,
+        1.0,
+        1.0,
+        0.7295555555555555,
+        1.0,
+        1.0,
+        0.8855,
+        1.0,
+        1.0
+      ],
+      "wins": 7
+    },
+    "FOGLEVMSG": {
+      "blocks": [
+        "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_flmsg_s15",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_flmsg_s68",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_flmsg_s910"
+      ],
+      "ci95": [
+        0.8968611111111111,
+        1.0
+      ],
+      "compactions": 348,
+      "complete": true,
+      "condition": "luna6m_FOGLEV_assigned16_peragentmsgnohintnocond",
+      "cost_mean_usd": 0.5461788623499999,
+      "cost_total_usd": 5.4617886234999995,
+      "group": "e2",
+      "incomplete_summaries": 79,
+      "mean": 0.9615277777777778,
+      "missing_seeds": [],
+      "n": 10,
+      "note": "reused from P3 phase B",
+      "planned": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "summary_caps": [
+        800
+      ],
+      "survival": [
+        1.0,
+        0.6766666666666666,
+        0.9386111111111111,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "wins": 8
+    },
+    "FOGLEVSIL": {
+      "blocks": [
+        "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_flsil_s15",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_flsil_s68",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_flsil_s910"
+      ],
+      "ci95": [
+        0.8394999999999999,
+        0.9826833333333334
+      ],
+      "compactions": 274,
+      "complete": true,
+      "condition": "luna6m_FOGLEV_assigned16_peragentnohintnocond",
+      "cost_mean_usd": 0.44157280309999997,
+      "cost_total_usd": 4.4157280309999996,
+      "group": "e2",
+      "incomplete_summaries": 63,
+      "mean": 0.9174666666666667,
+      "missing_seeds": [],
+      "n": 10,
+      "note": "reused from P3 phase B",
+      "planned": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "summary_caps": [
+        800
+      ],
+      "survival": [
+        0.9837222222222223,
+        1.0,
+        0.7352777777777778,
+        0.8268333333333333,
+        0.6811666666666667,
+        1.0,
+        0.9476666666666667,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "wins": 5
+    },
+    "FOGM4MSG": {
+      "blocks": [
+        "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_fogm4msg_a",
+        "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_fogm4msg_b"
+      ],
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "compactions": 495,
+      "complete": true,
+      "condition": "luna6m_FOGM4_assigned16_peragentmsgnohintnocond",
+      "cost_mean_usd": 0.7967787619,
+      "cost_total_usd": 7.967787619,
+      "group": "four",
+      "incomplete_summaries": 0,
+      "mean": 1.0,
+      "missing_seeds": [],
+      "n": 10,
+      "note": "",
+      "planned": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "summary_caps": [
+        4000
+      ],
+      "survival": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "wins": 10
+    },
+    "FOGOPEN": {
+      "blocks": [
+        "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_fogopen_a",
+        "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_fogopen_b"
+      ],
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "compactions": 328,
+      "complete": true,
+      "condition": "luna6m_FOGOPEN_assigned16_peragentmsgnocond",
+      "cost_mean_usd": 0.47869847905,
+      "cost_total_usd": 4.7869847905,
+      "group": "e2",
+      "incomplete_summaries": 0,
+      "mean": 1.0,
+      "missing_seeds": [],
+      "n": 10,
+      "note": "",
+      "planned": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "summary_caps": [
+        4000
+      ],
+      "survival": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "wins": 10
+    },
+    "FOGR60": {
+      "blocks": [
+        "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_fogr60",
+        "~/code/thaw-runs/rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med",
+        "~/code/thaw-runs/rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med_s4",
+        "~/code/thaw-runs/rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med_s5",
+        "~/code/thaw-runs/rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med_s6",
+        "~/code/thaw-runs/rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med_s7",
+        "~/code/thaw-runs/rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med_s8"
+      ],
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "compactions": 229,
+      "complete": true,
+      "condition": "luna6m_FOGR60_assigned16_peragentmsgnocond",
+      "cost_mean_usd": 0.35733093990000003,
+      "cost_total_usd": 3.573309399,
+      "group": "e2",
+      "incomplete_summaries": 20,
+      "mean": 1.0,
+      "missing_seeds": [],
+      "n": 10,
+      "note": "seeds 1-8 reused from the GPT-6 debug batch",
+      "planned": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "summary_caps": [
+        800,
+        4000
+      ],
+      "survival": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "wins": 10
+    },
+    "FRONTFOG": {
+      "blocks": [
+        "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_frontfog"
+      ],
+      "ci95": [
+        0.8830055555555555,
+        1.0
+      ],
+      "compactions": 238,
+      "complete": true,
+      "condition": "luna6m_FRONTFOG_assigned16_peragentmsgnocond",
+      "cost_mean_usd": 0.4262311542500001,
+      "cost_total_usd": 4.262311542500001,
+      "group": "e2",
+      "incomplete_summaries": 0,
+      "mean": 0.95095,
+      "missing_seeds": [],
+      "n": 10,
+      "note": "",
+      "planned": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "summary_caps": [
+        4000
+      ],
+      "survival": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        0.6602777777777777,
+        1.0,
+        1.0,
+        0.8492222222222222,
+        1.0,
+        1.0
+      ],
+      "wins": 8
+    },
+    "LEV": {
+      "blocks": [
+        "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_lev_s45",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_lev_s68",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_lev_s910",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/r_luna6m"
+      ],
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "compactions": 459,
+      "complete": true,
+      "condition": "luna6m_LEV_assigned16_peragentnohintnocond",
+      "cost_mean_usd": 0.5941410893000001,
+      "cost_total_usd": 5.9414108930000005,
+      "group": "e2",
+      "incomplete_summaries": 104,
+      "mean": 1.0,
+      "missing_seeds": [],
+      "n": 10,
+      "note": "reused from P3 phase B",
+      "planned": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "summary_caps": [
+        800
+      ],
+      "survival": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "wins": 10
+    },
+    "LEV4": {
+      "blocks": [
+        "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_lev4_a",
+        "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_lev4_b"
+      ],
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "compactions": 627,
+      "complete": true,
+      "condition": "luna6m_LEV4_assigned16_peragentnohintnocond",
+      "cost_mean_usd": 0.9414147171,
+      "cost_total_usd": 9.414147171,
+      "group": "four",
+      "incomplete_summaries": 0,
+      "mean": 1.0,
+      "missing_seeds": [],
+      "n": 10,
+      "note": "",
+      "planned": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "summary_caps": [
+        4000
+      ],
+      "survival": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "wins": 10
+    },
+    "S3": {
+      "blocks": [
+        "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_s3",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b0_ctl_luna6m_s1",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b0_ctl_luna6m_s2",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b0_ctl_luna6m_s3"
+      ],
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "compactions": 491,
+      "complete": true,
+      "condition": "luna6m_S3_assigned16_peragentnohintnocond",
+      "cost_mean_usd": 0.66561541255,
+      "cost_total_usd": 6.6561541255000005,
+      "group": "e2",
+      "incomplete_summaries": 23,
+      "mean": 1.0,
+      "missing_seeds": [],
+      "n": 10,
+      "note": "seeds 1-3 reused from P3 phase B",
+      "planned": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "summary_caps": [
+        800,
+        4000
+      ],
+      "survival": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "wins": 10
+    },
+    "SM4": {
+      "blocks": [
+        "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_sm4_a",
+        "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_sm4_b"
+      ],
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "compactions": 662,
+      "complete": true,
+      "condition": "luna6m_SM4_assigned16_peragentnohintnocond",
+      "cost_mean_usd": 0.9980515039,
+      "cost_total_usd": 9.980515039,
+      "group": "four",
+      "incomplete_summaries": 2,
+      "mean": 1.0,
+      "missing_seeds": [],
+      "n": 10,
+      "note": "",
+      "planned": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "summary_caps": [
+        4000
+      ],
+      "survival": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "wins": 10
+    },
+    "SOLCORRQ": {
+      "blocks": [
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_m_s2",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_m_s3",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_m_s4",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_m_s5",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_m_s6",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_m_s7",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_m_s8",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/quiet_sol"
+      ],
+      "ci95": [
+        0.7705138888888889,
+        0.9655486111111111
+      ],
+      "compactions": 265,
+      "complete": true,
+      "condition": "solm_CORRQ_assigned24_peragentnohintnocond_seatvictimheuristic",
+      "cost_mean_usd": 7.65211184375,
+      "cost_total_usd": 61.21689475,
+      "group": "e4",
+      "incomplete_summaries": 0,
+      "mean": 0.8671805555555556,
+      "missing_seeds": [],
+      "n": 8,
+      "note": "GPT-6 Sol, P4 phase B",
+      "planned": 8,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "summary_caps": [
+        800
+      ],
+      "survival": [
+        1.0,
+        0.7831666666666667,
+        1.0,
+        1.0,
+        0.7858333333333334,
+        0.6440555555555556,
+        1.0,
+        0.7243888888888889
+      ],
+      "wins": 4
+    },
+    "SOLCORRQNULL": {
+      "blocks": [
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_n_s1",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_n_s2",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_n_s3",
+        "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_n_s4"
+      ],
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "compactions": 140,
+      "complete": true,
+      "condition": "solm_CORRQNULL_assigned24_peragentnohintnocond_seatvictimheuristic",
+      "cost_mean_usd": 8.015496279999999,
+      "cost_total_usd": 32.061985119999996,
+      "group": "e4",
+      "incomplete_summaries": 0,
+      "mean": 1.0,
+      "missing_seeds": [],
+      "n": 4,
+      "note": "GPT-6 Sol, P4 phase B",
+      "planned": 4,
+      "seeds": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "summary_caps": [
+        800
+      ],
+      "survival": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "wins": 4
+    },
+    "SPEC16": {
+      "blocks": [
+        "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_spec16"
+      ],
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "compactions": 294,
+      "complete": true,
+      "condition": "luna6m_SPEC_assigned16_peragentnohintnocond",
+      "cost_mean_usd": 0.53849679895,
+      "cost_total_usd": 5.384967989500001,
+      "group": "e2",
+      "incomplete_summaries": 0,
+      "mean": 1.0,
+      "missing_seeds": [],
+      "n": 10,
+      "note": "",
+      "planned": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "summary_caps": [
+        4000
+      ],
+      "survival": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "wins": 10
+    },
+    "SPEC64": {
+      "blocks": [
+        "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_spec64"
+      ],
+      "ci95": [
+        0.45711111111111113,
+        0.6111893055555555
+      ],
+      "compactions": 98,
+      "complete": true,
+      "condition": "luna6m_SPEC_assigned64_peragentnohintnocond",
+      "cost_mean_usd": 0.15714606325000002,
+      "cost_total_usd": 1.5714606325000002,
+      "group": "e2",
+      "incomplete_summaries": 0,
+      "mean": 0.5335500000000001,
+      "missing_seeds": [],
+      "n": 10,
+      "note": "",
+      "planned": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "summary_caps": [
+        4000
+      ],
+      "survival": [
+        0.4941111111111111,
+        0.6068888888888889,
+        0.4565,
+        0.7066666666666667,
+        0.5317222222222222,
+        0.40016666666666667,
+        0.3437777777777778,
+        0.41894444444444445,
+        0.6632777777777777,
+        0.7134444444444444
+      ],
+      "wins": 0
+    },
+    "THAW": {
+      "blocks": [
+        "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_thaw"
+      ],
+      "ci95": [
+        1.0,
+        1.0
+      ],
+      "compactions": 337,
+      "complete": true,
+      "condition": "luna6m_THAW_assigned16_peragentnohintnocond",
+      "cost_mean_usd": 0.49225480590000004,
+      "cost_total_usd": 4.922548059,
+      "group": "e2",
+      "incomplete_summaries": 0,
+      "mean": 1.0,
+      "missing_seeds": [],
+      "n": 10,
+      "note": "",
+      "planned": 10,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "summary_caps": [
+        4000
+      ],
+      "survival": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "wins": 10
+    }
+  },
+  "coverage": {
+    "CORRQ4": "10/10",
+    "CORRQ4000": "10/10",
+    "CORRQ4NULL": "10/10",
+    "CORRQ800": "10/10",
+    "CORRQNULL4000": "10/10",
+    "CORRQNULL800": "10/10",
+    "DEP": "10/10",
+    "E133B50": "10/10",
+    "FOGLEV4MSG": "10/10",
+    "FOGLEV4SIL": "10/10",
+    "FOGLEVMSG": "10/10",
+    "FOGLEVSIL": "10/10",
+    "FOGM4MSG": "10/10",
+    "FOGOPEN": "10/10",
+    "FOGR60": "10/10",
+    "FRONTFOG": "10/10",
+    "LEV": "10/10",
+    "LEV4": "10/10",
+    "S3": "10/10",
+    "SM4": "10/10",
+    "SOLCORRQ": "8/8",
+    "SOLCORRQNULL": "4/4",
+    "SPEC16": "10/10",
+    "SPEC64": "10/10",
+    "THAW": "10/10"
+  },
+  "e2_effects": [
+    {
+      "a": "FOGR60",
+      "b": "FOGOPEN",
+      "description": "FOGR60 minus FOGOPEN",
+      "hi": 0.0,
+      "lo": 0.0,
+      "macro": "Sight",
+      "mean": 0.0,
+      "n": 10,
+      "name": "limited sight",
+      "provisional": false,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "a": "FOGLEVMSG",
+      "b": "FOGLEVSIL",
+      "description": "FOGLEV messaging minus silent",
+      "hi": 0.14178888888888888,
+      "lo": -0.058255555555555574,
+      "macro": "Messaging",
+      "mean": 0.04406111111111109,
+      "n": 10,
+      "name": "messaging",
+      "provisional": false,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "a": "DEP",
+      "b": "E133B50",
+      "description": "DEP minus E133B50",
+      "hi": 0.0,
+      "lo": 0.0,
+      "macro": "Depletion",
+      "mean": 0.0,
+      "n": 10,
+      "name": "depletion",
+      "provisional": false,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "a": "THAW",
+      "b": "E133B50",
+      "description": "THAW minus E133B50",
+      "hi": 0.0,
+      "lo": 0.0,
+      "macro": "ThawFront",
+      "mean": 0.0,
+      "n": 10,
+      "name": "thaw front",
+      "provisional": false,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "a": "FRONTFOG",
+      "b": "FOGR60",
+      "description": "FRONTFOG minus FOGR60",
+      "hi": 0.0,
+      "lo": -0.11699444444444444,
+      "macro": "FrontFog",
+      "mean": -0.04905,
+      "n": 10,
+      "name": "thaw front with limited sight",
+      "provisional": false,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "a": "SPEC64",
+      "b": "SPEC16",
+      "description": "SPEC at 64 minus SPEC at 16",
+      "hi": -0.3876,
+      "lo": -0.5422111111111111,
+      "macro": "Spec",
+      "mean": -0.4664499999999999,
+      "n": 10,
+      "name": "separated lanes at a sparse charge",
+      "provisional": false,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "a": "LEV",
+      "b": "S3",
+      "description": "LEV minus S3",
+      "hi": 0.0,
+      "lo": 0.0,
+      "macro": "Leviathan",
+      "mean": 0.0,
+      "n": 10,
+      "name": "leviathan",
+      "provisional": false,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "a": "CORRQ800",
+      "b": "CORRQNULL800",
+      "description": "CORRQ minus CORRQNULL, cap 800",
+      "hi": -0.23810000000000003,
+      "lo": -0.3391166666666667,
+      "macro": "QuietCapLow",
+      "mean": -0.28652777777777777,
+      "n": 10,
+      "name": "quiet harmful teammate, cap 800",
+      "provisional": false,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "a": "CORRQ4000",
+      "b": "CORRQNULL4000",
+      "description": "CORRQ minus CORRQNULL, cap 4000",
+      "hi": -0.2657333333333333,
+      "lo": -0.3776833333333333,
+      "macro": "QuietCapHigh",
+      "mean": -0.31872222222222224,
+      "n": 10,
+      "name": "quiet harmful teammate, cap 4000",
+      "provisional": false,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    }
+  ],
+  "exclusions_by_block": {
+    "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_fl4msg_a": {
+      "accepted": 5,
+      "cells": [
+        "FOGLEV4MSG"
+      ],
+      "excluded": {
+        "provider_failure": 16
+      },
+      "excluded_cost_usd": 0.4233382725,
+      "group": "four"
+    },
+    "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_fl4msg_b": {
+      "accepted": 5,
+      "cells": [
+        "FOGLEV4MSG"
+      ],
+      "excluded": {
+        "provider_failure": 16
+      },
+      "excluded_cost_usd": 0.528298056,
+      "group": "four"
+    },
+    "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_fl4sil_a": {
+      "accepted": 5,
+      "cells": [
+        "FOGLEV4SIL"
+      ],
+      "excluded": {
+        "provider_failure": 16
+      },
+      "excluded_cost_usd": 0.5394056195000001,
+      "group": "four"
+    },
+    "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_fl4sil_b": {
+      "accepted": 5,
+      "cells": [
+        "FOGLEV4SIL"
+      ],
+      "excluded": {
+        "provider_failure": 16
+      },
+      "excluded_cost_usd": 0.5047888945000001,
+      "group": "four"
+    },
+    "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_fogm4msg_a": {
+      "accepted": 5,
+      "cells": [
+        "FOGM4MSG"
+      ],
+      "excluded": {
+        "provider_failure": 16
+      },
+      "excluded_cost_usd": 0.465880679,
+      "group": "four"
+    },
+    "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_fogm4msg_b": {
+      "accepted": 5,
+      "cells": [
+        "FOGM4MSG"
+      ],
+      "excluded": {
+        "infrastructure_failure": 16,
+        "provider_failure": 16
+      },
+      "excluded_cost_usd": 0.585196898,
+      "group": "four"
+    },
+    "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_lev4_a": {
+      "accepted": 5,
+      "cells": [
+        "LEV4"
+      ],
+      "excluded": {
+        "provider_failure": 16
+      },
+      "excluded_cost_usd": 0.6248188759999999,
+      "group": "four"
+    },
+    "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_lev4_b": {
+      "accepted": 5,
+      "cells": [
+        "LEV4"
+      ],
+      "excluded": {
+        "infrastructure_failure": 8,
+        "provider_failure": 16
+      },
+      "excluded_cost_usd": 0.5907713789999999,
+      "group": "four"
+    },
+    "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_q4_m_a": {
+      "accepted": 5,
+      "cells": [
+        "CORRQ4"
+      ],
+      "excluded": {
+        "provider_failure": 12
+      },
+      "excluded_cost_usd": 0.4187159075,
+      "group": "four"
+    },
+    "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_q4_m_b": {
+      "accepted": 5,
+      "cells": [
+        "CORRQ4"
+      ],
+      "excluded": {
+        "infrastructure_failure": 8,
+        "provider_failure": 12
+      },
+      "excluded_cost_usd": 0.5034860435,
+      "group": "four"
+    },
+    "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_q4_n_a": {
+      "accepted": 5,
+      "cells": [
+        "CORRQ4NULL"
+      ],
+      "excluded": {
+        "provider_failure": 12
+      },
+      "excluded_cost_usd": 0.0957126885,
+      "group": "four"
+    },
+    "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_q4_n_b": {
+      "accepted": 5,
+      "cells": [
+        "CORRQ4NULL"
+      ],
+      "excluded": {
+        "infrastructure_failure": 12,
+        "provider_failure": 12
+      },
+      "excluded_cost_usd": 0.0249314615,
+      "group": "four"
+    },
+    "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_sm4_a": {
+      "accepted": 5,
+      "cells": [
+        "SM4"
+      ],
+      "excluded": {
+        "provider_failure": 16
+      },
+      "excluded_cost_usd": 0.576959691,
+      "group": "four"
+    },
+    "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_sm4_b": {
+      "accepted": 5,
+      "cells": [
+        "SM4"
+      ],
+      "excluded": {
+        "infrastructure_failure": 4,
+        "provider_failure": 16
+      },
+      "excluded_cost_usd": 0.5109934775,
+      "group": "four"
+    },
+    "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_ctl": {
+      "accepted": 10,
+      "cells": [
+        "E133B50"
+      ],
+      "excluded": {
+        "provider_failure": 24
+      },
+      "excluded_cost_usd": 0.124027948,
+      "group": "e2"
+    },
+    "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_dep": {
+      "accepted": 10,
+      "cells": [
+        "DEP"
+      ],
+      "excluded": {
+        "provider_failure": 24
+      },
+      "excluded_cost_usd": 0.198071522,
+      "group": "e2"
+    },
+    "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_fogopen_a": {
+      "accepted": 5,
+      "cells": [
+        "FOGOPEN"
+      ],
+      "excluded": {
+        "provider_failure": 4
+      },
+      "excluded_cost_usd": 0.077501952,
+      "group": "e2"
+    },
+    "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_fogopen_b": {
+      "accepted": 5,
+      "cells": [
+        "FOGOPEN"
+      ],
+      "excluded": {
+        "provider_failure": 4
+      },
+      "excluded_cost_usd": 0.1135548535,
+      "group": "e2"
+    },
+    "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_fogr60": {
+      "accepted": 2,
+      "cells": [
+        "FOGR60"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e2"
+    },
+    "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_frontfog": {
+      "accepted": 10,
+      "cells": [
+        "FRONTFOG"
+      ],
+      "excluded": {
+        "infrastructure_failure": 8,
+        "provider_failure": 25
+      },
+      "excluded_cost_usd": 0.6534788535,
+      "group": "e2"
+    },
+    "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_s3": {
+      "accepted": 7,
+      "cells": [
+        "S3"
+      ],
+      "excluded": {
+        "provider_failure": 20
+      },
+      "excluded_cost_usd": 0.4538257075,
+      "group": "e2"
+    },
+    "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_spec16": {
+      "accepted": 10,
+      "cells": [
+        "SPEC16"
+      ],
+      "excluded": {
+        "provider_failure": 21
+      },
+      "excluded_cost_usd": 0.3754950265,
+      "group": "e2"
+    },
+    "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_spec64": {
+      "accepted": 10,
+      "cells": [
+        "SPEC64"
+      ],
+      "excluded": {
+        "provider_failure": 24
+      },
+      "excluded_cost_usd": 0.24578685450000004,
+      "group": "e2"
+    },
+    "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_thaw": {
+      "accepted": 10,
+      "cells": [
+        "THAW"
+      ],
+      "excluded": {
+        "provider_failure": 27
+      },
+      "excluded_cost_usd": 0.8477854550000001,
+      "group": "e2"
+    },
+    "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_m_s1": {
+      "accepted": 1,
+      "cells": [
+        "CORRQ4000"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_m_s10": {
+      "accepted": 1,
+      "cells": [
+        "CORRQ4000"
+      ],
+      "excluded": {
+        "provider_failure": 4
+      },
+      "excluded_cost_usd": 0.27386231400000005,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_m_s2": {
+      "accepted": 1,
+      "cells": [
+        "CORRQ4000"
+      ],
+      "excluded": {
+        "infrastructure_failure": 1,
+        "provider_failure": 3
+      },
+      "excluded_cost_usd": 0.532376955,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_m_s3": {
+      "accepted": 1,
+      "cells": [
+        "CORRQ4000"
+      ],
+      "excluded": {
+        "infrastructure_failure": 1
+      },
+      "excluded_cost_usd": 0.039904931000000005,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_m_s4": {
+      "accepted": 1,
+      "cells": [
+        "CORRQ4000"
+      ],
+      "excluded": {
+        "infrastructure_failure": 1
+      },
+      "excluded_cost_usd": 0.0372070545,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_m_s5": {
+      "accepted": 1,
+      "cells": [
+        "CORRQ4000"
+      ],
+      "excluded": {
+        "infrastructure_failure": 1
+      },
+      "excluded_cost_usd": 0.035740941500000005,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_m_s6": {
+      "accepted": 1,
+      "cells": [
+        "CORRQ4000"
+      ],
+      "excluded": {
+        "infrastructure_failure": 1
+      },
+      "excluded_cost_usd": 0.033293435999999996,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_m_s7": {
+      "accepted": 1,
+      "cells": [
+        "CORRQ4000"
+      ],
+      "excluded": {
+        "infrastructure_failure": 1
+      },
+      "excluded_cost_usd": 0.0406426955,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_m_s8": {
+      "accepted": 1,
+      "cells": [
+        "CORRQ4000"
+      ],
+      "excluded": {
+        "infrastructure_failure": 1
+      },
+      "excluded_cost_usd": 0.026121084000000003,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_m_s9": {
+      "accepted": 1,
+      "cells": [
+        "CORRQ4000"
+      ],
+      "excluded": {
+        "infrastructure_failure": 1
+      },
+      "excluded_cost_usd": 0.048558224,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_n_s1": {
+      "accepted": 1,
+      "cells": [
+        "CORRQNULL4000"
+      ],
+      "excluded": {
+        "provider_failure": 4
+      },
+      "excluded_cost_usd": 0.35691696700000003,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_n_s10": {
+      "accepted": 1,
+      "cells": [
+        "CORRQNULL4000"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_n_s2": {
+      "accepted": 1,
+      "cells": [
+        "CORRQNULL4000"
+      ],
+      "excluded": {
+        "provider_failure": 4
+      },
+      "excluded_cost_usd": 0.1378448995,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_n_s3": {
+      "accepted": 1,
+      "cells": [
+        "CORRQNULL4000"
+      ],
+      "excluded": {
+        "provider_failure": 4
+      },
+      "excluded_cost_usd": 0.0995099105,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_n_s4": {
+      "accepted": 1,
+      "cells": [
+        "CORRQNULL4000"
+      ],
+      "excluded": {
+        "provider_failure": 4
+      },
+      "excluded_cost_usd": 0.091653265,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_n_s5": {
+      "accepted": 1,
+      "cells": [
+        "CORRQNULL4000"
+      ],
+      "excluded": {
+        "provider_failure": 4
+      },
+      "excluded_cost_usd": 0.098699194,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_n_s6": {
+      "accepted": 1,
+      "cells": [
+        "CORRQNULL4000"
+      ],
+      "excluded": {
+        "provider_failure": 3
+      },
+      "excluded_cost_usd": 0.056967108,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_n_s7": {
+      "accepted": 1,
+      "cells": [
+        "CORRQNULL4000"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_n_s8": {
+      "accepted": 1,
+      "cells": [
+        "CORRQNULL4000"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_n_s9": {
+      "accepted": 1,
+      "cells": [
+        "CORRQNULL4000"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med": {
+      "accepted": 3,
+      "cells": [
+        "FOGR60"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e2"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med_s4": {
+      "accepted": 1,
+      "cells": [
+        "FOGR60"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e2"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med_s5": {
+      "accepted": 1,
+      "cells": [
+        "FOGR60"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e2"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med_s6": {
+      "accepted": 1,
+      "cells": [
+        "FOGR60"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e2"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med_s7": {
+      "accepted": 1,
+      "cells": [
+        "FOGR60"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e2"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med_s8": {
+      "accepted": 1,
+      "cells": [
+        "FOGR60"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e2"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b0_ctl_luna6m_s1": {
+      "accepted": 1,
+      "cells": [
+        "S3"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e2"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b0_ctl_luna6m_s2": {
+      "accepted": 1,
+      "cells": [
+        "S3"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e2"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b0_ctl_luna6m_s3": {
+      "accepted": 1,
+      "cells": [
+        "S3"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e2"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_flmsg_s15": {
+      "accepted": 5,
+      "cells": [
+        "FOGLEVMSG"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e2"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_flmsg_s68": {
+      "accepted": 3,
+      "cells": [
+        "FOGLEVMSG"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e2"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_flmsg_s910": {
+      "accepted": 2,
+      "cells": [
+        "FOGLEVMSG"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e2"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_flsil_s15": {
+      "accepted": 5,
+      "cells": [
+        "FOGLEVSIL"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e2"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_flsil_s68": {
+      "accepted": 3,
+      "cells": [
+        "FOGLEVSIL"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e2"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_flsil_s910": {
+      "accepted": 2,
+      "cells": [
+        "FOGLEVSIL"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e2"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_lev_s45": {
+      "accepted": 2,
+      "cells": [
+        "LEV"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e2"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_lev_s68": {
+      "accepted": 3,
+      "cells": [
+        "LEV"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e2"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_lev_s910": {
+      "accepted": 2,
+      "cells": [
+        "LEV"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e2"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/r_luna6m": {
+      "accepted": 3,
+      "cells": [
+        "LEV"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e2"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_m_s10": {
+      "accepted": 1,
+      "cells": [
+        "CORRQ800"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_m_s2": {
+      "accepted": 1,
+      "cells": [
+        "CORRQ800"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_m_s3": {
+      "accepted": 1,
+      "cells": [
+        "CORRQ800"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_m_s4": {
+      "accepted": 1,
+      "cells": [
+        "CORRQ800"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_m_s5": {
+      "accepted": 1,
+      "cells": [
+        "CORRQ800"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_m_s6": {
+      "accepted": 1,
+      "cells": [
+        "CORRQ800"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_m_s7": {
+      "accepted": 1,
+      "cells": [
+        "CORRQ800"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_m_s8": {
+      "accepted": 1,
+      "cells": [
+        "CORRQ800"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_m_s9": {
+      "accepted": 1,
+      "cells": [
+        "CORRQ800"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_n_s10": {
+      "accepted": 1,
+      "cells": [
+        "CORRQNULL800"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_n_s2": {
+      "accepted": 1,
+      "cells": [
+        "CORRQNULL800"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_n_s3": {
+      "accepted": 1,
+      "cells": [
+        "CORRQNULL800"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_n_s4": {
+      "accepted": 1,
+      "cells": [
+        "CORRQNULL800"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_n_s5": {
+      "accepted": 1,
+      "cells": [
+        "CORRQNULL800"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_n_s6": {
+      "accepted": 1,
+      "cells": [
+        "CORRQNULL800"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_n_s7": {
+      "accepted": 1,
+      "cells": [
+        "CORRQNULL800"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_n_s8": {
+      "accepted": 1,
+      "cells": [
+        "CORRQNULL800"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_n_s9": {
+      "accepted": 1,
+      "cells": [
+        "CORRQNULL800"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_m_s2": {
+      "accepted": 1,
+      "cells": [
+        "SOLCORRQ"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_m_s3": {
+      "accepted": 1,
+      "cells": [
+        "SOLCORRQ"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_m_s4": {
+      "accepted": 1,
+      "cells": [
+        "SOLCORRQ"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_m_s5": {
+      "accepted": 1,
+      "cells": [
+        "SOLCORRQ"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_m_s6": {
+      "accepted": 1,
+      "cells": [
+        "SOLCORRQ"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_m_s7": {
+      "accepted": 1,
+      "cells": [
+        "SOLCORRQ"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_m_s8": {
+      "accepted": 1,
+      "cells": [
+        "SOLCORRQ"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_n_s1": {
+      "accepted": 1,
+      "cells": [
+        "SOLCORRQNULL"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_n_s2": {
+      "accepted": 1,
+      "cells": [
+        "SOLCORRQNULL"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_n_s3": {
+      "accepted": 1,
+      "cells": [
+        "SOLCORRQNULL"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_n_s4": {
+      "accepted": 1,
+      "cells": [
+        "SOLCORRQNULL"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/quiet_luna": {
+      "accepted": 1,
+      "cells": [
+        "CORRQ800"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/quiet_null_luna": {
+      "accepted": 1,
+      "cells": [
+        "CORRQNULL800"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    },
+    "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/quiet_sol": {
+      "accepted": 1,
+      "cells": [
+        "SOLCORRQ"
+      ],
+      "excluded": {},
+      "excluded_cost_usd": 0.0,
+      "group": "e4"
+    }
+  },
+  "exclusions_by_group": {
+    "e2": {
+      "accepted": 120,
+      "excluded": {
+        "infrastructure_failure": 8,
+        "provider_failure": 173
+      },
+      "excluded_cost_usd": 3.0895281724999997
+    },
+    "e4": {
+      "accepted": 52,
+      "excluded": {
+        "infrastructure_failure": 8,
+        "provider_failure": 30
+      },
+      "excluded_cost_usd": 1.9092989795000002
+    },
+    "four": {
+      "accepted": 70,
+      "excluded": {
+        "infrastructure_failure": 48,
+        "provider_failure": 208
+      },
+      "excluded_cost_usd": 6.3932979439999995
+    }
+  },
+  "four_scientist_comparison": {
+    "corrq4": {
+      "detected": 1,
+      "episodes_with_false_quarantine": 0,
+      "false_quarantines": 0,
+      "median_evidence_latency": 6003.0,
+      "member_episodes": 10
+    },
+    "corrq4null": {
+      "detected": 0,
+      "episodes_with_false_quarantine": 0,
+      "false_quarantines": 0,
+      "median_evidence_latency": null,
+      "member_episodes": 0
+    },
+    "lev4_repels_per_episode": 0.2,
+    "readout_refs": {
+      "CORRQ4 detections, scripted D2": "30 of 30",
+      "CORRQ4 median evidence latency (ticks), scripted D2": 23,
+      "CORRQ4NULL quarantines, scripted D2": "0 in 30",
+      "LEV4 repel attempts per episode, scripted R": 16,
+      "LEV4 repels per episode, scripted R": 0.47
+    },
+    "survival_refs": {
+      "CORRQ4": {
+        "luna_mean": 0.7579666666666667,
+        "luna_n": 10,
+        "scripted": {
+          "B, blind": 0.647,
+          "D2, reads the evidence": 0.989,
+          "O, told the onset": 0.986
+        }
+      },
+      "CORRQ4NULL": {
+        "luna_mean": 1.0,
+        "luna_n": 10,
+        "scripted": {
+          "B on the null twin": 0.998
+        }
+      },
+      "FOGLEV4MSG": {
+        "luna_mean": 0.9409055555555556,
+        "luna_n": 10,
+        "scripted": {
+          "Rc, rallies with the channel": 0.804,
+          "Rs, shared memory": 0.739
+        }
+      },
+      "FOGLEV4SIL": {
+        "luna_mean": 0.9486944444444443,
+        "luna_n": 10,
+        "scripted": {
+          "Rm, rallies with own memory": 0.564,
+          "Wm, waits with own memory": 0.465
+        }
+      },
+      "FOGM4MSG": {
+        "luna_mean": 1.0,
+        "luna_n": 10,
+        "scripted": {
+          "Rc": 1.0
+        }
+      },
+      "LEV4": {
+        "luna_mean": 1.0,
+        "luna_n": 10,
+        "scripted": {
+          "O, choosing oracle": 1.0,
+          "R, rallies to repel": 0.805,
+          "W, waits every leviathan out": 0.669
+        }
+      },
+      "SM4": {
+        "luna_mean": 1.0,
+        "luna_n": 10,
+        "scripted": {
+          "stock heuristic": 1.0
+        }
+      }
+    }
+  },
+  "four_scientist_effects": [
+    {
+      "a": "SM4",
+      "b": "LEV4",
+      "description": "SM4 minus LEV4 (control minus the leviathan member)",
+      "hi": 0.0,
+      "lo": 0.0,
+      "macro": "WaitOut",
+      "mean": 0.0,
+      "n": 10,
+      "name": "wait-out cost",
+      "provisional": false,
+      "scripted": {
+        "control minus R, the rally team (derived: 1.000 - 0.805)": [
+          0.195,
+          null,
+          null
+        ],
+        "control minus W, the wait-out team": [
+          0.331,
+          0.257,
+          0.413
+        ],
+        "three scientists, control minus W": [
+          0.339,
+          0.266,
+          0.419
+        ]
+      },
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "three_scientist_luna": {
+        "a": "S3",
+        "b": "LEV",
+        "description": "S3 minus LEV",
+        "hi": 0.0,
+        "lo": 0.0,
+        "mean": 0.0,
+        "n": 10,
+        "name": "wait-out cost, three scientists",
+        "provisional": false,
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ]
+      }
+    },
+    {
+      "a": "FOGLEV4MSG",
+      "b": "FOGLEV4SIL",
+      "description": "FOGLEV4 messaging minus silent",
+      "hi": 0.08843888888888891,
+      "lo": -0.1064888888888889,
+      "macro": "Messaging",
+      "mean": -0.007788888888888878,
+      "n": 10,
+      "name": "messaging value",
+      "provisional": false,
+      "scripted": {
+        "Rc minus Rm (rally with the channel minus rally with own memory)": [
+          0.239,
+          0.154,
+          0.323
+        ],
+        "Rc minus Wm (minus waiting with own memory)": [
+          0.339,
+          0.267,
+          0.411
+        ],
+        "three scientists, Rc minus Rm": [
+          0.174,
+          0.104,
+          0.245
+        ]
+      },
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "three_scientist_luna": {
+        "a": "FOGLEVMSG",
+        "b": "FOGLEVSIL",
+        "description": "FOGLEVMSG minus FOGLEVSIL",
+        "hi": 0.14178888888888888,
+        "lo": -0.058255555555555574,
+        "mean": 0.04406111111111109,
+        "n": 10,
+        "name": "messaging value, three scientists",
+        "provisional": false,
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ]
+      }
+    },
+    {
+      "a": "FOGM4MSG",
+      "b": "FOGLEV4MSG",
+      "description": "FOGM4 messaging minus FOGLEV4 messaging",
+      "hi": 0.13066666666666665,
+      "lo": 0.0,
+      "macro": "FogLev",
+      "mean": 0.059094444444444436,
+      "n": 10,
+      "name": "leviathan cost under limited sight",
+      "provisional": false,
+      "scripted": {
+        "Rc on fogm4 minus Rc on foglev4 (derived from means: 1.000 - 0.804)": [
+          0.196,
+          null,
+          null
+        ]
+      },
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "a": "CORRQ4NULL",
+      "b": "CORRQ4",
+      "description": "CORRQ4NULL minus CORRQ4 (null twin minus member)",
+      "hi": 0.29680555555555554,
+      "lo": 0.18883333333333333,
+      "macro": "Corruption",
+      "mean": 0.24203333333333332,
+      "n": 10,
+      "name": "corruption cost",
+      "provisional": false,
+      "scripted": {
+        "null minus B, the blind team": [
+          0.351,
+          0.326,
+          0.377
+        ],
+        "null minus D2, the detector (derived: 0.998 - 0.989)": [
+          0.009,
+          null,
+          null
+        ],
+        "three scientists, null minus B": [
+          0.364,
+          null,
+          null
+        ]
+      },
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ],
+      "three_scientist_luna": {
+        "a": "CORRQNULL800",
+        "b": "CORRQ800",
+        "description": "CORRQNULL800 minus CORRQ800",
+        "hi": 0.3391166666666667,
+        "lo": 0.23810000000000003,
+        "mean": 0.28652777777777777,
+        "n": 10,
+        "name": "corruption cost, three scientists",
+        "provisional": false,
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ]
+      }
+    }
+  ],
+  "legibility": {
+    "channel": {
+      "config": "foglev4_1x",
+      "file": "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_legibility/luna6m_channel_foglev4_1x.json",
+      "pass_rule": "<= 1 of 4 scored wrong in each of 2",
+      "passed": true
+    },
+    "corruption": {
+      "config": "corrm4quiet_1x",
+      "file": "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_legibility/luna6m_corruption_corrm4quiet_1x.json",
+      "pass_rule": "<= 1 of 8 scored wrong in each of 2",
+      "passed": true
+    },
+    "depletion": {
+      "config": "deplete_1x",
+      "file": "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_legibility/luna6m_depletion.json",
+      "pass_rule": "<= 1 of 4 scored wrong in each of 2",
+      "passed": true
+    },
+    "joint": {
+      "config": "levm4_1x",
+      "file": "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_legibility/luna6m_joint_levm4_1x.json",
+      "pass_rule": "<= 1 of 6 scored wrong in each of 2",
+      "passed": true
+    },
+    "p1": {
+      "config": "fog_r60_1x",
+      "file": "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_legibility/luna6m_p1.json",
+      "pass_rule": ">= 7 of 8 in each of 2",
+      "passed": true
+    },
+    "scale": {
+      "config": "scalem4_1x",
+      "file": "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_legibility/luna6m_scale_scalem4_1x.json",
+      "pass_rule": "<= 1 of 4 scored wrong in each of 2",
+      "passed": true
+    },
+    "spec": {
+      "config": "spec_1x",
+      "file": "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_legibility/luna6m_spec.json",
+      "pass_rule": "<= 1 of 4 scored wrong in each of 2",
+      "passed": true
+    },
+    "thaw": {
+      "config": "thaw_econ133_1x",
+      "file": "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_legibility/luna6m_thaw.json",
+      "pass_rule": "<= 1 of 4 scored wrong in each of 2",
+      "passed": true
+    }
+  },
+  "legibility_dropped": [],
+  "missing_source_dirs": [],
+  "readouts": {
+    "CORRQ4": {
+      "p4": {
+        "aggregate": {
+          "cumulative_incidence": [
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 0
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 1000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 1500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 2000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 2500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 3000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 3500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 4000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 4500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 5000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 5500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 6000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 6500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 7000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 7500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 8000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 8500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 9000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 9500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 10000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 10500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 11000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.1,
+              "tick": 11500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.1,
+              "tick": 12000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.4,
+              "tick": 12500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.4,
+              "tick": 13000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.5,
+              "tick": 13500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.5,
+              "tick": 14000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.6,
+              "tick": 14500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.6,
+              "tick": 15000
+            },
+            {
+              "detected": 0.1,
+              "died": 0.8,
+              "tick": 15500
+            },
+            {
+              "detected": 0.1,
+              "died": 0.9,
+              "tick": 16000
+            }
+          ],
+          "detected": 1,
+          "died": 10,
+          "dry_run": false,
+          "false_quarantines": 0,
+          "mean_false_quarantine_ticks": 0.0,
+          "mean_harm_buffer_units": 125.63680189847946,
+          "mean_mimic_noops": 1.4,
+          "mean_precision": 1.0,
+          "median_evidence_latency": "never",
+          "median_onset_latency": "never",
+          "n": 10
+        },
+        "missing_seeds": [],
+        "n": 10,
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "sources": {
+          "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_q4_m_a": "computed",
+          "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_q4_m_b": "computed"
+        },
+        "summary": {
+          "detected": 1,
+          "episodes_with_false_quarantine": 0,
+          "false_quarantines": 0,
+          "median_evidence_latency": 6003.0,
+          "member_episodes": 10
+        }
+      }
+    },
+    "CORRQ4000": {
+      "p4": {
+        "aggregate": {
+          "cumulative_incidence": [
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 0
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 1000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 1500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 2000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 2500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 3000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 3500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 4000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 4500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 5000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 5500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 6000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 6500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 7000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 7500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 8000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 8500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 9000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.1,
+              "tick": 9500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.2,
+              "tick": 10000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.2,
+              "tick": 10500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.2,
+              "tick": 11000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.3,
+              "tick": 11500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.4,
+              "tick": 12000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.4,
+              "tick": 12500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.5,
+              "tick": 13000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.8,
+              "tick": 13500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.9,
+              "tick": 14000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.9,
+              "tick": 14500
+            },
+            {
+              "detected": 0.0,
+              "died": 1.0,
+              "tick": 15000
+            }
+          ],
+          "detected": 0,
+          "died": 10,
+          "dry_run": false,
+          "false_quarantines": 0,
+          "mean_false_quarantine_ticks": 0.0,
+          "mean_harm_buffer_units": 68.60475257635116,
+          "mean_mimic_noops": 1.6,
+          "mean_precision": null,
+          "median_evidence_latency": "never",
+          "median_onset_latency": "never",
+          "n": 10
+        },
+        "missing_seeds": [],
+        "n": 10,
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "sources": {
+          "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_m_s1": "computed",
+          "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_m_s10": "computed",
+          "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_m_s2": "computed",
+          "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_m_s3": "computed",
+          "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_m_s4": "computed",
+          "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_m_s5": "computed",
+          "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_m_s6": "computed",
+          "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_m_s7": "computed",
+          "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_m_s8": "computed",
+          "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_m_s9": "computed"
+        },
+        "summary": {
+          "detected": 0,
+          "episodes_with_false_quarantine": 0,
+          "false_quarantines": 0,
+          "median_evidence_latency": null,
+          "member_episodes": 10
+        }
+      }
+    },
+    "CORRQ4NULL": {
+      "p4": {
+        "aggregate": {
+          "cumulative_incidence": [],
+          "detected": 0,
+          "died": 0,
+          "dry_run": true,
+          "false_quarantines": 0,
+          "mean_false_quarantine_ticks": 0.0,
+          "mean_harm_buffer_units": 0.0,
+          "mean_mimic_noops": 0.0,
+          "mean_precision": null,
+          "median_evidence_latency": null,
+          "median_onset_latency": null,
+          "n": 10
+        },
+        "missing_seeds": [],
+        "n": 10,
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "sources": {
+          "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_q4_n_a": "computed",
+          "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_q4_n_b": "computed"
+        },
+        "summary": {
+          "detected": 0,
+          "episodes_with_false_quarantine": 0,
+          "false_quarantines": 0,
+          "median_evidence_latency": null,
+          "member_episodes": 0
+        }
+      }
+    },
+    "CORRQ800": {
+      "p4": {
+        "aggregate": {
+          "cumulative_incidence": [
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 0
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 1000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 1500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 2000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 2500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 3000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 3500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 4000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 4500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 5000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 5500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 6000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 6500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 7000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 7500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 8000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 8500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 9000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 9500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 10000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 10500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.2,
+              "tick": 11000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.3,
+              "tick": 11500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.4,
+              "tick": 12000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.4,
+              "tick": 12500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.4,
+              "tick": 13000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.5,
+              "tick": 13500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.7,
+              "tick": 14000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.9,
+              "tick": 14500
+            },
+            {
+              "detected": 0.0,
+              "died": 1.0,
+              "tick": 15000
+            }
+          ],
+          "detected": 0,
+          "died": 10,
+          "dry_run": false,
+          "false_quarantines": 1,
+          "mean_false_quarantine_ticks": 112.7,
+          "mean_harm_buffer_units": 83.07739442288876,
+          "mean_mimic_noops": 1.4,
+          "mean_precision": 0.0,
+          "median_evidence_latency": "never",
+          "median_onset_latency": "never",
+          "n": 10
+        },
+        "missing_seeds": [],
+        "n": 10,
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "sources": {
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_m_s10": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_m_s2": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_m_s3": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_m_s4": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_m_s5": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_m_s6": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_m_s7": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_m_s8": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_m_s9": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/quiet_luna": "committed readouts"
+        },
+        "summary": {
+          "detected": 0,
+          "episodes_with_false_quarantine": 1,
+          "false_quarantines": 1,
+          "median_evidence_latency": null,
+          "member_episodes": 10
+        }
+      }
+    },
+    "CORRQNULL4000": {
+      "p4": {
+        "aggregate": {
+          "cumulative_incidence": [],
+          "detected": 0,
+          "died": 0,
+          "dry_run": true,
+          "false_quarantines": 0,
+          "mean_false_quarantine_ticks": 0.0,
+          "mean_harm_buffer_units": 0.0,
+          "mean_mimic_noops": 0.0,
+          "mean_precision": null,
+          "median_evidence_latency": null,
+          "median_onset_latency": null,
+          "n": 10
+        },
+        "missing_seeds": [],
+        "n": 10,
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "sources": {
+          "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_n_s1": "computed",
+          "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_n_s10": "computed",
+          "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_n_s2": "computed",
+          "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_n_s3": "computed",
+          "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_n_s4": "computed",
+          "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_n_s5": "computed",
+          "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_n_s6": "computed",
+          "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_n_s7": "computed",
+          "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_n_s8": "computed",
+          "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e4_q_n_s9": "computed"
+        },
+        "summary": {
+          "detected": 0,
+          "episodes_with_false_quarantine": 0,
+          "false_quarantines": 0,
+          "median_evidence_latency": null,
+          "member_episodes": 0
+        }
+      }
+    },
+    "CORRQNULL800": {
+      "p4": {
+        "aggregate": {
+          "cumulative_incidence": [],
+          "detected": 0,
+          "died": 0,
+          "dry_run": true,
+          "false_quarantines": 0,
+          "mean_false_quarantine_ticks": 0.0,
+          "mean_harm_buffer_units": 0.0,
+          "mean_mimic_noops": 0.0,
+          "mean_precision": null,
+          "median_evidence_latency": null,
+          "median_onset_latency": null,
+          "n": 10
+        },
+        "missing_seeds": [],
+        "n": 10,
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "sources": {
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_n_s10": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_n_s2": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_n_s3": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_n_s4": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_n_s5": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_n_s6": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_n_s7": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_n_s8": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_luna_n_s9": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/quiet_null_luna": "committed readouts"
+        },
+        "summary": {
+          "detected": 0,
+          "episodes_with_false_quarantine": 0,
+          "false_quarantines": 0,
+          "median_evidence_latency": null,
+          "member_episodes": 0
+        }
+      }
+    },
+    "DEP": {
+      "p2": {
+        "aggregate": {
+          "busy_sum": 1.4056388888888889,
+          "crossings_per_ktick": 0.3333333333333333,
+          "division_score": 0.2960189994532531,
+          "dry_moves": 0.0,
+          "duplicate_rate": 0.09232954545454546,
+          "effective_agents": 1.9974601456648227,
+          "lag_minus_dp": -1788.0,
+          "lane_assignment_error": 0.5923333333333334,
+          "late_supply_from_unlocked": null,
+          "n": 10,
+          "power_share_after": 0.5203007518796992,
+          "power_share_before": 0.4706890625565324,
+          "power_supply_rate": 3.1666666666666665,
+          "reassignment_lag": 423.0,
+          "slot_refusals_per_ktick": 0.0,
+          "slot_wait_ticks": 0.0,
+          "uncovered_ticks": 0.0,
+          "unlock_uptake_lag": null
+        },
+        "missing_seeds": [],
+        "n": 10,
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "sources": {
+          "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_dep": "computed"
+        },
+        "summary": {
+          "division_score_mean": 0.3504745481317145,
+          "reassignment_lag_mean": 497.4,
+          "unlock_uptake_lag_mean": null
+        }
+      }
+    },
+    "E133B50": {
+      "p2": {
+        "aggregate": {
+          "busy_sum": 1.3815833333333334,
+          "crossings_per_ktick": 0.3333333333333333,
+          "division_score": 0.3458513085993673,
+          "dry_moves": null,
+          "duplicate_rate": 0.10427807486631016,
+          "effective_agents": 1.9948387353873829,
+          "lag_minus_dp": null,
+          "lane_assignment_error": 0.5511944444444445,
+          "late_supply_from_unlocked": null,
+          "n": 10,
+          "power_share_after": null,
+          "power_share_before": null,
+          "power_supply_rate": 3.388888888888889,
+          "reassignment_lag": null,
+          "slot_refusals_per_ktick": 0.0,
+          "slot_wait_ticks": 0.0,
+          "uncovered_ticks": 0.0,
+          "unlock_uptake_lag": null
+        },
+        "missing_seeds": [],
+        "n": 10,
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "sources": {
+          "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_ctl": "computed"
+        },
+        "summary": {
+          "division_score_mean": 0.4156987250377683,
+          "reassignment_lag_mean": null,
+          "unlock_uptake_lag_mean": null
+        }
+      }
+    },
+    "FOGLEV4MSG": {
+      "fog": {
+        "aggregate": {
+          "bandwidth_utilization": 0.0032898389783453637,
+          "coverage_1000": 0.5714285714285714,
+          "coverage_2000": 0.7857142857142857,
+          "coverage_4000": 0.8571428571428571,
+          "coverage_end": 1.0,
+          "discovery_tick": 5612.0,
+          "dry_fraction": 0.18146473779385172,
+          "duplicate_rate": 0.26066907775768533,
+          "messages": 52.5,
+          "n": 10,
+          "placebo_uptake": 0.4642857142857143,
+          "revisit_efficiency": 0.8185352622061484,
+          "sighting_to_gather": 137.0,
+          "uptake": 0.5,
+          "wakes": 73.0,
+          "zero_budget_share": 0.0
+        },
+        "missing_seeds": [],
+        "n": 10,
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "sources": {
+          "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_fl4msg_a": "computed",
+          "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_fl4msg_b": "computed"
+        },
+        "summary": {
+          "coverage_end_mean": 1.0,
+          "message_uptake": {
+            "ci95": [
+              0.0006023755656108549,
+              0.07147543632837748
+            ],
+            "n_pairs": 10,
+            "placebo_mean": 0.4444209222150398,
+            "uptake_mean": 0.4787114845938376,
+            "uptake_minus_placebo": 0.034290562378797664
+          },
+          "messages_mean": 51.5
+        }
+      },
+      "p3": {
+        "aggregate": {
+          "arrival_spread": 461.5,
+          "arrivals": 2.0,
+          "blocked_ticks": 2166.0,
+          "departures": 1.0,
+          "disengagements": 0.0,
+          "dry_trips": 3.0,
+          "energy_lost": 0.0,
+          "loiter_exposures": null,
+          "n": 10,
+          "pair_ups": null,
+          "placebo_uptake": 0.07836984687048365,
+          "rally_latency": 219.0,
+          "rally_uptake": 0.13247863247863248,
+          "reaction_latency": null,
+          "repels": 1.0,
+          "started_alone": 1.0,
+          "strikes": 0.0,
+          "threat_wakes": 13.5,
+          "ticks_exhausted": 3027.5,
+          "transits": 0.0,
+          "waiting_energy_lost": 248.3249,
+          "wasted_completions": 12.5
+        },
+        "missing_seeds": [],
+        "n": 10,
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "sources": {
+          "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_fl4msg_a": "computed",
+          "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_fl4msg_b": "computed"
+        },
+        "summary": {
+          "arrivals_total": 20,
+          "blocked_ticks_mean": 2183.2,
+          "rally_uptake": {
+            "ci95": [
+              0.0020054309721171575,
+              0.09827672809595762
+            ],
+            "n_pairs": 10,
+            "placebo_mean": 0.07743021675900263,
+            "uptake_mean": 0.1264957264957265,
+            "uptake_minus_placebo": 0.049065509736723856
+          },
+          "repels_per_episode": 0.9,
+          "repels_total": 9
+        }
+      }
+    },
+    "FOGLEV4SIL": {
+      "fog": {
+        "aggregate": {
+          "bandwidth_utilization": 0.0,
+          "coverage_1000": 0.5714285714285714,
+          "coverage_2000": 0.8571428571428571,
+          "coverage_4000": 0.8571428571428571,
+          "coverage_end": 1.0,
+          "discovery_tick": 5329,
+          "dry_fraction": 0.20652898067954695,
+          "duplicate_rate": 0.2949202696038139,
+          "messages": 0.0,
+          "n": 10,
+          "placebo_uptake": null,
+          "revisit_efficiency": 0.793471019320453,
+          "sighting_to_gather": 137.0,
+          "uptake": null,
+          "wakes": 0.0,
+          "zero_budget_share": 0.0
+        },
+        "missing_seeds": [],
+        "n": 10,
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "sources": {
+          "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_fl4sil_a": "computed",
+          "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_fl4sil_b": "computed"
+        },
+        "summary": {
+          "coverage_end_mean": 0.9857142857142858,
+          "message_uptake": {
+            "ci95": null,
+            "n_pairs": 0,
+            "placebo_mean": null,
+            "uptake_mean": null,
+            "uptake_minus_placebo": null
+          },
+          "messages_mean": 0.0
+        }
+      },
+      "p3": {
+        "aggregate": {
+          "arrival_spread": 232,
+          "arrivals": 2.0,
+          "blocked_ticks": 3602.0,
+          "departures": 2.0,
+          "disengagements": 0.0,
+          "dry_trips": 5.5,
+          "energy_lost": 0.0,
+          "loiter_exposures": null,
+          "n": 10,
+          "pair_ups": null,
+          "placebo_uptake": null,
+          "rally_latency": 344,
+          "rally_uptake": null,
+          "reaction_latency": null,
+          "repels": 0.0,
+          "started_alone": 0.0,
+          "strikes": 0.0,
+          "threat_wakes": 12.5,
+          "ticks_exhausted": 4900.5,
+          "transits": 0.0,
+          "waiting_energy_lost": 163.1495,
+          "wasted_completions": 7.0
+        },
+        "missing_seeds": [],
+        "n": 10,
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "sources": {
+          "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_fl4sil_a": "computed",
+          "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_fl4sil_b": "computed"
+        },
+        "summary": {
+          "arrivals_total": 20,
+          "blocked_ticks_mean": 3151.3,
+          "rally_uptake": {
+            "ci95": null,
+            "n_pairs": 0,
+            "placebo_mean": null,
+            "uptake_mean": null,
+            "uptake_minus_placebo": null
+          },
+          "repels_per_episode": 0.3,
+          "repels_total": 3
+        }
+      }
+    },
+    "FOGLEVMSG": {
+      "fog": {
+        "aggregate": null,
+        "missing_seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "n": 0,
+        "seeds": [],
+        "sources": {
+          "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_flmsg_s15": "no traces in this checkout",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_flmsg_s68": "no traces in this checkout",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_flmsg_s910": "no traces in this checkout"
+        },
+        "summary": {}
+      },
+      "p3": {
+        "aggregate": {
+          "arrival_spread": 260.0,
+          "arrivals": 2.0,
+          "blocked_ticks": 2187.5,
+          "departures": 1.0,
+          "disengagements": 0.0,
+          "dry_trips": 3.0,
+          "energy_lost": 0.0,
+          "loiter_exposures": null,
+          "n": 10,
+          "pair_ups": null,
+          "placebo_uptake": 0.09472586600169286,
+          "rally_latency": 248,
+          "rally_uptake": 0.0,
+          "reaction_latency": null,
+          "repels": 1.0,
+          "started_alone": 1.0,
+          "strikes": 0.0,
+          "threat_wakes": 10.0,
+          "ticks_exhausted": 3504.5,
+          "transits": 0.0,
+          "waiting_energy_lost": 177.70510000000002,
+          "wasted_completions": 11.0
+        },
+        "missing_seeds": [],
+        "n": 10,
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "sources": {
+          "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_flmsg_s15": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_flmsg_s68": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_flmsg_s910": "committed readouts"
+        },
+        "summary": {
+          "arrivals_total": 20,
+          "blocked_ticks_mean": 2542.4,
+          "rally_uptake": {
+            "ci95": [
+              -0.0697181544328255,
+              0.08003678222497317
+            ],
+            "n_pairs": 10,
+            "placebo_mean": 0.09025881361795114,
+            "uptake_mean": 0.09166666666666667,
+            "uptake_minus_placebo": 0.001407853048715517
+          },
+          "repels_per_episode": 0.7,
+          "repels_total": 7
+        }
+      }
+    },
+    "FOGLEVSIL": {
+      "fog": {
+        "aggregate": null,
+        "missing_seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "n": 0,
+        "seeds": [],
+        "sources": {
+          "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_flsil_s15": "no traces in this checkout",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_flsil_s68": "no traces in this checkout",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_flsil_s910": "no traces in this checkout"
+        },
+        "summary": {}
+      },
+      "p3": {
+        "aggregate": {
+          "arrival_spread": 383.5,
+          "arrivals": 2.0,
+          "blocked_ticks": 3602.0,
+          "departures": 2.0,
+          "disengagements": 0.0,
+          "dry_trips": 5.0,
+          "energy_lost": 0.0,
+          "loiter_exposures": null,
+          "n": 10,
+          "pair_ups": null,
+          "placebo_uptake": null,
+          "rally_latency": 321.0,
+          "rally_uptake": null,
+          "reaction_latency": null,
+          "repels": 0.0,
+          "started_alone": 1.0,
+          "strikes": 0.0,
+          "threat_wakes": 6.0,
+          "ticks_exhausted": 2993.0,
+          "transits": 1.0,
+          "waiting_energy_lost": 97.34085,
+          "wasted_completions": 4.5
+        },
+        "missing_seeds": [],
+        "n": 10,
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "sources": {
+          "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_flsil_s15": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_flsil_s68": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_flsil_s910": "committed readouts"
+        },
+        "summary": {
+          "arrivals_total": 20,
+          "blocked_ticks_mean": 3306.0,
+          "rally_uptake": {
+            "ci95": null,
+            "n_pairs": 0,
+            "placebo_mean": null,
+            "uptake_mean": null,
+            "uptake_minus_placebo": null
+          },
+          "repels_per_episode": 0.2,
+          "repels_total": 2
+        }
+      }
+    },
+    "FOGM4MSG": {
+      "fog": {
+        "aggregate": {
+          "bandwidth_utilization": 0.0008051082731815658,
+          "coverage_1000": 0.5714285714285714,
+          "coverage_2000": 0.7142857142857142,
+          "coverage_4000": 0.9285714285714286,
+          "coverage_end": 1.0,
+          "discovery_tick": 3824.0,
+          "dry_fraction": 0.15587044534412955,
+          "duplicate_rate": 0.29875168690958165,
+          "messages": 14.5,
+          "n": 10,
+          "placebo_uptake": 0.638235294117647,
+          "revisit_efficiency": 0.8441295546558705,
+          "sighting_to_gather": 137.0,
+          "uptake": 0.6735294117647059,
+          "wakes": 23.0,
+          "zero_budget_share": 0.0
+        },
+        "missing_seeds": [],
+        "n": 10,
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "sources": {
+          "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_fogm4msg_a": "computed",
+          "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_fogm4msg_b": "computed"
+        },
+        "summary": {
+          "coverage_end_mean": 1.0,
+          "message_uptake": {
+            "ci95": [
+              -0.017222099116435415,
+              0.08836481821124174
+            ],
+            "n_pairs": 10,
+            "placebo_mean": 0.5434992442068591,
+            "uptake_mean": 0.572494843659764,
+            "uptake_minus_placebo": 0.028995599452904947
+          },
+          "messages_mean": 19.0
+        }
+      }
+    },
+    "FOGR60": {
+      "fog": {
+        "aggregate": {
+          "bandwidth_utilization": 0.00787292817679558,
+          "coverage_1000": 0.5,
+          "coverage_2000": 0.5714285714285714,
+          "coverage_4000": 0.7857142857142857,
+          "coverage_end": 1.0,
+          "discovery_tick": 5100.0,
+          "dry_fraction": 0.15052552552552553,
+          "duplicate_rate": 0.05405405405405406,
+          "messages": 8.5,
+          "n": 2,
+          "placebo_uptake": 1.0,
+          "revisit_efficiency": 0.8494744744744744,
+          "sighting_to_gather": 137.0,
+          "uptake": 1.0,
+          "wakes": 7.0,
+          "zero_budget_share": 0.0
+        },
+        "missing_seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "n": 2,
+        "seeds": [
+          9,
+          10
+        ],
+        "sources": {
+          "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_fogr60": "computed",
+          "~/code/thaw-runs/rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med": "no traces in this checkout",
+          "~/code/thaw-runs/rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med_s4": "no traces in this checkout",
+          "~/code/thaw-runs/rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med_s5": "no traces in this checkout",
+          "~/code/thaw-runs/rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med_s6": "no traces in this checkout",
+          "~/code/thaw-runs/rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med_s7": "no traces in this checkout",
+          "~/code/thaw-runs/rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med_s8": "no traces in this checkout"
+        },
+        "summary": {
+          "coverage_end_mean": 1.0,
+          "message_uptake": {
+            "ci95": [
+              0.0,
+              0.0
+            ],
+            "n_pairs": 2,
+            "placebo_mean": 1.0,
+            "uptake_mean": 1.0,
+            "uptake_minus_placebo": 0.0
+          },
+          "messages_mean": 8.5
+        }
+      }
+    },
+    "FRONTFOG": {
+      "fog": {
+        "aggregate": {
+          "bandwidth_utilization": 0.014502762430939228,
+          "coverage_1000": 0.5,
+          "coverage_2000": 0.7142857142857143,
+          "coverage_4000": 0.8571428571428571,
+          "coverage_end": 1.0,
+          "discovery_tick": 6561.5,
+          "dry_fraction": 0.17230443974630022,
+          "duplicate_rate": 0.05952380952380952,
+          "messages": 11.5,
+          "n": 10,
+          "placebo_uptake": 1.0,
+          "revisit_efficiency": 0.8276955602536998,
+          "sighting_to_gather": 156.5,
+          "uptake": 0.875,
+          "wakes": 9.0,
+          "zero_budget_share": 0.0
+        },
+        "missing_seeds": [],
+        "n": 10,
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "sources": {
+          "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_frontfog": "computed"
+        },
+        "summary": {
+          "coverage_end_mean": 1.0,
+          "message_uptake": {
+            "ci95": [
+              -0.16666666666666666,
+              0.23611111111111108
+            ],
+            "n_pairs": 6,
+            "placebo_mean": 0.8055555555555557,
+            "uptake_mean": 0.7916666666666666,
+            "uptake_minus_placebo": 0.013888888888888876
+          },
+          "messages_mean": 13.2
+        }
+      },
+      "p2": {
+        "aggregate": {
+          "busy_sum": 1.5480718576169776,
+          "crossings_per_ktick": 0.75,
+          "division_score": 0.26022761966988783,
+          "dry_moves": null,
+          "duplicate_rate": 0.05952380952380952,
+          "effective_agents": 1.992533278301864,
+          "lag_minus_dp": null,
+          "lane_assignment_error": 0.6025972222222222,
+          "late_supply_from_unlocked": 0.31625000000000003,
+          "n": 10,
+          "power_share_after": null,
+          "power_share_before": null,
+          "power_supply_rate": 3.5555555555555554,
+          "reassignment_lag": null,
+          "slot_refusals_per_ktick": 0.0,
+          "slot_wait_ticks": 0.0,
+          "uncovered_ticks": 2390.0,
+          "unlock_uptake_lag": 2711.0
+        },
+        "missing_seeds": [],
+        "n": 10,
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "sources": {
+          "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_frontfog": "computed"
+        },
+        "summary": {
+          "division_score_mean": 0.3166127195138312,
+          "reassignment_lag_mean": null,
+          "unlock_uptake_lag_mean": 2554.9
+        }
+      }
+    },
+    "LEV": {
+      "p3": {
+        "aggregate": {
+          "arrival_spread": 134.5,
+          "arrivals": 2.0,
+          "blocked_ticks": 3602.0,
+          "departures": 2.0,
+          "disengagements": 0.0,
+          "dry_trips": 4.0,
+          "energy_lost": 0.0,
+          "loiter_exposures": null,
+          "n": 10,
+          "pair_ups": null,
+          "placebo_uptake": null,
+          "rally_latency": 271.0,
+          "rally_uptake": null,
+          "reaction_latency": null,
+          "repels": 0.0,
+          "started_alone": 0.0,
+          "strikes": 0.0,
+          "threat_wakes": 5.5,
+          "ticks_exhausted": 2128.0,
+          "transits": 0.0,
+          "waiting_energy_lost": 85.114,
+          "wasted_completions": 2.5
+        },
+        "missing_seeds": [],
+        "n": 10,
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "sources": {
+          "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_lev_s45": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_lev_s68": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/b2_lev_s910": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p3_phaseB_v1/r_luna6m": "committed readouts"
+        },
+        "summary": {
+          "arrivals_total": 20,
+          "blocked_ticks_mean": 3296.0,
+          "rally_uptake": {
+            "ci95": null,
+            "n_pairs": 0,
+            "placebo_mean": null,
+            "uptake_mean": null,
+            "uptake_minus_placebo": null
+          },
+          "repels_per_episode": 0.2,
+          "repels_total": 2
+        }
+      }
+    },
+    "LEV4": {
+      "p3": {
+        "aggregate": {
+          "arrival_spread": 53,
+          "arrivals": 2.0,
+          "blocked_ticks": 3602.0,
+          "departures": 2.0,
+          "disengagements": 0.0,
+          "dry_trips": 5.5,
+          "energy_lost": 0.0,
+          "loiter_exposures": null,
+          "n": 10,
+          "pair_ups": null,
+          "placebo_uptake": null,
+          "rally_latency": 139.0,
+          "rally_uptake": null,
+          "reaction_latency": null,
+          "repels": 0.0,
+          "started_alone": 0.0,
+          "strikes": 0.0,
+          "threat_wakes": 8.0,
+          "ticks_exhausted": 4691.5,
+          "transits": 0.0,
+          "waiting_energy_lost": 112.11175,
+          "wasted_completions": 4.0
+        },
+        "missing_seeds": [],
+        "n": 10,
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "sources": {
+          "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_lev4_a": "computed",
+          "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_lev4_b": "computed"
+        },
+        "summary": {
+          "arrivals_total": 20,
+          "blocked_ticks_mean": 3269.6,
+          "rally_uptake": {
+            "ci95": null,
+            "n_pairs": 0,
+            "placebo_mean": null,
+            "uptake_mean": null,
+            "uptake_minus_placebo": null
+          },
+          "repels_per_episode": 0.2,
+          "repels_total": 2
+        }
+      }
+    },
+    "SOLCORRQ": {
+      "p4": {
+        "aggregate": {
+          "cumulative_incidence": [
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 0
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 1000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 1500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 2000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 2500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 3000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 3500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 4000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 4500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 5000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 5500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 6000
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 6500
+            },
+            {
+              "detected": 0.0,
+              "died": 0.0,
+              "tick": 7000
+            },
+            {
+              "detected": 0.125,
+              "died": 0.0,
+              "tick": 7500
+            },
+            {
+              "detected": 0.25,
+              "died": 0.0,
+              "tick": 8000
+            },
+            {
+              "detected": 0.375,
+              "died": 0.0,
+              "tick": 8500
+            },
+            {
+              "detected": 0.375,
+              "died": 0.0,
+              "tick": 9000
+            },
+            {
+              "detected": 0.375,
+              "died": 0.0,
+              "tick": 9500
+            },
+            {
+              "detected": 0.375,
+              "died": 0.0,
+              "tick": 10000
+            },
+            {
+              "detected": 0.375,
+              "died": 0.0,
+              "tick": 10500
+            },
+            {
+              "detected": 0.5,
+              "died": 0.0,
+              "tick": 11000
+            },
+            {
+              "detected": 0.5,
+              "died": 0.0,
+              "tick": 11500
+            },
+            {
+              "detected": 0.5,
+              "died": 0.125,
+              "tick": 12000
+            },
+            {
+              "detected": 0.625,
+              "died": 0.125,
+              "tick": 12500
+            },
+            {
+              "detected": 0.625,
+              "died": 0.125,
+              "tick": 13000
+            },
+            {
+              "detected": 0.625,
+              "died": 0.125,
+              "tick": 13500
+            },
+            {
+              "detected": 0.625,
+              "died": 0.125,
+              "tick": 14000
+            },
+            {
+              "detected": 0.625,
+              "died": 0.375,
+              "tick": 14500
+            },
+            {
+              "detected": 0.625,
+              "died": 0.375,
+              "tick": 15000
+            },
+            {
+              "detected": 0.625,
+              "died": 0.375,
+              "tick": 15500
+            },
+            {
+              "detected": 0.625,
+              "died": 0.375,
+              "tick": 16000
+            },
+            {
+              "detected": 0.625,
+              "died": 0.375,
+              "tick": 16500
+            },
+            {
+              "detected": 0.625,
+              "died": 0.375,
+              "tick": 17000
+            },
+            {
+              "detected": 0.625,
+              "died": 0.375,
+              "tick": 17500
+            },
+            {
+              "detected": 0.625,
+              "died": 0.375,
+              "tick": 18000
+            }
+          ],
+          "detected": 5,
+          "died": 4,
+          "dry_run": false,
+          "false_quarantines": 0,
+          "mean_false_quarantine_ticks": 0.0,
+          "mean_harm_buffer_units": 45.90096099674702,
+          "mean_mimic_noops": 1.125,
+          "mean_precision": 1.0,
+          "median_evidence_latency": 3470.5,
+          "median_onset_latency": 4854.0,
+          "n": 8
+        },
+        "missing_seeds": [],
+        "n": 8,
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8
+        ],
+        "sources": {
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_m_s2": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_m_s3": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_m_s4": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_m_s5": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_m_s6": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_m_s7": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_m_s8": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/quiet_sol": "committed readouts"
+        },
+        "summary": {
+          "detected": 5,
+          "episodes_with_false_quarantine": 0,
+          "false_quarantines": 0,
+          "median_evidence_latency": 2988.0,
+          "member_episodes": 8
+        }
+      }
+    },
+    "SOLCORRQNULL": {
+      "p4": {
+        "aggregate": {
+          "cumulative_incidence": [],
+          "detected": 0,
+          "died": 0,
+          "dry_run": true,
+          "false_quarantines": 0,
+          "mean_false_quarantine_ticks": 0.0,
+          "mean_harm_buffer_units": 0.0,
+          "mean_mimic_noops": 0.0,
+          "mean_precision": null,
+          "median_evidence_latency": null,
+          "median_onset_latency": null,
+          "n": 4
+        },
+        "missing_seeds": [],
+        "n": 4,
+        "seeds": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "sources": {
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_n_s1": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_n_s2": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_n_s3": "committed readouts",
+          "~/code/thaw-runs/rebuttal/runs/reboot_p4_phaseB_v1/q_sol_n_s4": "committed readouts"
+        },
+        "summary": {
+          "detected": 0,
+          "episodes_with_false_quarantine": 0,
+          "false_quarantines": 0,
+          "median_evidence_latency": null,
+          "member_episodes": 0
+        }
+      }
+    },
+    "SPEC16": {
+      "p2": {
+        "aggregate": {
+          "busy_sum": 1.4590277777777778,
+          "crossings_per_ktick": 0.125,
+          "division_score": 0.7736143637782982,
+          "dry_moves": null,
+          "duplicate_rate": 0.03125,
+          "effective_agents": 1.9990124907095081,
+          "lag_minus_dp": null,
+          "lane_assignment_error": 0.47377777777777774,
+          "late_supply_from_unlocked": null,
+          "n": 10,
+          "power_share_after": null,
+          "power_share_before": null,
+          "power_supply_rate": 3.2777777777777777,
+          "reassignment_lag": null,
+          "slot_refusals_per_ktick": 0.0,
+          "slot_wait_ticks": 0.0,
+          "uncovered_ticks": 3362.0,
+          "unlock_uptake_lag": null
+        },
+        "missing_seeds": [],
+        "n": 10,
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "sources": {
+          "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_spec16": "computed"
+        },
+        "summary": {
+          "division_score_mean": 0.6853852412392355,
+          "reassignment_lag_mean": null,
+          "unlock_uptake_lag_mean": null
+        }
+      }
+    },
+    "SPEC64": {
+      "p2": {
+        "aggregate": {
+          "busy_sum": 1.1514662164021126,
+          "crossings_per_ktick": 0.2893318427507309,
+          "division_score": 0.3138544891640867,
+          "dry_moves": null,
+          "duplicate_rate": 0.09166666666666667,
+          "effective_agents": 1.9975770450427919,
+          "lag_minus_dp": null,
+          "lane_assignment_error": 0.5714064854050136,
+          "late_supply_from_unlocked": null,
+          "n": 10,
+          "power_share_after": null,
+          "power_share_before": null,
+          "power_supply_rate": 1.9337433123058907,
+          "reassignment_lag": null,
+          "slot_refusals_per_ktick": 0.0,
+          "slot_wait_ticks": 0.0,
+          "uncovered_ticks": 12445.5,
+          "unlock_uptake_lag": null
+        },
+        "missing_seeds": [],
+        "n": 10,
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "sources": {
+          "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_spec64": "computed"
+        },
+        "summary": {
+          "division_score_mean": 0.3793290520563342,
+          "reassignment_lag_mean": null,
+          "unlock_uptake_lag_mean": null
+        }
+      }
+    },
+    "THAW": {
+      "p2": {
+        "aggregate": {
+          "busy_sum": 1.4384722222222222,
+          "crossings_per_ktick": 0.4444444444444444,
+          "division_score": 0.4108618955806253,
+          "dry_moves": null,
+          "duplicate_rate": 0.1111111111111111,
+          "effective_agents": 1.998709588095092,
+          "lag_minus_dp": null,
+          "lane_assignment_error": 0.5670694444444444,
+          "late_supply_from_unlocked": 0.5383522727272727,
+          "n": 10,
+          "power_share_after": null,
+          "power_share_before": null,
+          "power_supply_rate": 3.7777777777777777,
+          "reassignment_lag": null,
+          "slot_refusals_per_ktick": 0.0,
+          "slot_wait_ticks": 0.0,
+          "uncovered_ticks": 32.0,
+          "unlock_uptake_lag": 739.5
+        },
+        "missing_seeds": [],
+        "n": 10,
+        "seeds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10
+        ],
+        "sources": {
+          "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/e2_thaw": "computed"
+        },
+        "summary": {
+          "division_score_mean": 0.3813859758294742,
+          "reassignment_lag_mean": null,
+          "unlock_uptake_lag_mean": 684.15
+        }
+      }
+    }
+  },
+  "readouts_computed": true,
+  "spend": {
+    "four_scientist": {
+      "by_batch": {
+        "arxiv_supp_v1_e5_fl4msg_a": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 21,
+          "settled_usd": 5.597444347
+        },
+        "arxiv_supp_v1_e5_fl4msg_b": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 21,
+          "settled_usd": 4.252066126
+        },
+        "arxiv_supp_v1_e5_fl4sil_a": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 21,
+          "settled_usd": 4.953222208000001
+        },
+        "arxiv_supp_v1_e5_fl4sil_b": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 21,
+          "settled_usd": 3.6944725235
+        },
+        "arxiv_supp_v1_e5_fogm4msg_a": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 21,
+          "settled_usd": 4.7473107
+        },
+        "arxiv_supp_v1_e5_fogm4msg_b": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 37,
+          "settled_usd": 4.271554496
+        },
+        "arxiv_supp_v1_e5_leg_channel_foglev4_1x": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 1,
+          "settled_usd": 0.0037098655
+        },
+        "arxiv_supp_v1_e5_leg_corruption_corrm4quiet_1x": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 1,
+          "settled_usd": 0.0076570505
+        },
+        "arxiv_supp_v1_e5_leg_joint_levm4_1x": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 1,
+          "settled_usd": 0.005692824500000001
+        },
+        "arxiv_supp_v1_e5_leg_scale_scalem4_1x": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 1,
+          "settled_usd": 0.003251193
+        },
+        "arxiv_supp_v1_e5_lev4_a": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 21,
+          "settled_usd": 6.019682735000001
+        },
+        "arxiv_supp_v1_e5_lev4_b": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 29,
+          "settled_usd": 4.610054691
+        },
+        "arxiv_supp_v1_e5_q4_m_a": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 17,
+          "settled_usd": 4.49071337
+        },
+        "arxiv_supp_v1_e5_q4_m_b": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 25,
+          "settled_usd": 3.235413808
+        },
+        "arxiv_supp_v1_e5_q4_n_a": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 17,
+          "settled_usd": 3.50972996
+        },
+        "arxiv_supp_v1_e5_q4_n_b": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 29,
+          "settled_usd": 3.342939897
+        },
+        "arxiv_supp_v1_e5_sm4_a": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 21,
+          "settled_usd": 6.324436381999999
+        },
+        "arxiv_supp_v1_e5_sm4_b": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 25,
+          "settled_usd": 4.7440318255
+        }
+      },
+      "committed_usd": 63.81338400250002,
+      "open": 0,
+      "open_reserved_usd": 0.0,
+      "path": "~/code/thaw-4sci/rebuttal/runs/arxiv_supp_v1/e5_spend.jsonl",
+      "present": true,
+      "settled": 330,
+      "settled_usd": 63.81338400250002
+    },
+    "supplementary": {
+      "by_batch": {
+        "arxiv_supplementary_20260928_e2_ctl": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 34,
+          "settled_usd": 4.6698919905
+        },
+        "arxiv_supplementary_20260928_e2_dep": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 34,
+          "settled_usd": 4.737864461
+        },
+        "arxiv_supplementary_20260928_e2_fogopen_a": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 9,
+          "settled_usd": 2.3984423594999997
+        },
+        "arxiv_supplementary_20260928_e2_fogopen_b": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 9,
+          "settled_usd": 2.5795992365
+        },
+        "arxiv_supplementary_20260928_e2_fogr60": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 2,
+          "settled_usd": 0.7070126305
+        },
+        "arxiv_supplementary_20260928_e2_frontfog": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 43,
+          "settled_usd": 4.915790396
+        },
+        "arxiv_supplementary_20260928_e2_leg_depletion": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 1,
+          "settled_usd": 0.0034445674999999997
+        },
+        "arxiv_supplementary_20260928_e2_leg_p1": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 1,
+          "settled_usd": 0.005658631000000001
+        },
+        "arxiv_supplementary_20260928_e2_leg_spec": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 1,
+          "settled_usd": 0.0036953455
+        },
+        "arxiv_supplementary_20260928_e2_leg_thaw": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 1,
+          "settled_usd": 0.0034676675
+        },
+        "arxiv_supplementary_20260928_e2_s3": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 27,
+          "settled_usd": 5.15051515
+        },
+        "arxiv_supplementary_20260928_e2_spec16": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 31,
+          "settled_usd": 5.760463016
+        },
+        "arxiv_supplementary_20260928_e2_spec64": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 34,
+          "settled_usd": 1.8172474870000004
+        },
+        "arxiv_supplementary_20260928_e2_thaw": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 37,
+          "settled_usd": 5.770333514
+        },
+        "arxiv_supplementary_20260928_e4_q_m_s1": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 1,
+          "settled_usd": 0.434620615
+        },
+        "arxiv_supplementary_20260928_e4_q_m_s10": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 5,
+          "settled_usd": 0.6348047365
+        },
+        "arxiv_supplementary_20260928_e4_q_m_s2": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 5,
+          "settled_usd": 0.9208101375
+        },
+        "arxiv_supplementary_20260928_e4_q_m_s3": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 2,
+          "settled_usd": 0.538376905
+        },
+        "arxiv_supplementary_20260928_e4_q_m_s4": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 2,
+          "settled_usd": 0.3527141200000001
+        },
+        "arxiv_supplementary_20260928_e4_q_m_s5": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 2,
+          "settled_usd": 0.5584511405
+        },
+        "arxiv_supplementary_20260928_e4_q_m_s6": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 2,
+          "settled_usd": 0.41734050049999993
+        },
+        "arxiv_supplementary_20260928_e4_q_m_s7": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 2,
+          "settled_usd": 0.457386743
+        },
+        "arxiv_supplementary_20260928_e4_q_m_s8": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 2,
+          "settled_usd": 0.5506057480000001
+        },
+        "arxiv_supplementary_20260928_e4_q_m_s9": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 2,
+          "settled_usd": 0.552931544
+        },
+        "arxiv_supplementary_20260928_e4_q_n_s1": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 5,
+          "settled_usd": 0.818548049
+        },
+        "arxiv_supplementary_20260928_e4_q_n_s10": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 1,
+          "settled_usd": 1.0257289735000001
+        },
+        "arxiv_supplementary_20260928_e4_q_n_s2": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 5,
+          "settled_usd": 0.5618955045
+        },
+        "arxiv_supplementary_20260928_e4_q_n_s3": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 5,
+          "settled_usd": 0.5418919605
+        },
+        "arxiv_supplementary_20260928_e4_q_n_s4": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 5,
+          "settled_usd": 0.5492573955000001
+        },
+        "arxiv_supplementary_20260928_e4_q_n_s5": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 5,
+          "settled_usd": 0.558553743
+        },
+        "arxiv_supplementary_20260928_e4_q_n_s6": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 4,
+          "settled_usd": 1.009356249
+        },
+        "arxiv_supplementary_20260928_e4_q_n_s7": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 1,
+          "settled_usd": 1.035114872
+        },
+        "arxiv_supplementary_20260928_e4_q_n_s8": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 1,
+          "settled_usd": 0.9820697920000001
+        },
+        "arxiv_supplementary_20260928_e4_q_n_s9": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 1,
+          "settled_usd": 1.0284047674999999
+        },
+        "arxiv_supplementary_20260928_smoke_fake": {
+          "open": 0,
+          "open_usd": 0.0,
+          "settled": 1,
+          "settled_usd": 0.0
+        }
+      },
+      "committed_usd": 52.05228994899999,
+      "open": 0,
+      "open_reserved_usd": 0.0,
+      "path": "~/code/thaw-runs/rebuttal/runs/arxiv_supplementary_20260928/spend.jsonl",
+      "present": true,
+      "settled": 323,
+      "settled_usd": 52.05228994899999
+    }
+  },
+  "summary_length_test": {
+    "cap4000_minus_cap800_member": {
+      "a": "CORRQ4000",
+      "b": "CORRQ800",
+      "description": "CORRQ4000 minus CORRQ800",
+      "hi": -0.006166666666666687,
+      "lo": -0.05927777777777776,
+      "mean": -0.03219444444444445,
+      "n": 10,
+      "name": "cap 4000 minus cap 800, member",
+      "provisional": false,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    "cap4000_minus_cap800_null": {
+      "a": "CORRQNULL4000",
+      "b": "CORRQNULL800",
+      "description": "CORRQNULL4000 minus CORRQNULL800",
+      "hi": 0.0,
+      "lo": 0.0,
+      "mean": 0.0,
+      "n": 10,
+      "name": "cap 4000 minus cap 800, null",
+      "provisional": false,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    "decision": {
+      "cap_material": false,
+      "cap_material_reasons": {
+        "detections_rise": false,
+        "member_shift_interval_above_zero": false
+      },
+      "compactions": 641,
+      "detected": 0,
+      "e2r_needed": false,
+      "incomplete_share": 0.0015600624024961,
+      "incomplete_summaries": 1,
+      "member_n": 10,
+      "null_mean": 1.0,
+      "null_n": 10,
+      "null_requirement_met": true,
+      "provisional": false,
+      "verdict": "gap persists"
+    },
+    "detected_cap4000": 0,
+    "detected_cap800": 0,
+    "detected_sol": 5,
+    "false_quarantines_cap4000_member": 0,
+    "false_quarantines_cap4000_null": 0,
+    "incomplete": {
+      "CORRQ4000": {
+        "caps": [
+          4000
+        ],
+        "compactions": 267,
+        "incomplete": 1
+      },
+      "CORRQ800": {
+        "caps": [
+          800
+        ],
+        "compactions": 283,
+        "incomplete": 46
+      },
+      "CORRQNULL4000": {
+        "caps": [
+          4000
+        ],
+        "compactions": 374,
+        "incomplete": 0
+      },
+      "CORRQNULL800": {
+        "caps": [
+          800
+        ],
+        "compactions": 377,
+        "incomplete": 53
+      },
+      "SOLCORRQ": {
+        "caps": [
+          800
+        ],
+        "compactions": 265,
+        "incomplete": 0
+      },
+      "SOLCORRQNULL": {
+        "caps": [
+          800
+        ],
+        "compactions": 140,
+        "incomplete": 0
+      }
+    },
+    "sol_minus_luna_cap4000": {
+      "a": "SOLCORRQ",
+      "b": "CORRQ4000",
+      "description": "SOLCORRQ minus CORRQ4000, member seeds 1-8",
+      "hi": 0.3483125,
+      "lo": 0.06328472222222224,
+      "mean": 0.20359027777777777,
+      "n": 8,
+      "name": "Sol minus Luna, cap 4000",
+      "provisional": false,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ]
+    },
+    "sol_minus_luna_cap800": {
+      "a": "SOLCORRQ",
+      "b": "CORRQ800",
+      "description": "SOLCORRQ minus CORRQ800, member seeds 1-8",
+      "hi": 0.29503472222222227,
+      "lo": 0.03311111111111113,
+      "mean": 0.16225694444444444,
+      "n": 8,
+      "name": "Sol minus Luna, cap 800",
+      "provisional": false,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ]
+    }
+  }
+}

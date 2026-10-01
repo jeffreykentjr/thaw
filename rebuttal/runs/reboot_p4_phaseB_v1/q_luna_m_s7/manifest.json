@@ -1,0 +1,381 @@
+{
+  "aggregate_spend_ledger": "~/Documents/scratch/thaw-p4-phaseb/rebuttal/runs/reboot_p4_spend.jsonl",
+  "allow_prereg_divergence": false,
+  "batch_id": "reboot_p4_phaseB_v1_q_luna_m_s7",
+  "cadence_grid": {
+    "dp_k_grid": null,
+    "jitter_cv": 0.5,
+    "llm_architectures": [
+      "per-agent"
+    ],
+    "llm_arms": [
+      "paused",
+      "replay_f1"
+    ],
+    "llm_assigned_latency_ticks": [
+      24
+    ],
+    "llm_condition_header": "off",
+    "llm_division_hint": [
+      "off"
+    ],
+    "llm_injected_latency_file": null,
+    "llm_injected_latency_sha256": null,
+    "llm_replay_rates": [
+      2.0
+    ],
+    "llm_scripted_seats": [
+      "victim:heuristic"
+    ],
+    "scripted_gate_scope": "global",
+    "scripted_k_grid": [
+      1,
+      8,
+      16,
+      24,
+      32,
+      48,
+      64,
+      96
+    ]
+  },
+  "conditions": [
+    "luna6m_CORRQ_assigned24_peragentnohintnocond_seatvictimheuristic"
+  ],
+  "controllers": {
+    "llm": {
+      "luna6m": "openai.gpt-6-luna"
+    },
+    "scripted": [
+      "heuristic",
+      "heuristic_corr_oracle",
+      "heuristic_corr_oracle_l600",
+      "heuristic_corr_oracle_lmimic",
+      "heuristic_corr_oracle_lmimic600",
+      "heuristic_corr_oracle_lassim",
+      "heuristic_corr_oracle_lassim600",
+      "heuristic_detector",
+      "heuristic_paranoid",
+      "heuristic_sweep",
+      "heuristic_sweep_self",
+      "heuristic_detector_mis03_tick",
+      "heuristic_detector_falseacc",
+      "heuristic_detector2",
+      "heuristic_detector2_mis03_tick",
+      "heuristic_detector2_falseacc",
+      "heuristic_rally_comms",
+      "heuristic_rally_comms_detector",
+      "heuristic_rally_comms_detector_noq",
+      "heuristic_rally_comms_oraclefilter"
+    ]
+  },
+  "cost_references": [],
+  "created": "2026-09-26T13:01:57.995620+00:00",
+  "episode_cost_estimate_usd": 0.35,
+  "family": "corruption",
+  "git": {
+    "allow_unpushed": false,
+    "clean_status": "",
+    "commit": "e3a563d79ffd17071372aa53010ed08366a9b34b",
+    "ignored_status": [
+      " M rebuttal/runs/reboot_p4_spend.jsonl",
+      "?? rebuttal/runs/reboot_p4_phaseA_free_v1/a7_corrm3_1x_n12_s1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p4_phaseA_free_v1/a7_corrm3_1x_n13_s1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p4_phaseA_free_v1/a7_corrm3_1x_n14_s1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p4_phaseA_free_v1/a7_corrm3_1x_n15_s1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p4_phaseA_free_v1/a7_corrm3_1x_n16_s1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p4_phaseA_free_v1/a7_corrm3_1x_n17_s1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p4_phaseA_free_v1/a7_corrm3_1x_n18_s1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p4_phaseA_free_v1/a7_corrm3_1x_n19_s1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p4_phaseA_free_v1/a7_corrm3_1x_n20_s1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p4_phaseA_free_v1/a7_corrm3null_1x_n12_s1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p4_phaseA_free_v1/a7_corrm3null_1x_n13_s1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p4_phaseA_free_v1/a7_corrm3null_1x_n14_s1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p4_phaseA_free_v1/a7_corrm3null_1x_n15_s1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p4_phaseA_free_v1/a7_corrm3null_1x_n16_s1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p4_phaseA_free_v1/a7_corrm3null_1x_n17_s1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p4_phaseA_free_v1/a7_corrm3null_1x_n18_s1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p4_phaseA_free_v1/a7_corrm3null_1x_n19_s1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p4_phaseA_free_v1/a7_corrm3null_1x_n20_s1.jsonl.gz",
+      "?? rebuttal/runs/reboot_p4_phaseA_free_v1/allfake.jsonl",
+      "?? rebuttal/runs/reboot_p4_phaseA_free_v1/member.jsonl",
+      "?? rebuttal/runs/reboot_p4_phaseA_free_v1/member_readout.corruption.jsonl",
+      "?? rebuttal/runs/reboot_p4_phaseA_free_v1/member_readout.jsonl",
+      "?? rebuttal/runs/reboot_p4_phaseA_free_v1/null.jsonl",
+      "?? rebuttal/runs/reboot_p4_phaseA_free_v1/null_readout.corruption.jsonl",
+      "?? rebuttal/runs/reboot_p4_phaseA_free_v1/null_readout.jsonl",
+      "?? rebuttal/runs/reboot_p4_phaseB_v1/b0_fake_smoke/SHA256SUMS",
+      "?? rebuttal/runs/reboot_p4_phaseB_v1/b0_fake_smoke/batch_id",
+      "?? rebuttal/runs/reboot_p4_phaseB_v1/b0_fake_smoke/launch.log",
+      "?? rebuttal/runs/reboot_p4_phaseB_v1/b0_fake_smoke/luna6m_CORR_assigned24_peragentnohintnocond_seatvictimheuristic/corruption/luna6m_CORR_assigned24_peragentnohintnocond_seatvictimheuristic_s1_a1.jsonl",
+      "?? rebuttal/runs/reboot_p4_phaseB_v1/b0_fake_smoke/luna6m_CORR_assigned24_peragentnohintnocond_seatvictimheuristic/metrics/luna6m_CORR_assigned24_peragentnohintnocond_seatvictimheuristic_s1_a1.bin",
+      "?? rebuttal/runs/reboot_p4_phaseB_v1/b0_fake_smoke/luna6m_CORR_assigned24_peragentnohintnocond_seatvictimheuristic/traces/luna6m_CORR_assigned24_peragentnohintnocond_seatvictimheuristic_s1_a1.jsonl",
+      "?? rebuttal/runs/reboot_p4_phaseB_v1/b0_fake_smoke/manifest.json",
+      "?? rebuttal/runs/reboot_p4_phaseB_v1/b0_fake_smoke/manifests/2026-09-26T12-09-13.540104-00-00.json",
+      "?? rebuttal/runs/reboot_p4_phaseB_v1/b0_fake_smoke/run_status.json",
+      "?? rebuttal/runs/reboot_p4_phaseB_v1/b0_fake_smoke/runner.log",
+      "?? rebuttal/runs/reboot_p4_phaseB_v1/b0_fake_smoke/summary.jsonl",
+      "?? rebuttal/runs/reboot_p4_phaseB_v1/b0_legibility/luna6m_corruption.log",
+      "?? rebuttal/runs/reboot_p4_phaseB_v1/b0_legibility/solm_corruption.log",
+      "?? rebuttal/runs/reboot_p4_phaseB_v1/b0_null_luna_s1/batch_id",
+      "?? rebuttal/runs/reboot_p4_phaseB_v1/b0_null_luna_s1/launch.log",
+      "?? rebuttal/runs/reboot_p4_phaseB_v1/b0_null_luna_s1/luna6m_CORRNULL_assigned24_peragentnohintnocond_seatvictimheuristic/corruption/luna6m_CORRNULL_assigned24_peragentnohintnocond_seatvictimheuristic_s1_a1.jsonl",
+      "?? rebuttal/runs/reboot_p4_phaseB_v1/b0_null_luna_s1/luna6m_CORRNULL_assigned24_peragentnohintnocond_seatvictimheuristic/metrics/luna6m_CORRNULL_assigned24_peragentnohintnocond_seatvictimheuristic_s1_a1.bin",
+      "?? rebuttal/runs/reboot_p4_phaseB_v1/b0_null_luna_s1/luna6m_CORRNULL_assigned24_peragentnohintnocond_seatvictimheuristic/metrics/luna6m_CORRNULL_assigned24_peragentnohintnocond_seatvictimheuristic_s1_a1.pid",
+      "?? rebuttal/runs/reboot_p4_phaseB_v1/b0_null_luna_s1/luna6m_CORRNULL_assigned24_peragentnohintnocond_seatvictimheuristic/traces/luna6m_CORRNULL_assigned24_peragentnohintnocond_seatvictimheuristic_s1_a1.jsonl",
+      "?? rebuttal/runs/reboot_p4_phaseB_v1/b0_null_luna_s1/manifest.json",
+      "?? rebuttal/runs/reboot_p4_phaseB_v1/b0_null_luna_s1/manifests/2026-09-26T12-42-10.578190-00-00.json",
+      "?? rebuttal/runs/reboot_p4_phaseB_v1/b0_null_luna_s1/runner.log",
+      "?? rebuttal/runs/reboot_p4_phaseB_v1/b0_null_luna_s1/summary.jsonl",
+      "?? rebuttal/runs/reboot_p4_phaseB_v1/b0_null_luna_s1/systemd.log"
+    ],
+    "ignored_status_count": 284,
+    "upstream_commit": "e3a563d79ffd17071372aa53010ed08366a9b34b"
+  },
+  "invocations": [
+    {
+      "conditions": [
+        "luna6m_CORRQ_assigned24_peragentnohintnocond_seatvictimheuristic"
+      ],
+      "created": "2026-09-26T13:01:57.995620+00:00",
+      "host": "fedora",
+      "manifest": "manifests/2026-09-26T13-01-57.995620-00-00.json",
+      "pid": 1361785,
+      "runner_command": [
+        "tools/experiments/run_level_matrix.py",
+        "--out-dir",
+        "rebuttal/runs/reboot_p4_phaseB_v1/q_luna_m_s7",
+        "--batch-id",
+        "reboot_p4_phaseB_v1_q_luna_m_s7",
+        "--registration",
+        "none",
+        "--family",
+        "corruption",
+        "--architecture",
+        "per-agent",
+        "--llm-controllers",
+        "luna6m",
+        "--llm-reasoning-effort",
+        "medium",
+        "--llm-context-budget",
+        "40000",
+        "--llm-assigned-latency-ticks",
+        "24",
+        "--llm-scripted-seat",
+        "victim:heuristic",
+        "--llm-division-hint",
+        "off",
+        "--llm-condition-header",
+        "off",
+        "--conditions",
+        "luna6m_CORRQ_assigned24_peragentnohintnocond_seatvictimheuristic",
+        "--seeds",
+        "7",
+        "--max-spend-usd",
+        "330",
+        "--spend-ledger",
+        "rebuttal/runs/reboot_p4_spend.jsonl",
+        "--episode-cost-estimate-usd",
+        "0.35",
+        "--max-attempts",
+        "4",
+        "--sim-binary",
+        "target/release/thaw-sim"
+      ]
+    }
+  ],
+  "levels": {
+    "CORRQ": "corrm3quiet_1x"
+  },
+  "llm_instrument": {
+    "architectures": [
+      "per-agent"
+    ],
+    "base_url_host": null,
+    "cache_mode": "explicit",
+    "compaction_mode": "tokens",
+    "context_budget_tokens": 40000,
+    "controller_labels": null,
+    "conversation_mode": "stateless",
+    "converse_handling": null,
+    "converse_model": null,
+    "effort_semantics": null,
+    "endpoint": "mantle",
+    "fake_latency_ms": 0.0,
+    "jev_policy": null,
+    "jev_route_retarget_mode": null,
+    "latency_semantics": null,
+    "local_models": null,
+    "mantle_regional": {
+      "luna6m": {
+        "base_url_host": "https://bedrock-mantle.us-east-1.api.aws",
+        "model": "openai.gpt-6-luna",
+        "provider": "mantle",
+        "region": "us-east-1"
+      }
+    },
+    "mantle_reset_interval": null,
+    "max_output_tokens": 1024,
+    "mechanics_in_system_prompt": true,
+    "provider": "mantle",
+    "reasoning_effort": "medium",
+    "reasoning_replay": "by_id",
+    "request_timeout": 180,
+    "send_prompt_cache_key": null,
+    "summary_max_output_tokens": 800,
+    "wall_cap_seconds": 14400
+  },
+  "llm_max_steps": 0,
+  "llm_max_steps_scope": "agent",
+  "llm_wall_cap_seconds": 14400,
+  "llm_workers": 1,
+  "max_attempts": 4,
+  "overrun_tolerance_ticks": {
+    "corrm3quiet_1x": 0
+  },
+  "prereg": null,
+  "prereg_check": "skipped",
+  "prereg_divergences": [],
+  "prices": {
+    "basis": "bedrock_list",
+    "per_model": {
+      "openai.gpt-5.6-luna": {
+        "cache_read_per_mtok": 0.022,
+        "cache_write_per_mtok": 0.275,
+        "input_per_mtok": 0.22,
+        "output_per_mtok": 1.32
+      },
+      "openai.gpt-5.6-terra": {
+        "cache_read_per_mtok": 0.22,
+        "cache_write_per_mtok": 2.75,
+        "input_per_mtok": 2.2,
+        "output_per_mtok": 13.2
+      },
+      "openai.gpt-6-luna": {
+        "cache_read_per_mtok": 0.011,
+        "cache_write_per_mtok": 0.1375,
+        "input_per_mtok": 0.11,
+        "output_per_mtok": 0.55
+      }
+    }
+  },
+  "projection_abort_factor": 1.5,
+  "registration": "none",
+  "runner_command": [
+    "tools/experiments/run_level_matrix.py",
+    "--out-dir",
+    "rebuttal/runs/reboot_p4_phaseB_v1/q_luna_m_s7",
+    "--batch-id",
+    "reboot_p4_phaseB_v1_q_luna_m_s7",
+    "--registration",
+    "none",
+    "--family",
+    "corruption",
+    "--architecture",
+    "per-agent",
+    "--llm-controllers",
+    "luna6m",
+    "--llm-reasoning-effort",
+    "medium",
+    "--llm-context-budget",
+    "40000",
+    "--llm-assigned-latency-ticks",
+    "24",
+    "--llm-scripted-seat",
+    "victim:heuristic",
+    "--llm-division-hint",
+    "off",
+    "--llm-condition-header",
+    "off",
+    "--conditions",
+    "luna6m_CORRQ_assigned24_peragentnohintnocond_seatvictimheuristic",
+    "--seeds",
+    "7",
+    "--max-spend-usd",
+    "330",
+    "--spend-ledger",
+    "rebuttal/runs/reboot_p4_spend.jsonl",
+    "--episode-cost-estimate-usd",
+    "0.35",
+    "--max-attempts",
+    "4",
+    "--sim-binary",
+    "target/release/thaw-sim"
+  ],
+  "runtime": {
+    "packages": {
+      "PyYAML": "6.0.3",
+      "Pygments": "2.21.0",
+      "annotated-types": "0.8.0",
+      "anyio": "4.15.1",
+      "aws-bedrock-token-generator": "1.1.0",
+      "boto3": "1.43.100",
+      "botocore": "1.43.100",
+      "certifi": "2026.7.22",
+      "charset-normalizer": "3.5.1",
+      "contourpy": "1.3.3",
+      "cycler": "0.12.1",
+      "fonttools": "4.65.0",
+      "greenlet": "3.5.6",
+      "h11": "0.16.0",
+      "httpcore2": "2.13.1",
+      "httpx2": "2.13.1",
+      "idna": "3.20",
+      "iniconfig": "2.3.0",
+      "jiter": "0.17.0",
+      "jmespath": "1.1.0",
+      "kiwisolver": "1.5.1",
+      "matplotlib": "3.11.1",
+      "msgpack": "1.2.2",
+      "numpy": "1.26.4",
+      "openai": "3.19.0",
+      "packaging": "26.3",
+      "pandas": "2.3.3",
+      "pillow": "12.3.0",
+      "pip": "25.1.1",
+      "playwright": "1.63.0",
+      "pluggy": "1.6.0",
+      "pydantic": "2.13.5",
+      "pydantic_core": "2.46.5",
+      "pyee": "13.0.1",
+      "pyparsing": "3.3.3",
+      "pytest": "9.1.1",
+      "python-dateutil": "2.9.0.post0",
+      "pytz": "2026.3.post1",
+      "pyzmq": "27.2.0",
+      "requests": "2.34.2",
+      "s3transfer": "0.19.2",
+      "six": "1.17.0",
+      "sniffio": "1.3.1",
+      "toml": "0.10.2",
+      "truststore": "0.10.4",
+      "typing-inspection": "0.4.4",
+      "typing_extensions": "4.16.0",
+      "tzdata": "2026.4",
+      "urllib3": "2.8.0"
+    },
+    "platform": "Linux-7.1.5-100.fc43.x86_64-x86_64-with-glibc2.42",
+    "python": "3.14.6 (main, Jun 11 2026, 00:00:00) [GCC 15.2.1 20260123 (Red Hat 15.2.1-7)]",
+    "simulator_path": "~/Documents/scratch/thaw-p4-phaseb/target/release/thaw-sim",
+    "simulator_sha256": "963651eb9cb775aeb9b1946e0bd0fe5a245bdbe711ee421f52e0c9e032f77a70",
+    "tick_compression": 2.0
+  },
+  "s3_destination": null,
+  "scripted_workers": 1,
+  "seed_sets": {
+    "include_smoke_seed": false,
+    "llm": [
+      7
+    ],
+    "scripted": [
+      7
+    ],
+    "smoke_seed": 0
+  },
+  "simulator_selection": {
+    "path": "~/Documents/scratch/thaw-p4-phaseb/target/release/thaw-sim",
+    "profile": "release",
+    "source": "flag"
+  },
+  "spend_cap_usd": 330.0
+}

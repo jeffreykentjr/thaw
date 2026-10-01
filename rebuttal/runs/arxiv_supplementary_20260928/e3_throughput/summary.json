@@ -1,0 +1,316 @@
+{
+  "cells": [
+    {
+      "config": "level0_1x",
+      "scientists": 2,
+      "instances": 1,
+      "repetitions": 3,
+      "steps_per_instance": 2000,
+      "ticks_per_second_median": 221.742,
+      "ticks_per_second_min": 216.364,
+      "ticks_per_second_max": 264.895,
+      "ticks_per_second_reps": [
+        221.742,
+        216.364,
+        264.895
+      ],
+      "per_instance_ticks_per_second_median": 221.742,
+      "startup_seconds_median": 0.286198,
+      "all_completed": true,
+      "sim_binary_sha256": [
+        "60c8997661662d1a1523e20ec0b0f90c6f7c3a9b48d358f9725c67c3a3067a13"
+      ],
+      "files": [
+        "level0_1x_n1_rep1.json",
+        "level0_1x_n1_rep2.json",
+        "level0_1x_n1_rep3.json"
+      ]
+    },
+    {
+      "config": "level0_1x",
+      "scientists": 2,
+      "instances": 4,
+      "repetitions": 3,
+      "steps_per_instance": 2000,
+      "ticks_per_second_median": 789.796,
+      "ticks_per_second_min": 556.245,
+      "ticks_per_second_max": 866.595,
+      "ticks_per_second_reps": [
+        789.796,
+        556.245,
+        866.595
+      ],
+      "per_instance_ticks_per_second_median": 197.449,
+      "startup_seconds_median": 0.294306,
+      "all_completed": true,
+      "sim_binary_sha256": [
+        "60c8997661662d1a1523e20ec0b0f90c6f7c3a9b48d358f9725c67c3a3067a13"
+      ],
+      "files": [
+        "level0_1x_n4_rep1.json",
+        "level0_1x_n4_rep2.json",
+        "level0_1x_n4_rep3.json"
+      ]
+    },
+    {
+      "config": "level0_1x",
+      "scientists": 2,
+      "instances": 16,
+      "repetitions": 3,
+      "steps_per_instance": 2000,
+      "ticks_per_second_median": 1570.376,
+      "ticks_per_second_min": 843.452,
+      "ticks_per_second_max": 1594.478,
+      "ticks_per_second_reps": [
+        1594.478,
+        843.452,
+        1570.376
+      ],
+      "per_instance_ticks_per_second_median": 98.1485,
+      "startup_seconds_median": 0.341861,
+      "all_completed": true,
+      "sim_binary_sha256": [
+        "60c8997661662d1a1523e20ec0b0f90c6f7c3a9b48d358f9725c67c3a3067a13"
+      ],
+      "files": [
+        "level0_1x_n16_rep1.json",
+        "level0_1x_n16_rep2.json",
+        "level0_1x_n16_rep3.json"
+      ]
+    },
+    {
+      "config": "level0_1x",
+      "scientists": 2,
+      "instances": 64,
+      "repetitions": 3,
+      "steps_per_instance": 2000,
+      "ticks_per_second_median": 1344.362,
+      "ticks_per_second_min": 1141.406,
+      "ticks_per_second_max": 1358.519,
+      "ticks_per_second_reps": [
+        1344.362,
+        1141.406,
+        1358.519
+      ],
+      "per_instance_ticks_per_second_median": 21.00565625,
+      "startup_seconds_median": 0.554872,
+      "all_completed": true,
+      "sim_binary_sha256": [
+        "60c8997661662d1a1523e20ec0b0f90c6f7c3a9b48d358f9725c67c3a3067a13"
+      ],
+      "files": [
+        "level0_1x_n64_rep1.json",
+        "level0_1x_n64_rep2.json",
+        "level0_1x_n64_rep3.json"
+      ]
+    },
+    {
+      "config": "scalem3_1x",
+      "scientists": 3,
+      "instances": 1,
+      "repetitions": 3,
+      "steps_per_instance": 2000,
+      "ticks_per_second_median": 241.885,
+      "ticks_per_second_min": 205.136,
+      "ticks_per_second_max": 261.79,
+      "ticks_per_second_reps": [
+        205.136,
+        241.885,
+        261.79
+      ],
+      "per_instance_ticks_per_second_median": 241.885,
+      "startup_seconds_median": 0.302787,
+      "all_completed": true,
+      "sim_binary_sha256": [
+        "60c8997661662d1a1523e20ec0b0f90c6f7c3a9b48d358f9725c67c3a3067a13"
+      ],
+      "files": [
+        "scalem3_1x_n1_rep1.json",
+        "scalem3_1x_n1_rep2.json",
+        "scalem3_1x_n1_rep3.json"
+      ]
+    },
+    {
+      "config": "scalem3_1x",
+      "scientists": 3,
+      "instances": 4,
+      "repetitions": 3,
+      "steps_per_instance": 2000,
+      "ticks_per_second_median": 738.133,
+      "ticks_per_second_min": 731.181,
+      "ticks_per_second_max": 780.724,
+      "ticks_per_second_reps": [
+        738.133,
+        731.181,
+        780.724
+      ],
+      "per_instance_ticks_per_second_median": 184.53325,
+      "startup_seconds_median": 0.317664,
+      "all_completed": true,
+      "sim_binary_sha256": [
+        "60c8997661662d1a1523e20ec0b0f90c6f7c3a9b48d358f9725c67c3a3067a13"
+      ],
+      "files": [
+        "scalem3_1x_n4_rep1.json",
+        "scalem3_1x_n4_rep2.json",
+        "scalem3_1x_n4_rep3.json"
+      ]
+    },
+    {
+      "config": "scalem3_1x",
+      "scientists": 3,
+      "instances": 16,
+      "repetitions": 3,
+      "steps_per_instance": 2000,
+      "ticks_per_second_median": 1109.64,
+      "ticks_per_second_min": 1100.807,
+      "ticks_per_second_max": 1148.329,
+      "ticks_per_second_reps": [
+        1100.807,
+        1148.329,
+        1109.64
+      ],
+      "per_instance_ticks_per_second_median": 69.3525,
+      "startup_seconds_median": 0.363934,
+      "all_completed": true,
+      "sim_binary_sha256": [
+        "60c8997661662d1a1523e20ec0b0f90c6f7c3a9b48d358f9725c67c3a3067a13"
+      ],
+      "files": [
+        "scalem3_1x_n16_rep1.json",
+        "scalem3_1x_n16_rep2.json",
+        "scalem3_1x_n16_rep3.json"
+      ]
+    },
+    {
+      "config": "scalem3_1x",
+      "scientists": 3,
+      "instances": 64,
+      "repetitions": 3,
+      "steps_per_instance": 2000,
+      "ticks_per_second_median": 958.25,
+      "ticks_per_second_min": 837.685,
+      "ticks_per_second_max": 997.231,
+      "ticks_per_second_reps": [
+        997.231,
+        958.25,
+        837.685
+      ],
+      "per_instance_ticks_per_second_median": 14.97265625,
+      "startup_seconds_median": 0.558078,
+      "all_completed": true,
+      "sim_binary_sha256": [
+        "60c8997661662d1a1523e20ec0b0f90c6f7c3a9b48d358f9725c67c3a3067a13"
+      ],
+      "files": [
+        "scalem3_1x_n64_rep1.json",
+        "scalem3_1x_n64_rep2.json",
+        "scalem3_1x_n64_rep3.json"
+      ]
+    },
+    {
+      "config": "scalem4_1x",
+      "scientists": 4,
+      "instances": 1,
+      "repetitions": 3,
+      "steps_per_instance": 2000,
+      "ticks_per_second_median": 212.316,
+      "ticks_per_second_min": 158.39,
+      "ticks_per_second_max": 242.122,
+      "ticks_per_second_reps": [
+        242.122,
+        212.316,
+        158.39
+      ],
+      "per_instance_ticks_per_second_median": 212.316,
+      "startup_seconds_median": 0.336073,
+      "all_completed": true,
+      "sim_binary_sha256": [
+        "60c8997661662d1a1523e20ec0b0f90c6f7c3a9b48d358f9725c67c3a3067a13"
+      ],
+      "files": [
+        "scalem4_1x_n1_rep1.json",
+        "scalem4_1x_n1_rep2.json",
+        "scalem4_1x_n1_rep3.json"
+      ]
+    },
+    {
+      "config": "scalem4_1x",
+      "scientists": 4,
+      "instances": 4,
+      "repetitions": 3,
+      "steps_per_instance": 2000,
+      "ticks_per_second_median": 568.688,
+      "ticks_per_second_min": 559.78,
+      "ticks_per_second_max": 640.405,
+      "ticks_per_second_reps": [
+        640.405,
+        568.688,
+        559.78
+      ],
+      "per_instance_ticks_per_second_median": 142.172,
+      "startup_seconds_median": 0.356552,
+      "all_completed": true,
+      "sim_binary_sha256": [
+        "60c8997661662d1a1523e20ec0b0f90c6f7c3a9b48d358f9725c67c3a3067a13"
+      ],
+      "files": [
+        "scalem4_1x_n4_rep1.json",
+        "scalem4_1x_n4_rep2.json",
+        "scalem4_1x_n4_rep3.json"
+      ]
+    },
+    {
+      "config": "scalem4_1x",
+      "scientists": 4,
+      "instances": 16,
+      "repetitions": 3,
+      "steps_per_instance": 2000,
+      "ticks_per_second_median": 884.722,
+      "ticks_per_second_min": 863.074,
+      "ticks_per_second_max": 897.357,
+      "ticks_per_second_reps": [
+        863.074,
+        897.357,
+        884.722
+      ],
+      "per_instance_ticks_per_second_median": 55.295125,
+      "startup_seconds_median": 0.395009,
+      "all_completed": true,
+      "sim_binary_sha256": [
+        "60c8997661662d1a1523e20ec0b0f90c6f7c3a9b48d358f9725c67c3a3067a13"
+      ],
+      "files": [
+        "scalem4_1x_n16_rep1.json",
+        "scalem4_1x_n16_rep2.json",
+        "scalem4_1x_n16_rep3.json"
+      ]
+    },
+    {
+      "config": "scalem4_1x",
+      "scientists": 4,
+      "instances": 64,
+      "repetitions": 3,
+      "steps_per_instance": 2000,
+      "ticks_per_second_median": 757.459,
+      "ticks_per_second_min": 585.787,
+      "ticks_per_second_max": 761.96,
+      "ticks_per_second_reps": [
+        585.787,
+        761.96,
+        757.459
+      ],
+      "per_instance_ticks_per_second_median": 11.835296875,
+      "startup_seconds_median": 0.584027,
+      "all_completed": true,
+      "sim_binary_sha256": [
+        "60c8997661662d1a1523e20ec0b0f90c6f7c3a9b48d358f9725c67c3a3067a13"
+      ],
+      "files": [
+        "scalem4_1x_n64_rep1.json",
+        "scalem4_1x_n64_rep2.json",
+        "scalem4_1x_n64_rep3.json"
+      ]
+    }
+  ]
+}

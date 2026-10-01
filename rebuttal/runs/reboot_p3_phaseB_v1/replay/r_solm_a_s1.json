@@ -1,0 +1,57 @@
+{
+  "architecture": "per-agent",
+  "assigned_latency_ticks": 16,
+  "checks": {
+    "metrics": {
+      "match": true,
+      "records": [
+        18000,
+        18000
+      ],
+      "replay": "1c7ab268beaf040497a95ee84d2c39cbf531a49ac44cf2d327227363fb4f1347",
+      "session": "1c7ab268beaf040497a95ee84d2c39cbf531a49ac44cf2d327227363fb4f1347"
+    },
+    "outcome": {
+      "match": true,
+      "replay": "win",
+      "session": "win"
+    },
+    "score": {
+      "match": true,
+      "replay": "49a02b263e3203d83fb692e346ba2f49e823260e0b82870ec976af590f8004e1",
+      "session": "49a02b263e3203d83fb692e346ba2f49e823260e0b82870ec976af590f8004e1"
+    },
+    "survival_ticks": {
+      "match": true,
+      "replay": 18000,
+      "session": 18000
+    }
+  },
+  "clock_mode": "paused",
+  "command_mismatch_count": 0,
+  "command_mismatches": [],
+  "commands": 513,
+  "commands_replayed_s": 43.1,
+  "config": "levm3_1x",
+  "end": {
+    "kind": "terminal",
+    "tick": 18000
+  },
+  "failed_checks": [],
+  "human_seats": [],
+  "landing_mismatch_count": 0,
+  "landing_mismatches": [],
+  "landing_ticks": 480,
+  "metrics_file": "rebuttal/runs/reboot_p3_phaseB_v1/r_solm_a/solm_LEV_assigned16_peragentnohintnocond/metrics/solm_LEV_assigned16_peragentnohintnocond_s1_a1.bin",
+  "passed": true,
+  "references": [
+    "score",
+    "metrics"
+  ],
+  "result_file": "rebuttal/runs/reboot_p3_phaseB_v1/r_solm_a/solm_LEV_assigned16_peragentnohintnocond/logs/solm_LEV_assigned16_peragentnohintnocond_s1_a1.log",
+  "results_compared": true,
+  "seat_commands": 0,
+  "seed": 1,
+  "trace": "/var/folders/yz/99pk93ns5gsfbk64n228b3t80000gn/T/tmp.RJXYaN0cfy/trace.jsonl",
+  "wall_s": 49.3
+}

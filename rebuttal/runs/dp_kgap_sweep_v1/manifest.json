@@ -1,0 +1,43 @@
+{
+  "name": "dp_kgap_sweep_v1",
+  "purpose": "Exploratory dp_replay cadence sweep: exhaustive max-min schedules executed under the global K-tick latency gate at K>1 (divergence-policy report).",
+  "date": "2026-08-31",
+  "repo_commit": "fa272d4b84dade11d8300d9c8a317509ec9486b0",
+  "configs": [
+    "level0_1x",
+    "level1_1x"
+  ],
+  "schedules": {
+    "schedule_level0_1x_exhaustive.json": "6c03221f03443b06d0123e80fd706db0e25675685640bf051c6e93922aa88f6e",
+    "schedule_level1_1x_exhaustive.json": "2b0435eef5358878c9be838687446ff910dd93ff73caac3ba43a08eee04fa8e4"
+  },
+  "k_grid": [
+    8,
+    16,
+    24,
+    32,
+    48,
+    64,
+    96
+  ],
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+  ],
+  "jitter_cv": 0.5,
+  "overrun_tolerance_ticks": 0,
+  "divergence_policy": "report",
+  "max_steps": 40000,
+  "sim_binary": "target/release/thaw-sim (built from the repo at the commit above)",
+  "command_template": ".venv/bin/python tools/baselines/dp_replay_agent.py --config {config} --synchronous --no-realtime --seed {seed} --schedule episodes/schedules/schedule_{config}_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks {K} --action-interval-jitter-cv 0.5 --max-steps 40000 --divergence-policy report",
+  "episodes": 140,
+  "note": "Local exploratory runs, not campaign evidence: 10 seeds per cell (campaign scripted cells use 30), commands built via tools/experiments/run_level_matrix.build_command."
+}

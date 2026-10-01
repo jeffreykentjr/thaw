@@ -1,0 +1,15 @@
+registration none: preregistration checks skipped (recorded in the manifest as prereg_check=skipped); this run is a probe, not paper evidence
+batch_id: reboot_p2_phaseB_v1_b0_spec
+luna_L0_assigned16_peragentnohint seed=1 attempt=1 outcome=win S=1.0
+projection: remaining=4 est_observed=$1.3778 (2 episodes) est_floor=$1.6000 in_flight=1 committed=$37.4259 cap=300.0
+luna_SPEC_assigned16_peragentnohint seed=1 attempt=1 outcome=win S=1.0
+projection: remaining=4 est_observed=$2.8140 (4 episodes) est_floor=$0.0000 in_flight=0 committed=$38.2650 cap=300.0
+luna_SPEC_assigned16_peragentnohint seed=2 attempt=1 outcome=loss S=0.9641111111111111
+projection: remaining=2 est_observed=$1.4332 (2 episodes) est_floor=$0.0000 in_flight=1 committed=$42.0819 cap=300.0
+luna_L0_assigned16_peragentnohint seed=2 attempt=1 outcome=win S=1.0
+projection: remaining=2 est_observed=$1.4849 (2 episodes) est_floor=$0.0000 in_flight=0 committed=$42.0225 cap=300.0
+luna_L0_assigned16_peragentnohint seed=3 attempt=1 outcome=win S=1.0
+projection: remaining=0 est_observed=$0.0000 (0 episodes) est_floor=$0.0000 in_flight=1 committed=$47.6712 cap=300.0
+luna_SPEC_assigned16_peragentnohint seed=3 attempt=1 outcome=win S=1.0
+projection: remaining=0 est_observed=$0.0000 (0 episodes) est_floor=$0.0000 in_flight=0 committed=$47.6519 cap=300.0
+done: cumulative_spend=$4.4227 cap_hit=False

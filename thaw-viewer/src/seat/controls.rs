@@ -1,0 +1,2683 @@
+//! The seat's controls on screen (HS-4b, direct input from design section
+//! 20): the action bar, the panel with the last call sent and the pick
+//! list, the queue and its markers, the call log, the composer card, the
+//! targeting marks on the map, and the keys and clicks that drive them.
+//!
+//! Everything a person does becomes an `Intent` for the desk (`desk.rs`),
+//! and the desk's messages go out through `SeatLink::send`. A gesture sends
+//! at once; nothing asks for confirmation. The bar is enabled from the open
+//! turn's tools and the newest view's `available_actions`, never from the
+//! view at the playhead. In the watching mode (`--watch`, `?watch=1`, and
+//! every capture unless `--seat-play`) the controls are hidden and nothing
+//! is sent.
+//!
+//! Mouse: a left or right click on a zone or a route moves there; a left
+//! click on the seat's scientist (or the zone it stands in) lists the
+//! actions there, a right click there gathers; a right click on a queued
+//! command's marker or row cancels it. Keys: G gather, P process, D
+//! deposit, R repel, W wait until done, E wait for a message (each sends at
+//! once; 1 to 9 pick when there are several), M move mode (a click, or a
+//! zone id and Enter), T wait ticks (digits and Enter), C message (Enter
+//! sends, Esc closes); Shift with any command appends it to the queue, and
+//! a plain command replaces it; X cancels the newest queued command and
+//! Shift+X clears the queue; H opens the call log; A turns the automatic
+//! wait on or off; I interrupts a wait where the arm allows it.
+
+use std::collections::BTreeSet;
+
+use bevy::ecs::system::SystemParam;
+use bevy::input::ButtonState;
+use bevy::input::keyboard::KeyboardInput;
+use bevy::input::touch::Touches;
+use bevy::prelude::*;
+use bevy::sprite::Anchor;
+use bevy::ui::FocusPolicy;
+use bevy::window::PrimaryWindow;
+use thaw_protocol::seat::{SeatEpisode, SeatQueuedCommand};
+
+use super::composer::{self, Field};
+use super::desk::{Desk, Env, Intent, Mode, PICK_MAX};
+use super::hud::SEAT_FOOTER_HEIGHT;
+use super::input::{ActionKind, Gesture, Offer, move_speed, turn_tools};
+use super::link::SeatLink;
+use super::{SeatRes, SeatWorldRes};
+use crate::camera::{self, CameraRig, EdgeTarget};
+use crate::live::ViewState;
+use crate::map::{ZONE_RADIUS, label_font};
+use crate::palette;
+use crate::replay::ReplayRes;
+use crate::ui::shapes::ShapeMaterial;
+use crate::ui::tokens::tracking;
+use crate::ui::tokens::{color, space};
+use crate::ui::widgets::{self, KeyGlyph, Tooltip, UiButton};
+use crate::ui::{Face, UiIcon, UiKit};
+use crate::view::{PANEL_WIDTH, ScreenScaled, Segment};
+
+/// The primary commands share the bottom HUD deck rather than covering the
+/// playable route. Expanded utility commands may rise above it.
+pub const BAR_BOTTOM: f32 = 11.0;
+/// The widest the key bar's prompt row may run, about the keys' width.
+const PROMPT_MAX: f32 = 700.0;
+const BAR_HEIGHT: f32 = 54.0;
+const PREVIEW_BOTTOM: f32 = SEAT_FOOTER_HEIGHT + 8.0;
+/// Queued commands the panel lists (the runner's queue holds up to three).
+const QUEUE_ROWS: usize = 3;
+/// Calls the open call log shows.
+const LOG_ROWS: usize = 12;
+/// The composer card: its bottom edge, its left edge and its size.
+pub const COMPOSER_BOTTOM: f32 = PREVIEW_BOTTOM + 134.0;
+pub const COMPOSER_LEFT: f32 = 16.0;
+pub const COMPOSER_WIDTH: f32 = 540.0;
+const COMPOSER_PAD: f32 = 12.0;
+const COMPOSER_ROW: f32 = 24.0;
+const COMPOSER_LINE: f32 = 20.0;
+/// The call line holds two lines of text.
+const COMPOSER_CALL: f32 = 22.0;
+pub const COMPOSER_LABEL: f32 = 96.0;
+/// Field rows in the card; the note is always the last.
+pub const COMPOSER_ROWS: usize = 6;
+/// The note row's value box in window pixels from the bottom left, as laid
+/// out (the web's text field sits on it): left, bottom, width, height.
+#[derive(Resource, Default, Clone, Copy, PartialEq, Debug)]
+pub struct NoteBox(pub Option<(f32, f32, f32, f32)>);
+
+/// Measure where the composer's note row landed, after `UiScale` and the
+/// composer's placement.
+fn measure_note_box(
+    window: Single<&Window, With<PrimaryWindow>>,
+    scale: Res<UiScale>,
+    slots: Query<(&ComposerSlot, &ComputedNode, &UiGlobalTransform)>,
+    mut note: ResMut<NoteBox>,
+) {
+    let s = window.scale_factor().max(0.1);
+    // The label column is in UI pixels; the box is in window pixels.
+    let label = COMPOSER_LABEL * scale.0;
+    let found = slots
+        .iter()
+        .find(|(slot, _, _)| slot.0 == COMPOSER_ROWS - 1)
+        .filter(|(_, node, _)| node.size().x > 0.0)
+        .map(|(_, node, at)| {
+            let size = node.size() / s;
+            let center = at.translation / s;
+            (
+                center.x - size.x / 2.0 + label,
+                window.height() - (center.y + size.y / 2.0),
+                (size.x - label).max(40.0),
+                size.y,
+            )
+        });
+    if note.0 != found {
+        note.0 = found;
+    }
+}
+
+/// Pixels within which a click lands on a zone, or on a route.
+const ZONE_HIT_PX: f32 = 24.0;
+const ROUTE_HIT_PX: f32 = 8.0;
+/// Pixels a press may move and still be a click.
+const CLICK_PX: f32 = 4.0;
+/// A stationary finger selects; a moving finger pans the camera.
+const TOUCH_TAP_PX: f32 = 12.0;
+/// Browsers may send a compatibility mouse click after a touch tap.
+const TOUCH_MOUSE_GUARD_S: f64 = 0.5;
+/// Pixels within which a click lands on the seat's scientist, or on a
+/// queued command's marker.
+const SELF_HIT_PX: f32 = 18.0;
+const MARK_HIT_PX: f32 = 12.0;
+/// A queue marker's offset from its zone's edge, up and to the right, in
+/// pixels, and the spacing of markers on one zone.
+const MARK_OUT_PX: f32 = 10.0;
+const MARK_STEP_PX: f32 = 34.0;
+/// Path segments the preview can draw.
+const PATH_SEGMENTS: usize = 12;
+const TARGET_Z: f32 = 18.0;
+
+/// The desk as a resource.
+#[derive(Resource, Deref, DerefMut)]
+pub struct SeatDesk(pub Desk);
+
+impl Default for SeatDesk {
+    fn default() -> Self {
+        SeatDesk(Desk::new())
+    }
+}
+
+/// The movement speed the seat's rules state, read once per hello.
+#[derive(Resource, Default)]
+pub struct SeatSpeed(pub Option<f64>, pub Option<String>);
+
+/// Scripted steps for demos and screenshots (`--seat-keys`), one per
+/// frame once the view is up.
+#[derive(Resource, Default)]
+pub struct SeatScript(pub std::collections::VecDeque<String>);
+
+/// A command key a capture script holds in its hovered look
+/// (`hoverkey=move`), since a capture has no real cursor.
+#[derive(Resource, Default)]
+pub struct HoverKey(pub Option<ActionKind>);
+
+/// The command a `hoverkey=` step names: its label ("move", "gather") or
+/// the label's first word ("wait" for the wait key).
+fn kind_named(name: &str) -> Option<ActionKind> {
+    let name = name.to_ascii_lowercase();
+    let kinds = [
+        ActionKind::Move,
+        ActionKind::Gather,
+        ActionKind::Process,
+        ActionKind::Deposit,
+        ActionKind::Repel,
+        ActionKind::WaitDone,
+        ActionKind::WaitMessage,
+        ActionKind::WaitTicks,
+        ActionKind::Message,
+    ];
+    kinds
+        .iter()
+        .find(|k| k.label() == name)
+        .or_else(|| {
+            kinds
+                .iter()
+                .find(|k| k.label().split(' ').next() == Some(name.as_str()))
+        })
+        .copied()
+}
+
+/// Hold the scripted key hovered (and every other command key not), after
+/// the pointer's own pass and before the keys draw.
+fn force_hover_key(hover: Res<HoverKey>, mut chips: Query<(&Chip, &mut Interaction)>) {
+    let Some(kind) = hover.0 else {
+        return;
+    };
+    for (chip, mut interaction) in &mut chips {
+        let want = if *chip == Chip::Kind(kind) {
+            Interaction::Hovered
+        } else {
+            Interaction::None
+        };
+        interaction.set_if_neq(want);
+    }
+}
+
+/// An entry on the action bar.
+#[derive(Component, Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Chip {
+    Kind(ActionKind),
+    Cancel,
+    AutoWait,
+    Log,
+}
+
+impl Chip {
+    fn key(self) -> &'static str {
+        match self {
+            Chip::Kind(k) => match k {
+                ActionKind::Move => "M",
+                ActionKind::Gather => "G",
+                ActionKind::Process => "P",
+                ActionKind::Deposit => "D",
+                ActionKind::Repel => "R",
+                ActionKind::WaitDone => "W",
+                ActionKind::WaitMessage => "E",
+                ActionKind::WaitTicks => "T",
+                ActionKind::Message => "C",
+            },
+            Chip::Cancel => "X",
+            Chip::AutoWait => "A",
+            Chip::Log => "H",
+        }
+    }
+
+    fn intent(self) -> Intent {
+        match self {
+            Chip::Kind(k) => Intent::Open(k),
+            Chip::Cancel => Intent::CancelQueued(None),
+            Chip::AutoWait => Intent::AutoWait,
+            Chip::Log => Intent::ToggleLog,
+        }
+    }
+}
+
+#[derive(Component, Clone, Copy)]
+struct ChipLabel(Chip);
+
+#[derive(Component, Clone, Copy)]
+struct ChipKey(Chip);
+
+#[derive(Component, Clone, Copy)]
+struct ChipIcon(Chip);
+
+#[derive(Component)]
+struct ControlsRoot;
+
+#[derive(Component)]
+pub(crate) struct ActionBar;
+
+#[derive(Component)]
+struct PrimaryChip;
+
+#[derive(Component)]
+struct ExtraActions;
+
+#[derive(Component)]
+struct MoreActions;
+
+#[derive(Component)]
+struct MoreActionsLabel;
+
+#[derive(Resource, Default)]
+struct ExtraActionsOpen(bool);
+
+#[derive(Component)]
+struct PreviewCard;
+
+/// A seat-only action target for the controlled scientist when the station
+/// roof hides the ground-level rig. Its position comes from this seat's view.
+#[derive(Component)]
+struct SelfMarker;
+
+/// A UI box that keeps clicks off the map.
+#[derive(Component)]
+pub(crate) struct Blocks;
+
+#[derive(Component, Clone, Copy, PartialEq, Eq)]
+enum ControlText {
+    Head,
+    Detail,
+    Queue(usize),
+    LogHead,
+    Log(usize),
+    Pick(usize),
+    CardTitle,
+    Label(usize),
+    Value(usize),
+    Cost,
+    CostChip,
+    Call,
+    Problems,
+}
+
+#[derive(Component, Clone, Copy)]
+struct PickRow(usize);
+
+/// A queued command's row in the panel: a right click cancels it.
+#[derive(Component, Clone, Copy)]
+struct QueueRow(usize);
+
+#[derive(Component)]
+pub(crate) struct LogBox;
+
+/// A queued move's numbered marker beside its target zone.
+#[derive(Component, Clone, Copy)]
+struct QueueMark(usize);
+
+#[derive(Component, Clone, Copy)]
+struct QueueMarkLabel(usize);
+
+#[derive(Component)]
+struct ComposerCard;
+
+#[derive(Component, Clone, Copy)]
+struct ComposerSlot(usize);
+
+#[derive(Component, Clone, Copy)]
+struct TargetRing(u32);
+
+#[derive(Component)]
+struct HoverRing;
+
+#[derive(Component)]
+struct HoverLabel;
+
+#[derive(Component, Clone, Copy)]
+struct PathSeg(usize);
+
+#[derive(SystemParam)]
+struct TapInput<'w, 's> {
+    touches: Res<'w, Touches>,
+    blocked: Local<'s, BTreeSet<u64>>,
+    last_touch: Local<'s, Option<f64>>,
+}
+
+#[derive(SystemParam)]
+struct MapWindow<'w, 's> {
+    window: Single<'w, 's, &'static Window, With<PrimaryWindow>>,
+    sidebar:
+        Query<'w, 's, (&'static ComputedNode, &'static Visibility), With<super::hud::SeatSidebar>>,
+}
+
+pub struct SeatControlsPlugin;
+
+impl Plugin for SeatControlsPlugin {
+    fn build(&self, app: &mut App) {
+        app.init_resource::<SeatDesk>()
+            .init_resource::<NoteBox>()
+            .init_resource::<SeatSpeed>()
+            .init_resource::<SeatScript>()
+            .init_resource::<HoverKey>()
+            .init_resource::<ExtraActionsOpen>()
+            .add_systems(Startup, spawn_controls)
+            .add_systems(OnEnter(ViewState::Ready), spawn_targets)
+            .add_systems(
+                PreUpdate,
+                (
+                    read_keys,
+                    track_speed,
+                    run_script.run_if(in_state(ViewState::Ready)),
+                    force_hover_key
+                        .after(run_script)
+                        .before(crate::ui::UiMotion),
+                    chip_clicks,
+                    toggle_extra_actions,
+                    queue_row_clicks,
+                    map_pointer.run_if(in_state(ViewState::Ready)),
+                )
+                    .chain()
+                    .in_set(crate::playback::StateWrite::Seat),
+            )
+            .add_systems(
+                Update,
+                (
+                    place_self_marker,
+                    draw_controls,
+                    update_action_menu,
+                    update_more_button,
+                    layout_controls,
+                    measure_note_box,
+                    compact_keys,
+                    draw_targets.run_if(in_state(ViewState::Ready)),
+                )
+                    .chain()
+                    .before(super::flush_outbox),
+            );
+        #[cfg(target_arch = "wasm32")]
+        app.add_systems(
+            PreUpdate,
+            super::dom::note_field
+                .in_set(crate::playback::StateWrite::Seat)
+                .before(chip_clicks),
+        );
+    }
+}
+
+/// The key for each intent the keyboard gives outside the composer.
+pub fn key_intent(code: KeyCode) -> Option<Intent> {
+    Some(match code {
+        KeyCode::KeyM => Intent::Open(ActionKind::Move),
+        KeyCode::KeyG => Intent::Open(ActionKind::Gather),
+        KeyCode::KeyP => Intent::Open(ActionKind::Process),
+        KeyCode::KeyD => Intent::Open(ActionKind::Deposit),
+        KeyCode::KeyR => Intent::Open(ActionKind::Repel),
+        KeyCode::KeyW => Intent::Open(ActionKind::WaitDone),
+        KeyCode::KeyE => Intent::Open(ActionKind::WaitMessage),
+        KeyCode::KeyT => Intent::Open(ActionKind::WaitTicks),
+        KeyCode::KeyC => Intent::Open(ActionKind::Message),
+        KeyCode::KeyX => Intent::CancelQueued(None),
+        KeyCode::KeyH => Intent::ToggleLog,
+        KeyCode::KeyA => Intent::AutoWait,
+        KeyCode::KeyI => Intent::Interrupt,
+        KeyCode::Enter | KeyCode::NumpadEnter => Intent::Confirm,
+        KeyCode::Escape => Intent::Cancel,
+        KeyCode::Backspace => Intent::Backspace,
+        KeyCode::Digit0 | KeyCode::Numpad0 => Intent::Digit('0'),
+        KeyCode::Digit1 | KeyCode::Numpad1 => Intent::Digit('1'),
+        KeyCode::Digit2 | KeyCode::Numpad2 => Intent::Digit('2'),
+        KeyCode::Digit3 | KeyCode::Numpad3 => Intent::Digit('3'),
+        KeyCode::Digit4 | KeyCode::Numpad4 => Intent::Digit('4'),
+        KeyCode::Digit5 | KeyCode::Numpad5 => Intent::Digit('5'),
+        KeyCode::Digit6 | KeyCode::Numpad6 => Intent::Digit('6'),
+        KeyCode::Digit7 | KeyCode::Numpad7 => Intent::Digit('7'),
+        KeyCode::Digit8 | KeyCode::Numpad8 => Intent::Digit('8'),
+        KeyCode::Digit9 | KeyCode::Numpad9 => Intent::Digit('9'),
+        _ => return None,
+    })
+}
+
+/// A key in the composer: navigation and editing, else text.
+pub fn composer_intent(code: KeyCode, shift: bool, text: Option<&str>) -> Vec<Intent> {
+    use composer::Key;
+    let one = |k| vec![Intent::Composer(k)];
+    match code {
+        KeyCode::Tab if shift => one(Key::Prev),
+        KeyCode::Tab | KeyCode::ArrowDown => one(Key::Next),
+        KeyCode::ArrowUp => one(Key::Prev),
+        KeyCode::ArrowLeft => one(Key::Left),
+        KeyCode::ArrowRight => one(Key::Right),
+        KeyCode::Backspace => one(Key::Backspace),
+        KeyCode::Enter | KeyCode::NumpadEnter => vec![Intent::Confirm],
+        KeyCode::Escape => vec![Intent::Cancel],
+        _ => text
+            .into_iter()
+            .flat_map(str::chars)
+            .filter(|c| !c.is_control())
+            .map(|c| Intent::Composer(Key::Char(c)))
+            .collect(),
+    }
+}
+
+/// A script step as intents: a key name ("M", "enter", "esc", "tab",
+/// "left", "right", "bksp", "shift+M"), "zone=N" and "route=N" (a click),
+/// "rclick=N" (a right click on zone N), "here" (a click on the seat's
+/// scientist), "hover=N" (a zone under the cursor), or "text=WORDS"
+/// (underscores for spaces). `run_script` also takes "more" (the extra
+/// actions) and "hoverkey=NAME" (a command key held hovered, such as
+/// "hoverkey=move").
+pub fn script_step(step: &str) -> (Vec<Intent>, bool, Option<u32>) {
+    use composer::Key;
+    let (shift, step) = match step.strip_prefix("shift+") {
+        Some(rest) => (true, rest),
+        None => (false, step),
+    };
+    if let Some(z) = step.strip_prefix("zone=").and_then(|z| z.parse().ok()) {
+        return (vec![Intent::Zone(z)], shift, None);
+    }
+    if let Some(r) = step.strip_prefix("route=").and_then(|r| r.parse().ok()) {
+        return (vec![Intent::Route(r)], shift, None);
+    }
+    if let Some(z) = step.strip_prefix("rclick=").and_then(|z| z.parse().ok()) {
+        return (vec![Intent::RightZone(z)], shift, None);
+    }
+    if let Some(z) = step.strip_prefix("hover=").and_then(|z| z.parse().ok()) {
+        return (Vec::new(), shift, Some(z));
+    }
+    if let Some(t) = step.strip_prefix("text=") {
+        let t = t.replace('_', " ");
+        return (
+            t.chars().map(|c| Intent::Composer(Key::Char(c))).collect(),
+            shift,
+            None,
+        );
+    }
+    let intents = match step.to_ascii_lowercase().as_str() {
+        "enter" => vec![Intent::Confirm],
+        "esc" => vec![Intent::Cancel],
+        "tab" | "down" => vec![Intent::Composer(Key::Next)],
+        "up" => vec![Intent::Composer(Key::Prev)],
+        "left" => vec![Intent::Composer(Key::Left)],
+        "right" => vec![Intent::Composer(Key::Right)],
+        "bksp" => vec![Intent::Backspace],
+        "here" => vec![Intent::Here],
+        s if s.len() == 1 => {
+            let c = s.chars().next().unwrap_or(' ');
+            let code = match c {
+                'm' => KeyCode::KeyM,
+                'g' => KeyCode::KeyG,
+                'p' => KeyCode::KeyP,
+                'd' => KeyCode::KeyD,
+                'r' => KeyCode::KeyR,
+                'w' => KeyCode::KeyW,
+                'e' => KeyCode::KeyE,
+                't' => KeyCode::KeyT,
+                'c' => KeyCode::KeyC,
+                'x' => KeyCode::KeyX,
+                'h' => KeyCode::KeyH,
+                'a' => KeyCode::KeyA,
+                'i' => KeyCode::KeyI,
+                d if d.is_ascii_digit() => return (vec![Intent::Digit(d)], shift, None),
+                _ => return (Vec::new(), shift, None),
+            };
+            key_intent(code).into_iter().collect()
+        }
+        _ => Vec::new(),
+    };
+    (intents, shift, None)
+}
+
+/// Send what one intent produces.
+#[allow(clippy::too_many_arguments)]
+pub fn dispatch(
+    intent: Intent,
+    shift: bool,
+    key: bool,
+    seat: &mut SeatRes,
+    desk: &mut SeatDesk,
+    world: &SeatWorldRes,
+    speed: Option<f64>,
+    link: &SeatLink,
+    now: f64,
+) {
+    let open = |r: u32| world.0.route_ok(r);
+    let env = Env {
+        speed,
+        route_open: &open,
+        shift,
+        key,
+        now,
+    };
+    for msg in desk.0.handle(intent, &mut seat.0, &env) {
+        link.send(&msg);
+    }
+}
+
+pub(crate) fn controls_live(seat: &SeatRes) -> bool {
+    !seat.read_only && seat.hello.is_some() && seat.latest.is_some() && seat.end.is_none()
+}
+
+fn track_speed(seat: Res<SeatRes>, mut speed: ResMut<SeatSpeed>) {
+    let id = seat.hello.as_ref().map(|h| h.session_id.clone());
+    if speed.1 != id {
+        speed.0 = seat
+            .hello
+            .as_ref()
+            .and_then(|h| move_speed(&h.system_prompt));
+        speed.1 = id;
+    }
+}
+
+/// The keyboard. In the composer every key goes to the composer and no
+/// other system sees it (the camera's Z, the playback keys); elsewhere the
+/// action keys map to intents.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn read_keys(
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut typed: MessageReader<KeyboardInput>,
+    mut seat: ResMut<SeatRes>,
+    mut desk: ResMut<SeatDesk>,
+    world: Res<SeatWorldRes>,
+    speed: Res<SeatSpeed>,
+    link: Res<SeatLink>,
+    time: Res<Time>,
+) {
+    let now = time.elapsed_secs_f64();
+    let events: Vec<KeyboardInput> = typed.read().cloned().collect();
+    if !controls_live(&seat) {
+        return;
+    }
+    let shift = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
+    if desk.mode == Mode::Compose {
+        // On the web the composer's keys come from its text field.
+        if cfg!(not(target_arch = "wasm32")) {
+            for ev in events.iter().filter(|e| e.state == ButtonState::Pressed) {
+                for intent in composer_intent(ev.key_code, shift, ev.text.as_deref()) {
+                    dispatch(
+                        intent, shift, true, &mut seat, &mut desk, &world, speed.0, &link, now,
+                    );
+                }
+            }
+        }
+        keys.reset_all();
+        return;
+    }
+    let pressed: Vec<KeyCode> = keys.get_just_pressed().copied().collect();
+    for code in pressed {
+        if let Some(intent) = key_intent(code) {
+            dispatch(
+                intent, shift, true, &mut seat, &mut desk, &world, speed.0, &link, now,
+            );
+        }
+        if desk.mode == Mode::Compose {
+            // The key that opened the composer is not text.
+            keys.reset_all();
+            break;
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_script(
+    mut script: ResMut<SeatScript>,
+    mut extra: ResMut<ExtraActionsOpen>,
+    mut seat: ResMut<SeatRes>,
+    mut desk: ResMut<SeatDesk>,
+    world: Res<SeatWorldRes>,
+    speed: Res<SeatSpeed>,
+    link: Res<SeatLink>,
+    time: Res<Time>,
+    mut hover_key: ResMut<HoverKey>,
+) {
+    if seat.latest.is_none() {
+        return;
+    }
+    let Some(step) = script.0.pop_front() else {
+        return;
+    };
+    if step.eq_ignore_ascii_case("more") {
+        extra.0 = !extra.0;
+        return;
+    }
+    if let Some(name) = step.strip_prefix("hoverkey=") {
+        hover_key.0 = kind_named(name);
+        return;
+    }
+    let (intents, shift, hover) = script_step(&step);
+    if let Some(z) = hover {
+        desk.hover = Some(Gesture::MoveZone(z));
+    }
+    for intent in intents {
+        let key = !matches!(
+            intent,
+            Intent::Zone(_) | Intent::Route(_) | Intent::RightZone(_) | Intent::Here
+        );
+        dispatch(
+            intent,
+            shift,
+            key,
+            &mut seat,
+            &mut desk,
+            &world,
+            speed.0,
+            &link,
+            time.elapsed_secs_f64(),
+        );
+    }
+}
+
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+fn chip_clicks(
+    chips: Query<(&Interaction, &Chip), Changed<Interaction>>,
+    picks: Query<(&Interaction, &PickRow), Changed<Interaction>>,
+    self_marker: Query<&Interaction, (Changed<Interaction>, With<SelfMarker>)>,
+    keys: Res<ButtonInput<KeyCode>>,
+    mut seat: ResMut<SeatRes>,
+    mut desk: ResMut<SeatDesk>,
+    world: Res<SeatWorldRes>,
+    speed: Res<SeatSpeed>,
+    link: Res<SeatLink>,
+    time: Res<Time>,
+) {
+    if !controls_live(&seat) {
+        return;
+    }
+    let now = time.elapsed_secs_f64();
+    let shift = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
+    for (i, chip) in &chips {
+        if *i == Interaction::Pressed {
+            dispatch(
+                chip.intent(),
+                shift,
+                false,
+                &mut seat,
+                &mut desk,
+                &world,
+                speed.0,
+                &link,
+                now,
+            );
+        }
+    }
+    for (i, row) in &picks {
+        if *i == Interaction::Pressed {
+            dispatch(
+                Intent::Pick(row.0 + 1),
+                shift,
+                false,
+                &mut seat,
+                &mut desk,
+                &world,
+                speed.0,
+                &link,
+                now,
+            );
+        }
+    }
+    for i in &self_marker {
+        if *i == Interaction::Pressed {
+            dispatch(
+                Intent::Here,
+                shift,
+                false,
+                &mut seat,
+                &mut desk,
+                &world,
+                speed.0,
+                &link,
+                now,
+            );
+        }
+    }
+}
+
+fn toggle_extra_actions(
+    buttons: Query<&Interaction, (Changed<Interaction>, With<MoreActions>)>,
+    desk: Res<SeatDesk>,
+    mut open: ResMut<ExtraActionsOpen>,
+) {
+    if desk.mode == Mode::Compose {
+        open.0 = false;
+    } else if buttons
+        .iter()
+        .any(|interaction| *interaction == Interaction::Pressed)
+    {
+        open.0 = !open.0;
+    }
+}
+
+/// Window pixels (y down) of a world point.
+fn to_screen(window: &Window, rig: &CameraRig, world: Vec2) -> Vec2 {
+    let rel = rig.project_delta(world - rig.center) / rig.scale.max(1e-6);
+    Vec2::new(window.width() / 2.0 + rel.x, window.height() / 2.0 - rel.y)
+}
+
+fn dist_to_segment(p: Vec2, a: Vec2, b: Vec2) -> f32 {
+    let ab = b - a;
+    let t = ((p - a).dot(ab) / ab.length_squared().max(1e-6)).clamp(0.0, 1.0);
+    p.distance(a + ab * t)
+}
+
+/// What is under a window point: a zone (its disc or its edge marker),
+/// else a route.
+pub fn hit(
+    zones: &[(u32, Vec2)],
+    routes: &[(u32, Vec2, Vec2)],
+    markers: &[(u32, Vec2)],
+    px: Vec2,
+    grow: f32,
+) -> Option<Gesture> {
+    let near = |list: &[(u32, Vec2)], r: f32| {
+        list.iter()
+            .map(|(id, at)| (*id, at.distance(px)))
+            .filter(|(_, d)| *d <= r)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(id, _)| id)
+    };
+    if let Some(z) = near(markers, 14.0).or_else(|| near(zones, ZONE_HIT_PX * grow)) {
+        return Some(Gesture::MoveZone(z));
+    }
+    routes
+        .iter()
+        .map(|(id, a, b)| (*id, dist_to_segment(px, *a, *b)))
+        .filter(|(_, d)| *d <= ROUTE_HIT_PX)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(id, _)| Gesture::MoveRoute(id))
+}
+
+/// Each queued move's marker: (queue index, target zone, its place among
+/// the markers on that zone). A move along a route marks the route's far
+/// end from the scientist's zone.
+pub fn queue_marks(
+    queue: &[SeatQueuedCommand],
+    episode: &SeatEpisode,
+    here: Option<u32>,
+) -> Vec<(usize, u32, usize)> {
+    let mut out: Vec<(usize, u32, usize)> = Vec::new();
+    for (i, q) in queue.iter().enumerate() {
+        if q.tool != "move_to" {
+            continue;
+        }
+        let zone = if let Some(z) = q.arguments.get("target_zone").and_then(|v| v.as_u64()) {
+            Some(z as u32)
+        } else {
+            q.arguments
+                .get("target_route")
+                .and_then(|v| v.as_u64())
+                .and_then(|r| episode.routes.iter().find(|x| x.route_id == r as u32))
+                .map(|x| {
+                    if Some(x.zone_a) == here {
+                        x.zone_b
+                    } else {
+                        x.zone_a
+                    }
+                })
+        };
+        if let Some(z) = zone {
+            let k = out.iter().filter(|(_, other, _)| *other == z).count();
+            out.push((i, z, k));
+        }
+    }
+    out
+}
+
+/// A queue marker's offset from its zone's center, in pixels (y up): past
+/// the zone's upper right edge, clear of its name below.
+fn mark_offset(k: usize, grow: f32) -> Vec2 {
+    let r = ZONE_RADIUS * grow;
+    Vec2::new(r + MARK_OUT_PX + k as f32 * MARK_STEP_PX, r * 0.7)
+}
+
+/// What a click on the map is: the seat's scientist, a queued command's
+/// marker, a zone (its disc or its edge marker) or a route.
+#[derive(Debug, Clone, PartialEq)]
+pub enum MapHit {
+    Scientist,
+    Mark(usize),
+    Target(Gesture),
+}
+
+/// The intent of a click on the map, left or right.
+pub fn click_intent(hit: &MapHit, right: bool) -> Option<Intent> {
+    Some(match (hit, right) {
+        (MapHit::Scientist, false) => Intent::Here,
+        // The scientist's zone: gather, as a right click on a resource.
+        (MapHit::Scientist, true) => Intent::Open(ActionKind::Gather),
+        (MapHit::Mark(i), true) => Intent::CancelQueued(Some(*i)),
+        (MapHit::Mark(_), false) => return None,
+        (MapHit::Target(Gesture::MoveZone(z)), false) => Intent::Zone(*z),
+        (MapHit::Target(Gesture::MoveZone(z)), true) => Intent::RightZone(*z),
+        (MapHit::Target(Gesture::MoveRoute(r)), _) => Intent::Route(*r),
+        _ => return None,
+    })
+}
+
+/// Hover and click on the map. A click sends at once: a zone or a route
+/// moves there, the scientist lists its actions (a right click gathers),
+/// and a right click on a queued move's marker cancels it.
+#[allow(clippy::too_many_arguments)]
+fn map_pointer(
+    map_window: MapWindow,
+    rig: Res<CameraRig>,
+    grow: Res<camera::Grow>,
+    mouse: Res<ButtonInput<MouseButton>>,
+    mut tap: TapInput,
+    keys: Res<ButtonInput<KeyCode>>,
+    blocks: Query<&Interaction, With<Blocks>>,
+    markers: Query<(&EdgeTarget, &GlobalTransform, &InheritedVisibility)>,
+    replay: Res<ReplayRes>,
+    mut press: Local<Option<(Vec2, bool)>>,
+    mut seat: ResMut<SeatRes>,
+    mut desk: ResMut<SeatDesk>,
+    world: Res<SeatWorldRes>,
+    speed: Res<SeatSpeed>,
+    link: Res<SeatLink>,
+    time: Res<Time>,
+) {
+    let MapWindow { window, sidebar } = map_window;
+    if !controls_live(&seat) || desk.mode == Mode::Compose {
+        return;
+    }
+    let over_ui = blocks.iter().any(|i| *i != Interaction::None);
+    let cursor = window.cursor_position();
+    let w = window.width();
+    let area = Rect::new(0.0, 0.0, w, window.height() - SEAT_FOOTER_HEIGHT);
+    let panel_blocks = |c: Vec2| {
+        sidebar.iter().any(|(computed, visibility)| {
+            *visibility != Visibility::Hidden && super::hud::sidebar_covers(c, &window, computed)
+        })
+    };
+    let point = cursor.filter(|c| area.contains(*c) && !panel_blocks(*c) && !over_ui);
+    let zones: Vec<(u32, Vec2)> = replay
+        .map
+        .zones
+        .iter()
+        .map(|z| (z.id, to_screen(&window, &rig, Vec2::new(z.x, z.y))))
+        .collect();
+    let routes: Vec<(u32, Vec2, Vec2)> = replay
+        .map
+        .routes
+        .iter()
+        .filter_map(|r| {
+            Some((
+                r.id?,
+                to_screen(&window, &rig, Vec2::from(r.a)),
+                to_screen(&window, &rig, Vec2::from(r.b)),
+            ))
+        })
+        .collect();
+    let marks: Vec<(u32, Vec2)> = markers
+        .iter()
+        .filter(|(_, _, v)| v.get())
+        .filter_map(|(t, g, _)| match t {
+            EdgeTarget::Zone(z) => Some((*z, to_screen(&window, &rig, g.translation().truncate()))),
+            _ => None,
+        })
+        .collect();
+    let here = seat.latest.as_ref().and_then(|v| v.obs.agent.zone);
+    let me = seat
+        .hello
+        .as_ref()
+        .and_then(|h| replay.agent_position(h.seat as usize, replay.last_tick()))
+        .map(|p| to_screen(&window, &rig, p));
+    let queued: Vec<(usize, Vec2)> = match seat.hello.as_ref() {
+        Some(h) => queue_marks(&seat.queue, &h.episode, here)
+            .into_iter()
+            .filter_map(|(i, z, k)| {
+                let at = zones.iter().find(|(id, _)| *id == z)?.1;
+                let off = mark_offset(k, grow.0);
+                Some((i, at + Vec2::new(off.x, -off.y)))
+            })
+            .collect(),
+        None => Vec::new(),
+    };
+    let hit_at = |p: Vec2| {
+        if let Some((i, _)) = queued
+            .iter()
+            .filter(|(_, at)| at.distance(p) <= MARK_HIT_PX)
+            .min_by(|a, b| a.1.distance(p).total_cmp(&b.1.distance(p)))
+        {
+            return Some(MapHit::Mark(*i));
+        }
+        if me.is_some_and(|m| m.distance(p) <= SELF_HIT_PX * grow.0) {
+            return Some(MapHit::Scientist);
+        }
+        match hit(&zones, &routes, &marks, p, grow.0) {
+            Some(Gesture::MoveZone(z)) if Some(z) == here => Some(MapHit::Scientist),
+            Some(g) => Some(MapHit::Target(g)),
+            None => None,
+        }
+    };
+    let under = point.and_then(hit_at);
+    let typed = desk.mode == Mode::Target && !desk.zone_entry.is_empty();
+    if !typed {
+        let want = match &under {
+            Some(MapHit::Target(g)) => Some(g.clone()),
+            _ => None,
+        };
+        if desk.hover != want {
+            desk.hover = want;
+        }
+    }
+    let here_hover = matches!(under, Some(MapHit::Scientist));
+    if desk.hover_here != here_hover {
+        desk.hover_here = here_hover;
+    }
+    if tap.touches.any_just_pressed() || tap.touches.any_just_released() {
+        *tap.last_touch = Some(time.elapsed_secs_f64());
+    }
+    let recent_touch = tap
+        .last_touch
+        .is_some_and(|at| time.elapsed_secs_f64() - at < TOUCH_MOUSE_GUARD_S);
+    for (button, right) in [(MouseButton::Left, false), (MouseButton::Right, true)] {
+        if recent_touch {
+            continue;
+        }
+        if mouse.just_pressed(button) {
+            *press = point.map(|p| (p, right));
+        }
+        if !mouse.just_released(button) {
+            continue;
+        }
+        let start = press.take();
+        let (Some((a, was_right)), Some(b)) = (start, point) else {
+            continue;
+        };
+        if was_right != right || a.distance(b) > CLICK_PX {
+            continue;
+        }
+        let Some(intent) = under.as_ref().and_then(|h| click_intent(h, right)) else {
+            continue;
+        };
+        let shift = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
+        dispatch(
+            intent,
+            shift,
+            false,
+            &mut seat,
+            &mut desk,
+            &world,
+            speed.0,
+            &link,
+            time.elapsed_secs_f64(),
+        );
+    }
+    // Camera gestures and map selections share the same touch stream. Only
+    // a single short tap on the map selects a target; drags and pinches do not.
+    if tap.touches.iter().count() > 1 {
+        let ids: Vec<_> = tap.touches.iter().map(|t| t.id()).collect();
+        tap.blocked.extend(ids);
+    }
+    let released: Vec<_> = tap.touches.iter_just_released().copied().collect();
+    for touch in released {
+        if tap.blocked.remove(&touch.id())
+            || touch.distance().length() > TOUCH_TAP_PX
+            || !area.contains(touch.position())
+            || over_ui
+        {
+            continue;
+        }
+        let Some(intent) = hit_at(touch.position())
+            .as_ref()
+            .and_then(|h| click_intent(h, false))
+        else {
+            continue;
+        };
+        dispatch(
+            intent,
+            false,
+            false,
+            &mut seat,
+            &mut desk,
+            &world,
+            speed.0,
+            &link,
+            time.elapsed_secs_f64(),
+        );
+    }
+    let canceled: Vec<_> = tap.touches.iter_just_canceled().map(|t| t.id()).collect();
+    for id in canceled {
+        tap.blocked.remove(&id);
+    }
+}
+
+/// A right click on a queued command's row in the panel cancels it.
+#[allow(clippy::too_many_arguments)]
+fn queue_row_clicks(
+    rows: Query<(&Interaction, &QueueRow)>,
+    mouse: Res<ButtonInput<MouseButton>>,
+    mut seat: ResMut<SeatRes>,
+    mut desk: ResMut<SeatDesk>,
+    world: Res<SeatWorldRes>,
+    speed: Res<SeatSpeed>,
+    link: Res<SeatLink>,
+    time: Res<Time>,
+) {
+    if !controls_live(&seat) || !mouse.just_pressed(MouseButton::Right) {
+        return;
+    }
+    let Some(i) = rows
+        .iter()
+        .find(|(i, _)| **i != Interaction::None)
+        .map(|(_, r)| r.0)
+    else {
+        return;
+    };
+    dispatch(
+        Intent::CancelQueued(Some(i)),
+        false,
+        false,
+        &mut seat,
+        &mut desk,
+        &world,
+        speed.0,
+        &link,
+        time.elapsed_secs_f64(),
+    );
+}
+
+impl Chip {
+    /// The tile's icon.
+    fn icon(self) -> UiIcon {
+        match self {
+            Chip::Kind(k) => match k {
+                ActionKind::Move => UiIcon::Move,
+                ActionKind::Gather => UiIcon::Gather,
+                ActionKind::Process => UiIcon::Process,
+                ActionKind::Deposit => UiIcon::Deposit,
+                ActionKind::Repel => UiIcon::Repel,
+                ActionKind::WaitDone | ActionKind::WaitMessage | ActionKind::WaitTicks => {
+                    UiIcon::Wait
+                }
+                ActionKind::Message => UiIcon::Message,
+            },
+            Chip::Cancel => UiIcon::Alert,
+            Chip::AutoWait => UiIcon::Clock,
+            Chip::Log => UiIcon::Eye,
+        }
+    }
+
+    /// The tile's hover help.
+    fn help(self) -> (&'static str, &'static str) {
+        match self {
+            Chip::Kind(k) => match k {
+                ActionKind::Move => ("Move", "Walk to a zone. Pick it on the map."),
+                ActionKind::Gather => ("Gather", "Collect a resource where you stand."),
+                ActionKind::Process => ("Process", "Refine carried cargo at the station."),
+                ActionKind::Deposit => ("Deposit", "Refill a station reserve with supplies."),
+                ActionKind::Repel => ("Repel", "Drive a creature away from a zone."),
+                ActionKind::WaitDone => ("Wait", "Let your current action finish."),
+                ActionKind::WaitMessage => ("Wait for word", "Wait until a teammate writes."),
+                ActionKind::WaitTicks => ("Wait a bit", "Let a set amount of time pass."),
+                ActionKind::Message => ("Message", "Tell the team your plan."),
+            },
+            Chip::Cancel => ("Cancel queued", "Drop the newest queued command."),
+            Chip::AutoWait => ("Auto-wait", "Wait on your own when nothing is queued."),
+            Chip::Log => ("Sent commands", "Show the commands you have sent."),
+        }
+    }
+}
+
+/// A command key. The primary commands are hexagon keys (the icon, the
+/// label under it, the hotkey at the top right); the extra ones are
+/// compact glass buttons with the icon, a label that changes with the
+/// state ("Cancel 1/3") and the hotkey.
+fn chip(
+    p: &mut ChildSpawnerCommands,
+    which: Chip,
+    kit: &UiKit,
+    shapes: &mut Assets<ShapeMaterial>,
+    primary: bool,
+) {
+    let (title, body) = which.help();
+    if primary {
+        let (label, _) = chip_words(which);
+        widgets::hex_key(
+            p,
+            kit,
+            shapes,
+            KeyGlyph::Icon(which.icon()),
+            label,
+            Some(which.key()),
+            (which, PrimaryChip, Tooltip::new(title, body)),
+        );
+        return;
+    }
+    p.spawn((
+        Button,
+        UiButton::default(),
+        Tooltip::new(title, body),
+        which,
+        Node {
+            height: Val::Px(34.0),
+            padding: UiRect::horizontal(Val::Px(space::MD)),
+            column_gap: Val::Px(space::SM),
+            align_items: AlignItems::Center,
+            flex_shrink: 0.0,
+            border: UiRect::all(Val::Px(1.0)),
+            border_radius: BorderRadius::all(Val::Px(3.0)),
+            ..default()
+        },
+        BackgroundColor(Color::NONE),
+        BorderColor::all(Color::NONE),
+    ))
+    .with_children(|c| {
+        c.spawn((ChipIcon(which), kit.icon(which.icon(), 16.0, color::INK)));
+        c.spawn((
+            kit.caps("", Face::Caption, 13.0, color::INK, tracking::MARKER),
+            TextLayout::default().with_linebreak(LineBreak::NoWrap),
+            ChipLabel(which),
+        ));
+        c.spawn((
+            kit.text(which.key(), Face::Mono, 10.5, color::DIM),
+            ChipKey(which),
+        ));
+    });
+}
+
+/// A primary key's fixed label.
+fn chip_words(which: Chip) -> (&'static str, ()) {
+    let label = match which {
+        Chip::Kind(ActionKind::Move) => "Move",
+        Chip::Kind(ActionKind::Gather) => "Gather",
+        Chip::Kind(ActionKind::Process) => "Process",
+        Chip::Kind(ActionKind::Deposit) => "Deposit",
+        Chip::Kind(ActionKind::Repel) => "Repel",
+        Chip::Kind(ActionKind::WaitDone) => "Wait",
+        Chip::Kind(ActionKind::Message) => "Message",
+        _ => "",
+    };
+    (label, ())
+}
+
+fn spawn_controls(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<ShapeMaterial>>) {
+    commands
+        .spawn((
+            ControlsRoot,
+            Node {
+                position_type: PositionType::Absolute,
+                left: Val::Px(0.0),
+                right: Val::Px(0.0),
+                top: Val::Px(0.0),
+                bottom: Val::Px(0.0),
+                ..default()
+            },
+            FocusPolicy::Pass,
+            GlobalZIndex(10),
+            Visibility::Hidden,
+        ))
+        .with_children(|root| {
+            // The action bar.
+            root.spawn((
+                ActionBar,
+                Blocks,
+                Interaction::default(),
+                kit.panel(Node {
+                    position_type: PositionType::Absolute,
+                    left: Val::Px(16.0),
+                    bottom: Val::Px(BAR_BOTTOM),
+                    min_height: Val::Px(BAR_HEIGHT),
+                    flex_direction: FlexDirection::ColumnReverse,
+                    align_items: AlignItems::Center,
+                    row_gap: Val::Px(space::SM + 2.0),
+                    padding: UiRect::new(
+                        Val::Px(space::LG),
+                        Val::Px(space::LG),
+                        Val::Px(space::MD),
+                        Val::Px(space::SM + 2.0),
+                    ),
+                    ..default()
+                }),
+            ))
+            .with_children(|bar| {
+                bar.spawn(Node {
+                    flex_direction: FlexDirection::Row,
+                    flex_wrap: FlexWrap::NoWrap,
+                    align_items: AlignItems::Center,
+                    column_gap: Val::Px(space::SM + 2.0),
+                    row_gap: Val::Px(space::SM),
+                    ..default()
+                })
+                .with_children(|primary| {
+                    for kind in [
+                        ActionKind::Move,
+                        ActionKind::Gather,
+                        ActionKind::Deposit,
+                        ActionKind::Process,
+                        ActionKind::Repel,
+                        ActionKind::Message,
+                        ActionKind::WaitDone,
+                    ] {
+                        chip(primary, Chip::Kind(kind), &kit, &mut shapes, true);
+                    }
+                    let (_, glyph) = widgets::hex_key(
+                        primary,
+                        &kit,
+                        &mut shapes,
+                        KeyGlyph::Text("+"),
+                        "More",
+                        None,
+                        (
+                            MoreActions,
+                            Tooltip::new(
+                                "More commands",
+                                "Waits, the queue and your sent commands",
+                            ),
+                        ),
+                    );
+                    primary.commands().entity(glyph).insert(MoreActionsLabel);
+                });
+                bar.spawn((
+                    ExtraActions,
+                    Node {
+                        display: Display::None,
+                        width: Val::Percent(100.0),
+                        flex_direction: FlexDirection::Row,
+                        flex_wrap: FlexWrap::Wrap,
+                        column_gap: Val::Px(space::SM + 2.0),
+                        row_gap: Val::Px(space::SM + 2.0),
+                        ..default()
+                    },
+                ))
+                .with_children(|extra| {
+                    for which in [
+                        Chip::Kind(ActionKind::WaitMessage),
+                        Chip::Kind(ActionKind::WaitTicks),
+                        Chip::Cancel,
+                        Chip::AutoWait,
+                        Chip::Log,
+                    ] {
+                        chip(extra, which, &kit, &mut shapes, false);
+                    }
+                });
+                // The prompt as one caption row on top of the keys: what is
+                // armed or was just sent in ice, the hint after it in dim.
+                bar.spawn(Node {
+                    max_width: Val::Px(PROMPT_MAX),
+                    column_gap: Val::Px(space::MD),
+                    align_items: AlignItems::Baseline,
+                    overflow: Overflow::clip(),
+                    ..default()
+                })
+                .with_children(|row| {
+                    row.spawn((
+                        kit.caps("", Face::Caption, 13.0, color::ICE, 0.22),
+                        TextLayout::default().with_linebreak(LineBreak::NoWrap),
+                        ControlText::Head,
+                    ));
+                    row.spawn((
+                        kit.text("", Face::Body, 13.0, color::DIM),
+                        TextLayout::default().with_linebreak(LineBreak::NoWrap),
+                        ControlText::Detail,
+                    ));
+                });
+            });
+
+            // The panel: the call log when open, the pick list, the last
+            // call sent or what the cursor would send, and the queue.
+            root.spawn((
+                PreviewCard,
+                Blocks,
+                Interaction::default(),
+                kit.card(Node {
+                    position_type: PositionType::Absolute,
+                    left: Val::Px(16.0),
+                    max_width: Val::Px(520.0),
+                    bottom: Val::Px(PREVIEW_BOTTOM),
+                    flex_direction: FlexDirection::Column,
+                    row_gap: Val::Px(3.0),
+                    padding: UiRect::axes(Val::Px(space::MD + 2.0), Val::Px(space::SM + 2.0)),
+                    ..default()
+                }),
+            ))
+            .with_children(|p| {
+                p.spawn((
+                    LogBox,
+                    Node {
+                        flex_direction: FlexDirection::Column,
+                        row_gap: Val::Px(2.0),
+                        padding: UiRect::bottom(Val::Px(6.0)),
+                        display: Display::None,
+                        ..default()
+                    },
+                ))
+                .with_children(|l| {
+                    l.spawn((
+                        kit.caps("", Face::Caption, 13.0, color::DIM, 0.22),
+                        ControlText::LogHead,
+                        Node {
+                            margin: UiRect::bottom(Val::Px(2.0)),
+                            ..default()
+                        },
+                    ));
+                    for i in 0..LOG_ROWS {
+                        l.spawn((
+                            kit.text("", Face::Body, 14.0, color::DIM),
+                            ControlText::Log(i),
+                        ));
+                    }
+                    // Apart from what is queued below it.
+                    l.spawn(kit.hairline());
+                });
+                for i in 0..PICK_MAX {
+                    p.spawn((
+                        Button,
+                        PickRow(i),
+                        Node {
+                            padding: UiRect::axes(Val::Px(9.0), Val::Px(5.0)),
+                            border_radius: BorderRadius::all(Val::Px(4.0)),
+                            display: Display::None,
+                            ..default()
+                        },
+                        BackgroundColor(palette::TRACK),
+                    ))
+                    .with_children(|r| {
+                        r.spawn((
+                            kit.text("", Face::Body, 15.0, color::INK),
+                            ControlText::Pick(i),
+                        ));
+                    });
+                }
+                for i in 0..QUEUE_ROWS {
+                    p.spawn((
+                        QueueRow(i),
+                        Interaction::default(),
+                        Node {
+                            padding: UiRect::axes(Val::Px(6.0), Val::Px(1.0)),
+                            display: Display::None,
+                            ..default()
+                        },
+                    ))
+                    .with_children(|r| {
+                        r.spawn((
+                            kit.text("", Face::Body, 13.5, color::INK),
+                            ControlText::Queue(i),
+                        ));
+                    });
+                }
+            });
+
+            // The composer card.
+            root.spawn((
+                ComposerCard,
+                Blocks,
+                Interaction::default(),
+                kit.panel(Node {
+                    position_type: PositionType::Absolute,
+                    left: Val::Px(COMPOSER_LEFT),
+                    bottom: Val::Px(COMPOSER_BOTTOM),
+                    width: Val::Px(COMPOSER_WIDTH),
+                    flex_direction: FlexDirection::Column,
+                    padding: UiRect::all(Val::Px(COMPOSER_PAD + 4.0)),
+                    display: Display::None,
+                    ..default()
+                }),
+            ))
+            .with_children(|card| {
+                card.spawn((
+                    kit.caps("", Face::Caption, 13.0, color::ICE, 0.22),
+                    ControlText::CardTitle,
+                    Node {
+                        height: Val::Px(20.0),
+                        ..default()
+                    },
+                ));
+                for i in 0..COMPOSER_ROWS {
+                    card.spawn((
+                        ComposerSlot(i),
+                        Node {
+                            height: Val::Px(COMPOSER_ROW),
+                            flex_direction: FlexDirection::Row,
+                            align_items: AlignItems::Center,
+                            border: UiRect::left(Val::Px(2.0)),
+                            ..default()
+                        },
+                        BackgroundColor(Color::NONE),
+                        BorderColor::all(Color::NONE),
+                    ))
+                    .with_children(|r| {
+                        r.spawn(Node {
+                            width: Val::Px(COMPOSER_LABEL),
+                            padding: UiRect::left(Val::Px(6.0)),
+                            flex_shrink: 0.0,
+                            ..default()
+                        })
+                        .with_children(|l| {
+                            l.spawn((
+                                kit.text("", Face::Body, 14.0, color::INK_FAINT),
+                                ControlText::Label(i),
+                            ));
+                        });
+                        r.spawn((
+                            kit.text("", Face::Body, 14.0, color::INK),
+                            ControlText::Value(i),
+                        ));
+                    });
+                }
+                // What sending costs: plain words and a small radio chip.
+                // The row grows when a narrow card wraps its words.
+                card.spawn(Node {
+                    min_height: Val::Px(COMPOSER_LINE),
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::SpaceBetween,
+                    column_gap: Val::Px(space::MD),
+                    ..default()
+                })
+                .with_children(|l| {
+                    l.spawn((
+                        kit.text("", Face::Body, 13.5, color::DIM),
+                        ControlText::Cost,
+                    ));
+                    l.spawn((
+                        Node {
+                            padding: UiRect::axes(Val::Px(6.0), Val::Px(1.0)),
+                            border: UiRect::all(Val::Px(1.0)),
+                            border_radius: BorderRadius::all(Val::Px(3.0)),
+                            flex_shrink: 0.0,
+                            ..default()
+                        },
+                        BorderColor::all(crate::ui::tokens::glass::HAIR),
+                        widgets::Tooltip::new("Radio", "Units this message uses, of those left"),
+                    ))
+                    .with_child((
+                        kit.text("", Face::Mono, 11.0, color::INK),
+                        TextLayout::default().with_linebreak(LineBreak::NoWrap),
+                        ControlText::CostChip,
+                    ));
+                });
+                for (which, height) in [
+                    (ControlText::Call, COMPOSER_CALL),
+                    (ControlText::Problems, COMPOSER_LINE),
+                ] {
+                    card.spawn(Node {
+                        height: Val::Px(height),
+                        overflow: Overflow::clip(),
+                        ..default()
+                    })
+                    .with_children(|l| {
+                        l.spawn((kit.text("", Face::Body, 13.5, color::DIM), which));
+                    });
+                }
+            });
+
+            // At the outpost the station roof covers the ground-level rig.
+            // This badge uses only the controlled scientist's seat position.
+            root.spawn((
+                Button,
+                SelfMarker,
+                Blocks,
+                Node {
+                    position_type: PositionType::Absolute,
+                    width: Val::Px(124.0),
+                    height: Val::Px(34.0),
+                    display: Display::None,
+                    justify_content: JustifyContent::Center,
+                    align_items: AlignItems::Center,
+                    border: UiRect::all(Val::Px(1.0)),
+                    border_radius: BorderRadius::all(Val::Px(3.0)),
+                    ..default()
+                },
+                BackgroundColor(crate::ui::tokens::glass::FILL),
+                BorderColor::all(color::ICE),
+                ZIndex(30),
+            ))
+            .with_child(kit.caps(
+                "You: actions",
+                Face::Caption,
+                13.0,
+                color::ICE,
+                tracking::MARKER,
+            ));
+        });
+}
+
+/// Center the action bar at the bottom, between the scientist card and
+/// the survey map, and keep the command preview just above it.
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
+fn layout_controls(
+    window: Single<&Window, With<PrimaryWindow>>,
+    scale: Res<UiScale>,
+    desk: Res<SeatDesk>,
+    seat: Res<SeatRes>,
+    mut bar: Query<(&ComputedNode, &mut Node, &mut UiTransform), With<ActionBar>>,
+    mut preview: Query<
+        (&ComputedNode, &mut Node, &mut UiTransform),
+        (With<PreviewCard>, Without<ActionBar>),
+    >,
+    mut composer: Query<
+        (&ComputedNode, &mut Node, &mut UiTransform),
+        (With<ComposerCard>, Without<PreviewCard>, Without<ActionBar>),
+    >,
+    comms: Query<
+        (&ComputedNode, &Node),
+        (
+            With<super::hud::CommsPanel>,
+            Without<ActionBar>,
+            Without<PreviewCard>,
+            Without<ComposerCard>,
+        ),
+    >,
+) {
+    // Everything here is in UI pixels: the window over `UiScale`.
+    let width = window.width() / scale.0.max(0.1);
+    let edge = if width < crate::ui::tokens::COMPACT_WIDTH {
+        space::EDGE_COMPACT
+    } else {
+        space::EDGE
+    };
+    let Ok((computed, mut node, mut shift)) = bar.single_mut() else {
+        return;
+    };
+    let size = computed.size() * computed.inverse_scale_factor();
+    center(&mut node, &mut shift, width, size.x, edge);
+    let bottom = Val::Px(edge);
+    if node.bottom != bottom {
+        node.bottom = bottom;
+    }
+    // The preview and queue card, and the composer in its place, dock in
+    // the bottom left above the team channel, so the middle of the frame
+    // stays on the scientist.
+    let dock = comms
+        .iter()
+        .find_map(|(c, n)| match n.bottom {
+            Val::Px(b) => Some(b + c.size().y * c.inverse_scale_factor() + space::MD),
+            _ => None,
+        })
+        .unwrap_or(edge + size.y.max(BAR_HEIGHT) + 24.0);
+    // Every card in the bottom-left column takes the team channel's width
+    // and left edge, so the column reads as one stack and stays in the
+    // corner, clear of a scientist framed left of center.
+    let column = comms
+        .iter()
+        .map(|(c, _)| c.size().x * c.inverse_scale_factor())
+        .next()
+        .filter(|w| *w > 0.0);
+    // The prompt lives on the key bar, so the card shows only while it
+    // has something of its own: the queue, the call log or a pick list.
+    let composing = desk.mode == Mode::Compose;
+    let has_content =
+        desk.log_open || !seat.queue.is_empty() || matches!(desk.mode, Mode::Pick(..));
+    for (_, mut node, mut shift) in &mut preview {
+        let display = if composing || !has_content {
+            Display::None
+        } else {
+            Display::Flex
+        };
+        if node.display != display {
+            node.display = display;
+        }
+        dock_left(&mut node, &mut shift, edge, dock);
+        let w = column.map_or(Val::Auto, Val::Px);
+        if node.width != w {
+            node.width = w;
+        }
+        let max = Val::Px((width - 2.0 * edge).min(520.0));
+        if node.max_width != max {
+            node.max_width = max;
+        }
+    }
+    // The composer's rows need 300 px, which a compact team channel lacks.
+    let composer_width = column
+        .map_or(COMPOSER_WIDTH, |c| c.max(300.0))
+        .min(width - 2.0 * edge);
+    for (_, mut node, mut shift) in &mut composer {
+        let w = Val::Px(composer_width);
+        if node.width != w {
+            node.width = w;
+        }
+        dock_left(&mut node, &mut shift, edge, dock);
+    }
+}
+
+/// Pin a card to the left edge with its bottom at `bottom`.
+fn dock_left(node: &mut Node, shift: &mut UiTransform, edge: f32, bottom: f32) {
+    let left = Val::Px(edge);
+    if node.left != left {
+        node.left = left;
+    }
+    if shift.translation.x != Val::Px(0.0) {
+        shift.translation.x = Val::Px(0.0);
+    }
+    let bottom = Val::Px(bottom);
+    if node.bottom != bottom {
+        node.bottom = bottom;
+    }
+}
+
+/// Centers a shrink-to-fit panel of width `w`. The node stays at the edge,
+/// so its layout always has the whole row to size itself in, and a
+/// transform moves it to the middle. Placing it by `left` instead would feed
+/// its width back into the room it has, and the layout could settle one
+/// pixel apart from run to run.
+fn center(node: &mut Node, shift: &mut UiTransform, width: f32, w: f32, edge: f32) {
+    let left = Val::Px(edge);
+    if node.left != left {
+        node.left = left;
+    }
+    let x = Val::Px((((width - w) / 2.0).max(edge) - edge).round());
+    if shift.translation.x != x {
+        shift.translation.x = x;
+    }
+}
+
+/// In the compact layout the hexagon keys shrink and drop their labels
+/// (the tooltip and the hotkey still name them).
+#[allow(clippy::type_complexity)]
+fn compact_keys(
+    window: Single<&Window, With<PrimaryWindow>>,
+    scale: Res<UiScale>,
+    keys: Query<(Entity, &widgets::HexKey)>,
+    added: Query<(), Added<widgets::HexKey>>,
+    mut nodes: Query<&mut Node>,
+    mut last: Local<Option<bool>>,
+) {
+    let size = Vec2::new(window.width(), window.height()) / scale.0.max(0.1);
+    let compact = super::hud::compact_for(size);
+    if *last == Some(compact) && added.is_empty() {
+        return;
+    }
+    *last = Some(compact);
+    for (entity, key) in &keys {
+        if let Ok(mut n) = nodes.get_mut(entity) {
+            n.width = Val::Px(if compact { 60.0 } else { 78.0 });
+            n.height = Val::Px(if compact { 62.0 } else { 86.0 });
+        }
+        if let Ok(mut n) = nodes.get_mut(key.hex) {
+            n.height = Val::Px(if compact { 62.0 } else { 82.0 });
+            n.top = Val::Px(if compact { -2.0 } else { -6.0 });
+        }
+        if let Ok(mut n) = nodes.get_mut(key.icon) {
+            n.margin = UiRect::top(Val::Px(if compact { 15.0 } else { 20.0 }));
+        }
+        if let Ok(mut n) = nodes.get_mut(key.label) {
+            n.display = if compact {
+                Display::None
+            } else {
+                Display::Flex
+            };
+        }
+    }
+}
+
+type ExtraMenuRow = (With<ExtraActions>, Without<ActionBar>);
+
+fn update_action_menu(open: Res<ExtraActionsOpen>, mut extra: Query<&mut Node, ExtraMenuRow>) {
+    for mut node in &mut extra {
+        let display = if open.0 { Display::Flex } else { Display::None };
+        if node.display != display {
+            node.display = display;
+        }
+    }
+}
+
+fn update_more_button(
+    open: Res<ExtraActionsOpen>,
+    mut label: Query<&mut Text, With<MoreActionsLabel>>,
+    mut button: Query<&mut UiButton, With<MoreActions>>,
+) {
+    for mut text in &mut label {
+        let value = if open.0 { "-" } else { "+" };
+        if text.0 != value {
+            text.0 = value.into();
+        }
+    }
+    for mut b in &mut button {
+        if b.active != open.0 {
+            b.active = open.0;
+        }
+    }
+}
+
+/// Keep the own-scientist badge above the station roof at every zoom. The
+/// controlled position is reconstructed from this seat's own observations.
+fn place_self_marker(
+    window: Single<&Window, With<PrimaryWindow>>,
+    rig: Res<CameraRig>,
+    replay: Res<ReplayRes>,
+    seat: Res<SeatRes>,
+    mut marker: Query<&mut Node, With<SelfMarker>>,
+) {
+    let Some(mut node) = marker.iter_mut().next() else {
+        return;
+    };
+    let at_outpost = seat
+        .hello
+        .as_ref()
+        .zip(seat.latest.as_ref())
+        .is_some_and(|(h, v)| {
+            v.obs.agent.zone == Some(h.episode.outpost.zone_id)
+                && v.obs
+                    .agent
+                    .location
+                    .as_ref()
+                    .is_some_and(|loc| loc.kind == "in_zone")
+        });
+    let p = if controls_live(&seat) && at_outpost {
+        seat.hello
+            .as_ref()
+            .and_then(|h| replay.agent_position(h.seat as usize, replay.last_tick()))
+    } else {
+        None
+    };
+    let Some(p) = p else {
+        node.display = Display::None;
+        return;
+    };
+    let screen = to_screen(&window, &rig, p);
+    node.display = Display::Flex;
+    node.left =
+        Val::Px((screen.x - 62.0).clamp(8.0, (window.width() - PANEL_WIDTH - 132.0).max(8.0)));
+    node.top = Val::Px((screen.y - 110.0).clamp(
+        48.0,
+        (window.height() - SEAT_FOOTER_HEIGHT - 44.0).max(48.0),
+    ));
+}
+
+/// The fields of the composer in their card slots: the note always in the
+/// last slot, the others from the top.
+pub fn slot_fields(fields: &[Field]) -> [Option<Field>; COMPOSER_ROWS] {
+    let mut out = [None; COMPOSER_ROWS];
+    let mut i = 0;
+    for f in fields {
+        if *f == Field::Note {
+            out[COMPOSER_ROWS - 1] = Some(*f);
+        } else if i < COMPOSER_ROWS - 1 {
+            out[i] = Some(*f);
+            i += 1;
+        }
+    }
+    out
+}
+
+/// The bar entry's label now, and whether it is enabled.
+/// A key's look: dimmed when it cannot act, lit when it is armed (or, on
+/// an open turn with nothing armed, Move, the key that answers first).
+fn chip_look(chip: Chip, on: bool, seat: &SeatRes, desk: &Desk) -> UiButton {
+    let lit = match chip {
+        Chip::Kind(k) => {
+            matches!(
+                (&desk.mode, k),
+                (Mode::Target, ActionKind::Move)
+                    | (Mode::Ticks, ActionKind::WaitTicks)
+                    | (Mode::Compose, ActionKind::Message)
+            ) || matches!(&desk.mode, Mode::Pick(Some(p), _) if *p == k)
+                || (k == ActionKind::Move
+                    && on
+                    && desk.mode == Mode::Idle
+                    && seat.open_turn().is_some())
+        }
+        Chip::Log => desk.log_open,
+        _ => false,
+    };
+    UiButton {
+        disabled: !on,
+        active: lit,
+    }
+}
+
+fn chip_state(chip: Chip, seat: &SeatRes, desk: &Desk) -> (String, bool) {
+    let Some(hello) = seat.hello.as_ref() else {
+        return (String::new(), false);
+    };
+    let turn = seat.open_turn();
+    let obs = seat.latest.as_ref().map(|v| &v.obs);
+    match chip {
+        Chip::Kind(k) => {
+            let tools = turn_tools(turn);
+            let offer = Offer {
+                tools: &tools,
+                obs,
+                arm: &hello.arm,
+            };
+            let label = match k {
+                ActionKind::Move => "Move".into(),
+                ActionKind::Gather => "Gather".into(),
+                ActionKind::Process => "Process".into(),
+                ActionKind::Deposit => "Deposit".into(),
+                ActionKind::Repel => "Repel".into(),
+                ActionKind::WaitTicks => "Wait a bit".into(),
+                ActionKind::WaitDone => "Wait".into(),
+                ActionKind::WaitMessage => "Wait for word".into(),
+                ActionKind::Message => "Message".into(),
+            };
+            let queueable = turn.is_none() && seat.can_queue(k.tool()).is_ok();
+            (
+                label,
+                k.in_arm(&hello.arm) && (offer.kind(k).is_ok() || queueable),
+            )
+        }
+        Chip::Cancel => (
+            format!("Cancel {}/{}", seat.queue.len(), seat.queue_max()),
+            !seat.queue.is_empty(),
+        ),
+        Chip::AutoWait => {
+            let on = seat.auto_wait.unwrap_or(hello.arm.auto_wait_default);
+            (format!("Auto {}", if on { "on" } else { "off" }), true)
+        }
+        Chip::Log => ("Sent".into(), !desk.sent.is_empty() || desk.log_open),
+    }
+}
+
+/// A queued command as the panel lists it.
+pub fn queue_words(
+    i: usize,
+    q: &SeatQueuedCommand,
+    hello: Option<&thaw_protocol::seat::SeatHello>,
+) -> String {
+    let call = super::input::Call {
+        tool: q.tool.clone(),
+        arguments: q.arguments.clone(),
+    };
+    format!("{}. {}", i + 1, call.words(hello))
+}
+
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+fn draw_controls(
+    seat: Res<SeatRes>,
+    desk: Res<SeatDesk>,
+    world: Res<SeatWorldRes>,
+    speed: Res<SeatSpeed>,
+    time: Res<Time>,
+    motion: Res<crate::ui::clock::Motion>,
+    mut root: Query<&mut Visibility, With<ControlsRoot>>,
+    mut preview: Query<&mut BorderColor, (With<PreviewCard>, Without<Chip>)>,
+    mut chips: Query<(&Chip, &mut UiButton, Option<&mut Node>), With<PrimaryChip>>,
+    mut extra_chips: Query<(&Chip, &mut UiButton), Without<PrimaryChip>>,
+    mut chip_texts: Query<(&ChipLabel, &mut Text, &mut TextColor), Without<ChipKey>>,
+    mut chip_keys: Query<(&ChipKey, &mut TextColor), Without<ChipLabel>>,
+    mut chip_icons: Query<(&ChipIcon, &mut ImageNode), Without<Chip>>,
+    mut boxes: Query<
+        (
+            &mut Node,
+            AnyOf<(&PickRow, &QueueRow, &LogBox, &ComposerCard)>,
+        ),
+        Without<Chip>,
+    >,
+    mut slots: Query<
+        (&ComposerSlot, &mut BackgroundColor, &mut BorderColor),
+        (Without<Chip>, Without<PreviewCard>),
+    >,
+    mut texts: Query<
+        (&ControlText, &mut Text, &mut TextColor),
+        (Without<ChipLabel>, Without<ChipKey>),
+    >,
+) {
+    let live = controls_live(&seat);
+    for mut v in &mut root {
+        let want = if live {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
+        if *v != want {
+            *v = want;
+        }
+    }
+    if !live {
+        return;
+    }
+    let Some(hello) = seat.hello.as_ref() else {
+        return;
+    };
+    // A still capture shows the last command's flash whatever the wait.
+    let now = match desk.sent.last() {
+        Some(sent) if *motion == crate::ui::clock::Motion::Still => sent.at,
+        _ => time.elapsed_secs_f64(),
+    };
+    let preview_color = if desk.notice.is_some() {
+        color::WARN
+    } else if desk.mode != Mode::Idle {
+        color::ACCENT
+    } else {
+        // A queued or sent command lights only its caption.
+        crate::ui::tokens::glass::EDGE
+    };
+    for mut edge in &mut preview {
+        let want = BorderColor::all(preview_color);
+        if *edge != want {
+            *edge = want;
+        }
+    }
+    // Primary keys that cannot act now fold away, so the bar holds only
+    // what the player can do (all show dimmed if none can).
+    let any_on = chips.iter().any(|(c, ..)| chip_state(*c, &seat, &desk).1);
+    for (chip, mut button, primary) in &mut chips {
+        let (_, on) = chip_state(*chip, &seat, &desk);
+        if let Some(mut node) = primary {
+            let want = if on || !any_on {
+                Display::Flex
+            } else {
+                Display::None
+            };
+            if node.display != want {
+                node.display = want;
+            }
+        }
+        let want = chip_look(*chip, on, &seat, &desk);
+        if *button != want {
+            *button = want;
+        }
+    }
+    for (chip, mut button) in &mut extra_chips {
+        let (_, on) = chip_state(*chip, &seat, &desk);
+        let want = chip_look(*chip, on, &seat, &desk);
+        if *button != want {
+            *button = want;
+        }
+    }
+    for (label, mut t, mut tc) in &mut chip_texts {
+        let (words, on) = chip_state(label.0, &seat, &desk);
+        let words = words.to_uppercase();
+        if t.0 != words {
+            t.0 = words;
+        }
+        tc.0 = if on { color::INK } else { color::INK_FAINT };
+    }
+    for (key, mut c) in &mut chip_keys {
+        let (_, on) = chip_state(key.0, &seat, &desk);
+        c.0 = if on { color::INK } else { color::INK_FAINT };
+    }
+    for (icon, mut image) in &mut chip_icons {
+        let (_, on) = chip_state(icon.0, &seat, &desk);
+        let tint = if on { color::INK } else { color::INK_FAINT };
+        if image.color != tint {
+            image.color = tint;
+        }
+    }
+    let picks: Vec<String> = match &desk.mode {
+        Mode::Pick(_, options) => options
+            .iter()
+            .enumerate()
+            .map(|(i, (_, label))| format!("{}   {label}", i + 1))
+            .collect(),
+        _ => Vec::new(),
+    };
+    let composing = desk.mode == Mode::Compose && desk.composer.is_some();
+    let log = if desk.log_open {
+        desk.log_rows(seat.hello.as_ref())
+    } else {
+        Vec::new()
+    };
+    for (mut node, (pick, queued, log_box, _card)) in &mut boxes {
+        let on = match (pick, queued, log_box) {
+            (Some(row), ..) => row.0 < picks.len(),
+            (_, Some(row), _) => row.0 < seat.queue.len(),
+            (_, _, Some(_)) => desk.log_open,
+            _ => composing,
+        };
+        let want = if on { Display::Flex } else { Display::None };
+        if node.display != want {
+            node.display = want;
+        }
+    }
+    let open = |r: u32| world.0.route_ok(r);
+    let env = Env {
+        speed: speed.0,
+        route_open: &open,
+        shift: false,
+        key: true,
+        now,
+    };
+    let (head, mut detail) = desk.preview(&seat, &env);
+    // The idle prompt is the caption alone; the keys' tooltips carry the how.
+    if head == "CHOOSE AN ACTION" {
+        detail.clear();
+    }
+    let flashing = desk.mode == Mode::Idle && desk.notice.is_none() && desk.flash(now).is_some();
+    let c = desk.composer.as_ref();
+    let slots_now = c.map(|c| slot_fields(&c.fields())).unwrap_or_default();
+    let focused = c.map(|c| c.focused());
+    let left = seat
+        .latest
+        .as_ref()
+        .and_then(|v| v.obs.available_actions.can_send_message.as_ref());
+    let bandwidth = left.and_then(|s| s.bandwidth_remaining);
+    for (slot, mut bg, mut bar) in &mut slots {
+        let on = slots_now[slot.0].is_some() && slots_now[slot.0] == focused;
+        bg.0 = if on {
+            color::ICE.with_alpha(0.08)
+        } else {
+            Color::NONE
+        };
+        // The focused row: an ice bar at its left edge.
+        let want = BorderColor::all(if on { color::ICE } else { Color::NONE });
+        if *bar != want {
+            *bar = want;
+        }
+    }
+    for (which, mut t, mut tc) in &mut texts {
+        let value = match *which {
+            ControlText::Head => {
+                tc.0 = if flashing { color::OK } else { color::ICE };
+                head.to_uppercase()
+            }
+            ControlText::Detail => {
+                tc.0 = if desk.notice.is_some() {
+                    color::AMBER
+                } else {
+                    color::DIM
+                };
+                // Sentence case: "Added to the queue".
+                let mut chars = detail.chars();
+                chars
+                    .next()
+                    .map(|c| c.to_uppercase().chain(chars).collect())
+                    .unwrap_or_default()
+            }
+            // "Up next: Move to Outpost (1 of 3)", then the rest in order.
+            ControlText::Queue(0) => seat
+                .queue
+                .first()
+                .map(|q| {
+                    let words = queue_words(0, q, Some(hello));
+                    let words = words.strip_prefix("1. ").unwrap_or(&words);
+                    format!(
+                        "Up next: {words} ({} of {})",
+                        seat.queue.len(),
+                        seat.queue_max()
+                    )
+                })
+                .unwrap_or_default(),
+            ControlText::Queue(i) => seat
+                .queue
+                .get(i)
+                .map(|q| queue_words(i, q, Some(hello)))
+                .unwrap_or_default(),
+            ControlText::LogHead => {
+                if log.is_empty() {
+                    "SENT · NONE YET".into()
+                } else {
+                    "SENT".into()
+                }
+            }
+            ControlText::Log(i) => {
+                // The newest in ink, the older ones dim.
+                tc.0 = if i == 0 { color::INK } else { color::DIM };
+                log.get(i).cloned().unwrap_or_default()
+            }
+            ControlText::Pick(i) => {
+                tc.0 = match &desk.mode {
+                    Mode::Pick(_, options) => match options.get(i).map(|(choice, _)| choice) {
+                        Some(super::desk::Choice::Unavailable(_)) | None => color::INK_FAINT,
+                        Some(_) => color::INK,
+                    },
+                    _ => color::INK,
+                };
+                picks.get(i).cloned().unwrap_or_default()
+            }
+            ControlText::CardTitle => "TEAM MESSAGE".into(),
+            ControlText::Label(i) => {
+                tc.0 = if slots_now[i].is_some() && slots_now[i] == focused {
+                    color::ICE
+                } else {
+                    color::DIM
+                };
+                slots_now[i]
+                    .map(|f| {
+                        // The focused row shows by its ice label and band.
+                        f.label().to_string()
+                    })
+                    .unwrap_or_default()
+            }
+            ControlText::Value(i) => match (slots_now[i], c) {
+                (Some(Field::Note), Some(c)) => {
+                    let note = c.value(Field::Note, &hello.episode);
+                    let shown = if cfg!(target_arch = "wasm32") {
+                        String::new()
+                    } else if Some(Field::Note) == focused {
+                        format!("{note}|")
+                    } else {
+                        note
+                    };
+                    format!("{shown}   {} / {}", c.note.len(), composer::NOTE_MAX_BYTES)
+                }
+                (Some(f), Some(c)) => {
+                    let v = c.value(f, &hello.episode);
+                    if f.typed() && Some(f) == focused {
+                        format!("{v}|")
+                    } else if !f.typed() && Some(f) == focused {
+                        format!("< {v} >")
+                    } else {
+                        v
+                    }
+                }
+                _ => String::new(),
+            },
+            ControlText::Cost => c.map_or_else(String::new, |_| {
+                let comm = left
+                    .map(|s| {
+                        let names: Vec<String> = s
+                            .agents_in_comm_range
+                            .iter()
+                            .map(|a| crate::ui::words::scientist_name(*a as usize))
+                            .collect();
+                        if names.is_empty() {
+                            "no one in radio range".to_string()
+                        } else {
+                            format!("in range: {}", names.join(", "))
+                        }
+                    })
+                    .unwrap_or_default();
+                format!("Uses this turn · {comm}")
+            }),
+            // "Radio 4 of 10": what this message uses, of what is left.
+            ControlText::CostChip => c.map_or_else(String::new, |c| {
+                format!(
+                    "Radio {} of {}",
+                    c.cost(),
+                    bandwidth.map_or("?".into(), |b| format!("{b:.0}"))
+                )
+            }),
+            ControlText::Call => c.map_or_else(String::new, |c| {
+                format!(
+                    "Draft: {} to {}.",
+                    c.kind_name(),
+                    c.value(Field::To, &hello.episode)
+                )
+            }),
+            ControlText::Problems => {
+                let p = c.map(|c| c.problems(bandwidth)).unwrap_or_default();
+                tc.0 = if p.is_empty() {
+                    palette::TEXT_FAINT
+                } else {
+                    palette::WARN
+                };
+                if p.is_empty() {
+                    "Enter to send".into()
+                } else {
+                    p.join("; ")
+                }
+            }
+        };
+        if t.0 != value {
+            t.0 = value;
+        }
+    }
+}
+
+fn spawn_targets(
+    mut commands: Commands,
+    replay: Res<ReplayRes>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<ColorMaterial>>,
+) {
+    let scope = DespawnOnExit(ViewState::Ready);
+    let ring = meshes.add(Annulus::new(ZONE_RADIUS + 5.0, ZONE_RADIUS + 6.5));
+    let hover = meshes.add(Annulus::new(ZONE_RADIUS + 5.0, ZONE_RADIUS + 9.0));
+    let quad = meshes.add(Rectangle::new(1.0, 1.0));
+    let faint = materials.add(palette::OUTPOST.with_alpha(0.45));
+    let bright = materials.add(palette::OK);
+    let path = materials.add(palette::OK.with_alpha(0.85));
+    for z in &replay.map.zones {
+        commands.spawn((
+            scope.clone(),
+            TargetRing(z.id),
+            Mesh2d(ring.clone()),
+            MeshMaterial2d(faint.clone()),
+            Transform::from_xyz(z.x, z.y, TARGET_Z),
+            Visibility::Hidden,
+            ScreenScaled,
+            camera::Grows,
+        ));
+    }
+    commands
+        .spawn((
+            scope.clone(),
+            HoverRing,
+            Transform::from_xyz(0.0, 0.0, TARGET_Z + 0.2),
+            Visibility::Hidden,
+            ScreenScaled,
+        ))
+        .with_children(|c| {
+            c.spawn((Mesh2d(hover), MeshMaterial2d(bright), Transform::default()));
+            c.spawn((
+                HoverLabel,
+                Text2d::new(""),
+                label_font(12.0),
+                TextColor(palette::OK),
+                TextBackgroundColor(palette::BACKGROUND.with_alpha(0.85)),
+                Anchor::BOTTOM_CENTER,
+                Transform::from_xyz(0.0, ZONE_RADIUS + 14.0, 0.1),
+            ));
+        });
+    for i in 0..QUEUE_ROWS {
+        commands
+            .spawn((
+                scope.clone(),
+                QueueMark(i),
+                Transform::from_xyz(0.0, 0.0, TARGET_Z + 0.3),
+                Visibility::Hidden,
+                ScreenScaled,
+            ))
+            .with_children(|c| {
+                // Art: a world marker, "NEXT" then "THEN", in ice capitals
+                // with the markers' hard shadow; classic keeps its tag.
+                let (words, color, back) = if palette::art() {
+                    let w = if i == 0 { "NEXT" } else { "THEN" };
+                    (w.to_string(), color::ICE, Color::NONE)
+                } else {
+                    (
+                        format!(" Q{} ", i + 1),
+                        palette::BACKGROUND,
+                        palette::OUTPOST,
+                    )
+                };
+                c.spawn((
+                    QueueMarkLabel(i),
+                    Text2d::new(words),
+                    label_font(if palette::art() { 13.0 } else { 15.0 }),
+                    bevy::text::LetterSpacing::Rem(if palette::art() { 0.14 } else { 0.0 }),
+                    bevy::sprite::Text2dShadow {
+                        offset: Vec2::new(1.0, -1.0),
+                        color: if palette::art() {
+                            Color::srgba(0.0, 0.0, 0.0, 0.85)
+                        } else {
+                            Color::NONE
+                        },
+                    },
+                    TextColor(color),
+                    TextBackgroundColor(back),
+                    Anchor::CENTER,
+                    Transform::from_xyz(0.0, 0.0, 0.1),
+                ));
+            });
+    }
+    for i in 0..PATH_SEGMENTS {
+        commands.spawn((
+            scope.clone(),
+            PathSeg(i),
+            Mesh2d(quad.clone()),
+            MeshMaterial2d(path.clone()),
+            Transform::default(),
+            Visibility::Hidden,
+            Segment {
+                a: Vec2::ZERO,
+                b: Vec2::ZERO,
+                width: 4.0,
+                z: TARGET_Z - 0.5,
+            },
+        ));
+    }
+}
+
+/// The targeting marks: a ring on every zone in move mode, a bright ring
+/// and the call a click would send on the zone under the cursor, the way
+/// there along the routes, and a numbered marker beside the target of each
+/// queued move.
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
+fn draw_targets(
+    seat: Res<SeatRes>,
+    desk: Res<SeatDesk>,
+    world: Res<SeatWorldRes>,
+    replay: Res<ReplayRes>,
+    grow: Res<camera::Grow>,
+    mut rings: Query<(&TargetRing, &mut Visibility), (Without<HoverRing>, Without<PathSeg>)>,
+    mut hover: Query<(&mut Transform, &mut Visibility), (With<HoverRing>, Without<PathSeg>)>,
+    mut label: Query<&mut Text2d, With<HoverLabel>>,
+    mut segs: Query<(&PathSeg, &mut Segment, &mut Visibility), Without<HoverRing>>,
+    mut marks: Query<
+        (&QueueMark, &mut Transform, &mut Visibility),
+        (Without<HoverRing>, Without<PathSeg>, Without<TargetRing>),
+    >,
+    mut mark_labels: Query<
+        (&QueueMarkLabel, &mut Transform),
+        (Without<QueueMark>, Without<HoverRing>),
+    >,
+) {
+    let live = controls_live(&seat);
+    let choosing = live && desk.mode == Mode::Target;
+    let here = seat.latest.as_ref().and_then(|v| v.obs.agent.zone);
+    let queued = match (live, seat.hello.as_ref()) {
+        (true, Some(h)) => queue_marks(&seat.queue, &h.episode, here),
+        _ => Vec::new(),
+    };
+    for (mark, mut t, mut v) in &mut marks {
+        let at = queued
+            .iter()
+            .find(|(i, _, _)| *i == mark.0)
+            .and_then(|(_, z, k)| {
+                let zone = replay.map.zones.iter().find(|q| q.id == *z)?;
+                Some((Vec2::new(zone.x, zone.y), *k))
+            });
+        set_vis(&mut v, at.is_some());
+        if let Some((p, _)) = at
+            && (t.translation.x != p.x || t.translation.y != p.y)
+        {
+            t.translation.x = p.x;
+            t.translation.y = p.y;
+        }
+        let k = at.map_or(0, |(_, k)| k);
+        for (l, mut lt) in &mut mark_labels {
+            if l.0 == mark.0 {
+                let off = mark_offset(k, grow.0);
+                if lt.translation.x != off.x || lt.translation.y != off.y {
+                    lt.translation.x = off.x;
+                    lt.translation.y = off.y;
+                }
+            }
+        }
+    }
+    for (ring, mut v) in &mut rings {
+        set_vis(&mut v, choosing && Some(ring.0) != here);
+    }
+    let target = if live {
+        desk.move_target().cloned()
+    } else {
+        None
+    };
+    let zone_at = |z: u32| {
+        replay
+            .map
+            .zones
+            .iter()
+            .find(|q| q.id == z)
+            .map(|q| Vec2::new(q.x, q.y))
+    };
+    // Where the ring goes: the zone, or the far end of a route.
+    let (ring_at, call) = match &target {
+        Some(g @ Gesture::MoveZone(z)) => (zone_at(*z), Some(g.call().words(seat.hello.as_ref()))),
+        Some(g @ Gesture::MoveRoute(r)) => {
+            let here = seat.latest.as_ref().and_then(|v| v.obs.agent.zone);
+            let far = seat.hello.as_ref().and_then(|h| {
+                h.episode.routes.iter().find(|q| q.route_id == *r).map(|q| {
+                    if Some(q.zone_a) == here {
+                        q.zone_b
+                    } else {
+                        q.zone_a
+                    }
+                })
+            });
+            (
+                far.and_then(zone_at),
+                Some(g.call().words(seat.hello.as_ref())),
+            )
+        }
+        _ => (None, None),
+    };
+    for (mut t, mut v) in &mut hover {
+        set_vis(&mut v, ring_at.is_some());
+        if let Some(at) = ring_at {
+            t.translation.x = at.x;
+            t.translation.y = at.y;
+        }
+    }
+    for mut l in &mut label {
+        let want = call.clone().unwrap_or_default();
+        if l.0 != want {
+            l.0 = want;
+        }
+    }
+    // The way: from the scientist along each route of the path.
+    let mut points: Vec<Vec2> = Vec::new();
+    if let (Some(g), Some(hello), Some(view)) = (&target, seat.hello.as_ref(), seat.latest.as_ref())
+    {
+        let open = |r: u32| world.0.route_ok(r);
+        let routes = match g {
+            Gesture::MoveZone(z) => super::input::way_to(&hello.episode, &view.obs, &open, *z)
+                .map(|(_, r)| r)
+                .unwrap_or_default(),
+            Gesture::MoveRoute(r) => vec![*r],
+            _ => Vec::new(),
+        };
+        if let Some(start) = replay.agent_position(hello.seat as usize, replay.last_tick()) {
+            points.push(start);
+        }
+        let mut at = view.obs.agent.zone;
+        for r in routes {
+            let Some(q) = hello.episode.routes.iter().find(|q| q.route_id == r) else {
+                continue;
+            };
+            let next = match at {
+                Some(z) if z == q.zone_a => q.zone_b,
+                Some(z) if z == q.zone_b => q.zone_a,
+                // On a route: the zone it is heading for.
+                _ => view
+                    .obs
+                    .agent
+                    .location
+                    .as_ref()
+                    .and_then(|l| l.heading_to_zone)
+                    .unwrap_or(q.zone_b),
+            };
+            if let Some(p) = zone_at(next) {
+                points.push(p);
+            }
+            at = Some(next);
+        }
+    }
+    for (seg, mut s, mut v) in &mut segs {
+        match (points.get(seg.0), points.get(seg.0 + 1)) {
+            (Some(a), Some(b)) => {
+                if s.a != *a || s.b != *b {
+                    s.a = *a;
+                    s.b = *b;
+                }
+                set_vis(&mut v, true);
+            }
+            _ => set_vis(&mut v, false),
+        }
+    }
+}
+
+fn set_vis(v: &mut Visibility, on: bool) {
+    let want = if on {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    };
+    if *v != want {
+        *v = want;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Every action has a key, and each key maps to its action.
+    #[test]
+    fn every_action_has_a_key() {
+        for k in ActionKind::ALL {
+            let code = match Chip::Kind(k).key() {
+                "M" => KeyCode::KeyM,
+                "G" => KeyCode::KeyG,
+                "P" => KeyCode::KeyP,
+                "D" => KeyCode::KeyD,
+                "R" => KeyCode::KeyR,
+                "W" => KeyCode::KeyW,
+                "E" => KeyCode::KeyE,
+                "T" => KeyCode::KeyT,
+                "C" => KeyCode::KeyC,
+                other => panic!("no key code for {other}"),
+            };
+            assert_eq!(key_intent(code), Some(Intent::Open(k)), "{k:?}");
+            // The script's letter is the same key.
+            assert_eq!(
+                script_step(&Chip::Kind(k).key().to_ascii_lowercase()).0,
+                vec![Intent::Open(k)]
+            );
+        }
+        assert_eq!(key_intent(KeyCode::KeyQ), None);
+        assert_eq!(key_intent(KeyCode::KeyX), Some(Intent::CancelQueued(None)));
+        assert_eq!(key_intent(KeyCode::KeyH), Some(Intent::ToggleLog));
+        assert_eq!(key_intent(KeyCode::KeyA), Some(Intent::AutoWait));
+        assert_eq!(key_intent(KeyCode::KeyI), Some(Intent::Interrupt));
+        assert_eq!(key_intent(KeyCode::Enter), Some(Intent::Confirm));
+        assert_eq!(key_intent(KeyCode::Escape), Some(Intent::Cancel));
+        assert_eq!(key_intent(KeyCode::Digit7), Some(Intent::Digit('7')));
+        // The keys the seat view already uses stay theirs.
+        for code in [
+            KeyCode::KeyZ,
+            KeyCode::Space,
+            KeyCode::KeyL,
+            KeyCode::ArrowLeft,
+            KeyCode::ArrowRight,
+            KeyCode::Home,
+            KeyCode::End,
+        ] {
+            assert_eq!(key_intent(code), None, "{code:?}");
+        }
+    }
+
+    #[test]
+    fn composer_keys_edit_and_type() {
+        use composer::Key;
+        assert_eq!(
+            composer_intent(KeyCode::Tab, false, None),
+            vec![Intent::Composer(Key::Next)]
+        );
+        assert_eq!(
+            composer_intent(KeyCode::Tab, true, None),
+            vec![Intent::Composer(Key::Prev)]
+        );
+        assert_eq!(
+            composer_intent(KeyCode::KeyM, false, Some("m")),
+            vec![Intent::Composer(Key::Char('m'))]
+        );
+        assert_eq!(
+            composer_intent(KeyCode::Enter, false, Some("\r")),
+            vec![Intent::Confirm]
+        );
+        assert_eq!(
+            composer_intent(KeyCode::Escape, false, None),
+            vec![Intent::Cancel]
+        );
+    }
+
+    #[test]
+    fn a_click_finds_the_zone_then_the_route() {
+        let zones = [(0, Vec2::new(100.0, 100.0)), (1, Vec2::new(300.0, 100.0))];
+        let routes = [(7, Vec2::new(100.0, 100.0), Vec2::new(300.0, 100.0))];
+        let markers = [(5, Vec2::new(600.0, 20.0))];
+        assert_eq!(
+            hit(&zones, &routes, &markers, Vec2::new(110.0, 105.0), 1.0),
+            Some(Gesture::MoveZone(0))
+        );
+        assert_eq!(
+            hit(&zones, &routes, &markers, Vec2::new(200.0, 104.0), 1.0),
+            Some(Gesture::MoveRoute(7))
+        );
+        assert_eq!(
+            hit(&zones, &routes, &markers, Vec2::new(598.0, 22.0), 1.0),
+            Some(Gesture::MoveZone(5))
+        );
+        assert_eq!(
+            hit(&zones, &routes, &markers, Vec2::new(200.0, 160.0), 1.0),
+            None
+        );
+    }
+
+    #[test]
+    fn script_steps_are_the_keys_and_clicks() {
+        assert_eq!(
+            script_step("M"),
+            (vec![Intent::Open(ActionKind::Move)], false, None)
+        );
+        assert_eq!(
+            script_step("shift+zone=3"),
+            (vec![Intent::Zone(3)], true, None)
+        );
+        assert_eq!(script_step("hover=2"), (vec![], false, Some(2)));
+        assert_eq!(kind_named("move"), Some(ActionKind::Move));
+        assert_eq!(kind_named("Wait"), Some(ActionKind::WaitDone));
+        assert_eq!(kind_named("nope"), None);
+        assert_eq!(
+            script_step("text=a_b"),
+            (
+                vec![
+                    Intent::Composer(composer::Key::Char('a')),
+                    Intent::Composer(composer::Key::Char(' ')),
+                    Intent::Composer(composer::Key::Char('b'))
+                ],
+                false,
+                None
+            )
+        );
+        assert_eq!(script_step("here").0, vec![Intent::Here]);
+        assert_eq!(script_step("rclick=4").0, vec![Intent::RightZone(4)]);
+        assert_eq!(
+            script_step("shift+x"),
+            (vec![Intent::CancelQueued(None)], true, None)
+        );
+        assert_eq!(script_step("enter").0, vec![Intent::Confirm]);
+        assert_eq!(script_step("4").0, vec![Intent::Digit('4')]);
+    }
+
+    #[test]
+    fn a_click_on_the_map_acts_at_once() {
+        // Left and right on a zone or a route move; left on the scientist
+        // lists its actions and right gathers; right on a queued move's
+        // marker cancels it, and left on it does nothing.
+        let zone = MapHit::Target(Gesture::MoveZone(3));
+        let route = MapHit::Target(Gesture::MoveRoute(7));
+        assert_eq!(click_intent(&zone, false), Some(Intent::Zone(3)));
+        assert_eq!(click_intent(&zone, true), Some(Intent::RightZone(3)));
+        assert_eq!(click_intent(&route, false), Some(Intent::Route(7)));
+        assert_eq!(click_intent(&route, true), Some(Intent::Route(7)));
+        assert_eq!(click_intent(&MapHit::Scientist, false), Some(Intent::Here));
+        assert_eq!(
+            click_intent(&MapHit::Scientist, true),
+            Some(Intent::Open(ActionKind::Gather))
+        );
+        assert_eq!(
+            click_intent(&MapHit::Mark(1), true),
+            Some(Intent::CancelQueued(Some(1)))
+        );
+        assert_eq!(click_intent(&MapHit::Mark(1), false), None);
+    }
+
+    #[test]
+    fn each_queued_move_has_a_marker_beside_its_zone() {
+        use serde_json::json;
+        use thaw_protocol::seat::SeatServerMessage;
+        let episode = crate::seat::fixtures::session()
+            .into_iter()
+            .find_map(|m| match m {
+                SeatServerMessage::Hello(h) => Some(h.episode),
+                _ => None,
+            })
+            .unwrap();
+        let route = episode
+            .routes
+            .iter()
+            .find(|r| r.zone_a == 0 || r.zone_b == 0)
+            .unwrap();
+        let far = if route.zone_a == 0 {
+            route.zone_b
+        } else {
+            route.zone_a
+        };
+        let q = |tool: &str, args: serde_json::Value| SeatQueuedCommand {
+            tool: tool.into(),
+            arguments: args,
+            source: "click".into(),
+        };
+        let queue = [
+            q("move_to", json!({"target_zone": far})),
+            q("gather", json!({"resource_node": 9})),
+            q("move_to", json!({"target_route": route.route_id})),
+        ];
+        // The gather has no marker; two moves to one zone sit side by side.
+        assert_eq!(
+            queue_marks(&queue, &episode, Some(0)),
+            vec![(0, far, 0), (2, far, 1)]
+        );
+        assert!(mark_offset(0, 1.0).x > ZONE_RADIUS);
+        assert_eq!(mark_offset(1, 1.0).x - mark_offset(0, 1.0).x, MARK_STEP_PX);
+        assert_eq!(queue_words(1, &queue[1], None), "2. Gather");
+    }
+
+    #[test]
+    fn the_note_sits_in_the_last_slot() {
+        let s = slot_fields(&composer::fields("claim"));
+        assert_eq!(s[COMPOSER_ROWS - 1], Some(Field::Note));
+        assert_eq!(s[0], Some(Field::Kind));
+        let s = slot_fields(&composer::fields("note"));
+        assert_eq!(
+            s,
+            [
+                Some(Field::Kind),
+                Some(Field::To),
+                None,
+                None,
+                None,
+                Some(Field::Note)
+            ]
+        );
+    }
+}

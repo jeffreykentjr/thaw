@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "status": "provisional_scripted_reference",
+  "seed": 42,
+  "controller": "heuristic_v2_lane_assignment_runway_commit_window",
+  "source_sha256": {
+    "tools/baselines/heuristic_agent.py": "e44a2cd6c31c77ffb50386ea12bda8bfb460bbfcc040e58caf21b8db3a4997a7",
+    "tools/baselines/heuristic_common.py": "71daacb18b463858b5c522774fa3fcc04a91918009621bc358ea2508b3cc561f",
+    "tools/baselines/_latency_gate.py": "bdcaa3d759286ada5f9523ff641a709dc2d6813d085b91d24f6dd8e05d241c10",
+    "tools/baselines/_dispatch_reward.py": "53c0ea78c4d57aa2a4c284fa5493cfc7758066d74e7e5c3850773e328b3693dd",
+    "tools/baselines/_episode_log.py": "300eef1090c5fffe3babe308e0c7370bd9fd7dfa024966c9dc83adadf322180f",
+    "tools/baselines/fog_memory.py": "e92a67a8c86d1d621156285dd4cfccccd25e16838a1770376105884d4f1cbfc5",
+    "tools/baselines/fauna_policy.py": "78c7c8694430c5840fa07a3c9e709269fde6276e2a3f87c24df784532b24ed48",
+    "tools/baselines/corruption_policy.py": "04884185716cae94bdd1e113243971c8919c0912a0b145ab11a93e13d3103e00",
+    "openreward/__init__.py": "dbc83e40f7c88d6e7ce20db9a72363234d443b867bf8736804dff0a1fa5d1ae4",
+    "openreward/server.py": "ae6a91cf61e5b8f775bbba66616b219ec4d3f0488375f29552e16e47f15addd8",
+    "openreward/sim_manager.py": "f55268a1b3646efca21f46dfd5176092fb926457f454ad2b627fd0d748c60521",
+    "openreward/zmq_bridge.py": "ab6dc1905209474f44b93cbea0c65b52142267adb921d41d4d4b8510f50bd287",
+    "openreward/observation.py": "fa419f4739c8bf85d74ee9d670f46c77ee9e22b41c2027195240d1f6d02fd880",
+    "openreward/reward.py": "3d2283e47554a5da7a6dc0bb13bc0311dcb5425555e4b31f0b5cc686c498ed7c",
+    "openreward/tasks.py": "e55df40a50eb26eab125926e15028c7f1b08a4fa35a2307dbd021ca3a5997c86",
+    "openreward/corruption_text.py": "538a94bf48ea77862e35087588f3c15ca95f170d4826eab0285a2637b9b94eff",
+    "openreward/fauna_text.py": "372af392840b16084ab4fa0d2d9e1c240ee75759516a6a5c52cb3672361ae00e",
+    "tools/measure_ladder.py": "159c1c54fde2ba40608568af6e54a3187efc9b6ee68f972f03b0487a0c2401e4",
+    "tools/scenario_manifest.py": "df33d480c4e8d453780e1558b630541fc7d7d088ae24fd1de45ae08767126531",
+    "tools/certify.py": "d5130bc6a684ed4f679ddcc09d880c2ba7d2da000807427a426e6c0988f6dcbc",
+    "scenarios/ladder_v1.json": "67186b236e4eb05a60710fe850a0f5f73f666799852a6720ff5763675ecd0bd9",
+    "tools/run_r7_reference.py": "1aa71fac0f027444f35b7895dc1adfae946fd23296991691bc7499bcbe1f4d1e",
+    "tools/experiments/run_level_matrix.py::result_parser": "84fd9bb895e283c889c138a9ba62f0344ec23c16a1251f0f7ad8bbe014abd9f9"
+  },
+  "binary_sha256": "b7487f26abaac7615bdbe91ab368a8a76bc794a019c51a8c78a10b976198f32b",
+  "runs": [
+    {
+      "tier": "classic_candidate",
+      "seed": 42,
+      "config_sha256": "ae4063b660a1e215a9e5bdb3be779c291e8bce2a43591714ca38bfb3eaa93996",
+      "scenario_sha256": "51cb242165071820a563b19cc8d5cd108179fa1c9dd11f6e6d9bfe4f6f95d8f6",
+      "outcome": "win",
+      "survival_ticks": 3000,
+      "steps": 127,
+      "total_reward": 22.0755,
+      "result_sha256": "85e3540ccd0baa3bd405509189602da1f5ba2664c5ede247ccdc57d99956d593"
+    },
+    {
+      "tier": "intermediate_route",
+      "seed": 42,
+      "config_sha256": "03a419ee153e365c42490d13bea75addda6dab0d6d45de0dc05975081fdfedd5",
+      "scenario_sha256": "e2004575950ff0b180f58c2e3b86591d9a575a837a0bf1de04fdecc86932af62",
+      "outcome": "win",
+      "survival_ticks": 18000,
+      "steps": 753,
+      "total_reward": 96.6285,
+      "result_sha256": "e9f900edb542b6e4a14f22d6fb24f78da64ae791185a3328b7c68d57fd4912e8"
+    },
+    {
+      "tier": "flagship_route",
+      "seed": 42,
+      "config_sha256": "cd7d7b7677b5a3bbd12227f814d558e1ab273778b5b10db42fc923ac93d197ee",
+      "scenario_sha256": "67698f92dd19aea7cf39e8d978f3bf68055d2d91581e3bce8b8ecc68adcc06f9",
+      "outcome": "win",
+      "survival_ticks": 36000,
+      "steps": 2964,
+      "total_reward": 309.1,
+      "result_sha256": "a53b2f01f59ca58b337de1723f16036b936125fddbaee4bf3ec00bdef564ac56"
+    }
+  ]
+}

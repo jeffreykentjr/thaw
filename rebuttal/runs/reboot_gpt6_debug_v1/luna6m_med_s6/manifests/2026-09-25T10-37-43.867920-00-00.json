@@ -1,0 +1,363 @@
+{
+  "aggregate_spend_ledger": "~/code/thaw/.worktrees/w-aaa0b444b43784a8c/rebuttal/runs/reboot_gpt6_debug_spend.jsonl",
+  "allow_prereg_divergence": false,
+  "batch_id": "reboot_gpt6_debug_v1_luna6m_med_s6",
+  "cadence_grid": {
+    "dp_k_grid": null,
+    "jitter_cv": 0.5,
+    "llm_architectures": [
+      "per-agent"
+    ],
+    "llm_arms": [
+      "paused",
+      "replay_f1"
+    ],
+    "llm_assigned_latency_ticks": [
+      16
+    ],
+    "llm_condition_header": "off",
+    "llm_injected_latency_file": null,
+    "llm_injected_latency_sha256": null,
+    "llm_messaging": [
+      "on"
+    ],
+    "llm_replay_rates": [
+      2.0
+    ],
+    "scripted_gate_scope": "global",
+    "scripted_k_grid": [
+      1,
+      8,
+      16,
+      24,
+      32,
+      48,
+      64,
+      96
+    ]
+  },
+  "conditions": [
+    "luna6m_FOGR60_assigned16_peragentmsgnocond"
+  ],
+  "controllers": {
+    "llm": {
+      "luna6m": "openai.gpt-6-luna"
+    },
+    "scripted": [
+      "heuristic",
+      "dp_replay",
+      "heuristic_mem",
+      "heuristic_comms",
+      "heuristic_shared",
+      "heuristic_mem_mis",
+      "heuristic_mem_mis_tick",
+      "heuristic_mem_mis03",
+      "heuristic_mem_mis03_tick",
+      "heuristic_comms_mis",
+      "heuristic_comms_mis_tick",
+      "heuristic_comms_mis03",
+      "heuristic_comms_mis03_tick"
+    ]
+  },
+  "cost_references": [],
+  "created": "2026-09-25T10:37:43.867920+00:00",
+  "episode_cost_estimate_usd": 0.3,
+  "family": "fog",
+  "git": {
+    "allow_unpushed": true,
+    "clean_status": "",
+    "commit": "af6da615ae737ef1d3d0a09eef86c994af15465a",
+    "ignored_status": [
+      "?? rebuttal/runs/reboot_gpt6_debug_spend.jsonl",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/analyze.py",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6c_lo/SHA256SUMS",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6c_lo/batch_id",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6c_lo/launch.log",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6c_lo/luna6_FOGR60_assigned16_peragentmsgnocond/metrics/luna6_FOGR60_assigned16_peragentmsgnocond_s1_a1.bin",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6c_lo/luna6_FOGR60_assigned16_peragentmsgnocond/metrics/luna6_FOGR60_assigned16_peragentmsgnocond_s2_a1.bin",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6c_lo/luna6_FOGR60_assigned16_peragentmsgnocond/metrics/luna6_FOGR60_assigned16_peragentmsgnocond_s3_a1.bin",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6c_lo/luna6_FOGR60_assigned16_peragentmsgnocond/traces/luna6_FOGR60_assigned16_peragentmsgnocond_s1_a1.jsonl",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6c_lo/luna6_FOGR60_assigned16_peragentmsgnocond/traces/luna6_FOGR60_assigned16_peragentmsgnocond_s2_a1.jsonl",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6c_lo/luna6_FOGR60_assigned16_peragentmsgnocond/traces/luna6_FOGR60_assigned16_peragentmsgnocond_s3_a1.jsonl",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6c_lo/manifest.json",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6c_lo/manifests/2026-09-25T09-58-06.133588-00-00.json",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6c_lo/run_status.json",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6c_lo/runner.log",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6c_lo/summary.jsonl",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_hi/batch_id",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_hi/launch.log",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_hi/luna6m_FOGR60_assigned16_peragentmsgnocond/metrics/luna6m_FOGR60_assigned16_peragentmsgnocond_s1_a1.bin",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_hi/luna6m_FOGR60_assigned16_peragentmsgnocond/metrics/luna6m_FOGR60_assigned16_peragentmsgnocond_s1_a1.pid",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_hi/luna6m_FOGR60_assigned16_peragentmsgnocond/traces/luna6m_FOGR60_assigned16_peragentmsgnocond_s1_a1.jsonl",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_hi/manifest.json",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_hi/manifests/2026-09-25T10-16-23.060016-00-00.json",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_hi/runner.log",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_hi/summary.jsonl",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_lo/SHA256SUMS",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_lo/batch_id",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_lo/launch.log",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_lo/luna6m_FOGR60_assigned16_peragentmsgnocond/metrics/luna6m_FOGR60_assigned16_peragentmsgnocond_s1_a1.bin",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_lo/luna6m_FOGR60_assigned16_peragentmsgnocond/metrics/luna6m_FOGR60_assigned16_peragentmsgnocond_s2_a1.bin",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_lo/luna6m_FOGR60_assigned16_peragentmsgnocond/metrics/luna6m_FOGR60_assigned16_peragentmsgnocond_s3_a1.bin",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_lo/luna6m_FOGR60_assigned16_peragentmsgnocond/traces/luna6m_FOGR60_assigned16_peragentmsgnocond_s1_a1.jsonl",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_lo/luna6m_FOGR60_assigned16_peragentmsgnocond/traces/luna6m_FOGR60_assigned16_peragentmsgnocond_s2_a1.jsonl",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_lo/luna6m_FOGR60_assigned16_peragentmsgnocond/traces/luna6m_FOGR60_assigned16_peragentmsgnocond_s3_a1.jsonl",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_lo/manifest.json",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_lo/manifests/2026-09-25T09-58-06.112233-00-00.json",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_lo/run_status.json",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_lo/runner.log",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_lo/summary.jsonl",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med/batch_id",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med/launch.log",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med/luna6m_FOGR60_assigned16_peragentmsgnocond/metrics/luna6m_FOGR60_assigned16_peragentmsgnocond_s1_a1.bin",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med/luna6m_FOGR60_assigned16_peragentmsgnocond/metrics/luna6m_FOGR60_assigned16_peragentmsgnocond_s2_a1.bin",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med/luna6m_FOGR60_assigned16_peragentmsgnocond/metrics/luna6m_FOGR60_assigned16_peragentmsgnocond_s2_a1.pid",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med/luna6m_FOGR60_assigned16_peragentmsgnocond/traces/luna6m_FOGR60_assigned16_peragentmsgnocond_s1_a1.jsonl",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med/luna6m_FOGR60_assigned16_peragentmsgnocond/traces/luna6m_FOGR60_assigned16_peragentmsgnocond_s2_a1.jsonl",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med/manifest.json",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med/manifests/2026-09-25T09-58-06.110624-00-00.json",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med/runner.log",
+      "?? rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med/summary.jsonl"
+    ],
+    "ignored_status_count": 142,
+    "upstream_commit": "af6da615ae737ef1d3d0a09eef86c994af15465a"
+  },
+  "invocations": [
+    {
+      "conditions": [
+        "luna6m_FOGR60_assigned16_peragentmsgnocond"
+      ],
+      "created": "2026-09-25T10:37:43.867920+00:00",
+      "host": "localhost",
+      "manifest": "manifests/2026-09-25T10-37-43.867920-00-00.json",
+      "pid": 14423,
+      "runner_command": [
+        "tools/experiments/run_level_matrix.py",
+        "--out-dir",
+        "rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med_s6",
+        "--batch-id",
+        "reboot_gpt6_debug_v1_luna6m_med_s6",
+        "--registration",
+        "none",
+        "--family",
+        "fog",
+        "--architecture",
+        "per-agent",
+        "--llm-assigned-latency-ticks",
+        "16",
+        "--messaging",
+        "on",
+        "--llm-controllers",
+        "luna6m",
+        "--llm-context-budget",
+        "40000",
+        "--llm-condition-header",
+        "off",
+        "--conditions",
+        "luna6m_FOGR60_assigned16_peragentmsgnocond",
+        "--seeds",
+        "6",
+        "--max-spend-usd",
+        "40",
+        "--spend-ledger",
+        "rebuttal/runs/reboot_gpt6_debug_spend.jsonl",
+        "--episode-cost-estimate-usd",
+        "0.3",
+        "--max-attempts",
+        "4",
+        "--sim-binary",
+        "target/release/thaw-sim",
+        "--allow-unpushed",
+        "--llm-reasoning-effort",
+        "medium"
+      ]
+    }
+  ],
+  "levels": {
+    "FOGR60": "fog_r60_1x"
+  },
+  "llm_instrument": {
+    "architectures": [
+      "per-agent"
+    ],
+    "base_url_host": null,
+    "cache_mode": "explicit",
+    "compaction_mode": "tokens",
+    "context_budget_tokens": 40000,
+    "controller_labels": null,
+    "conversation_mode": "stateless",
+    "converse_handling": null,
+    "converse_model": null,
+    "effort_semantics": null,
+    "endpoint": "mantle",
+    "fake_latency_ms": 0.0,
+    "jev_policy": null,
+    "jev_route_retarget_mode": null,
+    "latency_semantics": null,
+    "local_models": null,
+    "mantle_regional": {
+      "luna6m": {
+        "base_url_host": "https://bedrock-mantle.us-east-1.api.aws",
+        "model": "openai.gpt-6-luna",
+        "provider": "mantle",
+        "region": "us-east-1"
+      }
+    },
+    "mantle_reset_interval": null,
+    "max_output_tokens": 1024,
+    "mechanics_in_system_prompt": true,
+    "provider": "mantle",
+    "reasoning_effort": "medium",
+    "reasoning_replay": "by_id",
+    "request_timeout": 180,
+    "send_prompt_cache_key": null,
+    "summary_max_output_tokens": 800,
+    "wall_cap_seconds": 14400
+  },
+  "llm_max_steps": 0,
+  "llm_max_steps_scope": "agent",
+  "llm_wall_cap_seconds": 14400,
+  "llm_workers": 1,
+  "max_attempts": 4,
+  "overrun_tolerance_ticks": {
+    "fog_r60_1x": 0
+  },
+  "prereg": null,
+  "prereg_check": "skipped",
+  "prereg_divergences": [],
+  "prices": {
+    "basis": "bedrock_list",
+    "per_model": {
+      "openai.gpt-5.6-luna": {
+        "cache_read_per_mtok": 0.022,
+        "cache_write_per_mtok": 0.275,
+        "input_per_mtok": 0.22,
+        "output_per_mtok": 1.32
+      },
+      "openai.gpt-5.6-terra": {
+        "cache_read_per_mtok": 0.22,
+        "cache_write_per_mtok": 2.75,
+        "input_per_mtok": 2.2,
+        "output_per_mtok": 13.2
+      },
+      "openai.gpt-6-luna": {
+        "cache_read_per_mtok": 0.011,
+        "cache_write_per_mtok": 0.1375,
+        "input_per_mtok": 0.11,
+        "output_per_mtok": 0.55
+      }
+    }
+  },
+  "projection_abort_factor": 1.5,
+  "registration": "none",
+  "runner_command": [
+    "tools/experiments/run_level_matrix.py",
+    "--out-dir",
+    "rebuttal/runs/reboot_gpt6_debug_v1/luna6m_med_s6",
+    "--batch-id",
+    "reboot_gpt6_debug_v1_luna6m_med_s6",
+    "--registration",
+    "none",
+    "--family",
+    "fog",
+    "--architecture",
+    "per-agent",
+    "--llm-assigned-latency-ticks",
+    "16",
+    "--messaging",
+    "on",
+    "--llm-controllers",
+    "luna6m",
+    "--llm-context-budget",
+    "40000",
+    "--llm-condition-header",
+    "off",
+    "--conditions",
+    "luna6m_FOGR60_assigned16_peragentmsgnocond",
+    "--seeds",
+    "6",
+    "--max-spend-usd",
+    "40",
+    "--spend-ledger",
+    "rebuttal/runs/reboot_gpt6_debug_spend.jsonl",
+    "--episode-cost-estimate-usd",
+    "0.3",
+    "--max-attempts",
+    "4",
+    "--sim-binary",
+    "target/release/thaw-sim",
+    "--allow-unpushed",
+    "--llm-reasoning-effort",
+    "medium"
+  ],
+  "runtime": {
+    "packages": {
+      "PyYAML": "6.0.3",
+      "Pygments": "2.21.0",
+      "annotated-types": "0.8.0",
+      "anyio": "4.15.1",
+      "aws-bedrock-token-generator": "1.1.0",
+      "boto3": "1.43.95",
+      "botocore": "1.43.95",
+      "certifi": "2026.7.22",
+      "charset-normalizer": "3.5.1",
+      "contourpy": "1.4.0",
+      "cycler": "0.12.1",
+      "fonttools": "4.65.0",
+      "h11": "0.16.0",
+      "httpcore2": "2.13.0",
+      "httpx2": "2.13.0",
+      "idna": "3.19",
+      "iniconfig": "2.3.0",
+      "jiter": "0.17.0",
+      "jmespath": "1.1.0",
+      "kiwisolver": "1.5.1",
+      "matplotlib": "3.11.1",
+      "msgpack": "1.2.2",
+      "numpy": "2.5.3",
+      "openai": "3.14.1",
+      "packaging": "26.3",
+      "pandas": "3.0.5",
+      "pillow": "12.3.0",
+      "pluggy": "1.6.0",
+      "pydantic": "2.13.5",
+      "pydantic_core": "2.46.5",
+      "pyparsing": "3.3.2",
+      "pytest": "9.1.1",
+      "python-dateutil": "2.9.0.post0",
+      "pyzmq": "27.2.0",
+      "requests": "2.34.2",
+      "s3transfer": "0.19.2",
+      "six": "1.17.0",
+      "sniffio": "1.3.1",
+      "toml": "0.10.2",
+      "truststore": "0.10.4",
+      "typing-inspection": "0.4.4",
+      "typing_extensions": "4.16.0",
+      "urllib3": "2.8.0"
+    },
+    "platform": "macOS-26.5-arm64-arm-64bit",
+    "python": "3.12.14 (main, Sep  1 2026, 14:09:38) [Clang 22.1.3 ]",
+    "simulator_path": "~/code/thaw/.worktrees/w-aaa0b444b43784a8c/target/release/thaw-sim",
+    "simulator_sha256": "0ab01bc7c688035438634960c8940803585dd4cb83d1de1f2a83ed6c76a64050",
+    "tick_compression": 2.0
+  },
+  "s3_destination": null,
+  "scripted_workers": 1,
+  "seed_sets": {
+    "include_smoke_seed": false,
+    "llm": [
+      6
+    ],
+    "scripted": [
+      6
+    ],
+    "smoke_seed": 0
+  },
+  "simulator_selection": {
+    "path": "~/code/thaw/.worktrees/w-aaa0b444b43784a8c/target/release/thaw-sim",
+    "profile": "release",
+    "source": "flag"
+  },
+  "spend_cap_usd": 40.0
+}

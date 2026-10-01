@@ -1,0 +1,8 @@
+# Same fog and fauna, with the message channel unavailable.
+schema_version = 1
+id = "s1_lev_silent_dev"
+extends = "s1_lev_channel_dev.toml"
+
+[[modifiers]]
+kind = "message_channel"
+enabled = false

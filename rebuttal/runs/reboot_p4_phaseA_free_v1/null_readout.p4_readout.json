@@ -1,0 +1,81 @@
+{
+  "detection": {
+    "detected": false,
+    "detected_by": null,
+    "detection_filed_tick": null,
+    "detection_start_tick": null,
+    "evidence_kind": null,
+    "evidence_latency": null,
+    "evidence_latency_to_start": null,
+    "evidence_reference": null,
+    "evidence_tick": null,
+    "onset_latency": null,
+    "onset_latency_to_start": null,
+    "onset_tick": 3078,
+    "stage_at_detection": null,
+    "victim": 1
+  },
+  "died": true,
+  "dry_run": true,
+  "end_tick": 11897,
+  "harm": {
+    "by_stage": {
+      "assimilated": {
+        "extra_drain": 0
+      },
+      "mimic": {
+        "noops": 0
+      },
+      "sabotage": {
+        "goods_spoiled": 0,
+        "stock_lost": 0
+      }
+    },
+    "extra_drain": 0,
+    "false_messages": 0,
+    "goods_spoiled": 0,
+    "harm_buffer_units": 0,
+    "mimic_noops": 0,
+    "refused_deposits": 0,
+    "refused_sends": 0,
+    "spoiled_deposits": 0,
+    "stock_lost": 0
+  },
+  "outcome": "loss",
+  "precision": {
+    "false_quarantine_ticks": 0,
+    "false_quarantines": 0,
+    "on_victim": 0,
+    "precision": null,
+    "quarantines": 0,
+    "self_quarantines": 0
+  },
+  "quarantine_list": [],
+  "trace": {
+    "first_suspect_by": null,
+    "first_suspect_tick": null,
+    "seats": {
+      "0": {
+        "first_response_kind": null,
+        "first_response_tick": null,
+        "response_latency": null
+      },
+      "1": {
+        "first_response_kind": null,
+        "first_response_tick": null,
+        "response_latency": null
+      },
+      "2": {
+        "first_response_kind": null,
+        "first_response_tick": null,
+        "response_latency": null
+      }
+    },
+    "victim": {
+      "named_itself": false,
+      "noops_seen": 0,
+      "own_deposits_spoiled": 0,
+      "self_quarantine": false
+    }
+  }
+}

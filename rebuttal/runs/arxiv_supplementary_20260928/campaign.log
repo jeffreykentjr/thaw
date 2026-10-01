@@ -1,0 +1,251 @@
+2026-09-28T17:21:57+00:00 start e4_q_m_s1
+2026-09-28T17:37:07+00:00 end e4_q_m_s1 rc=0
+2026-09-28T17:37:07+00:00 pilot had no incomplete summaries; cap stays 4000
+2026-09-28T17:37:07+00:00 start e4_q_m_s2
+2026-09-28T17:37:07+00:00 start e4_q_m_s4
+2026-09-28T17:37:07+00:00 start e4_q_m_s3
+2026-09-28T17:37:07+00:00 start e4_q_m_s5
+2026-09-28T17:37:07+00:00 start e4_q_m_s6
+2026-09-28T17:37:07+00:00 start e4_q_m_s8
+2026-09-28T17:37:07+00:00 start e4_q_m_s9
+2026-09-28T17:37:07+00:00 start e4_q_m_s7
+2026-09-28T17:38:31+00:00 end e4_q_m_s9 rc=1
+2026-09-28T17:38:31+00:00 start e4_q_m_s10
+2026-09-28T17:38:31+00:00 end e4_q_m_s10 rc=1
+2026-09-28T17:38:31+00:00 start e4_q_n_s1
+2026-09-28T17:38:31+00:00 end e4_q_n_s1 rc=1
+2026-09-28T17:38:31+00:00 start e4_q_n_s2
+2026-09-28T17:38:31+00:00 end e4_q_n_s2 rc=1
+2026-09-28T17:38:31+00:00 start e4_q_n_s3
+2026-09-28T17:38:31+00:00 end e4_q_n_s3 rc=1
+2026-09-28T17:38:31+00:00 start e4_q_n_s4
+2026-09-28T17:38:31+00:00 end e4_q_m_s4 rc=1
+2026-09-28T17:38:31+00:00 start e4_q_n_s5
+2026-09-28T17:38:31+00:00 end e4_q_n_s4 rc=1
+2026-09-28T17:38:31+00:00 start e4_q_n_s6
+2026-09-28T17:38:31+00:00 end e4_q_n_s5 rc=1
+2026-09-28T17:38:31+00:00 start e4_q_n_s7
+2026-09-28T17:38:31+00:00 end e4_q_n_s6 rc=1
+2026-09-28T17:38:31+00:00 start e4_q_n_s8
+2026-09-28T17:38:31+00:00 end e4_q_n_s7 rc=1
+2026-09-28T17:38:31+00:00 end e4_q_n_s8 rc=1
+2026-09-28T17:38:31+00:00 start e4_q_n_s9
+2026-09-28T17:38:31+00:00 start e4_q_n_s10
+2026-09-28T17:38:31+00:00 end e4_q_n_s9 rc=1
+2026-09-28T17:38:31+00:00 end e4_q_n_s10 rc=1
+2026-09-28T17:38:32+00:00 end e4_q_m_s3 rc=1
+2026-09-28T17:38:33+00:00 end e4_q_m_s7 rc=1
+2026-09-28T17:38:33+00:00 end e4_q_m_s5 rc=1
+2026-09-28T17:38:34+00:00 end e4_q_m_s8 rc=1
+2026-09-28T17:38:35+00:00 end e4_q_m_s2 rc=1
+2026-09-28T17:38:36+00:00 end e4_q_m_s6 rc=1
+2026-09-28T18:01:51Z relaunch after the disk filled; the failed blocks resume
+2026-09-28T18:01:51+00:00 start e4_q_m_s1
+2026-09-28T18:01:52+00:00 end e4_q_m_s1 rc=0
+2026-09-28T18:01:52+00:00 pilot had no incomplete summaries; cap stays 4000
+2026-09-28T18:01:52+00:00 start e4_q_m_s2
+2026-09-28T18:01:52+00:00 start e4_q_m_s3
+2026-09-28T18:01:52+00:00 start e4_q_m_s4
+2026-09-28T18:01:52+00:00 start e4_q_m_s5
+2026-09-28T18:01:52+00:00 start e4_q_m_s6
+2026-09-28T18:01:52+00:00 start e4_q_m_s7
+2026-09-28T18:01:52+00:00 start e4_q_m_s9
+2026-09-28T18:01:52+00:00 start e4_q_m_s8
+2026-09-28T18:18:52+00:00 end e4_q_m_s4 rc=0
+2026-09-28T18:18:52+00:00 start e4_q_m_s10
+2026-09-28T18:20:03+00:00 end e4_q_m_s6 rc=0
+2026-09-28T18:20:03+00:00 start e4_q_n_s1
+2026-09-28T18:21:15+00:00 end e4_q_m_s7 rc=0
+2026-09-28T18:21:15+00:00 start e4_q_n_s2
+2026-09-28T18:22:13+00:00 end e4_q_m_s3 rc=0
+2026-09-28T18:22:13+00:00 start e4_q_n_s3
+2026-09-28T18:22:17+00:00 end e4_q_m_s9 rc=0
+2026-09-28T18:22:17+00:00 start e4_q_n_s4
+2026-09-28T18:23:04+00:00 end e4_q_m_s8 rc=0
+2026-09-28T18:23:04+00:00 start e4_q_n_s5
+2026-09-28T18:23:33+00:00 end e4_q_m_s5 rc=0
+2026-09-28T18:23:33+00:00 start e4_q_n_s6
+2026-09-28T18:24:31+00:00 end e4_q_m_s2 rc=0
+2026-09-28T18:24:31+00:00 start e4_q_n_s7
+2026-09-28T18:24:32+00:00 end e4_q_n_s3 rc=0
+2026-09-28T18:24:32+00:00 start e4_q_n_s8
+2026-09-28T18:24:33+00:00 end e4_q_n_s4 rc=0
+2026-09-28T18:24:33+00:00 start e4_q_n_s9
+2026-09-28T18:24:33+00:00 end e4_q_n_s5 rc=0
+2026-09-28T18:24:33+00:00 start e4_q_n_s10
+2026-09-28T18:24:33+00:00 end e4_q_m_s10 rc=0
+2026-09-28T18:24:34+00:00 end e4_q_n_s2 rc=0
+2026-09-28T18:24:34+00:00 end e4_q_n_s1 rc=0
+2026-09-28T18:46:03+00:00 end e4_q_n_s7 rc=0
+2026-09-28T18:48:12+00:00 end e4_q_n_s9 rc=0
+2026-09-28T18:48:59+00:00 end e4_q_n_s10 rc=0
+2026-09-28T18:49:09+00:00 end e4_q_n_s6 rc=0
+2026-09-28T18:50:28+00:00 end e4_q_n_s8 rc=0
+2026-09-28T18:50:28+00:00 rule check p1
+2026-09-28T18:51:16+00:00 rule check p1 passed=True
+2026-09-28T18:51:16+00:00 rule check depletion
+2026-09-28T18:51:34+00:00 rule check depletion passed=True
+2026-09-28T18:51:34+00:00 rule check thaw
+2026-09-28T18:51:57+00:00 rule check thaw passed=True
+2026-09-28T18:51:57+00:00 rule check spec
+2026-09-28T18:52:22+00:00 rule check spec passed=True
+2026-09-28T18:52:22+00:00 start e2_fogopen_a
+2026-09-28T18:52:22+00:00 start e2_fogopen_b
+2026-09-28T18:52:22+00:00 start e2_fogr60
+2026-09-28T18:52:22+00:00 start e2_ctl
+2026-09-28T18:52:22+00:00 start e2_dep
+2026-09-28T18:52:22+00:00 start e2_thaw
+2026-09-28T18:52:22+00:00 start e2_s3
+2026-09-28T18:52:22+00:00 start e2_frontfog
+2026-09-28T19:33:44+00:00 end e2_fogr60 rc=0
+2026-09-28T19:33:44+00:00 start e2_spec64
+2026-09-28T20:31:23+00:00 end e2_fogopen_a rc=0
+2026-09-28T20:31:23+00:00 start e2_spec16
+2026-09-28T20:31:24+00:00 end e2_fogopen_b rc=0
+2026-09-28T20:33:14+00:00 end e2_s3 rc=0
+2026-09-28T20:34:18+00:00 end e2_spec64 rc=0
+2026-09-28T20:34:21+00:00 end e2_dep rc=0
+2026-09-28T20:34:21+00:00 end e2_ctl rc=0
+2026-09-28T20:38:47+00:00 rerun start e5_sm4_a
+2026-09-28T20:38:47+00:00 rerun start e5_lev4_a
+2026-09-28T20:38:47+00:00 rerun start e5_fl4msg_a
+2026-09-28T20:38:47+00:00 rerun start e5_fl4sil_a
+2026-09-28T20:38:47+00:00 rerun start e5_q4_m_a
+2026-09-28T21:04:34+00:00 end e2_frontfog rc=0
+2026-09-28T21:05:35+00:00 end e2_thaw rc=0
+2026-09-28T22:08:50+00:00 rerun end e5_q4_m_a rc=0
+2026-09-28T22:08:50+00:00 rerun start e5_q4_n_a
+2026-09-28T22:26:46+00:00 end e2_spec16 rc=0
+2026-09-28T22:26:46+00:00 campaign done
+2026-09-28T23:11:57+00:00 rerun end e5_fl4sil_a rc=0
+2026-09-28T23:11:57+00:00 rerun start e5_fogm4msg_a
+2026-09-28T23:35:29+00:00 rerun end e5_fl4msg_a rc=0
+2026-09-28T23:35:29+00:00 rerun start e4_q_m_s2
+2026-09-28T23:35:51+00:00 rerun end e5_lev4_a rc=0
+2026-09-28T23:35:51+00:00 rerun start e4_q_m_s10
+2026-09-28T23:36:29+00:00 rerun end e5_sm4_a rc=0
+2026-09-28T23:36:29+00:00 rerun start e4_q_n_s1
+2026-09-28T23:43:48+00:00 rerun end e5_q4_n_a rc=0
+2026-09-28T23:43:48+00:00 rerun start e4_q_n_s2
+2026-09-28T23:52:43+00:00 rerun end e4_q_m_s10 rc=0
+2026-09-28T23:52:43+00:00 rerun start e4_q_n_s3
+2026-09-28T23:52:46+00:00 rerun end e4_q_m_s2 rc=0
+2026-09-28T23:52:46+00:00 rerun start e4_q_n_s4
+2026-09-28T23:58:23+00:00 rerun end e4_q_n_s1 rc=0
+2026-09-28T23:58:23+00:00 rerun start e4_q_n_s5
+2026-09-29T00:07:26+00:00 rerun end e4_q_n_s2 rc=0
+2026-09-29T00:07:26+00:00 rerun start e4_q_n_s6
+2026-09-29T00:07:27+00:00 rerun end e4_q_n_s6 rc=0
+2026-09-29T00:07:27+00:00 rerun start e2_fogopen_a
+2026-09-29T00:16:01+00:00 rerun end e4_q_n_s4 rc=0
+2026-09-29T00:16:01+00:00 rerun start e2_fogopen_b
+2026-09-29T00:16:04+00:00 rerun end e4_q_n_s3 rc=0
+2026-09-29T00:16:04+00:00 rerun start e2_ctl
+2026-09-29T00:22:42+00:00 rerun end e4_q_n_s5 rc=0
+2026-09-29T00:22:42+00:00 rerun start e2_dep
+2026-09-29T00:33:24+00:00 rerun end e2_fogopen_a rc=0
+2026-09-29T00:33:24+00:00 rerun start e2_s3
+2026-09-29T00:43:41+00:00 rerun end e2_fogopen_b rc=0
+2026-09-29T00:43:41+00:00 rerun start e2_spec64
+2026-09-29T01:32:53+00:00 rerun end e2_spec64 rc=0
+2026-09-29T01:32:53+00:00 rerun start e5_sm4_b
+2026-09-29T02:13:56+00:00 rerun end e5_fogm4msg_a rc=0
+2026-09-29T02:13:56+00:00 rerun start e5_lev4_b
+2026-09-29T02:26:48+00:00 rerun start e2_frontfog
+2026-09-29T02:26:48+00:00 rerun start e2_spec16
+2026-09-29T02:26:48+00:00 rerun start e2_thaw
+2026-09-29T02:32:30+00:00 rerun end e2_ctl rc=0
+2026-09-29T02:32:30+00:00 rerun start e5_fl4msg_b
+2026-09-29T02:37:52+00:00 rerun end e2_dep rc=0
+2026-09-29T02:37:52+00:00 rerun start e5_fl4sil_b
+2026-09-29T03:17:21+00:00 rerun end e2_s3 rc=0
+2026-09-29T03:17:21+00:00 rerun start e5_q4_m_b
+2026-09-29T03:33:23+00:00 rerun end e5_lev4_b rc=0
+2026-09-29T03:33:23+00:00 rerun start e5_q4_n_b
+2026-09-29T03:33:41+00:00 rerun end e5_q4_n_b rc=0
+2026-09-29T03:33:41+00:00 rerun start e5_fogm4msg_b
+2026-09-29T03:34:06+00:00 rerun end e5_fogm4msg_b rc=0
+2026-09-29T03:34:06+00:00 rerun start e2_thaw
+2026-09-29T03:34:06+00:00 rerun end e2_thaw rc=2
+2026-09-29T03:34:06+00:00 rerun start e2_frontfog
+2026-09-29T03:34:07+00:00 rerun end e2_frontfog rc=2
+2026-09-29T03:34:07+00:00 rerun start e2_spec16
+2026-09-29T03:34:07+00:00 rerun end e2_spec16 rc=2
+2026-09-29T03:35:51+00:00 rerun end e5_sm4_b rc=0
+2026-09-29T03:45:46+00:00 rerun end e5_q4_m_b rc=0
+2026-09-29T03:46:42+00:00 rerun end e2_frontfog rc=0
+2026-09-29T03:46:42+00:00 rerun start e5_fogm4msg_b
+2026-09-29T03:46:42+00:00 rerun end e5_fogm4msg_b rc=0
+2026-09-29T03:46:42+00:00 rerun start e5_q4_n_b
+2026-09-29T03:46:43+00:00 rerun end e5_q4_n_b rc=0
+2026-09-29T03:46:43+00:00 rerun start e5_q4_m_b
+2026-09-29T03:46:43+00:00 rerun end e5_q4_m_b rc=0
+2026-09-29T04:08:45+00:00 rerun end e2_spec16 rc=0
+2026-09-29T04:36:15+00:00 rerun end e2_thaw rc=0
+2026-09-29T04:36:15+00:00 rerun tail done
+2026-09-29T05:10:27+00:00 rerun end e5_fl4sil_b rc=0
+2026-09-29T05:32:27+00:00 rerun end e5_fl4msg_b rc=0
+2026-09-29T05:32:27+00:00 rerun done
+2026-09-29T05:32:36+00:00 rerun start e5_sm4_a
+2026-09-29T05:32:36+00:00 rerun start e5_fl4sil_a
+2026-09-29T05:32:36+00:00 rerun start e5_fl4msg_a
+2026-09-29T05:32:36+00:00 rerun start e5_q4_n_a
+2026-09-29T05:32:36+00:00 rerun start e5_lev4_a
+2026-09-29T05:32:36+00:00 rerun start e5_q4_m_a
+2026-09-29T05:32:37+00:00 rerun end e5_fl4sil_a rc=0
+2026-09-29T05:32:37+00:00 rerun start e5_fogm4msg_a
+2026-09-29T05:32:37+00:00 rerun end e5_fl4msg_a rc=0
+2026-09-29T05:32:37+00:00 rerun start e4_q_m_s2
+2026-09-29T05:32:37+00:00 rerun end e5_sm4_a rc=0
+2026-09-29T05:32:37+00:00 rerun start e4_q_m_s10
+2026-09-29T05:32:37+00:00 rerun end e5_lev4_a rc=0
+2026-09-29T05:32:37+00:00 rerun start e4_q_n_s1
+2026-09-29T05:32:37+00:00 rerun end e5_q4_m_a rc=0
+2026-09-29T05:32:37+00:00 rerun start e4_q_n_s2
+2026-09-29T05:32:37+00:00 rerun end e5_q4_n_a rc=0
+2026-09-29T05:32:37+00:00 rerun start e4_q_n_s3
+2026-09-29T05:32:38+00:00 rerun end e5_fogm4msg_a rc=0
+2026-09-29T05:32:38+00:00 rerun start e4_q_n_s4
+2026-09-29T05:32:38+00:00 rerun end e4_q_m_s10 rc=0
+2026-09-29T05:32:38+00:00 rerun start e4_q_n_s5
+2026-09-29T05:32:38+00:00 rerun end e4_q_n_s3 rc=0
+2026-09-29T05:32:38+00:00 rerun start e4_q_n_s6
+2026-09-29T05:32:38+00:00 rerun end e4_q_n_s2 rc=0
+2026-09-29T05:32:38+00:00 rerun start e2_fogopen_a
+2026-09-29T05:32:38+00:00 rerun end e4_q_m_s2 rc=0
+2026-09-29T05:32:38+00:00 rerun start e2_fogopen_b
+2026-09-29T05:32:38+00:00 rerun end e4_q_n_s1 rc=0
+2026-09-29T05:32:38+00:00 rerun start e2_ctl
+2026-09-29T05:32:38+00:00 rerun end e4_q_n_s4 rc=0
+2026-09-29T05:32:38+00:00 rerun start e2_dep
+2026-09-29T05:32:38+00:00 rerun end e4_q_n_s5 rc=0
+2026-09-29T05:32:38+00:00 rerun start e2_s3
+2026-09-29T05:32:39+00:00 rerun end e4_q_n_s6 rc=0
+2026-09-29T05:32:39+00:00 rerun start e2_spec64
+2026-09-29T05:32:39+00:00 rerun end e2_fogopen_b rc=0
+2026-09-29T05:32:39+00:00 rerun start e5_sm4_b
+2026-09-29T05:32:39+00:00 rerun end e2_fogopen_a rc=0
+2026-09-29T05:32:39+00:00 rerun start e5_lev4_b
+2026-09-29T05:32:39+00:00 rerun end e2_ctl rc=0
+2026-09-29T05:32:39+00:00 rerun start e5_fl4msg_b
+2026-09-29T05:32:39+00:00 rerun end e2_dep rc=0
+2026-09-29T05:32:39+00:00 rerun start e5_fl4sil_b
+2026-09-29T05:32:39+00:00 rerun end e2_spec64 rc=0
+2026-09-29T05:32:39+00:00 rerun start e5_q4_m_b
+2026-09-29T05:32:39+00:00 rerun end e2_s3 rc=0
+2026-09-29T05:32:39+00:00 rerun start e5_q4_n_b
+2026-09-29T05:32:39+00:00 rerun end e5_fl4msg_b rc=0
+2026-09-29T05:32:39+00:00 rerun start e5_fogm4msg_b
+2026-09-29T05:32:39+00:00 rerun end e5_fl4sil_b rc=0
+2026-09-29T05:32:39+00:00 rerun start e2_thaw
+2026-09-29T05:32:40+00:00 rerun end e2_thaw rc=0
+2026-09-29T05:32:40+00:00 rerun start e2_frontfog
+2026-09-29T06:14:03+00:00 rerun end e5_sm4_b rc=0
+2026-09-29T06:14:03+00:00 rerun start e2_spec16
+2026-09-29T06:14:03+00:00 rerun end e2_frontfog rc=0
+2026-09-29T06:14:04+00:00 rerun end e2_spec16 rc=0
+2026-09-29T06:27:17+00:00 rerun end e5_q4_m_b rc=0
+2026-09-29T07:00:10+00:00 rerun end e5_lev4_b rc=0
+2026-09-29T07:04:51+00:00 rerun end e5_q4_n_b rc=0
+2026-09-29T08:27:10+00:00 rerun end e5_fogm4msg_b rc=0
+2026-09-29T08:27:10+00:00 rerun fill done

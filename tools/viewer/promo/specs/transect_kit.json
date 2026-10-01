@@ -1,0 +1,1 @@
+{"out": "set_transect_instruments.png", "res": [3840, 2160], "yaw": 20, "pitch": 12, "margin": 0.05, "subjects": [{"glb": "thaw_transect_hub.glb", "loc": [-17, 0, 0]}, {"glb": "thaw_transect_pylon.glb", "loc": [0, 2, 0]}, {"glb": "thaw_transect_sampler.glb", "loc": [15, 0, 0]}]}

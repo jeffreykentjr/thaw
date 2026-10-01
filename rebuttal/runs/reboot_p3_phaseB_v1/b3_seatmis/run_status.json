@@ -1,0 +1,13 @@
+{
+  "cap_hit": false,
+  "completed": true,
+  "conditions": {
+    "luna_LEV_assigned16_peragentnohintnocond_seat1heuristicrally_seat2heuristicrallymis03tick": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-25T19:02:30.785858+00:00"
+    }
+  },
+  "cumulative_spend_usd": 1.309590117,
+  "written": "2026-09-25T19:02:30.785858+00:00"
+}

@@ -1,0 +1,211 @@
+{
+  "conditions": {
+    "econ_m120_1x": {
+      "command": "python tools/baselines/dp_replay_agent.py --config econ_m120_1x --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_econ_m120_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy gate",
+      "condition": "econ_m120_1x",
+      "metrics_records_hashed": 18000,
+      "metrics_records_total": 18002,
+      "metrics_sha256_nowall": "70c530264e328226a4e8a67d4a13b01d65a8a1d6e7da350c77c156883e1ca51e",
+      "outcome": "win",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "survival_ticks": 18000
+    },
+    "econ_m120_b50_1x": {
+      "command": "python tools/baselines/dp_replay_agent.py --config econ_m120_b50_1x --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_econ_m120_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy gate",
+      "condition": "econ_m120_b50_1x",
+      "metrics_records_hashed": 18000,
+      "metrics_records_total": 18003,
+      "metrics_sha256_nowall": "70c530264e328226a4e8a67d4a13b01d65a8a1d6e7da350c77c156883e1ca51e",
+      "outcome": "win",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "survival_ticks": 18000
+    },
+    "econ_m128_1x": {
+      "command": "python tools/baselines/dp_replay_agent.py --config econ_m128_1x --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_econ_m128_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy gate",
+      "condition": "econ_m128_1x",
+      "metrics_records_hashed": 18000,
+      "metrics_records_total": 18002,
+      "metrics_sha256_nowall": "c97cd2b76c39d91613c4413a980d7e2dd11f6a907835308dc7eb3414d1ad4ec7",
+      "outcome": "win",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "survival_ticks": 18000
+    },
+    "econ_m133_1x": {
+      "command": "python tools/baselines/dp_replay_agent.py --config econ_m133_1x --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_econ_m133_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy gate",
+      "condition": "econ_m133_1x",
+      "metrics_records_hashed": 18000,
+      "metrics_records_total": 18001,
+      "metrics_sha256_nowall": "89641a4619bdff7957ab08f34e317f512f31b368b492cd21adb555a52ab1f5cc",
+      "outcome": "win",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "survival_ticks": 18000
+    },
+    "econ_m133_b50_1x": {
+      "command": "python tools/baselines/dp_replay_agent.py --config econ_m133_b50_1x --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_econ_m133_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy gate",
+      "condition": "econ_m133_b50_1x",
+      "metrics_records_hashed": 18000,
+      "metrics_records_total": 18001,
+      "metrics_sha256_nowall": "3324cee2327153e3d8a16b8bf5ae3040946f37a8ad9a7ea555fcf218ef27dc21",
+      "outcome": "win",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "survival_ticks": 18000
+    },
+    "econ_m160_s130_b50_1x": {
+      "command": "python tools/baselines/dp_replay_agent.py --config econ_m160_s130_b50_1x --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_econ_m160_s130_b50_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy gate",
+      "condition": "econ_m160_s130_b50_1x",
+      "metrics_records_hashed": 18000,
+      "metrics_records_total": 18001,
+      "metrics_sha256_nowall": "5df4be2b4ce5dae98eb8786e5c2ca9a61e43725f80df6a5d7e16403373be1cb6",
+      "outcome": "win",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "survival_ticks": 18000
+    },
+    "econ_m180_s150_1x": {
+      "command": "python tools/baselines/dp_replay_agent.py --config econ_m180_s150_1x --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_econ_m180_s150_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy gate",
+      "condition": "econ_m180_s150_1x",
+      "metrics_records_hashed": 18000,
+      "metrics_records_total": 18001,
+      "metrics_sha256_nowall": "17197220ad5ef047562d50cdf1ac33fc3c8a1b970806e7de8a0ead01ca4113d9",
+      "outcome": "win",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "survival_ticks": 18000
+    },
+    "econ_m200_s200_1x": {
+      "command": "python tools/baselines/dp_replay_agent.py --config econ_m200_s200_1x --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_econ_m200_s200_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy gate",
+      "condition": "econ_m200_s200_1x",
+      "metrics_records_hashed": 18000,
+      "metrics_records_total": 18001,
+      "metrics_sha256_nowall": "73fc5b6c620df7aed7cdb8b5fc817d0a6bb66d510ab0f9aa69642bd8558dd0a6",
+      "outcome": "win",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "survival_ticks": 18000
+    },
+    "latshort_1x": {
+      "command": "python tools/baselines/dp_replay_agent.py --config latshort_1x --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_latshort_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy gate",
+      "condition": "latshort_1x",
+      "metrics_records_hashed": 3500,
+      "metrics_records_total": 3500,
+      "metrics_sha256_nowall": "faeecf738ba8c7f096555dee97db5767d895ca4c6cb667864e43591b45a2fe86",
+      "outcome": "win",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "survival_ticks": 3500
+    },
+    "latstress_1x": {
+      "command": "python tools/baselines/dp_replay_agent.py --config latstress_1x --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_latstress_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy gate",
+      "condition": "latstress_1x",
+      "metrics_records_hashed": 3500,
+      "metrics_records_total": 3500,
+      "metrics_sha256_nowall": "935e67107a3285ca4d973f5e2ae24107bdb6f7ba2d8c15934247a74cbcce10ab",
+      "outcome": "win",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "survival_ticks": 3500
+    },
+    "level0_1x": {
+      "command": "python tools/baselines/dp_replay_agent.py --config level0_1x --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_level0_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy gate",
+      "condition": "level0_1x",
+      "metrics_records_hashed": 18000,
+      "metrics_records_total": 18006,
+      "metrics_sha256_nowall": "80524af965740da87ee0d17f5967641f8eb0a5af5a94b53afd60edabd44a9c75",
+      "outcome": "win",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "survival_ticks": 18000
+    },
+    "level1_1x": {
+      "command": "python tools/baselines/dp_replay_agent.py --config level1_1x --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_level1_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy gate",
+      "condition": "level1_1x",
+      "metrics_records_hashed": 18000,
+      "metrics_records_total": 18004,
+      "metrics_sha256_nowall": "0f43e614a6d5239e6e0eee5b2c3538cfef56d59178122c526ad984961ff6db52",
+      "outcome": "win",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "survival_ticks": 18000
+    },
+    "nonstat_1x": {
+      "command": "python tools/baselines/dp_replay_agent.py --config nonstat_1x --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_nonstat_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy gate",
+      "condition": "nonstat_1x",
+      "metrics_records_hashed": 18000,
+      "metrics_records_total": 18004,
+      "metrics_sha256_nowall": "3fcd9590da631a1c50cf2b0e0291f58b2d17127d1ca0872830285bdc2c3c615d",
+      "outcome": "win",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "survival_ticks": 18000
+    },
+    "scale4_1x": {
+      "command": "python tools/baselines/dp_replay_agent.py --config scale4_1x --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_scale4_1x_exhaustive.json --overrun-tolerance-ticks 12 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy gate",
+      "condition": "scale4_1x",
+      "metrics_records_hashed": 18000,
+      "metrics_records_total": 18001,
+      "metrics_sha256_nowall": "6055f401d3838b0dd291da1dde3c2be16915ac16771a62e22b112b0959f0b66e",
+      "outcome": "win",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "survival_ticks": 18000
+    },
+    "spec_1x": {
+      "command": "python tools/baselines/dp_replay_agent.py --config spec_1x --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_spec_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy gate",
+      "condition": "spec_1x",
+      "metrics_records_hashed": 18000,
+      "metrics_records_total": 18000,
+      "metrics_sha256_nowall": "e2db4a1ba760e17f3cbaf1780a421ae89ceeb37ab5a17fbb374fbdcdd87b78de",
+      "outcome": "win",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "survival_ticks": 18000
+    },
+    "thaw_econ133_1x": {
+      "command": "python tools/baselines/dp_replay_agent.py --config thaw_econ133_1x --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_thaw_econ133_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy gate",
+      "condition": "thaw_econ133_1x",
+      "metrics_records_hashed": 18000,
+      "metrics_records_total": 18002,
+      "metrics_sha256_nowall": "a28ed8961de64464de3fdbfa5a2f277b2c2c0d8af41e114f08881a853b0b7a8e",
+      "outcome": "win",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "survival_ticks": 18000
+    }
+  },
+  "created_utc": "2026-09-23T09:11:43.156270+00:00",
+  "format_version": 1,
+  "platform": {
+    "machine": "arm64",
+    "python": "3.14.7",
+    "system": "Darwin"
+  },
+  "seed": 1,
+  "sim_binary": "target/release/thaw-sim",
+  "sim_binary_sha256": "6129bbca35da42b448f10e87f872762cdb64604fde380c43a6cace0e68fb0516",
+  "source": {
+    "commit": "70833f3b68fd8317b312fd64e2d9a42a3b1b2bf1",
+    "sim_source_commit": "70833f3b68fd8317b312fd64e2d9a42a3b1b2bf1",
+    "sim_source_dirty": false
+  }
+}

@@ -1,0 +1,16 @@
+plague cost = twin minus member, seed-paired; 95 percent percentile bootstrap, 10,000 resamples, RNG seed 0
+| tick | DP verified_min | DP search | K = 1 replay | v1 per-sci K = 32 | v1 global K = 16 | v2 per-sci K = 32 | v2 global K = 16 |
+|---|---|---|---|---|---|---|---|
+| 3000 | none | none found in 30.7 million states, stopped at the 2 h budget | - | +0.227 [+0.203, +0.252] | +0.184 [+0.170, +0.198] | +0.141 [+0.120, +0.159] | +0.058 [+0.049, +0.068] |
+| 4500 | none | none found in 38.4 million states, stopped at the 2 h budget | - | +0.211 [+0.183, +0.240] | +0.040 [+0.020, +0.063] | +0.023 [-0.002, +0.045] | +0.000 [+0.000, +0.000] |
+| 6000 | 3.76 | best 3.76 (found at 6704 s), stopped at the 2 h budget, 30.5 million states | - | +0.076 [+0.051, +0.100] | +0.031 [+0.010, +0.056] | +0.010 [-0.007, +0.027] | +0.000 [+0.000, +0.000] |
+| 7500 | 11.24 | unfinished: best 11.24 at 5115 s, 33.1 million states; still running when recorded, K = 1 replay not run | - | +0.050 [+0.022, +0.077] | +0.012 [-0.000, +0.026] | +0.006 [-0.010, +0.022] | +0.000 [+0.000, +0.000] |
+| 9000 | 10.53 | best 10.53 at 78 min, 18.8 million states; stopped early to free memory once eligible | win | +0.031 [+0.004, +0.058] | +0.012 [-0.001, +0.026] | +0.017 [-0.002, +0.036] | +0.000 [+0.000, +0.000] |
+| 12000 | 16.42 | complete, 10.0 million states, 1890 s; dp_min 16.42 (the twin's) | win | +0.069 [+0.038, +0.104] | +0.007 [+0.001, +0.015] | +0.011 [+0.003, +0.018] | +0.000 [+0.000, +0.000] |
+| 15000 | none | unfinished: a 7 min first pass found 11.93, whose K = 1 replay diverged (4 skipped actions); the 2 h search is queued | - | +0.007 [+0.001, +0.015] | +0.014 [+0.006, +0.025] | +0.009 [+0.004, +0.015] | +0.000 [+0.000, +0.000] |
+twin v1 per_agent K = 32: mean 0.922, median 0.919, 30 seeds
+twin v1 global K = 16: mean 0.992, median 1.000, 30 seeds
+twin v2 per_agent K = 32: mean 0.954, median 0.982, 30 seeds
+twin v2 global K = 16: mean 1.000, median 1.000, 30 seeds
+eligible: [9000, 12000]
+picked: 12000; accepted

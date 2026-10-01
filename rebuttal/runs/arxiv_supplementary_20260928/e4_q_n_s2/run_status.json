@@ -1,0 +1,13 @@
+{
+  "cap_hit": false,
+  "completed": true,
+  "conditions": {
+    "luna6m_CORRQNULL_assigned24_peragentnohintnocond_seatvictimheuristic": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-29T05:32:38.282641+00:00"
+    }
+  },
+  "cumulative_spend_usd": 0.5618955045,
+  "written": "2026-09-29T05:32:38.282641+00:00"
+}

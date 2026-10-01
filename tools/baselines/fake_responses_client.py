@@ -380,6 +380,24 @@ class FakeResponsesClient:
     def close(self) -> None:
         self.closed = True
 
+    # A fork checkpoint (tools/baselines/fork_resume.py) pickles the client
+    # with its policy and history. The responses facade is a local class, so
+    # it is rebuilt on load instead of saved.
+    def __getstate__(self) -> dict[str, Any]:
+        state = dict(self.__dict__)
+        state.pop("responses", None)
+        return state
+
+    def __setstate__(self, state: dict[str, Any]) -> None:
+        self.__dict__.update(state)
+        outer = self
+
+        class _Responses:
+            def create(self, **kwargs: Any) -> Any:
+                return outer._create(**kwargs)
+
+        self.responses = _Responses()
+
     def _create(self, **kwargs: Any) -> Any:
         index = len(self.calls)
         self.calls.append(kwargs)
@@ -487,6 +505,11 @@ def converse_reasoning_block(text: str) -> dict[str, Any]:
     return {"reasoningContent": {"reasoningText": {"text": text}}}
 
 
+def converse_redacted_reasoning_block(data: bytes) -> dict[str, Any]:
+    """An encrypted reasoning block as GPT-6 returns it on Converse."""
+    return {"reasoningContent": {"redactedContent": bytes(data)}}
+
+
 def converse_text_block(text: str) -> dict[str, Any]:
     return {"text": text}
 
@@ -514,17 +537,30 @@ def converse_turn(
         "usage": {
             "inputTokens": int(input_tokens),
             "outputTokens": int(output_tokens),
-            "cacheReadInputTokenCount": int(cache_read),
-            "cacheWriteInputTokenCount": int(cache_write),
+            "cacheReadInputTokens": int(cache_read),
+            "cacheWriteInputTokens": int(cache_write),
         },
     }
 
 
-def _converse_input_carries_reasoning(messages: Sequence[Any]) -> bool:
+def _is_redacted_reasoning(block: dict[str, Any]) -> bool:
+    reasoning = block.get("reasoningContent")
+    return (
+        isinstance(reasoning, dict)
+        and set(reasoning) == {"redactedContent"}
+        and isinstance(reasoning["redactedContent"], (bytes, bytearray))
+    )
+
+
+def _converse_input_carries_reasoning(
+    messages: Sequence[Any], *, allow_redacted: bool = False
+) -> bool:
     for message in messages or []:
         content = message.get("content") if isinstance(message, dict) else None
         for block in content or []:
             if isinstance(block, dict) and "reasoningContent" in block:
+                if allow_redacted and _is_redacted_reasoning(block):
+                    continue
                 return True
     return False
 
@@ -598,7 +634,10 @@ class FakeConverseClient:
 
     reject_reasoning_in_input mirrors the real API's refusal of reasoningContent
     echoed back in the message history, so a multi-turn test proves the provider
-    strips it before resending. reject_tool_blocks_without_tool_config mirrors
+    strips it before resending. allow_redacted_reasoning mirrors GPT-6, which
+    accepts its own encrypted reasoning (redactedContent bytes) back in the
+    history while any plain reasoning block is still refused.
+    reject_tool_blocks_without_tool_config mirrors
     the ValidationException the real API raises when a request carries toolUse
     or toolResult blocks but no toolConfig (the defect that failed every
     Converse compaction summary in the Nemotron cells).
@@ -618,10 +657,12 @@ class FakeConverseClient:
         reject_tool_blocks_without_tool_config: bool = True,
         reject_invalid_tool_use: bool = True,
         latency_ms: float = 0.0,
+        allow_redacted_reasoning: bool = False,
     ):
         self.policy = policy
         self.served_model = served_model
         self.reject_reasoning_in_input = bool(reject_reasoning_in_input)
+        self.allow_redacted_reasoning = bool(allow_redacted_reasoning)
         self.reject_tool_blocks_without_tool_config = bool(
             reject_tool_blocks_without_tool_config
         )
@@ -639,7 +680,9 @@ class FakeConverseClient:
     def converse(self, **kwargs: Any) -> dict[str, Any]:
         self.calls.append(kwargs)
         messages = kwargs.get("messages") or []
-        if self.reject_reasoning_in_input and _converse_input_carries_reasoning(messages):
+        if self.reject_reasoning_in_input and _converse_input_carries_reasoning(
+            messages, allow_redacted=self.allow_redacted_reasoning
+        ):
             raise ValueError(
                 "ValidationException: messages cannot contain reasoning content"
             )

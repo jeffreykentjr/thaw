@@ -1,0 +1,21 @@
+registration none: preregistration checks skipped (recorded in the manifest as prereg_check=skipped); this run is a probe, not paper evidence
+batch_id: reboot_p2_phaseB_v1_b3_spec64
+luna_SPEC_assigned64_peragent seed=1 attempt=1 outcome=loss S=0.5129444444444444
+projection: remaining=7 est_observed=$1.8903 (7 episodes) est_floor=$0.0000 in_flight=0 committed=$116.8838 cap=300.0
+luna_SPEC_assigned64_peragent seed=2 attempt=1 outcome=loss S=0.5835555555555556
+projection: remaining=6 est_observed=$1.8942 (6 episodes) est_floor=$0.0000 in_flight=0 committed=$120.0920 cap=300.0
+luna_SPEC_assigned64_peragent seed=3 attempt=1 outcome=loss S=0.7376111111111111
+projection: remaining=5 est_observed=$1.9982 (5 episodes) est_floor=$0.0000 in_flight=0 committed=$126.8399 cap=300.0
+luna_SPEC_assigned64_peragent seed=4 attempt=1 outcome=loss S=0.5881666666666666
+projection: remaining=4 est_observed=$1.5985 (4 episodes) est_floor=$0.0000 in_flight=0 committed=$129.2279 cap=300.0
+luna_SPEC_assigned64_peragent seed=5 attempt=1 outcome=loss S=0.43772222222222223
+projection: remaining=3 est_observed=$1.1989 (3 episodes) est_floor=$0.0000 in_flight=0 committed=$134.3956 cap=300.0
+luna_SPEC_assigned64_peragent seed=6 attempt=1 outcome=loss S=0.6069444444444444
+projection: remaining=2 est_observed=$0.7993 (2 episodes) est_floor=$0.0000 in_flight=0 committed=$134.6826 cap=300.0
+luna_SPEC_assigned64_peragent seed=7 attempt=1 outcome=loss S=0.5943888888888889
+projection: remaining=1 est_observed=$0.3996 (1 episodes) est_floor=$0.0000 in_flight=0 committed=$137.6226 cap=300.0
+luna_SPEC_assigned64_peragent seed=8 attempt=1 outcome=provider_failure S=0.3967777777777778
+projection: remaining=1 est_observed=$0.3996 (1 episodes) est_floor=$0.0000 in_flight=0 committed=$140.1884 cap=300.0
+luna_SPEC_assigned64_peragent seed=8 attempt=2 outcome=loss S=0.6633333333333333
+projection: remaining=0 est_observed=$0.0000 (0 episodes) est_floor=$0.0000 in_flight=0 committed=$142.7503 cap=300.0
+done: cumulative_spend=$2.7150 cap_hit=False

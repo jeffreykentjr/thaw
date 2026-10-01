@@ -82,51 +82,51 @@ impl Terrain {
 /// query filter so zone entities are identifiable without ambiguity with
 /// other entities that also carry `ZoneId` (e.g. route endpoints — if any
 /// future subsystem needs that).
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct ZoneBounds;
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct ThawState {
     pub level: f32, // 0.0 = frozen, 1.0 = fully thawed
 }
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct BiosphereActivity {
     pub level: f32,
 }
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct CommInterference {
     pub factor: f32,
 }
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct HarvestNoise {
     pub level: f32,
 }
 
 // -- Route components --
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct RouteEndpoints(pub ZoneId, pub ZoneId);
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct Traversable(pub bool);
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct BaseTraversalCost(pub f32);
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct TraversalCost(pub f32);
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct RouteThawState {
     pub level: f32,
 }
 
 /// Straight-line travel distance along a route, set at spawn.
 /// Equals `distance(zone_a.position, zone_b.position)` since zones are points.
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct RouteLength(pub f32);
 
 // -- Agent components --
@@ -139,7 +139,7 @@ pub struct RouteLength(pub f32);
 /// the agent to `InZone(to_zone)`. The `from`/`to` pair is always a subset of
 /// the route's endpoints, but the direction depends on which zone the agent
 /// was in when the traversal started.
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub enum AgentLocation {
     InZone(ZoneId),
     OnRoute {
@@ -170,17 +170,17 @@ impl AgentLocation {
     }
 }
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct Energy {
     pub current: f32,
     pub max: f32,
     pub regen_rate: f32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Component)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Component, Serialize, Deserialize)]
 pub struct Exhausted(pub bool);
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct PerceptionRange(pub f32);
 
 #[derive(Debug, Clone, Copy, PartialEq, Component, Serialize, Deserialize)]
@@ -191,10 +191,14 @@ pub enum PerceptionShape {
 
 // -- Inventory --
 
-#[derive(Debug, Clone, Component)]
+#[derive(Debug, Clone, Component, Serialize, Deserialize)]
 pub struct Inventory {
     pub slots: Vec<Option<InventorySlot>>,
     pub capacity: usize,
+    /// Last acquisition or decay tick for each carried stack. Kept in the
+    /// snapshot so restoring midway through a trip preserves its shelf life.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub last_decay_tick: Vec<Option<u64>>,
 }
 
 impl Inventory {
@@ -202,7 +206,16 @@ impl Inventory {
         Self {
             slots: vec![None; capacity],
             capacity,
+            last_decay_tick: Vec::new(),
         }
+    }
+
+    pub fn put(&mut self, slot: usize, item: InventorySlot, tick: u64) {
+        self.slots[slot] = Some(item);
+        if self.last_decay_tick.len() < self.slots.len() {
+            self.last_decay_tick.resize(self.slots.len(), None);
+        }
+        self.last_decay_tick[slot] = Some(tick);
     }
 
     pub fn has_empty_slot(&self) -> bool {
@@ -216,7 +229,7 @@ impl Inventory {
 
 // -- Actions --
 
-#[derive(Debug, Clone, Component)]
+#[derive(Debug, Clone, Component, Serialize, Deserialize)]
 pub struct ActionBuffer(pub Action);
 
 impl Default for ActionBuffer {
@@ -225,7 +238,7 @@ impl Default for ActionBuffer {
     }
 }
 
-#[derive(Debug, Clone, Copy, Component, Default)]
+#[derive(Debug, Clone, Copy, Component, Default, Serialize, Deserialize)]
 pub struct ActionTimestamp(pub u64);
 
 // -- Action outcome --
@@ -265,10 +278,11 @@ impl Default for ActionOutcome {
 
 // -- Multi-tick action tracking --
 
-#[derive(Debug, Clone, Component)]
+#[derive(Debug, Clone, Component, Serialize, Deserialize)]
 pub struct OngoingAction {
     pub action: Action,
     pub ticks_remaining: u32,
+    #[serde(with = "entity_bits::option")]
     pub target_entity: Option<Entity>,
     /// Tick the action was accepted (its Started outcome). Used to report
     /// ticks_elapsed when the action is interrupted (issue #182).
@@ -281,10 +295,10 @@ pub struct OngoingAction {
 /// cannot erase the interrupt. Output publishes it on the wire outcome only
 /// for the tick it was recorded (recorded_tick), which also implements the
 /// next-tick clear. (issue #182)
-#[derive(Debug, Clone, Component, Default)]
+#[derive(Debug, Clone, Component, Default, Serialize, Deserialize)]
 pub struct InterruptedPrior(pub Option<InterruptedPriorRecord>);
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct InterruptedPriorRecord {
     pub kind: String,
     pub ticks_elapsed: u32,
@@ -331,7 +345,7 @@ impl CorruptionState {
     }
 }
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct BiosphereExposure {
     pub level: f32,
     pub decay_rate: f32,
@@ -348,17 +362,17 @@ impl Default for BiosphereExposure {
 
 // -- Messages --
 
-#[derive(Debug, Clone, Component, Default)]
+#[derive(Debug, Clone, Component, Default, Serialize, Deserialize)]
 pub struct MessageOutbox {
     pub messages: Vec<(Message, MessageTarget)>,
 }
 
-#[derive(Debug, Clone, Component, Default)]
+#[derive(Debug, Clone, Component, Default, Serialize, Deserialize)]
 pub struct MessageInbox {
     pub messages: Vec<Message>,
 }
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct BandwidthBudget {
     pub remaining: u32,
     pub max: u32,
@@ -367,29 +381,37 @@ pub struct BandwidthBudget {
 
 // -- Resource node components --
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Component, Serialize, Deserialize)]
 pub struct ResourceNodeType(pub ResourceType);
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Component, Serialize, Deserialize)]
 pub struct ResourceQuantity {
     pub current: f32,
     pub max: f32,
     pub regen_rate: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recovery_pulse: Option<crate::config::ResourceRecoveryPulse>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seasonal_regrowth: Option<crate::config::SeasonalRegrowth>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weather_regrowth_multiplier: Option<f32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vein_shedding: Option<crate::config::VeinShedding>,
 }
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct ResourceQuality(pub f32);
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct Accessible(pub bool);
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct RequiresThawLevel(pub f32);
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct DegradeAtThawLevel(pub Option<f32>);
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct NodeHarvestNoise(pub f32);
 
 // -- Fauna components --
@@ -399,6 +421,8 @@ pub enum FaunaType {
     Grazer,
     Stalker,
     Leviathan,
+    Forager,
+    SeedCarrier,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Component, Serialize, Deserialize)]
@@ -410,30 +434,57 @@ pub enum FaunaBehavior {
     Attacking,
     Retreating,
     Lurking, // stalker-specific
+    Foraging,
 }
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct FaunaStats {
     pub speed_multiplier: f32,
     pub damage: f32,
     pub perception_range: f32,
 }
 
-#[derive(Debug, Clone, Copy, Component)]
-pub struct FaunaTarget(pub Option<Entity>);
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
+pub struct FaunaTarget(#[serde(with = "entity_bits::option")] pub Option<Entity>);
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct FaunaHomeZone(pub ZoneId);
 
-#[derive(Debug, Clone, Copy, Component)]
-pub struct InterestTimer(pub u64); // ticks of remaining interest/departure
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
+pub struct InterestTimer(pub u64); // ticks of remaining interest/departure; a stalker's retreat
+
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize, Default)]
+pub struct ForagerFedTicks(pub u32);
+
+/// Per-fauna state added in P3 (`p3_design.md` section 4, D3 and D4).
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
+pub struct FaunaMemory {
+    /// Where a stalker lurks and returns to after a retreat: its spawn
+    /// position, off the zone center where scientists stand (review R13).
+    pub lurk_point: Position2D,
+    /// Ticks until a grazer can strike again (D4); 0 when ready.
+    pub strike_cooldown: u64,
+    /// Seed units carried by a seed carrier while searching for a patch.
+    #[serde(default)]
+    pub seed_cargo: f32,
+}
+
+impl FaunaMemory {
+    pub fn at(lurk_point: Position2D) -> Self {
+        Self {
+            lurk_point,
+            strike_cooldown: 0,
+            seed_cargo: 0.0,
+        }
+    }
+}
 
 // -- Outpost components --
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct Outpost;
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct ThermalRegulator {
     pub health: f32,
     pub drain_rate: f32,
@@ -441,7 +492,7 @@ pub struct ThermalRegulator {
     pub buffer_max: f32,
 }
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct PowerGenerator {
     pub health: f32,
     pub drain_rate: f32,
@@ -449,7 +500,7 @@ pub struct PowerGenerator {
     pub buffer_max: f32,
 }
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct Biofilter {
     pub health: f32,
     pub drain_rate: f32,
@@ -457,22 +508,22 @@ pub struct Biofilter {
     pub buffer_max: f32,
 }
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct ProcessingStation {
     pub slots: u32,
     pub occupied: u32,
     pub operational: bool,
 }
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct Integrity(pub f32);
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct ContaminationLevel(pub f32);
 
 // -- Extraction depot --
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct ExtractionDepot {
     pub heat_cells: u32,
     pub fuel_rods: u32,
@@ -481,7 +532,7 @@ pub struct ExtractionDepot {
 
 // -- Structure components --
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct Structure {
     pub structure_type: StructureType,
     pub health: f32,
@@ -491,7 +542,7 @@ pub struct Structure {
 
 // -- Field station processing --
 
-#[derive(Debug, Clone, Copy, Component)]
+#[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct FieldStationSlots {
     pub total: u32,
     pub occupied: u32,
@@ -499,7 +550,7 @@ pub struct FieldStationSlots {
 
 // -- Repel tracking --
 
-#[derive(Debug, Clone, Component)]
+#[derive(Debug, Clone, Component, Serialize, Deserialize)]
 pub struct RepelAccumulator {
     pub contributors: Vec<(AgentId, u64)>, // (agent, tick of contribution)
     pub threshold: u32,
@@ -508,16 +559,45 @@ pub struct RepelAccumulator {
 
 // -- Agent stationarity tracking (for stalker targeting) --
 
-#[derive(Debug, Clone, Copy, Component, Default)]
+#[derive(Debug, Clone, Copy, Component, Default, Serialize, Deserialize)]
 pub struct StationaryTicks(pub u64);
 
-#[derive(Debug, Clone, Copy, Component, Default)]
+#[derive(Debug, Clone, Copy, Component, Default, Serialize, Deserialize)]
 pub struct PreviousPosition(pub Position2D);
 
 /// Per-agent message send counter, reset each tick.
-#[derive(Debug, Clone, Copy, Component, Default)]
+#[derive(Debug, Clone, Copy, Component, Default, Serialize, Deserialize)]
 pub struct MessagesSentThisTick(pub u32);
 
 /// Per-agent message receive counter, reset each tick.
-#[derive(Debug, Clone, Copy, Component, Default)]
+#[derive(Debug, Clone, Copy, Component, Default, Serialize, Deserialize)]
 pub struct MessagesReceivedThisTick(pub u32);
+
+/// Serde for the two components that hold an `Entity`. The entity is written
+/// as its 64-bit form. The number means nothing outside the world that wrote
+/// it: `snapshot::load_world` maps it to the respawned entity through the sim
+/// id recorded for every saved entity.
+pub mod entity_bits {
+    pub mod option {
+        use bevy_ecs::entity::Entity;
+        use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+        pub fn serialize<S: Serializer>(
+            value: &Option<Entity>,
+            serializer: S,
+        ) -> Result<S::Ok, S::Error> {
+            value.map(Entity::to_bits).serialize(serializer)
+        }
+
+        pub fn deserialize<'de, D: Deserializer<'de>>(
+            deserializer: D,
+        ) -> Result<Option<Entity>, D::Error> {
+            match Option::<u64>::deserialize(deserializer)? {
+                None => Ok(None),
+                Some(bits) => Entity::try_from_bits(bits)
+                    .map(Some)
+                    .ok_or_else(|| serde::de::Error::custom(format!("invalid entity bits {bits}"))),
+            }
+        }
+    }
+}

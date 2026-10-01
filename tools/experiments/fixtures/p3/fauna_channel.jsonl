@@ -1,0 +1,2 @@
+{"tick": 1000, "event": "spawn", "fauna_id": 41, "fauna_type": "leviathan", "zone": 3, "departs_at": 1100}
+{"tick": 1100, "event": "leviathan_departed", "fauna_id": 41, "zone": 3}

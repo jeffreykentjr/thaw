@@ -1,0 +1,13 @@
+{
+  "cap_hit": false,
+  "completed": true,
+  "conditions": {
+    "terra_FOGR60_assigned16_peragentmsg": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T03:49:05.010011+00:00"
+    }
+  },
+  "cumulative_spend_usd": 12.81367417,
+  "written": "2026-09-24T03:49:05.010011+00:00"
+}

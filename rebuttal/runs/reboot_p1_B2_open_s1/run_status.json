@@ -1,0 +1,13 @@
+{
+  "cap_hit": false,
+  "completed": true,
+  "conditions": {
+    "terra_FOGOPEN_assigned16_peragentmsg": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-09-24T04:20:05.283041+00:00"
+    }
+  },
+  "cumulative_spend_usd": 14.29932207,
+  "written": "2026-09-24T04:20:05.283041+00:00"
+}

@@ -1,0 +1,718 @@
+{
+ "arms": {
+  "luna56_120k": {
+   "behavior": {
+    "advance_ticks_share": 0.03454313912766635,
+    "left_base_energy_below_40_share": 0.026785714285714284,
+    "left_base_with_raw_share": 0.011904761904761904,
+    "left_zone_without_gathering_per_trip": 0.10179640718562874,
+    "model_turns": 6282,
+    "move_to_share": 0.10951926138172556,
+    "observe_share": 0.004775549188156638,
+    "output_tokens_per_turn": 29.017828716969117,
+    "partial_trip_share": 0.5598802395209581,
+    "reasoned_turn_share": 0.29608404966571156,
+    "reasoning_tokens_per_turn": 8.298790194205667,
+    "slots_filled_heading_home": 2.7065868263473054,
+    "trips_home": 334,
+    "zero_energy_turn_share": 0.0009551098376313276
+   },
+   "behavior_episodes": 10,
+   "cache_hit": 0.9826546911043204,
+   "ci95": [
+    0.7955206944444444,
+    0.9628722222222222
+   ],
+   "cost_mean_usd": 1.0285869671,
+   "cost_median_usd": 1.1015859689999998,
+   "cost_total_usd": 10.285869671,
+   "mean": 0.8827833333333335,
+   "n": 10,
+   "realized_mean_gap_median": 44.64527486910995,
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "survival": [
+    0.6991666666666667,
+    0.7194444444444444,
+    0.9295555555555556,
+    1.0,
+    1.0,
+    1.0,
+    0.6856666666666666,
+    1.0,
+    0.794,
+    1.0
+   ],
+   "turns_per_ktick": 39.62215467492338,
+   "wall_min_median": 24.93461174618375,
+   "wins": 5,
+   "wins_cp95": [
+    0.18708602844739858,
+    0.8129139715526015
+   ]
+  },
+  "luna56_40k": {
+   "behavior": {
+    "advance_ticks_share": 0.04994587907839802,
+    "left_base_energy_below_40_share": 0.04559270516717325,
+    "left_base_with_raw_share": 0.0060790273556231,
+    "left_zone_without_gathering_per_trip": 0.12158054711246201,
+    "model_turns": 6467,
+    "move_to_share": 0.10561311272614814,
+    "observe_share": 0.004793567341889593,
+    "output_tokens_per_turn": 29.896397092933356,
+    "partial_trip_share": 0.49544072948328266,
+    "reasoned_turn_share": 0.3019947425390444,
+    "reasoning_tokens_per_turn": 9.002937992886965,
+    "slots_filled_heading_home": 2.8267477203647418,
+    "trips_home": 329,
+    "zero_energy_turn_share": 0.0027833616823875057
+   },
+   "behavior_episodes": 10,
+   "cache_hit": 0.9549917826830392,
+   "ci95": [
+    0.8044162499999999,
+    0.9554111111111112
+   ],
+   "cost_mean_usd": 0.5821970571999999,
+   "cost_median_usd": 0.587568828,
+   "cost_total_usd": 5.821970572,
+   "mean": 0.8820833333333333,
+   "n": 10,
+   "realized_mean_gap_median": 44.24704365954723,
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "survival": [
+    0.8346111111111111,
+    0.7058888888888889,
+    0.7195,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    0.7195,
+    0.8413333333333334
+   ],
+   "turns_per_ktick": 40.83136513934813,
+   "wall_min_median": 17.939643987147914,
+   "wins": 5,
+   "wins_cp95": [
+    0.18708602844739858,
+    0.8129139715526015
+   ]
+  },
+  "luna56_40k_nocond": {
+   "cache_hit": 0.9554060510209833,
+   "ci95": [
+    0.7515388888888889,
+    0.9185277777777777
+   ],
+   "cost_mean_usd": 0.5527939681000001,
+   "cost_median_usd": 0.515084724,
+   "cost_total_usd": 5.527939681000001,
+   "mean": 0.8343611111111111,
+   "n": 10,
+   "realized_mean_gap_median": 42.69488558259885,
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "survival": [
+    0.7194444444444444,
+    1.0,
+    0.7126666666666667,
+    0.7262222222222222,
+    0.7193888888888889,
+    0.7194444444444444,
+    1.0,
+    1.0,
+    1.0,
+    0.7464444444444445
+   ],
+   "turns_per_ktick": 41.24912607783733,
+   "wall_min_median": 15.282867468749949,
+   "wins": 4,
+   "wins_cp95": [
+    0.12155225811982712,
+    0.737621923393055
+   ]
+  },
+  "luna6_conv_high_before": {
+   "behavior": {
+    "advance_ticks_share": 0.02838758516275549,
+    "left_base_energy_below_40_share": 0.03546099290780142,
+    "left_base_with_raw_share": 0.2198581560283688,
+    "left_zone_without_gathering_per_trip": 0.17985611510791366,
+    "model_turns": 2642,
+    "move_to_share": 0.11241483724451173,
+    "observe_share": 0.03141559424678274,
+    "output_tokens_per_turn": 54.12641937925814,
+    "partial_trip_share": 0.5179856115107914,
+    "reasoned_turn_share": 0.12679788039364118,
+    "reasoning_tokens_per_turn": 0.0,
+    "slots_filled_heading_home": 2.920863309352518,
+    "trips_home": 139,
+    "zero_energy_turn_share": 0.005677517032551098
+   },
+   "behavior_episodes": 5,
+   "cache_hit": 0.9605263084206767,
+   "ci95": [
+    0.7597333333333334,
+    1.0
+   ],
+   "cost_mean_usd": 0.580667973,
+   "cost_median_usd": 0.666951395,
+   "cost_total_usd": 2.9033398649999995,
+   "mean": 0.8807111111111112,
+   "n": 5,
+   "realized_mean_gap_median": 46.33420365535248,
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "survival": [
+    1.0,
+    0.6975555555555556,
+    1.0,
+    1.0,
+    0.706
+   ],
+   "turns_per_ktick": 40.24525635849818,
+   "wall_min_median": 67.62431581597,
+   "wins": 3,
+   "wins_cp95": [
+    0.14663279963467307,
+    0.9472550494736831
+   ]
+  },
+  "luna6_conv_low_after": {
+   "behavior": {
+    "advance_ticks_share": 0.03612334801762115,
+    "left_base_energy_below_40_share": 0.13414634146341464,
+    "left_base_with_raw_share": 0.25609756097560976,
+    "left_zone_without_gathering_per_trip": 0.1111111111111111,
+    "model_turns": 1135,
+    "move_to_share": 0.1524229074889868,
+    "observe_share": 0.030837004405286344,
+    "output_tokens_per_turn": 19.848458149779734,
+    "partial_trip_share": 0.8148148148148148,
+    "reasoned_turn_share": 0.016740088105726872,
+    "reasoning_tokens_per_turn": 0.0,
+    "slots_filled_heading_home": 2.0987654320987654,
+    "trips_home": 81,
+    "zero_energy_turn_share": 0.013215859030837005
+   },
+   "behavior_episodes": 3,
+   "cache_hit": 0.9123291612092095,
+   "ci95": [
+    0.4687777777777778,
+    0.6923333333333334
+   ],
+   "cost_mean_usd": 0.19085051,
+   "cost_median_usd": 0.201606855,
+   "cost_total_usd": 0.57255153,
+   "mean": 0.602037037037037,
+   "n": 3,
+   "realized_mean_gap_median": 54.13084112149533,
+   "seeds": [
+    1,
+    2,
+    3
+   ],
+   "survival": [
+    0.4687777777777778,
+    0.645,
+    0.6923333333333334
+   ],
+   "turns_per_ktick": 35.00461396493387,
+   "wall_min_median": 10.18623220139804,
+   "wins": 0,
+   "wins_cp95": [
+    0.0,
+    0.7075982261787135
+   ]
+  },
+  "luna6_conv_low_before": {
+   "behavior": {
+    "advance_ticks_share": 0.11610878661087866,
+    "left_base_energy_below_40_share": 0.25153374233128833,
+    "left_base_with_raw_share": 0.147239263803681,
+    "left_zone_without_gathering_per_trip": 0.31788079470198677,
+    "model_turns": 1912,
+    "move_to_share": 0.18776150627615062,
+    "observe_share": 0.05387029288702929,
+    "output_tokens_per_turn": 19.89173640167364,
+    "partial_trip_share": 0.9271523178807947,
+    "reasoned_turn_share": 0.019351464435146442,
+    "reasoning_tokens_per_turn": 0.0,
+    "slots_filled_heading_home": 1.4172185430463575,
+    "trips_home": 151,
+    "zero_energy_turn_share": 0.03294979079497908
+   },
+   "behavior_episodes": 10,
+   "cache_hit": 0.9778908108236127,
+   "ci95": [
+    0.3089277777777778,
+    0.41191624999999976
+   ],
+   "cost_mean_usd": 0.111377467,
+   "cost_median_usd": 0.0862287975,
+   "cost_total_usd": 1.11377467,
+   "mean": 0.35431111111111113,
+   "n": 10,
+   "realized_mean_gap_median": 68.31846590909092,
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10
+   ],
+   "survival": [
+    0.3875,
+    0.5703888888888888,
+    0.2995,
+    0.3468888888888889,
+    0.4077777777777778,
+    0.28594444444444445,
+    0.26555555555555554,
+    0.3671111111111111,
+    0.2858888888888889,
+    0.32655555555555554
+   ],
+   "turns_per_ktick": 30.15240842950326,
+   "wall_min_median": 43.49200796145791,
+   "wins": 0,
+   "wins_cp95": [
+    0.0,
+    0.3084971078187607
+   ]
+  },
+  "luna6_conv_medium_after": {
+   "behavior": {
+    "advance_ticks_share": 0.01920558707987778,
+    "left_base_energy_below_40_share": 0.02727272727272727,
+    "left_base_with_raw_share": 0.00909090909090909,
+    "left_zone_without_gathering_per_trip": 0.20909090909090908,
+    "model_turns": 2291,
+    "move_to_share": 0.10344827586206896,
+    "observe_share": 0.006983849847228284,
+    "output_tokens_per_turn": 63.41030117852466,
+    "partial_trip_share": 0.33636363636363636,
+    "reasoned_turn_share": 0.4701003928415539,
+    "reasoning_tokens_per_turn": 0.0,
+    "slots_filled_heading_home": 3.1,
+    "trips_home": 110,
+    "zero_energy_turn_share": 0.0026189436927106066
+   },
+   "behavior_episodes": 3,
+   "cache_hit": 0.8998995630675337,
+   "ci95": [
+    1.0,
+    1.0
+   ],
+   "cost_mean_usd": 0.44489721,
+   "cost_median_usd": 0.45172463500000004,
+   "cost_total_usd": 1.33469163,
+   "mean": 1.0,
+   "n": 3,
+   "realized_mean_gap_median": 41.08372093023256,
+   "seeds": [
+    1,
+    2,
+    3
+   ],
+   "survival": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "turns_per_ktick": 42.48148148148148,
+   "wall_min_median": 20.025298599999708,
+   "wins": 3,
+   "wins_cp95": [
+    0.2924017738212864,
+    1.0
+   ]
+  },
+  "luna6_mantle_high": {
+   "behavior": {
+    "advance_ticks_share": 0.018859649122807017,
+    "left_base_energy_below_40_share": 0.00980392156862745,
+    "left_base_with_raw_share": 0.049019607843137254,
+    "left_zone_without_gathering_per_trip": 0.23529411764705882,
+    "model_turns": 2280,
+    "move_to_share": 0.09824561403508772,
+    "observe_share": 0.006578947368421052,
+    "output_tokens_per_turn": 87.63114035087719,
+    "partial_trip_share": 0.20588235294117646,
+    "reasoned_turn_share": 0.5587719298245614,
+    "reasoning_tokens_per_turn": 66.59956140350877,
+    "slots_filled_heading_home": 3.4411764705882355,
+    "trips_home": 102,
+    "zero_energy_turn_share": 0.0008771929824561404
+   },
+   "behavior_episodes": 3,
+   "cache_hit": 0.9516753403868005,
+   "ci95": [
+    1.0,
+    1.0
+   ],
+   "cost_mean_usd": 0.37696418099999995,
+   "cost_median_usd": 0.3884951455,
+   "cost_total_usd": 1.1308925429999999,
+   "mean": 1.0,
+   "n": 3,
+   "realized_mean_gap_median": 38.90709046454768,
+   "seeds": [
+    1,
+    2,
+    3
+   ],
+   "survival": [
+    1.0,
+    1.0,
+    1.0
+   ],
+   "turns_per_ktick": 42.27777777777778,
+   "wall_min_median": 22.360413681948557,
+   "wins": 3,
+   "wins_cp95": [
+    0.2924017738212864,
+    1.0
+   ]
+  },
+  "luna6_mantle_low": {
+   "behavior": {
+    "advance_ticks_share": 0.049635036496350364,
+    "left_base_energy_below_40_share": 0.11475409836065574,
+    "left_base_with_raw_share": 0.09836065573770492,
+    "left_zone_without_gathering_per_trip": 0.17857142857142858,
+    "model_turns": 685,
+    "move_to_share": 0.181021897810219,
+    "observe_share": 0.052554744525547446,
+    "output_tokens_per_turn": 19.595620437956203,
+    "partial_trip_share": 0.9821428571428571,
+    "reasoned_turn_share": 0.016058394160583942,
+    "reasoning_tokens_per_turn": 0.059854014598540145,
+    "slots_filled_heading_home": 1.2857142857142858,
+    "trips_home": 56,
+    "zero_energy_turn_share": 0.029197080291970802
+   },
+   "behavior_episodes": 3,
+   "cache_hit": 0.9536581195181255,
+   "ci95": [
+    0.28583333333333333,
+    0.5751111111111111
+   ],
+   "cost_mean_usd": 0.09529188166666668,
+   "cost_median_usd": 0.07400717500000001,
+   "cost_total_usd": 0.285875645,
+   "mean": 0.39581481481481484,
+   "n": 3,
+   "realized_mean_gap_median": 67.45945945945945,
+   "seeds": [
+    1,
+    2,
+    3
+   ],
+   "survival": [
+    0.3265,
+    0.5751111111111111,
+    0.28583333333333333
+   ],
+   "turns_per_ktick": 32.18864040422944,
+   "wall_min_median": 4.6709949208345884,
+   "wins": 0,
+   "wins_cp95": [
+    0.0,
+    0.7075982261787135
+   ]
+  },
+  "luna6_mantle_medium": {
+   "behavior": {
+    "advance_ticks_share": 0.023098498597591156,
+    "left_base_energy_below_40_share": 0.021352313167259787,
+    "left_base_with_raw_share": 0.042704626334519574,
+    "left_zone_without_gathering_per_trip": 0.19285714285714287,
+    "model_turns": 6061,
+    "move_to_share": 0.09965352252103614,
+    "observe_share": 0.009074410163339383,
+    "output_tokens_per_turn": 55.396139250948686,
+    "partial_trip_share": 0.3142857142857143,
+    "reasoned_turn_share": 0.3898696584721993,
+    "reasoning_tokens_per_turn": 35.136776109552876,
+    "slots_filled_heading_home": 3.335714285714286,
+    "trips_home": 280,
+    "zero_energy_turn_share": 0.0029698069625474343
+   },
+   "behavior_episodes": 8,
+   "cache_hit": 0.9522781357758137,
+   "ci95": [
+    1.0,
+    1.0
+   ],
+   "cost_mean_usd": 0.3582870960625,
+   "cost_median_usd": 0.3597412885,
+   "cost_total_usd": 2.8662967685,
+   "mean": 1.0,
+   "n": 8,
+   "realized_mean_gap_median": 40.500167716245755,
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+   ],
+   "survival": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "turns_per_ktick": 42.145833333333336,
+   "wall_min_median": 19.58042660660188,
+   "wins": 8,
+   "wins_cp95": [
+    0.6305833524471809,
+    1.0
+   ]
+  },
+  "sol6_mantle_low": {
+   "behavior": {
+    "advance_ticks_share": 0.046606466647247304,
+    "left_base_energy_below_40_share": 0.0072992700729927005,
+    "left_base_with_raw_share": 0.0,
+    "left_zone_without_gathering_per_trip": 0.17518248175182483,
+    "model_turns": 3433,
+    "move_to_share": 0.08913486746286048,
+    "observe_share": 0.0029129041654529565,
+    "output_tokens_per_turn": 20.49723274104282,
+    "partial_trip_share": 0.051094890510948905,
+    "reasoned_turn_share": 0.07107486163705214,
+    "reasoning_tokens_per_turn": 2.207981357413341,
+    "slots_filled_heading_home": 3.8613138686131387,
+    "trips_home": 137,
+    "zero_energy_turn_share": 0.0037867754150888435
+   },
+   "behavior_episodes": 5,
+   "cache_hit": 0.9556440778674734,
+   "ci95": [
+    1.0,
+    1.0
+   ],
+   "cost_mean_usd": 5.983153946,
+   "cost_median_usd": 6.036295320000001,
+   "cost_total_usd": 29.91576973,
+   "mean": 1.0,
+   "n": 5,
+   "realized_mean_gap_median": 40.443271767810025,
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "survival": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "turns_per_ktick": 38.199999999999996,
+   "wall_min_median": 17.580356097229135,
+   "wins": 5,
+   "wins_cp95": [
+    0.4781762498950183,
+    1.0
+   ]
+  },
+  "terra56_120k": {
+   "cache_hit": 0.9819394211809859,
+   "ci95": [
+    1.0,
+    1.0
+   ],
+   "cost_mean_usd": 13.297369641111112,
+   "cost_median_usd": 13.35110931,
+   "cost_total_usd": 119.67632677000002,
+   "mean": 1.0,
+   "n": 9,
+   "realized_mean_gap_median": 39.01126126126126,
+   "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+   ],
+   "survival": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "turns_per_ktick": 43.82098765432099,
+   "wall_min_median": 25.793707876400244,
+   "wins": 9,
+   "wins_cp95": [
+    0.6637328831200568,
+    1.0
+   ]
+  }
+ },
+ "comparisons": [
+  {
+   "ci95": [
+    -0.5910955555555557,
+    -0.2592500000000001
+   ],
+   "diff": -0.43854629629629627,
+   "name": "GPT-6 Luna Mantle low minus GPT-5.6 Luna 40k header off"
+  },
+  {
+   "ci95": [
+    0.08147222222222228,
+    0.24912236111111125
+   ],
+   "diff": 0.1656388888888889,
+   "name": "GPT-6 Luna Mantle medium minus GPT-5.6 Luna 40k header off"
+  },
+  {
+   "ci95": [
+    -0.3725316203703704,
+    -0.10574444444444431
+   ],
+   "diff": -0.23232407407407407,
+   "name": "GPT-6 Luna Converse low after minus GPT-5.6 Luna 40k header off"
+  },
+  {
+   "ci95": [
+    -0.08946708333333336,
+    0.21062791666666664
+   ],
+   "diff": 0.04150370370370371,
+   "name": "GPT-6 Luna Mantle low minus Converse low before"
+  },
+  {
+   "ci95": [
+    0.11854958333333332,
+    0.35272777777777775
+   ],
+   "diff": 0.2477259259259259,
+   "name": "GPT-6 Luna Converse low after minus before"
+  },
+  {
+   "ci95": [
+    0.42488888888888887,
+    0.7141666666666666
+   ],
+   "diff": 0.6041851851851852,
+   "name": "GPT-6 Luna Mantle medium minus Mantle low"
+  },
+  {
+   "ci95": [
+    0.0,
+    0.0
+   ],
+   "diff": 0.0,
+   "name": "GPT-6 Luna Converse medium after minus Mantle medium"
+  },
+  {
+   "ci95": [
+    0.08147222222222228,
+    0.24912777777777784
+   ],
+   "diff": 0.1656388888888889,
+   "name": "GPT-6 Luna Converse medium after minus GPT-5.6 Luna 40k header off"
+  },
+  {
+   "ci95": [
+    0.08147222222222228,
+    0.24912777777777784
+   ],
+   "diff": 0.1656388888888889,
+   "name": "GPT-6 Luna Mantle high minus GPT-5.6 Luna 40k header off"
+  },
+  {
+   "ci95": [
+    0.0,
+    0.24026666666666663
+   ],
+   "diff": 0.11928888888888878,
+   "name": "GPT-6 Luna Mantle high minus Converse high before"
+  },
+  {
+   "ci95": [
+    0.08147222222222228,
+    0.24848847222222198
+   ],
+   "diff": 0.1656388888888889,
+   "name": "GPT-6 Sol Mantle low minus GPT-5.6 Luna 40k header off"
+  },
+  {
+   "ci95": [
+    0.0,
+    0.0
+   ],
+   "diff": 0.0,
+   "name": "GPT-6 Sol Mantle low minus GPT-5.6 Terra 120k"
+  }
+ ]
+}

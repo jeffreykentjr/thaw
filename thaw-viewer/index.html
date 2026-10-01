@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Thaw replay</title>
+    <!-- Two builds of the same viewer: the WebGL2 fallback with the reduced
+         look here, and WebGPU with the full look in webgpu/ (webgpu.html,
+         built by trunk_post_build.sh on release builds). The hook removes
+         trunk's own start script; the script below picks one. -->
+    <link data-trunk rel="rust" data-bin="thaw-viewer" data-cargo-profile="wasm-release" data-wasm-opt="z"
+          data-target-name="thaw-viewer" data-wasm-no-import />
+    <!-- The meshes and textures are fetched over HTTP at startup from
+         assets/ beside this page, by both builds (src/asset_source.rs). -->
+    <link data-trunk rel="copy-dir" href="assets" />
+    <style>
+      html, body { margin: 0; height: 100%; background: #09101c; overflow: hidden; }
+      #thaw-canvas { display: block; width: 100%; height: 100%; outline: none; }
+    </style>
+    <script type="module">
+      // WebGPU when the browser has an adapter and can draw to a canvas with
+      // it (navigator.gpu alone is not enough: some browsers expose it and
+      // return no adapter, or an adapter that cannot present), else WebGL2.
+      // `?renderer=webgpu` or `?renderer=webgl2` forces one. A development
+      // `trunk serve` builds only WebGL2.
+      async function webgpu() {
+        if (!navigator.gpu) return false;
+        try {
+          const adapter = await navigator.gpu.requestAdapter();
+          const probe = document.createElement("canvas").getContext("webgpu");
+          return adapter !== null && probe !== null;
+        } catch {
+          return false;
+        }
+      }
+      const params = new URLSearchParams(location.search);
+      const forced = params.get("renderer");
+      let dir = ".";
+      if (forced !== "webgl2" && (forced === "webgpu" || (await webgpu()))) {
+        dir = "./webgpu";
+      }
+      let viewer;
+      try {
+        viewer = await import(`${dir}/thaw-viewer.js`);
+      } catch (e) {
+        console.warn(`thaw: no build in ${dir}, using WebGL2`, e);
+        dir = ".";
+        viewer = await import("./thaw-viewer.js");
+      }
+      console.info(`thaw: ${dir === "." ? "WebGL2" : "WebGPU"} build`);
+      if (dir !== "." && forced === null) {
+        // The renderer starts after the module does. If the WebGPU build
+        // fails to start, reload on WebGL2.
+        const started = performance.now();
+        addEventListener("error", (e) => {
+          if (performance.now() - started < 20000 && /unreachable/.test(String(e.message))) {
+            params.set("renderer", "webgl2");
+            location.replace(`${location.pathname}?${params}${location.hash}`);
+          }
+        });
+      }
+      await viewer.default({ module_or_path: `${dir}/thaw-viewer_bg.wasm` });
+    </script>
+  </head>
+  <body>
+    <canvas id="thaw-canvas" tabindex="0"></canvas>
+  </body>
+</html>
