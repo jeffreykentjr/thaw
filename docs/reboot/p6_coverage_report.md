@@ -1,6 +1,6 @@
 # P6.5 source coverage report
 
-Status: bounded read-only report in `wip/p6-coverage-report`, 2026-09-27.
+Status: bounded read-only report, 2026-09-27, merged in PR #357 and on `main`.
 This is a source and export accounting tool, not a new replay or dataset.
 
 Generate a catalog with the current `tools/seat/source_catalog.py`, then pass

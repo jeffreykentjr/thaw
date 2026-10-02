@@ -145,7 +145,8 @@ and the specs it cites.
 - **Release binary** (`--sim-binary target/release/thaw-sim`) for anything
   paid.
 - **Long jobs run detached** (`nohup`), with one waiter per batch and no
-  polling shells (`STATUS.md`, working rules).
+  polling shells. The agent that launches such a job reports how to check
+  it and ends its turn.
 
 An example block in that shape, the P3 member at the gate arm with the header
 off (the cap is the ledger-wide cap of the phase; check the cell list with
@@ -250,3 +251,37 @@ that out-dir settles it.
    `AWS_PROFILE=AdminAccess-ACCOUNT_ID bash tools/archive_runs_s3.sh <checkout> <label>`,
    and add a row to `run_archive.md`.
 3. Check the CI run after pushing (`CONTRIBUTING.md`, "CI must stay green").
+
+## Setting up another machine
+
+Everything needed is in git or in the S3 run archive; nothing lives only on
+one machine.
+
+```
+git clone git@github.com:jeffreykentjr/thaw.git && cd thaw
+git config core.hooksPath .cargo-husky/hooks
+python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
+cargo build --release --workspace
+(cd thaw-viewer && cargo build --release)          # for the viewer and play
+.venv/bin/python tools/smoke_test.py
+```
+
+Then check the build matches: every reference in `docs/reboot/witness/` should
+pass with the release binary (`CONTRIBUTING.md`, "Determinism"). Model traces and
+logs that git does not hold are fetched from S3 as `run_archive.md` describes.
+
+## Credentials and prices
+
+Only profile names are recorded here; the credentials themselves stay in each
+machine's AWS configuration.
+
+- **Paid runs:** `THAW_AWS_PROFILE=bedrock`. GPT-5.6 runs on Mantle
+  in us-east-2; GPT-6 runs on Mantle in us-east-1 through the `luna6m` and
+  `solm` controllers.
+- **Prices, Cost Explorer and S3:** the admin SSO profile,
+  `AWS_PROFILE=AdminAccess-ACCOUNT_ID`, after `aws sso login`.
+- **Model costs** are judged by measured cost per episode (tokens per turn by
+  type, cache hit rate, reasoning tokens and turns per episode), not list
+  price alone. The AWS Pricing API (admin SSO profile, service code
+  `AmazonBedrockFoundationModels`) lists the Anthropic models. OpenAI models
+  are not in that API, so check them against Cost Explorer after a smoke run.
