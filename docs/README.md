@@ -68,15 +68,17 @@ changes from supported game pieces. Each example below is runnable.
   crystal supply. See the
   [exploration-trigger guide](reboot/exploration_triggered_events.md).
 - **Make research reshape the world.** Branching choices can unlock structures
-  and recipes, change travel speed or production yield, extend team radio, add
-  resource deposits, improve ecosystem recovery, or thaw a resource zone with
-  an authored Lua rule. Try the
+  and recipes, change travel speed or production and gathering yield, extend
+  team radio, add resource deposits, improve ecosystem recovery, or thaw a
+  resource zone with an authored Lua rule. Try the
   [`research_radio_range_dev.toml`](../episodes/research_radio_range_dev.toml)
-  episode and its [radio guide](reboot/research_communication_range.md). Start with
+  episode and its [radio guide](reboot/research_communication_range.md). Start
+  with
   the [research-driven thaw example](../thaw-sim/content/lua_research_thaw.lua)
   and its [guide](reboot/lua_research_world_rules.md), or use
   [`research_structure_unlock_dev.toml`](../episodes/research_structure_unlock_dev.toml)
-  and the [research tree walkthrough](reboot/platform_e2_slice.md).
+  and the [research tree walkthrough](reboot/platform_e2_slice.md), which also
+  shows two research branches that improve different raw-resource hauls.
 - **Create generated science missions.** Seeded technology graphs can be
   checked in the live simulator with a legal-action playthrough and a passive
   control. See the [generated research guide](reboot/platform_g1_slice.md#check-whether-a-generated-mission-is-playable).

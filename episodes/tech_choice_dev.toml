@@ -300,6 +300,10 @@ item = "heat_cell"
 type = "drain_multiplier"
 subsystem = "thermal"
 multiplier = 0.5
+[[tech_tree.nodes.effects]]
+type = "gather_yield_multiplier"
+resource_type = "cryo_crystal"
+multiplier = 1.5
 
 [[tech_tree.nodes]]
 id = "power_focus"
@@ -312,3 +316,7 @@ item = "fuel_rod"
 type = "drain_multiplier"
 subsystem = "power"
 multiplier = 0.5
+[[tech_tree.nodes.effects]]
+type = "gather_yield_multiplier"
+resource_type = "geothermal_ore"
+multiplier = 1.5

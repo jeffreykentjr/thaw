@@ -6128,11 +6128,18 @@ fn hidden_research_effects_are_redacted_then_team_visible_and_restore() {
     let committed = decode(original.tick(&[(0, Action::Deposit { target: 0, slot: 0 })]));
     let expected_reveal = vec![thaw_protocol::ResearchEffectReveal {
         node_id: "thermal_focus".to_string(),
-        effects: vec![serde_json::json!({
-            "type": "drain_multiplier",
-            "subsystem": "thermal",
-            "multiplier": 0.5
-        })],
+        effects: vec![
+            serde_json::json!({
+                "type": "drain_multiplier",
+                "subsystem": "thermal",
+                "multiplier": 0.5
+            }),
+            serde_json::json!({
+                "type": "gather_yield_multiplier",
+                "resource_type": "cryo_crystal",
+                "multiplier": 1.5
+            }),
+        ],
     }];
     for seat in 0..2 {
         assert_eq!(
