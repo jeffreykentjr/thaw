@@ -94,6 +94,10 @@ pub enum TechEffect {
         resource_type: String,
         multiplier: f32,
     },
+    ResourceSpreadMultiplier {
+        resource_type: String,
+        multiplier: f32,
+    },
     RecipeYieldMultiplier {
         recipe_id: String,
         multiplier: f32,
@@ -177,6 +181,18 @@ impl TechTreeConfig {
             })
     }
 
+    pub fn resource_spread_ids(&self) -> impl Iterator<Item = &str> {
+        self.nodes
+            .iter()
+            .flat_map(TechNode::effects)
+            .filter_map(|effect| match effect {
+                TechEffect::ResourceSpreadMultiplier { resource_type, .. } => {
+                    Some(resource_type.as_str())
+                }
+                _ => None,
+            })
+    }
+
     pub fn validate(&self) -> Result<(), String> {
         if self.schema_version != 1 || self.nodes.is_empty() {
             return Err("tech_tree requires schema_version 1 and nodes".to_string());
@@ -252,6 +268,19 @@ impl TechTreeConfig {
                     {
                         return Err(format!(
                             "tech_tree node {} has invalid resource regrowth effect",
+                            node.id
+                        ));
+                    }
+                    TechEffect::ResourceSpreadMultiplier {
+                        resource_type,
+                        multiplier,
+                    } if !valid_id(resource_type)
+                        || !multiplier.is_finite()
+                        || *multiplier < 0.0
+                        || *multiplier > 4.0 =>
+                    {
+                        return Err(format!(
+                            "tech_tree node {} has invalid resource spread effect",
                             node.id
                         ));
                     }
@@ -577,6 +606,21 @@ impl TechState {
             .fold(1.0, |total, multiplier| (total * multiplier).min(4.0))
     }
 
+    pub fn resource_spread_multiplier(&self, tree: &TechTreeConfig, resource_type: &str) -> f32 {
+        tree.nodes
+            .iter()
+            .filter(|node| self.unlocked.contains(&node.id))
+            .flat_map(TechNode::effects)
+            .filter_map(|effect| match effect {
+                TechEffect::ResourceSpreadMultiplier {
+                    resource_type: target,
+                    multiplier,
+                } if target == resource_type => Some(*multiplier),
+                _ => None,
+            })
+            .fold(1.0, |total, multiplier| (total * multiplier).min(4.0))
+    }
+
     pub fn recipe_yield_multiplier(&self, tree: &TechTreeConfig, recipe_id: &str) -> f32 {
         tree.nodes
             .iter()
@@ -883,6 +927,72 @@ mod tests {
             .unwrap_err()
             .contains("repeats")
         );
+    }
+
+    #[test]
+    fn resource_spread_starts_on_commit_and_only_affects_its_named_resource() {
+        let episode: toml::Value =
+            toml::from_str(include_str!("../../episodes/tech_choice_dev.toml")).unwrap();
+        let mut tree: TechTreeConfig = episode["tech_tree"].clone().try_into().unwrap();
+        tree.nodes[1]
+            .effects
+            .push(TechEffect::ResourceSpreadMultiplier {
+                resource_type: "xenoflora_sample".into(),
+                multiplier: 2.0,
+            });
+        tree.nodes[2]
+            .effects
+            .push(TechEffect::ResourceSpreadMultiplier {
+                resource_type: "geothermal_ore".into(),
+                multiplier: 1.5,
+            });
+        tree.validate().unwrap();
+
+        let mut thermal = TechState::new(&tree);
+        assert_eq!(
+            thermal.resource_spread_multiplier(&tree, "xenoflora_sample"),
+            1.0
+        );
+        assert_eq!(
+            thermal.on_station_deposit(&tree, ItemType::HeatCell),
+            ["thermal_focus"]
+        );
+        assert_eq!(
+            thermal.resource_spread_multiplier(&tree, "xenoflora_sample"),
+            2.0
+        );
+        assert_eq!(
+            thermal.resource_spread_multiplier(&tree, "geothermal_ore"),
+            1.0
+        );
+
+        let mut power = TechState::new(&tree);
+        assert_eq!(
+            power.on_station_deposit(&tree, ItemType::FuelRod),
+            ["power_focus"]
+        );
+        assert_eq!(
+            power.resource_spread_multiplier(&tree, "xenoflora_sample"),
+            1.0
+        );
+        assert_eq!(
+            power.resource_spread_multiplier(&tree, "geothermal_ore"),
+            1.5
+        );
+
+        for multiplier in [-0.1, 4.01, f32::NAN, f32::INFINITY] {
+            let mut invalid = tree.clone();
+            invalid.nodes[1].effects[2] = TechEffect::ResourceSpreadMultiplier {
+                resource_type: "xenoflora_sample".into(),
+                multiplier,
+            };
+            assert!(
+                invalid
+                    .validate()
+                    .unwrap_err()
+                    .contains("invalid resource spread effect")
+            );
+        }
     }
 
     #[test]

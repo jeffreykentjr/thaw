@@ -164,6 +164,29 @@ CryoCrystal recovery on its thermal branch and geothermal ore recovery on its
 power branch. The lower-rate base resource keeps the two choices tied to the
 episode's selected field site rather than changing every site.
 
+## Change how a resource spreads
+
+A research node can scale colonization from sites configured with
+`[resources.spread]`:
+
+```toml
+[[tech_tree.nodes.effects]]
+type = "resource_spread_multiplier"
+resource_type = "xenoflora_sample"
+multiplier = 2.0
+```
+
+The episode must have at least one spread-enabled site of that resource. A
+committed effect multiplies each seasonal spread amount; stacked effects cap
+at four, and zero pauses that resource's spread. This does not bypass the
+site's interval, source threshold, route, access, or stock-cap rules.
+
+The [research and colony example](../../episodes/research_colony_spread_dev.toml)
+offers two deposit-triggered research choices with different dispersal rates.
+It is a free-play mechanic demo with no victory objective. The
+[colony-spread guide](resource_colony_spread.md#let-a-research-choice-change-dispersal)
+covers the full set of spread rules.
+
 ## Change team radio range
 
 An opt-in research node can include

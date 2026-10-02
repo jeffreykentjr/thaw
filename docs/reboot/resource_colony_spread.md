@@ -84,3 +84,28 @@ This example keeps a Xenoflora colony dormant for one phase, then spreads it
 through nearby habitats during the dispersal phase:
 [`seasonal_colonies_dev.toml`](../../episodes/seasonal_colonies_dev.toml).
 It is a free-play mechanic example with no victory objective.
+
+## Let a research choice change dispersal
+
+A committed research node can scale the spread from sites of one resource
+type. Add a `resource_spread_multiplier` effect to a tech-tree node:
+
+```toml
+[[tech_tree.nodes.effects]]
+type = "resource_spread_multiplier"
+resource_type = "xenoflora_sample"
+multiplier = 2.0
+```
+
+The selected resource must have at least one spread-enabled site in the episode.
+Multipliers from committed nodes combine up to four; zero pauses that
+resource's spread. A research multiplier applies after the site's seasonal
+multiplier, so a dormant phase remains dormant. Interval, source stock,
+routes, target access, and capacity rules still apply.
+
+In [`research_colony_spread_dev.toml`](../../episodes/research_colony_spread_dev.toml),
+depositing a HeatCell commits the faster dispersal branch, while depositing a
+FuelRod commits a more measured branch. The episode also lets the team gather
+and process the materials locally. It has no mission victory objective; the
+example and simulator test show how a research choice changes the visible
+spread of an existing colony.

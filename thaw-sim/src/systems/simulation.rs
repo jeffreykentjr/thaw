@@ -4259,6 +4259,26 @@ pub fn tick_resources(
             })
         })
         .unwrap_or_default();
+    let research_spread_multipliers: std::collections::HashMap<&str, f32> = config
+        .as_deref()
+        .zip(tech_state.as_deref())
+        .and_then(|(config, state)| {
+            config.0.tech_tree.as_ref().map(|tree| {
+                config
+                    .0
+                    .resources
+                    .iter()
+                    .filter(|resource| resource.spread.is_some())
+                    .map(|resource| {
+                        (
+                            resource.resource_type.as_str(),
+                            state.resource_spread_multiplier(tree, &resource.resource_type),
+                        )
+                    })
+                    .collect()
+            })
+        })
+        .unwrap_or_default();
     if let Some(amount) = params
         .as_ref()
         .and_then(|value| value.0.extraction_pollution_decay_per_tick)
@@ -4432,8 +4452,13 @@ pub fn tick_resources(
                             .expect("validated seasonal spread calendar");
                         multipliers[calendar.phase_index_at(clock.tick)]
                     });
+            let research_multiplier = research_spread_multipliers
+                .get(source_config.resource_type.as_str())
+                .copied()
+                .unwrap_or(1.0);
             if !clock.tick.is_multiple_of(spread.interval_ticks)
                 || seasonal_multiplier == 0.0
+                || research_multiplier == 0.0
                 || !source_accessible
                 || *source_quantity < spread.source_threshold
             {
@@ -4460,7 +4485,8 @@ pub fn tick_resources(
                 {
                     continue;
                 }
-                *additions.entry(*target_id).or_default() += spread.amount * seasonal_multiplier;
+                *additions.entry(*target_id).or_default() +=
+                    spread.amount * seasonal_multiplier * research_multiplier;
             }
         }
         if !additions.is_empty() {

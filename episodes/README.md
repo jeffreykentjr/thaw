@@ -48,6 +48,7 @@ cargo run --bin thaw-sim -- --config episodes/route_phased.toml
 | `pollution_threshold_event_dev.toml` | Two geothermal gathers cross a pollution level and trigger one-shot cleanup. See the [pollution threshold guide](../docs/reboot/platform_e4_extraction_pollution.md#pollution-threshold-events). |
 | `xenoflora_colonies_dev.toml` | A seeded patch spreads through connected, thawed zones, reaching a second habitat after the first colony grows. See the [resource spread guide](../docs/reboot/resource_colony_spread.md). |
 | `seasonal_colonies_dev.toml` | The same shared calendar that changes habitat growth can pause colony spread during dormancy and allow dispersal during a later phase. See the [seasonal spread guide](../docs/reboot/resource_colony_spread.md#let-a-shared-season-pause-or-boost-dispersal). |
+| `research_colony_spread_dev.toml` | Depositing a HeatCell or FuelRod commits one of two research choices that changes Xenoflora dispersal. This free-play example has no victory objective. See the [research and colony guide](../docs/reboot/resource_colony_spread.md#let-a-research-choice-change-dispersal). |
 | `pollution_cleanup_goal_dev.toml` | A short ecology mission asks the team to mine geothermal ore, then gather Xenoflora until local pollution falls below the goal. See the [cleanup-goal guide](../docs/reboot/pollution_cleanup_goal.md). |
 | `pollution_damaged_habitat_dev.toml` | Geothermal pollution directly erodes local Xenoflora stock until the team cleans the zone; the mission starts from a full patch and proves both the loss and the legal cleanup route. See the [pollution guide](../docs/reboot/platform_e4_extraction_pollution.md#pollution-damage-to-living-stock). |
 | `forager_population_dev.toml` | A forager reproduces after sustained feeding, up to a configured population cap. See the [forager population guide](../docs/reboot/forager_population.md). |
@@ -137,6 +138,12 @@ research-task families are early capabilities, not a general world-generation
 system. Their current limits and example commands are in the
 [research tree walkthrough](../docs/reboot/platform_e2_slice.md) and
 [generated research task guide](../docs/reboot/platform_g1_slice.md).
+
+[`research_colony_spread_dev.toml`](research_colony_spread_dev.toml) has two
+deposit-triggered research choices that change how quickly Xenoflora spreads
+through connected sites. It combines research with the shared season calendar;
+the episode demonstrates mechanics and has no mission victory objective. See
+the [research and colony guide](../docs/reboot/resource_colony_spread.md#let-a-research-choice-change-dispersal).
 
 The optional [`lua_research_thaw.lua`](../thaw-sim/content/lua_research_thaw.lua)
 rule makes either research choice change its matching frozen resource zone.

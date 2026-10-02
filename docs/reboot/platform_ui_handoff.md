@@ -11,7 +11,10 @@ zones, routes, and nodes outside the seat's filtered view. The runnable
 example is `episodes/cold_snap_dev.toml`. Weather-driven warming and refreezing
 use the existing visible-zone `thaw_level` and `terrain` fields; this mechanic
 adds no viewer-specific observation field. `weather_active` remains visible
-only while a selected weather schedule is active.
+only while a selected weather schedule is active. Research-driven colony
+spread also uses existing fields: the committed choice is part of the research
+state, and visible habitat changes appear in `visible_resources`. This slice
+adds no UI-specific field or new viewer acceptance work.
 
 Hidden research outcomes expose the node, prerequisite, trigger, and choice
 group in scientist registration with `hide_effect_until_commit = true`, while

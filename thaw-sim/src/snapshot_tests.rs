@@ -5714,6 +5714,115 @@ fn seasonal_colonies_wait_for_dispersal_and_restore_cleanly() {
 }
 
 #[test]
+fn research_changes_seasonal_colony_spread_and_restores_cleanly() {
+    fn stocked(item: ItemType) -> Sim {
+        let mut sim = Sim::new(load_config("research_colony_spread_dev"));
+        let world = sim.world();
+        let mut agents = world.query::<(&AgentId, &mut Inventory)>();
+        for (id, mut inventory) in agents.iter_mut(world) {
+            if id.0 == 0 {
+                inventory.slots[0] = Some(InventorySlot {
+                    item_type: item.clone(),
+                    quantity: 1,
+                    quality: 1.0,
+                });
+            }
+        }
+        sim
+    }
+    fn stock(sim: &mut Sim, zone_id: u32) -> f32 {
+        let world = sim.world();
+        let mut nodes = world.query::<(&CurrentZone, &ResourceNodeType, &ResourceQuantity)>();
+        nodes
+            .iter(world)
+            .find(|(zone, resource, _)| {
+                zone.0.0 == zone_id && resource.0 == ResourceType::XenofloraSample
+            })
+            .map(|(_, _, quantity)| quantity.current)
+            .unwrap()
+    }
+    fn visible_stock(messages: &[Vec<u8>], zone_id: u32) -> f32 {
+        let observation: Observation = rmp_serde::from_slice(&messages[0][12..]).unwrap();
+        observation
+            .visible_resources
+            .iter()
+            .find(|resource| {
+                resource.resource_type == "XenofloraSample" && resource.zone_id == Some(zone_id)
+            })
+            .expect("nearby colony site is visible")
+            .estimated_quantity
+    }
+    fn commit(sim: &mut Sim, offers: &[Vec<u8>], item: &str) {
+        let observation: Observation = rmp_serde::from_slice(&offers[0][12..]).unwrap();
+        let deposit = observation
+            .available_actions
+            .can_deposit
+            .iter()
+            .find(|offer| {
+                offer.target_type == "outpost"
+                    && offer.accepts.iter().any(|accepted| accepted == item)
+                    && offer.depositable_inventory_slots.contains(&0)
+            })
+            .expect("the current legal action offer accepts the research item");
+        sim.tick(&[(
+            0,
+            Action::Deposit {
+                target: deposit.target_id,
+                slot: 0,
+            },
+        )]);
+    }
+
+    let mut baseline = Sim::new(load_config("research_colony_spread_dev"));
+    let mut thermal = stocked(ItemType::HeatCell);
+    let mut power = stocked(ItemType::FuelRod);
+    for sim in [&mut baseline, &mut thermal, &mut power] {
+        sim.run(&Script::new(), 3);
+        assert_eq!(stock(sim, 1), 0.0, "dormancy pauses every branch");
+    }
+
+    baseline.tick(&[]);
+    let thermal_offers = thermal.tick(&[]);
+    let power_offers = power.tick(&[]);
+    assert_eq!(stock(&mut baseline, 1), 3.0);
+    assert_eq!(stock(&mut thermal, 1), 3.0);
+    assert_eq!(stock(&mut power, 1), 3.0);
+
+    commit(&mut thermal, &thermal_offers, "HeatCell");
+    commit(&mut power, &power_offers, "FuelRod");
+    baseline.tick(&[]);
+    assert_eq!(
+        thermal.world().resource::<TechState>().choices["habitat_policy"],
+        "wide_dispersal"
+    );
+    assert_eq!(
+        power.world().resource::<TechState>().choices["habitat_policy"],
+        "measured_dispersal"
+    );
+
+    let baseline_spread = baseline.tick(&[]);
+    let thermal_spread = thermal.tick(&[]);
+    let power_spread = power.tick(&[]);
+    assert_eq!(stock(&mut baseline, 1), 6.0);
+    assert_eq!(stock(&mut thermal, 1), 9.0);
+    assert_eq!(stock(&mut power, 1), 7.5);
+    let baseline_estimate = visible_stock(&baseline_spread, 1);
+    let thermal_estimate = visible_stock(&thermal_spread, 1);
+    let power_estimate = visible_stock(&power_spread, 1);
+    assert!(
+        thermal_estimate > power_estimate && power_estimate > baseline_estimate,
+        "the visible colony estimate follows the committed research spread rate"
+    );
+
+    let snapshot = save_world(thermal.world()).unwrap();
+    let expected = thermal.run(&Script::new(), 12);
+    let mut restored = Sim::new(load_config("research_colony_spread_dev"));
+    load_world(restored.world(), &snapshot).unwrap();
+    assert_eq!(restored.run(&Script::new(), 12), expected);
+    assert_eq!(stock(&mut restored, 2), stock(&mut thermal, 2));
+}
+
+#[test]
 fn pollution_suppresses_seasonal_xenoflora_regrowth_after_restore() {
     let config = |enabled: bool| {
         let mut config = load_config("level0_1x");
