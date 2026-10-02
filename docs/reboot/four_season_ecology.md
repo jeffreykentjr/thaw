@@ -1,12 +1,13 @@
-# Give a resource site a four-season cycle
+# Schedule resource growth through a season cycle
 
 An episode can make continuous resource recovery follow a repeating cycle of
-two to eight seasons. Each season lasts the same number of global ticks; the
-configured multipliers apply in order and repeat. Existing two-value schedules
-still alternate exactly as before.
+two to eight seasons. A site can use a local cycle with equal-length seasons,
+or several sites can follow one named episode calendar with uneven phase
+lengths. Each site chooses how its recovery changes in each phase. Existing
+local schedules still alternate exactly as before.
 
-The cycle belongs to each configured resource site, not to a world-wide
-calendar. Two sites can use different cycle lengths or growth patterns.
+With the local form, each configured resource site owns its own cycle. Two
+sites can use different cycle lengths or growth patterns.
 
 This example makes the Xenoflora patch in zone 1 dormant, then lets it recover
 in spring, grow fastest in summer, and slow in autumn:
@@ -49,3 +50,47 @@ cargo run --bin thaw-sim -- --config episodes/four_seasons_dev.toml
 
 This changes resource regrowth only. It does not change travel, energy, or
 temperature.
+
+## Let several sites share a named calendar
+
+Define two to eight named phases once for the episode. Each phase can last a
+different number of ticks:
+
+```toml
+[world_seasons]
+[[world_seasons.phases]]
+name = "dormancy"
+duration_ticks = 10
+
+[[world_seasons.phases]]
+name = "recovery"
+duration_ticks = 15
+
+[[world_seasons.phases]]
+name = "peak_growth"
+duration_ticks = 20
+
+[[world_seasons.phases]]
+name = "slowdown"
+duration_ticks = 5
+```
+
+Any resource site can follow this same calendar with its own response:
+
+```toml
+seasonal_regrowth = { calendar = "world", multipliers = [0.0, 0.5, 1.5, 0.25] }
+```
+
+The multiplier list must have one value per calendar phase. This lets authors
+coordinate several habitats while making one resource dormant and another
+grow best during the same phase. The active phase name and effective recovery
+rate appear on each visible resource site in the observation. The calendar is
+episode timing; it does not establish a planetwide season or climate fact.
+
+[`shared_seasons_dev.toml`](../../episodes/shared_seasons_dev.toml) shows two
+resource sites using one uneven calendar with different responses. It has no
+mission objective and is a short mechanic demonstration.
+
+```sh
+cargo run --bin thaw-sim -- --config episodes/shared_seasons_dev.toml
+```

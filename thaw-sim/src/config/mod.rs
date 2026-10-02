@@ -507,17 +507,56 @@ pub struct VeinShedding {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SeasonalRegrowth {
-    /// Each season lasts this many global simulation ticks.
-    pub period_ticks: u64,
+    /// Each season lasts this many global simulation ticks for a local cycle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub period_ticks: Option<u64>,
+    /// Use the episode's shared season calendar instead of a local cycle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub calendar: Option<String>,
     /// Multipliers for successive seasons, then repeated from the beginning.
     pub multipliers: Vec<f32>,
 }
 
 impl SeasonalRegrowth {
-    pub fn multiplier_at(&self, tick: u64) -> f32 {
-        let season =
-            ((tick.saturating_sub(1) / self.period_ticks) % self.multipliers.len() as u64) as usize;
+    pub fn multiplier_at(&self, tick: u64, calendar: Option<&WorldSeasonCalendar>) -> f32 {
+        let season = if self.calendar.as_deref() == Some("world") {
+            calendar
+                .expect("validated world season calendar")
+                .phase_index_at(tick)
+        } else {
+            let period_ticks = self.period_ticks.expect("validated local season period");
+            ((tick.saturating_sub(1) / period_ticks) % self.multipliers.len() as u64) as usize
+        };
         self.multipliers[season]
+    }
+}
+
+/// A named, episode-wide seasonal cycle. Phase lengths can differ.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorldSeasonCalendar {
+    pub phases: Vec<WorldSeasonPhase>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorldSeasonPhase {
+    pub name: String,
+    pub duration_ticks: u64,
+}
+
+impl WorldSeasonCalendar {
+    /// Tick one starts the first phase. The same phase lookup drives every site.
+    pub fn phase_index_at(&self, tick: u64) -> usize {
+        let cycle_ticks: u64 = self.phases.iter().map(|phase| phase.duration_ticks).sum();
+        let mut within_cycle = tick.saturating_sub(1) % cycle_ticks;
+        for (index, phase) in self.phases.iter().enumerate() {
+            if within_cycle < phase.duration_ticks {
+                return index;
+            }
+            within_cycle -= phase.duration_ticks;
+        }
+        unreachable!("validated season cycle covers every tick")
     }
 }
 
@@ -1206,6 +1245,8 @@ pub struct RawEpisodeConfig {
     pub outpost: OutpostConfig,
     pub agents: AgentConfig,
     pub resources: Vec<ResourceSpawnConfig>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub world_seasons: Option<WorldSeasonCalendar>,
     pub fauna: FaunaConfig,
     #[serde(default)]
     pub disasters: Vec<DisasterSchedule>,
@@ -1250,6 +1291,7 @@ pub struct EpisodeConfig {
     pub outpost: OutpostConfig,
     pub agents: AgentConfig,
     pub resources: Vec<ResourceSpawnConfig>,
+    pub world_seasons: Option<WorldSeasonCalendar>,
     pub fauna: FaunaConfig,
     pub disasters: Vec<DisasterSchedule>,
     pub corruption: CorruptionConfig,
@@ -1313,6 +1355,7 @@ impl RawEpisodeConfig {
             outpost: self.outpost,
             agents: self.agents,
             resources: self.resources,
+            world_seasons: self.world_seasons,
             fauna: self.fauna,
             disasters: self.disasters,
             corruption: self.corruption,

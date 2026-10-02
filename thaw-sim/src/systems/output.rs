@@ -841,6 +841,7 @@ pub fn export_observations(
                             config.0.outpost.zone_id,
                         )
                     }),
+                    config.0.world_seasons.as_ref(),
                 ),
                 quality.0,
                 accessible.0,
@@ -1059,12 +1060,22 @@ pub fn export_observations(
                         regen_rate: Some(*regen_rate),
                         recovery_interval_ticks: recovery_pulse.map(|pulse| pulse.interval_ticks),
                         recovery_amount: recovery_pulse.map(|pulse| pulse.amount),
-                        season_period_ticks: season.as_ref().map(|value| value.period_ticks),
+                        season_period_ticks: season.as_ref().and_then(|value| value.period_ticks),
                         season_multipliers: season
                             .as_ref()
                             .map(|value| [value.multipliers[0], value.multipliers[1]]),
                         season_cycle_multipliers: season.as_ref().and_then(|value| {
                             (value.multipliers.len() > 2).then(|| value.multipliers.clone())
+                        }),
+                        current_season: season.as_ref().and_then(|value| {
+                            (value.calendar.as_deref() == Some("world"))
+                                .then(|| config.0.world_seasons.as_ref())
+                                .flatten()
+                                .map(|calendar| {
+                                    calendar.phases[calendar.phase_index_at(clock.tick)]
+                                        .name
+                                        .clone()
+                                })
                         }),
                     }
                 },

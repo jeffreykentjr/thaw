@@ -145,10 +145,12 @@ the crew's histories and relationships, the changing basin, and campaign frames.
   build a crater or ridge map and place a resource plague or route storm. Run
   the [crater and storm example](episodes/seeded_crater_storm_dev.toml), or
   create another layout with the [seeded map guide](docs/reboot/seeded_world_layouts.md).
-- **Give habitats a seasonal rhythm.** Resource sites can follow repeating
-  two- to eight-season growth cycles, from winter dormancy to a summer bloom.
-  Try [`four_seasons_dev.toml`](episodes/four_seasons_dev.toml) and read the
-  [four-season ecology guide](docs/reboot/four_season_ecology.md).
+- **Give resource sites different seasonal rhythms.** Sites can use their own
+  repeating growth cycles, or share one named calendar with uneven phase
+  lengths and different recovery patterns. Try the
+  [four-season example](episodes/four_seasons_dev.toml) or the
+  [shared-calendar example](episodes/shared_seasons_dev.toml), then read the
+  [season-cycle guide](docs/reboot/four_season_ecology.md).
 - **Build a supply chain.** Content data can add alternate processing routes
   and recipes that need several ingredients. Raw goods can spoil at different
   rates while stored. Try the

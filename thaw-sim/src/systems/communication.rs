@@ -803,6 +803,7 @@ mod tests {
                 perception_noise_range: None,
             },
             resources: vec![],
+            world_seasons: None,
             fauna: FaunaConfig {
                 grazer_noise_threshold: 5.0,
                 grazer_pack_size_min: 2,
