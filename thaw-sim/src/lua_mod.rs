@@ -2,12 +2,12 @@
 //! resource deposits, pollution adjustments, and local thaw changes.
 //!
 //! Each tick starts a fresh Lua state and calls
-//! `tick(tick, nodes, state, routes, researched, zones) -> (effects,
-//! next_state)`. The mod sees stable, read-only world views and sorted
-//! committed research IDs, owns one JSON value saved in snapshots, and can
-//! change existing node properties, gate routes, add bounded deposits, adjust
-//! pollution, or change local thaw. It has no ECS, random, filesystem, network,
-//! or other host APIs.
+//! `tick(tick, nodes, state, routes, researched, zones, used_controls)` and
+//! returns effects plus its next state. The mod sees stable, read-only world
+//! views and sorted research and used-control IDs, owns one JSON value saved
+//! in snapshots, and can change existing node properties, gate routes, add
+//! bounded deposits, adjust pollution, or change local thaw. It has no ECS,
+//! random, filesystem, network, or other host APIs.
 
 use std::collections::BTreeMap;
 
@@ -22,7 +22,7 @@ use crate::ecs::components::{
     ResourceNodeId, ResourceNodeType, ResourceQuality, ResourceQuantity, RouteEndpoints, RouteId,
     Terrain, Traversable, ZoneId,
 };
-use crate::ecs::resources::{NextEntityId, SimClock};
+use crate::ecs::resources::{InteractionState, NextEntityId, SimClock};
 
 const MAX_SCRIPT_BYTES: usize = 64 * 1024;
 const MAX_LUA_MEMORY_BYTES: usize = 16 * 1024 * 1024;
@@ -129,6 +129,7 @@ impl LuaModRuntime {
         Ok(runtime)
     }
 
+    #[cfg(test)]
     fn call_tick(
         &mut self,
         tick: u64,
@@ -136,6 +137,18 @@ impl LuaModRuntime {
         routes: &[RouteView],
         zones: &[ZoneView],
         researched: &[String],
+    ) -> Result<Vec<Effect>, String> {
+        self.call_tick_with_controls(tick, nodes, routes, zones, researched, &[])
+    }
+
+    fn call_tick_with_controls(
+        &mut self,
+        tick: u64,
+        nodes: &[NodeView],
+        routes: &[RouteView],
+        zones: &[ZoneView],
+        researched: &[String],
+        used_controls: &[u32],
     ) -> Result<Vec<Effect>, String> {
         let tick = i64::try_from(tick).map_err(|_| "Lua mod tick exceeds i64".to_string())?;
         let lua = bounded_lua()?;
@@ -165,6 +178,14 @@ impl LuaModRuntime {
                 .set(index + 1, node_id.as_str())
                 .map_err(|error| format!("Lua mod research view: {error}"))?;
         }
+        let used_controls_value = lua
+            .create_table()
+            .map_err(|error| format!("Lua mod interaction view: {error}"))?;
+        for (index, interaction_id) in used_controls.iter().enumerate() {
+            used_controls_value
+                .set(index + 1, *interaction_id)
+                .map_err(|error| format!("Lua mod interaction view: {error}"))?;
+        }
         let returned: mlua::MultiValue = function
             .call((
                 tick,
@@ -174,6 +195,7 @@ impl LuaModRuntime {
                 researched_value,
                 lua.to_value(zones)
                     .map_err(|error| format!("Lua mod zone view: {error}"))?,
+                used_controls_value,
             ))
             .map_err(|error| {
             format!(
@@ -666,6 +688,7 @@ pub fn tick_lua_mod(
     >,
     routes: Query<(&RouteId, &RouteEndpoints, &Traversable, &Terrain), With<RouteId>>,
     mut zones: Query<(&ZoneId, &Position, &mut crate::ecs::components::ThawState)>,
+    interaction_state: Option<Res<InteractionState>>,
     mut pollution: Option<ResMut<crate::ecs::resources::ExtractionPollution>>,
     tech_state: Option<Res<crate::tech_tree::TechState>>,
 ) {
@@ -725,7 +748,17 @@ pub fn tick_lua_mod(
         .map(|state| state.unlocked.iter().cloned().collect())
         .unwrap_or_default();
     let effects = runtime
-        .call_tick(clock.tick, &views, &route_views, &zone_views, &researched)
+        .call_tick_with_controls(
+            clock.tick,
+            &views,
+            &route_views,
+            &zone_views,
+            &researched,
+            &interaction_state
+                .as_deref()
+                .map(|state| state.used_controls.iter().copied().collect::<Vec<_>>())
+                .unwrap_or_default(),
+        )
         .unwrap_or_else(|error| panic!("{error}"));
     let registry = crate::content_registry::builtin()
         .expect("validated content registry available while applying Lua effects");
@@ -1314,5 +1347,56 @@ mod tests {
             let mut runtime = LuaModRuntime::new(&script).unwrap();
             assert!(runtime.call_tick(1, &[], &routes, &[], &[]).is_err());
         }
+    }
+
+    #[test]
+    fn lua_rules_can_react_once_to_a_used_control() {
+        let route = RouteView {
+            id: 12,
+            zone_a: 1,
+            zone_b: 2,
+            traversable: true,
+            terrain: "frozen",
+        };
+        let script = r#"function tick(tick, nodes, state, routes, researched, zones, used_controls)
+            state = state or {}
+            local effects = {}
+            if not state.gate_released then
+                for _, interaction_id in ipairs(used_controls) do
+                    if interaction_id == 7 then
+                        table.insert(effects, {
+                            kind="set_route_open", route_id=12, open=true
+                        })
+                        state.gate_released = true
+                    end
+                end
+            end
+            return effects, state
+        end"#;
+        let mut runtime = LuaModRuntime::new(script).unwrap();
+        assert!(
+            runtime
+                .call_tick_with_controls(1, &[], std::slice::from_ref(&route), &[], &[], &[])
+                .unwrap()
+                .is_empty()
+        );
+        let effects = runtime
+            .call_tick_with_controls(2, &[], std::slice::from_ref(&route), &[], &[], &[7])
+            .unwrap();
+        assert_eq!(effects.len(), 1);
+        assert_eq!(effects[0].kind, "set_route_open");
+        assert_eq!(effects[0].route_id, Some(12));
+        assert!(
+            runtime.state.continuation["gate_released"]
+                .as_bool()
+                .unwrap()
+        );
+        assert!(
+            runtime
+                .call_tick_with_controls(3, &[], std::slice::from_ref(&route), &[], &[], &[7])
+                .unwrap()
+                .is_empty(),
+            "the continuation prevents the cumulative used-control list from firing twice"
+        );
     }
 }
