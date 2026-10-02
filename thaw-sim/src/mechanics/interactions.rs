@@ -8,6 +8,7 @@ use crate::ecs::components::{
 };
 use crate::ecs::resources::{EpisodeConfigRes, EventLog, InteractionState, PowerStatus, SimClock};
 pub use crate::systems::interactions::apply_interactions as access_probe;
+use crate::tech_tree::TechState;
 
 use super::{MechanicDeclaration, access_type};
 
@@ -17,6 +18,7 @@ pub const DECLARATION: MechanicDeclaration = MechanicDeclaration {
         "SimClock",
         "EpisodeConfigRes",
         "PowerStatus",
+        "TechState",
         "AgentId",
         "Position",
         "AgentLocation",
@@ -49,13 +51,14 @@ pub const DECLARATION: MechanicDeclaration = MechanicDeclaration {
     certification: None,
 };
 
-pub fn access_types() -> [(TypeId, &'static str); 17] {
+pub fn access_types() -> [(TypeId, &'static str); 18] {
     [
         access_type::<SimClock>(),
         access_type::<EpisodeConfigRes>(),
         access_type::<InteractionState>(),
         access_type::<EventLog>(),
         access_type::<PowerStatus>(),
+        access_type::<TechState>(),
         access_type::<AgentId>(),
         access_type::<Position>(),
         access_type::<AgentLocation>(),

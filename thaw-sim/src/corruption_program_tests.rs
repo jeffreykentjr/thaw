@@ -558,6 +558,7 @@ fn a_quarantine_refuses_deposits_and_work_actions_when_enabled() {
             position: config.outpost.position,
             interaction_range: 10.0,
             cost_item: None,
+            required_research: Vec::new(),
             effect: InteractionEffect::ReleaseRouteGate { route_id },
         }];
         let mut wire = Wire::new(config.clone());

@@ -1027,6 +1027,23 @@ fn validate_interactions(config: &EpisodeConfig) -> Result<(), String> {
                 return fail("cost_item must name a processed item");
             }
         }
+        if !interaction.required_research.is_empty() {
+            let Some(tree) = config.tech_tree.as_ref() else {
+                return fail("required_research needs a configured tech_tree");
+            };
+            let mut required_ids = HashSet::new();
+            for node_id in &interaction.required_research {
+                if node_id.trim().is_empty() {
+                    return fail("required_research entries cannot be empty");
+                }
+                if !required_ids.insert(node_id) {
+                    return fail("required_research contains a duplicate node id");
+                }
+                if !tree.nodes.iter().any(|node| node.id == *node_id) {
+                    return fail("required_research references an unknown tech-tree node");
+                }
+            }
+        }
         match &interaction.effect {
             InteractionEffect::ReleaseRouteGate { route_id } => {
                 if routes.get(route_id) != Some(&1) {
@@ -1586,6 +1603,31 @@ sabotage_ceiling = 0.8
         write!(file, "{misspelled}").unwrap();
         let error = load_episode_config(file.path()).unwrap_err();
         assert!(error.contains("cost_itme"), "{error}");
+    }
+
+    #[test]
+    fn interaction_research_requirements_must_name_existing_nodes() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../episodes/operate_ice_gate_dev.toml");
+        let mut config = load_episode_config(&path).unwrap();
+        config.tech_tree = Some(crate::tech_tree::TechTreeConfig {
+            schema_version: 1,
+            nodes: vec![crate::tech_tree::TechNode {
+                id: "survey".into(),
+                prerequisites: Vec::new(),
+                trigger: crate::tech_tree::TechTrigger::Start,
+                choice_group: None,
+                effect: None,
+                effects: Vec::new(),
+                hide_effect_until_commit: false,
+            }],
+        });
+        config.map.interactions[0].required_research = vec!["missing_node".into()];
+        assert!(
+            validate_interactions(&config)
+                .unwrap_err()
+                .contains("required_research references an unknown tech-tree node")
+        );
     }
 
     #[test]

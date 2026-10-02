@@ -908,6 +908,7 @@ pub fn export_observations(
             inventory,
             &config.0,
             interaction_state.as_deref(),
+            tech_state.as_deref(),
             &interaction_nodes,
         );
         // Build inventory wire

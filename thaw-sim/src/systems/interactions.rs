@@ -39,6 +39,7 @@ pub fn offers_for_scientist(
     inventory: &Inventory,
     config: &crate::config::EpisodeConfig,
     state: Option<&InteractionState>,
+    tech_state: Option<&crate::tech_tree::TechState>,
     nodes: &[(u32, String, f32, f32)],
 ) -> Vec<InteractionOffer> {
     let registry = crate::content_registry::builtin()
@@ -49,10 +50,26 @@ pub fn offers_for_scientist(
         .iter()
         .filter(|control| distance(position, &control.position) <= perception_range * power_factor)
         .map(|control| {
+            let missing_research: Vec<_> = control
+                .required_research
+                .iter()
+                .filter(|required| {
+                    !tech_state.is_some_and(|state| state.unlocked.contains(*required))
+                })
+                .collect();
             let reason = if quarantined_blocks_work {
                 Some("quarantined".to_string())
             } else if state.is_some_and(|state| state.used_controls.contains(&control.id)) {
                 Some("already used".to_string())
+            } else if !missing_research.is_empty() {
+                Some(format!(
+                    "requires research: {}",
+                    missing_research
+                        .iter()
+                        .map(|id| id.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ))
             } else if let Some(item_id) = &control.cost_item {
                 let item = registry.item_type_for_id(item_id);
                 (!item.is_some_and(|item| {
@@ -124,6 +141,7 @@ pub fn apply_interactions(
     clock: Res<SimClock>,
     config: Res<EpisodeConfigRes>,
     mut state: ResMut<InteractionState>,
+    tech_state: Option<Res<crate::tech_tree::TechState>>,
     mut event_log: ResMut<EventLog>,
     power_status: Res<crate::ecs::resources::PowerStatus>,
     mut agents: Query<
@@ -176,6 +194,12 @@ pub fn apply_interactions(
         let failure = if let Some(control) = control {
             if state.used_controls.contains(&interaction_id) {
                 Some("control has already been used")
+            } else if control.required_research.iter().any(|required| {
+                !tech_state
+                    .as_deref()
+                    .is_some_and(|state| state.unlocked.contains(required))
+            }) {
+                Some("required research has not been completed")
             } else if location.in_zone().map(|zone| zone.0) != Some(control.zone_id) {
                 Some("control requires the scientist to be on the ground in its zone")
             } else if distance(&position.0, &control.position) > control.interaction_range {

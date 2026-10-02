@@ -202,6 +202,87 @@ fn authored_gate_interaction_is_offered_applied_and_restored() {
 }
 
 #[test]
+fn research_can_unlock_a_control_and_locked_attempts_do_not_consume_its_cost() {
+    use thaw_sim::config::InteractionEffect;
+
+    let mut config = load_config("operate_ice_gate_dev");
+    config.tech_tree = load_config("tech_choice_dev").tech_tree;
+    config.map.interactions[0].required_research = vec!["thermal_focus".into()];
+    config.map.interactions[0].cost_item = Some("fuel_rod".into());
+    let interaction_id = config.map.interactions[0].id;
+    let route_id = match &config.map.interactions[0].effect {
+        InteractionEffect::ReleaseRouteGate { route_id } => *route_id,
+        _ => unreachable!(),
+    };
+    let mut sim = Sim::new(config);
+    {
+        let world = sim.world();
+        let mut agents = world.query::<(&AgentId, &mut Inventory)>();
+        let (_, mut inventory) = agents
+            .iter_mut(world)
+            .find(|(id, _)| id.0 == 0)
+            .expect("agent 0");
+        inventory.slots[0] = Some(InventorySlot {
+            item_type: ItemType::FuelRod,
+            quantity: 1,
+            quality: 1.0,
+        });
+    }
+
+    let initial = sim.tick(&[]);
+    let observation: Observation = rmp_serde::from_slice(&initial[0][12..]).unwrap();
+    let offer = &observation.available_actions.can_interact[0];
+    assert!(!offer.available);
+    assert_eq!(
+        offer.unavailable_reason.as_deref(),
+        Some("requires research: thermal_focus")
+    );
+
+    let attempted = sim.tick(&[(0, Action::Interact { interaction_id })]);
+    let observation: Observation = rmp_serde::from_slice(&attempted[0][12..]).unwrap();
+    let outcome = observation
+        .last_action_outcome
+        .expect("interaction outcome");
+    assert_eq!(outcome.result, "failed_precondition");
+    assert_eq!(
+        outcome.detail.as_deref(),
+        Some("required research has not been completed")
+    );
+    assert!(
+        !sim.world()
+            .resource::<InteractionState>()
+            .used_controls
+            .contains(&interaction_id)
+    );
+    assert!(
+        !sim.world()
+            .resource::<InteractionState>()
+            .released_route_gates
+            .contains(&route_id)
+    );
+    let world = sim.world();
+    let mut agents = world.query::<(&AgentId, &Inventory)>();
+    let (_, inventory) = agents.iter(world).find(|(id, _)| id.0 == 0).unwrap();
+    assert_eq!(inventory.slots[0].as_ref().unwrap().quantity, 1);
+
+    sim.app
+        .world_mut()
+        .resource_mut::<thaw_sim::tech_tree::TechState>()
+        .unlocked
+        .insert("thermal_focus".into());
+    let ready = sim.tick(&[]);
+    let observation: Observation = rmp_serde::from_slice(&ready[0][12..]).unwrap();
+    assert!(observation.available_actions.can_interact[0].available);
+    let unlocked = sim.tick(&[(0, Action::Interact { interaction_id })]);
+    let observation: Observation = rmp_serde::from_slice(&unlocked[0][12..]).unwrap();
+    assert!(observation.visible_routes[0].traversable);
+    let world = sim.world();
+    let mut agents = world.query::<(&AgentId, &Inventory)>();
+    let (_, inventory) = agents.iter(world).find(|(id, _)| id.0 == 0).unwrap();
+    assert!(inventory.slots[0].is_none());
+}
+
+#[test]
 fn used_interaction_can_wait_as_a_condition_for_a_later_event() {
     use thaw_sim::config::DisasterTrigger;
 
@@ -258,6 +339,7 @@ fn interaction_episode_keeps_named_observations_as_controls_enter_and_leave_view
         position: control_position,
         interaction_range: 5.0,
         cost_item: None,
+        required_research: Vec::new(),
         effect: InteractionEffect::ReleaseRouteGate { route_id },
     }];
     let mut sim = Sim::new(config);
@@ -506,6 +588,7 @@ fn resource_interaction_deposits_exact_amount_and_never_charges_a_full_node() {
             position: config.outpost.position,
             interaction_range: 10.0,
             cost_item: Some("fuel_rod".into()),
+            required_research: Vec::new(),
             effect: InteractionEffect::DepositResource {
                 resource_type: "cryo_crystal".into(),
                 amount: 2.0,

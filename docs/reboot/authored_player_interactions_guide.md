@@ -57,6 +57,20 @@ item is configured with `cost_item`, it is paid only when the effect can be
 applied. A full node, missing item, stale request, or already used control
 does not consume anything.
 
+A control can be held back until the team commits one or more research nodes.
+Every listed node is required. The control stays visible while locked, with the
+missing research named in its offer. The simulator checks the requirement again
+when the scientist tries to use it, before charging a cost or applying the
+effect:
+
+```toml
+required_research = ["thermal_focus"]
+```
+
+Each ID must name a node in the episode's tech tree. This can make research
+open an authored intervention such as a route gate, field cache, or Lua-driven
+world response.
+
 A control can instead notify a Lua rule without changing a built-in game
 object:
 
