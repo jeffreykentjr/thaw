@@ -6,8 +6,9 @@ amount of a resource to one existing node. This gives a team a direct choice
 that can change how it reaches or supplies a site.
 
 Try the [ice-gate mission](../../episodes/operate_ice_gate_dev.toml). The
-scientist sees the control at the outpost, opens the crossing, gathers
-CryoCrystal beyond it, makes a FuelRod, and delivers it.
+scientist sees the control at the outpost, opens the crossing, and starts an
+event that adds another CryoCrystal deposit. The team then makes a FuelRod and
+delivers it.
 
 ## Configure a control
 
@@ -79,7 +80,11 @@ Every scientist registering for an episode with controls must advertise the
 Older clients may continue to omit `supported_actions` for episodes without
 interactions. An interaction episode rejects unsupported clients before play.
 
-The current slice supports one use per control and two effect types. Gate
-release does not override a flood or script that closes the route. Resource
-deposits do not create a new node. Controls cannot run scripts or arbitrary
-expressions.
+The current slice supports one use per control and two direct effect types.
+Gate release does not override a flood or script that closes the route.
+Resource deposits do not create a new node. Controls cannot run scripts or
+arbitrary expressions. A control can also start a scheduled world event. Use
+`when_interaction_used` with the control's configured ID to reuse an existing
+event effect, such as revealing a resource deposit. The event starts on the
+same tick as the successful interaction and can be combined with other
+conditions in an `all_of` trigger.

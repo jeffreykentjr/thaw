@@ -31,18 +31,26 @@ route_id = 4
 open = true
 ```
 
-All listed conditions must be true on the same simulation tick. The event then
-fires once and uses the existing snapshot state and visibility-filtered route
-event. A condition that becomes true after an `at_tick` condition has passed
-does not make the event fire later.
+At the firing tick, all listed conditions must be true. The event then fires
+once and uses the existing snapshot state and visibility-filtered route event.
+A condition that becomes true after an `at_tick` condition has passed does not
+make the event fire later.
 
 The current composition supports tick, thaw level, base health, committed
-research, completed structures, resource stock, and scientist presence in a
-zone. It accepts two to eight conditions. Random rolls, throughput windows,
-chained events, and nested groups retain their existing standalone behavior
-because they need different timing or state semantics. For an exploration
-mission that uses the new zone-presence trigger to reveal a resource, see the
-[ridge discovery mission](exploration_triggered_events.md).
+research, completed structures, resource stock, scientist presence in a
+zone, and a used player control. A used-control condition stays true after the
+one-use control is activated, so it can be combined with conditions that
+become true later. It accepts two to eight conditions. Random rolls,
+throughput windows, chained events, and nested groups retain their existing
+standalone behavior because they need different timing or state semantics. For
+an exploration mission that uses the zone-presence trigger to reveal a
+resource, see the [ridge discovery mission](exploration_triggered_events.md).
+
+The [ice-gate mission](../../episodes/operate_ice_gate_dev.toml) shows the
+single-condition form: using the control opens its route and immediately
+starts a resource event at the newly accessible site. The event reuses the
+existing `resource_boom` effect; episode data still cannot define new effect
+code.
 
 Try [`research_build_thaw_unlock_dev.toml`](../../episodes/research_build_thaw_unlock_dev.toml),
 which adds the combined trigger to the research-driven route example:

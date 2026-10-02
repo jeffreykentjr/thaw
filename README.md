@@ -37,8 +37,10 @@ the crew's histories and relationships, the changing basin, and campaign frames.
   resume from the same state to compare outcomes.
 - **Add a player-operated world control.** The [ice-gate mission](episodes/operate_ice_gate_dev.toml)
   puts a visible control in the base. Scientists open a gated crossing, reach a
-  CryoCrystal site, and make a FuelRod. The [interaction guide](docs/reboot/authored_player_interactions_guide.md)
-  explains the available effects and their limits.
+  CryoCrystal site, and start an event that adds another deposit. The team can
+  then make a FuelRod. The [interaction guide](docs/reboot/authored_player_interactions_guide.md)
+  explains control setup and limits; the [event guide](docs/reboot/event_condition_composition.md)
+  shows how a used control can start a world event.
 - **Add materials to a supply chain.** The content registry can define a new
   raw good, processed product, and recipe that use existing Gather and Process
   actions. Try the [Obsidian-to-Ceramic free-play episode](episodes/custom_material_economy_dev.toml),

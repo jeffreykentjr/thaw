@@ -702,9 +702,10 @@ fn validate_config(config: &EpisodeConfig) -> Result<(), String> {
                             | crate::config::DisasterTrigger::WhenStructureBuilt { .. }
                             | crate::config::DisasterTrigger::WhenResourceBelow { .. }
                             | crate::config::DisasterTrigger::WhenAgentInZone { .. }
+                            | crate::config::DisasterTrigger::WhenInteractionUsed { .. }
                     ) {
                         return Err(format!(
-                            "disaster {} all_of supports only at_tick, at_thaw_level, when_base_health, when_research_complete, when_structure_built, when_resource_below, and when_agent_in_zone conditions",
+                            "disaster {} all_of supports only at_tick, at_thaw_level, when_base_health, when_research_complete, when_structure_built, when_resource_below, when_agent_in_zone, and when_interaction_used conditions",
                             schedule.id
                         ));
                     }
@@ -753,6 +754,18 @@ fn validate_config(config: &EpisodeConfig) -> Result<(), String> {
                     return Err(format!(
                         "disaster {} agent-in-zone trigger references unknown zone {}",
                         schedule.id, zone_id
+                    ));
+                }
+                crate::config::DisasterTrigger::WhenInteractionUsed { interaction_id }
+                    if !config
+                        .map
+                        .interactions
+                        .iter()
+                        .any(|interaction| interaction.id == *interaction_id) =>
+                {
+                    return Err(format!(
+                        "disaster {} interaction trigger references unknown interaction {}",
+                        schedule.id, interaction_id
                     ));
                 }
                 crate::config::DisasterTrigger::AtThawLevel { zone, level }
@@ -3569,6 +3582,35 @@ quality = 0.8
             validate_config(&unknown_zone)
                 .unwrap_err()
                 .contains("structure trigger references unknown zone 999")
+        );
+    }
+
+    #[test]
+    fn interaction_trigger_requires_a_configured_control() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../episodes/operate_ice_gate_dev.toml");
+        let config = load_episode_config(&path).unwrap();
+        assert!(matches!(
+            config.disasters[0].trigger,
+            crate::config::DisasterTrigger::WhenInteractionUsed { interaction_id: 1 }
+        ));
+
+        let mut composed = config.clone();
+        composed.disasters[0].trigger = crate::config::DisasterTrigger::AllOf {
+            conditions: vec![
+                crate::config::DisasterTrigger::AtTick { tick: 4 },
+                crate::config::DisasterTrigger::WhenInteractionUsed { interaction_id: 1 },
+            ],
+        };
+        validate_config(&composed).unwrap();
+
+        let mut unknown = config;
+        unknown.disasters[0].trigger =
+            crate::config::DisasterTrigger::WhenInteractionUsed { interaction_id: 99 };
+        assert!(
+            validate_config(&unknown)
+                .unwrap_err()
+                .contains("interaction trigger references unknown interaction 99")
         );
     }
 

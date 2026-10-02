@@ -142,6 +142,16 @@ fn authored_gate_interaction_is_offered_applied_and_restored() {
     let changed = sim.tick(&[(0, Action::Interact { interaction_id })]);
     let observation: Observation = rmp_serde::from_slice(&changed[0][12..]).unwrap();
     assert!(observation.visible_routes[0].traversable);
+    assert_eq!(
+        sim.world().resource::<DisasterTracker>().fired.get(&1),
+        Some(&2),
+        "the event starts on the tick the control is used"
+    );
+    let world = sim.world();
+    let mut nodes = world.query::<(&CurrentZone, &ResourceNodeType, &ResourceQuantity)>();
+    assert!(nodes.iter(world).any(|(zone, kind, stock)| {
+        zone.0.0 == 1 && kind.0 == ResourceType::CryoCrystal && stock.max == 20.0
+    }));
     let outcome = observation
         .last_action_outcome
         .expect("interaction outcome");
@@ -177,10 +187,50 @@ fn authored_gate_interaction_is_offered_applied_and_restored() {
     let observation: Observation = rmp_serde::from_slice(&expected[0].2[0][12..]).unwrap();
     assert!(observation.visible_routes[0].traversable);
     assert_eq!(
+        restored.world().resource::<DisasterTracker>().fired.get(&1),
+        Some(&2),
+        "restoring after the event must not fire it again"
+    );
+    assert_eq!(
         observation.available_actions.can_interact[0]
             .unavailable_reason
             .as_deref(),
         Some("already used")
+    );
+}
+
+#[test]
+fn used_interaction_can_wait_as_a_condition_for_a_later_event() {
+    use thaw_sim::config::DisasterTrigger;
+
+    let mut config = load_config("operate_ice_gate_dev");
+    config.disasters[0].trigger = DisasterTrigger::AllOf {
+        conditions: vec![
+            DisasterTrigger::AtTick { tick: 4 },
+            DisasterTrigger::WhenInteractionUsed { interaction_id: 1 },
+        ],
+    };
+    let mut sim = Sim::new(config);
+    sim.tick(&[]); // tick 1
+    sim.tick(&[(0, Action::Interact { interaction_id: 1 })]); // tick 2
+    assert!(
+        !sim.world()
+            .resource::<DisasterTracker>()
+            .fired
+            .contains_key(&1)
+    );
+    sim.tick(&[]); // tick 3
+    assert!(
+        !sim.world()
+            .resource::<DisasterTracker>()
+            .fired
+            .contains_key(&1)
+    );
+    sim.tick(&[]); // tick 4
+    assert_eq!(
+        sim.world().resource::<DisasterTracker>().fired.get(&1),
+        Some(&4),
+        "the used-control condition remains true until the other condition is met"
     );
 }
 

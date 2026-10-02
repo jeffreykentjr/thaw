@@ -82,8 +82,9 @@ changes from supported game pieces. Each example below is runnable.
   and the [seeded map guide](reboot/seeded_world_layouts.md).
 - **Add player-operated controls to a mission.** Episode authors can offer a
   one-use control that opens a route gate or adds a small amount to an existing
-  resource node. Try the [ice-gate mission](../episodes/operate_ice_gate_dev.toml)
-  and read the [interaction guide](reboot/authored_player_interactions_guide.md).
+  resource node, and use it to start a world event. Try the [ice-gate mission](../episodes/operate_ice_gate_dev.toml)
+  and read the [interaction guide](reboot/authored_player_interactions_guide.md)
+  and [event guide](reboot/event_condition_composition.md).
 - **Shape an ecosystem.** Combine pollution, seasonal growth, weather, and
   resource colonies. Pollution can slow Xenoflora recovery or erode the stock
   already growing in a polluted zone. Try the
