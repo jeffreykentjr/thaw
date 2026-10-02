@@ -663,8 +663,9 @@ and [creator guide](reboot/platform_e4_extraction_pollution.md#pollution-thresho
 
 `when_agent_in_zone` can make travel change the world. It checks scientist
 locations once per tick and fires once when one is present in the configured
-zone. The example reveals the crystal site only after a scientist reaches the
-ridge, then requires the team to make and deliver a FuelRod. See the
+zone. The ridge example raises local thaw enough to open access to an existing
+crystal site only after a scientist arrives, then requires the team to make and
+deliver a FuelRod. See the
 [ridge discovery mission](../episodes/exploration_reveals_crystal_dev.toml)
 and [creator guide](reboot/exploration_triggered_events.md).
 

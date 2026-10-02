@@ -4,7 +4,6 @@ tick_rate = 60
 realtime_lock = false
 mode = "scenario"
 max_ticks = 300
-resources = []
 
 [map]
 
@@ -117,11 +116,18 @@ id = 1
 type = "when_agent_in_zone"
 zone_id = 1
 [disasters.effect]
-type = "resource_boom"
+type = "thaw_surge"
 zones = [1]
+amount = 0.6
+
+[[resources]]
+zone_id = 1
 resource_type = "cryo_crystal"
-quantity = 20.0
+quantity_max = 20.0
 quality = 1.0
+regen_rate = 0.0
+requires_thaw_level = 0.5
+harvest_noise = 0.0
 
 [scenario]
 [[scenario.success_criteria]]

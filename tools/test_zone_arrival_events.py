@@ -60,8 +60,8 @@ def test_shipped_arrival_mission_wins_from_its_unchanged_episode():
         assert state.observations[0]["self_state"]["current_zone"] == 0
         assert not state.observations[0]["available_actions"]["can_gather"]
 
-        # The unchanged episode starts with an empty resource list. Reaching
-        # the ridge triggers the crystal deposit needed for the mission.
+        # The crystal already exists, but frozen ground keeps it inaccessible.
+        # Reaching the ridge triggers the thaw needed to work the site.
         route = next(row for row in state.observations[0]["visible_routes"]
                      if row["route_id"] == 0)
         assert route["traversable"]
@@ -81,7 +81,14 @@ def test_shipped_arrival_mission_wins_from_its_unchanged_episode():
             if gather is not None:
                 break
             state = env.step()
-        assert gather is not None, "arrival event reveals the required crystal"
+        assert gather is not None, "arrival event thaws the required crystal site"
+        ridge = next(zone for zone in state.observations[0]["visible_zones"]
+                     if zone["zone_id"] == 1)
+        assert ridge["thaw_level"] >= 0.5
+        crystal = next(resource for resource in
+                       state.observations[0]["visible_resources"]
+                       if resource["resource_type"] == "CryoCrystal")
+        assert crystal["accessible"]
         state = env.step({0: {"Gather": {"resource_node": gather["node_id"]}}})
         for _ in range(8):
             raw_slot = _matching_inventory_slot(
@@ -167,7 +174,7 @@ def test_zone_trigger_uses_physical_presence_and_team_wins_from_episode_start(
             raise AssertionError(f"scientist did not reach zone {zone_id}")
 
         # This offered, traversable route reaches the relay ridge. Arrival
-        # fires the episode event and reveals the mission's only crystal node.
+        # fires the event that thaws the mission's only crystal node.
         state = env.step({0: {"Move": {"target": ZONE_POSITIONS[1]}}})
         assert state.observations[0]["self_state"]["location"]["kind"] == "on_route"
         state = env.step()  # the origin-zone event is due during transit
@@ -184,8 +191,15 @@ def test_zone_trigger_uses_physical_presence_and_team_wins_from_episode_start(
                        state.observations[0]["available_actions"]["can_gather"]
                        if row["resource_type"] == "CryoCrystal"), None)
         assert gather is not None
+        ridge = next(zone for zone in state.observations[0]["visible_zones"]
+                     if zone["zone_id"] == 1)
+        assert ridge["thaw_level"] >= 0.5
+        crystal = next(resource for resource in
+                       state.observations[0]["visible_resources"]
+                       if resource["resource_type"] == "CryoCrystal")
+        assert crystal["accessible"]
 
-        # The triggered deposit survives snapshot and restore exactly.
+        # The thaw and newly accessible crystal survive snapshot and restore.
         saved = env.save_snapshot()
         following = env.step()
         assert env.restore_snapshot(saved) == state
