@@ -278,6 +278,18 @@ Kepler can give a short inventory count without losing
 his attachment to a specimen. Turing can ask "Which entry?"
 instead of reciting a general demand for proof.
 
+The radio itself changes with the speaker. A suit set draws on
+the same supply that keeps the scientist working, and as suit
+energy falls the set narrows its band to save power. Range and
+fear thin a voice too, but a tired suit is the most common
+reason a field call sounds small. The Desk set runs on station
+power and keeps its full band, so the voice at Nansen stays
+steady while the voices outside narrow. When a scientist rests
+and the suit recovers, the band opens again. This is fiction for
+writers and sound designers. The game does not model radio
+audio, and a narrowed voice is not a hidden indicator of
+anything the energy display does not already show.
+
 Trust language should name events. "Your last deposit
 lowered the power reserve in the detailed log" gives
 the target something to answer. "You aren't yourself"
@@ -319,6 +331,9 @@ not yet settled.
 | Assimilated | Overridden action state. The fate of subjective experience is unresolved. |
 | Quarantine | An enabled timed containment action with stated restrictions. Ordinary rest, monitoring, and biological isolation are separate ideas. |
 | Grazer; stalker; leviathan | Crew operational names for fauna behaviors. Their relationship to one another remains under study. |
+| Dome; the dome | Crew shorthand for the glazed common module at the center of Nansen's hull. "Back at the dome" means home. Not a separate structure or a pressure dome over the bench. |
+| Desk; the Desk | The crew member keeping the station radio and reserve figures for a shift, and that person's call sign. A duty, not a rank or a game seat. Usually Dewar. |
+| Count; the count | One voice timing a cooperative repel aloud: "On my count. Three. Two." Procedure, not a military order. The mission still sets the scientists needed and the window. |
 | Field station | Remote processor. It is not automatically a second habitable outpost. |
 | Comm relay | Range-support structure. Does not guarantee delivery, complete visibility, or unlimited bandwidth. |
 | Mission surname | A borrowed scientific or exploratory name used by a fictional future crew member. It grants no fixed game ability. |

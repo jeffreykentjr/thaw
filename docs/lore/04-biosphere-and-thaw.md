@@ -218,12 +218,32 @@ before staying still costs the ability to get home. It is stronger
 than a chase whose only purpose is to decorate a corridor.
 
 **Leviathans** are large basin occupants. Their visible reference
-form is a massive, layered body with surfaces that carry water,
+form is a huge, layered body with surfaces that carry water,
 sediment, and smaller attached life. The crew has not settled
 whether a leviathan is one organism or an obligate association.
 Size supports the name; a humanlike face or voice is unnecessary.
 Its arrival reorganizes a working site. The zone is denied for
 gathering, and remaining there spends energy.
+
+The body is buoyant. Its layers hold warmed gas between them,
+and a leviathan rides rising warm air well clear of the ground
+rather than walking across it. It is larger than any single module
+at Nansen. On the shift one held over the station bench, its two
+broad side lobes, held out flat like wings, spanned two to three
+times the width of the dome, and it rode about one and a half dome
+heights up, clear of every roof and stack, with open air and lit
+ground showing beneath it. Its shadow on the ground is the first
+thing a crew member outside tends to notice. It sheds water and sediment as it holds
+position, so the ground beneath an occupation is wet and fouled
+when it leaves. The crew has recorded leviathans holding over
+warm ground: over open water in Meltwater Basin, over the warm
+seams of Vent Ridge, and on one recorded shift over the station
+bench itself, above Nansen's lit modules. The pattern is an
+observation, not a motive. Warm air may simply be where a
+buoyant body can rest. Nobody at Nansen can say that the station
+draws them, and an author should not say it either. Arrivals in
+the game follow the episode's schedule or natural gates; no
+heat-seeking rule is modeled.
 
 Cooperative repelling is a coordinated field disturbance rather
 than an attack that reduces a hidden health bar. The fiction
@@ -234,6 +254,18 @@ implemented equipment system. The exact number of scientists,
 completion timing window, and duration come from the episode.
 Repel entries count on completion. Starting together is not a
 promise of success if one person is interrupted.
+
+Crews time a repel aloud. One voice, usually the Desk (the crew
+member keeping the radio for the shift; see chapter 5) or the
+scientist best placed to see everyone, gives **the count**: "On
+my count. Three. Two." The others begin their signal as the
+count runs out, so that their contributions overlap inside the
+window. The count is procedure, the same habit a crew uses to
+lift a heavy panel together, not a military order, and it grants
+no authority beyond the repel. It does not change what the game
+requires. The number of scientists and the window still belong
+to the mission, and a counted start fails like any other if one
+person is interrupted.
 
 Natural fauna gates and scheduled arrivals both exist. A low
 biosphere reading does not prove a scheduled arrival is impossible.
