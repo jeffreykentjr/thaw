@@ -57,6 +57,13 @@ item is configured with `cost_item`, it is paid only when the effect can be
 applied. A full node, missing item, stale request, or already used control
 does not consume anything.
 
+The [field-cache mission](../../episodes/resource_cache_interaction_dev.toml)
+starts with an empty CryoCrystal site. The team travels there, uses the control,
+then gathers the new deposit, makes a FuelRod, and delivers it. Its live
+[mission win check](../../tools/test_custom_material_missions.py) confirms the
+site cannot be gathered before the control is used and completes the route
+from the original episode settings.
+
 A control can be held back until the team commits one or more research nodes.
 Every listed node is required. The control stays visible while locked, with the
 missing research named in its offer. The simulator checks the requirement again
