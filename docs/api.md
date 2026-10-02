@@ -497,6 +497,13 @@ that the listed structure is available. See the runnable
 [research structure unlock example](reboot/research_structure_unlock.md).
 Structure unlocks cannot be combined with `hide_effect_until_commit`, because
 the seat's build offers expose availability.
+A `resource_spread_multiplier` effect names a configured resource type that has
+at least one `[resources.spread]` site. Its multiplier scales seasonal spread
+after the node commits, stacks up to four, and can be zero to pause that
+resource's spread. The node does not bypass the site's interval, source stock,
+route, access, or capacity rules. See the
+[research and colony example](../episodes/research_colony_spread_dev.toml) and
+[guide](reboot/resource_colony_spread.md#let-a-research-choice-change-dispersal).
 
 ## Observation
 

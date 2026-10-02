@@ -52,6 +52,13 @@ determines both offered message recipients and actual delivery. See the
 [radio research guide](reboot/research_communication_range.md) and
 [runnable mission](../episodes/research_radio_range_dev.toml).
 
+A node can grant `resource_spread_multiplier` to a resource type with at least
+one configured spread site. This changes the amount moved on each eligible
+spread pulse while respecting the shared season calendar, source threshold,
+open routes, site access, and capacity. See the free-play
+[research colony example](../episodes/research_colony_spread_dev.toml) and
+[guide](reboot/resource_colony_spread.md#let-a-research-choice-change-dispersal).
+
 Scenarios can also require a quantity of processed goods delivered to the
 outpost. `deliver_item_quantity` names a `HeatCell`, `FuelRod`, or
 `FilterCompound` and a positive `quantity`. A custom processed item can also be

@@ -98,6 +98,10 @@ the crew's histories and relationships, the changing basin, and campaign frames.
   and [route-event guide](docs/reboot/research_route_events.md). A single
   research node can combine several benefits, as shown in the
   [research tree walkthrough](docs/reboot/platform_e2_slice.md#combine-benefits-on-a-research-branch).
+  A committed research choice can also change how quickly a resource colony
+  spreads; see the
+  [research colony example](episodes/research_colony_spread_dev.toml) and its
+  [guide](docs/reboot/resource_colony_spread.md#let-a-research-choice-change-dispersal).
   A radio branch can also extend how far scientists can message each other;
   try the [radio research mission](episodes/research_radio_range_dev.toml) and
   its [guide](docs/reboot/research_communication_range.md).
@@ -116,8 +120,11 @@ the crew's histories and relationships, the changing basin, and campaign frames.
   [`ecology_research_choice_dev.toml`](episodes/ecology_research_choice_dev.toml)
   or [`xenoflora_colonies_dev.toml`](episodes/xenoflora_colonies_dev.toml),
   and see the [ecology guide](docs/reboot/ecology_research_choice.md) and
-  [colony guide](docs/reboot/resource_colony_spread.md). Cleanup can also be
-  the mission: lower pollution in a chosen zone before the deadline. Try the
+  [colony guide](docs/reboot/resource_colony_spread.md). A committed research
+  choice can speed up that spread; try
+  [`research_colony_spread_dev.toml`](episodes/research_colony_spread_dev.toml).
+  Cleanup can also be the mission: lower pollution in a chosen zone before the
+  deadline. Try the
   [cleanup-goal episode](episodes/pollution_cleanup_goal_dev.toml) and its
   [guide](docs/reboot/pollution_cleanup_goal.md). Scheduled foragers
   also eat from the same Xenoflora patches as scientists and reproduce while
