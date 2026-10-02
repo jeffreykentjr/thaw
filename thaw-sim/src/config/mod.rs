@@ -88,6 +88,9 @@ pub struct InteractionConfig {
     /// One processed item paid by the acting scientist, if present.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cost_item: Option<String>,
+    /// Research nodes that must be committed before this control can be used.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub required_research: Vec<String>,
     pub effect: InteractionEffect,
 }
 

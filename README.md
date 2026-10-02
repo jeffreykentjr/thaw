@@ -44,6 +44,8 @@ the crew's histories and relationships, the changing basin, and campaign frames.
   A second, Lua-only control can change local thaw; run the same episode with
   [`lua_control_thaw.lua`](thaw-sim/content/lua_control_thaw.lua)
   and read the [Lua guide](docs/reboot/platform_k6_slice.md#react-to-a-player-used-control).
+  A control can also require committed research, so a new branch of the tech
+  tree can unlock a route switch or another authored world intervention.
 - **Open frozen resource sites as the world warms.** In the [Relay Ridge
   mission](episodes/exploration_reveals_crystal_dev.toml), arrival triggers a
   thaw surge that makes an existing crystal site gatherable. See the
@@ -97,6 +99,9 @@ the crew's histories and relationships, the changing basin, and campaign frames.
   A radio branch can also extend how far scientists can message each other;
   try the [radio research mission](episodes/research_radio_range_dev.toml) and
   its [guide](docs/reboot/research_communication_range.md).
+  Research can also unlock player-operated controls, connecting a tech choice
+  directly to an intervention in the world; see the
+  [interaction guide](docs/reboot/authored_player_interactions_guide.md#add-a-player-operated-control).
   Seeded research missions can also be checked in the live simulator with
   legal actions; see the
   [generated mission guide](docs/reboot/platform_g1_slice.md#check-whether-a-generated-mission-is-playable).
