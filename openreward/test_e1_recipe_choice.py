@@ -476,7 +476,7 @@ def test_creator_named_raw_resource_can_win_its_shipped_delivery_mission(monkeyp
         assert second_result["scenario_results"] == first_result["scenario_results"]
 
 
-def test_lua_can_place_a_registered_raw_good_for_a_delivery_mission(monkeypatch):
+def test_player_control_triggers_lua_raw_deposit_and_delivery_win(monkeypatch):
     repo = Path(__file__).parents[1]
     registry = repo / "thaw-sim/content/registry_custom_materials.toml"
     script = repo / "thaw-sim/content/lua_custom_raw_deposit.lua"
@@ -492,6 +492,17 @@ def test_lua_can_place_a_registered_raw_good_for_a_delivery_mission(monkeypatch)
         assert observation["scenario_item_progress"] == [
             {"item": "ceramic", "delivered": 0, "required": 1}
         ]
+        assert not any(
+            row["resource_type"] == "obsidian"
+            for row in observation["available_actions"]["can_gather"]
+        )
+        scan = next(
+            row for row in observation["available_actions"]["can_interact"]
+            if row["name"] == "Scan the outpost berm"
+        )
+        state = _until(env, {"Interact": {"interaction_id": scan["interaction_id"]}})
+        state = env.step()
+        observation = state.observations[0]
         node = next(
             row for row in observation["available_actions"]["can_gather"]
             if row["resource_type"] == "obsidian"
