@@ -63,9 +63,9 @@ the crew's histories and relationships, the changing basin, and campaign frames.
   construction cost.
   The [buffer example](episodes/custom_material_buffer_dev.toml) shows Ceramic
   refilling the outpost's thermal buffer through the regular deposit action.
-  Lua can also place a registered raw good during play; the
-  [scripted Ceramic mission](episodes/lua_custom_material_delivery_dev.toml)
-  starts without Obsidian in its episode resource list.
+  In the [scripted Ceramic mission](episodes/lua_custom_material_delivery_dev.toml),
+  a player scan triggers Lua to reveal registered Obsidian that is not listed
+  in the episode resources. The team can then make and deliver Ceramic.
 
 ### Experimental
 

@@ -57,10 +57,12 @@ processed item. Its yield is between zero and one. To place the raw item in an
 episode, use its ID as `resource_type` in a `[[resources]]` entry. Pass the
 registry with `--content-registry` when launching the simulator.
 
-A Lua rule can instead add a registered raw item after the episode starts.
-The [scripted delivery example](../../episodes/lua_custom_material_delivery_dev.toml)
-starts without Obsidian in its resource list, then places it at the outpost so
-the team can make and deliver Ceramic. See the [Lua deposit guide](lua_dynamic_deposits.md).
+A Lua rule can instead add a registered raw item after a player uses an
+episode control. The [scripted delivery example](../../episodes/lua_custom_material_delivery_dev.toml)
+starts without Obsidian in its resource list; scanning the outpost berm
+triggers its placement, then the team can make and deliver Ceramic. See the
+[Lua deposit guide](lua_dynamic_deposits.md) and
+[control authoring guide](authored_player_interactions_guide.md).
 
 ## Make a new resource and win a mission
 

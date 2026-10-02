@@ -1,5 +1,5 @@
-# Lua places registry-defined Obsidian at the outpost; process and deliver
-# Ceramic to complete the mission.
+# Use the scan control to trigger Lua placement of registry-defined Obsidian;
+# process and deliver Ceramic to complete the mission.
 seed = 43
 tick_rate = 60
 realtime_lock = false
@@ -123,6 +123,17 @@ assimilation_rate = 0.0
 decay_rate = 0.0
 mimic_ceiling = 0.0
 sabotage_ceiling = 0.0
+
+[[interactions]]
+id = 1
+name = "Scan the outpost berm"
+description = "Trigger a scan for a buried Obsidian seam."
+zone_id = 0
+position = { x = 3.0, y = 0.0 }
+interaction_range = 10.0
+
+[interactions.effect]
+type = "lua_trigger"
 
 [scenario]
 [[scenario.success_criteria]]

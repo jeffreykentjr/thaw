@@ -25,8 +25,9 @@ deterministic ID from its saved entity-ID sequence. Deposits appear on the
 next simulation tick after the Lua rule emits the effect.
 
 The [Lua custom-resource mission](../../episodes/lua_custom_material_delivery_dev.toml)
-starts without an Obsidian node. A script adds the registered raw good at the
-outpost, and the team gathers it, processes Ceramic, and delivers the result
+starts without an Obsidian node. Use its one-time scan control to trigger the
+Lua rule; on the following tick, the rule adds the registered raw good at the
+outpost. The team can then gather it, process Ceramic, and deliver the result
 to win. Run the episode with both the script and the registry that declares
 Obsidian and its recipe:
 
@@ -37,6 +38,7 @@ cargo run --bin thaw-sim -- \
   --lua-mod thaw-sim/content/lua_custom_raw_deposit.lua
 ```
 
-This lets a creator place registered goods as an episode unfolds without
-listing their deposits in the episode file. The hook still exposes only the
-documented node and route effects. It does not provide arbitrary world access.
+This combines player decisions with creator-defined materials and recipes,
+without listing the deposit in the episode file. The hook still exposes only
+the documented node and route effects. It does not provide arbitrary world
+access.

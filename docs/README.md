@@ -172,6 +172,9 @@ outside the supported pieces still requires simulator code.
   [research-driven local thaw](../thaw-sim/content/lua_research_thaw.lua). A
   [control-triggered thaw rule](../thaw-sim/content/lua_control_thaw.lua) works
   with the [ice-gate episode](../episodes/operate_ice_gate_dev.toml).
+  The [custom-material mission](../episodes/lua_custom_material_delivery_dev.toml)
+  combines a Lua trigger with a player control to reveal a registered resource
+  during play.
 - [Content registry](reboot/platform_k3_slice.md), [scenario manifests](reboot/platform_k4_slice.md),
   and [condition modifiers](reboot/platform_k5_slice.md): configuration
   building blocks and their current boundaries.
