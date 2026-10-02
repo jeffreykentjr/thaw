@@ -11,6 +11,7 @@ from openreward.python_api import ThawMultiSeat
 
 ROOT = Path(__file__).resolve().parents[1]
 EPISODE = ROOT / "episodes/exploration_reveals_crystal_dev.toml"
+WEATHER_EPISODE = ROOT / "episodes/weather_thaw_access_dev.toml"
 ZONE_POSITIONS = {0: {"x": 0.0, "y": 0.0},
                   1: {"x": 70.0, "y": 0.0}}
 
@@ -49,19 +50,19 @@ def _matching_inventory_slot(observation: dict, item: str) -> int | None:
                  if slot["item_type"] == item), None)
 
 
-def test_shipped_arrival_mission_wins_from_its_unchanged_episode():
+def _assert_crystal_mission_wins_from_its_unchanged_episode(episode: Path):
     try:
         sim_manager._find_thaw_sim_binary()
     except FileNotFoundError:
         pytest.skip("build a matching thaw-sim binary first")
 
     with ThawMultiSeat() as env:
-        state = env.reset(str(EPISODE), seed=42)
+        state = env.reset(str(episode), seed=42)
         assert state.observations[0]["self_state"]["current_zone"] == 0
         assert not state.observations[0]["available_actions"]["can_gather"]
 
-        # The crystal already exists, but frozen ground keeps it inaccessible.
-        # Reaching the ridge triggers the thaw needed to work the site.
+        # The crystal exists in place. Episode rules determine when frozen
+        # ground makes it accessible.
         route = next(row for row in state.observations[0]["visible_routes"]
                      if row["route_id"] == 0)
         assert route["traversable"]
@@ -81,7 +82,7 @@ def test_shipped_arrival_mission_wins_from_its_unchanged_episode():
             if gather is not None:
                 break
             state = env.step()
-        assert gather is not None, "arrival event thaws the required crystal site"
+        assert gather is not None, "episode conditions expose the crystal site"
         ridge = next(zone for zone in state.observations[0]["visible_zones"]
                      if zone["zone_id"] == 1)
         assert ridge["thaw_level"] >= 0.5
@@ -140,6 +141,14 @@ def test_shipped_arrival_mission_wins_from_its_unchanged_episode():
         assert state.terminated
         assert state.result["outcome"] == "win"
         assert all(row["met"] for row in state.result["scenario_results"])
+
+
+def test_shipped_arrival_mission_wins_from_its_unchanged_episode():
+    _assert_crystal_mission_wins_from_its_unchanged_episode(EPISODE)
+
+
+def test_weather_thaw_mission_wins_from_its_unchanged_episode():
+    _assert_crystal_mission_wins_from_its_unchanged_episode(WEATHER_EPISODE)
 
 
 def test_zone_trigger_uses_physical_presence_and_team_wins_from_episode_start(

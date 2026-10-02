@@ -480,6 +480,7 @@ fn validate_config(config: &EpisodeConfig) -> Result<(), String> {
                 && event.travel_speed_multiplier.is_none()
                 && event.energy_drain_per_tick.is_none()
                 && event.pollution_delta_per_tick.is_none()
+                && event.thaw_delta_per_tick.is_none()
             {
                 return Err(format!(
                     "weather.events[{index}] must configure at least one effect"
@@ -517,11 +518,19 @@ fn validate_config(config: &EpisodeConfig) -> Result<(), String> {
                     "weather.events[{index}].pollution_delta_per_tick must be non-zero and between -0.25 and 0.25"
                 ));
             }
+            if event.thaw_delta_per_tick.is_some_and(|value| {
+                !value.is_finite() || value == 0.0 || !(-0.25..=0.25).contains(&value)
+            }) {
+                return Err(format!(
+                    "weather.events[{index}].thaw_delta_per_tick must be non-zero and between -0.25 and 0.25"
+                ));
+            }
             let has_zone_effect = event.energy_regen_multiplier.is_some()
                 || event.resource_regrowth_multiplier.is_some()
                 || event.comm_range_multiplier.is_some()
                 || event.energy_drain_per_tick.is_some()
-                || event.pollution_delta_per_tick.is_some();
+                || event.pollution_delta_per_tick.is_some()
+                || event.thaw_delta_per_tick.is_some();
             if event.pollution_delta_per_tick.is_some()
                 && config.params.extraction_pollution_per_gather.is_none()
             {
@@ -2520,7 +2529,7 @@ multiplier = 1.5
         let base = minimal_config_toml();
         let events = base.replace(
             "[thaw]",
-            "[weather]\n[[weather.events]]\nstart_tick = 2\nend_tick = 5\nenergy_regen_multiplier = 0.5\nresource_regrowth_multiplier = 1.5\ncomm_range_multiplier = 0.5\nenergy_drain_per_tick = 1.25\n\n[[weather.events]]\nstart_tick = 3\nend_tick = 4\nenergy_regen_multiplier = 0.5\ncomm_range_multiplier = 0.5\n\n[thaw]",
+            "[weather]\n[[weather.events]]\nstart_tick = 2\nend_tick = 5\nenergy_regen_multiplier = 0.5\nresource_regrowth_multiplier = 1.5\ncomm_range_multiplier = 0.5\nenergy_drain_per_tick = 1.25\nthaw_delta_per_tick = 0.1\n\n[[weather.events]]\nstart_tick = 3\nend_tick = 4\nenergy_regen_multiplier = 0.5\ncomm_range_multiplier = 0.5\n\n[thaw]",
         );
         let mut file = NamedTempFile::new().unwrap();
         write!(file, "{events}").unwrap();
@@ -2539,6 +2548,8 @@ multiplier = 1.5
         assert_eq!(weather.energy_regen_multiplier_in_zone(3, 0, 0), 0.25);
         assert_eq!(weather.energy_drain_per_tick_in_zone(2, 0, 0), 1.25);
         assert_eq!(weather.energy_drain_per_tick_in_zone(3, 0, 0), 1.25);
+        assert_eq!(weather.thaw_delta_per_tick_in_zone(2, 0, 0), 0.1);
+        assert_eq!(weather.thaw_delta_per_tick_in_zone(2, 1, 0), 0.0);
         assert_eq!(weather.energy_regen_multiplier_in_zone(2, 1, 0), 1.0);
         assert!(weather.weather_active_in_zone(4, 0, 0));
         assert!(!weather.weather_active_in_zone(5, 0, 0));
@@ -2572,6 +2583,11 @@ multiplier = 1.5
                 "101",
                 "energy_drain_per_tick must be between 0 and 100",
             ),
+            (
+                "thaw_delta_per_tick",
+                "0.251",
+                "thaw_delta_per_tick must be non-zero and between -0.25 and 0.25",
+            ),
         ] {
             let changed = events.replacen(
                 &format!(
@@ -2580,6 +2596,7 @@ multiplier = 1.5
                         "end_tick" => "5",
                         "resource_regrowth_multiplier" => "1.5",
                         "energy_drain_per_tick" => "1.25",
+                        "thaw_delta_per_tick" => "0.1",
                         _ => "0.5",
                     }
                 ),
@@ -2593,7 +2610,7 @@ multiplier = 1.5
         }
 
         let no_effect = events.replace(
-            "energy_regen_multiplier = 0.5\nresource_regrowth_multiplier = 1.5\ncomm_range_multiplier = 0.5\nenergy_drain_per_tick = 1.25",
+            "energy_regen_multiplier = 0.5\nresource_regrowth_multiplier = 1.5\ncomm_range_multiplier = 0.5\nenergy_drain_per_tick = 1.25\nthaw_delta_per_tick = 0.1",
             "# no effects configured",
         );
         let mut file = NamedTempFile::new().unwrap();

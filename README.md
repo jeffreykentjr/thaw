@@ -135,7 +135,9 @@ the crew's histories and relationships, the changing basin, and campaign frames.
 - **Schedule weather across zones and routes.** Timed effects can change local
   energy recovery, drain scientists working in a storm, change weather-sensitive
   resource growth, slow travel, reduce radio reach, and clean or spread
-  pollution over time. Try
+  pollution over time. Warming or cold spells can also change local thaw and
+  open or refreeze resource sites; see the
+  [thawing ridge mission](episodes/weather_thaw_access_dev.toml). Try
   [`weather_cleaned_ecology_dev.toml`](episodes/weather_cleaned_ecology_dev.toml),
   [`cold_snap_dev.toml`](episodes/cold_snap_dev.toml), and the
   [scheduled weather guide](docs/reboot/scheduled_weather_effects.md).

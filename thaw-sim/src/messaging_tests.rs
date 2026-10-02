@@ -742,6 +742,7 @@ fn scheduled_weather_reduces_radio_reach_and_restores_the_same_schedule() {
             route_ids: vec![],
             energy_regen_multiplier: None,
             resource_regrowth_multiplier: None,
+            thaw_delta_per_tick: None,
             comm_range_multiplier: Some(0.25),
             travel_speed_multiplier: None,
             energy_drain_per_tick: None,

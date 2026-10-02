@@ -8,7 +8,10 @@ published `regen_rate` as the current recovery rate; it already includes
 active weather and other regrowth effects. Do not calculate another
 multiplier, show a future schedule, or use spectator state. Hide cues for
 zones, routes, and nodes outside the seat's filtered view. The runnable
-example is `episodes/cold_snap_dev.toml`.
+example is `episodes/cold_snap_dev.toml`. Weather-driven warming and refreezing
+use the existing visible-zone `thaw_level` and `terrain` fields; this mechanic
+adds no viewer-specific observation field. `weather_active` remains visible
+only while a selected weather schedule is active.
 
 Hidden research outcomes expose the node, prerequisite, trigger, and choice
 group in scientist registration with `hide_effect_until_commit = true`, while

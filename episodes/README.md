@@ -26,7 +26,7 @@ cargo run --bin thaw-sim -- --config episodes/route_phased.toml
 | `latshort_1x`, `latstress_1x` | Short and demanding runs for testing fast control loops. |
 | `old/validation_extraction.toml`, `demand/validation_extraction_demand.toml` | Compare one- and two-scientist teams racing to deliver three HeatCells, three FuelRods, and three FilterCompounds before tick 500. |
 | `flood_econ133_1x`, `thaw_econ133_1x` | Routes changing under floods and resource availability changing with thaw. |
-| `route_storm_dev.toml`, `cold_snap_dev.toml`, `weather_cleaned_ecology_dev.toml` | Scheduled weather can slow routes, tire scientists, change recovery and radio reach, alter resource growth, or add and wash away pollution over time. |
+| `route_storm_dev.toml`, `cold_snap_dev.toml`, `weather_cleaned_ecology_dev.toml`, `weather_thaw_access_dev.toml` | Scheduled weather can slow routes, tire scientists, change recovery and radio reach, alter resource growth and local thaw, or add and wash away pollution over time. |
 | `four_seasons_dev.toml` | A Xenoflora patch cycles through dormancy, spring recovery, summer growth, and slower autumn recovery. See the [four-season ecology guide](../docs/reboot/four_season_ecology.md). |
 | `spec_1x`, `nonstat_1x`, `scale4_1x` | Specialist roles, resource depletion, and a larger scientist team. |
 | `levm3_1x`, `stkm2_1x` | Fauna encounters in controlled development and evaluation conditions. |
@@ -56,6 +56,7 @@ cargo run --bin thaw-sim -- --config episodes/route_phased.toml
 | `research_structure_unlock_dev.toml` | A HeatCell research choice unlocks CommRelay construction, while a FuelRod choice unlocks FieldStation construction. See the [structure unlock guide](../docs/reboot/research_structure_unlock.md). |
 | `research_route_unlock_dev.toml` | Completing thermal research opens an existing route to a CryoCrystal site. See the [route event guide](../docs/reboot/research_route_events.md). |
 | `exploration_reveals_crystal_dev.toml` | Reaching Relay Ridge triggers a thaw surge that opens access to a frozen CryoCrystal site; gather it, make a FuelRod, and deliver it to win. See the [exploration and thaw guide](../docs/reboot/exploration_triggered_events.md). |
+| `weather_thaw_access_dev.toml` | A warming spell gradually opens Relay Ridge's frozen CryoCrystal seam; reach it, make a FuelRod, and deliver it to win. See the [scheduled weather guide](../docs/reboot/scheduled_weather_effects.md#weather-can-warm-or-refreeze-a-zone). |
 | `research_build_thaw_unlock_dev.toml` | Thermal research, a completed CommRelay, and a thawed basin together open a route to a CryoCrystal site. See the [combined event guide](../docs/reboot/event_condition_composition.md). |
 | Generated research mission | Create a seeded technology tree, including an exclusive early choice with later research gated by that branch, then check that a real team can win. Start with the [generated research guide](../docs/reboot/platform_g1_slice.md#check-whether-a-generated-mission-is-playable). |
 | `deliver_goods_dev.toml` | A short scenario goal that asks the team to deliver one processed FuelRod into the outpost's power buffer. The human-seat viewer shows live delivery progress; see the [mission progress guide](../docs/reboot/scenario_progress_viewer.md). |
