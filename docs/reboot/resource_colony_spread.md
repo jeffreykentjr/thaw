@@ -61,3 +61,26 @@ stream.
 The current slice spreads only into resource sites already declared in the
 episode. It does not create new zones or resource types, move colonies across
 closed routes, or model reproduction or genetic variation.
+
+## Let a shared season pause or boost dispersal
+
+Resource spread can follow the episode's named season calendar. Add one
+`seasonal_multipliers` value for each phase in `world_seasons`; zero pauses
+colonization from that site, and other values scale the spread amount. The
+existing interval, source threshold, route, and target-access rules still
+apply. Each source site can use a different response.
+
+`[resources.spread]` can look like this:
+
+```toml
+[resources.spread]
+interval_ticks = 2
+source_threshold = 5.0
+amount = 3.0
+seasonal_multipliers = [0.0, 1.0]
+```
+
+This example keeps a Xenoflora colony dormant for one phase, then spreads it
+through nearby habitats during the dispersal phase:
+[`seasonal_colonies_dev.toml`](../../episodes/seasonal_colonies_dev.toml).
+It is a free-play mechanic example with no victory objective.

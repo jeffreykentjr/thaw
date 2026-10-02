@@ -592,13 +592,16 @@ pub struct ResourceSpawnConfig {
 }
 
 /// A deterministic pulse of colonization from a stocked resource site.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ResourceSpreadConfig {
     pub interval_ticks: u64,
     /// The source site must hold at least this much material to spread.
     pub source_threshold: f32,
     /// Amount added to each configured, accessible neighboring site.
     pub amount: f32,
+    /// Optional response to each phase in the episode's shared season calendar.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub seasonal_multipliers: Option<Vec<f32>>,
 }
 
 // -- Fauna config --

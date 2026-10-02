@@ -4417,10 +4417,23 @@ pub fn tick_resources(
             }) else {
                 continue;
             };
-            let Some(spread) = source_config.spread else {
+            let Some(spread) = source_config.spread.as_ref() else {
                 continue;
             };
+            let seasonal_multiplier =
+                spread
+                    .seasonal_multipliers
+                    .as_ref()
+                    .map_or(1.0, |multipliers| {
+                        let calendar = config
+                            .0
+                            .world_seasons
+                            .as_ref()
+                            .expect("validated seasonal spread calendar");
+                        multipliers[calendar.phase_index_at(clock.tick)]
+                    });
             if !clock.tick.is_multiple_of(spread.interval_ticks)
+                || seasonal_multiplier == 0.0
                 || !source_accessible
                 || *source_quantity < spread.source_threshold
             {
@@ -4447,7 +4460,7 @@ pub fn tick_resources(
                 {
                     continue;
                 }
-                *additions.entry(*target_id).or_default() += spread.amount;
+                *additions.entry(*target_id).or_default() += spread.amount * seasonal_multiplier;
             }
         }
         if !additions.is_empty() {

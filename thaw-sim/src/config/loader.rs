@@ -220,7 +220,7 @@ fn validate_config(config: &EpisodeConfig) -> Result<(), String> {
                 "resources[{index}].initial_quantity must be finite and between 0 and quantity_max"
             ));
         }
-        if let Some(spread) = resource.spread {
+        if let Some(spread) = &resource.spread {
             if resource_site_counts[&(resource.zone_id, resource.resource_type.as_str())] > 1 {
                 return Err(format!(
                     "resources[{index}].spread requires the resource type to have only one site in zone {}",
@@ -244,6 +244,30 @@ fn validate_config(config: &EpisodeConfig) -> Result<(), String> {
                 return Err(format!(
                     "resources[{index}].spread.amount must be finite and positive"
                 ));
+            }
+            if let Some(multipliers) = &spread.seasonal_multipliers {
+                let Some(calendar) = &config.world_seasons else {
+                    return Err(format!(
+                        "resources[{index}].spread.seasonal_multipliers requires world_seasons"
+                    ));
+                };
+                if !(2..=8).contains(&multipliers.len())
+                    || multipliers.len() != calendar.phases.len()
+                {
+                    return Err(format!(
+                        "resources[{index}].spread.seasonal_multipliers must match the 2 to 8 world_seasons phases"
+                    ));
+                }
+                if multipliers.iter().any(|value| {
+                    !value.is_finite()
+                        || !(0.0..=4.0).contains(value)
+                        || !(spread.amount * value).is_finite()
+                }) || multipliers.iter().all(|value| *value == 0.0)
+                {
+                    return Err(format!(
+                        "resources[{index}].spread.seasonal_multipliers must be between 0 and 4 with some spread"
+                    ));
+                }
             }
         }
         if let Some(multiplier) = resource.weather_regrowth_multiplier
@@ -1813,6 +1837,7 @@ sabotage_ceiling = 0.8
                 interval_ticks: 2,
                 source_threshold: 5.0,
                 amount: 1.0,
+                seasonal_multipliers: None,
             }),
         });
         assert!(validate_config(&config).is_ok());
@@ -1864,6 +1889,62 @@ sabotage_ceiling = 0.8
         );
 
         config.resources[0].spread.as_mut().unwrap().amount = 1.0;
+        config.resources[0]
+            .spread
+            .as_mut()
+            .unwrap()
+            .seasonal_multipliers = Some(vec![0.0, 1.0]);
+        assert!(
+            validate_config(&config)
+                .unwrap_err()
+                .contains("requires world_seasons")
+        );
+        config.world_seasons = Some(crate::config::WorldSeasonCalendar {
+            phases: vec![
+                crate::config::WorldSeasonPhase {
+                    name: "dormancy".into(),
+                    duration_ticks: 3,
+                },
+                crate::config::WorldSeasonPhase {
+                    name: "release".into(),
+                    duration_ticks: 3,
+                },
+            ],
+        });
+        assert!(validate_config(&config).is_ok());
+        config.resources[0]
+            .spread
+            .as_mut()
+            .unwrap()
+            .seasonal_multipliers = Some(vec![0.0, 0.5, 1.0]);
+        assert!(
+            validate_config(&config)
+                .unwrap_err()
+                .contains("must match the 2 to 8 world_seasons phases")
+        );
+        config.resources[0]
+            .spread
+            .as_mut()
+            .unwrap()
+            .seasonal_multipliers = Some(vec![0.0, 1.0]);
+        config.resources[0]
+            .spread
+            .as_mut()
+            .unwrap()
+            .seasonal_multipliers
+            .as_mut()
+            .unwrap()[1] = 5.0;
+        assert!(
+            validate_config(&config)
+                .unwrap_err()
+                .contains("must be between 0 and 4")
+        );
+        config.resources[0]
+            .spread
+            .as_mut()
+            .unwrap()
+            .seasonal_multipliers = None;
+        config.world_seasons = None;
         config.resources.push(crate::config::ResourceSpawnConfig {
             zone_id: 0,
             resource_type: "xenoflora_sample".to_string(),

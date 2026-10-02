@@ -5679,6 +5679,41 @@ fn resource_colonies_spread_one_connected_zone_at_a_time_and_restore() {
 }
 
 #[test]
+fn seasonal_colonies_wait_for_dispersal_and_restore_cleanly() {
+    let config = load_config("seasonal_colonies_dev");
+    let mut sim = Sim::new(config.clone());
+    sim.run(&Script::new(), 3);
+    let stocks = |sim: &mut Sim| {
+        let world = sim.world();
+        let mut nodes = world.query::<(&CurrentZone, &ResourceNodeType, &ResourceQuantity)>();
+        nodes
+            .iter(world)
+            .map(|(zone, _, quantity)| (zone.0.0, quantity.current))
+            .collect::<BTreeMap<_, _>>()
+    };
+    assert_eq!(
+        stocks(&mut sim),
+        BTreeMap::from([(0, 10.0), (1, 0.0), (2, 0.0)])
+    );
+
+    let snapshot = save_world(sim.world()).unwrap();
+    let expected = sim.run(&Script::new(), 12);
+    assert_eq!(
+        stocks(&mut sim),
+        BTreeMap::from([(0, 10.0), (1, 10.0), (2, 6.0)])
+    );
+
+    let mut restored = Sim::new(config);
+    load_world(restored.world(), &snapshot).unwrap();
+    let replayed = restored.run(&Script::new(), 12);
+    assert_eq!(replayed, expected);
+    assert_eq!(
+        stocks(&mut restored),
+        BTreeMap::from([(0, 10.0), (1, 10.0), (2, 6.0)])
+    );
+}
+
+#[test]
 fn pollution_suppresses_seasonal_xenoflora_regrowth_after_restore() {
     let config = |enabled: bool| {
         let mut config = load_config("level0_1x");

@@ -387,6 +387,9 @@ pub fn config_fingerprint(config: &EpisodeConfig) -> u64 {
         // made before shared seasons were added.
         debug = debug.replace(", world_seasons: None", "");
     }
+    // Keep resource spread schedules without seasonal response compatible
+    // with snapshots made before colony timing could follow world seasons.
+    debug = debug.replace(", seasonal_multipliers: None", "");
     for resource in &config.resources {
         if let Some(season) = &resource.seasonal_regrowth
             && season.calendar.is_none()
