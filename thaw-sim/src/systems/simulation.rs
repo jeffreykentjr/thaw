@@ -1565,7 +1565,7 @@ const GATHER_AMOUNT: f32 = 5.0;
 /// Max items per inventory slot.
 const MAX_STACK_SIZE: u32 = 20;
 
-fn resource_type_id(resource_type: &ResourceType) -> &str {
+pub(crate) fn resource_type_id(resource_type: &ResourceType) -> &str {
     match resource_type {
         ResourceType::GeothermalOre => "geothermal_ore",
         ResourceType::CryoCrystal => "cryo_crystal",
@@ -4164,7 +4164,10 @@ mod tests {
             effective(&ResourceType::XenofloraSample, 21, 2.0),
             2.0 * 0.5 * 0.8 * 2.0
         );
-        assert_eq!(effective(&ResourceType::GeothermalOre, 15, 2.0), 2.0 * 1.5);
+        assert_eq!(
+            effective(&ResourceType::GeothermalOre, 15, 2.0),
+            2.0 * 1.5 * 2.0
+        );
     }
 }
 
@@ -4192,11 +4195,7 @@ pub fn effective_resource_regen_rate(
         }
         _ => 1.0,
     };
-    let research_factor = if resource_type == &ResourceType::XenofloraSample {
-        research_multiplier
-    } else {
-        1.0
-    };
+    let research_factor = research_multiplier;
     let weather_factor = weather_multiplier
         .map(|multiplier| {
             (quantity.weather_regrowth_multiplier.unwrap_or(1.0) * multiplier).min(4.0)
@@ -4228,13 +4227,25 @@ pub fn tick_resources(
         With<ResourceNodeId>,
     >,
 ) {
-    let research_multiplier = config
-        .as_ref()
-        .and_then(|config| config.0.tech_tree.as_ref())
+    let research_regrowth_multipliers: std::collections::HashMap<&str, f32> = config
+        .as_deref()
         .zip(tech_state.as_deref())
-        .map_or(1.0, |(tree, state)| {
-            state.xenoflora_regrowth_multiplier(tree)
-        });
+        .and_then(|(config, state)| {
+            config.0.tech_tree.as_ref().map(|tree| {
+                config
+                    .0
+                    .resources
+                    .iter()
+                    .map(|resource| {
+                        (
+                            resource.resource_type.as_str(),
+                            state.resource_regrowth_multiplier(tree, &resource.resource_type),
+                        )
+                    })
+                    .collect()
+            })
+        })
+        .unwrap_or_default();
     if let Some(amount) = params
         .as_ref()
         .and_then(|value| value.0.extraction_pollution_decay_per_tick)
@@ -4310,6 +4321,10 @@ pub fn tick_resources(
         // match the ecological priors of the rest of the sim. Negative
         // outliers are clamped after the adjacent recovery pulse system.
         if quantity.current < quantity.max {
+            let research_multiplier = research_regrowth_multipliers
+                .get(resource_type_id(&resource_type.0))
+                .copied()
+                .unwrap_or(1.0);
             let rate = effective_resource_regen_rate(
                 &quantity,
                 &resource_type.0,

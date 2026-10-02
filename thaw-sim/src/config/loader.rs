@@ -697,6 +697,17 @@ fn validate_config(config: &EpisodeConfig) -> Result<(), String> {
                 ));
             }
         }
+        for resource_type in tree.resource_regrowth_ids() {
+            if !config
+                .resources
+                .iter()
+                .any(|resource| resource.resource_type == resource_type)
+            {
+                return Err(format!(
+                    "tech_tree resource regrowth references unconfigured resource type {resource_type}"
+                ));
+            }
+        }
         if tree.has_builtin_recipe_unlock(crate::content_registry::builtin()?)
             && !config.params.geothermal_fuel_recipe
         {
@@ -2167,6 +2178,32 @@ multiplier = 1.5
             load_episode_config(file.path())
                 .unwrap_err()
                 .contains("unconfigured resource type obsidian")
+        );
+    }
+
+    #[test]
+    fn research_resource_regrowth_must_name_a_resource_in_the_episode() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../episodes/tech_choice_dev.toml");
+        let base = std::fs::read_to_string(path).unwrap();
+        let node = r#"
+[[tech_tree.nodes]]
+id = "unknown_resource_regrowth"
+prerequisites = ["thermal_focus"]
+[tech_tree.nodes.trigger]
+type = "station_deposit"
+item = "heat_cell"
+[tech_tree.nodes.effect]
+type = "resource_regrowth_multiplier"
+resource_type = "obsidian"
+multiplier = 1.5
+"#;
+        let mut file = NamedTempFile::new().unwrap();
+        write!(file, "{base}{node}").unwrap();
+        assert!(
+            load_episode_config(file.path())
+                .unwrap_err()
+                .contains("resource regrowth references unconfigured resource type obsidian")
         );
     }
 

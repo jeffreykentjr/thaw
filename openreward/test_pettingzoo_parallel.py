@@ -58,6 +58,7 @@ def _resource(node_id, resource_type="CryoCrystal"):
         "estimated_quantity": 7.5,
         "estimated_quality": 0.75,
         "accessible": True,
+        "regen_rate": 0.003,
     }
 
 
@@ -433,16 +434,18 @@ def test_numeric_resources_use_only_each_filtered_seat_and_pad_unused_rows():
         hidden = observations["scientist_1"]
         assert RESOURCE_FEATURES == (
             "x", "y", "estimated_quantity", "estimated_quality", "accessible",
-            "geothermal_ore", "cryo_crystal", "xenoflora_sample",
+            "geothermal_ore", "cryo_crystal", "xenoflora_sample", "regen_rate",
         )
         assert first["visible_resource_ids"].shape == (NUMERIC_RESOURCE_CAPACITY,)
         assert first["visible_resource_ids"][:3].tolist() == [3, 9, 0]
         assert first["visible_resource_mask"][:3].tolist() == [1, 1, 0]
         assert not first["visible_resource_mask"][2:].any()
-        np.testing.assert_array_equal(first["visible_resource_features"][0],
+        np.testing.assert_array_equal(first["visible_resource_features"][0, :8],
                                       [3, -2, 7.5, 0.75, 1, 1, 0, 0])
-        np.testing.assert_array_equal(first["visible_resource_features"][1],
+        np.testing.assert_array_equal(first["visible_resource_features"][1, :8],
                                       [9, -2, 7.5, 0.75, 1, 0, 1, 0])
+        assert np.isclose(first["visible_resource_features"][0, 8], 0.003)
+        assert np.isclose(first["visible_resource_features"][1, 8], 0.003)
         assert not hidden["visible_resource_mask"].any()
         assert not hidden["visible_resource_ids"].any()
         assert not hidden["visible_resource_features"].any()
@@ -452,6 +455,10 @@ def test_numeric_resources_use_only_each_filtered_seat_and_pad_unused_rows():
         assert not observations["scientist_0"]["visible_resource_mask"].any()
         assert observations["scientist_1"]["visible_resource_ids"][:3].tolist() == [4, 0, 0]
         assert observations["scientist_1"]["visible_resource_features"][0, 7] == 1
+        assert np.isclose(
+            observations["scientist_1"]["visible_resource_features"][0, 8],
+            0.003,
+        )
 
 
 def test_numeric_resource_capacity_rejects_invalid_value_and_overflow():

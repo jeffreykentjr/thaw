@@ -432,14 +432,25 @@ pub fn export_observations(
         }
         _ => None,
     };
-    let xenoflora_regrowth_multiplier = config
+    let research_regrowth_multipliers: std::collections::HashMap<&str, f32> = config
         .0
         .tech_tree
         .as_ref()
         .zip(tech_state.as_deref())
-        .map_or(1.0, |(tree, state)| {
-            state.xenoflora_regrowth_multiplier(tree)
-        });
+        .map(|(tree, state)| {
+            config
+                .0
+                .resources
+                .iter()
+                .map(|resource| {
+                    (
+                        resource.resource_type.as_str(),
+                        state.resource_regrowth_multiplier(tree, &resource.resource_type),
+                    )
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     let research_movement_speed_multiplier = config
         .0
         .tech_tree
@@ -819,7 +830,10 @@ pub fn export_observations(
                     clock.tick,
                     params.0.xenoflora_pollution_regen_penalty,
                     extraction_pollution.as_deref(),
-                    xenoflora_regrowth_multiplier,
+                    research_regrowth_multipliers
+                        .get(crate::systems::simulation::resource_type_id(&rtype.0))
+                        .copied()
+                        .unwrap_or(1.0),
                     config.0.weather.as_ref().and_then(|weather| {
                         weather.resource_regrowth_multiplier_in_zone(
                             clock.tick,

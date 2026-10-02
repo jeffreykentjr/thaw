@@ -187,7 +187,7 @@ should follow a working hand-built scenario, not precede one.
 | ID | Tier | Work and gate | Dependencies |
 |---|---|---|---|
 | **E1 Economy/supply chains** | High | Processing, quality, waste, storage, transport, routing, spoilage, power, construction, maintenance and repair in certified slices; oracle planners solve generated chains. | K2, K3 |
-| **E2 Research/tech trees** | High | Branching prerequisites and irreversible commitments, with optional hidden rules and belief-scoring ground truth; generator-ready schema. | K3 |
+| **E2 Research/tech trees** | High | Branching prerequisites and irreversible commitments, with optional hidden rules and belief-scoring ground truth; generator-ready schema. Research branches can change gathering and recovery for selected configured resources, alongside station, travel, recipe, and communication benefits. | K3 |
 | **E3 Markets/exchange** | Exploratory | Faction/outpost trade, prices, contracts and routes, with scripted-trader controls and certified mixed-motive conditions. | E1, S3 |
 | **E4 Ecology** | High | Generalize fauna, flora, weather, seasons, climate, extraction and pollution as interacting population dynamics; characterize stable and collapse regimes and preserve the old fauna card. | K2, K3 |
 | **E5 Events/directors** | High | Scheduled, stochastic, triggered and adversarial events with declared effects and streams; deterministic director hooks. A branchable event interface precedes the full R2 API, avoiding a circular dependency. | K2, R1 |

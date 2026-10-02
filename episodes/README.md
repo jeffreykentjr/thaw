@@ -127,8 +127,8 @@ target zone. See the [cleanup-goal guide](../docs/reboot/pollution_cleanup_goal.
 
 [`tech_choice_dev.toml`](tech_choice_dev.toml) demonstrates an opt-in branching
 research choice. Its thermal branch cuts thermal drain and increases the
-CryoCrystal haul per Gather action; its power branch cuts power drain and
-increases the geothermal ore haul. The research tree and generated
+CryoCrystal haul per Gather action and its recovery rate; its power branch cuts
+power drain and does the same for geothermal ore. The research tree and generated
 research-task families are early capabilities, not a general world-generation
 system. Their current limits and example commands are in the
 [research tree walkthrough](../docs/reboot/platform_e2_slice.md) and

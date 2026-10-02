@@ -6096,7 +6096,7 @@ fn tech_choice_deposit_witness() {
     failed.tick(&[(0, Action::Deposit { target: 1, slot: 0 })]);
     assert!(failed.world().resource::<TechState>().choices.is_empty());
     let observations = thermal.tick(&[(0, Action::Deposit { target: 0, slot: 0 })]);
-    power.tick(&[(0, Action::Deposit { target: 0, slot: 0 })]);
+    let power_observations = power.tick(&[(0, Action::Deposit { target: 0, slot: 0 })]);
     assert!(observations.iter().any(|message| {
         let obs: serde_json::Value = rmp_serde::from_slice(&message[12..]).unwrap();
         obs["events"].as_array().unwrap().iter().any(|event| {
@@ -6115,6 +6115,23 @@ fn tech_choice_deposit_witness() {
         power.world().resource::<TechState>().choices["focus"],
         "power_focus"
     );
+    let thermal_observation: Observation = rmp_serde::from_slice(&observations[0][12..]).unwrap();
+    let power_observation: Observation =
+        rmp_serde::from_slice(&power_observations[0][12..]).unwrap();
+    let rate = |observation: &Observation, resource_type: &str, zone_id| {
+        observation
+            .visible_resources
+            .iter()
+            .find(|resource| {
+                resource.resource_type == resource_type && resource.zone_id == Some(zone_id)
+            })
+            .and_then(|resource| resource.regen_rate)
+            .expect("the visible resource reports its effective recovery rate")
+    };
+    assert!((rate(&thermal_observation, "CryoCrystal", 3) - 0.0036 * 1.5).abs() < 1e-7);
+    assert!((rate(&thermal_observation, "GeothermalOre", 1) - 0.003).abs() < 1e-7);
+    assert!((rate(&power_observation, "GeothermalOre", 1) - 0.003 * 1.5).abs() < 1e-7);
+    assert!((rate(&power_observation, "CryoCrystal", 3) - 0.0036).abs() < 1e-7);
     let (thermal_t, thermal_p) = buffers(&mut thermal);
     let (power_t, power_p) = buffers(&mut power);
     assert!(((100.0 - thermal_t) * 2.0 - (100.0 - power_t)).abs() < 0.00002);
@@ -6219,6 +6236,11 @@ fn hidden_research_effects_are_redacted_then_team_visible_and_restore() {
             }),
             serde_json::json!({
                 "type": "gather_yield_multiplier",
+                "resource_type": "cryo_crystal",
+                "multiplier": 1.5
+            }),
+            serde_json::json!({
+                "type": "resource_regrowth_multiplier",
                 "resource_type": "cryo_crystal",
                 "multiplier": 1.5
             }),

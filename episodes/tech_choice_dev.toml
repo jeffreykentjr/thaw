@@ -304,6 +304,10 @@ multiplier = 0.5
 type = "gather_yield_multiplier"
 resource_type = "cryo_crystal"
 multiplier = 1.5
+[[tech_tree.nodes.effects]]
+type = "resource_regrowth_multiplier"
+resource_type = "cryo_crystal"
+multiplier = 1.5
 
 [[tech_tree.nodes]]
 id = "power_focus"
@@ -318,5 +322,9 @@ subsystem = "power"
 multiplier = 0.5
 [[tech_tree.nodes.effects]]
 type = "gather_yield_multiplier"
+resource_type = "geothermal_ore"
+multiplier = 1.5
+[[tech_tree.nodes.effects]]
+type = "resource_regrowth_multiplier"
 resource_type = "geothermal_ore"
 multiplier = 1.5

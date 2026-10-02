@@ -46,7 +46,7 @@ def test_numeric_seat_zero_pads_absent_self_and_rejects_resource_overflow():
         source = {
             "wire_json": json.dumps(wire), "tick": np.asarray(2, dtype=np.int64),
             "visible_resource_ids": np.zeros(32, dtype=np.uint64),
-            "visible_resource_features": np.zeros((32, 8), dtype=np.float32),
+            "visible_resource_features": np.zeros((32, 9), dtype=np.float32),
             "visible_resource_mask": np.zeros(32, dtype=np.int8),
         }
         numeric = env.observation(source)

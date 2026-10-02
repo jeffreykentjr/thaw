@@ -90,6 +90,10 @@ pub enum TechEffect {
     XenofloraRegrowthMultiplier {
         multiplier: f32,
     },
+    ResourceRegrowthMultiplier {
+        resource_type: String,
+        multiplier: f32,
+    },
     RecipeYieldMultiplier {
         recipe_id: String,
         multiplier: f32,
@@ -161,6 +165,18 @@ impl TechTreeConfig {
             })
     }
 
+    pub fn resource_regrowth_ids(&self) -> impl Iterator<Item = &str> {
+        self.nodes
+            .iter()
+            .flat_map(TechNode::effects)
+            .filter_map(|effect| match effect {
+                TechEffect::ResourceRegrowthMultiplier { resource_type, .. } => {
+                    Some(resource_type.as_str())
+                }
+                _ => None,
+            })
+    }
+
     pub fn validate(&self) -> Result<(), String> {
         if self.schema_version != 1 || self.nodes.is_empty() {
             return Err("tech_tree requires schema_version 1 and nodes".to_string());
@@ -223,6 +239,19 @@ impl TechTreeConfig {
                     {
                         return Err(format!(
                             "tech_tree node {} xenoflora multiplier must be in (1, 4]",
+                            node.id
+                        ));
+                    }
+                    TechEffect::ResourceRegrowthMultiplier {
+                        resource_type,
+                        multiplier,
+                    } if !valid_id(resource_type)
+                        || !multiplier.is_finite()
+                        || *multiplier <= 1.0
+                        || *multiplier > 4.0 =>
+                    {
+                        return Err(format!(
+                            "tech_tree node {} has invalid resource regrowth effect",
                             node.id
                         ));
                     }
@@ -525,12 +554,24 @@ impl TechState {
     }
 
     pub fn xenoflora_regrowth_multiplier(&self, tree: &TechTreeConfig) -> f32 {
+        self.resource_regrowth_multiplier(tree, "xenoflora_sample")
+    }
+
+    pub fn resource_regrowth_multiplier(&self, tree: &TechTreeConfig, resource_type: &str) -> f32 {
         tree.nodes
             .iter()
             .filter(|node| self.unlocked.contains(&node.id))
             .flat_map(TechNode::effects)
             .filter_map(|effect| match effect {
-                TechEffect::XenofloraRegrowthMultiplier { multiplier } => Some(*multiplier),
+                TechEffect::XenofloraRegrowthMultiplier { multiplier }
+                    if resource_type == "xenoflora_sample" =>
+                {
+                    Some(*multiplier)
+                }
+                TechEffect::ResourceRegrowthMultiplier {
+                    resource_type: target,
+                    multiplier,
+                } if target == resource_type => Some(*multiplier),
                 _ => None,
             })
             .fold(1.0, |total, multiplier| (total * multiplier).min(4.0))
@@ -715,6 +756,73 @@ mod tests {
                     .validate()
                     .unwrap_err()
                     .contains("invalid gather yield effect")
+            );
+        }
+    }
+
+    #[test]
+    fn resource_regrowth_starts_on_commit_and_only_affects_its_named_resource() {
+        let episode: toml::Value =
+            toml::from_str(include_str!("../../episodes/tech_choice_dev.toml")).unwrap();
+        let tree: TechTreeConfig = episode["tech_tree"].clone().try_into().unwrap();
+        tree.validate().unwrap();
+        let mut state = TechState::new(&tree);
+        assert_eq!(
+            state.resource_regrowth_multiplier(&tree, "cryo_crystal"),
+            1.0
+        );
+        assert_eq!(
+            state.resource_regrowth_multiplier(&tree, "geothermal_ore"),
+            1.0
+        );
+        assert_eq!(
+            state.on_station_deposit(&tree, ItemType::HeatCell),
+            ["thermal_focus"]
+        );
+        assert_eq!(
+            state.resource_regrowth_multiplier(&tree, "cryo_crystal"),
+            1.5
+        );
+        assert_eq!(
+            state.resource_regrowth_multiplier(&tree, "geothermal_ore"),
+            1.0
+        );
+        assert_eq!(
+            state.xenoflora_regrowth_multiplier(&tree),
+            1.0,
+            "the legacy xenoflora-only effect remains separate"
+        );
+
+        let mut stacked = tree.clone();
+        stacked.nodes[0]
+            .effects
+            .push(TechEffect::ResourceRegrowthMultiplier {
+                resource_type: "cryo_crystal".into(),
+                multiplier: 3.0,
+            });
+        stacked.validate().unwrap();
+        let mut stacked_state = TechState::new(&stacked);
+        assert_eq!(
+            stacked_state.resource_regrowth_multiplier(&stacked, "cryo_crystal"),
+            3.0
+        );
+        stacked_state.on_station_deposit(&stacked, ItemType::HeatCell);
+        assert_eq!(
+            stacked_state.resource_regrowth_multiplier(&stacked, "cryo_crystal"),
+            4.0
+        );
+
+        for multiplier in [1.0, 4.01, f32::NAN, f32::INFINITY] {
+            let mut invalid = tree.clone();
+            invalid.nodes[1].effects[1] = TechEffect::ResourceRegrowthMultiplier {
+                resource_type: "cryo_crystal".into(),
+                multiplier,
+            };
+            assert!(
+                invalid
+                    .validate()
+                    .unwrap_err()
+                    .contains("invalid resource regrowth effect")
             );
         }
     }
