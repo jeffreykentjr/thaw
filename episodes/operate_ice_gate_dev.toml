@@ -41,6 +41,18 @@ interaction_range = 10.0
 type = "release_route_gate"
 route_id = 0
 
+[[disasters]]
+id = 1
+[disasters.trigger]
+type = "when_interaction_used"
+interaction_id = 1
+[disasters.effect]
+type = "resource_boom"
+zones = [1]
+resource_type = "cryo_crystal"
+quantity = 20.0
+quality = 1.0
+
 [thaw]
 thaw_rate = 0.0001
 acceleration = 0.0

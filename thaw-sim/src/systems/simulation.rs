@@ -8298,6 +8298,7 @@ pub struct DisasterTickInputs<'w, 's> {
     throughput: Res<'w, ThroughputTracker>,
     tech_state: Option<Res<'w, crate::tech_tree::TechState>>,
     extraction_pollution: Option<ResMut<'w, ExtractionPollution>>,
+    interaction_state: Option<Res<'w, InteractionState>>,
     agents: Query<'w, 's, (&'static CurrentZone, Option<&'static AgentLocation>), With<AgentId>>,
 }
 
@@ -8366,6 +8367,7 @@ pub fn tick_disasters(
         throughput,
         tech_state,
         mut extraction_pollution,
+        interaction_state,
         agents,
     } = inputs;
 
@@ -8503,6 +8505,9 @@ pub fn tick_disasters(
             config::DisasterTrigger::WhenAgentInZone { zone_id } => {
                 occupied_zones.contains(zone_id)
             }
+            config::DisasterTrigger::WhenInteractionUsed { interaction_id } => interaction_state
+                .as_ref()
+                .is_some_and(|state| state.used_controls.contains(interaction_id)),
             config::DisasterTrigger::WhenResourceBelow {
                 zone,
                 resource_type,

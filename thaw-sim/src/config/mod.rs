@@ -986,6 +986,9 @@ pub enum DisasterTrigger {
     /// Fires once when any scientist is present in the configured zone.
     #[serde(rename = "when_agent_in_zone")]
     WhenAgentInZone { zone_id: u32 },
+    /// Fires once after a configured one-use player control is used.
+    #[serde(rename = "when_interaction_used")]
+    WhenInteractionUsed { interaction_id: u32 },
     #[serde(rename = "random")]
     Random { probability_per_tick: f32 },
     #[serde(rename = "after_disaster")]
