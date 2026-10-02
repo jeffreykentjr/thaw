@@ -366,12 +366,14 @@ use Noop to replace a standing action rather than silently retaining it.
 Pass `numeric_resources=True` to any of the three adapters for fixed-size
 numeric resource-site fields alongside the unchanged `wire_json`. Each seat
 gets `visible_resource_ids` (`uint64[32]`),
-`visible_resource_features` (`float32[32, 8]`), and
+`visible_resource_features` (`float32[32, 9]`), and
 `visible_resource_mask` (`int8[32]`). The public
 `NUMERIC_RESOURCE_CAPACITY` constant is 32. Rows are sorted by node ID and
 contain x, y, estimated quantity, estimated quality, accessibility, and
-one-hot GeothermalOre, CryoCrystal, XenofloraSample type flags, in that order
-(`RESOURCE_FEATURES` names the columns). Only rows with mask value 1 are
+one-hot GeothermalOre, CryoCrystal, XenofloraSample type flags, then the
+effective per-tick `regen_rate` (`RESOURCE_FEATURES` names the columns). The
+rate already includes the active season, visible local pollution, committed
+research, and weather. Only rows with mask value 1 are
 valid; all other IDs and features are zero padding. Values come only from
 that scientist's `visible_resources` wire field, so hidden sites have no row.
 If a filtered seat sees more than 32 sites, reset or step raises instead of
@@ -567,7 +569,7 @@ with ThawNumericSeatEnv("level0_12x", seat="scientist_0") as env:
 The numeric keys are `tick` (`int64[1]`), `self_present` (`int8[1]`),
 `self_features` (`float32[7]`), `base_features` (`float32[10]`), and the
 existing `visible_resource_ids` (`uint64[32]`),
-`visible_resource_features` (`float32[32, 8]`), and
+`visible_resource_features` (`float32[32, 9]`), and
 `visible_resource_mask` (`int8[32]`). `SELF_FEATURES` orders x, y, velocity
 x/y, energy, max energy, and exhaustion flag. An absent own state has
 `self_present` zero and zero-padded features. `BASE_FEATURES` orders outpost

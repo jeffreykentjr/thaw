@@ -59,7 +59,7 @@ def _wire():
 def _resources():
     return {
         "visible_resource_ids": np.zeros(32, dtype=np.uint64),
-        "visible_resource_features": np.zeros((32, 8), dtype=np.float32),
+        "visible_resource_features": np.zeros((32, 9), dtype=np.float32),
         "visible_resource_mask": np.zeros(32, dtype=np.int8),
     }
 

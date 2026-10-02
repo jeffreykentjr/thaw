@@ -21,9 +21,9 @@ HeatCell into the station commits `thermal_focus`; a FuelRod commits
 `power_focus`. Both require `survey` and belong to the `focus` choice group.
 The first successful deposit fixes that group for the episode. Failed,
 spoiled, or depot deposits do not commit a node. In this example, the thermal
-branch halves thermal drain and increases CryoCrystal gathered per action by
-50 percent. The power branch halves power drain and increases geothermal ore
-gathered per action by 50 percent. The sim sends a
+branch halves thermal drain, increases CryoCrystal gathered per action by 50
+percent, and increases CryoCrystal recovery by 50 percent. The power branch
+halves power drain and gives the same two benefits to geothermal ore. The sim sends a
 `tech_committed` observation event with the chosen node. The committed state
 is saved in world snapshots and restores into a fresh process. The versioned
 static graph is included in opt-in registration `episode.tech_tree`; the
@@ -139,6 +139,30 @@ simulator check with:
 ```
 cargo test -p thaw-sim committed_research_increases_gathered_raw_amount_for_its_resource --lib
 ```
+
+## Improve recovery of a selected resource
+
+A research node can also change how quickly one configured resource site
+recovers:
+
+```toml
+[[tech_tree.nodes.effects]]
+type = "resource_regrowth_multiplier"
+resource_type = "cryo_crystal"
+multiplier = 1.5
+```
+
+The resource ID must have at least one site in the episode. The multiplier must
+be greater than 1 and at most 4; matching committed benefits stack up to 4.
+Recovery still follows the site's season, local pollution, and active weather
+rules. This effect applies to raw built-in and registered custom resources.
+Each visible resource reports its effective `regen_rate`, so clients can show
+the rate the simulator actually uses without rebuilding the modifiers.
+
+The [research choice example](../../episodes/tech_choice_dev.toml) improves
+CryoCrystal recovery on its thermal branch and geothermal ore recovery on its
+power branch. The lower-rate base resource keeps the two choices tied to the
+episode's selected field site rather than changing every site.
 
 ## Change team radio range
 

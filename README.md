@@ -88,7 +88,9 @@ the crew's histories and relationships, the changing basin, and campaign frames.
   [creator guide](docs/reboot/quake_structure_damage.md).
 - **Make research change the plan.** Branching and hidden research can unlock
   structures and recipes, speed up travel, change production, add resource
-  deposits, open routes, or improve ecosystem recovery. Start with
+  deposits, open routes, or improve ecosystem recovery. A tech choice can
+  speed recovery of a selected raw resource while the episode's seasons,
+  pollution, and weather still apply. Start with
   [`tech_choice_dev.toml`](episodes/tech_choice_dev.toml), then try the
   [structure unlock](episodes/research_structure_unlock_dev.toml) and
   [research-triggered route](episodes/research_route_unlock_dev.toml) examples

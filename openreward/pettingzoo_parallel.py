@@ -33,7 +33,7 @@ NUMERIC_RESOURCE_CAPACITY = 32
 RESOURCE_TYPES = ("GeothermalOre", "CryoCrystal", "XenofloraSample")
 RESOURCE_FEATURES = (
     "x", "y", "estimated_quantity", "estimated_quality", "accessible",
-    "geothermal_ore", "cryo_crystal", "xenoflora_sample",
+    "geothermal_ore", "cryo_crystal", "xenoflora_sample", "regen_rate",
 )
 
 
@@ -446,6 +446,7 @@ class ThawParallelEnv(ParallelEnv):
             ids[row] = node_id
             features[row, :5] = values
             features[row, 5 + resource_type] = 1.0
+            features[row, 8] = float(resource.get("regen_rate") or 0.0)
             if not np.isfinite(features[row]).all():
                 raise ValueError(f"seat {seat} has nonfinite resource features: {node_id}")
             mask[row] = 1
