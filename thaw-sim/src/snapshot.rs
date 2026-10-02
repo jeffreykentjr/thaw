@@ -382,6 +382,24 @@ impl WorldSnapshot {
 /// with the same fingerprint spawn the same world and run the same rules.
 pub fn config_fingerprint(config: &EpisodeConfig) -> u64 {
     let mut debug = format!("{config:?}");
+    if config.world_seasons.is_none() {
+        // Keep episodes without the opt-in calendar compatible with snapshots
+        // made before shared seasons were added.
+        debug = debug.replace(", world_seasons: None", "");
+    }
+    for resource in &config.resources {
+        if let Some(season) = &resource.seasonal_regrowth
+            && season.calendar.is_none()
+            && let Some(period_ticks) = season.period_ticks
+        {
+            // Preserve the old local-cycle fingerprint while the config field
+            // now also supports the shared calendar form.
+            debug = debug.replace(
+                &format!("period_ticks: Some({period_ticks}), calendar: None"),
+                &format!("period_ticks: {period_ticks}"),
+            );
+        }
+    }
     if config.map.interactions.is_empty() {
         debug = debug.replace(", interactions: []", "");
     }

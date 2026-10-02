@@ -28,6 +28,7 @@ cargo run --bin thaw-sim -- --config episodes/route_phased.toml
 | `flood_econ133_1x`, `thaw_econ133_1x` | Routes changing under floods and resource availability changing with thaw. |
 | `route_storm_dev.toml`, `cold_snap_dev.toml`, `weather_cleaned_ecology_dev.toml`, `weather_thaw_access_dev.toml` | Scheduled weather can slow routes, tire scientists, change recovery and radio reach, alter resource growth and local thaw, or add and wash away pollution over time. |
 | `four_seasons_dev.toml` | A Xenoflora patch cycles through dormancy, spring recovery, summer growth, and slower autumn recovery. See the [four-season ecology guide](../docs/reboot/four_season_ecology.md). |
+| `shared_seasons_dev.toml` | Two resource sites follow the same named, uneven-length season calendar but recover at different rates. See the [season-cycle guide](../docs/reboot/four_season_ecology.md#let-several-sites-share-a-named-calendar). |
 | `spec_1x`, `nonstat_1x`, `scale4_1x` | Specialist roles, resource depletion, and a larger scientist team. |
 | `levm3_1x`, `stkm2_1x` | Fauna encounters in controlled development and evaluation conditions. |
 | `corrm3_1x`, `corrm3quiet_1x` | Hidden corruption and quarantine conditions. These are research conditions with matched controls. |

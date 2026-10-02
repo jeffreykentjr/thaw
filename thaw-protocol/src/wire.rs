@@ -1043,6 +1043,9 @@ pub struct VisibleResource {
     /// Appended so older positional observations keep their existing fields.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub season_cycle_multipliers: Option<Vec<f32>>,
+    /// Current named phase when this node follows the episode-wide calendar.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub current_season: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1631,6 +1634,7 @@ mod tests {
         assert_eq!(resource.recovery_amount, None);
         assert_eq!(resource.season_period_ticks, None);
         assert_eq!(resource.season_multipliers, None);
+        assert_eq!(resource.current_season, None);
     }
 
     #[test]
@@ -1656,6 +1660,7 @@ mod tests {
         assert_eq!(resource.season_period_ticks, None);
         assert_eq!(resource.season_multipliers, None);
         assert_eq!(resource.season_cycle_multipliers, None);
+        assert_eq!(resource.current_season, None);
     }
 
     #[test]
@@ -1676,6 +1681,7 @@ mod tests {
             season_period_ticks: Some(20),
             season_multipliers: Some([0.5, 1.5]),
             season_cycle_multipliers: None,
+            current_season: None,
         };
         let legacy = LegacyTwoSeasonVisibleResource {
             node_id: current.node_id,

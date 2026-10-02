@@ -5445,7 +5445,8 @@ fn seasonal_regrowth_changes_live_recovery_and_replays_from_snapshot() {
         ore.regen_rate = 1.0;
         if enabled {
             ore.seasonal_regrowth = Some(thaw_sim::config::SeasonalRegrowth {
-                period_ticks: 2,
+                period_ticks: Some(2),
+                calendar: None,
                 multipliers: vec![0.0, 0.5, 1.5, 0.0],
             });
         }
@@ -5547,6 +5548,79 @@ fn four_season_example_shows_each_configured_recovery_rate() {
 }
 
 #[test]
+fn shared_named_seasons_drive_distinct_sites_and_restore_cleanly() {
+    let config = load_config("shared_seasons_dev");
+    let mut sim = Sim::new(config.clone());
+    sim.world().resource_mut::<ZmqSockets>().use_json = true;
+    let read = |messages: &[Vec<u8>]| {
+        let message = messages
+            .iter()
+            .find(|message| u32::from_le_bytes(message[..4].try_into().unwrap()) == 0)
+            .expect("scientist observation");
+        serde_json::from_slice::<Observation>(&message[12..]).unwrap()
+    };
+    let resource = |observation: &Observation, kind: &str| {
+        let resource = observation
+            .visible_resources
+            .iter()
+            .find(|resource| resource.resource_type == kind)
+            .expect("seasonal resource site is visible");
+        (
+            resource.current_season.clone().unwrap(),
+            resource.regen_rate.unwrap(),
+        )
+    };
+
+    let mut named_rates = BTreeMap::new();
+    let mut snapshot = None;
+    let mut expected_after_snapshot = Vec::new();
+    for tick in 1..=51 {
+        let messages = sim.tick(&[]);
+        let observation = read(&messages);
+        if [1, 10, 11, 25, 26, 45, 46, 50, 51].contains(&tick) {
+            let (xeno_season, xeno_rate) = resource(&observation, "XenofloraSample");
+            let (crystal_season, crystal_rate) = resource(&observation, "CryoCrystal");
+            named_rates.insert(tick, (xeno_season, xeno_rate, crystal_season, crystal_rate));
+        }
+        if tick == 11 {
+            snapshot = Some(save_world(sim.world()).unwrap());
+        }
+        if tick > 11 {
+            expected_after_snapshot.push(messages);
+        }
+    }
+
+    let mut restored = Sim::new(config);
+    restored.world().resource_mut::<ZmqSockets>().use_json = true;
+    load_world(restored.world(), &snapshot.unwrap()).unwrap();
+    let replayed: Vec<_> = (0..40).map(|_| restored.tick(&[])).collect();
+    assert_eq!(replayed, expected_after_snapshot);
+
+    assert_eq!(named_rates[&1].0, "dormancy");
+    assert_eq!(named_rates[&10].0, "dormancy");
+    assert_eq!(named_rates[&11].0, "recovery");
+    assert_eq!(named_rates[&25].0, "recovery");
+    assert_eq!(named_rates[&26].0, "peak_growth");
+    assert_eq!(named_rates[&45].0, "peak_growth");
+    assert_eq!(named_rates[&46].0, "slowdown");
+    assert_eq!(named_rates[&50].0, "slowdown");
+    assert_eq!(named_rates[&51].0, "dormancy");
+    assert_eq!(named_rates[&1].1, 0.0);
+    assert!((named_rates[&11].1 - 0.0018).abs() < 1e-6);
+    assert!((named_rates[&26].1 - 0.0054).abs() < 1e-6);
+    assert!((named_rates[&46].1 - 0.0009).abs() < 1e-6);
+    assert!((named_rates[&1].3 - 0.0036).abs() < 1e-6);
+    assert!((named_rates[&11].3 - 0.0024).abs() < 1e-6);
+    assert!((named_rates[&26].3 - 0.0003).abs() < 1e-6);
+    assert!((named_rates[&46].3 - 0.0012).abs() < 1e-6);
+    assert!(
+        named_rates
+            .values()
+            .all(|(xeno, _, crystal, _)| xeno == crystal)
+    );
+}
+
+#[test]
 fn resource_colonies_spread_one_connected_zone_at_a_time_and_restore() {
     let config = load_config("xenoflora_colonies_dev");
     let mut sim = Sim::new(config.clone());
@@ -5622,7 +5696,8 @@ fn pollution_suppresses_seasonal_xenoflora_regrowth_after_restore() {
                 resource.quantity_max = 10.0;
                 resource.regen_rate = 1.0;
                 resource.seasonal_regrowth = Some(thaw_sim::config::SeasonalRegrowth {
-                    period_ticks: 2,
+                    period_ticks: Some(2),
+                    calendar: None,
                     multipliers: vec![2.0, 0.5],
                 });
             }

@@ -173,6 +173,32 @@ fn validate_config(config: &EpisodeConfig) -> Result<(), String> {
         }
     }
 
+    if let Some(calendar) = &config.world_seasons {
+        if !(2..=8).contains(&calendar.phases.len()) {
+            return Err("world_seasons.phases must contain 2 to 8 seasons".to_string());
+        }
+        let mut names = std::collections::HashSet::new();
+        let mut cycle_ticks = 0u64;
+        for (index, phase) in calendar.phases.iter().enumerate() {
+            if phase.name.trim().is_empty() || !names.insert(phase.name.as_str()) {
+                return Err(format!(
+                    "world_seasons.phases[{index}].name must be non-empty and unique"
+                ));
+            }
+            if phase.duration_ticks == 0 {
+                return Err(format!(
+                    "world_seasons.phases[{index}].duration_ticks must be positive"
+                ));
+            }
+            cycle_ticks = cycle_ticks
+                .checked_add(phase.duration_ticks)
+                .ok_or_else(|| "world_seasons total cycle length is too large".to_string())?;
+        }
+        if cycle_ticks == 0 {
+            return Err("world_seasons total cycle length must be positive".to_string());
+        }
+    }
+
     let mut resource_site_counts = std::collections::HashMap::new();
     for resource in &config.resources {
         *resource_site_counts
@@ -247,9 +273,33 @@ fn validate_config(config: &EpisodeConfig) -> Result<(), String> {
             }
         }
         if let Some(season) = &resource.seasonal_regrowth {
-            if season.period_ticks == 0 {
+            match (season.calendar.as_deref(), season.period_ticks) {
+                (None, Some(period_ticks)) if period_ticks > 0 => {}
+                (Some("world"), None) if config.world_seasons.is_some() => {}
+                (Some("world"), None) => {
+                    return Err(format!(
+                        "resources[{index}].seasonal_regrowth uses the world calendar, but world_seasons is not configured"
+                    ));
+                }
+                (None, Some(_)) => {
+                    return Err(format!(
+                        "resources[{index}].seasonal_regrowth.period_ticks must be positive"
+                    ));
+                }
+                _ => {
+                    return Err(format!(
+                        "resources[{index}].seasonal_regrowth must set either a positive period_ticks or calendar = \"world\""
+                    ));
+                }
+            }
+            if season.calendar.as_deref() == Some("world")
+                && config
+                    .world_seasons
+                    .as_ref()
+                    .is_some_and(|calendar| calendar.phases.len() != season.multipliers.len())
+            {
                 return Err(format!(
-                    "resources[{index}].seasonal_regrowth.period_ticks must be positive"
+                    "resources[{index}].seasonal_regrowth.multipliers must match the world_seasons phase count"
                 ));
             }
             if !resource.regen_rate.is_finite() || resource.regen_rate <= 0.0 {
@@ -3091,12 +3141,12 @@ multiplier = 1.5
             .seasonal_regrowth
             .as_ref()
             .unwrap();
-        assert_eq!(seasons.multiplier_at(1), 0.0);
-        assert_eq!(seasons.multiplier_at(2), 0.0);
-        assert_eq!(seasons.multiplier_at(3), 0.5);
-        assert_eq!(seasons.multiplier_at(5), 1.5);
-        assert_eq!(seasons.multiplier_at(7), 0.25);
-        assert_eq!(seasons.multiplier_at(9), 0.0);
+        assert_eq!(seasons.multiplier_at(1, None), 0.0);
+        assert_eq!(seasons.multiplier_at(2, None), 0.0);
+        assert_eq!(seasons.multiplier_at(3, None), 0.5);
+        assert_eq!(seasons.multiplier_at(5, None), 1.5);
+        assert_eq!(seasons.multiplier_at(7, None), 0.25);
+        assert_eq!(seasons.multiplier_at(9, None), 0.0);
     }
 
     #[test]
@@ -3115,8 +3165,76 @@ multiplier = 1.5
             .find(|resource| resource.zone_id == 1 && resource.resource_type == "xenoflora_sample")
             .unwrap();
         let seasons = xenoflora.seasonal_regrowth.as_ref().unwrap();
-        assert_eq!(seasons.period_ticks, 15);
+        assert_eq!(seasons.period_ticks, Some(15));
         assert_eq!(seasons.multipliers, [0.0, 0.5, 1.5, 0.25]);
+    }
+
+    #[test]
+    fn shared_season_example_uses_named_uneven_phases_for_each_site() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../episodes/shared_seasons_dev.toml");
+        let config = load_episode_config(&path).unwrap();
+        let calendar = config.world_seasons.as_ref().unwrap();
+        assert_eq!(
+            calendar
+                .phases
+                .iter()
+                .map(|phase| (phase.name.as_str(), phase.duration_ticks))
+                .collect::<Vec<_>>(),
+            [
+                ("dormancy", 10),
+                ("recovery", 15),
+                ("peak_growth", 20),
+                ("slowdown", 5)
+            ]
+        );
+        let xenoflora = config
+            .resources
+            .iter()
+            .find(|resource| resource.resource_type == "xenoflora_sample")
+            .unwrap();
+        let cryo_crystal = config
+            .resources
+            .iter()
+            .find(|resource| resource.resource_type == "cryo_crystal")
+            .unwrap();
+        let xeno_cycle = xenoflora.seasonal_regrowth.as_ref().unwrap();
+        let crystal_cycle = cryo_crystal.seasonal_regrowth.as_ref().unwrap();
+        assert_eq!(xeno_cycle.calendar.as_deref(), Some("world"));
+        assert_eq!(crystal_cycle.calendar.as_deref(), Some("world"));
+        for (tick, phase, xeno_rate, crystal_rate) in [
+            (1, 0, 0.0, 1.2),
+            (10, 0, 0.0, 1.2),
+            (11, 1, 0.5, 0.8),
+            (26, 2, 1.5, 0.1),
+            (46, 3, 0.25, 0.4),
+            (51, 0, 0.0, 1.2),
+        ] {
+            assert_eq!(calendar.phase_index_at(tick), phase);
+            assert_eq!(xeno_cycle.multiplier_at(tick, Some(calendar)), xeno_rate);
+            assert_eq!(
+                crystal_cycle.multiplier_at(tick, Some(calendar)),
+                crystal_rate
+            );
+        }
+
+        let mut missing_calendar = config.clone();
+        missing_calendar.world_seasons = None;
+        assert!(validate_config(&missing_calendar).is_err());
+        let mut mismatched_response = config.clone();
+        mismatched_response.resources[0]
+            .seasonal_regrowth
+            .as_mut()
+            .unwrap()
+            .multipliers
+            .pop();
+        assert!(validate_config(&mismatched_response).is_err());
+        let mut duplicate_phase = config.clone();
+        duplicate_phase.world_seasons.as_mut().unwrap().phases[1].name = "dormancy".into();
+        assert!(validate_config(&duplicate_phase).is_err());
+        let mut zero_length = config;
+        zero_length.world_seasons.as_mut().unwrap().phases[2].duration_ticks = 0;
+        assert!(validate_config(&zero_length).is_err());
     }
 
     fn load_episode_or_skip(filename: &str) -> Option<crate::config::EpisodeConfig> {

@@ -2539,6 +2539,7 @@ mod tests {
                 perception_noise_range: None,
             },
             resources: Vec::<ResourceSpawnConfig>::new(),
+            world_seasons: None,
             fauna: FaunaConfig {
                 grazer_noise_threshold: 5.0,
                 grazer_pack_size_min: 2,
@@ -4126,6 +4127,7 @@ mod tests {
                 None,
                 1.0,
                 None,
+                None,
             ),
             2.0
         );
@@ -4139,7 +4141,8 @@ mod tests {
             regen_rate: 2.0,
             recovery_pulse: None,
             seasonal_regrowth: Some(crate::config::SeasonalRegrowth {
-                period_ticks: 10,
+                period_ticks: Some(10),
+                calendar: None,
                 multipliers: vec![0.5, 1.5],
             }),
             weather_regrowth_multiplier: None,
@@ -4156,6 +4159,7 @@ mod tests {
                 Some(0.8),
                 Some(&pollution),
                 research_multiplier,
+                None,
                 None,
             )
         };
@@ -4191,11 +4195,12 @@ pub fn effective_resource_regen_rate(
     pollution: Option<&ExtractionPollution>,
     research_multiplier: f32,
     weather_multiplier: Option<f32>,
+    world_seasons: Option<&crate::config::WorldSeasonCalendar>,
 ) -> f32 {
     let season = quantity
         .seasonal_regrowth
         .as_ref()
-        .map_or(1.0, |schedule| schedule.multiplier_at(tick));
+        .map_or(1.0, |schedule| schedule.multiplier_at(tick, world_seasons));
     let pollution_factor = match (resource_type, pollution_penalty) {
         (ResourceType::XenofloraSample, Some(penalty)) => {
             let level = pollution.map_or(0.0, |state| state.level(zone_id));
@@ -4352,6 +4357,9 @@ pub fn tick_resources(
                         )
                     })
                 }),
+                config
+                    .as_ref()
+                    .and_then(|config| config.0.world_seasons.as_ref()),
             );
             quantity.current = (quantity.current + rate).min(quantity.max);
         }
@@ -10659,6 +10667,7 @@ mod regression_tests {
                 perception_noise_range: None,
             },
             resources: Vec::<ResourceSpawnConfig>::new(),
+            world_seasons: None,
             fauna: FaunaConfig {
                 grazer_noise_threshold: 5.0,
                 grazer_pack_size_min: 2,
@@ -12602,6 +12611,7 @@ mod regression_tests {
                 degrade_at_thaw_level: None,
                 harvest_noise: 0.0,
             }],
+            world_seasons: None,
             fauna: FaunaConfig {
                 grazer_noise_threshold: 5.0,
                 grazer_pack_size_min: 2,
