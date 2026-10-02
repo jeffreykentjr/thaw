@@ -3,8 +3,10 @@
 An episode can make continuous resource recovery follow a repeating cycle of
 two to eight seasons. A site can use a local cycle with equal-length seasons,
 or several sites can follow one named episode calendar with uneven phase
-lengths. Each site chooses how its recovery changes in each phase. Existing
-local schedules still alternate exactly as before.
+lengths. Each site chooses how its recovery changes in each phase. The same
+calendar can also time colony spread; see the
+[seasonal spread guide](resource_colony_spread.md#let-a-shared-season-pause-or-boost-dispersal).
+Existing local schedules still alternate exactly as before.
 
 With the local form, each configured resource site owns its own cycle. Two
 sites can use different cycle lengths or growth patterns.
