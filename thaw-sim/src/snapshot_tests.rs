@@ -26,6 +26,7 @@ use thaw_sim::wasm_mod::{WasmModLane, WasmModRuntime};
 mod combined_event_trigger_tests;
 mod lua_dynamic_deposit_tests;
 mod lua_research_aware_rules_tests;
+mod lua_research_thaw_tests;
 mod pollution_threshold_event_tests;
 mod research_event_tests;
 mod structure_event_tests;

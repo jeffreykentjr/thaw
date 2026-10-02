@@ -152,11 +152,11 @@ the crew's histories and relationships, the changing basin, and campaign frames.
   the [pollution-threshold event](episodes/pollution_threshold_event_dev.toml),
   or the [scheduled cleanup event](episodes/pollution_cleanup_event_dev.toml).
 - **Script changes to existing world pieces.** Lua rules can alter resource
-  nodes, adjust pollution, react to research, add registered raw deposits, and gate
-  routes. See the
+  nodes, adjust pollution and local thaw, react to research, add registered raw
+  deposits, and gate routes. See the
   [Lua guide](docs/reboot/platform_k6_slice.md), its
-  [research-driven deposit](docs/reboot/lua_research_world_rules.md), and the
-  [scripted thaw front](episodes/race_the_thaw_dev.toml). Use the
+  [research-driven deposit and thaw examples](docs/reboot/lua_research_world_rules.md),
+  and the [scripted thaw front](episodes/race_the_thaw_dev.toml). Use the
   [mechanic authoring template](templates/mechanic/README.md) when adding a
   supported built-in mechanic.
 - **Use recorded pixels as research data.** Per-scientist replay views and

@@ -52,6 +52,7 @@ cargo run --bin thaw-sim -- --config episodes/route_phased.toml
 | `seed_carrier_dev.toml` | A distinct seed carrier stores seeds while feeding, then restores an empty Xenoflora patch in a nearby zone. See the [seed carrier guide](../docs/reboot/seed_carrier.md). |
 | `research_travel_speed_dev.toml` | Experimental research unlocks a 50% travel-speed increase. See the [travel research guide](../docs/reboot/research_travel_speed.md). |
 | `research_radio_range_dev.toml` | A HeatCell research choice extends team radio and travel speed; a FuelRod choice lowers power drain. Either choice wins. See the [radio research guide](../docs/reboot/research_communication_range.md). |
+| `tech_choice_dev.toml` with `lua_research_thaw.lua` | A committed research branch gradually thaws its matching zone and opens existing resource sites. This mechanic demo has no mission objective; see the [Lua research guide](../docs/reboot/lua_research_world_rules.md). |
 | `research_structure_unlock_dev.toml` | A HeatCell research choice unlocks CommRelay construction, while a FuelRod choice unlocks FieldStation construction. See the [structure unlock guide](../docs/reboot/research_structure_unlock.md). |
 | `research_route_unlock_dev.toml` | Completing thermal research opens an existing route to a CryoCrystal site. See the [route event guide](../docs/reboot/research_route_events.md). |
 | `exploration_reveals_crystal_dev.toml` | Reaching Relay Ridge triggers a thaw surge that opens access to a frozen CryoCrystal site; gather it, make a FuelRod, and deliver it to win. See the [exploration and thaw guide](../docs/reboot/exploration_triggered_events.md). |
@@ -129,6 +130,13 @@ generated research-task families are early capabilities, not a general
 world-generation system. Their current limits and example commands are in the
 [research tree walkthrough](../docs/reboot/platform_e2_slice.md) and
 [generated research task guide](../docs/reboot/platform_g1_slice.md).
+
+The optional [`lua_research_thaw.lua`](../thaw-sim/content/lua_research_thaw.lua)
+rule makes either research choice change its matching frozen resource zone.
+This demonstrates a creator-authored climate rule using existing zones and
+resource sites; it does not add new climate systems or resource types. Run the
+[research and thaw walkthrough](../docs/reboot/lua_research_world_rules.md)
+from the repository root.
 
 [`research_structure_unlock_dev.toml`](research_structure_unlock_dev.toml)
 uses a two-branch choice to unlock a CommRelay or FieldStation. The filtered
@@ -239,8 +247,8 @@ and, when configured, radio reach. See the
 Episode TOML can combine the world settings supported by the simulator. Data
 registries validate content that uses existing compiled handlers. To add a
 new built-in behavior, follow the [mechanic authoring template](../templates/mechanic/README.md).
-For experiments, limited Lua rules can change resource nodes, routes, and
-research-driven resource placement. The runnable
+For experiments, limited Lua rules can change resource nodes, routes, local
+thaw and pollution, and research-driven resource placement. The runnable
 [thaw-front task](../docs/reboot/platform_k6_slice.md#composing-route-gates-and-recovery-race-the-thaw)
 combines route gates and local recovery. These effects build on existing game
 content; they do not create new action types or arbitrary simulation systems.

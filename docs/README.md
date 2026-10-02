@@ -69,9 +69,12 @@ changes from supported game pieces. Each example below is runnable.
   [exploration-trigger guide](reboot/exploration_triggered_events.md).
 - **Make research reshape the world.** Branching choices can unlock structures
   and recipes, change travel speed or production yield, extend team radio, add
-  resource deposits, or improve ecosystem recovery. Try the
+  resource deposits, improve ecosystem recovery, or thaw a resource zone with
+  an authored Lua rule. Try the
   [`research_radio_range_dev.toml`](../episodes/research_radio_range_dev.toml)
   episode and its [radio guide](reboot/research_communication_range.md). Start with
+  the [research-driven thaw example](../thaw-sim/content/lua_research_thaw.lua)
+  and its [guide](reboot/lua_research_world_rules.md), or use
   [`research_structure_unlock_dev.toml`](../episodes/research_structure_unlock_dev.toml)
   and the [research tree walkthrough](reboot/platform_e2_slice.md).
 - **Create generated science missions.** Seeded technology graphs can be
@@ -158,12 +161,14 @@ outside the supported pieces still requires simulator code.
 ## Authoring tools and further reading
 
 - [Lua resource rules](reboot/platform_k6_slice.md): change recovery or
-  quantity for existing nodes, add built-in resources to existing zones, and
-  compose route gates with other supported effects. See runnable examples for
+  quantity for existing nodes, add built-in resources to existing zones, change
+  pollution or local thaw, and compose route gates with other supported effects.
+  See runnable examples for
   [regrowth](../thaw-sim/content/lua_xenoflora_regrowth.lua),
   [depletion](../thaw-sim/content/lua_xenoflora_depletion.lua),
   [research-driven deposits](reboot/lua_research_world_rules.md), and the
-  [scripted thaw front](../episodes/race_the_thaw_dev.toml).
+  [scripted thaw front](../episodes/race_the_thaw_dev.toml) and
+  [research-driven local thaw](../thaw-sim/content/lua_research_thaw.lua).
 - [Content registry](reboot/platform_k3_slice.md), [scenario manifests](reboot/platform_k4_slice.md),
   and [condition modifiers](reboot/platform_k5_slice.md): configuration
   building blocks and their current boundaries.

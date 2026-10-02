@@ -1184,7 +1184,10 @@ mod tests {
         ("apply_quarantine", &["consume_actions", "apply_process"]),
         ("apply_deposit", &["apply_quarantine"]),
         ("reset_per_tick_counters", &["advance_sim_clock"]),
-        ("advance_thaw", &["consume_actions"]),
+        (
+            "advance_thaw",
+            &["consume_actions", "tick_lua_mod", "tick_resources"],
+        ),
         ("update_routes", &["consume_actions"]),
         ("decay_harvest_noise", &["consume_actions"]),
         ("tick_resources", &["consume_actions", "tick_lua_mod"]),
