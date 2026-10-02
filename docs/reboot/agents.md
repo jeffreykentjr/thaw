@@ -504,7 +504,7 @@ Under `--architecture per-agent` each scientist is one of:
 ### 8.7 Measured cost per episode
 
 Cost is judged per episode, from tokens per turn, cache hit rate and turns per
-episode, not list price (`STATUS.md` working rules). In P1, cache reads were
+episode, not list price (`running.md`, "Credentials and prices"). In P1, cache reads were
 about 80 percent of the cost and output about 3 percent, so context size per
 turn is the main lever. Rates (USD per million tokens, Cost Explorer): GPT-5.6
 Terra input 2.20, cache read 0.22, cache write 2.75, output 13.20; GPT-5.6

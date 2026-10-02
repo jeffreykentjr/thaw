@@ -1,7 +1,11 @@
 # P6: per-seat pixel replay and dataset export
 
-Status: engineering start authorized 2026-09-27. No pixel controller is
-authorized under this plan.
+Status (2026-10-02): the first slice is delivered: exact replay, seat-safe
+offline capture, null-first counterfactual pairs and LeRobot export, with
+Hugging Face trajectory and RLDS conversions (`tools/pixel/README.md`,
+`p6_coverage_report.md`). The pixel-observation controller arm still needs the
+owner's separate approval (see the approval gate below). Engineering start was
+authorized on 2026-09-27.
 
 ## Place in the program
 

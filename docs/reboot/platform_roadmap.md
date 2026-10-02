@@ -135,7 +135,7 @@ their interfaces. Recheck versions and APIs when implementing an adapter.
 | [BALROG](https://arxiv.org/abs/2411.13543) | Its text/vision findings motivate a controlled interface axis. P6 exports frames but does not by itself establish pixel-agent performance. |
 | [OvercookedV2](https://arxiv.org/abs/2503.17821) and [Melting Pot 2.0](https://arxiv.org/abs/2211.13746) | The former analyzes why original Overcooked can under-test zero-shot coordination and introduces asymmetric information; the latter evaluates social generalization with background populations. These motivate certified coordination gates and held-out partners. |
 | [PettingZoo](https://pettingzoo.farama.org/), [Gymnasium](https://gymnasium.farama.org/), [Inspect](https://inspect.aisi.org.uk/), and [verifiers v1](https://github.com/PrimeIntellect-ai/verifiers/blob/main/docs/overview.md) | Adapter and distribution targets. Inspect current contracts at implementation time; verifiers v1 supersedes its legacy v0 authoring API in current upstream docs. |
-| [LeRobot](https://github.com/huggingface/lerobot) and [RLDS](https://github.com/google-research/rlds) | Dataset format targets. P6 pins and validates the official LeRobot loader; RLDS and general trajectory export come later. |
+| [LeRobot](https://github.com/huggingface/lerobot) and [RLDS](https://github.com/google-research/rlds) | Dataset format targets. P6 pins and validates the official LeRobot loader; Hugging Face trajectory and RLDS export have since shipped with their own loader checks (`tools/pixel/README.md`). |
 
 Other relevant reference families from the owner's wishlist are
 [NLE](https://github.com/facebookresearch/nle),
@@ -152,9 +152,9 @@ Update 2026-09-28: the PettingZoo, Gymnasium, Inspect and verifiers v1 rows
 are no longer only targets. Local adapters for all four have shipped (PRs
 #327, #367 and #381, and the `thaw_verifiers` taskset), as has a local stdio
 MCP adapter (PR #377); recheck upstream contracts when versions change.
-LeRobot 0.6.1 export has shipped with the official loader check; RLDS and
-general trajectory export are still later. None of this is a claim of the
-references' scale.
+LeRobot 0.6.1 export has shipped with the official loader check, and so have
+the Hugging Face trajectory and RLDS conversions of a seat-safe episode
+(`tools/pixel/README.md`). None of this is a claim of the references' scale.
 
 ## Platform kernel and certified flagship
 
@@ -218,7 +218,7 @@ should follow a working hand-built scenario, not precede one.
 | **R1 Typed event log** | Core | Complete typed state-change, command and decision stream with causal attribution and episode diff in the viewer; versioned and replay aligned. | K2 |
 | **R2 Counterfactual API** | Core | P6 first proves a bounded snapshot/restore pair with existing controls and identical nulls. The later general API forks any supported event, records intervention and unrelated stream checks, and exposes Python entry points. | P6 slice first; E5, I5 for general API |
 | **R3 Environment-design API** | High | Generator and curriculum hooks plus a reference unsupervised-environment-design loop over certified difficulty dials. | G1, G2, I6 |
-| **R4 Dataset export** | High | P6 first delivers official LeRobot for eligible existing replays. Later add Hugging Face trajectory and RLDS exports with official loader checks, event logs and complete condition/provenance labels. | P6 slice first; I1, R1 for general export |
+| **R4 Dataset export** | High | P6 first delivers official LeRobot for eligible existing replays. Hugging Face trajectory and RLDS exports with loader checks have shipped (`tools/pixel/README.md`); event logs and complete condition/provenance labels in every export remain. | P6 slice first; I1, R1 for general export |
 | **R5 Seat pixel replay** | High | P6 first delivers seat-safe isometric follow captures and pairs over eligible recordings; later expand camera choices and generated scenarios. No leakage, alignment and null-pair gates remain mandatory. | P6 V1/I1/R2/R4 slices |
 | **R6 Manifests/leaderboard** | High | Versioned run manifest and public results segmented by model, interface, clock, team architecture and cost; entries reproduce from manifests. | B2, I9 |
 | **R7 Baselines** | Core | Scripted oracle, RL and language-agent references on each flagship tier, with one-command runs and cheap CI regression sentinels; report full training budgets for RL. | B1, I5, I6 |
@@ -310,7 +310,8 @@ For the arXiv platform paper, the 2026-09-28 amendment below overrides the
 ## Amendment 2026-09-28: arXiv platform paper
 
 The owner decided that, for the arXiv platform paper milestone
-(`paper/arxiv/`, branch `arxiv/platform-paper`), core features that have
+(`paper/arxiv/`, written then on branch `arxiv/platform-paper` and now on
+`main`), core features that have
 landed or land in the week of 2026-09-28 are described as existing
 capabilities. This overrides "State only the pieces that are supported by the
 released version and its certification cards" and the labeling rule for
@@ -369,7 +370,7 @@ the item. Update this table when the paper changes.
 | H4 Spectator/tournament | Not named (the spectator stream is an analysis channel, not H4) | Not named |
 | R1 Typed event log | Typed event log and episode diff | Not named |
 | R2 Counterfactual API | Snapshot fork into two branches, null check, message intervention, one Python call | Not named |
-| R4 Dataset export | LeRobot export with per-seat video and ground truth | Not named |
+| R4 Dataset export | LeRobot export with per-seat video and ground truth, converted to Hugging Face datasets and RLDS episodes | Not named |
 | R5 Seat pixel replay | Pixels rendered from recordings; counterfactual pairs exported as matched episodes | Not named |
 | R6 Manifests/leaderboard | Run manifest and self-checking portable bundle | Not named |
 | R7 Baselines | Scripted reference controllers for validation and for each ladder tier | Not named |

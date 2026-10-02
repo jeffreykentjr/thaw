@@ -1,5 +1,11 @@
 # Commercial presentation program
 
+> Superseded as the art brief by the game-look sprint (closed 2026-10-01). The
+> current target frames, rules and open work are in the
+> [game-look handoff](ART_HANDOFF_2026_10_01.md) and the `thaw-art-bible`
+> project skill. Kept as the record of the 2026-09-26 brief and its coverage
+> ledger.
+
 Status: active production brief, 2026-09-26. The current isometric viewer is a
 playable art direction; its existing measurements and screenshots are in
 `iso_art_direction.md`. This brief gives the next art, interface and audio

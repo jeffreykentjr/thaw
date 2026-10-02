@@ -2,7 +2,8 @@
 
 The viewer's game-look sprint ran from 29 September to 1 October 2026 as one
 team against owner-approved target frames, with independent judges at each
-checkpoint. It closed at checkpoint 9, which is merged into `reboot/manifesto`.
+checkpoint. It closed at checkpoint 9, which merged into the reboot branch and
+reached `main` with the reboot merge on 2026-10-01.
 This replaces [the 29 September handoff](ART_HANDOFF_2026_09_29.md) as the
 current state of the viewer's look.
 

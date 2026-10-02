@@ -1,5 +1,9 @@
 # Visual and arXiv handoff checkpoint, 29 September 2026
 
+> Superseded on 2026-10-01 by the [game-look handoff](ART_HANDOFF_2026_10_01.md),
+> which is the current state of the viewer's look. The reboot branch named
+> below has since merged into `main`. Kept as the record of this checkpoint.
+
 Start from `reboot/manifesto` after the integrated CI run is green. The
 current accepted viewer is recorded in the [four-camera integration
 review](art_shots/integrated_checkpoint_2026_09_29/README.md); the broader

@@ -1,5 +1,10 @@
 # Scene-first art sprint, 2026-09-28
 
+> Superseded by the game-look sprint, which closed on 2026-10-01. The current
+> state, decisions and open work are in the
+> [game-look handoff](ART_HANDOFF_2026_10_01.md), and the rules are the
+> `thaw-art-bible` project skill. Kept as the record of this sprint.
+
 This decision changes the unit of art work from one prop or surface tweak to
 one complete, playable view. It follows the owner's review that the viewer has
 improved slowly and still falls well below a commercial game presentation.
