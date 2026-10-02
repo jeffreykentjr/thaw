@@ -127,7 +127,7 @@ fn authored_gate_interaction_is_offered_applied_and_restored() {
     let mut sim = Sim::new(config.clone());
     let initial = sim.tick(&[]);
     let observation: Observation = rmp_serde::from_slice(&initial[0][12..]).unwrap();
-    assert_eq!(observation.available_actions.can_interact.len(), 1);
+    assert_eq!(observation.available_actions.can_interact.len(), 2);
     let offer = &observation.available_actions.can_interact[0];
     assert!(
         offer.available,
@@ -342,9 +342,34 @@ fn ice_gate_episode_wins_from_its_start_using_offered_actions() {
     );
 
     let first = observe(&mut sim, &[]);
-    assert_eq!(first.available_actions.can_interact.len(), 1);
+    assert_eq!(first.available_actions.can_interact.len(), 2);
     assert!(first.available_actions.can_gather.is_empty());
     assert!(!first.visible_routes[0].traversable);
+
+    let lua_control = first
+        .available_actions
+        .can_interact
+        .iter()
+        .find(|offer| offer.interaction_id == 2)
+        .expect("episode offers its Lua-only thaw control");
+    assert!(lua_control.available);
+    let trigger = observe(&mut sim, &[(0, Action::Interact { interaction_id: 2 })]);
+    assert_eq!(
+        trigger.last_action_outcome.as_ref().unwrap().result,
+        "success"
+    );
+    let after_trigger = observe(&mut sim, &[]);
+    assert!(!after_trigger.visible_routes[0].traversable);
+    let world = sim.world();
+    let mut zones = world.query::<(&ZoneId, &ThawState)>();
+    assert!(
+        zones
+            .iter(world)
+            .find_map(|(zone_id, thaw)| (zone_id.0 == 1).then_some(thaw.level))
+            .unwrap()
+            > 0.24,
+        "the Lua-only control warms the shelf without opening the route"
+    );
 
     // A route target remains unreachable until its interaction gate opens.
     observe(&mut sim, &[(0, Action::Move { target: site })]);

@@ -278,6 +278,7 @@ def test_stdio_offered_actions_can_use_an_episode_control():
             args=["-m", "openreward.mcp_server"],
             cwd=ROOT,
             env={"THAW_SIM_BINARY": _binary(), "PYTHONPATH": str(ROOT),
+                 "THAW_SIM_EXTRA_ARGS": "--lua-mod thaw-sim/content/lua_control_thaw.lua",
                  "PATH": os.environ.get("PATH", "")},
         )
         async with Client(params) as client:

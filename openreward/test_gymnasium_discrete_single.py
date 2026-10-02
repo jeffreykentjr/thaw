@@ -115,7 +115,11 @@ def test_discrete_zone_overflow_closes_binding():
 
 
 @requires_sim
-def test_discrete_interaction_candidate_reaches_the_sim_as_interact():
+def test_discrete_interaction_candidate_reaches_the_sim_as_interact(monkeypatch):
+    monkeypatch.setenv(
+        "THAW_SIM_EXTRA_ARGS",
+        "--lua-mod thaw-sim/content/lua_control_thaw.lua",
+    )
     with ThawDiscreteSeatEnv("operate_ice_gate_dev") as env:
         env.reset(seed=42)
         wire = env._wire()
