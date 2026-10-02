@@ -144,3 +144,35 @@ zone_id = 1
 type = "deliver_item_quantity"
 item = "FuelRod"
 quantity = 1
+
+[[scenario.success_criteria.criteria]]
+type = "complete_research"
+node_ids = ["thermal_focus"]
+
+[[scenario.success_criteria.criteria]]
+type = "complete_research"
+node_ids = ["power_focus"]
+
+[tech_tree]
+schema_version = 1
+
+[[tech_tree.nodes]]
+id = "survey"
+[tech_tree.nodes.trigger]
+type = "start"
+
+[[tech_tree.nodes]]
+id = "thermal_focus"
+prerequisites = ["survey"]
+choice_group = "focus"
+[tech_tree.nodes.trigger]
+type = "station_deposit"
+item = "heat_cell"
+
+[[tech_tree.nodes]]
+id = "power_focus"
+prerequisites = ["survey"]
+choice_group = "focus"
+[tech_tree.nodes.trigger]
+type = "station_deposit"
+item = "fuel_rod"

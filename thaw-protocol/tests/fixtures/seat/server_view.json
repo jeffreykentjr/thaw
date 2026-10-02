@@ -190,6 +190,10 @@
         }
       ]
     },
+    "research_unlocked": [
+      "survey",
+      "power_focus"
+    ],
     "scenario_item_progress": [
       {
         "delivered": 2,

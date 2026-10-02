@@ -891,6 +891,85 @@ fn alternate_scenario_goals_win_through_either_delivery_or_construction() {
 }
 
 #[test]
+fn alternate_scenario_goals_can_win_through_a_research_choice() {
+    let mut config = load_config("alternate_scenario_goals_dev");
+    config.max_ticks = Some(10);
+    let GameMode::Scenario(scenario) = &mut config.game_mode else {
+        panic!("example episode must be a scenario");
+    };
+    scenario.success_criteria[0] = ScenarioCriterion::AnyOf {
+        criteria: vec![
+            ScenarioCriterion::CompleteResearch {
+                node_ids: vec!["thermal_focus".to_string()],
+            },
+            ScenarioCriterion::CompleteResearch {
+                node_ids: vec!["power_focus".to_string()],
+            },
+        ],
+    };
+    let mut sim = Sim::new(config);
+    let node = {
+        let world = sim.world();
+        let mut nodes = world.query::<(&ResourceNodeId, &ResourceNodeType)>();
+        nodes
+            .iter(world)
+            .find(|(_, kind)| kind.0 == ResourceType::CryoCrystal)
+            .map(|(id, _)| u64::from(id.0))
+            .expect("research mission starts with CryoCrystal at the outpost")
+    };
+    let script = Script::from([
+        (
+            1,
+            vec![(
+                0,
+                Action::Gather {
+                    resource_node: node,
+                },
+            )],
+        ),
+        (
+            4,
+            vec![(
+                0,
+                Action::Process {
+                    input_slot: 0,
+                    station: 0,
+                    building_material: false,
+                    recipe_id: None,
+                },
+            )],
+        ),
+        (7, vec![(0, Action::Deposit { target: 0, slot: 1 })]),
+    ]);
+    let trace = sim.run(&script, 10);
+    for action_tick in [1, 4, 7] {
+        let row = trace.iter().find(|row| row.0 == action_tick).unwrap();
+        let message = row
+            .2
+            .iter()
+            .find(|message| u32::from_le_bytes(message[..4].try_into().unwrap()) == 0)
+            .unwrap();
+        let observation: Observation = rmp_serde::from_slice(&message[12..]).unwrap();
+        let result = observation.last_action_outcome.unwrap().result;
+        assert_ne!(result, "failed_precondition", "tick {action_tick}");
+        assert_ne!(result, "invalid", "tick {action_tick}");
+    }
+    assert!(
+        sim.world()
+            .resource::<TechState>()
+            .unlocked
+            .contains("power_focus")
+    );
+    let score = &sim
+        .world()
+        .resource::<thaw_sim::scoring::EpisodeOutcome>()
+        .score;
+    assert_eq!(score.outcome, "win");
+    assert_eq!(score.scenario_results.as_ref().unwrap().len(), 1);
+    assert!(score.scenario_results.as_ref().unwrap()[0].met);
+}
+
+#[test]
 fn outpost_cold_snap_slows_only_scheduled_recovery_and_restores_cleanly() {
     let mut config = load_config("deliver_goods_dev");
     config.agents.initial_energy = 10.0;

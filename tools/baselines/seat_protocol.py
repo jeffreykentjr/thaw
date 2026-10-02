@@ -92,12 +92,14 @@ EPISODE = {
     "scenario_goal_groups": [{"any_of": LEAF, "goals": [TaggedUnion({
         "deliver_item_quantity": {"type": LEAF, "item": LEAF},
         "build_structure": {"type": LEAF, "structure": LEAF, "zone_id": LEAF},
+        "complete_research": {"type": LEAF, "node_ids": [LEAF]},
     })]}],
 }
 
 OBSERVATION = {
     "tick": LEAF,
     "sim_time": LEAF,
+    "research_unlocked": [LEAF],
     "agent": {
         "id": LEAF, "zone": LEAF, "zone_terrain": LEAF, "zone_thaw_level": LEAF,
         "energy": LEAF, "max_energy": LEAF,

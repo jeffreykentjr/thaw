@@ -70,7 +70,8 @@ the crew's histories and relationships, the changing basin, and campaign frames.
 ### Experimental
 
 - **Give the team alternate ways to win.** A mission can accept either a
-  delivery or a structure built at a chosen site. Try the
+  delivery, a structure built at a chosen site, or specific research choices.
+  The human seat shows the progress for each path. Try the
   [alternate-goals episode](episodes/alternate_scenario_goals_dev.toml), then
   see the [scenario goal guide](docs/reboot/alternate_scenario_goals.md). The
   human-seat mission panel marks required goals and groups the alternatives

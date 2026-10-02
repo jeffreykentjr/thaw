@@ -934,6 +934,13 @@ fn validate_config(config: &EpisodeConfig) -> Result<(), String> {
                     }
                     for alternative in criteria {
                         match alternative {
+                            crate::config::ScenarioCriterion::CompleteResearch { node_ids } => {
+                                let tree = config
+                                    .tech_tree
+                                    .as_ref()
+                                    .ok_or("any_of complete_research requires a tech_tree".to_string())?;
+                                tree.validate_objective(node_ids)?;
+                            }
                             crate::config::ScenarioCriterion::DeliverItemQuantity { item, quantity } => {
                                 if *quantity == 0 {
                                     return Err("any_of deliver_item_quantity quantity must be positive".to_string());
@@ -948,7 +955,7 @@ fn validate_config(config: &EpisodeConfig) -> Result<(), String> {
                                 return Err(format!("any_of build_structure zone_id {zone_id} must name an existing map zone"));
                             }
                             crate::config::ScenarioCriterion::BuildStructure { .. } => {}
-                            _ => return Err("any_of currently supports deliver_item_quantity and build_structure goals".to_string()),
+                            _ => return Err("any_of currently supports complete_research, deliver_item_quantity, and build_structure goals".to_string()),
                         }
                     }
                 }
@@ -2175,8 +2182,22 @@ recipe_id = "geothermal_ore_to_fuel_rod"
         load_episode_config(&path).unwrap();
 
         let base = std::fs::read_to_string(path).unwrap();
+        assert!(base.contains("type = \"complete_research\""));
+        let too_few_alternatives = base
+            .replace(
+                "[[scenario.success_criteria.criteria]]\ntype = \"deliver_item_quantity\"\nitem = \"FuelRod\"\nquantity = 1\n",
+                "",
+            )
+            .replace(
+                "[[scenario.success_criteria.criteria]]\ntype = \"complete_research\"\nnode_ids = [\"thermal_focus\"]\n",
+                "",
+            )
+            .replace(
+                "[[scenario.success_criteria.criteria]]\ntype = \"complete_research\"\nnode_ids = [\"power_focus\"]\n",
+                "",
+            );
         let mut file = NamedTempFile::new().unwrap();
-        write!(file, "{}", base.replace("[[scenario.success_criteria.criteria]]\ntype = \"deliver_item_quantity\"\nitem = \"FuelRod\"\nquantity = 1\n", "")).unwrap();
+        write!(file, "{too_few_alternatives}").unwrap();
         let error = load_episode_config(file.path()).unwrap_err();
         assert!(error.contains("at least two alternative goals"), "{error}");
 
@@ -2188,6 +2209,15 @@ recipe_id = "geothermal_ore_to_fuel_rod"
         write!(file, "{invalid_zone}").unwrap();
         let error = load_episode_config(file.path()).unwrap_err();
         assert!(error.contains("must name an existing map zone"), "{error}");
+
+        let invalid_research = base.replace(
+            "node_ids = [\"power_focus\"]",
+            "node_ids = [\"missing_focus\"]",
+        );
+        let mut file = NamedTempFile::new().unwrap();
+        write!(file, "{invalid_research}").unwrap();
+        let error = load_episode_config(file.path()).unwrap_err();
+        assert!(error.contains("unknown node missing_focus"), "{error}");
     }
 
     #[test]
