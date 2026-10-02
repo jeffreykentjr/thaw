@@ -1,4 +1,4 @@
-"""Creator-made delivery examples can be won through offered player actions."""
+"""Creator-made missions win through legal player actions."""
 
 from __future__ import annotations
 
@@ -16,6 +16,71 @@ REGISTRY = ROOT / "thaw-sim/content/registry_custom_materials.toml"
 LUA_DEPOSIT = ROOT / "thaw-sim/content/lua_custom_raw_deposit.lua"
 
 
+def _available_sim() -> None:
+    try:
+        sim_manager._find_thaw_sim_binary()
+    except FileNotFoundError:
+        pytest.skip("build a matching thaw-sim binary first")
+
+
+def _slot_for(observation: dict, item: str) -> int | None:
+    return next(
+        (
+            row["slot_index"]
+            for row in observation["self_state"]["inventory"]
+            if row["item_type"] and row["item_type"].casefold() == item.casefold()
+            and row["quantity"] > 0
+        ),
+        None,
+    )
+
+
+def _process_action(observation: dict, output_item: str) -> dict | None:
+    offers = observation["available_actions"]
+    for station in offers["can_process"]:
+        recipe = next(
+            (
+                row
+                for row in station.get("recipes", [])
+                if row["output_item"].casefold() == output_item.casefold()
+                and row["input_slot"] in station["processable_inventory_slots"]
+            ),
+            None,
+        )
+        if recipe:
+            return {
+                "Process": {
+                    "input_slot": recipe["input_slot"],
+                    "station": station["station_id"],
+                    "recipe_id": recipe["recipe_id"],
+                }
+            }
+    return None
+
+
+def _deposit_action(observation: dict, item: str) -> dict | None:
+    slot = _slot_for(observation, item)
+    if slot is None:
+        return None
+    target = next(
+        (
+            row
+            for row in observation["available_actions"]["can_deposit"]
+            if item.casefold() in {name.casefold() for name in row["accepts"]}
+            and slot in row["depositable_inventory_slots"]
+        ),
+        None,
+    )
+    if target is None:
+        return None
+    return {"Deposit": {"target": target["target_id"], "slot": slot}}
+
+
+def _is_running_action(observation: dict) -> bool:
+    outcome = observation.get("last_action_outcome") or {}
+    return outcome.get("result") in {"started", "pending"}
+
+
 @pytest.mark.parametrize(
     ("episode_name", "uses_lua"),
     [
@@ -29,10 +94,7 @@ def test_custom_delivery_missions_win_from_their_original_setup(
     uses_lua: bool,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    try:
-        sim_manager._find_thaw_sim_binary()
-    except FileNotFoundError:
-        pytest.skip("build a matching thaw-sim binary first")
+    _available_sim()
 
     args = ["--content-registry", str(REGISTRY)]
     if uses_lua:
@@ -148,3 +210,364 @@ def test_custom_delivery_missions_win_from_their_original_setup(
         assert {"Gather", "Process", "Deposit"} <= set(actions_used)
         if uses_lua:
             assert actions_used[0] == "Interact"
+
+
+def test_custom_relay_mission_wins_with_the_registered_build_material(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _available_sim()
+    monkeypatch.setenv("THAW_SIM_EXTRA_ARGS", f"--content-registry {REGISTRY}")
+    episode = ROOT / "episodes/custom_material_relay_dev.toml"
+    config = tomllib.loads(episode.read_text())
+    relay_position = next(
+        zone["position"]
+        for zone in config["map"]["zones"]
+        if zone["zone_id"] == 1
+    )
+    with ThawMultiSeat() as env:
+        state = env.reset(str(episode), seed=43)
+        actions_used: set[str] = set()
+
+        for _ in range(30):
+            if state.terminated:
+                break
+            observation = state.observations[0]
+            if _is_running_action(observation):
+                state = env.step()
+                continue
+
+            progress = observation["scenario_structure_progress"][0]
+            if progress["built"]:
+                state = env.step()
+                continue
+
+            ceramic = _slot_for(observation, "ceramic")
+            obsidian = _slot_for(observation, "obsidian")
+            if ceramic is not None:
+                if observation["self_state"]["current_zone"] != progress["zone_id"]:
+                    assert observation["available_actions"]["can_move"]
+                    action = {"Move": {"target": relay_position}}
+                    actions_used.add("Move")
+                    state = env.step({0: action})
+                    continue
+
+                build = observation["available_actions"]["can_build"]
+                assert build is not None
+                relay = next(
+                    row
+                    for row in build["buildable"]
+                    if row["structure_type"] == "CommRelay"
+                )
+                assert relay["can_afford"]
+                action = {
+                    "Build": {
+                        "structure_type": "CommRelay",
+                        "position": relay_position,
+                    }
+                }
+                actions_used.add("Build")
+                state = env.step({0: action})
+                continue
+
+            process = _process_action(observation, "ceramic")
+            if process:
+                actions_used.add("Process")
+                state = env.step({0: process})
+            else:
+                assert obsidian is None, "the offered Obsidian recipe is missing"
+                node = next(
+                    row
+                    for row in observation["available_actions"]["can_gather"]
+                    if row["resource_type"].casefold() == "obsidian"
+                )
+                actions_used.add("Gather")
+                state = env.step({0: {"Gather": {"resource_node": node["node_id"]}}})
+
+        assert state.terminated, "custom relay mission did not reach its deadline"
+        assert state.result["outcome"] == "win", state.result["scenario_results"]
+        assert all(row["met"] for row in state.result["scenario_results"])
+        assert {"Gather", "Process", "Move", "Build"} <= actions_used
+
+
+def test_custom_research_mission_unlocks_and_uses_its_recipe(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _available_sim()
+    monkeypatch.setenv("THAW_SIM_EXTRA_ARGS", f"--content-registry {REGISTRY}")
+    episode = ROOT / "episodes/custom_material_research_dev.toml"
+    with ThawMultiSeat() as env:
+        state = env.reset(str(episode), seed=42)
+        actions_used: set[str] = set()
+        research_unlocked = False
+        unlocked_recipe_seen = False
+        assert not any(
+            recipe["recipe_id"] == "silica_to_glass"
+            for station in state.observations[0]["available_actions"]["can_process"]
+            for recipe in station["recipes"]
+        )
+
+        for _ in range(24):
+            if state.terminated:
+                break
+            observation = state.observations[0]
+            if _is_running_action(observation):
+                state = env.step()
+                continue
+
+            if "glass_study" in observation["research_unlocked"]:
+                research_unlocked = True
+                unlocked_recipe_seen |= any(
+                    recipe["recipe_id"] == "silica_to_glass"
+                    for station in observation["available_actions"]["can_process"]
+                    for recipe in station["recipes"]
+                )
+
+            ceramic = _slot_for(observation, "ceramic")
+            glass = _slot_for(observation, "glass")
+            if ceramic is not None and not research_unlocked:
+                action = _deposit_action(observation, "ceramic")
+                if action:
+                    actions_used.add("Deposit")
+                    state = env.step({0: action})
+                    continue
+
+            if glass is not None:
+                action = _deposit_action(observation, "glass")
+                if action:
+                    actions_used.add("Deposit")
+                    state = env.step({0: action})
+                    continue
+
+            process = _process_action(
+                observation, "glass" if research_unlocked else "ceramic"
+            )
+            if process:
+                actions_used.add("Process")
+                state = env.step({0: process})
+                continue
+
+            needed_raw = "silica" if research_unlocked else "obsidian"
+            node = next(
+                (
+                    row
+                    for row in observation["available_actions"]["can_gather"]
+                    if row["resource_type"].casefold() == needed_raw
+                ),
+                None,
+            )
+            if node:
+                actions_used.add("Gather")
+                state = env.step({0: {"Gather": {"resource_node": node["node_id"]}}})
+            else:
+                state = env.step()
+
+        assert research_unlocked, "Ceramic delivery did not commit the research node"
+        assert unlocked_recipe_seen, "research did not expose the Glass recipe"
+        assert state.terminated, "custom research mission did not reach its deadline"
+        assert state.result["outcome"] == "win", state.result["scenario_results"]
+        assert all(row["met"] for row in state.result["scenario_results"])
+        assert {"Gather", "Process", "Deposit"} <= actions_used
+
+
+def test_custom_repair_mission_wins_after_the_scheduled_quake(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _available_sim()
+    monkeypatch.setenv("THAW_SIM_EXTRA_ARGS", f"--content-registry {REGISTRY}")
+    episode = ROOT / "episodes/custom_material_repair_dev.toml"
+    config = tomllib.loads(episode.read_text())
+    relay_position = next(
+        zone["position"]
+        for zone in config["map"]["zones"]
+        if zone["zone_id"] == 1
+    )
+    with ThawMultiSeat() as env:
+        state = env.reset(str(episode), seed=42)
+        actions_used: set[str] = set()
+        quake_damaged_relay = False
+        relay_restored = False
+
+        for _ in range(280):
+            if state.terminated:
+                break
+            observation = state.observations[0]
+            if _is_running_action(observation):
+                state = env.step()
+                continue
+
+            progress = observation["scenario_structure_progress"][0]
+            if progress["built"]:
+                health = observation["scenario_structure_health_progress"][0]
+                quake_damaged_relay |= health["health_fraction"] < 0.8
+                relay_restored |= (
+                    quake_damaged_relay and health["health_fraction"] >= 0.8
+                )
+                repair = next(
+                    iter(observation["available_actions"]["can_repair"]), None
+                )
+                glass_slot = _slot_for(observation, "glass")
+                if repair and glass_slot is not None:
+                    assert repair["material_item"].casefold() == "glass"
+                    actions_used.add("Repair")
+                    state = env.step(
+                        {0: {"Repair": {"target": repair["structure_id"]}}}
+                    )
+                else:
+                    state = env.step()
+                continue
+
+            ceramic_slot = _slot_for(observation, "ceramic")
+            glass_slot = _slot_for(observation, "glass")
+            obsidian_slot = _slot_for(observation, "obsidian")
+            silica_slot = _slot_for(observation, "silica")
+
+            if ceramic_slot is None and obsidian_slot is None:
+                raw_type = "obsidian"
+            elif ceramic_slot is None:
+                raw_type = None
+                process = _process_action(observation, "ceramic")
+                if process:
+                    actions_used.add("Process")
+                    state = env.step({0: process})
+                    continue
+            elif glass_slot is None and silica_slot is None:
+                raw_type = "silica"
+            elif glass_slot is None:
+                raw_type = None
+                process = _process_action(observation, "glass")
+                if process:
+                    actions_used.add("Process")
+                    state = env.step({0: process})
+                    continue
+            else:
+                raw_type = None
+
+            if raw_type:
+                node = next(
+                    row
+                    for row in observation["available_actions"]["can_gather"]
+                    if row["resource_type"].casefold() == raw_type
+                )
+                actions_used.add("Gather")
+                state = env.step({0: {"Gather": {"resource_node": node["node_id"]}}})
+                continue
+
+            if observation["self_state"]["current_zone"] != progress["zone_id"]:
+                assert observation["available_actions"]["can_move"]
+                actions_used.add("Move")
+                state = env.step({0: {"Move": {"target": relay_position}}})
+                continue
+
+            build = observation["available_actions"]["can_build"]
+            assert build is not None
+            relay = next(
+                row
+                for row in build["buildable"]
+                if row["structure_type"] == "CommRelay"
+            )
+            assert relay["can_afford"]
+            actions_used.add("Build")
+            state = env.step(
+                {0: {"Build": {"structure_type": "CommRelay", "position": relay_position}}}
+            )
+
+        assert state.terminated, "custom repair mission did not reach its deadline"
+        assert state.result["outcome"] == "win", state.result["scenario_results"]
+        assert all(row["met"] for row in state.result["scenario_results"])
+        assert quake_damaged_relay, "the scheduled quake did not damage the relay"
+        assert relay_restored, "the Glass repair did not restore the required health"
+        assert {"Gather", "Process", "Move", "Build", "Repair"} <= actions_used
+
+
+def test_authored_resource_deposit_control_completes_a_delivery_mission(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _available_sim()
+    monkeypatch.setenv("THAW_SIM_EXTRA_ARGS", f"--content-registry {REGISTRY}")
+    episode = ROOT / "episodes/resource_cache_interaction_dev.toml"
+    config = tomllib.loads(episode.read_text())
+    positions = {
+        zone["zone_id"]: zone["position"] for zone in config["map"]["zones"]
+    }
+    with ThawMultiSeat() as env:
+        state = env.reset(str(episode), seed=42)
+        initial = state.observations[0]
+        assert not initial["available_actions"]["can_gather"]
+        initial_control = next(
+            row
+            for row in initial["available_actions"]["can_interact"]
+            if row["interaction_id"] == 1
+        )
+        assert not initial_control["available"]
+        actions_used: set[str] = set()
+        interaction_used = False
+
+        for _ in range(40):
+            if state.terminated:
+                break
+            observation = state.observations[0]
+            if _is_running_action(observation):
+                state = env.step()
+                continue
+
+            fuel_rod = _slot_for(observation, "FuelRod")
+            if fuel_rod is not None:
+                action = _deposit_action(observation, "FuelRod")
+                if action:
+                    actions_used.add("Deposit")
+                    state = env.step({0: action})
+                    continue
+
+            crystal = _slot_for(observation, "CryoCrystal")
+            if crystal is not None:
+                if observation["self_state"]["current_zone"] != 0:
+                    assert observation["available_actions"]["can_move"]
+                    actions_used.add("Move")
+                    state = env.step({0: {"Move": {"target": positions[0]}}})
+                    continue
+                process = _process_action(observation, "FuelRod")
+                if process:
+                    actions_used.add("Process")
+                    state = env.step({0: process})
+                    continue
+
+            if observation["self_state"]["current_zone"] != 1:
+                assert observation["available_actions"]["can_move"]
+                actions_used.add("Move")
+                state = env.step({0: {"Move": {"target": positions[1]}}})
+                continue
+
+            if not interaction_used:
+                control = next(
+                    row
+                    for row in observation["available_actions"]["can_interact"]
+                    if row["interaction_id"] == 1
+                )
+                assert control["available"]
+                interaction_used = True
+                actions_used.add("Interact")
+                state = env.step(
+                    {0: {"Interact": {"interaction_id": control["interaction_id"]}}}
+                )
+                state = env.step()
+                continue
+
+            node = next(
+                (
+                    row
+                    for row in observation["available_actions"]["can_gather"]
+                    if row["resource_type"].casefold() == "cryocrystal"
+                ),
+                None,
+            )
+            if node is None:
+                state = env.step()
+                continue
+            actions_used.add("Gather")
+            state = env.step({0: {"Gather": {"resource_node": node["node_id"]}}})
+
+        assert interaction_used
+        assert state.terminated, "resource-cache mission did not reach its deadline"
+        assert state.result["outcome"] == "win", state.result["scenario_results"]
+        assert all(row["met"] for row in state.result["scenario_results"])
+        assert {"Move", "Interact", "Gather", "Process", "Deposit"} <= actions_used

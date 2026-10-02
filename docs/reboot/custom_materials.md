@@ -94,7 +94,10 @@ A research node can unlock a registry recipe by its `recipe_id`. In the
 [research mission](../../episodes/custom_material_research_dev.toml), the team
 gathers Obsidian and makes Ceramic. Delivering Ceramic commits the research
 choice, which unlocks the Silica-to-Glass recipe. The team then makes and
-delivers Glass to win. Run it with the same registry:
+delivers Glass to win. The live [mission win check](../../tools/test_custom_material_missions.py)
+starts from the original episode, confirms that research hides and then
+reveals the Glass recipe, and completes both deliveries. Run it with the same
+registry:
 
 ```sh
 cargo run --bin thaw-sim -- \
@@ -122,7 +125,9 @@ material_item = "ceramic"
 ```
 
 The [relay mission](../../episodes/custom_material_relay_dev.toml) makes
-Ceramic from Obsidian, carries it to the basin, and builds a relay there.
+Ceramic from Obsidian, carries it to the basin, and builds a relay there. The
+live mission test wins from this episode's original setup using the offered
+Gather, Process, Move, and Build actions.
 `can_build` reports the required item ID and whether the scientist has enough.
 Omit `material_item` to keep the usual BuildingMaterial cost. This setting
 applies to the existing FieldStation and CommRelay; it does not add a new
@@ -142,7 +147,10 @@ In the [repair mission](../../episodes/custom_material_repair_dev.toml), Ceramic
 builds the CommRelay, a scheduled quake damages it, and Glass repairs it. Both
 products come from creator-defined recipes in the custom materials registry.
 The mission is winnable from its starting settings with Gather, Process, Move,
-Build, and Repair actions. Run it with the registry:
+Build, and Repair actions. The live [mission win check](../../tools/test_custom_material_missions.py)
+waits for the configured quake, verifies the relay fell below the required
+condition, repairs it with the offered Glass cost, and wins at the deadline.
+Run it with the registry:
 
 ```sh
 cargo run --bin thaw-sim -- \
