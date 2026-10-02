@@ -140,6 +140,9 @@ pub struct WeatherEventConfig {
     /// Pollution added to or removed from the affected zone per active tick.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pollution_delta_per_tick: Option<f32>,
+    /// Thaw added to or removed from the affected zone per active tick.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thaw_delta_per_tick: Option<f32>,
 }
 
 impl WeatherConfig {
@@ -151,7 +154,8 @@ impl WeatherConfig {
                     || event.resource_regrowth_multiplier.is_some()
                     || event.comm_range_multiplier.is_some()
                     || event.energy_drain_per_tick.is_some()
-                    || event.pollution_delta_per_tick.is_some())
+                    || event.pollution_delta_per_tick.is_some()
+                    || event.thaw_delta_per_tick.is_some())
                 && event.zone_id.unwrap_or(outpost_zone_id) == zone_id
         })
     }
@@ -223,6 +227,23 @@ impl WeatherConfig {
                     && event.zone_id.unwrap_or(outpost_zone_id) == zone_id
             })
             .filter_map(|event| event.pollution_delta_per_tick)
+            .sum()
+    }
+
+    pub fn thaw_delta_per_tick_in_zone(
+        &self,
+        tick: u64,
+        zone_id: u32,
+        outpost_zone_id: u32,
+    ) -> f32 {
+        self.events
+            .iter()
+            .filter(|event| {
+                event.start_tick <= tick
+                    && tick < event.end_tick
+                    && event.zone_id.unwrap_or(outpost_zone_id) == zone_id
+            })
+            .filter_map(|event| event.thaw_delta_per_tick)
             .sum()
     }
 

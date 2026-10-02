@@ -65,6 +65,24 @@ pollution. The change is applied after ordinary pollution decay and spread for
 that tick, before resource growth, and clamps the zone between clean and fully
 polluted. If several events affect the same zone, their changes add.
 
+## Weather can warm or refreeze a zone
+
+A weather event can also warm or refreeze one zone with
+`thaw_delta_per_tick`. Its value must be nonzero and between -0.25 and 0.25.
+The change adds to the episode's normal thaw for each active tick and the zone
+stays between fully frozen (0) and fully thawed (1). Overlapping changes add.
+The terrain and biosphere summaries follow the resulting thaw level. A resource
+site that crosses its configured thaw threshold becomes accessible on the next
+tick; a site with a degradation threshold can become inaccessible again if the
+zone cools below its limit. The changed thaw level remains after the weather
+ends, while the episode's normal thaw continues as configured.
+
+`episodes/weather_thaw_access_dev.toml` uses a short warming spell to expose a
+CryoCrystal seam at Relay Ridge. The team must reach it after the weather has
+raised the local thaw level, then gather and deliver the material to win. Its
+playability check uses the episode unchanged and acts only through offered
+movement, gathering, processing, and delivery actions.
+
 Energy recovery changes only while a scientist is physically in a selected
 zone. To make a resource respond to weather, give its `[[resources]]` entry a
 `weather_regrowth_multiplier`. Its value combines with any active
@@ -74,7 +92,8 @@ their normal recovery rate. Communication range uses the active zone's
 effects, so affected teammates can fall out of radio range during a storm.
 
 The seat sees `weather_active: true` only on a selected zone that is currently
-visible. If positive energy drain is active there, `weather_energy_drain_per_tick`
+visible. Its existing `thaw_level` and `terrain` fields show local warming or
+refreezing; no extra weather-specific thaw field is needed. If positive energy drain is active there, `weather_energy_drain_per_tick`
 reports its current amount; the field is omitted otherwise. Visible routes
 report the active `movement_speed_multiplier` and the next tick when their
 speed can change. The schedule never reveals future weather or unseen zone and

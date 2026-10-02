@@ -1065,6 +1065,7 @@ fn outpost_cold_snap_slows_only_scheduled_recovery_and_restores_cleanly() {
             route_ids: vec![],
             energy_regen_multiplier: Some(0.25),
             resource_regrowth_multiplier: None,
+            thaw_delta_per_tick: None,
             comm_range_multiplier: None,
             travel_speed_multiplier: None,
             energy_drain_per_tick: None,
@@ -1133,6 +1134,141 @@ fn outpost_cold_snap_slows_only_scheduled_recovery_and_restores_cleanly() {
     let active = out_of_sight.tick(&[]);
     let active: Observation = rmp_serde::from_slice(&active[0][12..]).unwrap();
     assert!(active.visible_zones.iter().all(|zone| zone.zone_id != 0));
+}
+
+#[test]
+fn local_weather_changes_thaw_and_opens_a_resource_after_restore() {
+    let mut config = load_config("exploration_reveals_crystal_dev");
+    config.disasters.clear();
+    config.agents.spawn_zone = 1;
+    config.thaw.thaw_rate = 0.0;
+    config.thaw.acceleration = 0.0;
+    config.thaw.thaw_centers.clear();
+    config.weather = Some(thaw_sim::config::WeatherConfig {
+        events: vec![thaw_sim::config::WeatherEventConfig {
+            start_tick: 1,
+            end_tick: 3,
+            zone_id: Some(1),
+            route_ids: vec![],
+            energy_regen_multiplier: None,
+            resource_regrowth_multiplier: None,
+            thaw_delta_per_tick: Some(0.25),
+            comm_range_multiplier: None,
+            travel_speed_multiplier: None,
+            energy_drain_per_tick: None,
+            pollution_delta_per_tick: None,
+        }],
+    });
+
+    let mut sim = Sim::new(config.clone());
+    sim.world().resource_mut::<ZmqSockets>().use_json = true;
+    let first = sim.tick(&[]);
+    let first: Observation = serde_json::from_slice(&first[0][12..]).unwrap();
+    let ridge = first
+        .visible_zones
+        .iter()
+        .find(|zone| zone.zone_id == 1)
+        .unwrap();
+    assert_eq!(ridge.thaw_level, 0.25);
+    assert_eq!(ridge.weather_active, Some(true));
+    assert!(
+        !first
+            .visible_resources
+            .iter()
+            .any(|resource| resource.accessible)
+    );
+
+    let saved = save_world(sim.world()).unwrap();
+    let expected = sim.run(&Script::new(), 3);
+    let mut restored = Sim::new(config);
+    restored.world().resource_mut::<ZmqSockets>().use_json = true;
+    load_world(restored.world(), &saved).unwrap();
+    let replayed = restored.run(&Script::new(), 3);
+    assert_eq!(
+        expected
+            .iter()
+            .map(|(_, state, _)| state)
+            .collect::<Vec<_>>(),
+        replayed
+            .iter()
+            .map(|(_, state, _)| state)
+            .collect::<Vec<_>>()
+    );
+    for ((expected_tick, _, expected_messages), (replayed_tick, _, replayed_messages)) in
+        expected.iter().zip(&replayed)
+    {
+        assert_eq!(expected_tick, replayed_tick);
+        let expected_observation: serde_json::Value =
+            serde_json::from_slice(&expected_messages[0][12..]).unwrap();
+        let replayed_observation: serde_json::Value =
+            serde_json::from_slice(&replayed_messages[0][12..]).unwrap();
+        assert_eq!(
+            expected_observation["visible_zones"],
+            replayed_observation["visible_zones"]
+        );
+        assert_eq!(
+            expected_observation["visible_resources"],
+            replayed_observation["visible_resources"]
+        );
+    }
+
+    let final_observation: Observation =
+        serde_json::from_slice(&expected.last().unwrap().2[0][12..]).unwrap();
+    let ridge = final_observation
+        .visible_zones
+        .iter()
+        .find(|zone| zone.zone_id == 1)
+        .unwrap();
+    assert_eq!(ridge.thaw_level, 0.5);
+    assert_eq!(ridge.weather_active, None);
+    assert!(
+        final_observation
+            .visible_resources
+            .iter()
+            .any(|resource| resource.accessible)
+    );
+
+    let mut cold_config = load_config("exploration_reveals_crystal_dev");
+    cold_config.disasters.clear();
+    cold_config.agents.spawn_zone = 1;
+    cold_config.thaw.thaw_rate = 0.0;
+    cold_config.thaw.acceleration = 0.0;
+    cold_config.thaw.thaw_centers.clear();
+    cold_config.map.zones[1].initial_thaw_level = 0.1;
+    cold_config.resources[0].requires_thaw_level = 0.05;
+    cold_config.weather = Some(thaw_sim::config::WeatherConfig {
+        events: vec![thaw_sim::config::WeatherEventConfig {
+            start_tick: 1,
+            end_tick: 2,
+            zone_id: Some(1),
+            route_ids: vec![],
+            energy_regen_multiplier: None,
+            resource_regrowth_multiplier: None,
+            thaw_delta_per_tick: Some(-0.2),
+            comm_range_multiplier: None,
+            travel_speed_multiplier: None,
+            energy_drain_per_tick: None,
+            pollution_delta_per_tick: None,
+        }],
+    });
+    let mut cold = Sim::new(cold_config);
+    cold.world().resource_mut::<ZmqSockets>().use_json = true;
+    cold.tick(&[]);
+    let frozen = cold.tick(&[]);
+    let frozen: Observation = serde_json::from_slice(&frozen[0][12..]).unwrap();
+    let ridge = frozen
+        .visible_zones
+        .iter()
+        .find(|zone| zone.zone_id == 1)
+        .unwrap();
+    assert_eq!(ridge.thaw_level, 0.0);
+    assert_eq!(ridge.terrain, "frozen");
+    assert!(
+        !frozen
+            .visible_resources
+            .iter()
+            .any(|resource| resource.accessible)
+    );
 }
 
 #[test]
@@ -2589,6 +2725,7 @@ fn route_storm_slowdown_is_visible_and_restores_mid_crossing() {
             route_ids: vec![0],
             energy_regen_multiplier: None,
             resource_regrowth_multiplier: None,
+            thaw_delta_per_tick: None,
             comm_range_multiplier: None,
             travel_speed_multiplier: Some(0.5),
             energy_drain_per_tick: None,

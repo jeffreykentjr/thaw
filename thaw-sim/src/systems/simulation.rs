@@ -320,7 +320,15 @@ pub fn advance_thaw(
             thaw_increment += influence * effective_rate;
         }
 
-        thaw_state.level = (thaw_state.level + thaw_increment).min(1.0);
+        if let Some(weather) = &config.0.weather {
+            thaw_increment += weather.thaw_delta_per_tick_in_zone(
+                clock.tick,
+                zone_id.0,
+                config.0.outpost.zone_id,
+            );
+        }
+
+        thaw_state.level = (thaw_state.level + thaw_increment).clamp(0.0, 1.0);
 
         // Terrain transitions at thresholds
         let new_terrain = match *terrain {
