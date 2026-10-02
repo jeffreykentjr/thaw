@@ -18,7 +18,7 @@
 # newer than the run start.
 #
 # Environment:
-#   THAW_LOOK_BASE    integration ref (default origin/reboot/manifesto)
+#   THAW_LOOK_BASE    integration ref (default origin/main)
 #   THAW_LOOK_SHARED  shared output folder (binaries, ab/LABEL/{A,B}, logs)
 #   THAW_AB_ROOT      where the A/B worktrees go (default: beside the repo)
 #   THAW_AB_TARGETS   where their cargo target dirs go (default: beside the repo)
@@ -28,7 +28,7 @@ set -euo pipefail
 [[ $# -eq 2 ]] || { sed -n '2,26p' "$0"; exit 2; }
 BR=$1; LABEL=$2
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
-BASE="${THAW_LOOK_BASE:-origin/reboot/manifesto}"
+BASE="${THAW_LOOK_BASE:-origin/main}"
 S="${THAW_LOOK_SHARED:-$repo/../thaw-look-shared}"
 TRACK=${BR##*/}
 W="${THAW_AB_ROOT:-$repo/..}/thaw-ab-$TRACK"

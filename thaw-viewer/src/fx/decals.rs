@@ -44,14 +44,19 @@ const DISTANT_RANGE: f32 = 90.0;
 /// A hunter this close to its target reads as an imminent strike.
 const IMMINENT_RANGE: f32 = 26.0;
 
-#[allow(clippy::type_complexity)]
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
 pub(super) fn actor_decals(
     focus: Res<Focus>,
+    hide_idle: Option<Res<super::HideIdleRings>>,
     clock: Res<FxClock>,
     mut buffer: ResMut<FxBuffer>,
     agents: Query<(&IsoAgent, &Transform, &Visibility), Without<IsoAgentPart>>,
     fauna: Query<(&IsoFauna, &Transform, &Visibility, &Children)>,
-    models: Query<(&crate::art::iso_world::IsoFaunaModel, &Visibility)>,
+    models: Query<(
+        &crate::art::iso_world::IsoFaunaModel,
+        &Visibility,
+        &Transform,
+    )>,
     mut parts: Query<
         (&IsoAgentPart, &mut Visibility),
         (
@@ -89,7 +94,7 @@ pub(super) fn actor_decals(
         ));
         // Only the selected scientist gets a ring, in ice, thin, so the
         // suit's own color never merges with its mark.
-        if focus.scientist() == Some(k) {
+        if focus.scientist() == Some(k) && !hide_idle.as_deref().is_some_and(|h| h.0) {
             buffer.decals.push(Decal {
                 rotation: clock.t * 0.6,
                 glow: 0.3,
@@ -107,30 +112,35 @@ pub(super) fn actor_decals(
         if *vis == Visibility::Hidden {
             continue;
         }
-        let Some(kind) = children.iter().find_map(|child| {
+        let Some((kind, model_scale)) = children.iter().find_map(|child| {
             models
                 .get(child)
                 .ok()
-                .filter(|(_, v)| **v != Visibility::Hidden)
-                .map(|(model, _)| model.kind())
+                .filter(|(_, v, _)| **v != Visibility::Hidden)
+                .map(|(model, _, mt)| (model.kind(), mt.scale.x))
         }) else {
             continue;
         };
         let (radius, alpha) = match kind {
-            "leviathan" => (26.0, 0.35),
+            "leviathan" => (26.0 * crate::art::iso_world::LEVIATHAN_SIZE, 0.3),
             "grazer" => (9.5, shadow_alpha),
             _ => (8.0, shadow_alpha),
         };
-        let s = if kind == "leviathan" { 1.0 } else { t.scale.x };
+        // A leviathan's shadow follows its body's size, so it shrinks with
+        // a repelled body as it leaves.
+        let s = if kind == "leviathan" {
+            (model_scale / crate::art::iso_world::LEVIATHAN_MODEL_SCALE).clamp(0.0, 1.2)
+        } else {
+            t.scale.x
+        };
         // Steam thins under a hovering leviathan so a column never washes
         // out its wings.
         if kind == "leviathan" {
-            // The body hovers about 27 units up; its wings reach down to
-            // about 15 above the ground.
             buffer.actors.push(super::particles::Clearance {
                 at: t.translation,
                 radius: super::particles::LEVIATHAN_CLEARANCE,
-                above: t.translation.y + 15.0,
+                above: t.translation.y + crate::art::iso_world::LEVIATHAN_HOVER
+                    - crate::art::iso_world::LEVIATHAN_UNDERSIDE,
                 keep: super::particles::NEAR_LEVIATHAN_ALPHA,
             });
         }
@@ -290,9 +300,10 @@ pub(super) fn move_markers(
     pb: Res<Playback>,
     fog: Res<FogView>,
     seat: Option<Res<crate::seat::SeatRes>>,
+    hide_idle: Option<Res<super::HideIdleRings>>,
     mut buffer: ResMut<FxBuffer>,
 ) {
-    if replay.frames.is_empty() {
+    if replay.frames.is_empty() || hide_idle.is_some_and(|h| h.0) {
         return;
     }
     let seat = seat.as_ref().and_then(|s| s.seat()).map(|s| s as usize);

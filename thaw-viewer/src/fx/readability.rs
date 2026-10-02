@@ -66,10 +66,12 @@ pub(super) fn scale_actors(
     }
     let frame = replay.try_frame(pb.tick);
     for (slot, mut t) in &mut fauna {
-        // A leviathan already fills its zone; only the small kinds grow.
+        // A leviathan already fills its zone; only the small kinds grow. A
+        // slot past the frame's fauna can only hold a repelled leviathan
+        // leaving (`iso_world::exit_ghosts`), so it keeps full size too.
         let large = frame
-            .and_then(|frame| frame.fauna.get(slot.index()))
-            .is_some_and(|animal| animal.kind == "leviathan");
+            .and_then(|frame| frame.fauna.get(slot.index()).map(|a| a.kind == "leviathan"))
+            .unwrap_or(true);
         t.scale = Vec3::splat(if large { 1.0 } else { f });
     }
 }

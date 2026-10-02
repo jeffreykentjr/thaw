@@ -56,15 +56,16 @@ pub(crate) fn apron_position(replay: &Replay, agent: usize, p: Vec2) -> Vec2 {
 /// plus a scientist's half width.
 const HAB_CLEARANCE: f32 = 25.0;
 
-/// Keep a co-located model's 2D identity marks at the same displayed world
-/// position as its 3D suit. Only teammates visible to this view take part.
-pub(crate) fn visual_position(
-    replay: &Replay,
-    fog: &FogView,
-    agent: usize,
-    tick: f32,
-    p: Vec2,
-) -> Vec2 {
+/// Ticks over which a co-located spread eases in or out, so a suit does not
+/// jump sideways on the tick a teammate arrives on or leaves its spot.
+const SPREAD_EASE_TICKS: f32 = 20.0;
+/// Samples taken across `SPREAD_EASE_TICKS`: a quarter tick apart, fine
+/// enough that the eased spread moves in steps of about one percent.
+const SPREAD_EASE_SAMPLES: usize = 80;
+
+/// The sideways offset that keeps scientist `agent` apart from teammates on
+/// the same spot at `tick`, or zero when it stands alone.
+fn spread_offset(replay: &Replay, fog: &FogView, agent: usize, tick: f32, p: Vec2) -> Vec2 {
     let together: Vec<_> = (0..replay.episode.agent_count)
         .filter(|&other| {
             fog.agent_alpha(other) > 0.2
@@ -74,18 +75,47 @@ pub(crate) fn visual_position(
         })
         .collect();
     if together.len() <= 1 {
-        return apron_position(replay, agent, p);
+        return Vec2::ZERO;
     }
     let rank = together
         .iter()
         .position(|&other| other == agent)
         .unwrap_or(0);
     let spread = (rank as f32 - (together.len() - 1) as f32 * 0.5) * 8.0;
-    apron_position(
-        replay,
-        agent,
-        p + Vec2::splat(std::f32::consts::FRAC_1_SQRT_2 * spread),
-    )
+    Vec2::splat(std::f32::consts::FRAC_1_SQRT_2 * spread)
+}
+
+/// Keep a co-located model's 2D identity marks at the same displayed world
+/// position as its 3D suit. Only teammates visible to this view take part.
+/// The spread is a triangle-weighted average over the last
+/// `SPREAD_EASE_TICKS`, a pure function of replay time, so an arrival or a
+/// departure slides the suits apart or together instead of snapping them.
+pub(crate) fn visual_position(
+    replay: &Replay,
+    fog: &FogView,
+    agent: usize,
+    tick: f32,
+    p: Vec2,
+) -> Vec2 {
+    let here = replay.agent_position(agent, tick);
+    let mut sum = Vec2::ZERO;
+    let mut weight = 0.0;
+    for k in 0..=SPREAD_EASE_SAMPLES {
+        let back = k as f32 * SPREAD_EASE_TICKS / SPREAD_EASE_SAMPLES as f32;
+        let t = tick - back;
+        if t < 0.0 && k > 0 {
+            break;
+        }
+        // The point this caller asked about, carried back with the agent.
+        let q = match (here, replay.agent_position(agent, t)) {
+            (Some(now), Some(then)) if k > 0 => p + (then - now),
+            _ => p,
+        };
+        let w = (SPREAD_EASE_SAMPLES + 1 - k) as f32;
+        sum += spread_offset(replay, fog, agent, t, q) * w;
+        weight += w;
+    }
+    apron_position(replay, agent, p + sum / weight)
 }
 
 fn projected_art_anchor(
@@ -892,6 +922,82 @@ mod tests {
                 assert!(apron_position(&r, agent, p).length() >= HAB_CLEARANCE - 1e-3);
             }
         }
+    }
+
+    /// Two scientists: S0 stands at the origin throughout, S1 waits 100
+    /// units away and steps onto S0's spot at tick 30, then leaves at 90.
+    fn meeting() -> Replay {
+        let mut r = Replay::default();
+        r.episode.agent_count = 2;
+        for tick in 0..=140u64 {
+            let away = !(30..90).contains(&tick);
+            let at = |x: f32| crate::replay::AgentFrame {
+                x: Some(x),
+                y: Some(0.0),
+                snap: true,
+                ..default()
+            };
+            r.push_frame(crate::replay::Frame {
+                tick,
+                agents: vec![at(0.0), at(if away { 100.0 } else { 0.0 })],
+                ..default()
+            });
+        }
+        r
+    }
+
+    #[test]
+    fn a_teammate_arriving_or_leaving_eases_the_spread() {
+        let r = meeting();
+        let fog = FogView::default();
+        let full = spread_offset(&r, &fog, 0, 60.0, Vec2::ZERO);
+        assert!(full.length() > 1.0, "S0 is spread while S1 is there");
+        let shown = |tick: f32| visual_position(&r, &fog, 0, tick, Vec2::ZERO);
+        // Alone before the meeting, fully spread once the ease has run.
+        assert_eq!(shown(29.0), Vec2::ZERO);
+        assert!((shown(30.0 + SPREAD_EASE_TICKS) - full).length() < 1e-4);
+        assert!((shown(80.0) - full).length() < 1e-4);
+        // Back alone once the departure has eased out.
+        assert!(shown(90.0 + SPREAD_EASE_TICKS).length() < 1e-4);
+        // No frame-to-frame jump through either change: a quarter tick never
+        // moves the suit more than a small part of the full spread.
+        let mut last = shown(20.0);
+        let mut tick = 20.0;
+        while tick < 130.0 {
+            tick += 0.25;
+            let now = shown(tick);
+            assert!(
+                (now - last).length() < full.length() * 0.05,
+                "jump of {} at tick {tick}",
+                (now - last).length()
+            );
+            last = now;
+        }
+    }
+
+    #[test]
+    fn the_eased_spread_moves_with_a_walking_pair() {
+        // Two suits walking together stay spread by the full amount: the
+        // samples follow the agent back along its path.
+        let mut r = Replay::default();
+        r.episode.agent_count = 2;
+        for tick in 0..=60u64 {
+            let at = || crate::replay::AgentFrame {
+                x: Some(tick as f32 * 3.0),
+                y: Some(0.0),
+                ..default()
+            };
+            r.push_frame(crate::replay::Frame {
+                tick,
+                agents: vec![at(), at()],
+                ..default()
+            });
+        }
+        let fog = FogView::default();
+        let p = r.agent_position(1, 45.0).unwrap();
+        let full = spread_offset(&r, &fog, 1, 45.0, p);
+        assert!(full.length() > 1.0);
+        assert!((visual_position(&r, &fog, 1, 45.0, p) - (p + full)).length() < 1e-3);
     }
 
     fn boxed(x: f32, y: f32, bubble: bool) -> LabelBox {

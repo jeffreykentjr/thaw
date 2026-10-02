@@ -35,7 +35,7 @@
 # the contact sheet. framing.json holds each scientist's screen position
 # per review camera, and a move over 20 px from the reference is flagged.
 # It is taken from tools/viewer/art_bible/ with the targets in
-# docs/reboot/art_shots/game_look_targets/, or from origin/reboot/manifesto
+# docs/reboot/art_shots/game_look_targets/, or from origin/main
 # when this checkout does not have them yet.
 #
 # Frames need no warm-up flag: every capture waits until the world has
@@ -343,12 +343,12 @@ if [[ ! -f "$bible_script" || ! -d "$root/docs/reboot/art_shots/game_look_target
     bible_root="$out/.bible"
     rm -rf "$bible_root"
     mkdir -p "$bible_root"
-    if git -C "$root" archive origin/reboot/manifesto tools/viewer/art_bible \
+    if git -C "$root" archive origin/main tools/viewer/art_bible \
         docs/reboot/art_shots/game_look_targets 2>/dev/null | tar -x -C "$bible_root"; then
         bible_script="$bible_root/tools/viewer/art_bible/measure_targets.py"
     else
         bible_script=""
-        echo "note: no art bible here or on origin/reboot/manifesto; skipping the pass band" >&2
+        echo "note: no art bible here or on origin/main; skipping the pass band" >&2
     fi
 fi
 declare -A band=()

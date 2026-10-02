@@ -513,9 +513,12 @@ pub(super) fn departures(
     {
         let since = (tick - exit.tick) as f32 / tick_rate(&replay.episode);
         let age = (tick - exit.tick) as f32 / DEPARTURE_TICKS as f32;
+        let size = crate::art::iso_world::LEVIATHAN_SIZE;
         let at = Vec3::new(
             exit.pos.x,
-            visible_ground_height(exit.pos, &known, &replay) + 27.0 + 10.0 * age,
+            visible_ground_height(exit.pos, &known, &replay)
+                + crate::art::iso_world::LEVIATHAN_HOVER
+                + 10.0 * size * age,
             exit.pos.y,
         );
         let seed = exit.tick as u32 ^ 0x5bd1_e995;
@@ -524,7 +527,7 @@ pub(super) fn departures(
             buffer.particles.push(
                 Particle::new(
                     at,
-                    26.0 + 30.0 * since,
+                    (26.0 + 30.0 * since) * size,
                     cyan * 3.0,
                     atlas::burst(since / 0.35),
                 )
@@ -533,11 +536,11 @@ pub(super) fn departures(
         }
         for i in 0..18 {
             let angle = i as f32 / 18.0 * std::f32::consts::TAU + hash3(seed, i, 1) * 0.3;
-            let r = 6.0 + 30.0 * (1.0 - (1.0 - age).powi(3));
+            let r = (6.0 + 30.0 * (1.0 - (1.0 - age).powi(3))) * size;
             let p = at
                 + Vec3::new(
                     angle.cos() * r,
-                    4.0 * hash3(seed, i, 2) - 6.0 * age,
+                    (4.0 * hash3(seed, i, 2) - 6.0 * age) * size,
                     angle.sin() * r,
                 );
             buffer.particles.push(

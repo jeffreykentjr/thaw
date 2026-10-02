@@ -138,7 +138,7 @@ pub struct Clearance {
 
 /// A scientist's clearance: 1.5 su. A leviathan's covers its wingspan.
 pub const ACTOR_CLEARANCE: f32 = 1.5 * 18.6;
-pub const LEVIATHAN_CLEARANCE: f32 = 48.0;
+pub const LEVIATHAN_CLEARANCE: f32 = 48.0 * crate::art::iso_world::LEVIATHAN_SIZE;
 /// Inside a scientist's clearance a clear-of-actors particle fades to this
 /// share of its alpha at the center. A leviathan keeps more: its vent's
 /// plume should read around its wings, as long as the wings stay solid.
