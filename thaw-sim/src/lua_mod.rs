@@ -1,13 +1,13 @@
 //! Development-only Lua mechanic hook for bounded node rules, route gates,
-//! and resource deposits.
+//! resource deposits, pollution adjustments, and local thaw changes.
 //!
 //! Each tick starts a fresh Lua state and calls
 //! `tick(tick, nodes, state, routes, researched, zones) -> (effects,
 //! next_state)`. The mod sees stable, read-only world views and sorted
 //! committed research IDs, owns one JSON value saved in snapshots, and can
-//! change existing node properties, gate existing routes, add bounded
-//! deposits, or adjust pollution when extraction pollution is enabled. It has
-//! no ECS, random, filesystem, network, or other host APIs.
+//! change existing node properties, gate routes, add bounded deposits, adjust
+//! pollution, or change local thaw. It has no ECS, random, filesystem, network,
+//! or other host APIs.
 
 use std::collections::BTreeMap;
 
@@ -33,6 +33,7 @@ const MAX_EFFECTS: usize = 256;
 const MAX_REGEN_RATE: f32 = 100.0;
 const MAX_DEPOSIT_QUANTITY: f32 = 100.0;
 const MAX_POLLUTION_CHANGE: f32 = 0.25;
+const MAX_THAW_CHANGE: f32 = 0.25;
 const INSTRUCTIONS_PER_TICK: u32 = 10_000;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -67,6 +68,7 @@ struct RouteView {
 #[derive(Debug, Clone, Serialize)]
 struct ZoneView {
     id: u32,
+    thaw_level: f32,
     #[serde(skip_serializing_if = "Option::is_none")]
     pollution: Option<f32>,
 }
@@ -93,6 +95,8 @@ struct Effect {
     resource: Option<String>,
     #[serde(default)]
     pollution_delta: Option<f32>,
+    #[serde(default)]
+    thaw_delta: Option<f32>,
 }
 
 #[derive(Resource)]
@@ -346,6 +350,7 @@ fn validate_effects(
     }
     let mut pending_deposits = 0;
     let mut adjusted_pollution_zones = std::collections::BTreeSet::new();
+    let mut adjusted_thaw_zones = std::collections::BTreeSet::new();
     for effect in &effects {
         if !matches!(
             effect.kind.as_str(),
@@ -355,6 +360,7 @@ fn validate_effects(
                 | "set_route_open"
                 | "add_resource_deposit"
                 | "adjust_zone_pollution"
+                | "adjust_zone_thaw"
         ) {
             return Err(format!(
                 "Lua mod requested unknown effect {:?}",
@@ -369,6 +375,7 @@ fn validate_effects(
                     || effect.zone_id.is_some()
                     || effect.resource.is_some()
                     || effect.pollution_delta.is_some()
+                    || effect.thaw_delta.is_some()
                 {
                     return Err(
                         "Lua mod regen-rate effect cannot include quantity or quality".to_string(),
@@ -391,6 +398,7 @@ fn validate_effects(
                     || effect.zone_id.is_some()
                     || effect.resource.is_some()
                     || effect.pollution_delta.is_some()
+                    || effect.thaw_delta.is_some()
                 {
                     return Err(
                         "Lua mod quantity effect cannot include regen_rate or quality".to_string(),
@@ -413,6 +421,7 @@ fn validate_effects(
                     || effect.zone_id.is_some()
                     || effect.resource.is_some()
                     || effect.pollution_delta.is_some()
+                    || effect.thaw_delta.is_some()
                 {
                     return Err(
                         "Lua mod quality effect cannot include regen_rate or quantity".to_string(),
@@ -435,6 +444,7 @@ fn validate_effects(
                     || effect.zone_id.is_some()
                     || effect.resource.is_some()
                     || effect.pollution_delta.is_some()
+                    || effect.thaw_delta.is_some()
                 {
                     return Err("Lua mod route effect cannot include node fields".to_string());
                 }
@@ -455,6 +465,7 @@ fn validate_effects(
                     || effect.route_id.is_some()
                     || effect.open.is_some()
                     || effect.pollution_delta.is_some()
+                    || effect.thaw_delta.is_some()
                 {
                     return Err(
                         "Lua mod deposit effect cannot include node or route fields".to_string()
@@ -518,6 +529,7 @@ fn validate_effects(
                     || effect.quality.is_some()
                     || effect.open.is_some()
                     || effect.resource.is_some()
+                    || effect.thaw_delta.is_some()
                 {
                     return Err(
                         "Lua pollution effect cannot include node, route, or deposit fields"
@@ -552,6 +564,41 @@ fn validate_effects(
                     ));
                 }
             }
+            "adjust_zone_thaw" => {
+                if effect.node_id.is_some()
+                    || effect.route_id.is_some()
+                    || effect.regen_rate.is_some()
+                    || effect.quantity.is_some()
+                    || effect.quality.is_some()
+                    || effect.open.is_some()
+                    || effect.resource.is_some()
+                    || effect.pollution_delta.is_some()
+                {
+                    return Err(
+                        "Lua thaw effect cannot include node, route, deposit, or pollution fields"
+                            .to_string(),
+                    );
+                }
+                let zone_id = effect
+                    .zone_id
+                    .ok_or_else(|| "Lua thaw effect is missing zone_id".to_string())?;
+                if !zones.iter().any(|zone| zone.id == zone_id) {
+                    return Err(format!("Lua thaw effect references unknown zone {zone_id}"));
+                }
+                let delta = effect
+                    .thaw_delta
+                    .ok_or_else(|| "Lua thaw effect is missing thaw_delta".to_string())?;
+                if !delta.is_finite() || delta == 0.0 || delta.abs() > MAX_THAW_CHANGE {
+                    return Err(format!(
+                        "Lua mod requested thaw change {delta}; each change must be nonzero and at most {MAX_THAW_CHANGE} in magnitude"
+                    ));
+                }
+                if !adjusted_thaw_zones.insert(zone_id) {
+                    return Err(format!(
+                        "Lua mod returned more than one thaw adjustment for zone {zone_id}"
+                    ));
+                }
+            }
             kind => return Err(format!("Lua mod requested unknown effect {kind:?}")),
         }
     }
@@ -566,6 +613,7 @@ fn validate_effects(
             left.regen_rate.map(f32::to_bits),
             left.open,
             left.pollution_delta.map(f32::to_bits),
+            left.thaw_delta.map(f32::to_bits),
             left.kind.as_str(),
         )
             .cmp(&(
@@ -578,6 +626,7 @@ fn validate_effects(
                 right.regen_rate.map(f32::to_bits),
                 right.open,
                 right.pollution_delta.map(f32::to_bits),
+                right.thaw_delta.map(f32::to_bits),
                 right.kind.as_str(),
             ))
     });
@@ -597,7 +646,7 @@ fn validate_node_target(effect: &Effect, nodes: &[NodeView]) -> Result<u32, Stri
     Ok(node_id)
 }
 
-/// Apply user-authored resource-node rules before the built-in resource tick.
+/// Apply user-authored world rules before the built-in resource and thaw ticks.
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn tick_lua_mod(
     mut commands: Commands,
@@ -616,7 +665,7 @@ pub fn tick_lua_mod(
         With<RequiresThawLevel>,
     >,
     routes: Query<(&RouteId, &RouteEndpoints, &Traversable, &Terrain), With<RouteId>>,
-    zones: Query<(&ZoneId, &Position)>,
+    mut zones: Query<(&ZoneId, &Position, &mut crate::ecs::components::ThawState)>,
     mut pollution: Option<ResMut<crate::ecs::resources::ExtractionPollution>>,
     tech_state: Option<Res<crate::tech_tree::TechState>>,
 ) {
@@ -658,15 +707,16 @@ pub fn tick_lua_mod(
         });
     }
     route_views.sort_by_key(|route| route.id);
-    let mut zone_positions = std::collections::BTreeMap::new();
-    for (zone_id, position) in &zones {
-        zone_positions.insert(zone_id.0, position.0);
+    let mut zone_data = std::collections::BTreeMap::new();
+    for (zone_id, position, thaw) in &mut zones {
+        zone_data.insert(zone_id.0, (position.0, thaw.level));
     }
-    let zone_ids: Vec<_> = zone_positions.keys().copied().collect();
+    let zone_ids: Vec<_> = zone_data.keys().copied().collect();
     let zone_views: Vec<_> = zone_ids
         .iter()
         .map(|&id| ZoneView {
             id,
+            thaw_level: zone_data[&id].1,
             pollution: pollution.as_deref().map(|state| state.level(id)),
         })
         .collect();
@@ -697,6 +747,15 @@ pub fn tick_lua_mod(
                     .expect("Lua pollution effects were validated against enabled state")
                     .change(effect.zone_id.unwrap(), effect.pollution_delta.unwrap());
             }
+            "adjust_zone_thaw" => {
+                let zone_id = effect.zone_id.unwrap();
+                let delta = effect.thaw_delta.unwrap();
+                let (_, _, mut thaw) = zones
+                    .iter_mut()
+                    .find(|(id, _, _)| id.0 == zone_id)
+                    .expect("thaw effect references were checked against the same zone view");
+                thaw.level = (thaw.level + delta).clamp(0.0, 1.0);
+            }
             "set_node_regen_rate" | "set_node_quantity" | "set_node_quality" => {
                 let Some((quantity, quality)) = by_id.get_mut(&effect.node_id.unwrap()) else {
                     unreachable!("effect references were checked against the same node view");
@@ -710,7 +769,7 @@ pub fn tick_lua_mod(
             }
             "add_resource_deposit" => {
                 let zone_id = effect.zone_id.unwrap();
-                let position = zone_positions[&zone_id];
+                let position = zone_data[&zone_id].0;
                 let resource_type = registry
                     .resource_type_for_id(effect.resource.as_deref().unwrap())
                     .expect("deposit resource was validated before application");
@@ -749,7 +808,13 @@ mod tests {
     const SCRIPT: &str = include_str!("../content/lua_xenoflora_regrowth.lua");
 
     fn zone_views(ids: &[u32], pollution: Option<f32>) -> Vec<ZoneView> {
-        ids.iter().map(|&id| ZoneView { id, pollution }).collect()
+        ids.iter()
+            .map(|&id| ZoneView {
+                id,
+                thaw_level: 0.4,
+                pollution,
+            })
+            .collect()
     }
 
     #[test]
@@ -834,6 +899,97 @@ mod tests {
             .call_tick(1, &[], &[], &zone_views(&[4], Some(0.6)), &[])
             .unwrap_err();
         assert!(error.contains("more than one pollution adjustment"));
+    }
+
+    #[test]
+    fn lua_can_adjust_existing_zone_thaw_by_a_bounded_amount() {
+        let script = r#"function tick(tick, nodes, state, routes, researched, zones)
+            if zones[1].id ~= 4 or zones[1].thaw_level < 0.39
+                or zones[1].thaw_level > 0.41 then
+                error("zone thaw view was missing")
+            end
+            return {{kind="adjust_zone_thaw", zone_id=4, thaw_delta=0.2}}, state
+        end"#;
+        let mut runtime = LuaModRuntime::new(script).unwrap();
+        let effects = runtime
+            .call_tick(1, &[], &[], &zone_views(&[4], Some(0.6)), &[])
+            .unwrap();
+        assert_eq!(effects[0].kind, "adjust_zone_thaw");
+        assert_eq!(effects[0].zone_id, Some(4));
+        assert_eq!(effects[0].thaw_delta, Some(0.2));
+
+        for (effect, zones, expected) in [
+            (
+                r#"{kind="adjust_zone_thaw", zone_id=9, thaw_delta=0.1}"#,
+                zone_views(&[4], None),
+                "unknown zone 9",
+            ),
+            (
+                r#"{kind="adjust_zone_thaw", zone_id=4}"#,
+                zone_views(&[4], None),
+                "missing thaw_delta",
+            ),
+            (
+                r#"{kind="adjust_zone_thaw", zone_id=4, thaw_delta=0.3}"#,
+                zone_views(&[4], None),
+                "at most 0.25",
+            ),
+            (
+                r#"{kind="adjust_zone_thaw", zone_id=4, thaw_delta=0}"#,
+                zone_views(&[4], None),
+                "must be nonzero",
+            ),
+        ] {
+            let script =
+                format!("function tick(tick, nodes, state) return {{{effect}}}, state end");
+            let mut runtime = LuaModRuntime::new(&script).unwrap();
+            let error = runtime.call_tick(1, &[], &[], &zones, &[]).unwrap_err();
+            assert!(error.contains(expected), "{error}");
+        }
+
+        let duplicate = r#"function tick(tick, nodes, state)
+            return {
+                {kind="adjust_zone_thaw", zone_id=4, thaw_delta=0.1},
+                {kind="adjust_zone_thaw", zone_id=4, thaw_delta=-0.1}
+            }, state
+        end"#;
+        let mut runtime = LuaModRuntime::new(duplicate).unwrap();
+        let error = runtime
+            .call_tick(1, &[], &[], &zone_views(&[4], None), &[])
+            .unwrap_err();
+        assert!(error.contains("more than one thaw adjustment"));
+    }
+
+    #[test]
+    fn research_thaw_example_waits_for_a_committed_focus_and_selects_its_zone() {
+        let script = include_str!("../content/lua_research_thaw.lua");
+        let zones = [
+            ZoneView {
+                id: 5,
+                thaw_level: 0.0,
+                pollution: None,
+            },
+            ZoneView {
+                id: 6,
+                thaw_level: 0.0,
+                pollution: None,
+            },
+        ];
+        let mut runtime = LuaModRuntime::new(script).unwrap();
+        let no_research = runtime.call_tick(1, &[], &[], &zones, &[]).unwrap();
+        assert!(no_research.is_empty());
+
+        let thermal = runtime
+            .call_tick(2, &[], &[], &zones, &["thermal_focus".to_string()])
+            .unwrap();
+        assert_eq!(thermal.len(), 1);
+        assert_eq!(thermal[0].zone_id, Some(5));
+
+        let power = runtime
+            .call_tick(3, &[], &[], &zones, &["power_focus".to_string()])
+            .unwrap();
+        assert_eq!(power.len(), 1);
+        assert_eq!(power[0].zone_id, Some(6));
     }
 
     #[test]

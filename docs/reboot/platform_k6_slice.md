@@ -157,6 +157,30 @@ simulator then carries that grade through gathering and processing.
 In its small example episode, the higher-grade crystal produces three FuelRods
 instead of one. This hook is experimental and changes existing nodes only.
 
+## Lua local-thaw rules
+
+Lua scripts receive each existing zone's `thaw_level` in the zone list. They
+can return one `adjust_zone_thaw` effect per zone per tick, with a nonzero
+`thaw_delta` from `-0.25` through `0.25`. The simulator clamps thaw to 0 through
+1, updates terrain and biosphere through the normal thaw system, and reevaluates
+thaw-gated resource access. A negative delta can cool a zone again. This changes
+selected zones, not the episode's global thaw rate or thaw centers.
+
+[`lua_research_thaw.lua`](../../thaw-sim/content/lua_research_thaw.lua) works
+with `episodes/tech_choice_dev.toml`: committing `thermal_focus` gradually
+opens the two resource sites in zone 5, while `power_focus` opens geothermal ore
+in zone 6. Run it from the repository root:
+
+```sh
+cargo run --bin thaw-sim -- --config episodes/tech_choice_dev.toml \
+  --lua-mod thaw-sim/content/lua_research_thaw.lua
+```
+
+This lets an authored script make a research choice change local climate and
+resource access. It still uses existing zones, terrain categories, and resource
+nodes; it does not add a new climate model or arbitrary simulation system. The
+focused simulator test checks both branches and snapshot restore.
+
 ## Composing route gates and recovery: race the thaw
 
 [`episodes/race_the_thaw_dev.toml`](../../episodes/race_the_thaw_dev.toml) and
