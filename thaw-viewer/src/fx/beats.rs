@@ -408,7 +408,10 @@ fn impact_point(
                 })?;
             let q = Vec2::new(target.x, target.y);
             let (lift, body) = if target.kind == "leviathan" {
-                (27.0, 16.0)
+                (
+                    crate::art::iso_world::LEVIATHAN_HOVER,
+                    16.0 * crate::art::iso_world::LEVIATHAN_SIZE,
+                )
             } else {
                 (5.0, 4.0)
             };

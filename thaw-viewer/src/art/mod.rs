@@ -21,6 +21,7 @@
 
 pub mod actors;
 pub mod beasts;
+pub mod fauna_finish;
 pub mod front;
 pub mod ground;
 pub mod iso_corridor;
@@ -179,6 +180,17 @@ impl Plugin for ArtPlugin {
                     iso_station_life::update_station_life.after(FogCompute),
                     iso_world::hide_flat_art.after(beasts::update_beasts),
                 )
+                    .run_if(in_state(ViewState::Ready)),
+            );
+            app.add_systems(
+                Update,
+                fauna_finish::finish_fauna_materials.run_if(in_state(ViewState::Ready)),
+            );
+            app.add_systems(
+                PostUpdate,
+                iso_world::lift_leviathan_wings
+                    .after(bevy::app::AnimationSystems)
+                    .before(bevy::transform::TransformSystems::Propagate)
                     .run_if(in_state(ViewState::Ready)),
             );
             #[cfg(not(target_arch = "wasm32"))]

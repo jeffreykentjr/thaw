@@ -127,6 +127,13 @@ impl FxSettings {
     }
 }
 
+/// Hide the ice-blue ground rings that mark the selected scientist and a
+/// move's destination (`--no-idle-rings`), for world shots that should
+/// carry no game furniture. The amber and red threat telegraphs and the
+/// strike marks stay. Off by default, so the game is unchanged.
+#[derive(Resource, Default, Clone, Copy, Debug)]
+pub struct HideIdleRings(pub bool);
+
 /// Emitters run in this set, between clearing and building the buffer.
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct FxEmit;

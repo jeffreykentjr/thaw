@@ -96,6 +96,8 @@ const GHOST_ALPHA: f32 = 0.3;
 #[derive(Debug, Clone, PartialEq)]
 pub struct Exit {
     pub tick: u64,
+    /// The leviathan's fauna id, so its last recorded pose can be found.
+    pub id: u32,
     pub pos: Vec2,
     /// Driven off by a repel (true) or left on its own.
     pub repelled: bool,
@@ -153,6 +155,7 @@ impl FaunaHistory {
                 {
                     self.exits.push(Exit {
                         tick: f.tick,
+                        id: gone.id,
                         pos: Vec2::new(gone.x, gone.y),
                         repelled: gone.zone.is_some_and(|z| repelled_zones.contains(&z)),
                     });

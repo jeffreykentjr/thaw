@@ -172,6 +172,8 @@ struct Args {
     live_shot: Option<String>,
     /// Hide the HUD for a world-only capture (native only, devtools.rs).
     world_only: bool,
+    /// Hide the ice-blue selection and move rings (`--no-idle-rings`).
+    no_idle_rings: bool,
     /// Key and fill azimuth overrides (native only, devtools.rs).
     sun_azimuth: Option<f32>,
     fill_azimuth: Option<f32>,
@@ -183,7 +185,7 @@ const USAGE: &str = "thaw-viewer [--replay PATH | --frames REC.thawrec | --live 
                      [--focus K] [--markers world,fauna,scientists,messages,decisions,readouts] \
                      [--jump N] [--compare B.thawrec [--compare-curve coverage|ore|cryo|flora|thermal|power|biofilter]] \
                      [--screenshot OUT.png [--wait-frames N] [--screenshot-size WxH]] [--ui-gallery DIR] \
-                     [--clip OUT.rgba [--clip-seconds S] [--clip-fps F] [--clip-speed TICKS]] [--live-shot OUT.png] [--world-only] [--sun-azimuth DEG] [--fill-azimuth DEG] [--asset-override DIR] [--fx-shake S] [--frame-stats SECONDS] [--classic] \
+                     [--clip OUT.rgba [--clip-seconds S] [--clip-fps F] [--clip-speed TICKS]] [--live-shot OUT.png] [--world-only] [--no-idle-rings] [--sun-azimuth DEG] [--fill-azimuth DEG] [--asset-override DIR] [--fx-shake S] [--frame-stats SECONDS] [--classic] \
                      [--camera full|follow|scene] [--zoom Z] [--follow K] \
                      | --seat ws://HOST:PORT/seat/ID [--token T] [--watch] \
                      | --seat-capture FILE [--at-tick N] [--at-seq N] [--seat-play [--seat-keys STEPS]] [--fauna-close ID]";
@@ -223,6 +225,7 @@ fn parse_args() -> Args {
             "--clip-speed" => args.clip_speed = it.next().and_then(|v| v.parse().ok()),
             "--live-shot" => args.live_shot = it.next(),
             "--world-only" => args.world_only = true,
+            "--no-idle-rings" => args.no_idle_rings = true,
             "--sun-azimuth" => args.sun_azimuth = it.next().and_then(|v| v.parse().ok()),
             "--fill-azimuth" => args.fill_azimuth = it.next().and_then(|v| v.parse().ok()),
             "--asset-override" => {
@@ -698,6 +701,7 @@ fn main() {
         add_replay_plugins(&mut app, &args, autoplay);
     }
 
+    app.insert_resource(fx::HideIdleRings(args.no_idle_rings));
     if let Some(url) = &args.live {
         app.insert_resource(LiveFeed::connect(url));
     }

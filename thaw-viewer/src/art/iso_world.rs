@@ -23,7 +23,7 @@ use crate::look::LookPointLight;
 use crate::overlay_fog::{FogState, FogView, fog_view_at};
 use crate::palette;
 use crate::playback::Playback;
-use crate::replay::{AgentFrame, INSTANT_ACTION_TICKS, MapData, ReplayRes};
+use crate::replay::{AgentFrame, FaunaFrame, INSTANT_ACTION_TICKS, MapData, Replay, ReplayRes};
 
 use super::iso_corridor::{self, CorridorProfile};
 use super::iso_mass::{
@@ -2117,7 +2117,8 @@ pub fn spawn_world(
             .iter()
             .map(|frame| frame.fauna.len())
             .max()
-            .unwrap_or(FAUNA_POOL)
+            // One spare slot holds a repelled leviathan while it leaves.
+            .map_or(FAUNA_POOL, |most| most + 1)
             .min(FAUNA_POOL)
     };
     // The original ridgeback skin retains three CC0 quadruped clips:
@@ -2534,6 +2535,145 @@ pub fn update_fauna_rig_animations(
     }
 }
 
+/// How long a repelled leviathan's 3D body takes to leave, in ticks. From
+/// the tick the frames drop it, it keeps its last recorded pose, rises and
+/// shrinks to nothing inside the departure burst (`fx::ambient::departures`),
+/// instead of vanishing on one frame.
+pub(crate) const EXIT_BODY_TICKS: f32 = 30.0;
+/// How far the leaving body rises over `EXIT_BODY_TICKS`.
+const EXIT_BODY_RISE: f32 = 12.0 * LEVIATHAN_SIZE;
+
+/// How high a leviathan's body rides above its ground point (it was 27,
+/// which set the belly on the dome glass). The station dome's crown is
+/// about 32 units up and the stack top 44, so the body clears both, and at
+/// the follow camera (zoom 2) the whole body still fits the 4K frame above
+/// the dome.
+pub(crate) const LEVIATHAN_HOVER: f32 = 50.0;
+/// The leviathan's size over its authored pose scale (0.49), which read
+/// about one dome wide. At 1.5, with the wings spread
+/// (`LEVIATHAN_WING_SPREAD_DEG`), the body spans two and a half to three
+/// dome widths on screen.
+pub(crate) const LEVIATHAN_SIZE: f32 = 1.5;
+/// How far the wing tips hang below the body's center, at full size.
+pub(crate) const LEVIATHAN_UNDERSIDE: f32 = 12.0 * LEVIATHAN_SIZE;
+/// The leviathan model's resting scale, for marks that follow its size.
+pub(crate) const LEVIATHAN_MODEL_SCALE: f32 = 0.49 * LEVIATHAN_SIZE;
+
+/// How far each wing bone turns out about its own Z axis after the clip is
+/// sampled, in degrees (negative spreads outward). The authored pose curls
+/// the near wing down across the dome's face, which read as the body
+/// resting on the roof; spread, both wings ride level with the body.
+const LEVIATHAN_WING_SPREAD_DEG: f32 = -65.0;
+
+/// Remembers the rotation `lift_leviathan_wings` last wrote to a wing bone,
+/// so a frame where the animation did not rewrite it is not lifted twice.
+#[derive(Component)]
+pub(crate) struct WingLift(Quat);
+
+/// Spread the leviathan's wings after its clip is sampled, so the curled
+/// wing tips ride level with the body instead of hanging toward the roof
+/// beneath it. A fixed offset on the sampled pose: a pure function of
+/// replay time like the clip itself.
+#[allow(clippy::type_complexity)]
+pub fn lift_leviathan_wings(
+    mut commands: Commands,
+    models: Query<(Entity, &IsoFaunaModel)>,
+    children: Query<&Children>,
+    mut bones: Query<(&Name, &mut Transform, Option<&mut WingLift>)>,
+) {
+    let angle = LEVIATHAN_WING_SPREAD_DEG.to_radians();
+    for (root, model) in &models {
+        if model.kind != "leviathan" {
+            continue;
+        }
+        for entity in children.iter_descendants(root) {
+            let Ok((name, mut t, written)) = bones.get_mut(entity) else {
+                continue;
+            };
+            let side = match name.as_str() {
+                "Wing_L" => 1.0,
+                "Wing_R" => -1.0,
+                _ => continue,
+            };
+            if written.as_ref().is_some_and(|w| w.0 == t.rotation) {
+                continue;
+            }
+            t.rotation *= Quat::from_rotation_z(side * angle);
+            match written {
+                Some(mut w) => w.0 = t.rotation,
+                None => {
+                    commands.entity(entity).insert(WingLift(t.rotation));
+                }
+            }
+        }
+    }
+}
+
+/// A repelled leviathan still drawn after the last frame that carries it.
+pub(crate) struct ExitGhost {
+    /// The fauna slot it borrows: one past the frame's own fauna.
+    pub slot: usize,
+    /// Its last recorded state.
+    pub fauna: FaunaFrame,
+    /// 0 on the exit tick, rising toward 1.
+    pub age: f32,
+}
+
+impl ExitGhost {
+    /// Height gained so far, eased out.
+    pub fn rise(&self) -> f32 {
+        EXIT_BODY_RISE * (1.0 - (1.0 - self.age).powi(2))
+    }
+
+    /// Scale factor left, eased in and out.
+    pub fn shrink(&self) -> f32 {
+        let u = self.age.clamp(0.0, 1.0);
+        1.0 - u * u * (3.0 - 2.0 * u)
+    }
+}
+
+/// The repelled leviathans leaving at `tick`, each in a free slot below
+/// `slots`. A pure function of replay time, so captures stay deterministic.
+/// A focused seat sees no exits, as with the departure burst.
+pub(crate) fn exit_ghosts(
+    history: &super::beasts::FaunaHistory,
+    replay: &Replay,
+    fog: &FogView,
+    tick: f32,
+    slots: usize,
+) -> Vec<ExitGhost> {
+    if fog.on && fog.focus.is_some() {
+        return Vec::new();
+    }
+    let Some(frame) = replay.try_frame(tick) else {
+        return Vec::new();
+    };
+    let mut next = frame.fauna.len();
+    let mut out = Vec::new();
+    for exit in history.exits.iter().filter(|e| e.repelled) {
+        let age = tick - exit.tick as f32;
+        if !(0.0..EXIT_BODY_TICKS).contains(&age) || next >= slots {
+            continue;
+        }
+        let Some(last) = replay
+            .try_frame(exit.tick as f32 - 1.0)
+            .and_then(|f| f.fauna.iter().find(|l| l.id == exit.id))
+        else {
+            continue;
+        };
+        if fog.fauna_hidden(last.id) {
+            continue;
+        }
+        out.push(ExitGhost {
+            slot: next,
+            fauna: last.clone(),
+            age: age / EXIT_BODY_TICKS,
+        });
+        next += 1;
+    }
+    out
+}
+
 /// Sample the Leviathan's authored hover pose at the recorded playhead.
 /// Only a creature visible in the current seat frame can drive this rig.
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
@@ -2546,14 +2686,22 @@ pub fn update_leviathan_rig_animations(
     children: Query<&Children>,
     mut players: Query<(Entity, &mut AnimationPlayer, Option<&AnimationGraphHandle>)>,
     clips: Res<Assets<AnimationClip>>,
+    history: Res<super::beasts::FaunaHistory>,
 ) {
     let Some(frame) = replay.try_frame(pb.tick) else {
         return;
     };
+    let ghosts = exit_ghosts(&history, &replay, &fog, pb.tick, FAUNA_POOL);
     for (shell, model, rig) in &rigs {
         let Some(animal) = frame
             .fauna
             .get(model.slot)
+            .or_else(|| {
+                ghosts
+                    .iter()
+                    .find(|g| g.slot == model.slot)
+                    .map(|g| &g.fauna)
+            })
             .filter(|f| f.kind == "leviathan")
         else {
             continue;
@@ -2629,6 +2777,7 @@ pub fn update_world(
         (&IsoFaunaModel, &mut Transform, &mut Visibility),
         (Without<IsoRegion>, Without<IsoAgent>, Without<IsoFauna>),
     >,
+    history: Res<super::beasts::FaunaHistory>,
 ) {
     let known_regions: Vec<_> = regions::regions(&replay)
         .into_iter()
@@ -3000,11 +3149,19 @@ pub fn update_world(
         .and_then(|index| replay.frames.get(index))
         .map(|frame| frame.fauna.as_slice())
         .unwrap_or(&[]);
+    let ghosts = exit_ghosts(&history, &replay, &fog, pb.tick, FAUNA_POOL);
+    let mut leaving = [None; FAUNA_POOL];
     for (slot, mut t, mut vis) in &mut fauna {
-        let Some(f) = frame.fauna.get(slot.0) else {
+        let ghost = ghosts.iter().find(|g| g.slot == slot.0);
+        let Some(f) = frame.fauna.get(slot.0).or_else(|| ghost.map(|g| &g.fauna)) else {
             *vis = Visibility::Hidden;
             continue;
         };
+        if frame.fauna.get(slot.0).is_none()
+            && let Some(g) = ghost
+        {
+            leaving[slot.0] = Some((g.rise(), g.shrink()));
+        }
         if fog.fauna_hidden(f.id) {
             *vis = Visibility::Hidden;
             continue;
@@ -3050,9 +3207,15 @@ pub fn update_world(
         if let Some(f) = shown {
             let (_, pitch, roll, scale) =
                 fauna_pose(&f.kind, &f.state, f.id, pb.tick, f.repel_points);
-            // A leviathan floats clear of the station deck and its occupants.
+            // A leviathan floats well clear of the station dome, so ground
+            // shows between its wings and the roof.
             // The grazer's wider shell needs no artificial ground offset.
-            t.translation.y = if f.kind == "leviathan" { 27.0 } else { 0.0 };
+            let (rise, shrink) = leaving[model.slot].unwrap_or((0.0, 1.0));
+            t.translation.y = if f.kind == "leviathan" {
+                LEVIATHAN_HOVER + rise
+            } else {
+                0.0
+            };
             // A stalker that has closed on a visible target turns into a
             // flanking strike. Its travel heading stays aligned to motion;
             // a hidden target cannot affect a restricted seat's pose.
@@ -3072,7 +3235,7 @@ pub fn update_world(
             t.rotation = Quat::from_rotation_y(flank)
                 * Quat::from_rotation_z(roll)
                 * Quat::from_rotation_x(pitch);
-            t.scale = Vec3::splat(scale);
+            t.scale = Vec3::splat(scale * shrink);
         }
     }
 }
@@ -3092,13 +3255,13 @@ fn fauna_pose(
             0.8 + (phase * 1.4).sin().abs() * 0.9,
             -0.12 + (phase * 1.4).sin() * 0.08,
             (phase * 0.62).sin() * 0.075,
-            0.49,
+            0.49 * LEVIATHAN_SIZE,
         ),
         ("leviathan", "retreating") => (
             1.8 + (phase * 0.7).sin() * 0.3,
             0.18,
             (phase * 0.75).sin() * 0.10,
-            0.48,
+            0.48 * LEVIATHAN_SIZE,
         ),
         ("leviathan", _) => {
             let recoil = repel_points.unwrap_or(0).min(3) as f32 * 0.11;
@@ -3106,7 +3269,7 @@ fn fauna_pose(
                 1.2 + (phase * 0.42).sin() * 0.55,
                 recoil + (phase * 0.36).sin() * 0.035,
                 (phase * 0.31).sin() * 0.055,
-                0.49,
+                0.49 * LEVIATHAN_SIZE,
             )
         }
         ("stalker", "attacking") => (
@@ -3158,5 +3321,100 @@ fn fauna_pose(
             1.20,
         ),
         _ => (0.0, 0.0, 0.0, 1.0),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::replay::{EventFrame, Frame};
+
+    fn lev(id: u32, zone: u32, x: f32) -> FaunaFrame {
+        FaunaFrame {
+            id,
+            kind: "leviathan".into(),
+            x,
+            y: 0.0,
+            state: "patrolling".into(),
+            zone: Some(zone),
+            target: None,
+            departs_in: Some(900),
+            repel_points: Some(0),
+            repel_left: None,
+            strike_ready: None,
+        }
+    }
+
+    /// Leviathan 1 is repelled off zone 0 at tick 131; leviathan 2 stays.
+    fn repelled() -> (Replay, super::super::beasts::FaunaHistory) {
+        let mut r = Replay::default();
+        r.episode.agent_count = 1;
+        r.push_frame(Frame {
+            tick: 100,
+            fauna: vec![lev(1, 0, 40.0), lev(2, 4, -40.0)],
+            ..Default::default()
+        });
+        r.push_frame(Frame {
+            tick: 131,
+            fauna: vec![lev(2, 4, -40.0)],
+            events: vec![EventFrame {
+                text: "leviathan_repelled".into(),
+                kind: Some("leviathan_repelled".into()),
+                tick: Some(131),
+                zones: vec![0],
+                fauna: None,
+            }],
+            ..Default::default()
+        });
+        r.push_frame(Frame {
+            tick: 300,
+            fauna: vec![lev(2, 4, -40.0)],
+            ..Default::default()
+        });
+        let mut h = super::super::beasts::FaunaHistory::default();
+        h.update(&r);
+        (r, h)
+    }
+
+    #[test]
+    fn a_repelled_leviathan_rises_and_shrinks_out_over_the_exit() {
+        let (r, h) = repelled();
+        let fog = FogView::default();
+        assert!(exit_ghosts(&h, &r, &fog, 130.0, FAUNA_POOL).is_empty());
+        let mut last: Option<(f32, f32)> = None;
+        for step in 0..(EXIT_BODY_TICKS as usize * 4) {
+            let tick = 131.0 + step as f32 * 0.25;
+            let ghosts = exit_ghosts(&h, &r, &fog, tick, FAUNA_POOL);
+            assert_eq!(ghosts.len(), 1, "tick {tick}");
+            let g = &ghosts[0];
+            // It borrows the slot past the frame's own fauna and keeps its
+            // last recorded pose.
+            assert_eq!(g.slot, 1);
+            assert_eq!((g.fauna.id, g.fauna.x), (1, 40.0));
+            let (rise, shrink) = (g.rise(), g.shrink());
+            if let Some((prev_rise, prev_shrink)) = last {
+                assert!(rise >= prev_rise && shrink <= prev_shrink, "tick {tick}");
+                assert!(rise - prev_rise < 1.0 && prev_shrink - shrink < 0.05);
+            } else {
+                assert_eq!((rise, shrink), (0.0, 1.0), "starts where it was");
+            }
+            last = Some((rise, shrink));
+        }
+        let (rise, shrink) = last.unwrap();
+        assert!(rise > EXIT_BODY_RISE * 0.99 && shrink < 0.01);
+        assert!(exit_ghosts(&h, &r, &fog, 131.0 + EXIT_BODY_TICKS, FAUNA_POOL).is_empty());
+    }
+
+    #[test]
+    fn no_exit_ghost_without_a_spare_slot_or_for_a_focused_seat() {
+        let (r, h) = repelled();
+        // The frame holds one animal; with one slot there is no room.
+        assert!(exit_ghosts(&h, &r, &FogView::default(), 140.0, 1).is_empty());
+        let seat = FogView {
+            on: true,
+            focus: Some(0),
+            ..Default::default()
+        };
+        assert!(exit_ghosts(&h, &r, &seat, 140.0, FAUNA_POOL).is_empty());
     }
 }

@@ -81,7 +81,7 @@ Ranked by how much each moved the frame.
 
 ### Terms
 
-- **Integration branch:** `reboot/manifesto` (the default of `THAW_LOOK_BASE`
+- **Integration branch:** `main` (the default of `THAW_LOOK_BASE`
   in `ab_merge.sh`).
 - **Track:** a short name for the area you change. One of: look (`look.ron`,
   lights, grade, fog, exposure), terrain (terrain material and shaders),
@@ -91,7 +91,7 @@ Ranked by how much each moved the frame.
 - **Coordinator:** the agent or person who merges into the integration branch.
   If your task does not name you as coordinator, you are not one: stop after
   step 6, push your branch, and report to the owner with the step 5 numbers.
-  Never merge into `reboot/manifesto` yourself. Update `docs/reboot/STATUS.md`
+  Never merge into `main` yourself. Update `docs/reboot/STATUS.md`
   only as `CONTRIBUTING.md` says.
 - **Watched check:** a pass-band check close to its limit. In
   `measure_<camera>.txt`, each line shows `cand`, `target` and a band:
@@ -181,7 +181,7 @@ change, report the conflict with numbers, and let the owner decide.
 
 ```
 git fetch origin
-git worktree add ../thaw-<track> -b wip/look-<track> origin/reboot/manifesto
+git worktree add ../thaw-<track> -b wip/look-<track> origin/main
 cd ../thaw-<track>
 git config core.hooksPath .cargo-husky/hooks
 ls tools/viewer/check_viewer.sh tools/viewer/ab_merge.sh
@@ -371,7 +371,7 @@ executable files; always name the interpreter.
 
 - `tools/viewer/check_viewer.sh`: the gate in step 4.
 - `tools/viewer/ab_merge.sh BRANCH LABEL`: the A/B in step 5. Environment:
-  `THAW_LOOK_BASE` (default `origin/reboot/manifesto`), `THAW_LOOK_SHARED`,
+  `THAW_LOOK_BASE` (default `origin/main`), `THAW_LOOK_SHARED`,
   `THAW_AB_ROOT`, `THAW_AB_TARGETS`, and optional `AB_BEFORE`/`AB_TARGET`
   compare directories.
 
