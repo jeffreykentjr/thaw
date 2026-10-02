@@ -41,4 +41,6 @@ cargo run --bin thaw-sim -- \
 This combines player decisions with creator-defined materials and recipes,
 without listing the deposit in the episode file. The hook still exposes only
 the documented node and route effects. It does not provide arbitrary world
-access.
+access. The [custom mission win check](../../tools/test_custom_material_missions.py)
+plays the scan, gathers the new deposit, crafts Ceramic, and wins from this
+episode's original setup.

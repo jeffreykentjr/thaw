@@ -81,7 +81,10 @@ The episode puts Blue Moon Ice beside the outpost and gives the team a short
 deadline. Use the offered Gather action, choose the offered Frostglass recipe
 for the carried raw slot, then use the offered Deposit action. A live simulator
 test performs this sequence from the unchanged episode file and checks that
-the delivery wins. The custom ID is the stable value used in TOML and actions;
+the delivery wins. The same live test also wins the processed Ceramic example
+and checks the Lua-added Obsidian route in its unchanged episode. See the
+[custom mission win checks](../../tools/test_custom_material_missions.py).
+The custom ID is the stable value used in TOML and actions;
 the display name appears in recipe choices. No Rust item variant or dedicated
 Gather/Process handler is needed.
 
