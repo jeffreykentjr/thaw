@@ -1,14 +1,16 @@
 # Add a player-operated control
 
 An episode can place a visible, one-use control in an existing zone. A
-scientist can use it to release one route gate or to add a small, bounded
-amount of a resource to one existing node. This gives a team a direct choice
-that can change how it reaches or supplies a site.
+scientist can use it to release one route gate, add a small, bounded amount of
+a resource to one existing node, or send a trigger to an authored Lua rule.
+This gives a team a direct choice that can change how it reaches or supplies a
+site, or how its scripted world responds.
 
 Try the [ice-gate mission](../../episodes/operate_ice_gate_dev.toml). The
-scientist sees the control at the outpost, opens the crossing, and starts an
-event that adds another CryoCrystal deposit. The team then makes a FuelRod and
-delivers it.
+scientist sees two controls at the outpost. One opens the crossing and starts
+an event that adds another CryoCrystal deposit. The other sends a Lua trigger
+that warms the Cryo Shelf on the following tick. The team then makes a FuelRod
+and delivers it.
 
 ## Configure a control
 
@@ -55,6 +57,21 @@ item is configured with `cost_item`, it is paid only when the effect can be
 applied. A full node, missing item, stale request, or already used control
 does not consume anything.
 
+A control can instead notify a Lua rule without changing a built-in game
+object:
+
+```toml
+[interactions.effect]
+type = "lua_trigger"
+```
+
+Episodes that use `lua_trigger` must be started with `--lua-mod`. The sorted
+IDs of used controls are passed to Lua as its seventh `tick` argument on the
+next tick. The script should store handled IDs in its continuation so the
+effect happens once. This lets a control drive any consequence already
+available through the bounded Lua effects without requiring an unrelated gate
+or resource change.
+
 ## Use offers in a client
 
 Observations list visible controls under `available_actions.can_interact`.
@@ -80,9 +97,9 @@ Every scientist registering for an episode with controls must advertise the
 Older clients may continue to omit `supported_actions` for episodes without
 interactions. An interaction episode rejects unsupported clients before play.
 
-The current slice supports one use per control and two direct effect types.
-Gate release does not override a flood or script that closes the route.
-Resource deposits do not create a new node. Controls cannot run scripts or
+Each control can be used once. Gate release does not override a flood or script
+that closes the route. Resource deposits do not create a new node. `lua_trigger`
+only notifies the selected Lua module; controls cannot contain scripts or
 arbitrary expressions. A control can also start a scheduled world event. Use
 `when_interaction_used` with the control's configured ID to reuse an existing
 event effect, such as revealing a resource deposit. The event starts on the

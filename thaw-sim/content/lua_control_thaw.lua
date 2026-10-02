@@ -6,7 +6,7 @@ function tick(tick, nodes, state, routes, researched, zones, used_controls)
     local effects = {}
     if not state.shelf_thawed then
         for _, interaction_id in ipairs(used_controls) do
-            if interaction_id == 1 then
+            if interaction_id == 2 then
                 table.insert(effects, {
                     kind = "adjust_zone_thaw",
                     zone_id = 1,

@@ -20,7 +20,7 @@ fn used_control_starts_a_lua_effect_once_and_restores_exactly() {
         .insert_resource(LuaModRuntime::new(CONTROL_RULE).unwrap());
 
     original.tick(&[]);
-    let used = original.tick(&[(0, Action::Interact { interaction_id: 1 })]);
+    let used = original.tick(&[(0, Action::Interact { interaction_id: 2 })]);
     assert!(zone_thaw(&mut original, 1) < 0.01);
     assert!(
         original

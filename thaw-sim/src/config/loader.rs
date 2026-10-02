@@ -1050,6 +1050,7 @@ fn validate_interactions(config: &EpisodeConfig) -> Result<(), String> {
                     );
                 }
             }
+            InteractionEffect::LuaTrigger => {}
         }
     }
     for route in &config.map.routes {

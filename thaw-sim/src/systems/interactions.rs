@@ -245,6 +245,7 @@ pub fn apply_interactions(
                     Err("resource target is unavailable or full")
                 }
             }
+            InteractionEffect::LuaTrigger => Ok("Lua rule trigger recorded".to_string()),
         };
         let effect_detail = match effect_detail {
             Ok(detail) => detail,
@@ -331,5 +332,6 @@ fn validate_effect(
                 _ => None,
             }
         }
+        InteractionEffect::LuaTrigger => None,
     }
 }

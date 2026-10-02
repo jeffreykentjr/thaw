@@ -582,6 +582,23 @@ fn add_sim_systems(app: &mut App) {
     );
 }
 
+fn validate_lua_trigger_controls(
+    config: &thaw_sim::config::EpisodeConfig,
+    has_lua_mod: bool,
+) -> Result<(), &'static str> {
+    if !has_lua_mod
+        && config.map.interactions.iter().any(|control| {
+            matches!(
+                control.effect,
+                thaw_sim::config::InteractionEffect::LuaTrigger
+            )
+        })
+    {
+        return Err("episodes with lua_trigger controls require --lua-mod");
+    }
+    Ok(())
+}
+
 fn main() {
     let cli = Cli::parse();
 
@@ -671,6 +688,10 @@ fn main() {
                 std::process::exit(1);
             })
     });
+    if let Err(error) = validate_lua_trigger_controls(&config, lua_mod.is_some()) {
+        eprintln!("thaw: {error}");
+        std::process::exit(1);
+    }
 
     if cli.print_fauna_schedule {
         println!(
@@ -1006,6 +1027,19 @@ mod tests {
             ])
             .is_err()
         );
+    }
+
+    #[test]
+    fn lua_trigger_controls_require_a_lua_mod() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../episodes/operate_ice_gate_dev.toml");
+        let mut config = load_episode_config(&path).unwrap();
+        config.map.interactions[0].effect = thaw_sim::config::InteractionEffect::LuaTrigger;
+        assert_eq!(
+            validate_lua_trigger_controls(&config, false),
+            Err("episodes with lua_trigger controls require --lua-mod")
+        );
+        assert_eq!(validate_lua_trigger_controls(&config, true), Ok(()));
     }
 
     /// The cap must be >= tick_duration across every tick rate we expect to

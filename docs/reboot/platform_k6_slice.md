@@ -139,9 +139,11 @@ cargo run --bin thaw-sim -- --config episodes/operate_ice_gate_dev.toml \
   --lua-mod thaw-sim/content/lua_control_thaw.lua
 ```
 
-Using the control releases the route and starts the configured world event.
-On the following tick, the Lua rule adds one bounded thaw pulse to the Cryo
-Shelf and remembers that it has done so. The existing zone and thaw limits
+The episode has two controls. The gate control releases the route and starts
+the configured world event. The second is a `lua_trigger` control: it has no
+built-in effect, and the episode requires `--lua-mod`. On the following tick,
+the Lua rule sees that control's ID, adds one bounded thaw pulse to the Cryo
+Shelf, and remembers that it has done so. The existing zone and thaw limits
 still apply. Older scripts can keep their earlier function signatures because
 Lua ignores additional arguments.
 

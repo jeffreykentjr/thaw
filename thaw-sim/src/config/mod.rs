@@ -96,6 +96,7 @@ pub struct InteractionConfig {
 pub enum InteractionEffect {
     ReleaseRouteGate { route_id: u32 },
     DepositResource { resource_type: String, amount: f32 },
+    LuaTrigger,
 }
 
 /// Scheduled weather effects on scientists, recovery, communication, travel and ecology.
