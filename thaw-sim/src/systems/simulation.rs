@@ -1565,6 +1565,15 @@ const GATHER_AMOUNT: f32 = 5.0;
 /// Max items per inventory slot.
 const MAX_STACK_SIZE: u32 = 20;
 
+fn resource_type_id(resource_type: &ResourceType) -> &str {
+    match resource_type {
+        ResourceType::GeothermalOre => "geothermal_ore",
+        ResourceType::CryoCrystal => "cryo_crystal",
+        ResourceType::XenofloraSample => "xenoflora_sample",
+        ResourceType::Custom(id) => id,
+    }
+}
+
 fn processed_yield_amount(quantity: u32, quality: f32, yield_factor: f32) -> u32 {
     ((quantity as f32) * quality * yield_factor)
         .round()
@@ -1699,6 +1708,7 @@ pub fn apply_gather(
         Res<GameParamsRes>,
         Option<ResMut<ExtractionPollution>>,
         Option<Res<EpisodeConfigRes>>,
+        Option<Res<crate::tech_tree::TechState>>,
     ),
     clock: Res<SimClock>,
     fauna: Query<(&CurrentZone, &FaunaType), With<FaunaId>>,
@@ -1736,7 +1746,7 @@ pub fn apply_gather(
         (With<ZoneBounds>, Without<AgentId>, Without<ResourceNodeId>),
     >,
 ) {
-    let (params, mut extraction_pollution, config) = environment;
+    let (params, mut extraction_pollution, config, tech_state) = environment;
     let gather_range = params.0.gather_range;
     let gather_duration = params.0.gather_duration;
     let base_gather_cost = params.0.base_gather_cost;
@@ -2015,7 +2025,14 @@ pub fn apply_gather(
                     }
                 };
 
-                let take_amount = GATHER_AMOUNT.min(quantity.current);
+                let gather_multiplier = config
+                    .as_ref()
+                    .and_then(|config| config.0.tech_tree.as_ref())
+                    .zip(tech_state.as_deref())
+                    .map_or(1.0, |(tree, state)| {
+                        state.gather_yield_multiplier(tree, resource_type_id(&node_type.0))
+                    });
+                let take_amount = (GATHER_AMOUNT * gather_multiplier).min(quantity.current);
                 let take_units = (take_amount.ceil() as u32).min(MAX_STACK_SIZE);
                 quantity.current = (quantity.current - take_amount).max(0.0);
 
@@ -3638,6 +3655,84 @@ mod tests {
             outcome_after_complete.result,
             crate::ecs::components::ActionResult::Success
         ));
+    }
+
+    #[test]
+    fn committed_research_increases_gathered_raw_amount_for_its_resource() {
+        let config_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../episodes/tech_choice_dev.toml");
+        let config = load_episode_config(&config_path).unwrap();
+        let tree = config.tech_tree.as_ref().unwrap();
+        let mut tech_state = crate::tech_tree::TechState::new(tree);
+        assert_eq!(
+            tech_state.on_station_deposit(tree, crate::ecs::components::ItemType::HeatCell),
+            ["thermal_focus"]
+        );
+
+        let mut world = World::new();
+        let mut schedule = Schedule::default();
+        schedule.add_systems(apply_gather);
+        world.insert_resource(GameParamsRes(GameParams {
+            gather_duration: 1,
+            gather_range: 20.0,
+            ..Default::default()
+        }));
+        world.insert_resource(EpisodeConfigRes(config));
+        world.insert_resource(tech_state);
+        world.insert_resource(SimClock::new(60.0, false));
+        world.spawn((ZoneId(1), ZoneBounds, HarvestNoise { level: 0.0 }));
+
+        let agent = world
+            .spawn((
+                AgentId(0),
+                Position(Position2D { x: 0.0, y: 0.0 }),
+                Energy {
+                    current: 100.0,
+                    max: 100.0,
+                    regen_rate: 0.0,
+                },
+                Exhausted(false),
+                ActionBuffer(Action::Gather { resource_node: 10 }),
+                ActionOutcome::default(),
+                Inventory::new(4),
+                CurrentZone(ZoneId(1)),
+            ))
+            .id();
+        let node = world
+            .spawn((
+                ResourceNodeId(10),
+                Position(Position2D { x: 0.0, y: 0.0 }),
+                ResourceNodeType(ResourceType::CryoCrystal),
+                ResourceQuantity {
+                    current: 20.0,
+                    max: 20.0,
+                    regen_rate: 0.0,
+                    recovery_pulse: None,
+                    seasonal_regrowth: None,
+                    weather_regrowth_multiplier: None,
+                    vein_shedding: None,
+                },
+                ResourceQuality(1.0),
+                Accessible(true),
+                NodeHarvestNoise(1.0),
+                CurrentZone(ZoneId(1)),
+            ))
+            .id();
+
+        schedule.run(&mut world);
+        world.flush();
+        world.resource_mut::<SimClock>().tick = 1;
+        schedule.run(&mut world);
+        world.flush();
+
+        assert_eq!(world.get::<ResourceQuantity>(node).unwrap().current, 12.5);
+        assert_eq!(
+            world.get::<Inventory>(agent).unwrap().slots[0]
+                .as_ref()
+                .unwrap()
+                .quantity,
+            8
+        );
     }
 
     #[test]

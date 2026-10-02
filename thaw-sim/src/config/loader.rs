@@ -686,6 +686,17 @@ fn validate_config(config: &EpisodeConfig) -> Result<(), String> {
     }
     if let Some(tree) = &config.tech_tree {
         tree.validate()?;
+        for resource_type in tree.gather_yield_resource_ids() {
+            if !config
+                .resources
+                .iter()
+                .any(|resource| resource.resource_type == resource_type)
+            {
+                return Err(format!(
+                    "tech_tree gather yield references unconfigured resource type {resource_type}"
+                ));
+            }
+        }
         if tree.has_builtin_recipe_unlock(crate::content_registry::builtin()?)
             && !config.params.geothermal_fuel_recipe
         {
@@ -2089,6 +2100,32 @@ recipe_id = "geothermal_ore_to_fuel_rod"
         let mut file = NamedTempFile::new().unwrap();
         write!(file, "{enabled}{node}").unwrap();
         load_episode_config(file.path()).unwrap();
+    }
+
+    #[test]
+    fn research_gather_yield_must_name_a_resource_in_the_episode() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../episodes/tech_choice_dev.toml");
+        let base = std::fs::read_to_string(path).unwrap();
+        let node = r#"
+[[tech_tree.nodes]]
+id = "unknown_resource_bonus"
+prerequisites = ["thermal_focus"]
+[tech_tree.nodes.trigger]
+type = "station_deposit"
+item = "heat_cell"
+[tech_tree.nodes.effect]
+type = "gather_yield_multiplier"
+resource_type = "obsidian"
+multiplier = 1.5
+"#;
+        let mut file = NamedTempFile::new().unwrap();
+        write!(file, "{base}{node}").unwrap();
+        assert!(
+            load_episode_config(file.path())
+                .unwrap_err()
+                .contains("unconfigured resource type obsidian")
+        );
     }
 
     #[test]

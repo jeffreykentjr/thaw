@@ -100,6 +100,10 @@ pub enum TechEffect {
     CommunicationRangeMultiplier {
         multiplier: f32,
     },
+    GatherYieldMultiplier {
+        resource_type: String,
+        multiplier: f32,
+    },
     UnlockRecipe {
         recipe_id: String,
     },
@@ -143,6 +147,18 @@ impl TechTreeConfig {
             node.effects()
                 .any(|effect| matches!(effect, TechEffect::MovementSpeedMultiplier { .. }))
         })
+    }
+
+    pub fn gather_yield_resource_ids(&self) -> impl Iterator<Item = &str> {
+        self.nodes
+            .iter()
+            .flat_map(TechNode::effects)
+            .filter_map(|effect| match effect {
+                TechEffect::GatherYieldMultiplier { resource_type, .. } => {
+                    Some(resource_type.as_str())
+                }
+                _ => None,
+            })
     }
 
     pub fn validate(&self) -> Result<(), String> {
@@ -223,6 +239,19 @@ impl TechTreeConfig {
                     {
                         return Err(format!(
                             "tech_tree node {} communication range multiplier must be in (1, 2]",
+                            node.id
+                        ));
+                    }
+                    TechEffect::GatherYieldMultiplier {
+                        resource_type,
+                        multiplier,
+                    } if !valid_id(resource_type)
+                        || !multiplier.is_finite()
+                        || *multiplier <= 1.0
+                        || *multiplier > 2.0 =>
+                    {
+                        return Err(format!(
+                            "tech_tree node {} has invalid gather yield effect",
                             node.id
                         ));
                     }
@@ -545,6 +574,21 @@ impl TechState {
             })
             .fold(1.0, |total, multiplier| (total * multiplier).min(2.0))
     }
+
+    pub fn gather_yield_multiplier(&self, tree: &TechTreeConfig, resource_type: &str) -> f32 {
+        tree.nodes
+            .iter()
+            .filter(|node| self.unlocked.contains(&node.id))
+            .flat_map(TechNode::effects)
+            .filter_map(|effect| match effect {
+                TechEffect::GatherYieldMultiplier {
+                    resource_type: target,
+                    multiplier,
+                } if target == resource_type => Some(*multiplier),
+                _ => None,
+            })
+            .fold(1.0, |total, multiplier| (total * multiplier).min(2.0))
+    }
 }
 
 #[cfg(test)]
@@ -626,6 +670,51 @@ mod tests {
                     .validate()
                     .unwrap_err()
                     .contains("communication range multiplier must be in (1, 2]")
+            );
+        }
+    }
+
+    #[test]
+    fn research_gather_yield_starts_on_commit_and_caps_stacked_bonuses() {
+        let episode: toml::Value =
+            toml::from_str(include_str!("../../episodes/tech_choice_dev.toml")).unwrap();
+        let tree: TechTreeConfig = episode["tech_tree"].clone().try_into().unwrap();
+        tree.validate().unwrap();
+        let mut state = TechState::new(&tree);
+        assert_eq!(state.gather_yield_multiplier(&tree, "cryo_crystal"), 1.0);
+        assert_eq!(
+            state.on_station_deposit(&tree, ItemType::HeatCell),
+            ["thermal_focus"]
+        );
+        assert_eq!(state.gather_yield_multiplier(&tree, "cryo_crystal"), 1.5);
+        assert_eq!(state.gather_yield_multiplier(&tree, "geothermal_ore"), 1.0);
+
+        let mut stacked = tree.clone();
+        stacked.nodes[0]
+            .effects
+            .push(TechEffect::GatherYieldMultiplier {
+                resource_type: "cryo_crystal".to_string(),
+                multiplier: 1.5,
+            });
+        stacked.validate().unwrap();
+        let mut stacked_state = TechState::new(&stacked);
+        stacked_state.on_station_deposit(&stacked, ItemType::HeatCell);
+        assert_eq!(
+            stacked_state.gather_yield_multiplier(&stacked, "cryo_crystal"),
+            2.0
+        );
+
+        for multiplier in [1.0, 2.01, f32::NAN, f32::INFINITY] {
+            let mut invalid = tree.clone();
+            invalid.nodes[1].effects[0] = TechEffect::GatherYieldMultiplier {
+                resource_type: "cryo_crystal".to_string(),
+                multiplier,
+            };
+            assert!(
+                invalid
+                    .validate()
+                    .unwrap_err()
+                    .contains("invalid gather yield effect")
             );
         }
     }

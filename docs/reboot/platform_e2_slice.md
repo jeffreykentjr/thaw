@@ -20,8 +20,10 @@ The sample graph grants `survey` at episode start. A successful deposit of a
 HeatCell into the station commits `thermal_focus`; a FuelRod commits
 `power_focus`. Both require `survey` and belong to the `focus` choice group.
 The first successful deposit fixes that group for the episode. Failed,
-spoiled, or depot deposits do not commit a node. The thermal branch halves
-thermal drain; the power branch halves power drain. The sim sends a
+spoiled, or depot deposits do not commit a node. In this example, the thermal
+branch halves thermal drain and increases CryoCrystal gathered per action by
+50 percent. The power branch halves power drain and increases geothermal ore
+gathered per action by 50 percent. The sim sends a
 `tech_committed` observation event with the chosen node. The committed state
 is saved in world snapshots and restores into a fresh process. The versioned
 static graph is included in opt-in registration `episode.tech_tree`; the
@@ -107,9 +109,36 @@ recipe_id = "geothermal_ore_to_fuel_rod"
 ```
 
 All benefits on a node take effect when that node commits. The single `effect`
-field remains supported for existing episode files. This expands combinations
-of the current research benefits; it does not add new effect types or make a
-development graph benchmark-admitted.
+field remains supported for existing episode files. These examples expand
+development-tree behavior but do not make this graph benchmark-admitted.
+
+## Increase raw goods gathered per action
+
+A research node can increase the amount of one configured raw resource taken
+from its site each time Gather completes:
+
+```toml
+[[tech_tree.nodes.effects]]
+type = "gather_yield_multiplier"
+resource_type = "cryo_crystal"
+multiplier = 1.5
+```
+
+The multiplier must be greater than 1 and no greater than 2. It changes both
+the amount removed from the resource site and the amount placed in inventory.
+The episode must configure at least one site of that resource type. The bonus
+starts only after its node commits and stacks with other committed bonuses up
+to 2. A larger haul also uses up a finite site faster. This does not change
+Gather duration, energy cost, raw quality, or the stack-size limit.
+
+The [`tech_choice_dev.toml`](../../episodes/tech_choice_dev.toml) example
+offers one raw-resource bonus on each mutually exclusive research branch. It is
+an endurance mechanic demo without a mission objective. Run the focused
+simulator check with:
+
+```
+cargo test -p thaw-sim committed_research_increases_gathered_raw_amount_for_its_resource --lib
+```
 
 ## Change team radio range
 
