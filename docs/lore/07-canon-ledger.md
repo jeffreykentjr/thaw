@@ -8,7 +8,8 @@ a portrait revealing an affected teammate, or a remote processor becoming
 a second fully habitable outpost. It is a reading aid, not a CI manifest
 or a claim to fingerprint the simulator.
 
-The review date is October 1, 2026. This approved world bible lives in the
+The review date is October 1, 2026. The announce trailer adoptions below
+were added on October 2, 2026. This approved world bible lives in the
 Thaw repository. Its publication changes no mechanics or frozen paper.
 Source links below point into this checkout; they are pointers for creators,
 not files a player must read.
@@ -73,6 +74,32 @@ are described in the [local rule slice](../reboot/platform_k6_slice.md).
 The [viewer word mapping](../../thaw-viewer/src/ui/words.rs) establishes
 the mission surnames and ordinary display vocabulary. These implementation references ground the fiction in existing mechanics;
 they do not make the illustrative scenes playable episodes.
+
+## Announce trailer adoptions
+
+Each change below was adopted for the announce trailer, 2026-10-02. They
+are expedition fiction unless the boundary says otherwise. None changes a
+mechanic, and none should be quoted to a player as a rule.
+
+| Change | Chapters | Reason | Consequences and boundary |
+| --- | --- | --- | --- |
+| Leviathans are buoyant: their layered bodies hold warmed gas and ride rising warm air, shedding water and sediment. The crew has recorded them holding over warm ground, once over the station bench itself. "Massive" becomes "huge." | 4 (leviathans); 3 (Meltwater Basin, which now has the body holding over the water rather than emerging into it and swimming) | Adopted for the announce trailer, 2026-10-02. It ties the hook (the warm station) to the climax (a leviathan over the lit dome) without claiming causation, and it explains why the body hovers on screen. | A crew observation, not a motive. Arrivals follow schedules and natural gates; no heat-seeking is modeled. Copy must never say the station draws or wakes them; chapter 2 already refuses to make Nansen the cause of the thaw. Occupied ground can be described as wet and fouled afterward. |
+| Leviathan size and hover: over the station bench the body holds about one and a half dome heights up, clear of every roof and stack, with ground showing beneath it, and its side lobes held out flat span two to three times the dome's width. Its shadow on the ground marks it. | 4 (leviathans) | Adopted for the announce trailer, 2026-10-02. The viewer's creature presentation patch raised the hover and scaled the body (1.5 times the old pose scale, wings spread), and both trailer judges then read it as huge and airborne instead of lying on the roof at about one dome wide. | Presentation and fiction, not a rule. The simulation still places a leviathan at a zone point and draws no collision with structures; size and height imply nothing about reach, drain or repel requirements. The viewer's scale chart still lists the leviathan at 3.64 scientist heights long (`tools/viewer/families/pbr.json`) until the patch goes upstream; the trailer body is about 5.5. Give sizes relative to the dome and the crew, not in meters. |
+| The Desk: the crew member keeping the station radio and reserve figures inside each shift, call sign "Desk," usually Dewar. | 2 (duty register); 5 (cast note and Dewar); 6 (lexicon) | Adopted for the announce trailer, 2026-10-02. A radio story needs one ear on every channel, and chapter 5 already lets named crew work off screen. | Authored convention, not a game seat, rank, or role lock. Any crew member can hold it. A story may add a Desk voice to a smaller field complement. |
+| The count: one voice times a cooperative repel aloud, "On my count. Three. Two." | 4 (cooperative repelling); 6 (lexicon) | Adopted for the announce trailer, 2026-10-02. It shows coordination without combat and captions well. | Procedure, not a military order. The number of scientists, completion window, and duration stay per mission. A counted start still fails if one person is interrupted. |
+| A suit radio narrows its band as suit energy falls, as well as with range and fear. The Desk set keeps its full band. | 6 ("Voice under pressure") | Adopted for the announce trailer, 2026-10-02. It makes the trailer's narrowing radio band part of the world and matches it to the on-screen energy bars. | Fiction only. The simulator does not model radio audio; a narrowed voice reveals nothing the energy display does not. Optional message delay, loss, and garbling remain separate configured behaviors. |
+| Station markings are stenciled, and every repair kit carries stencils and paint. | 2 (how Nansen is put together) | Adopted for the announce trailer, 2026-10-02. It makes the stencil title face part of the station. | Fiction. Implies nothing about structure health or repair rules. |
+| A wetter basin costs Nansen more heat: meltwater at the footings, icing on the fairings, and wet suits in the airlock. | 2 (three systems) | Adopted for the announce trailer, 2026-10-02. It gives "Reserve's low" a cause that is not a crew mistake. | Grounded: the engine raises subsystem drains with mean thaw progress. The named causes are illustrative and are not simulated separately; the engine also raises power and biofilter drains. |
+| "The dome" is crew shorthand for the glazed common module at the center of the hull. | 2 (how Nansen is put together); 6 (lexicon) | Adopted for the announce trailer, 2026-10-02. The voice lines use it and the viewer renders a glazed central module. | Fiction matching the art. The dome is the existing common module, not a new structure or a shelter outside the hull. |
+| Stalkers carry the growth they lie in on their backs, so a resting stalker matches its patch. | Not yet written into chapter 4 | Adopted conditionally for the announce trailer, 2026-10-02. It would make the stalker's camouflage read as fair. | Pending until the stalker asset tint ships; the trailer does not depend on it. On ship, extend chapter 4's stalker paragraph: the low profile carries a skin of the local growth, so a still stalker in Moss Hollow wears Moss Hollow's color. Until then chapter 4's existing "difficult to distinguish from rooted growth at a distance" stands alone. |
+
+Rejected for the same trailer and not canon: "chord" as a crew word,
+"drift" as a crew word, marketing job titles for the crew, Nansen as "the
+warmest ground in the basin," "the warmth is what wakes them," "best ore
+at the active edge," Fourier at the station console, Earth weekdays in the
+chronology, and adding Ember Flats and Cinder Gap to chapter 3. A writer
+who reaches for one of these should read the reason in section 9 of
+the announce trailer brief, which lives with the lore supplement.
 
 ## Science, craft, and uncertainty
 

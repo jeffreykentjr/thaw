@@ -269,13 +269,14 @@ a creator stage a disappointing harvest without claiming resource
 quality randomly punishes curiosity. The player can learn the useful
 seam through observation and adjust the trip.
 
-The basin is also a natural stage for a leviathan occupation. A large
-body emerges into water where there is enough room to rest or move
-outside the route network. In the current simulation the leviathan
-occupies a zone rather than physically swimming across the map. It
-denies gathering and drains scientists who remain in the zone. The
-fiction can show pressure waves, disturbed sediment, and dangerous
-contact while maintaining that simple tactical truth.
+The basin is also a natural stage for a leviathan occupation. A huge
+body holds over the open water, riding the warm air that rises from
+it, where there is room to rest outside the route network. In the
+current simulation the leviathan occupies a zone rather than physically
+drifting across the map. It denies gathering and drains scientists who
+remain in the zone. The fiction can show pressure waves, falling water
+and sediment, and dangerous contact while maintaining that simple
+tactical truth.
 
 A field station built above the basin can shorten raw transport, and
 a relay can help the branch remain in contact. Those benefits are

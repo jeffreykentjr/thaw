@@ -183,10 +183,14 @@ The station occupies a rock bench above the oldest mapped drainage line.
 Its pressure hull consists of small connected modules on load-spreading
 feet. The outer fairings shed wind and ice; the inner pressure boundary
 protects people. Flexible couplings and adjustable supports tolerate some
-ground motion. They cannot follow a bench that disappears. The equipment
-is bright enough to find against snow, with panel markings designed to
-remain legible after repeated repairs. What looks clean from far away is
-streaked with melt salts at the joints.
+ground motion. They cannot follow a bench that disappears. The equipment is
+bright enough to find against snow, with panel markings designed to remain
+legible after repeated repairs. The markings are stenciled: block letters
+and numbers sprayed through cut plates, plain enough to read through frost
+and easy to repaint after a panel is replaced. Every repair kit carries a
+set of stencils and a can, so a patched hull says what it is in the same
+hand as the original. What looks clean from far away is streaked with melt
+salts at the joints.
 
 The airlock has two useful smells: cold suit fabric when the outer door
 opens, and the faint mineral tang that a returning pack should leave on
@@ -195,14 +199,18 @@ its sealed container rather than in the living loop. Nobody can smell
 between outside and inside feels dependable. Later, a residue on a latch
 is upsetting because it crosses a line that used to be easy to maintain.
 
-The common module includes a work table, food preparation surface, and a
+The common module sits at the center of the hull under a low glazed roof,
+and the crew call it **the dome**. It is the one place where the warm
+interior can be seen from outside: at dusk its windows are the brightest
+thing on the bench. "Back at the dome" means home, warm, and among
+colleagues. The dome includes a work table, food preparation surface, and a
 wall where people keep maps alongside the practical reminders they stop
-reading until something goes wrong. Sleeping spaces are narrow alcoves
-with doors that quiet machinery imperfectly. Privacy exists as a courtesy
-as much as an acoustic property. A colleague checking whether someone is
-awake can look like care, supervision, or suspicion depending on the shift.
-Ordinary routines make the eventual distrust costly. The story needs
-people who once borrowed a tool without logging an accusation.
+reading until something goes wrong. Sleeping spaces are narrow alcoves with
+doors that quiet machinery imperfectly. Privacy exists as a courtesy as
+much as an acoustic property. A colleague checking whether someone is awake
+can look like care, supervision, or suspicion depending on the shift.
+Ordinary routines make the eventual distrust costly. The story needs people
+who once borrowed a tool without logging an accusation.
 
 The processor occupies a dirty work bay separated from the common module.
 Its stations use sealed cartridges and standardized fixtures. A field
@@ -254,19 +262,28 @@ Every subsystem consumes reserves while the world advances. The current
 engine increases those drains with mean thaw progress. Fiction can express
 that as wet seals, greater environmental exchange, more difficult thermal
 regulation, and treatment loads. It should not claim to simulate each of
-those separately. The pressure felt by the player is a tightening delivery
-cycle. One safe trip used to buy a rest. Now it buys the chance to send
-someone else out.
+those separately. Heat is the plainest case: a wetter basin costs Nansen
+more of it. Meltwater at the footings draws heat out of the hull far faster
+than dry snow did, damp air condenses and freezes on the fairings, and
+every returning suit brings water into the airlock that the plant has to
+warm and dry. The landscape outside is warmer, and the station spends more
+to stay warm inside it. That is why "Reserve's low" can follow a good week
+of deliveries without anyone having made a mistake. The pressure felt by
+the player is a tightening delivery cycle. One safe trip used to buy a
+rest. Now it buys the chance to send someone else out.
 
 ## What cannot be repaired with a wrench
 
 Nansen has a duty register rather than a permanent hierarchy of game roles.
 Someone records the current problem, the work promised, and the next time
-to review it. The acting shift coordinator can be any crew member. Technical
-expertise influences an argument; it does not prevent anyone from gathering,
-processing, depositing, or helping to repel a threat. A good scene shows
-someone accepting an unfamiliar task because the person who normally does
-it is exhausted or needed elsewhere.
+to review it. The acting shift coordinator can be any crew member. Inside
+each shift one person also keeps **the Desk**: the station radio and the
+reserve figures, answering under the call sign "Desk" so that field teams
+know who is listening on every channel. Any crew member can take the Desk,
+and Dewar usually does. Technical expertise influences an argument; it does
+not prevent anyone from gathering, processing, depositing, or helping to
+repel a threat. A good scene shows someone accepting an unfamiliar task
+because the person who normally does it is exhausted or needed elsewhere.
 
 The station's emergency policy is built around explicit handoffs. Before a
 departure, say where you are going and why. When evidence changes a plan,
