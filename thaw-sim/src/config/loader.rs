@@ -654,6 +654,35 @@ fn validate_config(config: &EpisodeConfig) -> Result<(), String> {
                 ));
             }
         }
+        if let crate::config::DisasterEffect::ThawSurge { zones, amount } = &schedule.effect {
+            if zones.is_empty() {
+                return Err(format!(
+                    "disaster {} thaw_surge zones must not be empty",
+                    schedule.id
+                ));
+            }
+            let mut seen = std::collections::BTreeSet::new();
+            for zone in zones {
+                if !zone_ids.contains(zone) {
+                    return Err(format!(
+                        "disaster {} thaw_surge references unknown zone {}",
+                        schedule.id, zone
+                    ));
+                }
+                if !seen.insert(zone) {
+                    return Err(format!(
+                        "disaster {} thaw_surge repeats zone {}",
+                        schedule.id, zone
+                    ));
+                }
+            }
+            if !amount.is_finite() || *amount <= 0.0 || *amount > 1.0 {
+                return Err(format!(
+                    "disaster {} thaw_surge amount must be in (0, 1.0]",
+                    schedule.id
+                ));
+            }
+        }
     }
     if let Some(tree) = &config.tech_tree {
         tree.validate()?;
@@ -3612,6 +3641,47 @@ quality = 0.8
                 .unwrap_err()
                 .contains("interaction trigger references unknown interaction 99")
         );
+    }
+
+    #[test]
+    fn thaw_surge_requires_known_unique_zones_and_a_bounded_amount() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../episodes/exploration_reveals_crystal_dev.toml");
+        let base = load_episode_config(&path).unwrap();
+        assert!(matches!(
+            base.disasters[0].effect,
+            crate::config::DisasterEffect::ThawSurge { .. }
+        ));
+
+        let with = |zones: Vec<u32>, amount: f32| {
+            let mut config = base.clone();
+            config.disasters[0].effect = crate::config::DisasterEffect::ThawSurge { zones, amount };
+            config
+        };
+
+        validate_config(&with(vec![1], 0.6)).unwrap();
+        assert!(
+            validate_config(&with(vec![], 0.6))
+                .unwrap_err()
+                .contains("thaw_surge zones must not be empty")
+        );
+        assert!(
+            validate_config(&with(vec![99], 0.6))
+                .unwrap_err()
+                .contains("thaw_surge references unknown zone 99")
+        );
+        assert!(
+            validate_config(&with(vec![1, 1], 0.6))
+                .unwrap_err()
+                .contains("thaw_surge repeats zone 1")
+        );
+        for amount in [0.0, -0.1, 1.1, f32::NAN] {
+            assert!(
+                validate_config(&with(vec![1], amount))
+                    .unwrap_err()
+                    .contains("thaw_surge amount must be in (0, 1.0]")
+            );
+        }
     }
 
     #[test]

@@ -1029,6 +1029,9 @@ pub enum DisasterEffect {
     /// Change whether one existing route can be traversed when this event fires.
     #[serde(rename = "set_route_open")]
     SetRouteOpen { route_id: u32, open: bool },
+    /// Permanently add thaw to each selected zone, up to the zone maximum.
+    #[serde(rename = "thaw_surge")]
+    ThawSurge { zones: Vec<u32>, amount: f32 },
     #[serde(rename = "biosphere_surge")]
     BiosphereSurge {
         zones: Vec<u32>,

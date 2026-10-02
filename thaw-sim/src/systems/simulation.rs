@@ -8318,7 +8318,7 @@ pub fn tick_disasters(
             &ZoneId,
             &Position,
             &ZoneBounds,
-            &ThawState,
+            &mut ThawState,
             &mut BiosphereActivity,
             &mut Terrain,
         ),
@@ -8823,6 +8823,44 @@ pub fn tick_disasters(
                 println!(
                     "thaw: event {} {} route {} between zones {} and {}",
                     schedule.id, state, route_id, zone_a, zone_b
+                );
+            }
+
+            config::DisasterEffect::ThawSurge {
+                zones: affected_zones,
+                amount,
+            } => {
+                for (zone_id, _, _, mut thaw, mut biosphere, mut terrain) in zones.iter_mut() {
+                    if !affected_zones.contains(&zone_id.0) {
+                        continue;
+                    }
+                    thaw.level = (thaw.level + amount).min(1.0);
+                    if !matches!(*terrain, Terrain::Flooded | Terrain::Overgrown) {
+                        *terrain = if thaw.level >= 0.7 {
+                            Terrain::Thawed
+                        } else if thaw.level >= 0.3 {
+                            Terrain::Thawing
+                        } else {
+                            Terrain::Frozen
+                        };
+                    }
+                    biosphere.level = if thaw.level >= 0.7 {
+                        ((thaw.level - 0.7) / 0.3).min(1.0)
+                    } else if thaw.level >= 0.3 {
+                        (thaw.level - 0.3) * 0.1
+                    } else {
+                        0.0
+                    };
+                }
+
+                events.events_this_tick.push((
+                    schedule.id,
+                    "thaw_surge".to_string(),
+                    affected_zones.clone(),
+                ));
+                println!(
+                    "thaw: event {} increased thaw in zones {:?}",
+                    schedule.id, affected_zones
                 );
             }
 

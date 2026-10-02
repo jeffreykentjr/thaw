@@ -64,7 +64,8 @@ changes from supported game pieces. Each example below is runnable.
   [creator guide](reboot/quake_structure_damage.md).
 - **Make exploration change the world.** Reaching a zone can trigger a
   supported world event. In this [ridge mission](../episodes/exploration_reveals_crystal_dev.toml),
-  reaching Relay Ridge reveals the only crystal supply. See the
+  reaching Relay Ridge triggers a thaw surge that opens access to the existing
+  crystal supply. See the
   [exploration-trigger guide](reboot/exploration_triggered_events.md).
 - **Make research reshape the world.** Branching choices can unlock structures
   and recipes, change travel speed or production yield, extend team radio, add

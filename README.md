@@ -24,8 +24,8 @@ the crew's histories and relationships, the changing basin, and campaign frames.
   the world changes with fog, thaw, floods, resource depletion, fauna, and
   hidden corruption. Episodes can also place one-use controls that open a
   gated route or add a bounded amount to an existing resource node. Events can
-  react to play: for example, reaching a remote zone can reveal a resource
-  deposit, as in the [ridge mission](episodes/exploration_reveals_crystal_dev.toml).
+  react to play: for example, reaching a ridge can warm a frozen resource site,
+  as in the [ridge mission](episodes/exploration_reveals_crystal_dev.toml).
 - **Train and evaluate agents.** Use the direct ZMQ interface or local Python
   environments, including Gymnasium and PettingZoo adapters. Compare exact-tick
   results and task outcomes.
@@ -41,6 +41,10 @@ the crew's histories and relationships, the changing basin, and campaign frames.
   then make a FuelRod. The [interaction guide](docs/reboot/authored_player_interactions_guide.md)
   explains control setup and limits; the [event guide](docs/reboot/event_condition_composition.md)
   shows how a used control can start a world event.
+- **Open frozen resource sites as the world warms.** In the [Relay Ridge
+  mission](episodes/exploration_reveals_crystal_dev.toml), arrival triggers a
+  thaw surge that makes an existing crystal site gatherable. See the
+  [exploration event guide](docs/reboot/exploration_triggered_events.md).
 - **Add materials to a supply chain.** The content registry can define a new
   raw good, processed product, and recipe that use existing Gather and Process
   actions. Try the [Obsidian-to-Ceramic free-play episode](episodes/custom_material_economy_dev.toml),

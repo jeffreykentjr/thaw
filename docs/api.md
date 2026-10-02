@@ -357,9 +357,9 @@ to seats that can see an affected zone. See the
 [repair mission](../episodes/quake_repair_dev.toml).
 
 The `when_agent_in_zone` trigger fires once when any scientist is present in
-its configured existing zone. It can reveal a resource deposit, start a threat,
-or run another supported event effect; use it in `all_of` when arrival should
-combine with other world conditions. See the
+its configured existing zone. It can warm a frozen zone, reveal a resource
+deposit, start a threat, or run another supported event effect; use it in
+`all_of` when arrival should combine with other world conditions. See the
 [ridge discovery mission](../episodes/exploration_reveals_crystal_dev.toml)
 and [creator guide](reboot/exploration_triggered_events.md).
 
