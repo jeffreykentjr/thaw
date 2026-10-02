@@ -404,9 +404,11 @@ judged at the scenario deadline. See the runnable
 `CommRelay`) and a `zone_id` present in the episode map. It passes when that
 team has built the named structure in that zone by the deadline. The runnable
 [relay-building episode](../episodes/build_relay_dev.toml) shows the criterion.
-`any_of {criteria}` accepts two or more `deliver_item_quantity` and
-`build_structure` goals and passes when at least one is met. Separate
-top-level criteria are still all required. See the
+`any_of {criteria}` accepts two or more `deliver_item_quantity`,
+`build_structure`, or `complete_research` goals and passes when at least one
+is met. Research alternatives use the same validated `node_ids` as a
+top-level research goal. Separate top-level criteria are still all required.
+See the
 [alternate-goals episode](../episodes/alternate_scenario_goals_dev.toml) and
 [scenario authoring guide](reboot/alternate_scenario_goals.md).
 `clean_zone_pollution` requires pollution to be enabled and the named zone to

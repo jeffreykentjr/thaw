@@ -1458,6 +1458,24 @@ pub fn check_episode_end(
                                             ),
                                         )
                                     }
+                                    config::ScenarioCriterion::CompleteResearch { node_ids } => {
+                                        let unlocked =
+                                            tech_state.as_ref().map(|state| &state.unlocked);
+                                        let completed = node_ids
+                                            .iter()
+                                            .filter(|id| {
+                                                unlocked.is_some_and(|nodes| nodes.contains(*id))
+                                            })
+                                            .count();
+                                        (
+                                            completed == node_ids.len(),
+                                            format!(
+                                                "committed {} of {} required research nodes",
+                                                completed,
+                                                node_ids.len()
+                                            ),
+                                        )
+                                    }
                                     _ => (false, "unsupported goal inside any_of".to_string()),
                                 })
                                 .collect();

@@ -232,6 +232,7 @@ fn full_observation() -> SeatObservation {
             zone_id: 3,
             built: false,
         }]),
+        research_unlocked: Some(vec!["survey".to_string(), "power_focus".to_string()]),
         scenario_pollution_progress: Some(vec![thaw_protocol::wire::ScenarioPollutionProgress {
             zone_id: 3,
             current_level: 0.31,
@@ -324,6 +325,9 @@ fn server_fixtures() -> Vec<(&'static str, SeatServerMessage)> {
                             },
                             SeatScenarioGoal::DeliverItemQuantity {
                                 item: thaw_protocol::types::ItemType::FuelRod,
+                            },
+                            SeatScenarioGoal::CompleteResearch {
+                                node_ids: vec!["thermal_focus".to_string()],
                             },
                         ],
                     }],

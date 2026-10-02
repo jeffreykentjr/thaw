@@ -60,6 +60,12 @@
           {
             "item": "FuelRod",
             "type": "deliver_item_quantity"
+          },
+          {
+            "node_ids": [
+              "thermal_focus"
+            ],
+            "type": "complete_research"
           }
         ]
       }

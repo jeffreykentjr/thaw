@@ -147,7 +147,7 @@ pub struct SeatEpisode {
     pub max_energy: f64,
     pub bandwidth_budget: SeatBandwidth,
     /// Supported public mission goals, copied from registration. Goal content
-    /// is limited to delivery and construction objectives used by the seat HUD.
+    /// is limited to objectives that the seat can explain from its filtered view.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub scenario_goal_groups: Vec<SeatScenarioGoalGroup>,
 }
@@ -170,6 +170,9 @@ pub enum SeatScenarioGoal {
     BuildStructure {
         structure: StructureType,
         zone_id: u32,
+    },
+    CompleteResearch {
+        node_ids: Vec<String>,
     },
 }
 
@@ -310,6 +313,9 @@ pub struct SeatObservation {
     /// scientist's already filtered observation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scenario_structure_progress: Option<Vec<ScenarioStructureProgress>>,
+    /// Team-public research choices already committed in this episode.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub research_unlocked: Option<Vec<String>>,
     /// Pollution goal progress for target zones visible in this scientist's
     /// already filtered observation. Hidden target zones are omitted.
     #[serde(default, skip_serializing_if = "Option::is_none")]

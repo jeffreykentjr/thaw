@@ -98,6 +98,11 @@ def build_seat_view(env, agent_id, *, outcome_currency=False):
         commanded_targets=view.commanded_targets,
         outcome_currency=outcome_currency,
     )
+    research_unlocked = view.obs.get("research_unlocked")
+    if isinstance(research_unlocked, list):
+        obs_json["research_unlocked"] = [
+            node_id for node_id in research_unlocked if isinstance(node_id, str)
+        ]
     for key in ("mechanics", "messages", "action"):
         obs_json.pop(key, None)
     if corruption_text.observation_has_corruption(view.obs):
@@ -130,7 +135,7 @@ def build_seat_episode(episode_info, *, own_perception_range=None,
         return {"x": float(p.get("x", 0.0) or 0.0), "y": float(p.get("y", 0.0) or 0.0)}
 
     def seat_goal(criterion):
-        """Keep only goal fields used to label delivery/build progress rows."""
+        """Keep only goal fields the seat can explain from its view."""
         if not isinstance(criterion, dict):
             return None
         kind = criterion.get("type")
@@ -144,6 +149,10 @@ def build_seat_episode(episode_info, *, own_perception_range=None,
                 "structure": criterion["structure"],
                 "zone_id": criterion["zone_id"],
             }
+        if (kind == "complete_research"
+                and isinstance(criterion.get("node_ids"), list)
+                and all(isinstance(node_id, str) for node_id in criterion["node_ids"])):
+            return {"type": "complete_research", "node_ids": criterion["node_ids"]}
         return None
 
     goal_groups = []

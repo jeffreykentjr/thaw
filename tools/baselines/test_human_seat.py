@@ -186,7 +186,8 @@ def test_seat_view_shows_only_its_repair_offer_and_its_required_material():
 
     def fake_fog_view(_env, agent_id):
         return SimpleNamespace(
-            obs={"agent_id": agent_id}, all_obs={}, commanded_targets={},
+            obs={"agent_id": agent_id, "research_unlocked": ["survey", "power_focus"]},
+            all_obs={}, commanded_targets={},
         )
 
     def fake_render(agent_id, *_args, **_kwargs):
@@ -209,6 +210,7 @@ def test_seat_view_shows_only_its_repair_offer_and_its_required_material():
         "structure_type": "HiddenStructure",
         "material_item": "secret_alloy",
     }]
+    assert own["research_unlocked"] == ["survey", "power_focus"]
     assert "HiddenStructure" not in json.dumps(own)
 
 
@@ -499,6 +501,7 @@ def test_teammate_names_and_the_seat_episode_allowlist():
                 {"type": "build_structure", "structure": "CommRelay", "zone_id": 1,
                         "hidden_schedule": [7200]},
                 {"type": "deliver_item_quantity", "item": "FuelRod", "quantity": 1},
+                {"type": "complete_research", "node_ids": ["thermal_focus"]},
             ]},
             {"type": "clean_zone_pollution", "zone_id": 3, "max_level": 0.25},
             {"type": "build_structure", "structure": "FieldStation", "zone_id": 2},
@@ -510,6 +513,7 @@ def test_teammate_names_and_the_seat_episode_allowlist():
         {"any_of": True, "goals": [
             {"type": "build_structure", "structure": "CommRelay", "zone_id": 1},
             {"type": "deliver_item_quantity", "item": "FuelRod"},
+            {"type": "complete_research", "node_ids": ["thermal_focus"]},
         ]},
         {"any_of": False, "goals": [
             {"type": "build_structure", "structure": "FieldStation", "zone_id": 2},
@@ -526,7 +530,7 @@ def test_teammate_names_and_the_seat_episode_allowlist():
     ]
     text = json.dumps(episode)
     for hidden in ("thaw_centers", "intensity", "stalker", "initial_thaw_level",
-                   "base_traversal_cost", "thermal"):
+                   "base_traversal_cost", "\"thermal\":"):
         assert hidden not in text
     assert episode["bandwidth_budget"]["refill_every_ticks"] == 1
     assert "delivery_delay_ticks" not in episode["bandwidth_budget"]

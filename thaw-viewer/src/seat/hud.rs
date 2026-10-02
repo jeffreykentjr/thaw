@@ -1585,6 +1585,24 @@ fn scenario_progress_words(
                             progress.structure == *structure && progress.zone_id == *zone_id
                         })
                         .map(|progress| scenario_structure_progress_words(progress, episode)),
+                    SeatScenarioGoal::CompleteResearch { node_ids } => {
+                        let unlocked = obs.research_unlocked.as_deref().unwrap_or_default();
+                        let completed = node_ids
+                            .iter()
+                            .filter(|node_id| unlocked.contains(node_id))
+                            .count();
+                        let names = node_ids
+                            .iter()
+                            .map(|node_id| crate::seat::state::resource_words(node_id))
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                        Some(format!(
+                            "Research {}  {}/{}",
+                            names,
+                            completed,
+                            node_ids.len(),
+                        ))
+                    }
                 })
                 .collect::<Vec<_>>();
 
@@ -2860,6 +2878,9 @@ mod tests {
                 thaw_protocol::seat::SeatScenarioGoal::DeliverItemQuantity {
                     item: thaw_protocol::types::ItemType::FuelRod,
                 },
+                thaw_protocol::seat::SeatScenarioGoal::CompleteResearch {
+                    node_ids: vec!["power_focus".to_string()],
+                },
             ],
         }];
         let mut episode = episode.clone();
@@ -2885,11 +2906,12 @@ mod tests {
                 zone_id: 3,
                 built: false,
             }]);
+        obs.research_unlocked = Some(vec!["survey".to_string(), "power_focus".to_string()]);
 
         assert_eq!(
             scenario_progress_words(obs, &episode).as_deref(),
             Some(
-                "Complete either:\n  Build comm relay in Meltwater Basin  not built\n  Deliver fuel rod  0/1"
+                "Complete either:\n  Build comm relay in Meltwater Basin  not built\n  Deliver fuel rod  0/1\n  Research power focus  1/1"
             )
         );
     }

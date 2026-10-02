@@ -109,6 +109,7 @@ def test_scenario_progress_keeps_only_the_public_goal_summary():
         "zone_id": 3, "current_level": 0.31, "max_level": 0.25,
         "hidden_zone_name": "Private Basin",
     }]
+    obs["research_unlocked"] = ["survey", "power_focus"]
 
     filtered = sp.filter_allowed(sp.SERVER_TREES["view"], view)
     assert filtered["obs"]["scenario_item_progress"] == [
@@ -120,6 +121,7 @@ def test_scenario_progress_keeps_only_the_public_goal_summary():
     assert filtered["obs"]["scenario_pollution_progress"] == [
         {"zone_id": 3, "current_level": 0.31, "max_level": 0.25},
     ]
+    assert filtered["obs"]["research_unlocked"] == ["survey", "power_focus"]
     assert sp.validate_server(filtered) == []
 
 
@@ -131,6 +133,8 @@ def test_hello_keeps_only_supported_scenario_goal_variants():
             {"type": "build_structure", "structure": "CommRelay", "zone_id": 1,
              "hidden_schedule": [7200]},
             {"type": "deliver_item_quantity", "item": "FuelRod", "quantity": 1},
+            {"type": "complete_research", "node_ids": ["thermal_focus"],
+             "private_config": True},
         ],
         "private_config": {"seed": 42},
     }]
@@ -141,6 +145,7 @@ def test_hello_keeps_only_supported_scenario_goal_variants():
         "goals": [
             {"type": "build_structure", "structure": "CommRelay", "zone_id": 1},
             {"type": "deliver_item_quantity", "item": "FuelRod"},
+            {"type": "complete_research", "node_ids": ["thermal_focus"]},
         ],
     }]
     assert {path.rsplit(":", 1)[0] for path in sp.violations(
@@ -148,6 +153,7 @@ def test_hello_keeps_only_supported_scenario_goal_variants():
     )} == {
         "$.episode.scenario_goal_groups[0].goals[0].hidden_schedule",
         "$.episode.scenario_goal_groups[0].goals[1].quantity",
+        "$.episode.scenario_goal_groups[0].goals[2].private_config",
         "$.episode.scenario_goal_groups[0].private_config",
     }
     assert sp.validate_server(filtered) == []

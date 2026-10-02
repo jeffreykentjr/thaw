@@ -600,7 +600,8 @@ require survival or throughput, detecting corruption, recovering from plague,
 repelling a leviathan, completing required or alternative research, delivering
 goods, building at a chosen site, cleaning zone pollution, or keeping a
 structure above a health threshold. An `any_of` group can offer alternate
-delivery or construction goals while other listed goals remain required. See the
+delivery, construction, or research goals while other listed goals remain
+required. See the
 [episode examples](../episodes/README.md#experimental-scenario-goals) and the
 [scenario-goal guide](reboot/alternate_scenario_goals.md).
 
