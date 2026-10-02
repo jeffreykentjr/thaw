@@ -109,7 +109,8 @@ live views, and replay observations all use the combined route state. Existing
 scripts with three `tick` arguments continue to work; the route list is an
 optional fourth argument. A fifth optional argument supplies the sorted IDs of
 committed research nodes; a sixth supplies the existing zones and their
-pollution levels when extraction pollution is enabled. See the
+pollution levels when extraction pollution is enabled; a seventh supplies
+sorted IDs for one-use controls that players have activated. See the
 [research-driven deposit example](lua_research_world_rules.md).
 
 Try the causeway example. It closes the direct route between zones 0 and 1
@@ -124,6 +125,29 @@ cargo run --bin thaw-sim -- --config episodes/route_phased.toml \
 The route is still reported through the existing `traversable` observation
 field. A focused simulation test checks detouring, that a script cannot
 reopen a world-closed route, and exact continuation after snapshot restore.
+
+### React to a player-used control
+
+The `used_controls` argument is cumulative. Store handled IDs in the script's
+`state` continuation so an effect does not repeat on every later tick. The
+continuation is included in snapshots.
+
+Try the ice-gate episode with the shelf-thaw rule:
+
+```sh
+cargo run --bin thaw-sim -- --config episodes/operate_ice_gate_dev.toml \
+  --lua-mod thaw-sim/content/lua_control_thaw.lua
+```
+
+Using the control releases the route and starts the configured world event.
+On the following tick, the Lua rule adds one bounded thaw pulse to the Cryo
+Shelf and remembers that it has done so. The existing zone and thaw limits
+still apply. Older scripts can keep their earlier function signatures because
+Lua ignores additional arguments.
+
+This connects player actions to the current set of bounded Lua effects. It
+does not add new actions or give scripts unrestricted access to simulator
+state.
 
 ### Adjust pollution in existing zones
 

@@ -41,6 +41,9 @@ the crew's histories and relationships, the changing basin, and campaign frames.
   then make a FuelRod. The [interaction guide](docs/reboot/authored_player_interactions_guide.md)
   explains control setup and limits; the [event guide](docs/reboot/event_condition_composition.md)
   shows how a used control can start a world event.
+  A Lua rule can also use that control to change local thaw; run the same
+  episode with [`lua_control_thaw.lua`](thaw-sim/content/lua_control_thaw.lua)
+  and read the [Lua guide](docs/reboot/platform_k6_slice.md#react-to-a-player-used-control).
 - **Open frozen resource sites as the world warms.** In the [Relay Ridge
   mission](episodes/exploration_reveals_crystal_dev.toml), arrival triggers a
   thaw surge that makes an existing crystal site gatherable. See the
@@ -153,7 +156,7 @@ the crew's histories and relationships, the changing basin, and campaign frames.
   or the [scheduled cleanup event](episodes/pollution_cleanup_event_dev.toml).
 - **Script changes to existing world pieces.** Lua rules can alter resource
   nodes, adjust pollution and local thaw, react to research, add registered raw
-  deposits, and gate routes. See the
+  deposits, gate routes, and respond to player-used controls. See the
   [Lua guide](docs/reboot/platform_k6_slice.md), its
   [research-driven deposit and thaw examples](docs/reboot/lua_research_world_rules.md),
   and the [scripted thaw front](episodes/race_the_thaw_dev.toml). Use the

@@ -162,13 +162,16 @@ outside the supported pieces still requires simulator code.
 
 - [Lua resource rules](reboot/platform_k6_slice.md): change recovery or
   quantity for existing nodes, add built-in resources to existing zones, change
-  pollution or local thaw, and compose route gates with other supported effects.
+  pollution or local thaw, respond to player-used controls, and compose route
+  gates with other supported effects.
   See runnable examples for
   [regrowth](../thaw-sim/content/lua_xenoflora_regrowth.lua),
   [depletion](../thaw-sim/content/lua_xenoflora_depletion.lua),
   [research-driven deposits](reboot/lua_research_world_rules.md), and the
   [scripted thaw front](../episodes/race_the_thaw_dev.toml) and
-  [research-driven local thaw](../thaw-sim/content/lua_research_thaw.lua).
+  [research-driven local thaw](../thaw-sim/content/lua_research_thaw.lua). A
+  [control-triggered thaw rule](../thaw-sim/content/lua_control_thaw.lua) works
+  with the [ice-gate episode](../episodes/operate_ice_gate_dev.toml).
 - [Content registry](reboot/platform_k3_slice.md), [scenario manifests](reboot/platform_k4_slice.md),
   and [condition modifiers](reboot/platform_k5_slice.md): configuration
   building blocks and their current boundaries.

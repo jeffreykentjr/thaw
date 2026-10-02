@@ -23,6 +23,7 @@ use thaw_sim::snapshot::{Shape, WorldSnapshot, load_world, save_world};
 use thaw_sim::tech_tree::{TechEffect, TechNode, TechState, TechTrigger};
 use thaw_sim::wasm_mod::{WasmModLane, WasmModRuntime};
 
+mod authored_control_lua_tests;
 mod combined_event_trigger_tests;
 mod lua_dynamic_deposit_tests;
 mod lua_research_aware_rules_tests;
@@ -336,6 +337,9 @@ fn ice_gate_episode_wins_from_its_start_using_offered_actions() {
         .position;
     let base = config.outpost.position;
     let mut sim = Sim::new(config);
+    sim.world().insert_resource(
+        LuaModRuntime::new(include_str!("../content/lua_control_thaw.lua")).unwrap(),
+    );
 
     let first = observe(&mut sim, &[]);
     assert_eq!(first.available_actions.can_interact.len(), 1);
@@ -448,6 +452,16 @@ fn ice_gate_episode_wins_from_its_start_using_offered_actions() {
             .score
             .outcome,
         "win"
+    );
+    let world = sim.world();
+    let mut zones = world.query::<(&ZoneId, &ThawState)>();
+    assert!(
+        zones
+            .iter(world)
+            .find_map(|(zone_id, thaw)| (zone_id.0 == 1).then_some(thaw.level))
+            .unwrap()
+            > 0.24,
+        "the Lua consequence is part of the playable control example"
     );
 }
 
