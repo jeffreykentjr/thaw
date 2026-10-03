@@ -82,7 +82,69 @@ class Capture:
         return self.wait(found, f'{tool} UI receipt')
 
 
-class Browser:
+def parse_ui_line(line):
+    """Read the opt-in rendered-control log without accepting unrelated output."""
+    marker = 'THAW_UI '
+    if marker not in line:
+        return None
+    value, _ = json.JSONDecoder().raw_decode(line.split(marker, 1)[1])
+    if not isinstance(value.get('buttons'), list):
+        raise RuntimeError('Invalid viewer UI probe')
+    return value
+
+
+class UIInput:
+    """Select displayed controls; every action still uses real mouse or keys."""
+    def button(self, label):
+        deadline = time.monotonic() + 15
+        previous, since = None, None
+        while time.monotonic() < deadline:
+            button = next((b for b in self.ui().get('buttons', [])
+                           if label.casefold() in b['label'].casefold() and not b['key'].isdigit()), None)
+            if button != previous:
+                previous, since = button, time.monotonic()
+            if button and time.monotonic() - since >= .5:
+                if not button['enabled']:
+                    raise RuntimeError(f'Displayed control is disabled: {button["label"]}')
+                return button
+            time.sleep(.1)
+        raise RuntimeError(f'No stable displayed control matching {label!r}')
+
+    def press(self, button):
+        x, y, width, height = button['bounds']
+        if width <= 0 or height <= 0:
+            raise RuntimeError('Displayed control has no clickable bounds')
+        self.click(x + width / 2, y + height / 2)
+
+    def choose(self, label):
+        # Menus can have several pages. Inspect actual displayed labels and
+        # click the visible paging row instead of assuming choice numbers.
+        for _ in range(20):
+            deadline = time.monotonic() + 15
+            while time.monotonic() < deadline:
+                rows = [b for b in self.ui().get('buttons', []) if b['key'].isdigit()]
+                if rows:
+                    break
+                time.sleep(.1)
+            else:
+                raise RuntimeError('Action picker never became visible')
+            matches = [b for b in rows if all(part.casefold() in b['label'].casefold() for part in ((label,) if isinstance(label, str) else label))]
+            if len(matches) > 1:
+                raise RuntimeError(f'Ambiguous displayed action matching {label!r}')
+            if matches:
+                if not matches[0]['enabled']:
+                    raise RuntimeError(f'Displayed action is disabled: {matches[0]["label"]}')
+                self.press(matches[0])
+                return
+            next_page = next((b for b in rows if 'more actions' in b['label'].casefold()), None)
+            if next_page is None:
+                raise RuntimeError(f'No displayed action matching {label!r}')
+            self.press(next_page)
+            time.sleep(.5)
+        raise RuntimeError('Action picker did not reach its last page')
+
+
+class Browser(UIInput):
     def __init__(self, args, route, out):
         import websocket
         from tools.viewer.web_check import free_port, serve
@@ -112,11 +174,12 @@ class Browser:
             raise RuntimeError('Chromium never opened a page')
         self.ws = websocket.create_connection(page['webSocketDebuggerUrl'], timeout=15)
         self.ident = 0
+        self.ui_state = {"buttons": []}
         self.call('Page.enable')
         self.call('Runtime.enable')
         endpoint, token = route.split('?token=')
         self.url = f'http://127.0.0.1:{http}/?' + urlencode({
-            'renderer': args.renderer, 'seat': endpoint, 'token': token})
+            'renderer': args.renderer, 'seat': endpoint, 'token': token, 'ui_probe': '1'})
         self.call('Page.navigate', url=self.url)
 
     def call(self, method, **params):
@@ -124,12 +187,21 @@ class Browser:
         self.ws.send(json.dumps({'id': self.ident, 'method': method, 'params': params}))
         while True:
             row = json.loads(self.ws.recv())
+            if row.get('method') == 'Runtime.consoleAPICalled':
+                for arg in row.get('params', {}).get('args', []):
+                    value = arg.get('value')
+                    if isinstance(value, str) and (state := parse_ui_line(value)):
+                        self.ui_state = state
             if row.get('method') == 'Runtime.exceptionThrown':
                 raise RuntimeError('Browser raised an exception; see failure screenshot')
             if row.get('id') == self.ident:
                 if 'error' in row:
                     raise RuntimeError(f'DevTools {method} failed')
                 return row.get('result', {})
+
+    def ui(self):
+        self.call('Runtime.evaluate', expression='0')
+        return self.ui_state
 
     def key(self, key):
         special = {'Enter': ('Enter', 13), 'Tab': ('Tab', 9), 'Escape': ('Escape', 27)}
@@ -158,9 +230,13 @@ class Browser:
         shutil.rmtree(self.profile, ignore_errors=True)
 
 
-class Native:
+class Native(UIInput):
     """Own an isolated compositor; never send input to the user's desktop."""
     def __init__(self, args, route, out):
+        import fcntl
+        self.display_lock = (args.out / 'native-display.lock').open('a')
+        print('Waiting for the isolated native test display', flush=True)
+        fcntl.flock(self.display_lock, fcntl.LOCK_EX)
         self.runtime = tempfile.mkdtemp(prefix='thaw-selfplay-', dir=os.environ['XDG_RUNTIME_DIR'])
         runtime = Path(self.runtime)
         compositor_env = os.environ.copy()
@@ -215,7 +291,8 @@ class Native:
         self.x.XFetchName.argtypes = [C.c_void_p, C.c_ulong, C.POINTER(C.c_char_p)]
         self.x.XFree.argtypes = [C.c_void_p]
         self.x.XSetInputFocus.argtypes = [C.c_void_p, C.c_ulong, C.c_int, C.c_ulong]
-        self.viewer_log = (out / 'viewer.log').open('w')
+        self.viewer_path = out / 'viewer.log'
+        self.viewer_log = self.viewer_path.open('w')
         self.env, self.args, self.route = env, args, route
         try:
             self.launch()
@@ -223,9 +300,24 @@ class Native:
             self.close()
             raise
 
+    def is_client(self, window):
+        class ClassHint(C.Structure):
+            _fields_ = [('name', C.c_void_p), ('kind', C.c_void_p)]
+        self.x.XGetClassHint.argtypes = [C.c_void_p, C.c_ulong, C.POINTER(ClassHint)]
+        hint = ClassHint()
+        if not self.x.XGetClassHint(self.display, window, C.byref(hint)):
+            return False
+        try:
+            names = [C.string_at(value).decode(errors='replace') for value in (hint.name, hint.kind) if value]
+            return any('thaw' in name.lower() for name in names)
+        finally:
+            for value in (hint.name, hint.kind):
+                if value:
+                    self.x.XFree(C.c_void_p(value))
+
     def launch(self):
         self.process = subprocess.Popen([str(self.args.viewer_binary.resolve()), '--seat', self.route,
-                                        '--screenshot-size', '1280x720'],
+                                        '--screenshot-size', '1280x720', '--seat-ui-probe'],
                                        cwd=ROOT, env=self.env, stdout=self.viewer_log, stderr=self.viewer_log)
         root = self.x.XDefaultRootWindow(self.display)
         deadline = time.monotonic() + 20
@@ -245,7 +337,7 @@ class Native:
                     if self.x.XFetchName(self.display, window, C.byref(name)):
                         title = name.value.decode(errors='replace')
                         self.x.XFree(name)
-                        if 'thaw' in title.lower():
+                        if 'thaw' in title.lower() and self.is_client(window):
                             candidates.append(window)
             if candidates:
                 self.window = candidates[-1]
@@ -255,13 +347,83 @@ class Native:
             time.sleep(.1)
         raise RuntimeError('No Thaw window on isolated display')
 
+    def focus(self):
+        class Attributes(C.Structure):
+            _fields_ = [('x', C.c_int), ('y', C.c_int), ('width', C.c_int), ('height', C.c_int),
+                        ('border_width', C.c_int), ('depth', C.c_int), ('visual', C.c_void_p),
+                        ('root', C.c_ulong), ('window_class', C.c_int), ('bit_gravity', C.c_int),
+                        ('win_gravity', C.c_int), ('backing_store', C.c_int),
+                        ('backing_planes', C.c_ulong), ('backing_pixel', C.c_ulong),
+                        ('save_under', C.c_int), ('colormap', C.c_ulong),
+                        ('map_installed', C.c_int), ('map_state', C.c_int),
+                        ('all_event_masks', C.c_long), ('your_event_mask', C.c_long),
+                        ('do_not_propagate_mask', C.c_long), ('override_redirect', C.c_int),
+                        ('screen', C.c_void_p)]
+        self.x.XGetWindowAttributes.argtypes = [C.c_void_p, C.c_ulong, C.POINTER(Attributes)]
+        # Mutter may reparent the client after launch returned. Resolve the
+        # final client again rather than keeping an early decoration window.
+        root = self.x.XDefaultRootWindow(self.display)
+        pending, candidates = [root], []
+        while pending:
+            parent, root_out = C.c_ulong(), C.c_ulong()
+            children, count = C.POINTER(C.c_ulong)(), C.c_uint()
+            self.x.XQueryTree(self.display, pending.pop(), C.byref(root_out), C.byref(parent), C.byref(children), C.byref(count))
+            windows = list(children[:count.value])
+            if children:
+                self.x.XFree(children)
+            pending.extend(windows)
+            for window in windows:
+                name = C.c_char_p()
+                if self.x.XFetchName(self.display, window, C.byref(name)):
+                    title = name.value.decode(errors='replace')
+                    self.x.XFree(name)
+                    if 'thaw' in title.lower() and self.is_client(window):
+                        attributes = Attributes()
+                        self.x.XGetWindowAttributes(self.display, window, C.byref(attributes))
+                        candidates.append(window)
+        if candidates:
+            self.window = candidates[-1]
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            attributes = Attributes()
+            if self.x.XGetWindowAttributes(self.display, self.window, C.byref(attributes)) and attributes.map_state == 2:
+                self.x.XSetInputFocus(self.display, self.window, 1, 0)
+                self.x.XFlush(self.display)
+                return
+            time.sleep(.1)
+        raise RuntimeError('Owned viewer window never became viewable')
+
+    def ui(self):
+        state = {"buttons": []}
+        for line in self.viewer_path.read_text().splitlines():
+            if value := parse_ui_line(line):
+                state = value
+        return state
+
+    def press(self, button):
+        self.key(button['key'])
+
     def key(self, key):
+        # Send window-system key events to the owned client. Mutter's headless
+        # XTEST forwarding can lose keyboard focus even when this client maps.
+        class KeyEvent(C.Structure):
+            _fields_ = [('type', C.c_int), ('serial', C.c_ulong), ('send_event', C.c_int),
+                        ('display', C.c_void_p), ('window', C.c_ulong), ('root', C.c_ulong),
+                        ('subwindow', C.c_ulong), ('time', C.c_ulong), ('x', C.c_int),
+                        ('y', C.c_int), ('x_root', C.c_int), ('y_root', C.c_int),
+                        ('state', C.c_uint), ('keycode', C.c_uint), ('same_screen', C.c_int)]
         symbol = {'Enter': 'Return', 'Escape': 'Escape'}.get(key, key)
         code = self.x.XKeysymToKeycode(self.display, self.x.XStringToKeysym(symbol.encode()))
         if not code:
             raise RuntimeError(f'No X11 key for {key}')
-        for pressed in (1, 0):
-            self.xt.XTestFakeKeyEvent(self.display, code, pressed, 0)
+        self.x.XSendEvent.argtypes = [C.c_void_p, C.c_ulong, C.c_int, C.c_long, C.c_void_p]
+        for kind, mask in ((2, 1), (3, 2)):
+            event = KeyEvent(type=kind, send_event=1, display=self.display, window=self.window,
+                             root=self.x.XDefaultRootWindow(self.display), keycode=code, same_screen=1)
+            buffer = C.create_string_buffer(24 * C.sizeof(C.c_long))
+            C.memmove(buffer, C.byref(event), C.sizeof(event))
+            if not self.x.XSendEvent(self.display, self.window, 0, mask, buffer):
+                raise RuntimeError('Cannot send keyboard event to owned viewer')
             self.x.XFlush(self.display)
             time.sleep(.1)
 
@@ -321,6 +483,8 @@ class Native:
         shutil.rmtree(self.runtime, ignore_errors=True)
         if hasattr(self, 'viewer_log'):
             self.viewer_log.close()
+        if hasattr(self, 'display_lock'):
+            self.display_lock.close()
 
 
 def busy(obs):
@@ -356,7 +520,47 @@ def run(args):
         command(['m', *str(zone), 'Enter'], 'move_to')
         capture.wait(lambda: capture.obs().get('agent', {}).get('zone') == zone and not busy(capture.obs()), f'arrival in zone {zone}')
     def cargo(item):
-        return any(s.get('item') == item and s['quantity'] > 0 for s in capture.obs()['agent']['inventory'])
+        return any((s.get('item') or '').casefold() == item.casefold() and s['quantity'] > 0 for s in capture.obs()['agent']['inventory'])
+    def pick(menu, label, tool):
+        time.sleep(.5)
+        offset = len(capture.refresh())
+        driver.press(driver.button(menu))
+        time.sleep(.5)
+        driver.screenshot(out / f'{menu.casefold()}-menu.png')
+        driver.choose(label)
+        return capture.receipt(offset, tool)
+    def gather(raw):
+        pick('Actions', ('gather', {'CryoCrystal': 'cryo crystal', 'GeothermalOre': 'geothermal ore'}.get(raw, raw)), 'gather')
+        capture.wait(lambda: cargo(raw), f'gathered {raw}')
+        idle()
+    def process(item):
+        source = {'Heat cell': 'geothermal ore', 'Fuel rod': 'cryo crystal'}.get(item)
+        pick('Actions', ('process slot', source) if source else f'-> {item}', 'process')
+        capture.wait(lambda: cargo({'Heat cell': 'HeatCell', 'Fuel rod': 'FuelRod'}.get(item, item)), f'processed {item}')
+        idle()
+    def reconnect():
+        before = capture.obs()['tick']
+        selected = capture.latest('hello')['seat']
+        offset = len(capture.refresh())
+        driver.reconnect()
+        capture.wait(lambda: any(row['type'] == 'hello' and row['seat'] == selected for row in capture.rows[offset:]) and capture.obs()['tick'] > before + 15, 'reconnected advancing mission', timeout=30)
+        time.sleep(2)
+        if isinstance(driver, Native):
+            driver.focus()
+        driver.screenshot(out / 'reconnected.png')
+        checks.append('reconnect preserves selected scientist and advancing work')
+    def view(ego):
+        def selected():
+            camera = driver.ui().get('camera')
+            return camera == 'ego' if ego else camera in ('scene', 'follow', 'full', 'free')
+        # A new native viewer returns to its default isometric camera. Do not
+        # toggle an already correct view or accept its stale pre-key state.
+        if not selected():
+            driver.key('v')
+        capture.wait(selected, 'displayed first-person view' if ego else 'displayed isometric view')
+    def zone(zone_id):
+        return next(z for z in capture.obs()['world'] if z['zone_id'] == zone_id)
+
     try:
         deadline = time.monotonic() + 20
         while time.monotonic() < deadline:
@@ -371,72 +575,119 @@ def run(args):
         driver = Native(args, match[1], out) if args.renderer == 'native' else Browser(args, match[1], out)
         capture.wait(lambda: capture.latest('turn'), 'connected UI turn', timeout=30)
         time.sleep(2)
-        driver.click(900, 450)
+        if isinstance(driver, Native):
+            driver.focus()
+        else:
+            driver.click(900, 450)
         driver.screenshot(out / 'ready.png')
         if args.start_click:
             offset = len(capture.refresh())
-            from PIL import Image
-            with Image.open(out / 'ready.png') as image:
-                width, height = image.size
-            driver.click(width / 2 - 37, height - 74)
+            UIInput.press(driver, driver.button('Start'))
             capture.receipt(offset, 'start_game')
         else:
             command(['Enter'], 'start_game')
         capture.wait(lambda: capture.obs().get('tick', 0) > 1, 'mission clock to start')
         checks.append('ready start through real input')
         print(f'{args.renderer}: started mission', flush=True)
-        # First-person destination input, then isometric destination input.
-        driver.key('v')
-        ore = next(z['zone_id'] for z in capture.obs()['world'] if any(r['type'] == 'GeothermalOre' for r in z['resources']))
-        move(ore)
-        driver.screenshot(out / 'arrived-ego.png')
-        command(['g'], 'gather')
-        capture.wait(lambda: cargo('GeothermalOre'), 'gathered cargo')
-        idle()
-        checks.append('first-person travel and gathering change the observation')
-        driver.key('v')
         home = next(z['zone_id'] for z in capture.latest('hello')['episode']['zones'] if z['name'].startswith('Station'))
-        move(home)
-        command(['p'], 'process')
-        capture.wait(lambda: cargo('HeatCell'), 'processed heat cell')
-        idle()
-        command(['d'], 'deposit')
-        capture.wait(lambda: any(g['item'] == 'HeatCell' and g['delivered'] >= g['required'] for g in capture.obs()['scenario_item_progress']), 'delivered heat goal')
-        idle()
-        checks.append('isometric return, process and delivery change mission progress')
-        print(f'{args.renderer}: manual travel, gather, process and deposit passed', flush=True)
-        driver.screenshot(out / 'delivered-iso.png')
-        if args.mission == 'first_supply':
-            # At the station there are no gather/process/deposit offers. The
-            # context menu lists the other three crew, then thermal/power/bio.
-            command(['Tab'], 'select_scientist')
-            capture.wait(lambda: capture.latest('hello')['seat'] == 1, 'Kepler selection')
-            command(['b', '5'], 'standing_order')
-            checks.append('crew selection and power supply order')
-            before = capture.obs()['tick']
-            reconnect_offset = len(capture.refresh())
-            driver.reconnect()
-            capture.wait(lambda: any(row['type'] == 'hello' and row['seat'] == 1 for row in capture.rows[reconnect_offset:]) and capture.obs()['tick'] > before + 15, 'reconnected advancing mission', timeout=30)
-            time.sleep(2)
-            driver.screenshot(out / 'reconnected.png')
-            checks.append('reconnect preserves selected scientist and advancing work')
-            command(['Tab'], 'select_scientist')
-            capture.wait(lambda: capture.latest('hello')['seat'] == 2, 'Margulis selection')
-            command(['b', '6'], 'standing_order')
-        else:
-            capture.wait(lambda: (capture.obs().get('available_actions', {}).get('can_repel') or {}).get('in_leviathan_zone'), 'arriving leviathan', timeout=30)
-            command(['r'], 'repel')
+        if args.mission == 'reconnect_expedition':
+            gather('obsidian')
+            process('ceramic')
+            gather('silica')
+            process('glass')
+            checks.append('creator materials gathered and processed through displayed choices')
+            target = capture.obs()['scenario_structure_progress'][0]['zone_id']
+            view(True)
+            move(target)
+            pick('Actions', 'build CommRelay', 'build')
+            capture.wait(lambda: capture.obs()['scenario_structure_progress'][0]['built'], 'constructed relay')
             idle()
-            capture.wait(lambda: not (capture.obs().get('available_actions', {}).get('can_repel') or {}).get('in_leviathan_zone'), 'leviathan repelled')
-            checks.append('emergency repel through actual keyboard')
-        capture.wait(lambda: all(g['delivered'] >= g['required'] for g in capture.obs()['scenario_item_progress']), 'all delivery goals', timeout=45)
+            driver.screenshot(out / 'constructed.png')
+            checks.append('first-person travel and relay construction')
+            reconnect()
+            capture.wait(lambda: capture.obs().get('available_actions', {}).get('can_repair'), 'quake damage offering repair', timeout=1200 / args.pace + 10)
+            driver.screenshot(out / 'damaged.png')
+            view(False)
+            pick('Actions', 'repair CommRelay', 'repair')
+            idle()
+            capture.wait(lambda: capture.obs()['scenario_structure_health_progress'][0]['health_fraction'] >= capture.obs()['scenario_structure_health_progress'][0]['required_fraction'], 'restored relay health')
+            checks.append('quake damage and repair using creator material')
+        elif args.mission == 'changing_habitat':
+            target = capture.obs()['scenario_pollution_progress'][0]['zone_id']
+            before = zone(target)['thaw_level']
+            view(True)
+            move(target)
+            capture.wait(lambda: zone(target)['thaw_level'] > before + .5, 'arrival-triggered habitat thaw')
+            driver.screenshot(out / 'thawed.png')
+            gather('GeothermalOre')
+            capture.wait(lambda: zone(target)['extraction_pollution'] > .1, 'extraction pollution')
+            driver.screenshot(out / 'polluted.png')
+            gather('CryoCrystal')
+            checks.append('arrival thaw unlocks gathering and extraction pollutes the habitat')
+            view(False)
+            move(home)
+            process('Heat cell')
+            process('Fuel rod')
+            capture.wait(lambda: cargo('FuelRod'), 'processed power supply')
+            idle()
+            pick('Actions', ('deposit', 'Heat cell'), 'deposit')
+            idle()
+            pick('Actions', ('deposit', 'Fuel rod'), 'deposit')
+            idle()
+            reconnect()
+            # Keep the affected site observed while checking the cleanup.
+            move(target)
+            capture.wait(lambda: zone(target)['extraction_pollution'] <= .1, 'weather cleaning extracted habitat', timeout=1000 / args.pace + 10)
+            driver.screenshot(out / 'cleaned.png')
+            checks.append('power delivery and observed weather cleanup')
+        else:
+            # First-person destination input, then isometric destination input.
+            view(True)
+            ore = next(z['zone_id'] for z in capture.obs()['world'] if any(r['type'] == 'GeothermalOre' for r in z['resources']))
+            move(ore)
+            driver.screenshot(out / 'arrived-ego.png')
+            command(['g'], 'gather')
+            capture.wait(lambda: cargo('GeothermalOre'), 'gathered cargo')
+            idle()
+            checks.append('first-person travel and gathering change the observation')
+            view(False)
+            home = next(z['zone_id'] for z in capture.latest('hello')['episode']['zones'] if z['name'].startswith('Station'))
+            move(home)
+            command(['p'], 'process')
+            capture.wait(lambda: cargo('HeatCell'), 'processed heat cell')
+            idle()
+            command(['d'], 'deposit')
+            capture.wait(lambda: any(g['item'] == 'HeatCell' and g['delivered'] >= g['required'] for g in capture.obs()['scenario_item_progress']), 'delivered heat goal')
+            idle()
+            checks.append('isometric return, process and delivery change mission progress')
+            print(f'{args.renderer}: manual travel, gather, process and deposit passed', flush=True)
+            driver.screenshot(out / 'delivered-iso.png')
+            if args.mission == 'first_supply':
+                command(['Tab'], 'select_scientist')
+                capture.wait(lambda: capture.latest('hello')['seat'] == 1, 'Kepler selection')
+                pick('Orders', 'Supply power:', 'standing_order')
+                driver.screenshot(out / 'ordered.png')
+                checks.append('crew selection and visible power supply order')
+                reconnect()
+                command(['Tab'], 'select_scientist')
+                capture.wait(lambda: capture.latest('hello')['seat'] == 2, 'Margulis selection')
+                pick('Orders', 'Supply biofilter:', 'standing_order')
+            else:
+                capture.wait(lambda: (capture.obs().get('available_actions', {}).get('can_repel') or {}).get('in_leviathan_zone'), 'arriving leviathan', timeout=30)
+                command(['r'], 'repel')
+                idle()
+                capture.wait(lambda: not (capture.obs().get('available_actions', {}).get('can_repel') or {}).get('in_leviathan_zone'), 'leviathan repelled')
+                checks.append('emergency repel through actual keyboard')
+            capture.wait(lambda: all(g['delivered'] >= g['required'] for g in capture.obs()['scenario_item_progress']), 'all delivery goals', timeout=45)
         end = capture.wait(lambda: capture.latest('end'), 'mission debrief', timeout=2400 / args.pace + 10)
         if end['outcome'] != 'win':
             raise RuntimeError(f'Mission ended with {end["outcome"]}')
+        capture.wait(lambda: driver.ui().get('debrief'), 'displayed mission debrief')
+        time.sleep(.5)
         driver.screenshot(out / 'debrief.png')
         checks.append('mission win and debrief')
         result = {'renderer': args.renderer, 'mission': args.mission, 'checks': checks,
-                  'outcome': end['outcome'], 'input': 'XTEST' if args.renderer == 'native' else 'Chrome CDP'}
+                  'outcome': end['outcome'], 'input': 'X11 window keyboard events' if args.renderer == 'native' else 'Chrome CDP'}
         (out / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
         print(f'{args.renderer}: {args.mission}: {len(checks)} UI checks passed, mission won. {out}', flush=True)
     except Exception:
@@ -459,7 +710,7 @@ def run(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--renderer', choices=('native', 'webgpu', 'webgl2'), default='native')
-    parser.add_argument('--mission', choices=('first_supply', 'field_emergency'), default='first_supply')
+    parser.add_argument('--mission', choices=('first_supply', 'field_emergency', 'changing_habitat', 'reconnect_expedition'), default='first_supply')
     parser.add_argument('--viewer-binary', type=Path, default=ROOT / 'thaw-viewer/target/release/thaw-viewer')
     parser.add_argument('--bridge-binary', type=Path, default=ROOT / 'target/debug/thaw-bridge')
     parser.add_argument('--web-dist', type=Path, default=ROOT / 'thaw-viewer/dist')

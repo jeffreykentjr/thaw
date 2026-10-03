@@ -40,7 +40,8 @@ set the pace before starting. The default is 30 simulation ticks per second.
 | Control | Action |
 |---|---|
 | Enter, or click Start mission | Start the ready mission |
-| B, or click the selected scientist | Open available actions |
+| B, click Actions, or click the selected scientist | Open available actions |
+| O, or click Orders | Assign or stop this scientist's standing order |
 | Tab / Shift+Tab | Select the next / previous granted scientist |
 | 1 through 9 | Choose an action or page in the menu |
 | M | Move; click a zone in isometric view, or type its ID and press Enter in first person |
@@ -54,8 +55,9 @@ set the pace before starting. The default is 30 simulation ticks per second.
 | Esc | Close a menu |
 | F5 / F9 / F10 / F11 | Select radio volume / enable audio / lower / raise volume |
 
-Construction, repair, maintenance, quarantine, repeat work, and supply orders
-are in B's action menu. More actions opens another page. A control appears only
+Click Actions or press B for construction, repair, maintenance, quarantine,
+field controls, and radio phrases. Click Orders or press O for supply trips,
+repeating work, and stopping the selected scientist's current order. More actions opens another page. A control appears only
 when the selected scientist has the corresponding offer. Click a destination
 for travel; the simulator routes the scientist along connected paths. First
 person uses the same destination commands and observation limits.
@@ -88,7 +90,8 @@ mission progress, and reconnects, use the [UI selfplay loop](selfplay.md).
 Gathered stacks occupy inventory slots. Processing transforms a stack at a
 station. Depositing processed goods supplies the station. Ore can also become
 construction material when that option is offered. The expedition mission adds
-Obsidian to Ceramic and Silica to Glass; its relay needs Glass. Recipe choice,
+Obsidian to Ceramic and Silica to Glass; the relay uses Ceramic to build and
+Glass to repair. Recipe choice,
 quality, and available inventory determine yield. Read the actual offers.
 
 ## Choose a world
@@ -96,7 +99,7 @@ quality, and available inventory determine yield. Read the actual offers.
 | Mission argument | World | What to do |
 |---|---|---|
 | `first_supply` | Five sites around Nansen | Deliver each of the three core supplies; assign different scientists to the three supply orders |
-| `changing_habitat` | Twelve sites in a valley | Travel to the frozen crystal site; observe thaw, gather and supply power, then let cleanup bring local pollution below the goal |
+| `changing_habitat` | Twelve sites in a valley | Travel to the frozen ore and crystal site; observe thaw, gather and deliver heat and power, then let the weather clean up ore pollution |
 | `reconnect_expedition` | Twenty-four sites along a ridge | Find Obsidian and Silica, process Ceramic and Glass, build the relay at the expedition site, and repair quake damage |
 | `field_emergency` | Twelve sites, one scientist | Supply heat and repel the arriving leviathan before the survival deadline |
 | `conflicting_reports` | Forty sites across a valley | Supply power and survive while comparing radio claims, receipts, and direct observations; quarantine has a cost |

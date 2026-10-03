@@ -85,6 +85,8 @@ pub enum Intent {
     /// A click on the seat's own scientist, or the zone it stands in: the
     /// context actions there.
     Here,
+    /// The selected scientist's standing orders.
+    Orders,
     /// Tab cycles the scientists granted to this controller.
     NextScientist,
     /// Cancel a queued command: X the newest (None; with Shift, the whole
@@ -149,6 +151,8 @@ impl Sent {
 #[derive(Debug, Clone, Default)]
 pub struct Desk {
     pub mode: Mode,
+    /// The context picker is showing standing orders instead of all actions.
+    pub orders_open: bool,
     /// The map target under the cursor.
     pub hover: Option<Gesture>,
     /// The cursor is over the seat's own scientist or zone.
@@ -241,7 +245,14 @@ impl Desk {
                         Vec::new()
                     }
                     Some((Choice::Page(page), _)) => {
-                        self.mode = Mode::Pick(None, context_options(seat, &hello, page));
+                        self.mode = Mode::Pick(
+                            None,
+                            if self.orders_open {
+                                orders_options(seat, &hello, page)
+                            } else {
+                                context_options(seat, &hello, page)
+                            },
+                        );
                         Vec::new()
                     }
                     None => Vec::new(),
@@ -290,7 +301,7 @@ impl Desk {
                 Mode::Compose => Vec::new(),
                 // Your own zone: what can be done there. Move mode moves.
                 Mode::Idle | Mode::Pick(..) | Mode::Ticks if Some(z) == here(seat) => {
-                    self.context(seat, &hello)
+                    self.context(seat, &hello, false)
                 }
                 _ => self.send(Gesture::MoveZone(z), seat, &hello, env),
             },
@@ -338,7 +349,13 @@ impl Desk {
                 if self.mode == Mode::Compose {
                     return Vec::new();
                 }
-                self.context(seat, &hello)
+                self.context(seat, &hello, false)
+            }
+            Intent::Orders => {
+                if self.mode == Mode::Compose {
+                    return Vec::new();
+                }
+                self.context(seat, &hello, true)
             }
             Intent::CancelQueued(None) if env.shift => self.handle(Intent::ClearQueue, seat, env),
             Intent::CancelQueued(which) => {
@@ -500,12 +517,21 @@ impl Desk {
     }
 
     /// The context actions where the scientist stands, as a pick list.
-    fn context(&mut self, seat: &SeatState, hello: &SeatHello) -> Vec<SeatClientMessage> {
-        if matches!(self.mode, Mode::Pick(None, _)) {
+    fn context(
+        &mut self,
+        seat: &SeatState,
+        hello: &SeatHello,
+        orders: bool,
+    ) -> Vec<SeatClientMessage> {
+        if matches!(self.mode, Mode::Pick(None, _)) && self.orders_open == orders {
             self.close();
             return Vec::new();
         }
-        let options = context_options(seat, hello, 0);
+        let options = if orders {
+            orders_options(seat, hello, 0)
+        } else {
+            context_options(seat, hello, 0)
+        };
         if options.is_empty() {
             self.note(if seat.open_turn().is_some() {
                 "nothing to do here now"
@@ -515,6 +541,7 @@ impl Desk {
             return Vec::new();
         }
         self.close();
+        self.orders_open = orders;
         self.mode = Mode::Pick(None, options);
         Vec::new()
     }
@@ -816,6 +843,7 @@ impl Desk {
             Mode::Pick(kind, _) => (
                 match kind {
                     Some(k) => format!("CHOOSE {}", k.label().to_uppercase()),
+                    None if self.orders_open => "ORDERS FOR THIS SCIENTIST".into(),
                     None => "CHOOSE AN ACTION HERE".into(),
                 },
                 if notice.is_empty() {
@@ -885,6 +913,19 @@ fn here(seat: &SeatState) -> Option<u32> {
 /// turn open, what the turn and the view allow; while the world runs, the
 /// commands the queue can take.
 pub fn context_options(seat: &SeatState, hello: &SeatHello, page: usize) -> Vec<(Choice, String)> {
+    paginate(all_context_options(seat, hello), page)
+}
+
+/// Standing orders use the same offered gestures as the context menu.
+/// Keep this list independent of local cargo and crew selection entries.
+pub fn orders_options(seat: &SeatState, hello: &SeatHello, page: usize) -> Vec<(Choice, String)> {
+    let options = all_context_options(seat, hello).into_iter().filter(|(choice, _)| {
+        matches!(choice, Choice::Do(Gesture::Controller { tool, .. }) if tool == "standing_order" || tool == "cancel_order")
+    }).collect();
+    paginate(options, page)
+}
+
+fn all_context_options(seat: &SeatState, hello: &SeatHello) -> Vec<(Choice, String)> {
     let obs = seat.latest.as_ref().map(|v| &v.obs);
     let turn = seat.open_turn();
     let tools = match turn {
@@ -1001,7 +1042,7 @@ pub fn context_options(seat: &SeatState, hello: &SeatHello, page: usize) -> Vec<
                     tool: "standing_order".into(),
                     arguments: serde_json::json!({"kind": "supply_trip", "lane": lane}),
                 },
-                format!("order: gather, return, process and supply {lane}"),
+                format!("Supply {lane}: gather, return, process and deliver"),
             ));
         }
         gestures.push((
@@ -1009,7 +1050,7 @@ pub fn context_options(seat: &SeatState, hello: &SeatHello, page: usize) -> Vec<
                 tool: "standing_order".into(),
                 arguments: serde_json::json!({"kind": "build_relay"}),
             },
-            "order: make material and build a relay".into(),
+            "Build relay: make material and construct here".into(),
         ));
         if let Some(obs) = obs {
             for option in &obs.available_actions.can_gather {
@@ -1058,7 +1099,7 @@ pub fn context_options(seat: &SeatState, hello: &SeatHello, page: usize) -> Vec<
                 tool: "cancel_order".into(),
                 arguments: serde_json::json!({}),
             },
-            "cancel this scientist's order and current work".into(),
+            "Stop this scientist's order and current work".into(),
         ));
     }
     if hello.controller.is_some() {
@@ -1126,6 +1167,10 @@ pub fn context_options(seat: &SeatState, hello: &SeatHello, page: usize) -> Vec<
             }
         }
     }
+    out
+}
+
+fn paginate(mut out: Vec<(Choice, String)>, page: usize) -> Vec<(Choice, String)> {
     if out.len() <= PICK_MAX {
         return out;
     }
@@ -1290,6 +1335,53 @@ mod tests {
         let out = d.handle(Intent::Open(ActionKind::WaitDone), s, &env());
         command(&out);
         assert!(s.open_turn().is_none());
+    }
+
+    #[test]
+    fn orders_are_separate_from_local_actions_and_keep_their_page() {
+        use thaw_protocol::seat::SeatController;
+        let mut s = idle_at_outpost();
+        s.hello.as_mut().unwrap().controller = Some(SeatController {
+            name: "player".into(),
+            scientists: vec![0, 1, 2, 3],
+        });
+        let turn_id = s.open_turn().unwrap().turn_id;
+        s.turns
+            .get_mut(&turn_id)
+            .unwrap()
+            .tools
+            .extend(["standing_order".into(), "cancel_order".into()]);
+        let mut d = Desk::new();
+        d.handle(Intent::Orders, &mut s, &env());
+        assert!(d.orders_open);
+        let Mode::Pick(None, options) = &d.mode else {
+            panic!("orders picker missing")
+        };
+        assert!(options[0].1.starts_with("Supply thermal:"));
+        assert!(options[1].1.starts_with("Supply power:"));
+        assert!(options[2].1.starts_with("Supply biofilter:"));
+        assert!(options.iter().all(|(c, _)| matches!(c, Choice::Do(Gesture::Controller { tool, .. }) if tool == "standing_order" || tool == "cancel_order")));
+        // Switching menus does not close both or send work.
+        assert!(d.handle(Intent::Here, &mut s, &env()).is_empty());
+        assert!(!d.orders_open);
+        assert!(matches!(d.mode, Mode::Pick(None, _)));
+        d.handle(Intent::Orders, &mut s, &env());
+        let out = d.handle(Intent::Pick(2), &mut s, &env());
+        assert_eq!(command(&out).tool, "standing_order");
+        assert_eq!(
+            command(&out).arguments,
+            json!({"kind": "supply_trip", "lane": "power"})
+        );
+    }
+
+    #[test]
+    fn ordinary_scientist_seat_has_no_commander_orders() {
+        let mut s = idle_at_outpost();
+        assert!(orders_options(&s, s.hello.as_ref().unwrap(), 0).is_empty());
+        let mut d = Desk::new();
+        assert!(d.handle(Intent::Orders, &mut s, &env()).is_empty());
+        assert_eq!(d.mode, Mode::Idle);
+        assert!(d.sent.is_empty());
     }
 
     #[test]

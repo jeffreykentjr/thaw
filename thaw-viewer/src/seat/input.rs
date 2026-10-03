@@ -626,8 +626,9 @@ pub fn gather_options(obs: Option<&SeatObservation>) -> Vec<(Gesture, String)> {
         .iter()
         .filter_map(|o| {
             let n = o.node_id?;
+            let resource = words(o.resource_type.as_deref().unwrap_or("resource"));
             let what = crate::ui::words::node(
-                o.resource_type.as_deref().unwrap_or("resource"),
+                &resource,
                 o.estimated_quantity.map(|q| q as f32),
                 o.estimated_quality.map(|q| q as f32),
             );

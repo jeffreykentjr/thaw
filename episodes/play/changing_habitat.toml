@@ -103,6 +103,15 @@ regen_rate = 0.0
 requires_thaw_level = 0.5
 harvest_noise = 0.0
 
+[[resources]]
+zone_id = 107
+resource_type = "geothermal_ore"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.0
+requires_thaw_level = 0.5
+harvest_noise = 0.0
+
 [[disasters]]
 id = 1
 
@@ -423,7 +432,12 @@ mimic_ceiling = 0.0
 sabotage_ceiling = 0.0
 
 [scenario]
-description = "Changing habitat: Reach a frozen habitat, observe its thaw, and extract without leaving it polluted."
+description = "Changing habitat: Reach a frozen habitat, make heat and power supplies, and let the weather clean up after ore extraction."
+[[scenario.success_criteria]]
+type = "deliver_item_quantity"
+item = "HeatCell"
+quantity = 1
+
 [[scenario.success_criteria]]
 type = "deliver_item_quantity"
 item = "FuelRod"

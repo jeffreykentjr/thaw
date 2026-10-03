@@ -1087,6 +1087,10 @@ impl Tooltip {
     }
 }
 
+/// Descendant controls place upward-opening tooltips above this panel.
+#[derive(Component)]
+pub struct TooltipAnchor;
+
 #[derive(Component)]
 pub struct TooltipCard;
 
@@ -1107,6 +1111,7 @@ pub fn spawn_tooltip(mut commands: Commands, kit: UiKit) {
             Visibility::Hidden,
             kit.card(Node {
                 position_type: PositionType::Absolute,
+                width: Val::Px(300.0),
                 max_width: Val::Px(300.0),
                 flex_direction: FlexDirection::Column,
                 row_gap: Val::Px(space::XS),
@@ -1118,31 +1123,53 @@ pub fn spawn_tooltip(mut commands: Commands, kit: UiKit) {
             c.spawn((
                 TooltipText::Title,
                 kit.text("", Face::Display, size::NAME, color::INK),
+                Node {
+                    width: Val::Percent(100.0),
+                    flex_shrink: 0.0,
+                    ..default()
+                },
             ));
             c.spawn((
                 TooltipText::Body,
                 kit.text("", Face::Body, size::BODY, color::DIM),
+                Node {
+                    width: Val::Percent(100.0),
+                    flex_shrink: 0.0,
+                    ..default()
+                },
             ));
         });
 }
 
-#[allow(clippy::type_complexity)]
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
 pub fn run_tooltip(
     clock: super::clock::UiClock,
     window: Single<&Window, With<PrimaryWindow>>,
     scale: Res<UiScale>,
-    sources: Query<(Entity, &Interaction, &Tooltip)>,
+    sources: Query<(
+        Entity,
+        &Interaction,
+        &Tooltip,
+        &ComputedNode,
+        &UiGlobalTransform,
+    )>,
+    anchors: Query<(
+        &ComputedNode,
+        &UiGlobalTransform,
+        Option<&ChildOf>,
+        Option<&TooltipAnchor>,
+    )>,
     mut card: Query<(&mut Node, &mut Visibility), With<TooltipCard>>,
     mut texts: Query<(&TooltipText, &mut Text)>,
     mut hover: Local<Option<(Entity, f32)>>,
 ) {
     let hovered = sources
         .iter()
-        .find(|(_, i, _)| matches!(i, Interaction::Hovered | Interaction::Pressed));
+        .find(|(_, i, _, _, _)| matches!(i, Interaction::Hovered | Interaction::Pressed));
     let Ok((mut node, mut vis)) = card.single_mut() else {
         return;
     };
-    let Some((entity, _, tip)) = hovered else {
+    let Some((entity, _, tip, source, at)) = hovered else {
         *hover = None;
         if *vis != Visibility::Hidden {
             *vis = Visibility::Hidden;
@@ -1199,7 +1226,17 @@ pub fn run_tooltip(
         node.bottom = if below {
             Val::Auto
         } else {
-            Val::Px(h - c.y + 12.0)
+            let mut top = at.translation.y - source.size().y / 2.0;
+            let mut ancestor = entity;
+            while let Ok((bounds, position, parent, anchor)) = anchors.get(ancestor) {
+                if anchor.is_some() {
+                    top = position.translation.y - bounds.size().y / 2.0;
+                    break;
+                }
+                let Some(parent) = parent else { break };
+                ancestor = parent.parent();
+            }
+            Val::Px(h - top / window.scale_factor().max(0.1) / s + 16.0)
         };
     }
 }
