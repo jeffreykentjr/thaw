@@ -258,7 +258,7 @@ struct TeamIcon(usize);
 struct WaitingCard;
 
 #[derive(Component)]
-struct EndCard;
+pub(crate) struct EndCard;
 
 #[derive(Component)]
 struct ScenarioProgressCard;

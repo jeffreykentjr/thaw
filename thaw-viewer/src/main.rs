@@ -169,6 +169,8 @@ struct Args {
     seat_play: bool,
     /// Scripted seat steps, one per frame (`--seat-keys "M hover=3"`).
     seat_keys: Vec<String>,
+    /// Log visible controls for actual-input selfplay. Does not send commands.
+    seat_ui_probe: bool,
     /// Raw RGBA frames of an ordinary-speed clip (native only, devtools.rs).
     clip: Option<String>,
     clip_seconds: f32,
@@ -307,6 +309,7 @@ fn parse_args() -> Args {
             "--at-seq" => args.at_seq = it.next().and_then(|v| v.parse().ok()),
             "--watch" => args.watch = true,
             "--seat-play" => args.seat_play = true,
+            "--seat-ui-probe" => args.seat_ui_probe = true,
             "--seat-keys" => {
                 args.seat_keys = it
                     .next()
@@ -382,6 +385,7 @@ fn parse_args() -> Args {
         seat: web_query_param("seat"),
         fauna_close: web_query_param("fauna").and_then(|v| v.parse().ok()),
         token: web_query_param("token"),
+        seat_ui_probe: web_query_param("ui_probe").is_some_and(|v| v == "1"),
         watch: web_query_param("watch").is_some_and(|v| v != "0"),
         ..default()
     };
@@ -749,6 +753,7 @@ fn main() {
     #[cfg(target_arch = "wasm32")]
     let _ = override_count;
 
+    app.insert_resource(seat::controls::UiProbe(args.seat_ui_probe));
     if let Some(source) = seat {
         // Seat mode: the world, the scientists, the fauna and the art, fed
         // from the seat's messages; none of the spectator layers.

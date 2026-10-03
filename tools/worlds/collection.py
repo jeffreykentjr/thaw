@@ -11,7 +11,7 @@ from tools.worlds.generate import generate
 ROOT = Path(__file__).resolve().parents[2]
 MISSIONS = {
     "first_supply": ("First supply", 5, "basin", 42, "Learn the three supply chains and return to Nansen."),
-    "changing_habitat": ("Changing habitat", 12, "valley", 731, "Reach a frozen habitat, observe its thaw, and extract without leaving it polluted."),
+    "changing_habitat": ("Changing habitat", 12, "valley", 731, "Reach a frozen habitat, make heat and power supplies, and let the weather clean up after ore extraction."),
     "reconnect_expedition": ("Reconnect the expedition", 24, "ridge", 919, "Make Ceramic, build the relay, and carry Glass for repairs after the quake."),
     "field_emergency": ("Field emergency", 12, "basin", 227, "Supply the station and respond to a leviathan's strike window."),
     "conflicting_reports": ("Conflicting reports", 40, "valley", 651, "Keep the station supplied. Check radio claims against observed wildlife and station receipts."),
@@ -37,12 +37,16 @@ def mission_config(name):
         raw = copy.deepcopy(config["resources"][0])
         raw.update(zone_id=target, resource_type="cryo_crystal", requires_thaw_level=.5, regen_rate=0.)
         config["resources"].append(raw)
+        ore = copy.deepcopy(config["resources"][0])
+        ore.update(zone_id=target, resource_type="geothermal_ore", requires_thaw_level=.5, regen_rate=0.)
+        config["resources"].append(ore)
         config["params"]["extraction_pollution_per_gather"] = .5
         config["disasters"] = [{"id": 1, "trigger": {"type": "when_agent_in_zone", "zone_id": target},
                                  "effect": {"type": "thaw_surge", "zones": [target], "amount": .6}}]
         config["weather"] = {"events": [{"start_tick": 600, "end_tick": 2200, "zone_id": target,
                                           "pollution_delta_per_tick": -.002}]}
         config["scenario"]["success_criteria"] = [
+            {"type": "deliver_item_quantity", "item": "HeatCell", "quantity": 1},
             {"type": "deliver_item_quantity", "item": "FuelRod", "quantity": 1},
             {"type": "clean_zone_pollution", "zone_id": target, "max_level": .1}]
     elif name == "reconnect_expedition":
@@ -54,7 +58,7 @@ def mission_config(name):
         config["scenario"]["success_criteria"] = [
             {"type": "build_structure", "structure": "CommRelay", "zone_id": 107},
             {"type": "maintain_structure_health", "structure": "CommRelay", "zone_id": 107, "min_health_fraction": .8}]
-        config["disasters"] = [{"id": 1, "trigger": {"type": "at_tick", "tick": 1100},
+        config["disasters"] = [{"id": 1, "trigger": {"type": "at_tick", "tick": 1600},
                                  "effect": {"type": "structure_damage", "zones": [107], "damage_fraction": .35}}]
     elif name == "field_emergency":
         config["agents"]["count"] = 1

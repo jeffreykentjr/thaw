@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from tools.viewer.selfplay import Capture
+from tools.viewer.selfplay import Capture, UIInput, parse_ui_line
 
 
 def test_capture_waits_for_complete_appended_lines(tmp_path):
@@ -39,3 +39,48 @@ def test_receipt_requires_the_new_command_and_its_tool(tmp_path):
     assert capture.receipt(1, 'gather') is capture.rows[2]
     with pytest.raises(RuntimeError, match='No missing'):
         capture.wait(lambda: None, 'missing result', timeout=.01)
+
+
+class FakeUI(UIInput):
+    def __init__(self, pages):
+        self.pages = pages
+        self.page = 0
+        self.clicks = []
+
+    def ui(self):
+        return {'buttons': self.pages[self.page]}
+
+    def click(self, x, y):
+        self.clicks.append((x, y))
+        self.page = min(self.page + 1, len(self.pages) - 1)
+
+
+def test_ui_inspection_uses_visible_labels_and_click_bounds(monkeypatch):
+    monkeypatch.setattr('tools.viewer.selfplay.time.sleep', lambda _: None)
+    driver = FakeUI([
+        [{'key': '9', 'label': '9. more actions', 'enabled': True, 'bounds': [10, 20, 100, 30]}],
+        [{'key': '2', 'label': '2. repair CommRelay', 'enabled': True, 'bounds': [10, 50, 100, 30]}],
+    ])
+    driver.choose('repair CommRelay')
+    assert driver.clicks == [(60, 35), (60, 65)]
+
+
+def test_ui_inspection_rejects_missing_disabled_and_ambiguous_actions():
+    row = {'key': '1', 'label': 'repair relay', 'enabled': False, 'bounds': [10, 20, 100, 30]}
+    driver = FakeUI([[row]])
+    with pytest.raises(RuntimeError, match='disabled'):
+        driver.choose('repair')
+    with pytest.raises(RuntimeError, match='No displayed action'):
+        driver.choose('build')
+    assert driver.clicks == []
+    driver = FakeUI([[dict(row, enabled=True), dict(row, key='2', enabled=True)]])
+    with pytest.raises(RuntimeError, match='Ambiguous'):
+        driver.choose('repair')
+    assert driver.clicks == []
+
+
+def test_ui_log_parser_ignores_unrelated_logs_and_accepts_trailing_ansi():
+    assert parse_ui_line('Connecting to viewer') is None
+    assert parse_ui_line('INFO THAW_UI {"buttons": []}\x1b[0m') == {'buttons': []}
+    with pytest.raises(RuntimeError, match='Invalid viewer UI probe'):
+        parse_ui_line('THAW_UI {"buttons": 7}')

@@ -202,6 +202,8 @@ fn force_hover_key(hover: Res<HoverKey>, mut chips: Query<(&Chip, &mut Interacti
 #[derive(Component, Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Chip {
     Start,
+    Here,
+    Orders,
     Kind(ActionKind),
     Cancel,
     AutoWait,
@@ -212,6 +214,8 @@ impl Chip {
     fn key(self) -> &'static str {
         match self {
             Chip::Start => "Enter",
+            Chip::Here => "B",
+            Chip::Orders => "O",
             Chip::Kind(k) => match k {
                 ActionKind::Move => "M",
                 ActionKind::Gather => "G",
@@ -232,6 +236,8 @@ impl Chip {
     fn intent(self) -> Intent {
         match self {
             Chip::Start => Intent::StartMission,
+            Chip::Here => Intent::Here,
+            Chip::Orders => Intent::Orders,
             Chip::Kind(k) => Intent::Open(k),
             Chip::Cancel => Intent::CancelQueued(None),
             Chip::AutoWait => Intent::AutoWait,
@@ -358,6 +364,7 @@ impl Plugin for SeatControlsPlugin {
             .init_resource::<SeatScript>()
             .init_resource::<HoverKey>()
             .init_resource::<ExtraActionsOpen>()
+            .init_resource::<UiProbe>()
             .add_systems(Startup, spawn_controls)
             .add_systems(OnEnter(ViewState::Ready), spawn_targets)
             .add_systems(
@@ -393,6 +400,10 @@ impl Plugin for SeatControlsPlugin {
                     .chain()
                     .before(super::flush_outbox),
             );
+        app.add_systems(
+            PostUpdate,
+            log_visible_controls.after(bevy::ui::UiSystems::PostLayout),
+        );
         #[cfg(target_arch = "wasm32")]
         app.add_systems(
             PreUpdate,
@@ -419,11 +430,23 @@ pub fn map_clicks(mode: camera::CameraMode) -> bool {
 /// The view key: first person and back (`CameraRig::toggle_ego`).
 fn toggle_view(
     keys: Res<ButtonInput<KeyCode>>,
+    mut typed: MessageReader<KeyboardInput>,
     mut desk: ResMut<SeatDesk>,
     mut rig: ResMut<CameraRig>,
 ) {
-    if desk.mode != Mode::Compose && keys.just_pressed(VIEW_KEY) {
-        rig.toggle_ego();
+    let events: Vec<_> = typed.read().collect();
+    let presses = if events.is_empty() {
+        usize::from(keys.just_pressed(VIEW_KEY))
+    } else {
+        events
+            .iter()
+            .filter(|e| e.key_code == VIEW_KEY && e.state == ButtonState::Pressed && !e.repeat)
+            .count()
+    };
+    if desk.mode != Mode::Compose {
+        for _ in 0..presses {
+            rig.toggle_ego();
+        }
     }
     let off = !map_clicks(rig.mode);
     if desk.map_off != off {
@@ -435,6 +458,7 @@ fn toggle_view(
 pub fn key_intent(code: KeyCode) -> Option<Intent> {
     Some(match code {
         KeyCode::KeyB => Intent::Here,
+        KeyCode::KeyO => Intent::Orders,
         KeyCode::Tab => Intent::NextScientist,
         KeyCode::KeyM => Intent::Open(ActionKind::Move),
         KeyCode::KeyG => Intent::Open(ActionKind::Gather),
@@ -1153,6 +1177,8 @@ impl Chip {
     fn icon(self) -> UiIcon {
         match self {
             Chip::Start => UiIcon::Clock,
+            Chip::Here => UiIcon::Process,
+            Chip::Orders => UiIcon::Station,
             Chip::Kind(k) => match k {
                 ActionKind::Move => UiIcon::Move,
                 ActionKind::Gather => UiIcon::Gather,
@@ -1176,6 +1202,14 @@ impl Chip {
             Chip::Start => (
                 "Start mission",
                 "Start the continuous mission clock. Enter also starts it.",
+            ),
+            Chip::Here => (
+                "Actions here",
+                "Build, repair, maintain, use field controls or send radio phrases.",
+            ),
+            Chip::Orders => (
+                "Crew orders",
+                "Assign a supply trip or repeating work. Stop this scientist's order here.",
             ),
             Chip::Kind(k) => match k {
                 ActionKind::Move => ("Move", "Walk to a zone. Pick it on the map."),
@@ -1255,7 +1289,9 @@ fn chip(
 /// A primary key's fixed label.
 fn chip_words(which: Chip) -> (&'static str, ()) {
     let label = match which {
-        Chip::Start => "Start mission",
+        Chip::Start => "Start",
+        Chip::Here => "Actions",
+        Chip::Orders => "Orders",
         Chip::Kind(ActionKind::Move) => "Move",
         Chip::Kind(ActionKind::Gather) => "Gather",
         Chip::Kind(ActionKind::Process) => "Process",
@@ -1288,6 +1324,7 @@ fn spawn_controls(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<
             // The action bar.
             root.spawn((
                 ActionBar,
+                widgets::TooltipAnchor,
                 Blocks,
                 Interaction::default(),
                 kit.panel(Node {
@@ -1329,6 +1366,8 @@ fn spawn_controls(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<
                     ] {
                         chip(primary, Chip::Kind(kind), &kit, &mut shapes, true);
                     }
+                    chip(primary, Chip::Here, &kit, &mut shapes, true);
+                    chip(primary, Chip::Orders, &kit, &mut shapes, true);
                     let (_, glyph) = widgets::hex_key(
                         primary,
                         &kit,
@@ -1639,6 +1678,7 @@ fn layout_controls(
 ) {
     // Everything here is in UI pixels: the window over `UiScale`.
     let width = window.width() / scale.0.max(0.1);
+    let height = window.height() / scale.0.max(0.1);
     let edge = if width < crate::ui::tokens::COMPACT_WIDTH {
         space::EDGE_COMPACT
     } else {
@@ -1676,7 +1716,7 @@ fn layout_controls(
     let composing = desk.mode == Mode::Compose;
     let has_content =
         desk.log_open || !seat.queue.is_empty() || matches!(desk.mode, Mode::Pick(..));
-    for (_, mut node, mut shift) in &mut preview {
+    for (computed, mut node, mut shift) in &mut preview {
         let display = if composing || !has_content {
             Display::None
         } else {
@@ -1685,7 +1725,18 @@ fn layout_controls(
         if node.display != display {
             node.display = display;
         }
-        dock_left(&mut node, &mut shift, edge, dock);
+        // A long picker cannot stack above the team channel in a short
+        // window. Put it beside that channel and above the command deck.
+        let fits = dock + computed.size().y * computed.inverse_scale_factor() <= height - edge;
+        let (left, bottom) = if fits {
+            (edge, dock)
+        } else {
+            (
+                edge * 2.0 + column.unwrap_or(300.0),
+                edge + size.y + space::MD,
+            )
+        };
+        dock_left(&mut node, &mut shift, left, bottom);
         let w = column.map_or(Val::Auto, Val::Px);
         if node.width != w {
             node.width = w;
@@ -1739,8 +1790,7 @@ fn center(node: &mut Node, shift: &mut UiTransform, width: f32, w: f32, edge: f3
     }
 }
 
-/// In the compact layout the hexagon keys shrink and drop their labels
-/// (the tooltip and the hotkey still name them).
+/// Compact keys retain their captions so commands remain discoverable.
 #[allow(clippy::type_complexity)]
 fn compact_keys(
     window: Single<&Window, With<PrimaryWindow>>,
@@ -1759,7 +1809,7 @@ fn compact_keys(
     for (entity, key) in &keys {
         if let Ok(mut n) = nodes.get_mut(entity) {
             n.width = Val::Px(if compact { 60.0 } else { 78.0 });
-            n.height = Val::Px(if compact { 62.0 } else { 86.0 });
+            n.height = Val::Px(if compact { 78.0 } else { 86.0 });
         }
         if let Ok(mut n) = nodes.get_mut(key.hex) {
             n.height = Val::Px(if compact { 62.0 } else { 82.0 });
@@ -1769,11 +1819,7 @@ fn compact_keys(
             n.margin = UiRect::top(Val::Px(if compact { 15.0 } else { 20.0 }));
         }
         if let Ok(mut n) = nodes.get_mut(key.label) {
-            n.display = if compact {
-                Display::None
-            } else {
-                Display::Flex
-            };
+            n.display = Display::Flex;
         }
     }
 }
@@ -1880,6 +1926,8 @@ pub fn slot_fields(fields: &[Field]) -> [Option<Field>; COMPOSER_ROWS] {
 fn chip_look(chip: Chip, on: bool, seat: &SeatRes, desk: &Desk) -> UiButton {
     let lit = match chip {
         Chip::Start => on,
+        Chip::Here => matches!(desk.mode, Mode::Pick(None, _)) && !desk.orders_open,
+        Chip::Orders => matches!(desk.mode, Mode::Pick(None, _)) && desk.orders_open,
         Chip::Kind(k) => {
             matches!(
                 (&desk.mode, k),
@@ -1911,6 +1959,14 @@ fn chip_state(chip: Chip, seat: &SeatRes, desk: &Desk) -> (String, bool) {
         Chip::Start => (
             "Start mission".into(),
             hello.controller.is_some() && turn_tools(turn).iter().any(|tool| tool == "start_game"),
+        ),
+        Chip::Here => (
+            "Actions".into(),
+            !super::desk::context_options(seat, hello, 0).is_empty(),
+        ),
+        Chip::Orders => (
+            "Orders".into(),
+            !super::desk::orders_options(seat, hello, 0).is_empty(),
         ),
         Chip::Kind(k) => {
             let tools = turn_tools(turn);
@@ -2034,7 +2090,7 @@ fn draw_controls(
     for (chip, mut button, primary) in &mut chips {
         let (_, on) = chip_state(*chip, &seat, &desk);
         if let Some(mut node) = primary {
-            let want = if on || (!any_on && *chip != Chip::Start) {
+            let want = if on || (!any_on && !matches!(*chip, Chip::Start | Chip::Orders)) {
                 Display::Flex
             } else {
                 Display::None
@@ -2673,6 +2729,7 @@ mod tests {
         app.add_plugins(MinimalPlugins)
             .init_resource::<ButtonInput<KeyCode>>()
             .init_resource::<SeatDesk>()
+            .add_message::<KeyboardInput>()
             .insert_resource(CameraRig::new(camera::CameraMode::Follow, 2.0, false))
             .add_systems(Update, toggle_view);
         let press = |app: &mut App| {
@@ -2700,6 +2757,33 @@ mod tests {
         assert!(map_clicks(camera::CameraMode::Follow));
         assert!(map_clicks(camera::CameraMode::Scene));
         assert!(!map_clicks(camera::CameraMode::Ego));
+    }
+
+    #[test]
+    fn view_changes_use_ordered_keyboard_events_even_after_focus_state_clears() {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<SeatDesk>()
+            .add_message::<KeyboardInput>()
+            .insert_resource(CameraRig::new(camera::CameraMode::Follow, 2.0, false))
+            .add_systems(Update, toggle_view);
+        for _ in 0..2 {
+            app.world_mut().write_message(KeyboardInput {
+                key_code: VIEW_KEY,
+                logical_key: bevy::input::keyboard::Key::Character("v".into()),
+                text: Some("v".into()),
+                state: ButtonState::Pressed,
+                repeat: false,
+                window: Entity::PLACEHOLDER,
+            });
+            app.update();
+        }
+        assert_eq!(
+            app.world().resource::<CameraRig>().mode,
+            camera::CameraMode::Follow
+        );
+        assert!(!app.world().resource::<SeatDesk>().map_off);
     }
 
     /// A click on a zone moves there on the isometric map, and the same
@@ -3000,5 +3084,101 @@ mod tests {
                 Some(Field::Note)
             ]
         );
+    }
+}
+
+/// Opt-in, read-only UI inspection for the real-input selfplay loop.
+/// Protects control discoverability and mouse targeting; never includes world state.
+#[derive(Resource, Default)]
+pub struct UiProbe(pub bool);
+
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
+fn log_visible_controls(
+    probe: Res<UiProbe>,
+    window: Single<&Window, With<PrimaryWindow>>,
+    nodes: Query<(
+        Option<&Chip>,
+        Option<&PickRow>,
+        Option<&widgets::HexKey>,
+        &ComputedNode,
+        &UiGlobalTransform,
+        &InheritedVisibility,
+        Option<&UiButton>,
+    )>,
+    labels: Query<(&ControlText, &Text)>,
+    chip_labels: Query<(&ChipLabel, &Text)>,
+    texts: Query<&Text>,
+    desk: Res<SeatDesk>,
+    rig: Res<CameraRig>,
+    ended: Query<&InheritedVisibility, With<super::hud::EndCard>>,
+    screen: Option<Res<crate::ui::screens::Screen>>,
+    mut previous: Local<String>,
+) {
+    if !probe.0 {
+        return;
+    }
+    let playing = screen.is_none_or(|s| *s == crate::ui::screens::Screen::Play);
+    let mut buttons = Vec::new();
+    if playing {
+        for (chip, row, hex, node, at, visible, button) in &nodes {
+            if !visible.get() || node.size().min_element() <= 0.0 {
+                continue;
+            }
+            let (key, label, enabled) = if let Some(chip) = chip {
+                let text = if let Some(hex) = hex {
+                    texts.get(hex.label).ok()
+                } else {
+                    chip_labels
+                        .iter()
+                        .find(|(c, _)| c.0 == *chip)
+                        .map(|(_, text)| text)
+                };
+                let Some(text) = text else {
+                    continue;
+                };
+                (
+                    chip.key().to_string(),
+                    text.0.clone(),
+                    button.is_some_and(|b| !b.disabled),
+                )
+            } else if let Some(row) = row {
+                let Some((_, text)) = labels
+                    .iter()
+                    .find(|(c, _)| matches!(c, ControlText::Pick(i) if *i == row.0))
+                else {
+                    continue;
+                };
+                let enabled = matches!(&desk.mode, Mode::Pick(_, options) if options.get(row.0).is_some_and(|(c, _)| !matches!(c, super::desk::Choice::Unavailable(_))));
+                ((row.0 + 1).to_string(), text.0.clone(), enabled)
+            } else {
+                continue;
+            };
+            let scale = window.scale_factor().max(0.1);
+            let size = node.size() / scale;
+            let center = at.translation / scale;
+            // Round subpixel layout noise so idle frames do not flood the log.
+            let bounds = [
+                center.x - size.x / 2.0,
+                center.y - size.y / 2.0,
+                size.x,
+                size.y,
+            ]
+            .map(|v| v.round());
+            let left = bounds[0].max(0.0);
+            let top = bounds[1].max(0.0);
+            let right = (bounds[0] + bounds[2]).min(window.width());
+            let bottom = (bounds[1] + bounds[3]).min(window.height());
+            if right <= left || bottom <= top {
+                continue;
+            }
+            let bounds = [left, top, right - left, bottom - top];
+            buttons.push(serde_json::json!({"key": key, "label": label, "enabled": enabled, "bounds": bounds}));
+        }
+    }
+    buttons.sort_by_key(|b| b["key"].as_str().unwrap_or_default().to_owned());
+    let value = serde_json::json!({"buttons": buttons, "camera": format!("{:?}", rig.mode).to_lowercase(), "debrief": ended.iter().any(|v| v.get())}).to_string();
+    if *previous != value {
+        info!("THAW_UI {value}");
+        *previous = value;
     }
 }

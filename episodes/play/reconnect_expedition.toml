@@ -236,7 +236,7 @@ id = 1
 
 [disasters.trigger]
 type = "at_tick"
-tick = 1100
+tick = 1600
 [disasters.effect]
 type = "structure_damage"
 zones = [ 107,]

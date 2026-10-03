@@ -78,6 +78,6 @@ def decide(name, frame, info):
                 if slot in target["depositable_inventory_slots"] and item in target["accepts"]:
                     return "deposit", {"target": target["target_id"], "slot": slot}
             return "move_to", {"target_zone": info["outpost"]["zone_id"]}
-        habitat = info["scenario_criteria"][1]["zone_id"] if name == "changing_habitat" else None
+        habitat = next(g["zone_id"] for g in info["scenario_criteria"] if g["type"] == "clean_zone_pollution") if name == "changing_habitat" else None
         return make_good(obs, info, item, target_zone=habitat)
     return None
