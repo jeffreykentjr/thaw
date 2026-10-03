@@ -113,7 +113,7 @@ impl QueueError {
 }
 
 /// The tools a queue may hold (the runner's `COMMAND_TOOLS`).
-pub const COMMAND_TOOLS: [&str; 7] = [
+pub const COMMAND_TOOLS: [&str; 14] = [
     "move_to",
     "gather",
     "process",
@@ -121,6 +121,13 @@ pub const COMMAND_TOOLS: [&str; 7] = [
     "repel",
     "interact",
     "send_message",
+    "build",
+    "repair",
+    "maintain",
+    "quarantine",
+    "select_scientist",
+    "standing_order",
+    "cancel_order",
 ];
 
 /// One of the seat's own sends, kept to fill in the content of its receipt
@@ -208,10 +215,15 @@ impl SeatState {
         self.last_seq = self.last_seq.max(msg.seq());
         match msg {
             SeatServerMessage::Hello(h) => {
-                let same = self
-                    .hello
-                    .as_ref()
-                    .is_some_and(|old| old.session_id == h.session_id && old.seat == h.seat);
+                let same = self.hello.as_ref().is_some_and(|old| {
+                    old.session_id == h.session_id
+                        && (old.seat == h.seat
+                            || old
+                                .controller
+                                .as_ref()
+                                .zip(h.controller.as_ref())
+                                .is_some_and(|(a, b)| a == b))
+                });
                 if !same {
                     // A new session: nothing from the old one carries.
                     *self = SeatState {
@@ -239,6 +251,25 @@ impl SeatState {
                     return Change::None;
                 }
                 self.view_tick = Some(v.tick);
+                for radio in &v.obs.radio {
+                    let line = LogLine {
+                        tick: radio.tick,
+                        from: Some(radio.sender),
+                        text: format!(
+                            "{}: {} (received {}, age {} ticks)",
+                            self.name(radio.sender),
+                            crate::adapter::message_text(&radio.payload),
+                            radio.received_tick,
+                            radio.received_tick.saturating_sub(radio.tick)
+                        ),
+                        warn: false,
+                    };
+                    if !self.log.contains(&line) {
+                        self.log.push(line);
+                    }
+                }
+                let excess = self.log.len().saturating_sub(LOG_KEEP);
+                self.log.drain(..excess);
                 self.latest = Some(Box::new(v.clone()));
                 Change::View(Box::new(v))
             }

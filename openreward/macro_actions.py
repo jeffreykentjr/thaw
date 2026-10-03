@@ -203,9 +203,17 @@ class ThawMacroEpisode:
         self._trips: dict[int, _Trip | _MaterialWork | _GatherOrder | _ProcessOrder
                           | _DepositOrder | _StoreRawOrder | _TakeRawOrder] = {}
 
-    def reset(self, config: str, seed: int) -> MacroTransition:
+    @property
+    def agent_ids(self) -> tuple[int, ...]:
+        return self._binding.agent_ids
+
+    @property
+    def episode_info(self) -> dict | None:
+        return self._binding.episode_info
+
+    def reset(self, config: str, seed: int, *, tick_rate: float | None = None) -> MacroTransition:
         self._trips.clear()
-        self._last = self._binding.reset(config, seed)
+        self._last = self._binding.reset(config, seed, tick_rate=tick_rate)
         return self._result(self._last, {}, ())
 
     def step(self, requests: Mapping[int, SupplyTrip | BuildRelay | MaintainSubsystem
@@ -248,10 +256,14 @@ class ThawMacroEpisode:
         events: list[dict] = []
         for seat, request in sorted(requests.items()):
             if isinstance(request, CancelOrder):
+                commands[seat] = "Noop"
                 if seat in self._trips:
                     del self._trips[seat]
                     commands[seat] = "Noop"
                     events.append({"seat": seat, "status": "canceled"})
+                continue
+            if isinstance(request, dict) and "SendMessage" in request:
+                commands[seat] = request
                 continue
             if seat in self._trips:
                 del self._trips[seat]
@@ -381,6 +393,8 @@ class ThawMacroEpisode:
                 commands[seat] = request
 
         for seat, trip in sorted(self._trips.items()):
+            if seat in commands:
+                continue
             if not isinstance(trip, (_GatherOrder, _ProcessOrder, _DepositOrder,
                                      _StoreRawOrder, _TakeRawOrder)) and (
                     previous.tick - trip.started_tick >= self._max_macro_ticks):

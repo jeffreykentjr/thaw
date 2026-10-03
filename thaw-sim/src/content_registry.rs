@@ -1782,7 +1782,8 @@ mod tests {
                         && let Ok(config) = raw.resolve()
                     {
                         let registry = if path.file_name().is_some_and(|name| {
-                            name == "custom_material_economy_dev.toml"
+                            name == "reconnect_expedition.toml"
+                                || name == "custom_material_economy_dev.toml"
                                 || name == "custom_material_delivery_dev.toml"
                                 || name == "custom_material_research_dev.toml"
                                 || name == "custom_material_relay_dev.toml"

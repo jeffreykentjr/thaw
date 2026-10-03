@@ -35,9 +35,36 @@ fn full_observation() -> SeatObservation {
         offline_effect: Some("integrity drains".to_string()),
     };
     SeatObservation {
+        radio: vec![SeatRadioMessage {
+            sender: 1,
+            tick: 110,
+            received_tick: 119,
+            payload: json!({"Note": {"text": "Returning with samples."}}),
+        }],
+        controlled_scientists: vec![SeatControlledScientist {
+            scientist: 0,
+            position: point(45.0, 10.0),
+            zone: Some(1),
+            energy: 88.5,
+            action: "move".into(),
+        }],
+        orders: vec![SeatOrder {
+            scientist: 0,
+            description: "Supply thermal".into(),
+            phase: "gathering".into(),
+            started_tick: 100,
+        }],
         tick: 120,
         sim_time: 2.0,
+        visible_structures: vec![SeatStructureView {
+            structure_id: 7,
+            position: SeatPoint { x: 45.0, y: 10.0 },
+            structure_type: "CommRelay".into(),
+            health_fraction: 0.6,
+            operational: false,
+        }],
         agent: SeatSelf {
+            position: Some(SeatPoint { x: 45.0, y: 10.0 }),
             id: 0,
             zone: Some(1),
             zone_terrain: Some("frozen".to_string()),
@@ -68,6 +95,17 @@ fn full_observation() -> SeatObservation {
             })),
         },
         available_actions: SeatAvailableActions {
+            can_build: Some(SeatBuildInfo {
+                position: SeatPoint { x: 45.0, y: 10.0 },
+                buildable: vec![SeatBuildOption {
+                    structure_type: "CommRelay".into(),
+                    material_cost: 2,
+                    material_item: "building_material".into(),
+                    can_afford: true,
+                    unlocked: true,
+                    duration_ticks: Some(30),
+                }],
+            }),
             can_gather: vec![SeatGatherOption {
                 node_id: Some(4),
                 resource_type: Some("GeothermalOre".to_string()),
@@ -137,6 +175,10 @@ fn full_observation() -> SeatObservation {
             corruption_phase: Some("clean".to_string()),
         }],
         world: vec![SeatZoneView {
+            terrain: Some("frozen".into()),
+            extraction_pollution: Some(0.2),
+            weather_active: Some(true),
+            weather_energy_drain_per_tick: Some(0.05),
             zone_id: Some(1),
             thaw_level: Some(0.25),
             biosphere_activity: Some(0.1),
@@ -233,6 +275,15 @@ fn full_observation() -> SeatObservation {
             built: false,
         }]),
         research_unlocked: Some(vec!["survey".to_string(), "power_focus".to_string()]),
+        scenario_structure_health_progress: Some(vec![
+            thaw_protocol::wire::ScenarioStructureHealthProgress {
+                structure: thaw_protocol::types::StructureType::CommRelay,
+                zone_id: 1,
+                present: true,
+                health_fraction: 0.65,
+                required_fraction: 0.8,
+            },
+        ]),
         scenario_pollution_progress: Some(vec![thaw_protocol::wire::ScenarioPollutionProgress {
             zone_id: 3,
             current_level: 0.31,
@@ -262,6 +313,10 @@ fn server_fixtures() -> Vec<(&'static str, SeatServerMessage)> {
         (
             "server_hello",
             SeatServerMessage::Hello(SeatHello {
+                controller: Some(SeatController {
+                    name: "commander".into(),
+                    scientists: vec![0, 1],
+                }),
                 seq: 1,
                 protocol: SEAT_PROTOCOL_VERSION,
                 seat: 0,
@@ -554,12 +609,12 @@ fn a_view_with_an_extra_field_is_refused() {
         obs: full_observation(),
     }))
     .unwrap();
-    value["obs"]["agent"]["position"] = json!({"x": 1.0, "y": 2.0});
+    value["obs"]["agent"]["satellite_position"] = json!({"x": 1.0, "y": 2.0});
     assert!(serde_json::from_value::<SeatServerMessage>(value.clone()).is_err());
     value["obs"]["agent"]
         .as_object_mut()
         .unwrap()
-        .remove("position");
+        .remove("satellite_position");
     value["obs"]["fauna_schedule"] = json!([]);
     assert!(serde_json::from_value::<SeatServerMessage>(value).is_err());
 }

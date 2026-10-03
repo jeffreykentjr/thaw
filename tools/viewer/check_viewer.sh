@@ -17,8 +17,11 @@ trap 'rm -f "$log"' EXIT
 cargo fmt --check
 cargo clippy -q -- -D warnings
 cargo clippy -q --target wasm32-unknown-unknown -- -D warnings
-cargo test -q 2>&1 | tee "$log" | grep -E 'test result'
-if grep -q FAILED "$log"; then exit 1; fi
+if ! cargo test -q >"$log" 2>&1; then
+    cat "$log"
+    exit 1
+fi
+grep -E 'test result' "$log"
 # The first-person void check renders frames, so it needs a display and a
 # built viewer; THAW_EGO_VOID_CHECK=BIN runs it with that binary.
 if [[ -n "${THAW_EGO_VOID_CHECK:-}" ]]; then

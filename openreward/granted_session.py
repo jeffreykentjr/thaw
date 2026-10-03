@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import copy
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from openreward.python_api import ThawMultiSeat, Transition
 
@@ -22,6 +22,8 @@ class ControllerTransition:
     observations: dict[int, dict]
     terminated: bool
     result: dict | None
+    orders: dict[int, dict] = field(default_factory=dict)
+    order_events: tuple[dict, ...] = ()
 
 
 class GrantedMultiScientistSession:
@@ -38,7 +40,7 @@ class GrantedMultiScientistSession:
     """
 
     def __init__(self, grants: Mapping[str, tuple[int, ...] | list[int]], *,
-                 ticks_per_step: int = 1):
+                 ticks_per_step: int = 1, orders: bool = False):
         if not isinstance(grants, Mapping) or not grants:
             raise ValueError("grants must map controller names to scientist IDs")
         normalized: dict[str, tuple[int, ...]] = {}
@@ -63,7 +65,13 @@ class GrantedMultiScientistSession:
             normalized[controller] = tuple(ids)
 
         self._grants = normalized
-        self._sim = ThawMultiSeat(ticks_per_step=ticks_per_step)
+        if orders:
+            if ticks_per_step != 1:
+                raise ValueError("standing orders require one-tick steps")
+            from openreward.macro_actions import ThawMacroEpisode
+            self._sim = ThawMacroEpisode()
+        else:
+            self._sim = ThawMultiSeat(ticks_per_step=ticks_per_step)
         self._current: Transition | None = None
 
     @property
@@ -74,6 +82,16 @@ class GrantedMultiScientistSession:
     def scientists_for(self, controller: str) -> tuple[int, ...]:
         """Return the scientist IDs granted to one controller."""
         return self._grant(controller)
+
+    @property
+    def episode_info(self) -> dict | None:
+        """Public registration metadata, with no live spectator state."""
+        return self._sim.episode_info
+
+    @property
+    def dispatched(self) -> dict:
+        """Atomic actions that landed on the last shared tick."""
+        return copy.deepcopy(getattr(self._current, "dispatched", {}))
 
     def reset(self, config: str, seed: int, *, tick_rate: float | None = None
               ) -> dict[str, ControllerTransition]:
@@ -161,4 +179,8 @@ class GrantedMultiScientistSession:
             observations=observations,
             terminated=turn.terminated,
             result=copy.deepcopy(turn.result),
+            orders={seat: copy.deepcopy(order) for seat, order in
+                    getattr(turn, "active", {}).items() if seat in scientists},
+            order_events=tuple(copy.deepcopy(event) for event in
+                               getattr(turn, "events", ()) if event.get("seat") in scientists),
         )

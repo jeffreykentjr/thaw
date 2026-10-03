@@ -439,7 +439,14 @@ fn ice_structure(p: Vec2) -> (f32, f32, f32, f32) {
     (broad_folds, cut, lip, scarp)
 }
 
+fn legacy_shelf(map: &crate::replay::MapData) -> bool {
+    rime_glass_sites(map).is_some() || super::iso_mass::moss_vent_sites(map).is_some()
+}
+
 fn glacier_relief(p: Vec2, known: &[Region], replay: &ReplayRes) -> f32 {
+    if !legacy_shelf(&replay.map) {
+        return 0.0;
+    }
     let frontier = smooth(-30.0, 25.0, shelf_axis(p));
     let reach = smooth(52.0, 87.0, p.x);
     // Above the vent crater the shelf breaks off in a near-vertical ice
@@ -629,7 +636,7 @@ pub(crate) fn visible_ground_height(p: Vec2, known: &[Region], replay: &ReplayRe
             .zip(weights)
             .map(|(vertex, weight)| landform_patch::delta(vertex, &active) * weight)
             .sum::<f32>();
-    if rime_field_visible(known, &replay.map) {
+    if !legacy_shelf(&replay.map) || rime_field_visible(known, &replay.map) {
         return base;
     }
     if shelf_value(p, known) < 0.0 {
@@ -961,10 +968,16 @@ pub fn spawn_surfaces(
     commands.insert_resource(SurfaceMaterials { water });
     let shelf = meshes.add(glacier_shelf(&replay, &[]));
     let plates = meshes.add(glacier_plates(&replay, &[]));
+    let shelf_visibility = if legacy_shelf(&replay.map) {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    };
     let shelf_entity = commands
         .spawn((
             DespawnOnExit(ViewState::Ready),
             Mesh3d(shelf.clone()),
+            shelf_visibility,
             MeshMaterial3d(snow.clone()),
             RenderLayers::layer(0),
         ))
@@ -973,6 +986,7 @@ pub fn spawn_surfaces(
         .spawn((
             DespawnOnExit(ViewState::Ready),
             Mesh3d(plates.clone()),
+            shelf_visibility,
             MeshMaterial3d(snow),
             RenderLayers::layer(0),
         ))
@@ -1031,7 +1045,7 @@ pub fn update_surfaces(
         .collect();
     let known_ids: Vec<_> = known.iter().map(|region| region.zone).collect();
     if glacier.known != known_ids {
-        let visibility = if rime_field_visible(&known, &replay.map) {
+        let visibility = if !legacy_shelf(&replay.map) || rime_field_visible(&known, &replay.map) {
             Visibility::Hidden
         } else {
             Visibility::Visible
@@ -1110,6 +1124,42 @@ pub fn update_surfaces(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn arbitrary_maps_use_their_own_ground_without_the_reference_glacier() {
+        let replay = ReplayRes(crate::replay::Replay {
+            map: crate::replay::MapData {
+                zones: vec![
+                    crate::replay::Zone {
+                        id: 100,
+                        x: 0.0,
+                        y: 0.0,
+                        is_outpost: true,
+                        name: "Station".into(),
+                        terrain: None,
+                    },
+                    crate::replay::Zone {
+                        id: 107,
+                        x: 180.0,
+                        y: 30.0,
+                        name: "Remote site".into(),
+                        is_outpost: false,
+                        terrain: None,
+                    },
+                ],
+                ..default()
+            },
+            ..default()
+        });
+        assert!(!legacy_shelf(&replay.map));
+        for p in [Vec2::new(110.0, 20.0), Vec2::new(290.0, 140.0)] {
+            assert_eq!(glacier_relief(p, &[], &replay), 0.0);
+            assert!(
+                (visible_ground_height(p, &[], &replay) - base_planar_height(p, &replay)).abs()
+                    < 0.001
+            );
+        }
+    }
 
     #[test]
     fn terrain_state_only_appears_in_current_sight() {

@@ -30,6 +30,7 @@
 mod bank;
 mod engine;
 mod mix;
+pub mod radio;
 
 use bevy::prelude::*;
 
@@ -236,6 +237,7 @@ impl Plugin for AudioPlugin {
             duck: Duck::default(),
         })
         .insert_non_send(Output::default())
+        .init_resource::<radio::RadioState>()
         .add_message::<Heard>()
         .add_message::<UiSound>()
         .add_systems(Startup, setup)
@@ -245,6 +247,7 @@ impl Plugin for AudioPlugin {
                 controls,
                 update.run_if(in_state(ViewState::Ready)),
                 ui_sounds,
+                radio::update,
             )
                 .chain(),
         );
@@ -575,11 +578,19 @@ fn controls(
                 world: web::gain(1),
                 ambience: web::gain(2),
                 music: web::gain(3),
+                radio: web::gain(4),
                 ..mix.clone()
             };
             mix.set_if_neq(panel);
         } else if mix.is_changed() {
-            web::show(mix.enabled, mix.ui, mix.world, mix.ambience, mix.music);
+            web::show(
+                mix.enabled,
+                mix.ui,
+                mix.world,
+                mix.ambience,
+                mix.music,
+                mix.radio,
+            );
         }
     }
     #[cfg(not(target_arch = "wasm32"))]
@@ -588,7 +599,9 @@ fn controls(
         if keys.just_pressed(KeyCode::F9) {
             mix.enabled = !mix.enabled;
         }
-        if keys.just_pressed(KeyCode::F6) {
+        if keys.just_pressed(KeyCode::F5) {
+            state.selected = Bus::Radio;
+        } else if keys.just_pressed(KeyCode::F6) {
             state.selected = Bus::World;
         } else if keys.just_pressed(KeyCode::F7) {
             state.selected = Bus::Ambience;
@@ -778,7 +791,7 @@ mod web {
         #[wasm_bindgen(js_name = audioGain)]
         pub fn gain(bus: u8) -> f32;
         #[wasm_bindgen(js_name = audioShow)]
-        pub fn show(enabled: bool, ui: f32, world: f32, ambience: f32, music: f32);
+        pub fn show(enabled: bool, ui: f32, world: f32, ambience: f32, music: f32, radio: f32);
         #[wasm_bindgen(js_name = audioArmStart)]
         pub fn arm_start(on: bool);
         #[wasm_bindgen(js_name = audioReady)]
@@ -900,7 +913,7 @@ mod tests {
         fn layer(&mut self, layer: Layer, gain: f32, pan: f32) {
             self.layers.push((layer, gain, pan));
         }
-        fn buses(&mut self, _: f32, _: [f32; 4]) {}
+        fn buses(&mut self, _: f32, _: [f32; 5]) {}
         fn stop(&mut self) {}
     }
 
@@ -1081,7 +1094,7 @@ mod tests {
             fn layer(&mut self, layer: Layer, gain: f32, pan: f32) {
                 self.engine.layer(layer, gain, pan);
             }
-            fn buses(&mut self, master: f32, gains: [f32; 4]) {
+            fn buses(&mut self, master: f32, gains: [f32; 5]) {
                 self.engine.buses(master, gains);
             }
             fn stop(&mut self) {

@@ -1,0 +1,465 @@
+# Curated creator config. Admission is a separate simulator playthrough.
+seed = 731
+tick_rate = 60
+realtime_lock = false
+mode = "scenario"
+max_ticks = 2400
+[[resources]]
+zone_id = 114
+resource_type = "geothermal_ore"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 121
+resource_type = "xenoflora_sample"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 128
+resource_type = "cryo_crystal"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 135
+resource_type = "geothermal_ore"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 142
+resource_type = "xenoflora_sample"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 149
+resource_type = "cryo_crystal"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 156
+resource_type = "geothermal_ore"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 163
+resource_type = "xenoflora_sample"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 170
+resource_type = "cryo_crystal"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 177
+resource_type = "geothermal_ore"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 107
+resource_type = "cryo_crystal"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.0
+requires_thaw_level = 0.5
+harvest_noise = 0.0
+
+[[disasters]]
+id = 1
+
+[disasters.trigger]
+type = "when_agent_in_zone"
+zone_id = 107
+[disasters.effect]
+type = "thaw_surge"
+zones = [ 107,]
+amount = 0.6
+
+[map]
+[[map.zones]]
+zone_id = 100
+name = "Station Nansen"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 0.0
+y = 0.0
+[[map.zones]]
+zone_id = 107
+name = "Valley Site 1"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 69.262
+y = 23.96
+[[map.zones]]
+zone_id = 114
+name = "Valley Site 2"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 156.857
+y = 4.967
+[[map.zones]]
+zone_id = 121
+name = "Valley Site 3"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 232.324
+y = 19.427
+[[map.zones]]
+zone_id = 128
+name = "Valley Site 4"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = -12.766
+y = 92.093
+[[map.zones]]
+zone_id = 135
+name = "Valley Site 5"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 71.245
+y = 112.258
+[[map.zones]]
+zone_id = 142
+name = "Valley Site 6"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 155.885
+y = 89.774
+[[map.zones]]
+zone_id = 149
+name = "Valley Site 7"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 244.204
+y = 113.357
+[[map.zones]]
+zone_id = 156
+name = "Valley Site 8"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = -3.612
+y = 188.257
+[[map.zones]]
+zone_id = 163
+name = "Valley Site 9"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 85.548
+y = 207.586
+[[map.zones]]
+zone_id = 170
+name = "Valley Site 10"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 164.961
+y = 182.384
+[[map.zones]]
+zone_id = 177
+name = "Valley Site 11"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 256.072
+y = 206.805
+[[map.routes]]
+route_id = 0
+zone_a = 100
+zone_b = 107
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 1
+zone_a = 100
+zone_b = 128
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 2
+zone_a = 107
+zone_b = 114
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 3
+zone_a = 107
+zone_b = 128
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 4
+zone_a = 107
+zone_b = 135
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 5
+zone_a = 114
+zone_b = 121
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 6
+zone_a = 114
+zone_b = 142
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 7
+zone_a = 121
+zone_b = 149
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 8
+zone_a = 128
+zone_b = 135
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 9
+zone_a = 128
+zone_b = 156
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 10
+zone_a = 135
+zone_b = 142
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 11
+zone_a = 135
+zone_b = 156
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 12
+zone_a = 135
+zone_b = 163
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 13
+zone_a = 142
+zone_b = 149
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 14
+zone_a = 142
+zone_b = 170
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 15
+zone_a = 149
+zone_b = 177
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 16
+zone_a = 156
+zone_b = 163
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 17
+zone_a = 163
+zone_b = 170
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 18
+zone_a = 170
+zone_b = 177
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[thaw]
+thaw_rate = 0.0001
+acceleration = 0.0
+[[thaw.thaw_centers]]
+intensity = 1.0
+
+[thaw.thaw_centers.position]
+x = 0.0
+y = 0.0
+
+[outpost]
+zone_id = 100
+initial_integrity = 100.0
+processing_slots = 4
+
+[agents]
+count = 4
+spawn_zone = 100
+initial_energy = 200.0
+max_energy = 200.0
+energy_regen_rate = 0.5
+perception_range = 130.0
+inventory_slots = 4
+
+[params]
+gather_range = 15.0
+interact_range = 10.0
+build_range = 10.0
+movement_speed = 3.0
+gather_duration = 45
+process_duration = 90
+build_duration_field_station = 60
+build_duration_comm_relay = 120
+repair_duration = 45
+repel_duration = 30
+base_move_cost = 0.08
+base_gather_cost = 0.15
+base_process_cost = 0.2
+base_build_cost = 3.0
+base_repair_cost = 1.5
+base_repel_cost = 0.08333333333333333
+comm_base_range = 200.0
+extraction_pollution_per_gather = 0.5
+
+[fauna]
+grazer_noise_threshold = 999999.0
+grazer_pack_size_min = 1
+grazer_pack_size_max = 1
+stalker_stationary_threshold = 999999
+stalker_biosphere_threshold = 999999.0
+leviathan_biosphere_threshold = 999999.0
+leviathan_spawn_chance_per_tick = 0.0
+leviathan_departure_ticks = 90
+repel_threshold = 3
+repel_window = 30
+natural_spawns = false
+
+[corruption]
+exposure_threshold = 1.0
+base_rate = 0.0
+onset_threshold = 999999.0
+assimilation_rate = 0.0
+decay_rate = 0.0
+mimic_ceiling = 0.0
+sabotage_ceiling = 0.0
+
+[scenario]
+description = "Changing habitat: Reach a frozen habitat, observe its thaw, and extract without leaving it polluted."
+[[scenario.success_criteria]]
+type = "deliver_item_quantity"
+item = "FuelRod"
+quantity = 1
+
+[[scenario.success_criteria]]
+type = "clean_zone_pollution"
+zone_id = 107
+max_level = 0.1
+
+[weather]
+[[weather.events]]
+start_tick = 600
+end_tick = 2200
+zone_id = 107
+pollution_delta_per_tick = -0.002
+
+[outpost.position]
+x = 0.0
+y = 0.0
+
+[outpost.thermal]
+initial_buffer = 60.0
+buffer_max = 100.0
+drain_rate = 0.0025
+
+[outpost.power]
+initial_buffer = 60.0
+buffer_max = 100.0
+drain_rate = 0.0025
+
+[outpost.biofilter]
+initial_buffer = 60.0
+buffer_max = 100.0
+drain_rate = 0.0025
+
+[agents.bandwidth]
+max = 10
+refill_per_tick = 1

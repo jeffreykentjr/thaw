@@ -36,7 +36,7 @@ is_docs() {
 is_sim() {
   case "$1" in
     thaw-sim/* | thaw-protocol/* | thaw-bridge/*) return 0 ;;
-    tools/baselines/* | tools/seat/* | tools/engine/* | openreward/*) return 0 ;;
+    tools/baselines/* | tools/seat/* | tools/worlds/* | tools/engine/* | openreward/*) return 0 ;;
     tools/g3_verify_supply.py | tools/g3_sample_supply.py | tools/test_g3_sample_supply.py) return 0 ;;
     tools/g3_full_supply_episode.py | tools/test_g3_full_supply_episode.py) return 0 ;;
     tools/experiments/run_level_matrix.py | episodes/* | thaw-rules.json) return 0 ;;

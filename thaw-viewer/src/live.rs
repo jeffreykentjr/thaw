@@ -166,6 +166,13 @@ pub fn ingest(
                     }
                 }
                 Applied::End => feed.ended = true,
+                Applied::Rejected => {
+                    feed.status =
+                        "World exceeds viewer capacity: 128 zones, 256 routes, 8 thaw centers"
+                            .into();
+                    next.set(ViewState::Waiting);
+                    replay.0 = Default::default();
+                }
                 Applied::Header | Applied::Frame | Applied::Dropped => {}
             },
         }

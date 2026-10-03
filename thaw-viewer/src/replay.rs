@@ -525,6 +525,11 @@ impl AgentFrame {
 impl Replay {
     pub fn from_json(text: &str) -> Result<Self, String> {
         let mut replay: Replay = serde_json::from_str(text).map_err(|e| e.to_string())?;
+        crate::art::ground::check_capacity(
+            replay.map.zones.len(),
+            replay.map.routes.len(),
+            replay.episode.thaw_centers.len(),
+        )?;
         if replay.frames.is_empty() {
             return Err("replay has no frames".into());
         }

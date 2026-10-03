@@ -516,12 +516,15 @@ def test_teammate_names_and_the_seat_episode_allowlist():
             {"type": "complete_research", "node_ids": ["thermal_focus"]},
         ]},
         {"any_of": False, "goals": [
+            {"type": "clean_zone_pollution", "zone_id": 3, "max_level": 0.25},
+        ]},
+        {"any_of": False, "goals": [
             {"type": "build_structure", "structure": "FieldStation", "zone_id": 2},
         ]},
     ]
     info["scenario_criteria"].append({"type": "any_of", "criteria": [
         {"type": "deliver_item_quantity", "item": "FuelRod", "quantity": 1},
-        {"type": "clean_zone_pollution", "zone_id": 4, "max_level": 0.2},
+        {"type": "future_unsupported_goal", "zone_id": 4},
     ]})
     # Never imply a choice is fully described after dropping an unsupported
     # branch from its public labels.
@@ -759,8 +762,8 @@ def _scan(sent, allowed):
 
 
 # Keys of the spectator stream and the raw observation that no seat message
-# may carry. "position" is allowed only in hello's map (zones and outpost)
-# and in the sim's own process and deposit options (the station's position).
+# may carry. Positions are allowed in the public map, the scientist's own
+# observed location, visible structures, and the sim's offered targets.
 SPECTATOR_ONLY_KEYS = {
     "fauna_schedule", "nodes", "agents", "raw", "self_state", "visible_agents",
     "visible_resources", "velocity", "messages", "message_receipts",
@@ -777,7 +780,11 @@ def _entity_positions(message):
         if isinstance(value, dict):
             for key, item in value.items():
                 here = f"{path}.{key}"
-                if key == "position" and ".available_actions.can_" not in path:
+                own = path == "$.obs.agent"
+                visible_structure = path == "$.obs.visible_structures"
+                if key == "position" and ".available_actions.can_" not in path and not (
+                    own or visible_structure
+                ):
                     found.append(here)
                 walk(item, here)
         elif isinstance(value, list):

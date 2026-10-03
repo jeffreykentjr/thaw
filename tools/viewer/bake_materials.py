@@ -1,0 +1,322 @@
+#!/usr/bin/env python3
+"""Bake local Blender materials onto static GLBs without image APIs.
+
+Run with the repository Python. Blender does the UV unwrap and Cycles bake;
+the output has one shared base-color, tangent-normal, and packed ORM atlas.
+Rigged meshes are refused rather than silently changing skins or animations.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+
+PROFILES = {
+    "mineral": {"roughness": .32, "metallic": .0, "detail": 12., "bump": .025},
+    "ice": {"roughness": .23, "metallic": .0, "detail": 8., "bump": .012},
+    "fungus": {"roughness": .72, "metallic": .0, "detail": 18., "bump": .018},
+    "rock": {"roughness": .82, "metallic": .0, "detail": 7., "bump": .05},
+    "fabric": {"roughness": .83, "metallic": .0, "detail": 90., "bump": .008},
+    "ceramic": {"roughness": .43, "metallic": .0, "detail": 25., "bump": .004},
+    "metal": {"roughness": .38, "metallic": .85, "detail": 35., "bump": .006},
+    "rubber": {"roughness": .92, "metallic": .0, "detail": 45., "bump": .012},
+    "glass": {"roughness": .12, "metallic": .0, "detail": 12., "bump": .002},
+}
+
+
+def bake(job):
+    import bpy
+
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=job["source"])
+    if any(obj.type == "ARMATURE" for obj in bpy.context.scene.objects):
+        raise ValueError("rigged assets require preserved-skin baking; static unwrap is refused")
+    objects = [obj for obj in bpy.context.scene.objects if obj.type == "MESH"]
+    if not objects:
+        raise ValueError("source contains no meshes")
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in objects:
+        # Preserve imported world placement when removing scene parents.
+        matrix = obj.matrix_world.copy()
+        obj.parent = None
+        obj.matrix_world = matrix
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = objects[0]
+    bpy.ops.object.join()
+    obj = bpy.context.object
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    pigment = job.get("pigment_attribute")
+    if pigment and pigment not in obj.data.color_attributes:
+        raise ValueError(f"source does not contain pigment attribute {pigment}")
+    if job.get("reference"):
+        before = set(bpy.context.scene.objects)
+        bpy.ops.import_scene.gltf(filepath=job["reference"])
+        references = [o for o in bpy.context.scene.objects if o not in before and o.type == "MESH"]
+        from mathutils import Vector
+        def height(objects):
+            z = [(o.matrix_world @ Vector(p)).z for o in objects for p in o.bound_box]
+            return max(z) - min(z)
+        ratio = height(references) / height([obj])
+        for reference in list(bpy.context.scene.objects):
+            if reference not in before:
+                bpy.data.objects.remove(reference, do_unlink=True)
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        obj.scale *= ratio
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    # GLB primitives split vertices at material boundaries and normal seams.
+    # Reconnect the static surface before unwrapping so a cup or stalk gets
+    # continuous islands rather than one undersized island per triangle.
+    import bmesh
+    geometry = bmesh.new()
+    geometry.from_mesh(obj.data)
+    bmesh.ops.remove_doubles(geometry, verts=list(geometry.verts), dist=.0001)
+    geometry.to_mesh(obj.data)
+    geometry.free()
+    if job.get("bevel_meters", 0) > 0:
+        bevel = obj.modifiers.new("Physical edges", "BEVEL")
+        bevel.width = job["bevel_meters"] * 10.0
+        bevel.segments = 3
+        bevel.limit_method = "ANGLE"
+        bevel.angle_limit = .35
+        bpy.ops.object.modifier_apply(modifier=bevel.name)
+        for face in obj.data.polygons:
+            face.use_smooth = True
+        weighted = obj.modifiers.new("Facet normals", "WEIGHTED_NORMAL")
+        weighted.keep_sharp = True
+        bpy.ops.object.modifier_apply(modifier=weighted.name)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=.015)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    obj.data.uv_layers.active.name = "MaterialUV"
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = 16
+    scene.render.bake.margin = 8
+    scene.render.bake.use_clear = True
+    size = job["size"]
+    images = {}
+    for name in ("BaseColor", "Normal", "Roughness", "Emission"):
+        im = bpy.data.images.new(name, width=size, height=size, alpha=False)
+        im.colorspace_settings.name = "sRGB" if name in ("BaseColor", "Emission") else "Non-Color"
+        images[name] = im
+    overrides = job.get("materials", {})
+    materials = [m for m in obj.data.materials if m]
+    for mat in materials:
+        # Constructors use named flat swatches. Existing spatial base textures
+        # cannot be sampled after replacing their UVs and must use source UVs.
+        mat.use_nodes = True
+        nodes, links = mat.node_tree.nodes, mat.node_tree.links
+        old = next((n for n in nodes if n.type == "BSDF_PRINCIPLED"), None)
+        if any(n.type == "TEX_IMAGE" for n in nodes):
+            raise ValueError(f"{mat.name}: use an untextured authored source before UV baking")
+        color = job["swatches"].get(mat.name, list(mat.diffuse_color))
+        p = PROFILES[overrides.get(mat.name, job["profile"])]
+        nodes.clear()
+        output = nodes.new("ShaderNodeOutputMaterial")
+        bsdf = nodes.new("ShaderNodeBsdfPrincipled")
+        links.new(bsdf.outputs["BSDF"], output.inputs["Surface"])
+        bsdf.inputs["Metallic"].default_value = p["metallic"]
+        emissive = job["emissions"].get(mat.name, [0., 0., 0.])
+        bsdf.inputs["Emission Color"].default_value = tuple(c / job["emission_strength"] for c in emissive) + (1.,)
+        coord = nodes.new("ShaderNodeTexCoord")
+        noise = nodes.new("ShaderNodeTexNoise")
+        noise.inputs["Scale"].default_value = p["detail"] / 10.0
+        noise.inputs["Detail"].default_value = 2.
+        links.new(coord.outputs["Object"], noise.inputs["Vector"])
+        surface = noise.outputs["Fac"]
+        selected = overrides.get(mat.name, job["profile"])
+        if selected in ("fungus", "fabric"):
+            grain = nodes.new("ShaderNodeTexWave")
+            grain.wave_type = "BANDS"
+            grain.bands_direction = "X"
+            grain.inputs["Scale"].default_value = 2. if selected == "fungus" else 9.
+            grain.inputs["Distortion"].default_value = 2. if selected == "fungus" else .1
+            links.new(coord.outputs["Object"], grain.inputs["Vector"])
+            surface = grain.outputs["Color"]
+        ramp = nodes.new("ShaderNodeValToRGB")
+        low = 1. if selected in ("mineral", "ice") else .99 if selected == "fungus" else .92
+        ramp.color_ramp.elements[0].color = tuple(c * low for c in color[:3]) + (1.,)
+        high = 1. if selected in ("mineral", "ice") else 1.01 if selected == "fungus" else 1.04
+        ramp.color_ramp.elements[1].color = tuple(min(c * high, 1.) for c in color[:3]) + (1.,)
+        links.new(surface, ramp.inputs["Fac"])
+        albedo = ramp.outputs["Color"]
+        if pigment:
+            vertex_color = nodes.new("ShaderNodeVertexColor")
+            vertex_color.layer_name = pigment
+            multiply = nodes.new("ShaderNodeMixRGB")
+            multiply.blend_type = "MULTIPLY"
+            multiply.inputs[0].default_value = 1.0
+            links.new(albedo, multiply.inputs[1])
+            links.new(vertex_color.outputs["Color"], multiply.inputs[2])
+            albedo = multiply.outputs["Color"]
+        links.new(albedo, bsdf.inputs["Base Color"])
+        rough = nodes.new("ShaderNodeMapRange")
+        rough.inputs["To Min"].default_value = max(.04, p["roughness"] - .06)
+        rough.inputs["To Max"].default_value = min(1., p["roughness"] + .06)
+        links.new(noise.outputs["Fac"], rough.inputs["Value"])
+        links.new(rough.outputs["Result"], bsdf.inputs["Roughness"])
+        bump = nodes.new("ShaderNodeBump")
+        bump.inputs["Strength"].default_value = (.02 if selected in ("mineral", "ice")
+                                                else .08 if selected == "fungus" else .6)
+        bump.inputs["Distance"].default_value = p["bump"] * 10.0
+        links.new(surface, bump.inputs["Height"])
+        links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+        mat["bake_profile"] = overrides.get(mat.name, job["profile"])
+    for kind, image in images.items():
+        links_saved = []
+        for mat in materials:
+            nodes, links = mat.node_tree.nodes, mat.node_tree.links
+            target = nodes.new("ShaderNodeTexImage")
+            target.image = image
+            nodes.active = target
+            if kind != "Normal":
+                bsdf = next(n for n in nodes if n.type == "BSDF_PRINCIPLED")
+                output = next(n for n in nodes if n.type == "OUTPUT_MATERIAL")
+                emission = nodes.new("ShaderNodeEmission")
+                if kind == "Emission":
+                    emission.inputs["Color"].default_value = bsdf.inputs["Emission Color"].default_value
+                else:
+                    source = bsdf.inputs["Base Color" if kind == "BaseColor" else "Roughness"].links[0].from_socket
+                    links.new(source, emission.inputs["Color"])
+                links.new(emission.outputs[0], output.inputs["Surface"])
+                links_saved.append((mat, output, bsdf, emission))
+        bpy.ops.object.bake(type="NORMAL" if kind == "Normal" else "EMIT")
+        for mat, output, bsdf, emission in links_saved:
+            mat.node_tree.links.new(bsdf.outputs[0], output.inputs["Surface"])
+            mat.node_tree.nodes.remove(emission)
+    # ORM uses white occlusion: no lighting is baked into the albedo and no
+    # vertex AO is multiplied a second time. Roughness is G, metallic is B.
+    # Metallic is baked separately because one atlas can contain several surfaces.
+    metal_image = bpy.data.images.new("Metallic", width=size, height=size, alpha=False)
+    metal_image.colorspace_settings.name = "Non-Color"
+    for mat in materials:
+        nodes, links = mat.node_tree.nodes, mat.node_tree.links
+        target = nodes.new("ShaderNodeTexImage")
+        target.image = metal_image
+        nodes.active = target
+        emission = nodes.new("ShaderNodeEmission")
+        p = PROFILES[mat["bake_profile"]]
+        emission.inputs["Color"].default_value = (p["metallic"],) * 3 + (1.,)
+        output = next(n for n in nodes if n.type == "OUTPUT_MATERIAL")
+        links.new(emission.outputs[0], output.inputs["Surface"])
+    bpy.ops.object.bake(type="EMIT")
+    rough_pixels = list(images["Roughness"].pixels[:])
+    metal_pixels = list(metal_image.pixels[:])
+    orm = bpy.data.images.new("ORM", width=size, height=size, alpha=False)
+    orm.colorspace_settings.name = "Non-Color"
+    orm.pixels.foreach_set([v for i in range(0, len(rough_pixels), 4)
+                           for v in (1., rough_pixels[i], metal_pixels[i], 1.)])
+    baked = bpy.data.materials.new("BakedSurface")
+    baked.use_nodes = True
+    nodes, links = baked.node_tree.nodes, baked.node_tree.links
+    bsdf = next(n for n in nodes if n.type == "BSDF_PRINCIPLED")
+    base = nodes.new("ShaderNodeTexImage")
+    base.image = images["BaseColor"]
+    links.new(base.outputs["Color"], bsdf.inputs["Base Color"])
+    normal = nodes.new("ShaderNodeTexImage")
+    normal.image = images["Normal"]
+    normal_map = nodes.new("ShaderNodeNormalMap")
+    links.new(normal.outputs["Color"], normal_map.inputs["Color"])
+    links.new(normal_map.outputs["Normal"], bsdf.inputs["Normal"])
+    packed = nodes.new("ShaderNodeTexImage")
+    packed.image = orm
+    separate = nodes.new("ShaderNodeSeparateColor")
+    links.new(packed.outputs["Color"], separate.inputs["Color"])
+    links.new(separate.outputs["Green"], bsdf.inputs["Roughness"])
+    links.new(separate.outputs["Blue"], bsdf.inputs["Metallic"])
+    emissive = nodes.new("ShaderNodeTexImage")
+    emissive.image = images["Emission"]
+    links.new(emissive.outputs["Color"], bsdf.inputs["Emission Color"])
+    bsdf.inputs["Emission Strength"].default_value = job["emission_strength"]
+    obj.data.materials.clear()
+    obj.data.materials.append(baked)
+    for face in obj.data.polygons:
+        face.material_index = 0
+    for attr in list(obj.data.color_attributes):
+        obj.data.color_attributes.remove(attr)
+    for im in (images["BaseColor"], images["Normal"], images["Emission"], orm):
+        im.pack()
+    bpy.ops.export_scene.gltf(filepath=job["output"], export_format="GLB", use_selection=True)
+
+
+def main():
+    if "--blender-job" in sys.argv:
+        bake(json.loads(sys.argv[sys.argv.index("--blender-job") + 1]))
+        return
+    from blender_path import find_blender
+    from optimize_glb_png import unpack_glb, pack_glb
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--profile", choices=PROFILES, required=True)
+    parser.add_argument("--size", type=int, choices=(256, 512, 1024), default=512)
+    parser.add_argument("--materials", type=Path, help="JSON material-name to profile overrides")
+    parser.add_argument("--swatches", type=Path, help="JSON material-name to linear RGBA palette overrides")
+    parser.add_argument("--emission-fraction", type=float, default=0,
+                        help="Match an accepted living material's low internal emission, zero by default")
+    parser.add_argument("--pigment-attribute", help="Explicit source vertex pigment to bake; never an AO or light mask")
+    parser.add_argument("--match-size", type=Path, help="Match an accepted GLB's world height")
+    parser.add_argument("--bevel-meters", type=float, default=0,
+                        help="Optional physical edge width, assuming ten asset units per meter")
+    args = parser.parse_args()
+    if not 0 <= args.bevel_meters <= .05:
+        parser.error("bevel width must be between zero and .05 meters")
+    if not 0 <= args.emission_fraction <= .2:
+        parser.error("emission fraction must be between zero and .2")
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    job = {"source": str(args.source.resolve()), "output": str(args.output.resolve()),
+           "profile": args.profile, "size": args.size, "bevel_meters": args.bevel_meters,
+           "pigment_attribute": args.pigment_attribute,
+           "materials": json.loads(args.materials.read_text()) if args.materials else {}}
+    if args.match_size:
+        job["reference"] = str(args.match_size.resolve())
+    document, binary = unpack_glb(args.source.read_bytes())
+    job["swatches"] = {m.get("name", ""): m.get("pbrMetallicRoughness", {})
+                       .get("baseColorFactor", [1., 1., 1., 1.])
+                       for m in document.get("materials", [])}
+    if args.swatches:
+        colors = json.loads(args.swatches.read_text())
+        if any(len(c) != 4 or any(not isinstance(v, (int, float)) or not 0 <= v <= 1 for v in c)
+               for c in colors.values()):
+            parser.error("swatches must contain four linear color channels between zero and one")
+        job["swatches"].update(colors)
+    job["emissions"] = {m.get("name", ""): [c * m.get("extensions", {}).get("KHR_materials_emissive_strength", {}).get("emissiveStrength", 1.)
+                        for c in m.get("emissiveFactor", [0., 0., 0.])] for m in document.get("materials", [])}
+    if args.emission_fraction:
+        for name, color in job["swatches"].items():
+            job["emissions"][name] = [max(existing, c * args.emission_fraction)
+                                      for existing, c in zip(job["emissions"].get(name, [0., 0., 0.]), color[:3])]
+    job["emission_strength"] = max(1., max((max(rgb) for rgb in job["emissions"].values()), default=0.))
+    with tempfile.TemporaryDirectory(prefix="thaw-pigment-") as temporary:
+        if args.pigment_attribute and args.pigment_attribute.startswith("COLOR_"):
+            # Blender's importer can drop unused extra glTF color sets. Select
+            # the author's explicit pigment set as COLOR_0 before importing.
+            for mesh in document.get("meshes", []):
+                for primitive in mesh["primitives"]:
+                    attrs = primitive["attributes"]
+                    if args.pigment_attribute not in attrs:
+                        parser.error(f"source primitive lacks {args.pigment_attribute}")
+                    color = attrs[args.pigment_attribute]
+                    for key in list(attrs):
+                        if key.startswith("COLOR_"):
+                            del attrs[key]
+                    attrs["COLOR_0"] = color
+            source = Path(temporary) / "pigment.glb"
+            source.write_bytes(pack_glb(document, binary))
+            job["source"] = str(source)
+            job["pigment_attribute"] = "Color"
+        subprocess.run([find_blender(), "-b", "--factory-startup", "-t", "4", "--python-exit-code", "1",
+                        "--python", str(Path(__file__).resolve()), "--", "--blender-job", json.dumps(job)], check=True)
+
+
+if __name__ == "__main__":
+    main()

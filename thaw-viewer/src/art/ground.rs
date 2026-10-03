@@ -39,8 +39,19 @@ use crate::replay::{Replay, ReplayRes};
 use super::tokens as tok;
 
 pub const MAX_CENTERS: usize = 8;
-pub const MAX_ZONES: usize = 32;
-pub const MAX_ROUTES: usize = 48;
+// The block remains below WebGL2's 16 KiB minimum uniform-buffer capacity.
+// Creator generation caps worlds here; IDs do not index these arrays.
+pub const MAX_ZONES: usize = 128;
+pub const MAX_ROUTES: usize = 256;
+
+pub fn check_capacity(zones: usize, routes: usize, centers: usize) -> Result<(), String> {
+    if zones > MAX_ZONES || routes > MAX_ROUTES || centers > MAX_CENTERS {
+        return Err(format!(
+            "viewer supports at most {MAX_ZONES} zones, {MAX_ROUTES} routes, and {MAX_CENTERS} thaw centers; received {zones}, {routes}, {centers}"
+        ));
+    }
+    Ok(())
+}
 
 /// World units per noise texel.
 const TEXEL: f32 = 1.25;
@@ -332,12 +343,13 @@ pub fn spawn_ground(
         ..default()
     };
     let centers = &replay.episode.thaw_centers;
-    if centers.len() > MAX_CENTERS || replay.map.zones.len() > MAX_ZONES {
-        warn!(
-            "art ground: {} thaw centers and {} zones, drawing the first {MAX_CENTERS} and {MAX_ZONES}",
-            centers.len(),
-            replay.map.zones.len()
-        );
+    if let Err(reason) = check_capacity(
+        replay.map.zones.len(),
+        replay.map.routes.len(),
+        centers.len(),
+    ) {
+        error!("{reason}");
+        return;
     }
     for (i, c) in centers.iter().take(MAX_CENTERS).enumerate() {
         u.centers[i] = Vec4::new(c[0], c[1], c[2], 0.0);
@@ -545,5 +557,18 @@ mod tests {
         // At the center the gain is 1 / 1.01 (d is at least 1).
         assert!((field_at(Vec2::ZERO, &inputs) - 0.2 / 1.01).abs() < 1e-4);
         assert!((field_at(Vec2::new(100.0, 0.0), &inputs) - 0.9).abs() < 1e-4);
+    }
+}
+
+#[cfg(test)]
+mod capacity_tests {
+    use super::*;
+    #[test]
+    fn full_supported_map_fits_browser_uniform_limit_and_oversize_is_rejected() {
+        assert!(check_capacity(128, 256, 8).is_ok());
+        assert!(check_capacity(129, 1, 1).is_err());
+        assert!(check_capacity(1, 257, 1).is_err());
+        assert!(check_capacity(1, 1, 9).is_err());
+        assert!(std::mem::size_of::<GroundUniform>() <= 16 * 1024);
     }
 }

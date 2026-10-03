@@ -72,6 +72,7 @@ pub(crate) struct SplatField {
     /// 1 thawing, 2 thawed, 3 flooded, 4 overgrown.
     pub state: u8,
     pub thaw_step: u8,
+    pub pollution_step: u8,
 }
 
 /// Public landform measures at one vertex (see `iso_mass`).
@@ -367,6 +368,25 @@ pub(crate) fn weights(
         if reach <= 0.0 {
             continue;
         }
+        // A recorded thaw clears cold layers instead of merely tinting them
+        // wet. Only fields currently in sight reach this function.
+        let melt = match field.state {
+            1 => reach * (field.thaw_step as f32 / 10.0).clamp(0.0, 0.75),
+            2..=4 => reach,
+            _ => 0.0,
+        };
+        let removed = (w[LAYER_SNOW] + w[LAYER_ICE]) * melt;
+        w[LAYER_SNOW] *= 1.0 - melt;
+        w[LAYER_ICE] *= 1.0 - melt;
+        w[LAYER_GRAVEL] += removed * 0.6;
+        w[LAYER_WET] += removed * 0.4;
+        // Observed extraction scars use the existing sediment surface.
+        // Their extent comes from a quantized public pollution reading.
+        paint(
+            &mut w,
+            LAYER_WET,
+            reach * field.pollution_step as f32 / 10.0 * 0.4,
+        );
         match field.state {
             1 => paint(
                 &mut w,
@@ -440,6 +460,7 @@ mod tests {
             region: region.clone(),
             state: 3,
             thaw_step: 0,
+            pollution_step: 0,
         };
         let (a, b) = weights(
             Vec2::new(4.0, 2.0),
@@ -503,6 +524,7 @@ mod tests {
                 region: region.clone(),
                 state: 3,
                 thaw_step: 0,
+                pollution_step: 0,
             }],
             &rules,
             1.0,

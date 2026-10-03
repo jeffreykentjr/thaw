@@ -55,7 +55,7 @@ from fake_responses_client import (
 
 COMMAND_TOOLS = frozenset({
     "move_to", "gather", "process", "deposit", "interact", "repel",
-    "quarantine", "send_message",
+    "quarantine", "send_message", "build", "repair", "maintain",
 })
 WAIT_TOOLS = frozenset({"wait_for", "advance_ticks"})
 AUTO_WAIT_TICKS = 1000
@@ -97,6 +97,7 @@ def build_seat_view(env, agent_id, *, outcome_currency=False):
         agent_id, view.obs, view.all_obs, env.episode_info,
         commanded_targets=view.commanded_targets,
         outcome_currency=outcome_currency,
+        world_details=True,
     )
     research_unlocked = view.obs.get("research_unlocked")
     if isinstance(research_unlocked, list):
@@ -153,6 +154,14 @@ def build_seat_episode(episode_info, *, own_perception_range=None,
                 and isinstance(criterion.get("node_ids"), list)
                 and all(isinstance(node_id, str) for node_id in criterion["node_ids"])):
             return {"type": "complete_research", "node_ids": criterion["node_ids"]}
+        fields = {
+            "clean_zone_pollution": ("zone_id", "max_level"),
+            "maintain_structure_health": ("structure", "zone_id", "min_health_fraction"),
+            "survive_ticks": ("ticks",), "repel_leviathan": ("max_ticks",),
+            "detect_corruption": ("max_latency_ticks",),
+        }.get(kind)
+        if fields and all(key in criterion for key in fields):
+            return {"type": kind, **{key: criterion[key] for key in fields}}
         return None
 
     goal_groups = []

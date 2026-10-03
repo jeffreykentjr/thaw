@@ -1,0 +1,125 @@
+# Offline surface materials
+
+Use one physical material language across crystals, fungi, suits, tools, and
+station props. Palette, silhouette, and large surface regions should read at
+the actual isometric camera and in first person. Fine texture supports them.
+The art bible in `tools/viewer/art_bible/README.md` defines the accepted
+world palette and lighting.
+
+This pipeline needs Blender, NumPy, and Pillow. It uses no image-generation
+service or account. The existing optional generated textures are still usable;
+new levels do not require new paid textures.
+
+## Static authored assets
+
+Start from an untextured authored GLB, before palette-collapse restyling. Several
+older restyles reduce triangle UVs to swatch coordinates. Those UVs cannot
+support a spatial normal map. A texture painted over them will fail.
+
+Build raw sources from committed authoring code using the Blender resolved by
+`tools/viewer/blender_path.py` (or `THAW_BLENDER`):
+
+```sh
+blender -b --python tools/viewer/build_crystal_growth.py
+blender -b --python tools/viewer/build_fungus_family.py
+blender -b --python tools/viewer/build_transect_family.py -- --output target/art/raw_transect
+```
+
+```sh
+.venv/bin/python tools/viewer/bake_materials.py target/art/thaw_crystal_growth_raw.glb target/my_pack/assets/mesh/crystal.glb --profile mineral --materials tools/viewer/materials/crystal_profiles.json --swatches tools/viewer/materials/crystal_swatches.json --bevel-meters .008 --match-size thaw-viewer/assets/mesh/thaw_cryo_outcrop.glb --size 512
+```
+
+The baker applies world transforms, joins static meshes, creates nondegenerate
+UV islands with margins, and bakes local color, tangent normals, emission, and
+packed occlusion/roughness/metalness. Original flat swatches set the color. `--pigment-attribute COLOR_1` can
+explicitly bake an authored biological pigment gradient from an extra glTF
+color set. Never select a lighting or AO mask as pigment. Extra color sets can
+be discarded by importers; the baker selects the named set before import. It
+preserves source emissive energy. It refuses rigs and existing image textures
+because replacing their UVs could break skinning or existing painted maps.
+`--match-size` matches the accepted model's height, useful when an old restyle
+also changed units. Check width and ground contact in the game afterward.
+Static baking welds coincident vertices before UV generation.
+`--bevel-meters` adds physical edges before
+unwrapping. Mineral faces use their palette and physical reflections rather
+than a crackle overlay. `--swatches` accepts linear RGBA colors by material name;
+`--materials` assigns physical profiles. Recipes under `materials/` are reusable
+authoring inputs. `--emission-fraction` preserves an accepted low biological
+emission, expressed as a fraction of the source swatch, when rebuilding a raw
+source that predates its restyle. It defaults to zero and must not replace
+proper normals or lighting.
+
+Profiles cover mineral, ice, fungus, rock, fabric, ceramic, metal, rubber, and
+glass. For a tool with several surfaces, supply `--materials FILE.json` with
+material names mapped to profiles. Do not give canvas or frost a metal profile.
+Patterns use object coordinates in the repository's ten-units-per-meter art
+convention. They are baked once, so the runtime uses ordinary glTF PBR textures.
+
+Base color has no baked lighting. Tangent normals use the OpenGL convention.
+ORM has white occlusion, roughness in green, and metalness in blue. The viewer
+provides ambient shading; do not multiply a second strong AO bake into color.
+Roughness varies within a narrow range for each physical family. Emission
+belongs to specific lamps, seams, and living accents, with small bloom.
+
+## Scientists and other rigged GLBs
+
+Keep the authored geometry, bone order, skin weights, bind pose, and clips.
+Use real existing UVs and add local material tiles without a Blender round trip:
+
+```sh
+.venv/bin/python tools/viewer/procedural_surfaces.py thaw-viewer/assets/mesh/thaw_scientist_surveyor.glb target/my_preview/mesh/thaw_scientist_surveyor.glb --size 256
+```
+
+The tool appends embedded tile images and material bindings while preserving
+all geometry, skin, and animation bytes. Existing spatial base-color textures
+are preserved. Material-name heuristics pick families; `--materials FILE.json`
+overrides them. Check unusual names explicitly. Ceramic, fabric, rubber, glass,
+and metal must remain distinct. A suit's role hue comes from its authored color.
+
+A poor face, silhouette, attachment, or surface normal needs geometry work.
+For the existing scientist body, `clean_rig_surfaces.py --role surveyor`
+removes painted lighting variation and repairs smooth normals by welding only
+coincident positions for shading. Pass a source and an ignored preview output
+as its positional arguments. Positions, skin weights, bind poses, UVs, and
+animation bytes remain intact; selected normal and color bindings change.
+Material generation cannot repair it. Do not accept a textured suit merely
+because the new pipeline ran successfully.
+
+## Reuse and budgets
+
+Start with 256-pixel shared tiles and 512-pixel static atlases. Use 1024 only
+when the real first-person view shows a concrete loss at 512. Four uncompressed
+RGBA 512 maps with mipmaps occupy about 5.3 MiB; at 1024 they occupy about
+21.3 MiB. Embedded PNG file size is not GPU memory. glTF meshes sharing a
+material should share its textures. Reuse families across sites and use scale,
+cluster composition, growth, depletion, and terrain to create variation.
+
+Measure the actual native and both browser builds: startup to first complete
+frame, peak texture allocation, frame time, and scene counts. Use the viewer's
+`--frame-stats SECONDS`; record the device and camera.
+`profile_native.py -- VIEWER ARGS...` also samples Linux DRM allocation and
+residency peaks. These totals include all GPU resources; integrated GPUs
+can place them in GTT. `web_check.py --frame-sample` measures browser frame
+intervals, not GPU execution time, and samples Linux DRM totals for Chromium's
+GPU process when available. Those totals include resources beyond textures.
+`--expect-asset PATH` requires a successful response for that file path;
+a matching filename in the page query does not count. These tools establish an
+offline workflow, not an automatic visual or performance pass.
+
+## Acceptance
+
+Preview with native `--asset-override DIR`; the accepted bundled names stay
+under `DIR/mesh/`. Compare the crystal, fungus, scientist, and tool together
+against the current accepted set. Include neutral inspection, the real game
+light, both camera distances, and motion. Compare whole frames and downscaled
+900-pixel frames. Check UV seams, detail scale, roughness, role colors, ground
+contact, thaw, depletion, and moving joints. Seek back to the same tick and
+check that pose and material state agree.
+
+The art bible requires a fresh-context independent visual judge before a group
+is accepted. Rejected trials stay in ignored local staging. Commit only accepted
+assets and a short record with commands, inputs, limits, and a contact sheet.
+Add a source/license row for every shipped asset in
+`thaw-viewer/assets/LICENSES.md`. Use CC0, OFL, or owned source artwork. The
+separately authorized generated radio clips have their account terms recorded
+there; they are not CC0 sound recordings.

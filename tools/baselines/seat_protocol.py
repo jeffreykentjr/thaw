@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import json
 
-SEAT_PROTOCOL_VERSION = 2
+SEAT_PROTOCOL_VERSION = 3
 
 LEAF = None
 OPAQUE = "opaque"
@@ -93,14 +93,24 @@ EPISODE = {
         "deliver_item_quantity": {"type": LEAF, "item": LEAF},
         "build_structure": {"type": LEAF, "structure": LEAF, "zone_id": LEAF},
         "complete_research": {"type": LEAF, "node_ids": [LEAF]},
+        "clean_zone_pollution": {"type": LEAF, "zone_id": LEAF, "max_level": LEAF},
+        "maintain_structure_health": {"type": LEAF, "structure": LEAF, "zone_id": LEAF, "min_health_fraction": LEAF},
+        "survive_ticks": {"type": LEAF, "ticks": LEAF},
+        "repel_leviathan": {"type": LEAF, "max_ticks": LEAF},
+        "detect_corruption": {"type": LEAF, "max_latency_ticks": LEAF},
     })]}],
 }
 
 OBSERVATION = {
+    "radio": [{"sender": LEAF, "tick": LEAF, "received_tick": LEAF, "payload": OPAQUE}],
+    "controlled_scientists": [{"scientist": LEAF, "position": {"x": LEAF, "y": LEAF},
+                                "zone": LEAF, "energy": LEAF, "action": LEAF}],
+    "orders": [{"scientist": LEAF, "description": LEAF, "phase": LEAF, "started_tick": LEAF}],
     "tick": LEAF,
     "sim_time": LEAF,
     "research_unlocked": [LEAF],
     "agent": {
+        "position": {"x": LEAF, "y": LEAF},
         "id": LEAF, "zone": LEAF, "zone_terrain": LEAF, "zone_thaw_level": LEAF,
         "energy": LEAF, "max_energy": LEAF,
         "perception_range": LEAF,
@@ -120,6 +130,13 @@ OBSERVATION = {
         }],
         "can_process": [OPAQUE],
         "can_deposit": [OPAQUE],
+        "can_build": {
+            "position": {"x": LEAF, "y": LEAF},
+            "buildable": [{
+                "structure_type": LEAF, "material_cost": LEAF, "material_item": LEAF,
+                "can_afford": LEAF, "unlocked": LEAF, "duration_ticks": LEAF,
+            }],
+        },
         "can_repair": [{
             "structure_id": LEAF, "structure_type": LEAF, "material_item": LEAF,
         }],
@@ -139,6 +156,10 @@ OBSERVATION = {
             "available": LEAF, "unavailable_reason": LEAF,
         }],
     },
+    "visible_structures": [{
+        "structure_id": LEAF, "position": {"x": LEAF, "y": LEAF},
+        "structure_type": LEAF, "health_fraction": LEAF, "operational": LEAF,
+    }],
     "base": {
         "integrity": LEAF, "integrity_state": LEAF,
         "subsystems": {"thermal": _SUBSYSTEM, "power": _SUBSYSTEM, "biofilter": _SUBSYSTEM},
@@ -156,6 +177,8 @@ OBSERVATION = {
     "world": [{
         "zone_id": LEAF, "thaw_level": LEAF, "biosphere_activity": LEAF,
         "has_leviathan": LEAF, "noise_level": LEAF,
+        "terrain": LEAF, "extraction_pollution": LEAF,
+        "weather_active": LEAF, "weather_energy_drain_per_tick": LEAF,
         "resources": [{
             "node_id": LEAF, "type": LEAF, "quantity": LEAF, "quality": LEAF,
             "quantity_max": LEAF, "regen_rate": LEAF, "accessible": LEAF,
@@ -205,6 +228,9 @@ OBSERVATION = {
     # Public progress summaries copied from this scientist's filtered view.
     "scenario_item_progress": [{"item": LEAF, "delivered": LEAF, "required": LEAF}],
     "scenario_structure_progress": [{"structure": LEAF, "zone_id": LEAF, "built": LEAF}],
+    "scenario_structure_health_progress": [{
+        "structure": LEAF, "zone_id": LEAF, "present": LEAF, "health_fraction": LEAF, "required_fraction": LEAF,
+    }],
     "scenario_pollution_progress": [{
         "zone_id": LEAF, "current_level": LEAF, "max_level": LEAF,
     }],
@@ -212,6 +238,7 @@ OBSERVATION = {
 
 SERVER_TREES = {
     "hello": {
+        "controller": {"name": LEAF, "scientists": [LEAF]},
         "type": LEAF, "seq": LEAF, "protocol": LEAF, "seat": LEAF, "session_id": LEAF,
         "arm": ARM, "episode": EPISODE,
         "teammates": [{"agent_id": LEAF, "name": LEAF, "kind": LEAF}],

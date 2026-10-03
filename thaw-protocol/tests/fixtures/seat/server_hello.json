@@ -16,6 +16,13 @@
     "wake_on_message": true,
     "wake_on_threat": false
   },
+  "controller": {
+    "name": "commander",
+    "scientists": [
+      0,
+      1
+    ]
+  },
   "episode": {
     "agent_count": 2,
     "bandwidth_budget": {
@@ -82,7 +89,7 @@
       }
     ]
   },
-  "protocol": 2,
+  "protocol": 3,
   "seat": 0,
   "seq": 1,
   "session_id": "session-0001",

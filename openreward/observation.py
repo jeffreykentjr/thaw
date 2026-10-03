@@ -47,7 +47,9 @@ _STRUCTURE_MIN_SPACING = 20.0  # STRUCTURE_MIN_SPACING in simulation.rs apply_bu
 #   formatted action offer when the sim supplies can_process.recipes.
 #   reboot-3 (2026-09-28): text offers include Deposit target IDs and
 #   affordable Build and Repair wire parameters from the acting seat.
-OBSERVATION_INSTRUMENT_VERSION = "reboot-3"
+#   reboot-4 (2026-10-03): JSON includes the acting scientist's position,
+#     observed structures, terrain, weather, pollution and structure health goals.
+OBSERVATION_INSTRUMENT_VERSION = "reboot-4"
 
 # What resource quality does, derived from thaw-sim/src/systems/simulation.rs:
 #   apply_gather: take = min(GATHER_AMOUNT = 5.0, node remaining), stored as
@@ -1176,7 +1178,7 @@ def _mechanics_json(episode_info):
     }
 
 
-def _available_actions_json(aa, *, location_kind=None, p4=False):
+def _available_actions_json(aa, *, location_kind=None, p4=False, own_position=None, world_details=False):
     """Structured available-actions block. can_gather is truncated to 5
     entries in stable node_id order, mirroring the text surface. p4 (a
     config with a corruption schedule) adds can_quarantine, null while the
@@ -1205,6 +1207,25 @@ def _available_actions_json(aa, *, location_kind=None, p4=False):
     }
     if p4:
         block["can_quarantine"] = aa.get("can_quarantine")
+    if world_details and "can_build" in aa:
+        build = aa.get("can_build")
+        block["can_build"] = None
+        if in_zone and build and own_position:
+            block["can_build"] = {
+                "position": {"x": own_position["x"], "y": own_position["y"]},
+                "buildable": [
+                    {key: row[key] for key in
+                     ("structure_type", "material_cost", "material_item", "can_afford",
+                      "unlocked", "duration_ticks") if key in row}
+                    for row in build.get("buildable", [])
+                ],
+            }
+    if world_details and aa.get("can_repair"):
+        block["can_repair"] = [
+            {"structure_id": row["structure_id"], "structure_type": row["structure_type"],
+             "material_item": row.get("material_item", "building_material")}
+            for row in (aa.get("can_repair") or [])
+        ] if in_zone else []
     if aa.get("can_set_team_marker") is not None:
         info = aa["can_set_team_marker"]
         block["can_set_team_marker"] = {
@@ -1322,6 +1343,7 @@ def render_observation_json(
     last_action_metadata=None,
     commanded_targets=None,
     outcome_currency=False,
+    world_details=False,
 ):
     """Render a structured JSON-serializable observation for the LLM path.
 
@@ -1353,6 +1375,8 @@ def render_observation_json(
     observation and reads like a fresh rejection without this flag. No field
     is removed; outcome_tick stays alongside.
     """
+    # Human seats opt into spatial and construction detail. The archived
+    # research instrument keeps its established payload and token budget.
     ss = obs.get("self_state") or {}
     tick = obs.get("tick", 0)
     lao = obs.get("last_action_outcome")
@@ -1397,6 +1421,8 @@ def render_observation_json(
     }
     if obs.get("own_movement_speed") is not None:
         agent["movement_speed_units_per_tick"] = float(obs["own_movement_speed"])
+    if world_details and ss.get("position"):
+        agent["position"] = {key: ss["position"][key] for key in ("x", "y")}
     if obs.get("own_comm_range") is not None:
         agent["message_range_units"] = float(obs["own_comm_range"])
     if obs.get("own_perception_range") is not None:
@@ -1473,6 +1499,8 @@ def render_observation_json(
             obs.get("available_actions", {}) or {},
             location_kind=((ss.get("location") or {}).get("kind")),
             p4=p4,
+            own_position=ss.get("position"),
+            world_details=world_details,
         ),
         "base": base,
         "team": _team_json(agent_id, all_obs, obs, p4=p4),
@@ -1504,6 +1532,8 @@ def render_observation_json(
     # less information than the scripted controllers (#237).
     visible_zones = obs.get("visible_zones", []) or []
     visible_resources = obs.get("visible_resources", []) or []
+    if world_details and obs.get("visible_structures"):
+        result["visible_structures"] = [dict(row) for row in obs["visible_structures"]]
     if visible_zones or visible_resources:
         resources_by_zone = {}
         zone_positions = _zone_positions(episode_info)
@@ -1526,6 +1556,8 @@ def render_observation_json(
                 "biosphere_activity": zone.get("biosphere_activity"),
                 "has_leviathan": bool(zone.get("has_leviathan", False)),
                 "noise_level": zone.get("noise_level"),
+                **{key: zone[key] for key in ("terrain", "extraction_pollution",
+                       "weather_active", "weather_energy_drain_per_tick") if world_details and key in zone},
                 "resources": sorted(
                     resources_by_zone.pop(zone.get("zone_id"), []),
                     key=lambda item: str(item.get("node_id")),
@@ -1550,6 +1582,12 @@ def render_observation_json(
     # The simulator derives this summary from the configured cleanup goals and
     # the acting scientist's visible zones. Forward only those filtered rows;
     # do not reconstruct goal locations from the public scenario config.
+    if world_details:
+        for key in ("scenario_item_progress", "scenario_structure_progress",
+                    "scenario_structure_health_progress"):
+            if obs.get(key) is not None:
+                result[key] = [dict(row) for row in obs[key]]
+
     if obs.get("scenario_pollution_progress") is not None:
         result["scenario_pollution_progress"] = [
             {

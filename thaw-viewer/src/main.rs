@@ -120,6 +120,7 @@ struct Args {
     screenshot_size: Option<(u32, u32)>,
     /// Native-only directory containing replacement mesh/ and materials/ assets.
     asset_override: Option<String>,
+    presentation_pack: Option<String>,
     wait_frames: u32,
     /// Camera shake and flash strength in a capture: off by default in a
     /// screenshot, full in a clip.
@@ -194,7 +195,7 @@ const USAGE: &str = "thaw-viewer [--replay PATH | --frames REC.thawrec | --live 
                      [--focus K] [--markers world,fauna,scientists,messages,decisions,readouts] \
                      [--jump N] [--compare B.thawrec [--compare-curve coverage|ore|cryo|flora|thermal|power|biofilter]] \
                      [--screenshot OUT.png [--wait-frames N] [--screenshot-size WxH]] [--ui-gallery DIR] \
-                     [--clip OUT.rgba [--clip-seconds S] [--clip-fps F] [--clip-speed TICKS]] [--live-shot OUT.png] [--world-only] [--no-idle-rings] [--sun-azimuth DEG] [--fill-azimuth DEG] [--asset-override DIR] [--fx-shake S] [--frame-stats SECONDS] [--classic] \
+                     [--clip OUT.rgba [--clip-seconds S] [--clip-fps F] [--clip-speed TICKS]] [--live-shot OUT.png] [--world-only] [--no-idle-rings] [--sun-azimuth DEG] [--fill-azimuth DEG] [--asset-override DIR] [--presentation-pack JSON] [--fx-shake S] [--frame-stats SECONDS] [--classic] \
                      [--camera full|follow|scene|ego] [--zoom Z] [--follow K] [--ego-at FX,FY,DEG[,LIFT[,PITCH]]] [--ego-void-probe] \
                      | --seat ws://HOST:PORT/seat/ID [--token T] [--watch] \
                      | --seat-capture FILE [--at-tick N] [--at-seq N] [--seat-play [--seat-keys STEPS]] [--fauna-close ID]";
@@ -246,6 +247,10 @@ fn parse_args() -> Args {
                 );
             }
             "--ego-void-probe" => args.ego_void_probe = true,
+            "--presentation-pack" => {
+                args.presentation_pack =
+                    Some(it.next().expect("--presentation-pack takes a JSON file"));
+            }
             "--asset-override" => {
                 args.asset_override = Some(it.next().unwrap_or_else(|| {
                     eprintln!("--asset-override takes a directory\n{USAGE}");
@@ -361,6 +366,7 @@ fn parse_args() -> Args {
 fn parse_args() -> Args {
     let mut args = Args {
         live: web_query_param("live"),
+        presentation_pack: web_query_param("pack"),
         wait_frames: 30,
         layers: web_query_param("layers")
             .and_then(|l| Layers::parse(&l).ok())
@@ -555,13 +561,20 @@ fn seat_source(args: &mut Args) -> Option<seat::SeatSource> {
             std::fs::read_to_string(path).unwrap_or_else(|e| panic!("cannot read {path}: {e}"));
         let messages = seat::link::parse_capture(&text)
             .unwrap_or_else(|e| panic!("bad seat capture {path}: {e}"));
-        let mut messages = seat::link::capture_until(messages, args.at_tick.map(|t| t as u64));
+        // Still images discard future knowledge. A motion clip needs the later
+        // messages in its recording; SeatFrames applies them at their own tick.
+        let cut = if args.clip.is_some() {
+            None
+        } else {
+            args.at_tick.map(|t| t as u64)
+        };
+        let mut messages = seat::link::capture_until(messages, cut);
         if let Some(seq) = args.at_seq {
             messages.retain(|m| m.seq() <= seq);
         }
         // The playhead starts on the newest view the cut kept.
         if args.at_tick.is_none() {
-            args.at_tick = Some(f32::MAX);
+            args.at_tick = Some(if args.clip.is_some() { 0.0 } else { f32::MAX });
         }
         let name = std::path::Path::new(path)
             .file_name()
@@ -620,6 +633,35 @@ fn main() {
             (1440, 860)
         });
     let mut app = App::new();
+    // Named sources must exist before AssetPlugin builds the AssetServer.
+    if args.presentation_pack.is_none() {
+        art::presentation::install(
+            art::presentation::parse(include_str!("../assets/presentation/default.json"))
+                .expect("bundled presentation pack"),
+        );
+    }
+    if let Some(source) = &args.presentation_pack {
+        #[cfg(not(target_arch = "wasm32"))]
+        let (text, parent) = (
+            std::fs::read_to_string(source).expect("read presentation pack"),
+            std::path::Path::new(source)
+                .canonicalize()
+                .expect("locate presentation pack")
+                .parent()
+                .unwrap_or(std::path::Path::new("."))
+                .to_path_buf(),
+        );
+        #[cfg(target_arch = "wasm32")]
+        let (text, parent) = (source.clone(), std::path::PathBuf::new());
+        let pack = art::presentation::parse(&text)
+            .unwrap_or_else(|error| panic!("invalid presentation pack: {error}"));
+        let root = parent.join(&pack.root).to_string_lossy().into_owned();
+        app.register_asset_source(
+            "pack",
+            bevy::asset::io::AssetSourceBuilder::platform_default(&root, None),
+        );
+        art::presentation::install(pack);
+    }
     let mut camera_rig = camera::CameraRig::new(
         args.camera,
         args.zoom
@@ -668,7 +710,8 @@ fn main() {
         )
         .init_state::<ViewState>()
         .add_plugins(ui::UiPlugin {
-            title: args.screenshot.is_none()
+            title: seat.is_none()
+                && args.screenshot.is_none()
                 && args.ui_gallery.is_none()
                 && args.clip.is_none()
                 && args.live_shot.is_none()

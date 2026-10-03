@@ -186,6 +186,11 @@ the crew's histories and relationships, the changing basin, and campaign frames.
 - **Use recorded pixels as research data.** Per-scientist replay views and
   LeRobot export are available for controlled offline experiments. Pixel-based
   agent evaluation is a separate capability and is not provided by export.
+- **Play a local expedition.** Command the crew or one scientist in isometric
+  and first-person views, with standing orders and delivered radio. Start with
+  [the player guide](docs/play/continuous_play.md), view
+  [the multi-world gallery and reel](docs/play/richer_worlds.md#recorded-demonstrations),
+  or [author a level and appearance pack](tools/worlds/README.md).
 
 ### Planned
 

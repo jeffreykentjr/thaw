@@ -226,8 +226,8 @@ def test_max_steps_scope_sets_the_team_budget_and_is_recorded(tmp_path):
     ):
         assert result["max_steps"] == 20 and header["max_steps"] == 20
         assert result["max_steps_scope"] == scope == header["max_steps_scope"]
-        assert result["observation_instrument_version"] == "reboot-3"
-        assert header["observation_instrument_version"] == "reboot-3"
+        assert result["observation_instrument_version"] == "reboot-4"
+        assert header["observation_instrument_version"] == "reboot-4"
 
     def team_steps(result):
         return sum(entry["steps"] for entry in result["per_agent"].values())

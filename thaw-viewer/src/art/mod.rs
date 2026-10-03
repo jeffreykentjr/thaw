@@ -47,6 +47,7 @@ pub mod iso_world;
 pub mod landform_export;
 pub mod landform_patch;
 pub mod look;
+pub mod presentation;
 pub mod props;
 pub mod regions;
 pub mod registry;
@@ -167,6 +168,7 @@ impl Plugin for ArtPlugin {
                 Update,
                 (
                     iso_world::update_world.after(FogCompute),
+                    presentation::update_sites.after(FogCompute),
                     landform_patch::update_detail
                         .after(FogCompute)
                         .run_if(resource_exists::<landform_patch::LandformDetail>),

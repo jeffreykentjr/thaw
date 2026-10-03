@@ -7,6 +7,11 @@ run, open a recording, or play as one scientist beside an AI teammate.
 
 ## Start here
 
+For continuous local crew control and the multi-world mission collection, use
+[Direct the expedition](../docs/play/continuous_play.md). Creators can start with
+[world authoring](../tools/worlds/README.md) and the
+[offline material workflow](../tools/viewer/MATERIALS.md).
+
 The [Station Nansen player guide](../docs/play/player_guide.md) introduces
 the crew on Arrhenius b and a first supply mission. Crew names stay stable
 across human and AI controllers; suit roles remain separate.

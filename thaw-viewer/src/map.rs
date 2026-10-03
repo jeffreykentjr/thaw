@@ -191,8 +191,8 @@ pub fn merged_name(names: &[&str]) -> String {
     out
 }
 
-/// Art zone markers that overlap on screen merge into one ("ZONE 3 / 4",
-/// as the target draws it) rather than overprint; the others hide.
+/// Small maps merge overlapping markers. Dense maps keep separated names
+/// instead of joining long lists across the landscape; zoom reveals more.
 #[allow(clippy::type_complexity)]
 pub fn merge_zone_labels(
     mut commands: Commands,
@@ -234,6 +234,7 @@ pub fn merge_zone_labels(
         })
         .collect();
     boxes.sort_by(|a, b| a.3.total_cmp(&b.3).then(a.2.min.y.total_cmp(&b.2.min.y)));
+    let dense = boxes.len() > 12;
     let mut keep: Vec<(Entity, Vec<String>, Rect)> = Vec::new();
     let mut away: Vec<Entity> = Vec::new();
     for (e, name, r, _) in boxes {
@@ -242,8 +243,10 @@ pub fn merge_zone_labels(
             .find(|(_, _, k)| !k.inflate(2.0).intersect(r).is_empty())
         {
             Some((_, names, k)) => {
-                names.push(name);
-                *k = k.union(r);
+                if !dense {
+                    names.push(name);
+                    *k = k.union(r);
+                }
                 away.push(e);
             }
             None => keep.push((e, vec![name], r)),

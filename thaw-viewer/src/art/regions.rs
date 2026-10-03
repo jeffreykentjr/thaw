@@ -75,6 +75,10 @@ pub fn biome_for(outpost: bool, kinds: &[&str]) -> Biome {
     if outpost {
         return Biome::Camp;
     }
+    let kinds: Vec<&str> = kinds
+        .iter()
+        .map(|kind| super::presentation::biome_kind(kind))
+        .collect();
     let count = |k: &str| kinds.iter().filter(|x| **x == k).count();
     let options = [
         (count("geothermal_ore"), Biome::VentField),

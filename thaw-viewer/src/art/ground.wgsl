@@ -14,8 +14,8 @@
 #import bevy_sprite::mesh2d_vertex_output::VertexOutput
 
 const MAX_CENTERS: u32 = 8u;
-const MAX_ZONES: u32 = 32u;
-const MAX_ROUTES: u32 = 48u;
+const MAX_ZONES: u32 = 128u;
+const MAX_ROUTES: u32 = 256u;
 
 struct Ground {
     // origin.x, origin.y, size.x, size.y of the quad in world units
@@ -33,17 +33,17 @@ struct Ground {
     // x, y, intensity, 0
     centers: array<vec4<f32>, 8>,
     // x, y, start level, level now
-    zones: array<vec4<f32>, 32>,
+    zones: array<vec4<f32>, 128>,
     // terrain (0 dry, 1 flooded, 2 overgrown), biosphere activity, fog
     // factor, fog memory (0 known, 1 remembered, 2 never seen)
-    zone_state: array<vec4<f32>, 32>,
+    zone_state: array<vec4<f32>, 128>,
     // a.x, a.y, b.x, b.y
-    routes: array<vec4<f32>, 48>,
+    routes: array<vec4<f32>, 256>,
     // 1 when flooded, four routes per vec4
-    route_state: array<vec4<f32>, 12>,
+    route_state: array<vec4<f32>, 64>,
     // biome (-1 none, 0 ice sheet, 1 vent field, 2 crystal field, 3 moss
     // hollow, 4 camp), region radius, depletion, plague wither
-    zone_look: array<vec4<f32>, 32>,
+    zone_look: array<vec4<f32>, 128>,
 }
 
 @group(#{MATERIAL_BIND_GROUP}) @binding(0) var<uniform> ground: Ground;

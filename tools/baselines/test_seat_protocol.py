@@ -77,13 +77,13 @@ def test_client_allowlists_equal_the_rust_fixtures(kind):
 def test_the_filter_drops_what_rust_would_refuse():
     view = _fixture("server_view")
     leaky = json.loads(json.dumps(view))
-    leaky["obs"]["agent"]["position"] = {"x": 1.0, "y": 2.0}
+    leaky["obs"]["agent"]["satellite_position"] = {"x": 1.0, "y": 2.0}
     leaky["obs"]["fauna_schedule"] = [{"tick": 7200}]
     leaky["obs"]["team"][0]["inventory"] = [{"item": "HeatCell"}]
     leaky["obs"]["world"][0]["resources"][0]["position"] = {"x": 0, "y": 0}
     problems = sp.validate_server(leaky)
     assert {p.split(":")[0] for p in problems} == {
-        "$.obs.agent.position", "$.obs.fauna_schedule", "$.obs.team[0].inventory",
+        "$.obs.agent.satellite_position", "$.obs.fauna_schedule", "$.obs.team[0].inventory",
         "$.obs.world[0].resources[0].position",
     }
     assert sp.filter_allowed(sp.SERVER_TREES["view"], leaky) == view

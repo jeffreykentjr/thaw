@@ -147,6 +147,8 @@ pub struct CameraRig {
     pub follow_zoom: f32,
     /// Only the default seat follow camera adapts its zoom to narrow windows.
     pub seat_auto_zoom: bool,
+    /// Large seat worlds frame nearby work independently of the map extent.
+    pub local_follow: bool,
     /// Snap to the target instead of easing (screenshots).
     pub snap: bool,
     /// The full-map fit: camera translation and world units per pixel.
@@ -187,6 +189,7 @@ impl CameraRig {
             scene_projection: mode == CameraMode::Scene,
             follow_zoom: follow_zoom.clamp(1.0, ZOOM_MAX),
             seat_auto_zoom: false,
+            local_follow: false,
             snap,
             full_center: Vec2::ZERO,
             full_scale: 1.0,
@@ -235,6 +238,15 @@ impl CameraRig {
     /// The zoom now, relative to the full map.
     pub fn zoom(&self) -> f32 {
         self.full_scale / self.scale.max(1e-6)
+    }
+
+    fn follow_base_scale(&self) -> f32 {
+        if self.local_follow {
+            self.full_scale
+                .min(320.0 / (self.area_half.y * 2.0).max(1.0))
+        } else {
+            self.full_scale
+        }
     }
 
     /// Whether the closer, lower scene projection (the seat camera) is in use.
@@ -520,7 +532,7 @@ pub fn target(rig: &CameraRig, replay: &Replay, tick: f32, focus: Focus) -> (Vec
                 } else {
                     1.0
                 };
-                let scale = rig.full_scale / (rig.follow_zoom * adaptive).min(ZOOM_MAX);
+                let scale = rig.follow_base_scale() / (rig.follow_zoom * adaptive).min(ZOOM_MAX);
                 return (rig.follow_center(p, scale), scale);
             }
             match action_box(replay, tick) {
@@ -664,11 +676,15 @@ fn zoom_about(rig: &mut CameraRig, window: &Window, px: Option<Vec2>, factor: f3
     // A manual zoom becomes the new absolute follow zoom. Keeping the seat's
     // automatic multiplier here would apply it twice on the next frame.
     rig.seat_auto_zoom = false;
-    let new_scale =
-        (rig.scale / factor).clamp(rig.full_scale / ZOOM_MAX, rig.full_scale / ZOOM_MIN);
+    let base = if matches!(rig.mode, CameraMode::Follow | CameraMode::Scene) {
+        rig.follow_base_scale()
+    } else {
+        rig.full_scale
+    };
+    let new_scale = (rig.scale / factor).clamp(base / ZOOM_MAX, base / ZOOM_MIN);
     match (rig.mode, px) {
         (CameraMode::Follow | CameraMode::Scene, _) => {
-            rig.follow_zoom = (rig.full_scale / new_scale).clamp(1.0, ZOOM_MAX);
+            rig.follow_zoom = (base / new_scale).clamp(1.0, ZOOM_MAX);
         }
         (_, Some(px)) => {
             // Keep the world point under the cursor where it is.
@@ -1403,6 +1419,13 @@ pub struct IsoCamera;
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
 pub struct CameraInput;
 
+/// Orthographic views can cover ground behind the eye or beyond the
+/// default far plane. Keep the same projection while including that ground.
+fn iso_depth_range(rig: &CameraRig) -> (f32, f32) {
+    let reach = rig.area_half.length() * rig.scale / rig.squash() + 300.0;
+    ((640.0 - reach).min(0.0), (640.0 + reach).max(1000.0))
+}
+
 /// Place the mesh camera so its ground plane is the exact same projection
 /// as the analysis camera. That lets fog, ranges, map clicks and labels
 /// share the simulation's coordinates.
@@ -1416,13 +1439,20 @@ pub fn fit_iso_camera(
     let Ok((mut projection, mut transform)) = cameras.single_mut() else {
         return;
     };
+    let (near, far) = iso_depth_range(&rig);
     match projection.as_mut() {
-        Projection::Orthographic(ortho) => ortho.scale = rig.scale,
+        Projection::Orthographic(ortho) => {
+            ortho.scale = rig.scale;
+            ortho.near = near;
+            ortho.far = far;
+        }
         // Back from first person: the orthographic projection the camera
         // was spawned with.
         other => {
             *other = Projection::Orthographic(OrthographicProjection {
                 scale: rig.scale,
+                near,
+                far,
                 ..OrthographicProjection::default_3d()
             })
         }
@@ -1474,6 +1504,36 @@ pub fn map_area_half(w: f32, h: f32, bottom: f32) -> Vec2 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn overview_depth_includes_ground_on_both_sides_of_the_eye() {
+        let mut rig = CameraRig::new(CameraMode::Full, FOLLOW_ZOOM, true);
+        rig.area_half = Vec2::new(960.0, 540.0);
+        rig.scale = 2.0;
+        let (near, far) = iso_depth_range(&rig);
+        // Ground at either projected vertical edge, with room for relief.
+        let ground_depth = rig.area_half.y * rig.scale / rig.squash();
+        assert!(near < 640.0 - ground_depth - 200.0);
+        assert!(far > 640.0 + ground_depth + 200.0);
+        assert!(near < 0.0);
+        assert!(far > 1000.0);
+    }
+
+    #[test]
+    fn large_seat_follow_keeps_local_scale_and_manual_zoom() {
+        let mut rig = CameraRig::new(CameraMode::Follow, FOLLOW_ZOOM, true);
+        rig.local_follow = true;
+        rig.area_half = Vec2::new(640.0, 360.0);
+        rig.full_scale = 1.0;
+        let base = rig.follow_base_scale();
+        rig.full_scale = 100.0;
+        assert_eq!(rig.follow_base_scale(), base);
+        rig.scale = base / FOLLOW_ZOOM;
+        zoom_about(&mut rig, &Window::default(), None, 1.5);
+        assert!((rig.follow_zoom - FOLLOW_ZOOM * 1.5).abs() < 1e-5);
+        rig.local_follow = false;
+        assert_eq!(rig.follow_base_scale(), rig.full_scale);
+    }
 
     #[test]
     fn scene_projection_survives_free_pan_until_a_mode_switch() {
@@ -1690,8 +1750,9 @@ mod tests {
             panic!("the isometric camera must be orthographic");
         };
         assert_eq!(o.scale, 0.75);
-        assert_eq!(o.near, OrthographicProjection::default_3d().near);
-        assert_eq!(o.far, OrthographicProjection::default_3d().far);
+        let (near, far) = iso_depth_range(app.world().resource::<CameraRig>());
+        assert_eq!(o.near, near);
+        assert_eq!(o.far, far);
         // In first person the isometric fit leaves the projection alone.
         app.world_mut().resource_mut::<CameraRig>().toggle_ego();
         *app.world_mut().get_mut::<Projection>(camera).unwrap() =

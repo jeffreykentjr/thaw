@@ -1,0 +1,16 @@
+{"t": 1791040014, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 23, "est": 23, "note": "fourier_returning:1"}
+{"t": 1791040017, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 29, "est": 29, "note": "fourier_heat:1"}
+{"t": 1791040018, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 23, "est": 23, "note": "fourier_ridge:1"}
+{"t": 1791040019, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 29, "est": 29, "note": "fourier_frozen:1"}
+{"t": 1791040020, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 28, "est": 28, "note": "fourier_clear:1"}
+{"t": 1791040021, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 23, "est": 23, "note": "kepler_processing:1"}
+{"t": 1791040022, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 31, "est": 31, "note": "kepler_build:1"}
+{"t": 1791040023, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 24, "est": 24, "note": "kepler_repair:1"}
+{"t": 1791040024, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 30, "est": 30, "note": "kepler_glass:1"}
+{"t": 1791040025, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 28, "est": 28, "note": "kepler_power:1"}
+{"t": 1791040026, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 23, "est": 23, "note": "margulis_thaw:1"}
+{"t": 1791040027, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 32, "est": 32, "note": "margulis_pollution:1"}
+{"t": 1791040028, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 31, "est": 31, "note": "margulis_rain:1"}
+{"t": 1791040029, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 18, "est": 18, "note": "margulis_leviathan:1"}
+{"t": 1791040031, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 28, "est": 28, "note": "margulis_ready:1"}
+{"t": 1791040032, "kind": "tts", "path": "/v1/text-to-speech/<voice>", "chars": 27, "est": 27, "note": "margulis_receipts:1"}

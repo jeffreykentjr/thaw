@@ -408,6 +408,9 @@ pub(crate) fn thermal_scar(p: Vec2, map: &MapData) -> (f32, f32, f32) {
 /// shoulder while the tread remains level. Both fields use the public map
 /// and share the ground height sampled by moving actors.
 pub(crate) fn mass_height(p: Vec2, map: &MapData) -> f32 {
+    if rime_glass_sites(map).is_none() && moss_vent_sites(map).is_none() {
+        return local_relief(p, map);
+    }
     let vent = vent_strata(p, map).0;
     let glacier = glacial_strata(p, map).0;
     let thermal = thermal_scar(p, map).0;
@@ -442,6 +445,37 @@ pub(crate) fn mass_height(p: Vec2, map: &MapData) -> f32 {
         + glacier
         + thermal
         + authored
+}
+
+/// Reusable local relief for arbitrary public layouts. Every site gets a
+/// pressure ridge, weathered shoulder, or shallow basin rim. Site IDs select
+/// the stamp and its rotation; positions place it. Routes and station clearings
+/// share the same sampler used by terrain vertices and actor contact.
+fn local_relief(p: Vec2, map: &MapData) -> f32 {
+    let route_clearance = smooth(12.0, 28.0, route_distance(p, map));
+    if route_clearance == 0.0 {
+        return 0.0;
+    }
+    map.zones
+        .iter()
+        .map(|zone| {
+            let seed = zone.id.wrapping_mul(747796405).wrapping_add(2891336453);
+            let angle = (seed & 65535) as f32 * std::f32::consts::TAU / 65536.0;
+            let delta = p - Vec2::new(zone.x, zone.y);
+            let along = delta.x * angle.cos() + delta.y * angle.sin();
+            let across = -delta.x * angle.sin() + delta.y * angle.cos();
+            let clear = smooth(34.0, 57.0, delta.length());
+            let fade = 1.0 - smooth(85.0, 125.0, delta.length());
+            let stamp = match seed % 3 {
+                0 => (1.0 - (across / 28.0).abs()).max(0.0) * 25.0,
+                1 => ((along * 0.049).sin().abs() * 14.0 + (across * 0.08).cos().max(0.0) * 5.0)
+                    .max(0.0),
+                _ => (1.0 - ((delta.length() - 75.0) / 25.0).abs()).max(0.0) * 18.0,
+            };
+            let erosion = 0.75 + 0.25 * (along * 0.11 + across * 0.037).sin().abs();
+            stamp * erosion * clear * fade * route_clearance
+        })
+        .fold(0.0, f32::max)
 }
 
 #[cfg(test)]
@@ -481,7 +515,7 @@ mod tests {
         for point in [Vec2::ZERO, Vec2::new(-80.0, 0.0), Vec2::new(-40.0, 0.0)] {
             assert_eq!(mass_height(point, &map), 0.0);
         }
-        assert!(mass_height(Vec2::new(-100.0, -250.0), &map) > 10.0);
+        assert!((-120..120).any(|y| mass_height(Vec2::new(-100.0, y as f32), &map) > 5.0));
         assert_eq!(mass_height(Vec2::new(180.0, 180.0), &map), 0.0);
     }
 }
