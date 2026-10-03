@@ -73,6 +73,35 @@ const BOB_FULL_SPEED: f32 = 0.08;
 /// which render layers do not filter, stays.
 pub const OVERLAY_OFF_LAYER: usize = 23;
 
+/// Human camera input is local UI state. Capture and replay retain their
+/// automatic, tick-derived eye unless a live playable seat enables this.
+#[derive(Resource, Default)]
+pub struct EgoLook {
+    pub enabled: bool,
+    pub yaw: f32,
+    pub pitch: f32,
+}
+
+pub fn mouse_look(
+    rig: Res<CameraRig>,
+    buttons: Res<ButtonInput<MouseButton>>,
+    keys: Res<ButtonInput<KeyCode>>,
+    motion: Res<bevy::input::mouse::AccumulatedMouseMotion>,
+    mut look: ResMut<EgoLook>,
+) {
+    if !look.enabled || rig.mode != CameraMode::Ego {
+        return;
+    }
+    if keys.just_pressed(KeyCode::Home) {
+        look.yaw = 0.0;
+        look.pitch = 0.0;
+    }
+    if buttons.pressed(MouseButton::Middle) {
+        look.yaw = (look.yaw - motion.delta.x * 0.003).rem_euclid(std::f32::consts::TAU);
+        look.pitch = (look.pitch - motion.delta.y * 0.003).clamp(-1.25, 1.25);
+    }
+}
+
 /// A fixed eye for probes and reviews (`--ego-at FX,FY,DEG[,LIFT[,PITCH]]`,
 /// native): it stands at a fraction of the detailed terrain's rectangle
 /// (`iso_world::terrain_bounds`; 0,0 is its low corner, 1,1 its high one)
@@ -436,6 +465,7 @@ pub fn fit_ego_camera(
     fog: Option<Res<FogView>>,
     clock: Option<Res<crate::fx::FxClock>>,
     probe: Option<Res<EgoAt>>,
+    look: Option<Res<EgoLook>>,
     anchors: Option<Res<StationAnchors>>,
     window: Single<&Window, With<PrimaryWindow>>,
     mut cameras: Query<(&mut Projection, &mut Transform), With<IsoCamera>>,
@@ -492,6 +522,11 @@ pub fn fit_ego_camera(
         seconds,
     ) {
         *transform = eye;
+        if let Some(look) = look.filter(|look| look.enabled) {
+            transform.rotation = Quat::from_rotation_y(look.yaw)
+                * transform.rotation
+                * Quat::from_rotation_x(look.pitch);
+        }
     }
 }
 

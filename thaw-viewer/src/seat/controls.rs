@@ -201,6 +201,7 @@ fn force_hover_key(hover: Res<HoverKey>, mut chips: Query<(&Chip, &mut Interacti
 /// An entry on the action bar.
 #[derive(Component, Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Chip {
+    Start,
     Kind(ActionKind),
     Cancel,
     AutoWait,
@@ -210,6 +211,7 @@ pub enum Chip {
 impl Chip {
     fn key(self) -> &'static str {
         match self {
+            Chip::Start => "Enter",
             Chip::Kind(k) => match k {
                 ActionKind::Move => "M",
                 ActionKind::Gather => "G",
@@ -229,6 +231,7 @@ impl Chip {
 
     fn intent(self) -> Intent {
         match self {
+            Chip::Start => Intent::StartMission,
             Chip::Kind(k) => Intent::Open(k),
             Chip::Cancel => Intent::CancelQueued(None),
             Chip::AutoWait => Intent::AutoWait,
@@ -431,6 +434,8 @@ fn toggle_view(
 /// The key for each intent the keyboard gives outside the composer.
 pub fn key_intent(code: KeyCode) -> Option<Intent> {
     Some(match code {
+        KeyCode::KeyB => Intent::Here,
+        KeyCode::Tab => Intent::NextScientist,
         KeyCode::KeyM => Intent::Open(ActionKind::Move),
         KeyCode::KeyG => Intent::Open(ActionKind::Gather),
         KeyCode::KeyP => Intent::Open(ActionKind::Process),
@@ -599,6 +604,7 @@ fn track_speed(seat: Res<SeatRes>, mut speed: ResMut<SeatSpeed>) {
 pub(crate) fn read_keys(
     mut keys: ResMut<ButtonInput<KeyCode>>,
     mut typed: MessageReader<KeyboardInput>,
+    screen: Option<Res<crate::ui::screens::Screen>>,
     mut seat: ResMut<SeatRes>,
     mut desk: ResMut<SeatDesk>,
     world: Res<SeatWorldRes>,
@@ -608,7 +614,9 @@ pub(crate) fn read_keys(
 ) {
     let now = time.elapsed_secs_f64();
     let events: Vec<KeyboardInput> = typed.read().cloned().collect();
-    if !controls_live(&seat) {
+    if !controls_live(&seat)
+        || screen.is_some_and(|screen| *screen != crate::ui::screens::Screen::Play)
+    {
         return;
     }
     let shift = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
@@ -626,7 +634,18 @@ pub(crate) fn read_keys(
         keys.reset_all();
         return;
     }
-    let pressed: Vec<KeyCode> = keys.get_just_pressed().copied().collect();
+    // Preserve event order and repeated digits even when several keystrokes
+    // arrive during one slow rendering frame. ButtonInput is a set, so it
+    // cannot represent typing a destination such as 114 in that frame.
+    let pressed: Vec<KeyCode> = if events.is_empty() {
+        keys.get_just_pressed().copied().collect()
+    } else {
+        events
+            .iter()
+            .filter(|event| event.state == ButtonState::Pressed && !event.repeat)
+            .map(|event| event.key_code)
+            .collect()
+    };
     for code in pressed {
         if let Some(intent) = key_intent(code) {
             dispatch(
@@ -1133,6 +1152,7 @@ impl Chip {
     /// The tile's icon.
     fn icon(self) -> UiIcon {
         match self {
+            Chip::Start => UiIcon::Clock,
             Chip::Kind(k) => match k {
                 ActionKind::Move => UiIcon::Move,
                 ActionKind::Gather => UiIcon::Gather,
@@ -1153,6 +1173,10 @@ impl Chip {
     /// The tile's hover help.
     fn help(self) -> (&'static str, &'static str) {
         match self {
+            Chip::Start => (
+                "Start mission",
+                "Start the continuous mission clock. Enter also starts it.",
+            ),
             Chip::Kind(k) => match k {
                 ActionKind::Move => ("Move", "Walk to a zone. Pick it on the map."),
                 ActionKind::Gather => ("Gather", "Collect a resource where you stand."),
@@ -1231,6 +1255,7 @@ fn chip(
 /// A primary key's fixed label.
 fn chip_words(which: Chip) -> (&'static str, ()) {
     let label = match which {
+        Chip::Start => "Start mission",
         Chip::Kind(ActionKind::Move) => "Move",
         Chip::Kind(ActionKind::Gather) => "Gather",
         Chip::Kind(ActionKind::Process) => "Process",
@@ -1292,6 +1317,7 @@ fn spawn_controls(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<
                     ..default()
                 })
                 .with_children(|primary| {
+                    chip(primary, Chip::Start, &kit, &mut shapes, true);
                     for kind in [
                         ActionKind::Move,
                         ActionKind::Gather,
@@ -1853,6 +1879,7 @@ pub fn slot_fields(fields: &[Field]) -> [Option<Field>; COMPOSER_ROWS] {
 /// an open turn with nothing armed, Move, the key that answers first).
 fn chip_look(chip: Chip, on: bool, seat: &SeatRes, desk: &Desk) -> UiButton {
     let lit = match chip {
+        Chip::Start => on,
         Chip::Kind(k) => {
             matches!(
                 (&desk.mode, k),
@@ -1881,6 +1908,10 @@ fn chip_state(chip: Chip, seat: &SeatRes, desk: &Desk) -> (String, bool) {
     let turn = seat.open_turn();
     let obs = seat.latest.as_ref().map(|v| &v.obs);
     match chip {
+        Chip::Start => (
+            "Start mission".into(),
+            hello.controller.is_some() && turn_tools(turn).iter().any(|tool| tool == "start_game"),
+        ),
         Chip::Kind(k) => {
             let tools = turn_tools(turn);
             let offer = Offer {
@@ -2003,7 +2034,7 @@ fn draw_controls(
     for (chip, mut button, primary) in &mut chips {
         let (_, on) = chip_state(*chip, &seat, &desk);
         if let Some(mut node) = primary {
-            let want = if on || !any_on {
+            let want = if on || (!any_on && *chip != Chip::Start) {
                 Display::Flex
             } else {
                 Display::None
@@ -2532,6 +2563,106 @@ fn set_vis(v: &mut Visibility, on: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn ready_keyboard_app() -> App {
+        use thaw_protocol::seat::SeatController;
+        let mut seat = SeatRes(super::super::state::SeatState::new(false));
+        for message in super::super::fixtures::session() {
+            seat.apply(message);
+            if seat.open_turn().is_some() && seat.latest.is_some() {
+                break;
+            }
+        }
+        seat.hello.as_mut().unwrap().controller = Some(SeatController {
+            name: "player".into(),
+            scientists: vec![0],
+        });
+        let turn = seat.turns.values_mut().next_back().unwrap();
+        turn.tools = vec!["start_game".into(), "select_scientist".into()];
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .init_resource::<ButtonInput<KeyCode>>()
+            .add_message::<KeyboardInput>()
+            .insert_resource(seat)
+            .init_resource::<SeatDesk>()
+            .init_resource::<SeatWorldRes>()
+            .init_resource::<SeatSpeed>()
+            .insert_resource(SeatLink::from_capture("ready", Vec::new()))
+            .add_systems(Update, read_keys);
+        app
+    }
+
+    #[test]
+    fn destination_digits_keep_order_and_repetition_in_one_frame() {
+        let mut app = ready_keyboard_app();
+        app.world_mut().resource_mut::<SeatDesk>().mode = Mode::Target;
+        for (key_code, text) in [
+            (KeyCode::Digit1, "1"),
+            (KeyCode::Digit1, "1"),
+            (KeyCode::Digit4, "4"),
+        ] {
+            app.world_mut().write_message(KeyboardInput {
+                key_code,
+                logical_key: bevy::input::keyboard::Key::Character(text.into()),
+                text: Some(text.into()),
+                state: ButtonState::Pressed,
+                repeat: false,
+                window: Entity::PLACEHOLDER,
+            });
+        }
+        app.update();
+        assert_eq!(app.world().resource::<SeatDesk>().zone_entry, "114");
+    }
+
+    #[test]
+    fn ready_enter_uses_the_real_keyboard_system() {
+        let mut app = ready_keyboard_app();
+        assert!(chip_state(Chip::Start, app.world().resource(), &Desk::default()).1);
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(KeyCode::Enter);
+        app.update();
+        let sent = &app.world().resource::<SeatDesk>().sent;
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0].call.tool, "start_game");
+        assert!(!chip_state(Chip::Start, app.world().resource(), &Desk::default()).1);
+        // A second Enter cannot start the same offered turn twice.
+        app.update();
+        assert_eq!(app.world().resource::<SeatDesk>().sent.len(), 1);
+    }
+
+    #[test]
+    fn modal_screens_consume_keyboard_events_without_sending_actions() {
+        let mut app = ready_keyboard_app();
+        app.insert_resource(crate::ui::screens::Screen::Paused);
+        app.world_mut().write_message(KeyboardInput {
+            key_code: KeyCode::Enter,
+            logical_key: bevy::input::keyboard::Key::Enter,
+            text: None,
+            state: ButtonState::Pressed,
+            repeat: false,
+            window: Entity::PLACEHOLDER,
+        });
+        app.update();
+        assert!(app.world().resource::<SeatDesk>().sent.is_empty());
+        app.insert_resource(crate::ui::screens::Screen::Play);
+        app.update();
+        assert!(app.world().resource::<SeatDesk>().sent.is_empty());
+    }
+
+    #[test]
+    fn start_button_works_with_the_context_menu_open() {
+        let mut app = ready_keyboard_app();
+        app.world_mut().resource_mut::<SeatDesk>().mode = Mode::Pick(None, Vec::new());
+        app.world_mut()
+            .spawn((Chip::Start, UiButton::default(), Interaction::Pressed));
+        app.add_systems(Update, chip_clicks);
+        app.update();
+        let sent = &app.world().resource::<SeatDesk>().sent;
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0].call.tool, "start_game");
+        assert_eq!(sent[0].source, "click");
+    }
 
     /// The view key switches first person and the isometric seat camera
     /// both ways, turns the map's clicks off and on with it, and is text

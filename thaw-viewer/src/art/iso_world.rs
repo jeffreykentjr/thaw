@@ -165,6 +165,7 @@ impl IsoFauna {
 pub(crate) struct IsoFaunaModel {
     slot: usize,
     kind: &'static str,
+    pack_scale: f32,
 }
 
 impl IsoFaunaModel {
@@ -327,6 +328,7 @@ pub(super) struct TerrainField {
     region: Region,
     state: u8,
     thaw_step: u8,
+    pollution_step: u8,
 }
 
 fn smooth_step(a: f32, b: f32, value: f32) -> f32 {
@@ -678,6 +680,7 @@ pub(super) fn terrain_splats(
             region: field.region.clone(),
             state: field.state,
             thaw_step: field.thaw_step,
+            pollution_step: field.pollution_step,
         })
         .collect();
     indices
@@ -1276,12 +1279,17 @@ pub(crate) fn public_baseline(map: &MapData) -> Mesh {
     terrain_mesh(lo, hi, &[], &[], map).mesh
 }
 
+#[derive(Component)]
+pub(crate) struct RetainedCrew(String);
+
 #[allow(clippy::too_many_arguments)]
 pub fn spawn_world(
     mut commands: Commands,
     asset_server: Res<AssetServer>,
     replay: Res<ReplayRes>,
     seat_link: Option<Res<crate::seat::link::SeatLink>>,
+    seat_state: Option<Res<crate::seat::SeatRes>>,
+    existing_crew: Query<(Entity, &IsoAgent, Option<&RetainedCrew>)>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
@@ -1968,7 +1976,22 @@ pub fn spawn_world(
             }
         })
         .collect();
+    let continuous_session = seat_state
+        .as_ref()
+        .and_then(|seat| seat.hello.as_ref())
+        .filter(|hello| hello.controller.is_some())
+        .map(|hello| hello.session_id.as_str());
+    for (entity, _, retained) in &existing_crew {
+        if retained.is_some_and(|r| Some(r.0.as_str()) != continuous_session) {
+            commands.entity(entity).despawn();
+        }
+    }
     for k in 0..replay.episode.agent_count {
+        if existing_crew.iter().any(|(_, agent, retained)| {
+            agent.0 == k && retained.is_some_and(|r| Some(r.0.as_str()) == continuous_session)
+        }) {
+            continue;
+        }
         let shell = match k % 3 {
             0 => "embedded://mesh/thaw_scientist_surveyor.glb#Scene0",
             1 => "embedded://mesh/thaw_scientist_engineer.glb#Scene0",
@@ -1978,156 +2001,158 @@ pub fn spawn_world(
             &mut materials,
             palette::AGENTS_ART[k % palette::AGENTS_ART.len()],
         );
-        commands
-            .spawn((
-                DespawnOnExit(ViewState::Ready),
-                IsoAgent(k),
-                // Blender's glTF conversion puts the authored visor on +Z.
-                Transform::from_rotation(Quat::from_rotation_y(-0.79))
-                    .with_scale(Vec3::splat(SCIENTIST_ROOT_SCALE)),
+        let mut crew_root = commands.spawn((
+            IsoAgent(k),
+            // Blender's glTF conversion puts the authored visor on +Z.
+            Transform::from_rotation(Quat::from_rotation_y(-0.79))
+                .with_scale(Vec3::splat(SCIENTIST_ROOT_SCALE)),
+            Visibility::Hidden,
+        ));
+        if let Some(session) = continuous_session {
+            crew_root.insert(RetainedCrew(session.to_string()));
+        } else {
+            crew_root.insert(DespawnOnExit(ViewState::Ready));
+        }
+        crew_root.with_children(|parent| {
+            parent.spawn((
+                IsoAgentPart {
+                    agent: k,
+                    kind: AgentPartKind::Shell,
+                },
+                rig_graphs[k % 3].clone(),
+                ShellRig(asset_server.load(shell.trim_end_matches("#Scene0").to_string())),
+                WorldAssetRoot(asset_server.load(shell)),
+                RenderLayers::layer(0),
+                // The role forms need to read at the native 900 px play
+                // camera. Scale the visible rig about its ground origin;
+                // keep the contact and selection rings at world size.
+                Transform::from_scale(Vec3::splat(SCIENTIST_SHELL_SCALE)),
+            ));
+            parent.spawn((
+                IsoAgentPart {
+                    agent: k,
+                    kind: AgentPartKind::GroundRing,
+                },
+                Mesh3d(identity_ring.clone()),
+                MeshMaterial3d(accent.clone()),
+                RenderLayers::layer(0),
+                Transform::from_xyz(0.0, 0.01, 0.0),
+            ));
+            parent.spawn((
+                IsoAgentPart {
+                    agent: k,
+                    kind: AgentPartKind::FocusRingDark,
+                },
+                Mesh3d(focus_dark.clone()),
+                MeshMaterial3d(focus_dark_material.clone()),
+                RenderLayers::layer(0),
+                Transform::from_xyz(0.0, 0.01, 0.0),
                 Visibility::Hidden,
-            ))
-            .with_children(|parent| {
+            ));
+            parent.spawn((
+                IsoAgentPart {
+                    agent: k,
+                    kind: AgentPartKind::FocusRingLight,
+                },
+                Mesh3d(focus_light.clone()),
+                MeshMaterial3d(focus_light_material.clone()),
+                RenderLayers::layer(0),
+                Transform::from_xyz(0.0, 0.011, 0.0),
+                Visibility::Hidden,
+            ));
+            parent.spawn((
+                IsoAgentPart {
+                    agent: k,
+                    kind: AgentPartKind::FocusPointerDark,
+                },
+                Mesh3d(focus_pointer_dark.clone()),
+                MeshMaterial3d(focus_dark_material.clone()),
+                RenderLayers::layer(0),
+                Transform::from_xyz(
+                    0.0,
+                    SCIENTIST_HELMET_HEIGHT * SCIENTIST_SHELL_SCALE + 0.06,
+                    0.0,
+                )
+                .with_rotation(Quat::from_rotation_z(std::f32::consts::PI)),
+                Visibility::Hidden,
+            ));
+            parent.spawn((
+                IsoAgentPart {
+                    agent: k,
+                    kind: AgentPartKind::FocusPointerLight,
+                },
+                Mesh3d(focus_pointer_light.clone()),
+                MeshMaterial3d(focus_light_material.clone()),
+                RenderLayers::layer(0),
+                Transform::from_xyz(
+                    0.0,
+                    SCIENTIST_HELMET_HEIGHT * SCIENTIST_SHELL_SCALE + 0.12,
+                    0.0,
+                )
+                .with_rotation(Quat::from_rotation_z(std::f32::consts::PI)),
+                Visibility::Hidden,
+            ));
+            // A common carrier stays tied to the visible inventory. The
+            // four detachable pieces below correspond to occupied slots.
+            for (position, size) in [
+                (Vec3::new(0.0, 1.57, -0.42), Vec3::new(0.58, 0.06, 0.10)),
+                (Vec3::new(0.0, 0.92, -0.42), Vec3::new(0.66, 0.07, 0.11)),
+            ] {
                 parent.spawn((
                     IsoAgentPart {
                         agent: k,
-                        kind: AgentPartKind::Shell,
+                        kind: AgentPartKind::CargoFrame,
                     },
-                    rig_graphs[k % 3].clone(),
-                    ShellRig(asset_server.load(shell.trim_end_matches("#Scene0").to_string())),
-                    WorldAssetRoot(asset_server.load(shell)),
+                    Mesh3d(box_mesh.clone()),
+                    MeshMaterial3d(cargo_frame.clone()),
                     RenderLayers::layer(0),
-                    // The role forms need to read at the native 900 px play
-                    // camera. Scale the visible rig about its ground origin;
-                    // keep the contact and selection rings at world size.
-                    Transform::from_scale(Vec3::splat(SCIENTIST_SHELL_SCALE)),
-                ));
-                parent.spawn((
-                    IsoAgentPart {
-                        agent: k,
-                        kind: AgentPartKind::GroundRing,
-                    },
-                    Mesh3d(identity_ring.clone()),
-                    MeshMaterial3d(accent.clone()),
-                    RenderLayers::layer(0),
-                    Transform::from_xyz(0.0, 0.01, 0.0),
-                ));
-                parent.spawn((
-                    IsoAgentPart {
-                        agent: k,
-                        kind: AgentPartKind::FocusRingDark,
-                    },
-                    Mesh3d(focus_dark.clone()),
-                    MeshMaterial3d(focus_dark_material.clone()),
-                    RenderLayers::layer(0),
-                    Transform::from_xyz(0.0, 0.01, 0.0),
+                    Transform::from_translation(position).with_scale(size),
                     Visibility::Hidden,
                 ));
+            }
+            for slot in 0..4 {
+                let side = if slot % 2 == 0 { -1.0 } else { 1.0 };
+                let upper = slot >= 2;
+                let x = side * 0.34;
+                let y = if upper {
+                    1.47 - (slot % 2) as f32 * 0.07
+                } else {
+                    1.08 - (slot % 2) as f32 * 0.06
+                };
+                let base = Vec3::new(x, y, -0.43);
+                let scene = if upper {
+                    "embedded://mesh/thaw_cargo_vessel.glb#Scene0"
+                } else {
+                    "embedded://mesh/thaw_cargo_pannier.glb#Scene0"
+                };
                 parent.spawn((
                     IsoAgentPart {
                         agent: k,
-                        kind: AgentPartKind::FocusRingLight,
+                        kind: AgentPartKind::CargoSlot(slot),
                     },
-                    Mesh3d(focus_light.clone()),
-                    MeshMaterial3d(focus_light_material.clone()),
+                    WorldAssetRoot(asset_server.load(scene)),
                     RenderLayers::layer(0),
-                    Transform::from_xyz(0.0, 0.011, 0.0),
+                    Transform::from_translation(base),
                     Visibility::Hidden,
                 ));
+                let tab = if upper {
+                    Vec3::new(0.12, 0.06, 0.018)
+                } else {
+                    Vec3::new(0.10, 0.06, 0.018)
+                };
                 parent.spawn((
                     IsoAgentPart {
                         agent: k,
-                        kind: AgentPartKind::FocusPointerDark,
+                        kind: AgentPartKind::CargoSignal(slot),
                     },
-                    Mesh3d(focus_pointer_dark.clone()),
-                    MeshMaterial3d(focus_dark_material.clone()),
+                    Mesh3d(box_mesh.clone()),
+                    MeshMaterial3d(material(&mut materials, palette::TEXT_MUTED)),
                     RenderLayers::layer(0),
-                    Transform::from_xyz(
-                        0.0,
-                        SCIENTIST_HELMET_HEIGHT * SCIENTIST_SHELL_SCALE + 0.06,
-                        0.0,
-                    )
-                    .with_rotation(Quat::from_rotation_z(std::f32::consts::PI)),
+                    Transform::from_translation(base + Vec3::new(0.0, 0.08, -0.15)).with_scale(tab),
                     Visibility::Hidden,
                 ));
-                parent.spawn((
-                    IsoAgentPart {
-                        agent: k,
-                        kind: AgentPartKind::FocusPointerLight,
-                    },
-                    Mesh3d(focus_pointer_light.clone()),
-                    MeshMaterial3d(focus_light_material.clone()),
-                    RenderLayers::layer(0),
-                    Transform::from_xyz(
-                        0.0,
-                        SCIENTIST_HELMET_HEIGHT * SCIENTIST_SHELL_SCALE + 0.12,
-                        0.0,
-                    )
-                    .with_rotation(Quat::from_rotation_z(std::f32::consts::PI)),
-                    Visibility::Hidden,
-                ));
-                // A common carrier stays tied to the visible inventory. The
-                // four detachable pieces below correspond to occupied slots.
-                for (position, size) in [
-                    (Vec3::new(0.0, 1.57, -0.42), Vec3::new(0.58, 0.06, 0.10)),
-                    (Vec3::new(0.0, 0.92, -0.42), Vec3::new(0.66, 0.07, 0.11)),
-                ] {
-                    parent.spawn((
-                        IsoAgentPart {
-                            agent: k,
-                            kind: AgentPartKind::CargoFrame,
-                        },
-                        Mesh3d(box_mesh.clone()),
-                        MeshMaterial3d(cargo_frame.clone()),
-                        RenderLayers::layer(0),
-                        Transform::from_translation(position).with_scale(size),
-                        Visibility::Hidden,
-                    ));
-                }
-                for slot in 0..4 {
-                    let side = if slot % 2 == 0 { -1.0 } else { 1.0 };
-                    let upper = slot >= 2;
-                    let x = side * 0.34;
-                    let y = if upper {
-                        1.47 - (slot % 2) as f32 * 0.07
-                    } else {
-                        1.08 - (slot % 2) as f32 * 0.06
-                    };
-                    let base = Vec3::new(x, y, -0.43);
-                    let scene = if upper {
-                        "embedded://mesh/thaw_cargo_vessel.glb#Scene0"
-                    } else {
-                        "embedded://mesh/thaw_cargo_pannier.glb#Scene0"
-                    };
-                    parent.spawn((
-                        IsoAgentPart {
-                            agent: k,
-                            kind: AgentPartKind::CargoSlot(slot),
-                        },
-                        WorldAssetRoot(asset_server.load(scene)),
-                        RenderLayers::layer(0),
-                        Transform::from_translation(base),
-                        Visibility::Hidden,
-                    ));
-                    let tab = if upper {
-                        Vec3::new(0.12, 0.06, 0.018)
-                    } else {
-                        Vec3::new(0.10, 0.06, 0.018)
-                    };
-                    parent.spawn((
-                        IsoAgentPart {
-                            agent: k,
-                            kind: AgentPartKind::CargoSignal(slot),
-                        },
-                        Mesh3d(box_mesh.clone()),
-                        MeshMaterial3d(material(&mut materials, palette::TEXT_MUTED)),
-                        RenderLayers::layer(0),
-                        Transform::from_translation(base + Vec3::new(0.0, 0.08, -0.15))
-                            .with_scale(tab),
-                        Visibility::Hidden,
-                    ));
-                }
-            });
+            }
+        });
     }
     // Each recorded frame stores fauna densely in slot order: update_world
     // reads frame.fauna.get(slot). A complete recording therefore needs only
@@ -2188,11 +2213,16 @@ pub fn spawn_world(
                     ("stalker", "embedded://mesh/thaw_stalker.glb#Scene0"),
                     ("grazer", "embedded://mesh/thaw_grazer.glb#Scene0"),
                 ] {
+                    let (scene, scale) = super::presentation::fauna_scene(kind, scene);
                     let mut entity = parent.spawn((
-                        IsoFaunaModel { slot: k, kind },
+                        IsoFaunaModel {
+                            slot: k,
+                            kind,
+                            pack_scale: scale,
+                        },
                         WorldAssetRoot(asset_server.load(scene)),
                         RenderLayers::layer(0),
-                        Transform::default(),
+                        Transform::from_scale(Vec3::splat(scale)),
                         Visibility::Hidden,
                     ));
                     if kind == "stalker" {
@@ -2312,7 +2342,7 @@ pub(crate) struct IsoTerrain {
     shown_slope_normals: Vec<[f32; 3]>,
     base_positions: Vec<[f32; 3]>,
     base_normals: Vec<[f32; 3]>,
-    known: Vec<(u32, Biome, u8, u8)>,
+    known: Vec<(u32, Biome, u8, u8, u8)>,
     patch_samples: landform_patch::VertexSamples,
     tiles: TerrainTiles,
     globals: Option<TerrainGlobals>,
@@ -2415,6 +2445,49 @@ fn agent_motion(state: &AgentFrame, tick: u64) -> AgentMotion {
     }
 }
 
+/// Clip identity and rate are independent of playback order.
+fn rig_clip(mode: AgentMotion) -> (usize, f32) {
+    match mode {
+        AgentMotion::Walk => (1, 1.0),
+        AgentMotion::Gather
+        | AgentMotion::Process
+        | AgentMotion::Deposit
+        | AgentMotion::Build
+        | AgentMotion::Repair => (2, 1.0),
+        AgentMotion::Repel => (3, 1.0),
+        AgentMotion::Quarantine | AgentMotion::Message => (4, 0.9),
+        AgentMotion::Exhausted => (0, 0.45),
+        AgentMotion::Idle => (0, 0.7),
+    }
+}
+
+/// Reconstruct a short blend from the recorded action boundary. Seeking and
+/// live playback at the same tick therefore have the same blend weights.
+fn rig_transition(
+    replay: &Replay,
+    tick: f32,
+    agent: usize,
+    current: usize,
+) -> (Option<usize>, f32) {
+    let span = replay.episode.tick_rate.unwrap_or(60.0).max(1.0) * 0.18;
+    let mut start = tick;
+    for frame in replay.frames.iter().rev().filter(|f| f.tick as f32 <= tick) {
+        if tick - frame.tick as f32 > span + 30.0 {
+            break;
+        }
+        let Some(state) = frame.agents.get(agent) else {
+            break;
+        };
+        let previous = rig_clip(agent_motion(state, frame.tick)).0;
+        if previous != current {
+            let weight = ((tick - start) / span).clamp(0.0, 1.0);
+            return (Some(previous), weight);
+        }
+        start = frame.tick as f32;
+    }
+    (None, 1.0)
+}
+
 /// Sample rig clips from replay time, so pause, seek, and a second capture of
 /// the same tick all produce the same pose. The model never advances a pose
 /// from wall-clock time.
@@ -2436,24 +2509,8 @@ pub fn update_rig_animations(
             .and_then(|f| f.agents.get(part.agent))
             .map(|state| agent_motion(state, tick))
             .unwrap_or(AgentMotion::Idle);
-        let (clip_index, rate) = match mode {
-            AgentMotion::Walk => (1, 1.45),
-            AgentMotion::Gather
-            | AgentMotion::Process
-            | AgentMotion::Deposit
-            | AgentMotion::Build
-            | AgentMotion::Repair => (2, 1.0),
-            AgentMotion::Repel => (3, 1.0),
-            AgentMotion::Quarantine | AgentMotion::Message => (4, 0.9),
-            AgentMotion::Exhausted => (0, 0.45),
-            AgentMotion::Idle => (0, 0.7),
-        };
-        let Some(clip) = clips.get(&rig.clips[clip_index]) else {
-            continue;
-        };
-        let phase =
-            (seconds * rate + part.agent as f32 * 0.17).rem_euclid(clip.duration().max(0.01));
-        let node = rig.nodes[clip_index];
+        let (clip_index, rate) = rig_clip(mode);
+        let transition = rig_transition(&replay, pb.tick, part.agent, clip_index);
         for entity in children.iter_descendants(shell) {
             let Ok((player_entity, mut player, graph)) = players.get_mut(entity) else {
                 continue;
@@ -2463,12 +2520,30 @@ pub fn update_rig_animations(
                     .entity(player_entity)
                     .insert(AnimationGraphHandle(rig.graph.clone()));
             }
-            if !player.is_playing_animation(node) {
-                player.stop_all();
-                player.play(node).repeat().set_speed(0.0);
-            }
-            if let Some(active) = player.animation_mut(node) {
-                active.set_seek_time(phase);
+            for (index, node) in rig.nodes.iter().enumerate() {
+                let weight = if index == clip_index {
+                    transition.1
+                } else if Some(index) == transition.0 {
+                    1.0 - transition.1
+                } else {
+                    0.0
+                };
+                if weight == 0.0 {
+                    player.stop(*node);
+                    continue;
+                }
+                let Some(clip) = clips.get(&rig.clips[index]) else {
+                    continue;
+                };
+                let node_rate = if index == clip_index { rate } else { 1.0 };
+                let phase = (seconds * node_rate + part.agent as f32 * 0.17)
+                    .rem_euclid(clip.duration().max(0.01));
+                if !player.is_playing_animation(*node) {
+                    player.play(*node).repeat().set_speed(0.0);
+                }
+                if let Some(active) = player.animation_mut(*node) {
+                    active.set_seek_time(phase).set_weight(weight);
+                }
             }
         }
     }
@@ -2801,8 +2876,12 @@ pub fn update_world(
         (&IsoFaunaModel, &mut Transform, &mut Visibility),
         (Without<IsoRegion>, Without<IsoAgent>, Without<IsoFauna>),
     >,
-    history: Res<super::beasts::FaunaHistory>,
+    histories: (
+        Res<super::beasts::FaunaHistory>,
+        Option<Res<crate::seat::SeatFrames>>,
+    ),
 ) {
+    let (history, seat_frames) = histories;
     let known_regions: Vec<_> = regions::regions(&replay)
         .into_iter()
         .filter(|r| regions::region_known(&fog, r.zone))
@@ -2852,12 +2931,22 @@ pub fn update_world(
             };
             (kind, thaw_step)
         });
-        known_key.push((region.zone, region.biome, kind, thaw_step));
-        if kind != 0 {
+        let pollution_step = if visible {
+            seat_frames
+                .as_ref()
+                .and_then(|frames| frames.at(pb.tick))
+                .and_then(|frame| frame.pollution.get(&region.zone))
+                .map_or(0, |level| (level.clamp(0.0, 1.0) * 10.0).floor() as u8)
+        } else {
+            0
+        };
+        known_key.push((region.zone, region.biome, kind, thaw_step, pollution_step));
+        if kind != 0 || pollution_step != 0 {
             fields.push(TerrainField {
                 region: region.clone(),
                 state: kind,
                 thaw_step,
+                pollution_step,
             });
         }
     }
@@ -3259,7 +3348,7 @@ pub fn update_world(
             t.rotation = Quat::from_rotation_y(flank)
                 * Quat::from_rotation_z(roll)
                 * Quat::from_rotation_x(pitch);
-            t.scale = Vec3::splat(scale * shrink);
+            t.scale = Vec3::splat(scale * shrink * model.pack_scale);
         }
     }
 }
@@ -3352,6 +3441,39 @@ fn fauna_pose(
 mod tests {
     use super::*;
     use crate::replay::{EventFrame, Frame};
+
+    #[test]
+    fn rig_blend_is_reconstructed_after_seek() {
+        let idle = AgentFrame {
+            action: "noop".into(),
+            ..default()
+        };
+        let walk = AgentFrame {
+            action: "move".into(),
+            ..default()
+        };
+        let replay = Replay {
+            frames: vec![
+                Frame {
+                    tick: 0,
+                    agents: vec![idle],
+                    ..default()
+                },
+                Frame {
+                    tick: 10,
+                    agents: vec![walk],
+                    ..default()
+                },
+            ],
+            ..default()
+        };
+        let early = rig_transition(&replay, 11.0, 0, 1);
+        assert_eq!(early.0, Some(0));
+        assert!(early.1 > 0.0 && early.1 < 1.0);
+        let settled = rig_transition(&replay, 23.0, 0, 1);
+        assert_eq!(settled.1, 1.0);
+        assert_eq!(rig_transition(&replay, 11.0, 0, 1), early);
+    }
 
     fn lev(id: u32, zone: u32, x: f32) -> FaunaFrame {
         FaunaFrame {

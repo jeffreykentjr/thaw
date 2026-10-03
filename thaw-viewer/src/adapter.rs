@@ -468,6 +468,7 @@ pub enum Applied {
     Header,
     Frame,
     End,
+    Rejected,
     /// A frame before any header: there is no map to put it on.
     Dropped,
 }
@@ -476,6 +477,14 @@ pub enum Applied {
 pub fn apply(replay: &mut Replay, msg: SpectatorMessage) -> Applied {
     match msg {
         SpectatorMessage::Header(h) => {
+            if let Err(reason) = crate::art::ground::check_capacity(
+                h.episode.zones.len(),
+                h.episode.routes.len(),
+                h.episode.thaw_centers.len(),
+            ) {
+                bevy::log::error!("{reason}");
+                return Applied::Rejected;
+            }
             let same = replay.ready()
                 && replay.episode.config == h.config_name
                 && replay.episode.seed == Some(h.seed)
@@ -541,7 +550,9 @@ pub fn replay_from_reader(mut reader: impl std::io::Read) -> Result<Replay, Stri
         if read_full(&mut reader, &mut record)? < record.len() {
             break;
         }
-        apply(&mut replay, SpectatorMessage::decode(&record)?);
+        if apply(&mut replay, SpectatorMessage::decode(&record)?) == Applied::Rejected {
+            return Err("recording exceeds viewer world capacity".into());
+        }
     }
     if !replay.ready() {
         return Err("recording has no header".into());

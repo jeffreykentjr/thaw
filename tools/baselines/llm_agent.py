@@ -89,6 +89,9 @@ from openreward.server import (
     ProcessParams,
     DepositParams,
     InteractParams,
+    BuildParams,
+    RepairParams,
+    MaintainParams,
     RepelParams,
     QuarantineParams,
     SetTeamMarkerParams,
@@ -636,6 +639,7 @@ def build_tools(
     corruption=None,
     team_markers=None,
     interactions=False,
+    infrastructure=False,
 ):
     """Build a task-aware tool schema for the current environment.
 
@@ -670,6 +674,7 @@ def build_tools(
                 fauna=fauna,
                 team_markers=team_markers,
                 interactions=interactions,
+                infrastructure=infrastructure,
             ),
             controlled_agent_id,
             gather_duration=gather_duration,
@@ -683,6 +688,22 @@ def build_tools(
             ))
         return tools
     tools = copy.deepcopy(TOOLS)
+    if infrastructure:
+        process = next(t["function"] for t in tools if t["function"]["name"] == "process")
+        process["parameters"]["properties"]["building_material"] = {
+            "type": "boolean",
+            "description": "Convert ore into BuildingMaterial instead of HeatCell",
+        }
+    for name, model, description in (
+        ("build", BuildParams, "Construct an affordable unlocked can_build structure at your own offered position. Placement can fail if too close to another structure."),
+        ("repair", RepairParams, "Repair a target in your current can_repair list, consuming its required material."),
+        ("maintain", MaintainParams, "Maintain a subsystem in your current can_maintain list."),
+    ):
+        schema = model.model_json_schema()
+        if infrastructure:
+            tools.append({"type": "function", "function": {
+                "name": name, "description": description, "parameters": schema,
+            }})
     if interactions:
         tools.append(interaction_tool(agent_count))
     if not synchronous or sync_tool_mode != "nonblocking" or latency_replay:
@@ -969,6 +990,9 @@ _DISPATCH = {
     "process": lambda env, args: env.process(ProcessParams(**args)),
     "deposit": lambda env, args: env.deposit(DepositParams(**args)),
     "interact": lambda env, args: env.interact(InteractParams(**args)),
+    "build": lambda env, args: env.build(BuildParams(**args)),
+    "repair": lambda env, args: env.repair(RepairParams(**args)),
+    "maintain": lambda env, args: env.maintain(MaintainParams(**args)),
     "repel": lambda env, args: env.repel(RepelParams(**args)),
     "quarantine": lambda env, args: env.quarantine(QuarantineParams(**args)),
     "set_team_marker": lambda env, args: env.set_team_marker(SetTeamMarkerParams(**args)),
@@ -986,6 +1010,9 @@ _COMMAND_PARAM_MODELS = {
     "process": ProcessParams,
     "deposit": DepositParams,
     "interact": InteractParams,
+    "build": BuildParams,
+    "repair": RepairParams,
+    "maintain": MaintainParams,
     "repel": RepelParams,
     "quarantine": QuarantineParams,
     "set_team_marker": SetTeamMarkerParams,
@@ -1048,7 +1075,7 @@ _OBSERVATION_TOOLS = frozenset(
     {
         "observe", "advance_ticks", "wait_for", "move_to", "gather",
         "process", "deposit", "repel", "quarantine", "send_message",
-        "interact",
+        "interact", "build", "repair", "maintain",
         "set_team_marker",
         "claim_team_task", "release_team_task",
     }
@@ -1058,7 +1085,8 @@ _OBSERVATION_TOOLS = frozenset(
 # the control loop). observe and get_rules are free/no-action and are excluded
 # from the realized-cadence measurement (S4, #209).
 _DISPATCH_ACTION_TOOLS = frozenset(
-    {"move_to", "gather", "process", "deposit", "interact", "repel", "quarantine"}
+    {"move_to", "gather", "process", "deposit", "interact", "repel", "quarantine",
+     "build", "repair", "maintain"}
 )
 
 # Tools that send a command: an action or a message. Each is one turn, and on
@@ -6578,6 +6606,7 @@ def run_agent(args):
     process_duration = int(episode_params.get("process_duration", 30) or 30)
     tick_compression = float(episode_params.get("tick_compression", 1.0) or 1.0)
     tool_kwargs = dict(
+        infrastructure=human_seat is not None,
         synchronous=args.synchronous,
         sync_tool_mode=sync_tool_mode,
         latency_replay=latency_replay_rate is not None,

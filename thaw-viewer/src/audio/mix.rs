@@ -15,10 +15,11 @@ pub enum Bus {
     World,
     Ambience,
     Music,
+    Radio,
 }
 
 impl Bus {
-    pub const ALL: [Bus; 4] = [Bus::Ui, Bus::World, Bus::Ambience, Bus::Music];
+    pub const ALL: [Bus; 5] = [Bus::Ui, Bus::World, Bus::Ambience, Bus::Music, Bus::Radio];
 }
 
 /// The player's mix, in linear gain from 0 to 1. A settings screen binds
@@ -31,6 +32,7 @@ pub struct AudioMix {
     pub world: f32,
     pub ambience: f32,
     pub music: f32,
+    pub radio: f32,
 }
 
 impl Default for AudioMix {
@@ -42,6 +44,7 @@ impl Default for AudioMix {
             world: 1.0,
             ambience: 0.35,
             music: 0.4,
+            radio: 0.8,
         }
     }
 }
@@ -53,6 +56,7 @@ impl AudioMix {
             Bus::World => self.world,
             Bus::Ambience => self.ambience,
             Bus::Music => self.music,
+            Bus::Radio => self.radio,
         }
     }
 
@@ -63,6 +67,7 @@ impl AudioMix {
             Bus::World => &mut self.world,
             Bus::Ambience => &mut self.ambience,
             Bus::Music => &mut self.music,
+            Bus::Radio => &mut self.radio,
         }
     }
 }
@@ -117,7 +122,7 @@ pub trait Speaker {
     /// Set a looping layer's gain and pan; a gain of 0 silences it.
     fn layer(&mut self, layer: Layer, gain: f32, pan: f32);
     /// Set the master and the four bus gains.
-    fn buses(&mut self, master: f32, gains: [f32; 4]);
+    fn buses(&mut self, master: f32, gains: [f32; 5]);
     /// Stop the world one-shots in flight (a seek or a reset).
     fn stop(&mut self);
 }

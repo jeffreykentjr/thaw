@@ -183,7 +183,8 @@ def test_a_headless_session_through_the_bridge_leaves_a_complete_record(tmp_path
     assert manifest["exit_codes"]["replay_check"] == 0
     versions = manifest["versions"]
     assert re.fullmatch(r"[0-9a-f]{40}", versions["git_sha"])
-    assert versions["thaw_protocol_version"] and versions["seat_protocol_version"] == 2
+    from tools.baselines.seat_protocol import SEAT_PROTOCOL_VERSION
+    assert versions["thaw_protocol_version"] and versions["seat_protocol_version"] == SEAT_PROTOCOL_VERSION
     for binary in ("thaw-sim", "thaw-bridge"):
         assert re.fullmatch(r"[0-9a-f]{64}", versions["binaries"][binary]["sha256"])
     for name_ in ("runner", "bridge", "seat_bot", "replay_check"):

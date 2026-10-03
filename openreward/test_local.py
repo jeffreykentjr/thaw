@@ -3511,7 +3511,7 @@ def test_mechanics_state_what_quality_does_and_estimate_noise():
     noise = mech["node_estimate_noise"]
     assert "+/-30% on quantity" in noise and "+/-15% on quality" in noise
     assert "Inventory slot quality is exact" in noise
-    assert OBSERVATION_INSTRUMENT_VERSION == "reboot-3"
+    assert OBSERVATION_INSTRUMENT_VERSION == "reboot-4"
 
 
 def test_observation_json_filters_route_only_affordances_and_surfaces_target():

@@ -50,11 +50,33 @@
         "zone_id": 0
       },
       "max_energy": 100.0,
+      "position": {
+        "x": 0.0,
+        "y": 0.0
+      },
       "zone": 0,
       "zone_terrain": "frozen",
       "zone_thaw_level": 0.0
     },
     "available_actions": {
+      "can_build": {
+        "buildable": [
+          {
+            "can_afford": false,
+            "material_cost": 3,
+            "structure_type": "FieldStation"
+          },
+          {
+            "can_afford": false,
+            "material_cost": 1,
+            "structure_type": "CommRelay"
+          }
+        ],
+        "position": {
+          "x": 0.0,
+          "y": 0.0
+        }
+      },
       "can_deposit": [],
       "can_gather": [],
       "can_move": true,
@@ -210,6 +232,7 @@
         "has_leviathan": false,
         "noise_level": 0.0,
         "resources": [],
+        "terrain": "frozen",
         "thaw_level": 0.0,
         "zone_id": 0
       },
@@ -239,6 +262,7 @@
             "type": "XenofloraSample"
           }
         ],
+        "terrain": "frozen",
         "thaw_level": 0.0,
         "zone_id": 1
       },
@@ -258,6 +282,7 @@
             "type": "GeothermalOre"
           }
         ],
+        "terrain": "frozen",
         "thaw_level": 0.0,
         "zone_id": 2
       },
@@ -277,6 +302,7 @@
             "type": "CryoCrystal"
           }
         ],
+        "terrain": "frozen",
         "thaw_level": 0.0,
         "zone_id": 3
       },
@@ -296,6 +322,7 @@
             "type": "CryoCrystal"
           }
         ],
+        "terrain": "frozen",
         "thaw_level": 0.0,
         "zone_id": 4
       },
@@ -325,6 +352,7 @@
             "type": "CryoCrystal"
           }
         ],
+        "terrain": "frozen",
         "thaw_level": 0.0,
         "zone_id": 5
       },
@@ -344,6 +372,7 @@
             "type": "GeothermalOre"
           }
         ],
+        "terrain": "frozen",
         "thaw_level": 0.0,
         "zone_id": 6
       }

@@ -124,7 +124,9 @@ def compute_poll_timeout(tick_rate: float) -> float:
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[1]
 _RULEBOOK_PATH = _PROJECT_ROOT / "rulebook.txt"
-_SYNC_BLOCKING_ACTION_TYPES = {"move", "gather", "process", "repel", "quarantine"}
+_SYNC_BLOCKING_ACTION_TYPES = {
+    "move", "gather", "process", "repel", "quarantine", "build", "repair", "maintenance",
+}
 _SYNC_ACTION_MODES = {"blocking", "nonblocking"}
 _MAX_CLOCK_ADVANCE_TICKS = 1000
 _CURRENT_STREAM_TASK_ID: contextvars.ContextVar[str | None] = contextvars.ContextVar(
@@ -603,6 +605,10 @@ class ProcessParams(BaseModel):
     agent_id: int = Field(description="Agent to command (0 to agent_count-1)")
     input_slot: int = Field(description="Inventory slot index containing raw resource")
     station: int = Field(description="Processing station ID")
+    building_material: bool = Field(
+        default=False, description="Convert raw ore into construction material instead of HeatCells",
+        exclude_if=lambda value: not value,
+    )
     recipe_id: str | None = Field(
         default=None,
         description="Optional recipe ID from can_process.recipes; omit for the default conversion",
@@ -625,6 +631,26 @@ class InteractParams(BaseModel):
         le=4_294_967_295,
         description="Control ID from this scientist's available_actions.can_interact offer",
     )
+
+
+class BuildParams(BaseModel):
+    """Construct a structure at a position offered by this scientist."""
+    agent_id: int
+    structure_type: str = Field(pattern="^(FieldStation|CommRelay)$")
+    x: float = Field(allow_inf_nan=False)
+    y: float = Field(allow_inf_nan=False)
+
+
+class RepairParams(BaseModel):
+    """Repair a currently offered structure using its required material."""
+    agent_id: int
+    target: int = Field(ge=0)
+
+
+class MaintainParams(BaseModel):
+    """Maintain a currently offered station subsystem."""
+    agent_id: int
+    subsystem: str = Field(pattern="^(thermal|power|biofilter)$")
 
 
 class StoreRawParams(BaseModel):
@@ -2705,7 +2731,7 @@ class ThawEnvironment(Environment):
         command = {
             "input_slot": params.input_slot,
             "station": params.station,
-            "building_material": False,
+            "building_material": params.building_material,
         }
         if params.recipe_id is not None:
             command["recipe_id"] = params.recipe_id
@@ -2768,6 +2794,50 @@ class ThawEnvironment(Environment):
         return await self._execute_action_async(params.agent_id, {
             "Interact": {"interaction_id": params.interaction_id}
         })
+
+    async def _infrastructure_action(self, agent_id, kind, command, offered):
+        try:
+            self._validate_agent_id(agent_id)
+        except ValueError as exc:
+            return self._agent_id_error_tool_out(exc)
+        latest = self.bridge.get_latest_observation(agent_id) or {}
+        if not offered(latest.get("available_actions") or {}):
+            return ToolOutput(
+                blocks=[TextBlock(text=f"{kind} is not currently offered to this scientist.")],
+                metadata={"action_result": "failed_precondition", "action_type": kind.lower(),
+                          "acting_agent_id": agent_id},
+                reward=-0.01, finished=False,
+            )
+        self._record_command(agent_id, f"{kind.lower()}({command})")
+        return await self._execute_action_async(agent_id, {kind: command})
+
+    @tool
+    async def build(self, params: BuildParams) -> ToolOutput:
+        """Build an affordable unlocked structure. Placement may still be rejected by the sim."""
+        return await self._infrastructure_action(
+            params.agent_id, "Build",
+            {"structure_type": params.structure_type, "position": {"x": params.x, "y": params.y}},
+            lambda aa: any(row["structure_type"] == params.structure_type
+                           and row["can_afford"] and row.get("unlocked", True)
+                           for row in (aa.get("can_build") or {}).get("buildable", [])),
+        )
+
+    @tool
+    async def repair(self, params: RepairParams) -> ToolOutput:
+        """Repair a structure in the scientist's current can_repair list."""
+        return await self._infrastructure_action(
+            params.agent_id, "Repair", {"target": params.target},
+            lambda aa: any(row["structure_id"] == params.target for row in aa.get("can_repair", [])),
+        )
+
+    @tool
+    async def maintain(self, params: MaintainParams) -> ToolOutput:
+        """Maintain a subsystem in the scientist's current can_maintain list."""
+        return await self._infrastructure_action(
+            params.agent_id, "Maintenance", {"subsystem": params.subsystem.capitalize()},
+            lambda aa: params.subsystem.casefold() in
+            {str(value).casefold() for value in aa.get("can_maintain", [])},
+        )
 
     @tool
     async def store_raw(self, params: StoreRawParams) -> ToolOutput:

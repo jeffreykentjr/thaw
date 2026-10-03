@@ -41,11 +41,12 @@ fn tween(ms: u64) -> Tween {
 pub struct Engine<B: Backend = kira::backend::DefaultBackend> {
     manager: AudioManager<B>,
     buses: Vec<TrackHandle>,
-    bus_db: [f32; 5],
+    bus_db: [f32; 6],
     sounds: Vec<StaticSoundData>,
     layers: [Option<StaticSoundHandle>; 3],
     layer_set: [(f32, f32); 3],
     shots: Vec<(Sound, StaticSoundHandle)>,
+    radio: Option<StaticSoundHandle>,
 }
 
 impl<B: Backend> Engine<B> {
@@ -87,11 +88,12 @@ impl<B: Backend> Engine<B> {
         Ok(Engine {
             manager,
             buses,
-            bus_db: [f32::NAN; 5],
+            bus_db: [f32::NAN; 6],
             sounds,
             layers: [None, None, None],
             layer_set: [(f32::NAN, f32::NAN); 3],
             shots: Vec::new(),
+            radio: None,
         })
     }
 
@@ -102,6 +104,14 @@ impl<B: Backend> Engine<B> {
 
 impl<B: Backend> Speaker for Engine<B> {
     fn play(&mut self, sound: Sound, bus: Bus, gain: f32, pan: f32, delay: f32) -> bool {
+        if bus == Bus::Radio
+            && self
+                .radio
+                .as_ref()
+                .is_some_and(|h| h.state() != PlaybackState::Stopped)
+        {
+            return false;
+        }
         if bus == Bus::World {
             self.shots
                 .retain(|(_, h)| !matches!(h.state(), PlaybackState::Stopped));
@@ -122,6 +132,10 @@ impl<B: Backend> Speaker for Engine<B> {
             .start_time(StartTime::Delayed(Duration::from_secs_f32(delay.max(0.0))));
         match self.buses[bus as usize].play(data) {
             Ok(handle) => {
+                if bus == Bus::Radio {
+                    self.radio = Some(handle);
+                    return true;
+                }
                 if bus == Bus::World {
                     self.shots.push((sound, handle));
                 }
@@ -155,13 +169,14 @@ impl<B: Backend> Speaker for Engine<B> {
         }
     }
 
-    fn buses(&mut self, master: f32, gains: [f32; 4]) {
+    fn buses(&mut self, master: f32, gains: [f32; 5]) {
         let levels = [
             db(master),
             db(gains[0]),
             db(gains[1]),
             db(gains[2]),
             db(gains[3]),
+            db(gains[4]),
         ];
         for (i, level) in levels.into_iter().enumerate() {
             if (level - self.bus_db[i]).abs() < 0.05 {
@@ -179,6 +194,9 @@ impl<B: Backend> Speaker for Engine<B> {
     }
 
     fn stop(&mut self) {
+        if let Some(mut radio) = self.radio.take() {
+            radio.stop(tween(40));
+        }
         for (_, mut handle) in self.shots.drain(..) {
             handle.stop(tween(40));
         }

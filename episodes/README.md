@@ -1,5 +1,9 @@
 # Episode configs
 
+The curated multi-world collection is in `episodes/play/`. See
+[continuous player controls](../docs/play/continuous_play.md) and
+[world authoring and verification](../tools/worlds/README.md).
+
 An episode file describes one playable world: its map, resources, outpost
 demands, team size, clock, and stopping condition. The shipped episodes vary
 many parts of the world, including resource supply, changing conditions,

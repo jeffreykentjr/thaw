@@ -1,5 +1,8 @@
 # Playing Thaw at Station Nansen
 
+For continuous crew orders, construction, first-person controls, and the new
+mission collection, see [Direct the expedition](continuous_play.md).
+
 You are part of a fictional Colonial Science Authority (CSA) expedition on
 Arrhenius b. Station Nansen is your shared home. As the ice gives way, your
 crew explores, brings supplies back, and completes the episode's mission.

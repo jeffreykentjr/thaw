@@ -32,9 +32,9 @@ fn layout(replay: &crate::replay::Replay, zone_id: u32) -> Option<(Vec2, Vec2, V
     let zone = replay.map.zones.iter().find(|zone| zone.id == zone_id)?;
     let center = Vec2::new(zone.x, zone.y);
     let outpost = replay.map.zones.iter().find(|zone| zone.is_outpost)?;
-    let away = (center - Vec2::new(outpost.x, outpost.y)).normalize_or_zero();
+    let mut away = (center - Vec2::new(outpost.x, outpost.y)).normalize_or_zero();
     if away.length_squared() < 0.5 {
-        return None;
+        away = Vec2::X;
     }
     let side = Vec2::new(-away.y, away.x);
     // Keep the large scan rocks on the far shoulder of the public route. The
@@ -80,12 +80,10 @@ pub(crate) fn spawn_sites(
 ) {
     let known_regions = regions::regions(&replay);
     let mut zones = Vec::new();
-    for node in replay
-        .map
-        .resources
-        .iter()
-        .filter(|node| node.resource_type == "geothermal_ore")
-    {
+    for node in replay.map.resources.iter().filter(|node| {
+        node.resource_type == "geothermal_ore"
+            && !super::presentation::replaces_resource(&node.resource_type)
+    }) {
         if zones.contains(&node.zone_id) {
             continue;
         }
@@ -111,12 +109,10 @@ pub(crate) fn spawn_sites(
     // Where heat and xenoflora share a zone, a small established colony
     // occupies the opposite shoulder. It is a visible resource site, not
     // generic dressing, and follows the node's current-view gate.
-    for node in replay
-        .map
-        .resources
-        .iter()
-        .filter(|node| node.resource_type == "xenoflora_sample")
-    {
+    for node in replay.map.resources.iter().filter(|node| {
+        node.resource_type == "xenoflora_sample"
+            && !super::presentation::replaces_resource(&node.resource_type)
+    }) {
         let Some(at) = xenoflora_contact(&replay, node) else {
             continue;
         };

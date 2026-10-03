@@ -64,6 +64,8 @@ pub struct SeatFrame {
     /// Current sightings from this seat's observation. Never inferred from
     /// the spectator replay or from the display-only fauna offsets.
     pub visible_fauna: Vec<thaw_protocol::seat::SeatFaunaView>,
+    /// Current observed pollution only, without remembered hidden updates.
+    pub pollution: HashMap<u32, f32>,
     pub zones: HashMap<u32, FogState>,
     pub nodes: HashMap<u64, NodeFog>,
     pub team: Vec<TeamMark>,
@@ -378,6 +380,9 @@ pub fn frames_from_view(
         });
         entry.thaw = z.thaw_level.unwrap_or(entry.thaw as f64) as f32;
         entry.bio = z.biosphere_activity.unwrap_or(entry.bio as f64) as f32;
+        if let Some(terrain) = &z.terrain {
+            entry.terrain = terrain.clone();
+        }
     }
     if let (Some(zone), Some(terrain)) = (obs.agent.zone, obs.agent.zone_terrain.as_ref())
         && let Some(entry) = world.zones.get_mut(&zone)
@@ -510,9 +515,28 @@ pub fn frames_from_view(
         let entry = obs.team.iter().find(|e| e.agent_id == Some(mark.agent));
         a.exhausted = entry.and_then(|e| e.is_exhausted).unwrap_or(false);
     }
+    if let Some(controller) = &hello.controller {
+        for controlled in &obs.controlled_scientists {
+            if !controller.scientists.contains(&controlled.scientist) {
+                continue;
+            }
+            if let Some(agent) = agents.get_mut(controlled.scientist as usize) {
+                agent.x = Some(controlled.position.x as f32);
+                agent.y = Some(controlled.position.y as f32);
+                agent.energy = Some(controlled.energy as f32);
+                agent.zone = controlled.zone;
+                agent.action = snake_case(&controlled.action);
+                agent.snap = false;
+            }
+        }
+    }
     if let Some(me) = agents.get_mut(seat as usize) {
         let s = &obs.agent;
-        let pos = self_position(replay, hello, obs);
+        let pos = s
+            .position
+            .as_ref()
+            .map(|p| Vec2::new(p.x as f32, p.y as f32))
+            .or_else(|| self_position(replay, hello, obs));
         me.x = pos.map(|p| p.x);
         me.y = pos.map(|p| p.y);
         me.energy = Some(s.energy as f32);
@@ -537,7 +561,7 @@ pub fn frames_from_view(
         let on_route = s.location.as_ref().is_some_and(|l| l.kind == "on_route");
         me.action = if on_route {
             "move".into()
-        } else if matches!(result, Some("pending" | "in_progress")) {
+        } else if matches!(result, Some("started" | "pending" | "in_progress")) {
             executed.clone().unwrap_or_else(|| "noop".into())
         } else {
             "noop".into()
@@ -615,7 +639,18 @@ pub fn frames_from_view(
             .map(|e| EventFrame::from(e.as_str()))
             .collect(),
         fauna,
-        structures: Vec::new(),
+        structures: obs
+            .visible_structures
+            .iter()
+            .map(|s| crate::replay::StructureFrame {
+                id: s.structure_id,
+                kind: snake_case(&s.structure_type),
+                x: s.position.x as f32,
+                y: s.position.y as f32,
+                hp: s.health_fraction,
+                op: s.operational,
+            })
+            .collect(),
         power_ok: Some(power.operational && power.buffer > 0.0),
         messages: Vec::new(),
     };
@@ -623,6 +658,11 @@ pub fn frames_from_view(
         tick,
         fogged,
         visible_fauna: obs.visible_fauna.clone(),
+        pollution: obs
+            .world
+            .iter()
+            .filter_map(|z| Some((z.zone_id?, z.extraction_pollution? as f32)))
+            .collect(),
         zones: zone_fog,
         nodes: node_fog,
         team,

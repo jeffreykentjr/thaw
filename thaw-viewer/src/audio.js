@@ -5,10 +5,10 @@
 // created and resumed inside the gesture, which Safari requires. Until the
 // samples have downloaded the button stays disabled, so that click can
 // always start the mixer on the spot.
-const BUSES = ["Interface", "Effects", "Ambience", "Music"];
+const BUSES = ["Interface", "Effects", "Ambience", "Music", "Radio"];
 const state = {
   enabled: false,
-  gain: [0.6, 0.8, 0.5, 0.4],
+  gain: [0.6, 0.8, 0.5, 0.4, 0.8],
   changed: false,
   button: null,
   sliders: [],
@@ -102,8 +102,8 @@ export function audioTakeChanges() {
 }
 export function audioEnabled() { return state.enabled; }
 export function audioGain(bus) { return state.gain[bus] || 0; }
-export function audioShow(enabled, ui, world, ambience, music) {
+export function audioShow(enabled, ui, world, ambience, music, radio) {
   state.enabled = enabled;
-  state.gain = [ui, world, ambience, music];
+  state.gain = [ui, world, ambience, music, radio];
   render();
 }

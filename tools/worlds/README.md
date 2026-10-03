@@ -1,0 +1,150 @@
+# Author a playable world
+
+Start with a runnable [episode](../../episodes/README.md) and the
+[gameplay authoring workflow](../../docs/gameplay_authoring.md).
+Level topology, simulation rules, appearance, and winning evidence are separate
+inputs. A connected map alone does not prove a mission can be won.
+
+## Generate a landscape
+
+```sh
+.venv/bin/python tools/worlds/generate.py --seed 731 --zones 12 --layout valley --output target/my_world.toml
+scripts/play_worlds.sh --config target/my_world.toml --seed 731 --pace 10
+```
+
+`basin`, `ridge`, and `valley` create deterministic layouts with three to 128
+zones, a spanning network, nearby optional loops, resource sites, a station,
+and core supply goals. The Python API also accepts unique noncontiguous u32
+zone IDs. IDs label sites; they do not index drawing arrays. A generated world
+is experimental until played from its initial state. The viewer rejects more
+than 128 zones, 256 routes, or eight thaw centers instead of truncating them.
+
+The viewer samples deterministic pressure ridges, basin rims, and weathered
+shoulders from public site positions and IDs. Routes and working sites remain
+clear. Snow, exposed rock, ice, soil, and moss use shared terrain materials.
+Known resource families add reusable clusters. Unknown sites cannot supply
+hidden biome or material information to a restricted seat.
+
+Edit the TOML to set start terrain, thaw, resource amounts, perception, speed,
+work durations, buffer drains, weather, pollution, fauna, controls, and goals.
+Use the existing guides for [ecology](../../docs/reboot/ecology_research_choice.md),
+[recipes](../../docs/reboot/registry_processing_recipes.md),
+[quake damage](../../docs/reboot/quake_structure_damage.md), and
+[Lua rules](../../docs/reboot/platform_k6_slice.md).
+Custom resource and recipe semantics belong in the content registry; new action
+semantics require a compiled mechanic or engine change. Presentation never
+changes a resource's yield, behavior, recipe, or scoring.
+
+`collection.py` composes the committed curated missions in `episodes/play/`.
+To regenerate them after editing their authoring source:
+
+```sh
+.venv/bin/python tools/worlds/collection.py
+scripts/play_worlds.sh --verify
+```
+
+The verifier covers that collection, including its null intervention control.
+It uses a controller that reads granted observations and sends the same offered
+tools as a person. Admission requires an original-state win, identical repeat,
+and exact replay. Files under `target/play-missions/` are generated and consumed
+by the launcher to reject changed configs, seeds, binaries, external modules,
+or winning schedules. They are local development artifacts, not a paper dataset.
+Other creator worlds need their own legal-action winning controller or human
+playthrough; they are not automatically admitted by this collection's verifier.
+
+## Add a species
+
+Use the episode's existing fauna or configurable forager species declarations
+for behavior. Follow the [fauna examples](../../episodes/README.md) rather than
+inventing new behavior fields. A presentation pack maps the observed snake-case
+species name to its model. Unmapped custom foragers use the existing generic
+grazer presentation; unmapped resource types get a neutral sample marker.
+
+Custom fauna scenes currently reuse the corresponding built-in animation path.
+A rig replacement must preserve compatible hierarchy, bones, clips, and bind
+pose. Static species models can use the existing tick-driven root motion.
+Arbitrary rig clip mapping and new behaviors require a viewer or mechanic
+extension; a GLB alone does not introduce those capabilities.
+
+## Load an appearance pack
+
+Place `pack.json` beside an `assets/` directory:
+
+```json
+{
+  "version": 1,
+  "root": "assets",
+  "resources": {
+    "moon_ice": {"scene": "mesh/moon_ice.glb#Scene0", "scale": 0.5, "biome": "cryo_crystal"}
+  },
+  "fauna": {
+    "ice_forager": {"scene": "mesh/ice_forager.glb#Scene0", "scale": 1.0}
+  },
+  "structures": {
+    "comm_relay": {"scene": "mesh/relay.glb#Scene0", "scale": 0.65}
+  }
+}
+```
+
+Launch the native viewer with `--presentation-pack PATH/pack.json`. Paths are
+relative to the pack's root, require `.glb#Scene0`, and cannot traverse parent
+folders. `embedded://mesh/NAME.glb#Scene0` reuses a bundled scene. A resource's
+optional biome reuses `geothermal_ore`, `cryo_crystal`, `xenoflora_sample`, or
+`ice` terrain. The committed default pack demonstrates registry resources.
+
+For browser builds, serve the pack's asset root with the page and pass the JSON
+as the URL-encoded `pack` query value. The browser cannot access a native file
+path. Test both WebGPU and the reduced WebGL2 bundle. Native
+`--asset-override DIR` previews replacement bundled assets; see the
+[viewer guide](../../thaw-viewer/README.md).
+
+## Create coherent materials offline
+
+The [material workflow](../viewer/MATERIALS.md) covers fresh UVs, local PBR
+bakes, rig preservation, surface scale, budgets, and visual acceptance. It
+needs no paid image API. Use existing asset families and palette conventions
+from the art bible. Geometry that has a poor silhouette or malformed normals
+must be repaired as geometry.
+
+## Verify, capture, and hand off
+
+1. Load the config in the actual simulator with its registry or rule arguments.
+2. Play from its untouched initial state using only observed offers. Check the
+   score and every goal. Retain actions with landing ticks and replay them.
+3. Try loss, delay, changed claims, cancellation, and returning to a depleted or
+   thawed site. Verify that single-scientist grants do not expose another seat.
+4. Capture isometric and first-person views at useful distances, whole frame
+   and 900 pixels wide. Include movement, work, a state change, and return travel.
+5. Have a fresh creator follow this guide. Curated player release also needs the
+   novice and emergency tests in `docs/play/richer_worlds.md`.
+
+Capture a controller view, without privileged observer access:
+
+```sh
+(cd thaw-viewer && target/release/thaw-viewer --seat-capture ../target/local-play/SESSION/seat.jsonl --at-tick 600 --camera ego --world-only --screenshot ../target/ego.png)
+```
+
+Use `--camera follow --follow 0` for isometric play. For motion, replace the
+screenshot arguments with `--clip ../target/play.rgba --clip-seconds 8
+--clip-fps 30 --clip-speed 30`; the viewer guide explains encoding RGBA output.
+Label scripted captures as scripted. They show supported play, not human
+playtest completion or arbitrary-seed solvability.
+
+## Capture the collection as a gallery and reel
+
+After admission, record actual granted-seat scripted play, then render it:
+
+```sh
+.venv/bin/python tools/worlds/capture.py --out target/play-tour-captures
+.venv/bin/python tools/worlds/showcase.py --viewer thaw-viewer/target/release/thaw-viewer --captures target/play-tour-captures
+```
+
+Use a fresh capture directory. The showcase produces fifteen screenshots
+across the five mission worlds, a labeled contact sheet, and a four-scene
+1280 by 720 motion reel under
+`target/play-showcase/`. It includes commands and logs. It needs a display and
+ffmpeg. `--shots-only` omits video. Full map, isometric crew, and helmet views
+all come from the controller's granted views. The recording uses a scripted
+controller and is labeled that way. The reel includes a radio phrase only
+when its exact sender and text were actually delivered during that scene;
+it does not add a narrator or pretend to contain a live microphone.

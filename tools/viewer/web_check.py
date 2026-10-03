@@ -9,9 +9,10 @@ Serves DIST (a `trunk build --release` output with both bundles) on a free
 local port, opens index.html once per renderer (`?renderer=`), and after
 --wait seconds of real time saves OUTDIR/web_<renderer>.png. Prints the
 viewer's art timing lines (fetch finished, views built, in ms after page
-load) and every HTTP response of 400 or more, so a bundle that fetches its
+load) and every required HTTP response of 400 or more, so a bundle that fetches its
 art from the wrong place shows up as 404s, and page exceptions, panics
-and art fetch errors count as failures too. Virtual-time screenshots
+and art fetch errors count as failures too. Missing optional Bevy .meta files
+use loader defaults and do not fail the check. Virtual-time screenshots
 (`--screenshot --virtual-time-budget`) stop the clock while the art
 downloads and catch the page before the world is built, so this drives the
 page over the DevTools protocol instead. Exits 1 on any failure.
@@ -24,6 +25,7 @@ import base64
 import functools
 import http.server
 import json
+from pathlib import Path
 import shutil
 import socket
 import subprocess
@@ -32,8 +34,33 @@ import tempfile
 import threading
 import time
 import urllib.request
+from urllib.parse import unquote, urlsplit
 
 import websocket
+
+try:
+    from .profile_native import memory
+except ImportError:
+    from profile_native import memory
+
+
+def gpu_memory(pid: int) -> dict[str, int]:
+    """Read Linux DRM accounting for this Chromium instance's GPU process."""
+    pending, seen, totals = [pid], set(), {}
+    while pending:
+        child = pending.pop()
+        if child in seen:
+            continue
+        seen.add(child)
+        try:
+            pending.extend(int(value) for value in
+                           Path(f"/proc/{child}/task/{child}/children").read_text().split())
+            if b"--type=gpu-process" in Path(f"/proc/{child}/cmdline").read_bytes():
+                for name, value in memory(child).items():
+                    totals[name] = totals.get(name, 0) + value
+        except (OSError, ValueError):
+            continue
+    return totals
 
 
 def free_port() -> int:
@@ -55,7 +82,8 @@ def serve(root: str) -> tuple[http.server.ThreadingHTTPServer, int]:
     return server, port
 
 
-def check(url: str, out: str, wait: float, early: float | None) -> list[tuple[int, str]]:
+def check(url: str, out: str, wait: float, early: float | None,
+          expected_asset: str | None = None, sample_frames: bool = False) -> list[tuple[int, str]]:
     profile = tempfile.mkdtemp()
     port = free_port()
     chrome = subprocess.Popen(
@@ -82,20 +110,34 @@ def check(url: str, out: str, wait: float, early: float | None) -> list[tuple[in
         for _ in range(100):
             try:
                 tabs = json.load(urllib.request.urlopen(f"http://127.0.0.1:{port}/json"))
-                break
+                if any(t["type"] == "page" for t in tabs):
+                    break
             except OSError:
-                time.sleep(0.1)
-        page = next(t for t in tabs or [] if t["type"] == "page")
+                pass
+            time.sleep(0.1)
+        page = next((t for t in tabs or [] if t["type"] == "page"), None)
+        if page is None:
+            raise RuntimeError("Chromium did not open its page within ten seconds")
         ws = websocket.create_connection(page["webSocketDebuggerUrl"], timeout=60)
         next_id = [0]
         failures: list[tuple[int, str]] = []
+        fetched_expected = False
         start = time.time()
 
         def handle(event: dict) -> None:
+            nonlocal fetched_expected
             method = event.get("method")
             if method == "Network.responseReceived":
                 response = event["params"]["response"]
-                if response["status"] >= 400 and not response["url"].endswith("favicon.ico"):
+                if (expected_asset and response["status"] == 200
+                        and unquote(urlsplit(response["url"]).path).endswith(
+                            "/" + expected_asset.lstrip("/"))):
+                    fetched_expected = True
+                path = unquote(urlsplit(response["url"]).path)
+                # Bevy uses loader defaults when read_meta returns NotFound.
+                optional_missing = response["status"] == 404 and path.endswith(".meta")
+                if (response["status"] >= 400 and not optional_missing
+                        and not path.endswith("favicon.ico")):
                     failures.append((response["status"], response["url"]))
             elif method == "Runtime.exceptionThrown":
                 details = event["params"]["exceptionDetails"]
@@ -107,8 +149,8 @@ def check(url: str, out: str, wait: float, early: float | None) -> list[tuple[in
                 for key in ("art:", "thaw:", "panicked", "not fetched", "cannot fetch", "ERROR"):
                     if key in text:
                         line = text[text.index(key) :].split(" color:")[0]
-                        print(f"  {time.time() - start:5.1f} s  {line[:120]}")
-                        if key in ("panicked", "not fetched", "cannot fetch"):
+                        print(f"  {time.time() - start:5.1f} s  {line[:1200]}")
+                        if key in ("panicked", "not fetched", "cannot fetch", "ERROR"):
                             failures.append((0, line[:120]))
                         break
 
@@ -134,7 +176,12 @@ def check(url: str, out: str, wait: float, early: float | None) -> list[tuple[in
         start = time.time()
         call("Page.navigate", url=url)
         ws.settimeout(0.5)
+        peaks, last_sample = {}, 0.0
         while time.time() - start < wait:
+            if time.time() - last_sample >= 0.5:
+                for name, value in gpu_memory(chrome.pid).items():
+                    peaks[name] = max(peaks.get(name, 0), value)
+                last_sample = time.time()
             if early is not None and time.time() - start >= early:
                 screenshot(out.removesuffix(".png") + "_early.png")
                 early = None
@@ -143,6 +190,32 @@ def check(url: str, out: str, wait: float, early: float | None) -> list[tuple[in
             except (websocket.WebSocketTimeoutException, TimeoutError):
                 continue
         screenshot(out)
+        for name, value in sorted(peaks.items()):
+            print(f"  browser GPU-process peak {name}: {value / 2**20:.2f} MiB")
+        if not peaks:
+            print("  browser GPU-process DRM accounting unavailable")
+        if expected_asset and not fetched_expected:
+            failures.append((0, f"expected asset was not fetched: {expected_asset}"))
+        elif expected_asset:
+            print(f"  verified asset fetch: {expected_asset}")
+        if sample_frames:
+            ws.settimeout(60)
+            result = call("Runtime.evaluate", awaitPromise=True, returnByValue=True, expression="""
+                new Promise(resolve => {
+                    const intervals = []; let previous;
+                    function frame(time) {
+                        if (previous !== undefined) intervals.push(time - previous);
+                        previous = time;
+                        if (intervals.length < 120) requestAnimationFrame(frame);
+                        else resolve(intervals);
+                    }
+                    requestAnimationFrame(frame);
+                })
+            """)
+            intervals = result["result"]["result"]["value"]
+            ordered = sorted(intervals)
+            print(f"  browser frame intervals: mean {sum(intervals)/len(intervals):.2f} ms, "
+                  f"p99 {ordered[-2]:.2f} ms; 120 requestAnimationFrame samples")
         return failures
     finally:
         chrome.terminate()
@@ -160,6 +233,8 @@ def main(argv: list[str]) -> int:
     )
     parser.add_argument("--renderers", default="webgpu,webgl2")
     parser.add_argument("--query", default="", help="extra query string, e.g. follow=0")
+    parser.add_argument("--expect-asset", help="Require a successful HTTP fetch containing this asset path")
+    parser.add_argument("--frame-sample", action="store_true", help="Report browser frame intervals after loading")
     args = parser.parse_args(argv)
     server, port = serve(args.dist)
     bad = 0
@@ -168,7 +243,8 @@ def main(argv: list[str]) -> int:
             query = f"renderer={renderer}" + (f"&{args.query}" if args.query else "")
             out = f"{args.outdir}/web_{renderer}.png"
             print(f"== {renderer}")
-            failures = check(f"http://127.0.0.1:{port}/index.html?{query}", out, args.wait, args.early)
+            failures = check(f"http://127.0.0.1:{port}/index.html?{query}", out, args.wait, args.early,
+                             args.expect_asset, args.frame_sample)
             for status, url in failures:
                 print(f"  {'HTTP ' + str(status) if status else 'FAIL'} {url}")
             print(f"  {len(failures)} failures (requests, exceptions, panics); screenshot {out}")

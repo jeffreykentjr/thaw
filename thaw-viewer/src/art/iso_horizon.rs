@@ -196,6 +196,9 @@ fn bearing_gap(a: f32, b: f32) -> f32 {
 
 /// A smooth maximum: `a` or `b`, rounded where they meet over `k`.
 fn smax(a: f32, b: f32, k: f32) -> f32 {
+    if k <= 0.0001 {
+        return a.max(b);
+    }
     let h = (0.5 + 0.5 * (a - b) / k).clamp(0.0, 1.0);
     b + (a - b) * h + k * h * (1.0 - h)
 }
@@ -230,7 +233,11 @@ fn horizon_relief(p: Vec2, s: f32, middle: Vec2, ranges: &[Massif]) -> f32 {
         };
         let crag = 1.0 + (0.15 + 0.5 * m.sharp) * (ridged(p, 150.0, 4, 0x5f1e_a3c7) - 0.45);
         let peak = m.height * across * along * crag * smooth(MASSIF_FROM * 0.5, m.distance, s);
-        h = smax(h, wall + peak, 30.0);
+        // Fixed rounding adds k/4 even when a peak reaches zero. Switching
+        // that contribution off at its bearing edge made radial cliff seams.
+        // Fade the rounding together with the peak and its approach.
+        let rounding = 30.0 * across * smooth(MASSIF_FROM * 0.5, m.distance, s);
+        h = smax(h, wall + peak, rounding);
     }
     h
 }
@@ -503,6 +510,46 @@ pub(crate) fn spawn_ring(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_massif_blends_continuously_at_its_bearing_edge() {
+        let massif = Massif {
+            bearing: 0.,
+            half_width: 0.4,
+            distance: 400.,
+            depth: 300.,
+            height: 100.,
+            sharp: 0.5,
+        };
+        let before = Vec2::from_angle(0.4 - 0.000001) * 1000.;
+        let after = Vec2::from_angle(0.4 + 0.000001) * 1000.;
+        let a = horizon_relief(before, 600., Vec2::ZERO, &[massif]);
+        let b = horizon_relief(after, 600., Vec2::ZERO, &[massif]);
+        assert!((a - b).abs() < 0.1, "horizon jumped from {a} to {b}");
+    }
+
+    #[test]
+    fn a_long_world_has_no_folded_horizon_triangles() {
+        let replay = ReplayRes::default();
+        let mesh = ring_mesh(Vec2::new(-200.0, -200.0), Vec2::new(2000.0, 200.0), &replay);
+        let Some(bevy::mesh::VertexAttributeValues::Float32x3(points)) =
+            mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+        else {
+            panic!("positions");
+        };
+        let Some(Indices::U32(indices)) = mesh.indices() else {
+            panic!("indices");
+        };
+        let n = points.len() / (ROWS + 2);
+        for triangle in indices[..ROWS * n * 6].chunks_exact(3) {
+            let [a, b, c] = [triangle[0], triangle[1], triangle[2]]
+                .map(|i| Vec3::from_array(points[i as usize]));
+            assert!(
+                (b - a).cross(c - a).y >= -0.01,
+                "folded horizon triangle {a} {b} {c}"
+            );
+        }
+    }
     use crate::replay::{FaunaFrame, Replay, RouteFrame, SAMPLE_REPLAY, Zone, ZoneFrame};
 
     fn map() -> MapData {

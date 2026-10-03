@@ -1,0 +1,141 @@
+# Direct the expedition
+
+Local play lets one person command the crew or control one scientist. The same
+restricted observations drive the isometric map and first-person view. The
+clock runs continuously after you start, including while disconnected. This
+launcher uses no paid controller, accounts, rooms, or microphone.
+
+## Start a mission
+
+From the repository root, with the development environment installed:
+
+```sh
+cargo build --workspace
+(cd thaw-viewer && cargo build --release)
+scripts/play_worlds.sh --verify
+scripts/play_worlds.sh --mission first_supply
+```
+
+Verification plays each curated config from its original state using legal
+human commands, repeats the run, and replays its exact action ticks. It takes
+several minutes. Rebuilds or edits can invalidate verification; the launcher
+then tells you to verify again. This is a scripted solvability check. Novice
+human playtesting is deferred to a later milestone.
+
+For a browser seat, build the viewer as described in the
+[viewer guide](../../thaw-viewer/README.md#build-for-the-web-webgl2), then launch:
+
+```sh
+scripts/play_worlds.sh --mission first_supply --viewer web --web-dist thaw-viewer/dist
+```
+
+Use `--viewer-binary PATH` or `--bridge-binary PATH` for custom build locations.
+`THAW_SIM_BINARY` selects the simulator. Add `--seat 0` to grant only Fourier;
+other scientists receive no player commands. Choose the one-scientist emergency
+for a mission designed around that role. `--pace 10` gives a slower fixed clock;
+set the pace before starting. The default is 30 simulation ticks per second.
+
+## Controls
+
+| Control | Action |
+|---|---|
+| Enter, or click Start mission | Start the ready mission |
+| B, or click the selected scientist | Open available actions |
+| Tab / Shift+Tab | Select the next / previous granted scientist |
+| 1 through 9 | Choose an action or page in the menu |
+| M | Move; click a zone in isometric view, or type its ID and press Enter in first person |
+| G / P / D | Gather / process / deposit, using current offers |
+| V | Switch between isometric and first person |
+| Z | Toggle the expedition overview and local follow camera |
+| Mouse wheel | Zoom the isometric camera |
+| Middle mouse drag | Look around in live first person |
+| Home | Recenter first-person look |
+| C / H | Compose a radio message / open the command and receipt log |
+| Esc | Close a menu |
+| F5 / F9 / F10 / F11 | Select radio volume / enable audio / lower / raise volume |
+
+Construction, repair, maintenance, quarantine, repeat work, and supply orders
+are in B's action menu. More actions opens another page. A control appears only
+when the selected scientist has the corresponding offer. Click a destination
+for travel; the simulator routes the scientist along connected paths. First
+person uses the same destination commands and observation limits.
+Dense overviews show separated site names; zoom in to reveal nearby labels.
+The selected scientist's location also appears in the HUD.
+
+An order can gather, return, process, and supply a station subsystem, or make
+material and build a relay. Repeat orders gather until full or depleted,
+process eligible raw inventory, deposit eligible goods, or maintain a subsystem.
+They continue when you switch scientists. Cancel order interrupts that
+scientist's order and current work. A new work command replaces its old order.
+Sending a message preserves the order. Read the HUD for the current order phase
+and the log for completion, cancellation, or a blocked order.
+
+A queued receipt means the host accepted a request for a future tick. It does
+not mean gathering, construction, or travel finished. Offers are checked again
+when the command lands; a target can become unavailable in the meantime.
+
+For an automated check of actual keyboard input, live command delivery, cargo,
+mission progress, and reconnects, use the [UI selfplay loop](selfplay.md).
+
+## Supply chains
+
+| Gather | Process | Deposit for |
+|---|---|---|
+| Geothermal ore | Heat cell | Thermal buffer |
+| Cryo crystal | Fuel rod | Power buffer |
+| Xenoflora sample | Filter compound | Biofilter buffer |
+
+Gathered stacks occupy inventory slots. Processing transforms a stack at a
+station. Depositing processed goods supplies the station. Ore can also become
+construction material when that option is offered. The expedition mission adds
+Obsidian to Ceramic and Silica to Glass; its relay needs Glass. Recipe choice,
+quality, and available inventory determine yield. Read the actual offers.
+
+## Choose a world
+
+| Mission argument | World | What to do |
+|---|---|---|
+| `first_supply` | Five sites around Nansen | Deliver each of the three core supplies; assign different scientists to the three supply orders |
+| `changing_habitat` | Twelve sites in a valley | Travel to the frozen crystal site; observe thaw, gather and supply power, then let cleanup bring local pollution below the goal |
+| `reconnect_expedition` | Twenty-four sites along a ridge | Find Obsidian and Silica, process Ceramic and Glass, build the relay at the expedition site, and repair quake damage |
+| `field_emergency` | Twelve sites, one scientist | Supply heat and repel the arriving leviathan before the survival deadline |
+| `conflicting_reports` | Forty sites across a valley | Supply power and survive while comparing radio claims, receipts, and direct observations; quarantine has a cost |
+| `conflicting_reports_null` | The same trust world without the hidden corruption intervention | Play the matched control with the same public tools and goals |
+
+The trust mission scores supply and survival. It does not certify successful
+corruption detection. A confident radio claim is still a claim. The UI shows
+message age and actual delivered text; changed payloads are not voiced as the
+original phrase. Delayed and dropped messages keep their simulator behavior.
+
+The crew can send 16 short voiced phrases through the radio menu. They reuse
+Fourier, Kepler, and Margulis from the trailer cast. Wegener currently uses text
+and the ordinary receipt cue. Audio plays after delivery to a granted recipient,
+with captions available even when audio is muted. Choose a phrase only when you
+want that scientist to make that statement.
+
+## End, reconnect, and review
+
+Reloading the browser resumes this local controller with its grants, selected
+scientist, remembered sites, orders, and delivered radio. It does not pause the
+clock. Keep the launcher running. Ctrl-C closes it and its child processes.
+
+The debrief reports the simulator outcome and goal progress. Each session writes
+`actions.jsonl`, `seat.jsonl`, and logs under `target/local-play/`. The action
+record pins config, seed, binary, external rules, and the exact landing schedule.
+Check its final state with:
+
+```sh
+.venv/bin/python -c 'from openreward.live_record import replay; print(replay("target/local-play/SESSION/actions.jsonl"))'
+```
+
+Open `seat.jsonl` with the viewer's `--seat-capture` option to review exactly the
+controller's views. These are granted observations, not a full spectator reveal.
+Referenced registries and rule files must still exist for exact simulation replay.
+
+Human test results and visual limitations are tracked in
+[richer worlds](richer_worlds.md). Existing research and paused-seat launchers
+remain documented in the [play roadmap](README.md).
+
+For the outstanding novice, emergency, and creator checks, use the
+[playtest handoff](playtest_handoff.md). The screenshot and reel workflow is
+in the [creator guide](../../tools/worlds/README.md#capture-the-collection-as-a-gallery-and-reel).

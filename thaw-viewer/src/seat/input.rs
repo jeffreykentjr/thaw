@@ -105,6 +105,10 @@ impl Call {
 /// What a person can do on the seat's turn.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Gesture {
+    Controller {
+        tool: String,
+        arguments: Value,
+    },
     /// Click a zone (on the map or its edge marker).
     MoveZone(u32),
     /// Click a route.
@@ -112,7 +116,10 @@ pub enum Gesture {
     /// A node in view, from the gather button.
     Gather(u64),
     /// A raw slot processed at a station.
-    Process { slot: u32, station: u64 },
+    Process {
+        slot: u32,
+        station: u64,
+    },
     /// A raw slot processed with one of the recipes offered by the sim.
     ProcessRecipe {
         slot: u32,
@@ -122,11 +129,26 @@ pub enum Gesture {
         yield_factor: f64,
     },
     /// A goods slot deposited into a target (the outpost).
-    Deposit { target: u64, slot: u32 },
+    Deposit {
+        target: u64,
+        slot: u32,
+    },
     /// Help repel the leviathan in a zone.
     Repel(u32),
     /// Use one of the episode's visible world controls.
     Interact(u32),
+    Build {
+        structure_type: String,
+        x: f64,
+        y: f64,
+    },
+    Repair(u32),
+    Maintain(String),
+    Quarantine(u32),
+    ProcessMaterial {
+        slot: u32,
+        station: u64,
+    },
     /// Wait until the scientist's action resolves.
     WaitDone,
     /// Wait until a message wakes the seat (arms with wake on message).
@@ -141,6 +163,7 @@ impl Gesture {
     /// The tool call this gesture makes: the model's call, byte for byte.
     pub fn call(&self) -> Call {
         match self {
+            Gesture::Controller { tool, arguments } => Call::new(tool, arguments.clone()),
             Gesture::MoveZone(z) => Call::new("move_to", json!({ "target_zone": z })),
             Gesture::MoveRoute(r) => Call::new("move_to", json!({ "target_route": r })),
             Gesture::Gather(n) => Call::new("gather", json!({ "resource_node": n })),
@@ -161,6 +184,23 @@ impl Gesture {
             }
             Gesture::Repel(z) => Call::new("repel", json!({ "zone": z })),
             Gesture::Interact(id) => Call::new("interact", json!({ "interaction_id": id })),
+            Gesture::Build {
+                structure_type,
+                x,
+                y,
+            } => Call::new(
+                "build",
+                json!({ "structure_type": structure_type, "x": x, "y": y }),
+            ),
+            Gesture::Repair(target) => Call::new("repair", json!({ "target": target })),
+            Gesture::Maintain(subsystem) => {
+                Call::new("maintain", json!({ "subsystem": subsystem }))
+            }
+            Gesture::Quarantine(target) => Call::new("quarantine", json!({ "target": target })),
+            Gesture::ProcessMaterial { slot, station } => Call::new(
+                "process",
+                json!({ "input_slot": slot, "station": station, "building_material": true }),
+            ),
             Gesture::WaitDone | Gesture::WaitMessage => {
                 Call::new("wait_for", json!({ "max_ticks": WAIT_CAP_TICKS }))
             }
@@ -366,6 +406,13 @@ impl<'a> Offer<'a> {
     /// Whether this exact gesture is allowed now.
     pub fn gesture(&self, g: &Gesture, ep: &SeatEpisode) -> Result<(), Off> {
         match g {
+            Gesture::Controller { tool, .. } => self.offered(match tool.as_str() {
+                "select_scientist" => "select_scientist",
+                "standing_order" => "standing_order",
+                "cancel_order" => "cancel_order",
+                "start_game" => "start_game",
+                _ => return Err(Off::Unavailable("unsupported controller command".into())),
+            }),
             Gesture::MoveZone(z) => {
                 self.kind(ActionKind::Move)?;
                 if ep.zones.iter().any(|q| q.zone_id == *z) {
@@ -437,6 +484,82 @@ impl<'a> Offer<'a> {
                         "world control {id} is not available now"
                     )))
                 }
+            }
+            Gesture::Build {
+                structure_type,
+                x,
+                y,
+            } => {
+                self.offered("build")?;
+                if self.actions()?.can_build.as_ref().is_some_and(|info| {
+                    info.position.x == *x
+                        && info.position.y == *y
+                        && info.buildable.iter().any(|b| {
+                            b.structure_type == *structure_type && b.can_afford && b.unlocked
+                        })
+                }) {
+                    Ok(())
+                } else {
+                    Err(Off::Unavailable(
+                        "construction is not affordable or unlocked here".into(),
+                    ))
+                }
+            }
+            Gesture::Repair(target) => {
+                self.offered("repair")?;
+                if self
+                    .actions()?
+                    .can_repair
+                    .iter()
+                    .any(|r| r.structure_id == *target)
+                {
+                    Ok(())
+                } else {
+                    Err(Off::Unavailable("structure cannot be repaired now".into()))
+                }
+            }
+            Gesture::Maintain(subsystem) => {
+                self.offered("maintain")?;
+                if self
+                    .actions()?
+                    .can_maintain
+                    .iter()
+                    .any(|s| s.eq_ignore_ascii_case(subsystem))
+                {
+                    Ok(())
+                } else {
+                    Err(Off::Unavailable(
+                        "subsystem cannot be maintained now".into(),
+                    ))
+                }
+            }
+            Gesture::Quarantine(target) => {
+                self.offered("quarantine")?;
+                if self
+                    .actions()?
+                    .can_quarantine
+                    .as_ref()
+                    .and_then(|q| q.get("targets"))
+                    .and_then(Value::as_array)
+                    .is_some_and(|targets| {
+                        targets.iter().any(|v| v.as_u64() == Some(*target as u64))
+                    })
+                {
+                    Ok(())
+                } else {
+                    Err(Off::Unavailable(
+                        "scientist cannot be quarantined now".into(),
+                    ))
+                }
+            }
+            Gesture::ProcessMaterial { slot, station } => {
+                self.kind(ActionKind::Process)?;
+                if process_options(self.obs).iter().any(|(g, _)|
+                    matches!(g, Gesture::Process { slot: s, station: t } if s == slot && t == station)) &&
+                    self.obs.is_some_and(|o| o.agent.inventory.iter().any(|s|
+                        s.slot == *slot && s.item.as_deref() == Some("GeothermalOre"))) {
+                    Ok(())
+                } else { Err(Off::Unavailable("raw ore and a processing station are required".into())) }
             }
             Gesture::WaitDone => self.kind(ActionKind::WaitDone),
             Gesture::WaitMessage => self.kind(ActionKind::WaitMessage),

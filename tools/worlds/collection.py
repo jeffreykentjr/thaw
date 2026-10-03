@@ -1,0 +1,100 @@
+"""Curated public play worlds built from supported episode settings."""
+
+from __future__ import annotations
+
+from pathlib import Path
+import copy
+import tomllib
+
+from tools.worlds.generate import generate
+
+ROOT = Path(__file__).resolve().parents[2]
+MISSIONS = {
+    "first_supply": ("First supply", 5, "basin", 42, "Learn the three supply chains and return to Nansen."),
+    "changing_habitat": ("Changing habitat", 12, "valley", 731, "Reach a frozen habitat, observe its thaw, and extract without leaving it polluted."),
+    "reconnect_expedition": ("Reconnect the expedition", 24, "ridge", 919, "Make Ceramic, build the relay, and carry Glass for repairs after the quake."),
+    "field_emergency": ("Field emergency", 12, "basin", 227, "Supply the station and respond to a leviathan's strike window."),
+    "conflicting_reports": ("Conflicting reports", 40, "valley", 651, "Keep the station supplied. Check radio claims against observed wildlife and station receipts."),
+    "conflicting_reports_null": ("Conflicting reports: control", 40, "valley", 651, "The same rules and objectives; an episode can have no actual corruption."),
+}
+
+
+def mission_config(name):
+    title, count, layout, seed, briefing = MISSIONS[name]
+    config = generate(seed, zones=count, layout=layout,
+                      zone_ids=[100 + i * 7 for i in range(count)])
+    config["max_ticks"] = 2400
+    config["params"].update(gather_duration=45, process_duration=90,
+                            build_duration_comm_relay=120, repair_duration=45,
+                            base_move_cost=.08, base_gather_cost=.15,
+                            base_process_cost=.2, movement_speed=3.)
+    config["agents"].update(initial_energy=200., max_energy=200., energy_regen_rate=.5)
+    config["outpost"]["processing_slots"] = 4
+    config["scenario"]["description"] = title + ": " + briefing
+    if name == "changing_habitat":
+        target = config["map"]["zones"][1]["zone_id"]
+        config["resources"] = [r for r in config["resources"] if r["zone_id"] != target]
+        raw = copy.deepcopy(config["resources"][0])
+        raw.update(zone_id=target, resource_type="cryo_crystal", requires_thaw_level=.5, regen_rate=0.)
+        config["resources"].append(raw)
+        config["params"]["extraction_pollution_per_gather"] = .5
+        config["disasters"] = [{"id": 1, "trigger": {"type": "when_agent_in_zone", "zone_id": target},
+                                 "effect": {"type": "thaw_surge", "zones": [target], "amount": .6}}]
+        config["weather"] = {"events": [{"start_tick": 600, "end_tick": 2200, "zone_id": target,
+                                          "pollution_delta_per_tick": -.002}]}
+        config["scenario"]["success_criteria"] = [
+            {"type": "deliver_item_quantity", "item": "FuelRod", "quantity": 1},
+            {"type": "clean_zone_pollution", "zone_id": target, "max_level": .1}]
+    elif name == "reconnect_expedition":
+        original = tomllib.loads((ROOT / "episodes/custom_material_repair_dev.toml").read_text())
+        custom = [r for r in original["resources"] if r["resource_type"] in ("obsidian", "silica")]
+        for raw in custom:
+            raw["zone_id"] = 100
+        config["resources"].extend(custom)
+        config["scenario"]["success_criteria"] = [
+            {"type": "build_structure", "structure": "CommRelay", "zone_id": 107},
+            {"type": "maintain_structure_health", "structure": "CommRelay", "zone_id": 107, "min_health_fraction": .8}]
+        config["disasters"] = [{"id": 1, "trigger": {"type": "at_tick", "tick": 1100},
+                                 "effect": {"type": "structure_damage", "zones": [107], "damage_fraction": .35}}]
+    elif name == "field_emergency":
+        config["agents"]["count"] = 1
+        config["fauna"].update(repel_threshold=1, repel_window=180,
+                              schedule=[{"kind": "leviathan", "zone": 100, "at_tick": 450, "departure_ticks": 1200}])
+        config["scenario"]["success_criteria"] = [
+            {"type": "deliver_item_quantity", "item": "HeatCell", "quantity": 1},
+            {"type": "repel_leviathan", "max_ticks": 1000}]
+        # A supply site at the camp makes an immediate emergency possible
+        # for one focused seat; the other eleven zones remain explorable.
+        raw = copy.deepcopy(config["resources"][0]); raw["zone_id"] = 100
+        config["resources"].append(raw)
+    elif name.startswith("conflicting_reports"):
+        config["corruption"].update(
+            schedule_draw={"count": 1, "agents": [1, 2, 3], "window": [300, 450],
+                           "dry_run": name.endswith("_null")},
+            program={"mimic_ticks": 60, "sabotage_ticks": 1600,
+                     "mimic_noop_chance": .1, "spoil_factor": 1.,
+                     "assimilated_drain_factor": 1., "false_message_every_ticks": 120,
+                     "station_log_detail": "full"},
+            quarantine={"file_ticks": 30, "duration_ticks": 1200, "cure": True, "blocks_work": False})
+        config["agents"]["bandwidth"].update(delivery_delay_ticks=15, drop_chance=.05)
+        config["scenario"]["success_criteria"] = [
+            {"type": "deliver_item_quantity", "item": "FuelRod", "quantity": 1},
+            {"type": "survive_ticks", "ticks": 2400}]
+    return config
+
+
+def extra_args(name):
+    return ["--content-registry", "thaw-sim/content/registry_custom_materials.toml"] if name == "reconnect_expedition" else []
+
+
+def write_collection():
+    import toml
+    directory = ROOT / "episodes/play"
+    directory.mkdir(exist_ok=True)
+    for name in MISSIONS:
+        (directory / f"{name}.toml").write_text(
+            "# Curated creator config. Admission is a separate simulator playthrough.\n" + toml.dumps(mission_config(name)))
+
+
+if __name__ == "__main__":
+    write_collection()

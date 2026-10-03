@@ -1,4 +1,12 @@
-# Human and hosted play roadmap
+# Human play and hosting
+
+For the implemented local commander and single-scientist modes, start with
+[Direct the expedition](continuous_play.md). The
+[world authoring guide](../../tools/worlds/README.md) covers generated levels,
+custom resources, species, and presentation packs.
+[Offline surface materials](../../tools/viewer/MATERIALS.md) covers asset authoring.
+The [delivery record](richer_worlds.md) records engineering checks and the
+human and visual release gates.
 
 As of October 1, 2026, Thaw has a playable single-scientist browser seat and a
 substantial simulation, but it has not yet demonstrated a complete game that a
@@ -60,12 +68,16 @@ reconnect, and replay. The [Python environments](../../openreward/PYTHON_API.md)
 provide separate scientist observations and existing macro support. The
 simulator itself already has realtime execution.
 
-The current human seat uses the research runner's paused, assigned, or replay
-clocks. It is not yet the continuous multi-player session described here.
-Commander controls and standing-order UI also need work. A title screen or a
-Training preset is not evidence of a successful novice tutorial. The
+The legacy human-seat runner retains its research clocks. The new local
+launcher uses one continuous session clock, commander grants, cancellable
+standing orders, construction and repair, and the same restricted views in
+both cameras. Its curated missions have scripted initial-state wins and exact
+replay checks. See [the local player guide](continuous_play.md).
+Hosted multiplayer, accounts, and room supervision remain planned. A title
+screen or a scripted win is not evidence of a successful novice tutorial. The
 [game-look handoff](../reboot/ART_HANDOFF_2026_10_01.md) records the visual work;
-the open human Training playtest remains a distinct release gate.
+human Training playtesting is deferred to a later milestone at the owner's
+request on October 3 and does not block the local engineering delivery.
 
 ## Delivery sequence
 

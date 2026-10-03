@@ -1339,6 +1339,42 @@ fn command_words(
     if state.end.is_some() {
         return ("MISSION OVER", "See the debrief".into(), meta);
     }
+    if state.hello.as_ref().is_some_and(|h| h.controller.is_some()) {
+        let order = state
+            .latest
+            .as_ref()
+            .and_then(|v| v.obs.orders.iter().find(|o| o.scientist as usize == seat));
+        let environment = state
+            .latest
+            .as_ref()
+            .and_then(|v| {
+                let here = v.obs.agent.zone?;
+                let zone = v.obs.world.iter().find(|z| z.zone_id == Some(here))?;
+                let mut parts = Vec::new();
+                if zone.weather_active == Some(true) {
+                    parts.push("Weather active".to_string());
+                }
+                if let Some(level) = zone.extraction_pollution {
+                    parts.push(format!("Pollution {level:.2}"));
+                }
+                (!parts.is_empty()).then(|| parts.join("; "))
+            })
+            .unwrap_or_else(|| "B: actions   Tab: scientist".into());
+        return if let Some(order) = order {
+            (
+                "ORDER UNDER WAY",
+                format!("{}: {}", order.description, order.phase.replace('_', " ")),
+                environment.clone(),
+            )
+        } else {
+            (
+                "CREW CONTROL",
+                own_action(replay, frame, seat)
+                    .unwrap_or_else(|| "B: actions   Tab: scientist".into()),
+                environment,
+            )
+        };
+    }
     if state.open_turn().is_some() {
         return if state.read_only {
             (
@@ -1613,6 +1649,46 @@ fn scenario_progress_words(
                             progress.structure == *structure && progress.zone_id == *zone_id
                         })
                         .map(|progress| scenario_structure_progress_words(progress, episode)),
+                    SeatScenarioGoal::CleanZonePollution { zone_id, max_level } => Some(format!(
+                        "Clean zone {}: pollution {} <= {:.2}",
+                        zone_id,
+                        obs.scenario_pollution_progress
+                            .as_deref()
+                            .unwrap_or_default()
+                            .iter()
+                            .find(|p| p.zone_id == *zone_id)
+                            .map(|p| format!("{:.2}", p.current_level))
+                            .unwrap_or_else(|| "unobserved".into()),
+                        max_level
+                    )),
+                    SeatScenarioGoal::MaintainStructureHealth {
+                        structure,
+                        zone_id,
+                        min_health_fraction,
+                    } => Some(format!(
+                        "Keep {:?} in zone {}: health {} >= {:.0}%",
+                        structure,
+                        zone_id,
+                        obs.scenario_structure_health_progress
+                            .as_deref()
+                            .unwrap_or_default()
+                            .iter()
+                            .find(|p| p.structure == *structure && p.zone_id == *zone_id)
+                            .map(|p| format!("{:.0}%", p.health_fraction * 100.0))
+                            .unwrap_or_else(|| "unobserved".into()),
+                        min_health_fraction * 100.0
+                    )),
+                    SeatScenarioGoal::SurviveTicks { ticks } => {
+                        Some(format!("Survive: {}/{} ticks", obs.tick.min(*ticks), ticks))
+                    }
+                    SeatScenarioGoal::RepelLeviathan { max_ticks } => Some(format!(
+                        "Repel the leviathan within {} ticks; use observed strike windows",
+                        max_ticks
+                    )),
+                    SeatScenarioGoal::DetectCorruption { max_latency_ticks } => Some(format!(
+                        "Survive exposure for {} ticks; this legacy goal does not score detection",
+                        max_latency_ticks
+                    )),
                     SeatScenarioGoal::CompleteResearch { node_ids } => {
                         let unlocked = obs.research_unlocked.as_deref().unwrap_or_default();
                         let completed = node_ids
@@ -1646,7 +1722,9 @@ fn scenario_progress_words(
             }
         }
     }
-    if let Some(pollution) = &obs.scenario_pollution_progress {
+    if episode.scenario_goal_groups.is_empty()
+        && let Some(pollution) = &obs.scenario_pollution_progress
+    {
         lines.extend(pollution.iter().map(|progress| {
             format!(
                 "Required: Clean zone {} pollution  {:.2} / {:.2} max",
@@ -2297,7 +2375,13 @@ fn update_strip(
     let own = own_action(&replay, replay.frame(tick), hello.seat as usize);
     // A watcher sees a recorded seat's turn, not "your" turn: there are no
     // keys to answer it with.
-    let (head, head_color) = if seat.clock.is_none() && seat.open_turn().is_some() {
+    let ready = hello.controller.is_some()
+        && super::input::turn_tools(seat.open_turn())
+            .iter()
+            .any(|tool| tool == "start_game");
+    let (head, head_color) = if ready {
+        ("Mission ready".to_string(), color::GOOD)
+    } else if seat.clock.is_none() && seat.open_turn().is_some() {
         ("Your turn".to_string(), color::GOOD)
     } else {
         headline(seat.clock.as_ref(), seat.end.as_ref())
@@ -2317,11 +2401,14 @@ fn update_strip(
     let left = words::time_left(tick as f64, hello.episode.max_ticks, rate);
     // The mission clock reads the turn number first (art bible 9): this
     // seat's turns so far. Before the first turn it shows the time.
-    let turn_no = seat
-        .turns
-        .values()
-        .filter(|t| t.tick as f32 <= tick)
-        .count();
+    let turn_no = if hello.controller.is_some() {
+        0
+    } else {
+        seat.turns
+            .values()
+            .filter(|t| t.tick as f32 <= tick)
+            .count()
+    };
     let clock = if turn_no > 0 {
         turn_no.to_string()
     } else {
@@ -3002,6 +3089,18 @@ mod tests {
         let words = scenario_progress_words(obs, &episode).unwrap();
         assert_eq!(words, "Required: Clean zone 2 pollution  0.31 / 0.25 max");
         assert!(!words.contains("Private Basin"));
+
+        let mut grouped = episode.clone();
+        grouped.scenario_goal_groups = vec![thaw_protocol::seat::SeatScenarioGoalGroup {
+            any_of: false,
+            goals: vec![thaw_protocol::seat::SeatScenarioGoal::CleanZonePollution {
+                zone_id: 2,
+                max_level: 0.25,
+            }],
+        }];
+        let grouped_words = scenario_progress_words(obs, &grouped).unwrap();
+        assert_eq!(grouped_words.matches("Clean zone").count(), 1);
+        assert!(grouped_words.contains("0.31 <= 0.25"));
 
         // The simulator omits hidden targets from this filtered list. An
         // empty list must not reveal a goal or leave an empty progress card.

@@ -47,6 +47,9 @@ pub(crate) fn node_contact<'a>(
 /// For aiming at a node the view already holds, such as the one its own
 /// scientist gathers from.
 pub(crate) fn node_work_point(replay: &crate::replay::Replay, node: &ResourceNode) -> Option<Vec2> {
+    if super::presentation::replaces_resource(&node.resource_type) {
+        return super::presentation::resource_position(replay, node);
+    }
     (node.resource_type == "geothermal_ore")
         .then(|| iso_geothermal_site::contact(replay, node))
         .flatten()

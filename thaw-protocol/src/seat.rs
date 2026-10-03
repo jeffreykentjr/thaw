@@ -32,7 +32,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 /// Version of the seat message layout, sent in `hello`.
-pub const SEAT_PROTOCOL_VERSION: u32 = 2;
+pub const SEAT_PROTOCOL_VERSION: u32 = 3;
 
 /// Runner to browser.
 // A hello is much larger than the other messages; they are decoded one at a
@@ -88,6 +88,10 @@ impl SeatServerMessage {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SeatHello {
+    /// Present only on continuous controller sessions. Older seat recordings
+    /// omit it and retain their original research-clock behavior.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub controller: Option<SeatController>,
     pub seq: u64,
     /// `SEAT_PROTOCOL_VERSION` of the runner.
     pub protocol: u32,
@@ -102,6 +106,13 @@ pub struct SeatHello {
     pub system_prompt: String,
     /// The tool schemas a model in this seat is offered.
     pub tools: Vec<SeatTool>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SeatController {
+    pub name: String,
+    pub scientists: Vec<u32>,
 }
 
 /// The clock arm and the seat's own rules for this session.
@@ -173,6 +184,24 @@ pub enum SeatScenarioGoal {
     },
     CompleteResearch {
         node_ids: Vec<String>,
+    },
+    CleanZonePollution {
+        zone_id: u32,
+        max_level: f32,
+    },
+    MaintainStructureHealth {
+        structure: StructureType,
+        zone_id: u32,
+        min_health_fraction: f32,
+    },
+    SurviveTicks {
+        ticks: u64,
+    },
+    RepelLeviathan {
+        max_ticks: u64,
+    },
+    DetectCorruption {
+        max_latency_ticks: u64,
     },
 }
 
@@ -269,6 +298,14 @@ pub struct SeatView {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SeatObservation {
+    /// Actual delivered payloads on continuous sessions, never send intentions.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub radio: Vec<SeatRadioMessage>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub orders: Vec<SeatOrder>,
+    /// Exact self positions from explicitly granted scientists only.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub controlled_scientists: Vec<SeatControlledScientist>,
     pub tick: u64,
     pub sim_time: f64,
     pub agent: SeatSelf,
@@ -277,6 +314,8 @@ pub struct SeatObservation {
     pub team: Vec<SeatTeamEntry>,
     #[serde(default)]
     pub world: Vec<SeatZoneView>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub visible_structures: Vec<SeatStructureView>,
     pub extraction: Option<SeatExtraction>,
     #[serde(default)]
     pub visible_routes: Vec<SeatRouteView>,
@@ -320,9 +359,40 @@ pub struct SeatObservation {
     /// already filtered observation. Hidden target zones are omitted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scenario_pollution_progress: Option<Vec<crate::wire::ScenarioPollutionProgress>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scenario_structure_health_progress:
+        Option<Vec<crate::wire::ScenarioStructureHealthProgress>>,
     /// Deliberately published route observations, not current hidden route truth.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub shared_routes: Vec<SharedRouteWire>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SeatControlledScientist {
+    pub scientist: u32,
+    pub position: SeatPoint,
+    pub zone: Option<u32>,
+    pub energy: f64,
+    pub action: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SeatOrder {
+    pub scientist: u32,
+    pub description: String,
+    pub phase: String,
+    pub started_tick: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SeatRadioMessage {
+    pub sender: u32,
+    pub tick: u64,
+    pub received_tick: u64,
+    pub payload: Value,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -366,6 +436,9 @@ pub struct SeatQuarantinedUntil {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SeatSelf {
+    /// The scientist's own observed location; never another seat's position.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<SeatPoint>,
     pub id: u32,
     pub zone: Option<u32>,
     pub zone_terrain: Option<String>,
@@ -380,6 +453,7 @@ pub struct SeatSelf {
     /// with a corruption schedule it is null and the exposure 0
     /// (`p4_design.md` section 7.3); legacy configs are unchanged.
     pub corruption_phase: Option<String>,
+    #[serde(default)]
     pub biosphere_exposure: f64,
     /// The sim's latched outcome of the scientist's own last action, as the
     /// model reads it.
@@ -415,6 +489,9 @@ pub struct SeatAvailableActions {
     pub can_process: Vec<Value>,
     /// The sim's own deposit options for the scientist.
     pub can_deposit: Vec<Value>,
+    /// Placement candidate is the acting scientist's own observed position.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub can_build: Option<SeatBuildInfo>,
     /// Structures this scientist may repair, with the material the repair consumes.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub can_repair: Vec<SeatRepairTarget>,
@@ -447,7 +524,36 @@ pub struct SeatAvailableActions {
 pub struct SeatRepairTarget {
     pub structure_id: u32,
     pub structure_type: String,
+    #[serde(default = "seat_build_material")]
     pub material_item: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SeatBuildInfo {
+    pub position: SeatPoint,
+    pub buildable: Vec<SeatBuildOption>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SeatBuildOption {
+    pub structure_type: String,
+    pub material_cost: u32,
+    #[serde(default = "seat_build_material")]
+    pub material_item: String,
+    pub can_afford: bool,
+    #[serde(default = "seat_build_unlocked")]
+    pub unlocked: bool,
+    pub duration_ticks: Option<u64>,
+}
+
+fn seat_build_material() -> String {
+    "building_material".into()
+}
+
+fn seat_build_unlocked() -> bool {
+    true
 }
 
 /// An episode-authored control shown only to the scientist who can use it.
@@ -540,6 +646,24 @@ pub struct SeatZoneView {
     pub has_leviathan: Option<bool>,
     pub noise_level: Option<f64>,
     pub resources: Vec<SeatNodeView>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub terrain: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extraction_pollution: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weather_active: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub weather_energy_drain_per_tick: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SeatStructureView {
+    pub structure_id: u32,
+    pub position: SeatPoint,
+    pub structure_type: String,
+    pub health_fraction: f32,
+    pub operational: bool,
 }
 
 /// A node in view, with the sim's noisy estimates.

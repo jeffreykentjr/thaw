@@ -30,11 +30,31 @@
       },
       "max_energy": 100.0,
       "perception_range": 20.0,
+      "position": {
+        "x": 45.0,
+        "y": 10.0
+      },
       "zone": 1,
       "zone_terrain": "frozen",
       "zone_thaw_level": 0.25
     },
     "available_actions": {
+      "can_build": {
+        "buildable": [
+          {
+            "can_afford": true,
+            "duration_ticks": 30,
+            "material_cost": 2,
+            "material_item": "building_material",
+            "structure_type": "CommRelay",
+            "unlocked": true
+          }
+        ],
+        "position": {
+          "x": 45.0,
+          "y": 10.0
+        }
+      },
       "can_deposit": [
         {
           "slot": 0,
@@ -143,6 +163,18 @@
         }
       }
     },
+    "controlled_scientists": [
+      {
+        "action": "move",
+        "energy": 88.5,
+        "position": {
+          "x": 45.0,
+          "y": 10.0
+        },
+        "scientist": 0,
+        "zone": 1
+      }
+    ],
     "events": [
       "Agent 0 started moving"
     ],
@@ -174,10 +206,30 @@
         "zone": 1
       }
     ],
+    "orders": [
+      {
+        "description": "Supply thermal",
+        "phase": "gathering",
+        "scientist": 0,
+        "started_tick": 100
+      }
+    ],
     "quarantined_until": [
       {
         "agent_id": 2,
         "until_tick": 7300
+      }
+    ],
+    "radio": [
+      {
+        "payload": {
+          "Note": {
+            "text": "Returning with samples."
+          }
+        },
+        "received_tick": 119,
+        "sender": 1,
+        "tick": 110
       }
     ],
     "raw_cache": {
@@ -206,6 +258,15 @@
         "current_level": 0.3100000023841858,
         "max_level": 0.25,
         "zone_id": 3
+      }
+    ],
+    "scenario_structure_health_progress": [
+      {
+        "health_fraction": 0.6499999761581421,
+        "present": true,
+        "required_fraction": 0.800000011920929,
+        "structure": "CommRelay",
+        "zone_id": 1
       }
     ],
     "scenario_structure_progress": [
@@ -296,9 +357,22 @@
         "traversable": true
       }
     ],
+    "visible_structures": [
+      {
+        "health_fraction": 0.6000000238418579,
+        "operational": false,
+        "position": {
+          "x": 45.0,
+          "y": 10.0
+        },
+        "structure_id": 7,
+        "structure_type": "CommRelay"
+      }
+    ],
     "world": [
       {
         "biosphere_activity": 0.1,
+        "extraction_pollution": 0.2,
         "has_leviathan": false,
         "noise_level": 0.0,
         "resources": [
@@ -313,7 +387,10 @@
             "type": "GeothermalOre"
           }
         ],
+        "terrain": "frozen",
         "thaw_level": 0.25,
+        "weather_active": true,
+        "weather_energy_drain_per_tick": 0.05,
         "zone_id": 1
       }
     ]

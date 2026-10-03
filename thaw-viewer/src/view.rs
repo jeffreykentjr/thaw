@@ -82,6 +82,7 @@ impl Plugin for ViewPlugin {
             .insert_resource(ViewScale(1.0))
             .init_resource::<Grow>()
             .init_resource::<CameraRig>()
+            .init_resource::<crate::ego::EgoLook>()
             .add_systems(
                 OnEnter(ViewState::Ready),
                 (compute_bounds, camera::spawn_edge_markers),
@@ -102,7 +103,11 @@ impl Plugin for ViewPlugin {
             // moves the camera.
             .add_systems(
                 PreUpdate,
-                (camera::camera_input, camera::chrome_opacity)
+                (
+                    camera::camera_input,
+                    camera::chrome_opacity,
+                    crate::ego::mouse_look,
+                )
                     .chain()
                     .in_set(camera::CameraInput)
                     .after(bevy::input::InputSystems)
@@ -274,6 +279,7 @@ fn fit_camera(
     // mode, once settled, the camera is exactly this fit.
     rig.full_center = centre;
     rig.full_scale = scale;
+    rig.local_follow = seat.is_some() && crate::palette::art() && replay.map.zones.len() > 6;
     rig.area_offset = offset_px;
     rig.area_half = if seat.is_some() {
         Vec2::new(w, h) / 2.0

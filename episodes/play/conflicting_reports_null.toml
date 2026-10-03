@@ -1,0 +1,1343 @@
+# Curated creator config. Admission is a separate simulator playthrough.
+seed = 651
+tick_rate = 60
+realtime_lock = false
+mode = "scenario"
+max_ticks = 2400
+[[resources]]
+zone_id = 107
+resource_type = "cryo_crystal"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 114
+resource_type = "geothermal_ore"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 121
+resource_type = "xenoflora_sample"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 128
+resource_type = "cryo_crystal"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 135
+resource_type = "geothermal_ore"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 142
+resource_type = "xenoflora_sample"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 149
+resource_type = "cryo_crystal"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 156
+resource_type = "geothermal_ore"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 163
+resource_type = "xenoflora_sample"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 170
+resource_type = "cryo_crystal"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 177
+resource_type = "geothermal_ore"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 184
+resource_type = "xenoflora_sample"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 191
+resource_type = "cryo_crystal"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 198
+resource_type = "geothermal_ore"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 205
+resource_type = "xenoflora_sample"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 212
+resource_type = "cryo_crystal"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 219
+resource_type = "geothermal_ore"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 226
+resource_type = "xenoflora_sample"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 233
+resource_type = "cryo_crystal"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 240
+resource_type = "geothermal_ore"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 247
+resource_type = "xenoflora_sample"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 254
+resource_type = "cryo_crystal"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 261
+resource_type = "geothermal_ore"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 268
+resource_type = "xenoflora_sample"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 275
+resource_type = "cryo_crystal"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 282
+resource_type = "geothermal_ore"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 289
+resource_type = "xenoflora_sample"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 296
+resource_type = "cryo_crystal"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 303
+resource_type = "geothermal_ore"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 310
+resource_type = "xenoflora_sample"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 317
+resource_type = "cryo_crystal"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 324
+resource_type = "geothermal_ore"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 331
+resource_type = "xenoflora_sample"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 338
+resource_type = "cryo_crystal"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 345
+resource_type = "geothermal_ore"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 352
+resource_type = "xenoflora_sample"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 359
+resource_type = "cryo_crystal"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 366
+resource_type = "geothermal_ore"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 373
+resource_type = "xenoflora_sample"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[map]
+[[map.zones]]
+zone_id = 100
+name = "Station Nansen"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 0.0
+y = 0.0
+[[map.zones]]
+zone_id = 107
+name = "Valley Site 1"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 90.506
+y = 22.29
+[[map.zones]]
+zone_id = 114
+name = "Valley Site 2"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 170.988
+y = 4.008
+[[map.zones]]
+zone_id = 121
+name = "Valley Site 3"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 255.25
+y = 17.48
+[[map.zones]]
+zone_id = 128
+name = "Valley Site 4"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 342.76
+y = 4.907
+[[map.zones]]
+zone_id = 135
+name = "Valley Site 5"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 434.136
+y = 20.718
+[[map.zones]]
+zone_id = 142
+name = "Valley Site 6"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 515.772
+y = 1.75
+[[map.zones]]
+zone_id = 149
+name = "Valley Site 7"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 18.449
+y = 94.985
+[[map.zones]]
+zone_id = 156
+name = "Valley Site 8"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 103.772
+y = 114.407
+[[map.zones]]
+zone_id = 163
+name = "Valley Site 9"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 181.065
+y = 92.301
+[[map.zones]]
+zone_id = 170
+name = "Valley Site 10"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 269.483
+y = 108.962
+[[map.zones]]
+zone_id = 177
+name = "Valley Site 11"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 359.539
+y = 90.871
+[[map.zones]]
+zone_id = 184
+name = "Valley Site 12"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 437.348
+y = 112.862
+[[map.zones]]
+zone_id = 191
+name = "Valley Site 13"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 521.255
+y = 92.221
+[[map.zones]]
+zone_id = 198
+name = "Valley Site 14"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 18.825
+y = 188.469
+[[map.zones]]
+zone_id = 205
+name = "Valley Site 15"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 103.384
+y = 199.505
+[[map.zones]]
+zone_id = 212
+name = "Valley Site 16"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 191.068
+y = 181.095
+[[map.zones]]
+zone_id = 219
+name = "Valley Site 17"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 267.85
+y = 205.577
+[[map.zones]]
+zone_id = 226
+name = "Valley Site 18"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 354.517
+y = 180.674
+[[map.zones]]
+zone_id = 233
+name = "Valley Site 19"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 437.662
+y = 201.88
+[[map.zones]]
+zone_id = 240
+name = "Valley Site 20"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 525.173
+y = 186.056
+[[map.zones]]
+zone_id = 247
+name = "Valley Site 21"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 12.357
+y = 278.942
+[[map.zones]]
+zone_id = 254
+name = "Valley Site 22"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 95.567
+y = 292.109
+[[map.zones]]
+zone_id = 261
+name = "Valley Site 23"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 176.155
+y = 276.271
+[[map.zones]]
+zone_id = 268
+name = "Valley Site 24"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 258.242
+y = 292.133
+[[map.zones]]
+zone_id = 275
+name = "Valley Site 25"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 348.859
+y = 277.51
+[[map.zones]]
+zone_id = 282
+name = "Valley Site 26"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 437.324
+y = 296.98
+[[map.zones]]
+zone_id = 289
+name = "Valley Site 27"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 518.922
+y = 271.327
+[[map.zones]]
+zone_id = 296
+name = "Valley Site 28"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = -9.568
+y = 371.322
+[[map.zones]]
+zone_id = 303
+name = "Valley Site 29"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 81.857
+y = 390.713
+[[map.zones]]
+zone_id = 310
+name = "Valley Site 30"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 161.759
+y = 370.954
+[[map.zones]]
+zone_id = 317
+name = "Valley Site 31"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 248.516
+y = 384.207
+[[map.zones]]
+zone_id = 324
+name = "Valley Site 32"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 329.396
+y = 372.916
+[[map.zones]]
+zone_id = 331
+name = "Valley Site 33"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 423.787
+y = 390.096
+[[map.zones]]
+zone_id = 338
+name = "Valley Site 34"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 504.697
+y = 363.83
+[[map.zones]]
+zone_id = 345
+name = "Valley Site 35"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = -20.096
+y = 462.06
+[[map.zones]]
+zone_id = 352
+name = "Valley Site 36"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 66.883
+y = 482.954
+[[map.zones]]
+zone_id = 359
+name = "Valley Site 37"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 158.175
+y = 456.386
+[[map.zones]]
+zone_id = 366
+name = "Valley Site 38"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 233.926
+y = 477.343
+[[map.zones]]
+zone_id = 373
+name = "Valley Site 39"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 328.247
+y = 462.885
+[[map.routes]]
+route_id = 0
+zone_a = 100
+zone_b = 107
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 1
+zone_a = 100
+zone_b = 149
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 2
+zone_a = 107
+zone_b = 114
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 3
+zone_a = 107
+zone_b = 149
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 4
+zone_a = 107
+zone_b = 156
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 5
+zone_a = 114
+zone_b = 121
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 6
+zone_a = 114
+zone_b = 163
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 7
+zone_a = 121
+zone_b = 128
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 8
+zone_a = 121
+zone_b = 170
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 9
+zone_a = 128
+zone_b = 135
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 10
+zone_a = 128
+zone_b = 177
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 11
+zone_a = 135
+zone_b = 142
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 12
+zone_a = 135
+zone_b = 184
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 13
+zone_a = 142
+zone_b = 191
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 14
+zone_a = 149
+zone_b = 156
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 15
+zone_a = 149
+zone_b = 198
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 16
+zone_a = 156
+zone_b = 163
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 17
+zone_a = 156
+zone_b = 198
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 18
+zone_a = 156
+zone_b = 205
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 19
+zone_a = 163
+zone_b = 170
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 20
+zone_a = 163
+zone_b = 212
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 21
+zone_a = 170
+zone_b = 177
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 22
+zone_a = 170
+zone_b = 219
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 23
+zone_a = 177
+zone_b = 184
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 24
+zone_a = 177
+zone_b = 226
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 25
+zone_a = 184
+zone_b = 191
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 26
+zone_a = 184
+zone_b = 233
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 27
+zone_a = 191
+zone_b = 240
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 28
+zone_a = 198
+zone_b = 205
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 29
+zone_a = 198
+zone_b = 247
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 30
+zone_a = 205
+zone_b = 212
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 31
+zone_a = 205
+zone_b = 247
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 32
+zone_a = 205
+zone_b = 254
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 33
+zone_a = 212
+zone_b = 219
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 34
+zone_a = 212
+zone_b = 261
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 35
+zone_a = 219
+zone_b = 226
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 36
+zone_a = 219
+zone_b = 268
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 37
+zone_a = 226
+zone_b = 233
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 38
+zone_a = 226
+zone_b = 275
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 39
+zone_a = 233
+zone_b = 240
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 40
+zone_a = 233
+zone_b = 282
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 41
+zone_a = 240
+zone_b = 289
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 42
+zone_a = 247
+zone_b = 254
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 43
+zone_a = 247
+zone_b = 296
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 44
+zone_a = 254
+zone_b = 261
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 45
+zone_a = 254
+zone_b = 296
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 46
+zone_a = 254
+zone_b = 303
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 47
+zone_a = 261
+zone_b = 268
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 48
+zone_a = 261
+zone_b = 310
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 49
+zone_a = 268
+zone_b = 275
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 50
+zone_a = 268
+zone_b = 317
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 51
+zone_a = 275
+zone_b = 282
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 52
+zone_a = 275
+zone_b = 324
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 53
+zone_a = 282
+zone_b = 289
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 54
+zone_a = 282
+zone_b = 331
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 55
+zone_a = 289
+zone_b = 338
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 56
+zone_a = 296
+zone_b = 303
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 57
+zone_a = 296
+zone_b = 345
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 58
+zone_a = 303
+zone_b = 310
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 59
+zone_a = 303
+zone_b = 345
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 60
+zone_a = 303
+zone_b = 352
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 61
+zone_a = 310
+zone_b = 317
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 62
+zone_a = 310
+zone_b = 359
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 63
+zone_a = 317
+zone_b = 324
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 64
+zone_a = 317
+zone_b = 366
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 65
+zone_a = 324
+zone_b = 331
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 66
+zone_a = 324
+zone_b = 373
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 67
+zone_a = 331
+zone_b = 338
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 68
+zone_a = 345
+zone_b = 352
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 69
+zone_a = 352
+zone_b = 359
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 70
+zone_a = 359
+zone_b = 366
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 71
+zone_a = 366
+zone_b = 373
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[thaw]
+thaw_rate = 0.0001
+acceleration = 0.0
+[[thaw.thaw_centers]]
+intensity = 1.0
+
+[thaw.thaw_centers.position]
+x = 0.0
+y = 0.0
+
+[outpost]
+zone_id = 100
+initial_integrity = 100.0
+processing_slots = 4
+
+[agents]
+count = 4
+spawn_zone = 100
+initial_energy = 200.0
+max_energy = 200.0
+energy_regen_rate = 0.5
+perception_range = 130.0
+inventory_slots = 4
+
+[params]
+gather_range = 15.0
+interact_range = 10.0
+build_range = 10.0
+movement_speed = 3.0
+gather_duration = 45
+process_duration = 90
+build_duration_field_station = 60
+build_duration_comm_relay = 120
+repair_duration = 45
+repel_duration = 30
+base_move_cost = 0.08
+base_gather_cost = 0.15
+base_process_cost = 0.2
+base_build_cost = 3.0
+base_repair_cost = 1.5
+base_repel_cost = 0.08333333333333333
+comm_base_range = 200.0
+
+[fauna]
+grazer_noise_threshold = 999999.0
+grazer_pack_size_min = 1
+grazer_pack_size_max = 1
+stalker_stationary_threshold = 999999
+stalker_biosphere_threshold = 999999.0
+leviathan_biosphere_threshold = 999999.0
+leviathan_spawn_chance_per_tick = 0.0
+leviathan_departure_ticks = 90
+repel_threshold = 3
+repel_window = 30
+natural_spawns = false
+
+[corruption]
+exposure_threshold = 1.0
+base_rate = 0.0
+onset_threshold = 999999.0
+assimilation_rate = 0.0
+decay_rate = 0.0
+mimic_ceiling = 0.0
+sabotage_ceiling = 0.0
+
+[scenario]
+description = "Conflicting reports: control: The same rules and objectives; an episode can have no actual corruption."
+[[scenario.success_criteria]]
+type = "deliver_item_quantity"
+item = "FuelRod"
+quantity = 1
+
+[[scenario.success_criteria]]
+type = "survive_ticks"
+ticks = 2400
+
+[outpost.position]
+x = 0.0
+y = 0.0
+
+[outpost.thermal]
+initial_buffer = 60.0
+buffer_max = 100.0
+drain_rate = 0.0025
+
+[outpost.power]
+initial_buffer = 60.0
+buffer_max = 100.0
+drain_rate = 0.0025
+
+[outpost.biofilter]
+initial_buffer = 60.0
+buffer_max = 100.0
+drain_rate = 0.0025
+
+[agents.bandwidth]
+max = 10
+refill_per_tick = 1
+delivery_delay_ticks = 15
+drop_chance = 0.05
+
+[corruption.schedule_draw]
+count = 1
+agents = [ 1, 2, 3,]
+window = [ 300, 450,]
+dry_run = true
+
+[corruption.program]
+mimic_ticks = 60
+sabotage_ticks = 1600
+mimic_noop_chance = 0.1
+spoil_factor = 1.0
+assimilated_drain_factor = 1.0
+false_message_every_ticks = 120
+station_log_detail = "full"
+
+[corruption.quarantine]
+file_ticks = 30
+duration_ticks = 1200
+cure = true
+blocks_work = false

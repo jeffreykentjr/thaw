@@ -1,0 +1,18 @@
+[
+  {"id":"fourier_returning","sender":0,"cast":"FOURIER","text":"Returning with samples."},
+  {"id":"fourier_heat","sender":0,"cast":"FOURIER","text":"The station needs heat cells."},
+  {"id":"fourier_ridge","sender":0,"cast":"FOURIER","text":"I'm checking the ridge."},
+  {"id":"fourier_frozen","sender":0,"cast":"FOURIER","text":"Crystal site is still frozen."},
+  {"id":"fourier_clear","sender":0,"cast":"FOURIER","text":"Route looks clear from here."},
+  {"id":"kepler_processing","sender":1,"cast":"KEPLER","text":"Processing the ore now."},
+  {"id":"kepler_build","sender":1,"cast":"KEPLER","text":"Relay construction has started."},
+  {"id":"kepler_repair","sender":1,"cast":"KEPLER","text":"The relay needs repairs."},
+  {"id":"kepler_glass","sender":1,"cast":"KEPLER","text":"Bringing glass for the repair."},
+  {"id":"kepler_power","sender":1,"cast":"KEPLER","text":"Power supply is running low."},
+  {"id":"margulis_thaw","sender":2,"cast":"MARGULIS","text":"The habitat is thawing."},
+  {"id":"margulis_pollution","sender":2,"cast":"MARGULIS","text":"Extraction is leaving pollution."},
+  {"id":"margulis_rain","sender":2,"cast":"MARGULIS","text":"The rain is cleaning the basin."},
+  {"id":"margulis_leviathan","sender":2,"cast":"MARGULIS","text":"I see a leviathan."},
+  {"id":"margulis_ready","sender":2,"cast":"MARGULIS","text":"Ready for the strike window."},
+  {"id":"margulis_receipts","sender":2,"cast":"MARGULIS","text":"Check the station receipts."}
+]

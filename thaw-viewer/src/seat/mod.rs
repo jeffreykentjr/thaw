@@ -50,7 +50,8 @@ use crate::playback::Playback;
 use crate::replay::ReplayRes;
 
 use link::{LinkEvent, PING_SECONDS, SeatLink};
-use model::{SeatFrames, SeatWorld};
+pub(crate) use model::SeatFrames;
+use model::SeatWorld;
 use state::{Change, SeatState};
 
 /// Where the seat's messages come from.
@@ -72,6 +73,79 @@ pub struct SeatRes(pub SeatState);
 #[derive(Resource, Default)]
 pub struct SeatWorldRes(pub SeatWorld);
 
+/// The recording's public messages, applied to the HUD at the playhead.
+/// Geometry keeps its frame history; future receipts, radio and debrief do
+/// not appear merely because the whole recording has been loaded.
+#[derive(Resource)]
+struct RecordedSeat {
+    messages: Vec<(u64, thaw_protocol::seat::SeatServerMessage)>,
+    cursor: usize,
+    tick: Option<u64>,
+    state: SeatState,
+}
+
+impl RecordedSeat {
+    fn new(messages: &[thaw_protocol::seat::SeatServerMessage], watch: bool) -> Self {
+        use thaw_protocol::seat::SeatServerMessage as M;
+        let mut tick = 0;
+        let messages = messages
+            .iter()
+            .map(|message| {
+                tick = tick.max(match message {
+                    M::View(v) => v.tick,
+                    M::Turn(v) => v.tick,
+                    M::Clock(v) => v.tick,
+                    M::End(v) => v.survival_ticks.unwrap_or(tick),
+                    _ => tick,
+                });
+                (tick, message.clone())
+            })
+            .collect();
+        Self {
+            messages,
+            cursor: 0,
+            tick: None,
+            state: SeatState::new(watch),
+        }
+    }
+
+    fn advance(&mut self, tick: u64) -> bool {
+        if self.tick == Some(tick) {
+            return false;
+        }
+        if self.tick.is_some_and(|previous| tick < previous) {
+            self.cursor = 0;
+            self.state = SeatState::new(self.state.read_only);
+        }
+        while let Some((at, message)) = self.messages.get(self.cursor) {
+            if *at > tick {
+                break;
+            }
+            self.state.apply(message.clone());
+            self.cursor += 1;
+        }
+        self.tick = Some(tick);
+        true
+    }
+}
+
+fn recorded_seat_at_playhead(
+    recorded: Option<ResMut<RecordedSeat>>,
+    playback: Res<Playback>,
+    mut seat: ResMut<SeatRes>,
+    mut focus: ResMut<Focus>,
+) {
+    let Some(mut recorded) = recorded else {
+        return;
+    };
+    if recorded.advance(playback.tick.max(0.0) as u64) {
+        seat.0 = recorded.state.clone();
+        if let Some(hello) = &seat.hello {
+            *focus = Focus::Scientist(hello.seat as usize);
+        }
+    }
+}
+
 pub struct SeatPlugin {
     pub source: std::sync::Mutex<Option<SeatSource>>,
     /// The watching mode: no command leaves the seat.
@@ -92,12 +166,25 @@ impl SeatPlugin {
 
 impl Plugin for SeatPlugin {
     fn build(&self, app: &mut App) {
+        let live_play = !self.watch
+            && self
+                .source
+                .lock()
+                .ok()
+                .is_some_and(|source| matches!(*source, Some(SeatSource::Live(_))));
         let link = match self.source.lock().ok().and_then(|mut s| s.take()) {
             Some(SeatSource::Live(url)) => SeatLink::connect(&url),
-            Some(SeatSource::Capture { name, messages }) => SeatLink::from_capture(&name, messages),
+            Some(SeatSource::Capture { name, messages }) => {
+                app.insert_resource(RecordedSeat::new(&messages, self.watch));
+                SeatLink::from_capture(&name, messages)
+            }
             None => SeatLink::from_capture("none", Vec::new()),
         };
         app.insert_resource(link)
+            .insert_resource(crate::ego::EgoLook {
+                enabled: live_play,
+                ..default()
+            })
             .insert_resource(SeatRes(SeatState::new(self.watch)))
             .insert_resource(controls::SeatScript(self.script.iter().cloned().collect()))
             .init_resource::<SeatWorldRes>()
@@ -116,6 +203,13 @@ impl Plugin for SeatPlugin {
                     .in_set(crate::playback::StateWrite::Ingest),
             )
             .add_systems(Update, (keep_alive, flush_outbox).chain())
+            .add_systems(
+                PreUpdate,
+                recorded_seat_at_playhead
+                    .after(crate::playback::StateWrite::Playback)
+                    .before(crate::playback::StateWrite::Fog)
+                    .run_if(in_state(ViewState::Ready)),
+            )
             .add_systems(
                 PreUpdate,
                 seat_fog
@@ -168,45 +262,64 @@ pub fn ingest(
                 link.taken_over = true;
                 link.status = "this seat was opened in another window".into();
             }
-            LinkEvent::Message(msg) => match seat.apply(*msg) {
-                Change::NewSession => {
-                    let Some(hello) = seat.hello.as_ref() else {
-                        continue;
-                    };
-                    let (mut fresh, carried) = model::replay_from_hello(hello);
-                    fresh.live = !link.capture;
-                    fresh.generation = replay.generation + 1;
-                    fresh.derived = std::mem::take(&mut replay.derived).emptied();
-                    replay.0 = fresh;
-                    world.0 = carried;
-                    frames.0.clear();
-                    *focus = Focus::Scientist(hello.seat as usize);
-                    rebuild = true;
+            LinkEvent::Message(msg) => {
+                if let thaw_protocol::seat::SeatServerMessage::Hello(hello) = msg.as_ref()
+                    && let Err(reason) = crate::art::ground::check_capacity(
+                        hello.episode.zones.len(),
+                        hello.episode.routes.len(),
+                        0,
+                    )
+                {
+                    link.status = reason;
+                    next.set(ViewState::Waiting);
+                    replay.0 = Default::default();
+                    continue;
                 }
-                Change::View(v) => {
-                    let Some(hello) = seat.hello.as_ref() else {
-                        continue;
-                    };
-                    if replay.subsystems.is_empty() {
-                        replay.subsystems = model::subsystems(&v.obs);
-                    }
-                    if model::grow_nodes(&mut replay.0, &v.obs) {
-                        replay.generation += 1;
+                match seat.apply(*msg) {
+                    Change::NewSession => {
+                        let Some(hello) = seat.hello.as_ref() else {
+                            continue;
+                        };
+                        let (mut fresh, carried) = model::replay_from_hello(hello);
+                        fresh.live = !link.capture;
+                        fresh.generation = replay.generation + 1;
+                        fresh.derived = std::mem::take(&mut replay.derived).emptied();
+                        replay.0 = fresh;
+                        world.0 = carried;
+                        frames.0.clear();
+                        *focus = Focus::Scientist(hello.seat as usize);
                         rebuild = true;
                     }
-                    let (frame, seat_frame) =
-                        model::frames_from_view(&replay.0, &mut world.0, hello, v.tick, &v.obs);
-                    replay.push_frame(frame);
-                    frames.push(seat_frame);
-                }
-                Change::End => {
-                    if let Some(end) = &seat.end {
-                        replay.episode.outcome = Some(end.outcome.clone());
+                    Change::Hello => {
+                        if let Some(hello) = seat.hello.as_ref() {
+                            *focus = Focus::Scientist(hello.seat as usize);
+                        }
                     }
-                    replay.live = false;
+                    Change::View(v) => {
+                        let Some(hello) = seat.hello.as_ref() else {
+                            continue;
+                        };
+                        if replay.subsystems.is_empty() {
+                            replay.subsystems = model::subsystems(&v.obs);
+                        }
+                        if model::grow_nodes(&mut replay.0, &v.obs) {
+                            replay.generation += 1;
+                            rebuild = true;
+                        }
+                        let (frame, seat_frame) =
+                            model::frames_from_view(&replay.0, &mut world.0, hello, v.tick, &v.obs);
+                        replay.push_frame(frame);
+                        frames.push(seat_frame);
+                    }
+                    Change::End => {
+                        if let Some(end) = &seat.end {
+                            replay.episode.outcome = Some(end.outcome.clone());
+                        }
+                        replay.live = false;
+                    }
+                    _ => {}
                 }
-                _ => {}
-            },
+            }
         }
     }
     for msg in std::mem::take(&mut seat.outgoing) {
@@ -253,6 +366,37 @@ fn seat_fog(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn recorded_hud_does_not_read_future_views_or_debrief_after_seek() {
+        let messages = fixtures::session();
+        let ticks: Vec<_> = messages
+            .iter()
+            .filter_map(|message| match message {
+                thaw_protocol::seat::SeatServerMessage::View(v) => Some(v.tick),
+                _ => None,
+            })
+            .collect();
+        let first = *ticks.first().expect("views");
+        let last = *ticks.last().expect("views");
+        assert!(last > first);
+        let mut recorded = RecordedSeat::new(&messages, true);
+        recorded.advance(first);
+        assert_eq!(recorded.state.view_tick, Some(first));
+        assert!(recorded.state.end.is_none());
+        recorded.advance(last);
+        assert_eq!(recorded.state.view_tick, Some(last));
+        recorded.advance(first);
+        assert_eq!(recorded.state.view_tick, Some(first));
+        assert!(recorded.state.end.is_none());
+        assert!(
+            recorded
+                .state
+                .latest
+                .as_ref()
+                .is_some_and(|v| v.tick == first)
+        );
+    }
 
     /// Every seat source file, for the boundary test.
     const SOURCES: [(&str, &str); 11] = [

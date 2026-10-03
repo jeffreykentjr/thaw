@@ -65,6 +65,7 @@ pub enum Mode {
 /// What a key, a click or a script step asks for.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Intent {
+    StartMission,
     Open(ActionKind),
     /// A choice from the pick list, from 1.
     Pick(usize),
@@ -84,6 +85,8 @@ pub enum Intent {
     /// A click on the seat's own scientist, or the zone it stands in: the
     /// context actions there.
     Here,
+    /// Tab cycles the scientists granted to this controller.
+    NextScientist,
     /// Cancel a queued command: X the newest (None; with Shift, the whole
     /// queue), a right click on a marker that one (from 0, the front).
     CancelQueued(Option<usize>),
@@ -212,6 +215,15 @@ impl Desk {
             return Vec::new();
         };
         match intent {
+            Intent::StartMission => self.send(
+                Gesture::Controller {
+                    tool: "start_game".into(),
+                    arguments: serde_json::json!({}),
+                },
+                seat,
+                &hello,
+                env,
+            ),
             Intent::Open(kind) => self.open(kind, seat, &hello, env),
             Intent::Pick(i) => {
                 let chosen = match &self.mode {
@@ -297,6 +309,30 @@ impl Desk {
                     return self.open(ActionKind::Gather, seat, &hello, env);
                 }
                 self.send(Gesture::MoveZone(z), seat, &hello, env)
+            }
+            Intent::NextScientist => {
+                let Some(controller) = &hello.controller else {
+                    return Vec::new();
+                };
+                let crew = &controller.scientists;
+                if crew.is_empty() {
+                    return Vec::new();
+                }
+                let index = crew.iter().position(|k| *k == hello.seat).unwrap_or(0);
+                let next = if env.shift {
+                    (index + crew.len() - 1) % crew.len()
+                } else {
+                    (index + 1) % crew.len()
+                };
+                self.send(
+                    Gesture::Controller {
+                        tool: "select_scientist".into(),
+                        arguments: serde_json::json!({"scientist": crew[next]}),
+                    },
+                    seat,
+                    &hello,
+                    env,
+                )
             }
             Intent::Here => {
                 if self.mode == Mode::Compose {
@@ -491,6 +527,17 @@ impl Desk {
         env: &Env,
     ) -> Vec<SeatClientMessage> {
         let g = match &self.mode {
+            Mode::Idle
+                if hello.controller.is_some()
+                    && turn_tools(seat.open_turn())
+                        .iter()
+                        .any(|tool| tool == "start_game") =>
+            {
+                Gesture::Controller {
+                    tool: "start_game".into(),
+                    arguments: serde_json::json!({}),
+                }
+            }
             Mode::Ticks => match self.ticks.parse::<u32>() {
                 Ok(n) if n > 0 => Gesture::WaitTicks(n),
                 _ => {
@@ -813,7 +860,13 @@ impl Desk {
 
 /// The panel's line with nothing open.
 fn idle_words(seat: &SeatState) -> String {
-    if seat.open_turn().is_some() {
+    if seat.hello.as_ref().is_some_and(|h| h.controller.is_some())
+        && turn_tools(seat.open_turn())
+            .iter()
+            .any(|tool| tool == "start_game")
+    {
+        "START MISSION: CLICK START OR PRESS ENTER".into()
+    } else if seat.open_turn().is_some() {
         "CHOOSE AN ACTION".into()
     } else if seat.queue_max() > 0 {
         "The world is moving: a command now goes next; Shift adds it to the queue".into()
@@ -864,8 +917,171 @@ pub fn context_options(seat: &SeatState, hello: &SeatHello, page: usize) -> Vec<
             format!("repel the leviathan in zone {z}"),
         ));
     }
+    if let Some(obs) = obs {
+        if let Some(build) = &obs.available_actions.can_build {
+            for option in &build.buildable {
+                gestures.push((
+                    Gesture::Build {
+                        structure_type: option.structure_type.clone(),
+                        x: build.position.x,
+                        y: build.position.y,
+                    },
+                    format!(
+                        "build {} ({} {})",
+                        option.structure_type, option.material_cost, option.material_item
+                    ),
+                ));
+            }
+        }
+        for repair in &obs.available_actions.can_repair {
+            gestures.push((
+                Gesture::Repair(repair.structure_id),
+                format!(
+                    "repair {} {} (uses {})",
+                    repair.structure_type, repair.structure_id, repair.material_item
+                ),
+            ));
+        }
+        for subsystem in &obs.available_actions.can_maintain {
+            gestures.push((
+                Gesture::Maintain(subsystem.to_lowercase()),
+                format!("maintain {subsystem}"),
+            ));
+        }
+        if let Some(targets) = obs
+            .available_actions
+            .can_quarantine
+            .as_ref()
+            .and_then(|q| q.get("targets"))
+            .and_then(serde_json::Value::as_array)
+        {
+            for target in targets.iter().filter_map(serde_json::Value::as_u64) {
+                if let Ok(target) = u32::try_from(target) {
+                    gestures.push((
+                        Gesture::Quarantine(target),
+                        format!("quarantine scientist {target} (costs team time)"),
+                    ));
+                }
+            }
+        }
+    }
     gestures.push((Gesture::WaitDone, "wait until done".into()));
     gestures.push((Gesture::WaitMessage, "wait for a message".into()));
+    if let Some(controller) = &hello.controller {
+        gestures.insert(
+            0,
+            (
+                Gesture::Controller {
+                    tool: "start_game".into(),
+                    arguments: serde_json::json!({}),
+                },
+                "start mission (continuous clock)".into(),
+            ),
+        );
+        for scientist in &controller.scientists {
+            if *scientist != hello.seat {
+                let name = hello
+                    .teammates
+                    .iter()
+                    .find(|t| t.agent_id == *scientist)
+                    .map(|t| t.name.clone())
+                    .unwrap_or_else(|| format!("scientist {scientist}"));
+                gestures.push((
+                    Gesture::Controller {
+                        tool: "select_scientist".into(),
+                        arguments: serde_json::json!({"scientist": scientist}),
+                    },
+                    format!("control {name}"),
+                ));
+            }
+        }
+        for lane in ["thermal", "power", "biofilter"] {
+            gestures.push((
+                Gesture::Controller {
+                    tool: "standing_order".into(),
+                    arguments: serde_json::json!({"kind": "supply_trip", "lane": lane}),
+                },
+                format!("order: gather, return, process and supply {lane}"),
+            ));
+        }
+        gestures.push((
+            Gesture::Controller {
+                tool: "standing_order".into(),
+                arguments: serde_json::json!({"kind": "build_relay"}),
+            },
+            "order: make material and build a relay".into(),
+        ));
+        if let Some(obs) = obs {
+            for option in &obs.available_actions.can_gather {
+                if let Some(node) = option.node_id {
+                    gestures.push((
+                        Gesture::Controller {
+                            tool: "standing_order".into(),
+                            arguments: serde_json::json!({"kind": "gather", "node_id": node}),
+                        },
+                        format!("order: gather node {node} until full or depleted"),
+                    ));
+                }
+            }
+            for option in &obs.available_actions.can_process {
+                if let Some(station) = option.get("station_id").and_then(serde_json::Value::as_u64)
+                {
+                    gestures.push((Gesture::Controller {
+                        tool: "standing_order".into(),
+                        arguments: serde_json::json!({"kind": "process", "station_id": station}),
+                    }, "order: process eligible raw inventory".into()));
+                }
+            }
+            for option in &obs.available_actions.can_deposit {
+                if let Some(target) = option.get("target_id").and_then(serde_json::Value::as_u64) {
+                    gestures.push((
+                        Gesture::Controller {
+                            tool: "standing_order".into(),
+                            arguments: serde_json::json!({"kind": "deposit", "target_id": target}),
+                        },
+                        "order: deposit eligible processed inventory".into(),
+                    ));
+                }
+            }
+            for subsystem in &obs.available_actions.can_maintain {
+                gestures.push((
+                    Gesture::Controller {
+                        tool: "standing_order".into(),
+                        arguments: serde_json::json!({"kind": "maintain", "subsystem": subsystem}),
+                    },
+                    format!("order: keep maintaining {subsystem}"),
+                ));
+            }
+        }
+        gestures.push((
+            Gesture::Controller {
+                tool: "cancel_order".into(),
+                arguments: serde_json::json!({}),
+            },
+            "cancel this scientist's order and current work".into(),
+        ));
+    }
+    if hello.controller.is_some() {
+        for phrase in crate::audio::radio::phrases()
+            .iter()
+            .filter(|p| p.sender == hello.seat)
+        {
+            gestures.push((
+                Gesture::Send(
+                    serde_json::json!({"kind": "note", "to": "all", "note": phrase.text}),
+                ),
+                format!("radio: {}", phrase.text),
+            ));
+        }
+    }
+    for (g, _) in process_options(obs) {
+        if let Gesture::Process { slot, station } = g {
+            gestures.push((
+                Gesture::ProcessMaterial { slot, station },
+                format!("process ore in slot {slot} into construction material"),
+            ));
+        }
+    }
     for (g, label) in gestures {
         if offer.gesture(&g, &hello.episode).is_ok() {
             out.push((Choice::Do(g), label));

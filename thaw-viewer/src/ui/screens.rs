@@ -270,9 +270,16 @@ fn spawn_screens(mut commands: Commands, kit: UiKit) {
                     ));
                     widgets::text_button(r, &kit, "Toggle", None, MenuAction::SoundToggle);
                 });
-                for (i, name) in ["Master", "Interface", "Effects", "Ambience", "Music"]
-                    .into_iter()
-                    .enumerate()
+                for (i, name) in [
+                    "Master",
+                    "Interface",
+                    "Effects",
+                    "Ambience",
+                    "Music",
+                    "Radio",
+                ]
+                .into_iter()
+                .enumerate()
                 {
                     slider(p, &kit, i, name);
                 }
@@ -630,7 +637,8 @@ fn gain(mix: &mut AudioMix, group: usize) -> &mut f32 {
         1 => &mut mix.ui,
         2 => &mut mix.world,
         3 => &mut mix.ambience,
-        _ => &mut mix.music,
+        4 => &mut mix.music,
+        _ => &mut mix.radio,
     }
 }
 

@@ -35,6 +35,29 @@ def _seat(position, available):
     }
 
 
+def test_human_world_detail_is_opt_in_and_uses_only_the_acting_view():
+    own = _seat({"x": 17.5, "y": -3.0}, {
+        "can_build": {"buildable": [{"structure_type": "CommRelay", "can_afford": True}]},
+        "can_repair": [{"structure_id": 812, "structure_type": "CommRelay"}],
+    })
+    own["self_state"]["location"] = {"kind": "zone", "id": 1}
+    own["visible_structures"] = [{"id": 812}]
+    own["scenario_item_progress"] = [{"item": "FuelRod", "delivered": 1, "required": 2}]
+    hidden = _seat({"x": 99.0, "y": 99.0}, {})
+    hidden["visible_structures"] = [{"id": 999}]
+    legacy = render_observation_json(0, own, {0: own, 1: hidden}, {})
+    assert "position" not in legacy["agent"]
+    assert "can_build" not in legacy["available_actions"]
+    assert "visible_structures" not in legacy
+    rich = render_observation_json(0, own, {0: own, 1: hidden}, {}, world_details=True)
+    assert rich["agent"]["position"] == own["self_state"]["position"]
+    assert rich["available_actions"]["can_build"]["position"] == own["self_state"]["position"]
+    assert rich["visible_structures"] == [{"id": 812}]
+    assert rich["scenario_item_progress"] == own["scenario_item_progress"]
+    hidden["visible_structures"] = [{"id": 777}]
+    assert rich == render_observation_json(0, own, {0: own, 1: hidden}, {}, world_details=True)
+
+
 def test_deposit_repair_and_build_text_keeps_wire_parameters_seat_filtered():
     own = _seat({"x": 17.5, "y": -3.0}, {
         "can_deposit": [{"target_id": 731, "target_type": "outpost",

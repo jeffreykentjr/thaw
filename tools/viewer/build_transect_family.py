@@ -10,13 +10,18 @@ are in viewer world units. Local +X follows a route; local +Z is its shoulder.
 from __future__ import annotations
 
 import math
+import argparse
 from pathlib import Path
+import sys
 
 import bpy
 from mathutils import Vector
 
 
-OUT = Path(__file__).resolve().parents[2] / "thaw-viewer/assets/mesh"
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--output", type=Path,
+                    default=Path(__file__).resolve().parents[2] / "thaw-viewer/assets/mesh")
+OUT = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []).output
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
