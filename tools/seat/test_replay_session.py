@@ -1003,8 +1003,20 @@ def test_p6_parallel_capture_keeps_tick_order_and_validates_before_render(tmp_pa
 @requires_sim
 @pytest.mark.skipif(not os.environ.get("THAW_VIEWER_BINARY"),
                     reason="set THAW_VIEWER_BINARY to run the native pixel gate")
-def test_p6_hidden_route_change_keeps_actual_seat_pixels(tmp_path):
+@pytest.mark.parametrize("camera", ["follow", "ego"])
+def test_p6_hidden_route_change_keeps_actual_seat_pixels(tmp_path, monkeypatch, camera):
+    """A hidden route changed in the world leaves the seat's pixels byte-equal.
+
+    The ego case renders the first-person camera (world only). Only route
+    changes are accepted by ``hidden_route_delta``, and route-only suffices
+    for fauna and teammates too: the viewer never receives the world
+    snapshot, whose path is asserted absent from every viewer command line
+    below. Hidden fauna or teammate truth could reach pixels only through
+    the filtered seat prefix, which is byte-identical for both worlds here
+    and whose typed boundary the viewer's unit tests cover.
+    """
     import msgpack
+    import subprocess
     from openreward.sim_manager import SimManager
     from openreward.zmq_bridge import ZmqBridge
     from tools.engine.snapshot import take_snapshot
@@ -1047,12 +1059,30 @@ def test_p6_hidden_route_change_keeps_actual_seat_pixels(tmp_path):
     changed_path = tmp_path / "hidden_changed.msgpack"
     source_path.write_bytes(source)
     changed_path.write_bytes(changed)
+    commands = []
+    real_run = subprocess.run
+
+    def spy_run(command, *args, **kwargs):
+        commands.append([str(part) for part in command])
+        return real_run(command, *args, **kwargs)
+
+    monkeypatch.setattr(oc.subprocess, "run", spy_run)
     report = oc.capture(
         seat_messages=fixture, world_snapshot=source_path,
         viewer_binary=Path(os.environ["THAW_VIEWER_BINARY"]), seat=0, tick=1,
         size=(640, 480), wait_frames=120, out_dir=tmp_path / "rendered",
-        alternate_hidden_snapshot=changed_path)
+        alternate_hidden_snapshot=changed_path, camera=camera)
     assert report["passed"], json.dumps(report, indent=2)[:3000]
+    viewer_runs = [c for c in commands if "--seat-capture" in c]
+    assert len(viewer_runs) == 2
+    for command in viewer_runs:
+        assert not any(source_path.name in part or changed_path.name in part
+                       or part.endswith(".msgpack") for part in command), command
+        assert ("--camera" in command) == (camera == "ego")
+        if camera == "ego":
+            assert command[command.index("--camera") + 1] == "ego"
+            assert "--world-only" in command
+    assert report["camera"] == ("scientist_ego" if camera == "ego" else "scientist_follow_snap")
     control = report["hidden_route_control"]
     assert control["changed_hidden_routes"] == [changed_id]
     assert control["pixels_equal"]
@@ -1066,7 +1096,7 @@ def test_p6_hidden_route_change_keeps_actual_seat_pixels(tmp_path):
         seat_messages=fixture, snapshot_dir=snapshots,
         viewer_binary=Path(os.environ["THAW_VIEWER_BINARY"]), seat=0,
         ticks=[1, 35], interval=34, size=(640, 480),
-        out_dir=tmp_path / "series", wait_frames=120)
+        out_dir=tmp_path / "series", wait_frames=120, camera=camera)
     assert series["passed"] and series["ticks"] == [1, 35]
     assert [frame["tick"] for frame in series["frames"]] == [1, 35]
     assert all(frame["frame"]["size"] == [640, 480] for frame in series["frames"])

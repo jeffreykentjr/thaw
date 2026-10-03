@@ -361,6 +361,7 @@ impl Plugin for SeatControlsPlugin {
                 PreUpdate,
                 (
                     read_keys,
+                    toggle_view,
                     track_speed,
                     run_script.run_if(in_state(ViewState::Ready)),
                     force_hover_key
@@ -396,6 +397,34 @@ impl Plugin for SeatControlsPlugin {
                 .in_set(crate::playback::StateWrite::Seat)
                 .before(chip_clicks),
         );
+    }
+}
+
+/// The key that switches between first person and the isometric seat
+/// camera. It is a camera key, not a command: it works while watching too,
+/// and never in the composer.
+pub const VIEW_KEY: KeyCode = KeyCode::KeyV;
+
+/// Whether the map takes clicks and taps with this camera. First person
+/// does not: the hit test reads the isometric ground plane, which an eye
+/// level perspective does not show. Commands come from the keys and the
+/// command bar instead.
+pub fn map_clicks(mode: camera::CameraMode) -> bool {
+    !mode.is_ego()
+}
+
+/// The view key: first person and back (`CameraRig::toggle_ego`).
+fn toggle_view(
+    keys: Res<ButtonInput<KeyCode>>,
+    mut desk: ResMut<SeatDesk>,
+    mut rig: ResMut<CameraRig>,
+) {
+    if desk.mode != Mode::Compose && keys.just_pressed(VIEW_KEY) {
+        rig.toggle_ego();
+    }
+    let off = !map_clicks(rig.mode);
+    if desk.map_off != off {
+        desk.map_off = off;
     }
 }
 
@@ -459,8 +488,8 @@ pub fn composer_intent(code: KeyCode, shift: bool, text: Option<&str>) -> Vec<In
 /// "rclick=N" (a right click on zone N), "here" (a click on the seat's
 /// scientist), "hover=N" (a zone under the cursor), or "text=WORDS"
 /// (underscores for spaces). `run_script` also takes "more" (the extra
-/// actions) and "hoverkey=NAME" (a command key held hovered, such as
-/// "hoverkey=move").
+/// actions), "hoverkey=NAME" (a command key held hovered, such as
+/// "hoverkey=move") and "view" (the view key: first person and back).
 pub fn script_step(step: &str) -> (Vec<Intent>, bool, Option<u32>) {
     use composer::Key;
     let (shift, step) = match step.strip_prefix("shift+") {
@@ -623,6 +652,7 @@ fn run_script(
     link: Res<SeatLink>,
     time: Res<Time>,
     mut hover_key: ResMut<HoverKey>,
+    mut rig: ResMut<CameraRig>,
 ) {
     if seat.latest.is_none() {
         return;
@@ -632,6 +662,10 @@ fn run_script(
     };
     if step.eq_ignore_ascii_case("more") {
         extra.0 = !extra.0;
+        return;
+    }
+    if step.eq_ignore_ascii_case("view") {
+        rig.toggle_ego();
         return;
     }
     if let Some(name) = step.strip_prefix("hoverkey=") {
@@ -870,6 +904,30 @@ fn map_pointer(
     time: Res<Time>,
 ) {
     let MapWindow { window, sidebar } = map_window;
+    if !map_clicks(rig.mode) {
+        // First person: nothing on screen is the map, so nothing is under
+        // the cursor and a click or a tap does nothing. A press begun on
+        // the isometric map does not finish in first person.
+        *press = None;
+        if desk.hover.is_some() && desk.zone_entry.is_empty() {
+            desk.hover = None;
+        }
+        if desk.hover_here {
+            desk.hover_here = false;
+        }
+        let down: Vec<_> = tap.touches.iter().map(|t| t.id()).collect();
+        tap.blocked.extend(down);
+        let done: Vec<_> = tap
+            .touches
+            .iter_just_released()
+            .chain(tap.touches.iter_just_canceled())
+            .map(|t| t.id())
+            .collect();
+        for id in done {
+            tap.blocked.remove(&id);
+        }
+        return;
+    }
     if !controls_live(&seat) || desk.mode == Mode::Compose {
         return;
     }
@@ -1735,6 +1793,12 @@ fn place_self_marker(
     let Some(mut node) = marker.iter_mut().next() else {
         return;
     };
+    // It points at the scientist on the isometric map; in first person
+    // the eye is the scientist.
+    if rig.mode.is_ego() {
+        node.display = Display::None;
+        return;
+    }
     let at_outpost = seat
         .hello
         .as_ref()
@@ -2468,6 +2532,132 @@ fn set_vis(v: &mut Visibility, on: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The view key switches first person and the isometric seat camera
+    /// both ways, turns the map's clicks off and on with it, and is text
+    /// in the composer.
+    #[test]
+    fn the_view_key_toggles_first_person() {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<SeatDesk>()
+            .insert_resource(CameraRig::new(camera::CameraMode::Follow, 2.0, false))
+            .add_systems(Update, toggle_view);
+        let press = |app: &mut App| {
+            let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
+            keys.clear();
+            keys.release(VIEW_KEY);
+            keys.press(VIEW_KEY);
+            app.update();
+        };
+        let mode = |app: &App| app.world().resource::<CameraRig>().mode;
+        let map_off = |app: &App| app.world().resource::<SeatDesk>().map_off;
+        app.update();
+        assert!(!map_off(&app));
+        press(&mut app);
+        assert_eq!(mode(&app), camera::CameraMode::Ego);
+        assert!(map_off(&app));
+        press(&mut app);
+        assert_eq!(mode(&app), camera::CameraMode::Follow);
+        assert!(!map_off(&app));
+        // Typing a message: V is a letter, not the view key.
+        app.world_mut().resource_mut::<SeatDesk>().mode = Mode::Compose;
+        press(&mut app);
+        assert_eq!(mode(&app), camera::CameraMode::Follow);
+        assert_eq!(key_intent(VIEW_KEY), None, "the view key is no command");
+        assert!(map_clicks(camera::CameraMode::Follow));
+        assert!(map_clicks(camera::CameraMode::Scene));
+        assert!(!map_clicks(camera::CameraMode::Ego));
+    }
+
+    /// A click on a zone moves there on the isometric map, and the same
+    /// click does nothing in first person: no command, no hover.
+    #[test]
+    fn first_person_takes_no_map_clicks() {
+        use bevy::window::WindowResolution;
+        let msgs = super::super::fixtures::session();
+        // The session up to the first turn the seat can answer.
+        let mut probe = super::super::state::SeatState::new(false);
+        let cut = msgs
+            .iter()
+            .position(|m| {
+                probe.apply(m.clone());
+                probe.open_turn().is_some() && probe.latest.is_some()
+            })
+            .expect("a turn to answer");
+        let run = |mode: camera::CameraMode| {
+            let mut app = App::new();
+            app.add_plugins((MinimalPlugins, bevy::state::app::StatesPlugin))
+                .init_state::<ViewState>()
+                .insert_resource(ReplayRes::default())
+                .insert_resource(SeatLink::from_capture("test", msgs[..=cut].to_vec()))
+                .insert_resource(SeatRes(super::super::state::SeatState::new(false)))
+                .init_resource::<SeatWorldRes>()
+                .init_resource::<super::super::model::SeatFrames>()
+                .init_resource::<crate::focus::Focus>()
+                .init_resource::<SeatDesk>()
+                .init_resource::<SeatSpeed>()
+                .init_resource::<ButtonInput<KeyCode>>()
+                .init_resource::<ButtonInput<MouseButton>>()
+                .init_resource::<Touches>()
+                .insert_resource(camera::Grow(1.0))
+                .insert_resource(CameraRig::new(mode, 2.0, true))
+                .add_systems(Update, super::super::ingest)
+                .add_systems(PostUpdate, map_pointer);
+            app.world_mut().spawn((
+                Window {
+                    resolution: WindowResolution::new(1440, 860),
+                    ..default()
+                },
+                PrimaryWindow,
+            ));
+            app.update();
+            // The zone farthest from the seat's scientist sits under the
+            // window's middle, where the cursor is.
+            let (zone, at) = {
+                let world = app.world();
+                let replay = world.resource::<ReplayRes>();
+                let seat = world.resource::<SeatRes>();
+                let k = seat.hello.as_ref().unwrap().seat as usize;
+                let me = replay.agent_position(k, replay.last_tick()).unwrap();
+                replay
+                    .map
+                    .zones
+                    .iter()
+                    .map(|z| (z.id, Vec2::new(z.x, z.y)))
+                    .max_by(|a, b| a.1.distance(me).total_cmp(&b.1.distance(me)))
+                    .unwrap()
+            };
+            {
+                let mut rig = app.world_mut().resource_mut::<CameraRig>();
+                rig.center = at;
+                rig.scale = 1.0;
+            }
+            let mut window = app
+                .world_mut()
+                .query_filtered::<&mut Window, With<PrimaryWindow>>()
+                .single_mut(app.world_mut())
+                .unwrap();
+            window.set_cursor_position(Some(Vec2::new(720.0, 430.0)));
+            let mut mouse = app.world_mut().resource_mut::<ButtonInput<MouseButton>>();
+            mouse.press(MouseButton::Left);
+            app.update();
+            let hover = app.world().resource::<SeatDesk>().hover.clone();
+            let mut mouse = app.world_mut().resource_mut::<ButtonInput<MouseButton>>();
+            mouse.clear();
+            mouse.release(MouseButton::Left);
+            app.update();
+            let desk = app.world().resource::<SeatDesk>();
+            (zone, hover, desk.sent.len())
+        };
+        let (zone, hover, sent) = run(camera::CameraMode::Follow);
+        assert_eq!(hover, Some(Gesture::MoveZone(zone)));
+        assert_eq!(sent, 1, "the isometric map moves on a click");
+        let (_, hover, sent) = run(camera::CameraMode::Ego);
+        assert_eq!(hover, None);
+        assert_eq!(sent, 0, "first person sends nothing on a map click");
+    }
 
     /// Every action has a key, and each key maps to its action.
     #[test]

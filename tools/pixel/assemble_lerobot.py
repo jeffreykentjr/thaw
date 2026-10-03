@@ -22,7 +22,7 @@ from PIL import Image
 
 from tools.engine.witness import canonical_snapshot
 from tools.pixel.lerobot_schema import (
-    CaptureRow, integer_tick_rate, sha256_file, write_episode,
+    CAMERAS, CaptureRow, integer_tick_rate, sha256_file, write_episode,
 )
 from tools.pixel.verify_lerobot import ExportError, verify_export
 from tools.seat import replay_session
@@ -93,9 +93,41 @@ def _seat_file(path: Path, seat: int) -> tuple[list[dict], dict[int, tuple[str, 
     return rows, views
 
 
+def _record_camera(record: dict, label: str) -> str:
+    """Return an allowlisted capture camera whose recorded projection matches.
+
+    A follow report written before the camera fields has no projection and no
+    HUD flag; any other report must carry the allowlisted values.
+    """
+    camera = record.get("camera")
+    _require(isinstance(camera, str) and camera in CAMERAS,
+             f"{label} has an unknown capture camera: {camera!r}")
+    legacy = (camera == "scientist_follow_snap"
+              and "projection" not in record and "world_only" not in record)
+    _require(legacy or (record.get("projection") == CAMERAS[camera]["projection"]
+                        and record.get("world_only") is CAMERAS[camera]["world_only"]),
+             f"{label} camera {camera} projection differs from the allowlist")
+    return camera
+
+
+def _dataset_camera(reports: dict[int, dict]) -> str:
+    """Require one allowlisted camera across every seat and frame."""
+    cameras = set()
+    for seat, report in reports.items():
+        if "camera" in report:
+            cameras.add(_record_camera(report, f"seat {seat} capture series"))
+        for frame in report.get("frames") or []:
+            _require(isinstance(frame, dict), f"seat {seat} capture frame is malformed")
+            cameras.add(_record_camera(frame, f"seat {seat} tick {frame.get('tick')}"))
+    _require(len(cameras) == 1,
+             f"one dataset needs one capture camera, got {sorted(cameras)}")
+    return cameras.pop()
+
+
 def _captured_frame(record: dict, *, seat: int, tick: int, expected: dict,
                     seat_file_hash: str, prefix_sha256: str, view: dict,
-                    snapshot: bytes, viewer_hash: str | None) -> tuple[np.ndarray, str]:
+                    snapshot: bytes, viewer_hash: str | None,
+                    camera: str) -> tuple[np.ndarray, str]:
     _require(record.get("schema_version") == 1 and record.get("passed")
              and record.get("seat") == seat and record.get("tick") == tick,
              f"seat {seat} tick {tick} capture report failed or differs")
@@ -107,8 +139,8 @@ def _captured_frame(record: dict, *, seat: int, tick: int, expected: dict,
         json.dumps(view, sort_keys=True).encode()).hexdigest(),
         f"seat {seat} tick {tick} selected view differs")
     _require(record.get("truth_overlays") is False
-             and record.get("camera") == "scientist_follow_snap",
-             f"seat {seat} tick {tick} is not a seat-only follow capture")
+             and _record_camera(record, f"seat {seat} tick {tick}") == camera,
+             f"seat {seat} tick {tick} is not a seat-only {camera} capture")
     world = record.get("world") or {}
     _require(world.get("raw_sha256") == expected["raw_sha256"]
              == hashlib.sha256(snapshot).hexdigest()
@@ -385,6 +417,7 @@ def assemble_rows(*, trace: Path, source_report_path: Path,
                  and len(report.get("frames", [])) == len(ticks),
                  f"seat {seat} capture series differs")
         reports[seat] = report
+    camera = _dataset_camera(reports)
     window_start_tick = max(0, ticks[0] - interval + 1) if bounded_window else None
     events, message_coverage = _events(
         session, ticks, seats,
@@ -411,7 +444,7 @@ def assemble_rows(*, trace: Path, source_report_path: Path,
                     reports[seat]["frames"][index], seat=seat, tick=tick,
                     expected=expected, seat_file_hash=seat_file_hashes[seat],
                     prefix_sha256=prefix_sha256, view=view, snapshot=snapshot,
-                    viewer_hash=viewer_hash)
+                    viewer_hash=viewer_hash, camera=camera)
                 images.append(frame)
                 actions.append(tuple(events[tick, seat]["actions"]))
                 messages.append(tuple(events[tick, seat]["messages"]))
@@ -424,6 +457,7 @@ def assemble_rows(*, trace: Path, source_report_path: Path,
     return (row_stream if stream else list(row_stream())), {
         "tick_rate": tick_rate, "fps": fps,
         "capture_scope": "bounded_window" if bounded_window else "full_source",
+        "camera": camera,
         "action_tick_range": ([window_start_tick, ticks[-1]]
                               if bounded_window else None),
         "viewer_binary_sha256": reports[seats[0]]["frames"][0].get(
@@ -492,7 +526,8 @@ def main(argv: list[str] | None = None) -> int:
         with tempfile.TemporaryDirectory(prefix=".thaw-p6-export-",
                                          dir=args.out_dir.parent) as scratch:
             candidate = Path(scratch) / "dataset"
-            write_episode(candidate, rows, tick_rate=lineage["tick_rate"], fps=args.fps)
+            write_episode(candidate, rows, tick_rate=lineage["tick_rate"], fps=args.fps,
+                          camera=lineage["camera"])
             manifest_path = candidate / "thaw_export_manifest.json"
             manifest = _read_json(manifest_path)
             manifest["input_lineage"] = lineage

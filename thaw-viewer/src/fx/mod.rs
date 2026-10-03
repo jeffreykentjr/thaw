@@ -145,7 +145,14 @@ fn tick_clock(
     lights: Query<(&DirectionalLight, &GlobalTransform)>,
     mut clock: ResMut<FxClock>,
 ) {
-    clock.pull_back = rig.map_or(1.0, |r| pull_back(r.scale, r.full_scale));
+    // First person is closer than the follow camera: no pull-back growth.
+    clock.pull_back = rig.map_or(1.0, |r| {
+        if r.mode.is_ego() {
+            1.0
+        } else {
+            pull_back(r.scale, r.full_scale)
+        }
+    });
     clock.rate = replay.map_or(DEFAULT_TICK_RATE, |r| tick_rate(&r.episode));
     clock.t = pb.tick.max(0.0) / clock.rate;
     clock.fast = pb.playing && pb.speed() > PULSE_MAX_SPEED;

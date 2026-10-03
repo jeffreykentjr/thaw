@@ -12,11 +12,16 @@ import pytest
 
 from tools.engine.witness import canonical_snapshot
 from tools.pixel.assemble_lerobot import (
-    AssemblyError, _corruption_can_inject, _events, assemble_rows, main,
+    AssemblyError, _corruption_can_inject, _dataset_camera, _events, assemble_rows, main,
 )
-from tools.pixel.lerobot_schema import sha256_file
+import re
+
+from tools.pixel.lerobot_schema import (
+    CAMERAS, EGO_CAMERA, LEGACY_CAMERA, SCHEMA_VERSION, camera_projection, sha256_file,
+)
 from tools.pixel.export_replay_episode import complete_ticks
-from tools.pixel.verify_lerobot import ExportError
+from tools.pixel.verify_lerobot import ExportError, manifest_camera
+from tools.seat import offline_capture
 from tools.seat.replay_session import Command, Session
 
 
@@ -49,7 +54,8 @@ def _json(path, value):
     path.write_text(json.dumps(value, sort_keys=True) + "\n")
 
 
-def _candidate(tmp_path):
+def _candidate(tmp_path, camera="follow"):
+    tmp_path.mkdir(parents=True, exist_ok=True)
     trace = tmp_path / "trace.jsonl"
     trace.write_text("fixture trace\n")
     trace_hash = sha256_file(trace)
@@ -101,7 +107,7 @@ def _candidate(tmp_path):
                               "selected_view_sha256": hashlib.sha256(
                                   json.dumps(row, sort_keys=True).encode()).hexdigest(),
                               "truth_overlays": False,
-                              "camera": "scientist_follow_snap",
+                              **offline_capture.camera_record(camera),
                               "viewer_binary_sha256": "b" * 64,
                               "world": timeline[index],
                               "frame": {"png": str(png), "png_sha256": sha256_file(png),
@@ -110,7 +116,8 @@ def _candidate(tmp_path):
                                         "size": [64, 64]}})
     capture_path = tmp_path / "capture.json"
     _json(capture_path, {"schema_version": 1, "passed": True, "seat": 0,
-                         "ticks": ticks, "interval_ticks": 30, "frames": frame_reports})
+                         "ticks": ticks, "interval_ticks": 30, "frames": frame_reports,
+                         **offline_capture.camera_record(camera)})
     session = Session(trace=trace, header={"tick_rate": 60, "seed": 7,
                                              "run_id": "fixture-7"}, steps=[],
                       commands=[Command(tick=0, agent_id=0, order=0, name="move_to",
@@ -389,3 +396,152 @@ def test_published_path_is_verified_and_removed_if_it_fails(tmp_path, loader_err
     assert checked.call_count == 2
     assert checked.call_args_list[1].args[0] == output
     assert not output.exists()
+
+
+def _assemble(kwargs, session):
+    with mock.patch("tools.pixel.assemble_lerobot.replay_session.load_session",
+                    return_value=session):
+        return assemble_rows(**kwargs)
+
+
+def _edit_capture(kwargs, change):
+    path = kwargs["capture_reports"][0]
+    report = json.loads(path.read_text())
+    change(report)
+    _json(path, report)
+
+
+@pytest.mark.parametrize("mode,name", [("follow", LEGACY_CAMERA), ("ego", EGO_CAMERA)])
+def test_assembly_records_the_one_allowlisted_camera(tmp_path, mode, name):
+    kwargs, session = _candidate(tmp_path, camera=mode)
+    rows, lineage = _assemble(kwargs, session)
+    assert len(rows) == 2
+    assert lineage["camera"] == name
+
+
+def test_assembly_accepts_a_follow_report_written_before_camera_fields(tmp_path):
+    kwargs, session = _candidate(tmp_path)
+
+    def legacy(report):
+        for record in (report, *report["frames"]):
+            record.pop("projection")
+            record.pop("world_only")
+        report.pop("camera")
+    _edit_capture(kwargs, legacy)
+    assert _assemble(kwargs, session)[1]["camera"] == LEGACY_CAMERA
+
+
+def test_assembly_rejects_an_unknown_camera(tmp_path):
+    kwargs, session = _candidate(tmp_path)
+
+    def unknown(report):
+        for record in (report, *report["frames"]):
+            record["camera"] = "scientist_orbit"
+    _edit_capture(kwargs, unknown)
+    with pytest.raises(AssemblyError, match="unknown capture camera"):
+        _assemble(kwargs, session)
+
+
+def test_assembly_rejects_an_ego_name_without_its_projection(tmp_path):
+    kwargs, session = _candidate(tmp_path, camera="ego")
+    _edit_capture(kwargs, lambda report: report["frames"][1]["projection"].update(
+        horizontal_fov_deg=90.0))
+    with pytest.raises(AssemblyError, match="projection differs"):
+        _assemble(kwargs, session)
+    kwargs, session = _candidate(tmp_path / "hud", camera="ego")
+    _edit_capture(kwargs, lambda report: report["frames"][0].update(world_only=False))
+    with pytest.raises(AssemblyError, match="projection differs"):
+        _assemble(kwargs, session)
+    kwargs, session = _candidate(tmp_path / "legacy", camera="ego")
+
+    def bare(report):
+        report["frames"][0].pop("projection")
+        report["frames"][0].pop("world_only")
+    _edit_capture(kwargs, bare)
+    with pytest.raises(AssemblyError, match="projection differs"):
+        _assemble(kwargs, session)
+
+
+def test_assembly_rejects_mixed_cameras_within_a_seat(tmp_path):
+    kwargs, session = _candidate(tmp_path)
+    _edit_capture(kwargs, lambda report: report["frames"][1].update(
+        offline_capture.camera_record("ego")))
+    with pytest.raises(AssemblyError, match="one capture camera"):
+        _assemble(kwargs, session)
+
+
+def test_assembly_rejects_mixed_cameras_across_seats(tmp_path):
+    follow, _ = _candidate(tmp_path / "follow")
+    ego, _ = _candidate(tmp_path / "ego", camera="ego")
+    reports = {seat: json.loads(kwargs["capture_reports"][0].read_text())
+               for seat, kwargs in enumerate((follow, ego))}
+    with pytest.raises(AssemblyError, match="one capture camera"):
+        _dataset_camera(reports)
+
+
+def test_series_camera_must_agree_with_its_frames(tmp_path):
+    kwargs, session = _candidate(tmp_path)
+    _edit_capture(kwargs, lambda report: report.update(
+        offline_capture.camera_record("ego")))
+    with pytest.raises(AssemblyError, match="one capture camera"):
+        _assemble(kwargs, session)
+
+
+def _manifest(**fields):
+    manifest = {"schema_version": SCHEMA_VERSION, "camera": EGO_CAMERA,
+                "projection": camera_projection(EGO_CAMERA), "world_only": True}
+    manifest.update(fields)
+    return manifest
+
+
+def test_manifest_camera_reads_v2_and_keeps_v1_readable():
+    assert manifest_camera(_manifest()) == EGO_CAMERA
+    assert manifest_camera(_manifest(
+        camera=LEGACY_CAMERA, projection=camera_projection(LEGACY_CAMERA),
+        world_only=False)) == LEGACY_CAMERA
+    assert manifest_camera({"schema_version": "thaw-p6-v1"}) == LEGACY_CAMERA
+    with pytest.raises(ExportError, match="v1 manifest cannot declare"):
+        manifest_camera({"schema_version": "thaw-p6-v1", "camera": EGO_CAMERA})
+    with pytest.raises(ExportError, match="unsupported P6 schema"):
+        manifest_camera(_manifest(schema_version="thaw-p6-v3"))
+
+
+def test_manifest_camera_rejects_unknown_or_mislabeled_cameras():
+    with pytest.raises(ExportError, match="unknown capture camera"):
+        manifest_camera(_manifest(camera="scientist_orbit"))
+    with pytest.raises(ExportError, match="unknown capture camera"):
+        manifest_camera({"schema_version": SCHEMA_VERSION})
+    with pytest.raises(ExportError, match="projection differs"):
+        manifest_camera(_manifest(projection=camera_projection(LEGACY_CAMERA)))
+    with pytest.raises(ExportError, match="projection differs"):
+        manifest_camera(_manifest(world_only=False))
+    with pytest.raises(ExportError, match="lineage camera differs"):
+        manifest_camera(_manifest(input_lineage={"camera": LEGACY_CAMERA}))
+    with pytest.raises(ValueError, match="unknown capture camera"):
+        camera_projection("scientist_orbit")
+
+
+def test_capture_modes_map_onto_the_allowlist():
+    assert {offline_capture.camera_record(mode)["camera"]
+            for mode in offline_capture.CAMERA_MODES} == set(CAMERAS)
+    assert offline_capture.CAMERA_MODES["ego"]["viewer_args"] == (
+        "--camera", "ego", "--world-only")
+    assert offline_capture.CAMERA_MODES["follow"]["viewer_args"] == ()
+    with pytest.raises(ValueError, match="unknown capture camera mode"):
+        offline_capture.camera_record("orbit")
+
+
+def test_ego_projection_matches_the_viewer_rig():
+    source = (Path(__file__).resolve().parents[2] / "thaw-viewer" / "src"
+              / "ego.rs").read_text()
+
+    def constant(name):
+        match = re.search(rf"pub const {name}: f32 = ([0-9_.]+);", source)
+        assert match, name
+        return float(match.group(1).replace("_", ""))
+
+    projection = camera_projection(EGO_CAMERA)
+    assert projection == {
+        "type": "perspective", "horizontal_fov_deg": constant("HFOV_DEG"),
+        "near": constant("NEAR"), "far": constant("FAR"),
+        "eye_height": constant("EYE_HEIGHT"), "pitch_down_deg": constant("PITCH_DEG")}

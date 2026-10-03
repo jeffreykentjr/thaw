@@ -18,8 +18,8 @@ from pathlib import Path
 import numpy as np
 
 from tools.pixel.lerobot_schema import (
-    ACTION_ALIASES, ACTION_INDEX, ACTION_VERBS, ACTION_VOCAB_VERSION,
-    SCHEMA_VERSION, sha256_file,
+    ACTION_ALIASES, ACTION_INDEX, ACTION_VERBS, ACTION_VOCAB_VERSION, CAMERAS,
+    LEGACY_CAMERA, READABLE_SCHEMA_VERSIONS, SCHEMA_VERSION, sha256_file,
 )
 
 
@@ -35,6 +35,32 @@ def _artifact_hashes(root: Path) -> dict[str, str]:
     }
 
 
+def manifest_camera(manifest: dict) -> str:
+    """Return the one allowlisted capture camera a manifest declares.
+
+    A thaw-p6-v1 manifest has no camera fields and is a follow capture. A v2
+    manifest names its camera with the matching projection and HUD flag, and
+    its input lineage, when present, names the same camera.
+    """
+    version = manifest.get("schema_version")
+    if version not in READABLE_SCHEMA_VERSIONS:
+        raise ExportError("unsupported P6 schema version")
+    if version != SCHEMA_VERSION:
+        if any(key in manifest for key in ("camera", "projection", "world_only")):
+            raise ExportError("a v1 manifest cannot declare a camera")
+        return LEGACY_CAMERA
+    camera = manifest.get("camera")
+    if not isinstance(camera, str) or camera not in CAMERAS:
+        raise ExportError(f"unknown capture camera: {camera!r}")
+    if manifest.get("projection") != CAMERAS[camera]["projection"] \
+            or manifest.get("world_only") is not CAMERAS[camera]["world_only"]:
+        raise ExportError(f"camera {camera} projection differs from the allowlist")
+    lineage = manifest.get("input_lineage")
+    if isinstance(lineage, dict) and "camera" in lineage and lineage["camera"] != camera:
+        raise ExportError("input lineage camera differs from the manifest")
+    return camera
+
+
 def verify_export(root: Path) -> dict:
     """Check encoded artifacts and every row through LeRobot 0.6.1."""
     from lerobot import __version__ as lerobot_version
@@ -42,8 +68,7 @@ def verify_export(root: Path) -> dict:
 
     root = Path(root)
     manifest = json.loads((root / "thaw_export_manifest.json").read_text())
-    if manifest.get("schema_version") != SCHEMA_VERSION:
-        raise ExportError("unsupported P6 schema version")
+    camera = manifest_camera(manifest)
     if manifest.get("lerobot_version") != "0.6.1" or lerobot_version != "0.6.1":
         raise ExportError("LeRobot 0.6.1 is required")
     if manifest.get("action_vocab_version") != ACTION_VOCAB_VERSION:
@@ -145,7 +170,8 @@ def verify_export(root: Path) -> dict:
             "original_trace" and message_counts != message_coverage.get("event_counts"):
         raise ExportError("message event counts differ from source lineage")
     return {
-        "status": "verified", "schema_version": SCHEMA_VERSION,
+        "status": "verified", "schema_version": manifest["schema_version"],
+        "camera": camera, "projection": CAMERAS[camera]["projection"],
         "manifest_sha256": sha256_file(root / "thaw_export_manifest.json"),
         "frames": len(dataset), "team_size": team_size,
         "artifact_sha256": actual_artifacts,

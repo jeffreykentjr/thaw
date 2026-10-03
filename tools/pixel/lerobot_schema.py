@@ -18,7 +18,27 @@ from typing import Any, Callable, Iterable
 import numpy as np
 
 
-SCHEMA_VERSION = "thaw-p6-v1"
+SCHEMA_VERSION = "thaw-p6-v2"
+# v1 manifests predate the camera fields; every v1 export is a follow capture.
+READABLE_SCHEMA_VERSIONS = ("thaw-p6-v1", SCHEMA_VERSION)
+LEGACY_CAMERA = "scientist_follow_snap"
+EGO_CAMERA = "scientist_ego"
+# The capture cameras a dataset may hold, each with the projection the viewer
+# renders it with. The Ego values mirror the constants in
+# thaw-viewer/src/ego.rs, which a test reads back. A dataset holds one camera
+# for every seat and frame, so ``observation.images.seat_{k}`` keeps its key.
+CAMERAS = {
+    LEGACY_CAMERA: {
+        "projection": {"type": "orthographic", "view": "isometric_follow"},
+        "world_only": False,
+    },
+    EGO_CAMERA: {
+        "projection": {"type": "perspective", "horizontal_fov_deg": 75.0,
+                       "near": 0.5, "far": 12000.0, "eye_height": 16.5,
+                       "pitch_down_deg": 8.0},
+        "world_only": True,
+    },
+}
 ACTION_VOCAB_VERSION = 1
 ACTION_VERBS = (
     "noop", "move", "gather", "process", "deposit", "build", "repair",
@@ -62,6 +82,13 @@ class CaptureRow:
     seat_images: tuple[np.ndarray, ...]
     action_events: tuple[tuple[dict[str, Any], ...], ...]
     message_events: tuple[tuple[dict[str, Any], ...], ...]
+
+
+def camera_projection(camera: Any) -> dict[str, Any]:
+    """Return the allowlisted projection for a capture camera name."""
+    if not isinstance(camera, str) or camera not in CAMERAS:
+        raise ValueError(f"unknown capture camera: {camera!r}")
+    return dict(CAMERAS[camera]["projection"])
 
 
 def _json(value: Any) -> str:
@@ -148,14 +175,16 @@ def _check_rows(rows: Iterable[CaptureRow], tick_rate: int, fps: int) -> tuple[i
 def write_episode(
     root: str | Path,
     rows: list[CaptureRow] | Callable[[], Iterable[CaptureRow]],
-    *, tick_rate: int, fps: int,
+    *, tick_rate: int, fps: int, camera: str,
 ) -> Path:
     """Write one local episode using LeRobot's official v0.6.1 writer.
 
     ``root`` must not exist. A full P6 exporter will add multiple episodes,
     source checksums and video checksums; this bounded adapter proves the row
-    schema and prevents silent rate or field conversion.
+    schema and prevents silent rate or field conversion. ``camera`` names the
+    one capture camera of every image in the episode.
     """
+    projection = camera_projection(camera)
     from lerobot import __version__ as lerobot_version
     from lerobot.configs.video import RGBEncoderConfig
     from lerobot.datasets import LeRobotDataset
@@ -249,6 +278,9 @@ def write_episode(
         "source_run_id": first.source_run_id,
         "tick_rate": tick_rate,
         "fps": fps,
+        "camera": camera,
+        "projection": projection,
+        "world_only": CAMERAS[camera]["world_only"],
         "team_size": team_size,
         "height": height,
         "width": width,

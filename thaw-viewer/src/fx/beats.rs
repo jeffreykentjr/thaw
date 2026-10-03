@@ -40,8 +40,8 @@ const MIN_GAP: f32 = 0.5;
 const MAX_LAG: f32 = 0.5;
 
 /// Beat phases as fractions of its length.
-const IMPACT: f32 = 0.32;
-const HOLD_END: f32 = 0.52;
+pub const IMPACT: f32 = 0.32;
+pub const HOLD_END: f32 = 0.52;
 /// Beat effects at the modeled actor size, relative to their authored size.
 const BEAT_FX_SCALE: f32 = 1.35;
 
@@ -177,6 +177,30 @@ impl BeatTable {
         let beat = beats.get(i.checked_sub(1)?)?;
         let u = (tick - beat.start) / beat.length;
         (u < 1.0).then_some((beat, u))
+    }
+
+    /// How much `agent` is at its work at `tick`, 0 to 1: each beat playing
+    /// ramps in over `ramp` ticks from its start and out over the last
+    /// `ramp` ticks before its end, and the strongest counts, so a run of
+    /// queued beats holds at 1 and only the run's ends ease. A function of
+    /// the beats started at or before `tick`.
+    pub fn work_weight(&self, agent: usize, tick: f32, ramp: f32) -> f32 {
+        let Some(beats) = self.beats.get(agent) else {
+            return 0.0;
+        };
+        let i = beats.partition_point(|b| b.start <= tick);
+        let ramp = ramp.max(1e-3);
+        beats[..i]
+            .iter()
+            .rev()
+            .take(4)
+            .map(|b| {
+                let end = b.start + b.length;
+                ((tick - b.start) / ramp)
+                    .min((end - tick) / ramp)
+                    .clamp(0.0, 1.0)
+            })
+            .fold(0.0, f32::max)
     }
 
     #[cfg(test)]
@@ -350,7 +374,7 @@ pub fn pose(kind: BeatKind, u: f32) -> (f32, f32, f32) {
     }
 }
 
-fn lane_rgb(lane: &str) -> LinearRgba {
+pub(crate) fn lane_rgb(lane: &str) -> LinearRgba {
     match lane {
         "thermal" => LinearRgba::rgb(1.0, 0.42, 0.10),
         "power" => LinearRgba::rgb(0.30, 0.78, 1.0),
@@ -407,14 +431,7 @@ fn impact_point(
                         .total_cmp(&Vec2::new(b.x, b.y).distance_squared(p))
                 })?;
             let q = Vec2::new(target.x, target.y);
-            let (lift, body) = if target.kind == "leviathan" {
-                (
-                    crate::art::iso_world::LEVIATHAN_HOVER,
-                    16.0 * crate::art::iso_world::LEVIATHAN_SIZE,
-                )
-            } else {
-                (5.0, 4.0)
-            };
+            let (lift, body) = fauna_body(&target.kind);
             let center = Vec3::new(q.x, visible_ground_height(q, known, replay) + lift, q.y);
             // Land the hit on the body's near side, not inside the mesh.
             Some(center + (at + Vec3::Y * 5.0 - center).normalize_or_zero() * body)
@@ -422,11 +439,109 @@ fn impact_point(
     }
 }
 
+/// A creature's body center over the ground and its radius, world units,
+/// for landing a repel on its near side.
+pub fn fauna_body(kind: &str) -> (f32, f32) {
+    if kind == "leviathan" {
+        (
+            crate::art::iso_world::LEVIATHAN_HOVER,
+            16.0 * crate::art::iso_world::LEVIATHAN_SIZE,
+        )
+    } else {
+        (5.0, 4.0)
+    }
+}
+
+/// The first-person view the beats play for, if the camera is in it: the
+/// scientist whose eye it is, and the frame's shape for the view-model.
+#[derive(bevy::ecs::system::SystemParam)]
+pub(super) struct EgoView<'w, 's> {
+    rig: Option<Res<'w, crate::camera::CameraRig>>,
+    focus: Option<Res<'w, crate::focus::Focus>>,
+    window: Query<'w, 's, &'static Window, With<bevy::window::PrimaryWindow>>,
+}
+
+impl EgoView<'_, '_> {
+    /// The scientist whose eye the camera is, in first person.
+    fn scientist(&self, replay: &crate::replay::Replay) -> Option<usize> {
+        self.rig.as_ref().filter(|r| r.mode.is_ego()).map(|_| {
+            let focus = self
+                .focus
+                .as_deref()
+                .copied()
+                .unwrap_or(crate::focus::Focus::Team);
+            crate::ego::ego_scientist(replay, focus)
+        })
+    }
+
+    fn aspect(&self) -> f32 {
+        self.window
+            .single()
+            .map_or(16.0 / 9.0, |w| w.width().max(1.0) / w.height().max(1.0))
+    }
+
+    fn vfov(&self) -> f32 {
+        crate::ego::vertical_fov(self.aspect())
+    }
+}
+
+/// Beat effects in first person, relative to their authored size: the eye
+/// is a few units from the work, not a camera pulled back over it.
+const EGO_FX_SCALE: f32 = 0.6;
+/// The own gather's sparks in first person: a burst of the isometric
+/// shape at about half its reach (in units of this "scientist height"),
+/// so it plays round the node in view rather than across the frame.
+const EGO_GATHER_SU: f32 = 10.0;
+/// A deposit away from the station lands this far ahead of the eye.
+const EGO_AHEAD: f32 = 10.0;
+
+/// Where a beat's impact lands in first person: as `impact_point`, with
+/// a creature hit on its side toward the eye, and a deposit or process
+/// away from the station on the ground ahead of the eye instead of beside
+/// the hidden body.
+#[allow(clippy::too_many_arguments)]
+fn ego_impact_point(
+    beat: &Beat,
+    foot: Vec3,
+    eye: Transform,
+    replay: &ReplayRes,
+    fog: &FogView,
+    known: &[Region],
+    frame: &Frame,
+    anchors: &StationAnchors,
+) -> Option<Vec3> {
+    match beat.kind {
+        BeatKind::Deposit | BeatKind::Process => {
+            let outpost = replay.map.zones.iter().find(|zone| zone.is_outpost);
+            if outpost.is_some_and(|o| beat.zone == Some(o.id)) {
+                return station_anchor(anchors, beat.kind);
+            }
+            let ahead = Vec2::new(eye.forward().x, eye.forward().z).normalize_or_zero();
+            let p = Vec2::new(eye.translation.x, eye.translation.z) + ahead * EGO_AHEAD;
+            Some(Vec3::new(
+                p.x,
+                visible_ground_height(p, known, replay) + 2.5,
+                p.y,
+            ))
+        }
+        BeatKind::Repel => impact_point(
+            beat,
+            eye.translation - Vec3::Y * 5.0,
+            replay,
+            fog,
+            known,
+            frame,
+            anchors,
+        ),
+        BeatKind::Gather => impact_point(beat, foot, replay, fog, known, frame, anchors),
+    }
+}
+
 /// Amber work sparks (#FFB35C) and the ice ring color (#8FE3FF), in linear
 /// light. Particle glows stay in the 1.5-5 range where the look's bloom
 /// threshold picks them up.
 pub(super) const AMBER: LinearRgba = LinearRgba::rgb(1.0, 0.451, 0.107);
-pub(super) const ICE: LinearRgba = LinearRgba::rgb(0.275, 0.768, 1.0);
+pub(crate) const ICE: LinearRgba = LinearRgba::rgb(0.275, 0.768, 1.0);
 /// The ochre path dust token (#8F8169), lifted by 1.3 like the steam so it
 /// lands on its token after tonemapping.
 pub(super) const OCHRE_DUST: LinearRgba = LinearRgba::rgb(0.358, 0.286, 0.183);
@@ -609,6 +724,7 @@ pub(super) fn play_beats(
     anchors: Res<StationAnchors>,
     mut windows: ResMut<WindowBoost>,
     mut roots: Query<(Entity, &IsoAgent, &mut Transform, Option<&mut BeatPose>)>,
+    ego: EgoView,
 ) {
     poses.0.clear();
     poses.0.resize(replay.episode.agent_count, None);
@@ -627,6 +743,7 @@ pub(super) fn play_beats(
         .into_iter()
         .filter(|r| regions::region_known(&fog, r.zone))
         .collect();
+    let eye_of = ego.scientist(&replay);
     for (root, agent, mut t, pose_state) in &mut roots {
         let k = agent.index();
         // Undo last frame's lean unless `update_world` has since set the
@@ -651,17 +768,60 @@ pub(super) fn play_beats(
             // The squash below touches only y; x is the actor scale this frame.
             let scale = t.scale.x;
             let hand = foot + Vec3::Y * 0.9 * scale;
-            let target = impact_point(beat, foot, &replay, &fog, &known, frame, &anchors)?;
+            // In first person the body is hidden: the effects start at the
+            // view-model's tool tip and land at the work site in view.
+            let eye = (eye_of == Some(k))
+                .then(|| {
+                    crate::ego::eye_pose(&replay, Some(&fog), Some(&anchors), k, pb.tick, clock.t)
+                })
+                .flatten();
+            let target = match eye {
+                Some(eye) => {
+                    ego_impact_point(beat, foot, eye, &replay, &fog, &known, frame, &anchors)
+                }
+                None => impact_point(beat, foot, &replay, &fog, &known, frame, &anchors),
+            }?;
+            let hand = eye.map_or(hand, |eye| {
+                let local = crate::ego::view_model_aimed(
+                    beat.kind,
+                    u,
+                    ego.vfov(),
+                    ego.aspect(),
+                    eye,
+                    Some(target),
+                );
+                eye.transform_point(local.transform_point(crate::ego::VM_TIP))
+            });
             if beat.kind == BeatKind::Process && anchors.stack_top.is_some() {
                 let since = u * beat.kind.seconds();
                 windows.0 = windows.0.max(super::station::process_boost(since));
             }
             let first = buffer.particles.len();
             emit(&mut buffer, beat, k, u, hand, target);
-            // Effects grow with the actors as the camera pulls back.
-            let grow = BEAT_FX_SCALE * scale / crate::art::iso_world::SCIENTIST_ROOT_SCALE;
+            // Effects grow with the actors as the camera pulls back; in
+            // first person they are sized for the eye.
+            let grow = if eye.is_some() {
+                EGO_FX_SCALE
+            } else {
+                BEAT_FX_SCALE * scale / crate::art::iso_world::SCIENTIST_ROOT_SCALE
+            };
             for p in &mut buffer.particles[first..] {
                 p.size *= grow;
+            }
+            if eye.is_some() && beat.kind == BeatKind::Gather {
+                // The own gather's sparks, timed to the beat's impact
+                // (`gather_bursts` leaves the eye's own scientist out),
+                // at the eye's scale.
+                let since = (u - IMPACT) * beat.kind.seconds();
+                let seed = beat.event_tick as u32 ^ (k as u32).wrapping_mul(0x51ed_270b);
+                gather_burst_at(
+                    &mut buffer,
+                    seed,
+                    since,
+                    target - Vec3::Y * 1.2,
+                    1.0,
+                    EGO_GATHER_SU,
+                );
             }
             // A scientist already walking on keeps its stride: the pose
             // only plays while it stands at the work.
@@ -945,21 +1105,26 @@ mod capture_determinism {
 /// flight, living 300 ms and fading over the last 150 ms, and one soft
 /// ochre dust puff at the node.
 pub fn gather_burst(buffer: &mut FxBuffer, seed: u32, since: f32, node: Vec3, fade: f32) {
+    gather_burst_at(buffer, seed, since, node, fade, 18.6);
+}
+
+/// `gather_burst` with its sizes and reach in units of `su` (18.6, the
+/// scientist's height, in the isometric cameras).
+fn gather_burst_at(buffer: &mut FxBuffer, seed: u32, since: f32, node: Vec3, fade: f32, su: f32) {
     const LIFE: f32 = 0.3;
     const FADE: f32 = 0.15;
-    const SU: f32 = 18.6;
     if !(0.0..LIFE).contains(&since) {
         return;
     }
     let count = 8 + (hash3(seed, 0, 99) * 3.0) as u32;
     let flight = since / LIFE;
     let alpha = (1.0 - ((since - (LIFE - FADE)) / FADE).clamp(0.0, 1.0)) * fade;
-    let base = node + Vec3::Y * 0.3 * SU;
+    let base = node + Vec3::Y * 0.3 * su;
     for i in 0..count {
         let angle = (i as f32 + hash3(seed, i, 1) * 0.8) / count as f32 * std::f32::consts::TAU;
-        let reach = (0.4 + 0.2 * hash3(seed, i, 2)) * SU;
+        let reach = (0.4 + 0.2 * hash3(seed, i, 2)) * su;
         let out = ease_out(flight) * reach;
-        let rise = (0.25 + 0.2 * hash3(seed, i, 3)) * SU;
+        let rise = (0.25 + 0.2 * hash3(seed, i, 3)) * su;
         let lift = rise * (flight * std::f32::consts::PI).sin();
         let p = base + Vec3::new(angle.cos() * out, lift, angle.sin() * out);
         // The flight direction: outward slowing with the ease-out, rising
@@ -967,7 +1132,7 @@ pub fn gather_burst(buffer: &mut FxBuffer, seed: u32, since: f32, node: Vec3, fa
         let speed = 3.0 * (1.0 - flight).powi(2) * reach;
         let climb = rise * std::f32::consts::PI * (flight * std::f32::consts::PI).cos();
         let heading = Vec3::new(angle.cos() * speed, climb, angle.sin() * speed);
-        let width = (0.04 + 0.02 * hash3(seed, i, 4)) * SU;
+        let width = (0.04 + 0.02 * hash3(seed, i, 4)) * su;
         let length = width * (1.5 + 2.5 * (1.0 - flight));
         buffer.particles.push(
             Particle::new(p, width, (AMBER * 4.0).with_alpha(alpha), atlas::STREAK)
@@ -981,12 +1146,12 @@ pub fn gather_burst(buffer: &mut FxBuffer, seed: u32, since: f32, node: Vec3, fa
         for i in 0..4 {
             let angle = hash3(seed, i, 21) * std::f32::consts::TAU;
             let p = node
-                + Vec3::new(angle.cos(), 0.0, angle.sin()) * (0.1 + 0.25 * age) * SU
-                + Vec3::Y * (0.15 + 0.2 * age) * SU;
+                + Vec3::new(angle.cos(), 0.0, angle.sin()) * (0.1 + 0.25 * age) * su
+                + Vec3::Y * (0.15 + 0.2 * age) * su;
             buffer.particles.push(
                 Particle::new(
                     p,
-                    0.5 * SU * (0.8 + 0.4 * age),
+                    0.5 * su * (0.8 + 0.4 * age),
                     OCHRE_DUST.with_alpha(0.35 * (1.0 - age) * fade),
                     atlas::dust(age),
                 )
@@ -1032,6 +1197,7 @@ pub(super) fn gather_bursts(
     seat: Option<Res<SeatRes>>,
     clock: Res<FxClock>,
     mut buffer: ResMut<FxBuffer>,
+    ego: EgoView,
 ) {
     if clock.fast {
         return;
@@ -1039,6 +1205,7 @@ pub(super) fn gather_bursts(
     let Some(table) = replay.table::<BeatTable>() else {
         return;
     };
+    let eye_of = ego.scientist(&replay);
     let seat = seat.as_ref().and_then(|s| s.seat()).map(|s| s as usize);
     let known: Vec<Region> = regions::regions(&replay)
         .into_iter()
@@ -1047,7 +1214,8 @@ pub(super) fn gather_bursts(
     let window = 0.45 * clock.rate;
     let mut seen = Vec::new();
     for (k, event) in table.recent(BeatKind::Gather, pb.tick, window) {
-        if !event.burst {
+        // The eye's own gathers play their sparks from the beat.
+        if !event.burst || eye_of == Some(k) {
             continue;
         }
         let here = replay.agent_position(k, pb.tick);
@@ -1287,5 +1455,169 @@ mod suit_stays_whole {
             }
             assert!(posed, "{last}: the beat posed the suit");
         }
+    }
+}
+
+/// In first person the own beats play at the work, not on the hidden body.
+#[cfg(test)]
+mod first_person {
+    use bevy::ecs::system::RunSystemOnce;
+    use bevy::window::PrimaryWindow;
+
+    use super::*;
+    use crate::camera::{CameraMode, CameraRig};
+    use crate::focus::Focus;
+    use crate::replay::{Replay, ResourceNode};
+
+    const EVENT: u64 = 104;
+    /// The node's work point: the node itself (no site art in the test map).
+    const NODE: Vec2 = Vec2::new(30.0, 10.0);
+
+    fn world(last: &str, mode: CameraMode, tick: f32) -> World {
+        let mut replay = Replay::default();
+        replay.episode.agent_count = 1;
+        replay.map.resources.push(
+            serde_json::from_str::<ResourceNode>(
+                r#"{"id": 3, "zone_id": 0, "resource_type": "cryo_crystal", "x": 30.0, "y": 10.0}"#,
+            )
+            .unwrap(),
+        );
+        for t in [100u64, EVENT, 140, 260] {
+            replay.frames.push(Frame {
+                tick: t,
+                agents: vec![AgentFrame {
+                    x: Some(0.0),
+                    y: Some(0.0),
+                    zone: Some(0),
+                    action: "noop".into(),
+                    target: Some("node 3".into()),
+                    last: Some(last.into()),
+                    last_result: Some("success".into()),
+                    last_tick: Some(t.min(EVENT)),
+                    carrying: vec!["cryo_crystal x1".into()],
+                    ..default()
+                }],
+                ..default()
+            });
+        }
+        replay.register::<BeatTable>();
+        let mut world = World::new();
+        world.insert_resource(ReplayRes(replay));
+        world.insert_resource(Playback {
+            tick,
+            playing: false,
+            speed_idx: 3,
+            following: false,
+        });
+        world.insert_resource(FogView::default());
+        world.insert_resource(super::super::FxClock {
+            t: tick / crate::fx::DEFAULT_TICK_RATE,
+            rate: crate::fx::DEFAULT_TICK_RATE,
+            fast: false,
+            sun: Vec3::Y,
+            pull_back: 1.0,
+        });
+        world.insert_resource(FxBuffer::default());
+        world.insert_resource(super::super::bones::BeatPoses::default());
+        world.insert_resource(StationAnchors::default());
+        world.insert_resource(WindowBoost::default());
+        world.insert_resource(CameraRig::new(mode, 1.0, true));
+        world.insert_resource(Focus::Scientist(0));
+        world.spawn((Window::default(), PrimaryWindow));
+        world.spawn((
+            IsoAgent::for_test(0),
+            Transform::from_scale(Vec3::splat(crate::art::iso_world::SCIENTIST_ROOT_SCALE)),
+        ));
+        world
+    }
+
+    /// Every particle position the beat systems emit.
+    fn emitted(world: &mut World) -> Vec<Vec3> {
+        world.resource_mut::<FxBuffer>().particles.clear();
+        world.run_system_once(play_beats).unwrap();
+        world.run_system_once(gather_bursts).unwrap();
+        world
+            .resource::<FxBuffer>()
+            .particles
+            .iter()
+            .map(|p| p.pos)
+            .collect()
+    }
+
+    fn at_progress(kind: BeatKind, u: f32) -> f32 {
+        EVENT as f32 + u * kind.seconds() * crate::fx::DEFAULT_TICK_RATE
+    }
+
+    /// A gather's sparks fly round the node in first person as in the
+    /// follow camera, once each: the beat plays them for the eye's own
+    /// scientist and the event bursts leave it out.
+    #[test]
+    fn own_gather_sparks_fly_at_the_node() {
+        // Just after the impact: sparks in the air.
+        let tick = at_progress(BeatKind::Gather, IMPACT + 0.12);
+        let ego = emitted(&mut world("gather", CameraMode::Ego, tick));
+        assert!(ego.len() >= 8, "sparks in first person: {}", ego.len());
+        for p in &ego {
+            let off = Vec2::new(p.x, p.z) - NODE;
+            assert!(off.length() < 12.0, "a spark {off} from the node");
+        }
+        // The follow camera's burst fires on the event, at the node too.
+        let tick = EVENT as f32 + 0.15 * crate::fx::DEFAULT_TICK_RATE;
+        let follow = emitted(&mut world("gather", CameraMode::Follow, tick));
+        assert!(follow.len() >= 8);
+        assert!(
+            follow
+                .iter()
+                .all(|p| (Vec2::new(p.x, p.z) - NODE).length() < 20.0)
+        );
+        // In first person the event's burst does not play a second time.
+        let ego = emitted(&mut world("gather", CameraMode::Ego, tick));
+        assert!(ego.is_empty(), "no event burst before the beat's impact");
+    }
+
+    /// A deposit away from the station: in first person the cargo leaves
+    /// from the view-model at the eye toward a point ahead in view, not
+    /// from the hidden body's hand by its feet.
+    #[test]
+    fn own_deposit_starts_at_the_view_model() {
+        // At the beat's start the cargo sits 2 units over where it leaves
+        // (the first frame, at tick 100, shows the first deposit).
+        let tick = 100.0;
+        let follow = emitted(&mut world("deposit", CameraMode::Follow, tick));
+        let mut w = world("deposit", CameraMode::Ego, tick);
+        let ego = emitted(&mut w);
+        assert_eq!((follow.len(), ego.len()), (1, 1));
+        assert!(
+            Vec2::new(follow[0].x, follow[0].z).length() < 1.0,
+            "follow: from the suit's hand {}",
+            follow[0]
+        );
+        let replay = w.resource::<ReplayRes>();
+        let eye = crate::ego::eye_pose(
+            replay,
+            Some(&FogView::default()),
+            None,
+            0,
+            tick,
+            tick / 60.0,
+        )
+        .unwrap();
+        let aspect = 1280.0 / 720.0;
+        let local = crate::ego::view_model_pose(
+            BeatKind::Deposit,
+            0.0,
+            crate::ego::vertical_fov(aspect),
+            aspect,
+        );
+        let tip = eye.transform_point(local.transform_point(crate::ego::VM_TIP));
+        assert!(
+            (ego[0] - (tip + Vec3::Y * 2.0)).length() < 1e-3,
+            "first person: from the view-model {} not {tip}",
+            ego[0]
+        );
+        // The landing point is ahead of the eye, not beside the feet.
+        let tick = 100.0 + (IMPACT - 0.01) * BeatKind::Deposit.seconds() * 60.0;
+        let landing = emitted(&mut world("deposit", CameraMode::Ego, tick))[0];
+        assert!(Vec2::new(landing.x, landing.z).length() > 6.0, "{landing}");
     }
 }

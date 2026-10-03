@@ -19,6 +19,7 @@ use std::collections::{BTreeMap, HashMap};
 use bevy::anti_alias::smaa::{Smaa, SmaaPreset};
 use bevy::asset::RenderAssetUsages;
 use bevy::camera::Hdr;
+use bevy::core_pipeline::Skybox;
 use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::gltf::GltfMaterialName;
 use bevy::light::{
@@ -129,10 +130,130 @@ pub struct CameraLook {
     /// The scene camera's own color grade, in place of the look's.
     #[serde(default)]
     pub scene_grade: Option<Grade>,
+    /// The first-person camera's own values (`ego.rs`); without them it
+    /// takes the look's with `EgoLook::default`.
+    #[serde(default)]
+    pub ego: Option<EgoLook>,
 }
 
 fn one() -> f32 {
     1.0
+}
+
+/// The first-person camera: a perspective view at eye level, which sees the
+/// ground run out to the horizon, so its haze is a true aerial fog by
+/// distance from the eye rather than a band across the screen.
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub struct EgoLook {
+    /// Added to `exposure_ev100` (negative is brighter).
+    pub exposure_ev: f32,
+    /// The key light's color, in place of the look's, and a gain on its lux.
+    #[serde(default)]
+    pub sun_color: Option<Hex>,
+    #[serde(default = "one")]
+    pub sun_gain: f32,
+    /// Its own color grade, in place of the look's.
+    #[serde(default)]
+    pub grade: Option<Grade>,
+    /// Exponential squared fog: the haze's density per world unit, and its
+    /// color (the sky's horizon when left out). Full opacity: far ground
+    /// takes the whole color.
+    pub fog_density: f32,
+    #[serde(default)]
+    pub fog_color: Option<Hex>,
+    /// The haze's glow toward the sun, and its tightness.
+    pub fog_sun_color: Hex,
+    pub fog_sun_exponent: f32,
+    /// How far shadows reach from the eye, and the first cascade's far
+    /// bound (kept tight round the player so near shadows stay sharp).
+    pub shadow_distance: f32,
+    pub first_cascade: f32,
+    /// The bloom threshold, in place of the look's: at eye level the low
+    /// sun glances off snow crests seen edge on, which the threshold for the
+    /// cameras looking down would bloom into a halo.
+    #[serde(default)]
+    pub bloom_threshold: Option<f32>,
+    /// The sky drawn behind the world (`Skybox`): the haze color at the
+    /// horizon, so the far ground, which the haze takes entirely, meets the
+    /// sky without a seam, rising toward the look's zenith color, halfway
+    /// there at an elevation whose sine is `horizon_haze`. Below the
+    /// horizon it is the haze color.
+    #[serde(default = "horizon_haze")]
+    pub horizon_haze: f32,
+    /// The red dwarf, drawn as a disk in the sun's direction: its angular
+    /// radius in degrees, its color at the center and at the limb (the
+    /// copper edge), and its brightness over the sky's.
+    #[serde(default)]
+    pub sun_disk: SunDisk,
+    /// How strongly the sky draws its horizon band (lighter and warmer on
+    /// the sun's side) and its high cirrus streaks; 0 leaves a plain
+    /// gradient.
+    #[serde(default = "sky_bands")]
+    pub sky_bands: f32,
+}
+
+fn sky_bands() -> f32 {
+    1.0
+}
+
+fn horizon_haze() -> f32 {
+    0.22
+}
+
+/// The red dwarf as the first-person sky draws it.
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub struct SunDisk {
+    pub radius_deg: f32,
+    pub core: Hex,
+    pub limb: Hex,
+    pub gain: f32,
+    /// The copper light round the disk, at its edge, over the sky's.
+    #[serde(default = "aureole")]
+    pub aureole: f32,
+}
+
+fn aureole() -> f32 {
+    1.6
+}
+
+impl Default for SunDisk {
+    fn default() -> Self {
+        SunDisk {
+            radius_deg: 2.4,
+            core: Hex("#ffb27a".into()),
+            limb: Hex("#c04a1c".into()),
+            gain: 3.2,
+            aureole: aureole(),
+        }
+    }
+}
+
+impl Default for EgoLook {
+    fn default() -> Self {
+        EgoLook {
+            exposure_ev: 0.0,
+            sun_color: None,
+            sun_gain: 1.0,
+            grade: None,
+            fog_density: 0.0012,
+            fog_color: None,
+            fog_sun_color: Hex("#ffd9b0".into()),
+            fog_sun_exponent: 12.0,
+            shadow_distance: 900.0,
+            first_cascade: 60.0,
+            bloom_threshold: None,
+            horizon_haze: horizon_haze(),
+            sun_disk: SunDisk::default(),
+            sky_bands: sky_bands(),
+        }
+    }
+}
+
+impl CameraLook {
+    /// The first-person values in force.
+    pub fn ego(&self) -> EgoLook {
+        self.ego.clone().unwrap_or_default()
+    }
 }
 
 /// The warm glare of the low sun in the top-left corner: a screen-space
@@ -671,7 +792,20 @@ fn apply_glare(
     mut glare: Query<&mut BackgroundGradient, With<SunGlare>>,
     mut clouds: Query<(&EdgeCloud, &mut Node, &mut ImageNode)>,
     added: Query<(), Or<(Added<SunGlare>, Added<EdgeCloud>)>>,
+    mut overlays: Query<&mut Visibility, With<WorldOverlay>>,
 ) {
+    // The glare and cloud banks stand in for a sky the orthographic cameras
+    // never see. First person sees the real sky, so they go.
+    let shown = if rig.mode.is_ego() {
+        Visibility::Hidden
+    } else {
+        Visibility::Inherited
+    };
+    for mut vis in &mut overlays {
+        if *vis != shown {
+            *vis = shown;
+        }
+    }
     // Which camera: 0 the full map, 1 follow or free, 2 the seat's scene.
     let cam = if rig.scene_projection() {
         2u8
@@ -708,10 +842,19 @@ fn apply_glare(
 
 /// The art camera's exposure and the key light: the look's, with the
 /// scene camera's offsets.
+#[allow(clippy::type_complexity)]
 fn apply_exposure(
     look: Res<LookConfig>,
     rig: Res<CameraRig>,
-    mut cameras: Query<(&mut bevy::camera::Exposure, Option<&mut ColorGrading>), With<IsoCamera>>,
+    mut cameras: Query<
+        (
+            &mut bevy::camera::Exposure,
+            Option<&mut ColorGrading>,
+            Option<&mut Bloom>,
+            Option<&mut Skybox>,
+        ),
+        With<IsoCamera>,
+    >,
     mut suns: Query<&mut DirectionalLight, (With<Sun>, Without<Fill>)>,
     mut fills: Query<&mut DirectionalLight, (With<Fill>, Without<Sun>)>,
 ) {
@@ -727,7 +870,13 @@ fn apply_exposure(
         }
     }
     let c = &look.look.camera;
-    let (color, lux) = if scene {
+    let ego = rig.mode.is_ego().then(|| c.ego());
+    let (color, lux) = if let Some(e) = &ego {
+        (
+            e.sun_color.as_ref().unwrap_or(&look.look.sun.color).color(),
+            look.look.sun.lux * e.sun_gain,
+        )
+    } else if scene {
         (
             c.scene_sun_color
                 .as_ref()
@@ -754,20 +903,37 @@ fn apply_exposure(
     }
     let l = &look.look;
     let ev = l.exposure_ev100
-        + if rig.scene_projection() {
+        + if let Some(e) = &ego {
+            e.exposure_ev
+        } else if rig.scene_projection() {
             l.camera.scene_exposure_ev
         } else if rig.mode == crate::camera::CameraMode::Full {
             0.0
         } else {
             l.camera.follow_exposure_ev
         };
-    let grade = match (&look.look.camera.scene_grade, rig.scene_projection()) {
-        (Some(g), true) => g,
+    let grade = match (&ego, &look.look.camera.scene_grade, rig.scene_projection()) {
+        (Some(e), _, _) => e.grade.as_ref().unwrap_or(&look.look.grade),
+        (None, Some(g), true) => g,
         _ => &look.look.grade,
     };
-    for (mut e, grading) in &mut cameras {
+    let threshold = ego
+        .as_ref()
+        .and_then(|e| e.bloom_threshold)
+        .unwrap_or(l.bloom.threshold);
+    for (mut e, grading, bloom, sky) in &mut cameras {
         if e.ev100 != ev {
             e.ev100 = ev;
+        }
+        if let Some(mut sky) = sky
+            && sky.brightness != sky_brightness(ev)
+        {
+            sky.brightness = sky_brightness(ev);
+        }
+        if let Some(mut bloom) = bloom
+            && bloom.prefilter.threshold != threshold
+        {
+            bloom.prefilter.threshold = threshold;
         }
         if let Some(mut grading) = grading {
             let want = color_grading(grade);
@@ -981,18 +1147,26 @@ fn smaa_preset(name: &str) -> SmaaPreset {
 /// Set the art camera's render stack from the look: on the first frame
 /// and whenever the look changes.
 #[allow(clippy::type_complexity)]
+#[allow(clippy::too_many_arguments)]
 fn apply_camera_look(
     mut commands: Commands,
     look: Res<LookConfig>,
+    rig: Res<CameraRig>,
     mut images: ResMut<Assets<Image>>,
     cameras: Query<Entity, With<IsoCamera>>,
     added: Query<(), Added<IsoCamera>>,
     mut msaa: Query<&mut Msaa, With<IsoCamera>>,
+    mut was_ego: Local<Option<bool>>,
 ) {
-    if cameras.is_empty() || (!look.is_changed() && added.is_empty()) {
+    let ego = rig.mode.is_ego();
+    if cameras.is_empty() || (!look.is_changed() && added.is_empty() && *was_ego == Some(ego)) {
         return;
     }
+    *was_ego = Some(ego);
     let l = &look.look;
+    // First person draws the sky; its cubemap is also the sky light's
+    // specular map there, so reflections show the sky on screen.
+    let ego_sky = ego.then(|| images.add(ego_sky_cubemap(l, &l.camera.ego(), EGO_SKY_SIZE)));
     let q = &look.quality;
     // The art camera: 4x MSAA, or none with SMAA (WebGL2 cannot
     // multisample an HDR target everywhere, and SSAO needs MSAA off). The
@@ -1081,11 +1255,37 @@ fn apply_camera_look(
             e.remove::<bevy::pbr::ScreenSpaceAmbientOcclusion>();
         }
         if q.sky_light {
-            e.insert(sky_light(&mut images, l));
+            e.insert(sky_light(&mut images, l, ego_sky.clone()));
         } else {
             e.remove::<EnvironmentMapLight>();
         }
+        match &ego_sky {
+            Some(sky) => {
+                e.insert(Skybox {
+                    image: Some(sky.clone()),
+                    brightness: sky_brightness(l.exposure_ev100 + l.camera.ego().exposure_ev),
+                    ..default()
+                });
+            }
+            None => {
+                e.remove::<Skybox>();
+            }
+        }
     }
+}
+
+/// The first-person sky's face size, texels: about three pixels a texel
+/// at 1280 wide, enough for the red dwarf's limb.
+#[cfg(not(target_arch = "wasm32"))]
+const EGO_SKY_SIZE: u32 = 512;
+#[cfg(target_arch = "wasm32")]
+const EGO_SKY_SIZE: u32 = 256;
+
+/// The skybox brightness that draws a texel of the sky cubemap at its own
+/// value after exposure (bevy multiplies the two), the space the aerial
+/// fog's color is in, so the sky at the horizon equals the haze.
+pub fn sky_brightness(ev100: f32) -> f32 {
+    1.0 / bevy::camera::Exposure { ev100 }.exposure()
 }
 
 /// The sky's radiance toward `dir`, with `blur` from 0 (sharp) to 1 (the
@@ -1103,15 +1303,20 @@ fn sky_radiance(l: &Look, dir: Vec3, blur: f32) -> LinearRgba {
     } else {
         mix(horizon, ground, down)
     };
-    let sun = light_direction(&l.sun);
-    let width = s.sun_glow_deg.to_radians() * (1.0 + 4.0 * blur);
-    let angle = dir.dot(sun).clamp(-1.0, 1.0).acos();
-    let glow = (-(angle / width.max(1e-3)).powi(2)).exp() / (1.0 + 6.0 * blur);
+    let glow = sun_glow(l, dir, blur);
     let g = s.sun_glow.linear();
     c.red += g.red * glow;
     c.green += g.green * glow;
     c.blue += g.blue * glow;
     c
+}
+
+/// The share of the sky's sun glow toward `dir`.
+fn sun_glow(l: &Look, dir: Vec3, blur: f32) -> f32 {
+    let sun = light_direction(&l.sun);
+    let width = l.sky.sun_glow_deg.to_radians() * (1.0 + 4.0 * blur);
+    let angle = dir.dot(sun).clamp(-1.0, 1.0).acos();
+    (-(angle / width.max(1e-3)).powi(2)).exp() / (1.0 + 6.0 * blur)
 }
 
 fn mix(a: LinearRgba, b: LinearRgba, t: f32) -> LinearRgba {
@@ -1139,6 +1344,157 @@ fn cube_dir(face: usize, u: f32, v: f32) -> Vec3 {
 /// A cubemap of the sky, with a mip chain whose levels blur from sharp
 /// to fully diffuse (the specular map's roughness levels).
 fn sky_cubemap(l: &Look, size: u32, blur_from: f32) -> Image {
+    cubemap(size, blur_from, |dir, blur| sky_radiance(l, dir, blur))
+}
+
+/// The first-person sky: from the haze color at the horizon (and below it)
+/// up toward the look's zenith color, with the look's sun glow, in world
+/// directions, and the red dwarf
+/// as a disk in the sun's direction, its limb darkening to copper. Its mip
+/// chain blurs as the sky light's specular map expects, the disk spreading
+/// with the blur.
+pub fn ego_sky_cubemap(l: &Look, e: &EgoLook, size: u32) -> Image {
+    cubemap(size, 0.0, |dir, blur| {
+        ego_sky_radiance(l, e, cube_world(dir), blur)
+    })
+}
+
+/// A cubemap texel's direction in the world: bevy samples skyboxes and
+/// environment maps with z negated (cubemaps are left-handed).
+fn cube_world(dir: Vec3) -> Vec3 {
+    Vec3::new(dir.x, dir.y, -dir.z)
+}
+
+/// The first-person sky's radiance toward `dir` (world space).
+pub fn ego_sky_radiance(l: &Look, e: &EgoLook, dir: Vec3, blur: f32) -> LinearRgba {
+    let haze = e.fog_color.as_ref().unwrap_or(&l.sky.horizon).linear();
+    // From the haze at the horizon toward the zenith color, halfway at
+    // `horizon_haze`; the blur widens the band as `sky_radiance`'s does.
+    let y = dir.y.max(0.0);
+    let half = e.horizon_haze.max(1e-3) * (1.0 + 4.0 * blur);
+    let mut c = mix(haze, l.sky.zenith.linear(), y / (y + half));
+    let d = &e.sun_disk;
+    let sun = light_direction(&l.sun);
+    let angle = dir.dot(sun).clamp(-1.0, 1.0).acos();
+    if dir.y > 0.0 {
+        let glow = sun_glow(l, dir, blur);
+        let g = l.sky.sun_glow.linear();
+        c.red += g.red * glow;
+        c.green += g.green * glow;
+        c.blue += g.blue * glow;
+        // The sky over the horizon: lighter and warmer toward the sun's
+        // side, cooler away from it, in a band a few degrees deep.
+        let level = Vec2::new(dir.x, dir.z).normalize_or_zero();
+        let toward = level.dot(Vec2::new(sun.x, sun.z).normalize_or_zero()) * 0.5 + 0.5;
+        let band = (-(dir.y / (0.09 + 0.3 * blur)).powi(2)).exp() * smooth01(dir.y / 0.012);
+        let warm = l.sky.sun_glow.linear();
+        let lift = band * e.sky_bands * (0.25 + 0.75 * toward * toward);
+        c = mix(
+            c,
+            LinearRgba::rgb(haze.red * 1.08, haze.green * 1.05, haze.blue),
+            lift * 0.7,
+        );
+        c = mix(c, warm, lift * 0.18 * toward);
+        // High cloud: thin streaks of cirrus on a plane over the world,
+        // drawn out along one wind, faded at the horizon and the zenith.
+        let cloud = cirrus(dir, blur) * e.sky_bands;
+        if cloud > 0.0 {
+            let lit = (-(angle / 0.6).powi(2)).exp();
+            let white = LinearRgba::rgb(
+                (haze.red * 1.12).min(1.0),
+                (haze.green * 1.1).min(1.0),
+                (haze.blue * 1.06).min(1.0),
+            );
+            let shine = mix(white, warm, 0.45 * lit);
+            c = mix(c, shine, cloud);
+        }
+        // The red dwarf's copper aureole: a narrow ring of copper light
+        // round the disk, fading out over a few degrees.
+        let radius = d.radius_deg.to_radians();
+        if d.gain > 0.0 && angle > radius {
+            let k = d.aureole * (-((angle - radius) / (0.07 + 0.4 * blur))).exp();
+            let limb = d.limb.linear();
+            c.red += limb.red * k;
+            c.green += limb.green * k;
+            c.blue += limb.blue * k;
+        }
+    }
+    let radius = d.radius_deg.to_radians() + blur * 0.5;
+    if angle < radius + 0.01 && d.gain > 0.0 {
+        // Spread over a wider disk as the map blurs, at the same power.
+        let spread = (d.radius_deg.to_radians() / radius).powi(2);
+        let edge = 1.0 - ((angle - radius) / 0.004 + 0.5).clamp(0.0, 1.0);
+        let r = (angle / radius).min(1.0);
+        let mu = (1.0 - r * r).max(0.0).sqrt();
+        let face = mix(d.limb.linear(), d.core.linear(), mu.sqrt());
+        let k = d.gain * (0.55 + 0.45 * mu);
+        // The disk is opaque: the sky's haze and glow do not wash it out.
+        c = mix(
+            c,
+            LinearRgba::rgb(face.red * k, face.green * k, face.blue * k),
+            edge * spread,
+        );
+    }
+    c
+}
+
+fn smooth01(x: f32) -> f32 {
+    let t = x.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+/// A fixed lattice hash, 0 to 1 (the sky's cloud noise; no seed, no frame).
+fn sky_hash(x: i32, y: i32, salt: u32) -> f32 {
+    let mut v = (x as u32).wrapping_mul(0x9e37_79b9)
+        ^ (y as u32).wrapping_mul(0x7feb_352d)
+        ^ salt.wrapping_mul(0x846c_a68b);
+    v ^= v >> 16;
+    v = v.wrapping_mul(0x7feb_352d);
+    v ^= v >> 15;
+    v = v.wrapping_mul(0x846c_a68b);
+    v ^= v >> 16;
+    (v & 0x00ff_ffff) as f32 / 16_777_215.0
+}
+
+fn sky_noise(p: Vec2, salt: u32) -> f32 {
+    let i = p.floor();
+    let f = p - i;
+    let u = f * f * (Vec2::splat(3.0) - 2.0 * f);
+    let (x, y) = (i.x as i32, i.y as i32);
+    let a = sky_hash(x, y, salt);
+    let b = sky_hash(x + 1, y, salt);
+    let c = sky_hash(x, y + 1, salt);
+    let d = sky_hash(x + 1, y + 1, salt);
+    let ab = a + (b - a) * u.x;
+    let cd = c + (d - c) * u.x;
+    ab + (cd - ab) * u.y
+}
+
+/// The cirrus cover toward `dir`, 0 to about 0.4: fractal noise on a plane
+/// over the world, stretched along the wind, thinned as the map blurs.
+fn cirrus(dir: Vec3, blur: f32) -> f32 {
+    if dir.y <= 0.0 {
+        return 0.0;
+    }
+    let plane = Vec2::new(dir.x, dir.z) / (dir.y + 0.06);
+    let wind = Vec2::from_angle(0.55);
+    let q = Vec2::new(plane.dot(wind) * 0.7, plane.perp_dot(wind) * 2.2);
+    let mut n = 0.0;
+    let mut amp = 0.5;
+    let mut at = q * 1.3;
+    for octave in 0..4u32 {
+        n += sky_noise(at, 0x5bd1_e995 ^ octave) * amp;
+        amp *= 0.5;
+        at = at * 2.03 + Vec2::new(17.3, -9.1);
+    }
+    let cover = smooth01((n - 0.47) / 0.28);
+    let height = smooth01(dir.y / 0.08) * (1.0 - smooth01((dir.y - 0.45) / 0.4));
+    cover * height * 0.32 * (1.0 - blur)
+}
+
+/// A cubemap from a radiance function of direction and blur, with a mip
+/// chain whose levels blur from `blur_from` to fully diffuse.
+fn cubemap(size: u32, blur_from: f32, radiance: impl Fn(Vec3, f32) -> LinearRgba) -> Image {
     let levels = size.trailing_zeros() + 1;
     let mut data = Vec::new();
     for face in 0..6 {
@@ -1153,7 +1509,7 @@ fn sky_cubemap(l: &Look, size: u32, blur_from: f32) -> Image {
                 for x in 0..n {
                     let u = 2.0 * (x as f32 + 0.5) / n as f32 - 1.0;
                     let v = 2.0 * (y as f32 + 0.5) / n as f32 - 1.0;
-                    let c = sky_radiance(l, cube_dir(face, u, v), blur);
+                    let c = radiance(cube_dir(face, u, v), blur);
                     for ch in [c.red, c.green, c.blue, 1.0] {
                         data.extend_from_slice(&half::f16::from_f32(ch).to_le_bytes());
                     }
@@ -1180,10 +1536,16 @@ fn sky_cubemap(l: &Look, size: u32, blur_from: f32) -> Image {
     image
 }
 
-fn sky_light(images: &mut Assets<Image>, l: &Look) -> EnvironmentMapLight {
+/// The sky light; `specular` replaces its specular map (the first-person
+/// sky, which the camera also draws).
+fn sky_light(
+    images: &mut Assets<Image>,
+    l: &Look,
+    specular: Option<Handle<Image>>,
+) -> EnvironmentMapLight {
     EnvironmentMapLight {
         diffuse_map: images.add(sky_cubemap(l, 8, 1.0)),
-        specular_map: images.add(sky_cubemap(l, 64, 0.0)),
+        specular_map: specular.unwrap_or_else(|| images.add(sky_cubemap(l, 64, 0.0))),
         intensity: l.sky.intensity,
         ..default()
     }
@@ -1337,6 +1699,10 @@ fn fit_shadows_and_fog(
     mut suns: Query<&mut CascadeShadowConfig, With<Sun>>,
     mut fogs: Query<&mut DistanceFog, With<IsoCamera>>,
 ) {
+    if rig.mode.is_ego() {
+        fit_ego_shadows_and_fog(&look, &mut suns, &mut fogs);
+        return;
+    }
     let squash = rig.squash().clamp(0.05, 0.999);
     let tan = squash / (1.0 - squash * squash).sqrt();
     // Half the screen's height in world units on the ground plane's
@@ -1381,9 +1747,88 @@ fn fit_shadows_and_fog(
     }
 }
 
+/// The shadow cascades for the first-person camera: sized to its
+/// perspective frustum from the eye, the first one tight round the player.
+/// Three where the renderer affords more than one (the orthographic
+/// cameras' preset count), one on WebGL2.
+pub fn ego_cascades(e: &EgoLook, preset_cascades: usize) -> CascadeShadowConfig {
+    let cascades = if preset_cascades > 1 {
+        preset_cascades.max(3)
+    } else {
+        1
+    };
+    let far = e.shadow_distance.max(e.first_cascade + 1.0);
+    CascadeShadowConfigBuilder {
+        num_cascades: cascades,
+        minimum_distance: crate::ego::NEAR,
+        maximum_distance: far,
+        first_cascade_far_bound: if cascades == 1 {
+            far
+        } else {
+            e.first_cascade.min(far)
+        },
+        overlap_proportion: 0.2,
+    }
+    .build()
+}
+
+/// The first-person camera's shadows and haze: cascades from the eye out
+/// to `shadow_distance`, and an exponential squared aerial fog in the sky's
+/// horizon color that takes the far ground entirely.
+fn fit_ego_shadows_and_fog(
+    look: &LookConfig,
+    suns: &mut Query<&mut CascadeShadowConfig, With<Sun>>,
+    fogs: &mut Query<&mut DistanceFog, With<IsoCamera>>,
+) {
+    let e = look.look.camera.ego();
+    let want = ego_cascades(&e, look.quality.cascades);
+    for mut config in suns.iter_mut() {
+        if config.bounds != want.bounds || config.minimum_distance != want.minimum_distance {
+            *config = want.clone();
+        }
+    }
+    let color = e
+        .fog_color
+        .as_ref()
+        .unwrap_or(&look.look.sky.horizon)
+        .color()
+        .with_alpha(1.0);
+    let sun = e.fog_sun_color.color();
+    for mut fog in fogs.iter_mut() {
+        let same = matches!(fog.falloff, FogFalloff::ExponentialSquared { density }
+            if density == e.fog_density)
+            && fog.color == color
+            && fog.directional_light_color == sun
+            && fog.directional_light_exponent == e.fog_sun_exponent;
+        if same {
+            continue;
+        }
+        fog.falloff = FogFalloff::ExponentialSquared {
+            density: e.fog_density,
+        };
+        fog.color = color;
+        fog.directional_light_color = sun;
+        fog.directional_light_exponent = e.fog_sun_exponent;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_ego_look_parses_and_its_cascades_hug_the_eye() {
+        let look = parse(EMBEDDED, "full").unwrap();
+        let e = look.look.camera.ego();
+        assert!(e.fog_density > 0.0);
+        let c = ego_cascades(&e, look.quality.cascades);
+        assert_eq!(c.bounds.len(), 3);
+        assert!(c.bounds[0] <= e.first_cascade + 1e-3);
+        assert!((c.bounds[2] - e.shadow_distance).abs() < 1e-3);
+        let web = parse(EMBEDDED, "webgl2").unwrap();
+        let c = ego_cascades(&e, web.quality.cascades);
+        assert_eq!(c.bounds.len(), 1);
+    }
 
     #[test]
     fn cloud_banks_cover_their_whole_edge() {
@@ -1445,5 +1890,138 @@ mod tests {
         assert_eq!(image.texture_descriptor.mip_level_count, 5);
         let texels: usize = (0..5).map(|l| (16usize >> l).pow(2)).sum();
         assert_eq!(image.data.unwrap().len(), texels * 6 * 8);
+    }
+
+    #[test]
+    fn the_first_person_sky_meets_the_haze_and_shows_the_red_dwarf() {
+        let look = parse(EMBEDDED, "full").unwrap().look;
+        let e = look.camera.ego();
+        let haze = e.fog_color.as_ref().unwrap_or(&look.sky.horizon).linear();
+        // At and below the horizon the sky is the haze color, so far ground
+        // the haze takes meets it without a seam (away from the sun glow).
+        let sun = light_direction(&look.sun);
+        let away = Vec3::new(-sun.x, 0.0, -sun.z).normalize();
+        for dir in [away, Vec3::new(away.x, -0.4, away.z).normalize()] {
+            let c = ego_sky_radiance(&look, &e, dir, 0.0);
+            assert!((c.red - haze.red).abs() < 1e-4 && (c.blue - haze.blue).abs() < 1e-4);
+        }
+        // Higher up it moves toward the zenith color.
+        let up = ego_sky_radiance(
+            &look,
+            &e,
+            Vec3::new(away.x * 0.5, 0.85, away.z * 0.5).normalize(),
+            0.0,
+        );
+        let zenith = look.sky.zenith.linear();
+        assert!((up.green - zenith.green).abs() < (haze.green - zenith.green).abs());
+        // The disk: warm (red over blue), brighter than the sky round it,
+        // and darker at the limb than at the center.
+        let center = ego_sky_radiance(&look, &e, sun, 0.0);
+        let r = e.sun_disk.radius_deg.to_radians();
+        let side = sun.cross(Vec3::Y).normalize();
+        let limb = ego_sky_radiance(&look, &e, Quat::from_axis_angle(side, r * 0.95) * sun, 0.0);
+        let outside = ego_sky_radiance(&look, &e, Quat::from_axis_angle(side, r * 1.5) * sun, 0.0);
+        assert!(center.red > 2.0 * center.blue);
+        assert!(center.red > outside.red && center.red > limb.red);
+        assert!(limb.red > outside.red);
+    }
+
+    #[test]
+    fn the_first_person_sky_puts_the_disk_where_bevy_samples_the_sun() {
+        // Bevy samples cubemaps with z negated: the texel whose direction is
+        // the sun's with z flipped holds the disk.
+        let look = parse(EMBEDDED, "full").unwrap().look;
+        let e = look.camera.ego();
+        let sun = light_direction(&look.sun);
+        assert_eq!(cube_world(Vec3::new(sun.x, sun.y, -sun.z)), sun);
+        let size = 64;
+        let image = ego_sky_cubemap(&look, &e, size);
+        let data = image.data.unwrap();
+        let levels = size.trailing_zeros() + 1;
+        let face_len: usize = (0..levels)
+            .map(|l| ((size >> l) as usize).pow(2))
+            .sum::<usize>()
+            * 8;
+        let red = |face: usize, x: u32, y: u32| {
+            let at = face * face_len + ((y * size + x) as usize) * 8;
+            half::f16::from_le_bytes([data[at], data[at + 1]]).to_f32()
+        };
+        let mut best = (0.0, Vec3::ZERO);
+        for face in 0..6 {
+            for y in 0..size {
+                for x in 0..size {
+                    let u = 2.0 * (x as f32 + 0.5) / size as f32 - 1.0;
+                    let v = 2.0 * (y as f32 + 0.5) / size as f32 - 1.0;
+                    let r = red(face, x, y);
+                    if r > best.0 {
+                        best = (r, cube_world(cube_dir(face, u, v)));
+                    }
+                }
+            }
+        }
+        assert!(
+            best.1.angle_between(sun) < 0.06,
+            "brightest texel at {}",
+            best.1
+        );
+    }
+
+    #[test]
+    fn the_red_dwarf_has_a_copper_aureole_and_the_sky_high_cloud() {
+        let look = parse(EMBEDDED, "full").unwrap().look;
+        let e = look.camera.ego();
+        let sun = light_direction(&look.sun);
+        let r = e.sun_disk.radius_deg.to_radians();
+        let side = sun.cross(Vec3::Y).normalize();
+        let at =
+            |k: f32| ego_sky_radiance(&look, &e, Quat::from_axis_angle(side, r * k) * sun, 0.0);
+        let mut plain = e.clone();
+        plain.sun_disk.aureole = 0.0;
+        let without = ego_sky_radiance(
+            &look,
+            &plain,
+            Quat::from_axis_angle(side, r * 1.3) * sun,
+            0.0,
+        );
+        let near = at(1.3);
+        // Copper: the aureole adds more red than green, more green than blue,
+        // and fades with the angle from the limb.
+        let added = (
+            near.red - without.red,
+            near.green - without.green,
+            near.blue - without.blue,
+        );
+        assert!(
+            added.0 > 0.1 && added.0 > added.1 && added.1 > added.2,
+            "{added:?}"
+        );
+        assert!(near.red > at(3.0).red && at(3.0).red > at(6.0).red);
+        // High cloud is somewhere over the horizon, nowhere below it.
+        let mut cloudy = 0;
+        for k in 0..360 {
+            let a = (k as f32).to_radians();
+            for y in [0.15_f32, 0.3] {
+                let dir = Vec3::new(a.cos(), y, a.sin()).normalize();
+                if cirrus(dir, 0.0) > 0.05 {
+                    cloudy += 1;
+                }
+            }
+            assert_eq!(
+                cirrus(Vec3::new(a.cos(), -0.1, a.sin()).normalize(), 0.0),
+                0.0
+            );
+        }
+        assert!(
+            cloudy > 20 && cloudy < 650,
+            "{cloudy} cloudy samples of 720"
+        );
+    }
+
+    #[test]
+    fn the_skybox_brightness_undoes_the_exposure() {
+        for ev in [9.0, 10.6, 12.0] {
+            let e = bevy::camera::Exposure { ev100: ev }.exposure();
+            assert!((sky_brightness(ev) * e - 1.0).abs() < 1e-5);
+        }
     }
 }

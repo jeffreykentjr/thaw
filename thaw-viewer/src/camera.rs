@@ -106,6 +106,9 @@ pub enum CameraMode {
     Follow,
     Scene,
     Free,
+    /// First person: a perspective camera at the followed scientist's eye
+    /// (`fit_ego_camera`).
+    Ego,
 }
 
 impl CameraMode {
@@ -115,11 +118,23 @@ impl CameraMode {
             "follow" => Ok(CameraMode::Follow),
             "scene" => Ok(CameraMode::Scene),
             "free" => Ok(CameraMode::Free),
+            "ego" => Ok(CameraMode::Ego),
             other => Err(format!(
-                "unknown camera mode: {other} (full, follow, scene)"
+                "unknown camera mode: {other} (full, follow, scene, ego)"
             )),
         }
     }
+
+    /// Whether this is the first-person camera.
+    pub fn is_ego(self) -> bool {
+        self == CameraMode::Ego
+    }
+}
+
+/// Run condition: the camera is not the first-person one. The systems that
+/// place marks on the orthographic ground plane skip while it is.
+pub fn not_ego(rig: Option<Res<CameraRig>>) -> bool {
+    !rig.is_some_and(|r| r.mode.is_ego())
 }
 
 /// Where the camera is and where it is going.
@@ -155,6 +170,8 @@ pub struct CameraRig {
     actor_speed: Vec2,
     /// Where Z goes from the full map.
     return_mode: CameraMode,
+    /// Where the first-person toggle goes back to (`toggle_ego`).
+    ego_return: CameraMode,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -188,7 +205,31 @@ impl CameraRig {
             } else {
                 CameraMode::Follow
             },
+            ego_return: if mode == CameraMode::Scene {
+                CameraMode::Scene
+            } else {
+                CameraMode::Follow
+            },
         }
+    }
+
+    /// Switch between first person and the isometric camera it was entered
+    /// from (the follow camera when it started in first person). The rig
+    /// eases afresh from where it stands; the projection is rebuilt by
+    /// `fit_iso_camera` or `ego::fit_ego_camera` on the same frame.
+    pub fn toggle_ego(&mut self) {
+        let next = if self.mode.is_ego() {
+            self.ego_return
+        } else {
+            self.ego_return = self.mode;
+            CameraMode::Ego
+        };
+        self.set_mode(next);
+        self.drag = None;
+        self.pinch = None;
+        self.velocity = Vec2::ZERO;
+        self.last_actor = None;
+        self.actor_speed = Vec2::ZERO;
     }
 
     /// The zoom now, relative to the full map.
@@ -218,7 +259,9 @@ impl CameraRig {
         self.mode = mode;
         match mode {
             CameraMode::Scene => self.scene_projection = true,
-            CameraMode::Full | CameraMode::Follow => self.scene_projection = false,
+            CameraMode::Full | CameraMode::Follow | CameraMode::Ego => {
+                self.scene_projection = false
+            }
             CameraMode::Free => {}
         }
     }
@@ -450,6 +493,17 @@ pub fn target(rig: &CameraRig, replay: &Replay, tick: f32, focus: Focus) -> (Vec
     match rig.mode {
         CameraMode::Full => (rig.full_center, rig.full_scale),
         CameraMode::Free => (rig.center, rig.scale),
+        // First person: the rig's ground center stays on the scientist, so
+        // the effects that work round the rig's center (snow, the action
+        // box) work round the eye. The 3D camera is placed by
+        // `fit_ego_camera`.
+        CameraMode::Ego => {
+            let p = replay
+                .agent_position(crate::ego::ego_scientist(replay, focus), tick)
+                .unwrap_or(rig.full_center);
+            let scale = rig.full_scale / rig.follow_zoom.min(ZOOM_MAX);
+            (rig.center_on(p, scale), scale)
+        }
         CameraMode::Follow | CameraMode::Scene => {
             let follow = focus.scientist().and_then(|k| {
                 // A still aims exactly at the scientist, as the target
@@ -511,7 +565,7 @@ fn projected_size_with(min: Vec2, max: Vec2, squash: f32) -> Vec2 {
 /// area's center (y up).
 pub fn ease(rig: &mut CameraRig, target: (Vec2, f32), actor: Option<Vec2>, dt: f32) {
     let (tc, ts) = target;
-    if rig.snap || !rig.started || rig.mode == CameraMode::Free {
+    if rig.snap || !rig.started || matches!(rig.mode, CameraMode::Free | CameraMode::Ego) {
         rig.velocity = Vec2::ZERO;
         rig.last_actor = None;
         rig.actor_speed = Vec2::ZERO;
@@ -645,6 +699,15 @@ pub fn camera_input(
     seat_sidebar: Query<(&ComputedNode, &Visibility), With<crate::seat::hud::SeatSidebar>>,
     mut rig: ResMut<CameraRig>,
 ) {
+    // First person has no zoom, pan or full-map switch: the wheel, drags
+    // and Z leave it alone.
+    if rig.mode.is_ego() {
+        wheel.clear();
+        pinch.clear();
+        rig.drag = None;
+        rig.pinch = None;
+        return;
+    }
     if keys.just_pressed(KeyCode::KeyZ) {
         let next = match rig.mode {
             CameraMode::Full => match rig.return_mode {
@@ -1117,7 +1180,7 @@ pub fn edge_markers(
             EdgeTarget::Scientist(_) | EdgeTarget::Threat(_) => false,
         };
         let spot = world
-            .filter(|_| rig.mode != CameraMode::Full && !plate_seen)
+            .filter(|_| !matches!(rig.mode, CameraMode::Full | CameraMode::Ego) && !plate_seen)
             .and_then(|w| edge_spot(rel(w), rig.area_half));
         let Some((at, dir)) = spot else {
             if *vis != Visibility::Hidden {
@@ -1347,11 +1410,22 @@ pub fn fit_iso_camera(
     rig: Res<CameraRig>,
     mut cameras: Query<(&mut Projection, &mut Transform), With<IsoCamera>>,
 ) {
+    if rig.mode.is_ego() {
+        return;
+    }
     let Ok((mut projection, mut transform)) = cameras.single_mut() else {
         return;
     };
-    if let Projection::Orthographic(ortho) = projection.as_mut() {
-        ortho.scale = rig.scale;
+    match projection.as_mut() {
+        Projection::Orthographic(ortho) => ortho.scale = rig.scale,
+        // Back from first person: the orthographic projection the camera
+        // was spawned with.
+        other => {
+            *other = Projection::Orthographic(OrthographicProjection {
+                scale: rig.scale,
+                ..OrthographicProjection::default_3d()
+            })
+        }
     }
     let (sin, _) = ISO_ANGLE.sin_cos();
     let squash = rig.squash();
@@ -1375,7 +1449,7 @@ pub fn upright_text(
         With<Text2d>,
     >,
 ) {
-    if !crate::palette::isometric() {
+    if !crate::palette::isometric() || rig.mode.is_ego() {
         return;
     }
     for (mut t, zone_offset, nudge) in &mut texts {
@@ -1542,6 +1616,91 @@ mod tests {
         let area_center = center + unproject_delta(rig.area_offset * scale);
         let displacement = project_delta(scientist - area_center) / scale;
         assert!(displacement.length() <= 28.0 + 1e-3);
+    }
+
+    #[test]
+    fn ego_centers_the_rig_on_its_scientist_and_ignores_pan_and_zoom() {
+        let bytes = std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/art_fixtures/art_fauna.thawrec"
+        ))
+        .unwrap();
+        let r = crate::adapter::replay_from_recording(&bytes).unwrap();
+        let mut rig = CameraRig::new(CameraMode::Ego, FOLLOW_ZOOM, false);
+        rig.full_scale = 0.5;
+        rig.area_offset = Vec2::new(-140.0, 20.0);
+        for focus in [Focus::Scientist(1), Focus::Team] {
+            let k = crate::ego::ego_scientist(&r, focus);
+            let goal = target(&rig, &r, 2000.0, focus);
+            ease(&mut rig, goal, None, 0.016);
+            // Not a frame of easing: the rig lands on the target at once.
+            assert_eq!((rig.center, rig.scale), goal);
+            let p = r.agent_position(k, 2000.0).unwrap();
+            assert!((rig.area_center() - p).length() < 1e-3);
+        }
+        // Z, the wheel and drags never take the camera out of first person.
+        rig.set_mode(CameraMode::Ego);
+        assert!(!rig.scene_projection());
+        assert_eq!(rig.mode, CameraMode::Ego);
+    }
+
+    #[test]
+    fn the_first_person_toggle_returns_to_the_camera_it_left() {
+        // A seat on the follow camera goes to first person and back.
+        let mut rig = CameraRig::new(CameraMode::Follow, 2.0, false);
+        rig.toggle_ego();
+        assert_eq!(rig.mode, CameraMode::Ego);
+        assert!(!rig.scene_projection());
+        rig.toggle_ego();
+        assert_eq!(rig.mode, CameraMode::Follow);
+        // The scene camera keeps its lower projection when it comes back.
+        let mut rig = CameraRig::new(CameraMode::Scene, SCENE_ZOOM, false);
+        rig.toggle_ego();
+        assert_eq!(rig.mode, CameraMode::Ego);
+        rig.toggle_ego();
+        assert_eq!(rig.mode, CameraMode::Scene);
+        assert!(rig.scene_projection());
+        // Started in first person, the toggle goes to the follow camera.
+        let mut rig = CameraRig::new(CameraMode::Ego, FOLLOW_ZOOM, false);
+        rig.toggle_ego();
+        assert_eq!(rig.mode, CameraMode::Follow);
+        rig.toggle_ego();
+        assert_eq!(rig.mode, CameraMode::Ego);
+    }
+
+    /// Switching rebuilds the projection: perspective in first person,
+    /// the orthographic one the camera was spawned with again after it.
+    #[test]
+    fn the_toggle_rebuilds_the_projection() {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .insert_resource(CameraRig::new(CameraMode::Follow, 2.0, true))
+            .add_systems(Update, fit_iso_camera);
+        let camera = app
+            .world_mut()
+            .spawn((
+                IsoCamera,
+                Projection::Perspective(PerspectiveProjection::default()),
+                Transform::default(),
+            ))
+            .id();
+        app.world_mut().resource_mut::<CameraRig>().scale = 0.75;
+        app.update();
+        let Projection::Orthographic(o) = app.world().get::<Projection>(camera).unwrap() else {
+            panic!("the isometric camera must be orthographic");
+        };
+        assert_eq!(o.scale, 0.75);
+        assert_eq!(o.near, OrthographicProjection::default_3d().near);
+        assert_eq!(o.far, OrthographicProjection::default_3d().far);
+        // In first person the isometric fit leaves the projection alone.
+        app.world_mut().resource_mut::<CameraRig>().toggle_ego();
+        *app.world_mut().get_mut::<Projection>(camera).unwrap() =
+            Projection::Perspective(PerspectiveProjection::default());
+        app.update();
+        assert!(matches!(
+            app.world().get::<Projection>(camera).unwrap(),
+            Projection::Perspective(_)
+        ));
     }
 
     #[test]

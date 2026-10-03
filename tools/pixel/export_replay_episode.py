@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Export every sampled tick of one finished modern episode to LeRobot."""
+"""Export every sampled tick of one finished modern episode to LeRobot.
+
+``--camera ego`` renders every seat from its scientist's eye, world only.
+"""
 
 from __future__ import annotations
 
@@ -8,7 +11,7 @@ from pathlib import Path
 
 from tools.pixel.export_replay_window import export_ticks
 from tools.pixel.lerobot_schema import integer_tick_rate
-from tools.seat import replay_session
+from tools.seat import offline_capture, replay_session
 
 
 def complete_ticks(session: replay_session.Session, fps: int) -> list[int]:
@@ -34,7 +37,8 @@ def complete_ticks(session: replay_session.Session, fps: int) -> list[int]:
 def export_episode(*, trace: Path, result: Path, metrics: Path | None,
                    sim_binary: Path, source_sim_sha256: str,
                    viewer_binary: Path, fps: int, out_dir: Path,
-                   source_runner_commit: str, capture_workers: int = 1) -> Path:
+                   source_runner_commit: str, capture_workers: int = 1,
+                   camera: str = "follow") -> Path:
     """Reproduce, render and officially verify one complete source episode."""
     session = replay_session.load_session(trace, result=result, metrics=metrics)
     ticks = complete_ticks(session, fps)
@@ -43,7 +47,7 @@ def export_episode(*, trace: Path, result: Path, metrics: Path | None,
         source_sim_sha256=source_sim_sha256, viewer_binary=viewer_binary,
         ticks=ticks, fps=fps, out_dir=out_dir, bounded_window=False,
         source_runner_commit=source_runner_commit,
-        capture_workers=capture_workers)
+        capture_workers=capture_workers, camera=camera)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -58,6 +62,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--fps", required=True, type=int)
     parser.add_argument("--capture-workers", type=int, default=1,
                         help="one renderer by default; two trade memory for speed")
+    parser.add_argument("--camera", choices=sorted(offline_capture.CAMERA_MODES),
+                        default="follow",
+                        help="follow: isometric follow camera; ego: first person, "
+                             "world only")
     parser.add_argument("--out-dir", required=True, type=Path)
     args = parser.parse_args(argv)
     try:
@@ -67,7 +75,7 @@ def main(argv: list[str] | None = None) -> int:
             source_sim_sha256=args.source_sim_sha256,
             viewer_binary=args.viewer_binary, fps=args.fps,
             out_dir=args.out_dir, source_runner_commit=args.source_runner_commit,
-            capture_workers=args.capture_workers)
+            capture_workers=args.capture_workers, camera=args.camera)
     except (OSError, ValueError, RuntimeError, replay_session.NotReplayable) as exc:
         parser.exit(2, f"P6 EPISODE BLOCKED: {exc}\n")
     print(f"WROTE verified complete episode to {dataset}")

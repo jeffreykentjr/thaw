@@ -28,7 +28,7 @@ fn node_current(fog: &FogView, id: u64) -> bool {
             .is_some_and(|known| known.state == FogState::InView)
 }
 
-fn layout(replay: &ReplayRes, zone_id: u32) -> Option<(Vec2, Vec2, Vec2)> {
+fn layout(replay: &crate::replay::Replay, zone_id: u32) -> Option<(Vec2, Vec2, Vec2)> {
     let zone = replay.map.zones.iter().find(|zone| zone.id == zone_id)?;
     let center = Vec2::new(zone.x, zone.y);
     let outpost = replay.map.zones.iter().find(|zone| zone.is_outpost)?;
@@ -44,7 +44,7 @@ fn layout(replay: &ReplayRes, zone_id: u32) -> Option<(Vec2, Vec2, Vec2)> {
 
 /// A visible work point on this site's rock face. Its slight along-road shift
 /// distinguishes nodes that share a zone without using hidden coordinates.
-pub(crate) fn contact(replay: &ReplayRes, node: &ResourceNode) -> Option<Vec2> {
+pub(crate) fn contact(replay: &crate::replay::Replay, node: &ResourceNode) -> Option<Vec2> {
     let (anchor, along, side) = layout(replay, node.zone_id)?;
     let spread = match node.id % 3 {
         0 => -4.0,
@@ -54,7 +54,10 @@ pub(crate) fn contact(replay: &ReplayRes, node: &ResourceNode) -> Option<Vec2> {
     Some(anchor + side * 2.5 + along * spread)
 }
 
-pub(crate) fn xenoflora_contact(replay: &ReplayRes, node: &ResourceNode) -> Option<Vec2> {
+pub(crate) fn xenoflora_contact(
+    replay: &crate::replay::Replay,
+    node: &ResourceNode,
+) -> Option<Vec2> {
     if !replay.map.resources.iter().any(|candidate| {
         candidate.zone_id == node.zone_id && candidate.resource_type == "geothermal_ore"
     }) {

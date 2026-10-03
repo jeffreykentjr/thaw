@@ -54,6 +54,7 @@ is_sim() {
 is_pixel() {
   case "$1" in
     tools/pixel/* | requirements-pixel.txt | requirements-rlds.txt) return 0 ;;
+    tools/seat/offline_capture.py | tools/seat/null_frame_gate.py) return 0 ;;
     .github/workflows/ci.yml | tools/ci/*) return 0 ;;
     *) return 1 ;;
   esac

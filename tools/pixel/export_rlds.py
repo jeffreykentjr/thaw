@@ -13,17 +13,21 @@ import tempfile
 
 import numpy as np
 
+from tools.pixel.lerobot_schema import CAMERAS, LEGACY_CAMERA
+
 
 class RldsExportError(ValueError):
     """The trajectory cannot be represented as an aligned RLDS episode."""
 
 
 SOURCE_COLUMNS = {
-    "source_run_id", "condition_id", "branch_id", "seed", "seat",
+    "source_run_id", "condition_id", "branch_id", "seed", "camera", "seat",
     "sim_tick", "previous_capture_tick", "observation_json",
     "observation_image", "action_events_json", "message_events_json",
     "command_mask", "is_last_capture",
 }
+# Trajectories written before the camera column are follow captures.
+LEGACY_COLUMNS = SOURCE_COLUMNS - {"camera"}
 
 
 def _require(condition: bool, message: str) -> None:
@@ -41,9 +45,14 @@ def _events(value: str, label: str) -> list:
 
 
 def _episodes(source):
-    _require(set(source.column_names) == SOURCE_COLUMNS,
+    columns = set(source.column_names)
+    _require(columns in (SOURCE_COLUMNS, LEGACY_COLUMNS),
              "input must have exactly the seat-safe trajectory columns")
     _require(len(source) > 0, "input trajectory is empty")
+    cameras = (set(source["camera"]) if "camera" in columns else {LEGACY_CAMERA})
+    _require(len(cameras) == 1 and cameras <= set(CAMERAS),
+             f"one RLDS dataset needs one known capture camera, got {sorted(cameras)}")
+    camera = cameras.pop()
     groups = OrderedDict()
     actions_by_group = {}
     for index in range(len(source)):
@@ -94,7 +103,7 @@ def _episodes(source):
             sizes.add(row["observation_image"].size)
             previous = tick
     _require(len(sizes) == 1, "RLDS episodes need one image shape")
-    return groups, actions_by_group, sizes.pop()
+    return groups, actions_by_group, sizes.pop(), camera
 
 
 def export_rlds(*, trajectory_dir: Path, out_dir: Path) -> Path:
@@ -106,7 +115,7 @@ def export_rlds(*, trajectory_dir: Path, out_dir: Path) -> Path:
     trajectory_dir, out_dir = Path(trajectory_dir), Path(out_dir)
     _require(not out_dir.exists(), "output directory already exists")
     source = load_from_disk(trajectory_dir)
-    groups, actions_by_group, (width, height) = _episodes(source)
+    groups, actions_by_group, (width, height), camera = _episodes(source)
 
     class ThawRlds(tfds.core.GeneratorBasedBuilder, skip_registration=True):
         VERSION = tfds.core.Version("1.0.0")
@@ -118,6 +127,7 @@ def export_rlds(*, trajectory_dir: Path, out_dir: Path) -> Path:
                 "condition_id": tfds.features.Text(),
                 "branch_id": tfds.features.Text(),
                 "seed": tfds.features.Scalar(dtype=np.int64),
+                "camera": tfds.features.Text(),
                 "seat": tfds.features.Scalar(dtype=np.int32),
                 "prefix_action_events_json": tfds.features.Text(),
                 "suffix_action_events_json": tfds.features.Text(),
@@ -177,7 +187,8 @@ def export_rlds(*, trajectory_dir: Path, out_dir: Path) -> Path:
                 yield str(number), {
                     "episode_id": f"{key[0]}:{key[1]}:{key[2]}:seed_{key[3]}:seat_{key[4]}",
                     "source_run_id": key[0], "condition_id": key[1],
-                    "branch_id": key[2], "seed": key[3], "seat": key[4],
+                    "branch_id": key[2], "seed": key[3], "camera": camera,
+                    "seat": key[4],
                     "prefix_action_events_json": json.dumps(prefix, sort_keys=True,
                                                               separators=(",", ":")),
                     "suffix_action_events_json": json.dumps(suffix, sort_keys=True,
@@ -198,6 +209,8 @@ def export_rlds(*, trajectory_dir: Path, out_dir: Path) -> Path:
             _require(steps and bool(steps[0]["is_first"])
                      and bool(steps[-1]["is_last"]),
                      "official TFDS loader lost RLDS step boundaries")
+            _require(episode["camera"].numpy().decode() == camera,
+                     "official TFDS loader changed the capture camera")
         Path(builder.data_path).rename(out_dir)
     return out_dir
 

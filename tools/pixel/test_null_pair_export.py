@@ -16,11 +16,11 @@ from PIL import Image
 import pytest
 
 from tools.engine.witness import canonical_snapshot
-from tools.pixel.lerobot_schema import sha256_file
+from tools.pixel.lerobot_schema import EGO_CAMERA, LEGACY_CAMERA, sha256_file
 from tools.pixel.null_pair_export import publish_null_pair, verify_pair
 from tools.pixel.export_counterfactual_pair import (
-    PairExportError, _first_rgb_difference, _rgb_frames, _validated_snapshots,
-    _validated_views, export_pair,
+    PairExportError, _check_pair_camera, _first_rgb_difference, _rgb_frames,
+    _validated_snapshots, _validated_views, export_pair,
 )
 from tools.seat import null_frame_gate, offline_capture, replay_views
 
@@ -34,7 +34,8 @@ def _json(path: Path, value: dict) -> None:
     path.write_text(json.dumps(value, sort_keys=True) + "\n")
 
 
-def _fixture(tmp_path: Path, ticks: tuple[int, ...] = (2,)) -> tuple[dict, bytes, bytes]:
+def _fixture(tmp_path: Path, ticks: tuple[int, ...] = (2,),
+             camera: str = "follow") -> tuple[dict, bytes, bytes]:
     """A small report chain; the separate opt-in test uses the native renderer."""
     branch_tick, seat_ids = 1, (0, 1)
     trace = tmp_path / "trace.jsonl"
@@ -142,7 +143,7 @@ def _fixture(tmp_path: Path, ticks: tuple[int, ...] = (2,)) -> tuple[dict, bytes
                     "seat_messages_sha256": sha256_file(seat_files[seat]),
                     "seat_prefix_sha256": _sha(prefix),
                     "selected_view_sha256": _sha(json.dumps(selected, sort_keys=True).encode()),
-                    "truth_overlays": False, "camera": "scientist_follow_snap",
+                    "truth_overlays": False, **offline_capture.camera_record(camera),
                     "viewer_binary_sha256": "b" * 64,
                     "world": {"raw_sha256": _sha(raw),
                               "canonical_sha256": _sha(canonical_snapshot(raw))},
@@ -156,7 +157,7 @@ def _fixture(tmp_path: Path, ticks: tuple[int, ...] = (2,)) -> tuple[dict, bytes
                     "report_sha256": sha256_file(capture_path),
                     "world": record["world"], "frame": record["frame"],
                     "seat_prefix_sha256": record["seat_prefix_sha256"],
-                    "truth_overlays": False,
+                    "truth_overlays": False, "camera": record["camera"],
                 }
             checked = null_frame_gate.check_inputs(
                 pair_report=pair_path, source_report=source_path,
@@ -167,6 +168,7 @@ def _fixture(tmp_path: Path, ticks: tuple[int, ...] = (2,)) -> tuple[dict, bytes
             _json(gate_path, {**checked, "schema_version": 1,
                               "passed": True, "pixels_equal": True,
                               "viewer_binary_sha256": "b" * 64,
+                              **offline_capture.camera_record(camera),
                               "captures": captures})
             gate_reports[seat].append(gate_path)
         if len(ticks) == 1:
@@ -208,6 +210,65 @@ def test_null_pair_through_producer_and_official_loader(tmp_path):
         for seat, expected_red in ((0, 35), (1, 120)):
             image = dataset[0][f"observation.images.seat_{seat}"].numpy()
             assert abs(float(image[0].mean()) * 255 - expected_red) < 5
+
+
+def test_ego_null_pair_records_its_camera_in_both_manifests(tmp_path):
+    inputs, _, _ = _fixture(tmp_path, camera="ego")
+    publish_null_pair(**inputs)
+    for branch in ("control", "null_repeat"):
+        manifest = json.loads((inputs["out_dir"] / branch /
+                               "thaw_export_manifest.json").read_text())
+        assert manifest["camera"] == manifest["input_lineage"]["camera"] == EGO_CAMERA
+        assert manifest["projection"]["type"] == "perspective"
+        assert manifest["world_only"] is True
+
+
+def test_null_pair_refuses_a_capture_from_another_camera(tmp_path):
+    inputs, _, _ = _fixture(tmp_path)
+    gate_path = inputs["gate_reports"][1]
+    capture_path = gate_path.parent / "null_repeat" / "report.json"
+    capture = json.loads(capture_path.read_text())
+    capture.update(offline_capture.camera_record("ego"))
+    _json(capture_path, capture)
+    gate = json.loads(gate_path.read_text())
+    gate["captures"]["null_repeat"]["report_sha256"] = sha256_file(capture_path)
+    _json(gate_path, gate)
+    with pytest.raises(ValueError, match="capture differs from gate"):
+        publish_null_pair(**inputs)
+    gate["captures"]["null_repeat"]["camera"] = EGO_CAMERA
+    gate.update(offline_capture.camera_record("ego"))
+    _json(gate_path, gate)
+    with pytest.raises(ValueError, match="capture differs from gate|one capture camera"):
+        publish_null_pair(**inputs)
+    assert not inputs["out_dir"].exists()
+
+
+def test_pair_camera_check_refuses_an_unknown_or_mixed_camera():
+    ego = offline_capture.camera_record("ego")
+    follow = offline_capture.camera_record("follow")
+    good = {"control": {**ego, "frames": [dict(ego), dict(ego)]},
+            "intervention": {**ego, "frames": [dict(ego)]}}
+    _check_pair_camera(good, "ego")
+    with pytest.raises(PairExportError, match="ego camera"):
+        _check_pair_camera({**good, "null_repeat": {**ego, "frames": [follow]}}, "ego")
+    with pytest.raises(PairExportError, match="follow camera"):
+        _check_pair_camera(good, "follow")
+    with pytest.raises(ValueError, match="unknown capture camera mode"):
+        _check_pair_camera(good, "orbit")
+    with pytest.raises(PairExportError, match="unknown capture camera mode"):
+        export_pair(pair_report=Path("missing"), source_report=Path("missing"),
+                    view_report=Path("missing"), trace=Path("missing"),
+                    source_seat_file=Path("missing"), viewer_binary=Path("missing"),
+                    out_dir=Path("missing"), camera="orbit")
+
+
+def test_null_frame_gate_refuses_an_unknown_camera(tmp_path):
+    with pytest.raises(null_frame_gate.NullFrameError, match="unknown capture camera"):
+        null_frame_gate.render(
+            pair_report=tmp_path / "missing", source_report=tmp_path / "missing",
+            view_report=tmp_path / "missing", trace=tmp_path / "missing",
+            seat_messages=tmp_path / "missing", viewer_binary=tmp_path / "missing",
+            seat=0, tick=1, size=(640, 480), out_dir=tmp_path / "out", camera="orbit")
 
 
 def test_null_pair_refuses_changed_retained_snapshot(tmp_path):
@@ -358,7 +419,8 @@ def test_pair_pixel_difference_uses_exported_rgb_not_rgba(tmp_path):
 @pytest.mark.skipif(not os.environ.get("THAW_SIM_BINARY") or
                     not os.environ.get("THAW_VIEWER_BINARY"),
                     reason="set free sim and native viewer binaries")
-def test_native_rendered_null_pair_publishes_both_branches(tmp_path):
+@pytest.mark.parametrize("camera", ("follow", "ego"))
+def test_native_rendered_null_pair_publishes_both_branches(tmp_path, camera):
     """The opt-in path uses the actual replay, filtered view and native renderer."""
     from lerobot.datasets import LeRobotDataset
 
@@ -419,8 +481,10 @@ def test_native_rendered_null_pair_publishes_both_branches(tmp_path):
                 view_report=view_dir / "report.json", trace=trace,
                 seat_messages=view_file,
                 viewer_binary=Path(os.environ["THAW_VIEWER_BINARY"]),
-                seat=seat, tick=tick, size=(640, 480), out_dir=gate_dir)
+                seat=seat, tick=tick, size=(640, 480), out_dir=gate_dir,
+                camera=camera)
             assert gate["passed"] and gate["pixels_equal"]
+            assert gate["camera"] == offline_capture.camera_record(camera)["camera"]
             gate_reports[seat].append(gate_dir / "report.json")
     published = tmp_path / "published"
     result = publish_null_pair(
@@ -433,6 +497,9 @@ def test_native_rendered_null_pair_publishes_both_branches(tmp_path):
     for branch in ("control", "null_repeat"):
         dataset = LeRobotDataset(repo_id="thaw/p6-local", root=published / branch,
                                  video_backend="pyav")
+        manifest = json.loads((published / branch /
+                               "thaw_export_manifest.json").read_text())
+        assert manifest["camera"] == offline_capture.camera_record(camera)["camera"]
         rows[branch] = []
         assert len(dataset) == len(ticks)
         for index, tick in enumerate(ticks):
@@ -461,8 +528,10 @@ def test_native_rendered_null_pair_publishes_both_branches(tmp_path):
 @pytest.mark.skipif(not os.environ.get("THAW_SIM_BINARY") or
                     not os.environ.get("THAW_VIEWER_BINARY"),
                     reason="set free sim and native viewer binaries")
+@pytest.mark.parametrize("camera", ("follow", "ego"))
 @pytest.mark.parametrize("action_kind", ("move", "gather"))
-def test_modern_counterfactual_pair_publishes_changed_seat_clip(tmp_path, action_kind):
+def test_modern_counterfactual_pair_publishes_changed_seat_clip(
+        tmp_path, action_kind, camera):
     """A complete free run supplies a strict branch and two loader-checked clips."""
     from lerobot.datasets import LeRobotDataset
     from tools.seat import counterfactual_pair, replay_session, replay_timeline
@@ -470,7 +539,7 @@ def test_modern_counterfactual_pair_publishes_changed_seat_clip(tmp_path, action
     branch_tick = 1 if action_kind == "gather" else 20
     dispatch_tick = branch_tick + 1
     changed_tick = dispatch_tick + 1
-    end_tick = changed_tick + 1
+    end_tick = changed_tick + int(os.environ.get("THAW_PROBE_TAIL", "1"))
     capture_ticks = list(range(branch_tick, end_tick + 1))
     root = Path(__file__).resolve().parents[2]
     binary = Path(os.environ["THAW_SIM_BINARY"]).resolve()
@@ -557,13 +626,20 @@ def test_modern_counterfactual_pair_publishes_changed_seat_clip(tmp_path, action
         pair_report=pair_path, source_report=source_path,
         view_report=views_dir / "report.json", trace=trace,
         source_seat_file=views_dir / "seat_0.jsonl",
-        viewer_binary=viewer, out_dir=published)
+        viewer_binary=viewer, out_dir=published, camera=camera)
     assert result["status"] == "verified_pair"
     assert result["ticks"] == capture_ticks
+    assert result["camera"] == offline_capture.camera_record(camera)["camera"]
     assert result["first_state_difference_tick"] == \
         result["first_view_difference_tick"] == changed_tick
-    assert result["first_pixel_difference_tick"] == (
-        changed_tick + 1 if action_kind == "gather" else changed_tick)
+    if camera == "follow":
+        # The follow view draws the gather pose at the first view change.
+        assert result["first_pixel_difference_tick"] == changed_tick
+    else:
+        # First person shows the seat's own work (its work beat at the
+        # node, the view-model, the look toward the node) once the view
+        # holds it, never before.
+        assert result["first_pixel_difference_tick"] >= changed_tick
     datasets = {name: LeRobotDataset(
         repo_id="thaw/p6-local", root=published / f"dataset_{name}",
         video_backend="pyav") for name in ("control", "intervention")}
@@ -588,7 +664,7 @@ def test_modern_counterfactual_pair_publishes_changed_seat_clip(tmp_path, action
             pair_report=pair_path, source_report=source_path,
             view_report=views_dir / "report.json", trace=trace,
             source_seat_file=views_dir / "seat_0.jsonl",
-            viewer_binary=viewer, out_dir=tmp_path / "wrong_seat")
+            viewer_binary=viewer, out_dir=tmp_path / "wrong_seat", camera=camera)
 
 
 @pytest.mark.skipif(not os.environ.get("THAW_SIM_BINARY") or

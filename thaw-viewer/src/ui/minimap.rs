@@ -5,7 +5,8 @@
 //! last seen at one; nothing for a teammate on a route or unknown), and
 //! the fauna in the seat's current observation. The map is turned the way
 //! the art camera looks at the ground, so up on the minimap is up on
-//! screen.
+//! screen. In first person the seat's own mark also shows which way the
+//! eye looks (`with_heading`).
 
 use bevy::prelude::*;
 
@@ -46,6 +47,32 @@ pub enum MiniMark {
         at: Vec2,
         kind: String,
     },
+    /// Which way the seat's own scientist looks (first person), a unit
+    /// vector on the map from its mark.
+    Heading {
+        at: Vec2,
+        dir: Vec2,
+    },
+}
+
+/// Add the way the seat's own scientist looks to its mark, rounded to a
+/// whole degree so a still eye does not redraw the map. Nothing is added
+/// without the seat's own mark.
+pub fn with_heading(marks: &mut Vec<MiniMark>, dir: Vec2) {
+    let Some(at) = marks.iter().find_map(|m| match m {
+        MiniMark::Me { at, .. } => Some(*at),
+        _ => None,
+    }) else {
+        return;
+    };
+    let Some(dir) = dir.try_normalize() else {
+        return;
+    };
+    let deg = dir.y.atan2(dir.x).to_degrees().round();
+    marks.push(MiniMark::Heading {
+        at,
+        dir: Vec2::from_angle(deg.to_radians()),
+    });
 }
 
 /// The minimap's marks for a seat at one frame.
@@ -254,13 +281,14 @@ pub fn draw_minimap(
         let mut placed: Vec<Rect> = Vec::new();
         for mark in marks {
             if let MiniMark::Zone {
+                id,
                 at,
                 name,
                 fog,
                 outpost,
-                ..
             } = mark
             {
+                let name = &zone_label(*id, name, size);
                 let p = px(*at);
                 let (dot, alpha) = match fog {
                     FogState::InView => (color::INK, 1.0),
@@ -372,6 +400,21 @@ pub fn draw_minimap(
                         ),
                     ));
                 }
+                MiniMark::Heading { at, dir } => {
+                    // The move arrow inside the seat's ring (drawn after
+                    // it), turned the way the eye looks on the map's turn.
+                    // The icon points up the screen.
+                    let p = px(*at);
+                    let d = (px(*at + *dir * 10.0) - p).normalize_or(Vec2::X);
+                    c.spawn((
+                        at_px(p, 12.0),
+                        UiTransform {
+                            rotation: Rot2::radians(d.y.atan2(d.x) + std::f32::consts::FRAC_PI_2),
+                            ..default()
+                        },
+                        kit.art.icon(UiIcon::Move, color::ICE),
+                    ));
+                }
                 MiniMark::Me { at, .. } => {
                     let p = px(*at);
                     c.spawn((
@@ -389,6 +432,19 @@ pub fn draw_minimap(
             }
         }
     });
+}
+
+/// Below this size a map labels its zones by id, not name: full names run
+/// together there, and an id is what a move key takes.
+pub const SHORT_LABELS_BELOW: f32 = 140.0;
+
+/// A zone's label on a map of this size.
+pub fn zone_label(id: u32, name: &str, size: f32) -> String {
+    if size < SHORT_LABELS_BELOW {
+        id.to_string()
+    } else {
+        name.to_string()
+    }
 }
 
 fn at_px(p: Vec2, size: f32) -> Node {
@@ -481,6 +537,39 @@ mod tests {
             at: Vec2::ZERO,
             agent: 0
         }));
+    }
+
+    #[test]
+    fn the_heading_rides_the_seats_own_mark() {
+        let mut marks = seat_minimap(&map(), None, Some((0, Vec2::new(100.0, 0.0))), |_| true);
+        with_heading(&mut marks, Vec2::new(0.0, 3.0));
+        let heading = marks.iter().find_map(|m| match m {
+            MiniMark::Heading { at, dir } => Some((*at, *dir)),
+            _ => None,
+        });
+        let (at, dir) = heading.expect("a heading mark");
+        assert_eq!(at, Vec2::new(100.0, 0.0));
+        assert!((dir - Vec2::Y).length() < 1e-5, "{dir}");
+        // Rounded to a whole degree: a turn under half a degree is the
+        // same mark, so the map is not redrawn.
+        let mut a = seat_minimap(&map(), None, Some((0, Vec2::ZERO)), |_| true);
+        let mut b = a.clone();
+        with_heading(&mut a, Vec2::from_angle(0.30f32.to_radians()));
+        with_heading(&mut b, Vec2::from_angle(0.10f32.to_radians()));
+        assert_eq!(a, b);
+        // No own mark (or no direction), no heading.
+        let mut none = seat_minimap(&map(), None, None, |_| true);
+        with_heading(&mut none, Vec2::X);
+        assert!(!none.iter().any(|m| matches!(m, MiniMark::Heading { .. })));
+        let mut still = seat_minimap(&map(), None, Some((0, Vec2::ZERO)), |_| true);
+        with_heading(&mut still, Vec2::ZERO);
+        assert!(!still.iter().any(|m| matches!(m, MiniMark::Heading { .. })));
+    }
+
+    #[test]
+    fn a_small_map_labels_zones_by_id() {
+        assert_eq!(zone_label(4, "Moss Hollow", 168.0), "Moss Hollow");
+        assert_eq!(zone_label(4, "Moss Hollow", 112.0), "4");
     }
 
     #[test]

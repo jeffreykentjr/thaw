@@ -26,6 +26,14 @@ use super::{FxClock, FxSettings, tick_rate};
 
 /// Snow falls through a world-anchored lattice of tiles this wide.
 const SNOW_TILE: f32 = 90.0;
+/// First person: how far round the eye snow falls, and the flake size.
+const EGO_SNOW_REACH: f32 = 130.0;
+const EGO_SNOW_SIZE: f32 = 0.7;
+/// First person: no flake falls within `EGO_SNOW_CLEAR` of the eye (on the
+/// ground), and flakes fade in out to `EGO_SNOW_FULL`. A flake a unit from
+/// the lens would be hundreds of pixels long, a streak across the frame.
+const EGO_SNOW_CLEAR: f32 = 10.0;
+const EGO_SNOW_FULL: f32 = 24.0;
 /// Flakes per tile at density 1.
 const SNOW_PER_TILE: u32 = 12;
 /// At most this many flakes in view, however far the camera pulls back.
@@ -62,9 +70,17 @@ pub(super) fn snow(
     let t = clock.t;
     // World extent of the view: the orthographic half size, projected on
     // the ground, with a margin for flakes that drift in.
-    let half = rig.area_half * rig.scale * 1.9 + Vec2::splat(SNOW_TILE);
+    // First person: the snow falls round the eye (the rig's center is on
+    // the followed scientist), out to where the flakes are too small to
+    // see.
+    let ego = rig.mode.is_ego();
+    let half = if ego {
+        Vec2::splat(EGO_SNOW_REACH)
+    } else {
+        rig.area_half * rig.scale * 1.9 + Vec2::splat(SNOW_TILE)
+    };
     let reach = half.x.max(half.y);
-    let center = rig.center;
+    let center = if ego { rig.area_center() } else { rig.center };
     let lo = ((center - Vec2::splat(reach)) / SNOW_TILE).floor();
     let hi = ((center + Vec2::splat(reach)) / SNOW_TILE).ceil();
     // Keep the flake count bounded when the whole map is in view; flakes
@@ -74,7 +90,11 @@ pub(super) fn snow(
         .min(SNOW_MAX / tiles)
         .round() as u32)
         .max(2);
-    let size = 0.9 + rig.scale * 2.2;
+    let size = if ego {
+        EGO_SNOW_SIZE
+    } else {
+        0.9 + rig.scale * 2.2
+    };
     // Snow blows only over ice: not through vents, the moss hollow or the
     // camp. Zone regions are public map geometry.
     let bare: Vec<(Vec2, f32)> = regions::regions(&replay)
@@ -98,7 +118,13 @@ pub(super) fn snow(
                 if bare.iter().any(|(c, r)| c.distance(p) < *r) {
                     continue;
                 }
-                let fade = ((y - SNOW_BOTTOM) / 10.0).clamp(0.0, 1.0);
+                let mut fade = ((y - SNOW_BOTTOM) / 10.0).clamp(0.0, 1.0);
+                if ego {
+                    fade *= ego_snow_fade(center.distance(p));
+                    if fade <= 0.0 {
+                        continue;
+                    }
+                }
                 // Fine streaks blown along the wind, sparse and faint.
                 let blow = Vec3::new(WIND.x * 2.6, -fall, WIND.y * 2.6);
                 buffer.particles.push(
@@ -138,6 +164,13 @@ pub(super) fn snow(
             );
         });
     }
+}
+
+/// First person: how much of a flake this far from the eye (on the ground)
+/// draws, 0 inside `EGO_SNOW_CLEAR`, rising smoothly to 1 at `EGO_SNOW_FULL`.
+fn ego_snow_fade(distance: f32) -> f32 {
+    let t = ((distance - EGO_SNOW_CLEAR) / (EGO_SNOW_FULL - EGO_SNOW_CLEAR)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
 }
 
 /// Steam from every vent node in view, stronger on a full vent.
@@ -683,5 +716,20 @@ pub(super) fn vent_fields(
                 strength,
             );
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn first_person_snow_clears_the_lens_and_fades_in() {
+        assert_eq!(ego_snow_fade(0.0), 0.0);
+        assert_eq!(ego_snow_fade(EGO_SNOW_CLEAR), 0.0);
+        assert_eq!(ego_snow_fade(EGO_SNOW_FULL), 1.0);
+        assert_eq!(ego_snow_fade(EGO_SNOW_REACH), 1.0);
+        let mid = ego_snow_fade((EGO_SNOW_CLEAR + EGO_SNOW_FULL) * 0.5);
+        assert!((mid - 0.5).abs() < 1e-6);
     }
 }

@@ -11,8 +11,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image as PILImage
 
-from tools.pixel.lerobot_schema import sha256_file
-from tools.pixel.verify_lerobot import verify_export
+from tools.pixel.lerobot_schema import LEGACY_CAMERA, sha256_file
+from tools.pixel.verify_lerobot import manifest_camera, verify_export
 
 
 class TrajectoryExportError(ValueError):
@@ -125,6 +125,7 @@ def _write_trajectory(branches: list[tuple], out_dir: Path) -> Path:
     features = Features({
         "source_run_id": Value("string"), "condition_id": Value("string"),
         "branch_id": Value("string"), "seed": Value("int64"),
+        "camera": Value("string"),
         "seat": Value("int32"), "sim_tick": Value("int64"),
         "previous_capture_tick": Value("int64"),
         "observation_json": Value("string"), "observation_image": Image(),
@@ -134,6 +135,7 @@ def _write_trajectory(branches: list[tuple], out_dir: Path) -> Path:
 
     def rows():
         for manifest, source, ticks, seat_sources, observations in branches:
+            camera = manifest_camera(manifest)
             for index, tick in enumerate(ticks):
                 raw = source.get_raw_item(index)
                 for seat, video_seat in seat_sources.items():
@@ -144,7 +146,7 @@ def _write_trajectory(branches: list[tuple], out_dir: Path) -> Path:
                         "source_run_id": raw["source_run_id"],
                         "condition_id": raw["condition_id"],
                         "branch_id": raw["branch_id"], "seed": raw["seed"],
-                        "seat": seat, "sim_tick": tick,
+                        "camera": camera, "seat": seat, "sim_tick": tick,
                         "previous_capture_tick": ticks[index - 1] if index else -1,
                         "observation_json": json.dumps(observations[seat][tick],
                                                        sort_keys=True, separators=(",", ":")),
@@ -169,6 +171,7 @@ def _write_trajectory(branches: list[tuple], out_dir: Path) -> Path:
             manifest, tick, seat, observations = expected[index]
             _require(row["sim_tick"] == tick and row["seat"] == seat
                      and row["branch_id"] == manifest["branch_id"]
+                     and row["camera"] == manifest_camera(manifest)
                      and row["observation_image"].size ==
                      (manifest["width"], manifest["height"])
                      and json.loads(row["observation_json"]) == observations[seat][tick],
@@ -223,6 +226,9 @@ def export_paired_trajectory(*, pair_dir: Path, out_dir: Path) -> Path:
     _require(all(control[0][key] == intervention[0][key] for key in
                  ("source_run_id", "condition_id", "seed", "width", "height")),
              "paired branches differ in source or episode")
+    _require(manifest_camera(control[0]) == manifest_camera(intervention[0])
+             == report.get("camera", LEGACY_CAMERA),
+             "paired branches differ in capture camera")
     control_views, intervention_views = control[4][seat], intervention[4][seat]
     _require(next((tick for tick in ticks if control_views[tick] !=
                    intervention_views[tick] or branch_results[0].get(tick) !=

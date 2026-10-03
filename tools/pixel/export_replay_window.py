@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Export a bounded nonterminal replay window through the P6 seat-safe pipeline."""
+"""Export a bounded nonterminal replay window through the P6 seat-safe pipeline.
+
+``--camera ego`` renders every seat from its scientist's eye, world only; the
+default ``follow`` keeps the isometric follow camera. One dataset holds one
+camera.
+"""
 
 from __future__ import annotations
 
@@ -25,7 +30,7 @@ def export_window(*, trace: Path, result: Path | None, metrics: Path | None,
                   out_dir: Path, source_manifest: Path | None = None,
                   source_checksums: Path | None = None,
                   source_artifact_prefix: str | None = None,
-                  capture_workers: int = 1) -> Path:
+                  capture_workers: int = 1, camera: str = "follow") -> Path:
     """Recheck the complete source, then render and publish a bounded clip."""
     session = replay_session.load_session(trace, result=result, metrics=metrics)
     tick_rate = integer_tick_rate(session.header.get("tick_rate"))
@@ -43,7 +48,7 @@ def export_window(*, trace: Path, result: Path | None, metrics: Path | None,
         trace=trace, result=result, metrics=metrics, sim_binary=sim_binary,
         source_sim_sha256=source_sim_sha256, viewer_binary=viewer_binary,
         ticks=ticks, fps=fps, out_dir=out_dir, bounded_window=True,
-        capture_workers=capture_workers,
+        capture_workers=capture_workers, camera=camera,
         source_manifest=source_manifest, source_checksums=source_checksums,
         source_artifact_prefix=source_artifact_prefix)
 
@@ -56,8 +61,10 @@ def export_ticks(*, trace: Path, result: Path | None, metrics: Path | None,
                  source_manifest: Path | None = None,
                  source_checksums: Path | None = None,
                  source_artifact_prefix: str | None = None,
-                 source_runner_commit: str | None = None) -> Path:
+                 source_runner_commit: str | None = None,
+                 camera: str = "follow") -> Path:
     """Run the shared replay, seat projection, renderer and writer pipeline."""
+    offline_capture.camera_record(camera)
     session = replay_session.load_session(trace, result=result, metrics=metrics)
     tick_rate = integer_tick_rate(session.header.get("tick_rate"))
     seat_count = session.header.get("agent_count")
@@ -113,7 +120,7 @@ def export_ticks(*, trace: Path, result: Path | None, metrics: Path | None,
             snapshot_dir=replay_dir / "snapshots",
             viewer_binary=viewer_binary, seat=seat, ticks=ticks,
             interval=interval, size=SIZE, out_dir=capture_dir,
-            workers=capture_workers)
+            workers=capture_workers, camera=camera)
         if not capture["passed"]:
             raise RuntimeError(f"seat {seat} capture failed")
         capture_reports[seat] = capture_dir / "report.json"
@@ -149,6 +156,10 @@ def main() -> int:
     parser.add_argument("--fps", required=True, type=int)
     parser.add_argument("--capture-workers", type=int, default=1,
                         help="one renderer by default; two trade memory for speed")
+    parser.add_argument("--camera", choices=sorted(offline_capture.CAMERA_MODES),
+                        default="follow",
+                        help="follow: isometric follow camera; ego: first person, "
+                             "world only")
     parser.add_argument("--out-dir", required=True, type=Path)
     args = parser.parse_args()
     try:
@@ -157,7 +168,7 @@ def main() -> int:
             sim_binary=args.sim_binary, source_sim_sha256=args.source_sim_sha256,
             viewer_binary=args.viewer_binary, start_tick=args.start_tick,
             frame_count=args.frames, fps=args.fps, out_dir=args.out_dir,
-            capture_workers=args.capture_workers,
+            capture_workers=args.capture_workers, camera=args.camera,
             source_manifest=args.source_manifest,
             source_checksums=args.source_checksums,
             source_artifact_prefix=args.source_artifact_prefix)

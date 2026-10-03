@@ -29,7 +29,7 @@ pub(crate) struct CryoOutcrop {
     zone: u32,
 }
 
-pub fn showcase_zone(replay: &ReplayRes) -> Option<u32> {
+pub fn showcase_zone(replay: &crate::replay::Replay) -> Option<u32> {
     regions::regions(replay)
         .into_iter()
         .filter(|region| region.biome == Biome::CrystalField)
@@ -47,7 +47,7 @@ pub fn showcase_zone(replay: &ReplayRes) -> Option<u32> {
 /// Put the authored crystal face beside the route instead of underneath the
 /// scientist standing at the resource node. A seat without a precise node
 /// coordinate uses its published zone center.
-fn site_origin(replay: &ReplayRes, node: &ResourceNode) -> Option<(Vec2, Vec2)> {
+fn site_origin(replay: &crate::replay::Replay, node: &ResourceNode) -> Option<(Vec2, Vec2)> {
     let zone = showcase_zone(replay)?;
     let first = replay
         .map
@@ -80,7 +80,7 @@ fn site_origin(replay: &ReplayRes, node: &ResourceNode) -> Option<(Vec2, Vec2)> 
 /// The Gather effect and the authored scene use the same transform, so the
 /// beam lands on the exposed seam. Both coordinates come from seat-public
 /// map data when this is a restricted view.
-pub(crate) fn contact(replay: &ReplayRes, node: &ResourceNode) -> Option<Vec2> {
+pub(crate) fn contact(replay: &crate::replay::Replay, node: &ResourceNode) -> Option<Vec2> {
     let (origin, p) = site_origin(replay, node)?;
     let yaw = route_yaw(replay, p);
     let local = SEAM_LOCAL * SITE_SCALE;
@@ -93,7 +93,7 @@ pub(crate) fn contact(replay: &ReplayRes, node: &ResourceNode) -> Option<Vec2> {
     )
 }
 
-fn route_yaw(replay: &ReplayRes, p: Vec2) -> f32 {
+fn route_yaw(replay: &crate::replay::Replay, p: Vec2) -> f32 {
     let mut tangent = Vec2::ZERO;
     let mut first = Vec2::ZERO;
     for route in &replay.map.routes {

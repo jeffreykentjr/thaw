@@ -23,6 +23,9 @@ const SHAKE_SECONDS: f32 = 0.25;
 /// Peak shake at strength 1, in screen pixels (about 0.08 su at the follow
 /// camera).
 const SHAKE_PIXELS: f32 = 6.0;
+/// The first-person eye's jitter, world units per shake pixel (a peak of
+/// about 0.1 su, a centimeter of helmet).
+const EGO_SHAKE_PER_PIXEL: f32 = 0.018;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Jolt {
@@ -217,7 +220,14 @@ pub(super) fn apply(
         let px = offset(jolt.strength * settings.shake, jolt.tick, state.since);
         let right = t.right().as_vec3();
         let up = t.up().as_vec3();
-        t.translation += (right * px.x + up * px.y) * rig.scale;
+        // In first person the jolt is a small jitter of the eye, in world
+        // units, not a pan of the orthographic frame.
+        let per_px = if rig.mode.is_ego() {
+            EGO_SHAKE_PER_PIXEL
+        } else {
+            rig.scale
+        };
+        t.translation += (right * px.x + up * px.y) * per_px;
     }
     for (mut color, mut vis) in &mut flash {
         let a = settings.flash * jolt.strength * 0.14 * (1.0 - state.since / 0.25).max(0.0).powi(2);

@@ -90,7 +90,9 @@ impl Plugin for UiPlugin {
             )
             .add_systems(
                 PostUpdate,
-                (crate::map::merge_zone_labels, cull::cull_world_text).chain(),
+                (crate::map::merge_zone_labels, cull::cull_world_text)
+                    .chain()
+                    .run_if(crate::camera::not_ego),
             );
     }
 }

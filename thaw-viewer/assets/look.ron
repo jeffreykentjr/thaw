@@ -39,6 +39,21 @@
                 midtones: (saturation: 1.0, contrast: 1.05, gamma: 1.0, gain: 1.0, lift: 0.0),
                 highlights: (saturation: 1.0, contrast: 1.0, gamma: 1.0, gain: 1.1, lift: 0.0),
             )),
+            // First person (`--camera ego`): the seat's warm key, and an
+            // aerial haze in the sky's horizon color that thickens with the
+            // square of the distance, so the near ground is clear and the far
+            // ring dissolves (the lore's poorly exposed photograph).
+            ego: Some((
+                exposure_ev: 0.0,
+                sun_color: Some("#ffe0a0"),
+                sun_gain: 1.4,
+                fog_density: 0.0024,
+                fog_sun_color: "#ffd9b0",
+                fog_sun_exponent: 10.0,
+                shadow_distance: 900.0,
+                first_cascade: 60.0,
+                bloom_threshold: Some(6.0),
+            )),
         ),
         sun: (azimuth_deg: 280.0, elevation_deg: 35.0, color: "#ffd4a0", lux: 19000.0),
         fill: (azimuth_deg: 100.0, elevation_deg: 35.0, color: "#2f7fe0", lux: 3200.0),

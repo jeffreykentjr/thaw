@@ -1,0 +1,582 @@
+//! Ground detail for the first-person eye: wind-carved sastrugi, drifts,
+//! scattered boulders and ice plates over the open snow between the zones,
+//! and a few tall tors on the near foothills past the terrain edge.
+//!
+//! At eye level the open field between zones reads as plain snow: the
+//! isometric cameras look down on it from far away, where the terrain
+//! shading carries it, but the eye stands 16.5 units over it. This detail
+//! fills it at a scale the eye reads, and the isometric cameras never draw
+//! it (it is visible only in first person), so their frames do not change.
+//!
+//! It depends only on the public map layout: its places come from a fixed
+//! hash of a grid over the terrain rectangle, kept clear of the zones, the
+//! routes, the nodes, the station and the baked landform sections, and it
+//! stands only where every state of knowledge draws the ground at the same
+//! height (so it never floats over a ground a view has not seen, or sinks
+//! into one it has). No seat knowledge, no frame, no terrain state.
+
+use bevy::asset::RenderAssetUsages;
+use bevy::camera::visibility::RenderLayers;
+use bevy::mesh::PrimitiveTopology;
+use bevy::prelude::*;
+
+use crate::camera::CameraRig;
+use crate::live::ViewState;
+use crate::replay::ReplayRes;
+
+use super::iso_horizon::FrozenTerrain;
+use super::iso_surface::visible_ground_height;
+use super::iso_thermal_material::{ATTRIBUTE_SPLAT_A, ATTRIBUTE_SPLAT_B};
+use super::landform_patch;
+use super::regions::{self, Region};
+
+/// Detail visible only in first person.
+#[derive(Component)]
+pub struct EyeOnly;
+
+/// The grid the detail is scattered over, world units: one piece a cell at
+/// most.
+const CELL: f32 = 17.0;
+/// Clearances from the layout, world units.
+const ZONE_CLEAR: f32 = 1.4;
+const ZONE_CLEAR_MIN: f32 = 30.0;
+const ROUTE_CLEAR: f32 = 11.0;
+const NODE_CLEAR: f32 = 18.0;
+const STATION_CLEAR: f32 = 110.0;
+/// The ground may differ by this much between states of knowledge where a
+/// piece stands.
+const SEAM_TOLERANCE: f32 = 0.25;
+/// The prevailing wind, which the sastrugi and drifts lie along.
+const WIND: f32 = 0.55;
+
+fn hash(a: i32, b: i32, salt: u32) -> f32 {
+    let mut v = (a as u32).wrapping_mul(0x9e37_79b9)
+        ^ (b as u32).wrapping_mul(0x7feb_352d)
+        ^ salt.wrapping_mul(0x846c_a68b);
+    v ^= v >> 16;
+    v = v.wrapping_mul(0x7feb_352d);
+    v ^= v >> 15;
+    v = v.wrapping_mul(0x846c_a68b);
+    v ^= v >> 16;
+    (v & 0x00ff_ffff) as f32 / 16_777_215.0
+}
+
+#[derive(Default)]
+struct Kit {
+    /// A point inside the piece being built: faces turn away from it.
+    inside: Vec3,
+    /// How far the shading normals lean to straight up (0 faceted, 1 flat):
+    /// snow forms shade softly, like the terrain's snow, rock keeps facets.
+    soft: f32,
+    positions: Vec<[f32; 3]>,
+    normals: Vec<[f32; 3]>,
+}
+
+impl Kit {
+    fn triangle(&mut self, a: Vec3, b: Vec3, c: Vec3) {
+        let mut n = (b - a).cross(c - a).normalize_or_zero();
+        let (b, c) = if n.dot((a + b + c) / 3.0 - self.inside) < 0.0 {
+            n = -n;
+            (c, b)
+        } else {
+            (b, c)
+        };
+        let n = n.lerp(Vec3::Y, self.soft).normalize_or(Vec3::Y);
+        for v in [a, b, c] {
+            self.positions.push(v.to_array());
+            self.normals.push(n.to_array());
+        }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.positions.is_empty()
+    }
+
+    /// The mesh with plain vertex attributes (for the ice plates).
+    fn finish(self) -> Mesh {
+        let mut mesh = Mesh::new(
+            PrimitiveTopology::TriangleList,
+            RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
+        );
+        mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, self.positions);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals);
+        mesh
+    }
+
+    /// A boulder: a faceted, leaning lump, sunk a little into the ground;
+    /// the terrain material shows rock on its steep faces and snow on top.
+    fn boulder(&mut self, foot: Vec3, size: f32, turn: f32, seed: (i32, i32)) {
+        const SIDES: usize = 7;
+        let (a, b) = seed;
+        let lean = Vec2::from_angle(turn) * 0.25 * hash(a, b, 0x11);
+        let ring = |level: usize, scale: f32, rise: f32| -> Vec<Vec3> {
+            (0..SIDES)
+                .map(|i| {
+                    let angle = turn + i as f32 * std::f32::consts::TAU / SIDES as f32;
+                    let r = scale * (0.7 + 0.45 * hash(a + i as i32, b + level as i32, 0x23));
+                    let up = rise * (0.85 + 0.3 * hash(a - i as i32, b, 0x31 + level as u32));
+                    foot + Vec3::new(
+                        angle.cos() * r * size + lean.x * up * size,
+                        (up - 0.25) * size,
+                        angle.sin() * r * size * 0.8 + lean.y * up * size,
+                    )
+                })
+                .collect()
+        };
+        self.inside = foot + Vec3::Y * size * 0.3;
+        self.soft = 0.0;
+        let rings = [
+            ring(0, 1.0, 0.0),
+            ring(1, 1.0, 0.4),
+            ring(2, 0.85, 0.75),
+            ring(3, 0.5, 0.98),
+        ];
+        let top = foot
+            + Vec3::new(
+                lean.x * size * 1.1,
+                (0.95 + 0.15 * hash(a, b, 0x41)) * size,
+                lean.y * size,
+            );
+        for level in 0..3 {
+            for i in 0..SIDES {
+                let j = (i + 1) % SIDES;
+                let (p, q, r, s) = (
+                    rings[level][i],
+                    rings[level][j],
+                    rings[level + 1][j],
+                    rings[level + 1][i],
+                );
+                self.triangle(p, s, q);
+                self.triangle(q, s, r);
+            }
+        }
+        for i in 0..SIDES {
+            let j = (i + 1) % SIDES;
+            let (p, q) = (rings[3][i], rings[3][j]);
+            self.triangle(p, top, q);
+        }
+    }
+
+    /// A sastruga: a wind-cut snow ridge, steep on its upwind end and
+    /// tapering downwind.
+    fn sastruga(
+        &mut self,
+        ground: &impl Fn(Vec2) -> f32,
+        at: Vec2,
+        length: f32,
+        rise: f32,
+        wind: Vec2,
+    ) {
+        self.inside = Vec3::new(at.x, ground(at) - 60.0, at.y);
+        self.soft = 0.7;
+        let across = wind.perp();
+        let steps = 6;
+        let mut crest = Vec::new();
+        let mut left = Vec::new();
+        let mut right = Vec::new();
+        for k in 0..=steps {
+            let t = k as f32 / steps as f32;
+            let p = at + wind * ((t - 0.15) * length) + across * (t * 3.1).sin() * length * 0.05;
+            let h = rise * (1.0 - t).powf(1.4) * (t / 0.1).min(1.0);
+            let w = length * 0.2 * (1.0 - t * 0.6) + 0.6;
+            let l = p + across * w;
+            let r = p - across * w * 0.55;
+            left.push(Vec3::new(l.x, ground(l) - 0.1, l.y));
+            right.push(Vec3::new(r.x, ground(r) - 0.1, r.y));
+            crest.push(Vec3::new(p.x, ground(p) + h, p.y));
+        }
+        for k in 0..steps {
+            self.triangle(left[k], crest[k], left[k + 1]);
+            self.triangle(left[k + 1], crest[k], crest[k + 1]);
+            self.triangle(crest[k], right[k], crest[k + 1]);
+            self.triangle(crest[k + 1], right[k], right[k + 1]);
+        }
+        // The upwind end: a short steep face.
+        let back = at - wind * length * 0.18;
+        let back = Vec3::new(back.x, ground(back) - 0.1, back.y);
+        self.triangle(left[0], back, crest[0]);
+        self.triangle(crest[0], back, right[0]);
+    }
+
+    /// A drift: a broad low mound drawn out along the wind.
+    fn drift(
+        &mut self,
+        ground: &impl Fn(Vec2) -> f32,
+        at: Vec2,
+        size: f32,
+        rise: f32,
+        wind: Vec2,
+        seed: (i32, i32),
+    ) {
+        const SIDES: usize = 10;
+        let across = wind.perp();
+        let shape = |i: usize, f: f32| -> Vec2 {
+            let angle = i as f32 * std::f32::consts::TAU / SIDES as f32;
+            let jitter = 0.8 + 0.35 * hash(seed.0 + i as i32, seed.1, 0x61);
+            let along = angle.cos() * size * 1.8 * jitter * f;
+            let side = angle.sin() * size * 0.75 * jitter * f;
+            at + wind * along + across * side
+        };
+        self.inside = Vec3::new(at.x, ground(at) - 60.0, at.y);
+        self.soft = 0.7;
+        let center = Vec3::new(at.x, ground(at) + rise, at.y);
+        let mid: Vec<Vec3> = (0..SIDES)
+            .map(|i| {
+                let p = shape(i, 0.55);
+                Vec3::new(p.x, ground(p) + rise * 0.62, p.y)
+            })
+            .collect();
+        let rim: Vec<Vec3> = (0..SIDES)
+            .map(|i| {
+                let p = shape(i, 1.0);
+                Vec3::new(p.x, ground(p) - 0.15, p.y)
+            })
+            .collect();
+        for i in 0..SIDES {
+            let j = (i + 1) % SIDES;
+            self.triangle(center, mid[j], mid[i]);
+            self.triangle(mid[i], mid[j], rim[j]);
+            self.triangle(mid[i], rim[j], rim[i]);
+        }
+    }
+
+    /// An ice plate: a flat irregular sheet of blue ice just proud of the
+    /// snow.
+    fn ice_plate(
+        &mut self,
+        ground: &impl Fn(Vec2) -> f32,
+        at: Vec2,
+        size: f32,
+        turn: f32,
+        seed: (i32, i32),
+    ) {
+        const SIDES: usize = 9;
+        let pts: Vec<Vec2> = (0..SIDES)
+            .map(|i| {
+                let angle = turn + i as f32 * std::f32::consts::TAU / SIDES as f32;
+                let r = size * (0.55 + 0.6 * hash(seed.0 + i as i32, seed.1, 0x71));
+                at + Vec2::new(angle.cos() * r, angle.sin() * r * 0.7)
+            })
+            .collect();
+        self.inside = Vec3::new(at.x, ground(at) - 60.0, at.y);
+        self.soft = 0.7;
+        let center = Vec3::new(at.x, ground(at) + 0.22, at.y);
+        let top: Vec<Vec3> = pts
+            .iter()
+            .map(|&p| Vec3::new(p.x, ground(p) + 0.2, p.y))
+            .collect();
+        let foot: Vec<Vec3> = pts
+            .iter()
+            .map(|&p| Vec3::new(p.x, ground(p) - 0.15, p.y))
+            .collect();
+        for i in 0..SIDES {
+            let j = (i + 1) % SIDES;
+            self.triangle(center, top[j], top[i]);
+            self.triangle(top[i], top[j], foot[j]);
+            self.triangle(top[i], foot[j], foot[i]);
+        }
+    }
+
+    /// A few rocks breaking the snow together: a talus scatter.
+    fn talus(&mut self, ground: &impl Fn(Vec2) -> f32, at: Vec2, seed: (i32, i32)) {
+        let count = 3 + (hash(seed.0, seed.1, 0x81) * 4.0) as i32;
+        for k in 0..count {
+            let angle = hash(seed.0 + k, seed.1, 0x83) * std::f32::consts::TAU;
+            let r = 1.0 + hash(seed.0, seed.1 + k, 0x85) * 4.5;
+            let p = at + Vec2::from_angle(angle) * r;
+            let size = 0.6 + 1.3 * hash(seed.0 + k, seed.1 + k, 0x87).powi(2);
+            self.boulder(
+                Vec3::new(p.x, ground(p), p.y),
+                size,
+                angle,
+                (seed.0 * 7 + k, seed.1),
+            );
+        }
+    }
+}
+
+/// Whether `p` is open field: away from every zone, route, node and the
+/// station, and outside the baked landform sections.
+fn open_field(p: Vec2, replay: &ReplayRes, regions: &[Region]) -> bool {
+    let map = &replay.map;
+    if regions
+        .iter()
+        .any(|r| p.distance(r.center) < (r.radius * ZONE_CLEAR).max(ZONE_CLEAR_MIN))
+    {
+        return false;
+    }
+    if map
+        .zones
+        .iter()
+        .any(|z| z.is_outpost && p.distance(Vec2::new(z.x, z.y)) < STATION_CLEAR)
+    {
+        return false;
+    }
+    if map
+        .resources
+        .iter()
+        .any(|n| n.position().is_some_and(|q| p.distance(q) < NODE_CLEAR))
+    {
+        return false;
+    }
+    let near_route = map.routes.iter().any(|route| {
+        let a = Vec2::from_array(route.a);
+        let b = Vec2::from_array(route.b);
+        let d = b - a;
+        let t = ((p - a).dot(d) / d.length_squared().max(0.01)).clamp(0.0, 1.0);
+        p.distance(a + d * t) < ROUTE_CLEAR
+    });
+    !near_route && !landform_patch::in_section(p, map)
+}
+
+/// The ground at `p` if every state of knowledge draws it at one height
+/// (none known, all known, the nearest region alone), else `None`.
+fn settled_ground(p: Vec2, replay: &ReplayRes, regions: &[Region]) -> Option<f32> {
+    let none = visible_ground_height(p, &[], replay);
+    let all = visible_ground_height(p, regions, replay);
+    if (none - all).abs() > SEAM_TOLERANCE {
+        return None;
+    }
+    let nearest = regions
+        .iter()
+        .min_by(|a, b| a.center.distance(p).total_cmp(&b.center.distance(p)))?;
+    let one = visible_ground_height(p, std::slice::from_ref(nearest), replay);
+    ((none - one).abs() <= SEAM_TOLERANCE).then_some(none)
+}
+
+/// The eye-level detail mesh for this map: the scatter over the open field
+/// and the tors past the terrain edge. A function of the map layout only.
+pub(crate) fn eye_ground_mesh(replay: &ReplayRes) -> EyeGround {
+    let regions = regions::regions(replay);
+    let (lo, hi) = super::iso_world::terrain_bounds(&replay.map);
+    let ground = |p: Vec2| visible_ground_height(p, &[], replay);
+    let wind = Vec2::from_angle(WIND);
+    let mut kit = Kit::default();
+    let mut ice = Kit::default();
+    let (nx, ny) = (((hi.x - lo.x) / CELL) as i32, ((hi.y - lo.y) / CELL) as i32);
+    for gy in 0..ny {
+        for gx in 0..nx {
+            let roll = hash(gx, gy, 0x9a);
+            // About half the cells stay plain, in irregular patches, so the
+            // detail gathers in fields rather than covering the snow evenly.
+            let patch = hash(gx / 4, gy / 3, 0x9c) * 0.6 + hash(gx / 2, gy / 2, 0x9e) * 0.4;
+            if roll > patch * 1.3 {
+                continue;
+            }
+            let p = lo
+                + Vec2::new(
+                    (gx as f32 + 0.15 + 0.7 * hash(gx, gy, 0xa1)) * CELL,
+                    (gy as f32 + 0.15 + 0.7 * hash(gx, gy, 0xa3)) * CELL,
+                );
+            if !open_field(p, replay, &regions) || settled_ground(p, replay, &regions).is_none() {
+                continue;
+            }
+            let kind = hash(gx, gy, 0xa5);
+            let turn = hash(gx, gy, 0xa7) * std::f32::consts::TAU;
+            let veer = Vec2::from_angle(WIND + (hash(gx, gy, 0xa9) - 0.5) * 0.35);
+            let seed = (gx, gy);
+            if kind < 0.36 {
+                let length = 10.0 + 16.0 * hash(gx, gy, 0xab);
+                kit.sastruga(&ground, p, length, 0.7 + 1.0 * hash(gx, gy, 0xad), veer);
+                if hash(gx, gy, 0xaf) < 0.6 {
+                    let q = p + wind.perp() * (2.5 + 2.0 * hash(gx, gy, 0xb1)) + wind * 3.0;
+                    kit.sastruga(
+                        &ground,
+                        q,
+                        length * 0.6,
+                        0.5 + 0.6 * hash(gx, gy, 0xb3),
+                        veer,
+                    );
+                }
+            } else if kind < 0.56 {
+                kit.drift(
+                    &ground,
+                    p,
+                    4.0 + 5.0 * hash(gx, gy, 0xb5),
+                    0.8 + 1.0 * hash(gx, gy, 0xb7),
+                    veer,
+                    seed,
+                );
+            } else if kind < 0.74 {
+                kit.talus(&ground, p, seed);
+            } else if kind < 0.86 {
+                let size = 2.4 + 3.6 * hash(gx, gy, 0xb9);
+                kit.boulder(Vec3::new(p.x, ground(p), p.y), size, turn, seed);
+                if hash(gx, gy, 0xbb) < 0.5 {
+                    kit.drift(
+                        &ground,
+                        p + wind * size * 1.9,
+                        size * 0.9,
+                        size * 0.3,
+                        veer,
+                        (gx + 99, gy),
+                    );
+                }
+            } else {
+                ice.ice_plate(&ground, p, 2.5 + 4.5 * hash(gx, gy, 0xbd), turn, seed);
+            }
+        }
+    }
+    // Tors past the edge: landmarks on the near foothills, where the far
+    // ring's ground is its own relief (past the seam's ease).
+    let middle = (lo + hi) * 0.5;
+    for k in 0..18 {
+        let bearing = (k as f32 + 0.8 * hash(k, 0, 0xc1)) / 18.0 * std::f32::consts::TAU;
+        let dir = Vec2::from_angle(bearing);
+        // From the middle to the rectangle's edge along the bearing.
+        let half = (hi - lo) * 0.5;
+        let to_edge = (half.x / dir.x.abs().max(1e-3)).min(half.y / dir.y.abs().max(1e-3));
+        let s = 240.0 + 200.0 * hash(k, 1, 0xc3);
+        let p = middle + dir * (to_edge + s);
+        let h = super::iso_horizon::ring_height(p, lo, hi, &replay.map);
+        let size = 10.0 + 16.0 * hash(k, 2, 0xc5);
+        kit.boulder(
+            Vec3::new(p.x, h - size * 0.1, p.y),
+            size,
+            bearing,
+            (k * 31, 5),
+        );
+        if hash(k, 3, 0xc7) < 0.6 {
+            let q = p + dir.perp() * size * 1.4;
+            let hq = super::iso_horizon::ring_height(q, lo, hi, &replay.map);
+            kit.boulder(
+                Vec3::new(q.x, hq - size * 0.1, q.y),
+                size * 0.6,
+                bearing + 1.0,
+                (k * 31, 6),
+            );
+        }
+    }
+    let forms = (!kit.is_empty()).then(|| {
+        let sources: Vec<Vec2> = kit
+            .positions
+            .iter()
+            .map(|p| Vec2::new(p[0], p[2]))
+            .collect();
+        // Height over the ground stands in for curvature: the forms are
+        // bumps, their crests the most convex.
+        let curvature: Vec<f32> = kit
+            .positions
+            .iter()
+            .zip(&sources)
+            .map(|(p, &q)| ((p[1] - ground(q)) * 0.5).clamp(-1.0, 4.0))
+            .collect();
+        let (colors, splat_a, splat_b) = super::iso_horizon::frozen_attributes(
+            &sources,
+            &kit.positions,
+            &kit.normals,
+            &curvature,
+            &replay.map,
+        );
+        let mut mesh = kit.finish();
+        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
+        mesh.insert_attribute(ATTRIBUTE_SPLAT_A, splat_a);
+        mesh.insert_attribute(ATTRIBUTE_SPLAT_B, splat_b);
+        mesh
+    });
+    EyeGround {
+        forms,
+        ice: (!ice.is_empty()).then(|| ice.finish()),
+    }
+}
+
+/// The eye-level detail: the snow and rock forms (in the terrain material)
+/// and the ice plates.
+pub(crate) struct EyeGround {
+    pub forms: Option<Mesh>,
+    pub ice: Option<Mesh>,
+}
+
+/// Spawn the eye-level detail the first time the camera is in first
+/// person. A view that never enters first person spawns nothing, so the
+/// isometric frames keep every entity and asset as before (an entity
+/// spawned at the start shifts the HUD's draw order by a few levels).
+pub fn spawn_eye_ground(
+    mut commands: Commands,
+    rig: Res<CameraRig>,
+    replay: Res<ReplayRes>,
+    frozen: Option<Res<FrozenTerrain>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    existing: Query<(), With<EyeOnly>>,
+) {
+    if !rig.mode.is_ego() || !existing.is_empty() {
+        return;
+    }
+    let Some(frozen) = frozen else {
+        return;
+    };
+    let detail = eye_ground_mesh(&replay);
+    // A marker in any case, so the meshes are not built again.
+    commands.spawn((DespawnOnExit(ViewState::Ready), EyeOnly));
+    if let Some(forms) = detail.forms {
+        commands.spawn((
+            DespawnOnExit(ViewState::Ready),
+            EyeOnly,
+            Mesh3d(meshes.add(forms)),
+            MeshMaterial3d(frozen.0.clone()),
+            RenderLayers::layer(0),
+            Transform::default(),
+            Visibility::Inherited,
+        ));
+    }
+    if let Some(ice) = detail.ice {
+        // The art bible's lit ice face, smoother than snow.
+        let material = materials.add(StandardMaterial {
+            base_color: LinearRgba::rgb(0.20, 0.52, 0.85).into(),
+            perceptual_roughness: 0.25,
+            ..default()
+        });
+        commands.spawn((
+            DespawnOnExit(ViewState::Ready),
+            EyeOnly,
+            Mesh3d(meshes.add(ice)),
+            MeshMaterial3d(material),
+            RenderLayers::layer(0),
+            Transform::default(),
+            Visibility::Inherited,
+        ));
+    }
+}
+
+/// Show the eye-level detail in first person only.
+pub fn show_eye_ground(rig: Res<CameraRig>, mut detail: Query<&mut Visibility, With<EyeOnly>>) {
+    let want = if rig.mode.is_ego() {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    };
+    for mut vis in &mut detail {
+        if *vis != want {
+            *vis = want;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::camera::CameraMode;
+
+    #[test]
+    fn the_eye_level_detail_shows_only_in_first_person() {
+        for (mode, want) in [
+            (CameraMode::Ego, Visibility::Inherited),
+            (CameraMode::Follow, Visibility::Hidden),
+            (CameraMode::Full, Visibility::Hidden),
+        ] {
+            let mut app = App::new();
+            let mut rig = CameraRig::default();
+            rig.mode = mode;
+            app.insert_resource(rig);
+            app.add_systems(Update, show_eye_ground);
+            let detail = app.world_mut().spawn((EyeOnly, Visibility::Hidden)).id();
+            app.update();
+            assert_eq!(
+                *app.world().get::<Visibility>(detail).unwrap(),
+                want,
+                "{mode:?}"
+            );
+        }
+    }
+}

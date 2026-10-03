@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 
 from tools.pixel.assemble_lerobot import assemble_rows, _seat_paths
-from tools.pixel.lerobot_schema import sha256_file, write_episode
+from tools.pixel.lerobot_schema import LEGACY_CAMERA, sha256_file, write_episode
 from tools.pixel.verify_lerobot import verify_export
 from tools.seat import null_frame_gate
 
@@ -164,6 +164,8 @@ def publish_null_pair(*, trace: Path, source_report: Path, view_report: Path,
                          and claim.get("seat_prefix_sha256") ==
                          capture.get("seat_prefix_sha256")
                          and claim.get("truth_overlays") is False
+                         and claim.get("camera", gate.get("camera", LEGACY_CAMERA))
+                         == gate.get("camera", LEGACY_CAMERA) == capture.get("camera")
                          and capture.get("viewer_binary_sha256") == viewer_hash,
                          f"seat {seat} tick {tick} {branch} capture differs from gate")
                 capture_values[branch][seat].append(capture)
@@ -213,7 +215,8 @@ def publish_null_pair(*, trace: Path, source_report: Path, view_report: Path,
                 input_lineage["capture_reports"][str(seat)]["path"] = str(
                     (out_dir / "captures" / branch / f"seat_{seat}.json").resolve())
             destination = stage / branch
-            write_episode(destination, rows, tick_rate=input_lineage["tick_rate"], fps=fps)
+            write_episode(destination, rows, tick_rate=input_lineage["tick_rate"], fps=fps,
+                          camera=input_lineage["camera"])
             manifest_path = destination / "thaw_export_manifest.json"
             manifest = _read(manifest_path)
             manifest["input_lineage"] = input_lineage
