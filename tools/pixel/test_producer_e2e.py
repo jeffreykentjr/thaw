@@ -17,19 +17,20 @@ import pytest
 
 from tools.engine.witness import canonical_snapshot
 from tools.pixel.assemble_lerobot import main
-from tools.pixel.lerobot_schema import sha256_file
+from tools.pixel.lerobot_schema import CAMERAS, sha256_file
 from tools.pixel.verify_lerobot import verify_export
 
 
 @pytest.mark.skipif(not (os.environ.get("THAW_SIM_BINARY") and
                          os.environ.get("THAW_VIEWER_BINARY")),
                     reason="set THAW_SIM_BINARY and THAW_VIEWER_BINARY for native P6 gate")
-def test_complete_generated_episode_through_native_capture_and_loader(tmp_path):
+@pytest.mark.parametrize("camera", ("follow", "ego"))
+def test_complete_generated_episode_through_native_capture_and_loader(tmp_path, camera):
     """A modern free run reaches its terminal tick in every seat video."""
     from lerobot.datasets import LeRobotDataset
 
     from tools.pixel.export_replay_episode import export_episode
-    from tools.seat import replay_session, replay_timeline
+    from tools.seat import offline_capture, replay_session, replay_timeline
 
     root = Path(__file__).resolve().parents[2]
     binary = Path(os.environ["THAW_SIM_BINARY"]).resolve()
@@ -58,8 +59,19 @@ def test_complete_generated_episode_through_native_capture_and_loader(tmp_path):
         trace=trace, result=result_path, metrics=None, sim_binary=binary,
         source_sim_sha256=replay_timeline.sha256_file(binary),
         viewer_binary=viewer, fps=2, out_dir=output,
-        source_runner_commit=runner_commit)
-    assert verify_export(dataset_path)["status"] == "verified"
+        source_runner_commit=runner_commit, camera=camera)
+    verified = verify_export(dataset_path)
+    camera_name = offline_capture.camera_record(camera)["camera"]
+    assert verified["status"] == "verified" and verified["camera"] == camera_name
+    manifest = json.loads((dataset_path / "thaw_export_manifest.json").read_text())
+    assert manifest["schema_version"] == "thaw-p6-v2"
+    assert (manifest["camera"], manifest["projection"], manifest["world_only"]) == (
+        camera_name, CAMERAS[camera_name]["projection"], camera == "ego")
+    assert manifest["input_lineage"]["camera"] == camera_name
+    for seat in (0, 1):
+        series = json.loads((output / "captures" / f"seat_{seat}" /
+                             "report.json").read_text())
+        assert {frame["camera"] for frame in series["frames"]} == {camera_name}
     source = json.loads((output / "replay" / "report.json").read_text())
     assert source["passed"] and source["capture_ticks"] == list(range(1, 25))
     views = json.loads((output / "views" / "report.json").read_text())
@@ -228,6 +240,8 @@ def _fixture(tmp_path, ticks=None):
                 "selected_view_sha256": hashlib.sha256(
                     json.dumps(view, sort_keys=True).encode()).hexdigest(),
                 "truth_overlays": False, "camera": "scientist_follow_snap",
+                "projection": CAMERAS["scientist_follow_snap"]["projection"],
+                "world_only": False,
                 "viewer_binary_sha256": "b" * 64, "world": timeline[index],
                 "frame": {"png": str(png), "png_sha256": sha256_file(png),
                           "pixel_sha256": hashlib.sha256(

@@ -8,10 +8,12 @@ import pytest
 from tools.pixel.export_hf_trajectory import (
     TrajectoryExportError, export_paired_trajectory, export_trajectory,
 )
-from tools.pixel.lerobot_schema import CaptureRow, sha256_file, write_episode
+from tools.pixel.lerobot_schema import (
+    EGO_CAMERA, LEGACY_CAMERA, CaptureRow, sha256_file, write_episode,
+)
 
 
-def _fixture(tmp_path):
+def _fixture(tmp_path, camera=LEGACY_CAMERA):
     rows = []
     for tick in (1, 2):
         images = tuple(np.full((64, 64, 3), (30 + tick * 20, 50 + seat * 30, 90),
@@ -24,7 +26,8 @@ def _fixture(tmp_path):
             action_events=((({"name": "move_to", "landing_tick": 1},)
                             if tick == 2 else ()), ()),
             message_events=((), ())))
-    dataset_root = write_episode(tmp_path / "lerobot", rows, tick_rate=2, fps=2)
+    dataset_root = write_episode(tmp_path / "lerobot", rows, tick_rate=2, fps=2,
+                                 camera=camera)
     views_dir = tmp_path / "views"
     views_dir.mkdir()
     hashes = {}
@@ -67,6 +70,7 @@ def test_hf_loader_keeps_seat_observations_actions_and_branch(tmp_path):
     assert [row["previous_capture_tick"] for row in dataset] == [-1, -1, 1, 1]
     assert [row["is_last_capture"] for row in dataset] == [False, False, True, True]
     assert all(row["branch_id"] == "branch:control" for row in dataset)
+    assert set(dataset["camera"]) == {LEGACY_CAMERA}
     assert all("private world state" not in str(row) for row in dataset)
     assert not any("world_state" in name for name in dataset.column_names)
     assert json.loads(dataset[2]["observation_json"]) == {
@@ -105,10 +109,28 @@ def test_hf_export_refuses_changed_or_unsafe_seat_views(tmp_path):
 @pytest.mark.parametrize("intervention_kind", ["move", "note"])
 def test_hf_loader_combines_verified_pixel_pair_without_private_state(
         tmp_path, intervention_kind):
+    _pair_round_trip(tmp_path, intervention_kind, LEGACY_CAMERA)
+
+
+def test_hf_loader_carries_the_ego_camera_and_refuses_a_mixed_pair(tmp_path):
+    from datasets import load_from_disk
+
+    _pair_round_trip(tmp_path / "ego", "move", EGO_CAMERA)
+    single = tmp_path / "single"
+    single.mkdir()
+    source, views = _fixture(single, camera=EGO_CAMERA)
+    dataset = load_from_disk(export_trajectory(
+        dataset_root=source, views_dir=views, out_dir=tmp_path / "single_hf"))
+    assert set(dataset["camera"]) == {EGO_CAMERA}
+
+
+def _pair_round_trip(tmp_path, intervention_kind, camera):
+    from datasets import load_from_disk
+
     from datasets import load_from_disk
 
     pair_dir = tmp_path / "pair"
-    pair_dir.mkdir()
+    pair_dir.mkdir(parents=True)
     for branch in ("control", "intervention"):
         rows = []
         messages = [{"type": "hello", "seat": 2}]
@@ -135,11 +157,13 @@ def test_hf_loader_combines_verified_pixel_pair_without_private_state(
             messages.append({"type": "view", "tick": tick,
                              "obs": {"tick": tick, "agent": {"id": 2},
                                      "visible_resources": [1 if changed else 0]}})
-        write_episode(pair_dir / f"dataset_{branch}", rows, tick_rate=2, fps=2)
+        write_episode(pair_dir / f"dataset_{branch}", rows, tick_rate=2, fps=2,
+                      camera=camera)
         (pair_dir / f"{branch}_seat_2.jsonl").write_text(
             "".join(json.dumps(message) + "\n" for message in messages))
     report = {"status": "verified_pair", "pair_id": "free-pair", "seat": 2,
-              "ticks": [20, 21], "first_state_difference_tick": 21,
+              "ticks": [20, 21], "camera": camera,
+              "first_state_difference_tick": 21,
               "first_view_difference_tick": 21,
               "first_pixel_difference_tick": 21,
               "datasets": {branch: str(pair_dir / f"dataset_{branch}")
@@ -158,6 +182,7 @@ def test_hf_loader_combines_verified_pixel_pair_without_private_state(
         ("free-pair:control", 20, 2), ("free-pair:control", 21, 2),
         ("free-pair:intervention", 20, 2), ("free-pair:intervention", 21, 2)]
     assert [row["previous_capture_tick"] for row in dataset] == [-1, 20, -1, 20]
+    assert set(dataset["camera"]) == {camera}
     assert [row["is_last_capture"] for row in dataset] == [False, True, False, True]
     assert dataset[3]["command_mask"] == (intervention_kind == "move")
     if intervention_kind == "move":
@@ -189,3 +214,9 @@ def test_hf_loader_combines_verified_pixel_pair_without_private_state(
     view_path.write_text("".join(json.dumps(view) + "\n" for view in views))
     with pytest.raises(TrajectoryExportError, match="filtered views differ"):
         export_paired_trajectory(pair_dir=pair_dir, out_dir=tmp_path / "rejected")
+    other = LEGACY_CAMERA if camera == EGO_CAMERA else EGO_CAMERA
+    report_path = pair_dir / "report.json"
+    report_path.write_text(json.dumps({**json.loads(report_path.read_text()),
+                                       "camera": other}))
+    with pytest.raises(TrajectoryExportError, match="capture camera"):
+        export_paired_trajectory(pair_dir=pair_dir, out_dir=tmp_path / "mixed")

@@ -87,6 +87,14 @@ impl Plugin for ViewPlugin {
                 (compute_bounds, camera::spawn_edge_markers),
             )
             .add_systems(Startup, spawn_camera)
+            // After the transforms are final (the eye and every mesh) and
+            // before visibility is worked out from them.
+            .add_systems(
+                PostUpdate,
+                (crate::ego::clear_eye, crate::ego::clear_eye_of_scientists)
+                    .after(TransformSystems::Propagate)
+                    .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
+            )
             // Camera input is state every presentation system reads, so it
             // runs in PreUpdate, before any of them.
             // After the systems that consume keys (the composer, the modal
@@ -112,10 +120,22 @@ impl Plugin for ViewPlugin {
                     camera::edge_markers
                         .run_if(in_state(ViewState::Ready))
                         .run_if(resource_exists::<Playback>),
+                    crate::ego::overlay_layers,
+                    // The eye stands on the ground as drawn, which on the
+                    // web reads the baked landform patches: not before the
+                    // art is in (found by the web check).
+                    crate::ego::fit_ego_camera.run_if(in_state(ViewState::Ready)),
+                    crate::ego::spawn_view_model
+                        .run_if(in_state(ViewState::Ready))
+                        .run_if(crate::palette::isometric),
+                    crate::ego::pose_view_model.run_if(in_state(ViewState::Ready)),
                     camera::fit_iso_camera,
                 )
                     .chain()
                     .before(TransformSystems::Propagate)
+                    // So the view-model's visibility set here reaches the
+                    // frame it is set in.
+                    .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate)
                     .before(bevy::camera::CameraUpdateSystems)
                     .before(crate::ui::cull::cull_world_text),
             );
@@ -137,7 +157,7 @@ fn compute_bounds(mut commands: Commands, replay: Res<ReplayRes>) {
     commands.insert_resource(MapBounds { min, max });
 }
 
-fn spawn_camera(mut commands: Commands) {
+fn spawn_camera(mut commands: Commands, rig: Res<CameraRig>) {
     let mut transform = Transform::default();
     if crate::palette::isometric() {
         transform.rotation = Quat::from_rotation_z(camera::ISO_ANGLE);
@@ -174,7 +194,18 @@ fn spawn_camera(mut commands: Commands) {
                 order: 0,
                 ..default()
             },
-            Projection::Orthographic(OrthographicProjection::default_3d()),
+            // First person draws in perspective (`ego.rs` fits its field of
+            // view to the window every frame); the other cameras look
+            // straight down an orthographic projection.
+            if rig.mode.is_ego() {
+                Projection::Perspective(PerspectiveProjection {
+                    near: crate::ego::NEAR,
+                    far: crate::ego::FAR,
+                    ..default()
+                })
+            } else {
+                Projection::Orthographic(OrthographicProjection::default_3d())
+            },
             RenderLayers::layer(0),
             ShadowLodOrigin,
             camera::IsoCamera,

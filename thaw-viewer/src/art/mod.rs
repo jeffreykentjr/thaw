@@ -27,7 +27,9 @@ pub mod ground;
 pub mod iso_corridor;
 pub mod iso_dressing;
 pub mod iso_effects;
+pub mod iso_eye_ground;
 pub mod iso_geothermal_site;
+pub mod iso_horizon;
 pub mod iso_mass;
 pub mod iso_resource_site;
 pub mod iso_richness;
@@ -179,6 +181,14 @@ impl Plugin for ArtPlugin {
                     iso_surface::update_surfaces.after(FogCompute),
                     iso_station_life::update_station_life.after(FogCompute),
                     iso_world::hide_flat_art.after(beasts::update_beasts),
+                    (
+                        iso_eye_ground::spawn_eye_ground,
+                        iso_eye_ground::show_eye_ground,
+                    )
+                        .chain(),
+                    crate::ego::hide_own_body
+                        .after(iso_world::update_world)
+                        .before(crate::fx::FxEmit),
                 )
                     .run_if(in_state(ViewState::Ready)),
             );

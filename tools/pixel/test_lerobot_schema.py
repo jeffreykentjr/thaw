@@ -8,7 +8,10 @@ import json
 import numpy as np
 import pytest
 
-from tools.pixel.lerobot_schema import CaptureRow, _check_rows, write_episode
+from tools.pixel.lerobot_schema import (
+    CAMERAS, EGO_CAMERA, LEGACY_CAMERA, SCHEMA_VERSION, CaptureRow, _check_rows,
+    write_episode,
+)
 from tools.pixel.verify_lerobot import ExportError, verify_export
 
 
@@ -41,7 +44,8 @@ def test_official_writer_and_loader_keep_p6_fields(tmp_path):
         _row(30, actions=()),
         seat_images=(_frame((180, 20, 20)), _frame((10, 150, 30))),
     )]
-    root = write_episode(tmp_path / "export", rows, tick_rate=60, fps=2)
+    root = write_episode(tmp_path / "export", rows, tick_rate=60, fps=2,
+                         camera=LEGACY_CAMERA)
     dataset = LeRobotDataset(repo_id="thaw/p6-local", root=root, video_backend="pyav")
 
     assert len(dataset) == 2
@@ -104,7 +108,8 @@ def test_repeatable_row_stream_writes_contiguous_64_frame_episode(tmp_path):
                 seat_images=(_frame((tick, 40, 60)), _frame((90, tick, 10))),
             )
 
-    root = write_episode(tmp_path / "clip", rows, tick_rate=60, fps=60)
+    root = write_episode(tmp_path / "clip", rows, tick_rate=60, fps=60,
+                         camera=LEGACY_CAMERA)
     assert verify_export(root)["status"] == "verified"
     dataset = LeRobotDataset(repo_id="thaw/p6-local", root=root,
                              video_backend="pyav")
@@ -128,7 +133,7 @@ def test_capture_rate_and_team_shape_are_explicit():
 def test_official_verifier_rejects_boolean_numeric_manifest_fields(tmp_path):
     root = write_episode(tmp_path / "export", [_row(0, actions=()),
                                                  _row(30, actions=())],
-                         tick_rate=60, fps=2)
+                         tick_rate=60, fps=2, camera=LEGACY_CAMERA)
     manifest_path = root / "thaw_export_manifest.json"
     original = json.loads(manifest_path.read_text())
     assert verify_export(root)["status"] == "verified"
@@ -137,3 +142,37 @@ def test_official_verifier_rejects_boolean_numeric_manifest_fields(tmp_path):
         manifest_path.write_text(json.dumps(modified, sort_keys=True) + "\n")
         with pytest.raises(ExportError, match="invalid team or capture rate"):
             verify_export(root)
+
+
+def test_ego_manifest_records_camera_and_projection_and_v1_stays_readable(tmp_path):
+    root = write_episode(tmp_path / "ego", [_row(0, actions=()), _row(30, actions=())],
+                         tick_rate=60, fps=2, camera=EGO_CAMERA)
+    manifest_path = root / "thaw_export_manifest.json"
+    original = json.loads(manifest_path.read_text())
+    assert original["schema_version"] == SCHEMA_VERSION == "thaw-p6-v2"
+    assert original["camera"] == EGO_CAMERA
+    assert original["projection"] == CAMERAS[EGO_CAMERA]["projection"]
+    assert original["projection"]["type"] == "perspective"
+    assert original["world_only"] is True
+    report = verify_export(root)
+    assert (report["camera"], report["projection"]) == (
+        EGO_CAMERA, CAMERAS[EGO_CAMERA]["projection"])
+    for change in ({"camera": "scientist_orbit"},
+                   {"camera": LEGACY_CAMERA},
+                   {"projection": {**original["projection"], "horizontal_fov_deg": 60.0}},
+                   {"input_lineage": {"camera": LEGACY_CAMERA}}):
+        manifest_path.write_text(json.dumps({**original, **change}) + "\n")
+        with pytest.raises(ExportError, match="camera"):
+            verify_export(root)
+    legacy = {key: value for key, value in original.items()
+              if key not in ("camera", "projection", "world_only")}
+    manifest_path.write_text(json.dumps({**legacy, "schema_version": "thaw-p6-v1"}) + "\n")
+    report = verify_export(root)
+    assert (report["schema_version"], report["camera"]) == ("thaw-p6-v1", LEGACY_CAMERA)
+
+
+def test_writer_refuses_an_unknown_camera_before_writing(tmp_path):
+    with pytest.raises(ValueError, match="unknown capture camera"):
+        write_episode(tmp_path / "orbit", [_row(0, actions=())], tick_rate=60, fps=2,
+                      camera="scientist_orbit")
+    assert not (tmp_path / "orbit").exists()

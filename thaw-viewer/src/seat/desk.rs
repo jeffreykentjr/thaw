@@ -161,6 +161,8 @@ pub struct Desk {
     pub sent: Vec<Sent>,
     /// The call log is open.
     pub log_open: bool,
+    /// The map takes no clicks (first person): destinations are typed.
+    pub map_off: bool,
 }
 
 /// What `handle` reads besides the seat state.
@@ -499,7 +501,11 @@ impl Desk {
             Mode::Target => match self.zone_entry.parse::<u32>() {
                 Ok(z) => Gesture::MoveZone(z),
                 Err(_) => {
-                    self.note("click a zone or a route, or type a zone id");
+                    self.note(if self.map_off {
+                        "type a zone id"
+                    } else {
+                        "click a zone or a route, or type a zone id"
+                    });
                     return Vec::new();
                 }
             },
@@ -741,6 +747,8 @@ impl Desk {
                 hover.unwrap_or_else(|| {
                     if !notice.is_empty() {
                         notice
+                    } else if self.zone_entry.is_empty() && self.map_off {
+                        "Type a zone ID and Enter; Esc closes".into()
                     } else if self.zone_entry.is_empty() {
                         "Click a zone or route, or type a zone ID and Enter".into()
                     } else {

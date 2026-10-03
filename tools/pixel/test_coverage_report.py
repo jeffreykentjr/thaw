@@ -19,7 +19,7 @@ def _file_sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _fixture(tmp_path, *, ticks=(1, 2, 3), catalog_seed=1):
+def _fixture(tmp_path, *, ticks=(1, 2, 3), catalog_seed=1, schema="thaw-p6-v1"):
     hashes = {name: str(number) * 64 for name, number in (
         ("index", 1), ("manifest", 2), ("trace", 3), ("binary", 4),
         ("view", 5), ("viewer", 6), ("video", 7), ("frame", 8),
@@ -60,7 +60,7 @@ def _fixture(tmp_path, *, ticks=(1, 2, 3), catalog_seed=1):
     }
     replay_path = _write(tmp_path / "replay.json", replay)
     manifest = {
-        "schema_version": "thaw-p6-v1", "condition_id": condition, "seed": 1,
+        "schema_version": schema, "condition_id": condition, "seed": 1,
         "branch_id": "source", "source_run_id": f"{batch_id}/{condition}/seed-1",
         "team_size": 2, "tick_rate": 2, "fps": 2,
         "uncompressed_frame_sha256": [[hashes["frame"]] * 2 for _ in ticks],
@@ -72,7 +72,7 @@ def _fixture(tmp_path, *, ticks=(1, 2, 3), catalog_seed=1):
                           "viewer_binary_sha256": hashes["viewer"]},
     }
     manifest_path = _write(tmp_path / "thaw_export_manifest.json", manifest)
-    verified = {"status": "verified", "schema_version": "thaw-p6-v1",
+    verified = {"status": "verified", "schema_version": schema,
                 "manifest_sha256": _file_sha(manifest_path),
                 "artifact_sha256": manifest["artifact_sha256"],
                 "frames": len(ticks), "team_size": 2}
@@ -80,8 +80,9 @@ def _fixture(tmp_path, *, ticks=(1, 2, 3), catalog_seed=1):
     return catalog_path, replay_path, manifest_path, verify_path, hashes
 
 
-def test_exact_source_replay_and_export_count_once(tmp_path):
-    catalog, replay, manifest, verify, hashes = _fixture(tmp_path)
+@pytest.mark.parametrize("schema", ("thaw-p6-v1", "thaw-p6-v2"))
+def test_exact_source_replay_and_export_count_once(tmp_path, schema):
+    catalog, replay, manifest, verify, hashes = _fixture(tmp_path, schema=schema)
     report = coverage.build_coverage(catalog, [replay], [(manifest, verify)])
     assert report["totals"] == {"indexed": 1, "attempted": 1, "reproduced": 1,
                                  "exported": 1, "blocked": 0,

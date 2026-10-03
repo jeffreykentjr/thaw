@@ -4,7 +4,8 @@
 The source seat view is valid only when the fork has no commands through the
 selected tick and both restored branches match the passed replay timeline at
 every tick in that interval. Other continuations need pair-specific filtered
-views and are refused here.
+views and are refused here. ``--camera`` picks the capture camera (``follow``
+or ``ego``, see ``offline_capture``); both branches render with it.
 """
 
 from __future__ import annotations
@@ -161,8 +162,13 @@ def check_inputs(*, pair_report: Path, source_report: Path, view_report: Path,
 
 def render(*, pair_report: Path, source_report: Path, view_report: Path,
            trace: Path, seat_messages: Path, viewer_binary: Path, seat: int,
-           tick: int, size: tuple[int, int], out_dir: Path) -> dict:
+           tick: int, size: tuple[int, int], out_dir: Path,
+           camera: str = "follow") -> dict:
     """Render the same filtered seat prefix from two verified restored worlds."""
+    try:
+        camera_fields = offline_capture.camera_record(camera)
+    except ValueError as exc:
+        raise NullFrameError(str(exc)) from exc
     inputs = check_inputs(pair_report=pair_report, source_report=source_report,
                           view_report=view_report, trace=trace,
                           seat_messages=seat_messages, seat=seat, tick=tick)
@@ -174,7 +180,7 @@ def render(*, pair_report: Path, source_report: Path, view_report: Path,
         captures[branch] = offline_capture.capture(
             seat_messages=seat_messages, world_snapshot=inputs["snapshots"][branch],
             viewer_binary=viewer_binary, seat=seat, tick=tick, size=size,
-            out_dir=out_dir / branch)
+            out_dir=out_dir / branch, camera=camera)
     checked_again = check_inputs(pair_report=pair_report, source_report=source_report,
                                  view_report=view_report, trace=trace,
                                  seat_messages=seat_messages, seat=seat, tick=tick)
@@ -184,17 +190,23 @@ def render(*, pair_report: Path, source_report: Path, view_report: Path,
              and captures["control"]["seat_prefix_sha256"] ==
              captures["null_repeat"]["seat_prefix_sha256"],
              "source or filtered seat input changed during capture")
+    _require(all(capture["camera"] == camera_fields["camera"]
+                 and capture["projection"] == camera_fields["projection"]
+                 for capture in captures.values()),
+             "a branch rendered with another camera")
     pixels_equal = (captures["control"]["frame"]["pixel_sha256"] ==
                     captures["null_repeat"]["frame"]["pixel_sha256"])
     report = {key: value for key, value in inputs.items() if key != "snapshots"}
     report.update({"schema_version": 1, "status": "passed" if pixels_equal else "failed",
                    "passed": pixels_equal, "pixels_equal": pixels_equal,
                    "viewer_binary_sha256": _sha(viewer_binary.read_bytes()),
+                   **camera_fields,
                    "captures": {branch: {
                        "report_sha256": _sha((out_dir / branch / "report.json").read_bytes()),
                        "world": capture["world"], "frame": capture["frame"],
                        "seat_prefix_sha256": capture["seat_prefix_sha256"],
-                       "truth_overlays": capture["truth_overlays"]}
+                       "truth_overlays": capture["truth_overlays"],
+                       "camera": capture["camera"]}
                        for branch, capture in captures.items()}})
     (out_dir / "report.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
     return report
@@ -208,6 +220,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seat", required=True, type=int)
     parser.add_argument("--tick", required=True, type=int)
     parser.add_argument("--size", default="640x480")
+    parser.add_argument("--camera", choices=sorted(offline_capture.CAMERA_MODES),
+                        default="follow")
     args = parser.parse_args(argv)
     try:
         size = tuple(int(value) for value in args.size.split("x"))
@@ -216,7 +230,8 @@ def main(argv: list[str] | None = None) -> int:
         report = render(pair_report=args.pair_report, source_report=args.source_report,
                         view_report=args.view_report, trace=args.trace,
                         seat_messages=args.seat_messages, viewer_binary=args.viewer_binary,
-                        seat=args.seat, tick=args.tick, size=size, out_dir=args.out_dir)
+                        seat=args.seat, tick=args.tick, size=size, out_dir=args.out_dir,
+                        camera=args.camera)
     except (OSError, ValueError, TypeError, KeyError, RuntimeError) as exc:
         print(f"NULL FRAME BLOCKED: {exc}", file=sys.stderr)
         return 2

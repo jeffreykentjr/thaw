@@ -18,6 +18,14 @@
 #   thaw-look-shared/captures/vfx/determinism), and with bloom off 40 runs
 #   matched, so the clip tolerates that and still catches a real change.
 #   Stills keep the byte comparison.
+#   CAMERA=ego runs the first-person set instead (--camera ego): a 10 s
+#   walking clip (art_thaw from tick 6180, scientist 1), a 10 s clip of
+#   scientist 0 of art_pacing walking out, gathering and working at the
+#   station (the hand and a teammate's cargo first come into view
+#   mid-clip), and four stills (the
+#   repel frame at tick 900, where a leviathan holds the eye's zone; the
+#   fauna fixture at tick 2000; the seat at seq 3244; a world-only seat
+#   still at tick 400, the dataset frame). CAMERA=all runs both sets.
 set -euo pipefail
 
 binary="$(realpath "$1")"
@@ -26,19 +34,48 @@ mkdir -p "$out"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root/thaw-viewer"
 
-clip=(--frames tests/art_fixtures/art_fauna.thawrec --at-tick 1870 --camera follow --follow 0
-    --zoom 2.3 --screenshot-size 1280x720 --wait-frames 20 --clip-seconds 15 --clip-fps 30)
-for run in a b; do
-    "$binary" "${clip[@]}" --clip "$out/clip_$run.rgba" >"$out/clip_$run.log" 2>&1
-done
+camera="${CAMERA:-iso}"
+case "$camera" in iso | ego | all) ;; *)
+    echo "CAMERA must be iso, ego or all" >&2
+    exit 2
+    ;;
+esac
 seat=tests/seat_fixtures/session_fog_r60.jsonl
+clip_size=(--screenshot-size 1280x720 --wait-frames 20 --clip-fps 30)
 # name|viewer arguments
-stills=(
-    "full|--frames tests/art_fixtures/art_fauna.thawrec --at-tick 2000 --camera full --paused --wait-frames 30"
-    "seat|--seat-capture $seat --at-seq 3244 --wait-frames 30"
-    "fig5a|--frames tests/art_fixtures/art_repel.thawrec --at-tick 900 --camera follow --follow 1 --zoom 1.7 --paused --wait-frames 120"
-    "fig5b|--seat-capture $seat --at-seq 3244 --seat-play --wait-frames 120"
-)
+clips=()
+stills=()
+if [[ "$camera" != ego ]]; then
+    clips+=("clip|--frames tests/art_fixtures/art_fauna.thawrec --at-tick 1870 --camera follow --follow 0 --zoom 2.3 --clip-seconds 15")
+    stills+=(
+        "full|--frames tests/art_fixtures/art_fauna.thawrec --at-tick 2000 --camera full --paused --wait-frames 30"
+        "seat|--seat-capture $seat --at-seq 3244 --wait-frames 30"
+        "fig5a|--frames tests/art_fixtures/art_repel.thawrec --at-tick 900 --camera follow --follow 1 --zoom 1.7 --paused --wait-frames 120"
+        "fig5b|--seat-capture $seat --at-seq 3244 --seat-play --wait-frames 120"
+    )
+fi
+if [[ "$camera" != iso ]]; then
+    clips+=(
+        "ego_clip|--frames tests/art_fixtures/art_thaw.thawrec --at-tick 6180 --camera ego --follow 1 --clip-seconds 10"
+        "ego_work_clip|--frames tests/art_fixtures/art_pacing.thawrec --at-tick 0 --camera ego --follow 0 --clip-seconds 10"
+    )
+    stills+=(
+        "ego_repel|--frames tests/art_fixtures/art_repel.thawrec --at-tick 900 --camera ego --follow 1 --paused --wait-frames 120"
+        "ego_fauna|--frames tests/art_fixtures/art_fauna.thawrec --at-tick 2000 --camera ego --follow 0 --paused --wait-frames 60"
+        "ego_seat|--seat-capture $seat --at-seq 3244 --camera ego --wait-frames 60"
+        "ego_dataset|--seat-capture $seat --at-tick 400 --camera ego --world-only --wait-frames 60"
+    )
+fi
+clip_names=()
+for entry in "${clips[@]}"; do
+    name="${entry%%|*}"
+    clip_names+=("$name")
+    read -r -a args <<<"${entry#*|}"
+    for run in a b; do
+        "$binary" "${args[@]}" "${clip_size[@]}" --clip "$out/${name}_$run.rgba" \
+            >"$out/${name}_$run.log" 2>&1
+    done
+done
 names=()
 for entry in "${stills[@]}"; do
     name="${entry%%|*}"
@@ -50,12 +87,13 @@ for entry in "${stills[@]}"; do
     done
 done
 
-python3 - "$out" "${TOLERANCE_PX:-16}" "${LEVEL_TOLERANCE:-8}" "${names[@]}" <<'PY'
+python3 - "$out" "${TOLERANCE_PX:-16}" "${LEVEL_TOLERANCE:-8}" "${clip_names[*]}" "${names[@]}" <<'PY'
 import sys, zlib, struct
 out = sys.argv[1]
 tolerance = int(sys.argv[2])
 levels = int(sys.argv[3])
-names = sys.argv[4:]
+clip_names = sys.argv[4].split()
+names = sys.argv[5:]
 W, H = 1280, 720
 frame = W * H * 4
 
@@ -74,9 +112,6 @@ def png_pixels(path):
     return dims, zlib.decompress(chunks)
 
 failed = False
-a = open(f"{out}/clip_a.rgba", "rb").read()
-b = open(f"{out}/clip_b.rgba", "rb").read()
-frames = min(len(a), len(b)) // frame
 def differing_px(x, y):
     if x == y:
         return 0
@@ -86,11 +121,16 @@ def differing_px(x, y):
         if x[k:k + 3] != y[k:k + 3] and max(abs(x[k + c] - y[k + c]) for c in range(3)) > levels
     )
 
-counts = [differing_px(a[i * frame:(i + 1) * frame], b[i * frame:(i + 1) * frame]) for i in range(frames)]
-bad = [i for i, n in enumerate(counts) if n > tolerance]
-print(f"clip: {frames} frames, {len(bad)} differ by more than {tolerance} px of over {levels} levels", bad[:20],
-      f"(max {max(counts)} px)")
-failed |= bool(bad) or len(a) != len(b) or frames == 0
+for clip in clip_names:
+    a = open(f"{out}/{clip}_a.rgba", "rb").read()
+    b = open(f"{out}/{clip}_b.rgba", "rb").read()
+    frames = min(len(a), len(b)) // frame
+    counts = [differing_px(a[i * frame:(i + 1) * frame], b[i * frame:(i + 1) * frame])
+              for i in range(frames)]
+    bad = [i for i, n in enumerate(counts) if n > tolerance]
+    print(f"{clip}: {frames} frames, {len(bad)} differ by more than {tolerance} px of over {levels} levels",
+          bad[:20], f"(max {max(counts, default=0)} px, {sum(c == 0 for c in counts)} byte-equal)")
+    failed |= bool(bad) or len(a) != len(b) or frames == 0
 for name in names:
     shots = [png_pixels(f"{out}/{name}_{r}.png") for r in (1, 2, 3)]
     # PNG rows start with a filter byte; compare decoded bytes as a whole.

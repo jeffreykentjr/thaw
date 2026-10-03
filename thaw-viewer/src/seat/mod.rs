@@ -269,11 +269,21 @@ mod tests {
         ("dom.rs", include_str!("dom.rs")),
     ];
 
-    /// The seat view never reads spectator-only data. Its code names no
-    /// spectator type, no spectator decoder or live feed, no derived
-    /// visibility from true frames, and no field the spectator stream
-    /// alone carries (the fauna schedule, thaw centers, true node
-    /// positions, anyone's corruption phase).
+    /// The first-person camera's sources outside the seat module. A seat
+    /// in `--camera ego` runs them, so they keep the same boundary: the eye,
+    /// its heading and what it hides, the sky and haze, and the far ring.
+    const EGO_SOURCES: [(&str, &str); 4] = [
+        ("ego.rs", include_str!("../ego.rs")),
+        ("camera.rs", include_str!("../camera.rs")),
+        ("look.rs", include_str!("../look.rs")),
+        ("art/iso_horizon.rs", include_str!("../art/iso_horizon.rs")),
+    ];
+
+    /// The seat view, first person included, never reads spectator-only
+    /// data. Its code names no spectator type, no spectator decoder or live
+    /// feed, no derived visibility from true frames, and no field the
+    /// spectator stream alone carries (the fauna schedule, thaw centers,
+    /// true node positions, anyone's corruption phase).
     #[test]
     fn no_spectator_reads() {
         let forbidden = [
@@ -290,7 +300,7 @@ mod tests {
             "corruption",
             "sidecar",
         ];
-        for (name, text) in SOURCES {
+        for (name, text) in SOURCES.into_iter().chain(EGO_SOURCES) {
             // The test module itself lists the words.
             let code = text.split("#[cfg(test)]").next().unwrap_or(text);
             for word in forbidden {

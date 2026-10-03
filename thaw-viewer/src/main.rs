@@ -7,7 +7,7 @@
 //!               [--markers readouts,world,...] [--jump N]
 //!               [--compare B.thawrec [--compare-curve NAME]]
 //!               [--screenshot OUT.png [--wait-frames N]] [--classic]
-//!               [--camera full|follow|scene] [--zoom Z] [--follow K]
+//!               [--camera full|follow|scene|ego] [--zoom Z] [--follow K]
 //!
 //! `--camera follow` starts in the follow and zoom mode (`camera.rs`): the
 //! focused scientist, or the action with the team focused, at `--zoom`
@@ -16,6 +16,10 @@
 //! `--camera scene` is an optional closer, lower-angle composition preset
 //! for art review and human preview. It keeps seat fog and 2D controls
 //! registered to the same ground projection as the 3D scene.
+//! `--camera ego` is the first-person camera (`ego.rs`): a perspective view
+//! from the followed scientist's eye (`--follow K` or `--focus K`, the
+//! seat's own scientist in seat mode, else scientist 0), with no
+//! world-anchored 2D marks; `--world-only` also drops the HUD.
 //!
 //! The art theme is the default; `--classic` (`?classic=1` on the web)
 //! draws the analysis look every screenshot before the art pass used, byte
@@ -66,6 +70,7 @@ mod compare;
 mod derived;
 #[cfg(not(target_arch = "wasm32"))]
 mod devtools;
+mod ego;
 mod fauna;
 mod fauna_close_view;
 mod focus;
@@ -177,6 +182,10 @@ struct Args {
     /// Key and fill azimuth overrides (native only, devtools.rs).
     sun_azimuth: Option<f32>,
     fill_azimuth: Option<f32>,
+    /// A fixed first-person eye (`--ego-at FX,FY,DEG`, native, ego.rs).
+    ego_at: Option<ego::EgoAt>,
+    /// The first-person void probe colors (`--ego-void-probe`, native).
+    ego_void_probe: bool,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -186,7 +195,7 @@ const USAGE: &str = "thaw-viewer [--replay PATH | --frames REC.thawrec | --live 
                      [--jump N] [--compare B.thawrec [--compare-curve coverage|ore|cryo|flora|thermal|power|biofilter]] \
                      [--screenshot OUT.png [--wait-frames N] [--screenshot-size WxH]] [--ui-gallery DIR] \
                      [--clip OUT.rgba [--clip-seconds S] [--clip-fps F] [--clip-speed TICKS]] [--live-shot OUT.png] [--world-only] [--no-idle-rings] [--sun-azimuth DEG] [--fill-azimuth DEG] [--asset-override DIR] [--fx-shake S] [--frame-stats SECONDS] [--classic] \
-                     [--camera full|follow|scene] [--zoom Z] [--follow K] \
+                     [--camera full|follow|scene|ego] [--zoom Z] [--follow K] [--ego-at FX,FY,DEG[,LIFT[,PITCH]]] [--ego-void-probe] \
                      | --seat ws://HOST:PORT/seat/ID [--token T] [--watch] \
                      | --seat-capture FILE [--at-tick N] [--at-seq N] [--seat-play [--seat-keys STEPS]] [--fauna-close ID]";
 
@@ -228,6 +237,15 @@ fn parse_args() -> Args {
             "--no-idle-rings" => args.no_idle_rings = true,
             "--sun-azimuth" => args.sun_azimuth = it.next().and_then(|v| v.parse().ok()),
             "--fill-azimuth" => args.fill_azimuth = it.next().and_then(|v| v.parse().ok()),
+            "--ego-at" => {
+                args.ego_at = Some(
+                    ego::EgoAt::parse(&it.next().unwrap_or_default()).unwrap_or_else(|e| {
+                        eprintln!("{e}\n{USAGE}");
+                        std::process::exit(2);
+                    }),
+                );
+            }
+            "--ego-void-probe" => args.ego_void_probe = true,
             "--asset-override" => {
                 args.asset_override = Some(it.next().unwrap_or_else(|| {
                     eprintln!("--asset-override takes a directory\n{USAGE}");
@@ -311,7 +329,10 @@ fn parse_args() -> Args {
                     eprintln!("--follow takes a scientist index\n{USAGE}");
                     std::process::exit(2);
                 }));
-                if args.camera != camera::CameraMode::Scene {
+                if !matches!(
+                    args.camera,
+                    camera::CameraMode::Scene | camera::CameraMode::Ego
+                ) {
                     args.camera = camera::CameraMode::Follow;
                 }
                 args.camera_set = true;
@@ -364,7 +385,10 @@ fn parse_args() -> Args {
     args.zoom = web_query_param("zoom").and_then(|z| z.parse().ok());
     if let Some(k) = web_query_param("follow").and_then(|k| k.parse().ok()) {
         args.focus = Some(k);
-        if args.camera != camera::CameraMode::Scene {
+        if !matches!(
+            args.camera,
+            camera::CameraMode::Scene | camera::CameraMode::Ego
+        ) {
             args.camera = camera::CameraMode::Follow;
         }
         args.camera_set = true;
@@ -630,7 +654,17 @@ fn main() {
                 })
                 .set(asset_source::asset_plugin(
                     args.screenshot.is_some() || args.clip.is_some(),
-                )),
+                ))
+                .set(bevy::render::RenderPlugin {
+                    // In first person things come into view mid-capture (the
+                    // hand, a teammate's cargo), and a pipeline compiled in
+                    // the background could leave one out of its first frame
+                    // in some runs. A first-person capture waits for it.
+                    synchronous_pipeline_compilation: (args.screenshot.is_some()
+                        || args.clip.is_some())
+                        && args.camera.is_ego(),
+                    ..default()
+                }),
         )
         .init_state::<ViewState>()
         .add_plugins(ui::UiPlugin {
@@ -702,6 +736,15 @@ fn main() {
     }
 
     app.insert_resource(fx::HideIdleRings(args.no_idle_rings));
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        if let Some(at) = args.ego_at {
+            app.insert_resource(at);
+        }
+        if args.ego_void_probe {
+            app.add_plugins(ego::VoidProbePlugin);
+        }
+    }
     if let Some(url) = &args.live {
         app.insert_resource(LiveFeed::connect(url));
     }

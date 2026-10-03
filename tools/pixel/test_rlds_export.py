@@ -11,7 +11,8 @@ import tensorflow_datasets as tfds
 from tools.pixel.export_rlds import RldsExportError, export_rlds
 
 
-def _source(tmp_path, *, change=None, action_row_tick=22):
+def _source(tmp_path, *, change=None, action_row_tick=22,
+            camera="scientist_follow_snap"):
     tmp_path.mkdir(parents=True, exist_ok=True)
     rows = []
     for branch in ("control", "intervention"):
@@ -20,6 +21,7 @@ def _source(tmp_path, *, change=None, action_row_tick=22):
             row = {
                 "source_run_id": "free-7", "condition_id": "generated_choice",
                 "branch_id": f"pair:{branch}", "seed": 7, "seat": 2,
+                "camera": camera,
                 "sim_tick": tick,
                 "previous_capture_tick": tick - 1 if tick > 20 else -1,
                 "observation_json": json.dumps({
@@ -37,18 +39,23 @@ def _source(tmp_path, *, change=None, action_row_tick=22):
             if change and branch == "intervention" and tick == 22:
                 row.update(change)
             rows.append(row)
-    features = Features({
+    features = {
         "source_run_id": Value("string"), "condition_id": Value("string"),
         "branch_id": Value("string"), "seed": Value("int64"),
+        "camera": Value("string"),
         "seat": Value("int32"), "sim_tick": Value("int64"),
         "previous_capture_tick": Value("int64"),
         "observation_json": Value("string"), "observation_image": Image(),
         "action_events_json": Value("string"),
         "message_events_json": Value("string"),
         "command_mask": Value("bool"), "is_last_capture": Value("bool"),
-    })
+    }
+    if camera is None:
+        features.pop("camera")
+        for row in rows:
+            row.pop("camera")
     source = tmp_path / "hf"
-    Dataset.from_list(rows, features=features).save_to_disk(source)
+    Dataset.from_list(rows, features=Features(features)).save_to_disk(source)
     return source
 
 
@@ -68,6 +75,7 @@ def test_official_tfds_loader_preserves_pair_and_aligns_actions(tmp_path):
         assert _decoded(episode["condition_id"]) == "generated_choice"
         assert int(episode["seat"]) == 2
         assert int(episode["seed"]) == 7
+        assert _decoded(episode["camera"]) == "scientist_follow_snap"
         assert _decoded(episode["prefix_action_events_json"]) == "[]"
         steps = list(episode["steps"])
         assert [int(step["sim_tick"]) for step in steps] == [20, 21, 22]
@@ -109,3 +117,24 @@ def test_export_rejects_misaligned_or_unsafe_rows(tmp_path):
                                         "world_state": "private world state"})})
     with pytest.raises(RldsExportError, match="unsafe"):
         export_rlds(trajectory_dir=source, out_dir=tmp_path / "bad2")
+
+
+def test_ego_camera_is_carried_and_a_legacy_trajectory_reads_as_follow(tmp_path):
+    source = _source(tmp_path / "ego", camera="scientist_ego")
+    target = export_rlds(trajectory_dir=source, out_dir=tmp_path / "rlds_ego")
+    episodes = list(tfds.builder_from_directory(str(target)).as_dataset(split="train"))
+    assert {_decoded(episode["camera"]) for episode in episodes} == {"scientist_ego"}
+    source = _source(tmp_path / "legacy", camera=None)
+    target = export_rlds(trajectory_dir=source, out_dir=tmp_path / "rlds_legacy")
+    episodes = list(tfds.builder_from_directory(str(target)).as_dataset(split="train"))
+    assert {_decoded(episode["camera"]) for episode in episodes} == {
+        "scientist_follow_snap"}
+
+
+def test_export_rejects_unknown_or_mixed_cameras(tmp_path):
+    source = _source(tmp_path / "unknown", camera="scientist_orbit")
+    with pytest.raises(RldsExportError, match="one known capture camera"):
+        export_rlds(trajectory_dir=source, out_dir=tmp_path / "bad_unknown")
+    source = _source(tmp_path / "mixed", change={"camera": "scientist_ego"})
+    with pytest.raises(RldsExportError, match="one known capture camera"):
+        export_rlds(trajectory_dir=source, out_dir=tmp_path / "bad_mixed")

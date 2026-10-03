@@ -39,7 +39,15 @@ pub(crate) fn node_contact<'a>(
     {
         return None;
     }
-    let point = (node.resource_type == "geothermal_ore")
+    Some((node, node_work_point(replay, node)?))
+}
+
+/// Where work on a node touches it, from the public layout alone (no fog
+/// gate): the site's contact point, else the node, else its zone's center.
+/// For aiming at a node the view already holds, such as the one its own
+/// scientist gathers from.
+pub(crate) fn node_work_point(replay: &crate::replay::Replay, node: &ResourceNode) -> Option<Vec2> {
+    (node.resource_type == "geothermal_ore")
         .then(|| iso_geothermal_site::contact(replay, node))
         .flatten()
         .or_else(|| {
@@ -60,8 +68,7 @@ pub(crate) fn node_contact<'a>(
                 .iter()
                 .find(|zone| zone.id == node.zone_id)
                 .map(|zone| Vec2::new(zone.x, zone.y))
-        })?;
-    Some((node, point))
+        })
 }
 
 #[cfg(test)]

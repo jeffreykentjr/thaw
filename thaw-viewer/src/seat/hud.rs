@@ -53,6 +53,9 @@ const WHO_COMPACT: f32 = 240.0;
 const COMMS_WIDTH: f32 = 420.0;
 const COMMS_WIDTH_COMPACT: f32 = 280.0;
 const MINIMAP: f32 = 168.0;
+/// The survey map in the compact layout in first person, where it is the
+/// only map on screen.
+const MINIMAP_EGO_COMPACT: f32 = 112.0;
 /// The turn clock capsule's height: the ring and, under it, the
 /// secondary line.
 const TURN_HEIGHT: f32 = 156.0;
@@ -316,16 +319,20 @@ fn layout_hud(
     mut only: Query<(&CompactOnly, &mut Node), (Without<Slot>, Without<MinimapCanvas>)>,
     added: Query<(), Added<CompactOnly>>,
     seat: Res<SeatRes>,
+    rig: Option<Res<crate::camera::CameraRig>>,
     mut lane: ResMut<ToastLane>,
-    mut last: Local<Option<(Vec2, bool)>>,
+    mut last: Local<Option<(Vec2, bool, bool)>>,
 ) {
     let size = logical(&window, scale.0);
     // The command keys take the bottom middle only while they show.
     let keys = super::controls::controls_live(&seat);
-    if *last == Some((size, keys)) && added.is_empty() {
+    // In first person the survey map is the only map, so it stays in the
+    // compact layout too, smaller.
+    let ego = rig.is_some_and(|r| r.mode.is_ego());
+    if *last == Some((size, keys, ego)) && added.is_empty() {
         return;
     }
-    *last = Some((size, keys));
+    *last = Some((size, keys, ego));
     let compact = compact_for(size);
     for (o, mut node) in &mut only {
         let want = if o.0 == compact {
@@ -376,7 +383,7 @@ fn layout_hud(
             }
             Slot::Comms => {
                 node.left = Val::Px(e);
-                node.bottom = Val::Px(if compact && keys { e + 96.0 } else { e });
+                node.bottom = Val::Px(over_keys(compact, keys, e));
                 node.width = Val::Px(if compact {
                     COMMS_WIDTH_COMPACT
                 } else {
@@ -385,8 +392,11 @@ fn layout_hud(
             }
             Slot::Minimap => {
                 node.right = Val::Px(e);
-                node.bottom = Val::Px(e);
-                node.display = if compact {
+                // In the compact layout the command keys can span the
+                // width, so the first-person map rises over them as the
+                // team channel does.
+                node.bottom = Val::Px(over_keys(compact, keys, e));
+                node.display = if compact && !ego {
                     Display::None
                 } else {
                     Display::Flex
@@ -394,10 +404,11 @@ fn layout_hud(
             }
         }
     }
+    let map = minimap_size(compact, ego);
     for (mut canvas, mut node) in &mut canvases {
-        canvas.size = MINIMAP;
-        node.width = Val::Px(MINIMAP);
-        node.height = Val::Px(MINIMAP);
+        canvas.size = map;
+        node.width = Val::Px(map);
+        node.height = Val::Px(map);
     }
     *lane = ToastLane {
         left: e,
@@ -405,6 +416,23 @@ fn layout_hud(
         width: if compact { WHO_COMPACT } else { WHO_WIDTH },
         ..default()
     };
+}
+
+/// The bottom of a bottom-corner panel: on the edge, or in the compact
+/// layout while the command keys show, over them (in a small window they
+/// can span the whole width).
+fn over_keys(compact: bool, keys: bool, edge: f32) -> f32 {
+    if compact && keys { edge + 96.0 } else { edge }
+}
+
+/// The survey map's size: full in the full layout, folded away in the
+/// compact one except in first person, where it is the only map.
+fn minimap_size(compact: bool, ego: bool) -> f32 {
+    if compact && ego {
+        MINIMAP_EGO_COMPACT
+    } else {
+        MINIMAP
+    }
 }
 
 fn toggle_details(
@@ -1683,7 +1711,12 @@ fn repair_hint(obs: &SeatObservation) -> Option<String> {
 /// A short prompt built only from the scientist's own observation. It is
 /// guidance for using the offered actions, not a separate source of world
 /// knowledge.
-fn priority_words(state: &SeatState, obs: &SeatObservation) -> (String, String, Color) {
+/// `map_clicks` is false in first person, where the map takes no clicks.
+fn priority_words(
+    state: &SeatState,
+    obs: &SeatObservation,
+    map_clicks: bool,
+) -> (String, String, Color) {
     let lanes = [
         ("Thermal", &obs.base.subsystems.thermal),
         ("Power", &obs.base.subsystems.power),
@@ -1745,6 +1778,8 @@ fn priority_words(state: &SeatState, obs: &SeatObservation) -> (String, String, 
         "Next: return cargo to the outpost (M)".into()
     } else if !obs.available_actions.can_gather.is_empty() {
         "Next: gather a resource here (G)".into()
+    } else if obs.available_actions.can_move && !map_clicks {
+        "Next: move to a zone to explore (M)".into()
     } else if obs.available_actions.can_move {
         "Next: click a zone to explore".into()
     } else {
@@ -1816,7 +1851,7 @@ fn update_hud(
     link: Res<SeatLink>,
     replay: Res<ReplayRes>,
     frames: Res<SeatFrames>,
-    pb: Option<Res<Playback>>,
+    (pb, rig): (Option<Res<Playback>>, Option<Res<crate::camera::CameraRig>>),
     mut receipt: ResMut<ReceiptCache>,
     mut panels: Query<
         &mut Visibility,
@@ -1894,7 +1929,11 @@ fn update_hud(
     };
     let now_tick = tick.max(0.0) as u64;
     let log: Vec<_> = seat.log.iter().rev().take(LOG_LINES).collect();
-    let priority = seat.latest.as_ref().map(|v| priority_words(&seat, &v.obs));
+    let map_clicks = rig.is_none_or(|r| super::controls::map_clicks(r.mode));
+    let priority = seat
+        .latest
+        .as_ref()
+        .map(|v| priority_words(&seat, &v.obs, map_clicks));
     let alert_words = seat.latest.as_ref().and_then(|v| alert_words(&v.obs));
     let scenario_words = seat
         .latest
@@ -2494,6 +2533,9 @@ fn update_minimap(
     frames: Res<SeatFrames>,
     world: Res<super::SeatWorldRes>,
     pb: Option<Res<Playback>>,
+    rig: Option<Res<crate::camera::CameraRig>>,
+    fog: Option<Res<crate::overlay_fog::FogView>>,
+    anchors: Option<Res<crate::fx::station::StationAnchors>>,
     mut canvases: Query<(Entity, &MinimapCanvas, &mut MinimapDrawn)>,
 ) {
     let Some(hello) = seat.hello.as_ref() else {
@@ -2509,7 +2551,24 @@ fn update_minimap(
         .agents
         .get(k)
         .and_then(|a| Some((k, Vec2::new(a.x?, a.y?))));
-    let marks = minimap::seat_minimap(&replay.map, frames.at(tick), me, |id| world.0.route_ok(id));
+    let mut marks =
+        minimap::seat_minimap(&replay.map, frames.at(tick), me, |id| world.0.route_ok(id));
+    // In first person the seat's mark shows which way the eye looks: the
+    // camera's own heading, from this seat's positions up to the playhead.
+    if rig.is_some_and(|r| r.mode.is_ego()) {
+        minimap::with_heading(
+            &mut marks,
+            crate::ego::heading_in(
+                &replay,
+                crate::ego::EgoInputs {
+                    fog: fog.as_deref(),
+                    anchors: anchors.as_deref(),
+                },
+                k,
+                tick,
+            ),
+        );
+    }
     for (entity, canvas, mut drawn) in &mut canvases {
         if drawn.0 != marks || drawn.1 != canvas.size {
             minimap::draw_minimap(&mut commands, &kit, entity, canvas.size, &marks);
@@ -2755,6 +2814,15 @@ mod tests {
     }
 
     #[test]
+    fn bottom_corner_panels_rise_over_the_keys_only_when_compact() {
+        // The first-person survey map sat under a full-width command bar
+        // at 640x480; it now rises with the team channel.
+        assert_eq!(over_keys(true, true, 12.0), 108.0);
+        assert_eq!(over_keys(true, false, 12.0), 12.0);
+        assert_eq!(over_keys(false, true, 24.0), 24.0);
+    }
+
+    #[test]
     fn cargo_capacity_comes_from_the_acting_seat_view() {
         let (mut seat, _, _) = session_state(None);
         let shared_default = seat.hello.as_ref().unwrap().episode.inventory_slots;
@@ -2976,7 +3044,7 @@ mod tests {
             Some("Next: repair comm relay using 1 building material")
         );
         assert_eq!(
-            priority_words(&seat, obs).1,
+            priority_words(&seat, obs, true).1,
             "Next: repair comm relay using 1 building material"
         );
 
@@ -2993,7 +3061,7 @@ mod tests {
             Some("Next: repair comm relay using 1 glass")
         );
         assert_eq!(
-            priority_words(&seat, obs).1,
+            priority_words(&seat, obs, true).1,
             "Next: repair comm relay using 1 glass"
         );
 

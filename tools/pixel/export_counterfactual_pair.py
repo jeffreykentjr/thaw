@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Render one restored control/intervention pair for a single filtered seat."""
+"""Render one restored control/intervention pair for a single filtered seat.
+
+``--camera`` picks the capture camera (``follow`` or ``ego``). Every branch
+renders with it, and the export refuses a pair whose frames name another.
+"""
 
 from __future__ import annotations
 
@@ -146,6 +150,18 @@ def _validated_snapshots(retained: dict, timelines: dict, branches: tuple[str, .
     return paths, raw_states, canonical_states
 
 
+def _check_pair_camera(series: dict[str, dict], camera: str) -> None:
+    """Require every branch series and frame to name the one requested camera."""
+    expected = offline_capture.camera_record(camera)
+    for branch, report in series.items():
+        records = [report, *(report.get("frames") or [])]
+        _require(all(record.get("camera") == expected["camera"]
+                     and record.get("projection") == expected["projection"]
+                     and record.get("world_only") is expected["world_only"]
+                     for record in records),
+                 f"{branch} frames were not all captured with the {camera} camera")
+
+
 def _rgb_frames(captures: list[dict]) -> list[np.ndarray]:
     frames = []
     for row in captures:
@@ -162,8 +178,12 @@ def _first_rgb_difference(left: list[np.ndarray], right: list[np.ndarray],
 
 def export_pair(*, pair_report: Path, source_report: Path, view_report: Path,
                 trace: Path, source_seat_file: Path, viewer_binary: Path,
-                out_dir: Path) -> dict:
+                out_dir: Path, camera: str = "follow") -> dict:
     """Publish the verified branch states and one seat's native RGB views."""
+    try:
+        camera_name = offline_capture.camera_record(camera)["camera"]
+    except ValueError as exc:
+        raise PairExportError(str(exc)) from exc
     pair, source, views = (_read(path) for path in
                            (pair_report, source_report, view_report))
     lineage = pair.get("lineage") or {}
@@ -270,6 +290,7 @@ def export_pair(*, pair_report: Path, source_report: Path, view_report: Path,
         stage = Path(scratch) / "pair"
         stage.mkdir()
         captures = {}
+        series = {}
         for branch in branches:
             seat_file = stage / f"{branch}_seat_{seat}.jsonl"
             prior = [json.loads(line) for line in source_prefix.splitlines()]
@@ -295,9 +316,11 @@ def export_pair(*, pair_report: Path, source_report: Path, view_report: Path,
                 seat_messages=seat_file, snapshot_dir=snapshots[branch][ticks[0]].parent,
                 viewer_binary=viewer_binary, seat=seat, ticks=ticks,
                 interval=interval, size=(640, 480),
-                out_dir=stage / "frames" / branch)
+                out_dir=stage / "frames" / branch, camera=camera)
             _require(capture["passed"], f"{branch} native capture failed")
             captures[branch] = capture["frames"]
+            series[branch] = capture
+        _check_pair_camera(series, camera)
         rgb = {branch: _rgb_frames(captures[branch]) for branch in branches}
         _require(all(np.array_equal(left, right) for left, right in zip(
                      rgb["control"], rgb["null_repeat"]))
@@ -329,16 +352,20 @@ def export_pair(*, pair_report: Path, source_report: Path, view_report: Path,
                     world_state=canonical_states[branch][tick],
                     seat_images=(pixels,), action_events=(actions,),
                     message_events=(messages_for_row,)))
-            write_episode(stage / branch, rows, tick_rate=rate, fps=fps)
+            write_episode(stage / branch, rows, tick_rate=rate, fps=fps,
+                          camera=camera_name)
         for branch in ("control", "intervention"):
             (stage / branch).rename(stage / f"dataset_{branch}")
-            _require(verify_export(stage / f"dataset_{branch}")["status"] == "verified",
+            verified = verify_export(stage / f"dataset_{branch}")
+            _require(verified["status"] == "verified"
+                     and verified["camera"] == camera_name,
                      f"{branch} official loader refused the pair")
         for report_path in (stage / "frames").rglob("report.json"):
             report_path.write_text(report_path.read_text().replace(
                 str(stage), str(out_dir)))
         result = {"status": "verified_pair", "pair_id": pair_id, "seat": seat,
-                  "ticks": ticks, "first_state_difference_tick": first_state,
+                  "ticks": ticks, "camera": camera_name,
+                  "first_state_difference_tick": first_state,
                   "first_view_difference_tick": first_view,
                   "first_pixel_difference_tick": first_pixel,
                   "datasets": {branch: str(out_dir / f"dataset_{branch}")
@@ -353,13 +380,16 @@ def main(argv: list[str] | None = None) -> int:
     for name in ("pair-report", "source-report", "view-report", "trace",
                  "source-seat-file", "viewer-binary", "out-dir"):
         parser.add_argument(f"--{name}", required=True, type=Path)
+    parser.add_argument("--camera", choices=sorted(offline_capture.CAMERA_MODES),
+                        default="follow")
     args = parser.parse_args(argv)
     try:
         result = export_pair(
             pair_report=args.pair_report, source_report=args.source_report,
             view_report=args.view_report, trace=args.trace,
             source_seat_file=args.source_seat_file,
-            viewer_binary=args.viewer_binary, out_dir=args.out_dir)
+            viewer_binary=args.viewer_binary, out_dir=args.out_dir,
+            camera=args.camera)
     except (OSError, ValueError, TypeError, KeyError, RuntimeError) as exc:
         parser.exit(2, f"PAIR EXPORT BLOCKED: {exc}\n")
     print(json.dumps(result, sort_keys=True))

@@ -5,6 +5,11 @@ Only recorded SeatServerMessage rows reach ``--seat-capture``. The full world
 snapshot is checked and hashed for lineage, then kept out of the viewer input.
 An optional second snapshot can change hidden route truth to test pixel
 invariance while the filtered seat prefix stays byte-identical.
+
+``--camera follow`` (the default) renders the isometric follow camera on the
+seat's scientist. ``--camera ego`` renders the first-person camera from the
+seat's scientist's eye, world only (no HUD). Reports name the camera and its
+projection from the allowlist in ``tools.pixel.lerobot_schema``.
 """
 
 from __future__ import annotations
@@ -28,6 +33,22 @@ if str(ROOT) not in sys.path:
 
 from tools.engine.snapshot import snapshot_header  # noqa: E402
 from tools.engine.witness import canonical_snapshot  # noqa: E402
+from tools.pixel.lerobot_schema import CAMERAS  # noqa: E402
+
+# Capture camera modes: the reported camera name and the extra viewer flags.
+CAMERA_MODES = {
+    "follow": {"camera": "scientist_follow_snap", "viewer_args": ()},
+    "ego": {"camera": "scientist_ego", "viewer_args": ("--camera", "ego", "--world-only")},
+}
+
+
+def camera_record(mode: str) -> dict:
+    """Report fields for a capture camera mode, or refuse an unknown mode."""
+    if mode not in CAMERA_MODES:
+        raise ValueError(f"unknown capture camera mode: {mode!r}")
+    name = CAMERA_MODES[mode]["camera"]
+    return {"camera": name, "projection": dict(CAMERAS[name]["projection"]),
+            "world_only": CAMERAS[name]["world_only"]}
 
 
 def _sha256(value: bytes) -> str:
@@ -118,8 +139,10 @@ def hidden_route_delta(first: bytes, second: bytes, view: dict) -> list[int]:
 
 
 def _render(viewer: Path, prefix: bytes, *, tick: int, seat: int,
-            size: tuple[int, int], wait_frames: int, output: Path) -> dict:
+            size: tuple[int, int], wait_frames: int, output: Path,
+            camera: str = "follow") -> dict:
     width, height = size
+    camera_record(camera)
     if width < 640 or height < 480:
         raise ValueError("viewer offscreen capture requires at least 640x480")
     if wait_frames < 2:
@@ -133,7 +156,8 @@ def _render(viewer: Path, prefix: bytes, *, tick: int, seat: int,
         command = [str(viewer), "--seat-capture", str(input_path),
                    "--at-tick", str(tick), "--follow", str(seat),
                    "--screenshot", str(shot_path), "--screenshot-size",
-                   f"{width}x{height}", "--wait-frames", str(wait_frames)]
+                   f"{width}x{height}", "--wait-frames", str(wait_frames),
+                   *CAMERA_MODES[camera]["viewer_args"]]
         result = subprocess.run(command, cwd=ROOT / "thaw-viewer",
                                 capture_output=True, text=True, timeout=90, check=False)
         if result.returncode != 0 or not shot_path.is_file():
@@ -154,8 +178,10 @@ def _render(viewer: Path, prefix: bytes, *, tick: int, seat: int,
 
 def capture(*, seat_messages: Path, world_snapshot: Path, viewer_binary: Path,
             seat: int, tick: int, size: tuple[int, int], out_dir: Path,
-            wait_frames: int = 120, alternate_hidden_snapshot: Path | None = None) -> dict:
+            wait_frames: int = 120, alternate_hidden_snapshot: Path | None = None,
+            camera: str = "follow") -> dict:
     """Capture one seat image, optionally proving a hidden-route pixel control."""
+    camera_fields = camera_record(camera)
     if out_dir.exists():
         raise ValueError(f"output directory already exists: {out_dir}")
     prefix, view = seat_prefix(seat_messages, seat=seat, tick=tick)
@@ -173,12 +199,14 @@ def capture(*, seat_messages: Path, world_snapshot: Path, viewer_binary: Path,
     out_dir.mkdir(parents=True)
     frame = _render(viewer_binary.resolve(), prefix, tick=tick, seat=seat,
                     size=size, wait_frames=wait_frames,
-                    output=out_dir / f"seat_{seat}_tick_{tick:08d}.png")
+                    output=out_dir / f"seat_{seat}_tick_{tick:08d}.png",
+                    camera=camera)
     negative = None
     if alternate is not None:
         other = _render(viewer_binary.resolve(), prefix, tick=tick, seat=seat,
                         size=size, wait_frames=wait_frames,
-                        output=out_dir / f"seat_{seat}_tick_{tick:08d}_hidden_changed.png")
+                        output=out_dir / f"seat_{seat}_tick_{tick:08d}_hidden_changed.png",
+                        camera=camera)
         negative = {"changed_hidden_routes": changed_routes,
                     "seat_prefix_sha256": _sha256(prefix),
                     "alternate_world": alternate, "alternate_frame": other,
@@ -191,7 +219,7 @@ def capture(*, seat_messages: Path, world_snapshot: Path, viewer_binary: Path,
               "selected_view_sha256": _sha256(json.dumps(view, sort_keys=True).encode()),
               "viewer_binary_sha256": _sha256(viewer_binary.read_bytes()),
               "world": world, "frame": frame, "hidden_route_control": negative,
-              "truth_overlays": False, "camera": "scientist_follow_snap",
+              "truth_overlays": False, **camera_fields,
               "passed": negative is None or negative["pixels_equal"]}
     report["status"] = "captured" if report["passed"] else "failed"
     (out_dir / "report.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
@@ -201,8 +229,9 @@ def capture(*, seat_messages: Path, world_snapshot: Path, viewer_binary: Path,
 def capture_series(*, seat_messages: Path, snapshot_dir: Path, viewer_binary: Path,
                    seat: int, ticks: list[int], interval: int, size: tuple[int, int],
                    out_dir: Path, wait_frames: int = 120,
-                   workers: int = 1) -> dict:
+                   workers: int = 1, camera: str = "follow") -> dict:
     """Render an exact, evenly spaced tick schedule from a P6.1 snapshot dir."""
+    camera_fields = camera_record(camera)
     if out_dir.exists():
         raise ValueError(f"output directory already exists: {out_dir}")
     if interval < 1 or not ticks or ticks != sorted(set(ticks)):
@@ -223,7 +252,8 @@ def capture_series(*, seat_messages: Path, snapshot_dir: Path, viewer_binary: Pa
             seat_messages=seat_messages,
             world_snapshot=snapshot_dir / f"tick_{tick:08d}.msgpack",
             viewer_binary=viewer_binary, seat=seat, tick=tick, size=size,
-            out_dir=out_dir / f"tick_{tick:08d}", wait_frames=wait_frames)
+            out_dir=out_dir / f"tick_{tick:08d}", wait_frames=wait_frames,
+            camera=camera)
 
     # Every viewer has its own input and output path. map retains tick order in
     # the report even when the independent native renderers finish out of order.
@@ -231,6 +261,7 @@ def capture_series(*, seat_messages: Path, snapshot_dir: Path, viewer_binary: Pa
         frames = list(pool.map(capture_tick, ticks))
     report = {"schema_version": 1, "seat": seat, "ticks": ticks,
               "interval_ticks": interval, "size": list(size), "frames": frames,
+              **camera_fields,
               "passed": all(frame["passed"] for frame in frames)}
     report["status"] = "captured" if report["passed"] else "failed"
     (out_dir / "report.json").write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
@@ -254,6 +285,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--workers", default=1, type=int,
                         help="one renderer by default; two trade memory for speed")
     parser.add_argument("--alternate-hidden-snapshot", type=Path)
+    parser.add_argument("--camera", choices=sorted(CAMERA_MODES), default="follow",
+                        help="follow: isometric follow camera; ego: first person, "
+                             "world only")
     parser.add_argument("--out-dir", required=True, type=Path)
     args = parser.parse_args(argv)
     out_preexisted = args.out_dir.exists()
@@ -269,7 +303,8 @@ def main(argv: list[str] | None = None) -> int:
                              viewer_binary=args.viewer_binary, seat=args.seat,
                              tick=args.tick, size=size, wait_frames=args.wait_frames,
                              out_dir=args.out_dir,
-                             alternate_hidden_snapshot=args.alternate_hidden_snapshot)
+                             alternate_hidden_snapshot=args.alternate_hidden_snapshot,
+                             camera=args.camera)
         else:
             if args.tick is not None or args.alternate_hidden_snapshot is not None \
                     or not args.ticks or args.interval is None:
@@ -279,13 +314,15 @@ def main(argv: list[str] | None = None) -> int:
                 seat_messages=args.seat_messages, snapshot_dir=args.snapshot_dir,
                 viewer_binary=args.viewer_binary, seat=args.seat, ticks=ticks,
                 interval=args.interval, size=size, out_dir=args.out_dir,
-                wait_frames=args.wait_frames, workers=args.workers)
+                wait_frames=args.wait_frames, workers=args.workers,
+                camera=args.camera)
     except (OSError, ValueError, RuntimeError, subprocess.TimeoutExpired) as exc:
         if not out_preexisted:
             args.out_dir.mkdir(parents=True, exist_ok=True)
             (args.out_dir / "report.json").write_text(json.dumps({
                 "schema_version": 1, "status": "blocked", "seat": args.seat,
-                "tick": args.tick, "ticks": args.ticks, "reason": str(exc),
+                "tick": args.tick, "ticks": args.ticks, "camera": args.camera,
+                "reason": str(exc),
             }, indent=2, sort_keys=True) + "\n")
         print(f"OFFLINE CAPTURE FAILED: {exc}", file=sys.stderr)
         return 2

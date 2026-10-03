@@ -91,6 +91,51 @@ comparing the complete decoded terminal worlds. Larger differences block
 export. Earlier ticks, outcome, score, seat views and frames still have exact
 checks. The bounded-window command retains its stricter default replay check.
 
+### First-person (Ego) export
+
+Every exporter takes `--camera follow` (the default, the isometric camera
+following each scientist) or `--camera ego`, which renders each scientist's
+own eye: a perspective view 16.5 units above the ground with a 75 degree
+horizontal field of view, looking where the scientist walks or works. Ego
+frames are world only (no HUD), the scientist's own body is hidden, and only
+what that seat knows is drawn, as in the follow camera. For the 24-tick free
+episode above:
+
+```sh
+.venv-pixel/bin/python -m tools.pixel.export_replay_episode \
+  --trace /tmp/pixel-full-trace.jsonl --result /tmp/pixel-full-result.log \
+  --sim-binary /path/to/current/thaw-sim \
+  --source-sim-sha256 "$(sha256sum /path/to/current/thaw-sim | cut -d' ' -f1)" \
+  --source-runner-commit "$(git rev-parse HEAD)" \
+  --viewer-binary /path/to/current/thaw-viewer --fps 2 --camera ego \
+  --out-dir /tmp/pixel-ego-export
+
+.venv-pixel/bin/python -m tools.pixel.verify_lerobot /tmp/pixel-ego-export/dataset
+```
+
+The verifier prints `"camera": "scientist_ego"` and the projection. The
+Hugging Face and RLDS conversions below work unchanged and carry a `camera`
+column (HF) or episode field (RLDS). `export_replay_window.py`,
+`export_counterfactual_pair.py`, `tools/seat/null_frame_gate.py` and
+`tools/seat/offline_capture.py` take the same flag.
+
+One dataset holds one camera. The capture reports name the camera
+(`scientist_follow_snap` or `scientist_ego`) with its projection, and the
+assembler refuses an unknown camera, a projection that differs from the
+allowlist in `lerobot_schema.CAMERAS`, or frames from more than one camera
+across seats and ticks. Each seat keeps the key
+`observation.images.seat_{k}`. The manifest schema is `thaw-p6-v2`, which adds
+`camera`, `projection` and `world_only`; the verifier still reads
+`thaw-p6-v1` manifests, which are follow captures.
+
+A counterfactual pair renders all three branches with the one camera and
+checks that every frame names it. In first person the seat's own work shows
+at eye level: the gloved hand and tool rise into the lower frame, the eye
+turns and looks toward the node, and the sparks fly there. The Move and Gather
+pairs both publish in first person, with the first pixel difference at or
+after the first view difference (tick 3 for the Gather pair, the view-change
+tick, where the tool first shows).
+
 ### Hugging Face trajectory view
 
 `export_hf_trajectory.py` turns a verified local LeRobot episode and its
@@ -291,7 +336,7 @@ local paired Hugging Face export loads eight seat-safe rows. Run
 
 The own-seat pair also accepts an offered Gather action. The free source seat
 at tick 1 offers a cryo node. An idle scripted source lets a Gather sent at
-tick 2 change the filtered view at tick 3 and seat pixels at tick 4; the
+tick 2 change the filtered view and the follow seat pixels at tick 3; the
 exported action row carries that node's wire payload.
 The Move and Gather cases share the native pair test above.
 

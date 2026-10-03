@@ -154,6 +154,11 @@ impl IsoFauna {
     pub(crate) fn index(&self) -> usize {
         self.0
     }
+
+    #[cfg(test)]
+    pub(crate) fn for_test(k: usize) -> Self {
+        IsoFauna(k)
+    }
 }
 
 #[derive(Component)]
@@ -199,7 +204,7 @@ fn emissive(store: &mut Assets<StandardMaterial>, color: Color) -> Handle<Standa
     })
 }
 
-fn height_at(p: Vec2) -> f32 {
+pub(super) fn height_at(p: Vec2) -> f32 {
     let broad = (p.x * 0.018).sin() * (p.y * 0.025).cos() * 3.2;
     let ridges = ((p.x * 0.077).sin() * (p.y * 0.063).sin()).abs() * 2.4;
     broad + ridges - 1.8
@@ -318,7 +323,7 @@ fn crawler_track_marks(place: TransectPlacement, regions: &[Region], replay: &Re
 }
 
 #[derive(Clone)]
-struct TerrainField {
+pub(super) struct TerrainField {
     region: Region,
     state: u8,
     thaw_step: u8,
@@ -330,7 +335,7 @@ fn smooth_step(a: f32, b: f32, value: f32) -> f32 {
 }
 
 #[derive(Clone, Copy)]
-struct LandformSample {
+pub(super) struct LandformSample {
     vent_height: f32,
     vent_exposure: f32,
     vent_seam: f32,
@@ -341,7 +346,7 @@ struct LandformSample {
     glacier_cap: f32,
 }
 
-fn landform_sample(p: Vec2, map: &MapData) -> LandformSample {
+pub(super) fn landform_sample(p: Vec2, map: &MapData) -> LandformSample {
     let (vent_height, vent_exposure) = vent_strata(p, map);
     let (_, thermal_exposure, thermal_fracture) = thermal_scar(p, map);
     let (glacier_height, glacier_exposure, glacier_cap) = glacial_strata(p, map);
@@ -576,7 +581,7 @@ fn terrain_mesh(
 /// (set in `vertex_attributes`), and in alpha the seat-known thermal
 /// exposure for the scanned coastal face.
 #[allow(clippy::too_many_arguments)]
-fn terrain_colors(
+pub(super) fn terrain_colors(
     indices: &[usize],
     sources: &[Vec2],
     profiles: &[CorridorProfile],
@@ -629,7 +634,7 @@ fn splat_landform(landform: LandformSample) -> SplatLandform {
 /// Layer weights for the terrain material (`iso_terrain_splat`) from the
 /// same restricted region and field lists as the vertex colors.
 #[allow(clippy::too_many_arguments)]
-fn terrain_splats(
+pub(super) fn terrain_splats(
     indices: &[usize],
     sources: &[Vec2],
     profiles: &[CorridorProfile],
@@ -1243,6 +1248,34 @@ fn mesh_object(
     }
 }
 
+/// The rectangle the detailed terrain mesh covers: the zone centers'
+/// bounds, widened so terrain lies beneath the viewport corners when the
+/// rotated map is fitted to zone centers. Past it lies the far ring
+/// (`iso_horizon`). A function of the public map layout only.
+pub(crate) fn terrain_bounds(map: &MapData) -> (Vec2, Vec2) {
+    let (mut lo, mut hi) = (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN));
+    for z in &map.zones {
+        let p = Vec2::new(z.x, z.y);
+        lo = lo.min(p);
+        hi = hi.max(p);
+    }
+    if !lo.is_finite() || lo.x > hi.x {
+        lo = Vec2::splat(-100.0);
+        hi = Vec2::splat(100.0);
+    }
+    (lo - Vec2::splat(240.0), hi + Vec2::splat(240.0))
+}
+
+/// The ground a view that knows nothing draws: the detailed terrain mesh
+/// over `terrain_bounds` with no known region and no terrain state in
+/// sight. Every never-seen region keeps this ground. A function of the
+/// public map layout only.
+#[cfg(test)]
+pub(crate) fn public_baseline(map: &MapData) -> Mesh {
+    let (lo, hi) = terrain_bounds(map);
+    terrain_mesh(lo, hi, &[], &[], map).mesh
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn spawn_world(
     mut commands: Commands,
@@ -1258,21 +1291,7 @@ pub fn spawn_world(
 ) {
     // The sun, fill, ambient and sky light come from the look (look.rs).
     let regions = regions::regions(&replay);
-    let (mut lo, mut hi) = (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN));
-    for z in &replay.map.zones {
-        let p = Vec2::new(z.x, z.y);
-        lo = lo.min(p);
-        hi = hi.max(p);
-    }
-    if !lo.is_finite() {
-        lo = Vec2::splat(-100.0);
-        hi = Vec2::splat(100.0);
-    }
-    // Keep terrain beneath the viewport corners when the rotated map is
-    // fitted to zone centers. The old 85-unit square exposed the dark
-    // fallback plane at 1080p and in a focused seat.
-    lo -= Vec2::splat(240.0);
-    hi += Vec2::splat(240.0);
+    let (lo, hi) = terrain_bounds(&replay.map);
     // Begin with neutral ice. The first fog update fills in only biome
     // colors the selected view is allowed to know, before a frame renders.
     let TerrainBuild {
@@ -1559,6 +1578,7 @@ pub fn spawn_world(
         globals: None,
         rime_material,
     });
+    let terrain_material_for_ring = terrain_material.clone();
     commands.spawn((
         DespawnOnExit(ViewState::Ready),
         Mesh3d(terrain_surface),
@@ -1619,15 +1639,19 @@ pub fn spawn_world(
         ));
     }
 
-    // Beneath the finite heightfield, dark frozen water fills the corners
-    // of a wide viewport without adding tessellation or draw calls.
-    mesh_object(
+    // Past the detailed terrain, the far ring runs the public relief out
+    // to a closed horizon of ice and rock massifs (`iso_horizon`). It
+    // replaces the dark plane that filled the corners of wide viewports, and
+    // in first person it stands where the sky would otherwise show below
+    // the horizon.
+    super::iso_horizon::spawn_ring(
         &mut commands,
-        box_mesh.clone(),
-        material(&mut materials, Color::srgb(0.065, 0.12, 0.19)),
-        Vec3::new(0.0, -13.0, 0.0),
-        Vec3::new(2000.0, 0.2, 2000.0),
-        None,
+        &mut meshes,
+        &mut thermal_materials,
+        &terrain_material_for_ring,
+        lo,
+        hi,
+        &replay,
     );
 
     // Continuous packed trails follow the surface. A narrow guide inlay

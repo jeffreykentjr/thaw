@@ -577,11 +577,23 @@ fn fragment(in: TerrainVarying, @builtin(front_facing) is_front: bool) -> Fragme
     let pick = hash22(cell);
     let spot = 0.2 + 0.6 * hash22(cell + 17.0);
     let radius = max(terrain.look.sparkle.w, fw * terrain.look.sparkle.x * 0.75);
+    // The first-person camera (a perspective projection, so the projection
+    // matrix's last element is 0, where an orthographic one has 1) sees
+    // snow at grazing angles the orthographic cameras never do. There a
+    // pixel spans many sparkle cells, which would alias into shimmer as the
+    // eye moves, so the glints fade out where cells shrink under a pixel,
+    // and the rim, which would light every far slope and silhouette into a
+    // bloom halo, is kept to a trace. Both are unchanged in orthographic.
+    let persp = 1.0 - view.clip_from_view[3][3];
+    let cell_px = fw * terrain.look.sparkle.x;
+    let resolved = mix(1.0, 1.0 - smoothstep(0.35, 0.8, cell_px), persp);
     let glint = (1.0 - smoothstep(0.0, radius, length(fract(cells) - spot)))
         * pow(terrain.look.sparkle.w / radius, 2.0)
-        * step(pick.x, terrain.look.sparkle.y);
+        * step(pick.x, terrain.look.sparkle.y)
+        * resolved;
     out.color += vec4<f32>(sun * glint * terrain.look.sparkle.z * lit * snow / PI, 0.0);
-    let rim = pow(1.0 - saturate(dot(N, pbr_input.V)), terrain.look.snow.w) * terrain.look.snow.z;
+    let rim = pow(1.0 - saturate(dot(N, pbr_input.V)), terrain.look.snow.w) * terrain.look.snow.z
+        * mix(1.0, 0.15, persp);
     out.color += vec4<f32>(sun * terrain.look.snow_shadow.rgb * rim * snow / PI, 0.0);
 
     out.color = main_pass_post_lighting_processing(pbr_input, out.color);

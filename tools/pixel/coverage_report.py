@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from tools.pixel.lerobot_schema import READABLE_SCHEMA_VERSIONS
 from tools.seat.source_catalog import _companions
 
 SHA = re.compile(r"[0-9a-f]{64}")
@@ -145,7 +146,7 @@ def _export_status(manifest: dict, verification: dict, row: dict,
     frames = manifest.get("uncompressed_frame_sha256")
     artifacts = manifest.get("artifact_sha256")
     if (not isinstance(lineage, dict)
-            or manifest.get("schema_version") != "thaw-p6-v1"
+            or manifest.get("schema_version") not in READABLE_SCHEMA_VERSIONS
             or manifest.get("condition_id") != row["condition"]
             or type(manifest.get("seed")) is not int or manifest["seed"] < 0
             or manifest.get("seed") != row["seed"]
