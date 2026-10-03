@@ -3,7 +3,7 @@
 # Stage 2: Python runtime with the OR server and compiled binary.
 
 # -- Stage 1: Rust build --
-FROM rust:1.94-bookworm AS builder
+FROM rust:1.99-bookworm AS builder
 
 RUN apt-get update && apt-get install -y cmake && rm -rf /var/lib/apt/lists/*
 
@@ -11,6 +11,9 @@ WORKDIR /build
 COPY Cargo.toml Cargo.lock ./
 COPY thaw-sim/ thaw-sim/
 COPY thaw-protocol/ thaw-protocol/
+# thaw-bridge is a workspace member; cargo needs its manifest even though
+# only thaw-sim is built.
+COPY thaw-bridge/ thaw-bridge/
 
 RUN cargo build --release --bin thaw-sim
 
