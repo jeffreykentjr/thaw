@@ -2891,15 +2891,17 @@ impl ExitGhost {
 
 /// The repelled leviathans leaving at `tick`, each in a free slot below
 /// `slots`. A pure function of replay time, so captures stay deterministic.
-/// A focused seat sees no exits, as with the departure burst.
+/// A focused spectator sees no exits. A restricted human recording needs
+/// an explicit observed repel ID and the last seen zone still in view.
 pub(crate) fn exit_ghosts(
     history: &super::beasts::FaunaHistory,
     replay: &Replay,
     fog: &FogView,
     tick: f32,
     slots: usize,
+    restricted_seat: bool,
 ) -> Vec<ExitGhost> {
-    if fog.on && fog.focus.is_some() {
+    if fog.on && fog.focus.is_some() && !restricted_seat {
         return Vec::new();
     }
     let Some(frame) = replay.try_frame(tick) else {
@@ -2920,6 +2922,24 @@ pub(crate) fn exit_ghosts(
         };
         if fog.fauna_hidden(last.id) {
             continue;
+        }
+        if restricted_seat {
+            let Some(previous) = replay.try_frame(exit.tick as f32 - 1.0) else {
+                continue;
+            };
+            let witnessed = replay.try_frame(exit.tick as f32).is_some_and(|departure| {
+                departure.events.iter().any(|event| {
+                    event.fauna.as_ref().and_then(|data| data.fauna_id) == Some(last.id)
+                        && super::beasts::repel_matches(event, last, previous.tick, departure.tick)
+                })
+            });
+            let zone_visible = !fog.on
+                || last
+                    .zone
+                    .is_some_and(|zone| fog.zones.get(&zone) == Some(&FogState::InView));
+            if !witnessed || !zone_visible {
+                continue;
+            }
         }
         out.push(ExitGhost {
             slot: next,
@@ -2944,11 +2964,19 @@ pub fn update_leviathan_rig_animations(
     mut players: Query<(Entity, &mut AnimationPlayer, Option<&AnimationGraphHandle>)>,
     clips: Res<Assets<AnimationClip>>,
     history: Res<super::beasts::FaunaHistory>,
+    seat_frames: Option<Res<crate::seat::SeatFrames>>,
 ) {
     let Some(frame) = replay.try_frame(pb.tick) else {
         return;
     };
-    let ghosts = exit_ghosts(&history, &replay, &fog, pb.tick, FAUNA_POOL);
+    let ghosts = exit_ghosts(
+        &history,
+        &replay,
+        &fog,
+        pb.tick,
+        FAUNA_POOL,
+        seat_frames.is_some(),
+    );
     for (shell, model, rig) in &rigs {
         let Some(animal) = frame
             .fauna
@@ -3440,7 +3468,14 @@ pub fn update_world(
         .and_then(|index| replay.frames.get(index))
         .map(|frame| frame.fauna.as_slice())
         .unwrap_or(&[]);
-    let ghosts = exit_ghosts(&history, &replay, &fog, pb.tick, FAUNA_POOL);
+    let ghosts = exit_ghosts(
+        &history,
+        &replay,
+        &fog,
+        pb.tick,
+        FAUNA_POOL,
+        seat_frames.is_some(),
+    );
     let mut leaving = [None; FAUNA_POOL];
     // Restricted seat recordings already contain only observed positions.
     // A focused spectator must not interpolate toward a hidden future point.
@@ -3810,11 +3845,11 @@ mod tests {
     fn a_repelled_leviathan_rises_and_shrinks_out_over_the_exit() {
         let (r, h) = repelled();
         let fog = FogView::default();
-        assert!(exit_ghosts(&h, &r, &fog, 130.0, FAUNA_POOL).is_empty());
+        assert!(exit_ghosts(&h, &r, &fog, 130.0, FAUNA_POOL, false).is_empty());
         let mut last: Option<(f32, f32)> = None;
         for step in 0..(EXIT_BODY_TICKS as usize * 4) {
             let tick = 131.0 + step as f32 * 0.25;
-            let ghosts = exit_ghosts(&h, &r, &fog, tick, FAUNA_POOL);
+            let ghosts = exit_ghosts(&h, &r, &fog, tick, FAUNA_POOL, false);
             assert_eq!(ghosts.len(), 1, "tick {tick}");
             let g = &ghosts[0];
             // It borrows the slot past the frame's own fauna and keeps its
@@ -3832,19 +3867,69 @@ mod tests {
         }
         let (rise, shrink) = last.unwrap();
         assert!(rise > EXIT_BODY_RISE * 0.99 && shrink < 0.01);
-        assert!(exit_ghosts(&h, &r, &fog, 131.0 + EXIT_BODY_TICKS, FAUNA_POOL).is_empty());
+        assert!(exit_ghosts(&h, &r, &fog, 131.0 + EXIT_BODY_TICKS, FAUNA_POOL, false).is_empty());
     }
 
     #[test]
     fn no_exit_ghost_without_a_spare_slot_or_for_a_focused_seat() {
         let (r, h) = repelled();
         // The frame holds one animal; with one slot there is no room.
-        assert!(exit_ghosts(&h, &r, &FogView::default(), 140.0, 1).is_empty());
+        assert!(exit_ghosts(&h, &r, &FogView::default(), 140.0, 1, false).is_empty());
         let seat = FogView {
             on: true,
             focus: Some(0),
             ..Default::default()
         };
-        assert!(exit_ghosts(&h, &r, &seat, 140.0, FAUNA_POOL).is_empty());
+        assert!(exit_ghosts(&h, &r, &seat, 140.0, FAUNA_POOL, false).is_empty());
+    }
+
+    #[test]
+    fn restricted_retreat_requires_an_observed_id_and_current_visibility() {
+        let (mut replay, _) = repelled();
+        let mut fog = FogView {
+            on: true,
+            focus: Some(0),
+            zones: [(0, FogState::InView)].into_iter().collect(),
+            ..default()
+        };
+        let history = |r: &Replay| {
+            let mut h = super::super::beasts::FaunaHistory::default();
+            h.update(r);
+            h
+        };
+        // A zone-only spectator event must not authorize a human-seat effect.
+        assert!(exit_ghosts(&history(&replay), &replay, &fog, 140.0, FAUNA_POOL, true).is_empty());
+        replay.frames[1].events[0].fauna = Some(crate::replay::EventFauna {
+            fauna_id: Some(1),
+            ..default()
+        });
+        let h = history(&replay);
+        let a = exit_ghosts(&h, &replay, &fog, 140.0, FAUNA_POOL, true);
+        assert_eq!(a.len(), 1);
+        assert_eq!(
+            a[0].fauna.x, 40.0,
+            "last observed position, no inferred destination"
+        );
+        let later = exit_ghosts(&h, &replay, &fog, 150.0, FAUNA_POOL, true);
+        assert!(later[0].rise() > a[0].rise() && later[0].shrink() < a[0].shrink());
+        let seek = exit_ghosts(&h, &replay, &fog, 140.0, FAUNA_POOL, true);
+        assert_eq!(
+            (seek[0].rise(), seek[0].shrink()),
+            (a[0].rise(), a[0].shrink())
+        );
+        assert!(exit_ghosts(&h, &replay, &fog, 161.0, FAUNA_POOL, true).is_empty());
+        assert!(exit_ghosts(&h, &replay, &fog, 130.0, FAUNA_POOL, true).is_empty());
+        assert!(exit_ghosts(&h, &replay, &fog, 140.0, FAUNA_POOL, false).is_empty());
+        fog.zones.insert(0, FogState::Remembered);
+        assert!(exit_ghosts(&h, &replay, &fog, 140.0, FAUNA_POOL, true).is_empty());
+        fog.zones.insert(0, FogState::InView);
+        fog.hidden_fauna.insert(1);
+        assert!(exit_ghosts(&h, &replay, &fog, 140.0, FAUNA_POOL, true).is_empty());
+        fog.hidden_fauna.clear();
+        replay.frames[1].events[0].fauna.as_mut().unwrap().fauna_id = Some(99);
+        assert!(exit_ghosts(&history(&replay), &replay, &fog, 140.0, FAUNA_POOL, true).is_empty());
+        replay.frames[1].events[0].fauna.as_mut().unwrap().fauna_id = Some(1);
+        replay.frames[1].events[0].tick = Some(100);
+        assert!(exit_ghosts(&history(&replay), &replay, &fog, 140.0, FAUNA_POOL, true).is_empty());
     }
 }

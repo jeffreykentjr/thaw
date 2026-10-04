@@ -35,6 +35,55 @@ is required in episode data. A camera shake alone does not show which component
 is damaged; dust, readable broken structure surfaces, and repair contact remain
 open in the [gameplay visual inventory](visual_gameplay.md).
 
+## Observed creature departure
+
+A restricted human seat can briefly show a leviathan leaving after a successful
+repel. The departure needs an observed `leviathan_repelled` event naming that
+exact creature, a preceding observed position, and its zone still in view.
+A zone-only event, unrelated disappearance, hidden animal, or remembered zone
+does not authorize this effect. Focused spectator views retain their previous
+suppression because their recording can contain hidden world state.
+
+The existing departure raises and reduces the body over thirty recorded ticks
+from its last observed position. It does not invent a destination or continue
+an unseen trajectory. The phase depends on replay time, so pause and seek agree.
+The event's original tick must fall between the preceding observation and the
+first frame that loses the creature; a retained old event cannot authorize a
+later departure. Explicit fauna IDs also prevent a repel in one zone from
+animating another animal that happens to disappear there.
+
+This connects existing departure presentation to observed human-seat events.
+It does not improve the creature asset, tool recovery, contact, or every camera's
+framing. Independent fresh review inspected all 960 chronological frames from
+before/after helmet and follow clips, original whole frames and whole 900-pixel
+copies. It accepts the scoped continuity improvement: at the departure the
+candidate preserves the last observed pose instead of instantly deleting the
+animal, then raises and shrinks it. The follow clock masks part of late retreat;
+in helmet view the creature leaves the upper edge during camera recovery. The
+open-looking cropped body and immediate hand/tool withdrawal remain unfinished.
+
+The source is the actual human-seat emergency record
+`target/ui-selfplay/native-field_emergency-6e05bc1b/session/seat.jsonl`, with
+repel tick 646, creature 190 and last observed zone 100. Each clip starts at
+625, runs eight seconds at quarter-speed (15 ticks per second), and retains
+240 decoded frames. Before/after files are under
+`.cache/playable-worlds/fauna-retreat-review/`; static pairs are under
+`.cache/playable-worlds/fauna-retreat-static-review/static/`. The old
+`chronology/` thumbnails have an incorrect aspect ratio and are not review
+evidence. Correctly proportioned judge grids and original frames are retained.
+The four reference cameras remain 12, 12, 12 and 10 checks, totaling 46 of 48.
+
+The combined build passes strict native and WASM checks with 444 tests and two
+ignored. Actual emergency input wins five native checks and nine on each browser;
+[the selfplay record](selfplay.md#action-menus-and-completed-state-captures) gives
+the runs and retained observer failure. Independent review also inspects all
+21 packaged PNGs recursively, including native whole 900-pixel copies, with no
+blocking menu, copy, readiness or debrief regression. Packaged repelling stills
+mostly show the dome during aiming or recovery, so motion supplies departure
+evidence. The native delivery still precedes its completed counter, and no
+native still shows the expanded sound menu. These samples do not establish
+sound quality, full contact or a completely visible first-person departure.
+
 ## Verification and limits
 
 The real simulator test retains an observed tick-six quake at a tick-ten refresh
@@ -92,8 +141,8 @@ originals also resized whole to 900 pixels. Ready, reconnect, damage status,
 companion cards, sound controls and debrief are readable. These stills do not
 certify browser quake onset or decay. Both narrow browser action menus overlap
 the selected scientist card, and several goals and choices expose structure
-identifiers, zone numbers and comparison notation. These existing player
-presentation defects are being repaired separately. The native construction
+identifiers, zone numbers and comparison notation. The [subsequent controls and capture repair](selfplay.md#action-menus-and-completed-state-captures)
+resolves these defects in new native and browser samples. The native construction
 snapshot precedes its completed status; subsequent reconnect shows built and
 100% health, damage shows 65%, and debrief shows restored 100%.
 Live creature framing, damaged surfaces and first-person actions remain open.

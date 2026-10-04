@@ -384,3 +384,59 @@ companion runs pass seven native checks and twelve checks in each browser.
 The visual review does not establish that scrolling works in every window.
 These checks do not accept the first-person equipment or establish readable
 creature impact. See the [gameplay visual inventory](visual_gameplay.md).
+
+
+## Action menus and completed-state captures
+
+The Actions picker uses the measured scientist-card height when deciding
+whether it fits above the team channel. At narrow browser sizes it moves beside
+the channel rather than covering the selected scientist's status. The input
+probe rejects overlap between the picker and scientist card, and choices are
+captured through the ordinary screenshot checks. Regression checks also keep
+the old target IDs behind readable comm relay names, including distinct ordinal
+labels when several relays can be repaired.
+
+Structure goals name the public site and use health and target percentages.
+They do not expose internal structure enums, IDs or comparison notation.
+The ready capture requires a loaded visible scientist mesh as well as an
+on-screen root; a selection ring alone cannot satisfy it. Construction and
+damage snapshots wait until their completed observation reaches the display.
+This does not prove that a mesh is unoccluded or that damaged geometry exists.
+
+The actual-input construction, reconnect, quake and repair mission wins six
+native checks and eleven in each browser, at actual 900 by 507 browser size.
+Records are `target/ui-selfplay/native-reconnect_expedition-07fb7c1c`,
+`target/ui-selfplay/webgpu-reconnect_expedition-7cc11e4b`, and
+`target/ui-selfplay/webgl2-reconnect_expedition-870dd5a9`. Both browser runs
+include the scheduling stall, final mixed audio and fresh sound after reconnect.
+Reproduce with the existing `reconnect_expedition` command above, `--seat 0`,
+`--start-click`, and matching simulator, bridge and viewer builds. Browser runs
+add `--enable-sound --browser-size 900x650`.
+
+Independent review accepts the repaired ready models, completed built
+status, menu placement and structure copy after inspecting all six native whole
+screenshots at original and 900-pixel dimensions and all twenty-two browser
+PNGs recursively at their actual 900-by-507 resolution. The earlier native
+`native-reconnect_expedition-79fe39af` shows its ring without the model and a
+pre-completion construction snapshot; the revised captures show the model and
+built status with 100% health. A later attempt,
+`native-reconnect_expedition-717484a9`, stopped before input because verification
+named a different registry checkout path. Regenerating the free admission from
+the hosting checkout fixed the mismatch without bypassing the check.
+
+
+The combined controls and witnessed-departure build also wins the emergency
+mission with five native checks and nine in each browser. Records are
+`target/ui-selfplay/native-field_emergency-69cbd5ac`,
+`target/ui-selfplay/webgpu-field_emergency-732a8c47`, and
+`target/ui-selfplay/webgl2-field_emergency-11a93e54`. Use `--mission field_emergency`
+with the same actual-input options and matching builds.
+
+The preceding WebGL2 sample, `webgl2-field_emergency-0aae5b79`, stopped before
+Start because adjacent audio times differed by 2.22e-16 seconds. The output
+observer now tolerates one nanosecond of floating-point roundoff. Its regression
+evaluates the actual JavaScript observer and still rejects real overlapping
+buffers and millisecond lateness. Production audio scheduling did not change.
+The revised WebGL2 run passes both scheduling and mixed-output checks. All
+fourteen selfplay unit checks pass; strict native and WASM viewer checks pass
+444 tests with two ignored.

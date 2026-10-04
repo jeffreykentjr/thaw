@@ -70,6 +70,17 @@ class FakeUI(UIInput):
         self.page = min(self.page + 1, len(self.pages) - 1)
 
 
+def test_action_menu_cannot_hide_scientist_status(monkeypatch):
+    driver = FakeUI([[]])
+    state = {'buttons': [], 'scientist_card_bounds': [10, 10, 199, 128],
+             'menu_bounds': [10, 60, 232, 108]}
+    monkeypatch.setattr(driver, 'ui', lambda: state)
+    with pytest.raises(RuntimeError, match='covers the scientist'):
+        driver.check_field_panels()
+    state['menu_bounds'] = [252, 350, 232, 108]
+    driver.check_field_panels()
+
+
 def test_ui_inspection_uses_visible_labels_and_click_bounds(monkeypatch):
     monkeypatch.setattr('tools.viewer.selfplay.time.sleep', lambda _: None)
     driver = FakeUI([
@@ -146,7 +157,7 @@ def test_camera_waits_for_visible_scientist_and_rejects_offscreen_view(monkeypat
             self.points = iter(points)
         def ui(self):
             return {'camera': 'scene', 'viewport': [900, 507],
-                    'focused_actor': next(self.points)}
+                    'focused_actor': next(self.points), 'focused_model_ready': True}
     Framing([None, [1200, 200], [400, 300]]).framed()
     class Offscreen(UIInput):
         def ui(self):
@@ -166,3 +177,50 @@ def test_running_audio_context_cannot_pass_without_a_real_output_signal():
     for bad in [dict(stats, invalid=True), dict(stats, max_peak=1.1), dict(stats, rms=float('nan'))]:
         with pytest.raises(RuntimeError, match='audio output'):
             audible_output(bad)
+
+
+def test_follow_framing_waits_for_scientist_mesh_not_just_ring(monkeypatch):
+    driver = FakeUI([[]])
+    state = {'camera': 'follow', 'focused_actor': [100, 100],
+             'viewport': [900, 507], 'focused_model_ready': False}
+    monkeypatch.setattr(driver, 'ui', lambda: state)
+    monkeypatch.setattr('tools.viewer.selfplay.time.sleep', lambda _: None)
+    with pytest.raises(RuntimeError, match='never framed'):
+        driver.framed(timeout=.001)
+    state['focused_model_ready'] = True
+    driver.framed(timeout=.001)
+
+
+def test_audio_probe_ignores_roundoff_but_detects_real_scheduling_faults():
+    import shutil
+    import subprocess
+    from tools.viewer.selfplay import AUDIO_OUTPUT_PROBE
+    node = shutil.which('node')
+    if not node:
+        pytest.skip('Node is needed to evaluate the actual browser observer')
+    setup = """
+    global.window = global;
+    global.setInterval = () => {};
+    global.AudioContext = class {};
+    global.AudioNode = class { connect() {} disconnect() {} };
+    global.AudioBufferSourceNode = class {
+        constructor(context, duration) { this.context = context; this.buffer = {duration}; }
+        start() {}
+    };
+    """
+    schedule = """
+    const context = {currentTime: 1};
+    new AudioBufferSourceNode(context, .1).start(2);
+    new AudioBufferSourceNode(context, .1).start(2.1 - Number.EPSILON);
+    const adjacent = thawTestAudioMaxOverlap;
+    context.currentTime = 2.3;
+    new AudioBufferSourceNode(context, .1).start(2.3 - Number.EPSILON);
+    const roundedLate = thawTestAudioLateBuffers;
+    new AudioBufferSourceNode(context, .1).start(2.35);
+    new AudioBufferSourceNode(context, .1).start(2.299);
+    process.stdout.write(JSON.stringify({adjacent, roundedLate,
+        overlap: thawTestAudioMaxOverlap, late: thawTestAudioLateBuffers}));
+    """
+    result = subprocess.run([node, '-e', setup + AUDIO_OUTPUT_PROBE + schedule],
+                            text=True, capture_output=True, check=True, timeout=10)
+    assert json.loads(result.stdout) == {'adjacent': 1, 'roundedLate': 0, 'overlap': 3, 'late': 1}
