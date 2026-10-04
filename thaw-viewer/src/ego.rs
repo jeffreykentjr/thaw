@@ -1589,9 +1589,13 @@ fn void_probe(
                 DebandDither::Disabled,
                 bevy::render::view::ColorGrading::default(),
             ))
+            // The atmosphere would draw over the magenta and the green
+            // alike; it draws no geometry, so what the world covers is the
+            // same without it.
             .remove::<(
                 bevy::post_process::bloom::Bloom,
                 bevy::post_process::effect_stack::Vignette,
+                bevy::pbr::AtmosphereSettings,
             )>();
     }
 }

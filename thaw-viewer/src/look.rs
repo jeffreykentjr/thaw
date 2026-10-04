@@ -40,7 +40,7 @@ use serde::Deserialize;
 use crate::camera::{CameraRig, IsoCamera};
 use crate::live::ViewState;
 
-const EMBEDDED: &str = include_str!("../assets/look.ron");
+pub(crate) const EMBEDDED: &str = include_str!("../assets/look.ron");
 
 /// How far the art camera sits back from the point it looks at
 /// (`camera::fit_iso_camera`).
@@ -94,6 +94,9 @@ pub struct Look {
     pub edge_clouds: EdgeCloudLook,
     pub emissive: EmissiveLook,
     pub point_lights: PointLights,
+    /// What the full tier adds in first person (`render_tier.rs`).
+    #[serde(default)]
+    pub tier: crate::render_tier::TierLook,
     /// Per-biome tint hooks (biome name to a multiply color), for the
     /// terrain and dressing to read. Nothing in the look applies them.
     pub biome_tint: BTreeMap<String, Hex>,
@@ -480,8 +483,16 @@ pub struct Quality {
     pub shadow_map_size: usize,
     /// Shadow cascades over the visible ground (1 on WebGL2).
     pub cascades: usize,
-    /// Screen-space ambient occlusion (needs compute; not on WebGL2).
+    /// Screen-space ambient occlusion in first person (needs compute;
+    /// native only: Bevy runs it on neither WebGL2 nor WebGPU).
     pub ssao: bool,
+    /// Contact shadows from the sun in first person (`render_tier.rs`).
+    #[serde(default)]
+    pub contact_shadows: bool,
+    /// Bevy's atmosphere draws the first-person sky (`render_tier.rs`);
+    /// without it the hand drawn cubemap does.
+    #[serde(default)]
+    pub atmosphere: bool,
 }
 
 /// The look in force, with the preset chosen for this renderer.
@@ -590,6 +601,7 @@ impl Plugin for LookPlugin {
         .insert_resource(look)
         .insert_resource(watch)
         .init_resource::<EmissiveBase>()
+        .add_plugins(crate::render_tier::RenderTierPlugin)
         .add_systems(OnEnter(ViewState::Ready), spawn_lights)
         // The look is state the presentation systems read (the sun for
         // lit steam, the rig's exposure), so it is applied in PreUpdate,
@@ -601,6 +613,7 @@ impl Plugin for LookPlugin {
             (
                 reload_look,
                 apply_camera_look,
+                crate::render_tier::apply_render_tier,
                 apply_light_look,
                 apply_glare,
                 apply_exposure,
@@ -857,12 +870,21 @@ fn apply_exposure(
     >,
     mut suns: Query<&mut DirectionalLight, (With<Sun>, Without<Fill>)>,
     mut fills: Query<&mut DirectionalLight, (With<Fill>, Without<Sun>)>,
+    air: Res<crate::render_tier::AirSupport>,
 ) {
     let scene = rig.scene_projection();
     let (fill_color, fill_lux) = match (&look.look.camera.scene_fill, scene) {
         (Some((c, lux)), true) => (c.color(), *lux),
         _ => (look.look.fill.color.color(), look.look.fill.lux),
     };
+    let ego_view = rig.mode.is_ego();
+    let fill_color = crate::render_tier::through_air(
+        &look,
+        *air,
+        ego_view,
+        fill_color,
+        look.look.fill.elevation_deg,
+    );
     for mut fill in &mut fills {
         if fill.color != fill_color || fill.illuminance != fill_lux {
             fill.color = fill_color;
@@ -895,6 +917,8 @@ fn apply_exposure(
     } else {
         (look.look.sun.color.color(), look.look.sun.lux)
     };
+    let color =
+        crate::render_tier::through_air(&look, *air, ego_view, color, look.look.sun.elevation_deg);
     for mut sun in &mut suns {
         if sun.color != color || sun.illuminance != lux {
             sun.color = color;
@@ -1148,7 +1172,7 @@ fn smaa_preset(name: &str) -> SmaaPreset {
 /// and whenever the look changes.
 #[allow(clippy::type_complexity)]
 #[allow(clippy::too_many_arguments)]
-fn apply_camera_look(
+pub(crate) fn apply_camera_look(
     mut commands: Commands,
     look: Res<LookConfig>,
     rig: Res<CameraRig>,
@@ -1169,9 +1193,12 @@ fn apply_camera_look(
     let ego_sky = ego.then(|| images.add(ego_sky_cubemap(l, &l.camera.ego(), EGO_SKY_SIZE)));
     let q = &look.quality;
     // The art camera: 4x MSAA, or none with SMAA (WebGL2 cannot
-    // multisample an HDR target everywhere, and SSAO needs MSAA off). The
-    // overlay camera keeps its own 4x MSAA on its own texture.
-    let samples = if q.smaa.is_some() || q.ssao {
+    // multisample an HDR target everywhere, and SSAO needs MSAA off, so
+    // first person with SSAO takes SMAA High). The overlay camera keeps its
+    // own 4x MSAA on its own texture.
+    let ssao = crate::render_tier::ssao(q, ego);
+    let smaa = q.smaa.clone().or_else(|| ssao.then(|| "High".to_string()));
+    let samples = if smaa.is_some() {
         Msaa::Off
     } else {
         Msaa::Sample4
@@ -1239,7 +1266,7 @@ fn apply_camera_look(
         } else {
             e.remove::<DistanceFog>();
         }
-        match &q.smaa {
+        match &smaa {
             Some(p) => {
                 e.insert(Smaa {
                     preset: smaa_preset(p),
@@ -1248,11 +1275,6 @@ fn apply_camera_look(
             None => {
                 e.remove::<Smaa>();
             }
-        }
-        if q.ssao {
-            e.insert(bevy::pbr::ScreenSpaceAmbientOcclusion::default());
-        } else {
-            e.remove::<bevy::pbr::ScreenSpaceAmbientOcclusion>();
         }
         if q.sky_light {
             e.insert(sky_light(&mut images, l, ego_sky.clone()));
@@ -1277,9 +1299,9 @@ fn apply_camera_look(
 /// The first-person sky's face size, texels: about three pixels a texel
 /// at 1280 wide, enough for the red dwarf's limb.
 #[cfg(not(target_arch = "wasm32"))]
-const EGO_SKY_SIZE: u32 = 512;
+pub(crate) const EGO_SKY_SIZE: u32 = 512;
 #[cfg(target_arch = "wasm32")]
-const EGO_SKY_SIZE: u32 = 256;
+pub(crate) const EGO_SKY_SIZE: u32 = 256;
 
 /// The skybox brightness that draws a texel of the sky cubemap at its own
 /// value after exposure (bevy multiplies the two), the space the aerial
@@ -1367,12 +1389,50 @@ fn cube_world(dir: Vec3) -> Vec3 {
 
 /// The first-person sky's radiance toward `dir` (world space).
 pub fn ego_sky_radiance(l: &Look, e: &EgoLook, dir: Vec3, blur: f32) -> LinearRgba {
+    ego_sky_layers(l, e, dir, blur).full
+}
+
+/// Only what the hand drawn sky adds over its gradient, glow and horizon
+/// band, over black: the light of the cirrus and the red dwarf's aureole,
+/// and its disk whole. Under Bevy's atmosphere (`render_tier.rs`) the
+/// skybox draws this and the atmosphere draws the rest, so the disk takes
+/// `disk_gain` to stand out of the atmosphere's own glow round the sun.
+pub fn ego_sky_features_cubemap(l: &Look, e: &EgoLook, size: u32, disk_gain: f32) -> Image {
+    cubemap(size, 0.0, |dir, blur| {
+        let s = ego_sky_layers(l, e, cube_world(dir), blur);
+        let added = LinearRgba::rgb(
+            (s.full.red - s.base.red).max(0.0),
+            (s.full.green - s.base.green).max(0.0),
+            (s.full.blue - s.base.blue).max(0.0),
+        );
+        let disk = LinearRgba::rgb(
+            s.full.red * disk_gain,
+            s.full.green * disk_gain,
+            s.full.blue * disk_gain,
+        );
+        mix(added, disk, s.disk)
+    })
+}
+
+/// The first-person sky toward `dir`.
+struct EgoSky {
+    /// The gradient, the sun's glow and the horizon band.
+    base: LinearRgba,
+    /// With the cirrus, the aureole and the disk over them.
+    full: LinearRgba,
+    /// How much of the texel the disk covers.
+    disk: f32,
+}
+
+fn ego_sky_layers(l: &Look, e: &EgoLook, dir: Vec3, blur: f32) -> EgoSky {
     let haze = e.fog_color.as_ref().unwrap_or(&l.sky.horizon).linear();
     // From the haze at the horizon toward the zenith color, halfway at
     // `horizon_haze`; the blur widens the band as `sky_radiance`'s does.
     let y = dir.y.max(0.0);
     let half = e.horizon_haze.max(1e-3) * (1.0 + 4.0 * blur);
     let mut c = mix(haze, l.sky.zenith.linear(), y / (y + half));
+    let mut base = c;
+    let mut disk = 0.0;
     let d = &e.sun_disk;
     let sun = light_direction(&l.sun);
     let angle = dir.dot(sun).clamp(-1.0, 1.0).acos();
@@ -1395,6 +1455,7 @@ pub fn ego_sky_radiance(l: &Look, e: &EgoLook, dir: Vec3, blur: f32) -> LinearRg
             lift * 0.7,
         );
         c = mix(c, warm, lift * 0.18 * toward);
+        base = c;
         // High cloud: thin streaks of cirrus on a plane over the world,
         // drawn out along one wind, faded at the horizon and the zenith.
         let cloud = cirrus(dir, blur) * e.sky_bands;
@@ -1429,13 +1490,18 @@ pub fn ego_sky_radiance(l: &Look, e: &EgoLook, dir: Vec3, blur: f32) -> LinearRg
         let face = mix(d.limb.linear(), d.core.linear(), mu.sqrt());
         let k = d.gain * (0.55 + 0.45 * mu);
         // The disk is opaque: the sky's haze and glow do not wash it out.
+        disk = edge * spread;
         c = mix(
             c,
             LinearRgba::rgb(face.red * k, face.green * k, face.blue * k),
             edge * spread,
         );
     }
-    c
+    EgoSky {
+        base,
+        full: c,
+        disk,
+    }
 }
 
 fn smooth01(x: f32) -> f32 {
@@ -1698,9 +1764,10 @@ fn fit_shadows_and_fog(
     window: Single<&Window, With<PrimaryWindow>>,
     mut suns: Query<&mut CascadeShadowConfig, With<Sun>>,
     mut fogs: Query<&mut DistanceFog, With<IsoCamera>>,
+    air: Res<crate::render_tier::AirSupport>,
 ) {
     if rig.mode.is_ego() {
-        fit_ego_shadows_and_fog(&look, &mut suns, &mut fogs);
+        fit_ego_shadows_and_fog(&look, *air, &mut suns, &mut fogs);
         return;
     }
     let squash = rig.squash().clamp(0.05, 0.999);
@@ -1777,6 +1844,7 @@ pub fn ego_cascades(e: &EgoLook, preset_cascades: usize) -> CascadeShadowConfig 
 /// horizon color that takes the far ground entirely.
 fn fit_ego_shadows_and_fog(
     look: &LookConfig,
+    air: crate::render_tier::AirSupport,
     suns: &mut Query<&mut CascadeShadowConfig, With<Sun>>,
     fogs: &mut Query<&mut DistanceFog, With<IsoCamera>>,
 ) {
@@ -1787,9 +1855,8 @@ fn fit_ego_shadows_and_fog(
             *config = want.clone();
         }
     }
-    let color = e
-        .fog_color
-        .as_ref()
+    let color = crate::render_tier::fog_color(look, air)
+        .or(e.fog_color.as_ref())
         .unwrap_or(&look.look.sky.horizon)
         .color()
         .with_alpha(1.0);

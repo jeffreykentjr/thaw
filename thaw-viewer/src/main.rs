@@ -86,6 +86,7 @@ mod overlay_fog;
 mod overlay_messages;
 mod palette;
 mod playback;
+mod render_tier;
 mod replay;
 mod seat;
 mod sidecar;
