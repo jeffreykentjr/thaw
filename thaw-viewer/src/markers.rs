@@ -1265,6 +1265,7 @@ mod tests {
             tick: Some(tick),
             zones: vec![2],
             fauna: None,
+            effect: None,
         }
     }
 

@@ -1,4 +1,4 @@
-//! Camera shake and a screen flash for big events: a flood, a subsystem
+//! Camera shake and a screen flash for big events: a quake, a flood, a subsystem
 //! failure, a 10-point loss of station integrity, a strike on a scientist. Both decay over well under a second of
 //! the presentation clock and are functions of the replay tick, so a pause
 //! holds them and a seek lands on the same offset. Strength comes from
@@ -68,6 +68,33 @@ fn zone_seen(fog: &FogView, zone: u32) -> bool {
     !fog.on || fog.zones.get(&zone) == Some(&FogState::InView)
 }
 
+fn disaster_jolt(event: &crate::replay::EventFrame, fog: &FogView, at: u64) -> Option<Jolt> {
+    if event.kind.as_deref() != Some("disaster")
+        || !event.zones.iter().any(|&zone| zone_seen(fog, zone))
+    {
+        return None;
+    }
+    let quake = event.effect.as_deref() == Some("structure_damage")
+        || (event.effect.is_none() && event.text.contains("structure_damage"));
+    let flood = event
+        .effect
+        .as_deref()
+        .is_some_and(|e| e.starts_with("flood"))
+        || (event.effect.is_none() && event.text.to_ascii_lowercase().contains("flood"));
+    if !quake && !flood {
+        return None;
+    }
+    Some(Jolt {
+        tick: at,
+        strength: 1.0,
+        color: if quake {
+            LinearRgba::rgb(0.65, 0.52, 0.35)
+        } else {
+            LinearRgba::rgb(0.55, 0.85, 1.0)
+        },
+    })
+}
+
 /// Find the latest big event this view saw within the shake window.
 pub(super) fn trigger(
     replay: Res<ReplayRes>,
@@ -97,15 +124,10 @@ pub(super) fn trigger(
             for event in &frame.events {
                 let at = event.tick.unwrap_or(frame.tick);
                 match event.kind.as_deref() {
-                    Some("disaster")
-                        if event.text.to_ascii_lowercase().contains("flood")
-                            && event.zones.iter().any(|&z| zone_seen(&fog, z)) =>
-                    {
-                        consider(Jolt {
-                            tick: at,
-                            strength: 1.0,
-                            color: LinearRgba::rgb(0.55, 0.85, 1.0),
-                        });
+                    Some("disaster") => {
+                        if let Some(jolt) = disaster_jolt(event, &fog, at) {
+                            consider(jolt);
+                        }
                     }
                     Some("subsystem_failed")
                         if outpost.is_none_or(|z| {
@@ -243,6 +265,27 @@ pub(super) fn apply(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn quake_needs_observed_zones_and_keeps_original_event_time() {
+        let mut event = crate::replay::EventFrame {
+            kind: Some("disaster".into()),
+            effect: Some("structure_damage".into()),
+            zones: vec![1],
+            ..default()
+        };
+        let mut fog = FogView {
+            on: true,
+            ..default()
+        };
+        assert!(disaster_jolt(&event, &fog, 6).is_none());
+        fog.zones.insert(1, FogState::Remembered);
+        assert!(disaster_jolt(&event, &fog, 6).is_none());
+        fog.zones.insert(1, FogState::InView);
+        assert_eq!(disaster_jolt(&event, &fog, 6).unwrap().tick, 6);
+        event.effect = Some("pollution_cleanup".into());
+        assert!(disaster_jolt(&event, &fog, 6).is_none());
+    }
 
     #[test]
     fn the_shake_decays_to_rest() {

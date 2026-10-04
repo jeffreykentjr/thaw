@@ -12,6 +12,34 @@ from openreward import sim_manager
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def test_quake_is_retained_between_refreshes_only_when_observed(tmp_path):
+    from tools.seat.continuous import controller_view
+
+    try:
+        sim_manager._find_thaw_sim_binary()
+    except FileNotFoundError:
+        pytest.skip("build thaw-sim first")
+    source = (ROOT / "episodes/quake_repair_dev.toml").read_text().replace("tick = 570", "tick = 6")
+    for perception, expected in ((1000., True), (10., False)):
+        config = tmp_path / f"quake-{perception}.toml"
+        config.write_text(source.replace("perception_range = 1000.0", f"perception_range = {perception}"))
+        game = LiveSession({"player": [0]}, pace_tps=10)
+        try:
+            game.reset(str(config), 42, now=0.)
+            assert game.pump(now=1., max_ticks=9) == 9
+            frame = game.observe("player")
+            assert not frame["observations"][0]["events"], "the event has left the current tick"
+            events = controller_view(frame, 0, game.episode_info)["observed_events"]
+            quakes = [e for e in events if e.get("effect") == "structure_damage"]
+            assert bool(quakes) is expected
+            if expected:
+                assert len(quakes) == 1
+                assert quakes[0]["tick"] == 6 and quakes[0]["zones"] == [1]
+            assert game.observe("player")["world_events"] == frame["world_events"]
+        finally:
+            game.close()
+
+
 @pytest.fixture
 def game(tmp_path):
     try:

@@ -206,6 +206,26 @@
         "zone": 1
       }
     ],
+    "observed_events": [
+      {
+        "effect": "repelled",
+        "fauna": {
+          "agent": 0,
+          "contributors": [
+            0,
+            1
+          ],
+          "energy_lost": 0.0,
+          "fauna_id": 7
+        },
+        "kind": "fauna",
+        "text": "fauna:repelled",
+        "tick": 118,
+        "zones": [
+          1
+        ]
+      }
+    ],
     "orders": [
       {
         "description": "Supply thermal",

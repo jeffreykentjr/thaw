@@ -197,6 +197,11 @@ OBSERVATION = {
         "repel_window_remaining": LEAF, "strike_ready": LEAF, "repel_threshold": LEAF,
     }],
     "events": [LEAF],
+    "observed_events": [{
+        "text": LEAF, "kind": LEAF, "effect": LEAF, "tick": LEAF, "zones": [LEAF],
+        "fauna": {"fauna_id": LEAF, "agent": LEAF, "energy_lost": LEAF,
+                  "contributors": [LEAF]},
+    }],
     "known_nodes": [{
         "node_id": LEAF, "zone": LEAF, "type": LEAF, "quantity": LEAF,
         "quantity_max": LEAF, "regen_rate": LEAF, "accessible": LEAF,

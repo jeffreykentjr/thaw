@@ -35,6 +35,19 @@ fn full_observation() -> SeatObservation {
         offline_effect: Some("integrity drains".to_string()),
     };
     SeatObservation {
+        observed_events: vec![SeatObservedEvent {
+            text: "fauna:repelled".into(),
+            kind: "fauna".into(),
+            tick: 118,
+            zones: vec![1],
+            effect: Some("repelled".into()),
+            fauna: Some(SeatEventFauna {
+                fauna_id: Some(7),
+                agent: Some(0),
+                energy_lost: Some(0.0),
+                contributors: vec![0, 1],
+            }),
+        }],
         radio: vec![SeatRadioMessage {
             sender: 1,
             tick: 110,
