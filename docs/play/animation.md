@@ -206,3 +206,40 @@ Horizontal turns, position changes, and hand retractions remain abrupt;
 processing removes the hand between frames 10 and 11 and restores it at 14.
 This acceptance covers the vertical transition and recorded interaction
 readability, not complete animation polish or comfortable human play.
+
+## Small-world follow framing
+
+The local isometric seat camera bounds its base view height between 240 and 320
+world units before the player's wheel zoom. Previously a tiny map could magnify
+the scientist until its torso and station filled the viewport. The same local
+framing now applies to all art-mode human seats. Full-map analysis, classic
+presentation, and helmet views retain their existing fits.
+
+[Whole-frame comparisons](shots/local-camera.jpg) show a two-site creator world
+and the five-site introduction using identical records before and after the fix.
+Independent review inspected all eighteen paired original frames and their
+900-pixel versions, including the four official cameras and mirrored vent seat.
+The two-site view restores the scientist's complete body and surrounding work;
+the five-site view gains the dome, tanks, survey apparatus, and open ground.
+The selected scientist remains about 15% and 13% of frame height respectively.
+Twelve-site and forty-site comparisons and every official camera are
+pixel-identical. Official checks remain 46 of 48.
+
+Native actual-input run `native-first_supply-a91cb55f` with one scientist and
+scripted supply companions passed seven checks and won: travel, gathering,
+processing, delivery, both views, radio, and reconnect. Its ready, field,
+radio, reconnect, and debrief captures were inspected at full size and 900 px.
+No open-menu image was supplied, so this review makes no menu acceptance claim.
+The strict viewer native and WASM checks pass with 431 tests and two ignored.
+
+Local reproduction inputs and commands are in
+`.cache/playable-worlds/small-world-camera-review`, the paired capture wrapper
+`small-world-camera-static.sh`, and its log under `.cache/playable-worlds/`.
+The tiny record is `target/grazer-motion/travel-record-two-sites/seat.jsonl`,
+follow scientist 0 at tick 130 and zoom 2.3; introduction uses the admitted
+`target/current-worlds-explorer-captures/first_supply` at tick 50. Larger samples
+use colony at tick 250 and reports at 2100.
+
+This acceptance covers local framing. Suit facets, crystal and station
+surfaces, scientists obscured by props, labels crossing terrain, sparse helmet
+scenery, and animal overlap remain. Still frames do not prove animation quality.

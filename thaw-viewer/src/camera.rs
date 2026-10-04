@@ -150,7 +150,7 @@ pub struct CameraRig {
     pub follow_zoom: f32,
     /// Only the default seat follow camera adapts its zoom to narrow windows.
     pub seat_auto_zoom: bool,
-    /// Large seat worlds frame nearby work independently of the map extent.
+    /// Seat worlds frame nearby work within a bounded local view scale.
     pub local_follow: bool,
     /// Snap to the target instead of easing (screenshots).
     pub snap: bool,
@@ -245,8 +245,10 @@ impl CameraRig {
 
     fn follow_base_scale(&self) -> f32 {
         if self.local_follow {
-            self.full_scale
-                .min(320.0 / (self.area_half.y * 2.0).max(1.0))
+            let height = (self.area_half.y * 2.0).max(1.0);
+            // Tiny creator worlds must not magnify a scientist until its
+            // body fills the screen. Large expeditions keep local work legible.
+            self.full_scale.clamp(240.0 / height, 320.0 / height)
         } else {
             self.full_scale
         }
@@ -1537,6 +1539,25 @@ mod tests {
         assert!((rig.follow_zoom - FOLLOW_ZOOM * 1.5).abs() < 1e-5);
         rig.local_follow = false;
         assert_eq!(rig.follow_base_scale(), rig.full_scale);
+    }
+
+    #[test]
+    fn tiny_seat_follow_preserves_work_area_and_manual_zoom_at_both_window_sizes() {
+        for size in [Vec2::new(1920.0, 1080.0), Vec2::new(900.0, 507.0)] {
+            let mut rig = CameraRig::new(CameraMode::Follow, SEAT_ZOOM, true);
+            rig.local_follow = true;
+            rig.area_half = size / 2.0;
+            rig.full_scale = 0.02;
+            let base = rig.follow_base_scale();
+            assert!((base * size.y - 240.0).abs() < 1e-4);
+            rig.scale = base / SEAT_ZOOM;
+            zoom_about(&mut rig, &Window::default(), None, 1.5);
+            assert!((rig.follow_zoom - SEAT_ZOOM * 1.5).abs() < 1e-5);
+            assert!(base / rig.follow_zoom < rig.scale);
+            // Full-map analysis and classic presentation retain their fit.
+            rig.local_follow = false;
+            assert_eq!(rig.follow_base_scale(), rig.full_scale);
+        }
     }
 
     #[test]

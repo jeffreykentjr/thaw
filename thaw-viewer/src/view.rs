@@ -279,7 +279,7 @@ fn fit_camera(
     // mode, once settled, the camera is exactly this fit.
     rig.full_center = centre;
     rig.full_scale = scale;
-    rig.local_follow = seat.is_some() && crate::palette::art() && replay.map.zones.len() > 6;
+    rig.local_follow = seat.is_some() && crate::palette::art();
     rig.area_offset = offset_px;
     rig.area_half = if seat.is_some() {
         Vec2::new(w, h) / 2.0
