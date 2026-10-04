@@ -192,6 +192,7 @@ OBSERVATION = {
     "visible_routes": [{"route_id": LEAF, "traversable": LEAF, "terrain": LEAF}],
     "visible_fauna": [{
         "fauna_id": LEAF, "zone_id": LEAF, "fauna_type": LEAF, "behavior_state": LEAF,
+        "position": _POINT,
         "apparent_target": LEAF, "departs_in_ticks": LEAF, "repel_points": LEAF,
         "repel_window_remaining": LEAF, "strike_ready": LEAF, "repel_threshold": LEAF,
     }],

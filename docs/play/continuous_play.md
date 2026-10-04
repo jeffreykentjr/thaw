@@ -7,6 +7,10 @@ launcher uses no paid controller, accounts, rooms, or microphone.
 
 ## Start a mission
 
+Live wildlife uses the positions in the controller's current observations.
+It vanishes when no granted scientist can see it. Older seat recordings that
+contain only an animal's zone retain their approximate zone placement.
+
 From the repository root, with the development environment installed:
 
 ```sh

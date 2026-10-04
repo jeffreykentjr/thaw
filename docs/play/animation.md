@@ -113,6 +113,64 @@ these motion defects or establish hand anatomy, tactile feedback, or human
 acceptance. Complete clips and paired frames remain local generated evidence
 under `.cache/playable-worlds/helmet-work-motion` and `helmet-work-review`.
 
+## Observed animal placement
+
+Live continuous seats can carry an animal's observed position as well as its
+species, state, and zone. The viewer interpolates those observed positions
+between restricted frames. Older recordings without coordinates retain the
+zone-based appearance. A currently hidden animal does not supply a future
+position or a travel heading. Historical model observations remain unchanged.
+
+Several feeding animals may share exactly one simulation coordinate. For
+restricted human-seat replays, animals of the same species within two units
+receive diagonal spacing based on the loaded model's horizontal bounds,
+including hierarchy transforms, appearance scale, and pose scale. The gap is
+2.2 times the radius plus two units. A weighted twenty-tick history eases
+birth-related changes. The actual seat behavior is named `foraging`; older
+records using `feeding` are also supported. This is a visual layout, not
+flock physics; the recorded coordinates and gameplay ranges remain unchanged. Hidden current
+animals and other species do not alter that spacing. A previously observed
+animal leaving the frame eases out of the spacing history without retaining
+a visible body or inventing its new position. Large or densely populated
+creator species need their own scale review.
+
+Tests use the actual `foraging` state and check model dimensions, parent
+transforms, separation, gradual births, repeated seeks, unchanged records,
+visibility filtering, observed departures, later hidden frames, different
+species, and traveling animals. Independent review accepted all 540 decoded
+frames across paired birth,
+travel, and feeding clips, eight static camera pairs at full size and 900 px,
+and corrected native input captures. Three grazer silhouettes retain ground
+gaps through feeding and departure. All four official camera bands remain
+46 of 48. The [contact sheet](shots/animal-placement.jpg) shows the sampled
+colony; complete clips stay local under
+`.cache/playable-worlds/observed-fauna-bounds-motion`.
+
+Integration with the landed terrain, showcase, and helmet pitch was checked
+again against the same accepted main build. Independent inspection of all 540
+integrated motion frames and sixteen matched static views retained separation
+and all 46 of 48 official camera checks. Complete integrated clips stay local
+under `.cache/playable-worlds/observed-fauna-integrated-motion`. The integrated
+native input sample `native-living_colony-71aab4c7` passes four checks and wins;
+WebGPU `webgpu-living_colony-904b562e` and WebGL2
+`webgl2-living_colony-39ead095` each pass seven and win at an actual 900 by 507
+viewport with clicked Start and sound enabled. These are actual UI actions,
+not direct protocol submissions. Strict native and WASM checks pass 428 tests.
+
+The prior viewer cannot parse optional coordinates, so its comparison record
+removes only that field from the same granted views. The candidate reads the
+untouched record. This is an optional-coordinate ablation, not a different
+world or action schedule. A first spacing trial was inactive because its
+fixtures used `feeding` instead of the simulator's `foraging`; pixel review
+exposed the unchanged output before acceptance.
+
+Newborns still appear at full size, travel has stiff root motion and sliding
+feet, and a smaller animal can overlap a scientist's boots. The actual native
+helmet view contains a cropped animal partly behind the HUD; useful whole
+animal framing remains open. Spacing does not establish general avoidance of
+scientists or props, flock physics, or human acceptance. Root placement does
+not add skeleton clips to an unrigged creature.
+
 ## Helmet pitch transitions
 
 The camera approaches its observed work pitch at the existing horizontal turn

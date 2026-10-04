@@ -10,7 +10,7 @@
 //!   and heading;
 //! - teammates only by zone: at a zone's center while in view in a zone,
 //!   otherwise no point at all (in view on a route, or out of view);
-//! - fauna in view at their zone's center;
+//! - fauna at their observed positions, or zone offsets in older recordings;
 //! - zones and routes as last seen, else as they started.
 //!
 //! Alongside each frame, a `SeatFrame` holds what the seat's fog view needs
@@ -598,7 +598,12 @@ pub fn frames_from_view(
         .filter_map(|f| {
             let id = f.fauna_id?;
             let zone = f.zone_id?;
-            let p = center(replay, zone)? + fauna_offset(id);
+            let p = f
+                .position
+                .as_ref()
+                .map(|p| Vec2::new(p.x as f32, p.y as f32))
+                .filter(|p| p.is_finite())
+                .or_else(|| center(replay, zone).map(|p| p + fauna_offset(id)))?;
             Some(FaunaFrame {
                 id,
                 kind: f.fauna_type.clone().unwrap_or_default().to_lowercase(),
@@ -812,5 +817,38 @@ mod tests {
         let fog = frames.fog_view(last.tick as f32, 0);
         assert!(fog.on && fog.focus == Some(0));
         assert!(fog.hidden_fauna.is_empty() && fog.dimmed_agents.is_empty());
+    }
+
+    #[test]
+    fn fauna_uses_observed_coordinates_with_legacy_zone_fallback() {
+        let messages: Vec<_> = fixtures::SERVER
+            .iter()
+            .map(|(_, text)| serde_json::from_str(text).unwrap())
+            .collect();
+        let (hello, views) = hello_and_views(&messages);
+        let (r, mut world) = replay_from_hello(&hello);
+        let mut obs = views[0].obs.clone();
+        let zone = r.map.zones[0].id;
+        obs.visible_fauna[0].zone_id = Some(zone);
+        let (frame, _) = frames_from_view(&r, &mut world, &hello, 120, &obs);
+        assert_eq!(
+            Vec2::new(frame.fauna[0].x, frame.fauna[0].y),
+            Vec2::new(14.0, -7.0)
+        );
+
+        obs.visible_fauna[0].position = None;
+        let (legacy, _) = frames_from_view(&r, &mut world, &hello, 120, &obs);
+        let old = center(&r, zone).unwrap() + fauna_offset(9);
+        assert_eq!(Vec2::new(legacy.fauna[0].x, legacy.fauna[0].y), old);
+
+        obs.visible_fauna[0].position = Some(thaw_protocol::seat::SeatPoint {
+            x: f64::MAX,
+            y: 0.0,
+        });
+        let (invalid, _) = frames_from_view(&r, &mut world, &hello, 120, &obs);
+        assert_eq!(invalid.fauna[0], legacy.fauna[0]);
+        obs.visible_fauna.clear();
+        let (hidden, seat) = frames_from_view(&r, &mut world, &hello, 121, &obs);
+        assert!(hidden.fauna.is_empty() && seat.visible_fauna.is_empty());
     }
 }
