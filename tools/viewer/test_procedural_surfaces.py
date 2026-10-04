@@ -1,9 +1,14 @@
-"""Offline surface maps keep rigs intact and use valid PBR channels."""
+"""Offline materials preserve rigs and refuse incomplete review captures."""
 from pathlib import Path
+from io import BytesIO
+import json
+import os
+import subprocess
 import sys
 
 import numpy as np
 import pytest
+from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from procedural_surfaces import attach, tiles
@@ -12,6 +17,109 @@ from bake_materials import PROFILES
 from clean_rig_surfaces import clean
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def _renderer_fixture(tmp_path, mode, failing_shot):
+    pixels = BytesIO()
+    Image.new("RGB", (1, 1), "white").save(pixels, format="PNG")
+    png = pixels.getvalue()
+    viewer = tmp_path / "renderer"
+    viewer.write_text(f"""#!{sys.executable}
+from pathlib import Path
+import json
+import sys
+args = sys.argv[1:]
+print(json.dumps(args))
+if '--screenshot' not in args:
+    raise SystemExit(0)
+image = Path(args[args.index('--screenshot') + 1])
+selected = image.name == {failing_shot!r}
+if not (selected and {mode!r} == 'missing'):
+    image.write_bytes({png!r})
+raise SystemExit(17 if selected and {mode!r} == 'failed' else 0)
+""")
+    viewer.chmod(0o755)
+    return viewer, png
+
+
+@pytest.mark.parametrize("script,mode", [
+    ("asset_review.sh", "complete"), ("asset_review.sh", "failed"), ("asset_review.sh", "missing"),
+    ("ego_review.sh", "complete"), ("ego_review.sh", "failed"), ("ego_review.sh", "missing"),
+    ("shotset.sh", "failed"), ("shotset.sh", "missing"),
+])
+def test_review_checks_every_renderer_and_refuses_stale_shots(tmp_path, script, mode):
+    # Synthetic renderer fixtures test status, arguments, and freshness,
+    # not visual quality or a real graphics device.
+    failing = "seat250_live_stock_1920x1080.png" if script == "ego_review.sh" else "full.png"
+    viewer, png = _renderer_fixture(tmp_path, mode, failing)
+    output = tmp_path / "captures"
+    output.mkdir()
+    (output / failing).write_bytes(b"stale capture fixture")
+    override = tmp_path / "asset override with spaces"
+    override.mkdir()
+    args = ["bash", str(ROOT / "tools/viewer" / script), str(viewer), str(output)]
+    if script == "shotset.sh":
+        args += ["--asset-override", str(override), "--no-clip", "--no-hud", "--no-compare", "--jobs", "4"]
+    else:
+        args.append(str(override))
+    result = subprocess.run(args, capture_output=True, text=True, timeout=20,
+                            env=os.environ | {"PYTHON": sys.executable, "JOBS": "4", "FULL": "1920x1080"})
+    assert result.returncode == (0 if mode == "complete" else 1), result.stderr
+    logged = json.loads((output / Path(failing).with_suffix(".log")).read_text())
+    assert logged[logged.index("--asset-override") + 1] == str(override)
+    if mode == "missing":
+        assert not (output / failing).exists()
+    else:
+        assert (output / failing).read_bytes() == png
+
+
+def test_shotset_refuses_encoder_failure_when_every_still_capture_succeeds(tmp_path):
+    viewer, _ = _renderer_fixture(tmp_path, "complete", "full.png")
+    commands = tmp_path / "bin"
+    commands.mkdir()
+    encoder = commands / "ffmpeg"
+    encoder.write_text("#!/bin/bash\nexit 17\n")
+    encoder.chmod(0o755)
+    output = tmp_path / "captures"
+    output.mkdir()
+    (output / "clip.webm").write_bytes(b"stale movie fixture")
+    result = subprocess.run(
+        ["bash", str(ROOT / "tools/viewer/shotset.sh"), str(viewer), str(output),
+         "--no-hud", "--no-compare", "--jobs", "4"],
+        capture_output=True, text=True, timeout=20,
+        env=os.environ | {"PATH": str(commands) + os.pathsep + os.environ["PATH"],
+                          "PYTHON": sys.executable},
+    )
+    assert result.returncode == 1, result.stderr
+    assert "encode" in result.stderr
+    assert not (output / "clip.webm").exists()
+
+
+def test_shotset_refuses_incomplete_movie_even_when_encoder_exits_successfully(tmp_path):
+    viewer, _ = _renderer_fixture(tmp_path, "complete", "full.png")
+    commands = tmp_path / "bin"
+    commands.mkdir()
+    encoder = commands / "ffmpeg"
+    encoder.write_text(f"""#!{sys.executable}
+from pathlib import Path
+import sys
+for arg in sys.argv[1:]:
+    if arg.endswith(('.webm', '_strip.png', '_beat.png')):
+        Path(arg).write_bytes(b'synthetic encoder artifact')
+""")
+    encoder.chmod(0o755)
+    probe = commands / "ffprobe"
+    probe.write_text("#!/bin/bash\nprintf '290\\n'\n")
+    probe.chmod(0o755)
+    result = subprocess.run(
+        ["bash", str(ROOT / "tools/viewer/shotset.sh"), str(viewer), str(tmp_path / "captures"),
+         "--no-hud", "--no-compare", "--jobs", "4"],
+        capture_output=True, text=True, timeout=20,
+        env=os.environ | {"PATH": str(commands) + os.pathsep + os.environ["PATH"],
+                          "PYTHON": sys.executable},
+    )
+    assert result.returncode == 1, result.stderr
+    assert "290 frames; expected 300" in result.stderr
 
 
 @pytest.mark.parametrize("profile", PROFILES)

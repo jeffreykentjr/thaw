@@ -637,6 +637,11 @@ fn main() {
             (1440, 860)
         });
     let mut app = App::new();
+    #[cfg(not(target_arch = "wasm32"))]
+    if args.screenshot.is_some() || args.clip.is_some() || args.frame_stats.is_some() {
+        app.insert_resource(capture::Resolution(screenshot_size))
+            .add_systems(First, capture::keep_resolution);
+    }
     // Named sources must exist before AssetPlugin builds the AssetServer.
     if args.presentation_pack.is_none() {
         art::presentation::install(
@@ -1075,7 +1080,7 @@ mod stats {
 
 #[cfg(not(target_arch = "wasm32"))]
 mod capture {
-    //! --screenshot: render into an offscreen image the size of the window
+    //! --screenshot: render into an offscreen image at the requested size
     //! and save it a few frames after the views are built (for a live
     //! stream, after the first header and frame), then exit. Rendering
     //! offscreen makes the capture work when the window cannot be shown,
@@ -1099,6 +1104,21 @@ mod capture {
         pub target: Option<Handle<Image>>,
     }
 
+    /// Fixed captures use the requested logical size even when a desktop
+    /// clamps the visible window to leave space for its title bar or dock.
+    #[derive(Resource)]
+    pub struct Resolution(pub (u32, u32));
+
+    pub fn keep_resolution(
+        resolution: Res<Resolution>,
+        mut window: Single<&mut Window, With<PrimaryWindow>>,
+    ) {
+        window.resolution.set_scale_factor_override(Some(1.0));
+        window
+            .resolution
+            .set(resolution.0.0 as f32, resolution.0.1 as f32);
+    }
+
     /// A fixed screenshot must not react to keys or pointer activity from
     /// another viewer window while the offscreen image waits to be captured.
     pub fn suppress_input(
@@ -1117,6 +1137,7 @@ mod capture {
     pub fn render_offscreen(
         mut commands: Commands,
         capture: Option<ResMut<Capture>>,
+        resolution: Option<Res<Resolution>>,
         mut images: ResMut<Assets<Image>>,
         window: Single<&Window, With<PrimaryWindow>>,
         cameras: Query<
@@ -1124,8 +1145,15 @@ mod capture {
             Or<(With<Camera2d>, With<Camera3d>)>,
         >,
     ) {
-        let width = window.resolution.width().round().max(1.0) as u32;
-        let height = window.resolution.height().round().max(1.0) as u32;
+        let (width, height) = resolution.map_or_else(
+            || {
+                (
+                    window.resolution.width().round().max(1.0) as u32,
+                    window.resolution.height().round().max(1.0) as u32,
+                )
+            },
+            |resolution| resolution.0,
+        );
         let mut image =
             Image::new_target_texture(width, height, TextureFormat::Rgba8UnormSrgb, None);
         image.texture_descriptor.usage |= TextureUsages::COPY_SRC;
@@ -1209,6 +1237,28 @@ mod capture {
     #[cfg(test)]
     mod tests {
         use super::*;
+
+        #[test]
+        fn fixed_capture_keeps_requested_size_despite_desktop_clamping() {
+            let mut app = App::new();
+            app.insert_resource(Resolution((1920, 1080)))
+                .add_systems(Update, keep_resolution);
+            let window = app
+                .world_mut()
+                .spawn((Window::default(), PrimaryWindow))
+                .id();
+            for height in [1045, 900] {
+                app.world_mut()
+                    .get_mut::<Window>(window)
+                    .unwrap()
+                    .resolution
+                    .set(1920.0, height as f32);
+                app.update();
+                let window = app.world().get::<Window>(window).unwrap();
+                assert_eq!(window.resolution.width(), 1920.0);
+                assert_eq!(window.resolution.height(), 1080.0);
+            }
+        }
 
         #[test]
         fn fixed_capture_discards_live_keyboard_and_mouse_input() {
