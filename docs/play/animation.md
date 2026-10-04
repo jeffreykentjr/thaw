@@ -207,6 +207,63 @@ processing removes the hand between frames 10 and 11 and restores it at 14.
 This acceptance covers the vertical transition and recorded interaction
 readability, not complete animation polish or comfortable human play.
 
+## Authored animal clips
+
+Creators can stage ordinary skinned GLBs with named idle, walk, and feeding or
+attack clips. The [animation author guide](../../tools/viewer/ANIMATION.md)
+describes the clip contract, consumed stride metadata, offline quadruped
+prototype, and required in-game review. The bundled grazer retains accepted
+texture data and uses the reviewed offline rig.
+
+The October 4 staged grazer retains its accepted geometry and atlas. Independent
+review accepted the corrected first pose and the bowed, stationary feeding
+loop. A complete twelve-second slow-walk comparison was rejected: grounded
+paws appeared to slide, and the head and feet snapped when walking changed to
+feeding. Both versions have all 360 decoded frames, with full-size and 900-pixel
+samples under `.cache/playable-worlds/grazer-slow-walk-review`. The source is
+`target/grazer-motion/travel-record-slow-colony/seat.jsonl`, from seed 1209,
+an unchanged recorded action schedule, and a slowed configured forager; it is
+a motion fixture, not a winning mission or human playtest.
+
+[Whole-frame walk, transition, and feeding comparisons](shots/grazer-motion.jpg)
+retain three moments from the complete paired clips.
+
+The accepted correction preserves low-speed travel heading, holds it through
+stops, and eases observed pose changes over a quarter of a simulation second.
+Independent review inspected all 720 chronological whole frames in twelve-second
+A/B clips and 48 whole 900-pixel motion samples. Repeated stance and low swing
+steps follow actual travel; the previous stop snap is absent, with the head
+bowing gradually between frames 290 and 303. Shells, UVs, height, and visible
+contact remain stable. The corrected local evidence is under
+`.cache/playable-worlds/grazer-heading-blend-review`.
+
+Eight latest static pairs were inspected at full size and 900 px, including the
+vent mirror. Official counts retain 12/12 full, 12/12 follow, 12/12 camp seat,
+and 10/12 vent seat, or 46 of 48 overall. Native actual-input run
+`native-living_colony-e8b58c2b` uses the staged asset and wins four checks;
+its six captures were independently inspected. Strict native and WASM checks
+pass 434 tests, and thirteen offline rig checks pass.
+
+Packaged native run `native-living_colony-2de0e737` wins four actual-input
+checks. WebGPU `webgpu-living_colony-dd7727b1` and WebGL2
+`webgl2-living_colony-f1c8591e` each win eight checks at 900 by 507, including
+mouse helmet look and reset, visible mission actions, finite nonzero audio
+output, and debrief sound controls. Independent review inspected all 26
+screenshots at original size and whole 900-pixel native versions. Every
+isometric grove shows continuous shell plates, head, and legs without missing
+skin or gross deformation. Browser stills do not certify all animation states.
+Reproduce with the colony commands in [selfplay](selfplay.md), using a viewer
+or web bundle built with this runtime asset. Local build and input commands are
+in `.cache/playable-worlds/grazer-packaged-play.sh` and its log.
+
+Acceptance covers the observed slow walk, initialization, basic stationary
+feeding, and stop into feeding. Turns, feeding back into walking, every travel
+speed, and arbitrary-slope contact remain unreviewed. Helmet animal readability
+remains open: the generated view clips the head and feet below the frame and
+the native grove shows a partial animal beneath the HUD. Central scientist and
+animal overlap also remains. These limits do not establish complete animation
+polish or human enjoyment.
+
 ## Small-world follow framing
 
 The local isometric seat camera bounds its base view height between 240 and 320
