@@ -60,6 +60,7 @@ class Part:
 
     def __init__(self, materials):
         self.bm = bmesh.new()
+        self.uv = self.bm.loops.layers.uv.new("SurfaceUV")
         self.shade = {}
         self.names = list(materials)
         self.mats = materials
@@ -77,6 +78,7 @@ class Part:
         COLOR_0; the restyle multiplies its AO bake into it.
         """
         grid = []
+        lengths = [0.0]
         for i, (radius, z) in enumerate(rings):
             row = []
             for s in range(sides):
@@ -87,10 +89,22 @@ class Part:
                     self.shade[v] = shade(i, t)
                 row.append(v)
             grid.append(row)
+            if i:
+                lengths.append(lengths[-1] + sum((a.co - b.co).length
+                                                for a, b in zip(grid[-2], row)) / sides)
+        span = max(lengths[-1], 1e-6)
         for i in range(len(grid) - 1):
             for s in range(sides):
                 n = (s + 1) % sides
-                self.face([grid[i][s], grid[i][n], grid[i + 1][n], grid[i + 1][s]], material_of(i, s))
+                face = self.face([grid[i][s], grid[i][n], grid[i + 1][n], grid[i + 1][s]], material_of(i, s))
+                # One chart around this lathed surface, with one longitudinal
+                # seam. Corner UVs retain the seam when vertices are welded.
+                corners = ((s / sides, lengths[i] / span),
+                           ((s + 1) / sides, lengths[i] / span),
+                           ((s + 1) / sides, lengths[i + 1] / span),
+                           (s / sides, lengths[i + 1] / span))
+                for loop, uv in zip(face.loops, corners):
+                    loop[self.uv].uv = uv
         return grid
 
     def trumpet(self, base, height, flare, lean, yaw, rng, sides=22, spent=False,
