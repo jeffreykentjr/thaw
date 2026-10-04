@@ -14,7 +14,45 @@ const state = {
   sliders: [],
   start: null,
   ready: false,
+  panel: null,
+  details: null,
+  debrief: false,
+  menu: null,
 };
+
+// Keep the browser gesture control clear of the clock and mission caption.
+// Small panes use the space below the clock; wider panes have room beside it.
+function placePanel(panel) {
+  const scale = Math.max(0.83, Math.min(1, window.innerHeight / 1080));
+  panel.style.right = "auto";
+  panel.style.bottom = "auto";
+  if (window.innerWidth < 1200 && state.debrief) {
+    panel.style.left = "auto";
+    panel.style.top = "auto";
+    panel.style.right = "12px";
+    panel.style.bottom = "12px";
+    panel.style.transform = "none";
+    return;
+  }
+  if (window.innerWidth >= 1200) {
+    panel.style.left = `${window.innerWidth / 2 + 150 * scale + 12}px`;
+    panel.style.top = "12px";
+    panel.style.transform = "none";
+  } else {
+    panel.style.left = "50%";
+    panel.style.top = `${(156 + 28 + 8) * scale}px`;
+    panel.style.transform = "translateX(-50%)";
+  }
+  const rect = panel.getBoundingClientRect();
+  const menu = state.menu;
+  if (menu && rect.left < menu[0] + menu[2] + 12 && rect.right > menu[0] - 12
+      && rect.top < menu[1] + menu[3] + 12 && rect.bottom > menu[1] - 12) {
+    const after = menu[0] + menu[2] + 12;
+    panel.style.left = `${after + rect.width <= window.innerWidth - 12
+      ? after : Math.max(12, menu[0] - rect.width - 12)}px`;
+    panel.style.transform = "none";
+  }
+}
 
 function render() {
   if (!state.button) return;
@@ -46,12 +84,19 @@ export function audioInit(start) {
     }, true);
   }
   if (document.getElementById("thaw-audio")) return;
+  const fonts = document.createElement("style");
+  const bodyFont = new URL("assets/fonts/barlow/Barlow-Regular.ttf", document.baseURI);
+  fonts.textContent = `@font-face { font-family: ThawBody; src: url("${bodyFont.href}") format("truetype"); font-display: swap; }`;
+  document.head.append(fonts);
   const panel = document.createElement("div");
   panel.id = "thaw-audio";
-  panel.style.cssText = "position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:1000;padding:5px 7px;min-width:106px;background:#13242de8;border:1px solid #527585;border-radius:8px;color:#e8f5f4;font:12px sans-serif;box-shadow:0 3px 15px #0018";
+  state.panel = panel;
+  panel.style.cssText = "position:fixed;z-index:1000;padding:5px 7px;min-width:106px;background:#0a121cf5;border:1px solid #d6ecff61;border-radius:3px;color:#eef4f8;font:14px ThawBody,sans-serif;box-shadow:0 6px 24px #0006";
+  placePanel(panel);
+  window.addEventListener("resize", () => placePanel(panel));
   const button = document.createElement("button");
   button.type = "button";
-  button.style.cssText = "width:100%;padding:5px;background:#234552;border:1px solid #81b7c0;border-radius:4px;color:white;cursor:pointer";
+  button.style.cssText = "width:100%;padding:5px;background:#152632;border:1px solid #8fe3ff;border-radius:3px;color:#eef4f8;font:inherit;cursor:pointer";
   button.addEventListener("click", () => {
     if (!state.enabled && state.start) {
       try { state.start(); } catch (e) { console.warn("sound unavailable", e); }
@@ -59,10 +104,13 @@ export function audioInit(start) {
     state.enabled = !state.enabled;
     state.changed = true;
     render();
+    document.getElementById("thaw-canvas")?.focus();
   });
   panel.append(button);
   state.button = button;
   const details = document.createElement("details");
+  state.details = details;
+  details.addEventListener("toggle", () => placePanel(panel));
   const summary = document.createElement("summary");
   summary.textContent = "Mix";
   summary.style.cssText = "margin-top:3px;cursor:pointer;text-align:center";
@@ -76,7 +124,7 @@ export function audioInit(start) {
     slider.min = "0";
     slider.max = "100";
     slider.setAttribute("aria-label", `${name} volume`);
-    slider.style.cssText = "width:100px;margin-left:auto;accent-color:#81b7c0";
+    slider.style.cssText = "width:100px;margin-left:auto;accent-color:#8fe3ff";
     slider.addEventListener("input", () => {
       state.gain[i] = Number(slider.value) / 100;
       state.changed = true;
@@ -86,6 +134,17 @@ export function audioInit(start) {
     state.sliders.push(slider);
   });
   panel.append(details);
+  panel.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      details.open = false;
+      document.getElementById("thaw-canvas")?.focus();
+      event.preventDefault();
+      event.stopPropagation();
+    } else if (event.target instanceof HTMLInputElement) {
+      // A volume slider's keys belong to it while it has focus.
+      event.stopPropagation();
+    }
+  });
   document.body.append(panel);
   render();
 }
@@ -93,6 +152,20 @@ export function audioInit(start) {
 export function audioReady() {
   state.ready = true;
   render();
+}
+
+export function audioShowDebrief(on) {
+  if (state.debrief === !!on) return;
+  state.debrief = !!on;
+  if (on && state.details) state.details.open = false;
+  if (state.panel) placePanel(state.panel);
+}
+
+export function audioPlaceMenu(left, top, width, height) {
+  const next = width > 0 && height > 0 ? [left, top, width, height] : null;
+  if (JSON.stringify(state.menu) === JSON.stringify(next)) return;
+  state.menu = next;
+  if (state.panel) placePanel(state.panel);
 }
 
 export function audioTakeChanges() {

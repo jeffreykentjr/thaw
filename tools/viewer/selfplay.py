@@ -81,6 +81,16 @@ class Capture:
                     return row
         return self.wait(found, f'{tool} UI receipt')
 
+    def single_receipt(self, offset, tool):
+        row = self.receipt(offset, tool)
+        # A UI action may close its menu on press, then leak a second command
+        # from the release. Observe the complete click before the next input.
+        time.sleep(.4)
+        tools = [r['tool'] for r in self.refresh()[offset:] if r['type'] == 'result']
+        if tools != [tool]:
+            raise RuntimeError(f'{tool} UI gesture also submitted commands: {tools}')
+        return row
+
 
 def parse_ui_line(line):
     """Read the opt-in rendered-control log without accepting unrelated output."""
@@ -154,7 +164,7 @@ class Browser(UIInput):
         self.process = subprocess.Popen([
             args.chromium, '--headless=new', '--no-sandbox', '--use-angle=vulkan',
             '--enable-features=Vulkan,WebGPU', '--enable-unsafe-webgpu', '--enable-gpu',
-            '--ignore-gpu-blocklist', '--window-size=1280,720',
+            '--ignore-gpu-blocklist', f'--window-size={args.browser_size.replace("x", ",")}',
             f'--user-data-dir={self.profile}', f'--remote-debugging-port={port}',
             '--remote-allow-origins=*', 'about:blank'],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -177,6 +187,18 @@ class Browser(UIInput):
         self.ui_state = {"buttons": []}
         self.call('Page.enable')
         self.call('Runtime.enable')
+        if args.enable_sound:
+            self.call('Page.addScriptToEvaluateOnNewDocument', source="""
+                window.thawTestAudioContexts = [];
+                const OriginalAudioContext = window.AudioContext;
+                window.AudioContext = new Proxy(OriginalAudioContext, {
+                    construct(target, args) {
+                        const context = Reflect.construct(target, args);
+                        window.thawTestAudioContexts.push(context);
+                        return context;
+                    }
+                });
+            """)
         endpoint, token = route.split('?token=')
         self.url = f'http://127.0.0.1:{http}/?' + urlencode({
             'renderer': args.renderer, 'seat': endpoint, 'token': token, 'ui_probe': '1'})
@@ -218,6 +240,92 @@ class Browser(UIInput):
 
     def screenshot(self, path):
         path.write_bytes(base64.b64decode(self.call('Page.captureScreenshot', format='png')['data']))
+
+    def check_debrief_sound(self, out):
+        def inspect(expression):
+            return self.call('Runtime.evaluate', expression=expression,
+                             returnByValue=True)['result'].get('value')
+        bounds = self.ui().get('debrief_bounds')
+        if not bounds:
+            raise RuntimeError('Displayed debrief has no measured bounds')
+        def clear():
+            panel = inspect('(() => { const r = document.getElementById("thaw-audio").getBoundingClientRect(); return [r.x,r.y,r.width,r.height]; })()')
+            x, y, width, height = bounds
+            a, b, w, h = panel
+            if min(x + width, a + w) > max(x, a) and min(y + height, b + h) > max(y, b):
+                raise RuntimeError('Browser sound control overlaps the mission debrief')
+        clear()
+        summary = inspect('(() => { const r = document.querySelector("#thaw-audio summary").getBoundingClientRect(); return [r.x+r.width/2,r.y+r.height/2]; })()')
+        self.click(*summary)
+        time.sleep(.3)
+        clear()
+        self.screenshot(out / 'debrief-mix.png')
+        self.key('Escape')
+
+    def check_menu_sound(self):
+        bounds = self.ui().get('menu_bounds')
+        if not bounds:
+            raise RuntimeError('Displayed action menu has no measured bounds')
+        panel = self.call('Runtime.evaluate', expression='(() => { const r = document.getElementById("thaw-audio").getBoundingClientRect(); return [r.x,r.y,r.width,r.height]; })()',
+                          returnByValue=True)['result']['value']
+        x, y, width, height = bounds
+        a, b, w, h = panel
+        if min(x + width, a + w) > max(x, a) and min(y + height, b + h) > max(y, b):
+            raise RuntimeError('Browser sound control overlaps the action menu')
+
+    def enable_sound(self, out):
+        def value(expression):
+            result = self.call('Runtime.evaluate', expression=expression, returnByValue=True)
+            if 'exceptionDetails' in result:
+                raise RuntimeError('Sound control inspection raised an exception')
+            return result.get('result', {}).get('value')
+
+        deadline = time.monotonic() + 30
+        button = None
+        while time.monotonic() < deadline:
+            button = value("""(() => {
+                const button = document.querySelector('#thaw-audio button');
+                if (!button || button.disabled || button.textContent !== 'Enable sound') return null;
+                const box = button.getBoundingClientRect();
+                return [box.x + box.width / 2, box.y + box.height / 2];
+            })()""")
+            if button:
+                break
+            time.sleep(.1)
+        if not button:
+            raise RuntimeError('Enable sound button never became available')
+        self.click(*button)
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            if value("""document.querySelector('#thaw-audio button').getAttribute('aria-pressed') === 'true'
+                && window.thawTestAudioContexts.some(context => context.state === 'running')"""):
+                self.screenshot(out / 'sound-enabled.png')
+                break
+            time.sleep(.1)
+        else:
+            raise RuntimeError('Sound click did not start a running browser audio context')
+        summary = value("""(() => {
+            const box = document.querySelector('#thaw-audio summary').getBoundingClientRect();
+            return [box.x + box.width / 2, box.y + box.height / 2];
+        })()""")
+        self.click(*summary)
+        slider = value("""(() => {
+            const slider = document.querySelector('#thaw-audio input[aria-label="Radio volume"]');
+            const box = slider.getBoundingClientRect();
+            return [box.x + box.width / 2, box.y + box.height / 2, Number(slider.value)];
+        })()""")
+        self.click(*slider[:2])
+        for kind in ('keyDown', 'keyUp'):
+            self.call('Input.dispatchKeyEvent', type=kind, key='ArrowLeft', code='ArrowLeft',
+                      windowsVirtualKeyCode=37)
+        time.sleep(.5)
+        gain = value("Number(document.querySelector('#thaw-audio input[aria-label=\"Radio volume\"]').value)")
+        if gain == slider[2] or not 0 <= gain <= 100:
+            raise RuntimeError('Radio slider did not retain the input change')
+        self.screenshot(out / 'sound-mix.png')
+        self.key('Escape')
+        if value("document.querySelector('#thaw-audio details').open"):
+            raise RuntimeError('Escape did not close the focused sound mixer')
 
     def reconnect(self):
         self.call('Page.reload')
@@ -527,16 +635,18 @@ def run(args):
         else:
             offset = len(capture.refresh())
             driver.press(driver.button(name))
-            capture.receipt(offset, 'select_scientist')
+            capture.single_receipt(offset, 'select_scientist')
         capture.wait(lambda: capture.latest('hello')['seat'] == scientist, f'{name} selection')
     def pick(menu, label, tool):
         time.sleep(.5)
         offset = len(capture.refresh())
         driver.press(driver.button(menu))
         time.sleep(.5)
+        if args.enable_sound:
+            driver.check_menu_sound()
         driver.screenshot(out / f'{menu.casefold()}-menu.png')
         driver.choose(label)
-        return capture.receipt(offset, tool)
+        return capture.single_receipt(offset, tool)
     def gather(raw):
         pick('Actions', ('gather', {'CryoCrystal': 'cryo crystal', 'GeothermalOre': 'geothermal ore'}.get(raw, raw)), 'gather')
         capture.wait(lambda: cargo(raw), f'gathered {raw}')
@@ -588,6 +698,12 @@ def run(args):
         else:
             driver.click(900, 450)
         driver.screenshot(out / 'ready.png')
+        if args.enable_sound:
+            before_sound = len(capture.refresh())
+            driver.enable_sound(out)
+            if any(row.get('type') == 'result' for row in capture.refresh()[before_sound:]):
+                raise RuntimeError('Sound controls accidentally submitted a game command')
+            checks.append('sound and radio mixer input with a running audio context')
         if args.start_click:
             offset = len(capture.refresh())
             UIInput.press(driver, driver.button('Start'))
@@ -695,6 +811,9 @@ def run(args):
             raise RuntimeError(f'Mission ended with {end["outcome"]}')
         capture.wait(lambda: driver.ui().get('debrief'), 'displayed mission debrief')
         time.sleep(.5)
+        if isinstance(driver, Browser):
+            driver.check_debrief_sound(out)
+            checks.append('collapsed and expanded sound controls clear the debrief')
         driver.screenshot(out / 'debrief.png')
         checks.append('mission win and debrief')
         result = {'renderer': args.renderer, 'mission': args.mission, 'checks': checks,
@@ -729,9 +848,15 @@ def main():
     parser.add_argument('--out', type=Path, default=ROOT / 'target/ui-selfplay')
     parser.add_argument('--pace', type=float, default=30)
     parser.add_argument('--start-click', action='store_true', help='Test the visible start button instead of Enter')
+    parser.add_argument('--enable-sound', action='store_true', help='Browser: click sound and require a running audio context')
+    parser.add_argument('--browser-size', default='1280x720', help='Browser window size as WIDTHxHEIGHT')
     args = parser.parse_args()
     if args.pace <= 0:
         parser.error('--pace must be positive')
+    if args.enable_sound and args.renderer == 'native':
+        parser.error('--enable-sound requires a browser renderer')
+    if not re.fullmatch(r'[1-9][0-9]*x[1-9][0-9]*', args.browser_size):
+        parser.error('--browser-size must be positive WIDTHxHEIGHT')
     os.chdir(ROOT)
     run(args)
 

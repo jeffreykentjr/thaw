@@ -32,7 +32,7 @@ use crate::playback::Playback;
 use crate::replay::{Frame, Replay, ReplayRes};
 use crate::ui::minimap::{self, MinimapCanvas, MinimapDrawn};
 use crate::ui::shapes::{MaterialNode, ShapeMaterial};
-use crate::ui::toasts::{Toast, ToastLane, ToastQueue, Tone};
+use crate::ui::toasts::{Toast, ToastLane, ToastLaneRoot, ToastQueue, Tone};
 use crate::ui::tokens::{self, color, glass, motion, size, space, tracking};
 use crate::ui::tween::{CountUp, Tween, Tweens};
 use crate::ui::widgets::{self, Gauge, Glass, Meter, Pips, Segments};
@@ -85,7 +85,7 @@ impl Plugin for SeatHudPlugin {
                 ),
             )
             .add_systems(Update, (scroll_sidebar, pulse_alert_icon))
-            .add_systems(Update, (layout_hud, stack_right).chain())
+            .add_systems(Update, (layout_hud, stack_right, stack_left).chain())
             .add_systems(Update, toggle_details)
             .add_systems(Update, update_marks.run_if(in_state(ViewState::Ready)));
     }
@@ -273,6 +273,9 @@ struct WaitingCard;
 pub(crate) struct EndCard;
 
 #[derive(Component)]
+pub(crate) struct EndPanel;
+
+#[derive(Component)]
 struct ScenarioProgressCard;
 
 #[derive(Resource, Default)]
@@ -315,6 +318,64 @@ fn stack_right(
         };
         if node.top != Val::Px(want) {
             node.top = Val::Px(want);
+        }
+    }
+}
+
+/// Place notices below the measured scientist card. In a short window the
+/// crew occupies that gap, so use the right column below mission progress.
+fn stack_left(
+    window: Single<&Window, With<PrimaryWindow>>,
+    scale: Res<UiScale>,
+    slots: Query<(&Slot, &Node, &ComputedNode, &Visibility)>,
+    roots: Query<&ComputedNode, With<ToastLaneRoot>>,
+    mut lane: ResMut<ToastLane>,
+) {
+    let size = logical(&window, scale.0);
+    let edge = edge_for(size.x);
+    if let Some(bottom) = slots.iter().find_map(|(slot, node, computed, vis)| {
+        let Val::Px(top) = node.top else { return None };
+        (*slot == Slot::Who && *vis != Visibility::Hidden)
+            .then(|| top + computed.size().y * computed.inverse_scale_factor())
+    }) {
+        let mut top = bottom + space::MD;
+        let mut left = edge;
+        let height = roots
+            .iter()
+            .map(|c| c.size().y * c.inverse_scale_factor())
+            .next()
+            .unwrap_or(0.0)
+            .max(64.0 * lane.max as f32);
+        let crew_top = slots.iter().find_map(|(slot, node, computed, vis)| {
+            let Val::Px(bottom) = node.bottom else {
+                return None;
+            };
+            (*slot == Slot::Comms && *vis != Visibility::Hidden)
+                .then(|| size.y - bottom - computed.size().y * computed.inverse_scale_factor())
+        });
+        if crew_top.is_some_and(|crew| top + height + space::MD > crew) {
+            let right_bottom = slots
+                .iter()
+                .filter(|(slot, node, _, vis)| {
+                    matches!(
+                        slot,
+                        Slot::Reserves | Slot::Scenario | Slot::Alert | Slot::Menu
+                    ) && **vis != Visibility::Hidden
+                        && node.display != Display::None
+                })
+                .filter_map(|(_, node, computed, _)| {
+                    let Val::Px(top) = node.top else { return None };
+                    Some(top + computed.size().y * computed.inverse_scale_factor())
+                })
+                .max_by(f32::total_cmp);
+            if let Some(bottom) = right_bottom {
+                left = size.x - edge - lane.width;
+                top = bottom + space::MD;
+            }
+        }
+        if lane.top != top || lane.left != left {
+            lane.top = top;
+            lane.left = left;
         }
     }
 }
@@ -426,6 +487,11 @@ fn layout_hud(
         left: e,
         top: top + if compact { 124.0 } else { 168.0 },
         width: if compact { WHO_COMPACT } else { WHO_WIDTH },
+        max: if compact {
+            1
+        } else {
+            crate::ui::toasts::MAX_TOASTS
+        },
         ..default()
     };
 }
@@ -881,7 +947,7 @@ fn spawn_hud(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<Shape
                 TextLayout::default().with_linebreak(LineBreak::NoWrap),
             ));
             p.spawn((
-                kit.text("", Face::Mono, size::MONO_SMALL, color::INK),
+                kit.text("", Face::Body, size::BODY, color::INK),
                 SeatText::ScenarioProgress,
                 TextLayout::default().with_linebreak(LineBreak::WordBoundary),
                 Node {
@@ -1209,14 +1275,17 @@ fn spawn_hud(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<Shape
         ))
         .with_children(|screen| {
             screen
-                .spawn(kit.panel(Node {
-                    width: Val::Px(440.0),
-                    max_width: Val::Percent(92.0),
-                    flex_direction: FlexDirection::Column,
-                    row_gap: Val::Px(space::XS + 2.0),
-                    padding: UiRect::axes(Val::Px(space::XL + 4.0), Val::Px(space::XL)),
-                    ..default()
-                }))
+                .spawn((
+                    EndPanel,
+                    kit.panel(Node {
+                        width: Val::Px(440.0),
+                        max_width: Val::Percent(92.0),
+                        flex_direction: FlexDirection::Column,
+                        row_gap: Val::Px(space::XS + 2.0),
+                        padding: UiRect::axes(Val::Px(space::XL + 4.0), Val::Px(space::XL)),
+                        ..default()
+                    }),
+                ))
                 .with_children(|p| {
                     p.spawn(kit.caption("Expedition debrief"));
                     p.spawn((
@@ -1762,11 +1831,7 @@ fn scenario_progress_words(
                 lines.push("Complete either:".to_string());
                 lines.extend(group_lines.into_iter().map(|line| format!("  {line}")));
             } else {
-                lines.extend(
-                    group_lines
-                        .into_iter()
-                        .map(|line| format!("Required: {line}")),
-                );
+                lines.extend(group_lines);
             }
         }
     }
@@ -1775,7 +1840,7 @@ fn scenario_progress_words(
     {
         lines.extend(pollution.iter().map(|progress| {
             format!(
-                "Required: Clean zone {} pollution  {:.2} / {:.2} max",
+                "Clean zone {} pollution  {:.2} / {:.2} max",
                 progress.zone_id, progress.current_level, progress.max_level,
             )
         }));
@@ -2009,6 +2074,7 @@ fn update_hud(
     mut pips: Query<&mut Pips, With<CargoPips>>,
 ) {
     let has_view = !replay.frames.is_empty() && seat.hello.is_some();
+    crate::audio::show_debrief(has_view && seat.end.is_some());
     for mut vis in &mut panels {
         set_vis(&mut vis, has_view);
     }
@@ -2950,6 +3016,92 @@ fn update_marks(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn notices_follow_a_wrapping_scientist_card_at_ui_scale() {
+        let mut app = App::new();
+        app.init_resource::<ToastLane>()
+            .insert_resource(UiScale(0.8))
+            .add_systems(Update, stack_left);
+        app.world_mut().spawn((Window::default(), PrimaryWindow));
+        let card = app
+            .world_mut()
+            .spawn((
+                Slot::Who,
+                Node {
+                    top: Val::Px(24.0),
+                    ..default()
+                },
+                ComputedNode {
+                    size: Vec2::new(200.0, 160.0),
+                    inverse_scale_factor: 1.25,
+                    ..default()
+                },
+                Visibility::Inherited,
+            ))
+            .id();
+        app.update();
+        assert_eq!(app.world().resource::<ToastLane>().top, 224.0 + space::MD);
+        app.world_mut()
+            .get_mut::<ComputedNode>(card)
+            .unwrap()
+            .size
+            .y = 220.0;
+        app.update();
+        assert_eq!(app.world().resource::<ToastLane>().top, 299.0 + space::MD);
+    }
+
+    #[test]
+    fn short_window_notices_leave_the_crew_and_goals_clear() {
+        let mut app = App::new();
+        app.init_resource::<ToastLane>()
+            .insert_resource(UiScale(1.0))
+            .add_systems(Update, stack_left);
+        let window = app
+            .world_mut()
+            .spawn((
+                Window {
+                    resolution: bevy::window::WindowResolution::new(900, 506),
+                    ..default()
+                },
+                PrimaryWindow,
+            ))
+            .id();
+        app.world_mut().resource_mut::<ToastLane>().width = 240.0;
+        app.world_mut().resource_mut::<ToastLane>().max = 1;
+        for (slot, top, bottom, height) in [
+            (Slot::Who, Val::Px(12.0), Val::Auto, 126.0),
+            (Slot::Scenario, Val::Px(90.0), Val::Auto, 70.0),
+            (Slot::Comms, Val::Auto, Val::Px(108.0), 218.0),
+        ] {
+            app.world_mut().spawn((
+                slot,
+                Node {
+                    top,
+                    bottom,
+                    ..default()
+                },
+                ComputedNode {
+                    size: Vec2::new(240.0, height),
+                    ..default()
+                },
+                Visibility::Inherited,
+            ));
+        }
+        app.update();
+        let lane = app.world().resource::<ToastLane>();
+        assert_eq!(lane.left, 900.0 - edge_for(900.0) - 240.0);
+        assert_eq!(lane.top, 160.0 + space::MD);
+        app.world_mut()
+            .get_mut::<Window>(window)
+            .unwrap()
+            .resolution
+            .set(900.0, 900.0);
+        app.update();
+        let lane = app.world().resource::<ToastLane>();
+        assert_eq!(lane.left, edge_for(900.0));
+        assert_eq!(lane.top, 138.0 + space::MD);
+    }
     use crate::seat::fixtures;
     use crate::seat::model::{self, SeatWorld};
     use thaw_protocol::seat::{SeatRepairTarget, SeatServerMessage};
@@ -3077,9 +3229,7 @@ mod tests {
 
         assert_eq!(
             scenario_progress_words(obs, &episode).as_deref(),
-            Some(
-                "Required: Deliver fuel rod  1/2\nRequired: Build comm relay in Meltwater Basin  not built"
-            )
+            Some("Deliver fuel rod  1/2\nBuild comm relay in Meltwater Basin  not built")
         );
     }
 
@@ -3151,7 +3301,7 @@ mod tests {
             }]);
 
         let words = scenario_progress_words(obs, &episode).unwrap();
-        assert_eq!(words, "Required: Clean zone 2 pollution  0.31 / 0.25 max");
+        assert_eq!(words, "Clean zone 2 pollution  0.31 / 0.25 max");
         assert!(!words.contains("Private Basin"));
 
         let mut grouped = episode.clone();

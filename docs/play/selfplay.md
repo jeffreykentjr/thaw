@@ -20,6 +20,8 @@ After building and verifying the collection:
 .venv/bin/python tools/viewer/selfplay.py --renderer native --mission changing_habitat
 .venv/bin/python tools/viewer/selfplay.py --renderer native --mission reconnect_expedition
 .venv/bin/python tools/viewer/selfplay.py --renderer webgpu --web-dist thaw-viewer/dist
+.venv/bin/python tools/viewer/selfplay.py --renderer webgpu --enable-sound --start-click --web-dist thaw-viewer/dist
+.venv/bin/python tools/viewer/selfplay.py --renderer webgpu --enable-sound --start-click --browser-size 900x650 --web-dist thaw-viewer/dist
 .venv/bin/python tools/viewer/selfplay.py --renderer webgl2 --web-dist thaw-viewer/dist
 ```
 
@@ -46,6 +48,11 @@ Missing, disabled, or ambiguous choices fail. The probe also reports the
 current camera and visible debrief, so those checks wait for the viewer rather
 than treating a host receipt as display evidence. It contains no world state
 and does not send commands. It is off in normal play.
+
+Use `--browser-size WIDTHxHEIGHT` to exercise a real narrow viewport. Scaling
+an ordinary screenshot down does not exercise responsive layout. Menu and crew
+clicks must produce exactly their expected command; a second world command
+from the same gesture fails immediately rather than waiting for a stalled goal.
 
 Each attempt gets a unique directory under `target/ui-selfplay/`, containing
 ready, travel, delivery, reconnect, and debrief screenshots; the granted seat
@@ -98,6 +105,13 @@ the team channel when they cannot fit above it. Compact keys retain captions,
 and tooltips clear the whole command panel. The UI log reports only the portion
 of a control inside the viewport.
 
+Browser `--enable-sound` clicks the displayed sound button and requires an
+actual running Web Audio context. It opens the mixer, changes Radio volume
+through mouse and keyboard input, closes it with Escape, and refuses accidental
+game commands from those controls before completing the mission. This checks
+sound startup and input routing; it does not prove subjective mix quality or
+that every cue is audible. Reload currently requires enabling sound again.
+
 The four native paths now win from their original configurations, with 22 checks
 covering displayed cameras, visible menu choices, world effects, reconnect,
 and rendered debriefs. Native restart resets the camera; the loop selects the
@@ -117,3 +131,26 @@ WebGPU, and WebGL2, including every crew selection and another scientist's
 active order. Independent review accepted the revised HUD. The earlier
 four-mission matrix remains the evidence for the other missions; this follow-up
 reran the introduction that exercises the changed controls.
+
+## Narrow-window HUD and sound
+
+The October 4 spacing follow-up passed the native introduction and nine checks
+in each browser renderer with sound enabled and clicked Start. The browser
+launch size was 900 by 650, producing an actual 900 by 507 viewport. This tests
+the narrow layout directly rather than resizing a larger capture.
+
+Independent review accepted full-frame notices, crew rows, goal totals, Orders,
+and collapsed and expanded sound at that size. Sound clears the Orders panel
+by 12 pixels and the debrief by 71 pixels horizontally. The probe measures the
+inner debrief panel and visible menu; the input loop rejects overlap with both.
+UI clicks also retain ownership after a picker closes, preventing a menu
+selection from issuing an accidental map move.
+
+The completed local samples are
+`target/ui-selfplay/webgpu-first_supply-9d730089` and
+`target/ui-selfplay/webgl2-first_supply-b2e6eb4a`. Each retains screenshots,
+input results, and a winning mission. The earlier narrow sample
+`webgpu-first_supply-6bee0d20` reproduced the sound/debrief collision. This is
+spacing and input evidence; countdown badge overlap and glass frost contrast
+gaps remain, and subjective sound quality is untested. Reload still requires
+another browser gesture to enable sound.

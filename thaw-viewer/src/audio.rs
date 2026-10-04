@@ -796,6 +796,10 @@ mod web {
         pub fn arm_start(on: bool);
         #[wasm_bindgen(js_name = audioReady)]
         pub fn ready();
+        #[wasm_bindgen(js_name = audioShowDebrief)]
+        pub fn show_debrief(on: bool);
+        #[wasm_bindgen(js_name = audioPlaceMenu)]
+        pub fn place_menu(left: f32, top: f32, width: f32, height: f32);
     }
 }
 
@@ -805,6 +809,22 @@ mod web {
 /// its click can start the mixer inside the gesture.
 pub fn sound_ready() -> bool {
     crate::asset_source::raw_ready()
+}
+
+/// Keep the browser's sound control clear of the human seat's end card.
+pub fn show_debrief(on: bool) {
+    #[cfg(target_arch = "wasm32")]
+    web::show_debrief(on);
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = on;
+}
+
+/// The measured action picker keeps the browser sound panel off its choices.
+pub fn place_menu(bounds: [f32; 4]) {
+    #[cfg(target_arch = "wasm32")]
+    web::place_menu(bounds[0], bounds[1], bounds[2], bounds[3]);
+    #[cfg(not(target_arch = "wasm32"))]
+    let _ = bounds;
 }
 
 /// Arm (or disarm) starting the browser mixer on the next pointer release.
