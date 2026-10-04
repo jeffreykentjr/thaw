@@ -42,3 +42,9 @@ and accepted crystal surfaces. Their sources and review limits are recorded in
 [the material review](../material_review.md). Artwork and voiced phrases have
 their source and license rows in
 [the asset license record](../../../thaw-viewer/assets/LICENSES.md).
+
+[Helmet work comparisons](helmet-work.jpg) retain the whole rendered frame for
+gathering, processing, and repelling. Independent review accepted reduced
+obstruction and the glove silhouette after inspecting all 540 decoded frames
+in paired three-second clips. [Animation notes](../animation.md#helmet-work-model)
+record the unchanged camera and transition defects and reproduction inputs.
