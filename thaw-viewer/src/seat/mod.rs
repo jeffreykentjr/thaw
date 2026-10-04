@@ -416,11 +416,19 @@ mod tests {
     /// The first-person camera's sources outside the seat module. A seat
     /// in `--camera ego` runs them, so they keep the same boundary: the eye,
     /// its heading and what it hides, the sky and haze, and the far ring.
-    const EGO_SOURCES: [(&str, &str); 4] = [
+    const EGO_SOURCES: [(&str, &str); 6] = [
         ("ego.rs", include_str!("../ego.rs")),
         ("camera.rs", include_str!("../camera.rs")),
         ("look.rs", include_str!("../look.rs")),
         ("art/iso_horizon.rs", include_str!("../art/iso_horizon.rs")),
+        (
+            "art/iso_eye_ground.rs",
+            include_str!("../art/iso_eye_ground.rs"),
+        ),
+        (
+            "art/iso_eye_zone.rs",
+            include_str!("../art/iso_eye_zone.rs"),
+        ),
     ];
 
     /// The seat view, first person included, never reads spectator-only

@@ -117,7 +117,8 @@ scientist's eye, world only. The worked command and the dataset rules are in
   otherwise be drawn from the inside. Only creatures: the station's meshes
   have bounds far looser than their shapes.
 - A scientist whose ground contact is within 4.5 units of the eye is not
-  drawn while it is (`clear_eye_of_scientists`), so a teammate walking
+  drawn while it is (`clear_eye_of_actors`, which also covers creatures;
+  see "Near field at eye level"), so a teammate walking
   through the seat's scientist is never drawn from inside its suit. It
   only hides: `update_world` sets each scientist's visibility from the
   view's knowledge every frame. Two scientists at one spot stand 8 units
@@ -871,3 +872,123 @@ Verification (release viewer from this branch, headless mutter
   points: the probe eye exactly on the terrain edge (unreachable) shows
   straight route-bed strips meeting the seam; the stock sun's disk is above
   the frame (it shows at a low sun or looking up); the cirrus is faint.
+
+## Near field at eye level, 2026-10-04
+
+What changes for a viewer, in first person only (every isometric frame is
+unchanged):
+
+- **The ground inside a zone has small things on it.** Pebbles, stones and
+  scree a few centimeters to about a third of a meter across, thin ice
+  plates on the ice sheet and vent crust at the vents, frost patches on
+  cold ground, dark meltwater pools in the warm biomes and on a thawing ice
+  sheet, and boot prints along the routes. Before, the eye looked down on a
+  smooth smear of terrain texture right at its feet. The stones carry a
+  finer CC0 surface (ambientCG Rock030 at 512 px, baked by
+  `tools/viewer/build_near_surfaces.py`, "First-person near surfaces" in
+  `tools/viewer/MATERIALS.md`) than the terrain's 256 px layers.
+- **Crystals stand at a person's scale.** The cryo outcrop and the crystal
+  clusters draw at 0.65 of their isometric size in first person
+  (`iso_eye_ground::EyeScale`, about their foot): the outcrop stands chest
+  high to the eye instead of a scientist tall at arm's length. The
+  isometric cameras keep the exaggerated size they need to read from far.
+- **The eye no longer sits inside a leviathan.** The eye keeps 48 units on
+  the ground from any leviathan the view can see (`clear_of_creatures`,
+  beside `clear_of_station`), so a scientist repelling one under its hull
+  sees the animal with its wings from below instead of a hull wall cut by
+  the near plane. Any other creature the eye stands inside (a grazer within
+  9 units, a stalker within 8) is not drawn while it is, as teammates were
+  already (`clear_eye_of_actors`, which replaces `clear_eye_of_scientists`).
+- **The eye no longer sits inside a built structure.** A builder stands
+  where it builds, so its eye was inside the field station or relay it had
+  just raised. The eye now keeps 4 units past the half width of any built
+  structure the view draws (`clear_of_structures`; the field station's hub
+  4.9 units and the relay's pylon 2.8 at their stock scale, a pack's model
+  taken as the hub's size times its scale), moved out by the least
+  distance, as `clear_of_station` does for the station.
+
+How to see it: any first-person view, for example
+
+```
+thaw-viewer --seat-capture target/play-captures/conflicting_reports/seat.jsonl \
+    --at-tick 50 --camera ego --world-only
+```
+
+Seat honesty: the stones, crust and boot prints are a function of the
+public map only (a fixed hash grid in each zone, off the station and the
+routes' treads, with no clearance round the nodes, so the scatter never
+marks a node the view has not seen; a test moves every node and finds the
+same near field), and a zone's set shows only while the view knows the zone,
+the rule `update_dressing` uses. Frost and meltwater follow the zone's thaw
+only while the zone is in view: a remembered zone keeps its frost and shows
+no meltwater. A test checks the near field is identical for two worlds that
+differ only in hidden truth, and `iso_eye_ground.rs` and `iso_eye_zone.rs`
+are in the seat's no-spectator-reads list. The leviathan push reads only a
+leviathan the view draws (with fog, the frame's own position and never a
+hidden one), and the structure push only a structure the view draws (by
+the rule `presentation::update_sites` draws by, now shared as
+`structure_shown`).
+
+Metric: the mean high-pass luminance energy (the absolute difference from
+a 3 px blur) over the lower left of the frame, where the near ground is
+clear of the view model, on four world-only first-person stills of the
+recorded play missions (1280x720):
+
+| Still | Before | After |
+|---|---|---|
+| First supply, tick 50 | 3.27 | 4.33 |
+| Changing habitat, tick 50 | 3.79 | 4.25 |
+| Conflicting reports, tick 50 | 3.57 | 4.57 |
+| Field emergency, tick 475 | 0.99 | 1.50 |
+
+The before and after stills are `docs/play/shots/eye-level.jpg`.
+
+Verification (release viewer from `feat/eye-level` after the review
+fixes, rebased on main 2fddf7761, headless mutter
+`WAYLAND_DISPLAY=thaw-eye-level`):
+
+- `check_viewer.sh` with the void check: GATE_OK, 466 tests passed,
+  EGO_VOID_OK on 208 frames.
+- `ab_merge.sh feat/eye-level eye_level_3` against main 2fddf7761: 46 of
+  48 on both sides (full 12, follow 12, seat 3244 10, seat 1040 12). The
+  world-only frames are byte-identical except the mirrored seat 3244
+  render (one pixel, one level in the earlier run); frames with the HUD
+  differ only under the replay scrubber's glass in the bottom left, by at
+  most 9 of 255 levels.
+- `CAMERA=all determinism_check.sh`: passed; all three clips byte-equal
+  and every still identical over three runs (fig5b within 1 byte). An
+  earlier run on the first build had one isometric still differ once each
+  time (the bloom flake the script describes, in lit windows and bright
+  HUD pixels, at most 17 levels).
+- Frame time (`--frame-stats 10`, art_thaw from tick 6180, scientist 1,
+  first person, on a machine shared with six builds): mean 15.4 and 15.6
+  ms against main's 17.5 and 36.8 on the first build; the noise is larger
+  than any cost.
+
+Limits:
+
+- The near field draws only inside the zones (out to 1.05 of a region's
+  radius); the open field between zones keeps the larger forms of
+  "Eye-level look". A piece is skipped where the ground differs with which
+  zones are known: every stone's foot, and every vertex of a mark or a
+  crust plate, must stand where the ground is drawn within 0.25 units
+  whether the zone is known alone, with any one other zone, or with every
+  zone (a test checks each foot and each mark vertex against the all-known
+  ground), so a seam can leave a bare strip. Sets of two or more other
+  known zones are not checked; on the sample map every such set was found
+  within tolerance, but other maps carry no guarantee.
+- Pebbles may lie under a node's model; with no clearance round the nodes
+  a few poke through its base.
+- Cold or warm palette is chosen from the public layout (the warm ochre
+  reach of vent, moss and camp zones), not the drawn splat, so a stone near
+  that edge can carry a snow cap on ochre ground or none on snow.
+- A remembered zone that the view last saw thawed shows frost again; the
+  frame's thaw for a zone out of view is not the view's to read.
+- The scaled outcrop moves its seam about 1.3 units toward its foot; the
+  gather beam and the eye's work heading still aim at the isometric seam
+  (about 3 degrees at a 25 unit stand).
+- The leviathan push moves the eye up to 48 units from the scientist's own
+  spot while one is close, and it appears or leaves with the animal (a
+  fog reveal can move the eye in one frame). Grazers and stalkers are
+  hidden rather than pushed past, so one walking through the eye blinks
+  out for that moment.

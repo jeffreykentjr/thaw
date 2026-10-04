@@ -148,6 +148,24 @@ sequences. Check the finger-to-grip contact, seams, material response, tool tip,
 world occlusion and return to idle. A posed glove alone does not demonstrate
 an open-hand transfer, articulated fingers or visible harvested cargo.
 
+## First-person near surfaces
+
+The stones and crust that first person scatters inside the zones
+(`thaw-viewer/src/art/iso_eye_zone.rs`) carry a finer surface than the
+terrain's 256 px layers, because the eye sees them from a few units away and
+no isometric camera draws them. `build_near_surfaces.py` bakes it from one
+CC0 scan, ambientCG Rock030, pinned by the zip's SHA-256:
+
+```sh
+.venv/bin/python tools/viewer/build_near_surfaces.py thaw-viewer/assets/terrain
+```
+
+It keeps only relative grain: the albedo is the scan's luminance with its
+contrast cut to 45% around a mean of 0.8, and the mesh's vertex colors (the
+art bible's rock tokens, divided by that mean) set the hue; the normal map's
+tilt is cut to 60%. No AO or lighting is baked in. The license rows are in
+`thaw-viewer/assets/LICENSES.md`.
+
 ## Scientists and other rigged GLBs
 
 Keep the authored geometry, bone order, skin weights, bind pose, and clips.

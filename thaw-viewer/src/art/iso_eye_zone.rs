@@ -1,0 +1,1049 @@
+//! Near-field ground detail inside the zones for the first-person eye:
+//! pebbles, scree and crust plates, and ground marks (frost, meltwater and
+//! boot scuffs).
+//!
+//! The isometric cameras look down on a zone from far away, where the
+//! terrain layers carry it, but the eye stands 16.5 units over the ground
+//! and sees it a few units away, where it reads as a flat smear. This fills
+//! the ground round the eye at the scale a person reads: stones a few
+//! centimeters to a third of a meter across (about 10 units to the meter),
+//! with a finer CC0 surface (`tools/viewer/build_near_surfaces.py`) than the
+//! terrain's layers. It is drawn in first person only, so the isometric
+//! frames do not change, and spawned the first time the camera is in first
+//! person (`iso_eye_ground::spawn_eye_ground` explains why).
+//!
+//! Seat honesty: the stones, crust and scuffs are a function of the public
+//! map only (a fixed hash grid in each zone, kept off the routes' treads
+//! and the station, and never shaped by where the nodes stand, which a view
+//! may not have seen), and each zone's set shows only while the view
+//! knows the zone, the rule `iso_dressing::update_dressing` uses. Frost and
+//! meltwater follow the zone's thaw as the view knows it (`view_thaw`): the
+//! frame's level while the zone is in view, and nothing new otherwise.
+
+use bevy::asset::RenderAssetUsages;
+use bevy::camera::visibility::RenderLayers;
+use bevy::image::{CompressedImageFormats, ImageSampler, ImageType};
+use bevy::light::{NotShadowCaster, NotShadowReceiver};
+use bevy::mesh::PrimitiveTopology;
+use bevy::prelude::*;
+
+use crate::camera::CameraRig;
+use crate::live::ViewState;
+use crate::overlay_fog::{FogState, FogView};
+use crate::playback::Playback;
+use crate::replay::{Frame, ReplayRes};
+
+use super::iso_eye_ground::EyeOnly;
+use super::iso_surface::visible_ground_height;
+use super::regions::{self, Biome, Region};
+
+/// What one zone entity draws, which decides when it shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Layer {
+    /// Stones, scree and crust: public, shown while the zone is known.
+    Stones,
+    /// Boot scuffs along the routes: public, shown while the zone is known.
+    Scuffs,
+    /// Frost: while the zone is known and not seen thawed.
+    Frost,
+    /// Meltwater: while the zone is in view and thawing.
+    Meltwater,
+}
+
+/// A zone's near-field detail in one layer.
+#[derive(Component, Clone, Copy, Debug)]
+pub struct EyeZone {
+    pub zone: u32,
+    pub layer: Layer,
+}
+
+/// The scatter's grid, world units: one placement a cell at most.
+const CELL: f32 = 3.2;
+/// Stones keep this far from a route's center line (its worn tread). They
+/// keep no clearance round the nodes: a view that has not seen a node does
+/// not draw it, and a bare circle in the scatter would mark where it is.
+/// A node's own model covers the few pebbles under it.
+const TREAD_CLEAR: f32 = 4.5;
+/// Stones stand only where the ground rises less than this per unit.
+const MAX_SLOPE: f32 = 0.45;
+/// The scatter reaches this share of the region's radius.
+const REACH: f32 = 1.05;
+/// The ground may differ by this much between states of knowledge where a
+/// piece stands: the zone known alone or with every other zone.
+const SEAM_TOLERANCE: f32 = 0.25;
+/// Marks sit this far over the ground (with a depth bias on top).
+const MARK_LIFT: f32 = 0.07;
+/// World units per repeat of the near surface texture (about a meter).
+const UV_SCALE: f32 = 10.0;
+/// The mean linear value of the near albedo tile (`MEAN` in the bake
+/// script): vertex colors are divided by it so a stone keeps its token.
+const NEAR_ALBEDO_MEAN: f32 = 0.8;
+/// A zone the view sees at this thaw level or more has no frost left, and
+/// meltwater shows from `MELT_FROM`.
+const FROST_UNTIL: f32 = 0.5;
+const MELT_FROM: f32 = 0.35;
+
+fn hash(a: i32, b: i32, salt: u32) -> f32 {
+    let mut v = (a as u32).wrapping_mul(0x9e37_79b9)
+        ^ (b as u32).wrapping_mul(0x7feb_352d)
+        ^ salt.wrapping_mul(0x846c_a68b);
+    v ^= v >> 16;
+    v = v.wrapping_mul(0x7feb_352d);
+    v ^= v >> 15;
+    v = v.wrapping_mul(0x846c_a68b);
+    v ^= v >> 16;
+    (v & 0x00ff_ffff) as f32 / 16_777_215.0
+}
+
+/// Linear albedo for a stone, before the near texture: the art bible's
+/// rock tokens (warm rock 0.20 0.16 0.11 on warm ground, a cooler slate on
+/// snow, charcoal basalt at the vents).
+fn stone_color(biome: Biome, cold: bool, shade: f32) -> Vec3 {
+    let base = match (biome, cold) {
+        (Biome::VentField, _) => Vec3::new(0.075, 0.068, 0.062),
+        (_, true) => Vec3::new(0.13, 0.145, 0.16),
+        (_, false) => Vec3::new(0.20, 0.16, 0.11),
+    };
+    base * (0.75 + 0.5 * shade)
+}
+
+/// Snow on a stone's top faces on cold ground (`snow.lit` hint).
+const SNOW: Vec3 = Vec3::new(0.80, 0.82, 0.85);
+/// Thin ice plates on the ice sheet, vent crust at the vents.
+const ICE_CRUST: Vec3 = Vec3::new(0.42, 0.58, 0.70);
+const VENT_CRUST: Vec3 = Vec3::new(0.16, 0.085, 0.045);
+
+/// Whether the ground at `p` is drawn cold (snow and ice) once the zones
+/// round it are known: the terrain draws a warm ochre field round every
+/// vent, moss and camp zone out to about 2.6 of its radii, and along the
+/// valleys between them (`iso_terrain_splat`), even where the zone is a
+/// crystal field. A function of the public map only.
+fn cold_ground(p: Vec2, regions: &[Region]) -> bool {
+    let warm = |r: &Region| matches!(r.biome, Biome::VentField | Biome::MossHollow | Biome::Camp);
+    if regions
+        .iter()
+        .any(|r| warm(r) && p.distance(r.center) < r.radius * 2.6 + 12.0)
+    {
+        return false;
+    }
+    let Some(camp) = regions.iter().find(|r| r.biome == Biome::Camp) else {
+        return true;
+    };
+    !regions
+        .iter()
+        .filter(|r| warm(r) && r.zone != camp.zone)
+        .any(|r| {
+            let ab = camp.center - r.center;
+            let t = ((p - r.center).dot(ab) / ab.length_squared().max(1.0)).clamp(0.0, 1.0);
+            p.distance(r.center + ab * t) < r.radius.max(camp.radius) * 1.6 + 12.0
+        })
+}
+
+/// Faceted, textured stones: positions, flat normals, planar UVs and
+/// tangents, and vertex colors.
+#[derive(Default)]
+struct Stones {
+    /// Each stone's foot, for the tests.
+    feet: Vec<Vec3>,
+    positions: Vec<[f32; 3]>,
+    normals: Vec<[f32; 3]>,
+    uvs: Vec<[f32; 2]>,
+    tangents: Vec<[f32; 4]>,
+    colors: Vec<[f32; 4]>,
+}
+
+impl Stones {
+    /// One flat triangle facing away from `inside`, its texture projected
+    /// along the axis nearest its normal.
+    fn triangle(&mut self, a: Vec3, b: Vec3, c: Vec3, inside: Vec3, color: Vec3, snow: bool) {
+        let mut n = (b - a).cross(c - a).normalize_or_zero();
+        let (b, c) = if n.dot((a + b + c) / 3.0 - inside) < 0.0 {
+            n = -n;
+            (c, b)
+        } else {
+            (b, c)
+        };
+        let axis = n.abs();
+        let project = |p: Vec3| -> Vec2 {
+            let uv = if axis.y >= axis.x && axis.y >= axis.z {
+                Vec2::new(p.x, p.z)
+            } else if axis.x >= axis.z {
+                Vec2::new(p.z, p.y)
+            } else {
+                Vec2::new(p.x, p.y)
+            };
+            uv / UV_SCALE
+        };
+        let (ua, ub, uc) = (project(a), project(b), project(c));
+        // The tangent along +u and the bitangent along +v, from the
+        // triangle's edges, then the handedness Bevy reads from w.
+        let (e1, e2) = (b - a, c - a);
+        let (d1, d2) = (ub - ua, uc - ua);
+        let det = d1.x * d2.y - d2.x * d1.y;
+        let r = if det.abs() < 1e-8 { 0.0 } else { 1.0 / det };
+        let t = ((e1 * d2.y - e2 * d1.y) * r)
+            .reject_from(n)
+            .normalize_or(n.any_orthonormal_vector());
+        let bt = (e2 * d1.x - e1 * d2.x) * r;
+        let w = if n.cross(t).dot(bt) < 0.0 { -1.0 } else { 1.0 };
+        let top = snow && n.y > 0.72;
+        let tint = if top { SNOW } else { color } / NEAR_ALBEDO_MEAN;
+        let tint = [tint.x, tint.y, tint.z, 1.0];
+        for (p, uv) in [(a, ua), (b, ub), (c, uc)] {
+            self.positions.push(p.to_array());
+            self.normals.push(n.to_array());
+            self.uvs.push(uv.to_array());
+            self.tangents.push([t.x, t.y, t.z, w]);
+            self.colors.push(tint);
+        }
+    }
+
+    /// A stone: a low faceted lump sunk a little into the ground, wider
+    /// than tall. `size` is its radius in world units.
+    fn stone(
+        &mut self,
+        foot: Vec3,
+        size: f32,
+        turn: f32,
+        seed: (i32, i32),
+        color: Vec3,
+        snow: bool,
+    ) {
+        self.feet.push(foot);
+        let sides: usize = if size < 0.8 { 5 } else { 6 };
+        let (a, b) = seed;
+        let height = 0.45 + 0.4 * hash(a, b, 0x13);
+        let ring = |level: i32, scale: f32, rise: f32| -> Vec<Vec3> {
+            (0..sides)
+                .map(|i| {
+                    let angle = turn + i as f32 * std::f32::consts::TAU / sides as f32;
+                    let r = scale * (0.7 + 0.5 * hash(a + i as i32, b + level, 0x17));
+                    foot + Vec3::new(
+                        angle.cos() * r * size,
+                        (rise * height - 0.2) * size,
+                        angle.sin() * r * size * 0.8,
+                    )
+                })
+                .collect()
+        };
+        let low = ring(0, 1.0, 0.0);
+        let mid = ring(1, 0.85, 0.65);
+        let top = foot
+            + Vec3::new(
+                (hash(a, b, 0x19) - 0.5) * size * 0.4,
+                (height * (0.95 + 0.2 * hash(a, b, 0x1b)) - 0.2) * size,
+                (hash(a, b, 0x1d) - 0.5) * size * 0.4,
+            );
+        let inside = foot + Vec3::Y * size * height * 0.2;
+        for i in 0..sides {
+            let j = (i + 1) % sides;
+            self.triangle(low[i], mid[i], low[j], inside, color, snow);
+            self.triangle(low[j], mid[i], mid[j], inside, color, snow);
+            self.triangle(mid[i], top, mid[j], inside, color, snow);
+        }
+    }
+
+    /// A crust plate: a thin flat polygon lying on the ground, tilted with
+    /// it, its edge just proud of it.
+    #[allow(clippy::too_many_arguments)]
+    fn plate(
+        &mut self,
+        ground: &impl Fn(Vec2) -> f32,
+        ok: &impl Fn(Vec2) -> bool,
+        at: Vec2,
+        size: f32,
+        turn: f32,
+        seed: (i32, i32),
+        color: Vec3,
+    ) {
+        const SIDES: i32 = 7;
+        let pts: Vec<Vec2> = (0..SIDES)
+            .map(|i| {
+                let angle = turn + i as f32 * std::f32::consts::TAU / SIDES as f32;
+                let r = size * (0.55 + 0.55 * hash(seed.0 + i, seed.1, 0x21));
+                at + Vec2::new(angle.cos() * r, angle.sin() * r * 0.75)
+            })
+            .collect();
+        // Every corner must stand where the ground is settled.
+        if !pts.iter().copied().all(ok) {
+            return;
+        }
+        let rise = 0.12 + 0.1 * hash(seed.0, seed.1, 0x23);
+        let center = Vec3::new(at.x, ground(at) + rise, at.y);
+        let inside = center - Vec3::Y * 40.0;
+        let top: Vec<Vec3> = pts
+            .iter()
+            .map(|&p| Vec3::new(p.x, ground(p) + rise, p.y))
+            .collect();
+        let foot: Vec<Vec3> = pts
+            .iter()
+            .map(|&p| Vec3::new(p.x, ground(p) - 0.1, p.y))
+            .collect();
+        for i in 0..SIDES as usize {
+            let j = (i + 1) % SIDES as usize;
+            self.triangle(center, top[j], top[i], inside, color, false);
+            self.triangle(top[i], top[j], foot[j], inside, color * 0.8, false);
+            self.triangle(top[i], foot[j], foot[i], inside, color * 0.8, false);
+        }
+    }
+
+    fn finish(self) -> Option<Mesh> {
+        if self.positions.is_empty() {
+            return None;
+        }
+        let mut mesh = Mesh::new(
+            PrimitiveTopology::TriangleList,
+            RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
+        );
+        mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, self.positions);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, self.uvs);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_TANGENT, self.tangents);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, self.colors);
+        Some(mesh)
+    }
+}
+
+/// Flat ground marks: feathered fans that follow the ground, alpha in the
+/// vertex color.
+#[derive(Default)]
+struct Marks {
+    positions: Vec<[f32; 3]>,
+    normals: Vec<[f32; 3]>,
+    colors: Vec<[f32; 4]>,
+}
+
+impl Marks {
+    /// An irregular oval mark of radii `radius` turned by `turn`, opaque
+    /// to `alpha` in the middle and fading to nothing at the rim.
+    #[allow(clippy::too_many_arguments)]
+    fn oval(
+        &mut self,
+        ground: &impl Fn(Vec2) -> f32,
+        ok: &impl Fn(Vec2) -> bool,
+        at: Vec2,
+        radius: Vec2,
+        turn: f32,
+        seed: (i32, i32),
+        color: Vec3,
+        alpha: f32,
+    ) -> bool {
+        const SIDES: i32 = 10;
+        let along = Vec2::from_angle(turn);
+        let point = |i: i32, f: f32| -> Vec2 {
+            let i = i % SIDES;
+            let angle = i as f32 * std::f32::consts::TAU / SIDES as f32;
+            let warp = 0.75 + 0.4 * hash(seed.0 + i, seed.1, 0x31);
+            let local = Vec2::new(angle.cos() * radius.x, angle.sin() * radius.y) * warp * f;
+            at + along * local.x + along.perp() * local.y
+        };
+        // Every vertex must stand where the ground is settled, or the mark
+        // is not drawn at all.
+        let inner: Vec<Vec2> = (0..SIDES).map(|i| point(i, 0.55)).collect();
+        let rim: Vec<Vec2> = (0..SIDES).map(|i| point(i, 1.0)).collect();
+        if !std::iter::once(at)
+            .chain(inner.iter().copied())
+            .chain(rim.iter().copied())
+            .all(ok)
+        {
+            return false;
+        }
+        let lift = |p: Vec2| Vec3::new(p.x, ground(p) + MARK_LIFT, p.y);
+        let c = |a: f32| [color.x, color.y, color.z, a];
+        let center = lift(at);
+        for i in 0..SIDES as usize {
+            let j = (i + 1) % SIDES as usize;
+            let (p, q) = (lift(inner[i]), lift(inner[j]));
+            let (r, s) = (lift(rim[i]), lift(rim[j]));
+            for (v, a) in [(center, alpha), (q, alpha), (p, alpha)] {
+                self.push(v, c(a));
+            }
+            for (v, a) in [
+                (p, alpha),
+                (q, alpha),
+                (s, 0.0),
+                (p, alpha),
+                (s, 0.0),
+                (r, 0.0),
+            ] {
+                self.push(v, c(a));
+            }
+        }
+        true
+    }
+
+    fn push(&mut self, at: Vec3, color: [f32; 4]) {
+        self.positions.push(at.to_array());
+        self.normals.push([0.0, 1.0, 0.0]);
+        self.colors.push(color);
+    }
+
+    fn finish(self) -> Option<Mesh> {
+        if self.positions.is_empty() {
+            return None;
+        }
+        let mut mesh = Mesh::new(
+            PrimitiveTopology::TriangleList,
+            RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
+        );
+        mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, self.positions);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, self.colors);
+        Some(mesh)
+    }
+}
+
+/// The distance from `p` to the nearest route's center line.
+fn route_distance(p: Vec2, replay: &ReplayRes) -> f32 {
+    replay
+        .map
+        .routes
+        .iter()
+        .map(|route| {
+            let a = Vec2::from_array(route.a);
+            let b = Vec2::from_array(route.b);
+            let d = b - a;
+            let t = ((p - a).dot(d) / d.length_squared().max(0.01)).clamp(0.0, 1.0);
+            p.distance(a + d * t)
+        })
+        .fold(f32::MAX, f32::min)
+}
+
+/// Whether a piece may stand at `p` in `region`: inside it and nearer its
+/// center than any other zone's, and off the station (which every view
+/// draws).
+fn free(p: Vec2, region: &Region, regions: &[Region], replay: &ReplayRes) -> bool {
+    p.distance(region.center) < region.radius * REACH
+        && regions
+            .iter()
+            .all(|r| r.zone == region.zone || p.distance(r.center) > p.distance(region.center))
+        && crate::ego::clear_of_station(&replay.map, p).distance(p) < 1e-3
+}
+
+/// The ground at `p` if it is drawn at one height (within `SEAM_TOLERANCE`)
+/// whether the zone is known alone, with any one other zone, or with every
+/// other zone, else `None`. Larger partial sets are not checked.
+fn settled(p: Vec2, region: &Region, regions: &[Region], replay: &ReplayRes) -> Option<f32> {
+    let one = visible_ground_height(p, std::slice::from_ref(region), replay);
+    let near = |h: f32| (h - one).abs() <= SEAM_TOLERANCE;
+    if !near(visible_ground_height(p, regions, replay)) {
+        return None;
+    }
+    regions
+        .iter()
+        .filter(|r| r.zone != region.zone)
+        .all(|other| {
+            near(visible_ground_height(
+                p,
+                &[region.clone(), other.clone()],
+                replay,
+            ))
+        })
+        .then_some(one)
+}
+
+/// One zone's near-field detail: stones, scuffs, frost and meltwater.
+pub(crate) struct ZoneDetail {
+    /// Where each stone stands (its foot on the ground); the tests read it.
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub feet: Vec<Vec3>,
+    pub stones: Option<Mesh>,
+    pub scuffs: Option<Mesh>,
+    pub frost: Option<Mesh>,
+    pub meltwater: Option<Mesh>,
+}
+
+/// The near-field detail of one region. A function of the map only.
+pub(crate) fn zone_detail(region: &Region, regions: &[Region], replay: &ReplayRes) -> ZoneDetail {
+    let ground = |p: Vec2| visible_ground_height(p, std::slice::from_ref(region), replay);
+    let z = region.zone as i32;
+    let mut stones = Stones::default();
+    let mut frost = Marks::default();
+    let mut melt = Marks::default();
+    let mut scuffs = Marks::default();
+    // A stone may stand at `q` (the settled ground there) when it is free,
+    // off the treads, and settled.
+    let spot = |q: Vec2| -> Option<f32> {
+        (free(q, region, regions, replay) && route_distance(q, replay) > TREAD_CLEAR)
+            .then(|| settled(q, region, regions, replay))
+            .flatten()
+    };
+    let level = |q: Vec2| settled(q, region, regions, replay).is_some();
+    let reach = region.radius * REACH;
+    let cells = (reach / CELL).ceil() as i32;
+    for gy in -cells..=cells {
+        for gx in -cells..=cells {
+            let (a, b) = (gx + z * 1013, gy - z * 787);
+            // Pieces gather in patches, so the ground reads as weathered in
+            // places rather than evenly strewn.
+            let patch = hash(a.div_euclid(5), b.div_euclid(4), 0x41) * 0.65
+                + hash(a.div_euclid(2), b.div_euclid(2), 0x43) * 0.35;
+            let roll = hash(a, b, 0x45);
+            let p = region.center
+                + Vec2::new(
+                    (gx as f32 + hash(a, b, 0x47) - 0.5) * CELL,
+                    (gy as f32 + hash(a, b, 0x49) - 0.5) * CELL,
+                );
+            if !free(p, region, regions, replay) {
+                continue;
+            }
+            let Some(h) = settled(p, region, regions, replay) else {
+                continue;
+            };
+            let tread = route_distance(p, replay);
+            let cold = cold_ground(p, regions);
+            let turn = hash(a, b, 0x4b) * std::f32::consts::TAU;
+            let kind = hash(a, b, 0x4d);
+            // Stones keep off steep ground, where one would stand proud of
+            // the slope on its downhill side.
+            let steep = [Vec2::X, Vec2::Y, Vec2::NEG_X, Vec2::NEG_Y]
+                .into_iter()
+                .any(|d| (ground(p + d * 2.5) - h).abs() > 2.5 * MAX_SLOPE);
+            if roll < patch * 1.1 && tread > TREAD_CLEAR && !steep {
+                if kind < 0.62 {
+                    // A pebble or a small stone, mostly small.
+                    let size = 0.25 + 1.1 * hash(a, b, 0x51).powi(3);
+                    let color = stone_color(region.biome, cold, hash(a, b, 0x53));
+                    stones.stone(Vec3::new(p.x, h, p.y), size, turn, (a, b), color, cold);
+                    if hash(a, b, 0x55) < 0.5 {
+                        // A second, smaller one beside it.
+                        let q = p + Vec2::from_angle(turn + 1.3) * (size + 0.6);
+                        if let Some(hq) = spot(q) {
+                            stones.stone(
+                                Vec3::new(q.x, hq, q.y),
+                                size * 0.55,
+                                turn + 2.0,
+                                (a + 7, b),
+                                color * 0.9,
+                                cold,
+                            );
+                        }
+                    }
+                } else if kind < 0.8 {
+                    // Scree: a few angular stones together, one large.
+                    let count = 3 + (hash(a, b, 0x57) * 4.0) as i32;
+                    for k in 0..count {
+                        let angle = hash(a + k, b, 0x59) * std::f32::consts::TAU;
+                        let q = p + Vec2::from_angle(angle) * (0.4 + hash(a, b + k, 0x5b) * 1.8);
+                        let size = 0.3 + 1.6 * hash(a + k, b + k, 0x5d).powi(2);
+                        let color = stone_color(region.biome, cold, hash(a + k, b, 0x5f));
+                        let Some(hq) = spot(q) else {
+                            continue;
+                        };
+                        stones.stone(
+                            Vec3::new(q.x, hq, q.y),
+                            size,
+                            angle,
+                            (a * 3 + k, b),
+                            color,
+                            cold,
+                        );
+                    }
+                } else {
+                    // A crust plate: ice on the ice sheet's snow, vent crust
+                    // at the vents; elsewhere a flat stone would read as a
+                    // scrap of paper, so nothing.
+                    let crust = match region.biome {
+                        Biome::VentField => Some(VENT_CRUST),
+                        Biome::IceSheet if cold => Some(ICE_CRUST),
+                        _ => None,
+                    };
+                    if let Some(color) = crust {
+                        let size = 1.0 + 2.0 * hash(a, b, 0x61);
+                        stones.plate(&ground, &level, p, size, turn, (a, b), color);
+                    }
+                }
+            }
+            // Frost lies on cold ground; meltwater pools in the warm
+            // biomes, and on the ice sheet as it thaws.
+            let mark = hash(a, b, 0x63);
+            if cold && mark < 0.12 && tread > TREAD_CLEAR * 0.6 {
+                let r = 1.6 + 2.6 * hash(a, b, 0x65);
+                frost.oval(
+                    &ground,
+                    &level,
+                    p,
+                    Vec2::new(r * 1.4, r),
+                    turn,
+                    (a, b),
+                    Vec3::new(0.86, 0.91, 0.96),
+                    0.45,
+                );
+            }
+            let wet = match region.biome {
+                Biome::VentField | Biome::MossHollow => 0.06,
+                Biome::IceSheet => 0.04,
+                _ => 0.0,
+            };
+            if (0.9..0.9 + wet).contains(&mark) && tread > TREAD_CLEAR {
+                let r = 1.0 + 1.6 * hash(a, b, 0x67);
+                // Dark standing water: the art bible's meltwater lands at
+                // #137B6E once the sky's reflection is on it.
+                melt.oval(
+                    &ground,
+                    &level,
+                    p,
+                    Vec2::new(r * 1.5, r),
+                    turn,
+                    (a, b),
+                    Vec3::new(0.004, 0.05, 0.045),
+                    0.7,
+                );
+            }
+        }
+    }
+    // Boot scuffs: the prints of a walker or two along each route through
+    // the zone, wandering a little about the route's line and broken where
+    // the ground took no print.
+    for (index, route) in replay.map.routes.iter().enumerate() {
+        let a = Vec2::from_array(route.a);
+        let b = Vec2::from_array(route.b);
+        let length = a.distance(b);
+        if length < 1.0 {
+            continue;
+        }
+        let dir = (b - a) / length;
+        let side = dir.perp();
+        let index = index as i32;
+        for walker in 0..2 {
+            let phase = hash(index, walker, 0x71) * std::f32::consts::TAU;
+            let lane = (walker as f32 - 0.5) * 2.6;
+            let stride = 3.4 + 0.5 * hash(index, walker, 0x73);
+            let steps = (length / stride) as i32;
+            for k in 0..steps {
+                let along = k as f32 * stride;
+                let wander = (along * 0.045 + phase).sin() * 1.4;
+                let foot = if k % 2 == 0 { 0.5 } else { -0.5 };
+                let jitter = hash(index * 31 + walker, k, 0x75) - 0.5;
+                let p = a + dir * (along + jitter * 0.6) + side * (lane + wander + foot);
+                // Prints come in runs: whole stretches took none.
+                let run = hash(index * 17 + walker, k.div_euclid(6), 0x77);
+                if run < 0.45
+                    || hash(index * 13 + walker, k, 0x79) < 0.2
+                    || !free(p, region, regions, replay)
+                    || settled(p, region, regions, replay).is_none()
+                {
+                    continue;
+                }
+                let color = if cold_ground(p, regions) {
+                    Vec3::new(0.40, 0.52, 0.64)
+                } else {
+                    Vec3::new(0.19, 0.145, 0.09)
+                };
+                scuffs.oval(
+                    &ground,
+                    &level,
+                    p,
+                    Vec2::new(1.15, 0.45),
+                    dir.to_angle() + jitter * 0.25,
+                    (index * 97 + walker, k),
+                    color,
+                    0.3,
+                );
+            }
+        }
+    }
+    ZoneDetail {
+        feet: std::mem::take(&mut stones.feet),
+        stones: stones.finish(),
+        scuffs: scuffs.finish(),
+        frost: frost.finish(),
+        meltwater: melt.finish(),
+    }
+}
+
+/// A square near-surface tile as a mipmapped, repeating texture.
+fn near_tile(png: &[u8], srgb: bool) -> Image {
+    let decoded = Image::from_buffer(
+        png,
+        ImageType::Extension("png"),
+        CompressedImageFormats::NONE,
+        srgb,
+        ImageSampler::Default,
+        RenderAssetUsages::RENDER_WORLD,
+    )
+    .expect("embedded near surface tile decodes");
+    super::iso_thermal_material::mipmapped_tile(&decoded, srgb)
+}
+
+/// Spawn the zones' near-field detail the first time the camera is in
+/// first person, hidden; `show_eye_zones` shows each as the view allows.
+#[allow(clippy::too_many_arguments)]
+pub fn spawn_eye_zones(
+    mut commands: Commands,
+    rig: Res<CameraRig>,
+    replay: Res<ReplayRes>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut images: ResMut<Assets<Image>>,
+    mut done: Local<bool>,
+) {
+    if *done || !rig.mode.is_ego() {
+        return;
+    }
+    *done = true;
+    let albedo = images.add(near_tile(
+        crate::asset_source::raw("assets/terrain/near_rock_albedo_512.png"),
+        true,
+    ));
+    let normal = images.add(near_tile(
+        crate::asset_source::raw("assets/terrain/near_rock_normal_512.png"),
+        false,
+    ));
+    let stone = materials.add(StandardMaterial {
+        base_color_texture: Some(albedo),
+        normal_map_texture: Some(normal),
+        perceptual_roughness: 0.86,
+        ..default()
+    });
+    let mark = |color: Color, roughness: f32| StandardMaterial {
+        base_color: color,
+        perceptual_roughness: roughness,
+        alpha_mode: AlphaMode::Blend,
+        depth_bias: 40.0,
+        ..default()
+    };
+    let scuff = materials.add(mark(Color::WHITE, 0.95));
+    let frost = materials.add(mark(Color::WHITE, 0.6));
+    let water = materials.add(StandardMaterial {
+        reflectance: 0.35,
+        ..mark(Color::WHITE, 0.12)
+    });
+    let regions = regions::regions(&replay);
+    for region in &regions {
+        let detail = zone_detail(region, &regions, &replay);
+        let parts = [
+            (detail.stones, Layer::Stones, stone.clone()),
+            (detail.scuffs, Layer::Scuffs, scuff.clone()),
+            (detail.frost, Layer::Frost, frost.clone()),
+            (detail.meltwater, Layer::Meltwater, water.clone()),
+        ];
+        for (mesh, layer, material) in parts {
+            let Some(mesh) = mesh else { continue };
+            let mut entity = commands.spawn((
+                DespawnOnExit(ViewState::Ready),
+                EyeOnly,
+                EyeZone {
+                    zone: region.zone,
+                    layer,
+                },
+                Mesh3d(meshes.add(mesh)),
+                MeshMaterial3d(material),
+                RenderLayers::layer(0),
+                Transform::default(),
+                Visibility::Hidden,
+            ));
+            if layer != Layer::Stones {
+                entity.insert((NotShadowCaster, NotShadowReceiver));
+            }
+        }
+    }
+}
+
+/// The zone's thaw level as the view knows it: the frame's while the zone
+/// is in view (or the view has no fog), else `None`.
+pub fn view_thaw<'a>(
+    fog: &FogView,
+    frame: Option<&'a Frame>,
+    zone: u32,
+) -> Option<&'a crate::replay::ZoneFrame> {
+    if fog.on && fog.zones.get(&zone) != Some(&FogState::InView) {
+        return None;
+    }
+    frame?.zones.as_ref()?.iter().find(|z| z.id == zone)
+}
+
+/// Whether a zone's layer shows in a first-person view.
+pub fn layer_shows(fog: &FogView, frame: Option<&Frame>, zone: EyeZone) -> bool {
+    if !regions::region_known(fog, zone.zone) {
+        return false;
+    }
+    let seen = view_thaw(fog, frame, zone.zone);
+    match zone.layer {
+        Layer::Stones | Layer::Scuffs => true,
+        Layer::Frost => seen.is_none_or(|z| z.thaw < FROST_UNTIL),
+        Layer::Meltwater => seen.is_some_and(|z| z.thaw >= MELT_FROM && z.terrain != "flooded"),
+    }
+}
+
+/// Show each zone's near-field detail in first person, as the view knows
+/// the zone (`layer_shows`).
+pub fn show_eye_zones(
+    rig: Res<CameraRig>,
+    fog: Res<FogView>,
+    replay: Res<ReplayRes>,
+    pb: Option<Res<Playback>>,
+    mut detail: Query<(&EyeZone, &mut Visibility)>,
+) {
+    let ego = rig.mode.is_ego();
+    let frame = pb.and_then(|pb| replay.try_frame(pb.tick));
+    for (zone, mut vis) in &mut detail {
+        let want = if ego && layer_shows(&fog, frame, *zone) {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
+        if *vis != want {
+            *vis = want;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::camera::CameraMode;
+    use crate::replay::{Replay, SAMPLE_REPLAY, ZoneFrame};
+
+    fn sample() -> ReplayRes {
+        ReplayRes(Replay::from_json(SAMPLE_REPLAY).expect("sample replay"))
+    }
+
+    fn positions(mesh: &Mesh) -> Vec<Vec3> {
+        let Some(bevy::mesh::VertexAttributeValues::Float32x3(points)) =
+            mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+        else {
+            panic!("positions");
+        };
+        points.iter().map(|p| Vec3::from_array(*p)).collect()
+    }
+
+    /// Every zone of the sample map gets stones, and they stand where the
+    /// zone's ground is drawn: each foot inside the zone's region, off the
+    /// treads and the station's clearance, and where the ground
+    /// is drawn at one height whether the zone is known alone or with every
+    /// zone round it; none taller than a few units (a third of a meter or
+    /// so, under a quarter of the eye's height).
+    #[test]
+    fn stones_lie_on_the_zone_ground_off_the_treads_and_station() {
+        let replay = sample();
+        let regions = regions::regions(&replay);
+        let mut zones_with_stones = 0;
+        let mut total = 0;
+        for region in &regions {
+            let detail = zone_detail(region, &regions, &replay);
+            let Some(stones) = detail.stones else {
+                continue;
+            };
+            zones_with_stones += 1;
+            // The camp's ground is mostly the station's, and the vent
+            // fields are rugged (no stones on steep ground), but every zone
+            // gets some.
+            assert!(
+                region.biome == Biome::Camp || detail.feet.len() >= 5,
+                "zone {} has a sparse field: {} stones",
+                region.zone,
+                detail.feet.len()
+            );
+            total += detail.feet.len();
+            for foot in &detail.feet {
+                let q = foot.xz();
+                assert!(
+                    free(q, region, &regions, &replay),
+                    "stone off its ground at {q}"
+                );
+                assert!(
+                    route_distance(q, &replay) > TREAD_CLEAR,
+                    "stone on a tread at {q}"
+                );
+                assert!(
+                    crate::ego::clear_of_station(&replay.map, q).distance(q) < 1e-3,
+                    "stone in the station's clearance at {q}"
+                );
+                let alone = visible_ground_height(q, std::slice::from_ref(region), &replay);
+                let all = visible_ground_height(q, &regions, &replay);
+                assert_eq!(foot.y, alone);
+                assert!(
+                    (all - alone).abs() <= SEAM_TOLERANCE,
+                    "stone at {q} on a seam: {alone} alone, {all} known"
+                );
+            }
+            // No stone is larger than a few units.
+            for p in positions(&stones) {
+                let q = p.xz();
+                assert!(
+                    q.distance(region.center) < region.radius * REACH + 6.0,
+                    "zone {} piece at {q} outside its region",
+                    region.zone
+                );
+                let ground = visible_ground_height(q, std::slice::from_ref(region), &replay);
+                assert!(
+                    p.y > ground - 2.0 && p.y < ground + 4.0,
+                    "zone {} piece at {p} over ground {ground}",
+                    region.zone
+                );
+            }
+        }
+        assert!(zones_with_stones >= regions.len() / 2);
+        assert!(total > 300, "{total} stones on the sample map");
+    }
+
+    /// Two worlds that differ only in where nodes stand (nodes a view may
+    /// never have seen) give the same near field: the scatter leaves no
+    /// trace of a node.
+    #[test]
+    fn the_near_field_holds_no_trace_of_the_nodes() {
+        let replay = sample();
+        let mut moved = sample();
+        for node in &mut moved.0.map.resources {
+            node.x = node.x.map(|x| x + 7.0);
+            node.y = node.y.map(|y| y - 5.0);
+        }
+        let regions = regions::regions(&replay);
+        let dump = |replay: &ReplayRes| -> Vec<String> {
+            regions
+                .iter()
+                .map(|region| {
+                    let detail = zone_detail(region, &regions, replay);
+                    format!(
+                        "{:?} {:?} {:?} {:?}",
+                        detail.feet,
+                        detail.scuffs.map(|m| positions(&m)),
+                        detail.frost.map(|m| positions(&m)),
+                        detail.meltwater.map(|m| positions(&m))
+                    )
+                })
+                .collect()
+        };
+        assert_eq!(dump(&replay), dump(&moved));
+    }
+
+    #[test]
+    fn marks_lie_on_the_ground_and_fade_at_the_rim() {
+        let replay = sample();
+        let regions = regions::regions(&replay);
+        let mut seen = 0;
+        for region in &regions {
+            let detail = zone_detail(region, &regions, &replay);
+            for mesh in [detail.scuffs, detail.frost, detail.meltwater]
+                .into_iter()
+                .flatten()
+            {
+                seen += 1;
+                let Some(bevy::mesh::VertexAttributeValues::Float32x4(colors)) =
+                    mesh.attribute(Mesh::ATTRIBUTE_COLOR)
+                else {
+                    panic!("colors");
+                };
+                assert!(colors.iter().any(|c| c[3] == 0.0));
+                assert!(colors.iter().all(|c| (0.0..=0.8).contains(&c[3])));
+                for p in positions(&mesh) {
+                    // On the zone's ground, and on the ground drawn once
+                    // every zone round it is known (or with no fog).
+                    let alone =
+                        visible_ground_height(p.xz(), std::slice::from_ref(region), &replay);
+                    let all = visible_ground_height(p.xz(), &regions, &replay);
+                    assert!((p.y - alone - MARK_LIFT).abs() < 1e-3);
+                    assert!(
+                        (p.y - all - MARK_LIFT).abs() <= SEAM_TOLERANCE + 1e-3,
+                        "zone {} mark at {p} off the known ground {all}",
+                        region.zone
+                    );
+                }
+            }
+        }
+        assert!(seen > 0);
+    }
+
+    fn fog(zone: u32, state: FogState) -> FogView {
+        let mut fog = FogView {
+            on: true,
+            ..default()
+        };
+        fog.zones.insert(zone, state);
+        fog
+    }
+
+    fn frame(zone: u32, thaw: f32, terrain: &str) -> Frame {
+        Frame {
+            zones: Some(vec![ZoneFrame {
+                id: zone,
+                terrain: terrain.into(),
+                thaw,
+                bio: 0.0,
+            }]),
+            ..default()
+        }
+    }
+
+    /// A zone the view has never seen shows nothing; one it knows shows its
+    /// public stones and scuffs. Frost and meltwater follow the thaw only
+    /// while the zone is in view: a remembered zone shows no meltwater (its
+    /// current thaw is not the view's to know) and keeps its frost.
+    #[test]
+    fn each_layer_shows_only_as_the_view_knows_the_zone() {
+        let at = |layer| EyeZone { zone: 4, layer };
+        let thawed = frame(4, 0.8, "thawed");
+        let frozen = frame(4, 0.1, "frozen");
+        let flooded = frame(4, 0.9, "flooded");
+        let never = fog(4, FogState::Never);
+        for layer in [Layer::Stones, Layer::Scuffs, Layer::Frost, Layer::Meltwater] {
+            assert!(!layer_shows(&never, Some(&thawed), at(layer)));
+        }
+        let seen = fog(4, FogState::InView);
+        assert!(layer_shows(&seen, Some(&thawed), at(Layer::Stones)));
+        assert!(layer_shows(&seen, Some(&thawed), at(Layer::Scuffs)));
+        assert!(!layer_shows(&seen, Some(&thawed), at(Layer::Frost)));
+        assert!(layer_shows(&seen, Some(&thawed), at(Layer::Meltwater)));
+        assert!(layer_shows(&seen, Some(&frozen), at(Layer::Frost)));
+        assert!(!layer_shows(&seen, Some(&frozen), at(Layer::Meltwater)));
+        assert!(!layer_shows(&seen, Some(&flooded), at(Layer::Meltwater)));
+        let remembered = fog(4, FogState::Remembered);
+        assert!(layer_shows(&remembered, Some(&thawed), at(Layer::Stones)));
+        assert!(layer_shows(&remembered, Some(&thawed), at(Layer::Frost)));
+        assert!(!layer_shows(
+            &remembered,
+            Some(&thawed),
+            at(Layer::Meltwater)
+        ));
+        // No fog: the frame's thaw.
+        let open = FogView::default();
+        assert!(layer_shows(&open, Some(&thawed), at(Layer::Meltwater)));
+        assert!(!layer_shows(&open, Some(&thawed), at(Layer::Frost)));
+    }
+
+    #[test]
+    fn the_zone_detail_shows_only_in_first_person() {
+        for (mode, want) in [
+            (CameraMode::Ego, Visibility::Inherited),
+            (CameraMode::Follow, Visibility::Hidden),
+            (CameraMode::Full, Visibility::Hidden),
+        ] {
+            let mut app = App::new();
+            let mut rig = CameraRig::default();
+            rig.mode = mode;
+            app.insert_resource(rig)
+                .insert_resource(FogView::default())
+                .insert_resource(sample())
+                .add_systems(Update, show_eye_zones);
+            let detail = app
+                .world_mut()
+                .spawn((
+                    EyeZone {
+                        zone: 1,
+                        layer: Layer::Stones,
+                    },
+                    Visibility::Hidden,
+                ))
+                .id();
+            app.update();
+            assert_eq!(
+                *app.world().get::<Visibility>(detail).unwrap(),
+                want,
+                "{mode:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_near_surface_tiles_decode_with_mips() {
+        for (path, srgb) in [
+            ("assets/terrain/near_rock_albedo_512.png", true),
+            ("assets/terrain/near_rock_normal_512.png", false),
+        ] {
+            let image = near_tile(crate::asset_source::raw(path), srgb);
+            assert_eq!(image.width(), 512);
+            assert_eq!(image.texture_descriptor.mip_level_count, 10);
+        }
+    }
+}

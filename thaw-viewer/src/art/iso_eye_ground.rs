@@ -540,7 +540,13 @@ pub fn spawn_eye_ground(
 }
 
 /// Show the eye-level detail in first person only.
-pub fn show_eye_ground(rig: Res<CameraRig>, mut detail: Query<&mut Visibility, With<EyeOnly>>) {
+/// The zones' near-field detail (`iso_eye_zone`) is also `EyeOnly`, and
+/// `iso_eye_zone::show_eye_zones` shows it as the view knows each zone.
+#[allow(clippy::type_complexity)]
+pub fn show_eye_ground(
+    rig: Res<CameraRig>,
+    mut detail: Query<&mut Visibility, (With<EyeOnly>, Without<super::iso_eye_zone::EyeZone>)>,
+) {
     let want = if rig.mode.is_ego() {
         Visibility::Inherited
     } else {
@@ -553,10 +559,92 @@ pub fn show_eye_ground(rig: Res<CameraRig>, mut detail: Query<&mut Visibility, W
     }
 }
 
+/// A per-camera scale for a piece the isometric cameras draw larger than
+/// life so it reads from far away: in first person it is drawn at `factor`
+/// of the scale it would otherwise have, about its origin (its foot), so it
+/// stands at a person's scale beside the eye. The scale it would otherwise
+/// have is whatever its own systems last set, so this composes with them.
+#[derive(Component, Clone, Copy, Debug)]
+pub struct EyeScale {
+    factor: f32,
+    /// The scale without this rule, and the scale this rule last wrote.
+    base: Vec3,
+    written: Option<Vec3>,
+}
+
+impl EyeScale {
+    pub fn new(factor: f32) -> Self {
+        Self {
+            factor,
+            base: Vec3::ONE,
+            written: None,
+        }
+    }
+}
+
+/// First person draws crystals at this share of their isometric size: the
+/// cryo outcrop stands about a scientist tall (16 units by the scale chart)
+/// and the dressing clusters up to about 20, at or over the eye's 16.5,
+/// and at the eye they fill the frame as towers. At 0.65 the outcrop
+/// stands chest high to the eye, the size a person reads as a large
+/// crystal growth.
+pub const EYE_CRYSTAL_SCALE: f32 = 0.65;
+
+/// Apply each `EyeScale` for the current camera.
+pub fn apply_eye_scale(rig: Res<CameraRig>, mut pieces: Query<(&mut EyeScale, &mut Transform)>) {
+    let ego = rig.mode.is_ego();
+    for (mut rule, mut t) in &mut pieces {
+        if rule.written != Some(t.scale) {
+            // First seen, or another system set the scale since.
+            rule.base = t.scale;
+        }
+        let want = if ego {
+            rule.base * rule.factor
+        } else {
+            rule.base
+        };
+        if t.scale != want {
+            t.scale = want;
+        }
+        rule.written = Some(want);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::camera::CameraMode;
+
+    #[test]
+    fn crystals_shrink_about_their_foot_in_first_person_only() {
+        let mut app = App::new();
+        app.insert_resource(CameraRig::default());
+        app.add_systems(Update, apply_eye_scale);
+        let at = Vec3::new(4.0, 2.0, 9.0);
+        let piece = app
+            .world_mut()
+            .spawn((
+                EyeScale::new(0.5),
+                Transform::from_translation(at).with_scale(Vec3::splat(0.8)),
+            ))
+            .id();
+        let scale = |app: &App| app.world().get::<Transform>(piece).unwrap().scale;
+        app.update();
+        assert_eq!(scale(&app), Vec3::splat(0.8));
+        app.world_mut().resource_mut::<CameraRig>().mode = CameraMode::Ego;
+        app.update();
+        assert_eq!(scale(&app), Vec3::splat(0.4));
+        app.update();
+        assert_eq!(scale(&app), Vec3::splat(0.4), "the rule does not compound");
+        // Another system sets the piece's own scale: the rule applies to it.
+        app.world_mut().get_mut::<Transform>(piece).unwrap().scale = Vec3::splat(1.0);
+        app.update();
+        assert_eq!(scale(&app), Vec3::splat(0.5));
+        app.world_mut().resource_mut::<CameraRig>().mode = CameraMode::Follow;
+        app.update();
+        assert_eq!(scale(&app), Vec3::ONE);
+        assert_eq!(app.world().get::<Transform>(piece).unwrap().translation, at);
+    }
 
     #[test]
     fn the_eye_level_detail_shows_only_in_first_person() {

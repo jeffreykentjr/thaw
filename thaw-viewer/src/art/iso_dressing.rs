@@ -755,6 +755,7 @@ pub fn spawn_dressing(
             commands.spawn((
                 DespawnOnExit(ViewState::Ready),
                 DressingZone(region.zone),
+                super::iso_eye_ground::EyeScale::new(super::iso_eye_ground::EYE_CRYSTAL_SCALE),
                 WorldAssetRoot(
                     asset_server.load("embedded://mesh/thaw_crystal_cluster.glb#Scene0"),
                 ),

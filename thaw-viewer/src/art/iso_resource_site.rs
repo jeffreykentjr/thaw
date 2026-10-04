@@ -128,6 +128,7 @@ pub fn spawn_sites(mut commands: Commands, replay: Res<ReplayRes>, server: Res<A
                 node: node.id,
                 zone,
             },
+            super::iso_eye_ground::EyeScale::new(super::iso_eye_ground::EYE_CRYSTAL_SCALE),
             WorldAssetRoot(server.load(SCENE)),
             RenderLayers::layer(0),
             Transform::from_xyz(
