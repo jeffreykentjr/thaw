@@ -148,6 +148,41 @@ light, both camera distances, and motion. Compare whole frames and downscaled
 contact, thaw, depletion, and moving joints. Seek back to the same tick and
 check that pose and material state agree.
 
+Capture quick native comparisons with the same viewer binary and a graphical
+or owned headless display. Run each command for the bundled assets, then again
+with the preview directory as the third argument:
+
+```sh
+tools/viewer/asset_review.sh thaw-viewer/target/release/thaw-viewer target/material_before
+tools/viewer/asset_review.sh thaw-viewer/target/release/thaw-viewer target/material_after target/fungus_preview
+tools/viewer/ego_review.sh thaw-viewer/target/release/thaw-viewer target/ego_before
+tools/viewer/ego_review.sh thaw-viewer/target/release/thaw-viewer target/ego_after target/fungus_preview
+```
+
+The small set captures full map, follow, and the restricted seat. The first-person
+set captures six positions in stock and low sun, with HUD and world-only frames
+at full and small sizes. Set `PYTHON` to the repository environment when running
+from another checkout. `tools/viewer/shotset.sh` is the larger fixed art-bible
+set with clips and optional browser checks; it accepts `--asset-override DIR`.
+These scripts fail if a requested render fails or its image is missing. The
+larger set also fails on decoding errors, clip encoder failure, or a movie whose
+decoded frame count differs from the requested count. Fixed native captures
+keep their requested dimensions when a desktop clamps the visible window.
+The scripts replace their named images
+before rendering so cached files cannot count as a successful new capture.
+A successful batch proves artifact production. Inspect the actual frames and
+motion before accepting the look.
+
+The October 4 native check reproduced a desktop reducing a requested 1920x1080
+frame to 1920x1045. FFmpeg exited successfully but decoded only 290 of 300 frames
+and wrapped the image rows. The fixed batch in `target/capture-fixed-shotset`
+used the stock fixtures, `--no-hud --no-compare --jobs 2`, and produced 1920x1080
+frames and complete 300- and 195-frame clips. This checks capture integrity,
+not new material or animation acceptance.
+Independent inspection accepted capture integrity at both sizes and in the
+motion strips. It found no new clipping or blank bands; existing actor/scrubber
+occlusion and vent-frame edge cuts remain.
+
 The art bible requires a fresh-context independent visual judge before a group
 is accepted. Rejected trials stay in ignored local staging. Commit only accepted
 assets and a short record with commands, inputs, limits, and a contact sheet.

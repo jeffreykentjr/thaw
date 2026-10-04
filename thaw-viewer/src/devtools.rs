@@ -375,7 +375,53 @@ fn finish_clip(mut state: ResMut<ClipState>, clip: Res<Clip>, mut exit: MessageW
     if state.writer.as_ref().is_some_and(|w| w.is_finished()) {
         let written = state.writer.take().map_or(0, |w| w.join().unwrap_or(0));
         println!("clip: wrote {written} frames to {}", clip.path);
-        exit.write(AppExit::Success);
+        exit.write(if written == clip.frames {
+            AppExit::Success
+        } else {
+            eprintln!("clip: expected {} frames, received {written}", clip.frames);
+            AppExit::error()
+        });
+    }
+}
+
+#[cfg(test)]
+mod clip_tests {
+    use super::*;
+
+    #[test]
+    fn incomplete_or_failed_clip_writer_exits_with_error() {
+        for panic in [false, true] {
+            let writer = std::thread::spawn(move || {
+                assert!(!panic, "simulated broken output stream");
+                9
+            });
+            let deadline = std::time::Instant::now() + Duration::from_secs(2);
+            while !writer.is_finished() {
+                assert!(std::time::Instant::now() < deadline);
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            let mut app = App::new();
+            app.add_message::<AppExit>()
+                .insert_resource(Clip {
+                    path: "unused-test-output".into(),
+                    frames: 10,
+                    fps: 30,
+                    speed: None,
+                    lead_in: 0,
+                    start_tick: None,
+                })
+                .insert_resource(ClipState {
+                    settled_frames: 0,
+                    started: true,
+                    requested: 10,
+                    sender: None,
+                    writer: Some(writer),
+                })
+                .add_systems(Update, finish_clip);
+            app.update();
+            let exits = app.world().resource::<Messages<AppExit>>();
+            assert!(exits.get_cursor().read(exits).any(AppExit::is_error));
+        }
     }
 }
 

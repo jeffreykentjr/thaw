@@ -50,6 +50,8 @@ usage() {
 
 (( $# >= 2 )) || usage
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+python="${PYTHON:-$root/.venv/bin/python}"
+[[ -x "$python" ]] || { echo "repository Python unavailable: $python" >&2; exit 1; }
 bin_arg="$1"
 out="$(realpath -m "$2")"
 shift 2
@@ -154,10 +156,15 @@ take() {
         steps=(--seat-keys "$(sed 's/.*--seat-keys \([^ ]*\).*/\1/; s/~/ /g' <<<"$args")")
         args="$(sed 's/ --seat-keys [^ ]*//' <<<"$args")"
     fi
+    rm -f "$out/$name.png"
     # shellcheck disable=SC2086
     if ! "$binary" $args "${steps[@]}" "${override[@]}" --screenshot-size $size \
         --wait-frames 1 --screenshot "$out/$name.png" >"$out/$name.log" 2>&1; then
         echo "FAILED: $name (see $out/$name.log)" >&2
+        return 1
+    fi
+    if [[ ! -s "$out/$name.png" ]]; then
+        echo "MISSING: $name (see $out/$name.log)" >&2
         return 1
     fi
 }
@@ -172,12 +179,14 @@ take() {
 record_clip() {
     local name="$1" rec_file="$2" tick="$3" seconds="$4" speed="$5"
     local fifo="$out/.$name.fifo"
+    local failed=0
     rm -f "$fifo"
+    rm -f "$out/$name.webm" "$out/${name}_strip.png" "$out/${name}_beat.png"
     mkfifo "$fifo"
     mkdir -p "$out/${name}_frames"
     rm -f "$out/${name}_frames"/*.png
     # shellcheck disable=SC2016
-    SVT_LOG=1 ffmpeg -loglevel error -y -f rawvideo -pix_fmt rgba -s 1920x1080 -r 30 -i "$fifo" \
+    SVT_LOG=1 ffmpeg -loglevel error -xerror -y -f rawvideo -pix_fmt rgba -s 1920x1080 -r 30 -i "$fifo" \
         -filter_complex "[0:v]split=4[a][b][c][d];\
 [b]select='not(mod(n\,75))',scale=640:-1,tile=6x1[s];\
 [c]select='between(n\,0\,89)*not(mod(n\,3))',crop=960:600:340:219,scale=320:-1,tile=6x5[k];\
@@ -192,10 +201,28 @@ record_clip() {
         --clip "$fifo" --clip-seconds "$seconds" --clip-fps 30 --clip-speed "$speed" \
         >"$out/$name.log" 2>&1 || {
         echo "FAILED: $name (see $out/$name.log)" >&2
+        failed=1
         kill "$encoder" 2>/dev/null || true
     }
-    wait "$encoder" || echo "FAILED: $name encode" >&2
+    if ! wait "$encoder"; then
+        echo "FAILED: $name encode" >&2
+        failed=1
+    fi
+    for file in "$out/$name.webm" "$out/${name}_strip.png" "$out/${name}_beat.png"; do
+        if [[ ! -s $file ]]; then failed=1; fi
+    done
+    if (( ! failed )); then
+        local expected actual
+        expected=$(awk -v seconds="$seconds" 'BEGIN { printf "%.0f", seconds * 30 }')
+        if ! actual=$(ffprobe -v error -count_frames -select_streams v:0 \
+            -show_entries stream=nb_read_frames -of default=noprint_wrappers=1:nokey=1 \
+            "$out/$name.webm") || [[ "$actual" != "$expected" ]]; then
+            echo "FAILED: $name encode has ${actual:-unknown} frames; expected $expected" >&2
+            failed=1
+        fi
+    fi
     rm -f "$fifo"
+    return "$failed"
 }
 
 # The review clips, one after the other (each is a full-size GPU stream).
@@ -212,7 +239,8 @@ record_clips() {
 if [[ "$bin_arg" != "-" ]]; then
     export -f take
     export binary out
-    export override_str="${override[*]}"
+    export asset_override_dir="${override[1]:-}"
+    capture_failed=0
     if (( clip )); then
         record_clips &
         clip_pid=$!
@@ -220,12 +248,19 @@ if [[ "$bin_arg" != "-" ]]; then
     # One process per shot; the GPU is shared, so run a few at a time.
     printf '%s\n' "${shots[@]}" | xargs -P "$jobs" -d '\n' -I{} bash -c '
         IFS="|" read -r name size args <<<"$1"
-        read -r -a override <<<"$override_str"
-        take "$name" "$size" "$args"' _ {} || true
+        override=()
+        if [[ -n $asset_override_dir ]]; then override=(--asset-override "$asset_override_dir"); fi
+        take "$name" "$size" "$args"' _ {} || capture_failed=1
     if (( clip )); then
-        wait "$clip_pid" || true
+        wait "$clip_pid" || capture_failed=1
+    fi
+    if (( capture_failed )); then
+        echo "review capture failed; inspect $out/*.log" >&2
+        exit 1
+    fi
+    if (( clip )); then
         for name in clip clip_1x; do
-            [[ -f "$out/$name.log" ]] && python3 "$root/tools/viewer/clip_metrics.py" \
+            [[ -f "$out/$name.log" ]] && "$python" "$root/tools/viewer/clip_metrics.py" \
                 "$out/$name.log" --json "$out/${name}_metrics.json" || true
         done
     fi
@@ -287,7 +322,7 @@ if [[ -n "$before" ]]; then
         goal_file=()
         [[ -n "$target" && -f "$target/$goal.png" ]] && goal_file=("$target/$goal.png")
         [[ "$goal" == "$name" || ${#goal_file[@]} -gt 0 ]] || continue
-        python3 "$root/tools/viewer/judge_stats.py" "$out/$name.png" "$before/$name.png" \
+        "$python" "$root/tools/viewer/judge_stats.py" "$out/$name.png" "$before/$name.png" \
             "${goal_file[@]}" >"$out/stats_$goal.json" &
         stat_jobs+=($!)
     done
@@ -303,7 +338,7 @@ if [[ -z "$framing_ref" ]]; then
         [[ -f "$d/framing.json" && "$(realpath "$d")" != "$out" ]] && { echo "$d"; break; }
     done || true)"
 fi
-python3 - "$out" "${framing_ref:-}" "${cameras[@]}" <<'PY'
+"$python" - "$out" "${framing_ref:-}" "${cameras[@]}" <<'PY'
 import json, os, re, sys
 out, ref, cams = sys.argv[1], sys.argv[2], sys.argv[3:]
 framing = {}
