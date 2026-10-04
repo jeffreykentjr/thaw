@@ -12,6 +12,7 @@ import argparse
 import copy
 from io import BytesIO
 import json
+import math
 from pathlib import Path
 import struct
 import sys
@@ -24,7 +25,7 @@ from bake_materials import PROFILES
 from optimize_glb_png import unpack_glb, pack_glb
 
 
-def tiles(profile, size=256):
+def tiles(profile, size=256, normal_strength=1.):
     """Seamless small-scale variation shared by a physical material family."""
     p = PROFILES[profile]
     y, x = np.mgrid[:size, :size].astype(float) / size * np.pi * 2
@@ -40,7 +41,8 @@ def tiles(profile, size=256):
         height = .15*fine
     dx = (np.roll(height,-1,1)-np.roll(height,1,1)) * .5
     dy = (np.roll(height,-1,0)-np.roll(height,1,0)) * .5
-    normal = np.dstack((-dx*size*p["bump"], -dy*size*p["bump"], np.ones_like(height)))
+    normal = np.dstack((-dx*size*p["bump"]*normal_strength,
+                        -dy*size*p["bump"]*normal_strength, np.ones_like(height)))
     normal /= np.linalg.norm(normal, axis=2)[...,None]
     rough = np.clip(p["roughness"] + fine*.025, .04, 1.)
     color = np.clip(.98 + fine*.02, 0., 1.)
@@ -68,10 +70,10 @@ def attach(data, *, size=256, overrides=None):
     cached = {}
     sampler = len(document.setdefault("samplers",[]))
     document["samplers"].append({"magFilter":9729,"minFilter":9987,"wrapS":10497,"wrapT":10497})
-    def texture(profile, channel):
-        key = profile, channel
+    def texture(profile, channel, normal_strength=1.):
+        key = profile, channel, normal_strength if channel == "normal" else 1.
         if key in cached: return cached[key]
-        pixels = tiles(profile,size)[channel]
+        pixels = tiles(profile,size,normal_strength)[channel]
         output = BytesIO(); Image.fromarray(pixels).save(output,format="PNG",optimize=True)
         binary.extend(b"\0" * (-len(binary)%4)); start=len(binary); binary.extend(output.getvalue())
         view = len(document["bufferViews"]); document["bufferViews"].append({"buffer":0,"byteOffset":start,"byteLength":len(output.getvalue())})
@@ -83,11 +85,24 @@ def attach(data, *, size=256, overrides=None):
         pbr=material.setdefault("pbrMetallicRoughness",{})
         if "baseColorTexture" in pbr:
             continue
-        profile=overrides.get(name,profile_for(name)); p=PROFILES[profile]
+        recipe = overrides.get(name, profile_for(name))
+        if isinstance(recipe, str):
+            profile, normal_strength = recipe, 1.
+        else:
+            if not isinstance(recipe, dict) or set(recipe) - {"profile", "normal_strength"}:
+                raise ValueError(f"Invalid material recipe for {name}")
+            profile = recipe["profile"]
+            normal_strength = float(recipe.get("normal_strength", 1.))
+            if not math.isfinite(normal_strength) or not 0 <= normal_strength <= 2:
+                raise ValueError(f"Invalid normal strength for {name}")
+        p=PROFILES[profile]
         pbr["baseColorTexture"]={"index":texture(profile,"base")}
         pbr["metallicRoughnessTexture"]={"index":texture(profile,"orm")}
         pbr["metallicFactor"]=1.; pbr["roughnessFactor"]=1.
-        material["normalTexture"]={"index":texture(profile,"normal"),"scale":.35}
+        # Bevy's glTF loader ignores normalTexture.scale. Bake relief into
+        # the tangent normals so native and browser renders use the recipe.
+        material["normalTexture"]={"index":texture(profile,"normal",normal_strength),
+                                   "scale":.35 if isinstance(recipe, str) else 1.}
     document["buffers"][0]["byteLength"]=len(binary)
     # Every accessor, vertex, skin, bind pose, and animation remains byte-identical.
     assert binary[:len(old_binary)] == old_binary

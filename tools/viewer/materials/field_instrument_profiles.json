@@ -1,0 +1,8 @@
+{
+  "insulated role enamel": {"profile": "fabric", "normal_strength": 0.025},
+  "reinforced graphite fabric": {"profile": "fabric", "normal_strength": 0.025},
+  "grip rubber": {"profile": "rubber", "normal_strength": 0.04},
+  "woven seam binding": {"profile": "fabric", "normal_strength": 0.025},
+  "ivory ceramic": {"profile": "ceramic", "normal_strength": 0.12},
+  "titanium alloy": {"profile": "metal", "normal_strength": 0.12}
+}

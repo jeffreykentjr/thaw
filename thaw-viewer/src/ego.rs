@@ -811,6 +811,15 @@ pub fn own_work<'a>(
 #[derive(Component)]
 pub struct ViewModel;
 
+#[derive(Component)]
+pub struct AuthoredViewModel;
+
+#[derive(Component)]
+pub struct ViewModelSurface {
+    root: Entity,
+    instrument: bool,
+}
+
 /// Parts of the view-model a beat changes: the sleeve takes the suit's
 /// role enamel, the tool shows for a gather or a repel, the tip glows at
 /// the impact.
@@ -939,141 +948,102 @@ pub fn tip_glow(u: f32, length: f32) -> f32 {
     (1.0 - (since / 0.15).abs()).clamp(0.0, 1.0)
 }
 
-/// One shape of the view-model: its mesh, material, place on the glove and
-/// the part a beat changes, if any.
-type ViewModelMesh = (
-    Handle<Mesh>,
-    Handle<StandardMaterial>,
-    Transform,
-    Option<ViewModelPart>,
-);
-
-/// Spawn the view-model under the 3D camera, hidden, the first time the
-/// camera is in first person (a view that never enters it spawns nothing,
-/// so the isometric frames keep every entity and asset as before). Simple
-/// shapes in the suit's materials: an enamel sleeve, a graphite cuff and
-/// glove, an alloy tool with a ceramic head and a tip that glows at the
-/// impact.
+/// Spawn the authored glove and instrument only when the camera enters
+/// first person. The world camera lights their ordinary PBR surfaces.
 pub fn spawn_view_model(
     mut commands: Commands,
     rig: Res<CameraRig>,
+    server: Res<AssetServer>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     cameras: Query<Entity, With<IsoCamera>>,
     existing: Query<(), With<ViewModel>>,
 ) {
     use bevy::light::{NotShadowCaster, NotShadowReceiver};
+    use bevy::world_serialization::WorldAssetRoot;
     if !rig.mode.is_ego() || !existing.is_empty() {
         return;
     }
-    let Ok(camera) = cameras.single() else {
-        return;
-    };
-    let graphite = materials.add(StandardMaterial {
-        base_color: LinearRgba::rgb(0.012, 0.012, 0.014).into(),
-        perceptual_roughness: 0.95,
-        reflectance: 0.15,
-        ..default()
-    });
-    let mut mat = |color: LinearRgba, roughness: f32, metallic: f32| {
-        materials.add(StandardMaterial {
-            base_color: color.into(),
-            perceptual_roughness: roughness,
-            metallic,
-            ..default()
-        })
-    };
-    let enamel = mat(role_enamel(0), 0.55, 0.0);
-    let alloy = mat(LinearRgba::rgb(0.16, 0.15, 0.13), 0.45, 0.7);
-    let ceramic = mat(LinearRgba::rgb(0.69, 0.66, 0.59), 0.6, 0.0);
+    let Ok(camera) = cameras.single() else { return };
     let tip = materials.add(StandardMaterial {
         base_color: Color::srgb(0.9, 0.95, 1.0),
-        emissive: LinearRgba::BLACK,
         perceptual_roughness: 0.3,
         ..default()
     });
-    // The elbow leaves the frame to the right. Extending the sleeve mostly
-    // toward the eye put its near end across the work site at full size.
-    let arm = Vec3::new(1.1, -0.45, 0.55).normalize();
-    let along = |len: f32| Quat::from_rotation_arc(Vec3::Y, arm) * Vec3::Y * len;
-    let arm_rot = Quat::from_rotation_arc(Vec3::Y, arm);
-    let tool_dir = VM_TIP.normalize();
-    let tool_rot = Quat::from_rotation_arc(Vec3::Y, tool_dir);
-    let tool_len = VM_TIP.length();
-    let parts: Vec<ViewModelMesh> = vec![
-        (
-            meshes.add(ConicalFrustum {
-                radius_top: 0.47,
-                radius_bottom: 0.36,
-                height: 3.4,
-            }),
-            enamel,
-            Transform::from_translation(along(2.0)).with_rotation(arm_rot),
-            Some(ViewModelPart::Sleeve),
-        ),
-        (
-            meshes.add(Cylinder::new(0.46, 0.4)),
-            graphite.clone(),
-            Transform::from_translation(along(0.35)).with_rotation(arm_rot),
-            None,
-        ),
-        (
-            meshes.add(Sphere::new(1.0)),
-            graphite.clone(),
-            Transform::from_xyz(0.0, 0.0, -0.2)
-                .with_rotation(Quat::from_rotation_z(-0.25))
-                .with_scale(Vec3::new(0.41, 0.26, 0.475)),
-            None,
-        ),
-        (
-            meshes.add(Capsule3d::new(0.12, 0.31)),
-            graphite,
-            Transform::from_xyz(-0.36, 0.12, -0.35).with_rotation(
-                Quat::from_rotation_y(0.5) * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
-            ),
-            None,
-        ),
-        (
-            meshes.add(Cylinder::new(0.09, tool_len)),
-            alloy,
-            Transform::from_translation(VM_TIP * 0.5).with_rotation(tool_rot),
-            Some(ViewModelPart::Tool),
-        ),
-        (
-            meshes.add(Cuboid::new(0.62, 0.16, 0.2)),
-            ceramic,
-            Transform::from_translation(VM_TIP * 0.94).with_rotation(tool_rot),
-            Some(ViewModelPart::Tool),
-        ),
-        (
-            meshes.add(Sphere::new(0.14)),
-            tip,
-            Transform::from_translation(VM_TIP),
-            Some(ViewModelPart::Tip),
-        ),
-    ];
     commands
         .spawn((
             ViewModel,
+            AuthoredViewModel,
             Transform::default(),
             Visibility::Hidden,
             ChildOf(camera),
             DespawnOnExit(crate::live::ViewState::Ready),
         ))
         .with_children(|root| {
-            for (mesh, material, transform, part) in parts {
-                let mut e = root.spawn((
-                    Mesh3d(mesh),
-                    MeshMaterial3d(material),
-                    transform,
-                    NotShadowCaster,
-                    NotShadowReceiver,
-                ));
-                if let Some(part) = part {
-                    e.insert(part);
-                }
-            }
+            root.spawn((
+                WorldAssetRoot(server.load("embedded://mesh/thaw_field_forearm.glb#Scene0")),
+                Transform::default(),
+                Visibility::Inherited,
+            ));
+            root.spawn((
+                WorldAssetRoot(server.load("embedded://mesh/thaw_field_instrument.glb#Scene0")),
+                ViewModelPart::Tool,
+                Transform::default(),
+                Visibility::Inherited,
+            ));
+            root.spawn((
+                Mesh3d(meshes.add(Sphere::new(0.065))),
+                MeshMaterial3d(tip),
+                ViewModelPart::Tip,
+                Transform::from_translation(VM_TIP),
+                NotShadowCaster,
+                NotShadowReceiver,
+            ));
         });
+}
+
+/// Tag newly loaded close-view surfaces without touching any world asset.
+/// The suit role changes the sleeve pigment; spatial texture stays intact.
+pub fn prepare_view_model(
+    mut commands: Commands,
+    fresh: Query<(Entity, Option<&bevy::gltf::GltfMaterialName>), Added<Mesh3d>>,
+    parents: Query<&ChildOf>,
+    roots: Query<(), With<ViewModel>>,
+    groups: Query<&ViewModelPart>,
+) {
+    use bevy::light::{NotShadowCaster, NotShadowReceiver};
+    for (entity, name) in &fresh {
+        // The procedural light at the contact is not a loaded asset.
+        if groups.get(entity).is_ok_and(|p| *p == ViewModelPart::Tip) {
+            continue;
+        }
+        let mut parent = entity;
+        let mut owned = false;
+        let mut instrument = false;
+        while let Ok(at) = parents.get(parent) {
+            parent = at.parent();
+            instrument |= groups.get(parent).is_ok_and(|p| *p == ViewModelPart::Tool);
+            if roots.contains(parent) {
+                owned = true;
+                break;
+            }
+        }
+        if !owned {
+            continue;
+        }
+        let mut mesh = commands.entity(entity);
+        mesh.insert((
+            NotShadowCaster,
+            NotShadowReceiver,
+            ViewModelSurface {
+                root: parent,
+                instrument,
+            },
+        ));
+        if name.is_some_and(|n| n.0 == "insulated role enamel") {
+            mesh.insert(ViewModelPart::Sleeve);
+        }
+    }
 }
 
 /// Pose and show the view-model from the own work beat: shown only in
@@ -1093,20 +1063,38 @@ pub fn pose_view_model(
     anchors: Option<Res<StationAnchors>>,
     window: Single<&Window, With<PrimaryWindow>>,
     eye: Query<&Transform, (With<IsoCamera>, Without<ViewModel>)>,
-    mut roots: Query<(&mut Transform, &mut Visibility), (With<ViewModel>, Without<IsoCamera>)>,
+    mut roots: Query<
+        (
+            Entity,
+            &mut Transform,
+            &mut Visibility,
+            Option<&AuthoredViewModel>,
+        ),
+        (With<ViewModel>, Without<IsoCamera>),
+    >,
+    surfaces: Query<&ViewModelSurface>,
     mut parts: Query<
         (
             &ViewModelPart,
-            &MeshMaterial3d<StandardMaterial>,
+            Option<&MeshMaterial3d<StandardMaterial>>,
             &mut Visibility,
         ),
         Without<ViewModel>,
     >,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
-    let Ok((mut transform, mut vis)) = roots.single_mut() else {
+    let Ok((root, mut transform, mut vis, authored)) = roots.single_mut() else {
         return;
     };
+    // A cold camera switch must not draw a glowing tip or one asset while
+    // the other is still loading. World assets arrive asynchronously.
+    if authored.is_some()
+        && !(surfaces.iter().any(|s| s.root == root && !s.instrument)
+            && surfaces.iter().any(|s| s.root == root && s.instrument))
+    {
+        *vis = Visibility::Hidden;
+        return;
+    }
     let tick = pb.as_ref().map_or(0.0, |p| p.tick);
     let k = ego_scientist(&replay, focus.map_or(Focus::Team, |f| *f));
     let empty = FogView::default();
@@ -1160,6 +1148,7 @@ pub fn pose_view_model(
         if *part_vis != want {
             *part_vis = want;
         }
+        let Some(material) = material else { continue };
         let Some(m) = materials.get(&material.0) else {
             continue;
         };
