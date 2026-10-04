@@ -1840,9 +1840,14 @@ fn scenario_progress_words(
                         zone_id,
                         min_health_fraction,
                     } => Some(format!(
-                        "Keep {:?} in zone {}: health {} >= {:.0}%",
-                        structure,
-                        zone_id,
+                        "Keep {} at {}: health {}, target {:.0}%",
+                        crate::seat::state::resource_words(&format!("{structure:?}")),
+                        episode
+                            .zones
+                            .iter()
+                            .find(|zone| zone.zone_id == *zone_id)
+                            .and_then(|zone| zone.name.as_deref())
+                            .unwrap_or("the field site"),
                         obs.scenario_structure_health_progress
                             .as_deref()
                             .unwrap_or_default()
@@ -3351,6 +3356,41 @@ mod tests {
             Some(
                 "Complete either:\n  Build comm relay in Meltwater Basin  not built\n  Deliver fuel rod  0/1\n  Research power focus  1/1"
             )
+        );
+    }
+
+    #[test]
+    fn structure_health_goals_use_player_names_and_a_plain_target() {
+        use thaw_protocol::seat::{SeatScenarioGoal, SeatScenarioGoalGroup};
+        use thaw_protocol::types::StructureType;
+        let (mut seat, _, _) = session_state(None);
+        let mut episode = seat.hello.as_ref().unwrap().episode.clone();
+        episode
+            .zones
+            .iter_mut()
+            .find(|zone| zone.zone_id == 2)
+            .unwrap()
+            .name = Some("Meltwater Basin".into());
+        episode.scenario_goal_groups = vec![SeatScenarioGoalGroup {
+            any_of: false,
+            goals: vec![SeatScenarioGoal::MaintainStructureHealth {
+                structure: StructureType::CommRelay,
+                zone_id: 2,
+                min_health_fraction: 0.8,
+            }],
+        }];
+        let obs = &mut seat.latest.as_mut().unwrap().obs;
+        obs.scenario_structure_health_progress =
+            Some(vec![thaw_protocol::wire::ScenarioStructureHealthProgress {
+                structure: StructureType::CommRelay,
+                zone_id: 2,
+                present: true,
+                health_fraction: 0.65,
+                required_fraction: 0.8,
+            }]);
+        assert_eq!(
+            scenario_progress_words(obs, &episode).unwrap(),
+            "Keep comm relay at Meltwater Basin: health 65%, target 80%"
         );
     }
 

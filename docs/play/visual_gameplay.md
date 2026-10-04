@@ -40,7 +40,7 @@ The current close-view beat queue covers only gather, process, deposit, and repe
 | Build | Isometric work pose and completed structure appearance | Construction stages, material placement and a first-person build beat |
 | Repair | Isometric work pose and health progress in HUD | Damaged versus repaired surface, correct component contact and close-view repair beat |
 | Maintain station | Command receipt and subsystem state | Identify the serviced subsystem; replace parts and show restored operation |
-| Repel fauna | Tool pulse, impact sparks, repel pips and window, creature exit in supported recordings | Reliable target framing in live seats, instrument identity, impact and retreat visible together |
+| Repel fauna | Tool pulse, impact sparks, repel pips and window; witnessed leviathan departure requires an explicit observed ID and visible zone | Reliable target framing in live seats, instrument identity, impact and retreat visible together |
 | Send message | Radio receipt, captions and matched delivered phrases | Human microphone flow; message quality must not be inferred from a decorative signal |
 | Quarantine | Pose/status and audio cue | Recognizable station location and transition; distinguish action receipt from actual confinement |
 | Set marker, claim or release task | Shared note/task UI | Field marker and clear ownership/state change if world-space presentation is added |
@@ -57,7 +57,7 @@ The current close-view beat queue covers only gather, process, deposit, and repe
 | Earthquake and structure damage | Observed quakes trigger a brief jolt and ochre flash; complete follow/helmet motion review accepts the scoped cue | Dust and damaged structure appearance; packaged browser quake checks |
 | Flood | Observed disaster events retain kind, tick and visible zones for existing shake/flash | Rendered restricted live flood response |
 | Station failure or integrity loss | HUD warnings; failure/integrity jolt in supported recordings | Clear affected equipment, failure versus low stock, live event path and recovery feedback |
-| Leviathan arrival, strike and retreat | Creature, timing/pips, beam, strike and exit effects in spectator history | Live event lineage and first-person visibility; some strike cues are suppressed in focused fog views |
+| Leviathan arrival, strike and retreat | Creature, timing/pips, beam, strike and exit effects in spectator history | Full-motion review accepts witnessed departure continuity; complete first-person visibility remains open and some strike cues are suppressed in focused fog views |
 | Fauna feeding, travel and birth | Observed positions, separated groups, grazer clips | Feeding back into walk, turns, arbitrary speeds/slopes, birth appearance and prop/crew overlap |
 | Fauna consumes or changes resources | Reserve/quantity changes | Show the animal's actual contact and consumed resource, distinguish from human harvest |
 | Thaw or refreeze | Ground dressing, biome changes and mist | Transition readability and access becoming available in both cameras |
@@ -86,9 +86,10 @@ not establish that every creature response is readable.
 Completed custom structures are drawn at fixed growth regardless of health.
 Those are functional gaps, not problems a texture generator can fix.
 
-Work first on close-view arm and instrument quality, correct target/contact
-framing for harvest and repel, and preserving observed event data for quake,
-damage and creature response. Then add construction/repair/maintenance beats
+Work first on close-view articulation, correct target/contact framing for harvest
+and repel, visible samples and carried goods, and smooth recovery. Observed event
+delivery and witnessed departure continuity now have scoped checks. Then add
+construction/repair/maintenance beats
 and the corresponding damaged/working/complete prop states. Accept each change
 in a complete actual-play sequence with the HUD visible. Preserve earlier failed
 captures and name the remaining gaps. A legal-action win alone is insufficient.

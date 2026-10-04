@@ -140,6 +140,12 @@ class UIInput:
     def check_field_panels(self):
         state = self.ui()
         who, channel = state.get('scientist_card_bounds'), state.get('team_channel_bounds')
+        menu = state.get('menu_bounds')
+        if who and menu:
+            a, b, w, h = who
+            x, y, width, height = menu
+            if min(x + width, a + w) > max(x, a) and min(y + height, b + h) > max(y, b):
+                raise RuntimeError('Action menu covers the scientist status card')
         if who and channel:
             a, b, w, h = who
             x, y, width, _ = channel
@@ -169,6 +175,7 @@ class UIInput:
     def framed(self, timeout=15):
         """Require the selected scientist on screen in the follow view.
 
+        Require a loaded visible scientist mesh, not just its selection ring.
         This catches the observed startup snow close-up. It does not prove
         the scientist is unoccluded or certify the composition.
         """
@@ -178,7 +185,8 @@ class UIInput:
             actor, viewport = state.get('focused_actor'), state.get('viewport')
             if state.get('camera') == 'ego':
                 return
-            if actor and viewport and all(0 <= at < size for at, size in zip(actor, viewport)):
+            if (state.get('focused_model_ready') and actor and viewport
+                    and all(0 <= at < size for at, size in zip(actor, viewport))):
                 time.sleep(.25)
                 return
             time.sleep(.1)
@@ -251,14 +259,17 @@ AudioBufferSourceNode.prototype.start = function (...args) {
     const now = this.context.currentTime;
     const when = args[0] ?? 0;
     const start = Math.max(now, when);
-    let windows = (sourceWindows.get(this.context) ?? []).filter(w => w[1] > now);
-    if (when > 0 && when < now) {
+    // Adjacent buffers can differ by one double-precision rounding step.
+    // One nanosecond excludes that artifact while retaining sample-sized faults.
+    const epsilon = 1e-9;
+    let windows = (sourceWindows.get(this.context) ?? []).filter(w => w[1] > now + epsilon);
+    if (when > 0 && when < now - epsilon) {
         window.thawTestAudioLateBuffers += 1;
         window.thawTestAudioMaxLateness = Math.max(window.thawTestAudioMaxLateness, now - when);
     }
     if (this.buffer) {
         const end = start + this.buffer.duration;
-        const overlap = windows.filter(w => w[0] < end && w[1] > start).length + 1;
+        const overlap = windows.filter(w => w[0] < end - epsilon && w[1] > start + epsilon).length + 1;
         window.thawTestAudioMaxOverlap = Math.max(window.thawTestAudioMaxOverlap, overlap);
         windows.push([start, end]);
         sourceWindows.set(this.context, windows);
@@ -968,7 +979,7 @@ def run(args):
         time.sleep(.5)
         if args.enable_sound:
             driver.check_menu_sound()
-        driver.screenshot(out / f'{menu.casefold()}-menu.png')
+        driver.checked_screenshot(out / f'{menu.casefold()}-menu.png')
         driver.choose(label)
         return capture.single_receipt(offset, tool)
     def gather(raw):
@@ -1151,16 +1162,18 @@ def run(args):
             target = capture.obs()['scenario_structure_progress'][0]['zone_id']
             view(True)
             move(target)
-            pick('Actions', 'build CommRelay', 'build')
+            pick('Actions', 'build comm relay', 'build')
             capture.wait(lambda: capture.obs()['scenario_structure_progress'][0]['built'], 'constructed relay')
             idle()
-            driver.screenshot(out / 'constructed.png')
+            driver.displayed(capture.obs()['tick'])
+            driver.checked_screenshot(out / 'constructed.png')
             checks.append('first-person travel and relay construction')
             reconnect()
             capture.wait(lambda: capture.obs().get('available_actions', {}).get('can_repair'), 'quake damage offering repair', timeout=1200 / args.pace + 10)
-            driver.screenshot(out / 'damaged.png')
+            driver.displayed(capture.obs()['tick'])
+            driver.checked_screenshot(out / 'damaged.png')
             view(False)
-            pick('Actions', 'repair CommRelay', 'repair')
+            pick('Actions', 'repair comm relay', 'repair')
             idle()
             capture.wait(lambda: capture.obs()['scenario_structure_health_progress'][0]['health_fraction'] >= capture.obs()['scenario_structure_health_progress'][0]['required_fraction'], 'restored relay health')
             checks.append('quake damage and repair using creator material')

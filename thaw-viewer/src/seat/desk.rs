@@ -989,17 +989,38 @@ fn all_context_options(seat: &SeatState, hello: &SeatHello) -> Vec<(Choice, Stri
                     },
                     format!(
                         "build {} ({} {})",
-                        option.structure_type, option.material_cost, option.material_item
+                        super::state::resource_words(&option.structure_type),
+                        option.material_cost,
+                        super::state::resource_words(&option.material_item)
                     ),
                 ));
             }
         }
-        for repair in &obs.available_actions.can_repair {
+        for (index, repair) in obs.available_actions.can_repair.iter().enumerate() {
+            let targets = &obs.available_actions.can_repair;
+            let ordinal = if targets
+                .iter()
+                .filter(|target| target.structure_type == repair.structure_type)
+                .count()
+                > 1
+            {
+                format!(
+                    " {}",
+                    targets[..=index]
+                        .iter()
+                        .filter(|target| target.structure_type == repair.structure_type)
+                        .count()
+                )
+            } else {
+                String::new()
+            };
             gestures.push((
                 Gesture::Repair(repair.structure_id),
                 format!(
-                    "repair {} {} (uses {})",
-                    repair.structure_type, repair.structure_id, repair.material_item
+                    "repair {}{} (uses {})",
+                    super::state::resource_words(&repair.structure_type),
+                    ordinal,
+                    super::state::resource_words(&repair.material_item)
                 ),
             ));
         }
@@ -1397,6 +1418,41 @@ mod tests {
         let out = d.handle(Intent::Open(ActionKind::WaitDone), s, &env());
         command(&out);
         assert!(s.open_turn().is_none());
+    }
+
+    #[test]
+    fn named_repair_choices_keep_distinct_command_targets() {
+        let mut seat = idle_at_outpost();
+        seat.latest
+            .as_mut()
+            .unwrap()
+            .obs
+            .available_actions
+            .can_repair = [287, 932]
+            .into_iter()
+            .map(|structure_id| thaw_protocol::seat::SeatRepairTarget {
+                structure_id,
+                structure_type: "CommRelay".into(),
+                material_item: "Glass".into(),
+            })
+            .collect();
+        let turn = seat.open_turn().unwrap().turn_id;
+        seat.turns
+            .get_mut(&turn)
+            .unwrap()
+            .tools
+            .push("repair".into());
+        let choices = all_context_options(&seat, seat.hello.as_ref().unwrap());
+        for (id, ordinal) in [(287, 1), (932, 2)] {
+            let label = choices
+                .iter()
+                .find_map(|(choice, label)| {
+                    matches!(choice, Choice::Do(Gesture::Repair(target)) if *target == id)
+                        .then_some(label)
+                })
+                .expect("offered repair remains selectable");
+            assert_eq!(label, &format!("repair comm relay {ordinal} (uses glass)"));
+        }
     }
 
     #[test]

@@ -1709,6 +1709,15 @@ fn layout_controls(
             Without<ComposerCard>,
         ),
     >,
+    scientist: Query<
+        (&ComputedNode, &Node),
+        (
+            With<super::hud::ScientistCard>,
+            Without<ActionBar>,
+            Without<PreviewCard>,
+            Without<ComposerCard>,
+        ),
+    >,
 ) {
     // Everything here is in UI pixels: the window over `UiScale`.
     let width = window.width() / scale.0.max(0.1);
@@ -1745,6 +1754,10 @@ fn layout_controls(
         .map(|(c, _)| c.size().x * c.inverse_scale_factor())
         .next()
         .filter(|w| *w > 0.0);
+    let scientist_bottom = scientist.iter().find_map(|(computed, node)| {
+        let Val::Px(top) = node.top else { return None };
+        Some(top + computed.size().y * computed.inverse_scale_factor())
+    });
     // The prompt lives on the key bar, so the card shows only while it
     // has something of its own: the queue, the call log or a pick list.
     let composing = desk.mode == Mode::Compose;
@@ -1761,7 +1774,8 @@ fn layout_controls(
         }
         // A long picker cannot stack above the team channel in a short
         // window. Put it beside that channel and above the command deck.
-        let fits = dock + computed.size().y * computed.inverse_scale_factor() <= height - edge;
+        let clear_top = scientist_bottom.map_or(edge, |bottom| bottom + space::MD);
+        let fits = dock + computed.size().y * computed.inverse_scale_factor() <= height - clear_top;
         let (left, bottom) = if fits {
             (edge, dock)
         } else {
@@ -3189,6 +3203,76 @@ mod tests {
             ]
         );
     }
+
+    #[test]
+    fn a_narrow_action_popup_keeps_the_scientist_card_visible() {
+        let mut app = App::new();
+        app.insert_resource(UiScale(1.0))
+            .insert_resource(SeatRes(super::super::state::SeatState::new(false)))
+            .init_resource::<SeatDesk>()
+            .add_systems(Update, layout_controls);
+        app.world_mut().resource_mut::<SeatDesk>().log_open = true;
+        app.world_mut().spawn((
+            Window {
+                resolution: (900, 507).into(),
+                ..default()
+            },
+            PrimaryWindow,
+        ));
+        app.world_mut().spawn((
+            ActionBar,
+            Node::default(),
+            UiTransform::default(),
+            ComputedNode {
+                size: Vec2::new(500.0, 74.0),
+                ..default()
+            },
+        ));
+        app.world_mut().spawn((
+            super::super::hud::ScientistCard,
+            Node {
+                top: Val::Px(10.0),
+                ..default()
+            },
+            ComputedNode {
+                size: Vec2::new(199.0, 128.0),
+                ..default()
+            },
+        ));
+        app.world_mut().spawn((
+            super::super::hud::CommsPanel,
+            Node {
+                bottom: Val::Px(108.0),
+                ..default()
+            },
+            ComputedNode {
+                size: Vec2::new(232.0, 219.0),
+                ..default()
+            },
+        ));
+        let popup = app
+            .world_mut()
+            .spawn((
+                PreviewCard,
+                Node::default(),
+                UiTransform::default(),
+                ComputedNode {
+                    size: Vec2::new(232.0, 108.0),
+                    ..default()
+                },
+            ))
+            .id();
+        app.update();
+        let node = app.world().get::<Node>(popup).unwrap();
+        let (Val::Px(left), Val::Px(bottom)) = (node.left, node.bottom) else {
+            panic!("popup must have a measured dock");
+        };
+        let top = 507.0 - bottom - 108.0;
+        assert!(
+            left >= 209.0 || top >= 138.0 + space::MD,
+            "the popup must not obscure the scientist's status"
+        );
+    }
 }
 
 /// Opt-in, read-only UI inspection for the real-input selfplay loop.
@@ -3251,10 +3335,15 @@ struct DisplayProbe<'w, 's> {
         'w,
         's,
         (
+            Entity,
             &'static crate::art::iso_world::IsoAgent,
             &'static GlobalTransform,
         ),
     >,
+    shells: Query<'w, 's, (Entity, &'static ChildOf), With<crate::art::iso_world::RigAnimation>>,
+    children: Query<'w, 's, &'static Children>,
+    model_meshes: Query<'w, 's, (&'static Mesh3d, &'static InheritedVisibility)>,
+    meshes: Res<'w, Assets<Mesh>>,
     panels: Query<'w, 's, PanelBounds>,
 }
 
@@ -3399,13 +3488,38 @@ fn log_visible_controls(
     // A nonblank image can still miss the scientist after a bad follow pan.
     // Selfplay checks this rendered position at startup and reconnect.
     let focused_actor = seat.hello.as_ref().and_then(|h| {
-        let (_, at) = display
+        let (_, _, at) = display
             .actors
             .iter()
-            .find(|(a, _)| a.index() == h.seat as usize)?;
+            .find(|(_, a, _)| a.index() == h.seat as usize)?;
         let (camera, camera_at) = display.projection.single().ok()?;
         let point = camera.world_to_viewport(camera_at, at.translation()).ok()?;
         Some(point.to_array())
+    });
+    // A focus ring can appear before the scientist's scene has loaded.
+    // Require an actual visible model mesh, excluding the root's rings.
+    let focused_model_ready = seat.hello.as_ref().is_some_and(|h| {
+        let Some((root, _, _)) = display
+            .actors
+            .iter()
+            .find(|(_, a, _)| a.index() == h.seat as usize)
+        else {
+            return false;
+        };
+        display
+            .shells
+            .iter()
+            .filter(|(_, parent)| parent.parent() == root)
+            .any(|(shell, _)| {
+                display.children.iter_descendants(shell).any(|entity| {
+                    display
+                        .model_meshes
+                        .get(entity)
+                        .is_ok_and(|(mesh, visible)| {
+                            visible.get() && display.meshes.contains(&mesh.0)
+                        })
+                })
+            })
     });
     let goals = hud_labels.iter().find_map(|(kind, text)| {
         matches!(kind, super::hud::SeatText::ScenarioProgress).then_some(&text.0)
@@ -3446,7 +3560,7 @@ fn log_visible_controls(
     };
     let value = serde_json::json!({"debrief_settled": debrief_settled, "buttons": buttons, "camera": format!("{:?}", rig.mode).to_lowercase(), "debrief": debrief_bounds.is_some(), "debrief_bounds": debrief_bounds, "menu_bounds": picker_bounds(&desk, &window, &menu),
         "displayed_tick": frame.map(|f| f.tick), "displayed_zone": agent.and_then(|a| a.zone),
-        "pose": pose, "goals": goals, "focused_actor": focused_actor,
+        "pose": pose, "goals": goals, "focused_actor": focused_actor, "focused_model_ready": focused_model_ready,
         "viewport": [window.width(), window.height()]
         , "self_marker_bounds": bounds_for(0), "clock_bounds": bounds_for(1), "minimap_bounds": bounds_for(2), "scientist_card_bounds": bounds_for(3), "team_channel_bounds": bounds_for(4)
     }).to_string();

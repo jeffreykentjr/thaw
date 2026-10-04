@@ -141,12 +141,6 @@ impl FaunaHistory {
                     self.stays.entry(l.id).or_insert((f.tick, f.tick + d));
                 }
             }
-            let repelled_zones: Vec<u32> = f
-                .events
-                .iter()
-                .filter(|e| e.kind.as_deref() == Some("leviathan_repelled"))
-                .flat_map(|e| e.zones.iter().copied())
-                .collect();
             if i > 0 {
                 for gone in replay.frames[i - 1]
                     .fauna
@@ -157,7 +151,9 @@ impl FaunaHistory {
                         tick: f.tick,
                         id: gone.id,
                         pos: Vec2::new(gone.x, gone.y),
-                        repelled: gone.zone.is_some_and(|z| repelled_zones.contains(&z)),
+                        repelled: f.events.iter().any(|event| {
+                            repel_matches(event, gone, replay.frames[i - 1].tick, f.tick)
+                        }),
                     });
                 }
             }
@@ -177,6 +173,24 @@ impl FaunaHistory {
         }
         self.frames_seen = replay.frames.len();
     }
+}
+
+/// Match an observed repel to a departure in this observation interval.
+/// Older spectator records have only a zone; explicit IDs take precedence.
+pub(crate) fn repel_matches(
+    event: &crate::replay::EventFrame,
+    fauna: &crate::replay::FaunaFrame,
+    previous_tick: u64,
+    current_tick: u64,
+) -> bool {
+    let tick = event.tick.unwrap_or(current_tick);
+    event.kind.as_deref() == Some("leviathan_repelled")
+        && tick > previous_tick
+        && tick <= current_tick
+        && match event.fauna.as_ref().and_then(|data| data.fauna_id) {
+            Some(id) => id == fauna.id,
+            None => fauna.zone.is_some_and(|zone| event.zones.contains(&zone)),
+        }
 }
 
 /// The atlas key for a fauna: its own state's frame, else the kind's
