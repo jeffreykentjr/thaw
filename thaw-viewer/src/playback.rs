@@ -177,8 +177,14 @@ fn keyboard_controls(
     keys: Res<ButtonInput<KeyCode>>,
     time: Res<Time>,
     replay: Res<ReplayRes>,
+    seat: Option<Res<crate::seat::SeatRes>>,
     mut pb: ResMut<Playback>,
 ) {
+    // A playable live seat stays at the observed present. Home belongs to
+    // helmet look, and replay shortcuts must not stop or rewind its display.
+    if replay.live && seat.is_some_and(|s| !s.read_only) {
+        return;
+    }
     let (first, last) = (replay.first_tick(), replay.last_tick());
     if keys.just_pressed(KeyCode::Space) {
         pb.toggle(first, last);
@@ -245,6 +251,68 @@ pub fn advance(time: Res<Time>, replay: Res<ReplayRes>, mut pb: ResMut<Playback>
 mod tests {
     use super::*;
     use crate::replay::Frame;
+
+    #[test]
+    fn interactive_seats_keep_the_live_playhead_on_navigation_keys() {
+        for key in [
+            KeyCode::Home,
+            KeyCode::End,
+            KeyCode::Space,
+            KeyCode::KeyL,
+            KeyCode::ArrowLeft,
+            KeyCode::ArrowRight,
+            KeyCode::Equal,
+            KeyCode::Minus,
+        ] {
+            let mut app = App::new();
+            let mut keys = ButtonInput::<KeyCode>::default();
+            keys.press(key);
+            app.insert_resource(keys)
+                .insert_resource(Time::<()>::default())
+                .insert_resource(ReplayRes(Replay {
+                    live: true,
+                    frames: vec![
+                        Frame {
+                            tick: 1,
+                            ..default()
+                        },
+                        Frame {
+                            tick: 30,
+                            ..default()
+                        },
+                    ],
+                    ..default()
+                }))
+                .insert_resource(crate::seat::SeatRes(crate::seat::state::SeatState::new(
+                    false,
+                )))
+                .insert_resource(Playback {
+                    tick: 20.0,
+                    playing: false,
+                    speed_idx: 3,
+                    following: true,
+                })
+                .add_systems(Update, keyboard_controls);
+            app.update();
+            let pb = app.world().resource::<Playback>();
+            assert_eq!(pb.tick, 20.0, "{key:?}");
+            assert!(pb.following, "{key:?}");
+            assert!(!pb.playing, "{key:?}");
+            assert_eq!(pb.speed_idx, 3, "{key:?}");
+            // Read-only live analysis seats retain their rewind controls.
+            app.world_mut()
+                .resource_mut::<crate::seat::SeatRes>()
+                .read_only = true;
+            app.world_mut()
+                .resource_mut::<ButtonInput<KeyCode>>()
+                .reset(key);
+            app.world_mut()
+                .resource_mut::<ButtonInput<KeyCode>>()
+                .press(KeyCode::Home);
+            app.update();
+            assert_eq!(app.world().resource::<Playback>().tick, 1.0);
+        }
+    }
 
     #[test]
     fn follow_keeps_a_frame_of_lead_and_snaps_when_far() {

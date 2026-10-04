@@ -1135,7 +1135,14 @@ fn all_context_options(seat: &SeatState, hello: &SeatHello) -> Vec<(Choice, Stri
         if let Gesture::Process { slot, station } = g {
             gestures.push((
                 Gesture::ProcessMaterial { slot, station },
-                format!("process ore in slot {slot} into construction material"),
+                format!(
+                    "process ore into construction material at the {}",
+                    if station == 0 {
+                        "station".into()
+                    } else {
+                        format!("field station {station}")
+                    }
+                ),
             ));
         }
     }
@@ -1651,7 +1658,9 @@ mod tests {
         };
         let labels: Vec<&str> = options.iter().map(|(_, l)| l.as_str()).collect();
         assert!(
-            labels.iter().any(|l| l.starts_with("process slot")),
+            labels
+                .iter()
+                .any(|l| l.starts_with("process geothermal ore") && !l.contains("slot")),
             "{labels:?}"
         );
         assert!(labels.contains(&"wait until done"), "{labels:?}");

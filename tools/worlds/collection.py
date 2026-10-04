@@ -14,6 +14,7 @@ from tools.worlds.generate import generate
 MISSIONS = {
     "first_supply": ("First supply", 5, "basin", 42, "Learn the three supply chains and return to Nansen."),
     "changing_habitat": ("Changing habitat", 12, "valley", 731, "Reach a frozen habitat, make heat and power supplies, and let the weather clean up after ore extraction."),
+    "living_colony": ("Share the living colony", 12, "basin", 1209, "Gather at the mineral ledge and trellis grove before the feeding colony consumes their reserves. Bring heat and two biofilter supplies home."),
     "reconnect_expedition": ("Reconnect the expedition", 24, "ridge", 919, "Make Ceramic, build the relay, and carry Glass for repairs after the quake."),
     "field_emergency": ("Field emergency", 12, "basin", 227, "Supply the station and respond to a leviathan's strike window."),
     "research_fieldwork": ("Open the living basin", 18, "ridge", 883, "Deliver heat to fund the thaw research, release the field crossing at Gate camp, and bring power and biofilter supplies home."),
@@ -34,7 +35,35 @@ def mission_config(name):
     config["agents"].update(initial_energy=200., max_energy=200., energy_regen_rate=.5)
     config["outpost"]["processing_slots"] = 4
     config["scenario"]["description"] = title + ": " + briefing
-    if name == "changing_habitat":
+    if name == "living_colony":
+        ore, grove = [z["zone_id"] for z in config["map"]["zones"][1:3]]
+        for zone, title in zip(config["map"]["zones"][1:3], ("Mineral ledge", "Trellis grove")):
+            zone["name"] = title
+            zone["initial_thaw_level"] = .65
+        # One living reserve creates a shared stock for scientists and fauna.
+        config["resources"] = [r for r in config["resources"]
+                               if r["resource_type"] != "xenoflora_sample" and r["zone_id"] != grove]
+        mineral = copy.deepcopy(config["resources"][0])
+        mineral.update(zone_id=ore, resource_type="geothermal_ore")
+        config["resources"] = [r for r in config["resources"] if r["zone_id"] != ore]
+        config["resources"].append(mineral)
+        flora = copy.deepcopy(config["resources"][0])
+        flora.update(zone_id=grove, resource_type="xenoflora_sample",
+                     quantity_max=18., initial_quantity=18., regen_rate=0.)
+        config["resources"].append(flora)
+        config["fauna"].update(natural_spawns=False, territory_radius=20.,
+            forager_species=[
+                {"id": "trellis_grazer", "resource_type": "xenoflora_sample",
+                 "consumption_per_tick": .012, "perception_range": 130., "speed_multiplier": .8,
+                 "reproduction": {"fed_ticks": 90, "max_population": 3}},
+                {"id": "ore_mite", "resource_type": "geothermal_ore",
+                 "consumption_per_tick": .025, "perception_range": 130., "speed_multiplier": 1.2}],
+            schedule=[{"kind": "forager", "species_id": "trellis_grazer", "zone": grove, "at_tick": 45},
+                      {"kind": "forager", "species_id": "ore_mite", "zone": ore, "at_tick": 45}])
+        config["scenario"]["success_criteria"] = [
+            {"type": "deliver_item_quantity", "item": "HeatCell", "quantity": 1},
+            {"type": "deliver_item_quantity", "item": "FilterCompound", "quantity": 2}]
+    elif name == "changing_habitat":
         target = config["map"]["zones"][1]["zone_id"]
         config["resources"] = [r for r in config["resources"] if r["zone_id"] != target]
         raw = copy.deepcopy(config["resources"][0])

@@ -4,5 +4,9 @@
     "obsidian": {"scene": "embedded://mesh/thaw_scree_cluster.glb#Scene0", "scale": 0.7, "biome": "geothermal_ore"},
     "silica": {"scene": "embedded://mesh/thaw_cryo_outcrop.glb#Scene0", "scale": 0.35, "biome": "cryo_crystal"},
     "moon_ice": {"scene": "embedded://mesh/thaw_cryo_outcrop.glb#Scene0", "scale": 0.5, "biome": "cryo_crystal"}
+  },
+  "fauna": {
+    "trellis_grazer": {"scene": "embedded://mesh/thaw_grazer.glb#Scene0", "scale": 0.8},
+    "ore_mite": {"scene": "embedded://mesh/thaw_grazer.glb#Scene0", "scale": 0.5}
   }
 }

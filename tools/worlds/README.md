@@ -71,11 +71,35 @@ inventing new behavior fields. A presentation pack maps the observed snake-case
 species name to its model. Unmapped custom foragers use the existing generic
 grazer presentation; unmapped resource types get a neutral sample marker.
 
-Custom fauna scenes currently reuse the corresponding built-in animation path.
-A rig replacement must preserve compatible hierarchy, bones, clips, and bind
-pose. Static species models can use the existing tick-driven root motion.
+Custom species appear when observed, including animals born after the session
+starts. Each live fauna slot retains at most one custom scene rather than
+preloading every species in the pack. A species without a pack entry uses the
+generic grazer in both isometric and first-person views. Its observed species
+name and behavior remain unchanged in the recorded seat view.
+
+Replacing a built-in fauna kind reuses its existing animation path. Such a rig
+replacement must preserve compatible hierarchy, bones, clips, and bind pose.
+Models assigned to new species IDs currently use generic grazer root motion;
+they do not inherit a rig clip merely by naming another species' GLB.
 Arbitrary rig clip mapping and new behaviors require a viewer or mechanic
 extension; a GLB alone does not introduce those capabilities.
+
+The playable `living_colony` world combines two supported diets, a growing
+three-animal trellis colony, finite living reserves, and supply goals. Its
+default appearances reuse the accepted grazer at two sizes; they are visual
+variants rather than newly authored species anatomy. Verify it before launch:
+
+```sh
+scripts/play_worlds.sh --verify --mission living_colony
+scripts/play_worlds.sh --mission living_colony
+```
+
+Legal one-scientist admission, repeat, and exact replay pass for seed 1209.
+Independent whole-frame inspection demonstrates the custom appearance and
+scale in isometric play. Three grove animals overlap behind the scientist;
+first-person fauna visibility and animal motion are not yet established by
+those static captures. The four matched official look checkpoints retain
+12/12, 12/12, 12/12, and 10/12 checks, with identical before/after images.
 
 ## Load an appearance pack
 

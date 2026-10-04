@@ -291,7 +291,7 @@ class Browser(UIInput):
         return self.ui_state
 
     def key(self, key):
-        special = {'Enter': ('Enter', 13), 'Tab': ('Tab', 9), 'Escape': ('Escape', 27)}
+        special = {'Enter': ('Enter', 13), 'Tab': ('Tab', 9), 'Escape': ('Escape', 27), 'Home': ('Home', 36)}
         code, vk = special.get(key, (f'Digit{key}' if key.isdigit() else f'Key{key.upper()}', ord(key.upper()[0])))
         for kind in ('keyDown', 'keyUp'):
             self.call('Input.dispatchKeyEvent', type=kind, key=key, code=code, windowsVirtualKeyCode=vk)
@@ -307,6 +307,41 @@ class Browser(UIInput):
 
     def screenshot(self, path):
         path.write_bytes(base64.b64decode(self.call('Page.captureScreenshot', format='png')['data']))
+
+    def check_helmet_look(self, capture, out):
+        before_tick = self.ui().get('displayed_tick', 0)
+        before = self.ui().get('pose', {}).get('forward')
+        if not before:
+            raise RuntimeError('Helmet camera has no displayed pose')
+        offset = len(capture.refresh())
+        width, height = self.ui()['viewport']
+        x, y = width * .5, height * .55
+        self.call('Input.dispatchMouseEvent', type='mouseMoved', x=x, y=y)
+        self.call('Input.dispatchMouseEvent', type='mousePressed', x=x, y=y, button='middle', buttons=4, clickCount=1)
+        for step in range(1, 7):
+            self.call('Input.dispatchMouseEvent', type='mouseMoved', x=x + 20 * step, y=y + 6 * step, buttons=4)
+            time.sleep(.1)
+        self.call('Input.dispatchMouseEvent', type='mouseReleased', x=x + 120, y=y + 36, button='middle', buttons=0, clickCount=1)
+        def dot():
+            forward = self.ui().get('pose', {}).get('forward')
+            return sum(a * b for a, b in zip(before, forward)) if forward else 1.0
+        capture.wait(lambda: dot() < .97, 'displayed helmet rotation from middle mouse input')
+        self.checked_screenshot(out / 'grove-look.png', field=True)
+        self.key('Home')
+        capture.wait(lambda: dot() > .995 and self.ui().get('displayed_tick', 0) >= before_tick,
+                     'displayed helmet look reset without rewinding live play')
+        if any(row.get('type') == 'result' for row in capture.refresh()[offset:]):
+            raise RuntimeError('Helmet look accidentally submitted a world command')
+
+    def check_play_sound(self):
+        actor = self.ui().get('focused_actor')
+        if not actor:
+            raise RuntimeError('Displayed scientist has no projected position')
+        panel = self.call('Runtime.evaluate', expression='(() => { const r = document.getElementById("thaw-audio").getBoundingClientRect(); return [r.x,r.y,r.width,r.height]; })()',
+                          returnByValue=True)['result']['value']
+        x, y, width, height = panel
+        if x - 24 < actor[0] < x + width + 24 and y - 24 < actor[1] < y + height + 24:
+            raise RuntimeError('Browser sound control obscures the acting scientist')
 
     def check_debrief_sound(self, out):
         def inspect(expression):
@@ -681,9 +716,13 @@ def run(args):
     host_log = out / 'host.private.log'
     host_log.touch(mode=0o600)
     stream = host_log.open('w')
-    host = subprocess.Popen([sys.executable, 'tools/seat/continuous.py', '--mission', args.mission,
-                             '--pace', str(args.pace), '--viewer', 'none', '--bridge-binary',
-                             str(args.bridge_binary.resolve()), '--out', str(out / 'session')],
+    host_args = [sys.executable, 'tools/seat/continuous.py', '--mission', args.mission,
+                 '--pace', str(args.pace), '--viewer', 'none', '--bridge-binary',
+                 str(args.bridge_binary.resolve()), '--verification', str(args.verification.resolve()),
+                 '--out', str(out / 'session')]
+    if args.seat is not None:
+        host_args.extend(['--seat', str(args.seat)])
+    host = subprocess.Popen(host_args,
                             cwd=ROOT, stdout=stream, stderr=stream)
     driver = None
     capture = Capture(out / 'session/seat.jsonl')
@@ -728,7 +767,7 @@ def run(args):
         idle()
     def process(item):
         source = {'Heat cell': 'geothermal ore', 'Fuel rod': 'cryo crystal', 'Filter compound': 'xenoflora sample'}.get(item)
-        pick('Actions', ('process slot', source) if source else f'-> {item}', 'process')
+        pick('Actions', ('process', source) if source else f'into {item}', 'process')
         capture.wait(lambda: cargo({'Heat cell': 'HeatCell', 'Fuel rod': 'FuelRod', 'Filter compound': 'FilterCompound'}.get(item, item)), f'processed {item}')
         idle()
     def reconnect():
@@ -851,6 +890,38 @@ def run(args):
             capture.wait(lambda: all(g['delivered'] >= g['required'] for g in capture.obs()['scenario_item_progress']), 'research expedition supplies')
             driver.screenshot(out / 'delivered-iso.png')
             checks.append('newly accessible supplies processed and delivered through displayed choices')
+        elif args.mission == 'living_colony':
+            sites = {z['name']: z['zone_id'] for z in capture.latest('hello')['episode']['zones']}
+            grove, ore = sites['Trellis grove'], sites['Mineral ledge']
+            view(True)
+            move(grove)
+            driver.checked_screenshot(out / 'grove-ego.png', field=True)
+            if isinstance(driver, Browser):
+                driver.check_helmet_look(capture, out)
+                checks.append('middle mouse helmet look and Home reset without a world command')
+            species = {f['fauna_type'] for f in capture.obs()['visible_fauna']}
+            if species != {'trellis_grazer', 'ore_mite'}:
+                raise RuntimeError(f'Authored colony species not observed: {species}')
+            gather('XenofloraSample')
+            view(False)
+            driver.displayed(capture.obs()['tick'], grove)
+            if isinstance(driver, Browser):
+                driver.check_play_sound()
+            driver.checked_screenshot(out / 'grove-iso.png', field=True)
+            checks.append('first-person travel and finite grove harvest beside observed species')
+            move(ore)
+            gather('GeothermalOre')
+            move(home)
+            process('Heat cell')
+            process('Filter compound')
+            pick('Actions', ('deposit', 'Heat cell'), 'deposit')
+            idle()
+            pick('Actions', ('deposit', 'Filter compound'), 'deposit')
+            idle()
+            capture.wait(lambda: all(g['delivered'] >= g['required'] for g in capture.obs()['scenario_item_progress']), 'colony supplies')
+            driver.displayed(capture.obs()['tick'], home)
+            driver.checked_screenshot(out / 'delivered-iso.png')
+            checks.append('shared ore and flora processed and delivered through visible choices')
         elif args.mission == 'reconnect_expedition':
             gather('obsidian')
             process('ceramic')
@@ -947,8 +1018,8 @@ def run(args):
         end = capture.wait(lambda: capture.latest('end'), 'mission debrief', timeout=mission_ticks / args.pace + 10)
         if end['outcome'] != 'win':
             raise RuntimeError(f'Mission ended with {end["outcome"]}')
-        capture.wait(lambda: driver.ui().get('debrief'), 'displayed mission debrief')
-        time.sleep(.5)
+        capture.wait(lambda: driver.ui().get('debrief_settled'), 'displayed mission debrief with settled counters')
+        time.sleep(.2)
         if isinstance(driver, Browser):
             driver.check_debrief_sound(out)
             checks.append('collapsed and expanded sound controls clear the debrief')
@@ -978,12 +1049,14 @@ def run(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--renderer', choices=('native', 'webgpu', 'webgl2'), default='native')
-    parser.add_argument('--mission', choices=('first_supply', 'field_emergency', 'changing_habitat', 'reconnect_expedition', 'research_fieldwork'), default='first_supply')
+    parser.add_argument('--mission', choices=('first_supply', 'field_emergency', 'changing_habitat', 'reconnect_expedition', 'research_fieldwork', 'living_colony'), default='first_supply')
     parser.add_argument('--viewer-binary', type=Path, default=ROOT / 'thaw-viewer/target/release/thaw-viewer')
     parser.add_argument('--bridge-binary', type=Path, default=ROOT / 'target/debug/thaw-bridge')
     parser.add_argument('--web-dist', type=Path, default=ROOT / 'thaw-viewer/dist')
     parser.add_argument('--chromium', default=shutil.which('chromium-browser') or shutil.which('chromium') or 'chromium-browser')
     parser.add_argument('--out', type=Path, default=ROOT / 'target/ui-selfplay')
+    parser.add_argument('--verification', type=Path, default=ROOT / 'target/play-missions')
+    parser.add_argument('--seat', type=int, help='Grant one scientist rather than the whole crew')
     parser.add_argument('--pace', type=float, default=30)
     parser.add_argument('--start-click', action='store_true', help='Test the visible start button instead of Enter')
     parser.add_argument('--enable-sound', action='store_true', help='Browser: click sound and require a running audio context')
