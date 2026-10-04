@@ -88,9 +88,10 @@ def controller_view(frame, selected, info):
 class ControllerSeat:
     """Transport callbacks enqueue input; only the host thread reads the game."""
 
-    def __init__(self, game, controller="player", *, selected=None):
+    def __init__(self, game, controller="player", *, selected=None, companions=None):
         self.game = game
         self.controller = controller
+        self.companions = companions
         frame = game.observe(controller)
         self.scientists = frame["scientists"]
         self.selected = self.scientists[0] if selected is None else selected
@@ -152,9 +153,11 @@ class ControllerSeat:
         self.send("hello", protocol=SESSION_VERSION, seat=self.selected, session_id=self.session_id,
                   controller={"name": self.controller, "scientists": self.scientists},
                   episode=build_seat_episode(info),
-                  teammates=[{"agent_id": k, "name": CREW[k] if k < len(CREW) else f"Scientist {k}", "kind": "human"}
+                  teammates=[{"agent_id": k, "name": CREW[k] if k < len(CREW) else f"Scientist {k}",
+                              "kind": "scripted" if self.companions and k in self.companions.jobs else "human"}
                              for k in range(info["agent_count"])],
-                  system_prompt="Direct the crew using observed action offers. Orders continue until complete, blocked, replaced, or canceled. V toggles first person; hold middle mouse to look and Home to recenter. B opens actions; Tab switches granted scientists. The fixed clock continues while disconnected.",
+                  system_prompt="Direct the crew using observed action offers. Orders continue until complete, blocked, replaced, or canceled. V toggles first person; hold middle mouse to look and Home to recenter. B opens actions; Tab switches granted scientists. The fixed clock continues while disconnected."
+                                + (" " + self.companions.briefing if self.companions else ""),
                   arm={"clock": "continuous", "assigned_latency_ticks": None, "latency_replay_rate": None,
                        "pace_tps": self.game.pace_tps, "pace_adjustable": False, "interrupts": True,
                        "queue_max": 0, "auto_wait_default": False, "messaging": True,
@@ -270,6 +273,7 @@ def main():
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--pace", type=float, default=30.)
     parser.add_argument("--seat", type=int, help="Grant just this scientist; default grants the whole crew")
+    parser.add_argument("--scripted-crew", action="store_true", help="With --seat, companions handle the other two supply lanes and station maintenance")
     parser.add_argument("--viewer", choices=("native", "web", "none"), default="native")
     parser.add_argument("--viewer-binary", type=Path)
     parser.add_argument("--bridge-binary", type=Path)
@@ -291,6 +295,13 @@ def main():
     args.out.mkdir(parents=True, exist_ok=False)
     count = tomllib.loads(args.config.read_text())["agents"]["count"]
     grants = {"player": [args.seat] if args.seat is not None else list(range(count))}
+    if args.scripted_crew:
+        from tools.seat.scripted_crew import ScriptedCrew, assignments, controller
+        try:
+            jobs = assignments(count, args.seat)
+        except ValueError as exc:
+            parser.error(str(exc))
+        grants.update({controller(s): [s] for s in jobs})
     game = LiveSession(grants, pace_tps=args.pace)
     seat = None
     children = []
@@ -298,7 +309,8 @@ def main():
     http = None
     try:
         game.reset(str(args.config.resolve()), args.seed, record=args.out / "actions.jsonl", start_immediately=False)
-        seat = ControllerSeat(game)
+        companions = ScriptedCrew(game, args.seat) if args.scripted_crew else None
+        seat = ControllerSeat(game, companions=companions)
         seat.capture = (args.out / "seat.jsonl").open("x")
         endpoint = args.out / "seat_endpoints.json"
         write_endpoints_file(endpoint, {"seat_router": seat.server.endpoint, "relay_key": seat.server.relay_key.decode(),
@@ -354,7 +366,9 @@ def main():
                 raise RuntimeError("bridge stopped")
             seat.dispatch_inputs()
             if game.started and not game.observe("player")["terminated"]:
-                game.pump()
+                if companions:
+                    companions.update()
+                game.pump(max_ticks=1 if companions else 4)
             seat.refresh()
             time.sleep(.005)
     except KeyboardInterrupt:

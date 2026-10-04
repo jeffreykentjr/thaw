@@ -1552,6 +1552,19 @@ pub fn detail(state: &SeatState, own: Option<String>) -> String {
     parts.join(" · ")
 }
 
+fn scientist_heading(hello: &SeatHello, scientist: usize) -> String {
+    let name = words::scientist_name(scientist).to_uppercase();
+    if hello
+        .controller
+        .as_ref()
+        .is_none_or(|c| c.scientists.len() == 1)
+    {
+        format!("{name} (YOU)")
+    } else {
+        name
+    }
+}
+
 /// One teammate's line in the team panel, from the seat frame only:
 /// "Engineer: last seen at Moss Hollow, 4 s ago".
 pub fn team_words(
@@ -1578,7 +1591,7 @@ pub fn team_words(
                 None => format!("last seen on a route{}", ago.unwrap_or_default()),
             }
         }
-        Some(TeamPlace::Unknown) | None => "no word yet".into(),
+        Some(TeamPlace::Unknown) | None => "not in view".into(),
     };
     let action = mark
         .and_then(|m| m.action.as_deref())
@@ -2183,6 +2196,11 @@ fn update_hud(
                 format!("Control {}", words::scientist_name(mate.agent_id as usize)),
                 "Select this scientist. Their existing order keeps running.",
             )
+        } else if mate.is_some_and(|m| m.kind.as_deref() == Some("scripted")) {
+            widgets::Tooltip::new(
+                "Scripted companion",
+                "Works independently and reports through the radio.",
+            )
         } else {
             widgets::Tooltip::default()
         };
@@ -2216,7 +2234,7 @@ fn update_hud(
                     set(&mut t, value.clone());
                 }
             }
-            SeatText::Role => set(&mut t, words::scientist_name(k).to_uppercase()),
+            SeatText::Role => set(&mut t, scientist_heading(hello, k)),
             SeatText::SuitRole => set(&mut t, words::role_name(k).to_uppercase()),
             SeatText::Conn => {
                 set(&mut t, conn.clone());
@@ -2306,7 +2324,14 @@ fn update_hud(
                             .map(|f| f.to_uppercase().chain(chars).collect())
                             .unwrap_or_default()
                     });
-                set(&mut t, line.unwrap_or_default());
+                let line = line.unwrap_or_else(|| "Not in view".into());
+                let line =
+                    if teammate(hello, i).is_some_and(|m| m.kind.as_deref() == Some("scripted")) {
+                        format!("Scripted companion · {line}")
+                    } else {
+                        line
+                    };
+                set(&mut t, line);
             }
             SeatText::Log(i) => {
                 let (value, tone) = match log.get(i) {
@@ -3535,6 +3560,25 @@ mod tests {
         }
         assert!(kinds.contains("in view"), "{kinds:?}");
         assert!(kinds.contains("last seen"), "{kinds:?}");
+    }
+
+    #[test]
+    fn unseen_companions_are_not_claimed_to_be_silent() {
+        let (state, replay, frames) = session_state(None);
+        let hello = state.hello.as_ref().unwrap();
+        let mut frame = frames.0[0].clone();
+        frame.team.clear();
+        assert_eq!(
+            team_words(&replay, hello, &frame, 1, frame.tick).as_deref(),
+            Some("Kepler: not in view")
+        );
+        assert_eq!(scientist_heading(hello, 0), "FOURIER (YOU)");
+        let mut commander = hello.clone();
+        commander.controller = Some(thaw_protocol::seat::SeatController {
+            name: "player".into(),
+            scientists: vec![0, 1, 2, 3],
+        });
+        assert_eq!(scientist_heading(&commander, 0), "FOURIER");
     }
 
     #[test]

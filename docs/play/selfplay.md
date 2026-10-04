@@ -8,7 +8,56 @@ Use three layers before asking a person to test:
    receipts, and reconnect behavior. These run in CI.
 3. `tools/viewer/selfplay.py` opens a real viewer on a fresh live mission,
    sends keyboard and mouse input, and checks the resulting observations and
-   mission outcome. It does not submit commands directly to the bridge or sim.
+mission outcome. It does not submit commands directly to the bridge or sim.
+
+## Single seat with scripted companions
+
+```sh
+.venv/bin/python tools/viewer/selfplay.py --mission first_supply --seat 0 --scripted-crew --renderer native
+.venv/bin/python tools/viewer/selfplay.py --mission first_supply --seat 0 --scripted-crew --renderer webgpu --start-click --enable-sound --browser-size 900x650
+.venv/bin/python tools/viewer/selfplay.py --mission first_supply --seat 0 --scripted-crew --renderer webgl2 --start-click --enable-sound --browser-size 900x650
+```
+
+On October 4, the native loop completed seven checks and won from the original
+First supply config. It moved Fourier in helmet view, gathered ore, returned
+in isometric view, processed and delivered heat, received Margulis's actual
+radio report after her supply job, and reconnected with only Fourier granted.
+Kepler and Margulis supplied the other goals through ordinary orders.
+Generated evidence is in `target/ui-selfplay/native-first_supply-dcc81610`.
+
+The companion test runs the same config with independent controller grants,
+checks that the human heat goal remains untouched while both companion jobs
+finish, then supplies it through a legal order and verifies a terminal win.
+Its exact atomic action record replays. Additional checks cover ready-screen
+inactivity, private observation boundaries, visible route closures, and
+transport polling that cannot resubmit within a tick. No paid calls are used.
+Both browser renderers also completed nine checks and won at a 900 by 507
+viewport with Start mission, sound and radio mixer input, companion radio,
+and reconnect. Generated evidence is under
+`target/ui-selfplay/webgpu-first_supply-2c2b8b08` and
+`target/ui-selfplay/webgl2-first_supply-b207f642`.
+Initial visual review caught a radio caption displaying the Note tag and raw
+receipt timing instead of the message. The viewer now displays the delivered
+text, labels the single controlled scientist You and other scripted scientists
+Scripted companion, and uses Not in view for unknown locations. That location
+label makes no claim about radio contact. The revised native sample
+`native-first_supply-aa46ec9a` again wins all seven checks. Regression tests
+cover delivered Note text, receipt time, resends, and unknown teammate locations.
+The revised WebGPU sample `webgpu-first_supply-37b79d89` and WebGL2 sample
+`webgl2-first_supply-76517d9f` again pass all nine checks and win. Independent
+review accepts all six native frames at full size and 900 pixels and all nine
+frames in each actual narrow browser viewport. Longer radio captions and
+companion labels fit, and tooltips, mixer, notices, and debrief remain clear.
+The sound checks establish startup and controls, not subjective audibility.
+
+After integrating the landed animal-coordinate protocol, strict native and
+WASM checks pass 430 tests. The companion tests pass ten checks on the matching
+simulator, and First supply repeats its legal win and exact replay. Integrated
+native actual input `native-first_supply-af9850b1` again passes seven checks and
+wins. The browser copy review above uses the same unchanged companion HUD.
+
+These checks do not establish autonomous completion of research, gates,
+custom recipes, threat coordination, or human acceptance.
 
 ## Run the UI loop
 

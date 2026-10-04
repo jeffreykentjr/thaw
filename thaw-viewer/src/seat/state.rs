@@ -267,14 +267,12 @@ impl SeatState {
                 self.view_tick = Some(v.tick);
                 for radio in &v.obs.radio {
                     let line = LogLine {
-                        tick: radio.tick,
+                        tick: radio.received_tick,
                         from: Some(radio.sender),
                         text: format!(
-                            "{}: {} (received {}, age {} ticks)",
+                            "{}: {}",
                             self.name(radio.sender),
-                            crate::adapter::message_text(&radio.payload),
-                            radio.received_tick,
-                            radio.received_tick.saturating_sub(radio.tick)
+                            crate::adapter::message_text(&radio.payload)
                         ),
                         warn: false,
                     };
@@ -786,6 +784,48 @@ mod tests {
         );
         assert!(!lines[1].warn && lines[2].warn);
         assert!(log_lines("tool refused: bad zone", |a| a.to_string()).is_empty());
+    }
+
+    #[test]
+    fn radio_captions_keep_delivered_text_and_do_not_repeat_resends() {
+        use thaw_protocol::seat::SeatRadioMessage;
+        let messages = fixtures::session();
+        let mut state = SeatState::new(true);
+        state.apply(
+            messages
+                .iter()
+                .find(|m| matches!(m, SeatServerMessage::Hello(_)))
+                .unwrap()
+                .clone(),
+        );
+        let mut view = messages
+            .iter()
+            .find_map(|m| match m {
+                SeatServerMessage::View(view) => Some(view.clone()),
+                _ => None,
+            })
+            .unwrap();
+        view.obs.radio = vec![SeatRadioMessage {
+            sender: 2,
+            tick: 7,
+            received_tick: view.tick,
+            payload: serde_json::json!({"Note": {"text": "Check the station receipts."}}),
+        }];
+        state.apply(SeatServerMessage::View(view.clone()));
+        state.apply(SeatServerMessage::View(view.clone()));
+        assert_eq!(
+            state.log,
+            vec![LogLine {
+                tick: view.tick,
+                from: Some(2),
+                warn: false,
+                text: "Margulis: Check the station receipts.".into(),
+            }]
+        );
+        view.obs.radio[0].payload = serde_json::json!({"Note": {"text": "The route is closed."}});
+        state.apply(SeatServerMessage::View(view));
+        assert_eq!(state.log.len(), 2);
+        assert_eq!(state.log[1].text, "Margulis: The route is closed.");
     }
 
     #[test]
