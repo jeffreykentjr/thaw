@@ -3252,6 +3252,7 @@ fn log_visible_controls(
     chip_labels: Query<(&ChipLabel, &Text)>,
     hud_labels: Query<(&super::hud::SeatText, &Text)>,
     texts: Query<&Text>,
+    counters: Query<(&super::hud::SeatText, &crate::ui::tween::CountUp)>,
     desk: Res<SeatDesk>,
     rig: Res<CameraRig>,
     seat: Res<SeatRes>,
@@ -3385,7 +3386,15 @@ fn log_visible_controls(
     let goals = hud_labels.iter().find_map(|(kind, text)| {
         matches!(kind, super::hud::SeatText::ScenarioProgress).then_some(&text.0)
     });
-    let value = serde_json::json!({"buttons": buttons, "camera": format!("{:?}", rig.mode).to_lowercase(), "debrief": debrief_bounds.is_some(), "debrief_bounds": debrief_bounds, "menu_bounds": picker_bounds(&desk, &window, &menu),
+    let end_counters: Vec<_> = counters
+        .iter()
+        .filter(|(kind, _)| matches!(kind, super::hud::SeatText::EndValue(_)))
+        .map(|(_, counter)| counter)
+        .collect();
+    let debrief_settled = debrief_bounds.is_some()
+        && !end_counters.is_empty()
+        && end_counters.iter().all(|c| c.elapsed >= c.duration);
+    let value = serde_json::json!({"debrief_settled": debrief_settled, "buttons": buttons, "camera": format!("{:?}", rig.mode).to_lowercase(), "debrief": debrief_bounds.is_some(), "debrief_bounds": debrief_bounds, "menu_bounds": picker_bounds(&desk, &window, &menu),
         "displayed_tick": frame.map(|f| f.tick), "displayed_zone": agent.and_then(|a| a.zone),
         "pose": pose, "goals": goals, "focused_actor": focused_actor,
         "viewport": [window.width(), window.height()]

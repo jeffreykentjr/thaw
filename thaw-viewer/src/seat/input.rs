@@ -673,6 +673,11 @@ pub fn process_options(obs: Option<&SeatObservation>) -> Vec<(Gesture, String)> 
                 }
                 let slot = slot as u32;
                 let output = words(output_item);
+                let station_name = if id == 0 {
+                    "station".into()
+                } else {
+                    format!("field station {id}")
+                };
                 out.push((
                     Gesture::ProcessRecipe {
                         slot,
@@ -682,7 +687,7 @@ pub fn process_options(obs: Option<&SeatObservation>) -> Vec<(Gesture, String)> 
                         yield_factor,
                     },
                     format!(
-                        "slot {slot}: {} -> {output} (yield x{yield_factor:.2}) at station {id}",
+                        "{} into {output} (yield x{yield_factor:.2}) at the {station_name}",
                         slot_words(obs, slot),
                     ),
                 ));
@@ -692,7 +697,15 @@ pub fn process_options(obs: Option<&SeatObservation>) -> Vec<(Gesture, String)> 
                 let slot = slot as u32;
                 out.push((
                     Gesture::Process { slot, station: id },
-                    format!("slot {slot}: {} at station {id}", slot_words(obs, slot)),
+                    format!(
+                        "{} at the {}",
+                        slot_words(obs, slot),
+                        if id == 0 {
+                            "station".into()
+                        } else {
+                            format!("field station {id}")
+                        }
+                    ),
                 ));
             }
         }
@@ -716,7 +729,7 @@ pub fn deposit_options(obs: Option<&SeatObservation>) -> Vec<(Gesture, String)> 
             let slot = slot as u32;
             out.push((
                 Gesture::Deposit { target: id, slot },
-                format!("slot {slot}: {} into the {kind}", slot_words(obs, slot)),
+                format!("{} into the {}", slot_words(obs, slot), words(kind)),
             ));
         }
     }

@@ -224,6 +224,10 @@ pub(crate) fn sidebar_covers(cursor: Vec2, window: &Window, computed: &ComputedN
 #[derive(Component)]
 struct SeatScrollHint;
 
+/// The wildlife shortcut follows the measured scientist card on small screens.
+#[derive(Component)]
+pub(crate) struct ScientistCard;
+
 /// Panels placed by `layout_hud`.
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 enum Slot {
@@ -627,6 +631,7 @@ fn spawn_hud(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<Shape
         .spawn((
             SeatPanel,
             Slot::Who,
+            ScientistCard,
             super::controls::Blocks,
             Interaction::default(),
             enter(0.0),

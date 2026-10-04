@@ -122,6 +122,29 @@ pub fn fauna_scene(kind: &str, default: &str) -> (String, f32) {
         .unwrap_or_else(|| (default.into(), 1.0))
 }
 
+fn model_kind<'a>(pack: Option<&Pack>, kind: &'a str) -> &'a str {
+    if ["leviathan", "stalker", "grazer"].contains(&kind)
+        || pack.is_some_and(|p| p.fauna.contains_key(kind))
+    {
+        kind
+    } else {
+        "grazer"
+    }
+}
+
+/// Retain observed species identity while selecting a known drawable model.
+pub fn fauna_kind(kind: &str) -> &str {
+    model_kind(PACK.get(), kind)
+}
+
+pub fn custom_fauna_scene(kind: &str) -> Option<(String, f32)> {
+    if ["leviathan", "stalker", "grazer"].contains(&kind) {
+        return None;
+    }
+    let appearance = PACK.get()?.fauna.get(kind)?;
+    Some((scene_path(appearance), appearance.scale))
+}
+
 fn scene_path(appearance: &Appearance) -> String {
     if appearance.scene.starts_with("embedded://") {
         appearance.scene.clone()
@@ -263,6 +286,17 @@ pub fn update_sites(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn observed_species_select_a_pack_model_or_a_visible_fallback() {
+        let pack = parse(r#"{"version":1,"fauna":{"ore_mite":{"scene":"embedded://mesh/thaw_grazer.glb#Scene0","scale":0.6}}}"#).unwrap();
+        assert_eq!(model_kind(Some(&pack), "ore_mite"), "ore_mite");
+        assert_eq!(model_kind(Some(&pack), "patch_grazer"), "grazer");
+        assert_eq!(model_kind(None, "ore_mite"), "grazer");
+        for kind in ["stalker", "leviathan", "grazer"] {
+            assert_eq!(model_kind(Some(&pack), kind), kind);
+        }
+        assert_eq!(pack.fauna["ore_mite"].scale, 0.6);
+    }
     #[test]
     fn arbitrary_semantics_can_reuse_a_scene_without_changing_the_name() {
         let pack = parse(r#"{"version":1,"resources":{"moon_ice":{"scene":"embedded://mesh/thaw_cryo_outcrop.glb#Scene0","scale":0.5,"biome":"cryo_crystal"}}}"#).unwrap();

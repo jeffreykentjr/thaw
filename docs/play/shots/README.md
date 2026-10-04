@@ -48,3 +48,8 @@ gathering, processing, and repelling. Independent review accepted reduced
 obstruction and the glove silhouette after inspecting all 540 decoded frames
 in paired three-second clips. [Animation notes](../animation.md#helmet-work-model)
 record the unchanged camera and transition defects and reproduction inputs.
+
+[Colony play comparisons](colony.jpg) show the native, WebGPU, and WebGL2 field,
+visible menu, and winning debrief. Independent review accepted the revised
+layout and copy. [Selfplay notes](../selfplay.md#shared-stock-colony) retain
+reproduction inputs and the remaining animal overlap and helmet-visibility limits.

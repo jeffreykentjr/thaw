@@ -164,13 +164,13 @@ impl IsoFauna {
 #[derive(Component)]
 pub(crate) struct IsoFaunaModel {
     slot: usize,
-    kind: &'static str,
+    kind: String,
     pack_scale: f32,
 }
 
 impl IsoFaunaModel {
-    pub(crate) fn kind(&self) -> &'static str {
-        self.kind
+    pub(crate) fn kind(&self) -> &str {
+        &self.kind
     }
 }
 
@@ -2217,7 +2217,7 @@ pub fn spawn_world(
                     let mut entity = parent.spawn((
                         IsoFaunaModel {
                             slot: k,
-                            kind,
+                            kind: kind.into(),
                             pack_scale: scale,
                         },
                         WorldAssetRoot(asset_server.load(scene)),
@@ -2232,6 +2232,57 @@ pub fn spawn_world(
                     }
                 }
             });
+    }
+}
+
+/// A live slot may receive a newly observed authored species after Ready.
+/// Keep only one custom scene per slot instead of cloning every pack entry.
+pub fn sync_fauna_models(
+    mut commands: Commands,
+    replay: Res<ReplayRes>,
+    pb: Res<Playback>,
+    fog: Res<FogView>,
+    server: Res<AssetServer>,
+    slots: Query<(Entity, &IsoFauna, &Children)>,
+    models: Query<&IsoFaunaModel>,
+) {
+    let Some(frame) = replay.try_frame(pb.tick) else {
+        return;
+    };
+    for (entity, slot, children) in &slots {
+        let Some(animal) = frame.fauna.get(slot.0).filter(|f| !fog.fauna_hidden(f.id)) else {
+            continue;
+        };
+        let desired = super::presentation::custom_fauna_scene(&animal.kind);
+        let mut present = false;
+        for &child in children {
+            let Ok(model) = models.get(child) else {
+                continue;
+            };
+            if ["leviathan", "stalker", "grazer"].contains(&model.kind.as_str()) {
+                continue;
+            }
+            if desired.is_some() && model.kind == animal.kind {
+                present = true;
+            } else {
+                commands.entity(child).despawn();
+            }
+        }
+        if !present && let Some((scene, scale)) = desired {
+            commands.entity(entity).with_children(|parent| {
+                parent.spawn((
+                    IsoFaunaModel {
+                        slot: slot.0,
+                        kind: animal.kind.clone(),
+                        pack_scale: scale,
+                    },
+                    WorldAssetRoot(server.load(scene)),
+                    RenderLayers::layer(0),
+                    Transform::from_scale(Vec3::splat(scale)),
+                    Visibility::Hidden,
+                ));
+            });
+        }
     }
 }
 
@@ -2592,7 +2643,11 @@ pub fn update_fauna_rig_animations(
         .map(|old| fog_view_at(&replay, old.tick as f32, *focus, &layers));
     let seconds = pb.tick / replay.episode.tick_rate.unwrap_or(60.0).max(1.0);
     for (shell, model, rig) in &rigs {
-        let Some(animal) = frame.fauna.get(model.slot).filter(|f| f.kind == model.kind) else {
+        let Some(animal) = frame
+            .fauna
+            .get(model.slot)
+            .filter(|f| super::presentation::fauna_kind(&f.kind) == model.kind)
+        else {
             continue;
         };
         if fog.fauna_hidden(animal.id) {
@@ -3302,7 +3357,13 @@ pub fn update_world(
             continue;
         }
         let p = Vec2::new(f.x, f.y);
-        let (bob, _, _, _) = fauna_pose(&f.kind, &f.state, f.id, pb.tick, f.repel_points);
+        let (bob, _, _, _) = fauna_pose(
+            crate::fauna::shape_kind(&f.kind),
+            &f.state,
+            f.id,
+            pb.tick,
+            f.repel_points,
+        );
         t.translation = Vec3::new(
             p.x,
             visible_ground_height(p, &known_regions, &replay) + bob,
@@ -3333,15 +3394,21 @@ pub fn update_world(
         *vis = Visibility::Inherited;
     }
     for (model, mut t, mut vis) in &mut fauna_models {
-        let shown = active[model.slot].filter(|f| f.kind == model.kind);
+        let shown =
+            active[model.slot].filter(|f| super::presentation::fauna_kind(&f.kind) == model.kind);
         *vis = if shown.is_some() {
             Visibility::Inherited
         } else {
             Visibility::Hidden
         };
         if let Some(f) = shown {
-            let (_, pitch, roll, scale) =
-                fauna_pose(&f.kind, &f.state, f.id, pb.tick, f.repel_points);
+            let (_, pitch, roll, scale) = fauna_pose(
+                crate::fauna::shape_kind(&f.kind),
+                &f.state,
+                f.id,
+                pb.tick,
+                f.repel_points,
+            );
             // A leviathan floats well clear of the station dome, so ground
             // shows between its wings and the roof.
             // The grazer's wider shell needs no artificial ground offset.

@@ -90,7 +90,8 @@ The research expedition extends the loop to a fifth mission: it checks the
 displayed locked field control, funds research with a heat delivery, reconnects,
 operates the unlocked control, observes both thawed sites, gathers their newly
 accessible supplies, and requires a win. Native passed seven actual-input
-checks on October 4; browser and presentation checks remain in progress.
+checks on October 4. Both browser renderers passed nine, with independent
+inspection of their field views, menus, and debriefs as recorded below.
 It does not certify every creator seed, every context-menu entry, visual polish,
 or human cooperation. Add a scenario when a new failure or interaction needs
 coverage, and keep actual UI input in the test. Human feedback is deferred to a
@@ -134,7 +135,7 @@ visual readiness. The loop now waits for the seat replay's displayed tick and
 location, discards the old native process's UI log on restart, and rejects blank
 captures and field captures with no central scene detail. The pixel check is a
 tripwire for this observed failure, not an art-quality score. Revised rendered
-runs remain pending. Standing orders live in Orders; Actions no longer repeats
+runs subsequently passed the native and browser checks recorded below. Standing orders live in Orders; Actions no longer repeats
 them, reducing paging during local work.
 
 Repeated actual-input runs still reached their final processing stage too late
@@ -219,3 +220,41 @@ input results, and a winning mission. The earlier narrow sample
 spacing and input evidence; countdown badge overlap and glass frost contrast
 gaps remain, and subjective sound quality is untested. Reload still requires
 another browser gesture to enable sound.
+
+
+## Shared-stock colony
+
+The living-colony input path grants only Fourier. It travels in helmet view,
+requires both configured species in the granted observations, gathers finite
+flora and ore, processes both supplies, and delivers the required heat cell
+and filter compounds. Native and both browser renderers won on October 4.
+The narrow browser viewport was 900 by 507. These inputs demonstrate the
+mission's supply chain; seeing a species in an observation is not proof that
+its body is visible in the helmet camera.
+
+Independent review initially rejected the browser field layout: sound obscured
+the scientist, the wildlife shortcut collided with the clock, and menus exposed
+inventory slot wording. The revised sound docks at the edge; wildlife follows
+the measured scientist card, and menus name goods. Captures wait for settled
+debrief counters rather than sampling their count-up. Independent whole-frame
+and 900-pixel review accepted the revised native, WebGPU, and WebGL2 layout,
+action wording, goals, and debrief. Animal crowding and readable helmet fauna
+remain separate follow-up work.
+
+![Colony field, menu, and winning debrief across native and browser renderers](shots/colony.jpg)
+
+The browser helmet check drags the middle mouse button, requires a changed
+displayed camera direction, presses Home, and requires the restored direction
+without any game command or backward display time. Its first run
+(`webgpu-living_colony-8dd3a4f6`) exposed Home also rewinding the live playhead
+from tick 227 to tick 1. Interactive live seats now keep replay shortcuts from
+stopping or rewinding their display. Read-only analysis retains scrubbing.
+The focused regression covers Home, End, pause, live-follow, step, and speed
+keys. The revised WebGPU (`webgpu-living_colony-7dd99dfd`) and WebGL2
+(`webgl2-living_colony-63681d6c`) input runs each pass seven checks and win.
+The native revised run (`native-living_colony-b8b6765b`) passes four checks and
+wins; mouse-look coverage comes from the browser paths. Both browsers have an
+actual 900 by 507 viewport, launched with `--browser-size 900x650`,
+`--start-click`, and `--enable-sound`. All three use `--mission living_colony`
+and `--seat 0`. Commands, observations, captures, and result JSON remain local
+generated evidence under `target/ui-selfplay/`.

@@ -21,32 +21,29 @@ const state = {
 };
 
 // Keep the browser gesture control clear of the clock and mission caption.
-// Small panes use the space below the clock; wider panes have room beside it.
+// Small panes dock at the lower right; wider panes have room beside the clock.
 function placePanel(panel) {
   const scale = Math.max(0.83, Math.min(1, window.innerHeight / 1080));
   panel.style.right = "auto";
   panel.style.bottom = "auto";
-  if (window.innerWidth < 1200 && state.debrief) {
+  if (window.innerWidth < 1200) {
     panel.style.left = "auto";
     panel.style.top = "auto";
     panel.style.right = "12px";
     panel.style.bottom = "12px";
     panel.style.transform = "none";
-    return;
-  }
-  if (window.innerWidth >= 1200) {
+  } else {
     panel.style.left = `${window.innerWidth / 2 + 150 * scale + 12}px`;
     panel.style.top = "12px";
     panel.style.transform = "none";
-  } else {
-    panel.style.left = "50%";
-    panel.style.top = `${(156 + 28 + 8) * scale}px`;
-    panel.style.transform = "translateX(-50%)";
   }
   const rect = panel.getBoundingClientRect();
   const menu = state.menu;
   if (menu && rect.left < menu[0] + menu[2] + 12 && rect.right > menu[0] - 12
       && rect.top < menu[1] + menu[3] + 12 && rect.bottom > menu[1] - 12) {
+    panel.style.right = "auto";
+    panel.style.bottom = "auto";
+    panel.style.top = `${rect.top}px`;
     const after = menu[0] + menu[2] + 12;
     panel.style.left = `${after + rect.width <= window.innerWidth - 12
       ? after : Math.max(12, menu[0] - rect.width - 12)}px`;

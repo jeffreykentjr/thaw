@@ -117,6 +117,7 @@ quality, and available inventory determine yield. Read the actual offers.
 |---|---|---|
 | `first_supply` | Five sites around Nansen | Deliver each of the three core supplies; assign different scientists to the three supply orders |
 | `changing_habitat` | Twelve sites in a valley | Travel to the frozen ore and crystal site; observe thaw, gather and deliver heat and power, then let the weather clean up ore pollution |
+| `living_colony` | Twelve sites around a living grove | Gather shared ore and flora reserves beside two feeding species; return one heat cell and two filter compounds |
 | `reconnect_expedition` | Twenty-four sites along a ridge | Find Obsidian and Silica, process Ceramic and Glass, build the relay at the expedition site, and repair quake damage |
 | `field_emergency` | Twelve sites, one scientist | Supply heat and repel the arriving leviathan before the survival deadline |
 | `research_fieldwork` | Eighteen sites along a ridge | Fund thermal research with a heat delivery, release the field crossing at Gate camp, and return with power and biofilter supplies |
@@ -147,6 +148,15 @@ The trust mission scores supply and survival. It does not certify successful
 corruption detection. A confident radio claim is still a claim. The UI shows
 message age and actual delivered text; changed payloads are not voiced as the
 original phrase. Delayed and dropped messages keep their simulator behavior.
+
+In Share the living colony, the small ore mites eat geothermal ore and the
+larger trellis grazers eat xenoflora. Feeding can grow the trellis colony to
+three animals. Scientists and animals draw from the same reserve: wildlife
+does not create free supplies. The grove has no resource recovery, so gather
+the two biofilter supplies before its finite stock is consumed. A Heat cell
+delivery and two Filter compound deliveries complete the mission. The visible
+mission briefing describes the two diets; current animal models
+reuse the existing grazer at two sizes.
 
 The crew can send 16 short voiced phrases through the radio menu. They reuse
 Fourier, Kepler, and Margulis from the trailer cast. Wegener currently uses text

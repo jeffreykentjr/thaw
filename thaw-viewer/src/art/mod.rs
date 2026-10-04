@@ -169,7 +169,8 @@ impl Plugin for ArtPlugin {
             .add_systems(
                 Update,
                 (
-                    iso_world::update_world.after(FogCompute),
+                    iso_world::sync_fauna_models.after(FogCompute),
+                    iso_world::update_world.after(iso_world::sync_fauna_models),
                     presentation::update_sites.after(FogCompute),
                     landform_patch::update_detail
                         .after(FogCompute)

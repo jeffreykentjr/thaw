@@ -74,7 +74,49 @@ impl Plugin for FaunaCloseViewPlugin {
             seat: self.seat,
         })
         .add_systems(Startup, spawn_close_view)
+        .add_systems(
+            PostUpdate,
+            place_close_view.after(bevy::ui::UiSystems::Layout),
+        )
         .add_systems(Update, update_close_view.run_if(in_state(ViewState::Ready)));
+    }
+}
+
+/// On small seat windows the clock occupies the old fixed chip position.
+/// Follow the scientist card's actual height, including wrapped location text.
+#[allow(clippy::type_complexity)]
+fn place_close_view(
+    state: Res<CloseState>,
+    window: Single<&Window, With<bevy::window::PrimaryWindow>>,
+    scientist: Query<(&Node, &ComputedNode), With<crate::seat::hud::ScientistCard>>,
+    mut panels: Query<
+        &mut Node,
+        (
+            Or<(With<CloseChip>, With<CloseCard>)>,
+            Without<crate::seat::hud::ScientistCard>,
+        ),
+    >,
+) {
+    if !state.seat || !crate::palette::art() {
+        return;
+    }
+    let (left, top) = if window.width() < 1200.0 {
+        let Some((node, computed)) = scientist.iter().next() else {
+            return;
+        };
+        let (Val::Px(left), Val::Px(top)) = (node.left, node.top) else {
+            return;
+        };
+        (
+            left,
+            top + computed.size().y * computed.inverse_scale_factor() + 8.0,
+        )
+    } else {
+        (410.0, 40.0)
+    };
+    for mut node in &mut panels {
+        node.left = Val::Px(left);
+        node.top = Val::Px(top);
     }
 }
 
