@@ -967,9 +967,9 @@ pub fn spawn_view_model(
         perceptual_roughness: 0.3,
         ..default()
     });
-    // The forearm runs from the wrist back toward the lower right of the
-    // eye.
-    let arm = Vec3::new(0.3, -0.36, 1.0).normalize();
+    // The elbow leaves the frame to the right. Extending the sleeve mostly
+    // toward the eye put its near end across the work site at full size.
+    let arm = Vec3::new(1.1, -0.45, 0.55).normalize();
     let along = |len: f32| Quat::from_rotation_arc(Vec3::Y, arm) * Vec3::Y * len;
     let arm_rot = Quat::from_rotation_arc(Vec3::Y, arm);
     let tool_dir = VM_TIP.normalize();
@@ -977,7 +977,11 @@ pub fn spawn_view_model(
     let tool_len = VM_TIP.length();
     let parts: Vec<ViewModelMesh> = vec![
         (
-            meshes.add(Cylinder::new(0.4, 3.4)),
+            meshes.add(ConicalFrustum {
+                radius_top: 0.47,
+                radius_bottom: 0.36,
+                height: 3.4,
+            }),
             enamel,
             Transform::from_translation(along(2.0)).with_rotation(arm_rot),
             Some(ViewModelPart::Sleeve),
@@ -989,15 +993,19 @@ pub fn spawn_view_model(
             None,
         ),
         (
-            meshes.add(Cuboid::new(0.82, 0.52, 0.95)),
+            meshes.add(Sphere::new(1.0)),
             graphite.clone(),
-            Transform::from_xyz(0.0, 0.0, -0.2).with_rotation(Quat::from_rotation_z(-0.25)),
+            Transform::from_xyz(0.0, 0.0, -0.2)
+                .with_rotation(Quat::from_rotation_z(-0.25))
+                .with_scale(Vec3::new(0.41, 0.26, 0.475)),
             None,
         ),
         (
-            meshes.add(Cuboid::new(0.24, 0.24, 0.55)),
+            meshes.add(Capsule3d::new(0.12, 0.31)),
             graphite,
-            Transform::from_xyz(-0.42, 0.12, -0.35).with_rotation(Quat::from_rotation_y(0.5)),
+            Transform::from_xyz(-0.36, 0.12, -0.35).with_rotation(
+                Quat::from_rotation_y(0.5) * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
+            ),
             None,
         ),
         (

@@ -79,3 +79,36 @@ gaps remain. Clips and full samples are local generated evidence under
 `.cache/playable-worlds/gait-settle-review`; the sheet above records the moving
 and stopped comparisons. This is neither a human playtest nor a full animation
 acceptance.
+
+
+## Helmet work model
+
+The helmet camera's work model keeps the glove and instrument in the lower
+right during gathering, processing, delivery, and repelling. Its sleeve now
+extends out of frame toward the elbow rather than back toward the eye. The
+sleeve tapers, and the glove and thumb use rounded geometry. Existing action
+beats still determine the raise, strike, hold, and lowering; no new asset or
+paid generation is needed. The tool tip remains the source of action effects.
+
+The local review pairs three-second gathering, processing, and repelling
+clips at thirty capture frames per second and thirty simulation ticks per
+second. All ninety decoded frames per clip are retained for timing and
+clipping inspection. The generated grove still uses its original seat record
+at sequence 850, while the process and repel clips use the committed pacing
+and fauna fixtures. Whole 1920 by 1080 and 900-pixel frames accompany the clips.
+Independent review accepted the reduced obstruction and rounded mitten silhouette.
+It inspected all 540 decoded frames chronologically, with selected interactions
+and transitions enlarged to full 1920 and 900 pixels. No new mesh holes,
+glove/tool separation, or geometry flicker were found. The five matched official
+world frames are byte-identical: full 12/12, follow 12/12, camp 12/12, vent
+10/12. Existing vent value gaps remain.
+
+![Previous and revised helmet gathering, processing, and repelling](shots/helmet-work.jpg)
+
+The cuff remains bulky and the sleeve featureless. Both versions retain abrupt
+hand retractions and camera changes: processing retracts between decoded
+frames 10 and 11 and returns at 14; repel changes view between 56 and 57.
+Gathering also contains abrupt changes. The accepted geometry does not resolve
+these motion defects or establish hand anatomy, tactile feedback, or human
+acceptance. Complete clips and paired frames remain local generated evidence
+under `.cache/playable-worlds/helmet-work-motion` and `helmet-work-review`.
