@@ -805,6 +805,11 @@ impl Desk {
     /// The panel's two lines: what is open or was just sent, and a detail
     /// or the last refusal.
     pub fn preview(&self, seat: &SeatState, env: &Env) -> (String, String) {
+        // Map hover must not replace the start instruction or resize the
+        // command bar while a player is moving toward its Start button.
+        if self.mode == Mode::Idle && ready_to_start(seat) {
+            return (idle_words(seat), self.notice.clone().unwrap_or_default());
+        }
         let hello = seat.hello.as_ref();
         let obs = seat.latest.as_ref().map(|v| &v.obs);
         let hover = self.hover.as_ref().map(|g| {
@@ -894,13 +899,17 @@ impl Desk {
     }
 }
 
-/// The panel's line with nothing open.
-fn idle_words(seat: &SeatState) -> String {
-    if seat.hello.as_ref().is_some_and(|h| h.controller.is_some())
+/// Whether this controller can start the ready mission.
+fn ready_to_start(seat: &SeatState) -> bool {
+    seat.hello.as_ref().is_some_and(|h| h.controller.is_some())
         && turn_tools(seat.open_turn())
             .iter()
             .any(|tool| tool == "start_game")
-    {
+}
+
+/// The panel's line with nothing open.
+fn idle_words(seat: &SeatState) -> String {
+    if ready_to_start(seat) {
         "START MISSION: CLICK START OR PRESS ENTER".into()
     } else if seat.open_turn().is_some() {
         "CHOOSE AN ACTION".into()
@@ -1467,6 +1476,34 @@ mod tests {
         assert_eq!(command(&out).tool, "select_scientist");
         assert_eq!(command(&out).arguments, json!({"scientist": 2}));
         assert_eq!(command(&out).source, "click");
+    }
+
+    #[test]
+    fn ready_instruction_survives_map_hover_and_keeps_refusal_detail() {
+        let mut s = idle_at_outpost();
+        s.hello.as_mut().unwrap().controller = Some(thaw_protocol::seat::SeatController {
+            name: "player".into(),
+            scientists: vec![0],
+        });
+        s.turns.values_mut().next_back().unwrap().tools = vec!["start_game".into()];
+        let mut d = Desk::new();
+        let ready = d.preview(&s, &env());
+        for hover in [
+            Some(Gesture::MoveZone(2)),
+            Some(Gesture::MoveRoute(1)),
+            None,
+        ] {
+            d.hover = hover;
+            d.hover_here = true;
+            assert_eq!(d.preview(&s, &env()), ready);
+        }
+        assert!(ready.0.contains("CLICK START"));
+        d.notice = Some("Waiting for the station connection".into());
+        assert_eq!(d.preview(&s, &env()).0, ready.0);
+        assert_eq!(
+            d.preview(&s, &env()).1,
+            "Waiting for the station connection"
+        );
     }
 
     #[test]

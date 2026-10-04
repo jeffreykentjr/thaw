@@ -1896,6 +1896,7 @@ fn place_self_marker(
     seat: Res<SeatRes>,
     desk: Res<SeatDesk>,
     mut marker: Query<&mut Node, With<SelfMarker>>,
+    clock: Query<(&ComputedNode, &UiGlobalTransform), With<super::hud::TurnCapsule>>,
 ) {
     let Some(mut node) = marker.iter_mut().next() else {
         return;
@@ -1935,10 +1936,21 @@ fn place_self_marker(
     node.display = Display::Flex;
     node.left =
         Val::Px((screen.x - 62.0).clamp(8.0, (window.width() - PANEL_WIDTH - 132.0).max(8.0)));
-    node.top = Val::Px((screen.y - 110.0).clamp(
+    let mut top = (screen.y - 110.0).clamp(
         48.0,
         (window.height() - SEAT_FOOTER_HEIGHT - 44.0).max(48.0),
-    ));
+    );
+    if let Val::Px(left) = node.left {
+        for (clock, at) in &clock {
+            let factor = clock.inverse_scale_factor();
+            let size = clock.size() * factor;
+            let center = at.translation * factor;
+            if left < center.x + size.x / 2.0 && left + 124.0 > center.x - size.x / 2.0 {
+                top = top.max(center.y + size.y / 2.0 + 12.0);
+            }
+        }
+    }
+    node.top = Val::Px(top);
 }
 
 /// The fields of the composer in their card slots: the note always in the
@@ -3218,6 +3230,17 @@ fn picker_bounds(
     }
 }
 
+type PanelBounds = (
+    Option<&'static SelfMarker>,
+    Option<&'static super::hud::TurnCapsule>,
+    Option<&'static crate::ui::minimap::MinimapCanvas>,
+    Option<&'static super::hud::ScientistCard>,
+    Option<&'static super::hud::CommsPanel>,
+    &'static ComputedNode,
+    &'static UiGlobalTransform,
+    &'static InheritedVisibility,
+);
+
 #[derive(SystemParam)]
 struct DisplayProbe<'w, 's> {
     replay: Res<'w, ReplayRes>,
@@ -3232,6 +3255,7 @@ struct DisplayProbe<'w, 's> {
             &'static GlobalTransform,
         ),
     >,
+    panels: Query<'w, 's, PanelBounds>,
 }
 
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
@@ -3394,10 +3418,37 @@ fn log_visible_controls(
     let debrief_settled = debrief_bounds.is_some()
         && !end_counters.is_empty()
         && end_counters.iter().all(|c| c.elapsed >= c.duration);
+    let bounds_for = |which: usize| {
+        display
+            .panels
+            .iter()
+            .find_map(|(marker, clock, map, who, comms, node, at, visible)| {
+                let tagged = [
+                    marker.is_some(),
+                    clock.is_some(),
+                    map.is_some(),
+                    who.is_some(),
+                    comms.is_some(),
+                ][which];
+                if !tagged || !visible.get() || node.size().min_element() <= 0.0 {
+                    return None;
+                }
+                let scale = window.scale_factor().max(0.1);
+                let size = node.size() / scale;
+                let center = at.translation / scale;
+                Some([
+                    center.x - size.x / 2.0,
+                    center.y - size.y / 2.0,
+                    size.x,
+                    size.y,
+                ])
+            })
+    };
     let value = serde_json::json!({"debrief_settled": debrief_settled, "buttons": buttons, "camera": format!("{:?}", rig.mode).to_lowercase(), "debrief": debrief_bounds.is_some(), "debrief_bounds": debrief_bounds, "menu_bounds": picker_bounds(&desk, &window, &menu),
         "displayed_tick": frame.map(|f| f.tick), "displayed_zone": agent.and_then(|a| a.zone),
         "pose": pose, "goals": goals, "focused_actor": focused_actor,
         "viewport": [window.width(), window.height()]
+        , "self_marker_bounds": bounds_for(0), "clock_bounds": bounds_for(1), "minimap_bounds": bounds_for(2), "scientist_card_bounds": bounds_for(3), "team_channel_bounds": bounds_for(4)
     }).to_string();
     if *previous != value {
         info!("THAW_UI {value}");

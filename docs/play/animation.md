@@ -83,6 +83,11 @@ acceptance.
 
 ## Helmet work model
 
+The owner assessed the arm, held tool, and untextured surfaces as too crude on
+October 4. They remain unfinished. The earlier independent review below covers
+a narrower geometry correction. The [gameplay visual inventory](visual_gameplay.md)
+records the close-view asset and interaction work still needed.
+
 The helmet camera's work model keeps the glove and instrument in the lower
 right during gathering, processing, delivery, and repelling. Its sleeve now
 extends out of frame toward the elbow rather than back toward the eye. The

@@ -85,7 +85,10 @@ impl Plugin for SeatHudPlugin {
                 ),
             )
             .add_systems(Update, (scroll_sidebar, pulse_alert_icon))
-            .add_systems(Update, (layout_hud, stack_right, stack_left).chain())
+            .add_systems(
+                Update,
+                (layout_hud, stack_right, fit_channel, stack_left).chain(),
+            )
             .add_systems(Update, toggle_details)
             .add_systems(Update, update_marks.run_if(in_state(ViewState::Ready)));
     }
@@ -280,6 +283,9 @@ pub(crate) struct EndCard;
 pub(crate) struct EndPanel;
 
 #[derive(Component)]
+pub(super) struct TurnCapsule;
+
+#[derive(Component)]
 struct ScenarioProgressCard;
 
 #[derive(Resource, Default)]
@@ -322,6 +328,35 @@ fn stack_right(
         };
         if node.top != Val::Px(want) {
             node.top = Val::Px(want);
+        }
+    }
+}
+
+/// Keep the scrollable channel below the scientist card as its text changes.
+fn fit_channel(
+    window: Single<&Window, With<PrimaryWindow>>,
+    scale: Res<UiScale>,
+    mut slots: Query<(&Slot, &mut Node, &ComputedNode)>,
+) {
+    let size = logical(&window, scale.0);
+    let Some(who_bottom) = slots.iter().find_map(|(slot, node, computed)| {
+        let Val::Px(top) = node.top else { return None };
+        (*slot == Slot::Who).then(|| top + computed.size().y * computed.inverse_scale_factor())
+    }) else {
+        return;
+    };
+    for (slot, mut node, _) in &mut slots {
+        if *slot != Slot::Comms {
+            continue;
+        }
+        let Val::Px(bottom) = node.bottom else {
+            continue;
+        };
+        let height = (size.y - bottom - who_bottom - space::MD)
+            .max(0.0)
+            .min(size.y * 0.6);
+        if node.max_height != Val::Px(height) {
+            node.max_height = Val::Px(height);
         }
     }
 }
@@ -398,7 +433,7 @@ fn layout_hud(
     seat: Res<SeatRes>,
     rig: Option<Res<crate::camera::CameraRig>>,
     mut lane: ResMut<ToastLane>,
-    mut last: Local<Option<(Vec2, bool, bool)>>,
+    mut last: Local<Option<(Vec2, bool, bool, bool)>>,
 ) {
     let size = logical(&window, scale.0);
     // The command keys take the bottom middle only while they show.
@@ -406,10 +441,11 @@ fn layout_hud(
     // In first person the survey map is the only map, so it stays in the
     // compact layout too, smaller.
     let ego = rig.is_some_and(|r| r.mode.is_ego());
-    if *last == Some((size, keys, ego)) && added.is_empty() {
+    let ended = seat.end.is_some();
+    if *last == Some((size, keys, ego, ended)) && added.is_empty() {
         return;
     }
-    *last = Some((size, keys, ego));
+    *last = Some((size, keys, ego, ended));
     let compact = compact_for(size);
     for (o, mut node) in &mut only {
         let want = if o.0 == compact {
@@ -473,7 +509,9 @@ fn layout_hud(
                 // width, so the first-person map rises over them as the
                 // team channel does.
                 node.bottom = Val::Px(over_keys(compact, keys, e));
-                node.display = if compact && !ego {
+                // The debrief replaces navigation. Free this corner for
+                // browser sound controls while the result is displayed.
+                node.display = if ended || (compact && !ego) {
                     Display::None
                 } else {
                     Display::Flex
@@ -722,6 +760,7 @@ fn spawn_hud(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<Shape
                 super::controls::Blocks,
                 Interaction::default(),
                 enter(0.05),
+                TurnCapsule,
                 kit.panel(Node {
                     width: Val::Px(300.0),
                     height: Val::Px(TURN_HEIGHT),

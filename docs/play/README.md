@@ -6,6 +6,8 @@ For the implemented local commander and single-scientist modes, start with
 custom resources, species, and presentation packs.
 [Offline surface materials](../../tools/viewer/MATERIALS.md) covers asset authoring.
 [Scientist motion](animation.md) describes recorded gait and its remaining limits.
+[Gameplay visuals](visual_gameplay.md) inventories action and world-change
+feedback, including the unfinished first-person arm, tool, and materials.
 The [delivery record](richer_worlds.md) records engineering checks and the
 human and visual release gates.
 
