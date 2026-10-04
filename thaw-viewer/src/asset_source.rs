@@ -129,6 +129,7 @@ pub const ART: &[ArtAsset] = &[
     art!("assets/mesh/thaw_scientist_surveyor.glb" => "mesh/thaw_scientist_surveyor.glb"),
     art!("assets/mesh/thaw_scientist_engineer.glb" => "mesh/thaw_scientist_engineer.glb"),
     art!("assets/mesh/thaw_scientist_biologist.glb" => "mesh/thaw_scientist_biologist.glb"),
+    art!("assets/mesh/thaw_scientist_clips.glb" => "mesh/thaw_scientist_clips.glb"),
     art!("assets/mesh/thaw_cargo_pannier.glb" => "mesh/thaw_cargo_pannier.glb"),
     art!("assets/mesh/thaw_cargo_vessel.glb" => "mesh/thaw_cargo_vessel.glb"),
     art!("assets/mesh/thaw_field_forearm.glb" => "mesh/thaw_field_forearm.glb"),

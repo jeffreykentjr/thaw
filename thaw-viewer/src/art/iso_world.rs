@@ -45,6 +45,7 @@ use super::iso_thermal_mesh;
 use super::iso_transect::{TransectPlacement, public_transect};
 use super::landform_patch;
 use super::regions::{self, Biome, Region};
+use super::scientist_clips::{self, Clip, ClipSource, ClipState};
 
 pub(crate) const SCIENTIST_SHELL_SCALE: f32 = 1.4;
 /// The scientist root's modeled scale; `fx::readability` grows it with zoom.
@@ -143,8 +144,9 @@ impl IsoAgentPart {
 #[derive(Component, Clone)]
 pub(crate) struct RigAnimation {
     graph: Handle<AnimationGraph>,
-    nodes: [AnimationNodeIndex; 5],
-    clips: [Handle<AnimationClip>; 5],
+    /// `scientist_clips::SLOTS` nodes per clip, in `Clip::ALL` order.
+    nodes: Vec<AnimationNodeIndex>,
+    clips: [Handle<AnimationClip>; 14],
 }
 
 #[derive(Component)]
@@ -1922,17 +1924,21 @@ pub fn spawn_world(
         .iter()
         .take(replay.episode.agent_count.min(3))
         .map(|path| {
-            // The five exported clips are Idle, Interact, Punch, Walk, Wave.
-            // Keep this pose order Idle, Walk, Interact, Punch, Wave.
-            let clips = [0, 3, 1, 2, 4]
-                .map(|index| asset_server.load(GltfAssetLabel::Animation(index).from_asset(*path)));
+            // The suit's own five clips and the shared library clips, in
+            // `Clip::ALL` order. The library plays on every suit by bone name.
+            let clips = Clip::ALL.map(|clip| {
+                let (index, file) = match clip.source() {
+                    ClipSource::Suit(index) => (index, *path),
+                    ClipSource::Library(index) => (index, scientist_clips::LIBRARY),
+                };
+                asset_server.load(GltfAssetLabel::Animation(index).from_asset(file))
+            });
             let mut graph = AnimationGraph::new();
             let nodes = clips
                 .iter()
+                .flat_map(|clip| std::iter::repeat_n(clip, scientist_clips::SLOTS))
                 .map(|clip| graph.add_clip(clip.clone(), 1.0, graph.root))
-                .collect::<Vec<_>>()
-                .try_into()
-                .expect("five rig clips");
+                .collect();
             RigAnimation {
                 graph: animation_graphs.add(graph),
                 nodes,
@@ -2464,7 +2470,7 @@ struct RimeBankMaterial {
 }
 
 #[derive(Clone, Copy, Default)]
-enum AgentMotion {
+pub(crate) enum AgentMotion {
     Walk,
     Gather,
     Process,
@@ -2548,22 +2554,6 @@ fn agent_motion(state: &AgentFrame, tick: u64) -> AgentMotion {
     }
 }
 
-/// Clip identity and rate are independent of playback order.
-fn rig_clip(mode: AgentMotion) -> (usize, f32) {
-    match mode {
-        AgentMotion::Walk => (1, 1.0),
-        AgentMotion::Gather
-        | AgentMotion::Process
-        | AgentMotion::Deposit
-        | AgentMotion::Build
-        | AgentMotion::Repair => (2, 1.0),
-        AgentMotion::Repel => (3, 1.0),
-        AgentMotion::Quarantine | AgentMotion::Message => (4, 0.9),
-        AgentMotion::Exhausted => (0, 0.45),
-        AgentMotion::Idle => (0, 0.7),
-    }
-}
-
 fn observed_motion(replay: &Replay, state: &AgentFrame, tick: f32, agent: usize) -> AgentMotion {
     let mode = agent_motion(state, tick.max(0.0) as u64);
     if matches!(mode, AgentMotion::Walk)
@@ -2575,36 +2565,101 @@ fn observed_motion(replay: &Replay, state: &AgentFrame, tick: f32, agent: usize)
     }
 }
 
-/// Reconstruct a short blend from the recorded action boundary. Seeking and
-/// live playback at the same tick therefore have the same blend weights.
-fn rig_transition(
+/// The clip state of scientist `agent` in `state` at `tick`: its recorded
+/// action, its own recorded cargo, and the speed of its drawn body
+/// (`motion_plan::position`, eased over the view's window), so the legs
+/// start and stop with the suit rather than with the recorded path.
+/// `ahead` is `motion_plan::may_look_ahead` for the view.
+fn clip_state(
     replay: &Replay,
+    state: &AgentFrame,
     tick: f32,
     agent: usize,
-    current: usize,
-) -> (Option<usize>, f32) {
-    let span = replay.episode.tick_rate.unwrap_or(60.0).max(1.0) * 0.18;
-    let mut start = tick;
-    for frame in replay.frames.iter().rev().filter(|f| f.tick as f32 <= tick) {
-        if tick - frame.tick as f32 > span + 30.0 {
-            break;
+    ahead: bool,
+) -> ClipState {
+    let mut motion = agent_motion(state, tick.max(0.0) as u64);
+    let span = scientist_clips::SPEED_SPAN * replay.episode.tick_rate.unwrap_or(60.0);
+    let speed = super::locomotion::speed_in(replay, agent, tick, ahead, span);
+    // Legs start as soon as the eased body sets off, and stop while it is
+    // still coasting in, so neither end drags planted feet.
+    let slowing = super::locomotion::speed_in(replay, agent, tick - span, ahead, span)
+        .zip(speed)
+        .is_some_and(|(before, now)| now < before);
+    let moving = match speed {
+        Some(v) if slowing => v > scientist_clips::STOP_SPEED,
+        Some(v) => v > scientist_clips::START_SPEED,
+        None => super::locomotion::traveling(replay, agent, tick) != Some(false),
+    };
+    match motion {
+        // A Move command can remain active after arrival.
+        AgentMotion::Walk if !moving => motion = AgentMotion::Idle,
+        // A gather or deposit is shown for a moment after it resolves, often
+        // while the scientist already walks on, and a work action can start
+        // before the drawn body arrives. A moving body keeps its gait rather
+        // than kneeling or working on the move.
+        AgentMotion::Gather
+        | AgentMotion::Deposit
+        | AgentMotion::Process
+        | AgentMotion::Build
+        | AgentMotion::Repair
+            if moving && speed.is_some() =>
+        {
+            motion = AgentMotion::Walk
         }
-        let Some(state) = frame.agents.get(agent) else {
+        _ => {}
+    }
+    let speed = if matches!(motion, AgentMotion::Walk) {
+        speed.unwrap_or(0.0)
+    } else {
+        0.0
+    };
+    ClipState::from_motion(motion, !state.carrying.is_empty(), speed)
+}
+
+/// The recent clip states of `agent`, newest first: the current one at
+/// `tick`, then one every `scientist_clips::GRID` seconds on a grid fixed to
+/// the replay clock, back through the blend's lookback and one step past
+/// it. A fixed grid rather than the recorded frames means a state that
+/// changes between two sparse frames still begins at one fixed time, so the
+/// blend neither jumps when the change is first seen nor moves when the next
+/// frame arrives.
+fn recent_states(replay: &Replay, tick: f32, agent: usize, ahead: bool) -> Vec<(f32, ClipState)> {
+    let rate = replay.episode.tick_rate.unwrap_or(60.0).max(1.0);
+    let span = scientist_clips::LOOKBACK * rate;
+    let step = (scientist_clips::GRID * rate).max(1.0);
+    let first = replay
+        .frames
+        .first()
+        .map_or(f32::INFINITY, |f| f.tick as f32);
+    let state_at = |at: f32| {
+        let i = replay.frames.partition_point(|f| f.tick as f32 <= at);
+        let frame = replay.frames.get(i.checked_sub(1)?)?;
+        let state = frame.agents.get(agent)?;
+        Some(clip_state(replay, state, at, agent, ahead))
+    };
+    let mut states = Vec::new();
+    let Some(now) = state_at(tick) else {
+        return states;
+    };
+    states.push((tick, now));
+    let mut at = (tick / step).floor() * step;
+    if at >= tick {
+        at -= step;
+    }
+    while at >= first && tick - at <= span + step {
+        let Some(state) = state_at(at) else {
             break;
         };
-        let previous = rig_clip(observed_motion(replay, state, frame.tick as f32, agent)).0;
-        if previous != current {
-            let weight = ((tick - start) / span).clamp(0.0, 1.0);
-            return (Some(previous), weight);
-        }
-        start = frame.tick as f32;
+        states.push((at, state));
+        at -= step;
     }
-    (None, 1.0)
+    states
 }
 
 /// Sample rig clips from replay time, so pause, seek, and a second capture of
 /// the same tick all produce the same pose. The model never advances a pose
-/// from wall-clock time.
+/// from wall-clock time. Which clips play, and their blend, come from the
+/// recent recorded states (`scientist_clips::blend`).
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
 pub fn update_rig_animations(
     mut commands: Commands,
@@ -2616,15 +2671,13 @@ pub fn update_rig_animations(
     mut players: Query<(Entity, &mut AnimationPlayer, Option<&AnimationGraphHandle>)>,
     clips: Res<Assets<AnimationClip>>,
 ) {
-    let frame = replay.try_frame(pb.tick);
-    let seconds = pb.tick / replay.episode.tick_rate.unwrap_or(60.0).max(1.0);
+    let rate = replay.episode.tick_rate.unwrap_or(60.0).max(1.0);
+    let seconds = pb.tick / rate;
+    let ahead = super::motion_plan::may_look_ahead(&fog);
     for (shell, part, rig) in &shells {
-        let mode = frame
-            .and_then(|f| f.agents.get(part.agent))
-            .map(|state| observed_motion(&replay, state, pb.tick, part.agent))
-            .unwrap_or(AgentMotion::Idle);
-        let (clip_index, rate) = rig_clip(mode);
-        let transition = rig_transition(&replay, pb.tick, part.agent, clip_index);
+        let states = recent_states(&replay, pb.tick, part.agent, ahead);
+        let layers = scientist_clips::blend(&states, pb.tick, rate);
+        let assigned = scientist_clips::assign_nodes(&layers);
         for entity in children.iter_descendants(shell) {
             let Ok((player_entity, mut player, graph)) = players.get_mut(entity) else {
                 continue;
@@ -2635,37 +2688,27 @@ pub fn update_rig_animations(
                     .insert(AnimationGraphHandle(rig.graph.clone()));
             }
             for (index, node) in rig.nodes.iter().enumerate() {
-                let weight = if index == clip_index {
-                    transition.1
-                } else if Some(index) == transition.0 {
-                    1.0 - transition.1
-                } else {
-                    0.0
-                };
-                if weight == 0.0 {
+                let Some(&(_, layer)) = assigned.iter().find(|(n, _)| *n == index) else {
                     player.stop(*node);
                     continue;
-                }
-                let Some(clip) = clips.get(&rig.clips[index]) else {
+                };
+                let Some(asset) = clips.get(&rig.clips[layer.clip.index()]) else {
                     continue;
                 };
-                let node_rate = if index == clip_index { rate } else { 1.0 };
-                let duration = clip.duration().max(0.01);
-                let phase = if index == 1 {
-                    super::locomotion::cycle_in(
-                        &replay,
-                        part.agent,
-                        pb.tick,
-                        super::motion_plan::may_look_ahead(&fog),
-                    ) * duration
-                } else {
-                    (seconds * node_rate + part.agent as f32 * 0.17).rem_euclid(duration)
-                };
+                let time = scientist_clips::sample_time(
+                    layer.phase,
+                    asset.duration(),
+                    seconds,
+                    part.agent,
+                    |stride| {
+                        super::locomotion::cycle_over(&replay, part.agent, pb.tick, ahead, stride)
+                    },
+                );
                 if !player.is_playing_animation(*node) {
                     player.play(*node).repeat().set_speed(0.0);
                 }
                 if let Some(active) = player.animation_mut(*node) {
-                    active.set_seek_time(phase).set_weight(weight);
+                    active.set_seek_time(time).set_weight(layer.weight);
                 }
             }
         }
@@ -3765,11 +3808,21 @@ mod tests {
             observed_motion(&replay, state, 11.0, 0),
             AgentMotion::Idle
         ));
-        let early = rig_transition(&replay, 11.0, 0, 0);
-        assert_eq!(early.0, Some(1));
-        assert!(early.1 > 0.0 && early.1 < 1.0);
-        assert_eq!(rig_transition(&replay, 23.0, 0, 0).1, 1.0);
-        assert_eq!(rig_transition(&replay, 11.0, 0, 0), early);
+        // The legs keep moving while the eased body still drifts in (nine
+        // units in ten ticks is a run), then settle once it stops.
+        let gait =
+            |l: &[scientist_clips::Layer]| clip_weight(l, Clip::Walk) + clip_weight(l, Clip::Run);
+        assert_eq!(gait(&rig_layers(&replay, 24.0)), 1.0);
+        let blending = (24..55)
+            .find(|&t| {
+                let g = gait(&rig_layers(&replay, t as f32));
+                g > 0.0 && g < 1.0
+            })
+            .expect("the gait blends into the idle") as f32;
+        let early = rig_layers(&replay, blending);
+        assert!(early.iter().any(|l| l.clip == Clip::Idle));
+        assert_eq!(clip_weight(&rig_layers(&replay, 55.0), Clip::Idle), 1.0);
+        assert_eq!(rig_layers(&replay, blending), early);
     }
 
     #[test]
@@ -3797,12 +3850,162 @@ mod tests {
             ],
             ..default()
         };
-        let early = rig_transition(&replay, 11.0, 0, 1);
-        assert_eq!(early.0, Some(0));
-        assert!(early.1 > 0.0 && early.1 < 1.0);
-        let settled = rig_transition(&replay, 23.0, 0, 1);
-        assert_eq!(settled.1, 1.0);
-        assert_eq!(rig_transition(&replay, 11.0, 0, 1), early);
+        let early = rig_layers(&replay, 11.0);
+        let walk = clip_weight(&early, Clip::Walk);
+        assert!(walk > 0.0 && walk < 1.0);
+        assert_eq!(clip_weight(&rig_layers(&replay, 23.0), Clip::Walk), 1.0);
+        assert_eq!(rig_layers(&replay, 11.0), early);
+    }
+
+    fn rig_layers(replay: &Replay, tick: f32) -> Vec<scientist_clips::Layer> {
+        scientist_clips::blend(&recent_states(replay, tick, 0, false), tick, 60.0)
+    }
+
+    fn clip_weight(layers: &[scientist_clips::Layer], clip: Clip) -> f32 {
+        layers
+            .iter()
+            .filter(|l| l.clip == clip)
+            .map(|l| l.weight)
+            .sum()
+    }
+
+    /// With sparse recorded frames the walk still fades out and back in
+    /// smoothly: the blend never jumps between consecutive ticks, including
+    /// when a new frame arrives.
+    #[test]
+    fn sparse_frames_blend_without_jumps() {
+        let mut replay = Replay::default();
+        replay.register::<super::super::locomotion::WalkHistory>();
+        for (tick, x, action) in [
+            (0, 0.0, "noop"),
+            (16, 0.0, "move"),
+            (32, 4.0, "move"),
+            (48, 8.0, "move"),
+            (64, 8.0, "move"),
+            (80, 8.0, "noop"),
+            (96, 8.0, "move"),
+            (112, 12.0, "move"),
+        ] {
+            replay.push_frame(Frame {
+                tick,
+                agents: vec![AgentFrame {
+                    action: action.into(),
+                    x: Some(x),
+                    y: Some(0.0),
+                    ..default()
+                }],
+                ..default()
+            });
+        }
+        let gait = |t: f32| {
+            let l = rig_layers(&replay, t);
+            clip_weight(&l, Clip::Walk) + clip_weight(&l, Clip::Run)
+        };
+        let mut previous = gait(0.0);
+        let mut moved = false;
+        for i in 1..=480 {
+            let t = i as f32 * 0.25;
+            let now = gait(t);
+            moved |= now == 1.0;
+            assert!(
+                (now - previous).abs() <= 0.05,
+                "tick {t}: {previous} to {now}"
+            );
+            previous = now;
+        }
+        assert!(moved);
+    }
+
+    /// A seat's clip blend and gait phase at a tick do not change when the
+    /// frames after it change.
+    #[test]
+    fn seat_clips_never_read_a_later_frame() {
+        let build = |later: bool| {
+            let mut replay = Replay::default();
+            replay.register::<super::super::locomotion::WalkHistory>();
+            for i in 0..40u64 {
+                let tick = i * 4;
+                let (x, action) = if later && tick > 80 {
+                    (-900.0, "repel")
+                } else if tick < 40 {
+                    (0.0, "gather")
+                } else {
+                    ((tick - 40) as f32, "move")
+                };
+                replay.push_frame(Frame {
+                    tick,
+                    agents: vec![AgentFrame {
+                        action: action.into(),
+                        x: Some(x),
+                        y: Some(0.0),
+                        carrying: if later && tick > 80 {
+                            vec![]
+                        } else {
+                            vec!["ice".into()]
+                        },
+                        ..default()
+                    }],
+                    ..default()
+                });
+            }
+            replay
+        };
+        let (a, b) = (build(false), build(true));
+        for i in 0..=320 {
+            let t = i as f32 * 0.25;
+            let blend =
+                |r: &Replay| scientist_clips::blend(&recent_states(r, t, 0, false), t, 60.0);
+            assert_eq!(blend(&a), blend(&b), "tick {t}");
+            for stride in [1.0, scientist_clips::RUN_STRIDE] {
+                assert_eq!(
+                    super::super::locomotion::cycle_over(&a, 0, t, false, stride),
+                    super::super::locomotion::cycle_over(&b, 0, t, false, stride),
+                    "tick {t}"
+                );
+            }
+        }
+    }
+
+    /// A gather kneels, cargo changes the walk, and a fast move runs, all
+    /// read from the scientist's own recorded frames.
+    #[test]
+    fn library_clips_follow_the_recorded_frames() {
+        let mut replay = Replay::default();
+        replay.register::<super::super::locomotion::WalkHistory>();
+        let frames: [(u64, &str, f32, bool); 8] = [
+            (0, "noop", 0.0, false),
+            (60, "gather", 0.0, false),
+            (240, "move", 0.0, true),
+            (300, "move", 10.0, true),
+            (360, "move", 20.0, true),
+            (420, "move", 60.0, true),
+            (480, "move", 100.0, true),
+            (540, "move", 140.0, true),
+        ];
+        for (tick, action, x, carrying) in frames {
+            replay.push_frame(Frame {
+                tick,
+                agents: vec![AgentFrame {
+                    action: action.into(),
+                    x: Some(x),
+                    y: Some(0.0),
+                    carrying: if carrying { vec!["ice".into()] } else { vec![] },
+                    ..default()
+                }],
+                ..default()
+            });
+        }
+        assert_eq!(
+            clip_weight(&rig_layers(&replay, 200.0), Clip::KneelWork),
+            1.0
+        );
+        // Ten units a second with cargo: the carry walk.
+        assert_eq!(
+            clip_weight(&rig_layers(&replay, 359.0), Clip::CarryWalk),
+            1.0
+        );
+        // Forty units a second: a run.
+        assert_eq!(clip_weight(&rig_layers(&replay, 539.0), Clip::Run), 1.0);
     }
 
     fn lev(id: u32, zone: u32, x: f32) -> FaunaFrame {

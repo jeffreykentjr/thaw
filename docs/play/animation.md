@@ -1,6 +1,7 @@
 # Scientist motion
 
-Scientist walk poses now follow recorded travel distance rather than a fixed
+Scientist walk poses now follow travel distance (since the continuous body
+motion below, the eased distance the drawn body covers) rather than a fixed
 wall-clock cadence. A slower route or stopped move slows or stops the gait;
 faster movement advances it more quickly. An arrived Move command blends into
 idle when its observed position stops, allowing the lifted boot to settle.
@@ -105,6 +106,102 @@ Limits:
   before the animation pass rewrites the pose, and pulls in `bevy_render`.
   The analytic solve here reads only this frame's local transforms, like the
   beat bends, so a pose depends on the tick alone.
+
+## Library clips and the clip state machine
+
+Scientists now kneel to gather from a ground node, set their load down at a
+deposit, lean into building, carry cargo with a loaded walk, run when they
+travel fast, and look around after a long rest. Messaging plays a talking
+idle. Processing, repair, repel and quarantine keep their earlier clips.
+
+Each recorded frame maps to a clip state from the scientist's own recorded
+action and cargo and the speed of its drawn body (the eased path from
+continuous body motion above), so the legs start and stop with the suit:
+they start once the body passes 2 world units per simulated second while
+speeding up, stop below 8 while it slows down, and run above 22. The walk
+clip covers its stride naturally near 13.5 and the run near 30, and the gait
+phase follows the eased distance walked, so stride and body agree. A work,
+gather or deposit seen while the body still moves keeps the gait.
+
+A state can lead in with a one-shot clip (the kneel descent, the set-down)
+and lead out with one (the rise, at double speed when the scientist sets off
+walking; a kneel cut short in its descent rises from the depth it reached).
+A new state fades in from the whole pose the scientist was showing,
+including any fade, lead-in or rise still under way, so no clip cuts. A
+clip that plays at two times at once during a fade (a second kneel's
+descent over the first, the idle loop at the exhausted and the rested rate)
+uses a separate graph node for each time, so neither jumps. Each
+pair of states has its own crossfade: 0.3 seconds between walk, carry walk
+and run, which stay in step on the travel; 0.08 seconds into a repel; 0.12
+seconds into kneeling or a deposit; 0.15 seconds out of kneeling into the
+rise; and the original 0.18 seconds elsewhere. A rest or deposit shorter
+than 0.12 seconds after work, such as the idle ticks and the one-frame
+deposit between repeated process actions, does not interrupt the work
+around it; a longer one takes effect 0.12 seconds late. A stop after walking
+or running is not delayed, since the body's speed already judges it. After
+three seconds at rest the idle turns into a look-around idle.
+
+![Before (top) and after (bottom): gathering at tick 100 and travel at tick 160 of art_pacing, scientist 0 followed](shots/library-clips.jpg)
+
+To see it, follow scientist 0 of the pacing fixture through a gather and a
+run (`--frames tests/art_fixtures/art_pacing.thawrec --at-tick 100 --camera
+follow --follow 0 --zoom 2.3`, then tick 160). The measurable change: at the
+fixture's travel speed of 90 world units per simulated second the old walk
+cycled 5.0 times per simulated second; the run's 27.8-unit stride cycles 3.2
+times, so legs no longer blur. Gathering lowers the pelvis to about half its
+standing height instead of bending the torso over straight legs.
+
+The motion check (`tools/viewer/motion_check.sh`, metrics branch at
+d69332285) was run once on the motion layer alone and once on the motion
+layer with these clips, both merged with the metrics branch. Foot speed
+while planted, p95 in cm/s: follow 3348 to 700, pacing work 495 to 236,
+first-person walk 318 to 284, first-person work 481 to 156. Slide per
+contact, p95 in cm: follow 550 to 120, pacing work 131 to 88, first-person
+walk 79 to 87 (worse: a gather where the suit turns back on itself
+mid-stride keeps striding), first-person work 161 to 88. Against main's
+recorded baseline every foot-slide number is lower. Hand-to-work distance at
+the action tick, median in m, is 2.75 to 2.70 on follow and 1.94 to 2.09 on
+pacing work, with the per-kind medians unchanged (deposit 1.41, gather 2.17
+to 2.14); reach belongs to the motion layer, and both runs still fail the
+check on reach and on the follow pair overlap from that layer. The targets
+(10 cm/s, 2 cm) need foot locking, which clip choice alone does not give.
+
+The blend at a tick is rebuilt from the states of the last five simulated
+seconds, read on a fixed 1/30-second grid of the replay clock rather than at
+the recorded frames, so pause, seek and repeated captures give the same pose
+and a change seen between two sparse frames still starts its crossfade at one
+fixed time. Only the scientist's own recorded frames and positions it was
+observed at are read, and like the body path a seat reads no frame beyond
+the one the playhead is interpolating toward (a test changes every later
+frame and checks the blend and gait phase stay equal); a
+teammate's last-known marker adds no speed. The procedural gather and
+deposit bends in `fx/bones.rs` are retired, since the clips now carry those
+beats; the processing and repel bends remain.
+
+The new clips come from the CC0 Quaternius Universal Animation Library,
+retargeted onto the scientist skeleton
+(`tools/viewer/ANIMATION.md#retarget-humanoid-library-clips-onto-the-scientists`).
+They ship once, in a 465 KB clip file shared by all three suits; the suit
+GLBs are unchanged.
+
+`bevy_animation_graph` 0.11 (Bevy 0.19) was considered and not adopted. Its
+player can seek to an absolute time, but its state machines hold their
+active state and transition timers inside the player and advance them from
+events and frame deltas. Reproducing a pose at an arbitrary replay tick would
+mean rebuilding that state from the frame history anyway, which is what the
+in-house machine does. It would also replace the glTF clip path with its own
+graph and skeleton assets.
+
+Limits: each scientist's blend re-reads about 150 grid samples of the last
+five seconds every frame, each with two eased-speed reads; fine for the
+crew sizes recorded today, but a crowd would want them cached per grid
+sample. No point, turn-in-place or dedicated carry clip exists in the free
+tier; turning stays with the motion layer. Gloves can intersect at the
+tightest library grips. A gather, deposit or work action seen while the
+drawn scientist is still moving keeps the gait rather than kneeling or
+working on the move, so a short action at the end of a walk can show none of
+its clip. Clip choice is not foot
+inverse kinematics; feet can still slide on slopes.
 
 ## Authoring a walk
 
