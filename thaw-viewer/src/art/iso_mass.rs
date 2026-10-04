@@ -101,10 +101,6 @@ pub(crate) fn is_rime_glass_zone(map: &MapData, id: u32) -> bool {
     rime_glass_sites(map).is_some_and(|(rime, glass)| id == rime.id || id == glass.id)
 }
 
-pub(crate) fn is_rime_zone(map: &MapData, id: u32) -> bool {
-    rime_glass_sites(map).is_some_and(|(rime, _)| id == rime.id)
-}
-
 /// One public pressure front runs from Rime Shelf past Glass Basin. Its
 /// terraced face, eroded heel and buried crest share a height field with
 /// actor feet and route geometry. The seat map withholds zone names, so this

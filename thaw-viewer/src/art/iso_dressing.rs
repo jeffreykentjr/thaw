@@ -15,9 +15,11 @@ use crate::live::ViewState;
 use crate::overlay_fog::FogView;
 use crate::replay::ReplayRes;
 
-use super::iso_mass::is_rime_glass_zone;
+use super::ground_swatch::GroundSwatch;
+use super::iso_mass::{is_rime_glass_zone, moss_vent_sites, rime_glass_sites};
 use super::iso_surface::visible_ground_height;
 use super::iso_transect::public_transect;
+use super::iso_world::IsoTerrain;
 use super::landform_patch;
 use super::regions::{self, Biome, Region};
 
@@ -59,19 +61,66 @@ impl KitMesh {
         }
     }
 
-    fn ground_facet(&mut self, center: Vec2, radius: Vec2, seed: u32, colors: &[Color]) {
-        let core = Vec3::new(center.x, height_at(center) + 0.31, center.y);
+    fn ground_facet(
+        &mut self,
+        center: Vec2,
+        radius: Vec2,
+        seed: u32,
+        colors: &[Color],
+        ground: impl Fn(Vec2) -> f32,
+        conform: bool,
+    ) {
+        let first = self.positions.len();
+        let core = Vec3::new(center.x, ground(center) + 0.31, center.y);
         let turn = hash(seed, 0, 0x95ca) * std::f32::consts::TAU;
         for side in 0..8 {
             let edge = |step: usize| {
+                let step = if conform { step % 8 } else { step };
                 let angle = turn + step as f32 * std::f32::consts::TAU / 8.0;
                 let warp = 0.72 + hash(seed, step as u32, 0xb4a1) * 0.35;
                 let q = center + Vec2::new(angle.cos() * radius.x, angle.sin() * radius.y) * warp;
-                Vec3::new(q.x, height_at(q) + 0.29, q.y)
+                Vec3::new(q.x, ground(q) + 0.29, q.y)
             };
             let a = edge(side);
             let b = edge(side + 1);
-            self.triangle(core, b, a, colors[side % colors.len()]);
+            let color = colors[side % colors.len()];
+            if conform {
+                // Broad eight-face fans cut through curved relief. Subdivide
+                // the surface swatch and sample every vertex on the terrain.
+                let steps = ((a.distance(b).max(a.distance(core)).max(b.distance(core)) / 2.0)
+                    .ceil() as usize)
+                    .max(1);
+                let point = |i: usize, j: usize| {
+                    let p = core
+                        + (b - core) * (i as f32 / steps as f32)
+                        + (a - core) * (j as f32 / steps as f32);
+                    Vec3::new(p.x, ground(p.xz()) + 0.3, p.z)
+                };
+                for i in 0..steps {
+                    for j in 0..steps - i {
+                        self.triangle(point(i, j), point(i + 1, j), point(i, j + 1), color);
+                        if i + j + 1 < steps {
+                            self.triangle(
+                                point(i + 1, j),
+                                point(i + 1, j + 1),
+                                point(i, j + 1),
+                                color,
+                            );
+                        }
+                    }
+                }
+            } else {
+                self.triangle(core, b, a, color);
+            }
+        }
+        if conform {
+            for i in first..self.positions.len() {
+                let p = Vec3::from_array(self.positions[i]).xz();
+                let radial = ((p - center) / radius).length();
+                // A little wind-scoured ice at the core, feathered into the
+                // existing snow. The terrain's observed layer still owns it.
+                self.colors[i][3] = 0.18 * (1.0 - radial).clamp(0.0, 1.0).powi(2);
+            }
         }
     }
 
@@ -222,7 +271,17 @@ impl KitMesh {
         }
     }
 
-    fn ridge(&mut self, center: Vec3, direction: Vec2, length: f32, rise: f32, colors: &[Color]) {
+    #[allow(clippy::too_many_arguments)]
+    fn ridge(
+        &mut self,
+        center: Vec3,
+        direction: Vec2,
+        length: f32,
+        rise: f32,
+        colors: &[Color],
+        ground: impl Fn(Vec2) -> f32,
+        closed: bool,
+    ) {
         let along = direction.normalize_or_zero();
         let across = Vec2::new(-along.y, along.x);
         let mut front = Vec::new();
@@ -237,7 +296,7 @@ impl KitMesh {
                 + if step % 2 == 0 { rise * 0.12 } else { 0.0 };
             let foot = |offset: f32| {
                 let p = at + across * offset;
-                Vec3::new(p.x, height_at(p) + 0.23, p.y)
+                Vec3::new(p.x, ground(p) + 0.23, p.y)
             };
             front.push(foot(spread));
             back.push(foot(-spread));
@@ -255,6 +314,19 @@ impl KitMesh {
             );
             self.triangle(back[step + 1], back[step], crest[step], colors[3]);
             self.triangle(back[step + 1], crest[step], crest[step + 1], colors[4]);
+            if closed {
+                self.quad(
+                    front[step],
+                    back[step],
+                    back[step + 1],
+                    front[step + 1],
+                    colors[3],
+                );
+            }
+        }
+        if closed {
+            self.triangle(front[0], crest[0], back[0], colors[4]);
+            self.triangle(front[6], back[6], crest[6], colors[4]);
         }
     }
 
@@ -308,7 +380,14 @@ fn near_route(p: Vec2, replay: &ReplayRes, clearance: f32) -> bool {
     })
 }
 
-fn ice_formation(mesh: &mut KitMesh, p: Vec3, seed: f32, joined: bool) {
+fn ice_formation(
+    mesh: &mut KitMesh,
+    p: Vec3,
+    seed: f32,
+    joined: bool,
+    ground: impl Fn(Vec2) -> f32 + Copy,
+    closed: bool,
+) {
     let blue = [
         Color::srgb(0.53, 0.73, 0.78),
         Color::srgb(0.42, 0.62, 0.70),
@@ -318,12 +397,25 @@ fn ice_formation(mesh: &mut KitMesh, p: Vec3, seed: f32, joined: bool) {
         Color::srgb(0.83, 0.89, 0.84),
     ];
     let direction = Vec2::from_angle(seed * std::f32::consts::TAU);
-    mesh.ridge(p, direction, 15.0 + seed * 8.0, 7.0 + seed * 6.0, &blue);
+    mesh.ridge(
+        p,
+        direction,
+        15.0 + seed * 8.0,
+        7.0 + seed * 6.0,
+        &blue,
+        ground,
+        closed,
+    );
     for j in 0..if joined { 0 } else { 2 } {
         let shift = Vec3::new((j as f32 - 0.5) * 7.0, 0.0, (j as f32 - 0.5) * 3.0);
         let rise = (4.0 + j as f32 * 2.0) * (0.75 + seed * 0.5);
         mesh.frustum(
-            p + shift,
+            if closed {
+                let at = p + shift;
+                Vec3::new(at.x, ground(at.xz()) + 0.2, at.z)
+            } else {
+                p + shift
+            },
             Vec2::new(2.5, 1.9),
             Vec2::new(0.35, 0.28),
             rise,
@@ -424,6 +516,7 @@ fn moss_formation(mesh: &mut KitMesh, p: Vec3, seed: f32, index: u32) {
 pub fn spawn_dressing(
     mut commands: Commands,
     replay: Res<ReplayRes>,
+    terrain: Res<IsoTerrain>,
     asset_server: Res<AssetServer>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
@@ -436,9 +529,22 @@ pub fn spawn_dressing(
     });
     let public_regions = regions::regions(&replay);
     let transect = public_transect(&replay, &public_regions);
+    // The reference map retains its accepted authored placements. Generated
+    // maps need the same mesh surface that supports the player, including
+    // their local relief and optional authored landform patches.
+    let generated =
+        rime_glass_sites(&replay.map).is_none() && moss_vent_sites(&replay.map).is_none();
+    let ground_at = |p| {
+        if generated {
+            visible_ground_height(p, &public_regions, &replay)
+        } else {
+            height_at(p)
+        }
+    };
     for region in &public_regions {
         let joined_glacier = is_rime_glass_zone(&replay.map, region.zone);
         let mut kit = KitMesh::default();
+        let mut swatches = KitMesh::default();
         let ground_colors: &[Color] = match region.biome {
             Biome::Camp => &[
                 Color::srgb(0.50, 0.58, 0.57),
@@ -506,7 +612,15 @@ pub fn spawn_dressing(
                     continue;
                 }
             }
-            kit.ground_facet(at, Vec2::new(scale * 1.4, scale), facet_seed, ground_colors);
+            let ground_mesh = if generated { &mut swatches } else { &mut kit };
+            ground_mesh.ground_facet(
+                at,
+                Vec2::new(scale * 1.4, scale),
+                facet_seed,
+                ground_colors,
+                ground_at,
+                generated,
+            );
         }
         // The station GLB fills the camp; free-standing camp props would
         // poke through its modules.
@@ -550,7 +664,7 @@ pub fn spawn_dressing(
             {
                 continue;
             }
-            let ground = if region.biome == Biome::VentField || joined_glacier {
+            let ground = if generated || region.biome == Biome::VentField || joined_glacier {
                 visible_ground_height(at, &public_regions, &replay)
             } else {
                 height_at(at)
@@ -559,7 +673,9 @@ pub fn spawn_dressing(
             let seed = hash(region.zone, index, 5);
             match region.biome {
                 Biome::Camp => unreachable!("the station GLB is the camp"),
-                Biome::IceSheet => ice_formation(&mut kit, p, seed, joined_glacier),
+                Biome::IceSheet => {
+                    ice_formation(&mut kit, p, seed, joined_glacier, ground_at, generated)
+                }
                 Biome::VentField => unreachable!("thermal scars are terrain geometry"),
                 Biome::CrystalField if !mineral_beds.is_empty() => {}
                 Biome::CrystalField => {
@@ -602,7 +718,7 @@ pub fn spawn_dressing(
                 {
                     continue;
                 }
-                let p = Vec3::new(at.x, height_at(at) + 0.2, at.y);
+                let p = Vec3::new(at.x, ground_at(at) + 0.2, at.y);
                 let blue = [
                     Color::srgb(0.50, 0.69, 0.75),
                     Color::srgb(0.40, 0.60, 0.70),
@@ -618,6 +734,8 @@ pub fn spawn_dressing(
                     15.0,
                     6.5 + seed * 2.0,
                     &blue,
+                    ground_at,
+                    generated,
                 );
             }
         }
@@ -642,6 +760,29 @@ pub fn spawn_dressing(
                 ),
                 RenderLayers::layer(0),
                 transform,
+                Visibility::Hidden,
+            ));
+        }
+        if !swatches.positions.is_empty() {
+            let positions = swatches.positions.clone();
+            let accents = swatches.colors.iter().map(|color| color[3]).collect();
+            let mut surface = swatches.finish();
+            let handle = meshes.reserve_handle();
+            let swatch = GroundSwatch::new(handle.clone(), &positions, accents, &replay);
+            if let Some(source) = meshes.get(&terrain.surface()) {
+                swatch.shade(source, &mut surface);
+            }
+            meshes
+                .insert(handle.id(), surface)
+                .expect("reserved swatch handle");
+            commands.spawn((
+                DespawnOnExit(ViewState::Ready),
+                DressingZone(region.zone),
+                Mesh3d(handle),
+                MeshMaterial3d(terrain.material()),
+                swatch,
+                RenderLayers::layer(0),
+                Transform::default(),
                 Visibility::Hidden,
             ));
         }
@@ -709,7 +850,15 @@ mod tests {
         assert!(first_side.dot(Vec3::X + Vec3::Z) > 0.0);
 
         let mut ridge = KitMesh::default();
-        ridge.ridge(Vec3::ZERO, Vec2::X, 15.0, 7.0, &[Color::WHITE; 5]);
+        ridge.ridge(
+            Vec3::ZERO,
+            Vec2::X,
+            15.0,
+            7.0,
+            &[Color::WHITE; 5],
+            height_at,
+            false,
+        );
         assert_eq!(ridge.positions.len(), 6 * 4 * 3);
         assert!(ridge.normals.iter().all(|n| n[1] > 0.0));
 
@@ -726,5 +875,56 @@ mod tests {
             &[Color::WHITE; 5],
         );
         assert!(blade.normals.iter().all(|n| n[1] >= 0.0));
+    }
+}
+
+#[cfg(test)]
+mod mesh_tests {
+    use super::*;
+
+    #[test]
+    fn generated_surface_swatches_sample_every_vertex_over_curved_ground() {
+        let mut kit = KitMesh::default();
+        let ground = |p: Vec2| (p.x * p.x + p.y * p.y) * 0.08;
+        kit.ground_facet(
+            Vec2::ZERO,
+            Vec2::new(12.0, 8.0),
+            42,
+            &[Color::WHITE],
+            ground,
+            true,
+        );
+        assert!(kit.positions.len() > 24);
+        for p in &kit.positions {
+            assert!((p[1] - ground(Vec2::new(p[0], p[2])) - 0.3).abs() < 1e-5);
+        }
+        assert!(kit.normals.iter().all(|n| n[1] > 0.0));
+        for triangle in kit.positions.chunks_exact(3) {
+            for side in 0..3 {
+                let a = Vec3::from_array(triangle[side]).xz();
+                let b = Vec3::from_array(triangle[(side + 1) % 3]).xz();
+                assert!(a.distance(b) < 2.01);
+            }
+        }
+    }
+
+    #[test]
+    fn generated_ridges_follow_the_mesh_surface_and_close_every_edge() {
+        let mut kit = KitMesh::default();
+        let colors = [Color::WHITE; 6];
+        kit.ridge(Vec3::ZERO, Vec2::X, 18.0, 10.0, &colors, |_| 42.0, true);
+        assert!(kit.positions.iter().all(|p| p[1] >= 42.0));
+        let mut edges = std::collections::BTreeMap::new();
+        for triangle in kit.positions.chunks_exact(3) {
+            for (a, b) in [(0, 1), (1, 2), (2, 0)] {
+                let mut edge = [triangle[a].map(f32::to_bits), triangle[b].map(f32::to_bits)];
+                edge.sort_unstable();
+                *edges.entry(edge).or_insert(0) += 1;
+            }
+        }
+        assert!(
+            edges.values().all(|count| *count == 2),
+            "open or duplicate edges: {edges:?}"
+        );
     }
 }

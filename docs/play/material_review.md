@@ -140,3 +140,42 @@ communicates cup depressions better. The source bake retains dense striping
 and abrupt patches, and its broad undersides do not resolve gill anatomy.
 Neutral and close cameras are diagnostics without target acceptance claims.
 The next family pass needs those shape and material repairs, not more noise.
+
+## Generated terrain dressing
+
+![Previous and revised terrain in overview, follow, and helmet views](shots/terrain-dressing.jpg)
+
+Generated landscapes use the same mesh surface for dressing and scientist
+contact. Repeated upright ice bars and their snow bases have been removed.
+Ice ridges sample that surface at every foot and crest, and their bottoms and
+ends are closed. Small spires sample their own footprint center. Reference
+map placement remains the accepted authored version.
+
+Ground swatches subdivide their original outline to at most two-unit edges,
+sample the surface at every vertex, and use the terrain's existing layered
+material. Their smooth normals, heat colors, and material weights interpolate
+from the drawn terrain rather than inventing another texture family. A slight
+feathered conversion from snow to ice emphasizes wind-scoured centers; thawed
+rock cannot acquire that accent. Mesh asset events refresh swatch shading when
+the observed ground changes. This requires no new bitmap or paid generation.
+
+The development review caught two distinct failures: exposed ridges had open
+ends and sampled the old analytic ground internally; coarse ground triangles
+cut through curved relief and looked like broken shells. Closing the ridges
+and subdividing the swatches resolved the sampled geometry. Flat patch shading
+was then rejected because it differed from the textured snow. The shared
+material revision passed independent whole-frame review in the sampled
+generated full, follow, and helmet views at 1920 pixels and 900 pixels. The
+patches read as continuous textured terrain, with grounded ridge volumes and
+no visible shell openings. All five official captures remain byte-identical
+to the accepted baseline, retaining 46 of 48 checks. Thin outline seams remain
+at full resolution; the fixed shots do not establish grazing sheen in motion.
+
+Local paired captures use the living-colony granted-seat record at sequence
+850, in full, follow, and helmet views, 1920 by 1080 and 900-pixel previews.
+For a matching captured session, run the release viewer with
+`--seat-capture PATH/seat.jsonl --at-seq 850 --camera follow --follow 0 --zoom 2.3
+--world-only --screenshot-size 1920x1080 --wait-frames 30 --screenshot PATH/view.png`.
+The official four review cameras and prescribed vent mirror check reference
+appearance separately. These samples do not prove every generated seed's
+placement quality, animation, or human play; equipment foundations remain open.
