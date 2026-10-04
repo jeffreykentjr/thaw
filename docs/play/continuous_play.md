@@ -39,6 +39,36 @@ other scientists receive no player commands. Choose the one-scientist emergency
 for a mission designed around that role. `--pace 10` gives a slower fixed clock;
 set the pace before starting. The default is 30 simulation ticks per second.
 
+### Play one scientist with companions
+
+```sh
+scripts/play_worlds.sh --mission first_supply --seat 0 --scripted-crew
+```
+
+You control Fourier and handle heat supplies. Kepler collects and delivers
+power supplies, Margulis handles filtration, and Wegener maintains a visibly
+damaged station subsystem when the ordinary maintenance order is available.
+The other two supply lanes also stay assigned when you choose Kepler or
+Margulis instead. Their jobs begin only after Start mission.
+
+Companions use their own filtered observations, ordinary standing orders, and
+the same continuous clock. They report departures, processing, completion,
+and blocked jobs through the radio. Range, bandwidth, delay, and message loss
+still apply. Margulis's delivered "Check the station receipts." uses the
+existing voice bank when sound is enabled. Other reports have captions. The scientist card labels your seat You, and
+the team channel labels the others Scripted companion. Not in view describes
+location knowledge; it does not mean the radio is silent.
+Receiving a report does not reveal the companion's private map or inventory.
+Tab still selects only your granted scientist. A reconnect keeps the crew
+working; it does not transfer their control to you.
+
+This supply crew is a local scripted policy. It completes one trip per supply
+lane, can explore adjacent public routes, and reacts to observed maintenance
+needs. It does not research, open authored gates, choose custom recipes,
+coordinate attacks, or investigate corruption. Start with First supply;
+other creator missions may require manual commander play. After delivering
+all goals, wait for the mission deadline and debrief.
+
 ## Controls
 
 | Control | Action |

@@ -5,6 +5,13 @@ Start with a runnable [episode](../../episodes/README.md) and the
 Level topology, simulation rules, appearance, and winning evidence are separate
 inputs. A connected map alone does not prove a mission can be won.
 
+For a local single-scientist demonstration, add `--seat 0 --scripted-crew` to
+the launcher. Companions use independent grants and the standard supply and
+maintenance orders; the [player guide](../../docs/play/continuous_play.md#play-one-scientist-with-companions)
+explains their assignments and limits. A custom mission still needs its own
+initial-state playthrough. The companion policy does not implement research,
+authored field controls, or custom-material chains.
+
 ## Generate a landscape
 
 ```sh

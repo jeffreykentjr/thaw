@@ -722,6 +722,8 @@ def run(args):
                  '--out', str(out / 'session')]
     if args.seat is not None:
         host_args.extend(['--seat', str(args.seat)])
+    if args.scripted_crew:
+        host_args.append('--scripted-crew')
     host = subprocess.Popen(host_args,
                             cwd=ROOT, stdout=stream, stderr=stream)
     driver = None
@@ -995,18 +997,32 @@ def run(args):
             print(f'{args.renderer}: manual travel, gather, process and deposit passed', flush=True)
             driver.screenshot(out / 'delivered-iso.png')
             if args.mission == 'first_supply':
-                select(1, 'Kepler')
-                pick('Orders', 'Supply power:', 'standing_order')
-                driver.screenshot(out / 'ordered.png')
-                checks.append('crew selection and visible power supply order')
-                reconnect()
-                select(2, 'Margulis')
-                pick('Orders', 'Supply biofilter:', 'standing_order')
-                select(3, 'Wegener')
-                capture.wait(lambda: any(o['scientist'] == 2 for o in capture.obs().get('orders', [])),
-                             'Margulis order continues while controlling Wegener')
-                select(0, 'Fourier')
-                checks.append('crew selection keeps standing orders running')
+                if args.scripted_crew:
+                    hello = capture.latest('hello')
+                    assert hello['controller']['scientists'] == [0]
+                    assert all(t['kind'] == 'scripted' for t in hello['teammates'][1:])
+                    capture.wait(lambda: any(r['sender'] == 2 and r['payload'] == {'Note': {'text': 'Check the station receipts.'}}
+                                             for r in capture.obs().get('radio', [])),
+                                 'companion delivery and radio', timeout=900 / args.pace + 10)
+                    assert {s['scientist'] for s in capture.obs()['controlled_scientists']} == {0}
+                    driver.screenshot(out / 'companion-radio.png')
+                    checks.append('scripted companions deliver supplies and radio without extra player grants')
+                    reconnect()
+                    assert capture.latest('hello')['controller']['scientists'] == [0]
+                    checks.append('single-seat reconnect preserves companions')
+                else:
+                    select(1, 'Kepler')
+                    pick('Orders', 'Supply power:', 'standing_order')
+                    driver.screenshot(out / 'ordered.png')
+                    checks.append('crew selection and visible power supply order')
+                    reconnect()
+                    select(2, 'Margulis')
+                    pick('Orders', 'Supply biofilter:', 'standing_order')
+                    select(3, 'Wegener')
+                    capture.wait(lambda: any(o['scientist'] == 2 for o in capture.obs().get('orders', [])),
+                                 'Margulis order continues while controlling Wegener')
+                    select(0, 'Fourier')
+                    checks.append('crew selection keeps standing orders running')
             else:
                 capture.wait(lambda: (capture.obs().get('available_actions', {}).get('can_repel') or {}).get('in_leviathan_zone'), 'arriving leviathan', timeout=30)
                 command(['r'], 'repel')
@@ -1057,11 +1073,14 @@ def main():
     parser.add_argument('--out', type=Path, default=ROOT / 'target/ui-selfplay')
     parser.add_argument('--verification', type=Path, default=ROOT / 'target/play-missions')
     parser.add_argument('--seat', type=int, help='Grant one scientist rather than the whole crew')
+    parser.add_argument('--scripted-crew', action='store_true', help='Test first supply with Fourier and scripted companions')
     parser.add_argument('--pace', type=float, default=30)
     parser.add_argument('--start-click', action='store_true', help='Test the visible start button instead of Enter')
     parser.add_argument('--enable-sound', action='store_true', help='Browser: click sound and require a running audio context')
     parser.add_argument('--browser-size', default='1280x720', help='Browser window size as WIDTHxHEIGHT')
     args = parser.parse_args()
+    if args.scripted_crew and (args.mission != 'first_supply' or args.seat != 0):
+        parser.error('--scripted-crew selfplay requires --mission first_supply --seat 0')
     if args.pace <= 0:
         parser.error('--pace must be positive')
     if args.enable_sound and args.renderer == 'native':

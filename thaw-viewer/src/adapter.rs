@@ -264,6 +264,7 @@ pub fn message_text(payload: &serde_json::Value) -> String {
     let n = |key: &str| body.get(key).and_then(|v| v.as_f64()).unwrap_or(0.0);
     let at = || body.get("position").map(xy_text).unwrap_or_default();
     match kind.as_str() {
+        "Note" => s("text").to_string(),
         "PositionReport" if !s("current_action").is_empty() => s("current_action").to_string(),
         "PositionReport" => format!("at {}", at()),
         "RoleDeclaration" => format!("role: {}", s("role")),
@@ -1313,6 +1314,10 @@ pub mod tests {
     #[test]
     fn messages_render_as_one_line() {
         let cases = [
+            (
+                serde_json::json!({"Note": {"text": "Check the station receipts."}}),
+                "Check the station receipts.",
+            ),
             (
                 serde_json::json!({"PositionReport": {"position": {"x": 1.0, "y": 2.0},
                                    "current_action": "heading to Ember Flats"}}),
