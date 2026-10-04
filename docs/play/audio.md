@@ -1,0 +1,123 @@
+# Positional sound
+
+The viewer places its sound in the world. This page covers what a listener
+hears from where, how to try it, how it was measured, and its limits. The
+code is `thaw-viewer/src/audio.rs` and `thaw-viewer/src/audio/`.
+
+## What a viewer hears
+
+- **First person hears from the eye.** In `--camera ego` the listener stands
+  where the first-person camera stands and turns with it, mouse look
+  included. A sound to the scientist's right plays in the right ear however
+  far off it is: pan follows the bearing, not the distance across the
+  screen. Sounds behind the head are duller than the same sound in front.
+  The isometric cameras still hear from the camera's focus as before.
+- **Distance takes the highs.** World sounds pass a low-pass filter whose
+  cutoff falls with distance: nothing is filtered within about half the
+  listener's reach, a sound at half gain is cut near 8 kHz, and a far one
+  down to 700 Hz. Alerts (a leviathan, power loss, a failing subsystem) are
+  never cut below 2.5 kHz, so they stay legible. The ambience layers (wind,
+  station hum, vents) are filtered the same way from their emitters.
+- **The station sounds enclosed.** A reverb takes a send from every placed
+  world sound. The send is low out on the open ice and grows to five times
+  that within about 80 units of the outpost, fading over the next 140. The
+  world and the radio each have their own reverb, whose return follows that
+  bus's slider, so muting World or Radio mutes its reverb too. Interface
+  sounds, team-message chimes and the win and loss stingers stay dry and
+  centered.
+- **The radio comes from the sender when the seat can see them.** A radio
+  clip plays from the sender's position, with the same distance filter and
+  reverb, when the seat's own view places the sender (a teammate in view in
+  a zone, or a granted scientist) within earshot of the listener. Otherwise
+  it plays head-locked in the headset, centered and dry, as before. Only the
+  seat's own frame is read, so a teammate out of view is never placed; the
+  `no_spectator_reads` test now also scans `audio.rs`, `audio/mix.rs` and
+  `audio/radio.rs`.
+
+Everything is a function of the replay, the camera pose and the mix
+settings, so the offline mixdown is byte-identical between runs.
+
+## How to hear it
+
+Native, with sound on from the start:
+
+```
+cd thaw-viewer
+THAW_AUDIO=1 cargo run --release -- --replay tests/art_fixtures/art_repel.thawrec --camera ego
+```
+
+In the browser, press the sound button. Offline, render a mixdown of a
+fixture through the real mixer without a device:
+
+```
+cd thaw-viewer
+THAW_AUDIO_MIXDOWN=/tmp/ego.wav THAW_AUDIO_MIXDOWN_EGO=0 \
+    cargo test --release mixdown -- --ignored --nocapture
+```
+
+`_EGO=k` hears as scientist k's eye, `_FOLLOW=k` as the follow camera. Each
+cue prints its time, gain, pan, cutoff and send.
+
+## Measured
+
+`art_repel.thawrec`, the default 20 s busiest window, 19 cues, energy in the
+0.5 s after each cue, measured October 4, 2026:
+
+| Cue (time) | Before, follow 0 | After, follow 0 | After, first person 0 |
+|---|---|---|---|
+| Leviathan near (0.2 s) | L -10.6 R -10.6 dB, 2952 Hz | L -10.6 R -10.6, 2921 Hz | L -10.9 R -11.5, 2003 Hz |
+| Stalker near (4.0 s) | L -8.8 R -9.3, 353 Hz | L -8.8 R -9.9, 348 Hz | L -8.6 R -10.3, 343 Hz |
+| Repel far right (4.9 s) | L -20.6 R -10.6, 1200 Hz | L -21.1 R -11.0, 415 Hz | L -11.8 R -14.9, 387 Hz |
+| Repel far right (5.4 s) | L -26.9 R -18.4, 1615 Hz | L -26.3 R -19.7, 704 Hz | L -19.3 R -23.9, 681 Hz |
+
+The Hz figure is the spectral centroid. Near cues keep their level and
+brightness; far cues lose about half their centroid. In first person the
+same far repel moves to the left, because scientist 0 faces away from the
+screen's right. Whole-file and ambience-tail levels move by under 1 dB.
+Unit tests in `audio/mix.rs` pin the filter, the bearing pan, the room
+send and the radio routing; `audio/radio.rs` checks that a sender is placed
+only where the seat frame puts it.
+
+In the browser, the First supply self-play with `--enable-sound` (WebGPU,
+900 by 650) won with all 12 checks on the final mixer (ten world voices,
+two reverbs); its output tap saw finite, nonzero sound on both channels
+with no late audio buffers, so the added voices, filters and reverbs do not
+starve the Web Audio scheduler on that run. It is one machine and one
+mission, not a load test.
+
+## Limits
+
+- Panning is stereo with a distance and facing filter, not HRTF. There is
+  no front and back cue beyond the duller sound behind, and no elevation.
+- The room is one reverb setting with a varying send, keyed to the distance from
+  the outpost. Terrain, cliffs and the station's individual buildings do not
+  occlude or reflect anything.
+- Ten placed world sounds can ring at once, each on a filtered voice; two
+  of those voices take only alerts, so routine work (deposits, gathers,
+  processing) cannot crowd an alert out. Sounds with no place, the team
+  chimes and the win and loss stingers need no voice and always play. A
+  routine cue that finds its eight voices ringing or fading is dropped,
+  not cut in over one of them, and an alert still sounding is not stacked
+  on itself (a low buffer repeats its alert every few frames). In a 40 s
+  first-person mixdown of `art_fauna.thawrec`, every alert dropped was such
+  a repeat.
+- A sound already ringing blocks a second copy of itself, even from
+  elsewhere on the map: an alert until it ends, a routine sound for its
+  first 0.15 s. The second event is seen but not heard twice.
+- At most four cues sound per update. Alerts are taken first, so a burst
+  of work (or fast playback) drops routine cues, never an alert.
+- In a seat, a teammate is placed at their zone's center (that is all the
+  seat knows), so a positional radio voice comes from the zone, not the
+  person.
+
+## bevy_seedling and HRTF
+
+`bevy_seedling` 0.8 (Firewheel, Bevy 0.19) has an HRTF node behind its
+`hrtf` feature, with IRCAM datasets. Its browser backend (`web_audio`) needs
+Wasm threads, which means SharedArrayBuffer and cross-origin isolation
+headers on every page that hosts the viewer, and we found no documented
+way to pull its output by hand the way the mixdown test pulls kira's.
+Switching would lose the offline render the captures and the mixdown test
+depend on, and would change how the viewer is served. We stay on kira; HRTF
+is worth a second look if Firewheel gains a single-threaded web path and a
+manual render entry point.

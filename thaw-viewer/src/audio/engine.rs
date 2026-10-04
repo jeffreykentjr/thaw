@@ -1,6 +1,10 @@
 //! The kira mixer behind `Speaker`: one sub-track per bus under the main
 //! track, the samples decoded once, the ambience layers as looping sounds
-//! whose gain and pan follow the camera.
+//! whose gain, pan and low-pass follow the listener. World one-shots and
+//! the radio play on voice tracks, each with its own low-pass and a send
+//! to its bus's reverb, so each sound is filtered for its own distance.
+//! A voice's send leaves before its bus, so each reverb's return follows
+//! that bus's level: a muted bus mutes its reverb too.
 //!
 //! `Capture` (tests only) is a backend with no device: the caller pulls
 //! the mixed output, which is how the mixdown test records a replay segment.
@@ -16,11 +20,13 @@ use kira::backend::Backend;
 use kira::backend::Renderer;
 use kira::effect::Effect;
 use kira::effect::compressor::CompressorBuilder;
+use kira::effect::filter::{FilterBuilder, FilterHandle};
+use kira::effect::reverb::ReverbBuilder;
 use kira::info::Info;
 use kira::sound::PlaybackState;
 use kira::sound::static_sound::{StaticSoundData, StaticSoundHandle};
-use kira::track::{MainTrackBuilder, TrackBuilder, TrackHandle};
-use kira::{AudioManager, AudioManagerSettings, Decibels, Frame, Panning, StartTime, Tween};
+use kira::track::{MainTrackBuilder, SendTrackBuilder, SendTrackHandle, TrackBuilder, TrackHandle};
+use kira::{AudioManager, AudioManagerSettings, Decibels, Frame, Mix, Panning, StartTime, Tween};
 
 /// Gain the bus compressor adds back, which sets the mix's loudness.
 const MAKEUP_DB: f32 = 8.7;
@@ -29,7 +35,12 @@ const MAKEUP_DB: f32 = 8.7;
 const REFRACTORY: f64 = 0.15;
 
 use super::bank::Sound;
-use super::mix::{Bus, Layer, Speaker, db};
+use super::mix::{Bus, Layer, OPEN, Shot, Speaker, db};
+
+/// World one-shots that can ring at once, each on its own filtered voice.
+/// The last `ALERT_VOICES` of them take only alerts.
+const WORLD_VOICES: usize = 10;
+const ALERT_VOICES: usize = 2;
 
 fn tween(ms: u64) -> Tween {
     Tween {
@@ -38,15 +49,78 @@ fn tween(ms: u64) -> Tween {
     }
 }
 
+/// A track with its own low-pass and a send to its bus's room, and the
+/// sound playing on it (kept while it fades out, so the voice stays busy).
+struct Voice {
+    track: TrackHandle,
+    filter: FilterHandle,
+    playing: Option<(Sound, StaticSoundHandle)>,
+}
+
+impl Voice {
+    fn new(parent: &mut TrackHandle, room: &SendTrackHandle) -> Result<Self, String> {
+        // `shape` sets the send level per sound.
+        let mut builder = TrackBuilder::new().with_send(room.id(), Decibels::SILENCE);
+        let filter = builder.add_effect(filter());
+        let track = parent.add_sub_track(builder).map_err(|e| e.to_string())?;
+        Ok(Voice {
+            track,
+            filter,
+            playing: None,
+        })
+    }
+
+    fn busy(&self) -> bool {
+        self.playing
+            .as_ref()
+            .is_some_and(|(_, h)| h.state() != PlaybackState::Stopped)
+    }
+
+    /// Set the filter and the send for the next sound at once. Only called
+    /// on an idle voice (nothing playing or fading on it), so nothing
+    /// audible jumps.
+    fn shape(&mut self, room: &SendTrackHandle, cutoff: f32, wet: f32) {
+        set_cutoff(&mut self.filter, cutoff, tween(0));
+        let _ = self.track.set_send(room.id(), Decibels(db(wet)), tween(0));
+    }
+
+    fn stop(&mut self) {
+        if let Some((_, handle)) = &mut self.playing {
+            handle.stop(tween(40));
+        }
+    }
+}
+
+/// A Butterworth low-pass, passed through dry until a cutoff is set.
+fn filter() -> FilterBuilder {
+    FilterBuilder::new()
+        .cutoff(OPEN as f64)
+        .resonance(0.3)
+        .mix(Mix::DRY)
+}
+
+/// Low-pass at `cutoff`; at `OPEN` or above, the filter is bypassed.
+fn set_cutoff(filter: &mut FilterHandle, cutoff: f32, tween: Tween) {
+    let open = cutoff >= OPEN;
+    filter.set_cutoff(cutoff.min(OPEN) as f64, tween);
+    filter.set_mix(if open { Mix::DRY } else { Mix::WET }, tween);
+}
+
 pub struct Engine<B: Backend = kira::backend::DefaultBackend> {
     manager: AudioManager<B>,
     buses: Vec<TrackHandle>,
     bus_db: [f32; 6],
     sounds: Vec<StaticSoundData>,
+    /// The reverbs of the world and the radio buses, in that order.
+    rooms: [SendTrackHandle; 2],
     layers: [Option<StaticSoundHandle>; 3],
-    layer_set: [(f32, f32); 3],
-    shots: Vec<(Sound, StaticSoundHandle)>,
-    radio: Option<StaticSoundHandle>,
+    layer_tracks: Vec<(TrackHandle, FilterHandle)>,
+    layer_set: [(f32, f32, f32); 3],
+    voices: Vec<Voice>,
+    /// World sounds that need no voice (flat and dry: stingers, team
+    /// chimes, cues with no place), playing straight on the World bus.
+    direct: Vec<(Sound, StaticSoundHandle)>,
+    radio: Voice,
 }
 
 impl<B: Backend> Engine<B> {
@@ -70,6 +144,22 @@ impl<B: Backend> Engine<B> {
             backend_settings,
         })
         .map_err(|_| "no audio output device".to_string())?;
+        // The room: a short, damped reverb, one for each bus that sends to
+        // it; how much of each sound reaches it is the voice's send, set by
+        // where the listener stands.
+        let mut room = || {
+            manager
+                .add_send_track(
+                    SendTrackBuilder::new().with_effect(
+                        ReverbBuilder::new()
+                            .feedback(0.72)
+                            .damping(0.55)
+                            .mix(Mix::WET),
+                    ),
+                )
+                .map_err(|e| e.to_string())
+        };
+        let rooms = [room()?, room()?];
         let mut buses = Vec::new();
         for _ in Bus::ALL {
             buses.push(
@@ -77,6 +167,19 @@ impl<B: Backend> Engine<B> {
                     .add_sub_track(TrackBuilder::new())
                     .map_err(|e| e.to_string())?,
             );
+        }
+        let voices = (0..WORLD_VOICES)
+            .map(|_| Voice::new(&mut buses[Bus::World as usize], &rooms[0]))
+            .collect::<Result<Vec<_>, _>>()?;
+        let radio = Voice::new(&mut buses[Bus::Radio as usize], &rooms[1])?;
+        let mut layer_tracks = Vec::new();
+        for _ in Layer::ALL {
+            let mut builder = TrackBuilder::new();
+            let filter = builder.add_effect(filter());
+            let track = buses[Bus::Ambience as usize]
+                .add_sub_track(builder)
+                .map_err(|e| e.to_string())?;
+            layer_tracks.push((track, filter));
         }
         let sounds = Sound::ALL
             .iter()
@@ -90,10 +193,13 @@ impl<B: Backend> Engine<B> {
             buses,
             bus_db: [f32::NAN; 6],
             sounds,
+            rooms,
             layers: [None, None, None],
-            layer_set: [(f32::NAN, f32::NAN); 3],
-            shots: Vec::new(),
-            radio: None,
+            layer_tracks,
+            layer_set: [(f32::NAN, f32::NAN, f32::NAN); 3],
+            voices,
+            direct: Vec::new(),
+            radio,
         })
     }
 
@@ -103,55 +209,85 @@ impl<B: Backend> Engine<B> {
 }
 
 impl<B: Backend> Speaker for Engine<B> {
-    fn play(&mut self, sound: Sound, bus: Bus, gain: f32, pan: f32, delay: f32) -> bool {
-        if bus == Bus::Radio
-            && self
-                .radio
-                .as_ref()
-                .is_some_and(|h| h.state() != PlaybackState::Stopped)
-        {
-            return false;
-        }
-        if bus == Bus::World {
-            self.shots
-                .retain(|(_, h)| !matches!(h.state(), PlaybackState::Stopped));
-            // A world sound does not restart on itself within REFRACTORY
-            // (a deposit reported on two frames in a row reads as a flam).
-            if self
-                .shots
-                .iter()
-                .any(|(s, h)| *s == sound && h.position() < REFRACTORY)
-            {
-                return false;
-            }
-        }
+    fn play(&mut self, sound: Sound, bus: Bus, shot: Shot) -> bool {
         let data = self
             .data(sound)
-            .volume(Decibels(db(gain)))
-            .panning(Panning(pan.clamp(-1.0, 1.0)))
-            .start_time(StartTime::Delayed(Duration::from_secs_f32(delay.max(0.0))));
-        match self.buses[bus as usize].play(data) {
+            .volume(Decibels(db(shot.gain)))
+            .panning(Panning(shot.pan.clamp(-1.0, 1.0)))
+            .start_time(StartTime::Delayed(Duration::from_secs_f32(
+                shot.delay.max(0.0),
+            )));
+        let voice = match bus {
+            Bus::Radio => {
+                if self.radio.busy() {
+                    return false;
+                }
+                &mut self.radio
+            }
+            Bus::World => {
+                self.direct
+                    .retain(|(_, h)| h.state() != PlaybackState::Stopped);
+                let ringing = self
+                    .voices
+                    .iter()
+                    .filter_map(|v| v.playing.as_ref().filter(|_| v.busy()))
+                    .chain(self.direct.iter());
+                let mut again = ringing.filter(|(s, _)| *s == sound);
+                // A world sound does not restart on itself within REFRACTORY
+                // (a deposit reported on two frames in a row reads as a flam),
+                // and an alert still sounding is not stacked on itself (a
+                // low buffer repeats its alert).
+                if again.any(|(_, h)| shot.alert || h.position() < REFRACTORY) {
+                    return false;
+                }
+                if !shot.shaped() {
+                    return match self.buses[Bus::World as usize].play(data) {
+                        Ok(handle) => {
+                            self.direct.push((sound, handle));
+                            true
+                        }
+                        Err(_) => false,
+                    };
+                }
+                // An idle voice, alerts first on their own; with all of
+                // them ringing or fading, the cue is dropped rather than
+                // cut into a sound still heard.
+                let routine = WORLD_VOICES - ALERT_VOICES;
+                let mut order: Vec<usize> = (0..WORLD_VOICES).collect();
+                if shot.alert {
+                    order.rotate_left(routine);
+                } else {
+                    order.truncate(routine);
+                }
+                let Some(i) = order.into_iter().find(|&i| !self.voices[i].busy()) else {
+                    return false;
+                };
+                &mut self.voices[i]
+            }
+            _ => return self.buses[bus as usize].play(data).is_ok(),
+        };
+        let room = &self.rooms[if bus == Bus::Radio { 1 } else { 0 }];
+        voice.shape(room, shot.cutoff, shot.wet);
+        match voice.track.play(data) {
             Ok(handle) => {
-                if bus == Bus::Radio {
-                    self.radio = Some(handle);
-                    return true;
-                }
-                if bus == Bus::World {
-                    self.shots.push((sound, handle));
-                }
+                voice.playing = Some((sound, handle));
                 true
             }
             Err(_) => false,
         }
     }
 
-    fn layer(&mut self, layer: Layer, gain: f32, pan: f32) {
+    fn layer(&mut self, layer: Layer, gain: f32, pan: f32, cutoff: f32) {
         let i = layer as usize;
-        let (old_gain, old_pan) = self.layer_set[i];
-        if (db(gain) - db(old_gain)).abs() < 0.2 && (pan - old_pan).abs() < 0.01 {
+        let (old_gain, old_pan, old_cutoff) = self.layer_set[i];
+        if (db(gain) - db(old_gain)).abs() < 0.2
+            && (pan - old_pan).abs() < 0.01
+            && (cutoff / old_cutoff - 1.0).abs() < 0.05
+        {
             return;
         }
-        self.layer_set[i] = (gain, pan);
+        self.layer_set[i] = (gain, pan, cutoff);
+        set_cutoff(&mut self.layer_tracks[i].1, cutoff, tween(150));
         if self.layers[i].is_none() {
             if gain <= 0.001 {
                 return;
@@ -161,7 +297,7 @@ impl<B: Backend> Speaker for Engine<B> {
                 .loop_region(..)
                 .volume(Decibels::SILENCE)
                 .panning(Panning(pan));
-            self.layers[i] = self.buses[Bus::Ambience as usize].play(data).ok();
+            self.layers[i] = self.layer_tracks[i].0.play(data).ok();
         }
         if let Some(handle) = &mut self.layers[i] {
             handle.set_volume(Decibels(db(gain)), tween(150));
@@ -189,16 +325,26 @@ impl<B: Backend> Speaker for Engine<B> {
                     .set_volume(Decibels(level), tween(40));
             } else {
                 self.buses[i - 1].set_volume(Decibels(level), tween(40));
+                // The bus's reverb return follows the bus.
+                let room = match Bus::ALL[i - 1] {
+                    Bus::World => Some(&mut self.rooms[0]),
+                    Bus::Radio => Some(&mut self.rooms[1]),
+                    _ => None,
+                };
+                if let Some(room) = room {
+                    room.set_volume(Decibels(level), tween(40));
+                }
             }
         }
     }
 
     fn stop(&mut self) {
-        if let Some(mut radio) = self.radio.take() {
-            radio.stop(tween(40));
-        }
-        for (_, mut handle) in self.shots.drain(..) {
+        self.radio.stop();
+        for (_, handle) in &mut self.direct {
             handle.stop(tween(40));
+        }
+        for voice in &mut self.voices {
+            voice.stop();
         }
     }
 }
@@ -318,4 +464,111 @@ pub fn render(slot: &Mutex<Option<Renderer>>, out: &mut Vec<f32>, frames: usize)
     let start = out.len();
     out.resize(start + frames * 2, 0.0);
     renderer.process(&mut out[start..], 2);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const RATE: u32 = 44_100;
+
+    fn capture() -> (Engine<Capture>, Arc<Mutex<Option<Renderer>>>) {
+        let slot = Arc::new(Mutex::new(None));
+        let engine = Engine::new(CaptureSettings {
+            rate: RATE,
+            renderer: slot.clone(),
+        })
+        .unwrap();
+        (engine, slot)
+    }
+
+    #[test]
+    fn a_muted_bus_mutes_its_reverb() {
+        let (mut engine, slot) = capture();
+        let shot = Shot {
+            gain: 1.0,
+            pan: 0.3,
+            delay: 0.0,
+            cutoff: 3_000.0,
+            wet: 1.0,
+            alert: false,
+        };
+        // Peak of the mix over a second after `sound` on `bus`, with that
+        // bus at `level` and the others at full; what was playing stops
+        // and the bus settles first.
+        let mut peak = |sound, bus: Bus, level| {
+            let mut gains = [1.0; 5];
+            gains[bus as usize] = level;
+            engine.buses(1.0, gains);
+            engine.stop();
+            let mut out = Vec::new();
+            render(&slot, &mut out, RATE as usize / 5);
+            assert!(engine.play(sound, bus, shot));
+            out.clear();
+            render(&slot, &mut out, RATE as usize);
+            out.iter().fold(0.0f32, |m, s| m.max(s.abs()))
+        };
+        for (sound, bus) in [
+            (Sound::Leviathan, Bus::World),
+            (Sound::RadioFourierReturning, Bus::Radio),
+        ] {
+            assert!(peak(sound, bus, 1.0) > 0.05, "{bus:?} plays at full");
+            // Under -80 dB: the earlier bus's reverb tail is still dying.
+            let muted = peak(sound, bus, 0.0);
+            assert!(muted < 1e-4, "{bus:?} muted, reverb too: {muted}");
+        }
+    }
+
+    #[test]
+    fn alerts_keep_voices_and_a_busy_voice_is_never_reshaped() {
+        let (mut engine, slot) = capture();
+        let placed = Shot {
+            cutoff: 3_000.0,
+            wet: 0.3,
+            ..Shot::flat(1.0)
+        };
+        let alert = Shot {
+            alert: true,
+            ..placed
+        };
+        let routine = [
+            Sound::DepositThermal,
+            Sound::DepositPower,
+            Sound::DepositBio,
+            Sound::Process,
+            Sound::Gather,
+            Sound::Repel,
+            Sound::Quarantine,
+            Sound::Ice,
+            Sound::Message,
+        ];
+        let played: Vec<bool> = routine
+            .iter()
+            .map(|&s| engine.play(s, Bus::World, placed))
+            .collect();
+        let free = WORLD_VOICES - ALERT_VOICES;
+        assert!(played[..free].iter().all(|p| *p));
+        assert!(!played[free], "routine work never takes an alert voice");
+        // Alerts still play, one voice each however often they repeat.
+        assert!(engine.play(Sound::Critical, Bus::World, alert));
+        assert!(!engine.play(Sound::Critical, Bus::World, alert));
+        assert!(engine.play(Sound::Leviathan, Bus::World, alert));
+        assert!(
+            !engine.play(Sound::Failed, Bus::World, alert),
+            "all ringing"
+        );
+        // A flat sound (a stinger) needs no voice.
+        assert!(engine.play(Sound::Win, Bus::World, Shot::flat(1.0)));
+
+        // A stopped voice stays busy until its 40 ms fade ends.
+        engine.stop();
+        let mut out = Vec::new();
+        render(&slot, &mut out, RATE as usize / 100);
+        assert!(
+            !engine.play(Sound::Front, Bus::World, placed),
+            "still fading"
+        );
+        render(&slot, &mut out, RATE as usize * 6 / 100);
+        assert!(engine.play(Sound::Front, Bus::World, placed), "faded out");
+    }
 }

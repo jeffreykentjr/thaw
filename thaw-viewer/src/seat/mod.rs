@@ -416,7 +416,9 @@ mod tests {
     /// The first-person camera's sources outside the seat module. A seat
     /// in `--camera ego` runs them, so they keep the same boundary: the eye,
     /// its heading and what it hides, the sky and haze, and the far ring.
-    const EGO_SOURCES: [(&str, &str); 6] = [
+    /// The sound a seat hears is held to it too: the listener at the eye,
+    /// the room it stands in, and where a radio voice comes from.
+    const EGO_SOURCES: [(&str, &str); 9] = [
         ("ego.rs", include_str!("../ego.rs")),
         ("camera.rs", include_str!("../camera.rs")),
         ("look.rs", include_str!("../look.rs")),
@@ -429,6 +431,9 @@ mod tests {
             "art/iso_eye_zone.rs",
             include_str!("../art/iso_eye_zone.rs"),
         ),
+        ("audio.rs", include_str!("../audio.rs")),
+        ("audio/mix.rs", include_str!("../audio/mix.rs")),
+        ("audio/radio.rs", include_str!("../audio/radio.rs")),
     ];
 
     /// The seat view, first person included, never reads spectator-only

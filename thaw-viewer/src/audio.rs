@@ -7,6 +7,12 @@
 //! and alerts duck the ambience. The same code runs natively and in the
 //! browser; the browser starts the output after a user gesture.
 //!
+//! In first person the listener stands at the eye and turns with it. World
+//! sounds lose their highs with distance (and behind the head in first
+//! person), and a reverb send grows from the open ice to the station's
+//! yard. The radio plays from the sender when the seat knows where the
+//! sender stands and it is within earshot, else in the headset.
+//!
 //! A seat hears only its own action results.
 //!
 //! For the HUD and other plugins:
@@ -34,7 +40,7 @@ pub mod radio;
 
 use bevy::prelude::*;
 
-use crate::camera::CameraRig;
+use crate::camera::{CameraRig, IsoCamera};
 use crate::live::ViewState;
 use crate::playback::Playback;
 use crate::replay::{Frame, Replay, ReplayRes};
@@ -43,7 +49,7 @@ pub use bank::FILES as SOUND_FILES;
 use bank::Sound;
 use engine::Engine;
 pub use mix::{AudioMix, Bus};
-use mix::{Class, Duck, Layer, Listener, Speaker, cue_gain, emitters, layer_levels};
+use mix::{Class, Duck, Layer, Listener, Shot, Speaker, cue_shot, emitters, layer_levels};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Cue {
@@ -179,6 +185,9 @@ struct AudioState {
     generation: u64,
     end_played: bool,
     duck: Duck,
+    /// Where the world was last heard from; the radio places its voices
+    /// for it.
+    listener: Option<Listener>,
 }
 
 /// The mixer, started the first time sound is enabled (in the browser that
@@ -235,6 +244,7 @@ impl Plugin for AudioPlugin {
             generation: 0,
             end_played: false,
             duck: Duck::default(),
+            listener: None,
         })
         .insert_non_send(Output::default())
         .init_resource::<radio::RadioState>()
@@ -470,7 +480,8 @@ pub(crate) fn heard(
     out
 }
 
-/// The cues between frame `previous` and frame `index`, at most `budget`.
+/// The cues between frame `previous` and frame `index`, at most `budget`,
+/// alerts first: a burst of routine work never pushes an alert out.
 fn heard_between(
     replay: &Replay,
     previous: usize,
@@ -489,6 +500,8 @@ fn heard_between(
             own,
         ));
     }
+    // A stable sort: alerts keep their order, and so does the rest.
+    out.sort_by_key(|h| !matches!(h.cue.class(), Class::Alert | Class::Stinger));
     out.truncate(budget);
     out
 }
@@ -518,9 +531,13 @@ fn voice(
         }
         played.push(sound);
         if let Some(speaker) = speaker.as_deref_mut() {
-            let (gain, pan) = cue_gain(listener, class, h.at);
-            let delay = STAGGER * (played.len() - 1) as f32;
-            let _ = speaker.play(sound, Bus::World, gain * h.cue.trim(), pan, delay);
+            let shot = cue_shot(listener, class, h.at);
+            let shot = Shot {
+                gain: shot.gain * h.cue.trim(),
+                delay: STAGGER * (played.len() - 1) as f32,
+                ..shot
+            };
+            let _ = speaker.play(sound, Bus::World, shot);
         }
     }
 }
@@ -534,17 +551,33 @@ fn ambience(
     on: bool,
 ) {
     let levels = layer_levels(listener, &emitters(replay, frame));
-    for (layer, (gain, pan)) in Layer::ALL.into_iter().zip(levels) {
-        speaker.layer(layer, if on { gain } else { 0.0 }, pan);
+    for (layer, (gain, pan, cutoff)) in Layer::ALL.into_iter().zip(levels) {
+        speaker.layer(layer, if on { gain } else { 0.0 }, pan, cutoff);
     }
 }
 
-/// The camera's focus as the listener; the map's middle without a camera.
-fn listener(rig: Option<&CameraRig>, replay: &Replay) -> Listener {
-    if let Some(rig) = rig {
-        let axis = Vec2::new(rig.project_delta(Vec2::X).x, rig.project_delta(Vec2::Y).x);
-        return Listener::new(rig.area_center(), axis, rig.area_half.x * rig.scale);
-    }
+/// The listener: in first person the eye as the camera stands (`eye`),
+/// facing where it looks; otherwise the camera's focus; the map's middle
+/// without a camera. The room is that of where it stands.
+fn listener(rig: Option<&CameraRig>, eye: Option<&Transform>, replay: &Replay) -> Listener {
+    let flat = |v: Vec3| Vec2::new(v.x, v.z);
+    let heard = match (rig, eye) {
+        (Some(rig), Some(eye)) if rig.mode.is_ego() => Listener::eye(
+            flat(eye.translation),
+            flat(*eye.forward()),
+            flat(*eye.right()),
+        ),
+        (Some(rig), _) => {
+            let axis = Vec2::new(rig.project_delta(Vec2::X).x, rig.project_delta(Vec2::Y).x);
+            Listener::new(rig.area_center(), axis, rig.area_half.x * rig.scale)
+        }
+        _ => whole_map(replay),
+    };
+    heard.in_room(mix::room(replay, heard.center))
+}
+
+/// A listener over the whole map, at its middle.
+fn whole_map(replay: &Replay) -> Listener {
     let zones = &replay.map.zones;
     let (min, max) = zones.iter().fold(
         (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN)),
@@ -638,6 +671,7 @@ fn update(
     replay: Res<ReplayRes>,
     playback: Res<Playback>,
     rig: Option<Res<CameraRig>>,
+    eye: Query<&Transform, With<IsoCamera>>,
     seat_state: Option<Res<crate::seat::SeatRes>>,
     mix: Res<AudioMix>,
     mut audio: ResMut<AudioState>,
@@ -646,7 +680,8 @@ fn update(
 ) {
     audio.duck.update(time.delta_secs());
     let mut speaker = output.speaker(&mix);
-    let listener = listener(rig.as_deref(), &replay);
+    let listener = listener(rig.as_deref(), eye.single().ok(), &replay);
+    audio.listener = Some(listener);
 
     let Some(frame) = replay.try_frame(playback.tick) else {
         return;
@@ -736,7 +771,7 @@ fn ui_sounds(
         return;
     };
     for request in requests.read() {
-        let _ = speaker.play(request.sound(), Bus::Ui, request.gain(), 0.0, 0.0);
+        let _ = speaker.play(request.sound(), Bus::Ui, Shot::flat(request.gain()));
     }
     let duck = |bus| {
         if bus == Bus::Ambience {
@@ -856,6 +891,19 @@ mod tests {
             .collect()
     }
 
+    /// The plugin runs before a replay or a playback clock exists (the
+    /// browser loads them later), and then does nothing.
+    #[test]
+    fn the_plugin_runs_before_anything_is_loaded() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, bevy::state::app::StatesPlugin))
+            .init_state::<ViewState>()
+            .init_resource::<ButtonInput<KeyCode>>()
+            .add_plugins(AudioPlugin { seat: true });
+        app.update();
+        app.update();
+    }
+
     #[test]
     fn seat_sound_uses_only_its_own_action_result() {
         let old = Frame {
@@ -879,6 +927,44 @@ mod tests {
             vec![Cue::Gather]
         );
         assert!(cues(&old, &new, &Replay::default(), true, None).is_empty());
+    }
+
+    #[test]
+    fn a_burst_of_work_never_crowds_out_an_alert() {
+        let mut replay = Replay::default();
+        replay.subsystems.insert(
+            "thermal".into(),
+            crate::replay::SubsystemInfo { buffer_max: 100.0 },
+        );
+        let old = Frame {
+            agents: vec![AgentFrame::default(); 4],
+            buffers: Some([("thermal".to_string(), 50.0)].into()),
+            ..default()
+        };
+        let mut new = old.clone();
+        new.tick = 1;
+        for (agent, action) in new
+            .agents
+            .iter_mut()
+            .zip(["gather", "process", "gather", "repel"])
+        {
+            agent.last = Some(action.into());
+            agent.last_result = Some("success".into());
+            agent.last_tick = Some(1);
+        }
+        new.buffers = Some([("thermal".to_string(), 10.0)].into());
+        replay.frames = vec![old, new];
+        let all = heard_between(&replay, 0, 1, false, None, 8);
+        assert_eq!(all.len(), 5, "four actions and the alert");
+        let cues: Vec<Cue> = heard_between(&replay, 0, 1, false, None, 4)
+            .into_iter()
+            .map(|h| h.cue)
+            .collect();
+        assert_eq!(
+            cues,
+            vec![Cue::Critical, Cue::Gather, Cue::Process, Cue::Gather],
+            "the alert survives the budget, the work keeps its order"
+        );
     }
 
     #[test]
@@ -926,11 +1012,11 @@ mod tests {
     }
 
     impl Speaker for Recorder {
-        fn play(&mut self, sound: Sound, bus: Bus, gain: f32, pan: f32, _: f32) -> bool {
-            self.plays.push((sound, bus, gain, pan));
+        fn play(&mut self, sound: Sound, bus: Bus, shot: Shot) -> bool {
+            self.plays.push((sound, bus, shot.gain, shot.pan));
             true
         }
-        fn layer(&mut self, layer: Layer, gain: f32, pan: f32) {
+        fn layer(&mut self, layer: Layer, gain: f32, pan: f32, _: f32) {
             self.layers.push((layer, gain, pan));
         }
         fn buses(&mut self, _: f32, _: [f32; 5]) {}
@@ -1084,14 +1170,95 @@ mod tests {
         let _ = plays;
     }
 
+    /// Through the real mixer: with routine work filling every voice it may
+    /// use, an alert and the ending stinger still play.
+    #[test]
+    fn alerts_and_the_stinger_play_over_busy_routine_work() {
+        use std::sync::{Arc, Mutex};
+
+        use engine::{Capture, CaptureSettings, render};
+
+        struct Tap<'a> {
+            engine: &'a mut Engine<Capture>,
+            played: Vec<(Sound, bool)>,
+        }
+        impl Speaker for Tap<'_> {
+            fn play(&mut self, sound: Sound, bus: Bus, shot: Shot) -> bool {
+                let played = self.engine.play(sound, bus, shot);
+                self.played.push((sound, played));
+                played
+            }
+            fn layer(&mut self, _: Layer, _: f32, _: f32, _: f32) {}
+            fn buses(&mut self, _: f32, _: [f32; 5]) {}
+            fn stop(&mut self) {}
+        }
+
+        let slot = Arc::new(Mutex::new(None));
+        let mut engine: Engine<Capture> = Engine::new(CaptureSettings {
+            rate: 44_100,
+            renderer: slot.clone(),
+        })
+        .unwrap();
+        let listener = Listener::new(Vec2::ZERO, Vec2::X, 100.0);
+        let mut duck = Duck::default();
+        let far = Some(Vec2::new(150.0, 0.0));
+        let heard = |cues: &[Cue]| -> Vec<Heard> {
+            cues.iter()
+                .map(|&cue| Heard {
+                    cue,
+                    at: if cue.class() == Class::Stinger {
+                        None
+                    } else {
+                        far
+                    },
+                    tick: 0,
+                })
+                .collect()
+        };
+        let mut out = Vec::new();
+        let mut tap = Tap {
+            engine: &mut engine,
+            played: Vec::new(),
+        };
+        // Two batches of routine work, each sound a voice of its own.
+        for batch in [
+            [
+                Cue::Deposit(0),
+                Cue::Deposit(1),
+                Cue::Deposit(2),
+                Cue::Process,
+            ],
+            [Cue::Gather, Cue::Repel, Cue::Quarantine, Cue::Ice],
+        ] {
+            voice(Some(&mut tap), &heard(&batch), &listener, &mut duck);
+            render(&slot, &mut out, 441);
+        }
+        assert!(tap.played.iter().all(|p| p.1), "{:?}", tap.played);
+        tap.played.clear();
+        voice(
+            Some(&mut tap),
+            &heard(&[Cue::Critical, Cue::Win]),
+            &listener,
+            &mut duck,
+        );
+        assert_eq!(
+            tap.played,
+            vec![(Sound::Critical, true), (Sound::Win, true)],
+            "the alert and the stinger play"
+        );
+    }
+
     /// Record a mixdown of a fixture recording through the real mixer,
     /// without a device:
     /// `THAW_AUDIO_MIXDOWN=out.wav cargo test mixdown -- --ignored --nocapture`.
     /// Optional: `_REC` (a `.thawrec`, default art_repel), `_START` (tick;
     /// default the busiest window), `_TPS` (ticks a second, default 2x),
     /// `_SECONDS` (default 20), `_FOLLOW` (a scientist the listener follows,
-    /// as the follow camera at `_ZOOM`, default 2.3), `_MUTE` (`world` or
-    /// `ambience`, for stems). Each one-shot is printed as a `cue` line.
+    /// as the follow camera at `_ZOOM`, default 2.3), `_EGO` (a scientist
+    /// the listener hears as, from its first-person eye), `_MUTE` (`world`
+    /// or `ambience`, for stems). Each one-shot is printed as a `cue` line
+    /// (time, sound, gain, pan, cutoff, send), or a `drop` line when the
+    /// mixer refused it (a repeat, or no voice free).
     #[test]
     #[ignore]
     fn mixdown() {
@@ -1104,15 +1271,21 @@ mod tests {
             at: f32,
         }
         impl Speaker for Tap<'_> {
-            fn play(&mut self, sound: Sound, bus: Bus, gain: f32, pan: f32, delay: f32) -> bool {
-                let played = self.engine.play(sound, bus, gain, pan, delay);
-                if played {
-                    eprintln!("cue {:.3} {sound:?} {gain:.3} {pan:.3}", self.at + delay);
-                }
+            fn play(&mut self, sound: Sound, bus: Bus, shot: Shot) -> bool {
+                let played = self.engine.play(sound, bus, shot);
+                eprintln!(
+                    "{} {:.3} {sound:?} {:.3} {:.3} {:.0} {:.2}",
+                    if played { "cue" } else { "drop" },
+                    self.at + shot.delay,
+                    shot.gain,
+                    shot.pan,
+                    shot.cutoff,
+                    shot.wet
+                );
                 played
             }
-            fn layer(&mut self, layer: Layer, gain: f32, pan: f32) {
-                self.engine.layer(layer, gain, pan);
+            fn layer(&mut self, layer: Layer, gain: f32, pan: f32, cutoff: f32) {
+                self.engine.layer(layer, gain, pan, cutoff);
             }
             fn buses(&mut self, master: f32, gains: [f32; 5]) {
                 self.engine.buses(master, gains);
@@ -1134,7 +1307,9 @@ mod tests {
             )
             .into()
         });
-        let replay = crate::adapter::replay_from_recording(&std::fs::read(rec).unwrap()).unwrap();
+        let replay = crate::replay::ReplayRes(
+            crate::adapter::replay_from_recording(&std::fs::read(rec).unwrap()).unwrap(),
+        );
         const RATE: u32 = 44_100;
         const FPS: usize = 60;
         let seconds = num("SECONDS").unwrap_or(20.0);
@@ -1168,8 +1343,9 @@ mod tests {
             Some("ambience") => mix.ambience = 0.0,
             _ => {}
         }
-        let whole = listener(None, &replay);
+        let whole = listener(None, None, &replay);
         let follow = num("FOLLOW").map(|i| i as usize);
+        let ego = num("EGO").map(|i| i as usize);
         let zoom = num("ZOOM").unwrap_or(2.3);
         let mut duck = Duck::default();
         let mut tick = start.max(replay.first_tick());
@@ -1178,9 +1354,17 @@ mod tests {
         let mut count = 0;
         for frame in 0..(seconds * FPS as f32) as usize {
             tick += tps / FPS as f32;
-            let listener = match follow.and_then(|i| replay.agent_position(i, tick)) {
-                Some(at) => Listener::new(at, Vec2::X, 1.0 / whole.right.x / zoom),
-                None => whole,
+            let eye = ego.and_then(|k| {
+                crate::ego::eye_pose(&replay, None, None, k, tick, frame as f32 / FPS as f32)
+            });
+            let listener = match (eye, follow.and_then(|i| replay.agent_position(i, tick))) {
+                (Some(eye), _) => {
+                    let rig = CameraRig::new(crate::camera::CameraMode::Ego, 1.0, true);
+                    listener(Some(&rig), Some(&eye), &replay)
+                }
+                (None, Some(at)) => Listener::new(at, Vec2::X, 1.0 / whole.right.x / zoom)
+                    .in_room(mix::room(&replay, at)),
+                (None, None) => whole,
             };
             let mut tap = Tap {
                 engine: &mut engine,
