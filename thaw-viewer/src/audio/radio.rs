@@ -1,6 +1,14 @@
 //! Voice only from actual delivered seat messages. Queue at most three clips;
 //! captions remain in the seat log even when muted or no phrase matches.
-use super::{AudioMix, Bus, Output, bank::Sound, mix::Speaker};
+//! A clip plays from the sender when the seat's own view places the sender
+//! within earshot, otherwise head-locked in the headset (`mix::radio_shot`).
+use super::{
+    AudioMix, AudioState, Bus, Output,
+    bank::Sound,
+    mix::{Speaker, radio_shot},
+};
+use crate::playback::Playback;
+use crate::replay::{Replay, ReplayRes};
 use bevy::prelude::*;
 use serde::Deserialize;
 use std::collections::{HashSet, VecDeque};
@@ -33,11 +41,21 @@ fn matched(message: &SeatRadioMessage) -> Option<Sound> {
 pub struct RadioState {
     session: String,
     seen: HashSet<String>,
-    queue: VecDeque<Sound>,
+    queue: VecDeque<(Sound, u32)>,
+}
+
+/// Where the seat knows `sender` stands at `tick`: its own frame places a
+/// teammate only while in view in a zone, so nothing else is read.
+fn sender_at(replay: &Replay, tick: f32, sender: u32) -> Option<Vec2> {
+    let agent = replay.try_frame(tick)?.agents.get(sender as usize)?;
+    agent.x.zip(agent.y).map(|(x, y)| Vec2::new(x, y))
 }
 
 pub(super) fn update(
     mix: Res<AudioMix>,
+    audio: Res<AudioState>,
+    replay: Option<Res<ReplayRes>>,
+    playback: Option<Res<Playback>>,
     seat: Option<Res<crate::seat::SeatRes>>,
     mut state: ResMut<RadioState>,
     mut output: NonSendMut<Output>,
@@ -68,7 +86,7 @@ pub(super) fn update(
             if state.queue.len() == 3 {
                 state.queue.pop_front();
             }
-            state.queue.push_back(sound);
+            state.queue.push_back((sound, message.sender));
         }
     }
     state.seen = keys;
@@ -76,9 +94,19 @@ pub(super) fn update(
         state.queue.clear();
         return;
     }
-    if let Some(sound) = state.queue.front().copied()
+    if let Some((sound, sender)) = state.queue.front().copied()
         && let Some(engine) = output.speaker(&mix)
-        && engine.play(sound, Bus::Radio, 1.0, 0.0, 0.0)
+        && engine.play(
+            sound,
+            Bus::Radio,
+            radio_shot(
+                audio.listener.as_ref(),
+                replay
+                    .as_deref()
+                    .zip(playback.as_deref())
+                    .and_then(|(r, p)| sender_at(r, p.tick, sender)),
+            ),
+        )
     {
         state.queue.pop_front();
     }
@@ -103,5 +131,24 @@ mod tests {
         assert!(matched(&message).is_none());
         message.payload = serde_json::json!({"Intent":{"text":"Returning with samples."}});
         assert!(matched(&message).is_none());
+    }
+
+    #[test]
+    fn a_sender_is_placed_only_where_the_seat_frame_puts_it() {
+        use crate::replay::{AgentFrame, Frame};
+        let mut replay = Replay::default();
+        let seen = AgentFrame {
+            x: Some(40.0),
+            y: Some(-10.0),
+            ..Default::default()
+        };
+        replay.frames.push(Frame {
+            tick: 10,
+            agents: vec![AgentFrame::default(), seen],
+            ..Default::default()
+        });
+        assert_eq!(sender_at(&replay, 10.0, 1), Some(Vec2::new(40.0, -10.0)));
+        assert_eq!(sender_at(&replay, 10.0, 0), None, "out of view: no point");
+        assert_eq!(sender_at(&replay, 10.0, 5), None, "no such scientist");
     }
 }
