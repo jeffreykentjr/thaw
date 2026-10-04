@@ -35,8 +35,8 @@ The current close-view beat queue covers only gather, process, deposit, and repe
 | Harvest crystal | Gather pose, generic strike burst, quantity-dependent resource look | Recognizable cutting/mining instrument, visible contact on the crystal, chips and changed working surface |
 | Harvest ore | Gather pose, generic strike burst, vent steam follows reserve | Resource-specific contact, excavation and loaded sample |
 | Harvest fungus or custom resource | Gather pose and shared burst; custom appearances can scale with quantity | Sampling action distinct from mining; contact at actual biological height; creator-defined cues |
-| Process | Glove beat, station puff and brighter windows, cargo result in HUD | Input insertion, recipe-specific transformation and visible output; custom processing stations |
-| Deposit | Glove beat, cargo arc and destination ring, supply counters | Held item and socket contact; distinguish accepted supply from spoiled supply |
+| Process | Glove beat, station puff and brighter windows, cargo result in HUD; observed completion preserves result effects without restarting the long pose | Input insertion, recipe-specific transformation and visible output; custom processing stations |
+| Deposit | Glove beat, cargo arc and destination ring, supply counters; immediate delivery after processing retains its own pose | Held item and socket contact; distinguish accepted supply from spoiled supply |
 | Build | Isometric work pose and completed structure appearance | Construction stages, material placement and a first-person build beat |
 | Repair | Isometric work pose and health progress in HUD | Damaged versus repaired surface, correct component contact and close-view repair beat |
 | Maintain station | Command receipt and subsystem state | Identify the serviced subsystem; replace parts and show restored operation |
