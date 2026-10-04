@@ -1,0 +1,81 @@
+# Scientist motion
+
+Scientist walk poses now follow recorded travel distance rather than a fixed
+wall-clock cadence. A slower route or stopped move slows or stops the gait;
+faster movement advances it more quickly. An arrived Move command blends into
+idle when its observed position stops, allowing the lifted boot to settle.
+Pausing or seeking reconstructs the same pose and blend at the same tick.
+Independent review accepted the focused gait and settling improvement. Stiff
+joints, faces, and convincing long foot-contact holds remain unfinished.
+
+![Previous and revised moving and stopped poses in whole game frames](shots/gait.jpg)
+
+## Authoring a walk
+
+The current surveyor, engineer, and biologist share the same 1.333-second walk
+clip. At root scale 7.3 and shell scale 1.4, the authored feet sweep about nine
+viewer units forward and backward. Twice that excursion gives an approximately
+18-unit full stride. `art/locomotion.rs` uses that distance per cycle. A new rig
+with different proportions or a different walk needs its measured stride
+updated and inspected at real play scale; changing a clip's duration alone
+does not change its spatial stride.
+
+Travel is accumulated incrementally from the replay's known positions, then
+sampled at the same interpolation fraction as the drawn scientist. Missing
+positions and snapped teammate markers do not supply a hidden path or animate
+a teleport. Stops retain the distance phase while their walk weight fades into
+idle. Replaced frames and snapshot rewinds
+truncate the derived history before extending it again. This history stays
+local to the viewer and adds no simulator or wire state.
+
+The walk clip and the small suit bob use the same cycle. Ground and focus rings
+cancel that bob so their ground contact remains fixed. Work, idle, gesture,
+and repel clips retain their existing timing.
+
+## Verification and limits
+
+The viewer tests cover speed differences, stopped movement, interpolation,
+turns, repeated seeking, corrected and rewound frames, unknown positions, and
+snapped teammate locations. These check the motion calculation. Actual game
+clips still need review for foot sliding, transitions, silhouette, and contact
+with sloping terrain when the rig or stride changes. The current rig has no separate run clip or foot inverse
+kinematics, and this change does not repair stiff joints or faces.
+
+Use the normal [viewer review set](../../tools/viewer/MATERIALS.md#acceptance)
+for static material and silhouette checks. For motion, reproduce the full
+follow clips with `tools/viewer/shotset.sh`, using
+`tests/art_fixtures/art_pacing.thawrec` at the recorded half-speed and game-speed
+inputs. Compare full frames and 900-pixel versions against the existing gait.
+Keep all requested decoded frames; an incomplete recording is not acceptance.
+
+## Accepted local review
+
+The October 4 review used `art_pacing.thawrec` from tick 1100, Follow scientist
+0 at zoom 2.3, world only, 1920 by 1080. Both the previous and revised builds
+recorded six seconds at 30 capture frames per second, at 30 and 60 replay ticks
+per real second. Each clip has all 180 decoded frames. Whole frames and
+900-pixel versions were inspected, including consecutive decoded movement and
+stop transitions. For example, with a raw-video FIFO and encoder prepared as
+described in [capture acceptance](../../tools/viewer/MATERIALS.md#acceptance):
+
+```sh
+thaw-viewer --frames tests/art_fixtures/art_pacing.thawrec --at-tick 1100 \
+  --camera follow --follow 0 --zoom 2.3 --world-only \
+  --screenshot-size 1920x1080 --wait-frames 20 \
+  --clip /tmp/thaw-gait.fifo --clip-seconds 6 --clip-fps 30 --clip-speed 30
+```
+
+The first candidate froze a raised boot while an arrived Move command remained
+active. Its replacement blends the known stationary interval into idle.
+Consecutive frames at ticks 1300 through 1316 show gradual settling; by tick
+1350 both stopped scientists stand grounded. The reviewer observed reduced
+skating during travel and no abrupt transition pop or reversed stepping alias
+in the inspected sequences. Normal cadence remains brisk and doubled playback
+is very compressed. Torso and backpack remain rigid, with short contact holds.
+
+The four matched static cameras and vent mirror are byte-identical between
+builds: full 12/12, follow 12/12, camp 12/12, vent 10/12. Existing vent value
+gaps remain. Clips and full samples are local generated evidence under
+`.cache/playable-worlds/gait-settle-review`; the sheet above records the moving
+and stopped comparisons. This is neither a human playtest nor a full animation
+acceptance.

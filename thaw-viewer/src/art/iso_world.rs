@@ -2461,6 +2461,17 @@ fn rig_clip(mode: AgentMotion) -> (usize, f32) {
     }
 }
 
+fn observed_motion(replay: &Replay, state: &AgentFrame, tick: f32, agent: usize) -> AgentMotion {
+    let mode = agent_motion(state, tick.max(0.0) as u64);
+    if matches!(mode, AgentMotion::Walk)
+        && super::locomotion::traveling(replay, agent, tick) == Some(false)
+    {
+        AgentMotion::Idle
+    } else {
+        mode
+    }
+}
+
 /// Reconstruct a short blend from the recorded action boundary. Seeking and
 /// live playback at the same tick therefore have the same blend weights.
 fn rig_transition(
@@ -2478,7 +2489,7 @@ fn rig_transition(
         let Some(state) = frame.agents.get(agent) else {
             break;
         };
-        let previous = rig_clip(agent_motion(state, frame.tick)).0;
+        let previous = rig_clip(observed_motion(replay, state, frame.tick as f32, agent)).0;
         if previous != current {
             let weight = ((tick - start) / span).clamp(0.0, 1.0);
             return (Some(previous), weight);
@@ -2502,12 +2513,11 @@ pub fn update_rig_animations(
     clips: Res<Assets<AnimationClip>>,
 ) {
     let frame = replay.try_frame(pb.tick);
-    let tick = pb.tick.max(0.0) as u64;
     let seconds = pb.tick / replay.episode.tick_rate.unwrap_or(60.0).max(1.0);
     for (shell, part, rig) in &shells {
         let mode = frame
             .and_then(|f| f.agents.get(part.agent))
-            .map(|state| agent_motion(state, tick))
+            .map(|state| observed_motion(&replay, state, pb.tick, part.agent))
             .unwrap_or(AgentMotion::Idle);
         let (clip_index, rate) = rig_clip(mode);
         let transition = rig_transition(&replay, pb.tick, part.agent, clip_index);
@@ -2536,8 +2546,12 @@ pub fn update_rig_animations(
                     continue;
                 };
                 let node_rate = if index == clip_index { rate } else { 1.0 };
-                let phase = (seconds * node_rate + part.agent as f32 * 0.17)
-                    .rem_euclid(clip.duration().max(0.01));
+                let duration = clip.duration().max(0.01);
+                let phase = if index == 1 {
+                    super::locomotion::cycle(&replay, part.agent, pb.tick) * duration
+                } else {
+                    (seconds * node_rate + part.agent as f32 * 0.17).rem_euclid(duration)
+                };
                 if !player.is_playing_animation(*node) {
                     player.play(*node).repeat().set_speed(0.0);
                 }
@@ -3083,13 +3097,12 @@ pub fn update_world(
             Visibility::Hidden
         };
     }
-    let tick = pb.tick.max(0.0) as u64;
     let mut motions = vec![AgentMotion::Idle; replay.episode.agent_count];
     let mut carrying = vec![0usize; replay.episode.agent_count];
     let mut cargo_colors = vec![[palette::TEXT_MUTED; 4]; replay.episode.agent_count];
     for (agent, mut t, mut vis) in &mut agents {
         if let Some(state) = frame.and_then(|f| f.agents.get(agent.0)) {
-            motions[agent.0] = agent_motion(state, tick);
+            motions[agent.0] = observed_motion(&replay, state, pb.tick, agent.0);
             // A dimmed teammate is a last-known marker. Its current cargo
             // comes from spectator state and must not appear in a seat view.
             if !fog.on || !fog.dimmed_agents.contains(&agent.0) {
@@ -3121,7 +3134,11 @@ pub fn update_world(
             // markers already do. The offset is visual and only counts
             // scientists visible to this view.
             let render_p = crate::agents::visual_position(&replay, &fog, agent.0, pb.tick, p);
-            let phase = pb.tick * 0.24 + agent.0 as f32 * 0.71;
+            let phase = if matches!(motions[agent.0], AgentMotion::Walk) {
+                super::locomotion::cycle(&replay, agent.0, pb.tick) * std::f32::consts::TAU
+            } else {
+                pb.tick * 0.24 + agent.0 as f32 * 0.71
+            };
             let bob = agent_bob(motions[agent.0], phase);
             t.translation = Vec3::new(
                 render_p.x,
@@ -3160,6 +3177,11 @@ pub fn update_world(
             .copied()
             .unwrap_or(AgentMotion::Idle);
         let phase = pb.tick * 0.24 + part.agent as f32 * 0.71;
+        let bob_phase = if matches!(mode, AgentMotion::Walk) {
+            super::locomotion::cycle(&replay, part.agent, pb.tick) * std::f32::consts::TAU
+        } else {
+            phase
+        };
         let work = (phase * 0.63).sin();
         match part.kind {
             AgentPartKind::Shell => {
@@ -3186,7 +3208,7 @@ pub fn update_world(
                 // The mesh terrain interpolates a coarse height grid; a
                 // slight lift keeps the thin ring from disappearing into a
                 // triangle even where the actor's sampled height differs.
-                t.translation.y = (0.45 - agent_bob(mode, phase)) / 7.3;
+                t.translation.y = (0.45 - agent_bob(mode, bob_phase)) / 7.3;
             }
             AgentPartKind::FocusRingDark | AgentPartKind::FocusRingLight => {
                 *vis = if focus.scientist() == Some(part.agent) {
@@ -3194,7 +3216,7 @@ pub fn update_world(
                 } else {
                     Visibility::Hidden
                 };
-                t.translation.y = (0.48 - agent_bob(mode, phase)) / 7.3;
+                t.translation.y = (0.48 - agent_bob(mode, bob_phase)) / 7.3;
             }
             AgentPartKind::FocusPointerDark | AgentPartKind::FocusPointerLight => {
                 *vis = if focus.scientist() == Some(part.agent) {
@@ -3441,6 +3463,38 @@ fn fauna_pose(
 mod tests {
     use super::*;
     use crate::replay::{EventFrame, Frame};
+
+    #[test]
+    fn an_arrived_move_blends_to_idle_and_settles_after_seek() {
+        let mut replay = Replay::default();
+        replay.register::<super::super::locomotion::WalkHistory>();
+        for (tick, x) in [(0, 0.0), (10, 9.0), (20, 9.0), (30, 9.0)] {
+            replay.push_frame(Frame {
+                tick,
+                agents: vec![AgentFrame {
+                    action: "move".into(),
+                    x: Some(x),
+                    y: Some(0.0),
+                    ..default()
+                }],
+                ..default()
+            });
+        }
+        let state = &replay.frames[1].agents[0];
+        assert!(matches!(
+            observed_motion(&replay, state, 5.0, 0),
+            AgentMotion::Walk
+        ));
+        assert!(matches!(
+            observed_motion(&replay, state, 11.0, 0),
+            AgentMotion::Idle
+        ));
+        let early = rig_transition(&replay, 11.0, 0, 0);
+        assert_eq!(early.0, Some(1));
+        assert!(early.1 > 0.0 && early.1 < 1.0);
+        assert_eq!(rig_transition(&replay, 23.0, 0, 0).1, 1.0);
+        assert_eq!(rig_transition(&replay, 11.0, 0, 0), early);
+    }
 
     #[test]
     fn rig_blend_is_reconstructed_after_seek() {
