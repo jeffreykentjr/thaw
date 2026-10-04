@@ -125,6 +125,7 @@ def check_image(path, *, field=False):
 class UIInput:
     """Select displayed controls; every action still uses real mouse or keys."""
     def checked_screenshot(self, path, *, field=False, timeout=10):
+        self.check_field_panels()
         deadline = time.monotonic() + timeout
         while True:
             self.screenshot(path)
@@ -135,6 +136,21 @@ class UIInput:
                 if time.monotonic() >= deadline:
                     raise
             time.sleep(.25)
+
+    def check_field_panels(self):
+        state = self.ui()
+        who, channel = state.get('scientist_card_bounds'), state.get('team_channel_bounds')
+        if who and channel:
+            a, b, w, h = who
+            x, y, width, _ = channel
+            if min(x + width, a + w) > max(x, a) and y - (b + h) < 7:
+                raise RuntimeError('Team channel has no gap below the scientist card')
+        badge, clock = state.get('self_marker_bounds'), state.get('clock_bounds')
+        if badge and clock:
+            a, b, w, h = badge
+            x, y, width, height = clock
+            if min(x + width, a + w) > max(x, a) and min(y + height, b + h) > max(y, b):
+                raise RuntimeError('Scientist action badge overlaps the mission clock')
 
     def displayed(self, tick, zone=None, timeout=15):
         deadline = time.monotonic() + timeout
@@ -226,6 +242,29 @@ window.thawTestAudioPeak = 0;
 window.thawTestAudioRms = 0;
 window.thawTestAudioWindows = 0;
 window.thawTestAudioInvalid = false;
+window.thawTestAudioLateBuffers = 0;
+window.thawTestAudioMaxLateness = 0;
+window.thawTestAudioMaxOverlap = 0;
+const sourceWindows = new WeakMap();
+const originalBufferStart = AudioBufferSourceNode.prototype.start;
+AudioBufferSourceNode.prototype.start = function (...args) {
+    const now = this.context.currentTime;
+    const when = args[0] ?? 0;
+    const start = Math.max(now, when);
+    let windows = (sourceWindows.get(this.context) ?? []).filter(w => w[1] > now);
+    if (when > 0 && when < now) {
+        window.thawTestAudioLateBuffers += 1;
+        window.thawTestAudioMaxLateness = Math.max(window.thawTestAudioMaxLateness, now - when);
+    }
+    if (this.buffer) {
+        const end = start + this.buffer.duration;
+        const overlap = windows.filter(w => w[0] < end && w[1] > start).length + 1;
+        window.thawTestAudioMaxOverlap = Math.max(window.thawTestAudioMaxOverlap, overlap);
+        windows.push([start, end]);
+        sourceWindows.set(this.context, windows);
+    }
+    return originalBufferStart.apply(this, args);
+};
 const OriginalAudioContext = window.AudioContext;
 window.AudioContext = new Proxy(OriginalAudioContext, {
     construct(target, args) {
@@ -304,7 +343,10 @@ window.thawTestAudioSample = () => {
     return {peak, rms, taps: window.thawTestAudioTaps.length,
         running: window.thawTestAudioContexts.filter(c => c.state === 'running').length,
         windows: window.thawTestAudioWindows, max_peak: window.thawTestAudioPeak,
-        max_rms: window.thawTestAudioRms, invalid: window.thawTestAudioInvalid};
+        max_rms: window.thawTestAudioRms, invalid: window.thawTestAudioInvalid,
+        late_buffers: window.thawTestAudioLateBuffers,
+        max_lateness: window.thawTestAudioMaxLateness,
+        max_buffer_overlap: window.thawTestAudioMaxOverlap};
 };
 setInterval(window.thawTestAudioSample, 50);
 """
@@ -453,6 +495,10 @@ class Browser(UIInput):
             a, b, w, h = panel
             if min(x + width, a + w) > max(x, a) and min(y + height, b + h) > max(y, b):
                 raise RuntimeError('Browser sound control overlaps the mission debrief')
+            if map_bounds := self.ui().get('minimap_bounds'):
+                x, y, width, height = map_bounds
+                if min(x + width, a + w) > max(x, a) and min(y + height, b + h) > max(y, b):
+                    raise RuntimeError('Browser sound control overlaps the Survey Map')
         clear()
         summary = inspect('(() => { const r = document.querySelector("#thaw-audio summary").getBoundingClientRect(); return [r.x+r.width/2,r.y+r.height/2]; })()')
         self.click(*summary)
@@ -533,11 +579,26 @@ class Browser(UIInput):
             if 'exceptionDetails' in response:
                 raise RuntimeError('Browser audio output inspection failed')
             stats = response.get('result', {}).get('value')
-            if audible_output(stats):
+            try:
+                audible = audible_output(stats)
+            except RuntimeError:
+                (out / 'audio-output-invalid.json').write_text(json.dumps(stats, indent=2) + '\n')
+                raise
+            if audible:
                 (out / filename).write_text(json.dumps(stats, indent=2) + '\n')
                 return
             time.sleep(.1)
         raise RuntimeError('Browser context is running but no nonzero output samples were observed')
+
+    def check_audio_recovery(self, out):
+        # Exercise a real main-thread hitch while the mixer is running. The
+        # input clock stays stopped until Start, and no world command is sent.
+        self.call('Runtime.evaluate', expression='(() => { const end = performance.now() + 250; while (performance.now() < end) {} })()')
+        time.sleep(.25)
+        self.check_audio_output(out, 'audio-output-after-stall.json')
+        stats = json.loads((out / 'audio-output-after-stall.json').read_text())
+        if stats.get('late_buffers', 0) or stats.get('max_buffer_overlap', 0) > 1:
+            raise RuntimeError('Browser audio buffers did not recover without late or overlapping starts')
 
     def reconnect(self):
         self.ui_state = {"buttons": []}
@@ -566,11 +627,33 @@ class Native(UIInput):
         compositor_env['XDG_RUNTIME_DIR'] = self.runtime
         before = set(runtime.glob('.mutter-Xwaylandauth.*'))
         self.log = (out / 'display.log').open('w')
+        self.process = None
+        self.compositor = None
+        self.native_input = None
+        bus_address = f'unix:path={runtime}/input-bus'
+        # No desktop service directories: portals and keyrings must not launch
+        # unrelated windows or reuse the owner's services during input tests.
+        bus_config = runtime / 'input-bus.conf'
+        bus_config.write_text(f'''<busconfig>
+<type>session</type><listen>{bus_address}</listen><auth>EXTERNAL</auth>
+<policy context="default">
+<allow send_destination="*"/><allow receive_sender="*"/><allow own="*"/>
+</policy>
+</busconfig>''')
+        self.bus_process = subprocess.Popen(['dbus-daemon', '--nofork',
+                                            '--config-file', str(bus_config)],
+                                           stdout=self.log, stderr=self.log)
+        deadline = time.monotonic() + 5
+        while not (runtime / 'input-bus').exists():
+            if self.bus_process.poll() is not None or time.monotonic() >= deadline:
+                self.close()
+                raise RuntimeError('Private native input bus did not start')
+            time.sleep(.05)
+        compositor_env['DBUS_SESSION_BUS_ADDRESS'] = bus_address
         self.compositor = subprocess.Popen([
             'mutter', '--headless', '--virtual-monitor', '1280x800', '--wayland',
             '--wayland-display', f'thaw-selfplay-{uuid.uuid4().hex[:8]}'],
             env=compositor_env, stdout=self.log, stderr=self.log)
-        self.process = None
         deadline = time.monotonic() + 15
         while time.monotonic() < deadline:
             text = (out / 'display.log').read_text()
@@ -587,6 +670,7 @@ class Native(UIInput):
         env = os.environ.copy()
         env.pop('WAYLAND_DISPLAY', None)
         env['XDG_RUNTIME_DIR'] = self.runtime
+        env['DBUS_SESSION_BUS_ADDRESS'] = bus_address
         env['WINIT_UNIX_BACKEND'] = 'x11'
         env['DISPLAY'] = match[1]
         env['XAUTHORITY'] = str(next(iter(auth)))
@@ -594,7 +678,6 @@ class Native(UIInput):
         self.old_auth = os.environ.get('XAUTHORITY')
         os.environ['XAUTHORITY'] = env['XAUTHORITY']
         self.x = C.CDLL(ctypes.util.find_library('X11'))
-        self.xt = C.CDLL(ctypes.util.find_library('Xtst'))
         self.x.XOpenDisplay.argtypes = [C.c_char_p]
         self.x.XOpenDisplay.restype = C.c_void_p
         self.display = self.x.XOpenDisplay(match[1].encode())
@@ -607,9 +690,6 @@ class Native(UIInput):
         self.x.XKeysymToKeycode.argtypes = [C.c_void_p, C.c_ulong]
         self.x.XStringToKeysym.argtypes = [C.c_char_p]
         self.x.XStringToKeysym.restype = C.c_ulong
-        self.xt.XTestFakeKeyEvent.argtypes = [C.c_void_p, C.c_uint, C.c_int, C.c_ulong]
-        self.xt.XTestFakeMotionEvent.argtypes = [C.c_void_p, C.c_int, C.c_int, C.c_int, C.c_ulong]
-        self.xt.XTestFakeButtonEvent.argtypes = [C.c_void_p, C.c_uint, C.c_int, C.c_ulong]
         self.x.XQueryTree.argtypes = [C.c_void_p, C.c_ulong, C.POINTER(C.c_ulong), C.POINTER(C.c_ulong), C.POINTER(C.POINTER(C.c_ulong)), C.POINTER(C.c_uint)]
         self.x.XFetchName.argtypes = [C.c_void_p, C.c_ulong, C.POINTER(C.c_char_p)]
         self.x.XFree.argtypes = [C.c_void_p]
@@ -755,14 +835,28 @@ class Native(UIInput):
             time.sleep(.1)
 
     def click(self, x, y):
+        from tools.viewer.native_input import MutterInput
+        if self.native_input is None:
+            self.native_input = MutterInput(self.runtime)
         root = self.x.XDefaultRootWindow(self.display)
         rx, ry, child = C.c_int(), C.c_int(), C.c_ulong()
         self.x.XTranslateCoordinates.argtypes = [C.c_void_p, C.c_ulong, C.c_ulong, C.c_int, C.c_int, C.POINTER(C.c_int), C.POINTER(C.c_int), C.POINTER(C.c_ulong)]
         self.x.XTranslateCoordinates(self.display, self.window, root, int(x), int(y), C.byref(rx), C.byref(ry), C.byref(child))
-        self.xt.XTestFakeMotionEvent(self.display, -1, rx.value, ry.value, 0)
-        for pressed in (1, 0):
-            self.xt.XTestFakeButtonEvent(self.display, 1, pressed, 0)
-            self.x.XFlush(self.display)
+        self.x.XQueryPointer.argtypes = [C.c_void_p, C.c_ulong, C.POINTER(C.c_ulong), C.POINTER(C.c_ulong), C.POINTER(C.c_int), C.POINTER(C.c_int), C.POINTER(C.c_int), C.POINTER(C.c_int), C.POINTER(C.c_uint)]
+        pr, pc, px, py, wx, wy, state = C.c_ulong(), C.c_ulong(), C.c_int(), C.c_int(), C.c_int(), C.c_int(), C.c_uint()
+        # Device creation and pointer delivery are asynchronous. Inspect the
+        # actual window coordinates before pressing, including the first move.
+        for _ in range(4):
+            self.x.XQueryPointer(self.display, self.window, C.byref(pr), C.byref(pc), C.byref(px), C.byref(py), C.byref(wx), C.byref(wy), C.byref(state))
+            if abs(wx.value - x) <= 1 and abs(wy.value - y) <= 1:
+                break
+            self.native_input.motion(rx.value - px.value, ry.value - py.value)
+            time.sleep(.25)
+        self.x.XQueryPointer(self.display, self.window, C.byref(pr), C.byref(pc), C.byref(px), C.byref(py), C.byref(wx), C.byref(wy), C.byref(state))
+        if abs(wx.value - x) > 1 or abs(wy.value - y) > 1:
+            raise RuntimeError(f'Owned native pointer missed control: requested {(x, y)}, actual {(wx.value, wy.value)}, root {(px.value, py.value)}')
+        for pressed in (True, False):
+            self.native_input.button(pressed)
             time.sleep(.15)
 
     def screenshot(self, path):
@@ -800,7 +894,11 @@ class Native(UIInput):
         stop(self.process)
         if getattr(self, 'display', None):
             self.x.XCloseDisplay(self.display)
+        if getattr(self, 'native_input', None):
+            self.native_input.close()
         stop(self.compositor)
+        if hasattr(self, 'bus_process'):
+            stop(self.bus_process)
         if hasattr(self, 'old_auth'):
             if self.old_auth is None:
                 os.environ.pop('XAUTHORITY', None)
@@ -940,13 +1038,15 @@ def run(args):
         if args.enable_sound:
             before_sound = len(capture.refresh())
             driver.enable_sound(out)
+            driver.check_audio_recovery(out)
             if any(row.get('type') == 'result' for row in capture.refresh()[before_sound:]):
                 raise RuntimeError('Sound controls accidentally submitted a game command')
             checks.append('sound and radio mixer input with a running audio context')
+            checks.append('browser audio recovers from a main-thread stall without overlapping buffers')
         if args.start_click:
             offset = len(capture.refresh())
             UIInput.press(driver, driver.button('Start'))
-            capture.receipt(offset, 'start_game')
+            capture.single_receipt(offset, 'start_game')
         else:
             command(['Enter'], 'start_game')
         capture.wait(lambda: capture.obs().get('tick', 0) > 1, 'mission clock to start')
@@ -1142,11 +1242,13 @@ def run(args):
                     select(0, 'Fourier')
                     checks.append('crew selection keeps standing orders running')
             else:
+                view(True)
                 capture.wait(lambda: (capture.obs().get('available_actions', {}).get('can_repel') or {}).get('in_leviathan_zone'), 'arriving leviathan', timeout=30)
                 command(['r'], 'repel')
+                driver.screenshot(out / 'repelling-ego.png')
                 idle()
                 capture.wait(lambda: not (capture.obs().get('available_actions', {}).get('can_repel') or {}).get('in_leviathan_zone'), 'leviathan repelled')
-                checks.append('emergency repel through actual keyboard')
+                checks.append('first-person emergency repel through actual keyboard')
             capture.wait(lambda: all(g['delivered'] >= g['required'] for g in capture.obs()['scenario_item_progress']), 'all delivery goals', timeout=45)
         mission_ticks = capture.latest('hello')['episode'].get('max_ticks') or 2400
         end = capture.wait(lambda: capture.latest('end'), 'mission debrief', timeout=mission_ticks / args.pace + 10)
@@ -1163,7 +1265,9 @@ def run(args):
         driver.screenshot(out / 'debrief.png')
         checks.append('mission win and debrief')
         result = {'renderer': args.renderer, 'mission': args.mission, 'checks': checks,
-                  'outcome': end['outcome'], 'input': 'X11 window keyboard events' if args.renderer == 'native' else 'Chrome CDP'}
+                  'outcome': end['outcome'], 'input':
+                  ('X11 window keys and private compositor pointer' if args.start_click
+                   else 'X11 window keyboard events') if args.renderer == 'native' else 'Chrome CDP'}
         (out / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
         print(f'{args.renderer}: {args.mission}: {len(checks)} UI checks passed, mission won. {out}', flush=True)
     except Exception:

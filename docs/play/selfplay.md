@@ -76,20 +76,36 @@ After building and verifying the collection:
 ```
 
 Native input sends X11 keyboard events to the owned viewer client on its
-own headless Mutter/Xwayland display. XTEST is used for optional mouse input.
+own headless Mutter/Xwayland display. Optional pointer input uses that
+compositor's remote-input session on a private D-Bus socket in its temporary
+runtime. The bus has no service directories, so it cannot launch unrelated
+desktop portals or keyrings. Pointer coordinates must reach the displayed
+control before the test presses the button.
 Native attempts in one checkout serialize ownership of that display; concurrent
 Mutter sessions on this machine can otherwise lose focus or return black frames.
-It never sends keys or clicks to the owner's desktop. Install Mutter, Xwayland, libX11,
-and libXtst for that path. Browser input uses Chrome DevTools; install Chromium
+It never sends keys or clicks to the owner's desktop. Install Mutter, Xwayland,
+libX11, dbus-daemon and the GLib/GIO runtime libraries for that path.
+Browser input uses Chrome DevTools; install Chromium
 and `websocket-client` in the repository virtual environment. The browser must
 support the chosen renderer. The native binary defaults to
 `thaw-viewer/target/release/thaw-viewer`, and the bridge to
 `target/debug/thaw-bridge`. Override either with `--viewer-binary` or
 `--bridge-binary`; `THAW_SIM_BINARY` selects the simulator.
 
-Add `--start-click` to a browser run to exercise the visible Start button
-instead of Enter. Native verification uses keyboard input; XTEST clicks on the
-isolated headless desktop are unreliable here and are not counted as passed.
+Add `--start-click` to exercise the visible Start button instead of Enter.
+Native clicks use the private compositor connection because this machine's
+headless Xwayland input-emulation setup ignored XTEST pointer events. A failed
+mouse path does not fall back to Enter.
+
+The October 4 integrated native emergency run passed five checks and won;
+the single-scientist supply run with companions passed seven and won. Both
+used actual Start clicks through the private compositor and ordinary keyboard
+actions. The strict native/WASM viewer gate passed 436 tests with two ignored.
+Records are `native-field_emergency-7f2359eb` and
+`native-first_supply-ec289221` under `target/ui-selfplay/`.
+Independent native review accepts the ready instruction and HUD spacing.
+The emergency first-person screenshot does not show a readable creature-directed
+impact, and the arm/tool quality remains unfinished.
 Selfplay enables `--seat-ui-probe` (browser `?ui_probe=1`), a read-only log
 of currently visible action buttons and menu rows, their enabled state, and
 computed click bounds. The native loop selects labels with their actual
@@ -254,17 +270,34 @@ reran the introduction that exercises the changed controls.
 
 ## Browser output signal
 
+The emergency follow-up exposed a playback scheduling defect: overdue CPAL
+browser buffers started together, after the mixer limiter. One actual-input
+run recorded 327 late buffers, a maximum lateness of 4.715 seconds and estimated
+overlap of four buffers; sampled combined peak was 1.012. Another sampled 1.033.
+Failed runs remain under `target/ui-selfplay/` as
+`webgpu-field_emergency-59199726` and `webgpu-field_emergency-78a2c8a3`.
+The [local dependency patch](../../thaw-viewer/vendor/README.md) repairs the
+overdue playback cursor. Both repaired browser renderers won the emergency
+and companion supply missions with actual Start clicks and enabled sound.
+Sound selfplay now introduces a 250 ms main-thread stall before Start and
+requires recovery without late or overlapping buffer starts. The observer
+records requested scheduling and final mixed samples without changing either.
+Failures retain `audio-output-invalid.json` when output statistics are invalid.
+
 On October 4, the First supply mission won through actual input in WebGPU and
-WebGL2 at a 900 by 507 viewport, with eleven checks per run. Both used clicked
+WebGL2 at a 900 by 507 viewport, with twelve checks per run. Both used clicked
 Start, `--enable-sound`, `--browser-size 900x650`, the matching admitted mission,
 and the current sim and bridge pair. Records are
-`webgpu-first_supply-06e97c33` and `webgl2-first_supply-dd56e472` under
+`webgpu-first_supply-412b056a` and `webgl2-first_supply-dd04a291` under
 `target/ui-selfplay/`. The generated `audio-output.json` files retain the sampled
 peak and RMS, context state, analyser count, and invalid-sample flag.
 
-The WebGPU sample had two channel analysers, a maximum sampled peak of 0.841,
-and a maximum window RMS of 0.200. Both renderers also passed a fresh output
-check after reload and another real sound-button gesture. A running context
+The four repaired emergency and companion samples recorded zero late buffers
+and a maximum estimated overlap of one buffer, including the deliberate stall.
+The largest sampled peak was 0.841 and window RMS was 0.285. Emergency records
+are `webgpu-field_emergency-5b9d31cf` and `webgl2-field_emergency-f6620c0d`.
+Both companion runs also passed a fresh output check after reload and another
+real sound-button gesture. A running context
 without a tap or with zero output cannot pass. Invalid samples and sampled
 peaks above full scale refuse the run. These are sampled windows, not a
 continuous recording or proof that every radio phrase played. No production
@@ -330,3 +363,24 @@ actual 900 by 507 viewport, launched with `--browser-size 900x650`,
 `--start-click`, and `--enable-sound`. All three use `--mission living_colony`
 and `--seat 0`. Commands, observations, captures, and result JSON remain local
 generated evidence under `target/ui-selfplay/`.
+
+
+## Ready, clock and debrief follow-up
+
+The ready instruction keeps the Start control in place while the map is hovered.
+The scientist action badge sits below the measured mission-clock capsule. The
+survey map closes at the debrief, leaving the browser sound controls clear of
+its title. Independent full-frame and 900-pixel review accepts the native and
+browser emergency samples and the native companion sample recorded above.
+The narrow companion browser sample exposed an additional team-channel gap
+problem as the scientist status text grew. The channel now has a measured height
+limit below the scientist card while retaining scrolling. Independent review
+accepts all 28 repaired native and browser companion screenshots, including
+complete captured radio text, all three companion cards, reconnect and debrief.
+The superseded `webgpu-first_supply-0a3d349d` capture retains the touching borders.
+The actual-input probe measures both panels and rejects a gap below seven
+window pixels; this check protects growing status and radio text. The repaired
+companion runs pass seven native checks and twelve checks in each browser.
+The visual review does not establish that scrolling works in every window.
+These checks do not accept the first-person equipment or establish readable
+creature impact. See the [gameplay visual inventory](visual_gameplay.md).

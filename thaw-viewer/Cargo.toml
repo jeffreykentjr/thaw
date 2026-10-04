@@ -8,6 +8,11 @@ publish = false
 # Standalone workspace: the root workspace excludes this crate so the sim's
 # build and test commands never pull in the rendering stack.
 [workspace]
+exclude = ["vendor/cpal"]
+
+[patch.crates-io]
+# Recover the browser playback cursor after an overdue buffer callback.
+cpal = { path = "vendor/cpal" }
 
 # The web build picks its renderer at compile time. The default is WebGL2;
 # the WebGPU bundle builds with `--no-default-features --features webgpu`
