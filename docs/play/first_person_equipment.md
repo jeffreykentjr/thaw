@@ -8,9 +8,13 @@ and no image-generation API dependency.
 
 The replacement is an incremental asset improvement. It does not complete
 first-person play: fingers are still rigid, gathering lacks clear extraction,
-processing and delivery share an empty-hand pose, and some repel sequences
+processing and delivery lack held goods and physical handoffs, and some repel sequences
 frame only the creature's underside before an abrupt disappearance. The
 [gameplay visual inventory](visual_gameplay.md) keeps these separate action gaps.
+
+The [work completion correction](animation.md#work-completion-and-delivery)
+keeps the delivery gesture visible after processing without completing cargo
+handling.
 
 ## Author and reproduce
 

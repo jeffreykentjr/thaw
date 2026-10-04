@@ -305,3 +305,37 @@ use colony at tick 250 and reports at 2100.
 This acceptance covers local framing. Suit facets, crystal and station
 surfaces, scientists obscured by props, labels crossing terrain, sparse helmet
 scenery, and animal overlap remain. Still frames do not prove animation quality.
+
+## Work completion and delivery
+
+Gathering and processing completion keep their actual result effects without
+restarting a long hand pose when the start was already observed. Previously
+processing at tick 205 could hide the immediate delivery at 206. If a display
+refresh misses processing's start, its completion uses a short pose so the
+following delivery still fits the action queue's delay limit. This changes
+presentation scheduling, not simulator timing or player commands.
+
+[The delivery comparison](shots/work-completion.jpg) uses the same legal
+emergency seat record and authored equipment before and after the correction.
+Independent review inspected all 1,440 chronological frames across gathering,
+processing, delivery and repel, with selected whole 1920 and 900 pixel pairs.
+The correction removes stale repeated mining and shows delivery turning toward
+the dome entrance instead of continuing processing toward the stack. The five
+official static pairs, including the vent mirror, retain 46 of 48 checks;
+full and follow change the work pose and show the delivery ring, while the
+three seat pairs have no visible change. Strict native and WASM checks pass
+438 tests with two ignored. Tests also retain result events and rewind
+behavior, and cover a missed start followed immediately by delivery.
+Actual native Start, travel, gathering, processing, delivery and repel input
+won five checks in `target/ui-selfplay/native-field_emergency-2f389c29`.
+
+Local evidence is `.cache/playable-worlds/work-beat-review`, its capture wrapper
+`work-beat-review.sh`, and `work-beat-static-review` under the same directory.
+The source is `target/current-worlds-selected-travel-captures/field_emergency/seat.jsonl`;
+clips start at ticks 30, 110, 200 and 440, use quarter-speed 15-tick playback
+at 30 frames per second, and retain 120, 180, 180 and 240 frames per version.
+
+This accepts incremental scheduling. Delivery still uses an empty fist with
+rigid fingers, processing lacks a distinct receiving port, harvesting lacks
+a convincing withdrawal, and the close cropped creature and tool still vanish
+abruptly at the end of repel. These remain in the [visual inventory](visual_gameplay.md).

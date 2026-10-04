@@ -38,6 +38,8 @@ use super::station::{StationAnchors, WindowBoost};
 const MIN_GAP: f32 = 0.5;
 /// A beat that would start this many seconds after its event is dropped.
 const MAX_LAG: f32 = 0.5;
+/// A process first observed at completion needs room for the immediate handoff.
+const PROCESS_RESULT_SECONDS: f32 = 0.5;
 
 /// Beat phases as fractions of its length.
 pub const IMPACT: f32 = 0.32;
@@ -107,6 +109,7 @@ struct Watch {
     action: Vec<String>,
     target: Vec<Option<String>>,
     lane: Vec<&'static str>,
+    started: Vec<Option<BeatKind>>,
 }
 
 /// Every beat, per scientist, in start order.
@@ -220,6 +223,8 @@ impl DerivedTable for BeatTable {
         for (k, a) in frame.agents.iter().enumerate() {
             let before = prev.last_tick.get(k).copied().flatten();
             let resolved = a.last_tick.filter(|&t| Some(t) != before);
+            let started = prev.started.get(k).copied().flatten();
+            let last_kind = a.last.as_deref().and_then(BeatKind::from_action);
             if let (Some(at), Some(last)) = (resolved, a.last.as_deref())
                 && let Some(kind) = BeatKind::from_action(last)
                 && (kind == BeatKind::Repel
@@ -280,12 +285,25 @@ impl DerivedTable for BeatTable {
                     b.start + (MIN_GAP * rate).max(b.length * 0.6)
                 });
                 let start = (at as f32).max(earliest);
-                if start - at as f32 <= MAX_LAG * rate {
+                // A long gather or process has already posed at its observed
+                // start. Its completion still emits result effects, but must
+                // not queue another long pose that hides the next handoff.
+                let completion = a.last_result.as_deref() == Some("success")
+                    && started == Some(kind)
+                    && matches!(kind, BeatKind::Gather | BeatKind::Process);
+                if !completion && start - at as f32 <= MAX_LAG * rate {
+                    let length = if kind == BeatKind::Process
+                        && a.last_result.as_deref() == Some("success")
+                    {
+                        PROCESS_RESULT_SECONDS * rate
+                    } else {
+                        kind.seconds() * rate
+                    };
                     beats.push(Beat {
                         frame_tick: frame.tick,
                         event_tick: at,
                         start,
-                        length: kind.seconds() * rate,
+                        length,
                         kind,
                         node,
                         lane,
@@ -298,6 +316,18 @@ impl DerivedTable for BeatTable {
             now.action.push(a.action.clone());
             now.target.push(a.target.clone());
             now.lane.push(cargo_lane(&a.carrying));
+            now.started.push(
+                if resolved.is_some() && a.last_result.as_deref() == Some("started") {
+                    last_kind.filter(|k| matches!(k, BeatKind::Gather | BeatKind::Process))
+                } else if resolved.is_some()
+                    && last_kind == started
+                    && a.last_result.as_deref() == Some("success")
+                {
+                    None
+                } else {
+                    started.filter(|&k| BeatKind::from_action(&a.action) == Some(k))
+                },
+            );
         }
         self.watch.set(frame.tick, now);
     }
@@ -876,6 +906,70 @@ mod tests {
             }],
             ..default()
         }
+    }
+
+    #[test]
+    fn a_missed_process_start_still_leaves_room_for_the_deposit() {
+        let mut table = BeatTable::default();
+        let info = EpisodeInfo::default();
+        let map = MapData::default();
+        let mut process = frame(205, Some(205), "process");
+        process.agents[0].action = "idle".into();
+        let mut deposit = frame(206, Some(206), "deposit");
+        deposit.agents[0].action = "idle".into();
+        table.push(&info, &map, &process);
+        table.push(&info, &map, &deposit);
+        let beats = table.all(0);
+        assert_eq!(
+            beats.len(),
+            2,
+            "both completion and handoff must be visible"
+        );
+        assert_eq!(beats[1].kind, BeatKind::Deposit);
+        assert!(beats[1].start - 206.0 <= MAX_LAG * crate::fx::DEFAULT_TICK_RATE);
+        assert_eq!(table.active(0, 205.0).unwrap().0.kind, BeatKind::Process);
+        assert_eq!(
+            table.active(0, beats[1].start).unwrap().0.kind,
+            BeatKind::Deposit
+        );
+    }
+
+    #[test]
+    fn process_completion_does_not_hide_the_following_deposit() {
+        let mut table = BeatTable::default();
+        let info = EpisodeInfo::default();
+        let map = MapData::default();
+        let mut started = frame(115, Some(115), "process");
+        started.agents[0].action = "process".into();
+        started.agents[0].last_result = Some("started".into());
+        table.push(&info, &map, &started);
+        let mut pending = started.clone();
+        pending.tick = 116;
+        pending.agents[0].last_tick = Some(116);
+        pending.agents[0].last_result = Some("pending".into());
+        table.push(&info, &map, &pending);
+        let mut complete = frame(205, Some(205), "process");
+        complete.agents[0].action = "idle".into();
+        table.push(&info, &map, &complete);
+        let mut deposit = frame(206, Some(206), "deposit");
+        deposit.agents[0].action = "idle".into();
+        table.push(&info, &map, &deposit);
+        assert_eq!(table.all(0).len(), 2);
+        assert_eq!(table.active(0, 206.0).unwrap().0.kind, BeatKind::Deposit);
+        assert_eq!(
+            table
+                .events
+                .iter()
+                .filter(|(_, b)| b.kind == BeatKind::Process)
+                .count(),
+            2,
+            "both actual process events still reach result effects"
+        );
+        table.truncate_from(205);
+        table.push(&info, &map, &complete);
+        table.push(&info, &map, &deposit);
+        assert_eq!(table.all(0).len(), 2, "rewind restores the start history");
+        assert_eq!(table.active(0, 206.0).unwrap().0.kind, BeatKind::Deposit);
     }
 
     #[test]
