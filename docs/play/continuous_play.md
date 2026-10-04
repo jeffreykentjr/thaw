@@ -110,7 +110,9 @@ The survey map prioritizes the selected scientist's site and the station.
 Other site names appear when there is room; their markers and routes remain
 visible. Press Z for the expedition overview when choosing a distant site.
 Dense overviews show separated site names; zoom in to reveal nearby labels.
-The selected scientist's location also appears in the HUD.
+The selected scientist's location also appears in the HUD. Local isometric
+framing keeps a useful work area on small maps as well as large expeditions.
+Use the mouse wheel to move closer when inspecting a resource or crew member.
 
 An order can gather, return, process, and supply a station subsystem, or make
 material and build a relay. Repeat orders gather until full or depleted,
