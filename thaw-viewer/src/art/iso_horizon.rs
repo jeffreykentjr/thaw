@@ -710,6 +710,38 @@ mod tests {
     }
 
     #[test]
+    fn the_zones_near_field_depends_only_on_the_map_layout() {
+        let replay = ReplayRes(Replay::from_json(SAMPLE_REPLAY).expect("sample replay"));
+        let other = ReplayRes(hidden_variant(&replay));
+        let regions = super::super::regions::regions(&replay);
+        let dump = |replay: &ReplayRes| -> Vec<String> {
+            regions
+                .iter()
+                .flat_map(|region| {
+                    let detail = super::super::iso_eye_zone::zone_detail(region, &regions, replay);
+                    [detail.stones, detail.scuffs, detail.frost, detail.meltwater]
+                        .into_iter()
+                        .map(|mesh| {
+                            mesh.map(|mesh| {
+                                format!(
+                                    "{:?} {:?}",
+                                    mesh.attribute(Mesh::ATTRIBUTE_POSITION),
+                                    mesh.attribute(Mesh::ATTRIBUTE_COLOR)
+                                )
+                            })
+                            .unwrap_or_default()
+                        })
+                })
+                .collect()
+        };
+        assert_eq!(
+            dump(&replay),
+            dump(&other),
+            "the zones' near field changed with hidden truth"
+        );
+    }
+
+    #[test]
     fn the_horizon_is_irregular() {
         // Round the rim the crest heights vary widely and unevenly: no
         // repeating sawtooth.

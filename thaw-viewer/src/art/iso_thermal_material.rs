@@ -441,6 +441,37 @@ fn layer_array(png: &[u8], srgb: bool) -> Image {
     image
 }
 
+/// A decoded square RGBA8 tile as a mipmapped, repeating 2D texture.
+pub(crate) fn mipmapped_tile(decoded: &Image, srgb: bool) -> Image {
+    let format = if srgb {
+        TextureFormat::Rgba8UnormSrgb
+    } else {
+        TextureFormat::Rgba8Unorm
+    };
+    assert_eq!(
+        decoded.texture_descriptor.format, format,
+        "tiles are RGBA8 PNGs"
+    );
+    let size = decoded.width() as usize;
+    assert_eq!(size, decoded.height() as usize, "tiles are square");
+    let chain = mip_chain(decoded.data.as_ref().expect("decoded pixels"), size, srgb);
+    let mip_count = chain.len() as u32;
+    let mut image = Image::new_uninit(
+        Extent3d {
+            width: size as u32,
+            height: size as u32,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        format,
+        RenderAssetUsages::RENDER_WORLD,
+    );
+    image.data = Some(chain.concat());
+    image.texture_descriptor.mip_level_count = mip_count;
+    image.sampler = repeat_sampler();
+    image
+}
+
 /// Tileable value-noise octaves for breaking up layer repetition: four
 /// independent channels at 4, 9, 17 and 31 cells per tile.
 fn macro_noise() -> Image {

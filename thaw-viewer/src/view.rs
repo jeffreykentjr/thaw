@@ -92,7 +92,7 @@ impl Plugin for ViewPlugin {
             // before visibility is worked out from them.
             .add_systems(
                 PostUpdate,
-                (crate::ego::clear_eye, crate::ego::clear_eye_of_scientists)
+                (crate::ego::clear_eye, crate::ego::clear_eye_of_actors)
                     .after(TransformSystems::Propagate)
                     .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
             )

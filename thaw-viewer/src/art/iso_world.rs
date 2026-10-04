@@ -174,6 +174,15 @@ impl IsoFaunaModel {
     pub(crate) fn kind(&self) -> &str {
         &self.kind
     }
+
+    #[cfg(test)]
+    pub(crate) fn for_test(kind: &str) -> Self {
+        IsoFaunaModel {
+            slot: 0,
+            kind: kind.into(),
+            pack_scale: 1.0,
+        }
+    }
 }
 
 #[derive(Component, Clone)]

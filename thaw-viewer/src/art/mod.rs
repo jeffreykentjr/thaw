@@ -32,6 +32,7 @@ pub mod iso_corridor;
 pub mod iso_dressing;
 pub mod iso_effects;
 pub mod iso_eye_ground;
+pub mod iso_eye_zone;
 pub mod iso_geothermal_site;
 pub mod iso_horizon;
 pub mod iso_mass;
@@ -212,6 +213,19 @@ impl Plugin for ArtPlugin {
             app.add_systems(
                 Update,
                 fauna_finish::finish_fauna_materials.run_if(in_state(ViewState::Ready)),
+            );
+            // First person's per-camera scale and the zones' near field.
+            app.add_systems(
+                Update,
+                (
+                    iso_eye_ground::apply_eye_scale,
+                    (
+                        iso_eye_zone::spawn_eye_zones,
+                        iso_eye_zone::show_eye_zones.after(FogCompute),
+                    )
+                        .chain(),
+                )
+                    .run_if(in_state(ViewState::Ready)),
             );
             app.add_systems(
                 PostUpdate,

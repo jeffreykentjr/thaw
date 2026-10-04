@@ -570,6 +570,8 @@ pub fn eye_pose(
     let empty = FogView::default();
     let fog_view = fog.unwrap_or(&empty);
     let at = crate::agents::placed_position(replay, fog_view, k, tick, p, false);
+    let at = clear_of_creatures(replay, fog, tick, at);
+    let at = clear_of_structures(replay, fog, tick, at);
     let at = clear_of_station(&replay.map, at);
     let eye = Vec3::new(
         at.x,
@@ -663,6 +665,99 @@ pub fn clear_of_station(map: &crate::replay::MapData, at: Vec2) -> Vec2 {
         q += out * 2.0;
     }
     center + q
+}
+
+/// The eye keeps this far (world units, on the ground) from a leviathan
+/// the view can see. The leviathan spans about a hundred units wing to wing
+/// and holds low over the zone it attacks, so a scientist under it would
+/// otherwise look up into its hull from inside arm's reach, with the near
+/// plane cutting it. From here the eye sees the whole animal, as the
+/// station clearance keeps the eye off the tanks.
+pub const LEVIATHAN_EYE_CLEAR: f32 = 48.0;
+
+/// Move a point on the ground out of the clearance round every leviathan
+/// the view can see, by the least distance. Only creatures the view draws
+/// count: with fog, a creature hidden from the view never moves the eye,
+/// and positions come from the frame at the tick (no blend toward a later
+/// frame); without fog, the blended positions the animals are drawn at.
+/// Points farther away do not move.
+pub fn clear_of_creatures(replay: &Replay, fog: Option<&FogView>, tick: f32, at: Vec2) -> Vec2 {
+    let leviathan = |kind: &str| crate::fauna::shape_kind(kind) == "leviathan";
+    let places: Vec<Vec2> = match fog.filter(|f| f.on) {
+        None => replay
+            .fauna_at(tick)
+            .into_iter()
+            .filter(|(f, _)| leviathan(&f.kind))
+            .map(|(_, p)| p)
+            .collect(),
+        Some(fog) => replay
+            .try_frame(tick)
+            .map(|frame| {
+                frame
+                    .fauna
+                    .iter()
+                    .filter(|f| leviathan(&f.kind) && !fog.fauna_hidden(f.id))
+                    .map(|f| Vec2::new(f.x, f.y))
+                    .collect()
+            })
+            .unwrap_or_default(),
+    };
+    let disks: Vec<(Vec2, f32)> = places
+        .into_iter()
+        .map(|c| (c, LEVIATHAN_EYE_CLEAR))
+        .collect();
+    push_out(at, &disks)
+}
+
+/// The eye keeps this far (world units, on the ground) past a built
+/// structure's half width: a builder stands where it builds, so its eye
+/// would otherwise sit inside the field station or relay it just raised.
+pub const STRUCTURE_EYE_CLEAR: f32 = 4.0;
+
+/// Move a point on the ground out of every built structure the view draws
+/// (`presentation::structure_shown`, the frame at the tick), to its half
+/// width plus `STRUCTURE_EYE_CLEAR`, by the least distance, as
+/// `clear_of_station` does for the station. Points farther away do not move.
+pub fn clear_of_structures(replay: &Replay, fog: Option<&FogView>, tick: f32, at: Vec2) -> Vec2 {
+    let empty = FogView::default();
+    let fog = fog.unwrap_or(&empty);
+    let Some(frame) = replay.try_frame(tick) else {
+        return at;
+    };
+    let places: Vec<(Vec2, f32)> = frame
+        .structures
+        .iter()
+        .map(|s| (Vec2::new(s.x, s.y), s.kind.as_str()))
+        .filter(|(c, _)| crate::art::presentation::structure_shown(replay, fog, *c))
+        .map(|(c, kind)| {
+            (
+                c,
+                crate::art::presentation::structure_half_width(kind) + STRUCTURE_EYE_CLEAR,
+            )
+        })
+        .collect();
+    push_out(at, &places)
+}
+
+/// Move `at` out of every disk (center, radius) by the least distance, in a
+/// few passes for disks that overlap. Straight over a center it leaves
+/// toward the map's south, a fixed choice.
+fn push_out(at: Vec2, disks: &[(Vec2, f32)]) -> Vec2 {
+    let mut q = at;
+    for _ in 0..4 {
+        let mut moved = false;
+        for &(c, radius) in disks {
+            let d = q - c;
+            if d.length() < radius - 1e-3 {
+                q = c + d.try_normalize().unwrap_or(Vec2::NEG_Y) * radius;
+                moved = true;
+            }
+        }
+        if !moved {
+            break;
+        }
+    }
+    q
 }
 
 /// Whether `q` (from the station's center) keeps the eye's clearance from
@@ -1345,18 +1440,60 @@ pub fn clear_eye(
 /// the ground) is not drawn while it is: a teammate walking into the eye
 /// would otherwise fill the frame from inside its suit.
 pub const CLEAR_SCIENTIST: f32 = 4.5;
+/// The same for a creature, by kind: about the half width of its body
+/// (grazers and stalkers are 1.8 scientists long), and for a leviathan a
+/// little inside `LEVIATHAN_EYE_CLEAR`, which keeps the eye out of its
+/// reach in the first place: this only catches one the push cannot see
+/// (drawn spaced away from its recorded spot).
+pub const CLEAR_GRAZER: f32 = 9.0;
+pub const CLEAR_STALKER: f32 = 8.0;
+pub const CLEAR_LEVIATHAN: f32 = 30.0;
 
-/// Hide every scientist the eye stands within `CLEAR_SCIENTIST` of (a
-/// teammate crossing the seat's own scientist's path). It only ever hides:
-/// `iso_world::update_world` sets each scientist's visibility from the
-/// view's knowledge every frame, so a scientist the eye leaves is drawn
-/// again the next frame exactly as the view allows, and one the view
-/// cannot see stays hidden. A function of the eye and of positions already
-/// on screen, so it shows nothing new.
-pub fn clear_eye_of_scientists(
+fn creature_clearance(kind: &str) -> f32 {
+    match crate::fauna::shape_kind(kind) {
+        "leviathan" => CLEAR_LEVIATHAN,
+        "stalker" => CLEAR_STALKER,
+        _ => CLEAR_GRAZER,
+    }
+}
+
+/// Hide every actor the eye stands inside: a scientist within
+/// `CLEAR_SCIENTIST` of the eye on the ground (a teammate crossing the
+/// seat's own scientist's path), and a creature within its kind's
+/// clearance (a grazer wandering through the eye, a stalker at the strike).
+/// It only ever hides: `iso_world::update_world` sets each actor's
+/// visibility from the view's knowledge every frame, so an actor the eye
+/// leaves is drawn again the next frame exactly as the view allows, and
+/// one the view cannot see stays hidden. A function of the eye and of
+/// positions already on screen, so it shows nothing new.
+#[allow(clippy::type_complexity)]
+pub fn clear_eye_of_actors(
     rig: Res<CameraRig>,
     camera: Query<&Transform, With<IsoCamera>>,
-    mut agents: Query<(&GlobalTransform, &mut Visibility), With<crate::art::iso_world::IsoAgent>>,
+    mut agents: Query<
+        (&GlobalTransform, &mut Visibility),
+        (
+            With<crate::art::iso_world::IsoAgent>,
+            Without<crate::art::iso_world::IsoFauna>,
+        ),
+    >,
+    models: Query<
+        (
+            &crate::art::iso_world::IsoFaunaModel,
+            &GlobalTransform,
+            &Visibility,
+            &ChildOf,
+        ),
+        Without<crate::art::iso_world::IsoAgent>,
+    >,
+    mut fauna: Query<
+        &mut Visibility,
+        (
+            With<crate::art::iso_world::IsoFauna>,
+            Without<crate::art::iso_world::IsoAgent>,
+            Without<crate::art::iso_world::IsoFaunaModel>,
+        ),
+    >,
 ) {
     if !rig.mode.is_ego() {
         return;
@@ -1364,12 +1501,27 @@ pub fn clear_eye_of_scientists(
     let Ok(eye) = camera.single().map(|t| t.translation) else {
         return;
     };
-    for (at, mut vis) in &mut agents {
-        let foot = at.translation();
-        let near = Vec2::new(eye.x - foot.x, eye.z - foot.z).length() < CLEAR_SCIENTIST
+    let within = |foot: Vec3, radius: f32, tall: f32| {
+        Vec2::new(eye.x - foot.x, eye.z - foot.z).length() < radius
             && eye.y > foot.y - 4.0
-            && eye.y < foot.y + EYE_HEIGHT + 8.0;
-        if near && *vis != Visibility::Hidden {
+            && eye.y < foot.y + tall
+    };
+    for (at, mut vis) in &mut agents {
+        if within(at.translation(), CLEAR_SCIENTIST, EYE_HEIGHT + 8.0) && *vis != Visibility::Hidden
+        {
+            *vis = Visibility::Hidden;
+        }
+    }
+    for (model, at, model_vis, parent) in &models {
+        if *model_vis == Visibility::Hidden {
+            continue;
+        }
+        let Ok(mut vis) = fauna.get_mut(parent.parent()) else {
+            continue;
+        };
+        let radius = creature_clearance(model.kind());
+        if *vis != Visibility::Hidden && within(at.translation(), radius, radius * 2.0 + EYE_HEIGHT)
+        {
             *vis = Visibility::Hidden;
         }
     }
@@ -1740,7 +1892,7 @@ mod tests {
             let mut app = App::new();
             app.add_plugins(MinimalPlugins)
                 .insert_resource(CameraRig::new(mode, 1.0, true))
-                .add_systems(Update, clear_eye_of_scientists);
+                .add_systems(Update, clear_eye_of_actors);
             app.world_mut()
                 .spawn((IsoCamera, Transform::from_xyz(10.0, 3.0 + EYE_HEIGHT, 20.0)));
             let mut at = |x: f32, vis: Visibility| {
@@ -1921,6 +2073,150 @@ mod tests {
         assert!(walk_amount(&r, 0, 50.0) > 0.99);
         for i in 0..100 {
             assert!(bob(1.0, i as f32 * 0.037).abs() <= BOB_HEIGHT + 1e-6);
+        }
+    }
+
+    /// A builder standing where it built a field station or a relay looks
+    /// out from past its half width plus `STRUCTURE_EYE_CLEAR`; one already
+    /// clear does not move; with fog, a structure by no zone in view moves
+    /// nothing (the view does not draw it), and one by a zone in view does.
+    #[test]
+    fn the_eye_keeps_clear_of_built_structures_it_can_see() {
+        let built = |kind: &str, at: Vec2| crate::replay::StructureFrame {
+            id: 3,
+            kind: kind.into(),
+            x: at.x,
+            y: at.y,
+            hp: 1.0,
+            op: true,
+        };
+        let hub = Vec2::new(60.0, 0.0);
+        let mut r = walk();
+        r.map.zones = vec![zone(4, 60.0, 10.0)];
+        for f in &mut r.frames {
+            f.structures = vec![
+                built("field_station", hub),
+                built("comm_relay", Vec2::new(-80.0, 0.0)),
+            ];
+        }
+        let station = crate::art::presentation::structure_half_width("field_station");
+        let relay = crate::art::presentation::structure_half_width("comm_relay");
+        assert!(station > relay && relay > 2.0);
+        for (stand, centre, half) in [
+            (hub + Vec2::new(1.0, 0.5), hub, station),
+            (Vec2::new(-79.0, 0.0), Vec2::new(-80.0, 0.0), relay),
+        ] {
+            let cleared = clear_of_structures(&r, None, 1.0, stand);
+            assert!(
+                (cleared.distance(centre) - (half + STRUCTURE_EYE_CLEAR)).abs() < 1e-3,
+                "{stand} ends at {cleared}"
+            );
+        }
+        let far = hub + Vec2::new(0.0, 40.0);
+        assert_eq!(clear_of_structures(&r, None, 1.0, far), far);
+        let near = hub + Vec2::new(2.0, 0.0);
+        let mut fog = FogView {
+            on: true,
+            ..default()
+        };
+        fog.zones
+            .insert(4, crate::overlay_fog::FogState::Remembered);
+        assert_eq!(clear_of_structures(&r, Some(&fog), 1.0, near), near);
+        fog.zones.insert(4, crate::overlay_fog::FogState::InView);
+        assert!(clear_of_structures(&r, Some(&fog), 1.0, near).distance(hub) > station);
+    }
+
+    /// A frame with a leviathan (id 7) at `at`.
+    fn with_leviathan(at: Vec2) -> Replay {
+        let mut r = walk();
+        for f in &mut r.frames {
+            f.fauna = vec![crate::replay::FaunaFrame {
+                id: 7,
+                kind: "leviathan".into(),
+                x: at.x,
+                y: at.y,
+                state: "attacking".into(),
+                ..default()
+            }];
+        }
+        r
+    }
+
+    /// The eye under a leviathan moves out to `LEVIATHAN_EYE_CLEAR` from
+    /// it; an eye already that far does not move; a leviathan the view
+    /// cannot see moves nothing; a grazer moves nothing.
+    #[test]
+    fn the_eye_keeps_clear_of_a_leviathan_it_can_see() {
+        let beast = Vec2::new(40.0, 10.0);
+        let r = with_leviathan(beast);
+        for stand in [
+            beast,
+            beast + Vec2::new(5.0, -3.0),
+            beast + Vec2::new(-30.0, 0.0),
+        ] {
+            let cleared = clear_of_creatures(&r, None, 1.0, stand);
+            assert!(
+                (cleared.distance(beast) - LEVIATHAN_EYE_CLEAR).abs() < 1e-3,
+                "{stand} ends at {cleared}"
+            );
+        }
+        let far = beast + Vec2::new(0.0, LEVIATHAN_EYE_CLEAR + 1.0);
+        assert_eq!(clear_of_creatures(&r, None, 1.0, far), far);
+        let mut fog = FogView {
+            on: true,
+            ..default()
+        };
+        let near = beast + Vec2::new(5.0, 0.0);
+        assert!(clear_of_creatures(&r, Some(&fog), 1.0, near).distance(beast) > 47.0);
+        fog.hidden_fauna.insert(7);
+        assert_eq!(clear_of_creatures(&r, Some(&fog), 1.0, near), near);
+        let mut grazing = with_leviathan(beast);
+        for f in &mut grazing.frames {
+            f.fauna[0].kind = "grazer".into();
+        }
+        assert_eq!(clear_of_creatures(&grazing, None, 1.0, near), near);
+    }
+
+    /// A creature the eye stands inside is not drawn; one a body length
+    /// away is; one the view had hidden stays hidden; the isometric
+    /// cameras never hide one.
+    #[test]
+    fn a_creature_walking_into_the_eye_is_not_drawn_from_inside() {
+        for mode in [CameraMode::Ego, CameraMode::Follow] {
+            let mut app = App::new();
+            app.add_plugins(MinimalPlugins)
+                .insert_resource(CameraRig::new(mode, 1.0, true))
+                .add_systems(Update, clear_eye_of_actors);
+            app.world_mut()
+                .spawn((IsoCamera, Transform::from_xyz(0.0, EYE_HEIGHT, 0.0)));
+            let mut creature = |x: f32, kind: &str, vis: Visibility| {
+                let root = app
+                    .world_mut()
+                    .spawn((crate::art::iso_world::IsoFauna::for_test(0), vis))
+                    .id();
+                app.world_mut().spawn((
+                    crate::art::iso_world::IsoFaunaModel::for_test(kind),
+                    GlobalTransform::from_xyz(x, 0.0, 0.0),
+                    Visibility::Inherited,
+                    ChildOf(root),
+                ));
+                root
+            };
+            let inside = creature(3.0, "grazer", Visibility::Inherited);
+            let apart = creature(CLEAR_GRAZER + 6.0, "grazer", Visibility::Inherited);
+            let unseen = creature(2.0, "stalker", Visibility::Hidden);
+            let hull = creature(CLEAR_LEVIATHAN - 4.0, "leviathan", Visibility::Inherited);
+            app.update();
+            let ego = mode == CameraMode::Ego;
+            let hidden_if_ego = if ego {
+                Visibility::Hidden
+            } else {
+                Visibility::Inherited
+            };
+            assert_eq!(vis(&app, inside), hidden_if_ego);
+            assert_eq!(vis(&app, hull), hidden_if_ego);
+            assert_eq!(vis(&app, apart), Visibility::Inherited);
+            assert_eq!(vis(&app, unseen), Visibility::Hidden);
         }
     }
 }

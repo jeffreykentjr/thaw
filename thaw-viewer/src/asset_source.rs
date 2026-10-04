@@ -177,6 +177,8 @@ macro_rules! raw_file {
 pub const RAW: &[RawFile] = &[
     raw_file!("assets/terrain/layers_albedo_height.png"),
     raw_file!("assets/terrain/layers_normal_rough.png"),
+    raw_file!("assets/terrain/near_rock_albedo_512.png"),
+    raw_file!("assets/terrain/near_rock_normal_512.png"),
     raw_file!("assets/terrain/rime_field_v1_f32.bin"),
     raw_file!("assets/terrain/patches/rime_glass_section_v1.f32"),
     raw_file!("assets/terrain/patches/rime_glass_section_v1_classes.png"),

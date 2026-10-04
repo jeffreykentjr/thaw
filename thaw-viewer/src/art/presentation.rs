@@ -160,6 +160,29 @@ pub struct Site {
     scale: f32,
 }
 
+/// Whether a built structure at `at` is drawn in this view: always without
+/// fog, else only near a zone in view (the rule `update_sites` draws by).
+pub(crate) fn structure_shown(replay: &crate::replay::Replay, fog: &FogView, at: Vec2) -> bool {
+    !fog.on
+        || replay.map.zones.iter().any(|z| {
+            Vec2::new(z.x, z.y).distance(at) < 40.0
+                && fog.zones.get(&z.id) == Some(&FogState::InView)
+        })
+}
+
+/// The half width on the ground, world units, of a built structure of
+/// `kind` as `update_sites` draws it: the model's own half extent (the
+/// relay's pylon 4.3, the field station's hub 7.5, and a pack's model taken
+/// as the hub's) times its scale.
+pub(crate) fn structure_half_width(kind: &str) -> f32 {
+    let appearance = PACK.get().and_then(|p| p.structures.get(kind));
+    let base = match (appearance, kind) {
+        (None, "comm_relay") => 4.3,
+        _ => 7.5,
+    };
+    base * appearance.map_or(0.65, |a| a.scale)
+}
+
 /// Existing authored built-in sites are kept unless replaced by a pack. This draws resources
 /// and actual observed construction, with stable IDs and no spectator reads.
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
@@ -218,12 +241,7 @@ pub fn update_sites(
         );
     }
     for structure in &frame.structures {
-        if fog.on
-            && !replay.map.zones.iter().any(|z| {
-                Vec2::new(z.x, z.y).distance(Vec2::new(structure.x, structure.y)) < 40.0
-                    && fog.zones.get(&z.id) == Some(&FogState::InView)
-            })
-        {
+        if !structure_shown(&replay, &fog, Vec2::new(structure.x, structure.y)) {
             continue;
         }
         let appearance = PACK.get().and_then(|p| p.structures.get(&structure.kind));
