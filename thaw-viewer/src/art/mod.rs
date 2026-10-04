@@ -22,7 +22,7 @@
 pub mod actors;
 pub mod beasts;
 pub mod fauna_finish;
-mod fauna_footprint;
+pub(crate) mod fauna_footprint;
 mod fauna_motion;
 mod fauna_spacing;
 pub mod front;

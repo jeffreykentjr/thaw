@@ -753,6 +753,7 @@ pub(super) fn play_beats(
     mut commands: Commands,
     mut poses: ResMut<super::bones::BeatPoses>,
     mut reaches: ResMut<super::bones::Reaches>,
+    mut targets: Option<ResMut<super::bones::BeatTargets>>,
     anchors: Res<StationAnchors>,
     mut windows: ResMut<WindowBoost>,
     mut roots: Query<(Entity, &IsoAgent, &mut Transform, Option<&mut BeatPose>)>,
@@ -762,6 +763,10 @@ pub(super) fn play_beats(
     poses.0.resize(replay.episode.agent_count, None);
     reaches.0.clear();
     reaches.0.resize(replay.episode.agent_count, None);
+    if let Some(targets) = targets.as_deref_mut() {
+        targets.0.clear();
+        targets.0.resize(replay.episode.agent_count, None);
+    }
     windows.0 = 1.0;
     if clock.fast {
         return;
@@ -863,9 +868,12 @@ pub(super) fn play_beats(
                 .agents
                 .get(k)
                 .is_some_and(|a| verb(&a.action) == "move");
-            (!walking).then_some((beat.kind, u, target, eye.is_some()))
+            (!walking).then_some((beat.kind, beat.event_tick, u, target, eye.is_some()))
         })();
-        if let Some((kind, u, target, eye)) = played {
+        if let Some((kind, event_tick, u, target, eye)) = played {
+            if let Some(slot) = targets.as_deref_mut().and_then(|t| t.0.get_mut(k)) {
+                *slot = Some((kind, event_tick, target));
+            }
             if let Some(slot) = poses.0.get_mut(k) {
                 *slot = Some((kind, u));
             }
@@ -1203,6 +1211,29 @@ mod capture_determinism {
             state(&mut many, suit);
         }
         assert_eq!(state(&mut many, suit), once);
+    }
+
+    #[test]
+    fn a_posed_beat_records_where_it_lands_for_the_motion_log() {
+        let tick = 104.0 + 0.4 * BeatKind::Gather.seconds() * crate::fx::DEFAULT_TICK_RATE;
+        let (mut posed, suit) = world(tick);
+        posed.insert_resource(super::super::bones::BeatTargets::default());
+        state(&mut posed, suit);
+        let targets = &posed.resource::<super::super::bones::BeatTargets>().0;
+        let Some((kind, event_tick, at)) = targets[0] else {
+            panic!("no target recorded: {targets:?}");
+        };
+        assert_eq!((kind, event_tick), (BeatKind::Gather, 100));
+        // The gather lands on node 3, at (30, 10) on the map.
+        assert!(Vec2::new(at.x - 30.0, at.z - 10.0).length() < 1.0, "{at}");
+        // Past the beat nothing is recorded.
+        let (mut late, suit) = world(400.0);
+        late.insert_resource(super::super::bones::BeatTargets::default());
+        state(&mut late, suit);
+        assert_eq!(
+            late.resource::<super::super::bones::BeatTargets>().0[0],
+            None
+        );
     }
 }
 

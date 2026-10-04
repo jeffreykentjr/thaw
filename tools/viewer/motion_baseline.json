@@ -1,0 +1,80 @@
+{
+ "clips": {
+  "ego_walk": {
+   "camera.jerk_m_s3_p95": 1441.113,
+   "camera.pops": 2,
+   "camera.turn_deg_s_p95": 270.0,
+   "camera.turn_jerk_deg_s3_p95": 21000.011,
+   "foot_slide.per_contact_cm_p95": 78.967,
+   "foot_slide.speed_cm_s_p95": 318.186,
+   "frames": 300,
+   "overlap.scientist_creature_share": 0.0,
+   "overlap.scientist_pair_share": 0.0,
+   "pops.creature": 0,
+   "pops.scientist": 0,
+   "pops.scientist_accel_m_s2_p95": 14.227,
+   "reach.at_tick_m_median": null,
+   "ticks": [
+    6180.0,
+    6778.0
+   ]
+  },
+  "ego_work": {
+   "camera.jerk_m_s3_p95": 9779.178,
+   "camera.pops": 8,
+   "camera.turn_deg_s_p95": 276.013,
+   "camera.turn_jerk_deg_s3_p95": 243272.822,
+   "foot_slide.per_contact_cm_p95": 160.891,
+   "foot_slide.speed_cm_s_p95": 481.073,
+   "frames": 300,
+   "overlap.scientist_creature_share": 0.0,
+   "overlap.scientist_pair_share": 0.0,
+   "pops.creature": 0,
+   "pops.scientist": 0,
+   "pops.scientist_accel_m_s2_p95": 72.362,
+   "reach.at_tick_m_median": 2.326,
+   "ticks": [
+    0.0,
+    597.9999389648438
+   ]
+  },
+  "iso_follow": {
+   "camera.jerk_m_s3_p95": 435.038,
+   "camera.pops": 0,
+   "camera.turn_deg_s_p95": 0.0,
+   "camera.turn_jerk_deg_s3_p95": 0.522,
+   "foot_slide.per_contact_cm_p95": 550.125,
+   "foot_slide.speed_cm_s_p95": 3347.668,
+   "frames": 450,
+   "overlap.scientist_creature_share": 0.087,
+   "overlap.scientist_pair_share": 0.062,
+   "pops.creature": 10,
+   "pops.scientist": 0,
+   "pops.scientist_accel_m_s2_p95": 265.99,
+   "reach.at_tick_m_median": 2.75,
+   "ticks": [
+    1870.0,
+    2768.0
+   ]
+  },
+  "iso_work": {
+   "camera.jerk_m_s3_p95": 128.385,
+   "camera.pops": 0,
+   "camera.turn_deg_s_p95": 0.0,
+   "camera.turn_jerk_deg_s3_p95": 0.535,
+   "foot_slide.per_contact_cm_p95": 130.643,
+   "foot_slide.speed_cm_s_p95": 495.326,
+   "frames": 300,
+   "overlap.scientist_creature_share": 0.0,
+   "overlap.scientist_pair_share": 0.073,
+   "pops.creature": 0,
+   "pops.scientist": 0,
+   "pops.scientist_accel_m_s2_p95": 45.303,
+   "reach.at_tick_m_median": 1.935,
+   "ticks": [
+    0.0,
+    597.9999389648438
+   ]
+  }
+ }
+}
