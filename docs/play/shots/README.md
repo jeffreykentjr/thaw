@@ -37,6 +37,46 @@ commands and viewer logs. The gallery resizes the rendered viewports and adds
 plain camera and mission labels.
 The reel is encoded directly from the viewer's raw 1280 by 720 RGBA frames.
 
+## Capture a selected mission or moment
+
+The tool now includes the colony and research expedition in its default
+collection, producing seven gallery rows and six excerpts totaling 24 seconds.
+The committed gallery and reel above retain their earlier five-world,
+16-second review. To work on one mission, capture its admitted play first, then
+select its gallery playhead and recorded motion excerpts:
+
+```sh
+.venv/bin/python tools/worlds/capture.py --mission living_colony \
+  --out target/colony-capture
+.venv/bin/python tools/worlds/showcase.py \
+  --viewer thaw-viewer/target/release/thaw-viewer \
+  --captures target/colony-capture --output target/colony-showcase \
+  --mission living_colony --at-tick 250 \
+  --clip living_colony:follow:100 --clip living_colony:ego:245
+```
+
+Repeat `--mission` for several gallery rows and `--clip` for several excerpts
+of the same mission. Each clip is four seconds at 30 frames per second and
+30 simulation ticks per second; `--clip-seconds` changes its duration.
+Use `--shots-only` for a gallery without video. A requested playhead or excerpt
+must fit within the recorded granted views. Custom clip selections replace the
+default excerpts; they do not change the controller's recorded actions.
+
+A failed rerun removes the previous finished gallery and reel. Every rendered
+image must be fresh, nonblank, and exactly 1920 by 1080. Every raw clip must
+contain the requested complete frames; ffprobe decodes the encoded clips and
+reel to check their dimensions and frame counts. These checks catch stale,
+clamped, and truncated artifacts. They do not establish visual quality or
+human playability. Inspect the actual full frames and chronological video.
+
+The October 4 development check captured the colony at tick 250 and two
+four-second excerpts starting at ticks 220 and 245. All three images rendered
+at 1920 by 1080; both encoded clips decoded to 120 frames at 1280 by 720,
+and the assembled eight-second reel decoded to 240 frames. Local output is
+`target/showcase-selected`; its command list and logs reproduce the inputs.
+This verifies the selected-mission path, not the default seven-world reel or
+the art quality of the colony.
+
 [Material comparisons](materials.jpg) are paired rendered captures of the old
 and accepted crystal surfaces. Their sources and review limits are recorded in
 [the material review](../material_review.md). Artwork and voiced phrases have
