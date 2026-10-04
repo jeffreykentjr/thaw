@@ -97,19 +97,44 @@ pub(super) fn cycle(replay: &Replay, agent: usize, tick: f32) -> f32 {
     phase(distance().unwrap_or(0.0), agent)
 }
 
-/// The fraction of the walk cycle at the drawn body position
-/// (`motion_plan::position`): the distance walked, eased over the same
-/// window as the body, so the stride slows and stops with the suit.
-/// `ahead` is `motion_plan::may_look_ahead` for the view.
+/// The distance walked at the drawn body position (`motion_plan::position`),
+/// eased over the same window as the body. `ahead` is
+/// `motion_plan::may_look_ahead` for the view.
+fn travel_in(replay: &Replay, agent: usize, tick: f32, ahead: bool) -> Option<f32> {
+    let history = replay.table::<WalkHistory>()?.0.get(agent)?;
+    let track = super::motion_plan::Scalar(|frame: &Frame| {
+        history.at(frame.tick).map(|step| step.distance as f32)
+    });
+    super::motion_plan::scalar_mean(replay, &track, tick, ahead)
+}
+
+/// The fraction of the walk cycle at the drawn body position, so the stride
+/// slows and stops with the suit.
 pub(super) fn cycle_in(replay: &Replay, agent: usize, tick: f32, ahead: bool) -> f32 {
-    let distance = || {
-        let history = replay.table::<WalkHistory>()?.0.get(agent)?;
-        let track = super::motion_plan::Scalar(|frame: &Frame| {
-            history.at(frame.tick).map(|step| step.distance as f32)
-        });
-        super::motion_plan::scalar_mean(replay, &track, tick, ahead)
-    };
-    phase(f64::from(distance().unwrap_or(0.0)), agent)
+    cycle_over(replay, agent, tick, ahead, 1.0)
+}
+
+/// The fraction of a gait cycle whose stride is `scale` times the walk's, at
+/// the drawn body position.
+pub(super) fn cycle_over(replay: &Replay, agent: usize, tick: f32, ahead: bool, scale: f64) -> f32 {
+    let distance = f64::from(travel_in(replay, agent, tick, ahead).unwrap_or(0.0));
+    phase(distance / scale, agent)
+}
+
+/// The drawn body's ground speed in world units per simulated second, over
+/// the `span` ticks that end at `tick`.
+pub(super) fn speed_in(
+    replay: &Replay,
+    agent: usize,
+    tick: f32,
+    ahead: bool,
+    span: f32,
+) -> Option<f32> {
+    let rate = replay.episode.tick_rate.unwrap_or(60.0).max(1.0);
+    let span = span.max(1.0);
+    let now = travel_in(replay, agent, tick, ahead)?;
+    let then = travel_in(replay, agent, tick - span, ahead)?;
+    Some(((now - then) * rate / span).max(0.0))
 }
 
 fn phase(distance: f64, agent: usize) -> f32 {

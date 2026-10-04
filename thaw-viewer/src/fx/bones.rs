@@ -1,10 +1,10 @@
-//! Procedural bone offsets for the action beats. The shared scientist rig
-//! has no gather, carry or repel clip, so each beat bends a few bones on
-//! top of the replay-timed clip pose: the torso and knees fold into a
-//! gather, the arms swing the cargo into a deposit, the right arm thrusts
-//! a repel. The offsets run after the animation system has written the
-//! clip pose each frame and are a function of the beat's progress, so they
-//! are stable under pause and seek like the rest of the beat.
+//! Procedural bone offsets for the action beats, bent on top of the
+//! replay-timed clip pose: the arms press into processing and the right arm
+//! thrusts a repel. Gathering and depositing have library clips (a kneel
+//! and a set-down, `art::scientist_clips`), so their beats bend nothing.
+//! The offsets run after the animation system has written the clip pose
+//! each frame and are a function of the beat's progress, so they are stable
+//! under pause and seek like the rest of the beat.
 
 use bevy::math::Affine3A;
 use bevy::prelude::*;
@@ -230,14 +230,7 @@ pub fn bend(kind: BeatKind, bone: Bone, u: f32) -> f32 {
     let w = envelope(u);
     let through = if u < 0.32 { -0.4 } else { 1.0 };
     let angle = match (kind, bone) {
-        // A bend at the waist and a two-handed reach toward the node. The
-        // legs stay on the clip pose: the rig has no foot lock, so a bent
-        // leg lifts its foot off the ground.
-        (BeatKind::Gather, Bone::Torso) => 0.3,
-        (BeatKind::Gather, Bone::UpperArmL | Bone::UpperArmR) => -0.9 * through,
-        // Both arms swing the cargo forward into the depot.
-        (BeatKind::Deposit, Bone::Torso) => 0.2,
-        (BeatKind::Deposit, Bone::UpperArmL | Bone::UpperArmR) => -1.1 * through,
+        // Gather and Deposit play the kneel and set-down clips instead.
         (BeatKind::Process, Bone::Torso) => 0.15,
         (BeatKind::Process, Bone::UpperArmL | Bone::UpperArmR) => -0.6,
         // A right-arm thrust at the animal.
@@ -545,9 +538,27 @@ mod tests {
                 assert!(bend(kind, bone, 1.0).abs() < 1e-5);
             }
         }
-        assert!(bend(BeatKind::Gather, Bone::Torso, 0.4) > 0.25);
+        assert!(bend(BeatKind::Process, Bone::Torso, 0.4) > 0.1);
         // The legs stay on the clip pose, so the feet stay on the ground.
-        assert_eq!(bend(BeatKind::Gather, Bone::LowerLegL, 0.4), 0.0);
+        assert_eq!(bend(BeatKind::Process, Bone::LowerLegL, 0.4), 0.0);
+    }
+
+    /// The kneel and set-down clips carry gathering and depositing, so
+    /// those beats leave the clip pose alone.
+    #[test]
+    fn clip_covered_beats_do_not_bend() {
+        for kind in [BeatKind::Gather, BeatKind::Deposit] {
+            for bone in [
+                Bone::Torso,
+                Bone::UpperArmL,
+                Bone::UpperArmR,
+                Bone::LowerArmR,
+            ] {
+                for i in 0..=20 {
+                    assert_eq!(bend(kind, bone, i as f32 / 20.0), 0.0);
+                }
+            }
+        }
     }
 
     #[test]

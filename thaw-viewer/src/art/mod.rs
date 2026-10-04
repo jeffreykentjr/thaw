@@ -57,6 +57,7 @@ pub mod presentation;
 pub mod props;
 pub mod regions;
 pub mod registry;
+mod scientist_clips;
 pub mod tokens;
 pub mod weather;
 

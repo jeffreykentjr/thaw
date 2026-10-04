@@ -95,3 +95,47 @@ its corrected slow walk and stop into basic feeding. See
 `docs/play/animation.md#authored-animal-clips` for inputs, camera counts, and
 limits. The tooling itself does not establish animation quality or human
 enjoyment. Other silhouettes and profiles require their own review.
+
+## Retarget humanoid library clips onto the scientists
+
+The three scientist suits share the 2022 CC0 Quaternius Astronaut skeleton
+(`CharacterArmature`, 62 joints). Each suit GLB keeps the five clips it was
+built with. Extra motion comes from one shared file,
+`assets/mesh/thaw_scientist_clips.glb`: the same skeleton with no mesh, so
+the clips download once and play on every suit by bone name.
+
+The source is the CC0 Quaternius Universal Animation Library, Standard tier
+(free), whose itch.io page serves the zip without a login. Its license, hashes
+and the clip list are in `thaw-viewer/assets/LICENSES.md`. Rebuild with
+Blender 5.2.1:
+
+```sh
+blender -b --python tools/viewer/retarget_humanoid.py -- \
+  "Universal Animation Library[Standard]/Unreal-Godot/UAL1_Standard.glb" \
+  thaw-viewer/assets/mesh/thaw_scientist_clips.glb
+```
+
+The script refuses a source or target whose SHA-256 differs from the pinned
+one. Both rigs rest in a T pose facing -Y, so every mapped bone takes the
+source bone's world rotation change from rest. The body follows the pelvis,
+scaled by the hip-height ratio. The Astronaut's feet hang from `Root`, not
+from the shins, so each foot follows the source ankle and the legs are
+solved as two-bone chains onto it, bending toward the source knee; planted
+feet stay planted on the shorter-shinned suit. Looping clips ease their last
+six frames into the first. The carry walk is the rig's own walk (so its
+measured 18-unit stride still holds) with a forward lean and the arm swing
+held in. The script prints the run's stride against the walk's and the phase
+of its left-foot plant; `art/scientist_clips.rs` holds both as `RUN_STRIDE`
+and `RUN_PHASE`.
+
+Clip channels that no clip of the suits or the library moves are dropped,
+since the viewer leaves a channel at its last written value. Every kept
+channel is written by every library clip. To add a clip: add it to `CLIPS`
+in the script, rebuild, add a `Clip` variant with its index in name order,
+and run the viewer test `clip_indices_match_the_files`, which reads the
+shipped GLBs.
+
+The Standard tier has no point, turn-in-place or dedicated carry clip, and
+the hand and finger poses come from a bare-handed mannequin, so gloves can
+intersect at the tightest grips. Review every new clip on the real suits in
+Blender before shipping; a valid export is not visual acceptance.
