@@ -134,6 +134,26 @@
             moss: (color: "#ff7a36", intensity: 900000.0, range: 100.0, height: 12.0),
             transect_gain: 1.0,
         ),
+        // What the full tier adds in first person (render_tier.rs).
+        tier: (
+            ssao: (quality: "High", thickness: 1.0),
+            contact_shadows: (steps: 32, thickness: 0.5, length: 6.0),
+            atmosphere: (
+                world_per_meter: 100.0,
+                planet_radius_km: 6360.0,
+                height_km: 60.0,
+                ground_albedo: "#8a8f94",
+                gas_scattering: (6.0, 17.0, 36.0),
+                gas_absorption: (36.0, 40.0, 26.0),
+                gas_scale_km: 8.0,
+                dust_scattering: (24.0, 10.0, 3.0),
+                dust_absorption: (2.0, 8.0, 16.0),
+                dust_scale_km: 0.6,
+                dust_asymmetry: 0.92,
+                disk_gain: 3.0,
+                fog_color: Some("#c2d4e4"),
+            ),
+        ),
         biome_tint: {
             "camp": "#ffffff",
             "moss_hollow": "#ffffff",
@@ -155,7 +175,11 @@
             smaa: None,
             shadow_map_size: 4096,
             cascades: 2,
-            ssao: false,
+            // First person only (render_tier.rs): SSAO natively, contact
+            // shadows and the atmosphere's sky natively and on WebGPU.
+            ssao: true,
+            contact_shadows: true,
+            atmosphere: true,
         ),
         // The WebGL2 fallback: one directional light (the sun), one
         // cascade, a smaller shadow map, SMAA, no compute passes.
@@ -169,6 +193,8 @@
             shadow_map_size: 2048,
             cascades: 1,
             ssao: false,
+            contact_shadows: false,
+            atmosphere: false,
         ),
     },
 )

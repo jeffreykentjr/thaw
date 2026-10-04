@@ -10,6 +10,9 @@ station clearance, sky bands and the sun's aureole, "Eye-level look") are
 built. The final review of 2026-10-03 is in "Final verification". The plan
 is in the owner approved plan of 2026-10-02, Part B.
 
+The full tier's atmosphere sky, SSAO and contact shadows in first person
+are in `docs/play/render_tiers.md`.
+
 ## What it is
 
 A first-person camera for the viewer: a perspective view from a scientist's
