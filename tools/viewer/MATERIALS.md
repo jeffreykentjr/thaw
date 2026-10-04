@@ -84,7 +84,7 @@ It never applies to a rig. For example, build the raw fungus family above, then
 stage its adult without replacing the bundled asset:
 
 ```sh
-.venv/bin/python tools/viewer/bake_materials.py target/art/thaw_fungus_adult_raw.glb target/fungus_preview/mesh/thaw_trellis_moss_adult.glb --profile fungus --pigment-attribute COLOR_1 --swatches tools/viewer/materials/fungus_swatches.json --tri-budget 14000 --match-size thaw-viewer/assets/mesh/thaw_trellis_moss_adult.glb --size 512
+.venv/bin/python tools/viewer/bake_materials.py target/art/thaw_fungus_adult_raw.glb target/fungus_preview/mesh/thaw_trellis_moss_adult.glb --profile fungus --pigment-attribute COLOR_0 --swatches tools/viewer/materials/fungus_swatches.json --tri-budget 14000 --match-size thaw-viewer/assets/mesh/thaw_trellis_moss_adult.glb --size 512
 ```
 
 This command uses the accepted family swatches and the source emission. It is an authoring preview;
@@ -92,6 +92,28 @@ it has not passed the family acceptance review. The bundled crystal and fungi
 stay unchanged when the baker changes. Review regenerated atlases again before
 replacing them. [The material record](../../docs/play/material_review.md)
 explains the observed failure and the limits of the diagnostic comparisons.
+
+## Continuous source charts
+
+The fungus builder now exports continuous UV charts around each lathed cup
+and stalk. A seam closes each chart; roots, pods, and other pieces without
+charts can still use generated projection. Baking with `--uv-layout source`
+keeps the valid charts, projects only faces with zero UV area, normalizes
+island density, and packs the atlas with the requested pixel padding.
+It requires an existing source UV map. The default `generated` mode still
+projects the entire mesh.
+
+```sh
+.venv/bin/python tools/viewer/bake_materials.py target/art/thaw_fungus_adult_raw.glb target/fungus_source_preview/mesh/thaw_trellis_moss_adult.glb --profile fungus --pigment-attribute COLOR_0 --swatches tools/viewer/materials/fungus_swatches.json --match-size thaw-viewer/assets/mesh/thaw_trellis_moss_adult.glb --uv-layout source --size 1024
+```
+
+The fresh raw builder's biological gradient is `COLOR_0`; earlier intermediate
+exports used `COLOR_1`. Select the actual source attribute rather than assuming
+the intermediate name. This comparison uses 1024 pixels to match the earlier
+seam diagnostic, not as a new default. Compare at 512 before choosing a shipped
+budget. A source chart can still have distortion or seams, and topology changes
+from beveling or decimation still need inspection. The bundled fungus family
+is unchanged.
 
 ## Scientists and other rigged GLBs
 

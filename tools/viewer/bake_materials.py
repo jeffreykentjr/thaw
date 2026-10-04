@@ -99,13 +99,37 @@ def bake(job):
         decimate.ratio = budget / triangles
         decimate.use_collapse_triangulate = True
         bpy.ops.object.modifier_apply(modifier=decimate.name)
+    source_uv = job.get("uv_layout") == "source"
+    if source_uv and not obj.data.uv_layers:
+        raise ValueError("source UV layout requires a source UV map")
     bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.select_all(action="DESELECT" if source_uv else "SELECT")
+    unmapped = 0
+    if source_uv:
+        bpy.ops.object.mode_set(mode="OBJECT")
+        uv = obj.data.uv_layers.active.data
+        for face in obj.data.polygons:
+            points = [uv[index].uv.copy() for index in face.loop_indices]
+            edges = [(points[i] - points[0], points[i + 1] - points[0])
+                     for i in range(1, len(points) - 1)]
+            area = sum(abs(a.x * b.y - a.y * b.x) for a, b in edges)
+            face.select = area < 1e-10
+            unmapped += face.select
+        bpy.ops.object.mode_set(mode="EDIT")
     # A relative island margin grows with chart size and can spend most of a
     # dense cluster's atlas on empty space. Reserve actual pixels instead.
-    bpy.ops.uv.smart_project(angle_limit=1.15,
-                             island_margin=job["uv_margin_pixels"] / job["size"],
-                             margin_method="FRACTION")
+    if not source_uv or unmapped:
+        bpy.ops.uv.smart_project(angle_limit=1.15,
+                                 island_margin=job["uv_margin_pixels"] / job["size"],
+                                 margin_method="FRACTION")
+    if source_uv:
+        # Preserve the authored continuous cup/stalk charts. Only unmapped
+        # faces above were projected; pack all islands at equal texel density.
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.select_all(action="SELECT")
+        bpy.ops.uv.average_islands_scale()
+        bpy.ops.uv.pack_islands(margin=job["uv_margin_pixels"] / job["size"],
+                                margin_method="FRACTION", rotate=True)
     bpy.ops.object.mode_set(mode="OBJECT")
     obj.data.uv_layers.active.name = "MaterialUV"
     obj.data.calc_loop_triangles()
@@ -292,6 +316,8 @@ def main():
                         help="Gap between UV islands in atlas pixels (4 by default)")
     parser.add_argument("--tri-budget", type=int,
                         help="Optional static triangle budget applied before unwrapping")
+    parser.add_argument("--uv-layout", choices=("generated", "source"), default="generated",
+                        help="Generate charts, or retain source charts and project unmapped faces")
     parser.add_argument("--materials", type=Path, help="JSON material-name to profile overrides")
     parser.add_argument("--swatches", type=Path, help="JSON material-name to linear RGBA palette overrides")
     parser.add_argument("--emission-fraction", type=float, default=0,
@@ -313,6 +339,7 @@ def main():
     job = {"source": str(args.source.resolve()), "output": str(args.output.resolve()),
            "profile": args.profile, "size": args.size, "bevel_meters": args.bevel_meters,
            "pigment_attribute": args.pigment_attribute,
+           "uv_layout": args.uv_layout,
            "uv_margin_pixels": args.uv_margin_pixels, "tri_budget": args.tri_budget,
            "materials": json.loads(args.materials.read_text()) if args.materials else {}}
     if args.match_size:

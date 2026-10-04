@@ -108,3 +108,35 @@ plus neutral lighting. None of these fungus trials replaced the bundled assets
 or cleared the family acceptance gate. Pixel padding improves the reusable
 workflow; source UV design, biological depth, and geometry remain part of the
 next art pass. No image API was used.
+
+## Continuous fungus UV charts
+
+October 4. The raw fungus builder now authors one continuous chart per lathed
+cup or stalk. The baker can retain these charts with `--uv-layout source`,
+project only unmapped pieces, and pack them at consistent island density.
+Generated projection remains the default, and no bundled asset changed.
+
+The controlled adult comparison uses the same 27,346 triangles, raw `COLOR_0`
+biological gradient, family swatches, matched height, and 1024-pixel maps.
+Generated projection gives a median triangle area of 4.55 square pixels,
+7,583 subpixel triangles, and 131 black centroid samples. Source charts give
+11.77 square pixels, 696 subpixel triangles, and zero black centroid samples.
+The GLB sizes are 2,143,268 and 2,425,704 bytes respectively. These are local
+coverage diagnostics, not a guarantee of seam removal or a runtime budget.
+
+The [source-chart command](../../tools/viewer/MATERIALS.md#continuous-source-charts)
+reproduces the candidate; omit `--uv-layout source` for the generated control.
+Blender 5.2.1 completed both bakes. Captures under the ignored
+`.cache/playable-worlds/fungus-uv-review` use the preceding follow fixture,
+neutral lighting, and a close helmet camera at normalized position
+`0.480769,0.470588`, yaw 218. Accepted, generated, and source frames share the
+same viewer binary and capture inputs; full-size and 900-pixel versions exist.
+
+Fresh independent review accepts the source-chart workflow as a modest seam
+improvement over generated projection. All three follow frames retain 12/12
+pass-band checks, with p95 82.50 against target 84.51 and center p95 80.50
+against 81.49. The accepted family still wins: its broader interior shading
+communicates cup depressions better. The source bake retains dense striping
+and abrupt patches, and its broad undersides do not resolve gill anatomy.
+Neutral and close cameras are diagnostics without target acceptance claims.
+The next family pass needs those shape and material repairs, not more noise.
