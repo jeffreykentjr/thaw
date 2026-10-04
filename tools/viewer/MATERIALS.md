@@ -61,6 +61,38 @@ provides ambient shading; do not multiply a second strong AO bake into color.
 Roughness varies within a narrow range for each physical family. Emission
 belongs to specific lamps, seams, and living accents, with small bloom.
 
+## Atlas coverage and geometry budgets
+
+The default `--uv-margin-pixels 4` requests a four-pixel gap between UV islands.
+Bake dilation fills half that gap from each side. Padding stays tied to the
+texture size; the old relative margin could leave a dense cluster with many
+triangles sampling empty atlas pixels. Two pixels is the minimum; use wider
+padding only when the camera or mip levels show a seam, because wider gaps
+leave less room for the actual surfaces.
+
+The baker prints triangle count, median UV area in square pixels, and how many
+UV triangles cover less than one pixel. A warning is guidance for inspection,
+not a visual pass or a guarantee of a defect. A narrow triangle can still
+render correctly through neighboring texels; an atlas with adequate area can
+still have bad seams or material choices. Try a simpler cluster or separate
+atlases before increasing every family to 1024 pixels.
+
+`--tri-budget 14000` optionally decimates a static mesh after welding and
+beveling, before unwrapping. It keeps the source material regions and pigment
+attributes. Check thin stalks, rims, silhouettes, and seams after reduction.
+It never applies to a rig. For example, build the raw fungus family above, then
+stage its adult without replacing the bundled asset:
+
+```sh
+.venv/bin/python tools/viewer/bake_materials.py target/art/thaw_fungus_adult_raw.glb target/fungus_preview/mesh/thaw_trellis_moss_adult.glb --profile fungus --pigment-attribute COLOR_1 --swatches tools/viewer/materials/fungus_swatches.json --tri-budget 14000 --match-size thaw-viewer/assets/mesh/thaw_trellis_moss_adult.glb --size 512
+```
+
+This command uses the accepted family swatches and the source emission. It is an authoring preview;
+it has not passed the family acceptance review. The bundled crystal and fungi
+stay unchanged when the baker changes. Review regenerated atlases again before
+replacing them. [The material record](../../docs/play/material_review.md)
+explains the observed failure and the limits of the diagnostic comparisons.
+
 ## Scientists and other rigged GLBs
 
 Keep the authored geometry, bone order, skin weights, bind pose, and clips.

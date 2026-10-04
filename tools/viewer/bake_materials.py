@@ -14,6 +14,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from statistics import median
 
 
 PROFILES = {
@@ -91,16 +92,44 @@ def bake(job):
         weighted = obj.modifiers.new("Facet normals", "WEIGHTED_NORMAL")
         weighted.keep_sharp = True
         bpy.ops.object.modifier_apply(modifier=weighted.name)
+    budget = job.get("tri_budget")
+    triangles = sum(len(face.vertices) - 2 for face in obj.data.polygons)
+    if budget and triangles > budget:
+        decimate = obj.modifiers.new("Triangle budget", "DECIMATE")
+        decimate.ratio = budget / triangles
+        decimate.use_collapse_triangulate = True
+        bpy.ops.object.modifier_apply(modifier=decimate.name)
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=1.15, island_margin=.015)
+    # A relative island margin grows with chart size and can spend most of a
+    # dense cluster's atlas on empty space. Reserve actual pixels instead.
+    bpy.ops.uv.smart_project(angle_limit=1.15,
+                             island_margin=job["uv_margin_pixels"] / job["size"],
+                             margin_method="FRACTION")
     bpy.ops.object.mode_set(mode="OBJECT")
     obj.data.uv_layers.active.name = "MaterialUV"
+    obj.data.calc_loop_triangles()
+    uv = obj.data.uv_layers.active.data
+    areas = []
+    for triangle in obj.data.loop_triangles:
+        a, b, c = (uv[index].uv for index in triangle.loops)
+        u, v = b - a, c - a
+        areas.append(abs(u.x * v.y - u.y * v.x) * job["size"] ** 2 / 2)
+    if not areas:
+        raise ValueError("source contains no triangles after mesh preparation")
+    small = sum(area < 1 for area in areas)
+    print(f"UV atlas: {len(areas)} triangles, median {median(areas):.2f} square pixels, "
+          f"{small}/{len(areas)} below one square pixel", flush=True)
+    if small > len(areas) * .1:
+        print("Warning: many UV triangles have less than one pixel of coverage; "
+              "inspect seams at the play camera, simplify the cluster, split its atlas, "
+              "or increase texture size before adding detail.", flush=True)
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
     scene.cycles.samples = 16
-    scene.render.bake.margin = 8
+    scene.render.bake.margin = job["uv_margin_pixels"] // 2
+    scene.render.bake.margin_type = "EXTEND"
     scene.render.bake.use_clear = True
     size = job["size"]
     images = {}
@@ -259,6 +288,10 @@ def main():
     parser.add_argument("output", type=Path)
     parser.add_argument("--profile", choices=PROFILES, required=True)
     parser.add_argument("--size", type=int, choices=(256, 512, 1024), default=512)
+    parser.add_argument("--uv-margin-pixels", type=int, default=4,
+                        help="Gap between UV islands in atlas pixels (4 by default)")
+    parser.add_argument("--tri-budget", type=int,
+                        help="Optional static triangle budget applied before unwrapping")
     parser.add_argument("--materials", type=Path, help="JSON material-name to profile overrides")
     parser.add_argument("--swatches", type=Path, help="JSON material-name to linear RGBA palette overrides")
     parser.add_argument("--emission-fraction", type=float, default=0,
@@ -268,6 +301,10 @@ def main():
     parser.add_argument("--bevel-meters", type=float, default=0,
                         help="Optional physical edge width, assuming ten asset units per meter")
     args = parser.parse_args()
+    if not 2 <= args.uv_margin_pixels <= 16:
+        parser.error("UV margin must be between 2 and 16 pixels")
+    if args.tri_budget is not None and args.tri_budget < 1:
+        parser.error("triangle budget must be positive")
     if not 0 <= args.bevel_meters <= .05:
         parser.error("bevel width must be between zero and .05 meters")
     if not 0 <= args.emission_fraction <= .2:
@@ -276,6 +313,7 @@ def main():
     job = {"source": str(args.source.resolve()), "output": str(args.output.resolve()),
            "profile": args.profile, "size": args.size, "bevel_meters": args.bevel_meters,
            "pigment_attribute": args.pigment_attribute,
+           "uv_margin_pixels": args.uv_margin_pixels, "tri_budget": args.tri_budget,
            "materials": json.loads(args.materials.read_text()) if args.materials else {}}
     if args.match_size:
         job["reference"] = str(args.match_size.resolve())

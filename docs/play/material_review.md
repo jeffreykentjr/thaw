@@ -75,3 +75,36 @@ short baseline sample, not a measured 62 MiB crystal texture.
 Future migration should reuse material families, unwrap sources correctly,
 repair the actual geometry, and accept a representative group before replacing
 its family. More fine noise will not fix a cap hole, visor, or bent joint.
+
+
+## Atlas coverage follow-up
+
+October 4. Local controls isolated the cap slits in the rejected fungus bake:
+they remained with normal maps removed, backface culling changed, and lighting
+removed, but disappeared when the baked base color was replaced by a constant.
+A fresh export from the committed fungus builder has the same biological color
+values as the earlier source. That rules out an accidental AO mutation in the
+staged raw asset for this sample.
+
+The dense cluster's relative UV padding left many triangles with too little
+atlas coverage. On the same 27,346-triangle adult, fungus profile, explicit
+`COLOR_1` pigment, family swatches, matched height, and 1024-pixel atlas, changing
+from the old relative margin to four-pixel padding and two-pixel extension
+increased median UV triangle area from 0.87 to 4.55 square pixels. Sampling
+nearest atlas texels at triangle centroids found 410 entirely dark samples
+before and 133 afterward. This is a local diagnostic, not a guarantee that
+all seams are repaired; narrow triangles and roots still need inspection.
+
+Reproduce the current layout with the raw fungus builder, then the static bake
+command in [the material guide](../../tools/viewer/MATERIALS.md), leaving out
+`--tri-budget` and using `--size 1024` for this comparison. The preceding baker
+used relative padding `.015` and bake margin 8. The current baker prints coverage
+and allows an optional static triangle budget. A separate 14,000-triangle,
+512-pixel authoring preview completed but still warned about subpixel coverage.
+The candidate that restored cap emission also lost too much cup depth.
+
+The comparisons use the same native follow fixture and camera recorded above,
+plus neutral lighting. None of these fungus trials replaced the bundled assets
+or cleared the family acceptance gate. Pixel padding improves the reusable
+workflow; source UV design, biological depth, and geometry remain part of the
+next art pass. No image API was used.
