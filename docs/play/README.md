@@ -5,6 +5,7 @@ For the implemented local commander and single-scientist modes, start with
 [world authoring guide](../../tools/worlds/README.md) covers generated levels,
 custom resources, species, and presentation packs.
 [Offline surface materials](../../tools/viewer/MATERIALS.md) covers asset authoring.
+[Scientist motion](animation.md) describes recorded gait and its remaining limits.
 The [delivery record](richer_worlds.md) records engineering checks and the
 human and visual release gates.
 

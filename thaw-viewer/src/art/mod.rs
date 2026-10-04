@@ -46,6 +46,7 @@ pub mod iso_world;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod landform_export;
 pub mod landform_patch;
+mod locomotion;
 pub mod look;
 pub mod presentation;
 pub mod props;
@@ -149,6 +150,7 @@ impl Plugin for ArtPlugin {
                     .run_if(art_on),
             );
         if crate::palette::isometric() {
+            app.add_systems(Startup, locomotion::register);
             iso_thermal_material::register(app);
             // Particles, beats, ground marks and shake (`crate::fx`).
             app.add_plugins(crate::fx::FxPlugin);
