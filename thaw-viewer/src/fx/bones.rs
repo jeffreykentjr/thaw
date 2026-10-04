@@ -95,6 +95,12 @@ pub struct CargoRest {
     pub rest: Transform,
 }
 
+/// Where each posing scientist's beat lands this frame, with its kind and
+/// the tick its action resolved, written by `beats::play_beats`. Only the
+/// clip's motion log (`devtools`) reads it, to measure the hand against the work.
+#[derive(Resource, Default)]
+pub struct BeatTargets(pub Vec<Option<(BeatKind, u64, Vec3)>>);
+
 /// Each resting scientist's breath this frame: the phase in seconds, how
 /// far the breath has blended in since the suit came to rest, and whether
 /// the suit is exhausted. Written by `idle_poses`.

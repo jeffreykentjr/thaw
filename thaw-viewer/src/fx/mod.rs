@@ -209,6 +209,7 @@ impl Plugin for FxPlugin {
             .init_resource::<shake::ShakeState>()
             .init_resource::<bones::BeatPoses>()
             .init_resource::<bones::Reaches>()
+            .init_resource::<bones::BeatTargets>()
             .init_resource::<bones::IdlePoses>()
             .init_resource::<station::StationAnchors>()
             .init_resource::<station::WindowBoost>()

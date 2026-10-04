@@ -29,7 +29,7 @@ pub struct Footprints(HashMap<String, f32>);
 impl Footprints {
     /// Radius in the model's horizontal plane, including pack scale. The
     /// caller applies the same pose scale as the drawn feeding model.
-    pub(super) fn radius(&self, kind: &str) -> f32 {
+    pub(crate) fn radius(&self, kind: &str) -> f32 {
         self.0.get(kind).copied().unwrap_or(18.0)
     }
 }

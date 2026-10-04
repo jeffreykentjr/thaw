@@ -237,7 +237,11 @@ impl Plugin for ClipPlugin {
                 .after(crate::playback::advance)
                 .run_if(in_state(ViewState::Ready)),
         )
-        .add_systems(Last, (log_clip_frame, finish_clip).chain());
+        .add_systems(Update, tag_motion_bones)
+        .add_systems(
+            Last,
+            (log_clip_frame, log_motion_frame, finish_clip).chain(),
+        );
     }
 }
 
@@ -365,6 +369,170 @@ fn log_clip_frame(
     );
 }
 
+/// The feet and wrists the motion log follows, in its order.
+const MOTION_BONES: [&str; 4] = ["Foot.L", "Foot.R", "Wrist.L", "Wrist.R"];
+
+/// A foot or wrist bone of scientist `agent` (`slot` indexes
+/// [`MOTION_BONES`]), tagged for the clip's motion log.
+#[derive(Component)]
+struct MotionBone {
+    agent: usize,
+    slot: usize,
+}
+
+/// Tag the feet and wrists of each suit once its scene has spawned.
+#[allow(clippy::type_complexity)]
+fn tag_motion_bones(
+    mut commands: Commands,
+    named: Query<(Entity, &Name), (Added<Name>, Without<MotionBone>)>,
+    parents: Query<&ChildOf>,
+    agents: Query<&crate::art::iso_world::IsoAgent>,
+) {
+    for (entity, name) in &named {
+        // glTF node names can carry an exporter prefix; match the tail.
+        let tail = name.as_str().rsplit([':', '|']).next().unwrap_or("");
+        let Some(slot) = MOTION_BONES.iter().position(|b| *b == tail) else {
+            continue;
+        };
+        if let Some(agent) = parents
+            .iter_ancestors(entity)
+            .find_map(|ancestor| agents.get(ancestor).ok())
+        {
+            commands.entity(entity).insert(MotionBone {
+                agent: agent.index(),
+                slot,
+            });
+        }
+    }
+}
+
+fn v3(v: Vec3) -> [f32; 3] {
+    [v.x, v.y, v.z]
+}
+
+/// A scientist's entry in the motion log before its bones and reach: its
+/// root position when drawn, and its scale in world units to one authored
+/// meter of the suit, which sits in a shell under the root.
+fn scientist_entry(root: &GlobalTransform, drawn: bool) -> serde_json::Value {
+    let (scale, _, at) = root.to_scale_rotation_translation();
+    serde_json::json!({
+        "p": drawn.then_some(v3(at)),
+        "scale": scale.x * crate::art::iso_world::SCIENTIST_SHELL_SCALE,
+        "drawn": drawn,
+        "bones": [null, null, null, null],
+    })
+}
+
+/// One `motion {json}` line per recorded frame, beside the `clip frame`
+/// line, for tools/viewer/motion_metrics.py: the camera's mode, world
+/// position, rotation, vertical field of view and aspect ratio; each
+/// scientist's scale (world units to one authored suit meter) and whether
+/// it is drawn, and for a drawn one its root, feet and wrists in world
+/// space and the work its beat lands on with the tick the action resolved;
+/// and each drawn creature's position, kind and footprint radius in world
+/// units. Everything is read from transforms after propagation, so it is
+/// what the frame drew.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+fn log_motion_frame(
+    state: Res<ClipState>,
+    pb: Option<Res<Playback>>,
+    rig: Option<Res<crate::camera::CameraRig>>,
+    camera: Query<(&GlobalTransform, &Projection), With<crate::camera::IsoCamera>>,
+    agents: Query<(
+        &crate::art::iso_world::IsoAgent,
+        &GlobalTransform,
+        &InheritedVisibility,
+    )>,
+    bones: Query<(&MotionBone, &GlobalTransform)>,
+    targets: Option<Res<crate::fx::bones::BeatTargets>>,
+    fauna: Query<(
+        Entity,
+        &crate::art::iso_world::IsoFauna,
+        &GlobalTransform,
+        &InheritedVisibility,
+    )>,
+    models: Query<(
+        &crate::art::iso_world::IsoFaunaModel,
+        &ChildOf,
+        &InheritedVisibility,
+    )>,
+    footprints: Option<Res<crate::art::fauna_footprint::Footprints>>,
+    mut logged: Local<u32>,
+) {
+    let Some(pb) = pb else {
+        return;
+    };
+    if *logged >= state.requested {
+        return;
+    }
+    *logged = state.requested;
+    let Ok((cam, projection)) = camera.single() else {
+        return;
+    };
+    let (_, rotation, translation) = cam.to_scale_rotation_translation();
+    let (fov, aspect) = match projection {
+        Projection::Perspective(p) => (Some(p.fov.to_degrees()), Some(p.aspect_ratio)),
+        _ => (None, None),
+    };
+    let mut scientists = BTreeMap::new();
+    // A scientist this frame does not draw logs no position: in a seat
+    // capture its transform may still hold a place the seat cannot see.
+    for (agent, t, vis) in &agents {
+        scientists
+            .entry(agent.index())
+            .or_insert_with(|| scientist_entry(t, vis.get()));
+    }
+    for (bone, t) in &bones {
+        if let Some(entry) = scientists.get_mut(&bone.agent)
+            && entry["drawn"] == true
+        {
+            entry["bones"][bone.slot] = serde_json::json!(v3(t.translation()));
+        }
+    }
+    if let Some(targets) = targets {
+        for (k, target) in targets.0.iter().enumerate() {
+            if let (Some((kind, tick, at)), Some(entry)) = (target, scientists.get_mut(&k))
+                && entry["drawn"] == true
+            {
+                entry["reach"] = serde_json::json!({
+                    "kind": format!("{kind:?}").to_lowercase(),
+                    "tick": tick,
+                    "at": v3(*at),
+                });
+            }
+        }
+    }
+    let mut creatures = BTreeMap::new();
+    let mut roots = BTreeMap::new();
+    for (entity, slot, t, vis) in &fauna {
+        if vis.get() {
+            let (scale, _, at) = t.to_scale_rotation_translation();
+            roots.insert(entity, (slot.index(), at, scale.x));
+        }
+    }
+    for (model, parent, vis) in &models {
+        let Some(&(slot, at, scale)) = roots.get(&parent.parent()) else {
+            continue;
+        };
+        if !vis.get() {
+            continue;
+        }
+        let radius = footprints.as_ref().map(|f| f.radius(model.kind()) * scale);
+        creatures.entry(slot).or_insert_with(
+            || serde_json::json!({"p": v3(at), "kind": model.kind(), "radius": radius}),
+        );
+    }
+    let line = serde_json::json!({
+        "frame": *logged - 1,
+        "tick": pb.tick,
+        "mode": rig.map(|r| format!("{:?}", r.mode)),
+        "camera": {"p": v3(translation), "q": [rotation.x, rotation.y, rotation.z, rotation.w], "fov": fov, "aspect": aspect},
+        "scientists": scientists,
+        "fauna": creatures,
+    });
+    println!("motion {line}");
+}
+
 fn finish_clip(mut state: ResMut<ClipState>, clip: Res<Clip>, mut exit: MessageWriter<AppExit>) {
     if state.requested < clip.frames || state.writer.is_none() {
         return;
@@ -422,6 +590,46 @@ mod clip_tests {
             let exits = app.world().resource::<Messages<AppExit>>();
             assert!(exits.get_cursor().read(exits).any(AppExit::is_error));
         }
+    }
+
+    #[test]
+    fn the_motion_log_scale_is_one_authored_suit_meter() {
+        use crate::art::iso_world::{SCIENTIST_ROOT_SCALE, SCIENTIST_SHELL_SCALE};
+        // A suit grown with zoom: the root's scale times the shell's.
+        let root = GlobalTransform::from(
+            Transform::from_xyz(3.0, 0.0, 4.0).with_scale(Vec3::splat(SCIENTIST_ROOT_SCALE * 1.5)),
+        );
+        let entry = scientist_entry(&root, true);
+        let scale = entry["scale"].as_f64().unwrap() as f32;
+        let expected = SCIENTIST_ROOT_SCALE * 1.5 * SCIENTIST_SHELL_SCALE;
+        assert!((scale - expected).abs() < 1e-4, "{scale} != {expected}");
+        // A suit the frame does not draw logs no position.
+        assert!(scientist_entry(&root, false)["p"].is_null());
+    }
+
+    #[test]
+    fn feet_and_wrists_of_a_suit_are_tagged_for_the_motion_log() {
+        use crate::art::iso_world::IsoAgent;
+        let mut app = App::new();
+        app.add_systems(Update, tag_motion_bones);
+        let world = app.world_mut();
+        let suit = world.spawn(IsoAgent::for_test(2)).id();
+        let armature = world.spawn((Name::new("Armature"), ChildOf(suit))).id();
+        let foot = world.spawn((Name::new("Foot.R"), ChildOf(armature))).id();
+        let wrist = world
+            .spawn((Name::new("rig:Wrist.L"), ChildOf(armature)))
+            .id();
+        let other = world
+            .spawn((Name::new("UpperArm.L"), ChildOf(armature)))
+            .id();
+        let loose = world.spawn(Name::new("Foot.L")).id();
+        app.update();
+        let world = app.world();
+        let tag = |e: Entity| world.get::<MotionBone>(e).map(|b| (b.agent, b.slot));
+        assert_eq!(tag(foot), Some((2, 1)));
+        assert_eq!(tag(wrist), Some((2, 2)));
+        assert_eq!(tag(other), None);
+        assert_eq!(tag(loose), None);
     }
 }
 

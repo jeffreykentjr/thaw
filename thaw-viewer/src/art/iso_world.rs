@@ -46,7 +46,7 @@ use super::iso_transect::{TransectPlacement, public_transect};
 use super::landform_patch;
 use super::regions::{self, Biome, Region};
 
-const SCIENTIST_SHELL_SCALE: f32 = 1.4;
+pub(crate) const SCIENTIST_SHELL_SCALE: f32 = 1.4;
 /// The scientist root's modeled scale; `fx::readability` grows it with zoom.
 pub(crate) const SCIENTIST_ROOT_SCALE: f32 = 7.3;
 const SCIENTIST_HELMET_HEIGHT: f32 = 1.82;
