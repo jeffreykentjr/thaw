@@ -17,7 +17,9 @@ use bevy::sprite::Anchor;
 use bevy::ui::FocusPolicy;
 use bevy::window::PrimaryWindow;
 use serde_json::Value;
-use thaw_protocol::seat::{SeatArm, SeatClock, SeatEnd, SeatHello, SeatObservation, SeatResult};
+use thaw_protocol::seat::{
+    SeatArm, SeatClock, SeatEnd, SeatHello, SeatObservation, SeatResult, SeatTeammate,
+};
 
 use super::SeatRes;
 use super::link::SeatLink;
@@ -90,7 +92,7 @@ impl Plugin for SeatHudPlugin {
 }
 
 #[derive(Component, Clone, Copy, PartialEq, Eq, Debug)]
-enum SeatText {
+pub(crate) enum SeatText {
     Integrity,
     AlertText,
     AlertValue,
@@ -249,7 +251,17 @@ struct SeatDetailsPane;
 struct RoleIcon;
 
 #[derive(Component)]
-struct TeamCard(usize);
+pub(crate) struct TeamCard(pub usize);
+
+/// Continuous sessions include the whole roster. The selected scientist has
+/// their own card, leaving these rows for the other crew members.
+pub(crate) fn teammate(hello: &SeatHello, index: usize) -> Option<&SeatTeammate> {
+    hello
+        .teammates
+        .iter()
+        .filter(|mate| mate.agent_id != hello.seat)
+        .nth(index)
+}
 
 #[derive(Component)]
 struct TeamIcon(usize);
@@ -1007,9 +1019,19 @@ fn spawn_hud(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<Shape
             });
             for i in 0..3 {
                 p.spawn((
+                    Button,
+                    widgets::UiButton {
+                        disabled: true,
+                        ..default()
+                    },
                     TeamCard(i),
+                    widgets::Tooltip::default(),
+                    BorderColor::all(glass::HAIR),
                     Node {
                         margin: UiRect::top(Val::Px(10.0)),
+                        padding: UiRect::all(Val::Px(3.0)),
+                        border: UiRect::all(Val::Px(1.0)),
+                        border_radius: BorderRadius::all(Val::Px(4.0)),
                         ..hbox(12.0)
                     },
                 ))
@@ -1293,7 +1315,11 @@ fn doing(action: &str) -> String {
         "move" | "move_to" => "Moving".into(),
         "gather" => "Gathering".into(),
         "process" => "Processing".into(),
-        "deposit" => "Depositing".into(),
+        "deposit" => "Delivering".into(),
+        "build" => "Building".into(),
+        "repair" => "Repairing".into(),
+        "interact" => "Operating a field control".into(),
+        "wait" | "wait_for" | "advance_ticks" => "Waiting".into(),
         "repel" => "Repelling".into(),
         "quarantine" => "In quarantine".into(),
         other => {
@@ -1322,6 +1348,35 @@ fn own_action(replay: &Replay, frame: &Frame, seat: usize) -> Option<String> {
     })
 }
 
+/// Standing-order feedback is available only for explicitly granted crew.
+fn order_words(state: &SeatState, scientist: u32) -> Option<String> {
+    let controller = state.hello.as_ref()?.controller.as_ref()?;
+    if !controller.scientists.contains(&scientist) {
+        return None;
+    }
+    let order = state
+        .latest
+        .as_ref()?
+        .obs
+        .orders
+        .iter()
+        .find(|o| o.scientist == scientist)?;
+    let phase = match order.phase.as_str() {
+        "outbound" => "traveling to supplies",
+        "returning" => "returning to station",
+        "gathering" => "gathering supplies",
+        "processing" => "making supplies",
+        "depositing" => "delivering supplies",
+        "building" => "constructing",
+        "maintaining" => "maintaining equipment",
+        "storing" => "storing raw goods",
+        "taking" => "collecting stored goods",
+        "done" => "finished",
+        _ => "working",
+    };
+    Some(format!("{}: {phase}", order.description))
+}
+
 /// The command details describe only this seat's turn and its own visible
 /// action.
 fn command_words(
@@ -1340,10 +1395,7 @@ fn command_words(
         return ("MISSION OVER", "See the debrief".into(), meta);
     }
     if state.hello.as_ref().is_some_and(|h| h.controller.is_some()) {
-        let order = state
-            .latest
-            .as_ref()
-            .and_then(|v| v.obs.orders.iter().find(|o| o.scientist as usize == seat));
+        let order = order_words(state, seat as u32);
         let environment = state
             .latest
             .as_ref()
@@ -1361,11 +1413,7 @@ fn command_words(
             })
             .unwrap_or_else(|| "B: actions   Tab: scientist".into());
         return if let Some(order) = order {
-            (
-                "ORDER UNDER WAY",
-                format!("{}: {}", order.description, order.phase.replace('_', " ")),
-                environment.clone(),
-            )
+            ("ORDER UNDER WAY", order, environment.clone())
         } else {
             (
                 "CREW CONTROL",
@@ -1460,8 +1508,8 @@ pub fn team_words(
     };
     let action = mark
         .and_then(|m| m.action.as_deref())
-        .filter(|a| !a.is_empty() && *a != "idle")
-        .map(|a| format!(", {a}"))
+        .filter(|a| !a.is_empty() && !matches!(*a, "idle" | "noop"))
+        .map(|a| format!(", {}", doing(a).to_lowercase()))
         .unwrap_or_default();
     Some(format!(
         "{}: {place}{action}",
@@ -1948,7 +1996,12 @@ fn update_hud(
             Without<ScenarioProgressCard>,
         ),
     >,
-    mut team_cards: Query<(&TeamCard, &mut Node)>,
+    mut team_cards: Query<(
+        &TeamCard,
+        &mut Node,
+        &mut widgets::UiButton,
+        &mut widgets::Tooltip,
+    )>,
     mut texts: Query<(&SeatText, &mut Text, &mut TextColor)>,
     mut gauges: Query<(&SeatMeter, &mut Gauge), (Without<Meter>, Without<Segments>)>,
     mut meters: Query<(&SeatMeter, &mut Meter), (Without<Gauge>, Without<Segments>)>,
@@ -2046,11 +2099,21 @@ fn update_hud(
     } else {
         ""
     };
-    for (card, mut node) in &mut team_cards {
-        node.display = if card.0 < hello.teammates.len() {
+    for (card, mut node, mut button, mut tooltip) in &mut team_cards {
+        node.display = if teammate(hello, card.0).is_some() {
             Display::Flex
         } else {
             Display::None
+        };
+        let mate = teammate(hello, card.0);
+        button.disabled = mate.is_none_or(|m| !seat.can_select_scientist(m.agent_id));
+        *tooltip = if let Some(mate) = mate.filter(|_| !button.disabled) {
+            widgets::Tooltip::new(
+                format!("Control {}", words::scientist_name(mate.agent_id as usize)),
+                "Select this scientist. Their existing order keeps running.",
+            )
+        } else {
+            widgets::Tooltip::default()
         };
     }
     for (mut vis, mut border) in &mut alert {
@@ -2146,7 +2209,7 @@ fn update_hud(
                 set(&mut t, words);
             }
             SeatText::TeamName(i) => {
-                if let Some(mate) = hello.teammates.get(i) {
+                if let Some(mate) = teammate(hello, i) {
                     set(
                         &mut t,
                         words::scientist_name(mate.agent_id as usize).to_uppercase(),
@@ -2155,14 +2218,15 @@ fn update_hud(
                 }
             }
             SeatText::TeamStatus(i) => {
-                let line = hello
-                    .teammates
-                    .get(i)
-                    .and_then(|mate| team_words(&replay, hello, sf?, mate.agent_id, now_tick))
-                    .map(|l| {
-                        l.split_once(": ")
-                            .map(|(_, rest)| rest.to_string())
-                            .unwrap_or(l)
+                let line = teammate(hello, i)
+                    .and_then(|mate| {
+                        order_words(&seat, mate.agent_id).or_else(|| {
+                            team_words(&replay, hello, sf?, mate.agent_id, now_tick).map(|l| {
+                                l.split_once(": ")
+                                    .map(|(_, rest)| rest.to_string())
+                                    .unwrap_or(l)
+                            })
+                        })
                     })
                     .map(|l| {
                         let mut chars = l.chars();
@@ -2308,7 +2372,7 @@ fn update_portraits(
     let k = hello.seat as usize;
     for (mut image, team, role) in &mut icons {
         let agent = match (team, role) {
-            (Some(TeamIcon(i)), _) => match hello.teammates.get(*i) {
+            (Some(TeamIcon(i)), _) => match teammate(hello, *i) {
                 Some(mate) => mate.agent_id as usize,
                 None => continue,
             },
@@ -3316,6 +3380,95 @@ mod tests {
         }
         assert!(kinds.contains("in view"), "{kinds:?}");
         assert!(kinds.contains("last seen"), "{kinds:?}");
+    }
+
+    #[test]
+    fn crew_rows_keep_the_other_three_scientists_after_selection() {
+        let (state, _, _) = session_state(None);
+        let mut hello = state.hello.unwrap();
+        hello.teammates = (0..4)
+            .map(|agent_id| SeatTeammate {
+                agent_id,
+                name: words::scientist_name(agent_id as usize).into(),
+                kind: Some("human".into()),
+            })
+            .collect();
+        for selected in 0..4 {
+            hello.seat = selected;
+            let visible: Vec<_> = (0..3)
+                .map(|i| teammate(&hello, i).unwrap().agent_id)
+                .collect();
+            assert_eq!(
+                visible,
+                (0..4)
+                    .filter(|agent| *agent != selected)
+                    .collect::<Vec<_>>()
+            );
+            assert!(teammate(&hello, 3).is_none());
+        }
+    }
+
+    #[test]
+    fn order_feedback_requires_the_scientists_grant() {
+        use thaw_protocol::seat::{SeatController, SeatOrder};
+        let (mut state, _, _) = session_state(None);
+        state.latest.as_mut().unwrap().obs.orders.push(SeatOrder {
+            scientist: 1,
+            description: "Supply power".into(),
+            phase: "returning".into(),
+            started_tick: 0,
+        });
+        assert_eq!(order_words(&state, 1), None);
+        state.hello.as_mut().unwrap().controller = Some(SeatController {
+            name: "player".into(),
+            scientists: vec![0],
+        });
+        assert_eq!(order_words(&state, 1), None);
+        state
+            .hello
+            .as_mut()
+            .unwrap()
+            .controller
+            .as_mut()
+            .unwrap()
+            .scientists
+            .push(1);
+        assert_eq!(
+            order_words(&state, 1).as_deref(),
+            Some("Supply power: returning to station")
+        );
+        state.latest.as_mut().unwrap().obs.orders[0].phase = "internal_future_phase".into();
+        assert_eq!(
+            order_words(&state, 1).as_deref(),
+            Some("Supply power: working")
+        );
+    }
+
+    #[test]
+    fn teammate_activity_uses_readable_actions_and_suppresses_idle_commands() {
+        let (s, replay, frames) = session_state(None);
+        let hello = s.hello.as_ref().unwrap();
+        let mut frame = frames
+            .0
+            .iter()
+            .find(|f| f.team.iter().any(|m| m.agent == 1))
+            .unwrap()
+            .clone();
+        for (action, expected) in [
+            ("noop", ""),
+            ("idle", ""),
+            ("gather", ", gathering"),
+            ("deposit", ", delivering"),
+            ("repair", ", repairing"),
+        ] {
+            frame.team.iter_mut().find(|m| m.agent == 1).unwrap().action = Some(action.into());
+            let line = team_words(&replay, hello, &frame, 1, frame.tick).unwrap();
+            if expected.is_empty() {
+                assert!(!line.contains(action), "{line}");
+            } else {
+                assert!(line.ends_with(expected), "{line}");
+            }
+        }
     }
 
     #[test]

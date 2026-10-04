@@ -742,6 +742,7 @@ fn run_script(
 fn chip_clicks(
     chips: Query<(&Interaction, &Chip), Changed<Interaction>>,
     picks: Query<(&Interaction, &PickRow), Changed<Interaction>>,
+    crew: Query<(&Interaction, &super::hud::TeamCard), Changed<Interaction>>,
     self_marker: Query<&Interaction, (Changed<Interaction>, With<SelfMarker>)>,
     keys: Res<ButtonInput<KeyCode>>,
     mut seat: ResMut<SeatRes>,
@@ -756,6 +757,27 @@ fn chip_clicks(
     }
     let now = time.elapsed_secs_f64();
     let shift = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
+    for (interaction, card) in &crew {
+        if *interaction == Interaction::Pressed
+            && let Some(scientist) = seat
+                .hello
+                .as_ref()
+                .and_then(|h| super::hud::teammate(h, card.0))
+                .map(|m| m.agent_id)
+        {
+            dispatch(
+                Intent::SelectScientist(scientist),
+                false,
+                false,
+                &mut seat,
+                &mut desk,
+                &world,
+                speed.0,
+                &link,
+                now,
+            );
+        }
+    }
     for (i, chip) in &chips {
         if *i == Interaction::Pressed {
             dispatch(
@@ -3100,6 +3122,7 @@ fn log_visible_controls(
         Option<&Chip>,
         Option<&PickRow>,
         Option<&widgets::HexKey>,
+        Option<&super::hud::TeamCard>,
         &ComputedNode,
         &UiGlobalTransform,
         &InheritedVisibility,
@@ -3107,9 +3130,11 @@ fn log_visible_controls(
     )>,
     labels: Query<(&ControlText, &Text)>,
     chip_labels: Query<(&ChipLabel, &Text)>,
+    hud_labels: Query<(&super::hud::SeatText, &Text)>,
     texts: Query<&Text>,
     desk: Res<SeatDesk>,
     rig: Res<CameraRig>,
+    seat: Res<SeatRes>,
     ended: Query<&InheritedVisibility, With<super::hud::EndCard>>,
     screen: Option<Res<crate::ui::screens::Screen>>,
     mut previous: Local<String>,
@@ -3120,7 +3145,7 @@ fn log_visible_controls(
     let playing = screen.is_none_or(|s| *s == crate::ui::screens::Screen::Play);
     let mut buttons = Vec::new();
     if playing {
-        for (chip, row, hex, node, at, visible, button) in &nodes {
+        for (chip, row, hex, crew, node, at, visible, button) in &nodes {
             if !visible.get() || node.size().min_element() <= 0.0 {
                 continue;
             }
@@ -3150,6 +3175,24 @@ fn log_visible_controls(
                 };
                 let enabled = matches!(&desk.mode, Mode::Pick(_, options) if options.get(row.0).is_some_and(|(c, _)| !matches!(c, super::desk::Choice::Unavailable(_))));
                 ((row.0 + 1).to_string(), text.0.clone(), enabled)
+            } else if let Some(card) = crew {
+                let Some(mate) = seat
+                    .hello
+                    .as_ref()
+                    .and_then(|h| super::hud::teammate(h, card.0))
+                else {
+                    continue;
+                };
+                let Some((_, text)) = hud_labels.iter().find(
+                    |(which, _)| matches!(which, super::hud::SeatText::TeamName(i) if *i == card.0),
+                ) else {
+                    continue;
+                };
+                (
+                    format!("crew:{}", mate.agent_id),
+                    text.0.clone(),
+                    button.is_some_and(|b| !b.disabled),
+                )
             } else {
                 continue;
             };

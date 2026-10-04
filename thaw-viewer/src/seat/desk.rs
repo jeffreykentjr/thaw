@@ -89,6 +89,8 @@ pub enum Intent {
     Orders,
     /// Tab cycles the scientists granted to this controller.
     NextScientist,
+    /// Select a scientist from a granted crew portrait.
+    SelectScientist(u32),
     /// Cancel a queued command: X the newest (None; with Shift, the whole
     /// queue), a right click on a marker that one (from 0, the front).
     CancelQueued(Option<usize>),
@@ -335,10 +337,16 @@ impl Desk {
                 } else {
                     (index + 1) % crew.len()
                 };
+                self.handle(Intent::SelectScientist(crew[next]), seat, env)
+            }
+            Intent::SelectScientist(scientist) => {
+                if !seat.can_select_scientist(scientist) {
+                    return Vec::new();
+                }
                 self.send(
                     Gesture::Controller {
                         tool: "select_scientist".into(),
-                        arguments: serde_json::json!({"scientist": crew[next]}),
+                        arguments: serde_json::json!({"scientist": scientist}),
                     },
                     seat,
                     &hello,
@@ -1372,6 +1380,45 @@ mod tests {
             command(&out).arguments,
             json!({"kind": "supply_trip", "lane": "power"})
         );
+    }
+
+    #[test]
+    fn crew_selection_requires_a_grant_and_a_live_seat() {
+        use thaw_protocol::seat::SeatController;
+        let mut s = idle_at_outpost();
+        let mut d = Desk::new();
+        assert!(
+            d.handle(Intent::SelectScientist(2), &mut s, &click())
+                .is_empty()
+        );
+        s.hello.as_mut().unwrap().controller = Some(SeatController {
+            name: "player".into(),
+            scientists: vec![0, 2],
+        });
+        let turn_id = s.open_turn().unwrap().turn_id;
+        s.turns
+            .get_mut(&turn_id)
+            .unwrap()
+            .tools
+            .push("select_scientist".into());
+        assert!(
+            d.handle(Intent::SelectScientist(1), &mut s, &click())
+                .is_empty()
+        );
+        assert!(
+            d.handle(Intent::SelectScientist(0), &mut s, &click())
+                .is_empty()
+        );
+        s.read_only = true;
+        assert!(
+            d.handle(Intent::SelectScientist(2), &mut s, &click())
+                .is_empty()
+        );
+        s.read_only = false;
+        let out = d.handle(Intent::SelectScientist(2), &mut s, &click());
+        assert_eq!(command(&out).tool, "select_scientist");
+        assert_eq!(command(&out).arguments, json!({"scientist": 2}));
+        assert_eq!(command(&out).source, "click");
     }
 
     #[test]

@@ -1163,9 +1163,9 @@ pub fn run_tooltip(
     mut texts: Query<(&TooltipText, &mut Text)>,
     mut hover: Local<Option<(Entity, f32)>>,
 ) {
-    let hovered = sources
-        .iter()
-        .find(|(_, i, _, _, _)| matches!(i, Interaction::Hovered | Interaction::Pressed));
+    let hovered = sources.iter().find(|(_, i, tip, _, _)| {
+        !tip.title.is_empty() && matches!(i, Interaction::Hovered | Interaction::Pressed)
+    });
     let Ok((mut node, mut vis)) = card.single_mut() else {
         return;
     };

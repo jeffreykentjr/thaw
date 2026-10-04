@@ -521,6 +521,14 @@ def run(args):
         capture.wait(lambda: capture.obs().get('agent', {}).get('zone') == zone and not busy(capture.obs()), f'arrival in zone {zone}')
     def cargo(item):
         return any((s.get('item') or '').casefold() == item.casefold() and s['quantity'] > 0 for s in capture.obs()['agent']['inventory'])
+    def select(scientist, name):
+        if isinstance(driver, Native):
+            command(['Tab'], 'select_scientist')
+        else:
+            offset = len(capture.refresh())
+            driver.press(driver.button(name))
+            capture.receipt(offset, 'select_scientist')
+        capture.wait(lambda: capture.latest('hello')['seat'] == scientist, f'{name} selection')
     def pick(menu, label, tool):
         time.sleep(.5)
         offset = len(capture.refresh())
@@ -663,15 +671,18 @@ def run(args):
             print(f'{args.renderer}: manual travel, gather, process and deposit passed', flush=True)
             driver.screenshot(out / 'delivered-iso.png')
             if args.mission == 'first_supply':
-                command(['Tab'], 'select_scientist')
-                capture.wait(lambda: capture.latest('hello')['seat'] == 1, 'Kepler selection')
+                select(1, 'Kepler')
                 pick('Orders', 'Supply power:', 'standing_order')
                 driver.screenshot(out / 'ordered.png')
                 checks.append('crew selection and visible power supply order')
                 reconnect()
-                command(['Tab'], 'select_scientist')
-                capture.wait(lambda: capture.latest('hello')['seat'] == 2, 'Margulis selection')
+                select(2, 'Margulis')
                 pick('Orders', 'Supply biofilter:', 'standing_order')
+                select(3, 'Wegener')
+                capture.wait(lambda: any(o['scientist'] == 2 for o in capture.obs().get('orders', [])),
+                             'Margulis order continues while controlling Wegener')
+                select(0, 'Fourier')
+                checks.append('crew selection keeps standing orders running')
             else:
                 capture.wait(lambda: (capture.obs().get('available_actions', {}).get('can_repel') or {}).get('in_leviathan_zone'), 'arriving leviathan', timeout=30)
                 command(['r'], 'repel')
