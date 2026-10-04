@@ -3,12 +3,12 @@
 //! same pixels as the analysis camera (camera.rs). Only seat-visible replay
 //! data reaches this system in seat mode.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use bevy::animation::graph::AnimationGraphHandle;
 use bevy::asset::RenderAssetUsages;
 use bevy::camera::visibility::RenderLayers;
-use bevy::gltf::{Gltf, GltfAssetLabel, GltfSkin};
+use bevy::gltf::{Gltf, GltfAssetLabel, GltfMesh, GltfSkin};
 use bevy::image::{ImageLoaderSettings, ImageSampler, ImageSamplerDescriptor};
 use bevy::math::Affine3A;
 use bevy::mesh::skinning::SkinnedMeshInverseBindposes;
@@ -179,7 +179,17 @@ pub(crate) struct FaunaRigAnimation {
     graph: Handle<AnimationGraph>,
     nodes: [AnimationNodeIndex; 3],
     clips: [Handle<AnimationClip>; 3],
+    stride: Option<f32>,
+    positive_forward: bool,
+    feed_clip: bool,
 }
+
+#[derive(Component)]
+pub(crate) struct AuthoredFaunaRig(Handle<Gltf>);
+
+/// A named rig has received its first replay pose before it is revealed.
+#[derive(Component)]
+pub(crate) struct FaunaPoseReady;
 
 #[derive(Component, Clone)]
 pub(crate) struct LeviathanRigAnimation {
@@ -2141,6 +2151,9 @@ pub fn spawn_world(
         graph: animation_graphs.add(stalker_graph),
         nodes: stalker_nodes,
         clips: stalker_clips,
+        stride: None,
+        positive_forward: false,
+        feed_clip: false,
     };
     let leviathan_clip = asset_server
         .load(GltfAssetLabel::Animation(0).from_asset("embedded://mesh/thaw_leviathan.glb"));
@@ -2180,11 +2193,16 @@ pub fn spawn_world(
                             kind,
                             scale,
                         ),
-                        WorldAssetRoot(asset_server.load(scene)),
+                        WorldAssetRoot(asset_server.load(scene.clone())),
                         RenderLayers::layer(0),
                         Transform::from_scale(Vec3::splat(scale)),
                         Visibility::Hidden,
                     ));
+                    if kind == "grazer" {
+                        entity.insert(AuthoredFaunaRig(
+                            asset_server.load(scene.split('#').next().unwrap_or(&scene).to_owned()),
+                        ));
+                    }
                     if kind == "stalker" {
                         entity.insert(stalker_rig.clone());
                     } else if kind == "leviathan" {
@@ -2236,6 +2254,9 @@ pub fn sync_fauna_models(
                         kind: animal.kind.clone(),
                         pack_scale: scale,
                     },
+                    AuthoredFaunaRig(
+                        server.load(scene.split('#').next().unwrap_or(&scene).to_owned()),
+                    ),
                     super::fauna_footprint::ModelBounds::new(&server, &scene, &animal.kind, scale),
                     WorldAssetRoot(server.load(scene)),
                     RenderLayers::layer(0),
@@ -2244,6 +2265,67 @@ pub fn sync_fauna_models(
                 ));
             });
         }
+    }
+}
+
+/// A creator's named clips work without a per-species code branch. Static
+/// GLBs remain static; the accepted predator clips keep their existing graph.
+#[allow(clippy::type_complexity)]
+pub fn attach_authored_fauna_rigs(
+    mut commands: Commands,
+    models: Query<(Entity, &AuthoredFaunaRig), Without<FaunaRigAnimation>>,
+    gltfs: Res<Assets<Gltf>>,
+    meshes: Res<Assets<GltfMesh>>,
+    mut graphs: ResMut<Assets<AnimationGraph>>,
+    mut cached: Local<HashMap<AssetId<Gltf>, Option<FaunaRigAnimation>>>,
+) {
+    for (entity, source) in &models {
+        let Some(gltf) = gltfs.get(&source.0) else {
+            continue;
+        };
+        if let std::collections::hash_map::Entry::Vacant(entry) = cached.entry(source.0.id()) {
+            let clips = [
+                "Idle",
+                "Walk",
+                if gltf.named_animations.contains_key("Feed") {
+                    "Feed"
+                } else {
+                    "Attack"
+                },
+            ]
+            .map(|name| gltf.named_animations.get(name).cloned());
+            let rig = if let [Some(idle), Some(walk), Some(work)] = clips {
+                if gltf.meshes.iter().any(|h| meshes.get(h).is_none()) {
+                    continue;
+                }
+                let metadata = gltf
+                    .meshes
+                    .iter()
+                    .filter_map(|h| meshes.get(h))
+                    .filter_map(|m| m.extras.as_ref())
+                    .find_map(|extra| super::fauna_motion::profile(&extra.value));
+                let clips = [idle, walk, work];
+                let mut graph = AnimationGraph::new();
+                let nodes = clips
+                    .each_ref()
+                    .map(|clip| graph.add_clip(clip.clone(), 1.0, graph.root));
+                Some(FaunaRigAnimation {
+                    graph: graphs.add(graph),
+                    nodes,
+                    clips,
+                    stride: metadata.map(|p| p.0),
+                    positive_forward: metadata.is_some_and(|p| p.1),
+                    feed_clip: gltf.named_animations.contains_key("Feed"),
+                })
+            } else {
+                None
+            };
+            entry.insert(rig);
+        }
+        if let Some(rig) = cached.get(&source.0.id()).and_then(|r| r.clone()) {
+            commands.entity(entity).insert(rig);
+        }
+        commands.entity(entity).remove::<AuthoredFaunaRig>();
     }
 }
 
@@ -2590,10 +2672,16 @@ pub fn update_fauna_rig_animations(
     focus: Res<Focus>,
     layers: Res<Layers>,
     fog: Res<FogView>,
-    rigs: Query<(Entity, &IsoFaunaModel, &FaunaRigAnimation)>,
+    rigs: Query<(
+        Entity,
+        &IsoFaunaModel,
+        &FaunaRigAnimation,
+        Option<&FaunaPoseReady>,
+    )>,
     children: Query<&Children>,
     mut players: Query<(Entity, &mut AnimationPlayer, Option<&AnimationGraphHandle>)>,
     clips: Res<Assets<AnimationClip>>,
+    seat_frames: Option<Res<crate::seat::SeatFrames>>,
 ) {
     let Some(frame) = replay.try_frame(pb.tick) else {
         return;
@@ -2607,7 +2695,7 @@ pub fn update_fauna_rig_animations(
         .filter(|_| fog.on && fog.focus.is_some())
         .map(|old| fog_view_at(&replay, old.tick as f32, *focus, &layers));
     let seconds = pb.tick / replay.episode.tick_rate.unwrap_or(60.0).max(1.0);
-    for (shell, model, rig) in &rigs {
+    for (shell, model, rig, ready) in &rigs {
         let Some(animal) = frame
             .fauna
             .get(model.slot)
@@ -2635,19 +2723,30 @@ pub fn update_fauna_rig_animations(
                 Vec2::new(animal.x - old.x, animal.y - old.y).length() / ticks
             })
             .unwrap_or(0.0);
-        let clip_index = if animal.state == "attacking" {
-            2 // An explicit strike pose, independent of travel speed.
-        } else if matches!(animal.state.as_str(), "hunting" | "retreating") || displacement > 0.015
+        let movement_floor = if rig.feed_clip { 0.001 } else { 0.015 };
+        let clip_index = if (!rig.feed_clip && animal.state == "attacking")
+            || (rig.feed_clip
+                && matches!(animal.state.as_str(), "feeding" | "foraging")
+                && displacement <= movement_floor)
+        {
+            2 // A recorded strike or stationary feeding pose.
+        } else if matches!(animal.state.as_str(), "hunting" | "retreating")
+            || displacement > movement_floor
         {
             1 // Walk
         } else {
             0 // Idle, including the first visible frame
         };
-        let Some(clip) = clips.get(&rig.clips[clip_index]) else {
+        if clips.get(&rig.clips[clip_index]).is_none() {
             continue;
+        }
+        let blend = if rig.feed_clip && (!fog.on || seat_frames.is_some()) {
+            super::fauna_motion::blend_weights(&replay, animal.id, pb.tick)
+        } else {
+            None
         };
-        let phase = (seconds * 0.8 + animal.id as f32 * 0.07).rem_euclid(clip.duration().max(0.01));
-        let node = rig.nodes[clip_index];
+        let weights = blend
+            .unwrap_or_else(|| std::array::from_fn(|i| if i == clip_index { 1.0 } else { 0.0 }));
         for entity in children.iter_descendants(shell) {
             let Ok((player_entity, mut player, graph)) = players.get_mut(entity) else {
                 continue;
@@ -2657,12 +2756,37 @@ pub fn update_fauna_rig_animations(
                     .entity(player_entity)
                     .insert(AnimationGraphHandle(rig.graph.clone()));
             }
-            if !player.is_playing_animation(node) {
-                player.stop_all();
-                player.play(node).repeat().set_speed(0.0);
-            }
-            if let Some(active) = player.animation_mut(node) {
-                active.set_seek_time(phase);
+            for (index, weight) in weights.iter().enumerate() {
+                let node = rig.nodes[index];
+                if *weight <= 0.0 {
+                    player.stop(node);
+                    continue;
+                }
+                let Some(clip) = clips.get(&rig.clips[index]) else {
+                    continue;
+                };
+                let phase = if index == 1
+                    && let Some(stride) = rig.stride
+                    && (!fog.on || seat_frames.is_some())
+                {
+                    super::fauna_motion::cycle(
+                        &replay,
+                        animal.id,
+                        pb.tick,
+                        stride * model.pack_scale * 1.2,
+                    ) * clip.duration()
+                } else {
+                    (seconds * 0.8 + animal.id as f32 * 0.07).rem_euclid(clip.duration().max(0.01))
+                };
+                if !player.is_playing_animation(node) {
+                    player.play(node).repeat().set_speed(0.0);
+                }
+                if let Some(active) = player.animation_mut(node) {
+                    active.set_weight(*weight).set_seek_time(phase);
+                    if ready.is_none() {
+                        commands.entity(shell).insert(FaunaPoseReady);
+                    }
+                }
             }
         }
     }
@@ -2907,7 +3031,14 @@ pub fn update_world(
         ),
     >,
     mut fauna_models: Query<
-        (&IsoFaunaModel, &mut Transform, &mut Visibility),
+        (
+            &IsoFaunaModel,
+            &mut Transform,
+            &mut Visibility,
+            Option<&FaunaRigAnimation>,
+            Option<&AuthoredFaunaRig>,
+            Option<&FaunaPoseReady>,
+        ),
         (Without<IsoRegion>, Without<IsoAgent>, Without<IsoFauna>),
     >,
     histories: (
@@ -3297,6 +3428,10 @@ pub fn update_world(
             }
         }
     }
+    let grounded: HashSet<_> = fauna_models
+        .iter()
+        .filter_map(|(model, _, _, rig, _, _)| rig.filter(|r| r.feed_clip).map(|_| model.slot))
+        .collect();
     let mut active = [None; FAUNA_POOL];
     let sample = replay.sample(pb.tick);
     let previous_fauna = sample
@@ -3352,13 +3487,16 @@ pub fn update_world(
             .iter()
             .find(|(id, _)| *id == f.id)
             .map_or(p, |(_, p)| *p);
-        let (bob, _, _, _) = fauna_pose(
+        let (mut bob, _, _, _) = fauna_pose(
             crate::fauna::shape_kind(&f.kind),
             &f.state,
             f.id,
             pb.tick,
             f.repel_points,
         );
+        if grounded.contains(&slot.0) {
+            bob = 0.0;
+        }
         t.translation = Vec3::new(
             shown.x,
             visible_ground_height(shown, &known_regions, &replay) + bob,
@@ -3369,7 +3507,19 @@ pub fn update_world(
             .find(|prior| prior.id == f.id)
             .map(|prior| p - Vec2::new(prior.x, prior.y))
             .unwrap_or(Vec2::ZERO);
-        let heading = if seat_frames.is_some() && motion.length_squared() > 0.01 {
+        let articulated_heading = grounded
+            .contains(&slot.0)
+            .then(|| {
+                if !fog.on || seat_frames.is_some() {
+                    super::fauna_motion::heading(&replay, f.id, pb.tick)
+                } else {
+                    None
+                }
+            })
+            .flatten();
+        let heading = if let Some(heading) = articulated_heading {
+            heading
+        } else if seat_frames.is_some() && motion.length_squared() > 0.01 {
             motion
         } else if fog.on && fog.focus.is_some() {
             // A focused seat may face a currently visible target, but must
@@ -3383,7 +3533,12 @@ pub fn update_world(
         } else {
             motion
         };
-        t.rotation = if heading.length_squared() > 0.01 {
+        let heading_floor = if grounded.contains(&slot.0) {
+            0.000_001
+        } else {
+            0.01
+        };
+        t.rotation = if heading.length_squared() > heading_floor {
             Quat::from_rotation_y((-heading.x).atan2(-heading.y))
         } else {
             Quat::from_rotation_y((f.id as f32 * 2.399_963).sin() * 0.35)
@@ -3391,16 +3546,16 @@ pub fn update_world(
         active[slot.0] = Some(f);
         *vis = Visibility::Inherited;
     }
-    for (model, mut t, mut vis) in &mut fauna_models {
+    for (model, mut t, mut vis, rig, pending, ready) in &mut fauna_models {
         let shown =
             active[model.slot].filter(|f| super::presentation::fauna_kind(&f.kind) == model.kind);
-        *vis = if shown.is_some() {
+        *vis = if shown.is_some() && pending.is_none() && (rig.is_none() || ready.is_some()) {
             Visibility::Inherited
         } else {
             Visibility::Hidden
         };
         if let Some(f) = shown {
-            let (_, pitch, roll, scale) = fauna_pose(
+            let (_, mut pitch, mut roll, scale) = fauna_pose(
                 crate::fauna::shape_kind(&f.kind),
                 &f.state,
                 f.id,
@@ -3432,7 +3587,16 @@ pub fn update_world(
             } else {
                 0.0
             };
-            t.rotation = Quat::from_rotation_y(flank)
+            if rig.is_some_and(|r| r.feed_clip) {
+                pitch = 0.0;
+                roll = 0.0;
+            }
+            let forward = if rig.is_some_and(|r| r.positive_forward) {
+                std::f32::consts::PI
+            } else {
+                0.0
+            };
+            t.rotation = Quat::from_rotation_y(flank + forward)
                 * Quat::from_rotation_z(roll)
                 * Quat::from_rotation_x(pitch);
             t.scale = Vec3::splat(scale * shrink * model.pack_scale);

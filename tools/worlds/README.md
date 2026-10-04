@@ -213,3 +213,6 @@ all come from the controller's granted views. The recording uses a scripted
 controller and is labeled that way. The reel includes a radio phrase only
 when its exact sender and text were actually delivered during that scene;
 it does not add a narrator or pretend to contain a live microphone.
+
+Animated fauna use the [GLB clip contract](../viewer/ANIMATION.md). Static assets
+remain supported. A successful rig export still needs in-game motion review.

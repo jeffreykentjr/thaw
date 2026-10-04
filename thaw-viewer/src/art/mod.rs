@@ -23,6 +23,7 @@ pub mod actors;
 pub mod beasts;
 pub mod fauna_finish;
 mod fauna_footprint;
+mod fauna_motion;
 mod fauna_spacing;
 pub mod front;
 pub mod ground;
@@ -154,7 +155,7 @@ impl Plugin for ArtPlugin {
                     .run_if(art_on),
             );
         if crate::palette::isometric() {
-            app.add_systems(Startup, locomotion::register);
+            app.add_systems(Startup, (locomotion::register, fauna_motion::register));
             iso_thermal_material::register(app);
             // Particles, beats, ground marks and shake (`crate::fx`).
             app.add_plugins(crate::fx::FxPlugin);
@@ -182,7 +183,10 @@ impl Plugin for ArtPlugin {
                         .run_if(resource_exists::<landform_patch::LandformDetail>),
                     iso_world::update_rig_animations.after(iso_world::update_world),
                     iso_world::mount_cargo_on_spine.after(iso_world::update_world),
-                    iso_world::update_fauna_rig_animations.after(iso_world::update_world),
+                    iso_world::attach_authored_fauna_rigs.after(iso_world::sync_fauna_models),
+                    iso_world::update_fauna_rig_animations
+                        .after(iso_world::update_world)
+                        .after(iso_world::attach_authored_fauna_rigs),
                     iso_world::update_leviathan_rig_animations.after(iso_world::update_world),
                     iso_dressing::update_dressing.after(FogCompute),
                     ground_swatch::update_ground_swatches.after(iso_world::update_world),
