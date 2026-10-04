@@ -343,6 +343,10 @@
         "departs_in_ticks": 400,
         "fauna_id": 9,
         "fauna_type": "leviathan",
+        "position": {
+          "x": 14.0,
+          "y": -7.0
+        },
         "repel_points": 1,
         "repel_threshold": 3,
         "repel_window_remaining": 30,

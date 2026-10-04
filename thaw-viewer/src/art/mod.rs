@@ -22,6 +22,8 @@
 pub mod actors;
 pub mod beasts;
 pub mod fauna_finish;
+mod fauna_footprint;
+mod fauna_spacing;
 pub mod front;
 pub mod ground;
 mod ground_swatch;
@@ -114,6 +116,7 @@ impl Plugin for ArtPlugin {
             .init_resource::<props::NodeLooks>()
             .init_resource::<regions::Regions>()
             .init_resource::<beasts::FaunaHistory>()
+            .init_resource::<fauna_footprint::Footprints>()
             .add_systems(Startup, registry::load_registry.run_if(art_on))
             .add_systems(
                 OnEnter(ViewState::Ready),
@@ -171,7 +174,8 @@ impl Plugin for ArtPlugin {
                 Update,
                 (
                     iso_world::sync_fauna_models.after(FogCompute),
-                    iso_world::update_world.after(iso_world::sync_fauna_models),
+                    fauna_footprint::update_footprints.after(iso_world::sync_fauna_models),
+                    iso_world::update_world.after(fauna_footprint::update_footprints),
                     presentation::update_sites.after(FogCompute),
                     landform_patch::update_detail
                         .after(FogCompute)

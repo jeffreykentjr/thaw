@@ -710,6 +710,9 @@ pub struct SeatRouteView {
 pub struct SeatFaunaView {
     pub fauna_id: Option<u32>,
     pub zone_id: Option<u32>,
+    /// Current observed position. Older recordings provide only a zone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<SeatPoint>,
     pub fauna_type: Option<String>,
     pub behavior_state: Option<String>,
     pub apparent_target: Option<u32>,

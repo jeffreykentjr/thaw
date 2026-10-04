@@ -2174,6 +2174,12 @@ pub fn spawn_world(
                             kind: kind.into(),
                             pack_scale: scale,
                         },
+                        super::fauna_footprint::ModelBounds::new(
+                            &asset_server,
+                            &scene,
+                            kind,
+                            scale,
+                        ),
                         WorldAssetRoot(asset_server.load(scene)),
                         RenderLayers::layer(0),
                         Transform::from_scale(Vec3::splat(scale)),
@@ -2230,6 +2236,7 @@ pub fn sync_fauna_models(
                         kind: animal.kind.clone(),
                         pack_scale: scale,
                     },
+                    super::fauna_footprint::ModelBounds::new(&server, &scene, &animal.kind, scale),
                     WorldAssetRoot(server.load(scene)),
                     RenderLayers::layer(0),
                     Transform::from_scale(Vec3::splat(scale)),
@@ -2906,9 +2913,10 @@ pub fn update_world(
     histories: (
         Res<super::beasts::FaunaHistory>,
         Option<Res<crate::seat::SeatFrames>>,
+        Res<super::fauna_footprint::Footprints>,
     ),
 ) {
-    let (history, seat_frames) = histories;
+    let (history, seat_frames, footprints) = histories;
     let known_regions: Vec<_> = regions::regions(&replay)
         .into_iter()
         .filter(|r| regions::region_known(&fog, r.zone))
@@ -3299,6 +3307,28 @@ pub fn update_world(
         .unwrap_or(&[]);
     let ghosts = exit_ghosts(&history, &replay, &fog, pb.tick, FAUNA_POOL);
     let mut leaving = [None; FAUNA_POOL];
+    // Restricted seat recordings already contain only observed positions.
+    // A focused spectator must not interpolate toward a hidden future point.
+    let positions = if !fog.on || seat_frames.is_some() {
+        replay.fauna_at(pb.tick)
+    } else {
+        Vec::new()
+    };
+    let spaced = if seat_frames.is_some() {
+        let visible: Vec<_> = frame
+            .fauna
+            .iter()
+            .filter(|f| !fog.fauna_hidden(f.id))
+            .map(|f| f.id)
+            .collect();
+        super::fauna_spacing::positions(&replay, pb.tick, &visible, |kind| {
+            let radius = footprints.radius(super::presentation::fauna_kind(kind));
+            let scale = fauna_pose(crate::fauna::shape_kind(kind), "feeding", 0, 0.0, None).3;
+            radius * scale
+        })
+    } else {
+        Vec::new()
+    };
     for (slot, mut t, mut vis) in &mut fauna {
         let ghost = ghosts.iter().find(|g| g.slot == slot.0);
         let Some(f) = frame.fauna.get(slot.0).or_else(|| ghost.map(|g| &g.fauna)) else {
@@ -3314,7 +3344,14 @@ pub fn update_world(
             *vis = Visibility::Hidden;
             continue;
         }
-        let p = Vec2::new(f.x, f.y);
+        let p = positions
+            .iter()
+            .find(|(animal, _)| animal.id == f.id)
+            .map_or(Vec2::new(f.x, f.y), |(_, p)| *p);
+        let shown = spaced
+            .iter()
+            .find(|(id, _)| *id == f.id)
+            .map_or(p, |(_, p)| *p);
         let (bob, _, _, _) = fauna_pose(
             crate::fauna::shape_kind(&f.kind),
             &f.state,
@@ -3323,11 +3360,18 @@ pub fn update_world(
             f.repel_points,
         );
         t.translation = Vec3::new(
-            p.x,
-            visible_ground_height(p, &known_regions, &replay) + bob,
-            p.y,
+            shown.x,
+            visible_ground_height(shown, &known_regions, &replay) + bob,
+            shown.y,
         );
-        let heading = if fog.on && fog.focus.is_some() {
+        let motion = previous_fauna
+            .iter()
+            .find(|prior| prior.id == f.id)
+            .map(|prior| p - Vec2::new(prior.x, prior.y))
+            .unwrap_or(Vec2::ZERO);
+        let heading = if seat_frames.is_some() && motion.length_squared() > 0.01 {
+            motion
+        } else if fog.on && fog.focus.is_some() {
             // A focused seat may face a currently visible target, but must
             // not infer a creature's earlier hidden path from spectator data.
             f.target
@@ -3337,11 +3381,7 @@ pub fn update_world(
                 .and_then(|agent| Some(Vec2::new(agent.x?, agent.y?) - p))
                 .unwrap_or(Vec2::ZERO)
         } else {
-            previous_fauna
-                .iter()
-                .find(|prior| prior.id == f.id)
-                .map(|prior| p - Vec2::new(prior.x, prior.y))
-                .unwrap_or(Vec2::ZERO)
+            motion
         };
         t.rotation = if heading.length_squared() > 0.01 {
             Quat::from_rotation_y((-heading.x).atan2(-heading.y))

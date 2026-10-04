@@ -65,6 +65,13 @@ and verify it. The passing sample is this configuration and seed, not all ridges
 
 ## Add a species
 
+The continuous human controller forwards only positions already present in
+its granted observations. Current seat clients use them for placement and
+known movement. Historical model observation summaries remain unchanged;
+older seat captures without positions retain approximate zone offsets.
+Rebuild the bridge and viewer together after pulling this seat type change.
+An older bridge refuses the new field rather than dropping it silently.
+
 Use the episode's existing fauna or configurable forager species declarations
 for behavior. Follow the [fauna examples](../../episodes/README.md) rather than
 inventing new behavior fields. A presentation pack maps the observed snake-case

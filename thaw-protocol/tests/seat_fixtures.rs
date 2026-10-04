@@ -211,6 +211,7 @@ fn full_observation() -> SeatObservation {
         visible_fauna: vec![SeatFaunaView {
             fauna_id: Some(9),
             zone_id: Some(3),
+            position: Some(SeatPoint { x: 14.0, y: -7.0 }),
             fauna_type: Some("leviathan".to_string()),
             behavior_state: Some("feeding".to_string()),
             apparent_target: Some(0),

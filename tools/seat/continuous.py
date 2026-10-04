@@ -50,6 +50,12 @@ def controller_view(frame, selected, info):
                 rows[row[identifier]] = row
         own[key] = [copy.deepcopy(rows[k]) for k in sorted(rows)]
     view = render_observation_json(selected, own, observations, info, world_details=True)
+    # The historical model renderer intentionally summarizes fauna by zone.
+    # Human pixels need the positions already in these granted observations.
+    positions = {row["fauna_id"]: row.get("position") for row in own["visible_fauna"]}
+    for row in view.get("visible_fauna", []):
+        if positions.get(row["fauna_id"]) is not None:
+            row["position"] = copy.deepcopy(positions[row["fauna_id"]])
     if "research_unlocked" in own:
         view["research_unlocked"] = own["research_unlocked"]
     for key in ("mechanics", "messages", "action"):

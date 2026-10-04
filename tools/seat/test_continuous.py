@@ -6,12 +6,80 @@ from pathlib import Path
 import pytest
 
 from openreward.live_session import LiveSession
-from tools.seat.continuous import ControllerSeat
+from tools.seat.continuous import ControllerSeat, controller_view
 from tools.baselines.human_seat import write_endpoints_file
 from tools.baselines.ws_client import WebSocket
 from tools.seat.test_bridge_seat_route import Bridge, requires_bridge
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def test_fauna_positions_follow_current_grants_without_changing_model_records():
+    from copy import deepcopy
+    from openreward.observation import render_observation_json
+
+    def observation(fauna):
+        return {"tick": 2, "self_state": {"position": {"x": 0., "y": 0.},
+                "current_zone": 0, "energy": 100., "max_energy": 100., "inventory": []},
+                "base_status": {"integrity": 100.}, "available_actions": {},
+                "visible_fauna": fauna}
+
+    animal = {"fauna_id": 9, "current_zone": 0, "fauna_type": "patch_grazer",
+              "behavior_state": "foraging", "position": {"x": 4.5, "y": -3.}}
+    other = {**deepcopy(animal), "fauna_id": 10, "position": {"x": 80., "y": 12.}}
+    own, teammate = observation([animal]), observation([other])
+    frame = {"observations": {0: own}, "radio": [], "known_nodes": [],
+             "unseen_zones": [], "order_history": [], "orders": {}}
+    before = deepcopy(frame)
+    single = controller_view(frame, 0, {})
+    assert [(f["fauna_id"], f["position"]) for f in single["visible_fauna"]] == [(9, animal["position"])]
+    assert frame == before
+    assert "position" not in render_observation_json(0, own, {0: own}, {}, world_details=True)["visible_fauna"][0]
+
+    frame["observations"][1] = teammate
+    commander = controller_view(frame, 0, {})
+    assert {f["fauna_id"] for f in commander["visible_fauna"]} == {9, 10}
+    assert commander["visible_fauna"][1]["position"] == other["position"]
+    own["visible_fauna"] = []
+    assert {f["fauna_id"] for f in controller_view(frame, 0, {})["visible_fauna"]} == {10}
+    del frame["observations"][1]
+    assert not controller_view(frame, 0, {}).get("visible_fauna")
+
+
+@requires_bridge
+def test_observed_fauna_positions_reach_the_real_player_route(tmp_path):
+    game = LiveSession({"player": [0]})
+    seat = bridge = ws = None
+    try:
+        game.reset(str(ROOT / "episodes/authored_forager_species_dev.toml"), 42,
+                   start_immediately=False)
+        observed = game.observe("player")["observations"][0]["visible_fauna"]
+        expected = {f["fauna_id"]: f["position"] for f in observed}
+        assert len(expected) == 2
+        seat = ControllerSeat(game)
+        endpoints = tmp_path / "endpoints.json"
+        write_endpoints_file(endpoints, {"seat_router": seat.server.endpoint,
+                                        "relay_key": seat.server.relay_key.decode(), "seats": [0]})
+        bridge = Bridge(tmp_path, endpoints)
+        ws = WebSocket.connect(bridge.seat_url())
+        ws.send_text(json.dumps({"type": "resume", "last_seq": 0}))
+        deadline = time.monotonic() + 8
+        while time.monotonic() < deadline:
+            seat.dispatch_inputs()
+            seat.refresh()
+            message = ws.recv(timeout=.01)
+            if message and message[0] == "text":
+                row = json.loads(message[1])
+                if row["type"] == "view":
+                    actual = {f["fauna_id"]: f["position"] for f in row["obs"]["visible_fauna"]}
+                    assert actual == expected
+                    return
+        raise AssertionError("observed fauna never reached the player WebSocket")
+    finally:
+        if ws: ws.close()
+        if bridge: bridge.close()
+        if seat: seat.close()
+        game.close()
 
 
 @requires_bridge
