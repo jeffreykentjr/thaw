@@ -1,13 +1,15 @@
 # Playable-world captures
 
-The [gallery](worlds.jpg) has five rows, one per curated mission, and three
+The [gallery](worlds.jpg) has seven rows, one per curated mission, and three
 columns: expedition overview, local isometric crew, and helmet view. All images
-are native renders of granted-seat recordings at tick 2100. Captions and layout
+are native renders of granted-seat recordings. Overview and follow views use
+tick 2100; helmet views select visible work: supply and habitat at tick 50,
+colony at 250, relay at 310, emergency at 475, research at 540, and reports at 50. Captions and layout
 are added after capture; the worlds are not painted or staged afterward.
 
-The [16-second reel](richer-worlds.mp4) has four chronological excerpts from
-separate missions: changing habitat, reconnecting the expedition, field
-emergency, and conflicting reports. It retains recorded HUD state at its
+The [24-second reel](richer-worlds.mp4) has six chronological excerpts from
+separate missions: changing habitat, the living colony, reconnecting the
+expedition, field emergency, research expedition, and conflicting reports. It retains recorded HUD state at its
 playhead and uses 30 simulation ticks per second. Audio accompanies only an
 actual delivered message matching the recorded sender and phrase. There is no
 music or added narration.
@@ -39,10 +41,12 @@ The reel is encoded directly from the viewer's raw 1280 by 720 RGBA frames.
 
 ## Capture a selected mission or moment
 
-The tool now includes the colony and research expedition in its default
-collection, producing seven gallery rows and six excerpts totaling 24 seconds.
-The committed gallery and reel above retain their earlier five-world,
-16-second review. To work on one mission, capture its admitted play first, then
+The tool includes the colony and research expedition in its default collection,
+producing seven gallery rows and six excerpts totaling 24 seconds. Overview and
+follow stills default to tick 2100, while helmet stills select recorded work
+moments. `--at-tick` sets one playhead for every camera; repeat `--shot` to
+override individual `MISSION:CAMERA:TICK` stills.
+To work on one mission, capture its admitted play first, then
 select its gallery playhead and recorded motion excerpts:
 
 ```sh
@@ -52,6 +56,7 @@ select its gallery playhead and recorded motion excerpts:
   --viewer thaw-viewer/target/release/thaw-viewer \
   --captures target/colony-capture --output target/colony-showcase \
   --mission living_colony --at-tick 250 \
+  --shot living_colony:ego:245 \
   --clip living_colony:follow:100 --clip living_colony:ego:245
 ```
 
@@ -61,6 +66,16 @@ of the same mission. Each clip is four seconds at 30 frames per second and
 Use `--shots-only` for a gallery without video. A requested playhead or excerpt
 must fit within the recorded granted views. Custom clip selections replace the
 default excerpts; they do not change the controller's recorded actions.
+
+The capture controller sends a second granted scientist to the farthest public
+site while its mission scientist remains available for later work. At idle
+moments it selects the explorer through the ordinary scientist-selection
+command. New repair or threat work selects the mission scientist again. The
+controller's previous single-scientist tour left a relay unrepaired after a
+later quake and failed the mission. The new simulator-backed regression checks
+the legal win, both scientists' actual action ticks, granted selection, and
+exact action replay. It passes in about 45 seconds on the local debug binary;
+that is development evidence, not human feedback.
 
 A failed rerun removes the previous finished gallery and reel. Every rendered
 image must be fresh, nonblank, and exactly 1920 by 1080. Every raw clip must
@@ -76,6 +91,25 @@ and the assembled eight-second reel decoded to 240 frames. Local output is
 `target/showcase-selected`; its command list and logs reproduce the inputs.
 This verifies the selected-mission path, not the default seven-world reel or
 the art quality of the colony.
+
+## Seven-world review
+
+The October 4 collection uses `target/current-worlds-selected-travel-captures`
+and `target/current-worlds-selected-travel-showcase`. All eight curated mission
+captures finish with a legal win. The gallery contains 21 whole 1920 by 1080
+stills; the reel decodes to 720 frames at 1280 by 720, 30 fps, and 24 seconds.
+Independent review inspected every still at full size and 900 px and every
+chronological reel frame, with original-size video spot checks. It accepted the
+collection as an engineering demonstration of layout variety and recorded work.
+The relay excerpt now selects the traveling scientist immediately after departure;
+a regression checks the recorded route view at tick 1400 and the later repair.
+
+Remaining defects include a very close cropped threat in the emergency helmet
+view, a bottom-cropped grazer in the colony helmet view, mostly ground and tool
+in the research helmet still, and dense overview labels. Repeated station and
+flora assets still share a visual vocabulary. This review does not establish
+arbitrary-seed quality, human enjoyment, polished trailer quality, audio quality,
+or official art-target pass bands for these unmatched layouts.
 
 [Material comparisons](materials.jpg) are paired rendered captures of the old
 and accepted crystal surfaces. Their sources and review limits are recorded in

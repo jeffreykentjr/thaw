@@ -20,15 +20,26 @@ from tools.worlds.collection import MISSIONS
 
 CLIPS = (
     ("changing_habitat", "ego", 60),
-    ("living_colony", "follow", 100),
-    ("reconnect_expedition", "follow", 180),
-    ("field_emergency", "ego", 430),
-    ("research_fieldwork", "follow", 190),
+    ("living_colony", "follow", 245),
+    ("reconnect_expedition", "ego", 1400),
+    ("field_emergency", "follow", 430),
+    ("research_fieldwork", "follow", 465),
     ("conflicting_reports", "full", 2000),
 )
 SHOT_SIZE = (1920, 1080)
 CLIP_SIZE = (1280, 720)
 CAMERAS = ("full", "follow", "ego")
+# Helmet shots show actual work instead of a late, idle view of the camp.
+# These are recorded playheads, not staged poses or injected world state.
+HELMET_TICKS = {
+    "first_supply": 50,
+    "changing_habitat": 50,
+    "living_colony": 250,
+    "reconnect_expedition": 310,
+    "field_emergency": 475,
+    "research_fieldwork": 540,
+    "conflicting_reports": 50,
+}
 
 
 def clip_selection(value):
@@ -40,6 +51,17 @@ def clip_selection(value):
         return name, camera, tick
     except ValueError:
         raise argparse.ArgumentTypeError("Use MISSION:full|follow|ego:NONNEGATIVE_TICK") from None
+
+
+def shot_ticks(names, at_tick=None, selections=None):
+    ticks = {(name, camera): (at_tick if at_tick is not None else
+                              HELMET_TICKS.get(name, 2100) if camera == "ego" else 2100)
+             for name in names for camera in CAMERAS}
+    for name, camera, tick in selections or []:
+        if name not in names:
+            raise ValueError(f"The shot's mission {name} is not in the gallery.")
+        ticks[name, camera] = tick
+    return ticks
 
 
 def recording_views(path):
@@ -139,13 +161,16 @@ def main():
     parser.add_argument("--shots-only", action="store_true")
     parser.add_argument("--mission", action="append", choices=tuple(MISSIONS),
                         help="Include this mission; repeat for several. Defaults to all non-control missions.")
-    parser.add_argument("--at-tick", type=int, default=2100, help="Gallery playhead.")
+    parser.add_argument("--at-tick", type=int,
+                        help="Use one gallery playhead for every camera instead of the curated work moments.")
+    parser.add_argument("--shot", action="append", type=clip_selection,
+                        help="Set a recorded MISSION:CAMERA:TICK gallery shot; repeat to override individual views.")
     parser.add_argument("--clip", action="append", type=clip_selection,
                         help="Add a recorded MISSION:CAMERA:TICK excerpt; replaces default excerpts.")
     parser.add_argument("--clip-seconds", type=int, default=4)
     args = parser.parse_args()
     viewer, captures, output = args.viewer.resolve(), args.captures.resolve(), args.output.resolve()
-    if args.at_tick < 0 or args.clip_seconds <= 0:
+    if (args.at_tick is not None and args.at_tick < 0) or args.clip_seconds <= 0:
         parser.error("The gallery tick must be nonnegative and clip seconds positive.")
     output.mkdir(parents=True, exist_ok=True)
     # A failed rerun must not leave a previous finished gallery or reel.
@@ -154,13 +179,17 @@ def main():
     commands = []
     names = list(dict.fromkeys(args.mission or
                               [name for name in MISSIONS if name != "conflicting_reports_null"]))
+    try:
+        moments = shot_ticks(names, args.at_tick, args.shot)
+    except ValueError as error:
+        parser.error(str(error))
     clips = args.clip if args.clip is not None else [clip for clip in CLIPS if clip[0] in names]
     if not args.shots_only and not clips:
         parser.error("No default motion excerpt for these missions. Supply --clip or --shots-only.")
     needed = list(dict.fromkeys(names + ([] if args.shots_only else [clip[0] for clip in clips])))
     recordings = {name: recording_views(captures / name / "seat.jsonl") for name in needed}
-    for name in names:
-        check_range(recordings[name], args.at_tick, args.at_tick, name)
+    for (name, _), tick in moments.items():
+        check_range(recordings[name], tick, tick, name)
     if not args.shots_only:
         for name, _, start in clips:
             check_range(recordings[name], start, start + args.clip_seconds * 30, name)
@@ -169,7 +198,7 @@ def main():
         for camera in ("full", "follow", "ego"):
             stem = f"{name}_{camera}"
             image = output / f"{stem}.png"
-            command = [viewer, "--seat-capture", source, "--at-tick", args.at_tick,
+            command = [viewer, "--seat-capture", source, "--at-tick", moments[name, camera],
                        "--camera", camera, "--world-only", "--screenshot-size", "1920x1080",
                        "--wait-frames", "30", "--screenshot", output / f"{stem}.png"]
             run(command, output / f"{stem}.log", outputs=[image])
@@ -223,7 +252,7 @@ def main():
     (output / "commands.json").write_text(json.dumps(commands, indent=2) + "\n")
     (output / "README.txt").write_text(
         "Actual native rendering of granted-seat recordings. Scripted controllers, not human playtests.\n"
-        f"World-only screenshots at tick {args.at_tick}; motion retains the recorded HUD at its playhead.\n"
+        "World-only screenshots at recorded playheads in commands.json; motion retains the recorded HUD.\n"
         "The reel has no music; any voice comes from an actual matching delivered radio phrase.\n"
         "Viewer commands and their logs are included. See docs/play/richer_worlds.md for limits.\n")
 
