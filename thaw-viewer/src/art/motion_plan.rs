@@ -1,0 +1,633 @@
+//! Continuous scientist motion from the replay's coarse positions.
+//!
+//! The sim moves a scientist in straight steps between frames: full speed
+//! on the first tick of a move, a dead stop on arrival, and a corner taken
+//! in one frame. Drawn as recorded, the suit starts and stops like a point
+//! and turns on the spot. This module turns the recorded path into a body
+//! path, a pure function of the replay's frames and the tick, with no wall
+//! time:
+//!
+//! - The drawn position is the mean of the recorded path over a short
+//!   window of world time (`AHEAD_WINDOW_SECONDS`, `CAUSAL_WINDOW_SECONDS`).
+//!   A box mean of a piecewise linear path is continuous in its slope, so a
+//!   start eases in, a stop eases out and a corner rounds, with the
+//!   acceleration bounded by the speed change over the window. The mean
+//!   never leaves the convex hull of the recorded points it covers, so the
+//!   suit stays on ground the path crossed.
+//! - A spectator's window is centered on the tick, so the suit is where the
+//!   sim put it and only the corners and ends soften. A focused seat's
+//!   window and the first-person eye's window end at the tick. They read
+//!   no frame beyond the one the playhead is interpolating toward, the same
+//!   rule as `Replay::agent_position`, so a seat cannot see a scientist
+//!   turn or stop before it has. That costs a lag of half the window.
+//! - A held (snapped) position or an unknown one is a hard cut: the window
+//!   stops at the jump, so a last-known teammate marker never glides along
+//!   a path the seat did not see.
+//! - The work reach (`reach_weight`) peaks at a beat's impact, the tick its
+//!   effects land on, so the hand and the burst agree.
+//!
+//! The gait phase (`locomotion::cycle_in`) takes the same window over the
+//! distance walked, so the stride matches the eased body speed.
+
+use std::ops::{Add, Mul};
+
+use bevy::prelude::*;
+
+use crate::fx::beats::{BeatKind, BeatTable, HOLD_END, IMPACT};
+use crate::overlay_fog::FogView;
+use crate::replay::{Frame, Replay};
+
+/// The width of a spectator's centered window, world seconds.
+pub const AHEAD_WINDOW_SECONDS: f32 = 0.3;
+/// The width of a seat's or the eye's trailing window, world seconds. The
+/// drawn suit trails the recorded one by half of it.
+pub const CAUSAL_WINDOW_SECONDS: f32 = 0.2;
+/// A spectator's body heading reads the path this far ahead, world seconds,
+/// so the suit starts its turn before the corner instead of after it.
+pub const HEADING_LEAD_SECONDS: f32 = 0.1;
+
+/// Whether this view may read frames after the playhead: a spectator may, a
+/// focused seat may not (the same rule as the scientist's heading had).
+pub fn may_look_ahead(fog: &FogView) -> bool {
+    !(fog.on && fog.focus.is_some())
+}
+
+/// The recorded value of one quantity of one scientist, frame by frame.
+trait Track {
+    type Value: Copy + Add<Output = Self::Value> + Mul<f32, Output = Self::Value>;
+    fn at(&self, frame: &Frame) -> Option<Self::Value>;
+    /// The value holds at `frame` until the next frame instead of moving
+    /// toward it.
+    fn holds(&self, frame: &Frame) -> bool;
+    fn same(&self, a: Self::Value, b: Self::Value) -> bool;
+}
+
+struct Position(usize);
+
+impl Track for Position {
+    type Value = Vec2;
+    fn at(&self, frame: &Frame) -> Option<Vec2> {
+        let a = frame.agents.get(self.0)?;
+        Some(Vec2::new(a.x?, a.y?))
+    }
+    fn holds(&self, frame: &Frame) -> bool {
+        frame.agents.get(self.0).is_some_and(|a| a.snap)
+    }
+    fn same(&self, a: Vec2, b: Vec2) -> bool {
+        a == b
+    }
+}
+
+/// One stretch of a track between two frames: piece `p` runs from frame
+/// `p` to frame `p + 1`; piece -1 is before the first frame and piece
+/// `n - 1` after the last, both held.
+struct Piece<V> {
+    start: f32,
+    end: f32,
+    from: V,
+    to: V,
+}
+
+fn piece<T: Track>(frames: &[Frame], track: &T, p: isize) -> Option<Piece<T::Value>> {
+    let n = frames.len() as isize;
+    if p < 0 {
+        let v = track.at(&frames[0])?;
+        return Some(Piece {
+            start: f32::NEG_INFINITY,
+            end: frames[0].tick as f32,
+            from: v,
+            to: v,
+        });
+    }
+    let a = &frames[p as usize];
+    let from = track.at(a)?;
+    if p == n - 1 {
+        return Some(Piece {
+            start: a.tick as f32,
+            end: f32::INFINITY,
+            from,
+            to: from,
+        });
+    }
+    let b = &frames[p as usize + 1];
+    let to = match track.at(b) {
+        Some(to) if !track.holds(a) => to,
+        _ => from,
+    };
+    Some(Piece {
+        start: a.tick as f32,
+        end: b.tick as f32,
+        from,
+        to,
+    })
+}
+
+/// Whether piece `p` runs into piece `p + 1` with no jump.
+fn joins<T: Track>(frames: &[Frame], track: &T, p: isize) -> bool {
+    match (piece(frames, track, p), piece(frames, track, p + 1)) {
+        (Some(a), Some(b)) => track.same(a.to, b.from),
+        _ => false,
+    }
+}
+
+impl<V: Copy + Add<Output = V> + Mul<f32, Output = V>> Piece<V> {
+    /// The track's share at `t` (inside the piece), 0 at its start.
+    fn share(&self, t: f32) -> f32 {
+        if self.start.is_finite() && self.end.is_finite() && self.end > self.start {
+            ((t - self.start) / (self.end - self.start)).clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
+    }
+
+    fn value(&self, t: f32) -> V {
+        let s = self.share(t);
+        self.from * (1.0 - s) + self.to * s
+    }
+
+    /// The integral of the piece over `[lo, hi]` (inside it): the piece is
+    /// linear, so its length times its middle value.
+    fn integral(&self, lo: f32, hi: f32) -> V {
+        self.value((lo + hi) * 0.5) * (hi - lo)
+    }
+}
+
+/// The mean of a track over `[tick - behind, tick + ahead]`, cut short at
+/// the nearest jump on either side. None where the track is unknown at
+/// `tick`.
+fn window_mean<T: Track>(
+    replay: &Replay,
+    track: &T,
+    tick: f32,
+    behind: f32,
+    ahead: f32,
+) -> Option<T::Value> {
+    let frames = &replay.frames;
+    if frames.is_empty() {
+        return None;
+    }
+    let home = frames.partition_point(|f| f.tick as f32 <= tick) as isize - 1;
+    let here = piece(frames, track, home)?;
+    let (lo, hi) = (tick - behind, tick + ahead);
+    if hi <= lo {
+        return Some(here.value(tick));
+    }
+    let mut sum = here.integral(here.start.max(lo), here.end.min(hi));
+    let mut span = here.end.min(hi) - here.start.max(lo);
+    let last = frames.len() as isize - 1;
+    let mut p = home;
+    while p < last && (frames[(p + 1) as usize].tick as f32) < hi && joins(frames, track, p) {
+        p += 1;
+        let next = piece(frames, track, p)?;
+        let end = next.end.min(hi);
+        sum = sum + next.integral(next.start, end);
+        span += end - next.start;
+    }
+    let mut p = home;
+    while p >= 0 && frames[p as usize].tick as f32 > lo && joins(frames, track, p - 1) {
+        p -= 1;
+        let prev = piece(frames, track, p)?;
+        let start = prev.start.max(lo);
+        sum = sum + prev.integral(start, prev.end);
+        span += prev.end - start;
+    }
+    Some(if span > 1e-6 {
+        sum * (1.0 / span)
+    } else {
+        here.value(tick)
+    })
+}
+
+/// The part of `[tick - behind, tick + ahead]` with no jump in the track,
+/// as `window_mean` cuts it.
+fn unbroken<T: Track>(
+    replay: &Replay,
+    track: &T,
+    tick: f32,
+    behind: f32,
+    ahead: f32,
+) -> Option<(f32, f32)> {
+    let frames = &replay.frames;
+    if frames.is_empty() {
+        return None;
+    }
+    let home = frames.partition_point(|f| f.tick as f32 <= tick) as isize - 1;
+    piece(frames, track, home)?;
+    let (mut lo, mut hi) = (tick - behind, tick + ahead);
+    let last = frames.len() as isize - 1;
+    let mut p = home;
+    while p < last && (frames[(p + 1) as usize].tick as f32) < hi {
+        if !joins(frames, track, p) {
+            hi = frames[(p + 1) as usize].tick as f32;
+            break;
+        }
+        p += 1;
+    }
+    let mut p = home;
+    while p >= 0 && frames[p as usize].tick as f32 > lo {
+        if !joins(frames, track, p - 1) {
+            lo = frames[p as usize].tick as f32;
+            break;
+        }
+        p -= 1;
+    }
+    Some((lo, hi))
+}
+
+/// The ticks the body path of scientist `agent` averages over at `tick`:
+/// the view's window, cut at the nearest jump on either side.
+pub fn body_window(replay: &Replay, agent: usize, tick: f32, ahead: bool) -> Option<(f32, f32)> {
+    let (behind, forward) = window_ticks(replay, ahead);
+    unbroken(replay, &Position(agent), tick, behind, forward)
+}
+
+/// The window behind and ahead of the tick, in ticks, for a view.
+pub fn window_ticks(replay: &Replay, ahead: bool) -> (f32, f32) {
+    let hz = crate::fx::tick_rate(&replay.episode);
+    if ahead {
+        let half = AHEAD_WINDOW_SECONDS * hz * 0.5;
+        (half, half)
+    } else {
+        (CAUSAL_WINDOW_SECONDS * hz, 0.0)
+    }
+}
+
+/// Scientist `agent`'s body position at `tick` on the map: the recorded
+/// path eased over the view's window. `ahead` is `may_look_ahead`.
+pub fn position(replay: &Replay, agent: usize, tick: f32, ahead: bool) -> Option<Vec2> {
+    let (behind, forward) = window_ticks(replay, ahead);
+    window_mean(replay, &Position(agent), tick, behind, forward)
+}
+
+/// How far the body stands from the recorded position at `tick`: added to
+/// any point carried with the scientist (its markers, its effects).
+pub fn offset(replay: &Replay, agent: usize, tick: f32, ahead: bool) -> Vec2 {
+    match (
+        position(replay, agent, tick, ahead),
+        replay.agent_position(agent, tick),
+    ) {
+        (Some(body), Some(recorded)) => body - recorded,
+        _ => Vec2::ZERO,
+    }
+}
+
+/// A scalar track sampled from the frames by a closure, linear between
+/// frames and never jumping: the walked distance of `locomotion`.
+pub(super) struct Scalar<F: Fn(&Frame) -> Option<f32>>(pub F);
+
+impl<F: Fn(&Frame) -> Option<f32>> Track for Scalar<F> {
+    type Value = f32;
+    fn at(&self, frame: &Frame) -> Option<f32> {
+        (self.0)(frame)
+    }
+    fn holds(&self, _frame: &Frame) -> bool {
+        false
+    }
+    fn same(&self, _a: f32, _b: f32) -> bool {
+        true
+    }
+}
+
+/// The mean of a scalar track over the view's window.
+pub(super) fn scalar_mean<F: Fn(&Frame) -> Option<f32>>(
+    replay: &Replay,
+    track: &Scalar<F>,
+    tick: f32,
+    ahead: bool,
+) -> Option<f32> {
+    let (behind, forward) = window_ticks(replay, ahead);
+    window_mean(replay, track, tick, behind, forward)
+}
+
+/// How far a beat's reach has gone at progress `u`, 0 to 1: it builds
+/// through the anticipation, peaks at the impact (`IMPACT`), holds to
+/// `HOLD_END` and settles. The hand is on the work at the tick the beat's
+/// effects land.
+pub fn reach_weight(u: f32) -> f32 {
+    let smooth = |a: f32| {
+        let a = a.clamp(0.0, 1.0);
+        a * a * (3.0 - 2.0 * a)
+    };
+    if u <= 0.0 || u >= 1.0 {
+        0.0
+    } else if u < IMPACT {
+        smooth(u / IMPACT)
+    } else if u < HOLD_END {
+        1.0
+    } else {
+        1.0 - smooth((u - HOLD_END) / (1.0 - HOLD_END))
+    }
+}
+
+/// Whether a beat of this kind reaches with the hands. A repel thrusts at
+/// an animal with the beat's own bend, not a reach.
+pub fn reaches(kind: BeatKind) -> bool {
+    matches!(
+        kind,
+        BeatKind::Gather | BeatKind::Deposit | BeatKind::Process
+    )
+}
+
+/// The cargo scientist `agent` shows at `tick`: during a deposit beat, up
+/// to its impact, the cargo it carried before the deposit, which the hand
+/// then passes into the station; otherwise the frame's. The earlier frame
+/// is this scientist's own, so it shows nothing the frame at the deposit
+/// did not already reveal.
+pub fn shown_cargo(replay: &Replay, agent: usize, tick: f32) -> Option<&[String]> {
+    let table = replay.table::<BeatTable>();
+    if let Some((beat, u)) = table.and_then(|t| t.active(agent, tick))
+        && beat.kind == BeatKind::Deposit
+        && u < IMPACT
+    {
+        let before = replay.frame(beat.event_tick as f32 - 0.5);
+        if before.tick < beat.event_tick
+            && let Some(state) = before.agents.get(agent)
+        {
+            return Some(&state.carrying);
+        }
+    }
+    Some(&replay.try_frame(tick)?.agents.get(agent)?.carrying)
+}
+
+/// How far the carried cargo has moved from the chest to the reaching
+/// hand at deposit progress `u`, 0 to 1: all the way by the impact, where
+/// it is handed over and leaves the suit.
+pub fn cargo_to_hand(kind: BeatKind, u: f32) -> f32 {
+    if kind != BeatKind::Deposit || !(0.0..IMPACT).contains(&u) {
+        return 0.0;
+    }
+    reach_weight(u)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::replay::AgentFrame;
+
+    fn at(tick: u64, x: f32, y: f32) -> Frame {
+        Frame {
+            tick,
+            agents: vec![AgentFrame {
+                x: Some(x),
+                y: Some(y),
+                action: "move".into(),
+                ..default()
+            }],
+            ..default()
+        }
+    }
+
+    /// A sim-like walk at 60 ticks a second with a frame every 2 ticks:
+    /// stand, walk east at 1.5 units a tick, turn north, stop.
+    fn corner() -> Replay {
+        let mut r = Replay::default();
+        r.episode.tick_rate = Some(60.0);
+        r.episode.agent_count = 1;
+        for tick in (0..=200u64).step_by(2) {
+            let t = tick as f32;
+            let (x, y) = if t < 40.0 {
+                (0.0, 0.0)
+            } else if t < 100.0 {
+                ((t - 40.0) * 1.5, 0.0)
+            } else if t < 160.0 {
+                (90.0, (t - 100.0) * 1.5)
+            } else {
+                (90.0, 90.0)
+            };
+            r.push_frame(at(tick, x, y));
+        }
+        r
+    }
+
+    fn path(r: &Replay, ahead: bool, from: f32, to: f32, step: f32) -> Vec<Vec2> {
+        let mut out = Vec::new();
+        let mut t = from;
+        while t <= to {
+            out.push(position(r, 0, t, ahead).unwrap());
+            t += step;
+        }
+        out
+    }
+
+    #[test]
+    fn the_body_path_has_a_bounded_second_difference() {
+        let r = corner();
+        let step = 0.25;
+        for ahead in [true, false] {
+            let p = path(&r, ahead, 0.0, 200.0, step);
+            let raw: Vec<Vec2> = (0..p.len())
+                .map(|i| r.agent_position(0, i as f32 * step).unwrap())
+                .collect();
+            let worst = |q: &[Vec2]| {
+                q.windows(3)
+                    .map(|w| (w[0] - 2.0 * w[1] + w[2]).length())
+                    .fold(0.0, f32::max)
+            };
+            // The recorded path jumps from rest to 1.5 units a tick in one
+            // step; the eased one changes speed over the window.
+            let (smooth, recorded) = (worst(&p), worst(&raw));
+            assert!(recorded > 0.3, "the fixture has a hard start");
+            assert!(
+                smooth < recorded * 0.1,
+                "ahead {ahead}: eased {smooth} against recorded {recorded}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_spectator_sees_the_recorded_position_on_a_straight_run() {
+        let r = corner();
+        for t in [60.0, 70.5, 81.0, 120.0, 140.25] {
+            let body = position(&r, 0, t, true).unwrap();
+            let recorded = r.agent_position(0, t).unwrap();
+            assert!((body - recorded).length() < 1e-3, "tick {t}");
+        }
+        // Standing still, every view is on the spot.
+        assert_eq!(position(&r, 0, 10.0, false), Some(Vec2::ZERO));
+        let end = position(&r, 0, 200.0, true).unwrap();
+        assert!((end - Vec2::new(90.0, 90.0)).length() < 1e-3);
+    }
+
+    /// Ticks between a frame at `cut` and the next one at `cut + 2`, the
+    /// playhead's interpolation span, and the frame tick itself.
+    fn between(cut: u64) -> [f32; 4] {
+        let t = cut as f32;
+        [t, t + 0.5, t + 1.0, t + 1.75]
+    }
+
+    #[test]
+    fn a_seat_reads_no_frame_past_the_one_it_interpolates_toward() {
+        let r = corner();
+        for cut in [38u64, 40, 98, 100, 158, 160] {
+            // Everything after the frame the playhead interpolates toward
+            // goes somewhere else entirely.
+            let mut changed = corner();
+            for f in changed.frames.iter_mut().filter(|f| f.tick > cut + 2) {
+                f.agents[0].x = Some(-500.0);
+                f.agents[0].y = Some(700.0);
+                f.agents[0].snap = true;
+            }
+            for t in between(cut) {
+                assert_eq!(
+                    position(&r, 0, t, false),
+                    position(&changed, 0, t, false),
+                    "tick {t}"
+                );
+            }
+        }
+    }
+
+    /// The walk of `corner`, then a gather at a node with its result at
+    /// tick 172, recorded through the derived tables as a replay is. With
+    /// `cut`, every frame after `cut + 2` is replaced by one elsewhere,
+    /// repelling, with no cargo.
+    fn worked(cut: Option<u64>) -> crate::replay::ReplayRes {
+        let mut r = Replay::default();
+        r.episode.tick_rate = Some(60.0);
+        r.episode.agent_count = 1;
+        r.map.resources.push(
+            serde_json::from_str(
+                r#"{"id": 3, "zone_id": 0, "resource_type": "cryo_crystal", "x": 120.0, "y": 110.0}"#,
+            )
+            .unwrap(),
+        );
+        r.register::<BeatTable>();
+        r.register::<super::super::locomotion::WalkHistory>();
+        let walk = corner();
+        for tick in (0..=240u64).step_by(2) {
+            let mut f = walk
+                .frames
+                .iter()
+                .find(|f| f.tick == tick.min(200))
+                .cloned()
+                .unwrap();
+            f.tick = tick;
+            let a = &mut f.agents[0];
+            a.zone = Some(0);
+            a.carrying = vec!["cryo_crystal x2".into()];
+            if tick >= 160 {
+                a.action = "gather".into();
+                a.target = Some("node 3".into());
+            }
+            if tick >= 172 {
+                a.last = Some("gather".into());
+                a.last_result = Some("success".into());
+                a.last_tick = Some(172);
+            }
+            if cut.is_some_and(|c| tick > c + 2) {
+                a.x = Some(-900.0);
+                a.y = Some(700.0);
+                a.action = "repel".into();
+                a.target = None;
+                a.carrying.clear();
+                a.last = Some("repel".into());
+                a.last_tick = Some(tick);
+            }
+            r.push_frame(f);
+        }
+        crate::replay::ReplayRes(r)
+    }
+
+    #[test]
+    fn the_seat_body_turn_gait_reach_and_eye_read_no_later_frame() {
+        use crate::ego::{EgoInputs, body_heading, eye_pose};
+        let fog = FogView::default();
+        let r = worked(None);
+        for cut in [38u64, 98, 100, 158, 170, 172, 180] {
+            let changed = worked(Some(cut));
+            let both = [&r, &changed];
+            for t in between(cut) {
+                let [a, b] = both.map(|r| body_heading(r, EgoInputs::default(), 0, t, false));
+                assert_eq!(a, b, "turn at {t}");
+                let [a, b] = both.map(|r| {
+                    let p = r.agent_position(0, t).unwrap();
+                    crate::agents::placed_position(r, &fog, 0, t, p, false)
+                });
+                assert_eq!(a, b, "body at {t}");
+                let [a, b] = both.map(|r| super::super::locomotion::cycle_in(r, 0, t, false));
+                assert_eq!(a, b, "gait at {t}");
+                let [a, b] = both.map(|r| {
+                    r.table::<BeatTable>()
+                        .and_then(|table| table.active(0, t))
+                        .map(|(beat, u)| (beat.kind, reach_weight(u), cargo_to_hand(beat.kind, u)))
+                });
+                assert_eq!(a, b, "reach at {t}");
+                let [a, b] = both.map(|r| shown_cargo(r, 0, t).map(<[String]>::to_vec));
+                assert_eq!(a, b, "cargo at {t}");
+                let [a, b] = both.map(|r| eye_pose(r, None, None, 0, t, t / 60.0));
+                assert_eq!(a, b, "eye at {t}");
+            }
+        }
+        // The fixture reaches its work: the gather beat plays after 172.
+        let table = r.table::<BeatTable>().unwrap();
+        assert!(table.active(0, 180.0).is_some());
+    }
+
+    #[test]
+    fn a_seat_trails_by_half_its_window() {
+        let r = corner();
+        let lag = CAUSAL_WINDOW_SECONDS * 60.0 * 0.5;
+        let body = position(&r, 0, 80.0, false).unwrap();
+        let recorded = r.agent_position(0, 80.0 - lag).unwrap();
+        assert!((body - recorded).length() < 1e-3);
+    }
+
+    #[test]
+    fn the_corner_rounds_inside_the_recorded_turn() {
+        let r = corner();
+        let at_corner = position(&r, 0, 100.0, true).unwrap();
+        // Cut inside the corner at (90, 0), never outside the walked path.
+        assert!(at_corner.x < 90.0 && at_corner.y > 0.0, "{at_corner}");
+        assert!(at_corner.distance(Vec2::new(90.0, 0.0)) < 10.0);
+    }
+
+    #[test]
+    fn a_held_position_cuts_instead_of_gliding() {
+        let mut r = Replay::default();
+        r.episode.tick_rate = Some(60.0);
+        let mut first = at(0, 0.0, 0.0);
+        first.agents[0].snap = true;
+        r.push_frame(first);
+        for tick in (2..=40u64).step_by(2) {
+            let mut f = at(tick, 100.0, 0.0);
+            f.agents[0].snap = true;
+            r.push_frame(f);
+        }
+        for ahead in [true, false] {
+            // Before the jump the suit is on the old spot, after it on the
+            // new one, with nothing in between.
+            assert_eq!(position(&r, 0, 1.9, ahead), Some(Vec2::ZERO));
+            assert_eq!(position(&r, 0, 2.0, ahead), Some(Vec2::new(100.0, 0.0)));
+        }
+    }
+
+    #[test]
+    fn the_same_tick_gives_the_same_body_every_time() {
+        let r = corner();
+        let a = path(&r, true, 0.0, 200.0, 0.37);
+        let b = path(&r, true, 0.0, 200.0, 0.37);
+        assert_eq!(a, b);
+        // Asking for a later pose first does not change an earlier one.
+        let late = position(&r, 0, 150.0, false);
+        let early = position(&r, 0, 50.0, false);
+        assert_eq!(position(&r, 0, 50.0, false), early);
+        assert_eq!(position(&r, 0, 150.0, false), late);
+    }
+
+    #[test]
+    fn the_reach_peaks_at_the_impact_and_rests_outside_the_beat() {
+        assert_eq!(reach_weight(0.0), 0.0);
+        assert_eq!(reach_weight(1.0), 0.0);
+        assert_eq!(reach_weight(IMPACT), 1.0);
+        assert!(reach_weight(IMPACT - 0.01) < 1.0);
+        assert!(reach_weight(IMPACT - 0.01) > 0.95);
+        let peak = (1..100)
+            .map(|i| i as f32 / 100.0)
+            .find(|&u| reach_weight(u) >= 1.0)
+            .unwrap();
+        assert!((peak - IMPACT).abs() <= 0.01);
+        assert_eq!(cargo_to_hand(BeatKind::Gather, 0.2), 0.0);
+        assert!(cargo_to_hand(BeatKind::Deposit, IMPACT - 0.01) > 0.95);
+        assert_eq!(cargo_to_hand(BeatKind::Deposit, IMPACT), 0.0);
+    }
+}

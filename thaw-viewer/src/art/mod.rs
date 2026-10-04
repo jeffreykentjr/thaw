@@ -52,6 +52,7 @@ pub mod landform_export;
 pub mod landform_patch;
 mod locomotion;
 pub mod look;
+pub mod motion_plan;
 pub mod presentation;
 pub mod props;
 pub mod regions;

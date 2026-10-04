@@ -83,8 +83,9 @@ pub(super) fn register(mut replay: ResMut<ReplayRes>) {
     replay.register::<WalkHistory>();
 }
 
-/// The fraction of the walk cycle at the current rendered ground position.
+/// The fraction of the walk cycle at the recorded ground position.
 /// Stops hold their phase; changing speed changes cadence without a phase jump.
+#[cfg(test)]
 pub(super) fn cycle(replay: &Replay, agent: usize, tick: f32) -> f32 {
     let distance = || {
         let history = replay.table::<WalkHistory>()?.0.get(agent)?;
@@ -93,8 +94,27 @@ pub(super) fn cycle(replay: &Replay, agent: usize, tick: f32) -> f32 {
         let b = history.at(replay.frames.get(sample.b)?.tick)?;
         Some(a.distance + (b.distance - a.distance) * f64::from(sample.alpha))
     };
+    phase(distance().unwrap_or(0.0), agent)
+}
+
+/// The fraction of the walk cycle at the drawn body position
+/// (`motion_plan::position`): the distance walked, eased over the same
+/// window as the body, so the stride slows and stops with the suit.
+/// `ahead` is `motion_plan::may_look_ahead` for the view.
+pub(super) fn cycle_in(replay: &Replay, agent: usize, tick: f32, ahead: bool) -> f32 {
+    let distance = || {
+        let history = replay.table::<WalkHistory>()?.0.get(agent)?;
+        let track = super::motion_plan::Scalar(|frame: &Frame| {
+            history.at(frame.tick).map(|step| step.distance as f32)
+        });
+        super::motion_plan::scalar_mean(replay, &track, tick, ahead)
+    };
+    phase(f64::from(distance().unwrap_or(0.0)), agent)
+}
+
+fn phase(distance: f64, agent: usize) -> f32 {
     // A per-scientist offset retains distinct poses without changing stride.
-    (distance().unwrap_or(0.0) / STRIDE + agent as f64 * 0.13).rem_euclid(1.0) as f32
+    (distance / STRIDE + agent as f64 * 0.13).rem_euclid(1.0) as f32
 }
 
 /// Whether the drawn position advances through this observed interval. A Move
@@ -181,6 +201,32 @@ mod tests {
         assert_eq!(traveling(&replay, 0, 20.0), Some(false));
         assert_eq!(cycle(&replay, 0, 15.0), 0.5);
         assert_eq!(traveling(&replay, 0, 5.0), Some(true));
+    }
+
+    #[test]
+    fn the_drawn_stride_eases_with_the_body() {
+        let mut replay = replay();
+        replay.episode.tick_rate = Some(60.0);
+        for tick in (0..=60u64).step_by(2) {
+            let x = tick.saturating_sub(20).min(24) as f32 * 1.5;
+            replay.push_frame(frame(tick, Some(x), 0.0, "move", false));
+        }
+        // On a steady stretch the eased phase is the recorded one.
+        for ahead in [true, false] {
+            let lag = if ahead { 0.0 } else { 6.0 };
+            assert!(
+                (cycle_in(&replay, 0, 33.0, ahead) - cycle(&replay, 0, 33.0 - lag)).abs() < 1e-4
+            );
+        }
+        // Through the start the phase moves with no step.
+        let mut last = cycle_in(&replay, 0, 10.0, true);
+        let mut tick = 10.0;
+        while tick < 60.0 {
+            tick += 0.25;
+            let now = cycle_in(&replay, 0, tick, true);
+            assert!((now - last).rem_euclid(1.0) < 0.03, "tick {tick}");
+            last = now;
+        }
     }
 
     #[test]

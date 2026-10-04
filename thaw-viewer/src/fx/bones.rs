@@ -6,6 +6,7 @@
 //! clip pose each frame and are a function of the beat's progress, so they
 //! are stable under pause and seek like the rest of the beat.
 
+use bevy::math::Affine3A;
 use bevy::prelude::*;
 
 use crate::art::iso_world::IsoAgent;
@@ -17,7 +18,10 @@ pub enum Bone {
     Torso,
     UpperArmL,
     UpperArmR,
+    LowerArmL,
     LowerArmR,
+    WristL,
+    WristR,
     UpperLegL,
     UpperLegR,
     LowerLegL,
@@ -32,7 +36,10 @@ impl Bone {
             "Torso" => Bone::Torso,
             "UpperArm.L" => Bone::UpperArmL,
             "UpperArm.R" => Bone::UpperArmR,
+            "LowerArm.L" => Bone::LowerArmL,
             "LowerArm.R" => Bone::LowerArmR,
+            "Wrist.L" => Bone::WristL,
+            "Wrist.R" => Bone::WristR,
             "UpperLeg.L" => Bone::UpperLegL,
             "UpperLeg.R" => Bone::UpperLegR,
             "LowerLeg.L" => Bone::LowerLegL,
@@ -60,6 +67,33 @@ impl BeatBone {
 /// progress, written by `beats::play_beats`.
 #[derive(Resource, Default)]
 pub struct BeatPoses(pub Vec<Option<(BeatKind, f32)>>);
+
+/// Each scientist's work reach this frame, written by `beats::play_beats`
+/// and solved onto the arms by `reach_arms`.
+#[derive(Resource, Default)]
+pub struct Reaches(pub Vec<Option<Reach>>);
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Reach {
+    pub kind: BeatKind,
+    /// The work point in world space.
+    pub target: Vec3,
+    /// How far the hands have gone from the clip pose to the work, 0 to 1
+    /// (`motion_plan::reach_weight`).
+    pub weight: f32,
+    /// How far the carried cargo has gone from the chest to the right hand
+    /// (`motion_plan::cargo_to_hand`).
+    pub cargo: f32,
+}
+
+/// A carried canister's mount on scientist `agent`'s chest, as
+/// `mount_cargo_on_spine` placed it: the transform the deposit reach moves
+/// it from and back to. The rack it sits in stays on the back.
+#[derive(Component, Clone, Copy, Debug)]
+pub struct CargoRest {
+    pub agent: usize,
+    pub rest: Transform,
+}
 
 /// Each resting scientist's breath this frame: the phase in seconds, how
 /// far the breath has blended in since the suit came to rest, and whether
@@ -270,6 +304,224 @@ pub(super) fn pose_bones(
     }
 }
 
+/// The rotations, in the suit root's frame, that bend a two-bone arm with
+/// its shoulder at `s`, elbow at `e` and wrist at `w` so the wrist lands on
+/// `t`: the first turns the upper arm about the shoulder, the second the
+/// forearm about the new elbow. The elbow stays in the plane it bends in
+/// now (straight down when the arm is straight). A target out of reach
+/// gets the straight arm pointing at it; one too close, the folded arm.
+pub fn two_bone(s: Vec3, e: Vec3, w: Vec3, t: Vec3) -> (Quat, Quat) {
+    let (upper, fore) = (e - s, w - e);
+    let (l1, l2) = (upper.length(), fore.length());
+    if l1 < 1e-5 || l2 < 1e-5 {
+        return (Quat::IDENTITY, Quat::IDENTITY);
+    }
+    let to = t - s;
+    let dir = to.try_normalize().unwrap_or(upper / l1);
+    let d = to
+        .length()
+        .clamp((l1 - l2).abs() + 1e-4, (l1 + l2) * 0.9995);
+    let along = (l1 * l1 - l2 * l2 + d * d) / (2.0 * d);
+    let out = (l1 * l1 - along * along).max(0.0).sqrt();
+    let bend = upper - dir * upper.dot(dir);
+    let pole = bend
+        .try_normalize()
+        .or_else(|| (Vec3::NEG_Y - dir * dir.y).try_normalize())
+        .unwrap_or_else(|| dir.any_orthonormal_vector());
+    let elbow = s + dir * along + pole * out;
+    let first = Quat::from_rotation_arc(upper / l1, (elbow - s) / l1);
+    let wrist = s + first * (w - s);
+    let second = match (
+        (wrist - elbow).try_normalize(),
+        (s + dir * d - elbow).try_normalize(),
+    ) {
+        (Some(from), Some(to)) => Quat::from_rotation_arc(from, to),
+        _ => Quat::IDENTITY,
+    };
+    (first, second)
+}
+
+/// A bone's transform in its suit root's frame, from this frame's local
+/// transforms only (never a propagated one), and that root.
+fn in_root(
+    entity: Entity,
+    parents: &Query<&ChildOf>,
+    transforms: &Query<&mut Transform>,
+    roots: &Query<(), With<IsoAgent>>,
+) -> Option<(Entity, Affine3A)> {
+    let mut m = transforms.get(entity).ok()?.compute_affine();
+    for ancestor in parents.iter_ancestors(entity) {
+        if roots.get(ancestor).is_ok() {
+            return Some((ancestor, m));
+        }
+        m = transforms.get(ancestor).ok()?.compute_affine() * m;
+    }
+    None
+}
+
+fn rotation_of(m: &Affine3A) -> Quat {
+    m.to_scale_rotation_translation().1
+}
+
+/// Turn the bone whose frame in the root is `m` by `turn` (a rotation in
+/// the root's frame about the bone's own origin): its new local rotation.
+fn turned(local: Quat, m: &Affine3A, turn: Quat) -> Quat {
+    let parent = rotation_of(m) * local.inverse();
+    (parent.inverse() * turn * parent * local).normalize()
+}
+
+/// Bend each reaching scientist's arms onto its work after the clip and
+/// the beat bends are posed: an analytic two-bone solve per arm on the
+/// upper arm and forearm, with the wrist as the end. The hands go from the
+/// clip's wrist toward the work by the reach weight, so the reach eases in
+/// and out with the beat and the clip pose is untouched outside it. A
+/// gather and a deposit use both hands a shoulder apart, a process the
+/// right. A deposit carries the cargo from the chest to the right wrist.
+/// Like `pose_bones`, it reads only this frame's local transforms.
+#[allow(clippy::type_complexity)]
+pub(super) fn reach_arms(
+    reaches: Res<Reaches>,
+    roots: Query<(), With<IsoAgent>>,
+    parents: Query<&ChildOf>,
+    mut transforms: Query<&mut Transform>,
+    tagged: Query<(Entity, &BeatBone)>,
+    cargo: Query<(Entity, &CargoRest)>,
+) {
+    if reaches.0.iter().all(Option::is_none) {
+        return;
+    }
+    let bone = |agent: usize, which: Bone| {
+        tagged
+            .iter()
+            .find(|(_, b)| b.agent == agent && b.bone == which)
+            .map(|(e, _)| e)
+    };
+    for (agent, reach) in reaches.0.iter().enumerate() {
+        let Some(reach) = reach.filter(|r| r.weight > 0.0) else {
+            continue;
+        };
+        let arms = [
+            (Bone::UpperArmR, Bone::LowerArmR, Bone::WristR),
+            (Bone::UpperArmL, Bone::LowerArmL, Bone::WristL),
+        ];
+        let mut chains = Vec::new();
+        for (upper, lower, wrist) in arms {
+            let (Some(upper), Some(lower), Some(wrist)) =
+                (bone(agent, upper), bone(agent, lower), bone(agent, wrist))
+            else {
+                continue;
+            };
+            chains.push([upper, lower, wrist]);
+        }
+        if chains.is_empty() {
+            continue;
+        }
+        let Some((root, _)) = in_root(chains[0][0], &parents, &transforms, &roots) else {
+            continue;
+        };
+        let Ok(root_world) = transforms.get(root).map(|t| t.compute_affine()) else {
+            continue;
+        };
+        let mut target = root_world.inverse().transform_point3(reach.target);
+        // The suit faces +Z. A work point behind it (a deposit away from
+        // the station) is reached in front instead.
+        if target.z < 0.2 {
+            target.z = 0.2 + target.z.abs() * 0.25;
+        }
+        let shoulders: Vec<Vec3> = chains
+            .iter()
+            .filter_map(|c| in_root(c[0], &parents, &transforms, &roots))
+            .map(|(_, m)| m.translation.into())
+            .collect();
+        let middle = shoulders.iter().copied().sum::<Vec3>() / shoulders.len() as f32;
+        let both = !matches!(reach.kind, BeatKind::Process);
+        let mut right_wrist = None;
+        for (i, chain) in chains.iter().enumerate() {
+            if i > 0 && !both {
+                break;
+            }
+            let Some(frames) = chain
+                .iter()
+                .map(|&e| in_root(e, &parents, &transforms, &roots).map(|(_, m)| m))
+                .collect::<Option<Vec<_>>>()
+            else {
+                continue;
+            };
+            let [s, e, w] = [0, 1, 2].map(|j| Vec3::from(frames[j].translation));
+            // Each hand a little to its own side of the work point.
+            let side = (s - middle) * Vec3::new(0.6, 0.0, 0.6);
+            let goal = w.lerp(target + if both { side } else { Vec3::ZERO }, reach.weight);
+            let (first, second) = two_bone(s, e, w, goal);
+            let upper_local = transforms
+                .get(chain[0])
+                .map(|t| t.rotation)
+                .unwrap_or_default();
+            let lower_local = transforms
+                .get(chain[1])
+                .map(|t| t.rotation)
+                .unwrap_or_default();
+            // The forearm's frame after the upper arm has turned.
+            let lower_after = Affine3A::from_rotation_translation(
+                first * rotation_of(&frames[1]),
+                frames[1].translation.into(),
+            );
+            if let Ok(mut t) = transforms.get_mut(chain[0]) {
+                t.rotation = turned(upper_local, &frames[0], first);
+            }
+            if let Ok(mut t) = transforms.get_mut(chain[1]) {
+                t.rotation = turned(lower_local, &lower_after, second);
+            }
+            if i == 0 {
+                right_wrist = in_root(chain[2], &parents, &transforms, &roots)
+                    .map(|(_, m)| Vec3::from(m.translation));
+            }
+        }
+        // The carried cargo slides toward the right hand in the chest's
+        // frame and back to its mount; it is handed over at the impact.
+        let Some(hand) = right_wrist else {
+            continue;
+        };
+        let parts: Vec<(Entity, Transform)> = cargo
+            .iter()
+            .filter(|(_, mount)| mount.agent == agent)
+            .map(|(e, mount)| (e, mount.rest))
+            .collect();
+        if parts.is_empty() {
+            continue;
+        }
+        let Some(chest) = parents
+            .get(parts[0].0)
+            .ok()
+            .and_then(|p| in_root(p.parent(), &parents, &transforms, &roots))
+            .map(|(_, m)| m)
+        else {
+            continue;
+        };
+        let centroid = parts
+            .iter()
+            .map(|(_, rest)| chest.transform_point3(rest.translation))
+            .sum::<Vec3>()
+            / parts.len() as f32;
+        let shift = chest
+            .inverse()
+            .transform_vector3((hand - centroid) * reach.cargo);
+        for (entity, rest) in parts {
+            if let Ok(mut t) = transforms.get_mut(entity) {
+                t.translation = rest.translation + shift;
+            }
+        }
+    }
+}
+
+/// Put every cargo part back on its chest mount before the reach moves any.
+pub(super) fn rest_cargo(mut cargo: Query<(&CargoRest, &mut Transform)>) {
+    for (mount, mut t) in &mut cargo {
+        if t.translation != mount.rest.translation {
+            t.translation = mount.rest.translation;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -300,6 +552,114 @@ mod tests {
             Some(Bone::UpperArmR)
         );
         assert_eq!(Bone::from_name("Head"), None);
+    }
+}
+
+#[cfg(test)]
+mod reach {
+    use bevy::ecs::system::RunSystemOnce;
+
+    use super::*;
+
+    #[test]
+    fn the_two_bone_solve_puts_the_wrist_on_a_target_in_reach() {
+        let (s, e, w) = (
+            Vec3::ZERO,
+            Vec3::new(0.0, -1.0, 0.1),
+            Vec3::new(0.0, -2.0, 0.0),
+        );
+        for t in [
+            Vec3::new(0.5, -1.0, 1.0),
+            Vec3::new(0.0, 0.5, 1.2),
+            Vec3::new(-1.2, -0.4, 0.3),
+        ] {
+            let (first, second) = two_bone(s, e, w, t);
+            let elbow = s + first * (e - s);
+            let wrist = elbow + second * (first * (w - e));
+            assert!(wrist.distance(t) < 1e-3, "{t}: {wrist}");
+            // The bones keep their lengths.
+            assert!(((elbow - s).length() - 1.005).abs() < 1e-3);
+        }
+        // Out of reach, the straight arm points at the target.
+        let far = Vec3::new(0.0, 0.0, 10.0);
+        let (first, second) = two_bone(s, e, w, far);
+        let elbow = s + first * (e - s);
+        let wrist = elbow + second * (first * (w - e));
+        assert!(wrist.normalize().dot(Vec3::Z) > 0.999);
+    }
+
+    /// A suit root facing +Z with a shoulder, forearm and wrist hanging
+    /// down its right side, under a turned joint as in the real rig.
+    fn arm(world: &mut World) -> [Entity; 4] {
+        let root = world
+            .spawn((
+                crate::art::iso_world::IsoAgent::for_test(0),
+                Transform::from_xyz(5.0, 0.0, 5.0).with_scale(Vec3::splat(2.0)),
+            ))
+            .id();
+        let joint = world
+            .spawn((
+                Transform::from_xyz(0.0, 3.0, 0.0).with_rotation(Quat::from_rotation_y(0.7)),
+                ChildOf(root),
+            ))
+            .id();
+        let mut parent = joint;
+        let mut out = [root; 4];
+        for (i, (bone, at)) in [
+            (Bone::UpperArmR, Vec3::new(-0.6, 0.0, 0.0)),
+            (Bone::LowerArmR, Vec3::new(0.0, -1.0, 0.0)),
+            (Bone::WristR, Vec3::new(0.0, -1.0, 0.0)),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            parent = world
+                .spawn((
+                    Transform::from_translation(at).with_rotation(Quat::from_rotation_x(0.1)),
+                    ChildOf(parent),
+                    BeatBone { agent: 0, bone },
+                ))
+                .id();
+            out[i + 1] = parent;
+        }
+        out
+    }
+
+    /// An entity's world position, composed up its parents.
+    fn wrist_world(world: &mut World, mut e: Entity) -> Vec3 {
+        let mut m = world.get::<Transform>(e).unwrap().compute_affine();
+        while let Some(parent) = world.get::<ChildOf>(e) {
+            e = parent.parent();
+            m = world.get::<Transform>(e).unwrap().compute_affine() * m;
+        }
+        m.translation.into()
+    }
+
+    #[test]
+    fn a_full_reach_puts_the_wrist_on_the_work_and_none_leaves_the_clip() {
+        let target = Vec3::new(6.0, 4.0, 8.0);
+        let run = |weight: f32| {
+            let mut world = World::new();
+            world.insert_resource(Reaches(vec![Some(Reach {
+                kind: BeatKind::Process,
+                target,
+                weight,
+                cargo: 0.0,
+            })]));
+            let [_, upper, lower, wrist] = arm(&mut world);
+            world.run_system_once(reach_arms).unwrap();
+            let rotations = [upper, lower].map(|e| world.get::<Transform>(e).unwrap().rotation);
+            (wrist_world(&mut world, wrist), rotations)
+        };
+        let (reached, _) = run(1.0);
+        assert!(reached.distance(target) < 1e-2, "{reached}");
+        let (clip, rest) = run(0.0);
+        assert_eq!(rest, [Quat::from_rotation_x(0.1); 2]);
+        // Halfway, the hand is halfway from the clip's wrist to the work.
+        let (half, _) = run(0.5);
+        assert!(half.distance(clip.lerp(target, 0.5)) < 1e-2, "{half}");
+        // The same reach gives the same pose every time.
+        assert_eq!(run(0.7), run(0.7));
     }
 }
 

@@ -90,12 +90,29 @@ fn spread_offset(replay: &Replay, fog: &FogView, agent: usize, tick: f32, p: Vec
 /// The spread is a triangle-weighted average over the last
 /// `SPREAD_EASE_TICKS`, a pure function of replay time, so an arrival or a
 /// departure slides the suits apart or together instead of snapping them.
+/// The point moves with the suit's eased body path
+/// (`art::motion_plan`), which a focused seat takes from earlier frames
+/// only.
 pub(crate) fn visual_position(
     replay: &Replay,
     fog: &FogView,
     agent: usize,
     tick: f32,
     p: Vec2,
+) -> Vec2 {
+    let ahead = crate::art::motion_plan::may_look_ahead(fog);
+    placed_position(replay, fog, agent, tick, p, ahead)
+}
+
+/// `visual_position` with the body path's window chosen by the caller:
+/// the first-person eye never reads a later frame, in any view.
+pub(crate) fn placed_position(
+    replay: &Replay,
+    fog: &FogView,
+    agent: usize,
+    tick: f32,
+    p: Vec2,
+    ahead: bool,
 ) -> Vec2 {
     let here = replay.agent_position(agent, tick);
     let mut sum = Vec2::ZERO;
@@ -115,7 +132,34 @@ pub(crate) fn visual_position(
         sum += spread_offset(replay, fog, agent, t, q) * w;
         weight += w;
     }
-    apron_position(replay, agent, p + sum / weight)
+    let base = p + sum / weight;
+    let body = crate::art::motion_plan::offset(replay, agent, tick, ahead);
+    base + body + eased_apron(replay, agent, tick, base, ahead)
+}
+
+/// Samples of the apron step across the body path's window.
+const APRON_SAMPLES: usize = 16;
+
+/// The apron step (`apron_position`) at `base`, averaged over the body
+/// path's window (cut at a jump) with the point carried along the recorded
+/// path: the step swings a suit up to 45 units sideways within 42 units of
+/// the station, and averaged it eases in and out like the walk. A standing
+/// suit gets the step at `base` exactly.
+fn eased_apron(replay: &Replay, agent: usize, tick: f32, base: Vec2, ahead: bool) -> Vec2 {
+    let step = |q: Vec2| apron_position(replay, agent, q) - q;
+    let (Some(now), Some((lo, hi))) = (
+        replay.agent_position(agent, tick),
+        crate::art::motion_plan::body_window(replay, agent, tick, ahead),
+    ) else {
+        return step(base);
+    };
+    let mut sum = Vec2::ZERO;
+    for i in 0..APRON_SAMPLES {
+        let t = lo + (hi - lo) * (i as f32 + 0.5) / APRON_SAMPLES as f32;
+        let then = replay.agent_position(agent, t).unwrap_or(now);
+        sum += step(base + then - now);
+    }
+    sum / APRON_SAMPLES as f32
 }
 
 fn projected_art_anchor(
