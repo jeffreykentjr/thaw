@@ -739,8 +739,9 @@ impl Default for BeatPose {
     }
 }
 
-/// Play every scientist's current beat: pose the suit, face the target and
-/// emit the beat's effects. Runs after `update_world` has placed the suits.
+/// Play every scientist's current beat: pose the suit, aim its reach and
+/// emit the beat's effects. Runs after `update_world` has placed and turned
+/// the suits (the turn toward the work is the body heading's, so it eases).
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(super) fn play_beats(
     replay: Res<ReplayRes>,
@@ -751,6 +752,7 @@ pub(super) fn play_beats(
     mut buffer: ResMut<FxBuffer>,
     mut commands: Commands,
     mut poses: ResMut<super::bones::BeatPoses>,
+    mut reaches: ResMut<super::bones::Reaches>,
     anchors: Res<StationAnchors>,
     mut windows: ResMut<WindowBoost>,
     mut roots: Query<(Entity, &IsoAgent, &mut Transform, Option<&mut BeatPose>)>,
@@ -758,6 +760,8 @@ pub(super) fn play_beats(
 ) {
     poses.0.clear();
     poses.0.resize(replay.episode.agent_count, None);
+    reaches.0.clear();
+    reaches.0.resize(replay.episode.agent_count, None);
     windows.0 = 1.0;
     if clock.fast {
         return;
@@ -859,16 +863,24 @@ pub(super) fn play_beats(
                 .agents
                 .get(k)
                 .is_some_and(|a| verb(&a.action) == "move");
-            (!walking).then_some((beat.kind, u, foot, target))
+            (!walking).then_some((beat.kind, u, target, eye.is_some()))
         })();
-        if let Some((kind, u, foot, target)) = played {
-            // Face the work; the recorded position stays.
-            let to = Vec2::new(target.x - foot.x, target.z - foot.z);
-            if to.length_squared() > 1.0 {
-                t.rotation = Quat::from_rotation_y((-to.x).atan2(-to.y) + std::f32::consts::PI);
-            }
+        if let Some((kind, u, target, eye)) = played {
             if let Some(slot) = poses.0.get_mut(k) {
                 *slot = Some((kind, u));
+            }
+            // The hands go to the work, peaking at the impact. The eye's
+            // own suit is not drawn, so it does not reach.
+            if !eye
+                && crate::art::motion_plan::reaches(kind)
+                && let Some(slot) = reaches.0.get_mut(k)
+            {
+                *slot = Some(super::bones::Reach {
+                    kind,
+                    target,
+                    weight: crate::art::motion_plan::reach_weight(u),
+                    cargo: crate::art::motion_plan::cargo_to_hand(kind, u),
+                });
             }
             // The squash is not applied: a non-uniform scale on the suit
             // root shears the skinned rig under it.
@@ -1121,6 +1133,7 @@ mod capture_determinism {
         });
         world.insert_resource(FxBuffer::default());
         world.insert_resource(super::super::bones::BeatPoses::default());
+        world.insert_resource(super::super::bones::Reaches::default());
         world.insert_resource(super::super::bones::IdlePoses::default());
         world.insert_resource(StationAnchors::default());
         world.insert_resource(WindowBoost::default());
@@ -1447,6 +1460,7 @@ mod suit_stays_whole {
         });
         world.insert_resource(FxBuffer::default());
         world.insert_resource(BeatPoses::default());
+        world.insert_resource(crate::fx::bones::Reaches::default());
         world.insert_resource(crate::fx::bones::IdlePoses::default());
         world.insert_resource(StationAnchors::default());
         world.insert_resource(WindowBoost::default());
@@ -1613,6 +1627,7 @@ mod first_person {
         });
         world.insert_resource(FxBuffer::default());
         world.insert_resource(super::super::bones::BeatPoses::default());
+        world.insert_resource(super::super::bones::Reaches::default());
         world.insert_resource(StationAnchors::default());
         world.insert_resource(WindowBoost::default());
         world.insert_resource(CameraRig::new(mode, 1.0, true));

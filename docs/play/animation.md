@@ -10,6 +10,102 @@ joints, faces, and convincing long foot-contact holds remain unfinished.
 
 ![Previous and revised moving and stopped poses in whole game frames](shots/gait.jpg)
 
+## Continuous body motion
+
+The sim moves a scientist in straight steps: full speed on the first tick of
+a move, a dead stop on arrival, and a corner taken in one frame. The viewer
+now draws the suit on a body path instead (`thaw-viewer/src/art/motion_plan.rs`):
+
+- **Eased starts, stops and corners.** The drawn position is the recorded
+  path averaged over a short window of world time. A spectator's window is
+  0.3 s centered on the playhead, so the suit stays where the sim put it on
+  a straight run and only the starts, stops and corners soften. A focused
+  seat and the first-person eye use a 0.2 s window that ends at the
+  playhead. Like the recorded position on main, it reads no frame beyond
+  the one the playhead is interpolating toward, so a seat cannot see a
+  turn or a stop ahead of time; the cost is a 0.1 s lag. A
+  held (snapped) or unknown position cuts the window, so a last-known
+  teammate marker never glides along a path the seat did not see. The
+  station apron step, which swings a suit up to 45 units sideways near the
+  station, is averaged over the same window.
+- **The gait matches the body.** The walk cycle reads the distance walked
+  over the same window, so the stride slows and stops with the suit.
+- **Turning.** The suit turns at the first-person eye's bounded rate (270
+  degrees a second) toward its walk or its work, in both views, instead of
+  snapping to face the work when a beat starts. A spectator's suit reads the
+  path 0.1 s ahead, so it leads into a turn; a seat's does not.
+- **Reach.** During a gather, deposit or process beat, a two-bone solve on
+  the upper arm and forearm (`fx::bones::two_bone`, wrist as the end) moves
+  the hands from the clip pose to the work. The reach peaks at the beat's
+  impact, the tick its sparks and sounds land, and eases out with the beat.
+  Gathers and deposits use both hands a shoulder apart, a process the right.
+- **Cargo hand-off.** A deposit keeps showing the scientist's earlier cargo
+  until the impact while the canisters slide from the back rack to the right
+  wrist, then hands them over.
+
+To see it, compare `--frames tests/art_fixtures/art_pacing.thawrec --camera
+follow --follow 0 --zoom 4 --paused --at-tick 246` on main and on this
+change (below: main left, new right; the pink scientist holds the canister
+out at the hand). Clips show the eased starts and corners better than stills.
+
+![Deposit reach before and after](shots/motion_deposit_reach.jpg)
+
+Metric: scientist screen acceleration in a fixed full-map camera, from the
+`--clip` log (`art_pacing`, 12 s from tick 0, 30 fps; pixels a frame
+squared in 1920x1080 viewport pixels; it includes the walk bob):
+
+| | main p95 | main max | new p95 | new max |
+|---|---|---|---|---|
+| scientist 0 | 3.44 | 7.00 | 1.33 | 3.96 |
+| scientist 1 | 5.60 | 18.89 | 2.18 | 4.63 |
+
+With the motion metrics (`tools/viewer/motion_check.sh` from the motion
+metrics work, run on main merged with each side; suit meters):
+
+| clip | number | main | new |
+|---|---|---|---|
+| iso_follow | scientist velocity pops | 82 | 0 |
+| iso_follow | scientist accel p95, m/s2 | 1321 | 266 |
+| iso_follow | foot slide p95, cm/s | 5295 | 3348 |
+| iso_work | scientist accel p95, m/s2 | 160 | 45 |
+| iso_work | foot slide p95, cm/s | 707 | 495 |
+| ego_walk | camera jerk p95, m/s3 | 2842 | 1441 |
+| ego_work | scientist accel p95, m/s2 | 273 | 72 |
+| iso_work | slide per contact p95, cm | 108 | 131 (worse) |
+| ego_work | slide per contact p95, cm | 129 | 161 (worse) |
+| iso_follow | scientist pair overlap share | 2.7% | 6.2% (worse) |
+| iso_follow | hand to work at the action tick, m | 2.40 | 2.75 (worse) |
+
+The worse rows have known causes. Slide per contact rose on this change
+alone because the clip then still switched on the recorded travel while
+the eased body drifted at the ends of a move. The animation library work
+now switches walk and stand on the eased body speed, which brings slide
+per contact below main on all four clips. The pair
+overlap comes from two scientists passing at the station: in this fixture
+they walk out and back in an eighth of a second at 540 units a second,
+which the window averages into a shorter excursion where they cross.
+Avoidance is later work. Hand to work is measured at the action tick, where
+the reach has not started; over each beat the solve brings the wrist 0.6
+to 1 suit meter closer, but most work points stand 1 to 2 suit meters from
+where the sim puts the scientist, beyond arm's reach.
+
+Limits:
+
+- The reach timing is the beat's impact, not the recorded action tick. The
+  beat starts at the tick the action resolved, so a peak on that tick would
+  need frames the viewer does not have yet in a seat.
+- The turn is rate limited, so a scientist that arrives facing away from its
+  node turns for up to two thirds of a second before facing the work.
+- A deposit away from the station reaches a point in front of the suit.
+- The hands cannot touch a work point the sim leaves out of reach; a step
+  toward the work during a beat would close it but slides the feet until
+  a clip steps.
+- `bevy_mod_inverse_kinematics` 0.12 builds against Bevy 0.19 but solves
+  iteratively from the previous frame's `GlobalTransform` in `Update`,
+  before the animation pass rewrites the pose, and pulls in `bevy_render`.
+  The analytic solve here reads only this frame's local transforms, like the
+  beat bends, so a pose depends on the tick alone.
+
 ## Authoring a walk
 
 The current surveyor, engineer, and biologist share the same 1.333-second walk

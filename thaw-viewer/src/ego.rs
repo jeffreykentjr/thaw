@@ -201,13 +201,28 @@ fn work_target(replay: &Replay, k: usize, tick: f32) -> Option<Vec2> {
 
 /// The heading at `tick`, if the scientist has one there: the way it walked
 /// over the last `STEP_TICKS`, else toward the work its beat plays at
-/// (`beat_site`), else toward what its action works.
-pub fn raw_heading(replay: &Replay, view: EgoInputs, k: usize, tick: f32) -> Option<Vec2> {
+/// (`beat_site`), else toward what its action works. The walk is along the
+/// eased body path (`art::motion_plan`). With `ahead` (a spectator's suit,
+/// never the eye) it reads the path `HEADING_LEAD_SECONDS` later, so the
+/// suit leads into a turn.
+pub fn raw_heading(
+    replay: &Replay,
+    view: EgoInputs,
+    k: usize,
+    tick: f32,
+    ahead: bool,
+) -> Option<Vec2> {
+    use crate::art::motion_plan;
     let p = replay.agent_position(k, tick)?;
-    let before = replay
-        .agent_position(k, (tick - STEP_TICKS).max(0.0))
-        .unwrap_or(p);
-    let walked = p - before;
+    let lead = if ahead {
+        motion_plan::HEADING_LEAD_SECONDS * crate::fx::tick_rate(&replay.episode)
+    } else {
+        0.0
+    };
+    let at = tick + lead;
+    let now = motion_plan::position(replay, k, at, ahead).unwrap_or(p);
+    let before = motion_plan::position(replay, k, (at - STEP_TICKS).max(0.0), ahead).unwrap_or(now);
+    let walked = now - before;
     if walked.length() > WALK_EPS {
         return Some(walked.normalize());
     }
@@ -299,14 +314,14 @@ pub fn beat_site(
 
 /// The heading held at `tick`: the newest raw heading at or before it, else
 /// toward the middle of the map, else along +x.
-pub fn held_heading(replay: &Replay, view: EgoInputs, k: usize, tick: f32) -> Vec2 {
+pub fn held_heading(replay: &Replay, view: EgoInputs, k: usize, tick: f32, ahead: bool) -> Vec2 {
     let steps = (HOLD_TICKS / HOLD_STEP) as usize;
     for j in 0..=steps {
         let t = tick - j as f32 * HOLD_STEP;
         if t < 0.0 && j > 0 {
             break;
         }
-        if let Some(h) = raw_heading(replay, view, k, t.max(0.0)) {
+        if let Some(h) = raw_heading(replay, view, k, t.max(0.0), ahead) {
             return h;
         }
     }
@@ -371,10 +386,17 @@ pub fn heading(replay: &Replay, k: usize, tick: f32) -> Vec2 {
 /// `heading` for a view: a repel faces only a creature its fog shows, and
 /// work at the station faces the station's anchor for it.
 pub fn heading_in(replay: &Replay, view: EgoInputs, k: usize, tick: f32) -> Vec2 {
+    body_heading(replay, view, k, tick, false)
+}
+
+/// The heading of scientist `k`'s suit at `tick`: `heading_in`, the same
+/// turn as the eye's, with `ahead` (`art::motion_plan::may_look_ahead`)
+/// letting a spectator's suit lead into its turns. The eye passes false.
+pub fn body_heading(replay: &Replay, view: EgoInputs, k: usize, tick: f32, ahead: bool) -> Vec2 {
     let hz = crate::fx::tick_rate(&replay.episode);
     let step = TURN_STEP_SECONDS * hz;
     let first = (((tick - TURN_SECONDS * hz) / step).floor() * step).max(0.0);
-    let mut h = held_heading(replay, view, k, first);
+    let mut h = held_heading(replay, view, k, first, ahead);
     let mut target = h;
     let mut s = first;
     let rate = turn_deg_per_tick(replay);
@@ -382,7 +404,7 @@ pub fn heading_in(replay: &Replay, view: EgoInputs, k: usize, tick: f32) -> Vec2
     // moves continuously with the tick inside a step as well as across one.
     while s < tick {
         let next = (s + step).min(tick);
-        if let Some(raw) = raw_heading(replay, view, k, s) {
+        if let Some(raw) = raw_heading(replay, view, k, s, ahead) {
             target = raw;
         }
         h = turn_toward(h, target, (rate * (next - s)).to_radians());
@@ -404,12 +426,13 @@ fn turn_toward(from: Vec2, to: Vec2, max: f32) -> Vec2 {
         .unwrap_or(to)
 }
 
-/// How much the scientist is walking at `tick`, 0 to 1, from its ground
-/// speed over the last `STEP_TICKS`.
+/// How much the scientist is walking at `tick`, 0 to 1, from the eased
+/// body's ground speed over the last `STEP_TICKS`.
 fn walk_amount(replay: &Replay, k: usize, tick: f32) -> f32 {
+    use crate::art::motion_plan::position;
     let (Some(p), Some(before)) = (
-        replay.agent_position(k, tick),
-        replay.agent_position(k, (tick - STEP_TICKS).max(0.0)),
+        position(replay, k, tick, false),
+        position(replay, k, (tick - STEP_TICKS).max(0.0), false),
     ) else {
         return 0.0;
     };
@@ -546,7 +569,7 @@ pub fn eye_pose(
     let p = replay.agent_position(k, tick)?;
     let empty = FogView::default();
     let fog_view = fog.unwrap_or(&empty);
-    let at = crate::agents::visual_position(replay, fog_view, k, tick, p);
+    let at = crate::agents::placed_position(replay, fog_view, k, tick, p, false);
     let at = clear_of_station(&replay.map, at);
     let eye = Vec3::new(
         at.x,

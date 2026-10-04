@@ -2397,10 +2397,15 @@ pub(crate) fn mount_cargo_on_spine(
             {
                 continue;
             }
-            let local = into_chest * transform.compute_affine();
-            commands
-                .entity(entity)
-                .insert((ChildOf(chest), Transform::from_matrix(Mat4::from(local))));
+            let local = Transform::from_matrix(Mat4::from(into_chest * transform.compute_affine()));
+            let mut mounted = commands.entity(entity);
+            mounted.insert((ChildOf(chest), local));
+            if !matches!(part.kind, AgentPartKind::CargoFrame) {
+                mounted.insert(crate::fx::bones::CargoRest {
+                    agent: part.agent,
+                    rest: local,
+                });
+            }
         }
         commands.entity(shell).insert(CargoMounted);
     }
@@ -2600,11 +2605,12 @@ fn rig_transition(
 /// Sample rig clips from replay time, so pause, seek, and a second capture of
 /// the same tick all produce the same pose. The model never advances a pose
 /// from wall-clock time.
-#[allow(clippy::type_complexity)]
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
 pub fn update_rig_animations(
     mut commands: Commands,
     replay: Res<ReplayRes>,
     pb: Res<Playback>,
+    fog: Res<FogView>,
     shells: Query<(Entity, &IsoAgentPart, &RigAnimation)>,
     children: Query<&Children>,
     mut players: Query<(Entity, &mut AnimationPlayer, Option<&AnimationGraphHandle>)>,
@@ -2646,7 +2652,12 @@ pub fn update_rig_animations(
                 let node_rate = if index == clip_index { rate } else { 1.0 };
                 let duration = clip.duration().max(0.01);
                 let phase = if index == 1 {
-                    super::locomotion::cycle(&replay, part.agent, pb.tick) * duration
+                    super::locomotion::cycle_in(
+                        &replay,
+                        part.agent,
+                        pb.tick,
+                        super::motion_plan::may_look_ahead(&fog),
+                    ) * duration
                 } else {
                     (seconds * node_rate + part.agent as f32 * 0.17).rem_euclid(duration)
                 };
@@ -3073,9 +3084,10 @@ pub fn update_world(
         Res<super::beasts::FaunaHistory>,
         Option<Res<crate::seat::SeatFrames>>,
         Res<super::fauna_footprint::Footprints>,
+        Option<Res<crate::fx::station::StationAnchors>>,
     ),
 ) {
-    let (history, seat_frames, footprints) = histories;
+    let (history, seat_frames, footprints, anchors) = histories;
     let known_regions: Vec<_> = regions::regions(&replay)
         .into_iter()
         .filter(|r| regions::region_known(&fog, r.zone))
@@ -3280,13 +3292,23 @@ pub fn update_world(
     let mut motions = vec![AgentMotion::Idle; replay.episode.agent_count];
     let mut carrying = vec![0usize; replay.episode.agent_count];
     let mut cargo_colors = vec![[palette::TEXT_MUTED; 4]; replay.episode.agent_count];
+    // A spectator's suits move on a centered window; a seat's never read a
+    // later frame (`motion_plan`).
+    let ahead = super::motion_plan::may_look_ahead(&fog);
+    let view = crate::ego::EgoInputs {
+        fog: Some(&fog),
+        anchors: anchors.as_deref(),
+    };
     for (agent, mut t, mut vis) in &mut agents {
         if let Some(state) = frame.and_then(|f| f.agents.get(agent.0)) {
             motions[agent.0] = observed_motion(&replay, state, pb.tick, agent.0);
             // A dimmed teammate is a last-known marker. Its current cargo
             // comes from spectator state and must not appear in a seat view.
+            // A deposit keeps showing the cargo until the hand passes it in.
+            let cargo = super::motion_plan::shown_cargo(&replay, agent.0, pb.tick)
+                .unwrap_or(&state.carrying);
             if !fog.on || !fog.dimmed_agents.contains(&agent.0) {
-                for item in &state.carrying {
+                for item in cargo {
                     let resource = item.split_whitespace().next().unwrap_or("");
                     let lane = match resource {
                         "heat_cell" => "thermal",
@@ -3315,7 +3337,8 @@ pub fn update_world(
             // scientists visible to this view.
             let render_p = crate::agents::visual_position(&replay, &fog, agent.0, pb.tick, p);
             let phase = if matches!(motions[agent.0], AgentMotion::Walk) {
-                super::locomotion::cycle(&replay, agent.0, pb.tick) * std::f32::consts::TAU
+                super::locomotion::cycle_in(&replay, agent.0, pb.tick, ahead)
+                    * std::f32::consts::TAU
             } else {
                 pb.tick * 0.24 + agent.0 as f32 * 0.71
             };
@@ -3325,23 +3348,12 @@ pub fn update_world(
                 visible_ground_height(render_p, &known_regions, &replay) + bob,
                 render_p.y,
             );
-            if matches!(motions[agent.0], AgentMotion::Walk) {
-                let before = replay.agent_position(agent.0, pb.tick - 2.0).unwrap_or(p);
-                // A focused seat cannot use a later replay frame to reveal
-                // a turn before that scientist has observed it. Spectators
-                // retain the centered heading sample for smoother motion.
-                let after = if fog.on && fog.focus.is_some() {
-                    p
-                } else {
-                    replay.agent_position(agent.0, pb.tick + 2.0).unwrap_or(p)
-                };
-                let movement = after - before;
-                if movement.length_squared() > 0.001 {
-                    t.rotation = Quat::from_rotation_y(
-                        (-movement.x).atan2(-movement.y) + std::f32::consts::PI,
-                    );
-                }
-            }
+            // The suit turns as the first-person eye does, at a bounded
+            // rate toward its walk or its work. A focused seat cannot use a
+            // later replay frame to reveal a turn before that scientist has
+            // observed it; a spectator's suit leads into the turn.
+            let heading = crate::ego::body_heading(&replay, view, agent.0, pb.tick, ahead);
+            t.rotation = Quat::from_rotation_y(heading.x.atan2(heading.y));
             *vis = if fog.agent_alpha(agent.0) > 0.2 {
                 Visibility::Inherited
             } else {
@@ -3358,7 +3370,7 @@ pub fn update_world(
             .unwrap_or(AgentMotion::Idle);
         let phase = pb.tick * 0.24 + part.agent as f32 * 0.71;
         let bob_phase = if matches!(mode, AgentMotion::Walk) {
-            super::locomotion::cycle(&replay, part.agent, pb.tick) * std::f32::consts::TAU
+            super::locomotion::cycle_in(&replay, part.agent, pb.tick, ahead) * std::f32::consts::TAU
         } else {
             phase
         };

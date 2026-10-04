@@ -208,6 +208,7 @@ impl Plugin for FxPlugin {
             .init_resource::<FxClock>()
             .init_resource::<shake::ShakeState>()
             .init_resource::<bones::BeatPoses>()
+            .init_resource::<bones::Reaches>()
             .init_resource::<bones::IdlePoses>()
             .init_resource::<station::StationAnchors>()
             .init_resource::<station::WindowBoost>()
@@ -272,7 +273,8 @@ impl Plugin for FxPlugin {
         )
         .add_systems(
             PostUpdate,
-            bones::pose_bones
+            (bones::rest_cargo, bones::pose_bones, bones::reach_arms)
+                .chain()
                 .after(bevy::app::AnimationSystems)
                 .before(bevy::transform::TransformSystems::Propagate)
                 .run_if(in_state(ViewState::Ready)),
