@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from tools.viewer.selfplay import Capture, UIInput, check_image, parse_ui_line
+from tools.viewer.selfplay import Capture, UIInput, audible_output, check_image, parse_ui_line
 
 
 def test_capture_waits_for_complete_appended_lines(tmp_path):
@@ -153,3 +153,16 @@ def test_camera_waits_for_visible_scientist_and_rejects_offscreen_view(monkeypat
             return {'camera': 'scene', 'viewport': [900, 507], 'focused_actor': [-10, 200]}
     with pytest.raises(RuntimeError, match='never framed'):
         Offscreen().framed(timeout=.001)
+
+
+def test_running_audio_context_cannot_pass_without_a_real_output_signal():
+    stats = {'running': 1, 'taps': 1, 'windows': 10, 'peak': .1, 'rms': .02,
+             'max_peak': .4, 'max_rms': .1, 'invalid': False}
+    assert audible_output(stats)
+    assert not audible_output(dict(stats, max_rms=0, peak=0, rms=0, max_peak=0))
+    assert not audible_output(dict(stats, taps=0))
+    assert not audible_output(dict(stats, running=0))
+    assert not audible_output(None)
+    for bad in [dict(stats, invalid=True), dict(stats, max_peak=1.1), dict(stats, rms=float('nan'))]:
+        with pytest.raises(RuntimeError, match='audio output'):
+            audible_output(bad)

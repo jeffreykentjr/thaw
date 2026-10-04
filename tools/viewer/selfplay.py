@@ -12,6 +12,7 @@ import base64
 import ctypes as C
 import ctypes.util
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -216,6 +217,112 @@ class UIInput:
         raise RuntimeError('Action picker did not reach its last page')
 
 
+# Installed only by the test browser. Read the final signal without changing
+# the mixer or decoded samples. The analyser is a read-only parallel tap.
+AUDIO_OUTPUT_PROBE = """
+window.thawTestAudioContexts = [];
+window.thawTestAudioTaps = [];
+window.thawTestAudioPeak = 0;
+window.thawTestAudioRms = 0;
+window.thawTestAudioWindows = 0;
+window.thawTestAudioInvalid = false;
+const OriginalAudioContext = window.AudioContext;
+window.AudioContext = new Proxy(OriginalAudioContext, {
+    construct(target, args) {
+        const context = Reflect.construct(target, args);
+        window.thawTestAudioContexts.push(context);
+        return context;
+    }
+});
+const originalAudioConnect = AudioNode.prototype.connect;
+const originalAudioDisconnect = AudioNode.prototype.disconnect;
+const audioOutputGroups = new WeakMap();
+const audioOutputSources = new WeakMap();
+AudioNode.prototype.connect = function (...args) {
+    const result = originalAudioConnect.apply(this, args);
+    if (args[0] === this.context.destination) {
+        let group = audioOutputGroups.get(this.context);
+        if (!group) {
+            const channels = this.context.destination.channelCount;
+            const bus = this.context.createGain();
+            bus.channelCount = channels;
+            bus.channelCountMode = 'explicit';
+            const splitter = this.context.createChannelSplitter(channels);
+            originalAudioConnect.call(bus, splitter);
+            for (let channel = 0; channel < channels; channel++) {
+                const analyser = this.context.createAnalyser();
+                analyser.fftSize = 2048;
+                originalAudioConnect.call(splitter, analyser, channel);
+                window.thawTestAudioTaps.push(analyser);
+            }
+            group = {bus};
+            audioOutputGroups.set(this.context, group);
+        }
+        const output = args[1] ?? 0;
+        originalAudioConnect.call(this, group.bus, output);
+        let outputs = audioOutputSources.get(this);
+        if (!outputs) audioOutputSources.set(this, outputs = new Set());
+        outputs.add(output);
+    }
+    return result;
+};
+AudioNode.prototype.disconnect = function (...args) {
+    const result = originalAudioDisconnect.apply(this, args);
+    const outputs = audioOutputSources.get(this);
+    if (outputs && args[0] === this.context.destination) {
+        const bus = audioOutputGroups.get(this.context).bus;
+        if (args.length === 1) {
+            originalAudioDisconnect.call(this, bus);
+            outputs.clear();
+        } else if (outputs.has(args[1])) {
+            originalAudioDisconnect.call(this, bus, ...args.slice(1));
+            outputs.delete(args[1]);
+        }
+    } else if (outputs && args.length === 0) {
+        outputs.clear();
+    } else if (outputs && typeof args[0] === 'number') {
+        outputs.delete(args[0]);
+    }
+    return result;
+};
+window.thawTestAudioSample = () => {
+    let peak = 0, rms = 0;
+    for (const analyser of window.thawTestAudioTaps) {
+        const samples = new Float32Array(analyser.fftSize);
+        analyser.getFloatTimeDomainData(samples);
+        let energy = 0;
+        for (const sample of samples) {
+            if (!Number.isFinite(sample)) window.thawTestAudioInvalid = true;
+            peak = Math.max(peak, Math.abs(sample));
+            energy += sample * sample;
+        }
+        rms = Math.max(rms, Math.sqrt(energy / samples.length));
+    }
+    window.thawTestAudioPeak = Math.max(window.thawTestAudioPeak, peak);
+    window.thawTestAudioRms = Math.max(window.thawTestAudioRms, rms);
+    window.thawTestAudioWindows += 1;
+    return {peak, rms, taps: window.thawTestAudioTaps.length,
+        running: window.thawTestAudioContexts.filter(c => c.state === 'running').length,
+        windows: window.thawTestAudioWindows, max_peak: window.thawTestAudioPeak,
+        max_rms: window.thawTestAudioRms, invalid: window.thawTestAudioInvalid};
+};
+setInterval(window.thawTestAudioSample, 50);
+"""
+
+
+def audible_output(stats):
+    """A running context alone cannot establish a nonzero output signal."""
+    if not isinstance(stats, dict):
+        return False
+    for key in ('peak', 'rms', 'max_peak', 'max_rms'):
+        if not isinstance(stats.get(key), (int, float)) or not math.isfinite(stats[key]):
+            raise RuntimeError('Browser audio output contains invalid samples')
+    if stats.get('invalid') or stats['max_peak'] > 1.001:
+        raise RuntimeError('Browser audio output is invalid or exceeds full scale')
+    return (stats.get('running', 0) > 0 and stats.get('taps', 0) > 0
+            and stats.get('windows', 0) >= 3 and stats['max_rms'] > 1e-5)
+
+
 class Browser(UIInput):
     def __init__(self, args, route, out):
         import websocket
@@ -251,17 +358,7 @@ class Browser(UIInput):
         self.call('Page.enable')
         self.call('Runtime.enable')
         if args.enable_sound:
-            self.call('Page.addScriptToEvaluateOnNewDocument', source="""
-                window.thawTestAudioContexts = [];
-                const OriginalAudioContext = window.AudioContext;
-                window.AudioContext = new Proxy(OriginalAudioContext, {
-                    construct(target, args) {
-                        const context = Reflect.construct(target, args);
-                        window.thawTestAudioContexts.push(context);
-                        return context;
-                    }
-                });
-            """)
+            self.call('Page.addScriptToEvaluateOnNewDocument', source=AUDIO_OUTPUT_PROBE)
         endpoint, token = route.split('?token=')
         self.url = f'http://127.0.0.1:{http}/?' + urlencode({
             'renderer': args.renderer, 'seat': endpoint, 'token': token, 'ui_probe': '1'})
@@ -428,6 +525,19 @@ class Browser(UIInput):
         self.key('Escape')
         if value("document.querySelector('#thaw-audio details').open"):
             raise RuntimeError('Escape did not close the focused sound mixer')
+
+    def check_audio_output(self, out, filename="audio-output.json"):
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            response = self.call('Runtime.evaluate', expression='window.thawTestAudioSample?.()', returnByValue=True)
+            if 'exceptionDetails' in response:
+                raise RuntimeError('Browser audio output inspection failed')
+            stats = response.get('result', {}).get('value')
+            if audible_output(stats):
+                (out / filename).write_text(json.dumps(stats, indent=2) + '\n')
+                return
+            time.sleep(.1)
+        raise RuntimeError('Browser context is running but no nonzero output samples were observed')
 
     def reconnect(self):
         self.ui_state = {"buttons": []}
@@ -776,6 +886,8 @@ def run(args):
         before = capture.obs()['tick']
         selected = capture.latest('hello')['seat']
         offset = len(capture.refresh())
+        if isinstance(driver, Browser) and args.enable_sound:
+            driver.check_audio_output(out, "audio-output-before-reconnect.json")
         driver.reconnect()
         capture.wait(lambda: any(row['type'] == 'hello' and row['seat'] == selected for row in capture.rows[offset:]) and capture.obs()['tick'] > before + 15, 'reconnected advancing mission', timeout=30)
         time.sleep(2)
@@ -784,6 +896,12 @@ def run(args):
         driver.displayed(capture.obs()['tick'])
         driver.framed()
         driver.checked_screenshot(out / 'reconnected.png')
+        if isinstance(driver, Browser) and args.enable_sound:
+            renewed = out / 'reconnected-sound'
+            renewed.mkdir(exist_ok=True)
+            driver.enable_sound(renewed)
+            driver.check_audio_output(renewed)
+            checks.append('browser sound restarts through a new gesture after reconnect')
         checks.append('reconnect preserves selected scientist and advancing work')
     def view(ego):
         def selected():
@@ -1037,6 +1155,9 @@ def run(args):
         capture.wait(lambda: driver.ui().get('debrief_settled'), 'displayed mission debrief with settled counters')
         time.sleep(.2)
         if isinstance(driver, Browser):
+            if args.enable_sound:
+                driver.check_audio_output(out)
+                checks.append('browser audio produces finite nonzero output samples')
             driver.check_debrief_sound(out)
             checks.append('collapsed and expanded sound controls clear the debrief')
         driver.screenshot(out / 'debrief.png')

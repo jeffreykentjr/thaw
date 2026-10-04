@@ -164,9 +164,14 @@ of a control inside the viewport.
 Browser `--enable-sound` clicks the displayed sound button and requires an
 actual running Web Audio context. It opens the mixer, changes Radio volume
 through mouse and keyboard input, closes it with Escape, and refuses accidental
-game commands from those controls before completing the mission. This checks
-sound startup and input routing; it does not prove subjective mix quality or
-that every cue is audible. Reload currently requires enabling sound again.
+game commands from those controls before completing the mission. A test-only
+parallel output tap also requires finite, nonzero sampled sound. It sums the
+destination's inputs and inspects each output channel, using one analyser per
+channel instead of accumulating one for every scheduled audio buffer. Original
+speaker connections remain intact. Reload requires enabling sound again; the
+runner clicks the sound control after reconnect and checks the fresh signal.
+This checks sound startup, sampled output, and input routing. It does not prove
+subjective mix quality, voice intelligibility, or that every cue is audible.
 
 The research expedition's first native attempt delivered heat but stalled
 waiting for research. The raw scientist observation had committed the choice;
@@ -246,6 +251,24 @@ WebGPU, and WebGL2, including every crew selection and another scientist's
 active order. Independent review accepted the revised HUD. The earlier
 four-mission matrix remains the evidence for the other missions; this follow-up
 reran the introduction that exercises the changed controls.
+
+## Browser output signal
+
+On October 4, the First supply mission won through actual input in WebGPU and
+WebGL2 at a 900 by 507 viewport, with eleven checks per run. Both used clicked
+Start, `--enable-sound`, `--browser-size 900x650`, the matching admitted mission,
+and the current sim and bridge pair. Records are
+`webgpu-first_supply-06e97c33` and `webgl2-first_supply-dd56e472` under
+`target/ui-selfplay/`. The generated `audio-output.json` files retain the sampled
+peak and RMS, context state, analyser count, and invalid-sample flag.
+
+The WebGPU sample had two channel analysers, a maximum sampled peak of 0.841,
+and a maximum window RMS of 0.200. Both renderers also passed a fresh output
+check after reload and another real sound-button gesture. A running context
+without a tap or with zero output cannot pass. Invalid samples and sampled
+peaks above full scale refuse the run. These are sampled windows, not a
+continuous recording or proof that every radio phrase played. No production
+telemetry or audio asset changes are needed for the check.
 
 ## Narrow-window HUD and sound
 
