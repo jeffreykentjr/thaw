@@ -92,11 +92,11 @@ review, and measured native cost.
 
 ## Recorded demonstrations
 
-![Five worlds in overview, local isometric, and helmet views](shots/worlds.jpg)
+![Seven worlds in overview, local isometric, and helmet views](shots/worlds.jpg)
 
-[Watch the 16-second motion reel](shots/richer-worlds.mp4). It shows gathering
-and return travel in first person, relay work in isometric view, a leviathan
-strike, and the forty-site overview. Its voice plays at an actual matching
+[Watch the 24-second motion reel](shots/richer-worlds.mp4). It shows gathering,
+feeding animals, expedition travel through successive terrain, emergency
+response, research, and the forty-site overview. Its voice plays at an actual matching
 delivered radio message. These are recorded scripted sessions, not human
 playtests. [Capture instructions](shots/README.md) reproduce the gallery and reel.
 

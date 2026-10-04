@@ -8,6 +8,19 @@ import pytest
 from tools.worlds import showcase
 
 
+def test_gallery_can_select_work_without_changing_other_camera_moments():
+    ticks = showcase.shot_ticks(["field_emergency", "living_colony"])
+    assert ticks["field_emergency", "ego"] < ticks["field_emergency", "full"]
+    assert ticks["field_emergency", "full"] == 2100
+    assert ticks["living_colony", "ego"] == 250
+    selected = showcase.shot_ticks(["living_colony"], 150,
+                                   [showcase.clip_selection("living_colony:ego:245")])
+    assert selected == {("living_colony", "full"): 150,
+                        ("living_colony", "follow"): 150, ("living_colony", "ego"): 245}
+    with pytest.raises(ValueError, match="not in the gallery"):
+        showcase.shot_ticks(["living_colony"], selections=[("field_emergency", "ego", 475)])
+
+
 def test_successful_viewer_without_output_cannot_reuse_old_image(tmp_path, monkeypatch):
     image = tmp_path / "scene.png"
     Image.new("RGB", showcase.SHOT_SIZE, "white").save(image)

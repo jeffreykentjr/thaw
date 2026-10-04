@@ -41,6 +41,9 @@ def capture(name, directory, verification=DEFAULT_RECORDS):
         seat.hello()
         seat.refresh(force=True)
         reported_return = toured = False
+        def command(tool, arguments):
+            seat._command({"turn_id": seat.turn_id, "tool": tool,
+                           "arguments": arguments, "source": "scripted winning controller"})
         for index in range(1, settings["max_ticks"] + 1):
             frame = game.observe("player")
             if frame["terminated"]: break
@@ -49,12 +52,24 @@ def capture(name, directory, verification=DEFAULT_RECORDS):
                     and frame["observations"][0]["self_state"]["current_zone"] != game.episode_info["outpost"]["zone_id"]):
                 call = ("send_message", {"to": "all", "kind": "note", "note": "Returning with samples."})
                 reported_return = True
-            if not call and not toured and frame["tick"] >= 1300:
-                call = ("move_to", {"target_zone": settings["map"]["zones"][-1]["zone_id"]})
+            if not toured and frame["tick"] >= 1300 and len(frame["scientists"]) > 1:
+                # Leave the mission scientist available for later repairs or
+                # threats. Exploration uses another granted scientist and the
+                # same offered-action validator as the mission controller.
+                explorer = frame["scientists"][1]
+                game.submit("player", explorer, "move_to",
+                            {"target_zone": settings["map"]["zones"][-1]["zone_id"]},
+                            "presentation-exploration")
                 toured = True
             if call:
-                seat._command({"turn_id": seat.turn_id, "tool": call[0],
-                               "arguments": call[1], "source": "scripted winning controller"})
+                if seat.selected != 0:
+                    command("select_scientist", {"scientist": 0})
+                command(*call)
+            elif toured and seat.selected != explorer:
+                # The view shows the scientist who explores, through
+                # an ordinary granted selection. New mission work selects its
+                # scientist again before submitting any command.
+                command("select_scientist", {"scientist": explorer})
             game.pump(now=index / 30. + .00001, max_ticks=1)
             # Every action needs a new command slot, even between views.
             seat.refresh(force=True)
@@ -65,7 +80,7 @@ def capture(name, directory, verification=DEFAULT_RECORDS):
             f"{MISSIONS[name][0]}: scripted legal-action winning play, not a human test.\n"
             f"Config: episodes/play/{name}.toml; seed {settings['seed']}; {frame['tick']} ticks.\n"
             "seat.jsonl contains only granted views and delivered radio.\n"
-            "After the supply/repair work, the scripted scientist explores the farthest public site.\n")
+            "A second granted scientist explores the farthest public site while the mission scientist remains available.\n")
         return frame["result"]
     finally:
         if seat: seat.close()
