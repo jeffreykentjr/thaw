@@ -115,6 +115,39 @@ budget. A source chart can still have distortion or seams, and topology changes
 from beveling or decimation still need inspection. The bundled fungus family
 is unchanged.
 
+## Close-view field equipment
+
+The first-person forearm and sampling instrument have reproducible authoring
+sources. Independent complete motion review accepts the corrected equipment
+as an incremental asset improvement; [the review record](../../docs/play/first_person_equipment.md)
+keeps action contact, transfer, threat framing and recovery unfinished.
+
+```sh
+blender -b --python tools/viewer/build_field_instrument.py
+.venv/bin/python tools/viewer/procedural_surfaces.py target/art/field_instrument/thaw_field_forearm_raw.glb thaw-viewer/assets/mesh/thaw_field_forearm.glb --size 256 --materials tools/viewer/materials/field_instrument_profiles.json
+.venv/bin/python tools/viewer/procedural_surfaces.py target/art/field_instrument/thaw_field_instrument_raw.glb thaw-viewer/assets/mesh/thaw_field_instrument.glb --size 256 --materials tools/viewer/materials/field_instrument_profiles.json
+```
+
+The Blender source works in viewer coordinates and converts to glTF at export.
+Lofted sleeves, fingers, cuffs and collars have continuous spatial UV charts;
+formed boxes use projected charts. Fabric, rubber, ceramic and alloy select
+separate shared material tiles. These sources need no image-generation account.
+The sleeve's `insulated role enamel` material changes role pigment at runtime
+without changing its texture. Keep that name if editing its geometry.
+
+The instrument's central contact is `(-0.3, 0.42, -1.9)` in view-model space,
+matching `ego::VM_TIP`. Edit geometry and contact together if changing reach.
+Gather and repel show the instrument; process and deposit show the glove.
+The common root follows the existing recorded work beat. Separate assets keep
+the instrument's visibility independent of the sleeve and fingers.
+
+The initial candidate has 3,232 forearm triangles and 2,512 instrument triangles,
+with embedded 256-pixel tiles and under 800 KiB combined. Inspect at native
+and narrow browser sizes, during complete gather, process, deposit and repel
+sequences. Check the finger-to-grip contact, seams, material response, tool tip,
+world occlusion and return to idle. A posed glove alone does not demonstrate
+an open-hand transfer, articulated fingers or visible harvested cargo.
+
 ## Scientists and other rigged GLBs
 
 Keep the authored geometry, bone order, skin weights, bind pose, and clips.
@@ -129,6 +162,14 @@ all geometry, skin, and animation bytes. Existing spatial base-color textures
 are preserved. Material-name heuristics pick families; `--materials FILE.json`
 overrides them. Check unusual names explicitly. Ceramic, fabric, rubber, glass,
 and metal must remain distinct. A suit's role hue comes from its authored color.
+
+Each override can be a family name or a recipe such as
+`{"profile": "fabric", "normal_strength": 0.025}`. The normal strength controls relief
+without changing the shared tile or UVs. Inspect it at the actual closest
+camera: visible alternating weave highlights are excessive at helmet distance.
+Strength is baked into the tangent normals because Bevy 0.19 ignores the glTF
+normal scale. Omitting it keeps the established tile strength of one; values
+must be finite and between zero and two. Existing textured materials remain intact.
 
 A poor face, silhouette, attachment, or surface normal needs geometry work.
 For the existing scientist body, `clean_rig_surfaces.py --role surveyor`

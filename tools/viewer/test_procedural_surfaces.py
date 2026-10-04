@@ -172,3 +172,38 @@ def test_surface_repair_preserves_skin_and_position_bindings():
                 assert np.allclose(np.linalg.norm(normals, axis=1), 1., atol=.001)
     assert changed > 0
     assert clean(source, "surveyor") == output
+
+
+def test_material_recipe_changes_relief_without_changing_geometry_or_other_surfaces():
+    source = (ROOT / "thaw-viewer/assets/mesh/thaw_scientist_surveyor.glb").read_bytes()
+    before, original_binary = unpack_glb(source)
+    name = next(m["name"] for m in before["materials"]
+                if "baseColorTexture" not in m.get("pbrMetallicRoughness", {}))
+    default, _ = unpack_glb(attach(source, size=128))
+    result, binary = unpack_glb(attach(source, size=128, overrides={
+        name: {"profile": "fabric", "normal_strength": .025}}))
+    assert binary[:len(original_binary)] == original_binary
+    for key in ("meshes", "accessors", "skins", "nodes", "animations", "scenes"):
+        assert result[key] == before[key]
+    for original, normal, changed in zip(before["materials"], default["materials"], result["materials"], strict=True):
+        if original["name"] == name:
+            assert changed["normalTexture"]["scale"] == 1.
+            texture = result["textures"][changed["normalTexture"]["index"]]
+            image = result["images"][texture["source"]]
+            view = result["bufferViews"][image["bufferView"]]
+            start = view["byteOffset"]
+            pixels = np.asarray(Image.open(BytesIO(binary[start:start + view["byteLength"]])))
+            assert np.array_equal(pixels, tiles("fabric", 128, normal_strength=.025)["normal"])
+            assert np.ptp(pixels[..., :2]) < np.ptp(tiles("fabric", 128)["normal"][..., :2])
+        elif "normalTexture" in normal:
+            assert changed["normalTexture"]["scale"] == normal["normalTexture"]["scale"]
+
+
+@pytest.mark.parametrize("scale", [-.01, 2.01, float("nan"), float("inf")])
+def test_material_recipe_refuses_invalid_normal_strength(scale):
+    source = (ROOT / "thaw-viewer/assets/mesh/thaw_scientist_surveyor.glb").read_bytes()
+    before, _ = unpack_glb(source)
+    name = next(m["name"] for m in before["materials"]
+                if "baseColorTexture" not in m.get("pbrMetallicRoughness", {}))
+    with pytest.raises(ValueError, match="Invalid normal strength"):
+        attach(source, size=128, overrides={name: {"profile": "fabric", "normal_strength": scale}})

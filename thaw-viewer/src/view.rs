@@ -133,6 +133,7 @@ impl Plugin for ViewPlugin {
                     crate::ego::spawn_view_model
                         .run_if(in_state(ViewState::Ready))
                         .run_if(crate::palette::isometric),
+                    crate::ego::prepare_view_model.run_if(in_state(ViewState::Ready)),
                     crate::ego::pose_view_model.run_if(in_state(ViewState::Ready)),
                     camera::fit_iso_camera,
                 )

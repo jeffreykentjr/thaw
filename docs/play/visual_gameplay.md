@@ -11,15 +11,15 @@ An implemented cue does not establish that it is readable in both cameras.
 The owner judged the arm, held object, and their surfaces too crude on October 4.
 They remain unfinished. The earlier [helmet work review](animation.md#helmet-work-model)
 accepted a narrower geometry correction, not the quality of a finished game asset.
-The current sleeve is a plain tapered primitive, the glove is a rounded mitten,
-and the tool is a thin shaft with a block head. All use constant material colors.
-The shapes lack fabric, seams, glove joints, an intelligible grip, and a coherent
-instrument design. Enlarging these primitives or adding noise alone will not
-resolve the problem.
+The [authored equipment pass](first_person_equipment.md) replaces the plain sleeve,
+mitten and shaft with a textured forearm, formed glove grip and field instrument.
+Independent complete motion review accepts this incremental asset improvement.
+It does not resolve clear contact, sample extraction, processing, transfer or
+recovery. The fingers and forearm remain rigid; first-person play is unfinished.
 
-The next asset pass needs a reusable close-view instrument and gloved forearm:
-authored geometry, spatial UVs, offline material recipes, seams and fittings,
-readable contact surfaces, and enough articulation to communicate grip and work.
+The next action pass needs readable contact surfaces, visible sample handling,
+and enough articulation to communicate grip and work. Reuse authored geometry,
+spatial UVs, offline material recipes, seams and fittings.
 Keep the accepted suit role colors. Inspect gathering, processing, delivery,
 and repelling in motion at actual native and narrow browser sizes. Include
 anticipation, contact, result, and recovery, not only the best pose.
