@@ -53,3 +53,9 @@ record the unchanged camera and transition defects and reproduction inputs.
 visible menu, and winning debrief. Independent review accepted the revised
 layout and copy. [Selfplay notes](../selfplay.md#shared-stock-colony) retain
 reproduction inputs and the remaining animal overlap and helmet-visibility limits.
+
+[Generated terrain dressing](terrain-dressing.jpg) compares the previous bars
+and surface patches with grounded formations and shared terrain materials, in
+overview, follow, and helmet views. Both columns use the same granted-seat
+living-colony record at sequence 850. The [material record](../material_review.md#generated-terrain-dressing)
+gives the review scope and remaining seams.

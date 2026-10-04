@@ -24,6 +24,7 @@ pub mod beasts;
 pub mod fauna_finish;
 pub mod front;
 pub mod ground;
+mod ground_swatch;
 pub mod iso_corridor;
 pub mod iso_dressing;
 pub mod iso_effects;
@@ -180,6 +181,7 @@ impl Plugin for ArtPlugin {
                     iso_world::update_fauna_rig_animations.after(iso_world::update_world),
                     iso_world::update_leviathan_rig_animations.after(iso_world::update_world),
                     iso_dressing::update_dressing.after(FogCompute),
+                    ground_swatch::update_ground_swatches.after(iso_world::update_world),
                     iso_richness::update_richness.after(FogCompute),
                     iso_resource_site::update_sites.after(FogCompute),
                     iso_geothermal_site::update_sites.after(FogCompute),

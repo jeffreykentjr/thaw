@@ -27,8 +27,8 @@ use crate::replay::{AgentFrame, FaunaFrame, INSTANT_ACTION_TICKS, MapData, Repla
 
 use super::iso_corridor::{self, CorridorProfile};
 use super::iso_mass::{
-    glacial_strata, is_rime_glass_zone, is_rime_zone, mass_height, moss_vent_sites,
-    rime_glass_sites, thermal_scar, vent_seam, vent_strata,
+    glacial_strata, is_rime_glass_zone, mass_height, moss_vent_sites, rime_glass_sites,
+    thermal_scar, vent_seam, vent_strata,
 };
 use super::iso_surface::rime_field_visible;
 use super::iso_surface::visible_ground_height;
@@ -1597,7 +1597,6 @@ pub fn spawn_world(
     let box_mesh = meshes.add(Cuboid::default());
     let cargo_frame = material(&mut materials, Color::srgb(0.28, 0.31, 0.30));
     let stone = meshes.add(rock_mesh());
-    let snow = material(&mut materials, Color::srgb(0.65, 0.80, 0.88));
     let frost = material(&mut materials, Color::srgb(0.54, 0.72, 0.77));
     let ice_shard = material(&mut materials, Color::srgb(0.36, 0.56, 0.68));
     let scree = asset_server.load("embedded://mesh/thaw_scree_cluster.glb#Scene0");
@@ -1882,53 +1881,8 @@ pub fn spawn_world(
                 ));
             }
         }
-        // Moss and crystal set dressing is batched per known region by
-        // iso_dressing. Keep the older prop layer for the other biomes only.
-        if matches!(region.biome, Biome::MossHollow | Biome::CrystalField) {
-            continue;
-        }
-        let count = if region.biome == Biome::VentField {
-            0
-        } else {
-            12
-        };
-        for i in 0..count {
-            let angle = (i as f32 * 2.39996 + zone as f32 * 1.7).rem_euclid(std::f32::consts::TAU);
-            let radial = 0.20 + ((i * 17 + zone as usize * 13) % 71) as f32 / 100.0;
-            let at = p + Vec2::from_angle(angle) * region.radius * radial;
-            let base_height = height_at(at);
-            let base = Vec3::new(at.x, base_height, at.y);
-            let variation = 0.7 + ((i * 13 + zone as usize * 7) % 9) as f32 / 12.0;
-            match region.biome {
-                Biome::IceSheet => {
-                    if is_rime_zone(&replay.map, zone) {
-                        continue;
-                    }
-                    let tilt = Quat::from_rotation_z((angle * 1.7).sin() * 0.23);
-                    commands.spawn((
-                        DespawnOnExit(ViewState::Ready),
-                        IsoRegion(zone),
-                        Mesh3d(box_mesh.clone()),
-                        MeshMaterial3d(frost.clone()),
-                        RenderLayers::layer(0),
-                        Transform::from_translation(base + Vec3::Y * 4.5 * variation)
-                            .with_rotation(tilt * Quat::from_rotation_y(angle))
-                            .with_scale(Vec3::new(3.7, 9.0 * variation, 1.5)),
-                    ));
-                    mesh_object(
-                        &mut commands,
-                        box_mesh.clone(),
-                        snow.clone(),
-                        base + Vec3::Y * 1.2,
-                        Vec3::new(7.0, 1.2, 5.2),
-                        Some(zone),
-                    );
-                }
-                Biome::VentField => unreachable!("thermal scars are terrain geometry"),
-                Biome::CrystalField | Biome::MossHollow => unreachable!(),
-                Biome::Camp => {}
-            }
-        }
+        // Regional dressing, including ice, is assembled by iso_dressing.
+        // Duplicating it with box props crowded arbitrary generated worlds.
     }
     let identity_ring = meshes.add(Torus::new(0.41, 0.46));
     // The selected seat has a double-value target, legible on pale ice and
@@ -2367,6 +2321,10 @@ pub(crate) fn mount_cargo_on_spine(
 pub(crate) struct IsoRouteMaterials(Vec<(Option<u32>, Handle<StandardMaterial>)>);
 
 impl IsoTerrain {
+    pub(crate) fn surface(&self) -> Handle<Mesh> {
+        self.surface.clone()
+    }
+
     /// The shared layered terrain material, for other ground meshes that
     /// carry splat attributes (the glacier shelf).
     pub(crate) fn material(&self) -> Handle<ThermalTerrainMaterial> {

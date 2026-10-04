@@ -133,6 +133,22 @@ path. Test both WebGPU and the reduced WebGL2 bundle. Native
 `--asset-override DIR` previews replacement bundled assets; see the
 [viewer guide](../../thaw-viewer/README.md).
 
+## Terrain and dressing
+
+Generated maps use the public map for broad relief and place art on the same
+mesh surface sampled by the player. Routes and resource sites reserve space
+around their contacts. Prefer continuous terrain for surface color and
+separate closed meshes for actual raised formations. The generated ice
+builder follows this rule: ground swatches reuse the terrain's textures and
+smooth normals, while ridges retain their own broad volume facets.
+
+Use [the generated dressing review](../../docs/play/material_review.md#generated-terrain-dressing)
+for reproduction and current limits. Inspect whole follow and helmet frames
+at multiple mission states when adding a layout; graph reachability and a
+successful supply run do not prove that every prop is grounded or readable.
+Rigid equipment foundations still need slope-aware support, and the reference
+art-bible cameras remain a separate regression check.
+
 ## Create coherent materials offline
 
 The [material workflow](../viewer/MATERIALS.md) covers fresh UVs, local PBR
