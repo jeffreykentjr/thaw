@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from tools.viewer.selfplay import Capture, UIInput, parse_ui_line
+from tools.viewer.selfplay import Capture, UIInput, check_image, parse_ui_line
 
 
 def test_capture_waits_for_complete_appended_lines(tmp_path):
@@ -99,3 +99,57 @@ def test_ui_log_parser_ignores_unrelated_logs_and_accepts_trailing_ansi():
     assert parse_ui_line('INFO THAW_UI {"buttons": []}\x1b[0m') == {'buttons': []}
     with pytest.raises(RuntimeError, match='Invalid viewer UI probe'):
         parse_ui_line('THAW_UI {"buttons": 7}')
+
+
+def test_capture_rejects_black_and_sky_only_field_even_with_visible_hud(tmp_path):
+    from PIL import Image, ImageDraw
+    path = tmp_path / 'frame.png'
+    image = Image.new('RGB', (900, 540))
+    image.save(path)
+    with pytest.raises(RuntimeError, match='Blank displayed'):
+        check_image(path)
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((0, 0, 200, 100), fill='white')
+    image.save(path)
+    with pytest.raises(RuntimeError, match='Blank displayed'):
+        check_image(path)
+    image = Image.new('RGB', image.size, '#84a1b7')
+    draw = ImageDraw.Draw(image)
+    draw.rectangle((0, 0, 200, 100), fill='#0a121c')
+    draw.text((10, 10), 'Mission goals', fill='white')
+    image.save(path)
+    with pytest.raises(RuntimeError, match='no visible scene detail'):
+        check_image(path, field=True)
+    draw.rectangle((350, 220, 500, 340), fill='#c4a55d')
+    image.save(path)
+    check_image(path, field=True)
+
+
+def test_capture_waits_for_displayed_arrival_not_only_host_arrival(monkeypatch):
+    monkeypatch.setattr('tools.viewer.selfplay.time.sleep', lambda _: None)
+    class Delayed(UIInput):
+        def __init__(self):
+            self.frames = iter([
+                {'displayed_tick': 6, 'displayed_zone': 100},
+                {'displayed_tick': 10, 'displayed_zone': 100},
+                {'displayed_tick': 11, 'displayed_zone': 107},
+            ])
+        def ui(self):
+            return next(self.frames)
+    assert Delayed().displayed(10, 107)['displayed_zone'] == 107
+
+
+def test_camera_waits_for_visible_scientist_and_rejects_offscreen_view(monkeypatch):
+    monkeypatch.setattr('tools.viewer.selfplay.time.sleep', lambda _: None)
+    class Framing(UIInput):
+        def __init__(self, points):
+            self.points = iter(points)
+        def ui(self):
+            return {'camera': 'scene', 'viewport': [900, 507],
+                    'focused_actor': next(self.points)}
+    Framing([None, [1200, 200], [400, 300]]).framed()
+    class Offscreen(UIInput):
+        def ui(self):
+            return {'camera': 'scene', 'viewport': [900, 507], 'focused_actor': [-10, 200]}
+    with pytest.raises(RuntimeError, match='never framed'):
+        Offscreen().framed(timeout=.001)

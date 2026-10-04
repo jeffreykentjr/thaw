@@ -50,6 +50,8 @@ def controller_view(frame, selected, info):
                 rows[row[identifier]] = row
         own[key] = [copy.deepcopy(rows[k]) for k in sorted(rows)]
     view = render_observation_json(selected, own, observations, info, world_details=True)
+    if "research_unlocked" in own:
+        view["research_unlocked"] = own["research_unlocked"]
     for key in ("mechanics", "messages", "action"):
         view.pop(key, None)
     view["controlled_scientists"] = []

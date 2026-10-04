@@ -96,6 +96,9 @@ const FOLLOW_MAX_ACCEL: f32 = 1350.0;
 /// Time constant of the scientist's smoothed screen speed, seconds.
 const FOLLOW_SPEED_SMOOTH: f32 = 0.3;
 const EASE_ZOOM: f32 = 3.0;
+/// Shader compilation and reconnect can stall a frame for several seconds.
+/// Keep the spring's explicit integration stable and its next pan bounded.
+const MAX_EASE_STEP: f32 = 0.1;
 /// Pixels a press must move before it pans.
 const DRAG_START_PX: f32 = 4.0;
 
@@ -576,6 +579,7 @@ fn projected_size_with(min: Vec2, max: Vec2, squash: f32) -> Vec2 {
 /// `actor`: where the followed scientist is drawn, in pixels from the map
 /// area's center (y up).
 pub fn ease(rig: &mut CameraRig, target: (Vec2, f32), actor: Option<Vec2>, dt: f32) {
+    let dt = dt.clamp(0.0, MAX_EASE_STEP);
     let (tc, ts) = target;
     if rig.snap || !rig.started || matches!(rig.mode, CameraMode::Free | CameraMode::Ego) {
         rig.velocity = Vec2::ZERO;
@@ -1653,6 +1657,32 @@ mod tests {
         shot.started = true;
         ease(&mut shot, (Vec2::new(3.0, 4.0), 0.3), None, 0.016);
         assert_eq!((shot.center, shot.scale), (Vec2::new(3.0, 4.0), 0.3));
+    }
+
+    #[test]
+    fn a_loading_stall_keeps_the_followed_scientist_in_view() {
+        for mode in [CameraMode::Follow, CameraMode::Scene] {
+            let mut rig = CameraRig::new(mode, 2.7, false);
+            rig.area_half = Vec2::new(640.0, 360.0);
+            let station = Vec2::new(20.0, 10.0);
+            let goal = (station, 0.3);
+            ease(&mut rig, goal, None, 0.016);
+            // A drawn figure sits above its ground position. A stalled load
+            // must not turn that small framing correction into a long pan.
+            let actor = Vec2::new(-90.0, 100.0);
+            rig.last_actor = Some(actor);
+            ease(&mut rig, goal, Some(actor), 4.5);
+            let step = rig.project_delta(rig.center - station) / rig.scale;
+            assert!(step.length() < 20.0, "{mode:?}: {step:?}");
+            // Feed the projection back as live frames do. Recovery must
+            // settle near the station rather than preserving the excursion.
+            for _ in 0..300 {
+                let drawn = actor + rig.project_delta(station - rig.center) / rig.scale;
+                ease(&mut rig, goal, Some(drawn), 1.0 / 60.0);
+            }
+            let offset = rig.project_delta(station - rig.center) / rig.scale;
+            assert!(offset.length() < 20.0, "{mode:?}: {offset:?}");
+        }
     }
 
     #[test]

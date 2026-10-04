@@ -921,7 +921,10 @@ fn here(seat: &SeatState) -> Option<u32> {
 /// turn open, what the turn and the view allow; while the world runs, the
 /// commands the queue can take.
 pub fn context_options(seat: &SeatState, hello: &SeatHello, page: usize) -> Vec<(Choice, String)> {
-    paginate(all_context_options(seat, hello), page)
+    let local = all_context_options(seat, hello).into_iter().filter(|(choice, _)| {
+        !matches!(choice, Choice::Do(Gesture::Controller { tool, .. }) if tool == "standing_order" || tool == "cancel_order")
+    }).collect();
+    paginate(local, page)
 }
 
 /// Standing orders use the same offered gestures as the context menu.
@@ -1068,7 +1071,12 @@ fn all_context_options(seat: &SeatState, hello: &SeatHello) -> Vec<(Choice, Stri
                             tool: "standing_order".into(),
                             arguments: serde_json::json!({"kind": "gather", "node_id": node}),
                         },
-                        format!("order: gather node {node} until full or depleted"),
+                        format!(
+                            "Gather {} until cargo is full or the site is depleted",
+                            super::state::resource_words(
+                                option.resource_type.as_deref().unwrap_or("samples")
+                            )
+                        ),
                     ));
                 }
             }
@@ -1146,7 +1154,18 @@ fn all_context_options(seat: &SeatState, hello: &SeatHello) -> Vec<(Choice, Stri
         }
     }
     if let Some(obs) = obs {
-        for control in &obs.available_actions.can_interact {
+        // Keep basic local actions first, then field controls, before crew
+        // switching and canned radio phrases fill another page.
+        let field_start = out
+            .iter()
+            .position(|(choice, _)| {
+                matches!(
+                    choice,
+                    Choice::Do(Gesture::Controller { .. } | Gesture::Send(_)) | Choice::Open(_)
+                )
+            })
+            .unwrap_or(out.len());
+        for control in obs.available_actions.can_interact.iter().rev() {
             let mut label = format!("{}: {}", control.name, control.description);
             if let Some(item) = &control.cost_item {
                 label.push_str(&format!(" (cost: {})", item.replace('_', " ")));
@@ -1154,13 +1173,16 @@ fn all_context_options(seat: &SeatState, hello: &SeatHello) -> Vec<(Choice, Stri
             if control.available {
                 let gesture = Gesture::Interact(control.interaction_id);
                 match offer.gesture(&gesture, &hello.episode) {
-                    Ok(()) => out.push((Choice::Do(gesture), label)),
+                    Ok(()) => out.insert(field_start, (Choice::Do(gesture), label)),
                     Err(error) => {
                         let reason = error.words();
-                        out.push((
-                            Choice::Unavailable(reason.clone()),
-                            format!("{label} (unavailable: {reason})"),
-                        ));
+                        out.insert(
+                            field_start,
+                            (
+                                Choice::Unavailable(reason.clone()),
+                                format!("{label} (unavailable: {reason})"),
+                            ),
+                        );
                     }
                 }
             } else {
@@ -1168,10 +1190,26 @@ fn all_context_options(seat: &SeatState, hello: &SeatHello) -> Vec<(Choice, Stri
                     .unavailable_reason
                     .clone()
                     .unwrap_or_else(|| "not available now".to_string());
-                out.push((
-                    Choice::Unavailable(reason.clone()),
-                    format!("{label} (unavailable: {reason})"),
-                ));
+                let reason = reason.strip_prefix("requires research: ").map_or_else(
+                    || reason.clone(),
+                    |names| {
+                        format!(
+                            "requires research: {}",
+                            names
+                                .split(',')
+                                .map(|name| super::state::resource_words(name.trim()))
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        )
+                    },
+                );
+                out.insert(
+                    field_start,
+                    (
+                        Choice::Unavailable(reason.clone()),
+                        format!("{label} (unavailable: {reason})"),
+                    ),
+                );
             }
         }
     }
@@ -1373,6 +1411,9 @@ mod tests {
         assert!(d.handle(Intent::Here, &mut s, &env()).is_empty());
         assert!(!d.orders_open);
         assert!(matches!(d.mode, Mode::Pick(None, _)));
+        if let Mode::Pick(None, local) = &d.mode {
+            assert!(!local.iter().any(|(c, _)| matches!(c, Choice::Do(Gesture::Controller { tool, .. }) if tool == "standing_order" || tool == "cancel_order")));
+        }
         d.handle(Intent::Orders, &mut s, &env());
         let out = d.handle(Intent::Pick(2), &mut s, &env());
         assert_eq!(command(&out).tool, "standing_order");

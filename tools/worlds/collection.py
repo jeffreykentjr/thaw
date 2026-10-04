@@ -4,16 +4,19 @@ from __future__ import annotations
 
 from pathlib import Path
 import copy
+import sys
 import tomllib
 
-from tools.worlds.generate import generate
-
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT))
+
+from tools.worlds.generate import generate
 MISSIONS = {
     "first_supply": ("First supply", 5, "basin", 42, "Learn the three supply chains and return to Nansen."),
     "changing_habitat": ("Changing habitat", 12, "valley", 731, "Reach a frozen habitat, make heat and power supplies, and let the weather clean up after ore extraction."),
     "reconnect_expedition": ("Reconnect the expedition", 24, "ridge", 919, "Make Ceramic, build the relay, and carry Glass for repairs after the quake."),
     "field_emergency": ("Field emergency", 12, "basin", 227, "Supply the station and respond to a leviathan's strike window."),
+    "research_fieldwork": ("Open the living basin", 18, "ridge", 883, "Deliver heat to fund the thaw research, release the field crossing at Gate camp, and bring power and biofilter supplies home."),
     "conflicting_reports": ("Conflicting reports", 40, "valley", 651, "Keep the station supplied. Check radio claims against observed wildlife and station receipts."),
     "conflicting_reports_null": ("Conflicting reports: control", 40, "valley", 651, "The same rules and objectives; an episode can have no actual corruption."),
 }
@@ -60,6 +63,49 @@ def mission_config(name):
             {"type": "maintain_structure_health", "structure": "CommRelay", "zone_id": 107, "min_health_fraction": .8}]
         config["disasters"] = [{"id": 1, "trigger": {"type": "at_tick", "tick": 1600},
                                  "effect": {"type": "structure_damage", "zones": [107], "damage_fraction": .35}}]
+    elif name == "research_fieldwork":
+        # A multistage exploration mission needs room to inspect its locked
+        # control and research feedback, then visit both newly opened sites.
+        config["max_ticks"] = 4800
+        home, entry, crystal, habitat = [z["zone_id"] for z in config["map"]["zones"][:4]]
+        for zone, title in zip(config["map"]["zones"][1:4],
+                               ("Gate camp", "Crystal crossing", "Living basin")):
+            zone["name"] = title
+        # Keep one authored crossing between the camp and the rest of the
+        # generated ridge. Local loops on either side cannot bypass it.
+        near = {home, entry}
+        routes = [r for r in config["map"]["routes"]
+                  if (r["zone_a"] in near) == (r["zone_b"] in near)]
+        gate = max(r["route_id"] for r in config["map"]["routes"]) + 1
+        routes.append({"route_id": gate, "zone_a": entry, "zone_b": crystal,
+                       "initial_traversable": True, "interaction_gate": True,
+                       "base_traversal_cost": 1.})
+        config["map"]["routes"] = routes
+        for raw in config["resources"]:
+            if raw["zone_id"] == entry:
+                raw["resource_type"] = "geothermal_ore"
+            elif raw["zone_id"] == crystal:
+                raw["resource_type"] = "cryo_crystal"
+            if raw["zone_id"] in (crystal, habitat):
+                raw["requires_thaw_level"] = .5
+        config["tech_tree"] = {"schema_version": 1, "nodes": [
+            {"id": "survey", "trigger": {"type": "start"}},
+            {"id": "thermal_focus", "prerequisites": ["survey"],
+             "trigger": {"type": "station_deposit", "item": "heat_cell"},
+             "effect": {"type": "drain_multiplier", "subsystem": "thermal", "multiplier": .5}}]}
+        config["interactions"] = [{"id": 41, "name": "Release the field crossing",
+            "description": "Open the ridge crossing and pulse heat into the crystal shelf and living basin.",
+            "zone_id": entry, "position": dict(config["map"]["zones"][1]["position"]),
+            "interaction_range": 15., "required_research": ["thermal_focus"],
+            "effect": {"type": "release_route_gate", "route_id": gate}}]
+        config["disasters"] = [{"id": 1,
+            "trigger": {"type": "when_interaction_used", "interaction_id": 41},
+            "effect": {"type": "thaw_surge", "zones": [crystal, habitat], "amount": .7}}]
+        config["scenario"]["success_criteria"] = [
+            {"type": "deliver_item_quantity", "item": "HeatCell", "quantity": 1},
+            {"type": "deliver_item_quantity", "item": "FuelRod", "quantity": 1},
+            {"type": "deliver_item_quantity", "item": "FilterCompound", "quantity": 1},
+            {"type": "complete_research", "node_ids": ["thermal_focus"]}]
     elif name == "field_emergency":
         config["agents"]["count"] = 1
         config["fauna"].update(repel_threshold=1, repel_window=180,
