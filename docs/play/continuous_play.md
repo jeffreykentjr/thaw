@@ -56,6 +56,15 @@ set the pace before starting. The default is 30 simulation ticks per second.
 | Esc | Close a menu |
 | F5 / F9 / F10 / F11 | Select radio volume / enable audio / lower / raise volume |
 
+In the browser, click Enable sound to start audio. Mix adjusts the five sound
+groups; its focused sliders keep their keyboard input, and Escape closes the
+mixer and returns focus to the game. A browser reload requires enabling sound
+again. Captions remain available while sound is off.
+
+Every listed mission goal is required unless the card says Complete either.
+The counters report actual team deliveries, including quantities above the
+requirement.
+
 Click Actions or press B for construction, repair, maintenance, quarantine,
 field controls, and radio phrases. Click Orders or press O for supply trips,
 repeating work, and stopping the selected scientist's current order. More actions opens another page. A control appears only

@@ -288,6 +288,8 @@ struct SelfMarker;
 #[derive(Component)]
 pub(crate) struct Blocks;
 
+type UiBlockers = Or<(With<Blocks>, With<Button>)>;
+
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 enum ControlText {
     Head,
@@ -402,7 +404,7 @@ impl Plugin for SeatControlsPlugin {
             );
         app.add_systems(
             PostUpdate,
-            log_visible_controls.after(bevy::ui::UiSystems::PostLayout),
+            (log_visible_controls, place_browser_sound).after(bevy::ui::UiSystems::PostLayout),
         );
         #[cfg(target_arch = "wasm32")]
         app.add_systems(
@@ -957,7 +959,7 @@ fn map_pointer(
     mouse: Res<ButtonInput<MouseButton>>,
     mut tap: TapInput,
     keys: Res<ButtonInput<KeyCode>>,
-    blocks: Query<&Interaction, With<Blocks>>,
+    blocks: Query<&Interaction, UiBlockers>,
     markers: Query<(&EdgeTarget, &GlobalTransform, &InheritedVisibility)>,
     replay: Res<ReplayRes>,
     mut press: Local<Option<(Vec2, bool)>>,
@@ -997,6 +999,12 @@ fn map_pointer(
         return;
     }
     let over_ui = blocks.iter().any(|i| *i != Interaction::None);
+    // A focused button stops Bevy's hit test before its parent panel. Keep
+    // both in the blocker query, and retain touch capture after a menu closes.
+    if over_ui {
+        tap.blocked
+            .extend(tap.touches.iter_just_pressed().map(|t| t.id()));
+    }
     let cursor = window.cursor_position();
     let w = window.width();
     let area = Rect::new(0.0, 0.0, w, window.height() - SEAT_FOOTER_HEIGHT);
@@ -2823,7 +2831,7 @@ mod tests {
                 probe.open_turn().is_some() && probe.latest.is_some()
             })
             .expect("a turn to answer");
-        let run = |mode: camera::CameraMode| {
+        let run = |mode: camera::CameraMode, ui_button: bool| {
             let mut app = App::new();
             app.add_plugins((MinimalPlugins, bevy::state::app::StatesPlugin))
                 .init_state::<ViewState>()
@@ -2877,10 +2885,19 @@ mod tests {
                 .single_mut(app.world_mut())
                 .unwrap();
             window.set_cursor_position(Some(Vec2::new(720.0, 430.0)));
+            let button = ui_button.then(|| {
+                app.world_mut()
+                    .spawn((Button, PickRow(0), Interaction::Pressed))
+                    .id()
+            });
             let mut mouse = app.world_mut().resource_mut::<ButtonInput<MouseButton>>();
             mouse.press(MouseButton::Left);
             app.update();
             let hover = app.world().resource::<SeatDesk>().hover.clone();
+            // The UI action closes its menu before the physical release.
+            if let Some(button) = button {
+                app.world_mut().despawn(button);
+            }
             let mut mouse = app.world_mut().resource_mut::<ButtonInput<MouseButton>>();
             mouse.clear();
             mouse.release(MouseButton::Left);
@@ -2888,12 +2905,18 @@ mod tests {
             let desk = app.world().resource::<SeatDesk>();
             (zone, hover, desk.sent.len())
         };
-        let (zone, hover, sent) = run(camera::CameraMode::Follow);
+        let (zone, hover, sent) = run(camera::CameraMode::Follow, false);
         assert_eq!(hover, Some(Gesture::MoveZone(zone)));
         assert_eq!(sent, 1, "the isometric map moves on a click");
-        let (_, hover, sent) = run(camera::CameraMode::Ego);
+        let (_, hover, sent) = run(camera::CameraMode::Ego, false);
         assert_eq!(hover, None);
         assert_eq!(sent, 0, "first person sends nothing on a map click");
+        let (_, hover, sent) = run(camera::CameraMode::Follow, true);
+        assert_eq!(hover, None);
+        assert_eq!(
+            sent, 0,
+            "a closing menu button must not also move on release"
+        );
     }
 
     /// Every action has a key, and each key maps to its action.
@@ -3114,6 +3137,39 @@ mod tests {
 #[derive(Resource, Default)]
 pub struct UiProbe(pub bool);
 
+fn place_browser_sound(
+    desk: Res<SeatDesk>,
+    window: Single<&Window, With<PrimaryWindow>>,
+    menu: Query<(&ComputedNode, &UiGlobalTransform, &InheritedVisibility), With<PreviewCard>>,
+) {
+    crate::audio::place_menu(picker_bounds(&desk, &window, &menu).unwrap_or([0.0; 4]));
+}
+
+fn picker_bounds(
+    desk: &SeatDesk,
+    window: &Window,
+    menu: &Query<(&ComputedNode, &UiGlobalTransform, &InheritedVisibility), With<PreviewCard>>,
+) -> Option<[f32; 4]> {
+    if matches!(desk.mode, Mode::Pick(..)) {
+        menu.iter().find_map(|(node, at, visible)| {
+            (visible.get() && node.size().min_element() > 0.0).then(|| {
+                let scale = window.scale_factor().max(0.1);
+                let size = node.size() / scale;
+                let center = at.translation / scale;
+                [
+                    center.x - size.x / 2.0,
+                    center.y - size.y / 2.0,
+                    size.x,
+                    size.y,
+                ]
+                .map(|v| v.round())
+            })
+        })
+    } else {
+        None
+    }
+}
+
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
 fn log_visible_controls(
     probe: Res<UiProbe>,
@@ -3135,7 +3191,11 @@ fn log_visible_controls(
     desk: Res<SeatDesk>,
     rig: Res<CameraRig>,
     seat: Res<SeatRes>,
-    ended: Query<&InheritedVisibility, With<super::hud::EndCard>>,
+    ended: Query<
+        (&InheritedVisibility, &ComputedNode, &UiGlobalTransform),
+        With<super::hud::EndPanel>,
+    >,
+    menu: Query<(&ComputedNode, &UiGlobalTransform, &InheritedVisibility), With<PreviewCard>>,
     screen: Option<Res<crate::ui::screens::Screen>>,
     mut previous: Local<String>,
 ) {
@@ -3219,7 +3279,21 @@ fn log_visible_controls(
         }
     }
     buttons.sort_by_key(|b| b["key"].as_str().unwrap_or_default().to_owned());
-    let value = serde_json::json!({"buttons": buttons, "camera": format!("{:?}", rig.mode).to_lowercase(), "debrief": ended.iter().any(|v| v.get())}).to_string();
+    let debrief_bounds = ended.iter().find_map(|(visible, node, at)| {
+        if !visible.get() {
+            return None;
+        }
+        let scale = window.scale_factor().max(0.1);
+        let size = node.size() / scale;
+        let center = at.translation / scale;
+        Some([
+            center.x - size.x / 2.0,
+            center.y - size.y / 2.0,
+            size.x,
+            size.y,
+        ])
+    });
+    let value = serde_json::json!({"buttons": buttons, "camera": format!("{:?}", rig.mode).to_lowercase(), "debrief": debrief_bounds.is_some(), "debrief_bounds": debrief_bounds, "menu_bounds": picker_bounds(&desk, &window, &menu)}).to_string();
     if *previous != value {
         info!("THAW_UI {value}");
         *previous = value;

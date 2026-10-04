@@ -41,6 +41,21 @@ def test_receipt_requires_the_new_command_and_its_tool(tmp_path):
         capture.wait(lambda: None, 'missing result', timeout=.01)
 
 
+def test_menu_gesture_cannot_pass_with_an_extra_world_command(tmp_path, monkeypatch):
+    monkeypatch.setattr('tools.viewer.selfplay.time.sleep', lambda _: None)
+    path = tmp_path / 'seat.jsonl'
+    def row(tool):
+        return json.dumps({'type': 'result', 'tool': tool,
+                           'content': json.dumps({'status': 'queued'})}) + '\n'
+    path.write_text(row('standing_order'))
+    capture = Capture(path)
+    capture.single_receipt(0, 'standing_order')
+    with path.open('a') as stream:
+        stream.write(row('move_to'))
+    with pytest.raises(RuntimeError, match='also submitted commands'):
+        capture.single_receipt(0, 'standing_order')
+
+
 class FakeUI(UIInput):
     def __init__(self, pages):
         self.pages = pages
