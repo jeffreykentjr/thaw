@@ -57,10 +57,12 @@ logs containing bearer routes are deleted after cleanup.
 
 The introduction run starts the clock, travels in first person, gathers ore,
 returns in isometric view, processes a heat cell, deposits it, and checks the
-changed mission progress. It switches scientists, assigns power and biofilter
+changed mission progress. It switches scientists with Tab on native and clicked
+crew portraits in the browser, assigns power and biofilter
 orders, reloads or restarts the viewer while the clock runs, and requires a
-mission win. The emergency run performs the heat supply chain and repels the
-arriving leviathan through the same keyboard surface. Supply orders use the
+mission win. It selects all four crew members and checks that Margulis's order
+continues while controlling Wegener. The emergency run performs the heat supply
+chain and repels the arriving leviathan through the same keyboard surface. Supply orders use the
 visible Orders button rather than fixed context-menu numbers.
 
 The habitat run reaches the frozen ore and crystal site, checks the arrival
@@ -108,3 +110,10 @@ are recorded in the input follow-up
 and world delivery.
 Rendered checks require a graphics-capable machine and currently run locally;
 CI exercises the input and bridge regressions without a rendering display.
+
+
+The October 4 crew follow-up passed seven introduction checks on native,
+WebGPU, and WebGL2, including every crew selection and another scientist's
+active order. Independent review accepted the revised HUD. The earlier
+four-mission matrix remains the evidence for the other missions; this follow-up
+reran the introduction that exercises the changed controls.

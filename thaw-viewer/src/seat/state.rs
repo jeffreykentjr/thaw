@@ -205,6 +205,20 @@ impl SeatState {
         self.hello.as_ref().map(|h| h.seat)
     }
 
+    /// Crew selection uses the controller's explicit grant, including when
+    /// the selected scientist cannot currently see another crew member.
+    pub fn can_select_scientist(&self, scientist: u32) -> bool {
+        !self.read_only
+            && self.end.is_none()
+            && self.latest.is_some()
+            && self.hello.as_ref().is_some_and(|h| {
+                h.seat != scientist
+                    && h.controller
+                        .as_ref()
+                        .is_some_and(|c| c.scientists.contains(&scientist))
+            })
+    }
+
     /// A teammate's expedition name, independent of its controller kind.
     pub fn name(&self, agent: u32) -> String {
         crate::ui::words::scientist_name(agent as usize)

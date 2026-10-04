@@ -43,6 +43,7 @@ set the pace before starting. The default is 30 simulation ticks per second.
 | B, click Actions, or click the selected scientist | Open available actions |
 | O, or click Orders | Assign or stop this scientist's standing order |
 | Tab / Shift+Tab | Select the next / previous granted scientist |
+| Click a crew portrait in Team channel | Control that granted scientist directly |
 | 1 through 9 | Choose an action or page in the menu |
 | M | Move; click a zone in isometric view, or type its ID and press Enter in first person |
 | G / P / D | Gather / process / deposit, using current offers |
@@ -70,7 +71,10 @@ process eligible raw inventory, deposit eligible goods, or maintain a subsystem.
 They continue when you switch scientists. Cancel order interrupts that
 scientist's order and current work. A new work command replaces its old order.
 Sending a message preserves the order. Read the HUD for the current order phase
-and the log for completion, cancellation, or a blocked order.
+and the log for completion, cancellation, or a blocked order. The team channel
+also shows granted scientists' current orders, so you can check their progress
+while controlling someone else. Crew portrait buttons are disabled in a
+single-scientist seat and while watching a recording.
 
 A queued receipt means the host accepted a request for a future tick. It does
 not mean gathering, construction, or travel finished. Offers are checked again
