@@ -746,6 +746,7 @@ mod tests {
                 tick: Some(200),
                 zones: vec![3],
                 fauna: None,
+                effect: None,
             }],
             ..default()
         });

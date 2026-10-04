@@ -639,9 +639,36 @@ pub fn frames_from_view(
         zones: Some(world.zones.values().cloned().collect()),
         routes: Some(world.routes.values().cloned().collect()),
         events: obs
-            .events
+            .observed_events
             .iter()
-            .map(|e| EventFrame::from(e.as_str()))
+            .filter(|e| {
+                e.tick <= tick
+                    && replay
+                        .frames
+                        .iter()
+                        .rev()
+                        .find(|f| f.tick < tick)
+                        .is_none_or(|f| e.tick > f.tick)
+            })
+            .map(|e| EventFrame {
+                text: e.text.clone(),
+                kind: Some(e.kind.clone()),
+                effect: e.effect.clone(),
+                tick: Some(e.tick),
+                zones: e.zones.clone(),
+                fauna: e.fauna.as_ref().map(|f| crate::replay::EventFauna {
+                    fauna_id: f.fauna_id,
+                    agent: f.agent,
+                    energy_lost: f.energy_lost,
+                    contributors: f.contributors.clone(),
+                }),
+            })
+            .chain(
+                obs.events
+                    .iter()
+                    .filter(|text| !obs.observed_events.iter().any(|e| &e.text == *text))
+                    .map(|e| EventFrame::from(e.as_str())),
+            )
             .collect(),
         fauna,
         structures: obs
@@ -817,6 +844,53 @@ mod tests {
         let fog = frames.fog_view(last.tick as f32, 0);
         assert!(fog.on && fog.focus == Some(0));
         assert!(fog.hidden_fauna.is_empty() && fog.dimmed_agents.is_empty());
+    }
+
+    #[test]
+    fn observed_events_keep_original_time_and_do_not_repeat_on_refresh() {
+        use thaw_protocol::seat::{SeatEventFauna, SeatObservedEvent};
+
+        let (hello, views) = hello_and_views(&fixtures::capture());
+        let (mut replay, mut world) = replay_from_hello(&hello);
+        let mut obs = views[0].obs.clone();
+        obs.events.clear();
+        obs.observed_events.clear();
+        let tick = views[0].tick;
+        let (before, _) = frames_from_view(&replay, &mut world, &hello, tick - 4, &obs);
+        replay.push_frame(before);
+        obs.observed_events = vec![SeatObservedEvent {
+            text: "leviathan_repelled".into(),
+            kind: "leviathan_repelled".into(),
+            effect: None,
+            tick: tick - 2,
+            zones: vec![0],
+            fauna: Some(SeatEventFauna {
+                fauna_id: Some(7),
+                agent: None,
+                energy_lost: None,
+                contributors: vec![0],
+            }),
+        }];
+        obs.events.push("leviathan_repelled".into());
+        let (frame, _) = frames_from_view(&replay, &mut world, &hello, tick, &obs);
+        assert_eq!(frame.events.len(), 1);
+        assert_eq!(frame.events[0].tick, Some(tick - 2));
+        assert_eq!(frame.events[0].fauna.as_ref().unwrap().fauna_id, Some(7));
+        replay.push_frame(frame);
+        let (replacement, _) = frames_from_view(&replay, &mut world, &hello, tick, &obs);
+        assert_eq!(
+            replacement.events.len(),
+            1,
+            "same-tick replacement keeps its event"
+        );
+        let (refresh, _) = frames_from_view(&replay, &mut world, &hello, tick + 3, &obs);
+        assert!(
+            refresh.events.is_empty(),
+            "cached history must not trigger twice"
+        );
+        obs.observed_events[0].tick = tick + 20;
+        let (future, _) = frames_from_view(&replay, &mut world, &hello, tick + 3, &obs);
+        assert!(future.events.is_empty(), "future effects remain unknown");
     }
 
     #[test]

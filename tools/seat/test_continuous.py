@@ -14,6 +14,38 @@ from tools.seat.test_bridge_seat_route import Bridge, requires_bridge
 ROOT = Path(__file__).resolve().parents[2]
 
 
+def test_visual_events_keep_observed_identity_without_ungranted_data():
+    from copy import deepcopy
+    from openreward.live_events import observed_events
+
+    own = {"visible_zones": [{"zone_id": 0}], "events": [
+        {"disaster_id": 7, "effect": "structure_damage", "zones": [0, 9]},
+        {"event_type": "fauna_struck", "zone": 0, "detail": "Grazer strike",
+         "data": {"fauna_id": 3, "agent": 0, "energy_lost": 12.,
+                  "hidden_target": 99}},
+        {"event_type": "leviathan_repelled", "zone": 0,
+         "data": {"fauna_id": 4, "contributors": [1, 0]}},
+    ]}
+    observations = {0: own}
+    original = deepcopy(observations)
+    events = observed_events(observations, 17)
+    assert observations == original
+    assert [(e["kind"], e["tick"], e["zones"]) for e in events] == [
+        ("disaster", 17, [0]), ("fauna_struck", 17, [0]),
+        ("leviathan_repelled", 17, [0])]
+    assert events[0]["effect"] == "structure_damage"
+    assert events[1]["fauna"] == {"fauna_id": 3, "agent": 0,
+                                    "energy_lost": 12., "contributors": []}
+    assert events[2]["fauna"]["contributors"] == [0, 1]
+    observations[1] = {"visible_zones": [{"zone_id": 9}], "events": [
+        {"event_type": "fauna_struck", "zone": 9, "data": {"agent": 1}}]}
+    assert observed_events(observations, 17)[0]["zones"] == [0, 9]
+    del observations[1]
+    assert observed_events(observations, 17) == events
+    own["visible_zones"] = []
+    assert all(e["kind"] != "disaster" for e in observed_events(observations, 18))
+
+
 def test_fauna_positions_follow_current_grants_without_changing_model_records():
     from copy import deepcopy
     from openreward.observation import render_observation_json
@@ -44,6 +76,47 @@ def test_fauna_positions_follow_current_grants_without_changing_model_records():
     assert {f["fauna_id"] for f in controller_view(frame, 0, {})["visible_fauna"]} == {10}
     del frame["observations"][1]
     assert not controller_view(frame, 0, {}).get("visible_fauna")
+
+
+@requires_bridge
+@pytest.mark.parametrize('perception, expected', [(1000., True), (10., False)])
+def test_quake_history_reaches_the_player_route_without_unseen_zones(tmp_path, perception, expected):
+    source = (ROOT / 'episodes/quake_repair_dev.toml').read_text()
+    config = tmp_path / 'quake.toml'
+    config.write_text(source.replace('tick = 570', 'tick = 6')
+                      .replace('perception_range = 1000.0', f'perception_range = {perception}'))
+    game = LiveSession({'player': [0]}, pace_tps=10)
+    seat = bridge = ws = None
+    try:
+        game.reset(str(config), 42, now=0.)
+        game.pump(now=1., max_ticks=9)
+        seat = ControllerSeat(game)
+        endpoints = tmp_path / 'endpoints.json'
+        write_endpoints_file(endpoints, {'seat_router': seat.server.endpoint,
+                                        'relay_key': seat.server.relay_key.decode(), 'seats': [0]})
+        bridge = Bridge(tmp_path, endpoints)
+        ws = WebSocket.connect(bridge.seat_url())
+        ws.send_text(json.dumps({'type': 'resume', 'last_seq': 0}))
+        deadline = time.monotonic()+8
+        while time.monotonic() < deadline:
+            seat.dispatch_inputs()
+            seat.refresh()
+            message = ws.recv(timeout=.01)
+            if message and message[0] == 'text':
+                row = json.loads(message[1])
+                if row['type'] == 'view':
+                    quakes = [e for e in row['obs'].get('observed_events', [])
+                              if e.get('effect') == 'structure_damage']
+                    assert bool(quakes) is expected
+                    if expected:
+                        assert [(e['tick'], e['zones']) for e in quakes] == [(6, [1])]
+                    return
+        raise AssertionError('quake history never reached the player WebSocket')
+    finally:
+        if ws: ws.close()
+        if bridge: bridge.close()
+        if seat: seat.close()
+        game.close()
 
 
 @requires_bridge

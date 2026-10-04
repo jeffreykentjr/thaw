@@ -3792,6 +3792,7 @@ mod tests {
                 tick: Some(131),
                 zones: vec![0],
                 fauna: None,
+                effect: None,
             }],
             ..Default::default()
         });

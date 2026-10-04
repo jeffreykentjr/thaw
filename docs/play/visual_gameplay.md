@@ -54,8 +54,8 @@ The current close-view beat queue covers only gather, process, deposit, and repe
 
 | Gameplay | Current representation | Missing or unverified |
 | --- | --- | --- |
-| Earthquake and structure damage | Health/progress can change | No dedicated quake trigger in `fx/shake.rs`; no reviewed quake shake, dust or damaged structure appearance |
-| Flood | Spectator disaster events can trigger shake and flash | Live seat events lose structured type and zones; verify restricted live delivery and scene response |
+| Earthquake and structure damage | Observed quakes trigger a brief jolt and ochre flash; complete follow/helmet motion review accepts the scoped cue | Dust and damaged structure appearance; packaged browser quake checks |
+| Flood | Observed disaster events retain kind, tick and visible zones for existing shake/flash | Rendered restricted live flood response |
 | Station failure or integrity loss | HUD warnings; failure/integrity jolt in supported recordings | Clear affected equipment, failure versus low stock, live event path and recovery feedback |
 | Leviathan arrival, strike and retreat | Creature, timing/pips, beam, strike and exit effects in spectator history | Live event lineage and first-person visibility; some strike cues are suppressed in focused fog views |
 | Fauna feeding, travel and birth | Observed positions, separated groups, grazer clips | Feeding back into walk, turns, arbitrary speeds/slopes, birth appearance and prop/crew overlap |
@@ -79,8 +79,10 @@ The main implementation points are [first-person geometry and targeting](../../t
 [creature effects](../../thaw-viewer/src/art/beasts.rs),
 [custom appearances](../../thaw-viewer/src/art/presentation.rs), and
 [live seat projection](../../thaw-viewer/src/seat/model.rs).
-Live seat events currently become plain `EventFrame` text; this drops structured
-event kinds, times, affected zones and creature IDs used by several effects.
+Live seats now retain a short [observed event history](event_feedback.md),
+preserving kinds, original times, visible affected zones and creature IDs used
+by effects. This repairs one-tick quake loss between display refreshes; it does
+not establish that every creature response is readable.
 Completed custom structures are drawn at fixed growth regardless of health.
 Those are functional gaps, not problems a texture generator can fix.
 

@@ -283,6 +283,8 @@ pub struct EventFrame {
     /// `event_type` ("subsystem_failed", "fauna_spawned", ...), or
     /// "disaster" for a disaster effect.
     pub kind: Option<String>,
+    /// The observed disaster effect, independent of its display text.
+    pub effect: Option<String>,
     /// Tick the event happened; the frame's tick when absent.
     pub tick: Option<u64>,
     /// Zones it concerns: one for a sim event, the affected ones for a
@@ -322,6 +324,8 @@ enum EventRepr {
         #[serde(default)]
         kind: Option<String>,
         #[serde(default)]
+        effect: Option<String>,
+        #[serde(default)]
         tick: Option<u64>,
         #[serde(default)]
         zones: Vec<u32>,
@@ -338,11 +342,13 @@ impl From<EventRepr> for EventFrame {
             EventRepr::Full {
                 text,
                 kind,
+                effect,
                 tick,
                 zones,
             } => EventFrame {
                 text,
                 kind,
+                effect,
                 tick,
                 zones,
                 fauna: None,

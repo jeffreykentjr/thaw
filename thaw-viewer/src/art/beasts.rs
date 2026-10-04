@@ -1060,6 +1060,7 @@ mod tests {
                 tick: Some(131),
                 zones: vec![0],
                 fauna: None,
+                effect: None,
             }],
             ..default()
         });
@@ -1075,6 +1076,7 @@ mod tests {
                     energy_lost: Some(25.0),
                     ..default()
                 }),
+                effect: None,
             }],
             ..default()
         });

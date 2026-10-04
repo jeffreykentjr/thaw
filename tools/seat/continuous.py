@@ -22,6 +22,7 @@ for path in (ROOT, ROOT / "tools/baselines"):
     sys.path.insert(0, str(path))
 
 from openreward.live_session import LiveSession, SESSION_VERSION
+from openreward.live_events import observed_events
 from openreward.observation import render_observation_json
 from tools.baselines.human_seat import SeatServer, build_seat_episode, write_endpoints_file
 from tools.baselines import seat_protocol as sp
@@ -74,7 +75,8 @@ def controller_view(frame, selected, info):
     view["radio"] = frame["radio"]
     view["known_nodes"] = frame["known_nodes"]
     view["unseen_zones"] = frame["unseen_zones"]
-    view["events"] = view.get("events", []) + [
+    view["observed_events"] = frame.get("world_events", observed_events(observations, own["tick"]))
+    view["events"] = [event["text"] for event in view["observed_events"]] + [
         f"Scientist {event['seat']}: order {event['status']}"
         + (f" ({event['reason']})" if event.get("reason") else "")
         for event in frame["order_history"][-8:]]

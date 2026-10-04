@@ -331,6 +331,10 @@ fn event_frame(event: &serde_json::Value) -> EventFrame {
     EventFrame {
         text: event_text(event),
         kind,
+        effect: event
+            .get("effect")
+            .and_then(|v| v.as_str())
+            .map(str::to_string),
         tick: event.get("tick").and_then(|v| v.as_u64()),
         zones,
         fauna: event.get("data").map(event_fauna),

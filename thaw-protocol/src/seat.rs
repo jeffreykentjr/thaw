@@ -323,6 +323,10 @@ pub struct SeatObservation {
     pub visible_fauna: Vec<SeatFaunaView>,
     #[serde(default)]
     pub events: Vec<String>,
+    /// Bounded history from granted observations, retaining event-time data
+    /// for presentation between UI refreshes. Never sourced from a spectator.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub observed_events: Vec<SeatObservedEvent>,
     /// The memory affordance (fog arms): every node the scientist has seen
     /// or been told about.
     #[serde(default)]
@@ -365,6 +369,29 @@ pub struct SeatObservation {
     /// Deliberately published route observations, not current hidden route truth.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub shared_routes: Vec<SharedRouteWire>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SeatObservedEvent {
+    pub text: String,
+    pub kind: String,
+    pub tick: u64,
+    pub zones: Vec<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub effect: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fauna: Option<SeatEventFauna>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SeatEventFauna {
+    pub fauna_id: Option<u32>,
+    pub agent: Option<u32>,
+    pub energy_lost: Option<f32>,
+    #[serde(default)]
+    pub contributors: Vec<u32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -171,6 +171,7 @@ class LiveSession:
         self._known = {c: {} for c in self._session.controllers}
         self._seen = {c: set() for c in self._session.controllers}
         self._events = {c: deque(maxlen=32) for c in self._session.controllers}
+        self._world_events = {c: deque(maxlen=64) for c in self._session.controllers}
         self._radio = {c: deque(maxlen=128) for c in self._session.controllers}
         self._radio_seen = {c: set() for c in self._session.controllers}
 
@@ -253,6 +254,7 @@ class LiveSession:
                     "unseen_zones": sorted(z["zone_id"] for z in self.episode_info["zones"]
                                            if z["zone_id"] not in self._seen[controller]),
                     "order_history": copy.deepcopy(list(self._events[controller])),
+                    "world_events": copy.deepcopy(list(self._world_events[controller])),
                     "receipts": [copy.deepcopy(r) for (c, _), r in self._receipts.items() if c == controller]}
 
     def pump(self, *, now: float | None = None, max_ticks: int = 4):
@@ -310,7 +312,10 @@ class LiveSession:
             return count
 
     def _remember(self):
+        from openreward.live_events import observed_events
         for controller, frame in self._frames.items():
+            # Capture every fixed tick, including ticks between UI refreshes.
+            self._world_events[controller].extend(observed_events(frame.observations, frame.tick))
             for obs in frame.observations.values():
                 self._seen[controller].update(z["zone_id"] for z in obs.get("visible_zones", []))
                 for node in obs.get("visible_resources", []):
