@@ -1,0 +1,657 @@
+# Curated creator config. Admission is a separate simulator playthrough.
+seed = 883
+tick_rate = 60
+realtime_lock = false
+mode = "scenario"
+max_ticks = 4800
+[[resources]]
+zone_id = 107
+resource_type = "geothermal_ore"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 114
+resource_type = "cryo_crystal"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.5
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 121
+resource_type = "xenoflora_sample"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.5
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 128
+resource_type = "cryo_crystal"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 135
+resource_type = "geothermal_ore"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 142
+resource_type = "xenoflora_sample"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 149
+resource_type = "cryo_crystal"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 156
+resource_type = "geothermal_ore"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 163
+resource_type = "xenoflora_sample"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 170
+resource_type = "cryo_crystal"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 177
+resource_type = "geothermal_ore"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 184
+resource_type = "xenoflora_sample"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 191
+resource_type = "cryo_crystal"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 198
+resource_type = "geothermal_ore"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 205
+resource_type = "xenoflora_sample"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 212
+resource_type = "cryo_crystal"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[resources]]
+zone_id = 219
+resource_type = "geothermal_ore"
+quantity_max = 30.0
+quality = 1.0
+regen_rate = 0.1
+requires_thaw_level = 0.0
+harvest_noise = 0.0
+
+[[interactions]]
+id = 41
+name = "Release the field crossing"
+description = "Open the ridge crossing and pulse heat into the crystal shelf and living basin."
+zone_id = 107
+interaction_range = 15.0
+required_research = [ "thermal_focus",]
+
+[interactions.position]
+x = 70.653
+y = -29.711
+[interactions.effect]
+type = "release_route_gate"
+route_id = 26
+[[disasters]]
+id = 1
+
+[disasters.trigger]
+type = "when_interaction_used"
+interaction_id = 41
+[disasters.effect]
+type = "thaw_surge"
+zones = [ 114, 121,]
+amount = 0.7
+
+[map]
+[[map.zones]]
+zone_id = 100
+name = "Station Nansen"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 0.0
+y = 0.0
+[[map.zones]]
+zone_id = 107
+name = "Gate camp"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 70.653
+y = -29.711
+[[map.zones]]
+zone_id = 114
+name = "Crystal crossing"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 152.54
+y = -30.816
+[[map.zones]]
+zone_id = 121
+name = "Living basin"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 223.315
+y = -2.232
+[[map.zones]]
+zone_id = 128
+name = "Ridge Site 4"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 297.049
+y = 24.613
+[[map.zones]]
+zone_id = 135
+name = "Ridge Site 5"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 373.411
+y = 35.81
+[[map.zones]]
+zone_id = 142
+name = "Ridge Site 6"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 441.885
+y = 12.719
+[[map.zones]]
+zone_id = 149
+name = "Ridge Site 7"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 515.692
+y = -14.222
+[[map.zones]]
+zone_id = 156
+name = "Ridge Site 8"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 595.667
+y = -26.368
+[[map.zones]]
+zone_id = 163
+name = "Ridge Site 9"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 669.116
+y = -22.787
+[[map.zones]]
+zone_id = 170
+name = "Ridge Site 10"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 736.221
+y = -3.773
+[[map.zones]]
+zone_id = 177
+name = "Ridge Site 11"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 809.491
+y = 19.334
+[[map.zones]]
+zone_id = 184
+name = "Ridge Site 12"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 888.856
+y = 28.597
+[[map.zones]]
+zone_id = 191
+name = "Ridge Site 13"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 959.119
+y = 13.985
+[[map.zones]]
+zone_id = 198
+name = "Ridge Site 14"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 1040.246
+y = -8.864
+[[map.zones]]
+zone_id = 205
+name = "Ridge Site 15"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 1108.499
+y = -34.309
+[[map.zones]]
+zone_id = 212
+name = "Ridge Site 16"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 1188.879
+y = -30.729
+[[map.zones]]
+zone_id = 219
+name = "Ridge Site 17"
+initial_terrain = "frozen"
+initial_thaw_level = 0.0
+
+[map.zones.position]
+x = 1260.757
+y = 2.751
+[[map.routes]]
+route_id = 0
+zone_a = 100
+zone_b = 107
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 2
+zone_a = 114
+zone_b = 121
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 3
+zone_a = 114
+zone_b = 128
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 4
+zone_a = 121
+zone_b = 128
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 5
+zone_a = 121
+zone_b = 135
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 6
+zone_a = 128
+zone_b = 135
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 7
+zone_a = 128
+zone_b = 142
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 8
+zone_a = 135
+zone_b = 142
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 9
+zone_a = 135
+zone_b = 149
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 10
+zone_a = 142
+zone_b = 149
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 11
+zone_a = 149
+zone_b = 156
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 12
+zone_a = 149
+zone_b = 163
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 13
+zone_a = 156
+zone_b = 163
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 14
+zone_a = 156
+zone_b = 170
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 15
+zone_a = 163
+zone_b = 170
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 16
+zone_a = 163
+zone_b = 177
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 17
+zone_a = 170
+zone_b = 177
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 18
+zone_a = 177
+zone_b = 184
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 19
+zone_a = 177
+zone_b = 191
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 20
+zone_a = 184
+zone_b = 191
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 21
+zone_a = 191
+zone_b = 198
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 22
+zone_a = 198
+zone_b = 205
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 23
+zone_a = 198
+zone_b = 212
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 24
+zone_a = 205
+zone_b = 212
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 25
+zone_a = 212
+zone_b = 219
+initial_traversable = true
+base_traversal_cost = 1.0
+
+[[map.routes]]
+route_id = 26
+zone_a = 107
+zone_b = 114
+initial_traversable = true
+interaction_gate = true
+base_traversal_cost = 1.0
+
+[thaw]
+thaw_rate = 0.0001
+acceleration = 0.0
+[[thaw.thaw_centers]]
+intensity = 1.0
+
+[thaw.thaw_centers.position]
+x = 0.0
+y = 0.0
+
+[outpost]
+zone_id = 100
+initial_integrity = 100.0
+processing_slots = 4
+
+[agents]
+count = 4
+spawn_zone = 100
+initial_energy = 200.0
+max_energy = 200.0
+energy_regen_rate = 0.5
+perception_range = 130.0
+inventory_slots = 4
+
+[params]
+gather_range = 15.0
+interact_range = 10.0
+build_range = 10.0
+movement_speed = 3.0
+gather_duration = 45
+process_duration = 90
+build_duration_field_station = 60
+build_duration_comm_relay = 120
+repair_duration = 45
+repel_duration = 30
+base_move_cost = 0.08
+base_gather_cost = 0.15
+base_process_cost = 0.2
+base_build_cost = 3.0
+base_repair_cost = 1.5
+base_repel_cost = 0.08333333333333333
+comm_base_range = 200.0
+
+[fauna]
+grazer_noise_threshold = 999999.0
+grazer_pack_size_min = 1
+grazer_pack_size_max = 1
+stalker_stationary_threshold = 999999
+stalker_biosphere_threshold = 999999.0
+leviathan_biosphere_threshold = 999999.0
+leviathan_spawn_chance_per_tick = 0.0
+leviathan_departure_ticks = 90
+repel_threshold = 3
+repel_window = 30
+natural_spawns = false
+
+[corruption]
+exposure_threshold = 1.0
+base_rate = 0.0
+onset_threshold = 999999.0
+assimilation_rate = 0.0
+decay_rate = 0.0
+mimic_ceiling = 0.0
+sabotage_ceiling = 0.0
+
+[scenario]
+description = "Open the living basin: Deliver heat to fund the thaw research, release the field crossing at Gate camp, and bring power and biofilter supplies home."
+[[scenario.success_criteria]]
+type = "deliver_item_quantity"
+item = "HeatCell"
+quantity = 1
+
+[[scenario.success_criteria]]
+type = "deliver_item_quantity"
+item = "FuelRod"
+quantity = 1
+
+[[scenario.success_criteria]]
+type = "deliver_item_quantity"
+item = "FilterCompound"
+quantity = 1
+
+[[scenario.success_criteria]]
+type = "complete_research"
+node_ids = [ "thermal_focus",]
+
+[tech_tree]
+schema_version = 1
+[[tech_tree.nodes]]
+id = "survey"
+
+[tech_tree.nodes.trigger]
+type = "start"
+[[tech_tree.nodes]]
+id = "thermal_focus"
+prerequisites = [ "survey",]
+
+[tech_tree.nodes.trigger]
+type = "station_deposit"
+item = "heat_cell"
+[tech_tree.nodes.effect]
+type = "drain_multiplier"
+subsystem = "thermal"
+multiplier = 0.5
+
+[outpost.position]
+x = 0.0
+y = 0.0
+
+[outpost.thermal]
+initial_buffer = 60.0
+buffer_max = 100.0
+drain_rate = 0.0025
+
+[outpost.power]
+initial_buffer = 60.0
+buffer_max = 100.0
+drain_rate = 0.0025
+
+[outpost.biofilter]
+initial_buffer = 60.0
+buffer_max = 100.0
+drain_rate = 0.0025
+
+[agents.bandwidth]
+max = 10
+refill_per_tick = 1

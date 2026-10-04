@@ -279,7 +279,21 @@ pub fn draw_minimap(
         // Labels placed so far, so a name moves to the free side of its dot
         // rather than run into its neighbor's.
         let mut placed: Vec<Rect> = Vec::new();
-        for mark in marks {
+        let mut zones: Vec<_> = marks
+            .iter()
+            .filter(|m| matches!(m, MiniMark::Zone { .. }))
+            .collect();
+        zones.sort_by_key(|m| match m {
+            MiniMark::Zone {
+                at, outpost, fog, ..
+            } => (
+                !here.is_some_and(|h| h.distance(*at) < 1.0),
+                !*outpost,
+                *fog != FogState::InView,
+            ),
+            _ => unreachable!(),
+        });
+        for mark in zones {
             if let MiniMark::Zone {
                 id,
                 at,
@@ -321,17 +335,10 @@ pub fn draw_minimap(
                     let x = if left_of { p.x - gap - w } else { p.x + gap };
                     Rect::new(x, p.y - 7.0 + dy, x + w, p.y + 7.0 + dy)
                 };
-                let fits = |r: Rect| {
-                    r.min.x >= 0.0
-                        && r.max.x <= size
-                        && !placed
-                            .iter()
-                            .any(|q| !q.inflate(2.0).intersect(r).is_empty())
-                };
                 // Beside the dot on the side with room, then nudged up or
                 // down a line, so no two names run together.
                 let prefer_left = p.x > size * 0.6;
-                let (right_half, dy) = [
+                let Some((right_half, dy)) = [
                     (prefer_left, 0.0),
                     (!prefer_left, 0.0),
                     (prefer_left, -10.0),
@@ -340,8 +347,12 @@ pub fn draw_minimap(
                     (!prefer_left, 10.0),
                 ]
                 .into_iter()
-                .find(|&(l, dy)| fits(side(l, dy)))
-                .unwrap_or((prefer_left, 0.0));
+                .find(|&(l, dy)| label_fits(side(l, dy), size, &placed)) else {
+                    // Keep every site's dot and route. Labels that cannot
+                    // fit belong on the full map; overlapping them here
+                    // makes the selected site unreadable too.
+                    continue;
+                };
                 placed.push(side(right_half, dy));
                 c.spawn((
                     Node {
@@ -445,6 +456,14 @@ pub fn zone_label(id: u32, name: &str, size: f32) -> String {
     } else {
         name.to_string()
     }
+}
+
+fn label_fits(candidate: Rect, size: f32, placed: &[Rect]) -> bool {
+    candidate.min.min_element() >= 0.0
+        && candidate.max.max_element() <= size
+        && !placed
+            .iter()
+            .any(|q| !q.inflate(2.0).intersect(candidate).is_empty())
 }
 
 fn at_px(p: Vec2, size: f32) -> Node {

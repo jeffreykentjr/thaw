@@ -50,6 +50,18 @@ def decide(name, frame, info):
         return None
     aa = obs["available_actions"]
     own = obs["self_state"]
+    power_done = any(g["item"] == "FuelRod" and g["delivered"] >= g["required"]
+                     for g in obs.get("scenario_item_progress", []))
+    if name == "research_fieldwork" and not power_done and "thermal_focus" in obs.get("research_unlocked", []):
+        entry = next(z["zone_id"] for z in info["zones"] if z["name"] == "Gate camp")
+        crystal = next(z["zone_id"] for z in info["zones"] if z["name"] == "Crystal crossing")
+        crossing = next((r for r in obs.get("visible_routes", [])
+                         if {r["zone_a"], r["zone_b"]} == {entry, crystal}), None)
+        if not crossing or not crossing["traversable"]:
+            control = next((r for r in aa.get("can_interact", []) if r["available"]), None)
+            if control:
+                return "interact", {"interaction_id": control["interaction_id"]}
+            return "move_to", {"target_zone": entry}
     if name == "field_emergency" and (aa.get("can_repel") or {}).get("in_leviathan_zone"):
         return "repel", {"zone": aa["can_repel"]["leviathan_zone"]}
     if name == "reconnect_expedition":
@@ -79,5 +91,7 @@ def decide(name, frame, info):
                     return "deposit", {"target": target["target_id"], "slot": slot}
             return "move_to", {"target_zone": info["outpost"]["zone_id"]}
         habitat = next(g["zone_id"] for g in info["scenario_criteria"] if g["type"] == "clean_zone_pollution") if name == "changing_habitat" else None
+        if name == "research_fieldwork" and item == "FilterCompound":
+            habitat = next(z["zone_id"] for z in info["zones"] if z["name"] == "Living basin")
         return make_good(obs, info, item, target_zone=habitat)
     return None

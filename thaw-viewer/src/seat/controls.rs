@@ -404,7 +404,9 @@ impl Plugin for SeatControlsPlugin {
             );
         app.add_systems(
             PostUpdate,
-            (log_visible_controls, place_browser_sound).after(bevy::ui::UiSystems::PostLayout),
+            (log_visible_controls, place_browser_sound)
+                .after(bevy::ui::UiSystems::PostLayout)
+                .after(TransformSystems::Propagate),
         );
         #[cfg(target_arch = "wasm32")]
         app.add_systems(
@@ -1465,6 +1467,7 @@ fn spawn_controls(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<
             // call sent or what the cursor would send, and the queue.
             root.spawn((
                 PreviewCard,
+                ZIndex(40),
                 Blocks,
                 Interaction::default(),
                 kit.card(Node {
@@ -1548,6 +1551,7 @@ fn spawn_controls(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<
             // The composer card.
             root.spawn((
                 ComposerCard,
+                ZIndex(40),
                 Blocks,
                 Interaction::default(),
                 kit.panel(Node {
@@ -1890,6 +1894,7 @@ fn place_self_marker(
     rig: Res<CameraRig>,
     replay: Res<ReplayRes>,
     seat: Res<SeatRes>,
+    desk: Res<SeatDesk>,
     mut marker: Query<&mut Node, With<SelfMarker>>,
 ) {
     let Some(mut node) = marker.iter_mut().next() else {
@@ -1897,7 +1902,9 @@ fn place_self_marker(
     };
     // It points at the scientist on the isometric map; in first person
     // the eye is the scientist.
-    if rig.mode.is_ego() {
+    // The station badge must not cover or intercept a picker row. It adds
+    // no useful control while the player is already choosing an action.
+    if rig.mode.is_ego() || matches!(desk.mode, Mode::Pick(..) | Mode::Compose) || desk.log_open {
         node.display = Display::None;
         return;
     }
@@ -2750,6 +2757,46 @@ mod tests {
         assert_eq!(sent[0].source, "click");
     }
 
+    #[test]
+    fn choosing_an_action_hides_the_overlapping_station_badge() {
+        let mut app = ready_keyboard_app();
+        app.insert_resource(CameraRig::new(camera::CameraMode::Scene, 2.7, true))
+            .insert_resource(ReplayRes(crate::replay::Replay {
+                frames: vec![crate::replay::Frame {
+                    tick: 1,
+                    agents: vec![crate::replay::AgentFrame {
+                        x: Some(0.0),
+                        y: Some(0.0),
+                        ..default()
+                    }],
+                    ..default()
+                }],
+                ..default()
+            }))
+            .add_systems(Update, place_self_marker);
+        app.world_mut().spawn((Window::default(), PrimaryWindow));
+        let badge = app.world_mut().spawn((SelfMarker, Node::default())).id();
+        app.update();
+        assert_eq!(
+            app.world().get::<Node>(badge).unwrap().display,
+            Display::Flex
+        );
+        for mode in [Mode::Pick(None, Vec::new()), Mode::Compose] {
+            app.world_mut().resource_mut::<SeatDesk>().mode = mode;
+            app.update();
+            assert_eq!(
+                app.world().get::<Node>(badge).unwrap().display,
+                Display::None
+            );
+        }
+        app.world_mut().resource_mut::<SeatDesk>().mode = Mode::Idle;
+        app.update();
+        assert_eq!(
+            app.world().get::<Node>(badge).unwrap().display,
+            Display::Flex
+        );
+    }
+
     /// The view key switches first person and the isometric seat camera
     /// both ways, turns the map's clicks off and on with it, and is text
     /// in the composer.
@@ -3133,7 +3180,8 @@ mod tests {
 }
 
 /// Opt-in, read-only UI inspection for the real-input selfplay loop.
-/// Protects control discoverability and mouse targeting; never includes world state.
+/// Protects control discoverability, mouse targeting, and capture freshness.
+/// The displayed location comes from this seat's replay, never spectator state.
 #[derive(Resource, Default)]
 pub struct UiProbe(pub bool);
 
@@ -3170,6 +3218,22 @@ fn picker_bounds(
     }
 }
 
+#[derive(SystemParam)]
+struct DisplayProbe<'w, 's> {
+    replay: Res<'w, ReplayRes>,
+    playback: Option<Res<'w, crate::playback::Playback>>,
+    camera: Query<'w, 's, &'static Transform, With<camera::IsoCamera>>,
+    projection: Query<'w, 's, (&'static Camera, &'static GlobalTransform), With<camera::IsoCamera>>,
+    actors: Query<
+        'w,
+        's,
+        (
+            &'static crate::art::iso_world::IsoAgent,
+            &'static GlobalTransform,
+        ),
+    >,
+}
+
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
 fn log_visible_controls(
     probe: Res<UiProbe>,
@@ -3191,6 +3255,7 @@ fn log_visible_controls(
     desk: Res<SeatDesk>,
     rig: Res<CameraRig>,
     seat: Res<SeatRes>,
+    display: DisplayProbe,
     ended: Query<
         (&InheritedVisibility, &ComputedNode, &UiGlobalTransform),
         With<super::hud::EndPanel>,
@@ -3293,7 +3358,38 @@ fn log_visible_controls(
             size.y,
         ])
     });
-    let value = serde_json::json!({"buttons": buttons, "camera": format!("{:?}", rig.mode).to_lowercase(), "debrief": debrief_bounds.is_some(), "debrief_bounds": debrief_bounds, "menu_bounds": picker_bounds(&desk, &window, &menu)}).to_string();
+    let frame = display
+        .playback
+        .as_ref()
+        .and_then(|p| display.replay.try_frame(p.tick));
+    let agent = seat
+        .hello
+        .as_ref()
+        .and_then(|h| frame?.agents.get(h.seat as usize));
+    let pose = display.camera.single().ok().map(|t| {
+        serde_json::json!({
+            "eye": t.translation.to_array(), "forward": t.forward().to_array()
+        })
+    });
+    // A nonblank image can still miss the scientist after a bad follow pan.
+    // Selfplay checks this rendered position at startup and reconnect.
+    let focused_actor = seat.hello.as_ref().and_then(|h| {
+        let (_, at) = display
+            .actors
+            .iter()
+            .find(|(a, _)| a.index() == h.seat as usize)?;
+        let (camera, camera_at) = display.projection.single().ok()?;
+        let point = camera.world_to_viewport(camera_at, at.translation()).ok()?;
+        Some(point.to_array())
+    });
+    let goals = hud_labels.iter().find_map(|(kind, text)| {
+        matches!(kind, super::hud::SeatText::ScenarioProgress).then_some(&text.0)
+    });
+    let value = serde_json::json!({"buttons": buttons, "camera": format!("{:?}", rig.mode).to_lowercase(), "debrief": debrief_bounds.is_some(), "debrief_bounds": debrief_bounds, "menu_bounds": picker_bounds(&desk, &window, &menu),
+        "displayed_tick": frame.map(|f| f.tick), "displayed_zone": agent.and_then(|a| a.zone),
+        "pose": pose, "goals": goals, "focused_actor": focused_actor,
+        "viewport": [window.width(), window.height()]
+    }).to_string();
     if *previous != value {
         info!("THAW_UI {value}");
         *previous = value;

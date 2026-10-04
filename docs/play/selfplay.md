@@ -19,6 +19,7 @@ After building and verifying the collection:
 .venv/bin/python tools/viewer/selfplay.py --renderer native --mission field_emergency
 .venv/bin/python tools/viewer/selfplay.py --renderer native --mission changing_habitat
 .venv/bin/python tools/viewer/selfplay.py --renderer native --mission reconnect_expedition
+.venv/bin/python tools/viewer/selfplay.py --renderer native --mission research_fieldwork
 .venv/bin/python tools/viewer/selfplay.py --renderer webgpu --web-dist thaw-viewer/dist
 .venv/bin/python tools/viewer/selfplay.py --renderer webgpu --enable-sound --start-click --web-dist thaw-viewer/dist
 .venv/bin/python tools/viewer/selfplay.py --renderer webgpu --enable-sound --start-click --browser-size 900x650 --web-dist thaw-viewer/dist
@@ -85,6 +86,11 @@ world effects. Screenshots need inspection for visual problems; a successful
 script is not evidence of enjoyable pacing or novice comprehension.
 
 The current loop covers these four curated missions and the exercised controls.
+The research expedition extends the loop to a fifth mission: it checks the
+displayed locked field control, funds research with a heat delivery, reconnects,
+operates the unlocked control, observes both thawed sites, gathers their newly
+accessible supplies, and requires a win. Native passed seven actual-input
+checks on October 4; browser and presentation checks remain in progress.
 It does not certify every creator seed, every context-menu entry, visual polish,
 or human cooperation. Add a scenario when a new failure or interaction needs
 coverage, and keep actual UI input in the test. Human feedback is deferred to a
@@ -111,6 +117,65 @@ through mouse and keyboard input, closes it with Escape, and refuses accidental
 game commands from those controls before completing the mission. This checks
 sound startup and input routing; it does not prove subjective mix quality or
 that every cue is audible. Reload currently requires enabling sound again.
+
+The research expedition's first native attempt delivered heat but stalled
+waiting for research. The raw scientist observation had committed the choice;
+the continuous player projection had omitted its `research_unlocked` field,
+leaving the HUD research goal at zero. The projection now forwards the selected
+scientist's observed research, with a live regression test. That failed input
+run is distinct from the simulator's successful legal win and replay.
+
+The next native attempt won through actual controls, but independent visual
+review rejected its evidence: the ready and reconnect images were black,
+field images showed only sky, and captures could precede the displayed arrival
+or research progress. The browser attempt reached the processing stage but
+ran out of mission time before depositing both supplies. Neither establishes
+visual readiness. The loop now waits for the seat replay's displayed tick and
+location, discards the old native process's UI log on restart, and rejects blank
+captures and field captures with no central scene detail. The pixel check is a
+tripwire for this observed failure, not an art-quality score. Revised rendered
+runs remain pending. Standing orders live in Orders; Actions no longer repeats
+them, reducing paging during local work.
+
+Repeated actual-input runs still reached their final processing stage too late
+for the original 40-second mission clock. The research expedition now allows
+1:20 of simulation time so players can inspect the lock and research feedback
+and explore beyond the crossing. The revised untouched config has another legal
+win, identical repeat, and exact replay. The native input path also wins.
+The loop reads each mission's time limit for its debrief wait.
+
+The native research sample `native-research_fieldwork-af5b2c82` passes seven
+checks and wins. Independent review accepts correct field scenes, displayed
+research and locations, the debrief, and the repaired startup and reconnect
+station views. A slow shader-load frame had allowed the follow spring to pan
+far beyond the scientist. Its update now bounds the frame duration; a camera
+regression tests a 4.5-second stall and subsequent recovery. Selfplay also
+requires the selected scientist's projected position inside the viewport at
+startup and reconnect. This catches the observed framing failure, but does not
+prove the actor is unoccluded or the composition is attractive.
+
+The combined native sample `native-research_fieldwork-5b377b92` also wins with
+the framing check enabled. The narrow WebGPU sample
+`webgpu-research_fieldwork-3267c72a` then exposed the station's own-action badge
+covering the first process row: clicking closed the picker without a process
+receipt. The badge now hides during pickers, composition, and the call log;
+picker and composer panels sit above world controls. A viewer regression
+checks that the station badge returns after the picker closes. Browser samples
+retain their read-only UI states and click coordinates in `viewer-ui.jsonl`
+so a failed gesture can be inspected alongside the screenshot and receipts.
+The old build won on a repeat (`webgpu-research_fieldwork-a526e90d`), confirming
+that the obstruction was intermittent. The repaired build wins nine checks in
+each renderer at an actual 900 by 507 viewport:
+`webgpu-research_fieldwork-d33b1342` and
+`webgl2-research_fieldwork-e8640981`. Both cover clicked Start, sound, the
+research lock and unlock, opened crossing, thawed habitat, first-person
+arrival, reconnect, delivery, and debrief. Independent browser inspection
+accepts the badge clearance, startup and reconnect framing, field locations,
+goal readability, and debrief spacing in both renderers. The native camera
+and field captures were already accepted. Inventory slot and small-map zone
+numbers, retained travel acknowledgments after arrival, crowded world labels,
+and partially obscured teammates remain. These samples do not establish sound
+quality, enjoyable pacing, or matched before-and-after thaw at every site.
 
 The four native paths now win from their original configurations, with 22 checks
 covering displayed cameras, visible menu choices, world effects, reconnect,

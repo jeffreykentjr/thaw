@@ -71,6 +71,10 @@ repeating work, and stopping the selected scientist's current order. More action
 when the selected scientist has the corresponding offer. Click a destination
 for travel; the simulator routes the scientist along connected paths. First
 person uses the same destination commands and observation limits.
+
+The survey map prioritizes the selected scientist's site and the station.
+Other site names appear when there is room; their markers and routes remain
+visible. Press Z for the expedition overview when choosing a distant site.
 Dense overviews show separated site names; zoom in to reveal nearby labels.
 The selected scientist's location also appears in the HUD.
 
@@ -115,8 +119,29 @@ quality, and available inventory determine yield. Read the actual offers.
 | `changing_habitat` | Twelve sites in a valley | Travel to the frozen ore and crystal site; observe thaw, gather and deliver heat and power, then let the weather clean up ore pollution |
 | `reconnect_expedition` | Twenty-four sites along a ridge | Find Obsidian and Silica, process Ceramic and Glass, build the relay at the expedition site, and repair quake damage |
 | `field_emergency` | Twelve sites, one scientist | Supply heat and repel the arriving leviathan before the survival deadline |
+| `research_fieldwork` | Eighteen sites along a ridge | Fund thermal research with a heat delivery, release the field crossing at Gate camp, and return with power and biofilter supplies |
 | `conflicting_reports` | Forty sites across a valley | Supply power and survive while comparing radio claims, receipts, and direct observations; quarantine has a cost |
 | `conflicting_reports_null` | The same trust world without the hidden corruption intervention | Play the matched control with the same public tools and goals |
+
+### Open the living basin
+
+Start with Fourier and travel to Gate camp. Gather geothermal ore, return to
+Nansen, process a heat cell, and deposit it. That delivery also funds thermal
+research; the research goal records the committed choice. Return to Gate camp
+and select **Release the field crossing** from Actions. Before the heat delivery,
+that control explains the missing research and cannot be used.
+
+The expedition allows 1:20 of mission time, twice the introduction's window.
+Use that time to inspect the control, confirm the research result, and explore
+the newly opened ridge. The clock reflects simulation time; a slower local
+pace gives more wall time for decisions.
+
+The control opens the only crossing into the outer ridge and warms the Crystal
+crossing and Living basin. Gather crystal for a fuel rod and living samples for
+filter compound, then process and deposit both at Nansen. All three deliveries
+and thermal research are required. A supply order does not operate a field
+control for you. Other scientists can help with the supply chains after you
+open the crossing, or one scientist can complete the entire mission.
 
 The trust mission scores supply and survival. It does not certify successful
 corruption detection. A confident radio claim is still a claim. The UI shows

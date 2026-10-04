@@ -52,6 +52,17 @@ or winning schedules. They are local development artifacts, not a paper dataset.
 Other creator worlds need their own legal-action winning controller or human
 playthrough; they are not automatically admitted by this collection's verifier.
 
+The [living-basin expedition](../../episodes/play/research_fieldwork.toml)
+demonstrates a longer authored loop: a heat delivery commits research, research
+unlocks a field control, the control releases a route gate, and a world event
+thaws two resource sites. The generated ridge has local loops, so the authoring
+source removes every alternative crossing between the starting camp and the
+outer ridge. Gating one edge while leaving a bypass would erase the mission's
+challenge. Its live test checks the locked control, rejects early use, observes
+the open crossing and thawed basin, wins through legal commands, and replays.
+To make another variant, edit `mission_config` in `collection.py`, regenerate,
+and verify it. The passing sample is this configuration and seed, not all ridges.
+
 ## Add a species
 
 Use the episode's existing fauna or configurable forager species declarations

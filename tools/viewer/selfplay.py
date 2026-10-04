@@ -103,8 +103,70 @@ def parse_ui_line(line):
     return value
 
 
+def check_image(path, *, field=False):
+    """Reject blank captures and the observed sky-only field regression.
+
+    This is a capture tripwire, not an art-quality or scene-completeness score.
+    The field patch excludes the corner HUD and bottom command deck.
+    """
+    from PIL import Image, ImageStat
+    with Image.open(path) as image:
+        image = image.convert('RGB')
+        w, h = image.size
+        patch = image.crop((int(w * .32), int(h * .4), int(w * .75), int(h * .7)))
+        if max(high for _, high in patch.getextrema()) < 16:
+            raise RuntimeError(f'Blank displayed capture: {path}')
+        if field:
+            if max(ImageStat.Stat(patch).stddev) < 8:
+                raise RuntimeError(f'Field capture has no visible scene detail: {path}')
+
+
 class UIInput:
     """Select displayed controls; every action still uses real mouse or keys."""
+    def checked_screenshot(self, path, *, field=False, timeout=10):
+        deadline = time.monotonic() + timeout
+        while True:
+            self.screenshot(path)
+            try:
+                check_image(path, field=field)
+                return
+            except RuntimeError:
+                if time.monotonic() >= deadline:
+                    raise
+            time.sleep(.25)
+
+    def displayed(self, tick, zone=None, timeout=15):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            state = self.ui()
+            if (state.get('displayed_tick') is not None
+                    and state['displayed_tick'] >= tick
+                    and (zone is None or state.get('displayed_zone') == zone)):
+                # The read-only probe runs before GPU presentation. Allow
+                # subsequent frames to reach the window before capturing.
+                time.sleep(.25)
+                return state
+            time.sleep(.1)
+        raise RuntimeError(f'Displayed scene never reached tick {tick}, zone {zone}: {self.ui()}')
+
+    def framed(self, timeout=15):
+        """Require the selected scientist on screen in the follow view.
+
+        This catches the observed startup snow close-up. It does not prove
+        the scientist is unoccluded or certify the composition.
+        """
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            state = self.ui()
+            actor, viewport = state.get('focused_actor'), state.get('viewport')
+            if state.get('camera') == 'ego':
+                return
+            if actor and viewport and all(0 <= at < size for at, size in zip(actor, viewport)):
+                time.sleep(.25)
+                return
+            time.sleep(.1)
+        raise RuntimeError(f'Follow camera never framed the selected scientist: {self.ui()}')
+
     def button(self, label):
         deadline = time.monotonic() + 15
         previous, since = None, None
@@ -158,6 +220,7 @@ class Browser(UIInput):
     def __init__(self, args, route, out):
         import websocket
         from tools.viewer.web_check import free_port, serve
+        self.ui_log = (out / 'viewer-ui.jsonl').open('w')
         self.server, http = serve(str(args.web_dist.resolve()))
         self.profile = tempfile.mkdtemp(prefix='thaw-selfplay-browser-')
         port = free_port()
@@ -214,6 +277,8 @@ class Browser(UIInput):
                     value = arg.get('value')
                     if isinstance(value, str) and (state := parse_ui_line(value)):
                         self.ui_state = state
+                        self.ui_log.write(json.dumps(state) + '\n')
+                        self.ui_log.flush()
             if row.get('method') == 'Runtime.exceptionThrown':
                 raise RuntimeError('Browser raised an exception; see failure screenshot')
             if row.get('id') == self.ident:
@@ -233,6 +298,8 @@ class Browser(UIInput):
             time.sleep(.1)
 
     def click(self, x, y):
+        self.ui_log.write(json.dumps({'click': [x, y], 'state': self.ui_state}) + '\n')
+        self.ui_log.flush()
         self.call('Input.dispatchMouseEvent', type='mouseMoved', x=x, y=y)
         for kind in ('mousePressed', 'mouseReleased'):
             self.call('Input.dispatchMouseEvent', type=kind, x=x, y=y, button='left', clickCount=1)
@@ -328,9 +395,12 @@ class Browser(UIInput):
             raise RuntimeError('Escape did not close the focused sound mixer')
 
     def reconnect(self):
+        self.ui_state = {"buttons": []}
         self.call('Page.reload')
 
     def close(self):
+        if hasattr(self, 'ui_log'):
+            self.ui_log.close()
         if hasattr(self, 'ws'):
             self.ws.close()
         stop(self.process)
@@ -424,6 +494,7 @@ class Native(UIInput):
                     self.x.XFree(C.c_void_p(value))
 
     def launch(self):
+        self.probe_offset = self.viewer_path.stat().st_size
         self.process = subprocess.Popen([str(self.args.viewer_binary.resolve()), '--seat', self.route,
                                         '--screenshot-size', '1280x720', '--seat-ui-probe'],
                                        cwd=ROOT, env=self.env, stdout=self.viewer_log, stderr=self.viewer_log)
@@ -503,7 +574,10 @@ class Native(UIInput):
 
     def ui(self):
         state = {"buttons": []}
-        for line in self.viewer_path.read_text().splitlines():
+        with self.viewer_path.open() as stream:
+            stream.seek(self.probe_offset)
+            lines = stream.read().splitlines()
+        for line in lines:
             if value := parse_ui_line(line):
                 state = value
         return state
@@ -627,6 +701,7 @@ def run(args):
     def move(zone):
         command(['m', *str(zone), 'Enter'], 'move_to')
         capture.wait(lambda: capture.obs().get('agent', {}).get('zone') == zone and not busy(capture.obs()), f'arrival in zone {zone}')
+        driver.displayed(capture.obs()['tick'], zone)
     def cargo(item):
         return any((s.get('item') or '').casefold() == item.casefold() and s['quantity'] > 0 for s in capture.obs()['agent']['inventory'])
     def select(scientist, name):
@@ -638,7 +713,7 @@ def run(args):
             capture.single_receipt(offset, 'select_scientist')
         capture.wait(lambda: capture.latest('hello')['seat'] == scientist, f'{name} selection')
     def pick(menu, label, tool):
-        time.sleep(.5)
+        driver.displayed(capture.obs()['tick'])
         offset = len(capture.refresh())
         driver.press(driver.button(menu))
         time.sleep(.5)
@@ -648,13 +723,13 @@ def run(args):
         driver.choose(label)
         return capture.single_receipt(offset, tool)
     def gather(raw):
-        pick('Actions', ('gather', {'CryoCrystal': 'cryo crystal', 'GeothermalOre': 'geothermal ore'}.get(raw, raw)), 'gather')
+        pick('Actions', ('gather', {'CryoCrystal': 'cryo crystal', 'GeothermalOre': 'geothermal ore', 'XenofloraSample': 'xenoflora sample'}.get(raw, raw)), 'gather')
         capture.wait(lambda: cargo(raw), f'gathered {raw}')
         idle()
     def process(item):
-        source = {'Heat cell': 'geothermal ore', 'Fuel rod': 'cryo crystal'}.get(item)
+        source = {'Heat cell': 'geothermal ore', 'Fuel rod': 'cryo crystal', 'Filter compound': 'xenoflora sample'}.get(item)
         pick('Actions', ('process slot', source) if source else f'-> {item}', 'process')
-        capture.wait(lambda: cargo({'Heat cell': 'HeatCell', 'Fuel rod': 'FuelRod'}.get(item, item)), f'processed {item}')
+        capture.wait(lambda: cargo({'Heat cell': 'HeatCell', 'Fuel rod': 'FuelRod', 'Filter compound': 'FilterCompound'}.get(item, item)), f'processed {item}')
         idle()
     def reconnect():
         before = capture.obs()['tick']
@@ -665,7 +740,9 @@ def run(args):
         time.sleep(2)
         if isinstance(driver, Native):
             driver.focus()
-        driver.screenshot(out / 'reconnected.png')
+        driver.displayed(capture.obs()['tick'])
+        driver.framed()
+        driver.checked_screenshot(out / 'reconnected.png')
         checks.append('reconnect preserves selected scientist and advancing work')
     def view(ego):
         def selected():
@@ -697,7 +774,10 @@ def run(args):
             driver.focus()
         else:
             driver.click(900, 450)
-        driver.screenshot(out / 'ready.png')
+        driver.button('Start')
+        driver.displayed(capture.obs()['tick'])
+        driver.framed()
+        driver.checked_screenshot(out / 'ready.png')
         if args.enable_sound:
             before_sound = len(capture.refresh())
             driver.enable_sound(out)
@@ -714,7 +794,64 @@ def run(args):
         checks.append('ready start through real input')
         print(f'{args.renderer}: started mission', flush=True)
         home = next(z['zone_id'] for z in capture.latest('hello')['episode']['zones'] if z['name'].startswith('Station'))
-        if args.mission == 'reconnect_expedition':
+        if args.mission == 'research_fieldwork':
+            sites = {z['name']: z['zone_id'] for z in capture.latest('hello')['episode']['zones']}
+            entry, crystal, habitat = [sites[name] for name in ('Gate camp', 'Crystal crossing', 'Living basin')]
+            view(True)
+            move(entry)
+            control = next(c for c in capture.obs()['available_actions']['can_interact'] if c['interaction_id'] == 41)
+            if control['available']:
+                raise RuntimeError('Research control became available before funding')
+            offset = len(capture.refresh())
+            driver.press(driver.button('Actions'))
+            time.sleep(.5)
+            try:
+                driver.choose('Release the field crossing')
+            except RuntimeError as error:
+                if 'disabled' not in str(error):
+                    raise
+            else:
+                raise RuntimeError('Research-locked control appeared enabled')
+            driver.screenshot(out / 'research-locked.png')
+            driver.key('Escape')
+            if any(r['type'] == 'result' for r in capture.refresh()[offset:]):
+                raise RuntimeError('Inspecting a locked control submitted a game command')
+            checks.append('first-person field control explains its research lock')
+            gather('GeothermalOre')
+            view(False)
+            move(home)
+            process('Heat cell')
+            pick('Actions', ('deposit', 'Heat cell'), 'deposit')
+            idle()
+            capture.wait(lambda: 'thermal_focus' in capture.obs().get('research_unlocked', []), 'funded thermal research')
+            driver.displayed(capture.obs()['tick'], home)
+            driver.screenshot(out / 'research-funded.png')
+            checks.append('heat delivery commits research through isometric play')
+            reconnect()
+            view(True)
+            move(entry)
+            pick('Actions', 'Release the field crossing', 'interact')
+            move(crystal)
+            capture.wait(lambda: zone(crystal)['thaw_level'] >= .5, 'control thawing the crystal crossing')
+            driver.checked_screenshot(out / 'crossing-open.png', field=True)
+            gather('CryoCrystal')
+            move(habitat)
+            capture.wait(lambda: zone(habitat)['thaw_level'] >= .5, 'control thawing the living habitat')
+            driver.checked_screenshot(out / 'living-basin.png', field=True)
+            gather('XenofloraSample')
+            checks.append('field control opens travel and thaws both observed resource sites')
+            view(False)
+            move(home)
+            process('Fuel rod')
+            process('Filter compound')
+            pick('Actions', ('deposit', 'Fuel rod'), 'deposit')
+            idle()
+            pick('Actions', ('deposit', 'Filter compound'), 'deposit')
+            idle()
+            capture.wait(lambda: all(g['delivered'] >= g['required'] for g in capture.obs()['scenario_item_progress']), 'research expedition supplies')
+            driver.screenshot(out / 'delivered-iso.png')
+            checks.append('newly accessible supplies processed and delivered through displayed choices')
+        elif args.mission == 'reconnect_expedition':
             gather('obsidian')
             process('ceramic')
             gather('silica')
@@ -806,7 +943,8 @@ def run(args):
                 capture.wait(lambda: not (capture.obs().get('available_actions', {}).get('can_repel') or {}).get('in_leviathan_zone'), 'leviathan repelled')
                 checks.append('emergency repel through actual keyboard')
             capture.wait(lambda: all(g['delivered'] >= g['required'] for g in capture.obs()['scenario_item_progress']), 'all delivery goals', timeout=45)
-        end = capture.wait(lambda: capture.latest('end'), 'mission debrief', timeout=2400 / args.pace + 10)
+        mission_ticks = capture.latest('hello')['episode'].get('max_ticks') or 2400
+        end = capture.wait(lambda: capture.latest('end'), 'mission debrief', timeout=mission_ticks / args.pace + 10)
         if end['outcome'] != 'win':
             raise RuntimeError(f'Mission ended with {end["outcome"]}')
         capture.wait(lambda: driver.ui().get('debrief'), 'displayed mission debrief')
@@ -840,7 +978,7 @@ def run(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--renderer', choices=('native', 'webgpu', 'webgl2'), default='native')
-    parser.add_argument('--mission', choices=('first_supply', 'field_emergency', 'changing_habitat', 'reconnect_expedition'), default='first_supply')
+    parser.add_argument('--mission', choices=('first_supply', 'field_emergency', 'changing_habitat', 'reconnect_expedition', 'research_fieldwork'), default='first_supply')
     parser.add_argument('--viewer-binary', type=Path, default=ROOT / 'thaw-viewer/target/release/thaw-viewer')
     parser.add_argument('--bridge-binary', type=Path, default=ROOT / 'target/debug/thaw-bridge')
     parser.add_argument('--web-dist', type=Path, default=ROOT / 'thaw-viewer/dist')
