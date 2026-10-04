@@ -112,3 +112,39 @@ Gathering also contains abrupt changes. The accepted geometry does not resolve
 these motion defects or establish hand anatomy, tactile feedback, or human
 acceptance. Complete clips and paired frames remain local generated evidence
 under `.cache/playable-worlds/helmet-work-motion` and `helmet-work-review`.
+
+## Helmet pitch transitions
+
+The camera approaches its observed work pitch at the existing horizontal turn
+limit of 270 degrees per simulation second. The integration uses a fixed
+past-time grid, preserving repeated seeks and excluding later observations.
+A missing repel target returns the eye toward its resting pitch over time.
+
+A regression uses the committed fauna recording at ticks 2717 through 2807;
+it covers the target change at tick 2774, limits consecutive pitch changes,
+and requires acquisition by the recorded beam interaction. Repeated seeking
+matches, as does a recording truncated at the playhead. An initial ninety-degree
+limit removed the snap but failed visual review: the new repel target remained
+off screen when the beam fired. The faster revision resolves that failure.
+
+Independent review inspected all 540 decoded frames in paired three-second
+gather, process, and repel clips, plus whole-frame comparisons at 1920 and
+900 pixels. The threat is readable by frames 71 to 72 and behind the beam at
+frame 75, recorded tick 2792. Gathering shows the work area by frame 12 and
+readable tool interaction at frame 26; processing retains contact at frame 75.
+No new tool separation, sleeve clipping, or geometry flicker was found.
+Official static views remain pixel-identical and retain 46 of 48 checks.
+
+Reproduce the clips using the capture command above with `--camera ego`,
+`--clip-seconds 3 --clip-fps 30 --clip-speed 30` and these inputs:
+
+- A granted-seat living-colony capture, gathering at tick 245.
+- `art_pacing.thawrec`, processing at tick 235, scientist 0.
+- `art_fauna.thawrec`, repelling at tick 2717, scientist 1.
+
+The accepted local pairs are under `.cache/playable-worlds/helmet-pitch-fast-motion`
+and `helmet-pitch-fast-review`. The cuff remains bulky and the sleeve plain.
+Horizontal turns, position changes, and hand retractions remain abrupt;
+processing removes the hand between frames 10 and 11 and restores it at 14.
+This acceptance covers the vertical transition and recorded interaction
+readability, not complete animation polish or comfortable human play.
