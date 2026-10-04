@@ -677,6 +677,31 @@ fn work_pitch(
     tick: f32,
     eye: Vec3,
 ) -> f32 {
+    let hz = crate::fx::tick_rate(&replay.episode);
+    let step = TURN_STEP_SECONDS * hz;
+    // Two seconds exceeds the time needed to traverse the full permitted
+    // pitch range. A fixed past grid makes seeking and pausing reproducible.
+    let first = (((tick - 2.0 * hz) / step).floor() * step).max(0.0);
+    let mut pitch = raw_work_pitch(replay, fog, anchors, k, first, eye);
+    let mut at = first;
+    while at < tick {
+        let next = (at + step).min(tick);
+        let target = raw_work_pitch(replay, fog, anchors, k, at, eye);
+        let limit = TURN_DEG_PER_SECOND * (next - at) / hz;
+        pitch += (target - pitch).clamp(-limit, limit);
+        at = next;
+    }
+    pitch
+}
+
+fn raw_work_pitch(
+    replay: &ReplayRes,
+    fog: Option<&FogView>,
+    anchors: Option<&StationAnchors>,
+    k: usize,
+    tick: f32,
+    eye: Vec3,
+) -> f32 {
     let Some(table) = replay.table::<BeatTable>() else {
         return PITCH_DEG;
     };
@@ -2001,7 +2026,8 @@ mod own_work {
         let down = pitch(ev + 30.0);
         assert!(down > PITCH_DEG + 8.0 && down <= WORK_PITCH_MAX, "{down}");
         let beat_end = ev + BeatKind::Gather.seconds() * 60.0;
-        assert!((pitch(beat_end + 1.0) - PITCH_DEG).abs() < 1e-3);
+        // The bounded return finishes within the original 0.2-second ease.
+        assert!((pitch(beat_end + WORK_EASE_SECONDS * rate(&replay)) - PITCH_DEG).abs() < 1e-3);
         // No lookahead: frames after the playhead do not move the eye.
         let mut changed = gather(None, None);
         changed.frames.retain(|f| f.tick <= EVENT + 30);
@@ -2011,6 +2037,48 @@ mod own_work {
         assert_eq!(
             eye_pose(&replay, None, None, 0, at, at / 60.0),
             eye_pose(&changed, None, None, 0, at, at / 60.0)
+        );
+    }
+
+    #[test]
+    fn losing_the_observed_repel_target_does_not_snap_the_helmet_pitch() {
+        let bytes = include_bytes!("../tests/art_fixtures/art_fauna.thawrec");
+        let mut r = crate::adapter::replay_from_reader(&bytes[..]).unwrap();
+        r.register::<BeatTable>();
+        let r = ReplayRes(r);
+        let mut previous = eye_pose(&r, None, None, 1, 2717.0, 2717.0 / 60.0).unwrap();
+        for tick in 2718..=2807 {
+            let t = tick as f32;
+            let eye = eye_pose(&r, None, None, 1, t, t / 60.0).unwrap();
+            let pitch = |eye: Transform| eye.rotation.mul_vec3(Vec3::NEG_Z).y.asin().to_degrees();
+            let delta = (pitch(eye) - pitch(previous)).abs();
+            assert!(delta <= 4.51, "tick {tick}: pitch jumped {delta} degrees");
+            previous = eye;
+        }
+        // The slow trial left the new creature off screen at the beam.
+        // Finish acquisition by that recorded interaction frame.
+        let beam_tick = 2792.0;
+        let beam_eye = eye_pose(&r, None, None, 1, beam_tick, beam_tick / 60.0).unwrap();
+        let desired = raw_work_pitch(&r, None, None, 1, beam_tick, beam_eye.translation);
+        let actual = -beam_eye
+            .rotation
+            .mul_vec3(Vec3::NEG_Z)
+            .y
+            .asin()
+            .to_degrees();
+        assert!(
+            (actual - desired).abs() < 5.0,
+            "beam pitch {actual}, desired {desired}"
+        );
+        let at = eye_pose(&r, None, None, 1, 2774.0, 2774.0 / 60.0);
+        let _ = eye_pose(&r, None, None, 1, 2720.0, 2720.0 / 60.0);
+        assert_eq!(eye_pose(&r, None, None, 1, 2774.0, 2774.0 / 60.0), at);
+        let mut truncated = r.0.clone();
+        truncated.frames.retain(|f| f.tick <= 2774);
+        truncated.register::<BeatTable>();
+        assert_eq!(
+            eye_pose(&ReplayRes(truncated), None, None, 1, 2774.0, 2774.0 / 60.0),
+            at
         );
     }
 
