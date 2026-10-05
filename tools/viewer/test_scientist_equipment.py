@@ -1,0 +1,246 @@
+"""Imported role equipment stays at authored size and preserves suit surfaces."""
+import copy
+from itertools import product
+from pathlib import Path
+import sys
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from build_scientist_organic_trio import preserve_surfaces
+from glb_report import local_matrix
+from optimize_glb_png import pack_glb, unpack_glb
+
+ROOT = Path(__file__).resolve().parents[2]
+PARTS = {
+    "surveyor": {
+        "S0 shaped telemetry rack", "S0 amber telemetry face", "S0 survey neck",
+        "S0 survey head", "S0 dark sensor face", "S0 sensor lip",
+        "S0 forearm field scanner",
+    },
+    "biologist": {
+        "S2 sample carrier", "S2 mint carrier face", "S2 sealed vessel -1",
+        "S2 sealed vessel 1", "S2 mint vessel band -1", "S2 mint vessel band 1",
+        "S2 vessel boot -1", "S2 vessel boot 1", "S2 biolab shoulder shield",
+        "S2 sample forearm",
+    },
+}
+
+
+def source(role):
+    return (ROOT / f"thaw-viewer/assets/mesh/thaw_scientist_{role}.glb").read_bytes()
+
+
+def array(doc, binary, index):
+    accessor = doc["accessors"][index]
+    view = doc["bufferViews"][accessor["bufferView"]]
+    width = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}[accessor["type"]]
+    dtype = np.dtype({5126: "<f4", 5125: "<u4", 5123: "<u2", 5121: "u1"}[accessor["componentType"]])
+    return np.ndarray(
+        (accessor["count"], width), dtype=dtype, buffer=binary,
+        offset=view.get("byteOffset", 0) + accessor.get("byteOffset", 0),
+        strides=(view.get("byteStride", width * dtype.itemsize), dtype.itemsize),
+    ).copy()
+
+
+@pytest.mark.parametrize("role", PARTS)
+@pytest.mark.parametrize("defect", [
+    "name", "mesh_transform", "joint_order", "bind_data", "clip_time",
+    "clip_pose", "mesh_name", "primitive_count", "missing_normal", "weights",
+    "joint_index", "topology", "vertex_count", "body_position",
+])
+def test_contract_change_refused_before_output(tmp_path, role, defect):
+    original = tmp_path / "original.glb"
+    original.write_bytes(source(role))
+    doc, raw = unpack_glb(source(role))
+    binary = bytearray(raw)
+    node = next(n for n in doc["nodes"] if n.get("name", "").startswith(("S0 ", "S2 ")))
+    primitive = doc["meshes"][node["mesh"]]["primitives"][0]
+
+    def change(index):
+        accessor = doc["accessors"][index]
+        view = doc["bufferViews"][accessor["bufferView"]]
+        dtype = np.dtype({5126: "<f4", 5123: "<u2", 5125: "<u4", 5121: "u1"}[accessor["componentType"]])
+        value = np.ndarray((1,), dtype=dtype, buffer=binary,
+                           offset=view.get("byteOffset", 0) + accessor.get("byteOffset", 0))
+        value[0] += 1
+
+    if defect == "name":
+        node["name"] = "missing attachment"
+    elif defect == "mesh_transform":
+        node["scale"] = [2, 2, 2]
+    elif defect == "joint_order":
+        doc["skins"][0]["joints"].reverse()
+    elif defect == "bind_data":
+        change(doc["skins"][0]["inverseBindMatrices"])
+    elif defect == "clip_time":
+        change(doc["animations"][0]["samplers"][0]["input"])
+    elif defect == "clip_pose":
+        change(doc["animations"][0]["samplers"][0]["output"])
+    elif defect == "mesh_name":
+        doc["meshes"][node["mesh"]]["name"] = "unmatched"
+    elif defect == "primitive_count":
+        doc["meshes"][node["mesh"]]["primitives"].append(copy.deepcopy(primitive))
+    elif defect == "missing_normal":
+        del primitive["attributes"]["NORMAL"]
+    elif defect == "weights":
+        change(primitive["attributes"]["WEIGHTS_0"])
+    elif defect == "joint_index":
+        change(primitive["attributes"]["JOINTS_0"])
+    elif defect == "topology":
+        change(primitive["indices"])
+    elif defect == "vertex_count":
+        doc["accessors"][primitive["attributes"]["POSITION"]]["count"] += 1
+    elif defect == "body_position":
+        body = next(n for n in doc["nodes"] if n.get("name", "").endswith("pressure suit"))
+        change(doc["meshes"][body["mesh"]]["primitives"][0]["attributes"]["POSITION"])
+    bad = tmp_path / "bad.glb"
+    bad.write_bytes(pack_glb(doc, bytes(binary)))
+    output = tmp_path / "must-not-exist.glb"
+    with pytest.raises(ValueError, match="surface preservation"):
+        preserve_surfaces(bad, original, output)
+    assert not output.exists()
+
+
+def add_attribute(doc, binary, primitive, name, value):
+    count = doc["accessors"][primitive["attributes"]["POSITION"]]["count"]
+    values = np.tile(np.array(value, dtype="<f4"), (count, 1))
+    binary.extend(b"\0" * (-len(binary) % 4))
+    start = len(binary)
+    binary.extend(values.tobytes())
+    view = len(doc["bufferViews"])
+    doc["bufferViews"].append({"buffer": 0, "byteOffset": start, "byteLength": values.nbytes, "target": 34962})
+    index = len(doc["accessors"])
+    doc["accessors"].append({"bufferView": view, "componentType": 5126, "type": "VEC4", "count": count})
+    primitive["attributes"][name] = index
+    doc["buffers"][0]["byteLength"] = len(binary)
+
+
+def test_corrected_tangent_direction_and_handedness_copied(tmp_path):
+    old, old_binary = unpack_glb(source("biologist"))
+    new, new_binary = unpack_glb(source("biologist"))
+    old_binary, new_binary = bytearray(old_binary), bytearray(new_binary)
+    node = next(n for n in old["nodes"] if n.get("name", "").startswith("S2 "))
+    index = node["mesh"]
+    add_attribute(old, old_binary, old["meshes"][index]["primitives"][0], "TANGENT", [1, 0, 0, 1])
+    add_attribute(new, new_binary, new["meshes"][index]["primitives"][0], "TANGENT", [0, 1, 0, -1])
+    original = tmp_path / "old.glb"
+    original.write_bytes(pack_glb(old, bytes(old_binary)))
+    generated = tmp_path / "new.glb"
+    generated.write_bytes(pack_glb(new, bytes(new_binary)))
+    output = tmp_path / "result.glb"
+    preserve_surfaces(generated, original, output)
+    doc, binary = unpack_glb(output.read_bytes())
+    actual = array(doc, binary, doc["meshes"][index]["primitives"][0]["attributes"]["TANGENT"])
+    np.testing.assert_array_equal(actual, np.tile([0, 1, 0, -1], (len(actual), 1)))
+    assert doc["materials"] == old["materials"] and binary[:len(old_binary)] == old_binary
+
+
+@pytest.mark.parametrize("role", PARTS)
+def test_preservation_keeps_body_and_tuned_surface_bytes(tmp_path, role):
+    original = tmp_path / "original.glb"
+    original.write_bytes(source(role))
+    output = tmp_path / "candidate.glb"
+    preserve_surfaces(original, original, output)
+    before, old_binary = unpack_glb(original.read_bytes())
+    after, binary = unpack_glb(output.read_bytes())
+    assert binary[:len(old_binary)] == old_binary
+    for field in ("nodes", "skins", "animations", "scenes", "materials", "textures", "images", "samplers"):
+        assert before.get(field) == after.get(field)
+    body = next(n for n in before["nodes"] if n.get("name", "").endswith("pressure suit"))
+    assert before["meshes"][body["mesh"]] == after["meshes"][body["mesh"]]
+
+
+def interpolate_rotation(a, b, t):
+    dot = a @ b
+    if dot < 0:
+        b, dot = -b, -dot
+    if dot > .9995:
+        q = a + t * (b - a)
+    else:
+        angle = np.arccos(np.clip(dot, -1, 1))
+        q = (np.sin((1 - t) * angle) * a + np.sin(t * angle) * b) / np.sin(angle)
+    return q / np.linalg.norm(q)
+
+
+def world_matrices(doc, binary, clip=None, at=0):
+    nodes = copy.deepcopy(doc["nodes"])
+    if clip is not None:
+        for channel in clip["channels"]:
+            sampler = clip["samplers"][channel["sampler"]]
+            times = array(doc, binary, sampler["input"])[:, 0]
+            values = array(doc, binary, sampler["output"])
+            interpolation = sampler.get("interpolation", "LINEAR")
+            assert interpolation in {"LINEAR", "STEP"}
+            hi = min(max(np.searchsorted(times, at, side="right"), 1), len(times) - 1)
+            lo = hi - 1
+            alpha = np.clip((at - times[lo]) / (times[hi] - times[lo]), 0, 1)
+            path = channel["target"]["path"]
+            if interpolation == "STEP":
+                value = values[lo]
+            elif path == "rotation":
+                value = interpolate_rotation(values[lo], values[hi], alpha)
+            else:
+                value = values[lo] * (1 - alpha) + values[hi] * alpha
+            nodes[channel["target"]["node"]][path] = value.tolist()
+    parents = {child: i for i, node in enumerate(nodes) for child in node.get("children", [])}
+    cache = {}
+
+    def world(i):
+        if i not in cache:
+            local = np.array(local_matrix(nodes[i])).reshape(4, 4).T
+            cache[i] = world(parents[i]) @ local if i in parents else local
+        return cache[i]
+
+    return [world(i) for i in range(len(nodes))]
+
+
+@pytest.mark.parametrize("role", PARTS)
+def test_named_equipment_uses_authored_meters_in_rest_and_five_clips(role):
+    doc, binary = unpack_glb(source(role))
+    named = {n["name"] for n in doc["nodes"] if "mesh" in n}
+    assert named == PARTS[role] | {f"{role} organic pressure suit"}
+    assert {a["name"] for a in doc["animations"]} == {
+        "CharacterArmature|Idle_Neutral", "CharacterArmature|Interact",
+        "CharacterArmature|Punch_Right", "CharacterArmature|Walk", "CharacterArmature|Wave",
+    }
+    # Authored box dimensions in world meters, converted from Blender Z-up.
+    if role == "biologist":
+        representative = "S2 biolab shoulder shield"
+        low, high = [.195, 1.405, -.145], [.445, 1.555, .115]
+    else:
+        representative = "S0 shaped telemetry rack"
+        low, high = [-.21, 1.03, -.37], [.21, 1.47, -.17]
+    corners = np.array(list(product(*zip(low, high))))
+    cases = [(None, 0)]
+    for clip in doc["animations"]:
+        end = max(float(array(doc, binary, s["input"])[-1, 0]) for s in clip["samplers"])
+        cases.extend((clip, t) for t in np.linspace(0, end, 5))
+    for clip, time in cases:
+        world = world_matrices(doc, binary, clip, time)
+        for node in doc["nodes"]:
+            if node.get("name") not in PARTS[role]:
+                continue
+            skin = doc["skins"][node["skin"]]
+            inverse = array(doc, binary, skin["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1)
+            joint = np.array([world[j] @ bind for j, bind in zip(skin["joints"], inverse, strict=True)])
+            expected_bone = "LowerArm.R" if "forearm" in node["name"] else "Chest"
+            expected = next(i for i, j in enumerate(skin["joints"]) if doc["nodes"][j]["name"] == expected_bone)
+            for primitive in doc["meshes"][node["mesh"]]["primitives"]:
+                attrs = primitive["attributes"]
+                positions = array(doc, binary, attrs["POSITION"])
+                ids = array(doc, binary, attrs["JOINTS_0"]).astype(int)
+                weights = array(doc, binary, attrs["WEIGHTS_0"])
+                assert (ids[weights > 0] == expected).all()
+                assert (weights.max(axis=1) == 1).all()
+                np.testing.assert_allclose(weights.sum(axis=1), 1, atol=1e-6)
+                posed = np.einsum("nvab,nb,nv->na", joint[ids], np.c_[positions, np.ones(len(positions))], weights)[:, :3]
+                assert np.isfinite(posed).all()
+                if node["name"] == representative:
+                    expected_corners = (joint[expected] @ np.c_[corners, np.ones(8)].T).T[:, :3]
+                    assert (posed >= expected_corners.min(axis=0) - 2e-6).all()
+                    assert (posed <= expected_corners.max(axis=0) + 2e-6).all()
+                    if clip is None:
+                        np.testing.assert_allclose(posed.min(axis=0), low, atol=2e-6)
+                        np.testing.assert_allclose(posed.max(axis=0), high, atol=2e-6)

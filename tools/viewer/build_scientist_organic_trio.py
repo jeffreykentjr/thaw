@@ -14,13 +14,111 @@ import math
 import sys
 from pathlib import Path
 
-import bpy
-from mathutils import Vector
-
 
 ROOT = Path(__file__).resolve().parents[2]
 SOURCE = ROOT / "thaw-viewer/assets/mesh/thaw_scientist_engineer_organic.blend"
 SOURCE_SHA = "fe72cd1df05af99a9fc6ffafdd4b3f94dbe4e351235dec54e7664b4becd65fb9"
+
+
+def preserve_surfaces(generated, surface_source, output):
+    """Replace attachment geometry while retaining the tuned suit pack.
+
+    Run this stage with the repository Python, after Blender exports a raw
+    role. Refuse a different rig, body, topology or weighting before writing.
+    """
+    import copy
+    import numpy as np
+    from optimize_glb_png import pack_glb, unpack_glb
+
+    old, old_binary = unpack_glb(Path(surface_source).read_bytes())
+    new, new_binary = unpack_glb(Path(generated).read_bytes())
+
+    def require(ok, contract):
+        if not ok:
+            raise ValueError(f"surface preservation: {contract} changed")
+
+    def array(doc, binary, index):
+        a = doc["accessors"][index]
+        require("sparse" not in a, "dense accessor")
+        v = doc["bufferViews"][a["bufferView"]]
+        width = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}[a["type"]]
+        dtype = np.dtype({5126: "<f4", 5125: "<u4", 5123: "<u2", 5121: "u1"}[a["componentType"]])
+        return np.ndarray(
+            (a["count"], width), dtype=dtype, buffer=binary,
+            offset=v.get("byteOffset", 0) + a.get("byteOffset", 0),
+            strides=(v.get("byteStride", width * dtype.itemsize), dtype.itemsize),
+        ).copy()
+
+    def same_data(old_index, new_index, contract):
+        require(np.array_equal(array(old, old_binary, old_index),
+                               array(new, new_binary, new_index)), contract)
+
+    for key in ("nodes", "skins", "animations", "scenes", "scene"):
+        require(old.get(key) == new.get(key), key)
+    require(len(old["meshes"]) == len(new["meshes"]), "mesh count")
+    for skin in old["skins"]:
+        index = skin["inverseBindMatrices"]
+        same_data(index, index, "inverse bind matrices")
+    for animation in old["animations"]:
+        for sampler in animation["samplers"]:
+            for key in ("input", "output"):
+                index = sampler[key]
+                same_data(index, index, f"{animation['name']} {key}")
+
+    document = copy.deepcopy(old)
+    binary = bytearray(old_binary)
+    changed = []
+    for node in old["nodes"]:
+        if "mesh" not in node:
+            continue
+        name = node.get("name", "")
+        body = name.endswith("organic pressure suit")
+        require(body or name.startswith(("S0 ", "S2 ")), f"named attachment {name}")
+        require("skin" in node, f"{name} skin")
+        index = node["mesh"]
+        before, after = old["meshes"][index], new["meshes"][index]
+        require(before.get("name") == after.get("name"), f"{name} mesh name")
+        require(len(before["primitives"]) == len(after["primitives"]), f"{name} primitive count")
+        for i, (a, b) in enumerate(zip(before["primitives"], after["primitives"], strict=True)):
+            attrs = a["attributes"]
+            require(attrs.keys() == b["attributes"].keys(), f"{name} attribute names")
+            require(a.get("mode", 4) == b.get("mode", 4), f"{name} primitive mode")
+            require(old["materials"][a["material"]]["name"] ==
+                    new["materials"][b["material"]]["name"], f"{name} material binding")
+            same_data(a["indices"], b["indices"], f"{name} index topology")
+            for attribute, old_index in attrs.items():
+                new_index = b["attributes"][attribute]
+                for field in ("count", "type", "componentType", "normalized"):
+                    require(old["accessors"][old_index].get(field) ==
+                            new["accessors"][new_index].get(field), f"{name} {attribute} {field}")
+                if attribute in ("JOINTS_0", "WEIGHTS_0") or (body and attribute != "COLOR_0"):
+                    same_data(old_index, new_index, f"{name} {attribute}")
+                if body or attribute not in ("POSITION", "NORMAL", "TANGENT"):
+                    continue
+                values = array(new, new_binary, new_index)
+                require(np.isfinite(values).all(), f"{name} {attribute} finite values")
+                binary.extend(b"\0" * (-len(binary) % 4))
+                start = len(binary)
+                binary.extend(values.tobytes())
+                view = len(document["bufferViews"])
+                document["bufferViews"].append({
+                    "buffer": 0, "byteOffset": start, "byteLength": values.nbytes,
+                    "target": 34962,
+                })
+                accessor = copy.deepcopy(new["accessors"][new_index])
+                accessor["bufferView"] = view
+                accessor.pop("byteOffset", None)
+                target = len(document["accessors"])
+                document["accessors"].append(accessor)
+                document["meshes"][index]["primitives"][i]["attributes"][attribute] = target
+        if not body:
+            changed.append(name)
+    require(bool(changed), "attachment set")
+    document["buffers"][0]["byteLength"] = len(binary)
+    output = Path(output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_bytes(pack_glb(document, bytes(binary)))
+    print(f"Preserved suit surfaces; corrected {len(changed)} attachments: {output}")
 
 
 def material(name, color, metallic=0.0, roughness=0.62):
@@ -37,7 +135,13 @@ def material(name, color, metallic=0.0, roughness=0.62):
 def bind(obj, mat, bone="Chest"):
     rig = bpy.data.objects["CharacterArmature"]
     obj.data.materials.append(mat)
+    # Imported rigs can carry unit conversion and axis transforms. Equipment
+    # is authored in world meters; parenting must preserve that rest pose.
+    bpy.context.view_layer.update()
+    world = obj.matrix_world.copy()
     obj.parent = rig
+    obj.matrix_parent_inverse = rig.matrix_world.inverted()
+    obj.matrix_world = world
     group = obj.vertex_groups.new(name=bone)
     group.add(list(range(len(obj.data.vertices))), 1, "REPLACE")
     skin = obj.modifiers.new("pressure-suit attachment", "ARMATURE")
@@ -140,6 +244,15 @@ def biologist_equipment(accent, ceramic, metal, dark):
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "--preserve-surfaces":
+        if len(sys.argv) != 5:
+            raise SystemExit("expected --preserve-surfaces RAW.glb TUNED.glb OUT.glb")
+        preserve_surfaces(*sys.argv[2:])
+        return
+    global bpy, Vector
+    import bpy
+    from mathutils import Vector
+
     args = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
     if len(args) != 2 or args[0] not in {"surveyor", "biologist"}:
         raise SystemExit("expected surveyor|biologist OUT.glb")
