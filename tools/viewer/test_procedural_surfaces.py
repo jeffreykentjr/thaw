@@ -361,6 +361,138 @@ def test_equipment_material_resolution_refuses_a_missing_required_role(name):
     assert called == []
 
 
+def _physical_cloth_source(uv, tangent):
+    from optimize_glb_png import pack_glb
+    document, binary = unpack_glb(_equipment_source())
+    document['materials'][0]['name'] = 'reinforced graphite fabric'
+    data = bytearray(binary)
+    for index, array in (
+        (0, [[0, 0, 0], [1, 0, 0], [0, 0, 1]]),
+        (1, [[0, -1, 0]]*3), (2, uv), (3, [tangent]*3),
+    ):
+        values = np.asarray(array, dtype='<f4')
+        view = document['bufferViews'][index]
+        data[view['byteOffset']:view['byteOffset']+view['byteLength']] = values.tobytes()
+    return pack_glb(document, bytes(data))
+
+
+def test_equipment_physical_relief_survives_chart_rotation_and_density(monkeypatch):
+    from equipment_surfaces import maps, RECIPE
+    import equipment_surface_fields
+    import equipment_surfaces
+    recipe = json.loads(RECIPE.read_text())
+    recipe['surfaces']['fabric']['grain_pitch_m'] = .02
+    recipe['surfaces']['fabric']['grain_height_m'] = .001
+    cases = [
+        ([[.125, .125], [.625, .125], [.125, .625]], [1, 0, 0, 1], (77, 65)),
+        ([[.75, .125], [.75, .625], [.25, .125]], [0, 0, -1, 1], (65, 146)),
+        ([[32.75/256, 32.75/256], [96.75/256, 32.75/256], [32.75/256, 96.75/256]],
+         [1, 0, 0, 1], (55, 49)),
+    ]
+    def linear_surface(position, family, part, recipe, footprint, frame=None):
+        return np.ones(len(position)), np.ones(len(position)), .2*position[:, 0]+.35*position[:, 2]
+    monkeypatch.setattr(equipment_surface_fields, 'construction', linear_surface)
+    monkeypatch.setattr(equipment_surfaces, 'construction', linear_surface)
+    # Independent analytic normal for h=.2*x+.35*z over the XZ plane.
+    expected_world = np.array((-.2, -1., -.35))
+    expected_world /= np.linalg.norm(expected_world)
+    for uv, tangent, sample in cases:
+        document, binary = unpack_glb(_physical_cloth_source(uv, tangent))
+        pixels = maps(document, binary, recipe, 256)
+        normal = pixels['normal'][sample].astype(float)/255*2-1
+        t = np.array(tangent[:3]); n = np.array([0, -1, 0]); b = np.cross(n, t)*tangent[3]
+        world = t*normal[0]+b*normal[1]+n*normal[2]
+        assert np.allclose(world, expected_world, atol=.006)
+
+
+def test_equipment_gutters_cannot_create_relief_on_a_flat_surface():
+    from equipment_surfaces import maps, RECIPE
+    document, binary = unpack_glb(_physical_cloth_source(
+        [[.125, .125], [.625, .125], [.125, .625]], [1, 0, 0, 1]))
+    recipe = json.loads(RECIPE.read_text())
+    recipe['surfaces']['fabric']['grain_height_m'] = 0
+    pixels = maps(document, binary, recipe, 128)
+    assert np.all(pixels['normal'] == np.array([128, 128, 255]))
+
+
+def test_equipment_sewn_regions_use_physical_width_and_keep_role_pigment():
+    from equipment_surface_fields import ARM, RIGHT, UP, construction
+    from equipment_surfaces import maps, RECIPE
+    recipe = json.loads(RECIPE.read_text())
+    radial = .04*(RIGHT*np.cos(np.pi/3)+UP*np.sin(np.pi/3))
+    midpoint = (recipe['sleeve']['stations'][0]+recipe['sleeve']['stations'][-1])/20
+    points = np.stack((ARM*(.13-midpoint)+radial, ARM*(.17-midpoint)+radial))
+    frame = (np.zeros(3), np.eye(3), np.array([.2, .05, .05]))
+    base, rough, _ = construction(points, 'insulation', 'insulated forearm', recipe, np.array([.0005]*2), frame)
+    assert base[0] > base[1]  # reinforced sewn boundary, not an atlas-edge mask
+    assert rough[0] > rough[1]
+    document, binary = unpack_glb(_equipment_source())
+    pixels = maps(document, binary, recipe, 128)
+    assert np.array_equal(pixels['base'][..., 0], pixels['base'][..., 1])
+    assert np.array_equal(pixels['base'][..., 1], pixels['base'][..., 2])
+
+
+@pytest.mark.parametrize('value', [0, -.001, float('nan'), float('inf')])
+def test_equipment_refuses_invalid_physical_grain_pitch(value):
+    from equipment_surfaces import attach as finish_equipment, RECIPE
+    recipe = json.loads(RECIPE.read_text())
+    recipe['surfaces']['fabric']['grain_pitch_m'] = value
+    with pytest.raises(ValueError, match='Invalid equipment physical field: grain_pitch_m'):
+        finish_equipment(_equipment_source(), recipe=recipe)
+
+
+def test_equipment_metric_relief_refuses_a_tangent_parallel_to_the_normal():
+    from equipment_surfaces import attach as finish_equipment
+    from optimize_glb_png import pack_glb
+    document, binary = unpack_glb(_equipment_source())
+    data = bytearray(binary)
+    view = document['bufferViews'][3]
+    data[view['byteOffset']:view['byteOffset']+view['byteLength']] = np.array([[0, 0, 1, 1]]*3, dtype='<f4').tobytes()
+    with pytest.raises(ValueError, match='Invalid equipment tangent frame'):
+        finish_equipment(pack_glb(document, bytes(data)))
+
+
+@pytest.mark.parametrize('part', ['knuckle pad 0', 'backhand protective panel 1', 'thumb protective panel'])
+def test_equipment_visible_rubber_parts_receive_molded_construction(part):
+    from equipment_surfaces import maps, RECIPE
+    document, binary = unpack_glb(_equipment_source())
+    document['materials'][0]['name'] = 'grip rubber'
+    document['meshes'][0]['name'] = part
+    recipe = json.loads(RECIPE.read_text())
+    molded = maps(document, binary, recipe, 128)
+    document['meshes'][0]['name'] = 'ordinary gasket'
+    plain = maps(document, binary, recipe, 128)
+    assert np.count_nonzero(molded['base'][..., 0].astype(int)+20 < plain['base'][..., 0]) > 250
+    assert np.count_nonzero(molded['orm'][..., 1].astype(int)+15 < plain['orm'][..., 1]) > 250
+    assert len(np.unique(molded['normal'].reshape(-1, 3), axis=0)) > 15
+
+
+def test_equipment_molded_part_keeps_construction_when_local_hinge_origin_changes():
+    from equipment_surfaces import maps, RECIPE
+    document, binary = unpack_glb(_equipment_source())
+    document['materials'][0]['name'] = 'grip rubber'
+    document['meshes'][0]['name'] = 'knuckle pad 0'
+    recipe = json.loads(RECIPE.read_text())
+    before = maps(document, binary, recipe, 128)
+    data = bytearray(binary)
+    view = document['bufferViews'][0]
+    shifted = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0]], dtype='<f4')+np.array([2, 3, 4], dtype='<f4')
+    data[view['byteOffset']:view['byteOffset']+view['byteLength']] = shifted.tobytes()
+    after = maps(document, bytes(data), recipe, 128)
+    for kind in before:
+        assert np.max(np.abs(before[kind].astype(int)-after[kind].astype(int))) <= 1
+
+
+@pytest.mark.parametrize('attribute', ['POSITION', 'NORMAL', 'TANGENT', 'TEXCOORD_0'])
+def test_equipment_part_frame_keeps_missing_attribute_diagnostic(attribute):
+    from equipment_surfaces import attach as finish_equipment
+    from optimize_glb_png import pack_glb
+    document, binary = unpack_glb(_equipment_source())
+    del document['meshes'][0]['primitives'][0]['attributes'][attribute]
+    with pytest.raises(ValueError, match='Equipment requires spatial UVs and authored tangents'):
+        finish_equipment(pack_glb(document, binary))
+
+
 def _conflicting_equipment_charts(reverse=False):
     from copy import deepcopy
     from optimize_glb_png import pack_glb
@@ -392,6 +524,76 @@ def test_equipment_chart_rejection_keeps_existing_output(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match='charts overlap with conflicting ownership'):
         finish_main()
     assert output.read_bytes() == b'previous artifact'
+
+
+# Compact triangles sampled from the frozen authored raw parts, with their
+# actual material, local position, normal/tangent and node orientation. Repack
+# only UVs to resolve the physical features in a small independent CI fixture.
+_AUTHORED_PART_SAMPLES = {
+    'finger 0 tip': (
+        'reinforced graphite fabric',
+        [[.0277994, .0149657, -.069447], [-.0015499, .0040297, -.0751689], [.0015499, -.0040297, .0751689]],
+        [[-.3584027, .9318069, .0573004]]*3,
+        [[-.9333, -.359, 0, 1]]*3,
+        {'translation': [-.430000007, -.145000011, -.044999998]},
+    ),
+    'glove palm': (
+        'reinforced graphite fabric',
+        [[.15, -.17, -.22], [.2245818, -.1616796, -.2185084], [.2101783, -.152169, .0420641]],
+        [[.002, -.9995018, -.0315001], [.2286981, -.9730918, -.0280998], [.1966988, -.8860946, .4196974]],
+        [[.9998, .0013, .0209, -1], [.9734, .2282, .0206, -1], [.973, .229, .0275, -1]],
+        {},
+    ),
+    'service cover': (
+        'ivory ceramic',
+        [[-.0175, .04925, .12925], [-.0175, -.04925, -.12925], [-.0175, -.04925, .12925]],
+        [[-.9998266, .0177005, .0058002], [-.9998266, -.0177005, -.0058002], [-.9998187, -.0180003, .0062001]],
+        [[-.0177, -.9998, -.0007, 1], [.0177, -.9998, -.0007, 1], [.018, -.9998, .0007, 1]],
+        {'rotation': [.107605822, .076861307, 0, .991218090],
+         'translation': [.019999981, .281399995, -1.273000002]},
+    ),
+}
+
+
+def _authored_part_sample(name, shift=None):
+    from copy import deepcopy
+    document, binary = unpack_glb(_equipment_source())
+    material, vertices, normals, tangents, node = _AUTHORED_PART_SAMPLES[name]
+    document['materials'][0]['name'] = material
+    document['meshes'][0]['name'] = name
+    document['nodes'][1] = {'name': name, 'mesh': 0, **deepcopy(node)}
+    position = np.array(vertices, dtype='<f4')
+    if shift is not None:
+        position += shift
+        q = np.array(node.get('rotation', [0, 0, 0, 1]))
+        rotated = shift+2*np.cross(q[:3], np.cross(q[:3], shift)+q[3]*shift)
+        document['nodes'][1]['translation'] = (np.array(node.get('translation', [0, 0, 0]))-rotated).tolist()
+    data = bytearray(binary)
+    for index, values in ((0, position), (1, normals), (3, tangents)):
+        view = document['bufferViews'][index]
+        data[view['byteOffset']:view['byteOffset']+view['byteLength']] = np.asarray(values, dtype='<f4').tobytes()
+    return document, bytes(data)
+
+
+@pytest.mark.parametrize('name', list(_AUTHORED_PART_SAMPLES))
+@pytest.mark.parametrize('with_yarn', [False, True])
+def test_equipment_authored_part_origin_preserves_world_geometry_and_surfaces(name, with_yarn):
+    from equipment_surfaces import maps, RECIPE, accessor
+    recipe = json.loads(RECIPE.read_text())
+    if not with_yarn:
+        for family in ('fabric', 'binding', 'insulation'):
+            recipe['surfaces'][family]['grain_height_m'] = 0
+    before, original = _authored_part_sample(name)
+    after, shifted = _authored_part_sample(name, np.array([.2, .3, .4], dtype='<f4'))
+    def world_vertices(document, binary):
+        node = document['nodes'][1]
+        q = np.array(node.get('rotation', [0, 0, 0, 1]))
+        p = accessor(document, binary, 0).astype(float)
+        return p+2*np.cross(q[:3], np.cross(q[:3], p)+q[3]*p)+node.get('translation', [0, 0, 0])
+    assert np.allclose(world_vertices(before, original), world_vertices(after, shifted), atol=1e-7, rtol=0)
+    a, b = maps(before, original, recipe, 128), maps(after, shifted, recipe, 128)
+    for channel in a:
+        assert np.max(np.abs(a[channel].astype(int)-b[channel].astype(int))) <= 1
 
 
 def test_equipment_agreeing_shared_chart_samples_are_order_independent():
@@ -434,6 +636,51 @@ def test_equipment_rejects_shared_charts_with_conflicting_geometry_frame(attribu
     document['buffers'][0]['byteLength'] = len(binary)
     with pytest.raises(ValueError, match='charts overlap with conflicting ownership'):
         finish_equipment(pack_glb(document, binary), size=128)
+
+
+@pytest.mark.parametrize('defect', ['points', 'zero_handedness', 'nan_position', 'texture_layer'])
+def test_equipment_refuses_invalid_metric_source(defect):
+    from equipment_surfaces import attach as finish_equipment
+    from optimize_glb_png import pack_glb
+    document, binary = unpack_glb(_equipment_source())
+    if defect == 'points':
+        document['meshes'][0]['primitives'][0]['mode'] = 0
+        diagnostic = 'requires indexed triangles'
+    elif defect == 'texture_layer':
+        document['materials'][0]['extensions'] = {'CUSTOM': {'layers': [{'normalTexture': {'index': 0}}]}}
+        diagnostic = 'requires raw untextured source'
+    else:
+        data = bytearray(binary)
+        index = 3 if defect == 'zero_handedness' else 0
+        view = document['bufferViews'][index]
+        values = np.array([[1, 0, 0, 0]]*3 if index == 3 else [[float('nan'), 0, 0], [1, 0, 0], [0, 1, 0]], dtype='<f4')
+        data[view['byteOffset']:view['byteOffset']+view['byteLength']] = values.tobytes()
+        binary = bytes(data)
+        diagnostic = 'Invalid equipment tangent handedness' if index == 3 else 'Invalid equipment source positions'
+    with pytest.raises(ValueError, match=diagnostic):
+        finish_equipment(pack_glb(document, binary), size=128)
+
+
+def test_equipment_construction_cannot_fall_back_to_an_arbitrary_local_origin():
+    from equipment_surface_fields import construction
+    from equipment_surfaces import RECIPE
+    with pytest.raises(ValueError, match='requires a fixed physical part frame'):
+        construction(np.zeros((1, 3)), 'fabric', 'glove palm', json.loads(RECIPE.read_text()), np.array([.001]))
+
+
+def test_equipment_failed_atomic_replacement_keeps_previous_artifact(tmp_path, monkeypatch):
+    import equipment_surfaces
+    source, output = tmp_path/'source.glb', tmp_path/'output.glb'
+    source.write_bytes(_equipment_source())
+    output.write_bytes(b'previous artifact')
+    monkeypatch.setattr(sys, 'argv', ['equipment_surfaces.py', str(source), str(output)])
+    def fail_replace(source, destination):
+        raise OSError('replacement failed')
+    monkeypatch.setattr(equipment_surfaces.os, 'replace', fail_replace)
+    with pytest.raises(OSError, match='replacement failed'):
+        equipment_surfaces.main()
+    assert output.read_bytes() == b'previous artifact'
+    assert set(tmp_path.iterdir()) == {source, output}
 
 @pytest.mark.parametrize('attribute', ['POSITION', 'NORMAL', 'TANGENT'])
 @pytest.mark.parametrize('order', [(0, 1, 2), (0, 2, 1), (1, 0, 2), (1, 2, 0), (2, 0, 1), (2, 1, 0)])
