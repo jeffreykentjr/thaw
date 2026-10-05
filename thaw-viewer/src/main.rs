@@ -66,6 +66,8 @@ mod art;
 mod asset_source;
 mod audio;
 mod camera;
+#[cfg(any(target_arch = "wasm32", test))]
+mod capture_globals;
 mod compare;
 mod derived;
 #[cfg(not(target_arch = "wasm32"))]
@@ -880,6 +882,24 @@ fn main() {
             .add_systems(First, stats::begin_work)
             .add_systems(Last, stats::end_work)
             .add_systems(Update, stats::measure.run_if(in_state(ViewState::Ready)));
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    {
+        let values = web_sys::window()
+            .and_then(|window| window.location().search().ok())
+            .and_then(|search| web_sys::UrlSearchParams::new_with_str(&search).ok())
+            .map(|params| {
+                params
+                    .get_all("capture_frame")
+                    .iter()
+                    .map(|value| value.as_string().expect("query values are strings"))
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+        if capture_globals::register(&mut app, &values) {
+            web_sys::console::info_1(&"thaw: paused capture shader frame 0".into());
+        }
     }
 
     // A capture check that fails (the UI gallery's) exits nonzero.
