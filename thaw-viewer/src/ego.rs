@@ -13,6 +13,8 @@
 //! The isometric cameras are untouched: every system here returns at once
 //! unless the rig is in `CameraMode::Ego`.
 
+use std::collections::{BTreeMap, HashMap};
+
 use bevy::camera::visibility::RenderLayers;
 use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
@@ -43,17 +45,51 @@ pub const PITCH_DEG: f32 = 8.0;
 const STEP_TICKS: f32 = 2.0;
 /// Below this ground distance over `STEP_TICKS` the scientist stands still.
 const WALK_EPS: f32 = 0.02;
-/// The eye turns toward the held heading at most this fast, degrees a
-/// world second: a reversal takes two thirds of a second (40 ticks at 60
-/// ticks a second, 4.5 degrees a tick), a right angle a third. The turn is
-/// integrated in steps of `TURN_STEP_SECONDS` over the last `TURN_SECONDS`
-/// (enough for any turn to finish), on a grid fixed to the tick, so it is a
-/// pure function of the tick. At 60 ticks a second a step is 2 ticks and
-/// the window 96; at the 2 ticks a second of a dataset episode a step is a
-/// fifteenth of a tick, so the eye has turned to its work by the next tick.
-const TURN_DEG_PER_SECOND: f32 = 270.0;
+/// The eye turns toward the held heading at most `TURN_DEG_PER_SECOND`,
+/// speeding up and slowing down at `TURN_ACCEL` degrees a second squared,
+/// so a turn eases in and settles instead of starting and stopping at full
+/// rate: a right angle takes about 1.1 seconds, a reversal 2. With the
+/// look toward the work (`LOOK_DEG_PER_SECOND`) the view stays within the
+/// 120 degrees a second of a comfortable smooth turn in shipped
+/// first-person games (docs/play/reference_bar.md). The look is integrated
+/// in steps of `TURN_STEP_SECONDS` (`eye_look`). At 60 ticks a second a step
+/// is 2 ticks; at the 2 ticks a second of a dataset episode a step is a
+/// fifteenth of a tick, so the eye has turned to its work within a few
+/// ticks.
+const TURN_DEG_PER_SECOND: f32 = 110.0;
+const TURN_ACCEL: f32 = 360.0;
 const TURN_STEP_SECONDS: f32 = 2.0 / 60.0;
-const TURN_SECONDS: f32 = 96.0 / 60.0;
+/// The look toward the work eases the same way at up to this rate, so with
+/// a full turn the view moves at most about 120 degrees a second.
+const LOOK_DEG_PER_SECOND: f32 = 45.0;
+/// During a repel the look toward the work moves at up to this rate with
+/// no ease: a repel looks up at a creature that came into view a third of
+/// a second before the beam, and the creature must be on screen when it
+/// fires.
+const PITCH_DEG_PER_SECOND: f32 = 270.0;
+/// A suit turns at this constant rate (`body_heading`), and its turn is
+/// integrated over this window.
+const BODY_TURN_DEG_PER_SECOND: f32 = 270.0;
+const BODY_TURN_SECONDS: f32 = 96.0 / 60.0;
+/// The eye's push clear of the station, built structures and creatures
+/// eases over this many world seconds (`eye_ground`).
+const CLEAR_EASE_SECONDS: f32 = 0.4;
+/// The eye's look runs from fixed anchors this many world seconds apart,
+/// and blends from one run to the next across each interval (`eye_look`).
+const ANCHOR_SECONDS: f32 = 8.0;
+
+/// The most the anchor blend adds to the turn, degrees a second, when its
+/// two runs differ by at most half a turn: half a turn times the
+/// smoothstep's steepest slope over the interval. Runs that settle a whole
+/// turn apart can make it sweep that turn (docs/play/reference_bar.md,
+/// "Open item").
+#[cfg(test)]
+fn blend_rate_max() -> f32 {
+    180.0 * 1.5 / ANCHOR_SECONDS
+}
+/// A look this close to its target, in degrees, with its rate spent, rests
+/// on the target exactly (`History::advance`).
+const SETTLE_DEG: f32 = 1e-3;
 /// With no heading at a tick (standing, nothing worked), the last one holds:
 /// look back up to `HOLD_TICKS`, every `HOLD_STEP` ticks.
 const HOLD_TICKS: f32 = 1800.0;
@@ -367,15 +403,22 @@ fn map_middle(replay: &Replay) -> Option<Vec2> {
     Some(sum / zones.len() as f32)
 }
 
-/// The eye's turn rate in degrees a replay tick at this episode's rate.
-fn turn_deg_per_tick(replay: &Replay) -> f32 {
-    TURN_DEG_PER_SECOND / crate::fx::tick_rate(&replay.episode)
+/// One step of the eased turn: the turn rate (degrees a second) after `dt`
+/// seconds of closing `error` degrees, moving toward the rate that stops
+/// on the target without overshooting it (no faster than `top`), and
+/// changing by at most `TURN_ACCEL * dt`.
+fn eased_rate(error: f32, rate: f32, dt: f32, top: f32) -> f32 {
+    // The fastest rate held for `dt` that can still stop by the target.
+    let half = TURN_ACCEL * dt * 0.5;
+    let stop = (2.0 * TURN_ACCEL * error.abs() + half * half).sqrt() - half;
+    let want = error.signum() * stop.min(top).min(error.abs() / dt);
+    rate + (want - rate).clamp(-TURN_ACCEL * dt, TURN_ACCEL * dt)
 }
 
 /// The camera's heading on the ground at `tick` (a unit vector in map
-/// coordinates): it turns toward the held heading at `TURN_DEG_PER_SECOND`,
-/// so a scientist that turns back on its path turns the view round
-/// smoothly instead of flipping it in a frame. A pure function of the
+/// coordinates): it eases toward the held heading (`eased_rate`), so a
+/// scientist that turns back on its path turns the view round smoothly
+/// instead of flipping it in a frame. A pure function of the
 /// replay up to `tick`. With no view (`heading_in` takes one), every
 /// creature in the frame counts for a repel.
 #[cfg(test)]
@@ -384,23 +427,617 @@ pub fn heading(replay: &Replay, k: usize, tick: f32) -> Vec2 {
 }
 
 /// `heading` for a view: a repel faces only a creature its fog shows, and
-/// work at the station faces the station's anchor for it.
+/// work at the station faces the station's anchor for it. The view's fog
+/// at the playhead stands in for every step before it. A seat's fog hides
+/// no creature (its frames hold only the creatures it sees), so for a seat
+/// this is the camera's heading; the seat's minimap draws it.
 pub fn heading_in(replay: &Replay, view: EgoInputs, k: usize, tick: f32) -> Vec2 {
-    body_heading(replay, view, k, tick, false)
+    let history = match view.fog {
+        Some(f) if f.on => FogHistory::Current(f),
+        _ => FogHistory::Off,
+    };
+    eye_look(replay, None, history, view.anchors, k, tick).heading
 }
 
-/// The heading of scientist `k`'s suit at `tick`: `heading_in`, the same
-/// turn as the eye's, with `ahead` (`art::motion_plan::may_look_ahead`)
-/// letting a spectator's suit lead into its turns. The eye passes false.
+/// Where the eye's history reads the view's fog at a past tick. Each step
+/// of the history uses the fog of its own tick, so what the eye did then
+/// depends only on what the view knew then, never on what it knows at the
+/// playhead.
+#[derive(Clone, Copy)]
+pub enum FogHistory<'a> {
+    /// No fog: a spectator's full view.
+    Off,
+    /// The seat's own fog, from its seat frames.
+    Seat(&'a crate::seat::SeatFrames, usize),
+    /// A spectator's fog layer (the team's, or one scientist's), computed
+    /// by the fog overlay (`FogLayerAt`).
+    Layer(fn(&Replay, f32, Focus) -> FogView, Focus),
+    /// The playhead's fog for every tick (`heading_in`).
+    Current(&'a FogView),
+}
+
+impl FogHistory<'_> {
+    /// The view's fog at `tick`.
+    pub(crate) fn at(&self, replay: &Replay, tick: f32) -> Option<FogView> {
+        match *self {
+            FogHistory::Off => None,
+            FogHistory::Seat(frames, seat) => Some(frames.fog_view(tick, seat)),
+            FogHistory::Layer(at, focus) => Some(at(replay, tick, focus)),
+            FogHistory::Current(fog) => Some(fog.clone()),
+        }
+    }
+
+    /// Which history this is, for the memo.
+    fn mode(&self) -> FogMode {
+        match *self {
+            FogHistory::Off => FogMode::Off,
+            FogHistory::Seat(_, seat) => FogMode::Seat(seat),
+            FogHistory::Layer(_, focus) => FogMode::Layer(focus.scientist()),
+            FogHistory::Current(fog) => FogMode::Current(fog.focus),
+        }
+    }
+}
+
+/// The fog overlay's fog at any tick, for a spectator eye's history
+/// (`FogHistory::Layer`). The fog overlay inserts it; the seat has none.
+#[derive(Resource, Clone, Copy)]
+pub struct FogLayerAt(pub fn(&Replay, f32, Focus) -> FogView);
+
+/// What the first-person eye needs to read the view's fog at past ticks:
+/// the seat's frames in a seat, else the fog overlay's layer.
+#[derive(bevy::ecs::system::SystemParam)]
+pub struct EyeFog<'w> {
+    seat: Option<Res<'w, crate::seat::SeatRes>>,
+    frames: Option<Res<'w, crate::seat::SeatFrames>>,
+    layer: Option<Res<'w, FogLayerAt>>,
+}
+
+impl EyeFog<'_> {
+    /// The history for a view whose fog at the playhead is `fog`.
+    pub fn history(&self, fog: Option<&FogView>) -> FogHistory<'_> {
+        if let (Some(seat), Some(frames)) = (&self.seat, &self.frames)
+            && let Some(k) = seat.seat()
+        {
+            return FogHistory::Seat(frames, k as usize);
+        }
+        match (fog.filter(|f| f.on), &self.layer) {
+            (Some(f), Some(layer)) => {
+                FogHistory::Layer(layer.0, f.focus.map_or(Focus::Team, Focus::Scientist))
+            }
+            _ => FogHistory::Off,
+        }
+    }
+}
+
+/// The kind of a `FogHistory`, which keys the memo.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum FogMode {
+    Off,
+    Seat(usize),
+    Layer(Option<usize>),
+    Current(Option<usize>),
+}
+
+/// The eye's look after a step of its history: its heading, the held
+/// heading it turns toward, its pitch, and its turn rates (degrees a
+/// second; x turns the heading counterclockwise, y the pitch).
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Look {
+    heading: Vec2,
+    /// The heading's angle in degrees, counted on without wrapping, so a
+    /// blend between two runs never jumps across the half turn.
+    angle: f32,
+    target: Vec2,
+    pitch: f32,
+    rate: Vec2,
+}
+
+/// What a step reads: the raw heading (if any), the pitch at the work, and
+/// whether a repel plays.
+type Targets = (Option<Vec2>, f32, bool);
+
+/// One eye's history near the playhead (`EyeMemo`): the push clear of the
+/// station, structures and creatures at each step's tick, each step's
+/// targets, and the looks of the runs that start at the last two anchors
+/// (`eye_look`), each from its anchor's step.
+#[derive(Clone, Default)]
+struct Track {
+    grid: Grid,
+    pushes: BTreeMap<i64, Vec2>,
+    targets: BTreeMap<i64, Targets>,
+    runs: BTreeMap<i64, Vec<Look>>,
+    /// When the memo last used it, to forget the least used.
+    used: u64,
+}
+
+impl Track {
+    /// Keep only the steps that frames before `settled` decide: a push or
+    /// target reads the frames round its step's tick, and a look after a
+    /// step reads that step's targets.
+    fn keep_settled(&mut self, settled: Option<f32>) {
+        let Some(settled) = settled else {
+            self.pushes.clear();
+            self.targets.clear();
+            self.runs.clear();
+            return;
+        };
+        // Steps whose tick is below `settled`; the ticks rise with the step.
+        let below = (settled / self.grid.step).ceil() as i64;
+        self.pushes.retain(|i, _| *i < below);
+        self.targets.retain(|i, _| *i < below);
+        for (start, looks) in &mut self.runs {
+            // The first look is the anchor's; look j follows step start + j - 1.
+            looks.truncate((below - start).max(0) as usize + 1);
+        }
+    }
+
+    /// Forget what lies outside the runs in use, so memory stays bounded
+    /// however long the episode.
+    fn keep_near(&mut self, runs: &[i64], last: i64) {
+        let first = runs.iter().copied().min().unwrap_or(last) - self.grid.ease_steps();
+        self.pushes.retain(|i, _| (first..=last).contains(i));
+        self.targets.retain(|i, _| (first..=last).contains(i));
+        self.runs.retain(|start, _| runs.contains(start));
+    }
+}
+
+/// The tick before which every step's inputs are final: the frame before
+/// the last. A frame can still reveal an action that resolved after the
+/// frame before it (`fx::beats`), and positions between the last two
+/// frames are interpolated toward the last.
+fn settled_tick(ticks: &[u64]) -> Option<f32> {
+    ticks.len().checked_sub(2).map(|i| ticks[i] as f32)
+}
+
+/// How many eye histories the memo keeps (scientist, fog, anchors, look):
+/// switching the followed scientist or the fog keeps a few, and the least
+/// used goes first.
+const MEMO_KEYS: usize = 4;
+
+/// The eye's history, kept so each frame extends it by a step instead of
+/// replaying it. A function of the frames only: the memo holds a step once
+/// a frame after its tick has arrived (so nothing it read can still
+/// change), forgets steps a replaced or rewound frame could change, and is
+/// emptied when the model is replaced. A view without the memo registered
+/// computes the same history every call.
+#[derive(Default)]
+pub struct EyeMemo {
+    ticks: Vec<u64>,
+    tracks: std::sync::Mutex<(u64, HashMap<MemoKey, Track>)>,
+}
+
+/// One eye's history: the scientist, the fog it is computed under, the
+/// station anchors its station work faces (bit patterns), and whether it
+/// carries the look at the work (the camera) or only the heading.
+type MemoKey = (usize, FogMode, [u32; 6], bool);
+
+impl crate::replay::DerivedTable for EyeMemo {
+    fn push(
+        &mut self,
+        _: &crate::replay::EpisodeInfo,
+        _: &crate::replay::MapData,
+        frame: &crate::replay::Frame,
+    ) {
+        self.ticks.push(frame.tick);
+    }
+
+    fn truncate_from(&mut self, tick: u64) {
+        let keep = self.ticks.partition_point(|t| *t < tick);
+        self.ticks.truncate(keep);
+        let settled = settled_tick(&self.ticks);
+        let tracks = self.tracks.get_mut().unwrap_or_else(|e| e.into_inner());
+        for track in tracks.1.values_mut() {
+            track.keep_settled(settled);
+        }
+    }
+
+    fn clear(&mut self) {
+        self.ticks.clear();
+        self.tracks
+            .get_mut()
+            .unwrap_or_else(|e| e.into_inner())
+            .1
+            .clear();
+    }
+
+    fn clone_box(&self) -> Box<dyn crate::replay::DerivedTable> {
+        let tracks = self
+            .tracks
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        Box::new(EyeMemo {
+            ticks: self.ticks.clone(),
+            tracks: std::sync::Mutex::new(tracks),
+        })
+    }
+
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+}
+
+/// Keep the eye's history with the model (`EyeMemo`).
+pub fn register_memo(mut replay: ResMut<ReplayRes>) {
+    replay.register::<EyeMemo>();
+}
+
+fn anchor_bits(anchors: Option<&StationAnchors>) -> [u32; 6] {
+    let bits = |v: Option<Vec3>| v.map_or([u32::MAX; 3], |v| v.to_array().map(f32::to_bits));
+    let (door, stack) = anchors.map_or((None, None), |a| (a.door, a.stack_top));
+    let [a, b, c] = bits(door);
+    let [d, e, f] = bits(stack);
+    [a, b, c, d, e, f]
+}
+
+/// The step grid: step `i` starts at tick `i * step`, from the replay's
+/// first step.
+#[derive(Clone, Copy, Default, PartialEq)]
+struct Grid {
+    step: f32,
+    first: i64,
+    hz: f32,
+}
+
+impl Grid {
+    fn of(replay: &Replay) -> Self {
+        let hz = crate::fx::tick_rate(&replay.episode);
+        let step = TURN_STEP_SECONDS * hz;
+        let first = (replay.first_tick() / step).floor() as i64;
+        Grid { step, first, hz }
+    }
+
+    fn tick(&self, i: i64) -> f32 {
+        i as f32 * self.step
+    }
+
+    /// The step `tick` falls in, and how far into it, in ticks.
+    fn locate(&self, tick: f32) -> (i64, f32) {
+        let i = ((tick / self.step).floor() as i64).max(self.first);
+        (i, (tick - self.tick(i)).max(0.0))
+    }
+
+    /// Steps in a run's anchor interval (`ANCHOR_SECONDS`).
+    fn anchor_steps(&self) -> i64 {
+        (ANCHOR_SECONDS / TURN_STEP_SECONDS).round() as i64
+    }
+
+    /// Steps in the clearance's ease, plus one.
+    fn ease_steps(&self) -> i64 {
+        (CLEAR_EASE_SECONDS / TURN_STEP_SECONDS).ceil() as i64 + 1
+    }
+}
+
+/// An eye's history, filled as far as a call needs: from the memo when
+/// the replay has one, else for this call only.
+struct History<'a> {
+    replay: &'a Replay,
+    pitched: Option<&'a ReplayRes>,
+    fog: FogHistory<'a>,
+    anchors: Option<&'a StationAnchors>,
+    k: usize,
+    grid: Grid,
+    track: Track,
+    /// The fog last read, by the frame tick it is for: steps between two
+    /// frames share it.
+    last_fog: Option<(f32, Option<FogView>)>,
+}
+
+impl History<'_> {
+    fn fog_at(&mut self, tick: f32) -> Option<FogView> {
+        let frame = self.replay.try_frame(tick).map_or(tick, |f| f.tick as f32);
+        if let Some((at, fog)) = &self.last_fog
+            && *at == frame
+        {
+            return fog.clone();
+        }
+        let fog = self.fog.at(self.replay, tick);
+        self.last_fog = Some((frame, fog.clone()));
+        fog
+    }
+
+    fn push(&mut self, i: i64) -> Vec2 {
+        let i = i.max(self.grid.first);
+        if let Some(push) = self.track.pushes.get(&i) {
+            return *push;
+        }
+        let t = self.grid.tick(i).max(0.0);
+        let fog = self.fog_at(t);
+        let push = eye_spot(self.replay, fog.as_ref(), self.k, t)
+            .map_or(Vec2::ZERO, |(at, clear)| clear - at);
+        self.track.pushes.insert(i, push);
+        push
+    }
+
+    /// The averaged push at `tick` (`eye_ground`): over the steps in the
+    /// last `CLEAR_EASE_SECONDS`, weighted by a tent that is zero at both
+    /// ends of the span, so the average moves continuously with the tick.
+    /// Before the first step the push holds its earliest value.
+    fn eased_push(&mut self, tick: f32) -> Vec2 {
+        let span = CLEAR_EASE_SECONDS * self.grid.hz;
+        let (last, _) = self.grid.locate(tick);
+        let mut sum = Vec2::ZERO;
+        let mut weight = 0.0;
+        for back_steps in 0.. {
+            let i = last - back_steps;
+            let back = tick - self.grid.tick(i);
+            if back >= span {
+                break;
+            }
+            let w = back.min(span - back);
+            if w > 0.0 {
+                sum += self.push(i) * w;
+                weight += w;
+            }
+        }
+        if weight > 0.0 {
+            sum / weight
+        } else {
+            self.push(last)
+        }
+    }
+
+    /// The targets of step `i`, each read under the fog of its own tick.
+    fn targets(&mut self, i: i64) -> Targets {
+        if let Some(t) = self.track.targets.get(&i) {
+            return *t;
+        }
+        let t = self.grid.tick(i).max(0.0);
+        let fog = self.fog_at(t);
+        let view = EgoInputs {
+            fog: fog.as_ref(),
+            anchors: self.anchors,
+        };
+        let raw = raw_heading(self.replay, view, self.k, t, false);
+        let targets = match (self.pitched, self.replay.agent_position(self.k, t)) {
+            (Some(replay), Some(p)) => {
+                // The look is aimed from where the eye stood at that step.
+                let empty = FogView::default();
+                let placed = crate::agents::placed_position(
+                    replay,
+                    fog.as_ref().unwrap_or(&empty),
+                    self.k,
+                    t,
+                    p,
+                    false,
+                );
+                let at = placed + self.eased_push(t);
+                let from = Vec3::new(at.x, ground(replay, fog.as_ref(), at) + EYE_HEIGHT, at.y);
+                let (down, repel) = work_look(replay, fog.as_ref(), self.anchors, self.k, t, from);
+                (raw, down, repel)
+            }
+            _ => (raw, PITCH_DEG, false),
+        };
+        self.track.targets.insert(i, targets);
+        targets
+    }
+
+    /// The look of the run from anchor step `start`, at the start of step
+    /// `i`. A run starts at rest, facing the held heading and looking at its
+    /// first step's pitch.
+    fn look(&mut self, start: i64, i: i64) -> Look {
+        if !self.track.runs.contains_key(&start) {
+            let t = self.grid.tick(start).max(0.0);
+            let fog = self.fog_at(t);
+            let view = EgoInputs {
+                fog: fog.as_ref(),
+                anchors: self.anchors,
+            };
+            let h = held_heading(self.replay, view, self.k, t, false);
+            let (_, pitch, _) = self.targets(start);
+            self.track.runs.insert(
+                start,
+                vec![Look {
+                    heading: h,
+                    angle: h.to_angle().to_degrees(),
+                    target: h,
+                    pitch,
+                    rate: Vec2::ZERO,
+                }],
+            );
+        }
+        let want = (i - start).max(0) as usize;
+        loop {
+            let looks = &self.track.runs[&start];
+            if looks.len() > want {
+                return looks[want];
+            }
+            let j = looks.len() - 1;
+            let before = looks[j];
+            let next = self.advance(start + j as i64, before, self.grid.step);
+            if let Some(looks) = self.track.runs.get_mut(&start) {
+                looks.push(next);
+            }
+        }
+    }
+
+    /// `look` moved `ticks` into step `i`. The rate is set for the whole
+    /// step, so inside a step the view turns evenly with the tick. A look
+    /// within a hair of its targets with its rate spent comes to rest on
+    /// them exactly, so runs started at different anchors become the same
+    /// run once the eye has settled.
+    fn advance(&mut self, i: i64, look: Look, ticks: f32) -> Look {
+        let (raw, down, repel) = self.targets(i);
+        let target = raw.unwrap_or(look.target);
+        let dt = self.grid.step / self.grid.hz;
+        let error = Vec2::new(
+            signed_turn(look.heading, target, look.rate.x).to_degrees(),
+            down - look.pitch,
+        );
+        let mut rate = look.rate;
+        rate.x = eased_rate(error.x, rate.x, dt, TURN_DEG_PER_SECOND);
+        rate.y = if repel {
+            let limit = PITCH_DEG_PER_SECOND * dt;
+            error.y.clamp(-limit, limit) / dt
+        } else {
+            eased_rate(error.y, rate.y, dt, LOOK_DEG_PER_SECOND)
+        };
+        let moved = rate * ticks / self.grid.hz;
+        let angle = look.angle + moved.x;
+        let mut next = Look {
+            heading: Vec2::from_angle(angle.to_radians()),
+            angle,
+            target,
+            pitch: look.pitch + moved.y,
+            rate,
+        };
+        if ticks >= self.grid.step {
+            let spent = TURN_ACCEL * dt;
+            let off = signed_turn(next.heading, target, 0.0).to_degrees();
+            if off.abs() < SETTLE_DEG && next.rate.x.abs() <= spent {
+                next.heading = target;
+                next.angle += off;
+                next.rate.x = 0.0;
+            }
+            if (down - next.pitch).abs() < SETTLE_DEG && next.rate.y.abs() <= spent {
+                next.pitch = down;
+                next.rate.y = 0.0;
+            }
+        }
+        next
+    }
+
+    /// The look of the run from `start` at `tick`.
+    fn run_at(&mut self, start: i64, tick: f32) -> Look {
+        let (i, into) = self.grid.locate(tick);
+        let start = start.min(i);
+        let look = self.look(start, i);
+        self.advance(i, look, into)
+    }
+}
+
+/// The eye's look at `tick` (heading, and with `pitched` its pitch toward
+/// the work): the heading eases toward the held heading at up to
+/// `TURN_DEG_PER_SECOND`, the pitch toward the work at up to
+/// `LOOK_DEG_PER_SECOND` (`eased_rate`), so a turn and a look down at the
+/// work together stay near the comfortable rate; while a repel plays the
+/// pitch moves at up to `PITCH_DEG_PER_SECOND` without the ease
+/// (`PITCH_DEG_PER_SECOND` says why).
+///
+/// The look is integrated in steps of `TURN_STEP_SECONDS` on a fixed grid,
+/// in runs that start at rest at fixed anchors every `ANCHOR_SECONDS`. A
+/// tick in the interval after anchor `b` blends, by a smoothstep across the
+/// interval, from the run that started at anchor `b - 2` to the one that
+/// started at `b - 1`, so the view is continuous at every anchor. A run
+/// reaches the same look as an earlier one once the eye has settled on its
+/// targets (`History::advance`), which takes a few seconds of steady
+/// targets, so the blend is usually between equal looks. While the targets
+/// never let the eye settle the two runs can differ, and the blend can add
+/// up to `blend_rate_max` to the turn, or sweep a whole turn when the runs
+/// settle one apart (an open item in docs/play/reference_bar.md). A seek
+/// integrates at most three anchor intervals of history, however long the
+/// episode. A pure function
+/// of frames at or before `tick` (and the frame after it that positions
+/// interpolate toward), whatever was asked before.
+fn eye_look(
+    replay: &Replay,
+    pitched: Option<&ReplayRes>,
+    fog: FogHistory,
+    anchors: Option<&StationAnchors>,
+    k: usize,
+    tick: f32,
+) -> Look {
+    with_history(replay, pitched, fog, anchors, k, |h| {
+        let (i, _) = h.grid.locate(tick);
+        let n = h.grid.anchor_steps();
+        let block = i.div_euclid(n);
+        let current = ((block - 1) * n).max(h.grid.first);
+        let earlier = ((block - 2) * n).max(h.grid.first);
+        let start = h.grid.tick(block * n);
+        let span = h.grid.tick(n) - h.grid.tick(0);
+        let look = h.run_at(current, tick);
+        let out = if current != earlier {
+            let before = h.run_at(earlier, tick);
+            // The runs' angles differ by whole turns as they started; the
+            // difference at the interval's start, taken the short way round,
+            // fixes which, and from there it changes continuously.
+            let (a0, b0) = (h.run_at(current, start), h.run_at(earlier, start));
+            let turns = ((a0.angle - b0.angle) / 360.0).round() * 360.0;
+            let w = ((tick - start) / span).clamp(0.0, 1.0);
+            let w = w * w * (3.0 - 2.0 * w);
+            let angle = before.angle + (look.angle - turns - before.angle) * w;
+            Look {
+                heading: Vec2::from_angle(angle.to_radians()),
+                angle,
+                pitch: before.pitch + (look.pitch - before.pitch) * w,
+                ..look
+            }
+        } else {
+            look
+        };
+        h.track.keep_near(&[earlier, current], i + 1);
+        out
+    })
+}
+
+/// Run `f` on scientist `k`'s eye history, taking it from the replay's
+/// `EyeMemo` and putting back the steps that settled frames decide
+/// (`settled_tick`).
+fn with_history<R>(
+    replay: &Replay,
+    pitched: Option<&ReplayRes>,
+    fog: FogHistory,
+    anchors: Option<&StationAnchors>,
+    k: usize,
+    f: impl FnOnce(&mut History) -> R,
+) -> R {
+    let key: MemoKey = (k, fog.mode(), anchor_bits(anchors), pitched.is_some());
+    let grid = Grid::of(replay);
+    let memo = replay.table::<EyeMemo>();
+    // Taken out of the memo while in use (no copy), and put back after.
+    let track = memo
+        .and_then(|m| {
+            m.tracks
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .1
+                .remove(&key)
+        })
+        .filter(|t| t.grid == grid)
+        .unwrap_or(Track { grid, ..default() });
+    let mut history = History {
+        replay,
+        pitched,
+        fog,
+        anchors,
+        k,
+        grid,
+        track,
+        last_fog: None,
+    };
+    let out = f(&mut history);
+    if let Some(memo) = memo {
+        let mut track = history.track;
+        track.keep_settled(settled_tick(&memo.ticks));
+        let mut tracks = memo.tracks.lock().unwrap_or_else(|e| e.into_inner());
+        let (clock, map) = &mut *tracks;
+        *clock += 1;
+        track.used = *clock;
+        map.insert(key, track);
+        while map.len() > MEMO_KEYS {
+            let Some(oldest) = map.iter().min_by_key(|(_, t)| t.used).map(|(k, _)| *k) else {
+                break;
+            };
+            map.remove(&oldest);
+        }
+    }
+    out
+}
+
+/// The heading of scientist `k`'s suit at `tick`: toward the same held
+/// heading as the eye, turning at `BODY_TURN_DEG_PER_SECOND` without the
+/// eye's ease, so a walking suit faces along its path; with `ahead`
+/// (`art::motion_plan::may_look_ahead`) a spectator's suit leads into its
+/// turns. The eye's own suit is not drawn in first person.
 pub fn body_heading(replay: &Replay, view: EgoInputs, k: usize, tick: f32, ahead: bool) -> Vec2 {
     let hz = crate::fx::tick_rate(&replay.episode);
     let step = TURN_STEP_SECONDS * hz;
-    let first = (((tick - TURN_SECONDS * hz) / step).floor() * step).max(0.0);
+    let first = (((tick - BODY_TURN_SECONDS * hz) / step).floor() * step).max(0.0);
     let mut h = held_heading(replay, view, k, first, ahead);
     let mut target = h;
     let mut s = first;
-    let rate = turn_deg_per_tick(replay);
-    // Each step turns toward the heading held at its start, so the view
+    let rate = BODY_TURN_DEG_PER_SECOND / hz;
+    // Each step turns toward the heading held at its start, so the suit
     // moves continuously with the tick inside a step as well as across one.
     while s < tick {
         let next = (s + step).min(tick);
@@ -416,14 +1053,27 @@ pub fn body_heading(replay: &Replay, view: EgoInputs, k: usize, tick: f32, ahead
 /// `from` turned toward `to` by at most `max` radians. A reversal turns
 /// counterclockwise.
 fn turn_toward(from: Vec2, to: Vec2, max: f32) -> Vec2 {
-    let mut angle = from.perp_dot(to).atan2(from.dot(to));
-    if angle.abs() >= std::f32::consts::PI - 1e-6 {
-        angle = std::f32::consts::PI;
-    }
+    let angle = signed_turn(from, to, 0.0);
     Vec2::from_angle(angle.clamp(-max, max))
         .rotate(from)
         .try_normalize()
         .unwrap_or(to)
+}
+
+/// The signed angle (radians, counterclockwise positive) to turn `from`
+/// onto `to`. A reversal keeps turning the way the view already turns, and
+/// from rest turns counterclockwise.
+fn signed_turn(from: Vec2, to: Vec2, rate: f32) -> f32 {
+    let angle = from.perp_dot(to).atan2(from.dot(to));
+    if angle.abs() >= std::f32::consts::PI - 1e-4 {
+        if rate < 0.0 {
+            -std::f32::consts::PI
+        } else {
+            std::f32::consts::PI
+        }
+    } else {
+        angle
+    }
 }
 
 /// How much the scientist is walking at `tick`, 0 to 1, from the eased
@@ -490,6 +1140,7 @@ pub fn fit_ego_camera(
     probe: Option<Res<EgoAt>>,
     look: Option<Res<EgoLook>>,
     anchors: Option<Res<StationAnchors>>,
+    eye_fog: EyeFog,
     window: Single<&Window, With<PrimaryWindow>>,
     mut cameras: Query<(&mut Projection, &mut Transform), With<IsoCamera>>,
 ) {
@@ -539,6 +1190,7 @@ pub fn fit_ego_camera(
     if let Some(eye) = eye_pose(
         &replay,
         fog.as_deref(),
+        eye_fog.history(fog.as_deref()),
         anchors.as_deref(),
         k,
         tick,
@@ -555,32 +1207,66 @@ pub fn fit_ego_camera(
 
 /// The first-person eye of scientist `k` at `tick`: at its drawn position
 /// over the ground as drawn, with the walk bob at world time `seconds`,
-/// along its heading, pitched down toward its work while a work beat plays
-/// (`work_pitch`). A pure function of the view's replay up to `tick`, so
-/// the effects that start at the eye (`fx::beats`) and the camera agree.
+/// along its eased heading, pitched toward its work while a work beat
+/// plays (`eye_look`). A pure function of the view's replay up to `tick`,
+/// so the effects that start at the eye (`fx::beats`) and the camera agree.
 pub fn eye_pose(
     replay: &ReplayRes,
     fog: Option<&FogView>,
+    history: FogHistory,
     anchors: Option<&StationAnchors>,
     k: usize,
     tick: f32,
     seconds: f32,
 ) -> Option<Transform> {
-    let p = replay.agent_position(k, tick)?;
-    let empty = FogView::default();
-    let fog_view = fog.unwrap_or(&empty);
-    let at = crate::agents::placed_position(replay, fog_view, k, tick, p, false);
-    let at = clear_of_creatures(replay, fog, tick, at);
-    let at = clear_of_structures(replay, fog, tick, at);
-    let at = clear_of_station(&replay.map, at);
+    let at = eye_ground(replay, fog, history, anchors, k, tick)?;
     let eye = Vec3::new(
         at.x,
         ground(replay, fog, at) + EYE_HEIGHT + bob(walk_amount(replay, k, tick), seconds),
         at.y,
     );
-    let pitch = work_pitch(replay, fog, anchors, k, tick, eye);
-    let view = EgoInputs { fog, anchors };
-    Some(eye_transform(eye, heading_in(replay, view, k, tick), pitch))
+    let look = eye_look(replay, Some(replay), history, anchors, k, tick);
+    Some(eye_transform(eye, look.heading, look.pitch))
+}
+
+/// Where the eye wants to stand at `tick`: the scientist's placed spot,
+/// and that spot pushed clear of creatures the view sees, built structures
+/// and the station.
+fn eye_spot(replay: &Replay, fog: Option<&FogView>, k: usize, tick: f32) -> Option<(Vec2, Vec2)> {
+    let empty = FogView::default();
+    let p = replay.agent_position(k, tick)?;
+    let at = crate::agents::placed_position(replay, fog.unwrap_or(&empty), k, tick, p, false);
+    let clear = clear_of_creatures(replay, fog, tick, at);
+    let clear = clear_of_structures(replay, fog, tick, clear);
+    Some((at, clear_of_station(&replay.map, clear)))
+}
+
+/// Where the eye stands on the ground at `tick`: the scientist's placed
+/// spot, moved by the push clear of the station, built structures and
+/// creatures the view sees (`eye_spot`), averaged over the last
+/// `CLEAR_EASE_SECONDS`. Each push alone moves a point out of a part,
+/// structure or creature by its nearest side, so a scientist crossing the
+/// station swapped the side the eye stood on at once (the eye jumped about
+/// 90 units in a frame). Averaged, the eye glides across, starting and
+/// stopping gently, and may pass closer than the clearance while it does.
+/// Each past push is taken under the fog of its own tick, so a creature
+/// moves the seat's eye only while the seat sees it, and one coming into
+/// view eases the eye aside instead of jumping it.
+fn eye_ground(
+    replay: &ReplayRes,
+    fog: Option<&FogView>,
+    history: FogHistory,
+    anchors: Option<&StationAnchors>,
+    k: usize,
+    tick: f32,
+) -> Option<Vec2> {
+    let empty = FogView::default();
+    let p = replay.agent_position(k, tick)?;
+    let here = crate::agents::placed_position(replay, fog.unwrap_or(&empty), k, tick, p, false);
+    let push = with_history(replay, Some(replay), history, anchors, k, |h| {
+        h.eased_push(tick)
+    });
+    Some(here + push)
 }
 
 /// The station's solid parts on the ground (`thaw_station.glb`, placed at
@@ -783,35 +1469,27 @@ const REPEL_PITCH_MIN: f32 = -55.0;
 /// at the ends of a run of beats.
 const WORK_EASE_SECONDS: f32 = 0.2;
 
-/// The eye's pitch at `tick`, degrees below the horizon: `PITCH_DEG`, eased
-/// toward the work site of the beat playing (`work_site`) by the beat
-/// queue's work weight, so a run of quick beats holds the look and the eye
-/// rises again as the last one settles.
-fn work_pitch(
+/// The pitch the eye looks at the work with at `tick` (`raw_work_pitch`),
+/// and whether a repel is playing, for `eased_look`.
+fn work_look(
     replay: &ReplayRes,
     fog: Option<&FogView>,
     anchors: Option<&StationAnchors>,
     k: usize,
     tick: f32,
     eye: Vec3,
-) -> f32 {
-    let hz = crate::fx::tick_rate(&replay.episode);
-    let step = TURN_STEP_SECONDS * hz;
-    // Two seconds exceeds the time needed to traverse the full permitted
-    // pitch range. A fixed past grid makes seeking and pausing reproducible.
-    let first = (((tick - 2.0 * hz) / step).floor() * step).max(0.0);
-    let mut pitch = raw_work_pitch(replay, fog, anchors, k, first, eye);
-    let mut at = first;
-    while at < tick {
-        let next = (at + step).min(tick);
-        let target = raw_work_pitch(replay, fog, anchors, k, at, eye);
-        let limit = TURN_DEG_PER_SECOND * (next - at) / hz;
-        pitch += (target - pitch).clamp(-limit, limit);
-        at = next;
-    }
-    pitch
+) -> (f32, bool) {
+    let repel = replay
+        .table::<BeatTable>()
+        .and_then(|table| table.active(k, tick))
+        .is_some_and(|(beat, _)| beat.kind == BeatKind::Repel);
+    (raw_work_pitch(replay, fog, anchors, k, tick, eye), repel)
 }
 
+/// The eye's pitch toward the work at `tick`, degrees below the horizon:
+/// `PITCH_DEG`, eased toward the work site of the beat playing
+/// (`work_site`) by the beat queue's work weight, so a run of quick beats
+/// holds the look and the eye rises again as the last one settles.
 fn raw_work_pitch(
     replay: &ReplayRes,
     fog: Option<&FogView>,
@@ -1794,20 +2472,31 @@ mod tests {
             f.agents[0].action = "move".into();
             f.agents[0].target = None;
         }
+        let hz = crate::fx::tick_rate(&r.episode);
+        // Degrees a half tick at the turn's top rate, and its most change.
+        let top = TURN_DEG_PER_SECOND / hz * 0.5;
+        let change = TURN_ACCEL * TURN_STEP_SECONDS * 0.5 / hz;
         let mut last = heading(&r, 0, 90.0);
         assert!((last - Vec2::X).length() < 1e-4);
+        let mut last_turn = 0.0;
         let mut t = 90.5;
-        while t <= 200.0 {
+        while t <= 260.0 {
             let h = heading(&r, 0, t);
-            let turned = last.angle_to(h).abs().to_degrees();
+            // atan2 rather than `angle_to`, whose acos loses hundredths of
+            // a degree.
+            let turned = last.perp_dot(h).atan2(last.dot(h)).abs().to_degrees();
+            assert!(turned <= top + 1e-3, "tick {t}: {turned}");
+            // The turn speeds up and slows down gradually: no step starts
+            // or stops it at full rate.
             assert!(
-                turned <= turn_deg_per_tick(&r) * 0.5 + 1e-3,
-                "tick {t}: {turned}"
+                (turned - last_turn).abs() <= change + 5e-3,
+                "tick {t}: {last_turn} then {turned}"
             );
             last = h;
+            last_turn = turned;
             t += 0.5;
         }
-        assert!((heading(&r, 0, 190.0) + Vec2::X).length() < 1e-4);
+        assert!((heading(&r, 0, 240.0) + Vec2::X).length() < 1e-3);
     }
 
     #[test]
@@ -2225,6 +2914,370 @@ mod tests {
     }
 }
 
+/// The eased look and the eased clearance keep one history from the
+/// replay's start, so no tick depends on where an earlier call began, and
+/// the history reads only what the view knew at each step.
+#[cfg(test)]
+mod eye_history {
+    use super::*;
+    use crate::overlay_fog::fog_layer_at;
+    use crate::replay::{AgentFrame, FaunaFrame, Frame, MapData, Zone};
+
+    /// One scientist walking at half a unit a tick, its direction at tick
+    /// `t` given by `heading(t)` (degrees).
+    fn walking(ticks: u64, heading: impl Fn(u64) -> f32) -> Replay {
+        let mut p = Vec2::ZERO;
+        let mut frames = Vec::new();
+        for t in 0..=ticks {
+            frames.push(Frame {
+                tick: t,
+                agents: vec![AgentFrame {
+                    x: Some(p.x),
+                    y: Some(p.y),
+                    action: "move".into(),
+                    ..default()
+                }],
+                ..default()
+            });
+            p += Vec2::from_angle(heading(t).to_radians()) * 0.5;
+        }
+        Replay {
+            frames,
+            map: MapData {
+                zones: vec![Zone {
+                    id: 1,
+                    name: "Z1".into(),
+                    x: 0.0,
+                    y: 0.0,
+                    is_outpost: false,
+                    terrain: None,
+                }],
+                ..default()
+            },
+            ..default()
+        }
+    }
+
+    fn degrees(a: Vec2, b: Vec2) -> f32 {
+        a.perp_dot(b).atan2(a.dot(b)).abs().to_degrees()
+    }
+
+    /// The heading every half tick over `ticks` never turns faster than
+    /// the cap or changes its turn faster than the ease allows.
+    fn assert_eased(r: &Replay, ticks: std::ops::Range<u64>, what: &str) {
+        let hz = crate::fx::tick_rate(&r.episode);
+        // Seconds between samples, the most the heading turns in one, and
+        // the most that can change from one sample to the next.
+        let gap = 0.5 / hz;
+        let top = (TURN_DEG_PER_SECOND + blend_rate_max()) * gap;
+        // The blend's own change of rate is at most half a turn times the
+        // smoothstep's curvature, 6 over the interval squared.
+        let blend = 180.0 * 6.0 / (ANCHOR_SECONDS * ANCHOR_SECONDS);
+        let change = (TURN_ACCEL + blend) * (gap + TURN_STEP_SECONDS) * gap;
+        let mut last = heading(r, 0, ticks.start as f32 - 0.5);
+        let mut last_turn = degrees(last, heading(r, 0, ticks.start as f32));
+        last = heading(r, 0, ticks.start as f32);
+        let mut t = ticks.start as f32 + 0.5;
+        while t <= ticks.end as f32 {
+            let h = heading(r, 0, t);
+            let turned = degrees(last, h);
+            assert!(turned <= top + 1e-3, "{what}, tick {t}: turned {turned}");
+            assert!(
+                (turned - last_turn).abs() <= change + 5e-3,
+                "{what}, tick {t}: {last_turn} then {turned}"
+            );
+            last = h;
+            last_turn = turned;
+            t += 0.5;
+        }
+    }
+
+    /// Reversing or zigzagging faster than a turn can settle (found in
+    /// review: a window that restarted from rest jumped up to 170 degrees
+    /// in a frame here).
+    #[test]
+    fn turns_that_never_settle_stay_eased() {
+        for period in [30u64, 60, 90, 120] {
+            let mut r = walking(900, |t| if (t / period) % 2 == 0 { 0.0 } else { 180.0 });
+            r.register::<EyeMemo>();
+            assert_eased(&r, 200..880, &format!("reversing every {period}"));
+            let mut r = walking(900, |t| if (t / period) % 2 == 0 { 45.0 } else { -45.0 });
+            r.register::<EyeMemo>();
+            assert_eased(&r, 200..880, &format!("zigzag every {period}"));
+        }
+        // At the 2 ticks a second of a dataset episode, turning every tick.
+        let mut r = walking(120, |t| (t % 4) as f32 * 90.0);
+        r.episode.tick_rate = Some(2.0);
+        r.register::<EyeMemo>();
+        assert_eased(&r, 10..110, "dataset rate");
+    }
+
+    /// The memo only saves work: seeking forward, back and at random gives
+    /// what a fresh model computes from the start, and so does a model
+    /// that a rewound frame cut short and then extended again.
+    #[test]
+    fn the_memo_gives_the_same_eye_as_computing_from_the_start() {
+        let fresh = walking(600, |t| if (t / 70) % 2 == 0 { 30.0 } else { 200.0 });
+        let mut memo = fresh.clone();
+        memo.register::<EyeMemo>();
+        let fresh = ReplayRes(fresh);
+        let memo = ReplayRes(memo);
+        for t in [500.0, 120.5, 333.25, 599.0, 10.0, 450.75, 500.0] {
+            assert_eq!(
+                eye_pose(&memo, None, FogHistory::Off, None, 0, t, t / 60.0),
+                eye_pose(&fresh, None, FogHistory::Off, None, 0, t, t / 60.0),
+                "tick {t}"
+            );
+        }
+        // Rewind to 300 with a different path, then extend it.
+        let mut rewound = memo.0.clone();
+        let _ = eye_pose(
+            &ReplayRes(rewound.clone()),
+            None,
+            FogHistory::Off,
+            None,
+            0,
+            590.0,
+            0.0,
+        );
+        let mut other = walking(600, |_| 90.0);
+        for f in other.frames.drain(..).filter(|f| f.tick >= 300) {
+            rewound.push_frame(f);
+        }
+        let mut plain = walking(600, |t| if (t / 70) % 2 == 0 { 30.0 } else { 200.0 });
+        plain.frames.truncate(300);
+        for f in walking(600, |_| 90.0)
+            .frames
+            .into_iter()
+            .filter(|f| f.tick >= 300)
+        {
+            plain.frames.push(f);
+        }
+        let rewound = ReplayRes(rewound);
+        let plain = ReplayRes(plain);
+        for t in [280.0, 310.0, 450.0, 590.0] {
+            assert_eq!(
+                eye_pose(&rewound, None, FogHistory::Off, None, 0, t, 0.0),
+                eye_pose(&plain, None, FogHistory::Off, None, 0, t, 0.0),
+                "after the rewind, tick {t}"
+            );
+        }
+    }
+
+    /// The art fixtures, sampled every tick in first person, never turn
+    /// the heading faster than the cap (found in review: a restarting
+    /// window jumped tens of degrees a tick on art_fauna).
+    #[test]
+    fn the_fixtures_turn_within_the_cap() {
+        let cases: [(&[u8], u64, u64); 4] = [
+            (
+                include_bytes!("../tests/art_fixtures/art_fauna.thawrec"),
+                1000,
+                2900,
+            ),
+            (
+                include_bytes!("../tests/art_fixtures/art_repel.thawrec"),
+                100,
+                400,
+            ),
+            (
+                include_bytes!("../tests/art_fixtures/art_thaw.thawrec"),
+                11500,
+                11800,
+            ),
+            (
+                include_bytes!("../tests/art_fixtures/art_pacing.thawrec"),
+                700,
+                950,
+            ),
+        ];
+        for (bytes, from, to) in cases {
+            let mut r = crate::adapter::replay_from_reader(bytes).unwrap();
+            r.register::<BeatTable>();
+            r.register::<EyeMemo>();
+            let r = ReplayRes(r);
+            let hz = crate::fx::tick_rate(&r.episode);
+            let top = (TURN_DEG_PER_SECOND + blend_rate_max()) / hz;
+            for k in 0..r.episode.agent_count.min(2) {
+                let yaw = |t: u64| {
+                    eye_pose(&r, None, FogHistory::Off, None, k, t as f32, t as f32 / hz)
+                        .map(|e| e.forward().as_vec3())
+                        .map(|f| Vec2::new(f.x, f.z))
+                };
+                let mut last = yaw(from);
+                for t in from + 1..=to {
+                    let now = yaw(t);
+                    if let (Some(a), Some(b)) = (last, now) {
+                        let turned = degrees(a, b);
+                        assert!(turned <= top + 0.05, "scientist {k}, tick {t}: {turned}");
+                    }
+                    last = now;
+                }
+            }
+        }
+    }
+
+    /// The cost of the eye: per frame in playback (the memo extends a step
+    /// a frame), and for a first seek to the end of a long episode with the
+    /// fog layer on (a scientist's focus), at 10, 40 and 60 minutes. The
+    /// long episodes repeat art_fog's 20 seconds end to end. Not a check:
+    /// run with `cargo test --release eye_cost -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn eye_cost() {
+        let bytes = include_bytes!("../tests/art_fixtures/art_fog.thawrec");
+        let base = crate::adapter::replay_from_reader(&bytes[..]).unwrap();
+        let history = FogHistory::Layer(fog_layer_at, Focus::Scientist(1));
+        for minutes in [10u64, 40, 60] {
+            let mut r = base.clone();
+            let span = base.last_tick() as u64 - base.first_tick() as u64 + 2;
+            let copies = minutes * 3600 / span + 1;
+            r.frames.clear();
+            for c in 0..copies {
+                for f in &base.frames {
+                    let mut f = f.clone();
+                    f.tick += c * span;
+                    r.frames.push(f);
+                }
+            }
+            r.register::<BeatTable>();
+            r.register::<crate::derived::FogTable>();
+            r.register::<EyeMemo>();
+            let r = ReplayRes(r);
+            let end = r.last_tick();
+            let fog = fog_layer_at(&r, end, Focus::Scientist(1));
+            let start = std::time::Instant::now();
+            let _ = eye_pose(&r, Some(&fog), history, None, 1, end, 0.0);
+            let seek = start.elapsed();
+            let start = std::time::Instant::now();
+            let mut t = end - 1200.0;
+            let mut calls = 0;
+            let _ = eye_pose(&r, Some(&fog), history, None, 1, t, 0.0);
+            let warm = std::time::Instant::now();
+            let _ = warm;
+            let start_frames = std::time::Instant::now();
+            while t < end {
+                t += 2.0;
+                let fog = fog_layer_at(&r, t, Focus::Scientist(1));
+                let _ = eye_pose(&r, Some(&fog), history, None, 1, t, 0.0);
+                calls += 1;
+            }
+            let _ = start;
+            let per = start_frames.elapsed() / calls;
+            println!(
+                "eye_pose at {minutes} min: first seek to the end {seek:?}, then {per:?} a frame with the fog layer"
+            );
+        }
+    }
+
+    /// A walk east to (50, 0) with a perception range of 20, and a
+    /// leviathan placed by `beast(t)` (none where it gives none).
+    fn seat_world(beast: impl Fn(u64) -> Option<Vec2>) -> ReplayRes {
+        let mut frames = Vec::new();
+        for t in 0..=200u64 {
+            frames.push(Frame {
+                tick: t,
+                agents: vec![AgentFrame {
+                    x: Some((t.min(100)) as f32 * 0.5),
+                    y: Some(0.0),
+                    action: "idle".into(),
+                    ..default()
+                }],
+                fauna: beast(t)
+                    .map(|p| FaunaFrame {
+                        id: 7,
+                        kind: "leviathan".into(),
+                        x: p.x,
+                        y: p.y,
+                        state: "attacking".into(),
+                        ..default()
+                    })
+                    .into_iter()
+                    .collect(),
+                ..default()
+            });
+        }
+        let mut r = Replay {
+            frames,
+            map: MapData {
+                zones: vec![Zone {
+                    id: 1,
+                    name: "Z1".into(),
+                    x: 50.0,
+                    y: 0.0,
+                    is_outpost: false,
+                    terrain: None,
+                }],
+                ..default()
+            },
+            ..default()
+        };
+        r.episode.perception_range = Some(20.0);
+        r.episode.agent_count = 1;
+        r.register::<crate::derived::FogTable>();
+        r.register::<EyeMemo>();
+        ReplayRes(r)
+    }
+
+    /// The eye of scientist 0 where it stands at `tick`, in a view whose
+    /// fog layer follows that scientist (as a seat sees it).
+    fn seat_eye(r: &ReplayRes, tick: f32) -> Vec2 {
+        let fog = fog_layer_at(r, tick, Focus::Scientist(0));
+        assert!(fog.on);
+        let history = FogHistory::Layer(fog_layer_at, Focus::Scientist(0));
+        eye_ground(r, Some(&fog), history, None, 0, tick).unwrap()
+    }
+
+    /// The largest move of the seat's eye in half a tick over `ticks`.
+    fn largest_step(r: &ReplayRes, ticks: std::ops::Range<u64>) -> f32 {
+        let mut last = seat_eye(r, ticks.start as f32);
+        let mut most: f32 = 0.0;
+        let mut t = ticks.start as f32 + 0.5;
+        while t <= ticks.end as f32 {
+            let now = seat_eye(r, t);
+            most = most.max(now.distance(last));
+            last = now;
+            t += 0.5;
+        }
+        most
+    }
+
+    /// The seat's eye is pushed only by a creature it saw at the time: one
+    /// out of view before it left moves nothing, one it saw leave lets the
+    /// eye glide back, and one coming into view eases the eye aside
+    /// (found in review: the past half second was judged by the
+    /// playhead's fog, moving the eye 26 units for an unseen creature and
+    /// jumping it 38 units as one came into view).
+    #[test]
+    fn the_seat_eye_moves_only_for_creatures_the_seat_saw_then() {
+        let none = seat_world(|_| None);
+        let still = seat_eye(&none, 150.0);
+        // Out of view (30 away, range 20) until it left at 150.
+        let hidden = seat_world(|t| (t < 150).then_some(Vec2::new(50.0, -30.0)));
+        for t in [140.0, 149.5, 150.0, 155.0] {
+            assert_eq!(seat_eye(&hidden, t), seat_eye(&none, t), "hidden, tick {t}");
+        }
+        assert_eq!(seat_eye(&hidden, 150.0), still);
+        // In view (10 away) until it left at 150: the eye was pushed off
+        // and glides back over the clearance's ease.
+        let left = seat_world(|t| (t < 150).then_some(Vec2::new(50.0, -10.0)));
+        assert!(seat_eye(&left, 140.0).distance(still) > 30.0);
+        assert!(seat_eye(&left, 190.0).distance(still) < 1e-3);
+        assert!(largest_step(&left, 130..190) < 3.0);
+        // Out of view, then in view from 150: the eye eases aside.
+        let arriving = seat_world(|t| {
+            Some(if t < 150 {
+                Vec2::new(50.0, -30.0)
+            } else {
+                Vec2::new(50.0, -10.0)
+            })
+        });
+        assert_eq!(seat_eye(&arriving, 149.5), still);
+        assert!(seat_eye(&arriving, 190.0).distance(still) > 30.0);
+        assert!(largest_step(&arriving, 130..190) < 3.0);
+    }
+}
+
 /// The seat's own work in first person: the eye faces it and looks at it,
 /// and the view-model shows only while it works.
 #[cfg(test)]
@@ -2292,10 +3345,10 @@ mod own_work {
         crate::fx::tick_rate(&replay.episode)
     }
 
-    /// The eye faces the node it gathers from, turning at its usual rate,
-    /// and keeps facing it once the beat is over; a walk on overrides the
-    /// work. At the 2 ticks a second of a dataset episode it faces the node
-    /// by the next tick.
+    /// The eye faces the node it gathers from, turning at its usual eased
+    /// rate, and keeps facing it once the beat is over; a walk on overrides
+    /// the work. At the 2 ticks a second of a dataset episode it faces the
+    /// node within three ticks.
     #[test]
     fn the_eye_turns_to_face_the_node_it_gathers_from() {
         let r = gather(None, None);
@@ -2304,21 +3357,23 @@ mod own_work {
             (heading(&r, 0, ev - 1.0) + Vec2::X).length() < 1e-4,
             "-x before"
         );
-        // A right angle at 4.5 degrees a tick takes 20 ticks.
-        let mid = heading(&r, 0, ev + 10.0);
+        // A right angle eased to 110 degrees a second takes about 1.1
+        // seconds, 70 ticks.
+        let mid = heading(&r, 0, ev + 32.0);
         assert!(mid.x < -0.2 && mid.y > 0.2, "half way round: {mid}");
-        assert!((heading(&r, 0, ev + 30.0) - Vec2::Y).length() < 1e-3);
+        assert!((heading(&r, 0, ev + 70.0) - Vec2::Y).length() < 1e-3);
         // The beat (0.95 s) is over at tick 157; the heading holds.
         let beat_end = ev + BeatKind::Gather.seconds() * rate(&r);
         assert!((heading(&r, 0, beat_end + 50.0) - Vec2::Y).length() < 1e-3);
 
         let slow = gather(Some(2.0), None);
         assert!((heading(&slow, 0, ev) + Vec2::X).length() < 1e-4);
-        assert!((heading(&slow, 0, ev + 1.0) - Vec2::Y).length() < 1e-3);
+        assert!((heading(&slow, 0, ev + 3.0) - Vec2::Y).length() < 1e-3);
 
-        // Walking east from the event: the walk wins over the work.
+        // Walking east from the event: the walk wins over the work. The
+        // view turns right round, which eases over about 1.8 seconds.
         let walk = gather(None, Some(EVENT));
-        assert!((heading(&walk, 0, ev + 40.0) - Vec2::X).length() < 1e-3);
+        assert!((heading(&walk, 0, ev + 120.0) - Vec2::X).length() < 1e-3);
         assert!(work_beat(&walk, 0, ev + 40.0).is_none());
         assert!(work_beat(&r, 0, ev + 40.0).is_some());
     }
@@ -2329,17 +3384,17 @@ mod own_work {
     fn the_eye_looks_at_the_work_and_back() {
         let replay = ReplayRes(gather(None, None));
         let pitch = |tick: f32| {
-            let t = eye_pose(&replay, None, None, 0, tick, tick / 60.0).unwrap();
+            let t = eye_pose(&replay, None, FogHistory::Off, None, 0, tick, tick / 60.0).unwrap();
             (-t.forward().y).asin().to_degrees()
         };
         let ev = EVENT as f32;
         assert!((pitch(ev - 1.0) - PITCH_DEG).abs() < 1e-3);
         // The node 40 units off with the eye 16.5 over it: about 21 degrees.
-        let down = pitch(ev + 30.0);
+        let down = pitch(ev + 40.0);
         assert!(down > PITCH_DEG + 8.0 && down <= WORK_PITCH_MAX, "{down}");
         let beat_end = ev + BeatKind::Gather.seconds() * 60.0;
-        // The bounded return finishes within the original 0.2-second ease.
-        assert!((pitch(beat_end + WORK_EASE_SECONDS * rate(&replay)) - PITCH_DEG).abs() < 1e-3);
+        // The eased return finishes within 0.6 seconds of the beat's end.
+        assert!((pitch(beat_end + 0.6 * rate(&replay)) - PITCH_DEG).abs() < 1e-3);
         // No lookahead: frames after the playhead do not move the eye.
         let mut changed = gather(None, None);
         changed.frames.retain(|f| f.tick <= EVENT + 30);
@@ -2347,8 +3402,8 @@ mod own_work {
         let changed = ReplayRes(changed);
         let at = ev + 30.0;
         assert_eq!(
-            eye_pose(&replay, None, None, 0, at, at / 60.0),
-            eye_pose(&changed, None, None, 0, at, at / 60.0)
+            eye_pose(&replay, None, FogHistory::Off, None, 0, at, at / 60.0),
+            eye_pose(&changed, None, FogHistory::Off, None, 0, at, at / 60.0)
         );
     }
 
@@ -2358,10 +3413,11 @@ mod own_work {
         let mut r = crate::adapter::replay_from_reader(&bytes[..]).unwrap();
         r.register::<BeatTable>();
         let r = ReplayRes(r);
-        let mut previous = eye_pose(&r, None, None, 1, 2717.0, 2717.0 / 60.0).unwrap();
+        let mut previous =
+            eye_pose(&r, None, FogHistory::Off, None, 1, 2717.0, 2717.0 / 60.0).unwrap();
         for tick in 2718..=2807 {
             let t = tick as f32;
-            let eye = eye_pose(&r, None, None, 1, t, t / 60.0).unwrap();
+            let eye = eye_pose(&r, None, FogHistory::Off, None, 1, t, t / 60.0).unwrap();
             let pitch = |eye: Transform| eye.rotation.mul_vec3(Vec3::NEG_Z).y.asin().to_degrees();
             let delta = (pitch(eye) - pitch(previous)).abs();
             assert!(delta <= 4.51, "tick {tick}: pitch jumped {delta} degrees");
@@ -2370,7 +3426,16 @@ mod own_work {
         // The slow trial left the new creature off screen at the beam.
         // Finish acquisition by that recorded interaction frame.
         let beam_tick = 2792.0;
-        let beam_eye = eye_pose(&r, None, None, 1, beam_tick, beam_tick / 60.0).unwrap();
+        let beam_eye = eye_pose(
+            &r,
+            None,
+            FogHistory::Off,
+            None,
+            1,
+            beam_tick,
+            beam_tick / 60.0,
+        )
+        .unwrap();
         let desired = raw_work_pitch(&r, None, None, 1, beam_tick, beam_eye.translation);
         let actual = -beam_eye
             .rotation
@@ -2382,14 +3447,25 @@ mod own_work {
             (actual - desired).abs() < 5.0,
             "beam pitch {actual}, desired {desired}"
         );
-        let at = eye_pose(&r, None, None, 1, 2774.0, 2774.0 / 60.0);
-        let _ = eye_pose(&r, None, None, 1, 2720.0, 2720.0 / 60.0);
-        assert_eq!(eye_pose(&r, None, None, 1, 2774.0, 2774.0 / 60.0), at);
+        let at = eye_pose(&r, None, FogHistory::Off, None, 1, 2774.0, 2774.0 / 60.0);
+        let _ = eye_pose(&r, None, FogHistory::Off, None, 1, 2720.0, 2720.0 / 60.0);
+        assert_eq!(
+            eye_pose(&r, None, FogHistory::Off, None, 1, 2774.0, 2774.0 / 60.0),
+            at
+        );
         let mut truncated = r.0.clone();
         truncated.frames.retain(|f| f.tick <= 2774);
         truncated.register::<BeatTable>();
         assert_eq!(
-            eye_pose(&ReplayRes(truncated), None, None, 1, 2774.0, 2774.0 / 60.0),
+            eye_pose(
+                &ReplayRes(truncated),
+                None,
+                FogHistory::Off,
+                None,
+                1,
+                2774.0,
+                2774.0 / 60.0
+            ),
             at
         );
     }

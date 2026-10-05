@@ -19,7 +19,7 @@ THAW_MOTION_CHECK=BIN tools/viewer/check_viewer.sh   # the gate, opt in
 ```
 
 `BIN` is a built viewer. The check needs a display, like every capture. It
-records four 30 fps clips at 1280x720 from the committed fixtures. Their RGBA
+records five 30 fps clips at 1280x720 from the committed fixtures. Their RGBA
 frames go to `/dev/null`, and the whole run takes about 35 seconds on the
 workstation:
 
@@ -29,6 +29,7 @@ workstation:
 | `iso_work` | `art_pacing` from tick 0, 10 s | follow scientist 0, zoom 2.3 |
 | `ego_walk` | `art_thaw` from tick 6180, 10 s | first person, scientist 1 |
 | `ego_work` | `art_pacing` from tick 0, 10 s | first person, scientist 0 |
+| `ego_fauna` | `art_fauna` from tick 2700, 10 s | first person, scientist 1 (two repels) |
 
 The check prints every gated number with its baseline and target, then
 `MOTION_OK` or `MOTION_FAIL` with what failed. A number fails when it rises
@@ -77,29 +78,29 @@ measured as a sudden change of velocity, not a large step.
 | Quantity | Target | Main today (baseline) | Basis |
 | --- | --- | --- | --- |
 | Foot slide while planted, p95 | 10 cm/s or less | 156 to 700 cm/s | Motion papers count a contact frame as skating above 2 cm of travel between frames, and report learned controllers near 0.1 cm a frame ([Ling et al. 2020, Motion VAEs](https://arxiv.org/abs/2103.14274); [Zou et al. 2020](https://openaccess.thecvf.com/content_WACV_2020/papers/Zou_Reducing_Footskate_in_Human_Motion_Reconstruction_with_Ground_Contact_Constraints_WACV_2020_paper.pdf)) |
-| Slide over one contact, p95 | 2 cm or less | 87 to 120 cm | Same sources: one contact should stay under the per-frame skate threshold |
+| Slide over one contact, p95 | 2 cm or less | 86 to 120 cm | Same sources: one contact should stay under the per-frame skate threshold |
 | Hand to work at the action tick, median (gathers and deposits) | 0.1 m or less | 2.1 to 2.7 m (none in `ego_walk`) | The hand should land on the frame the action resolves; at 30 fps one frame is 33 ms, inside the 45 ms at which viewers start to notice audio running ahead of picture ([ITU-R BT.1359](https://www.itu.int/rec/R-REC-BT.1359/en)) |
-| First-person camera turn, p95 | 120 deg/s or less, eased | 270 and 276 deg/s | Meta's reference smooth turn is 120 deg/s, with speed and acceleration tuned for comfort ([Meta locomotion best practices](https://developers.meta.com/horizon/design/locomotion-best-practices/), [turning](https://developers.meta.com/vr/documentation/iwsdk/concepts/locomotion/turn/)) |
-| Camera pops (one-frame velocity change over 1 m) | 0 | 2 and 8 in first person, 0 in isometric | A playback camera should never cut unless the viewer asks for it |
+| First-person camera turn, p95 | 120 deg/s or less, eased | 110, 119 and 123 deg/s, the last with a repel's fast look up (270, 276 and 270 before the eased turn) | Meta's reference smooth turn is 120 deg/s, with speed and acceleration tuned for comfort ([Meta locomotion best practices](https://developers.meta.com/horizon/design/locomotion-best-practices/), [turning](https://developers.meta.com/vr/documentation/iwsdk/concepts/locomotion/turn/)) |
+| Camera pops (one-frame velocity change over 1 m) | 0 | 0 in every clip (2, 8 and 6 in first person before) | A playback camera should never cut unless the viewer asks for it |
 | First-person horizontal field of view | 75 to 90 degrees | 75 (vertical 46.7 at 16:9) | About 60 degrees on console and 90 to 100 on PC ([Field of view in video games](https://en.wikipedia.org/wiki/Field_of_view_in_video_games)) |
-| Head bob, p95 off the running mean | 1.5 to 2.5 cm, with an off switch | 4.3 cm walking, 13.3 cm working (reported, not gated) | The body's center of mass rises and falls about 3 to 5 cm a stride at walking speeds ([Orendurff et al. 2004](https://pubmed.ncbi.nlm.nih.gov/15685471/)); accessibility guidance asks for camera bob to be avoidable ([Xbox Accessibility Guideline 117](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/117)) |
+| Head bob, p95 off the running mean | 1.5 to 2.5 cm, with an off switch | 4.8 cm walking, 12.8 cm working (reported, not gated) | The body's center of mass rises and falls about 3 to 5 cm a stride at walking speeds ([Orendurff et al. 2004](https://pubmed.ncbi.nlm.nih.gov/15685471/)); accessibility guidance asks for camera bob to be avoidable ([Xbox Accessibility Guideline 117](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/117)) |
 | Suits inside each other, share of frames | 0 | 6% and 7% isometric | Bodies do not interpenetrate |
 | Suits inside a creature's core, share of frames | 0 | 9% in `iso_follow` | Same; the core is half the creature's footprint radius |
 | Scientist pops (one-frame velocity change over 1 m) | 0 | 0 in every clip | Starts, stops and turns ease over several frames |
 | Creature pops (one-frame velocity change over 1 m) | 0 | 10 in `iso_follow`, 0 elsewhere | Same |
 
 The baselines are the values in `tools/viewer/motion_baseline.json`, recorded
-from main at `948d6cb30` (2026-10-05), after the library clips, the
+from main at `16df6ca79` (2026-10-05), after the library clips, the
 first-person near field, the render tiers, the audio and the work captions
-merged. Only the library clips moved a number. The ranges above span the four clips.
+merged, with the eased first-person turn on top. The ranges above span the clips.
 
 ### Reading today's numbers
 
-- The feet slide because the walk clip's stride is fixed at about 18 viewer
-  units a cycle (`art/locomotion.rs`), while the recorded travel between
-  ticks is sometimes many strides long. The `art_fauna` fixture moves
-  scientists about 20 viewer units every two ticks, which is why
-  `iso_follow` is the worst clip.
+- The library clips and their state machine cut foot slide by about a
+  factor of five in `iso_follow` (3348 to 700 cm/s). The feet still slide
+  where the recorded travel between ticks outruns the clip's stride: the
+  `art_fauna` fixture moves scientists about 20 viewer units every two
+  ticks, which is why `iso_follow` is still the worst clip.
 - The arms now reach for the work (`reach_arms` in `fx/bones.rs`), but the
   hand still ends about 2 m from where the beat lands. The suit stands at
   its recorded position, and even the closest the wrist gets over a beat is
@@ -108,14 +109,107 @@ merged. Only the library clips moved a number. The ranges above span the four cl
   impact, partway through the beat, while this number is taken at the tick
   the action resolved. The closest the wrist gets over the beat
   (`reach.closest_m_median`) is the companion number.
-- The first-person camera turns at a constant 9 degrees a frame until it
-  faces the new heading. In `ego_work` the eye jumps several times, by up to
-  90 viewer units in a frame, when the followed scientist's position snaps.
-  Those jumps are the camera pops.
+- The first-person camera turn is eased and its pops are gone; see below.
+  The fastest frame in either first-person clip turns 119.5 deg/s.
 - The eased body path removed the scientist pops (82 in `iso_follow`
   before it merged). The 10 creature pops left in `iso_follow` are abrupt
   starts, stops and reversals in the fixture's creature paths, which have
   no easing yet.
+
+## First-person turning
+
+What changed for a viewer: in first person the view no longer whips round
+at 270 degrees a second, starting and stopping at full speed, and it no
+longer jumps across the station or around a creature. A turn now speeds up
+and slows down (`eye_look` in `thaw-viewer/src/ego.rs`):
+
+- The heading turns at up to 110 degrees a second, changing speed at most
+  360 degrees a second squared. A right angle takes about 1.1 seconds and
+  turning right round about 2.
+- The look down at the work eases the same way at up to 45 degrees a
+  second, so a turn and a look together stay near 120.
+- A repel is the exception. The look up at a creature moves at up to 270
+  degrees a second with no ease, because the creature can come into view
+  a third of a second before the beam and has to be on screen when it
+  fires. In `ego_fauna` those frames are the only ones over 120.
+- Teammates' suits still turn at 270 degrees a second, because a walking
+  suit has to face along its path or its feet slide. The eye's own suit is
+  not drawn.
+
+The look is integrated on a fixed grid of a thirtieth of a second, in runs
+that start at rest at fixed anchors 8 seconds apart (`eye_look`). A tick
+reads the run that started one to two anchors back, blended by a
+smoothstep across the interval from the run that started an anchor before
+that, so the view is continuous at every anchor. Once the eye has settled
+on its targets the two runs are the same, so the blend changes nothing.
+While the targets change faster than the eye can settle (a scientist
+zigzagging every second), the two runs can differ. When they differ by
+less than half a turn the blend adds at most about 34 degrees a second to
+the turn. Runs can also settle a whole turn apart, because the blend
+chooses which whole turn from the short way between them at the interval's
+start; then the blend sweeps that turn. A review probe with random headings
+held for 20 to 140 ticks measured up to 177 degrees a second there, against
+270 with jumps on main (open item below). A first version restarted the
+turn from rest 2.5 seconds back on every frame, so the restart point decided
+the answer and the view jumped up to 170 degrees in a frame. The runs are
+kept in the model (`EyeMemo`, a derived table), so playback extends them by
+a step a frame. A step is kept only once the frame after the next has
+arrived, a replaced or rewound frame drops the steps it could change, a new
+model starts over, and only the runs in use and the last few eyes
+(scientist and fog) are kept. Seeking anywhere gives what a fresh model
+computes, which a test checks.
+
+The camera pops came from the pushes that keep the eye clear of the
+station, of built structures and of leviathans. Each moves a point out of a
+part, a structure or a creature by its nearest side, so when a scientist
+crosses the station compound the side the eye is pushed to swaps at once:
+in `ego_work` the eye jumped about 90 viewer units in one frame. The
+combined push is now averaged over the last 0.4 seconds, the middle of
+that span weighing most (`eye_ground`), so the eye glides across in about a
+third of a second. While it glides it can pass closer to a station part, a
+structure, a creature or a teammate than the usual clearance.
+
+Each step of the history, push and look alike, uses the fog of its own
+tick: in a seat, the seat's own fog from its frames; in a spectator's fog
+layer, the layer at that tick. So the eye moves only for what the view saw
+at the time: a creature that was out of view moves nothing even after it
+has left, and one coming into view eases the eye aside. The look at the work is aimed
+from where the eye stood at that step.
+
+![First person at tick 356 of art_pacing, before (top, pushed about 90 units off to the station's far side) and after (bottom, mid-glide behind a teammate)](shots/ego_turning_station.jpg)
+
+At tick 356 of `art_pacing`, main shows the view from about 90 units away,
+on the far side of the station. With the glide the eye is half way across,
+just behind a teammate who fills much of the frame for a moment.
+
+Cost: a seek integrates at most 24 seconds of history, however long the
+episode. In a release build with a scientist's fog layer on, on episodes
+built by repeating `art_fog` end to end, the first `eye_pose` at the end of
+the episode took 108 milliseconds at 10 minutes, 44 at 40 and 248 at 60 (it
+depends on where the tick falls between anchors, not on the length), and
+playback took 160 to 290 microseconds a frame, the fog at each new step
+included (the `eye_cost` test, ignored by default). Without fog, on
+`art_fog` itself, it took about 90 microseconds a frame against 107 on
+main. Before this rework a first seek built the whole episode: 20 to 37
+seconds at 60 minutes with fog.
+
+To see it, record `ego_work` or `ego_fauna` with
+`tools/viewer/motion_check.sh`, or play `art_pacing` in first person past
+tick 350, where the scientist crosses the station.
+
+### Open item: the blend can sweep a whole turn
+
+The anchor blend (`eye_look` in `thaw-viewer/src/ego.rs`) picks which whole
+turn separates the two runs from the short way between them at the start
+of the interval. Two runs that start that interval on opposite sides of a
+heading can then settle 360 degrees apart, and the blend sweeps the turn,
+up to 177 degrees a second in a review probe with random headings held for
+20 to 140 ticks. The tests alternate between two headings and do not catch
+it. Picking the turn relative to each run's target instead fixed random
+headings but broke the 2-ticks-a-second zigzag and an `art_fauna` scan, so
+it was not merged. A fix needs a rule that holds for both, tested with
+random-heading walks (`turns_that_never_settle_stay_eased`) asserting the
+turn rate stays under the cap plus the blend's allowance.
 
 ## What the check does not cover
 

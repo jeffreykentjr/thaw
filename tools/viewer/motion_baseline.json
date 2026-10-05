@@ -1,11 +1,30 @@
 {
  "clips": {
+  "ego_fauna": {
+   "camera.jerk_m_s3_p95": 5935.721,
+   "camera.pops": 0,
+   "camera.turn_deg_s_p95": 122.535,
+   "camera.turn_jerk_deg_s3_p95": 15129.535,
+   "foot_slide.per_contact_cm_p95": 143.401,
+   "foot_slide.speed_cm_s_p95": 66.158,
+   "frames": 300,
+   "overlap.scientist_creature_share": 0.01,
+   "overlap.scientist_pair_share": 0.0,
+   "pops.creature": 6,
+   "pops.scientist": 0,
+   "pops.scientist_accel_m_s2_p95": 145.054,
+   "reach.at_tick_m_median": 1.032,
+   "ticks": [
+    2700.0,
+    2986.0
+   ]
+  },
   "ego_walk": {
    "camera.jerk_m_s3_p95": 1441.113,
-   "camera.pops": 2,
-   "camera.turn_deg_s_p95": 270.0,
-   "camera.turn_jerk_deg_s3_p95": 21000.011,
-   "foot_slide.per_contact_cm_p95": 86.887,
+   "camera.pops": 0,
+   "camera.turn_deg_s_p95": 110.0,
+   "camera.turn_jerk_deg_s3_p95": 5485.325,
+   "foot_slide.per_contact_cm_p95": 85.869,
    "foot_slide.speed_cm_s_p95": 283.984,
    "frames": 300,
    "overlap.scientist_creature_share": 0.0,
@@ -20,10 +39,10 @@
    ]
   },
   "ego_work": {
-   "camera.jerk_m_s3_p95": 9779.178,
-   "camera.pops": 8,
-   "camera.turn_deg_s_p95": 276.013,
-   "camera.turn_jerk_deg_s3_p95": 243272.822,
+   "camera.jerk_m_s3_p95": 4629.125,
+   "camera.pops": 0,
+   "camera.turn_deg_s_p95": 118.845,
+   "camera.turn_jerk_deg_s3_p95": 10801.642,
    "foot_slide.per_contact_cm_p95": 88.483,
    "foot_slide.speed_cm_s_p95": 155.84,
    "frames": 300,

@@ -87,7 +87,7 @@ impl Plugin for ViewPlugin {
                 OnEnter(ViewState::Ready),
                 (compute_bounds, camera::spawn_edge_markers),
             )
-            .add_systems(Startup, spawn_camera)
+            .add_systems(Startup, (spawn_camera, crate::ego::register_memo))
             // After the transforms are final (the eye and every mesh) and
             // before visibility is worked out from them.
             .add_systems(
