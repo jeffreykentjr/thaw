@@ -77,6 +77,7 @@ mod focus;
 mod fx;
 mod hud;
 mod inspector;
+mod intent;
 mod live;
 mod look;
 mod map;

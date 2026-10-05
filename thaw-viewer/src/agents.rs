@@ -483,7 +483,8 @@ pub struct AgentsPlugin;
 
 impl Plugin for AgentsPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(OnEnter(ViewState::Ready), spawn_agents)
+        app.add_plugins(crate::intent::IntentPlugin)
+            .add_systems(OnEnter(ViewState::Ready), spawn_agents)
             .add_systems(
                 Update,
                 (
@@ -706,7 +707,10 @@ fn update_agents(
     // replay the Team panel names everyone, so the art camera shows no
     // crew names at all.
     let own = seat.as_ref().and_then(|s| s.seat()).map(|k| k as usize);
-    let named = |i: usize| !compact || (own.is_some() && own != Some(i));
+    // In the isometric art camera the intent tags (`intent.rs`) carry the
+    // name with the task, over the helmet, so the flat marker stands down.
+    let tagged = compact && palette::isometric();
+    let named = |i: usize| !tagged && (!compact || (own.is_some() && own != Some(i)));
     let known: Vec<_> = regions::regions(&replay)
         .into_iter()
         .filter(|region| regions::region_known(&fog, region.zone))

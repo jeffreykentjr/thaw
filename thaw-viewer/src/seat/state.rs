@@ -23,7 +23,7 @@
 //! mirror, the mirror is sent again, so what the person sees is what runs
 //! (design section 20.5).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use serde_json::Value;
 use thaw_protocol::seat::{
@@ -43,6 +43,17 @@ pub struct LogLine {
     pub text: String,
     /// A send the sim did not deliver to anyone it was meant for.
     pub warn: bool,
+}
+
+/// A message that reached the seat, with what it said as data: a radio
+/// payload (`{"payload": ...}`) or an inbox entry (kind, zone, resource,
+/// text). Kept whole, unlike the team log, so a view at any tick of a
+/// recording can draw the messages that reached the seat around it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Received {
+    pub tick: u64,
+    pub from: u32,
+    pub content: Value,
 }
 
 /// Why the seat did not send a command.
@@ -170,6 +181,11 @@ pub struct SeatState {
     pub last_error: Option<SeatError>,
     pub end: Option<SeatEnd>,
     pub log: Vec<LogLine>,
+    /// Every message that reached the seat, in arrival order, uncapped.
+    pub received: Vec<Received>,
+    /// The keys of `received` (tick, sender, a hash of the content), so a
+    /// repeat is found without scanning the list.
+    received_keys: HashSet<(u64, u32, u64)>,
     /// Tick of the newest view.
     pub view_tick: Option<u64>,
     /// The newest view: what the input enables gestures from (never the
@@ -193,6 +209,19 @@ pub struct SeatState {
 }
 
 impl SeatState {
+    /// Keep a received message once, however many views or results
+    /// repeat it.
+    fn receive(&mut self, got: Received) {
+        use std::hash::{Hash, Hasher};
+        // SipHash with fixed keys: the same content always gives the same
+        // key, on every run.
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        got.content.to_string().hash(&mut h);
+        if self.received_keys.insert((got.tick, got.from, h.finish())) {
+            self.received.push(got);
+        }
+    }
+
     pub fn new(read_only: bool) -> Self {
         SeatState {
             read_only,
@@ -279,6 +308,11 @@ impl SeatState {
                     if !self.log.contains(&line) {
                         self.log.push(line);
                     }
+                    self.receive(Received {
+                        tick: radio.received_tick,
+                        from: radio.sender,
+                        content: serde_json::json!({ "payload": radio.payload }),
+                    });
                 }
                 let excess = self.log.len().saturating_sub(LOG_KEEP);
                 self.log.drain(..excess);
@@ -323,6 +357,9 @@ impl SeatState {
                         });
                         let excess = self.sends.len().saturating_sub(LOG_KEEP);
                         self.sends.drain(..excess);
+                    }
+                    for got in received_in(&r.content) {
+                        self.receive(got);
                     }
                     let lines = log_lines_with(&r.content, |a| self.name(a), &self.sends);
                     self.log.extend(lines);
@@ -603,6 +640,25 @@ pub fn message_words(entry: &Value) -> String {
         text.push_str(&format!(" \"{note}\""));
     }
     text
+}
+
+/// The inbox entries in one tool result that came from a teammate.
+fn received_in(content: &str) -> Vec<Received> {
+    let Ok(obs) = serde_json::from_str::<Value>(content) else {
+        return Vec::new();
+    };
+    obs.get("inbox")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|e| {
+            Some(Received {
+                tick: e.get("tick")?.as_u64()?,
+                from: e.get("from")?.as_u64()? as u32,
+                content: e.clone(),
+            })
+        })
+        .collect()
 }
 
 /// The team log lines in one tool result: each inbox entry, then each

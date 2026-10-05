@@ -752,7 +752,9 @@ impl Plugin for WorldOnlyPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(
             PostUpdate,
-            hide_hud.before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
+            hide_hud
+                .after(crate::intent::IntentSystems)
+                .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
         );
     }
 }
@@ -774,10 +776,17 @@ fn hide_hud(
         (
             Or<(With<Text2d>, With<Mesh2d>, With<Sprite>)>,
             Without<Node>,
+            Without<crate::intent::ArcRibbon>,
         ),
     >,
+    // The first-person message ribbons: a 3D mesh, but an overlay.
+    mut ribbons: Query<&mut Visibility, (With<crate::intent::ArcRibbon>, Without<Node>)>,
 ) {
-    for mut visibility in roots.iter_mut().chain(overlay.iter_mut()) {
+    for mut visibility in roots
+        .iter_mut()
+        .chain(overlay.iter_mut())
+        .chain(ribbons.iter_mut())
+    {
         if *visibility != Visibility::Hidden {
             *visibility = Visibility::Hidden;
         }
