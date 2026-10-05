@@ -5,6 +5,37 @@
    "camera.pops": 0,
    "camera.turn_deg_s_p95": 122.535,
    "camera.turn_jerk_deg_s3_p95": 15129.535,
+   "clock": {
+    "advancing_frames": 143,
+    "fps": 30.0,
+    "last_step": 2.0,
+    "step": 2.0
+   },
+   "coverage": {
+    "modes": [
+     "Ego"
+    ],
+    "scientists": {
+     "0": {
+      "bones": [
+       300,
+       300,
+       300,
+       300
+      ],
+      "drawn": 300
+     },
+     "1": {
+      "bones": [
+       0,
+       0,
+       0,
+       0
+      ],
+      "drawn": 0
+     }
+    }
+   },
    "foot_slide.per_contact_cm_p95": 143.401,
    "foot_slide.speed_cm_s_p95": 66.158,
    "frames": 300,
@@ -14,16 +45,82 @@
    "pops.scientist": 0,
    "pops.scientist_accel_m_s2_p95": 145.054,
    "reach.at_tick_m_median": 1.032,
+   "reach.cases": [
+    [
+     "0",
+     "deposit",
+     2725
+    ],
+    [
+     "0",
+     "process",
+     2705
+    ]
+   ],
    "ticks": [
     2700.0,
     2986.0
-   ]
+   ],
+   "view_model.cases": [
+    [
+     "gather",
+     2757.84
+    ],
+    [
+     "process",
+     2718.6
+    ],
+    [
+     "repel",
+     2791.08
+    ],
+    [
+     "repel",
+     2823.48
+    ]
+   ],
+   "view_model.contact_m_by_case": {
+    "gather@2757.840": 5.371,
+    "process@2718.600": 11.075
+   },
+   "view_model.contact_m_max": 11.075
   },
   "ego_walk": {
    "camera.jerk_m_s3_p95": 1441.113,
    "camera.pops": 0,
    "camera.turn_deg_s_p95": 110.0,
    "camera.turn_jerk_deg_s3_p95": 5485.325,
+   "clock": {
+    "advancing_frames": 299,
+    "fps": 30.0,
+    "last_step": 2.0,
+    "step": 2.0
+   },
+   "coverage": {
+    "modes": [
+     "Ego"
+    ],
+    "scientists": {
+     "0": {
+      "bones": [
+       297,
+       297,
+       297,
+       297
+      ],
+      "drawn": 297
+     },
+     "1": {
+      "bones": [
+       0,
+       0,
+       0,
+       0
+      ],
+      "drawn": 0
+     }
+    }
+   },
    "foot_slide.per_contact_cm_p95": 85.869,
    "foot_slide.speed_cm_s_p95": 283.984,
    "frames": 300,
@@ -33,16 +130,64 @@
    "pops.scientist": 0,
    "pops.scientist_accel_m_s2_p95": 14.227,
    "reach.at_tick_m_median": null,
+   "reach.cases": [
+    [
+     "0",
+     "process",
+     6752
+    ]
+   ],
    "ticks": [
     6180.0,
     6778.0
-   ]
+   ],
+   "view_model.cases": [
+    [
+     "process",
+     6696.6
+    ]
+   ],
+   "view_model.contact_m_by_case": {
+    "process@6696.600": 6.388
+   },
+   "view_model.contact_m_max": 6.388
   },
   "ego_work": {
    "camera.jerk_m_s3_p95": 4629.125,
    "camera.pops": 0,
    "camera.turn_deg_s_p95": 118.845,
    "camera.turn_jerk_deg_s3_p95": 10801.642,
+   "clock": {
+    "advancing_frames": 299,
+    "fps": 30.0,
+    "last_step": 2.0,
+    "step": 1.9999998807907104
+   },
+   "coverage": {
+    "modes": [
+     "Ego"
+    ],
+    "scientists": {
+     "0": {
+      "bones": [
+       0,
+       0,
+       0,
+       0
+      ],
+      "drawn": 0
+     },
+     "1": {
+      "bones": [
+       276,
+       276,
+       276,
+       276
+      ],
+      "drawn": 276
+     }
+    }
+   },
    "foot_slide.per_contact_cm_p95": 88.483,
    "foot_slide.speed_cm_s_p95": 155.84,
    "frames": 300,
@@ -52,16 +197,139 @@
    "pops.scientist": 0,
    "pops.scientist_accel_m_s2_p95": 72.362,
    "reach.at_tick_m_median": 2.365,
+   "reach.cases": [
+    [
+     "1",
+     "deposit",
+     233
+    ],
+    [
+     "1",
+     "deposit",
+     299
+    ],
+    [
+     "1",
+     "gather",
+     73
+    ],
+    [
+     "1",
+     "gather",
+     89
+    ],
+    [
+     "1",
+     "gather",
+     121
+    ],
+    [
+     "1",
+     "gather",
+     399
+    ],
+    [
+     "1",
+     "gather",
+     415
+    ],
+    [
+     "1",
+     "process",
+     235
+    ],
+    [
+     "1",
+     "process",
+     557
+    ]
+   ],
    "ticks": [
     0.0,
     597.9999389648438
-   ]
+   ],
+   "view_model.cases": [
+    [
+     "deposit",
+     262.32
+    ],
+    [
+     "deposit",
+     292.92
+    ],
+    [
+     "deposit",
+     323.52
+    ],
+    [
+     "gather",
+     75.24
+    ],
+    [
+     "gather",
+     109.44
+    ],
+    [
+     "gather",
+     431.24
+    ],
+    [
+     "gather",
+     465.44
+    ],
+    [
+     "process",
+     225.0
+    ]
+   ],
+   "view_model.contact_m_by_case": {
+    "deposit@262.320": 0.644,
+    "deposit@292.920": 0.003,
+    "deposit@323.520": 0.0,
+    "gather@109.440": 0.267,
+    "gather@431.240": 2.142,
+    "gather@465.440": 1.872,
+    "gather@75.240": 1.006,
+    "process@225.000": 4.864
+   },
+   "view_model.contact_m_max": 4.864
   },
   "iso_follow": {
    "camera.jerk_m_s3_p95": 435.038,
    "camera.pops": 0,
    "camera.turn_deg_s_p95": 0.0,
    "camera.turn_jerk_deg_s3_p95": 0.522,
+   "clock": {
+    "advancing_frames": 449,
+    "fps": 30.0,
+    "last_step": 2.0,
+    "step": 2.0
+   },
+   "coverage": {
+    "modes": [
+     "Follow"
+    ],
+    "scientists": {
+     "0": {
+      "bones": [
+       450,
+       450,
+       450,
+       450
+      ],
+      "drawn": 450
+     },
+     "1": {
+      "bones": [
+       450,
+       450,
+       450,
+       450
+      ],
+      "drawn": 450
+     }
+    }
+   },
    "foot_slide.per_contact_cm_p95": 120.292,
    "foot_slide.speed_cm_s_p95": 700.188,
    "frames": 450,
@@ -71,16 +339,247 @@
    "pops.scientist": 0,
    "pops.scientist_accel_m_s2_p95": 265.99,
    "reach.at_tick_m_median": 2.7,
+   "reach.cases": [
+    [
+     "0",
+     "deposit",
+     1876
+    ],
+    [
+     "0",
+     "deposit",
+     1957
+    ],
+    [
+     "0",
+     "deposit",
+     2069
+    ],
+    [
+     "0",
+     "deposit",
+     2180
+    ],
+    [
+     "0",
+     "deposit",
+     2188
+    ],
+    [
+     "0",
+     "deposit",
+     2637
+    ],
+    [
+     "0",
+     "deposit",
+     2725
+    ],
+    [
+     "0",
+     "gather",
+     1889
+    ],
+    [
+     "0",
+     "gather",
+     2129
+    ],
+    [
+     "0",
+     "gather",
+     2297
+    ],
+    [
+     "0",
+     "gather",
+     2397
+    ],
+    [
+     "0",
+     "gather",
+     2649
+    ],
+    [
+     "0",
+     "process",
+     1949
+    ],
+    [
+     "0",
+     "process",
+     2049
+    ],
+    [
+     "0",
+     "process",
+     2285
+    ],
+    [
+     "0",
+     "process",
+     2385
+    ],
+    [
+     "0",
+     "process",
+     2509
+    ],
+    [
+     "0",
+     "process",
+     2525
+    ],
+    [
+     "0",
+     "process",
+     2581
+    ],
+    [
+     "0",
+     "process",
+     2705
+    ],
+    [
+     "1",
+     "deposit",
+     1913
+    ],
+    [
+     "1",
+     "deposit",
+     2057
+    ],
+    [
+     "1",
+     "deposit",
+     2249
+    ],
+    [
+     "1",
+     "deposit",
+     2349
+    ],
+    [
+     "1",
+     "deposit",
+     2449
+    ],
+    [
+     "1",
+     "deposit",
+     2524
+    ],
+    [
+     "1",
+     "deposit",
+     2532
+    ],
+    [
+     "1",
+     "deposit",
+     2664
+    ],
+    [
+     "1",
+     "gather",
+     2313
+    ],
+    [
+     "1",
+     "gather",
+     2461
+    ],
+    [
+     "1",
+     "gather",
+     2713
+    ],
+    [
+     "1",
+     "process",
+     1981
+    ],
+    [
+     "1",
+     "process",
+     1997
+    ],
+    [
+     "1",
+     "process",
+     2101
+    ],
+    [
+     "1",
+     "process",
+     2173
+    ],
+    [
+     "1",
+     "process",
+     2189
+    ],
+    [
+     "1",
+     "process",
+     2293
+    ],
+    [
+     "1",
+     "process",
+     2393
+    ],
+    [
+     "1",
+     "process",
+     2673
+    ]
+   ],
    "ticks": [
     1870.0,
     2768.0
-   ]
+   ],
+   "view_model.cases": [],
+   "view_model.contact_m_by_case": {},
+   "view_model.contact_m_max": null
   },
   "iso_work": {
    "camera.jerk_m_s3_p95": 128.385,
    "camera.pops": 0,
    "camera.turn_deg_s_p95": 0.0,
    "camera.turn_jerk_deg_s3_p95": 0.535,
+   "clock": {
+    "advancing_frames": 299,
+    "fps": 30.0,
+    "last_step": 2.0,
+    "step": 1.9999998807907104
+   },
+   "coverage": {
+    "modes": [
+     "Follow"
+    ],
+    "scientists": {
+     "0": {
+      "bones": [
+       300,
+       300,
+       300,
+       300
+      ],
+      "drawn": 300
+     },
+     "1": {
+      "bones": [
+       300,
+       300,
+       300,
+       300
+      ],
+      "drawn": 300
+     }
+    }
+   },
    "foot_slide.per_contact_cm_p95": 88.483,
    "foot_slide.speed_cm_s_p95": 235.646,
    "frames": 300,
@@ -90,10 +589,105 @@
    "pops.scientist": 0,
    "pops.scientist_accel_m_s2_p95": 56.906,
    "reach.at_tick_m_median": 2.092,
+   "reach.cases": [
+    [
+     "0",
+     "deposit",
+     232
+    ],
+    [
+     "0",
+     "deposit",
+     265
+    ],
+    [
+     "0",
+     "deposit",
+     298
+    ],
+    [
+     "0",
+     "deposit",
+     587
+    ],
+    [
+     "0",
+     "gather",
+     57
+    ],
+    [
+     "0",
+     "gather",
+     73
+    ],
+    [
+     "0",
+     "gather",
+     413
+    ],
+    [
+     "0",
+     "gather",
+     429
+    ],
+    [
+     "0",
+     "process",
+     201
+    ],
+    [
+     "1",
+     "deposit",
+     233
+    ],
+    [
+     "1",
+     "deposit",
+     299
+    ],
+    [
+     "1",
+     "gather",
+     73
+    ],
+    [
+     "1",
+     "gather",
+     89
+    ],
+    [
+     "1",
+     "gather",
+     121
+    ],
+    [
+     "1",
+     "gather",
+     399
+    ],
+    [
+     "1",
+     "gather",
+     415
+    ],
+    [
+     "1",
+     "process",
+     235
+    ],
+    [
+     "1",
+     "process",
+     557
+    ]
+   ],
    "ticks": [
     0.0,
     597.9999389648438
-   ]
+   ],
+   "view_model.cases": [],
+   "view_model.contact_m_by_case": {},
+   "view_model.contact_m_max": null
   }
  }
 }

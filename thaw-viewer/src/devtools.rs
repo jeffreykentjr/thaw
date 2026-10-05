@@ -458,6 +458,7 @@ fn log_motion_frame(
     )>,
     footprints: Option<Res<crate::art::fauna_footprint::Footprints>>,
     contact: Option<Res<crate::ego::ViewModelContact>>,
+    view_models: Query<(&GlobalTransform, &InheritedVisibility), With<crate::ego::ViewModel>>,
     mut logged: Local<u32>,
 ) {
     let Some(pb) = pb else {
@@ -530,14 +531,32 @@ fn log_motion_frame(
         "camera": {"p": v3(translation), "q": [rotation.x, rotation.y, rotation.z, rotation.w], "fov": fov, "aspect": aspect},
         "scientists": scientists,
         "fauna": creatures,
-        "view_model": contact.and_then(|c| c.0).map(|(kind, impact, at, site)| serde_json::json!({
-            "kind": format!("{kind:?}").to_lowercase(),
-            "impact": impact,
-            "contact": v3(at),
-            "target": v3(site),
-        })),
+        "view_model": contact.and_then(|c| c.0).and_then(|(kind, impact, _, site)| {
+            let (root, visible) = view_models.single().ok()?;
+            view_model_entry(kind, impact, site, root, visible.get())
+        }),
     });
     println!("motion {line}");
+}
+
+/// Read the propagated attachment, including any late camera effects. The
+/// pose system's requested point can precede those effects and is not the
+/// point rendered in this frame.
+fn view_model_entry(
+    kind: crate::fx::beats::BeatKind,
+    impact: f32,
+    site: Vec3,
+    root: &GlobalTransform,
+    drawn: bool,
+) -> Option<serde_json::Value> {
+    drawn.then(|| {
+        serde_json::json!({
+            "kind": format!("{kind:?}").to_lowercase(),
+            "impact": impact,
+            "contact": v3(root.transform_point(crate::ego::contact_point(kind))),
+            "target": v3(site),
+        })
+    })
 }
 
 fn finish_clip(mut state: ResMut<ClipState>, clip: Res<Clip>, mut exit: MessageWriter<AppExit>) {
@@ -562,6 +581,25 @@ fn finish_clip(mut state: ResMut<ClipState>, clip: Res<Clip>, mut exit: MessageW
 #[cfg(test)]
 mod clip_tests {
     use super::*;
+
+    #[test]
+    fn view_model_contact_uses_the_propagated_camera_attachment() {
+        use crate::fx::beats::BeatKind;
+        let camera = GlobalTransform::from(
+            Transform::from_xyz(4.0, 2.0, -3.0).with_rotation(Quat::from_rotation_y(0.7)),
+        );
+        let pose = Transform::from_xyz(0.2, -0.1, -0.5);
+        let root = camera.mul_transform(pose);
+        let site = Vec3::new(5.0, 1.0, -4.0);
+        let entry = view_model_entry(BeatKind::Gather, 42.0, site, &root, true).unwrap();
+        let expected = camera
+            .transform_point(pose.transform_point(crate::ego::contact_point(BeatKind::Gather)));
+        for (i, coordinate) in expected.to_array().into_iter().enumerate() {
+            assert!((entry["contact"][i].as_f64().unwrap() - f64::from(coordinate)).abs() < 1e-6);
+        }
+        assert_eq!(entry["target"], serde_json::json!(v3(site)));
+        assert!(view_model_entry(BeatKind::Gather, 42.0, site, &root, false).is_none());
+    }
 
     #[test]
     fn incomplete_or_failed_clip_writer_exits_with_error() {

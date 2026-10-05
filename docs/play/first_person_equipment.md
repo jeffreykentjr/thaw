@@ -2,7 +2,7 @@
 
 ## Handover: gather framing (2026-10-05)
 
-Branch `feat/viewmodel-hands`. What ships: deposit contact at the station's
+Merged on October 5. What ships: deposit contact at the station's
 door with the cargo cartridge handover; gathers that aim at the near face
 of the node's site (outcrop mass edge, vent scan-rock edge) with a 3 unit
 dip, the sparks on that face, and any creature or teammate between the eye
@@ -19,7 +19,7 @@ branch history has each step): a step in to the node, which put the eye
 among an outcrop's spires, inside vent steam or behind a creature; and an
 extra yaw toward the face, which pushed camera turn p95 past main's.
 
-Next step: once the ego-turning work (PR #683) is on main, give a gather
+Next step: the camera turning work is now on main. Give a gather
 its own look, a pitch and yaw toward the node's near face rate limited
 together with the heading's turn, so the face and the glove's reach meet
 inside the frame. Judge it on the gather stills below against main at full
@@ -27,8 +27,10 @@ size and land it only where it reads more clearly at every node. Gates to
 run: `check_viewer.sh` with the void check, `CAMERA=all
 determinism_check.sh`, `ab_merge.sh`, and `tools/viewer/motion_check.sh`
 (camera jerk, turn and pops within main's on ego_work and ego_walk). The
-clean-context review of this track had not run at handover; its findings
-will be in `~/Documents/scratch/thaw-team-push/rt_viewmodel-hands.md`.
+final rebases were merged with green CI, but their display checks were not
+rerun. Integrated captures found camera jerk regressions; the continuation
+is repairing those before accepting further framing changes. Gather and
+process contact are still open.
 
 Reproduce the contact numbers (contact at each beat's impact on the motion
 check's first-person work clip, art_pacing, scientist 0):
