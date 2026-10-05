@@ -9,6 +9,8 @@ custom resources, species, and presentation packs.
 [Motion reference bar](reference_bar.md) gives the measured motion baseline and its targets.
 [Gameplay visuals](visual_gameplay.md) inventories action and world-change
 feedback, including the unfinished first-person arm, tool, and materials.
+[Presentation physics](presentation_physics.md) covers quake rubble, cargo
+sway and repel recoil.
 [Positional sound](audio.md) covers the first-person listener, distance
 filtering, the station reverb and where radio voices come from.
 The [delivery record](richer_worlds.md) records engineering checks and the

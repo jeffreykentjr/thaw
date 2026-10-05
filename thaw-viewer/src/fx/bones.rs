@@ -342,7 +342,7 @@ pub fn two_bone(s: Vec3, e: Vec3, w: Vec3, t: Vec3) -> (Quat, Quat) {
 
 /// A bone's transform in its suit root's frame, from this frame's local
 /// transforms only (never a propagated one), and that root.
-fn in_root(
+pub(super) fn in_root(
     entity: Entity,
     parents: &Query<&ChildOf>,
     transforms: &Query<&mut Transform>,
@@ -358,7 +358,7 @@ fn in_root(
     None
 }
 
-fn rotation_of(m: &Affine3A) -> Quat {
+pub(super) fn rotation_of(m: &Affine3A) -> Quat {
     m.to_scale_rotation_translation().1
 }
 
@@ -512,11 +512,13 @@ pub(super) fn reach_arms(
     }
 }
 
-/// Put every cargo part back on its chest mount before the reach moves any.
+/// Put every cargo part back on its chest mount, turned as mounted, before
+/// the reach moves any or the sway tips it: each frame starts from rest.
 pub(super) fn rest_cargo(mut cargo: Query<(&CargoRest, &mut Transform)>) {
     for (mount, mut t) in &mut cargo {
-        if t.translation != mount.rest.translation {
+        if t.translation != mount.rest.translation || t.rotation != mount.rest.rotation {
             t.translation = mount.rest.translation;
+            t.rotation = mount.rest.rotation;
         }
     }
 }

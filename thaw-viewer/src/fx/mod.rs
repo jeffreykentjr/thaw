@@ -27,6 +27,7 @@ pub mod beats;
 pub mod bones;
 pub mod decals;
 pub mod particles;
+pub mod physics;
 pub mod readability;
 pub mod shake;
 pub mod station;
@@ -224,6 +225,7 @@ impl Plugin for FxPlugin {
                 particles::spawn_batches,
                 ambient::spawn_vent_pools,
                 shake::spawn_flash,
+                physics::spawn_rubble,
             ),
         )
         .add_systems(
@@ -255,6 +257,7 @@ impl Plugin for FxPlugin {
                         ambient::footsteps,
                         ambient::fauna_dust,
                         ambient::departures,
+                        physics::quake_rubble,
                         decals::actor_decals,
                         decals::threat_telegraphs,
                         decals::move_markers,
@@ -274,11 +277,24 @@ impl Plugin for FxPlugin {
         )
         .add_systems(
             PostUpdate,
-            (bones::rest_cargo, bones::pose_bones, bones::reach_arms)
+            (
+                bones::rest_cargo,
+                bones::pose_bones,
+                bones::reach_arms,
+                physics::cargo_sway,
+            )
                 .chain()
                 .after(bevy::app::AnimationSystems)
                 .before(bevy::transform::TransformSystems::Propagate)
                 .run_if(in_state(ViewState::Ready)),
+        )
+        .add_systems(
+            PostUpdate,
+            physics::fauna_recoil
+                .after(bevy::app::AnimationSystems)
+                .before(bevy::transform::TransformSystems::Propagate)
+                .run_if(in_state(ViewState::Ready))
+                .run_if(resource_exists::<Playback>),
         )
         .add_systems(
             PostUpdate,
