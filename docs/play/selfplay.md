@@ -491,3 +491,42 @@ the repaired production registration passes.
 Native and WASM viewer checks pass 575 tests with four ignored, and the
 existing all-camera determinism check passes. This establishes the label
 ordering repair; browser first-person shader noise remains a separate issue.
+
+### Paused browser shader clock
+
+An explicit `capture_frame=0` browser query pins only the shader globals frame
+number while replay playback is paused. The browser reads all decoded values:
+the parameter must occur exactly once with value `0`. An absent, invalid or
+duplicate value installs no override. Both playing and following the live
+stream must be stopped. Loading, active playback, live following, resumed
+playback and an unloaded replay retain the natural shader frame number.
+Ordinary human play, including its pause screen, uses the natural clock.
+
+Bevy prepares the normal globals uniform first. The capture override then
+changes its reflected `frame_count` field and uploads the uniform before
+resource flushing. The main and render engine frame counters and both shader
+time fields remain unchanged. This fixes the changing noise sample used by
+WebGPU first-person contact shadows without freezing engine asset ages.
+
+The bounded causal check uses the retained 48-scientist recording at tick
+2000, first person, the original Look and two 45-second waits at the actual
+1280 by 577 viewport and DPR 1. Both worlds finish building, both browser
+failure lists are empty, and every decoded channel byte matches. This is
+one scene diagnostic, not a general quality or cache pixel-identity claim.
+Original failed controls, the invalid startup attempt, corrected commands
+and exact source and binary bindings remain under the sibling
+`thaw-crowd-scale-work/reconcile/` directory in `render-frame-diagnostic.md`.
+The display-free tests exercise query rejection, extraction through loading,
+pause, resume and unload, the actual advancing live-follow clock, preservation
+of actual shader time fields and engine counters, and rejection of missing or type-changed shader fields.
+Strict native, WebGL2 and WebGPU viewer checks pass; native tests pass 581
+checks with four ignored.
+
+Independent review found active live following being mistaken for a pause.
+The repair requires both clock modes to be stopped. Its regression executes
+the actual playback advance and extraction schedules across all four flag
+states and a pause resumed by live following. Restoring the old condition
+fails that test. The original rejection and focused repair review are retained
+in `/tmp/thaw-paused-shader-capture-review.md`; the local repair gate and
+negative are in `.cache/paused-live-follow-gate.log` and
+`.cache/paused-live-follow-negative.log` in the coordinator checkout.
