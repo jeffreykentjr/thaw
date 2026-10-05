@@ -207,3 +207,266 @@ def test_material_recipe_refuses_invalid_normal_strength(scale):
                 if "baseColorTexture" not in m.get("pbrMetallicRoughness", {}))
     with pytest.raises(ValueError, match="Invalid normal strength"):
         attach(source, size=128, overrides={name: {"profile": "fabric", "normal_strength": scale}})
+
+
+def _equipment_source():
+    from optimize_glb_png import pack_glb
+    positions = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0]], dtype='<f4')
+    normal = np.tile([0, 0, 1], (3, 1)).astype('<f4')
+    uv = np.array([[.1, .1], [.8, .1], [.1, .8]], dtype='<f4')
+    tangent = np.tile([1, 0, 0, 1], (3, 1)).astype('<f4')
+    indices = np.array([0, 1, 2], dtype='<u4')
+    binary, views, accessors = bytearray(), [], []
+    for values, kind in ((positions, 'VEC3'), (normal, 'VEC3'), (uv, 'VEC2'),
+                         (tangent, 'VEC4'), (indices, 'SCALAR')):
+        views.append({'buffer': 0, 'byteOffset': len(binary), 'byteLength': values.nbytes})
+        binary.extend(values.tobytes())
+        accessors.append({'bufferView': len(views)-1, 'componentType': 5125 if kind == 'SCALAR' else 5126,
+                          'count': 3, 'type': kind})
+    document = {'asset': {'version': '2.0'}, 'buffers': [{'byteLength': len(binary)}],
+                'bufferViews': views, 'accessors': accessors,
+                'materials': [{'name': 'titanium alloy', 'pbrMetallicRoughness': {
+                    'baseColorFactor': [.25, .28, .29, 1], 'roughnessFactor': .46, 'metallicFactor': .72}}],
+                'meshes': [{'name': 'service cover', 'primitives': [{'attributes': {
+                    'POSITION': 0, 'NORMAL': 1, 'TEXCOORD_0': 2, 'TANGENT': 3}, 'indices': 4, 'material': 0}]}],
+                'nodes': [{'name': 'finger 0', 'translation': [.16, .1, .03], 'children': [1]},
+                          {'name': 'finger 0 tip', 'mesh': 0, 'translation': [-.43, -.145, -.045]}],
+                'scenes': [{'nodes': [0]}], 'scene': 0}
+    return pack_glb(document, bytes(binary))
+
+
+def test_equipment_atlas_preserves_factors_hinges_and_original_bytes():
+    from equipment_surfaces import attach as finish_equipment
+    source = _equipment_source()
+    before, old_binary = unpack_glb(source)
+    output = finish_equipment(source, size=128)
+    after, binary = unpack_glb(output)
+    for key in ('meshes', 'accessors', 'nodes', 'scenes'):
+        assert after[key] == before[key]
+    assert binary[:len(old_binary)] == old_binary
+    pbr = after['materials'][0]['pbrMetallicRoughness']
+    for key in ('baseColorFactor', 'roughnessFactor', 'metallicFactor'):
+        assert pbr[key] == before['materials'][0]['pbrMetallicRoughness'][key]
+    assert len(after['images']) == len(after['textures']) == 3
+    assert finish_equipment(source, size=128) == output
+    assert after['materials'][0]['normalTexture']['scale'] == 1
+
+
+def test_equipment_maps_have_no_light_bake_and_keep_surface_values():
+    from equipment_surfaces import maps, RECIPE
+    document, binary = unpack_glb(_equipment_source())
+    pixels = maps(document, binary, json.loads(RECIPE.read_text()), 128)
+    assert np.all(pixels['orm'][..., 0] == 255)
+    assert np.all(pixels['orm'][..., 2] == 255)  # authored .72 factor owns metalness
+    assert pixels['orm'][..., 1].min() >= 200
+    normals = pixels['normal'].astype(float)/255*2-1
+    assert np.allclose(np.linalg.norm(normals, axis=-1), 1, atol=.014)
+    assert pixels['normal'][..., 2].min() == 255  # restrained subpixel relief
+    assert pixels['base'].min() < 200  # deliberate service marking, not only noise
+
+
+def test_equipment_finishing_refuses_finished_source():
+    from equipment_surfaces import attach as finish_equipment
+    with pytest.raises(ValueError, match='raw untextured source'):
+        finish_equipment(finish_equipment(_equipment_source(), size=128), size=128)
+
+
+@pytest.mark.parametrize('defect', ['collapsed', 'outside', 'missing_tangent'])
+def test_equipment_finishing_refuses_broken_charts(defect):
+    from equipment_surfaces import attach as finish_equipment
+    from optimize_glb_png import pack_glb
+    document, binary = unpack_glb(_equipment_source())
+    data = bytearray(binary)
+    if defect == 'missing_tangent':
+        del document['meshes'][0]['primitives'][0]['attributes']['TANGENT']
+    else:
+        view = document['bufferViews'][2]
+        uv = np.zeros((3, 2), dtype='<f4') if defect == 'collapsed' else np.full((3, 2), 2., dtype='<f4')
+        data[view['byteOffset']:view['byteOffset']+view['byteLength']] = uv.tobytes()
+    with pytest.raises(ValueError, match='collapsed UV|packed atlas|authored tangents'):
+        finish_equipment(pack_glb(document, bytes(data)), size=128)
+
+
+@pytest.mark.parametrize('binding', [
+    ('pbrMetallicRoughness', 'baseColorTexture'),
+    ('pbrMetallicRoughness', 'metallicRoughnessTexture'),
+    ('normalTexture',), ('occlusionTexture',), ('emissiveTexture',),
+    ('extensions', 'KHR_materials_clearcoat', 'clearcoatTexture'),
+    ('extensions', 'KHR_materials_clearcoat', 'clearcoatNormalTexture'),
+    ('extensions', 'KHR_materials_specular', 'specularColorTexture'),
+])
+def test_equipment_finishing_refuses_every_partial_texture_binding(binding):
+    from equipment_surfaces import attach as finish_equipment
+    from optimize_glb_png import pack_glb
+    document, binary = unpack_glb(_equipment_source())
+    encoded = BytesIO()
+    Image.new('RGB', (2, 2), '#6f8291').save(encoded, format='PNG')
+    image_data = encoded.getvalue()
+    view = len(document['bufferViews'])
+    document['bufferViews'].append({'buffer': 0, 'byteOffset': len(binary), 'byteLength': len(image_data)})
+    document['images'] = [{'bufferView': view, 'mimeType': 'image/png'}]
+    document['textures'] = [{'source': 0}]
+    document['buffers'][0]['byteLength'] = len(binary) + len(image_data)
+    owner = document['materials'][0]
+    for field in binding[:-1]:
+        owner = owner.setdefault(field, {})
+    owner[binding[-1]] = {'index': 0}
+    if binding[0] == 'extensions':
+        document['extensionsUsed'] = [binding[1]]
+    source = pack_glb(document, binary + image_data)
+    with pytest.raises(ValueError, match='raw untextured source'):
+        finish_equipment(source, size=128)
+
+
+def test_equipment_raw_guard_ignores_application_metadata():
+    from equipment_surfaces import attach as finish_equipment
+    from optimize_glb_png import pack_glb
+    document, binary = unpack_glb(_equipment_source())
+    document['materials'][0]['extras'] = {'normalTexture': 'creator note only'}
+    output, _ = unpack_glb(finish_equipment(pack_glb(document, binary), size=128))
+    assert output['materials'][0]['extras'] == {'normalTexture': 'creator note only'}
+
+
+@pytest.mark.parametrize('ordering', ['alphabetic', 'reverse'])
+def test_equipment_material_resolution_is_independent_of_recipe_order(ordering):
+    from equipment_materials import build_materials
+    from equipment_surfaces import RECIPE
+    recipe = json.loads(RECIPE.read_text())
+    factory = lambda name, values: (name, values.copy())
+    original = build_materials(recipe, factory)
+    items = recipe['materials'].items()
+    recipe['materials'] = dict(sorted(items) if ordering == 'alphabetic' else reversed(list(items)))
+    reordered = build_materials(recipe, factory)
+    assert list(reordered) == list(original)
+    assert reordered == original
+    assert reordered['insulated role enamel'][0] == 'insulated role enamel'
+    assert reordered['insulated role enamel'][1]['color'] == [.72, .75, .04]
+    assert reordered['grip rubber'][1]['surface'] == 'rubber'
+    assert reordered['titanium alloy'][1]['metallic'] == .72
+
+
+@pytest.mark.parametrize('name', [
+    'insulated role enamel', 'reinforced graphite fabric', 'grip rubber',
+    'woven seam binding', 'ivory ceramic', 'titanium alloy',
+])
+def test_equipment_material_resolution_refuses_a_missing_required_role(name):
+    from equipment_materials import build_materials
+    from equipment_surfaces import RECIPE
+    recipe = json.loads(RECIPE.read_text())
+    del recipe['materials'][name]
+    called = []
+    with pytest.raises(ValueError, match='Missing required equipment materials') as error:
+        build_materials(recipe, lambda label, values: called.append(label))
+    assert name in str(error.value)
+    assert called == []
+
+
+def _conflicting_equipment_charts(reverse=False):
+    from copy import deepcopy
+    from optimize_glb_png import pack_glb
+    document, binary = unpack_glb(_equipment_source())
+    material = deepcopy(document['materials'][0])
+    material['name'] = 'ivory ceramic'
+    document['materials'].append(material)
+    primitive = deepcopy(document['meshes'][0]['primitives'][0])
+    primitive['material'] = 1
+    document['meshes'][0]['primitives'].append(primitive)
+    if reverse:
+        document['meshes'][0]['primitives'].reverse()
+    return pack_glb(document, binary)
+
+
+@pytest.mark.parametrize('reverse', [False, True])
+def test_equipment_rejects_conflicting_material_chart_ownership(reverse):
+    from equipment_surfaces import attach as finish_equipment
+    with pytest.raises(ValueError, match='charts overlap with conflicting ownership'):
+        finish_equipment(_conflicting_equipment_charts(reverse), size=128)
+
+
+def test_equipment_chart_rejection_keeps_existing_output(tmp_path, monkeypatch):
+    from equipment_surfaces import main as finish_main
+    source, output = tmp_path/'source.glb', tmp_path/'output.glb'
+    source.write_bytes(_conflicting_equipment_charts())
+    output.write_bytes(b'previous artifact')
+    monkeypatch.setattr(sys, 'argv', ['equipment_surfaces.py', str(source), str(output)])
+    with pytest.raises(ValueError, match='charts overlap with conflicting ownership'):
+        finish_main()
+    assert output.read_bytes() == b'previous artifact'
+
+
+def test_equipment_agreeing_shared_chart_samples_are_order_independent():
+    from copy import deepcopy
+    from equipment_surfaces import maps, RECIPE
+    document, binary = unpack_glb(_equipment_source())
+    recipe = json.loads(RECIPE.read_text())
+    plain = maps(document, binary, recipe, 128)
+    document['meshes'][0]['primitives'].append(deepcopy(document['meshes'][0]['primitives'][0]))
+    shared = maps(document, binary, recipe, 128)
+    document['meshes'][0]['primitives'].reverse()
+    reversed_maps = maps(document, binary, recipe, 128)
+    for channel in plain:
+        assert np.array_equal(plain[channel], shared[channel])
+        assert np.array_equal(shared[channel], reversed_maps[channel])
+
+
+@pytest.mark.parametrize('attribute', ['POSITION', 'NORMAL', 'TANGENT'])
+def test_equipment_rejects_shared_charts_with_conflicting_geometry_frame(attribute):
+    from copy import deepcopy
+    from equipment_surfaces import attach as finish_equipment, accessor
+    from optimize_glb_png import pack_glb
+    document, binary = unpack_glb(_equipment_source())
+    primitive = deepcopy(document['meshes'][0]['primitives'][0])
+    source = primitive['attributes'][attribute]
+    values = accessor(document, binary, source)
+    if attribute == 'POSITION':
+        values[:, 0] += .1
+    elif attribute == 'NORMAL':
+        values *= -1
+    else:
+        values[:, 3] *= -1
+    document['bufferViews'].append({'buffer': 0, 'byteOffset': len(binary), 'byteLength': values.nbytes})
+    item = deepcopy(document['accessors'][source])
+    item['bufferView'] = len(document['bufferViews'])-1
+    document['accessors'].append(item)
+    primitive['attributes'][attribute] = len(document['accessors'])-1
+    document['meshes'][0]['primitives'].append(primitive)
+    binary += values.tobytes()
+    document['buffers'][0]['byteLength'] = len(binary)
+    with pytest.raises(ValueError, match='charts overlap with conflicting ownership'):
+        finish_equipment(pack_glb(document, binary), size=128)
+
+@pytest.mark.parametrize('attribute', ['POSITION', 'NORMAL', 'TANGENT'])
+@pytest.mark.parametrize('order', [(0, 1, 2), (0, 2, 1), (1, 0, 2), (1, 2, 0), (2, 0, 1), (2, 1, 0)])
+def test_equipment_rejects_tolerance_chain_in_every_order(attribute, order, tmp_path, monkeypatch):
+    from copy import deepcopy
+    from equipment_surfaces import accessor, main as finish_main
+    from optimize_glb_png import pack_glb
+    document, binary = unpack_glb(_equipment_source())
+    template = document['meshes'][0]['primitives'][0]
+    step = 8e-6 if attribute == 'POSITION' else 8e-7
+    primitives = []
+    for offset in (0, step, 2*step):
+        primitive = deepcopy(template)
+        source = primitive['attributes'][attribute]
+        values = accessor(document, binary, source)
+        values[:, 0] += offset
+        document['bufferViews'].append({'buffer': 0, 'byteOffset': len(binary), 'byteLength': values.nbytes})
+        item = deepcopy(document['accessors'][source])
+        item['bufferView'] = len(document['bufferViews'])-1
+        item.pop('byteOffset', None)
+        for key, reduction in [('min', np.min), ('max', np.max)]:
+            if key in item:
+                item[key] = reduction(values, axis=0).tolist()
+        document['accessors'].append(item)
+        primitive['attributes'][attribute] = len(document['accessors'])-1
+        primitives.append(primitive)
+        binary += values.tobytes()
+    document['meshes'][0]['primitives'] = [primitives[index] for index in order]
+    document['buffers'][0]['byteLength'] = len(binary)
+    source, output = tmp_path/'source.glb', tmp_path/'output.glb'
+    source.write_bytes(pack_glb(document, binary))
+    output.write_bytes(b'previous artifact')
+    monkeypatch.setattr(sys, 'argv', ['equipment_surfaces.py', str(source), str(output)])
+    with pytest.raises(ValueError, match='charts overlap with conflicting ownership'):
+        finish_main()
+    assert output.read_bytes() == b'previous artifact'
