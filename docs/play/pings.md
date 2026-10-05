@@ -1,8 +1,11 @@
 # Pings: a shared vocabulary for people and models
 
-Status: spec only. Nothing here is implemented. It waits for the second wave
-of the viewer push, because it adds a sim message and so needs a determinism
-witness run that only adds conditions (see `CONTRIBUTING.md`, "Determinism").
+Status: built (protocol 0.11.0), except the human seat's ping menu, which
+waits for the seat input owner. "What shipped" at the end lists each piece
+and what is left. The determinism witness covers the ping path through a new
+condition (`ping_latshort_1x`, reference `docs/reboot/witness/pings.json`),
+and every earlier reference still passes (`p3_fauna.json`'s `stkm2_1x`
+since PR #681 fixed snapshot hashes that had already drifted on main).
 
 ## What a ping is
 
@@ -91,9 +94,14 @@ pub enum PingKind { Look, Go, Help, Danger, Done, No }
   observation could see that point at delivery; otherwise the recipient gets
   the zone alone. This keeps the fog contract: a ping never shows a recipient
   ground it has not seen.
-- The tool surface (`openreward/`) gets one tool, `ping(kind, zone,
-  position?, to?)`, documented with the six meanings above and nothing else.
-  The rulebook and `docs/api.md` gain one section each.
+- The tool surface (`openreward/`) offers pings through the existing
+  `send_message` tool rather than a new one: `kind="ping"`, `ping` (one of
+  the six words), `zone`, an optional point `x` and `y`, and `to`. The sim
+  accepts pings on every config, but the tools offer them only on a config
+  that opts in by setting `ping_cost` or listing `"Ping"` in `channels`
+  (both reach the tools through the episode info's `bandwidth_budget`), so
+  every existing tool, and every preregistered run, is unchanged. The served rules (`thaw-rules.json`) and
+  `docs/api.md` each gain a ping section.
 - The sender's receipt is the existing `MessageReceipt` (status, cost,
   delivered to).
 
@@ -126,12 +134,14 @@ Built on the intent marks and message arcs that already ship (the section
 Pings make coordination measurable without parsing text:
 
 - **Config.** Under `[agents.bandwidth]`, an optional `ping_cost` (default 1)
-  and an optional `channels` list (`["ping"]`, `["ping", "note"]`, or every
-  payload, the default). A scenario that allows only pings is a "no words"
+  and an optional `channels` list of receipt kinds (`["Ping"]`,
+  `["Ping", "Note"]`, or every payload, the default). A send of a kind not
+  listed is refused as `channel_closed` and charges nothing. A scenario that allows only pings is a "no words"
   arm; one that allows only notes is a "words only" arm. Both are plain
   config, so they are part of the witness hash and the record.
-- **Metrics,** computed from the action record and receipts, never from the
-  viewer:
+- **Metrics,** computed from a spectator recording's sends, receipts and
+  per-frame actions, never from the viewer
+  (`tools/experiments/ping_metrics.py RUN.thawrec ... [--window N]`):
   - pings sent per scientist per minute, by kind;
   - uptake: the share of `go` and `help` pings followed within N ticks by a
     recipient moving to that zone (the same uptake rule the message layer
@@ -145,13 +155,51 @@ Pings make coordination measurable without parsing text:
   costs are free with scripted controllers; any paid model arm needs the
   owner's authorization as every paid run does.
 
-## Wave 2 work list
+## See it and measure it
 
-1. Protocol: `Ping` and `PingKind`, a protocol version bump, round-trip tests.
-2. Sim: validation and charging, tests for the fog rule and the rejection.
-3. Witness: new conditions that send pings; every existing reference passes.
-4. Observation and tool: inbox entry, `ping` tool, rulebook and API sections.
-5. Viewer: ring and caption from the seat's inbox; first-person arcs for the
-   seat's own sends (from its receipts), which do not draw today; the seat menu with the
-   seat input owner.
-6. Config knob and the metric script, with a free scripted comparison.
+Record the witness condition with its spectator stream, view it, and measure
+it:
+
+```sh
+.venv/bin/python tools/viewer/record_spectator.py tcp://127.0.0.1:19317 -o pings.thawrec &
+THAW_SIM_EXTRA_ARGS="--zmq-spectate tcp://127.0.0.1:19317" \
+  .venv/bin/python tools/baselines/dp_replay_agent.py --config ping_latshort_1x \
+  --synchronous --no-realtime --seed 1 \
+  --schedule episodes/schedules/schedule_ping_latshort_1x_exhaustive.json
+(cd thaw-viewer && cargo run --release -- --frames ../pings.thawrec --at-tick 60 --camera follow --follow 1)
+.venv/bin/python tools/experiments/ping_metrics.py pings.thawrec
+```
+
+At tick 60 Fourier's "look" ping rings the station door with a LOOK caption,
+Kepler's "go" ring sits on zone 3, and the recent-activity feed reads
+"Fourier: look at Station Nansen" (`docs/play/shots/pings_iso_look.jpg`). A
+scripted ping lands on the tick after its schedule tick, as any action does.
+On that run the metric script counts five pings sent (one of each kind but
+help), two refused as `invalid_target` (a point outside its zone, a zone the
+map lacks), each charged 2 by the condition's `ping_cost`.
+
+## What shipped
+
+1. Protocol: `MessagePayload::Ping` and `PingKind`, appended after `Garbled`
+   so every earlier payload keeps its bytes; thaw-protocol 0.11.0; JSON and
+   MessagePack round-trip tests.
+2. Sim: placement checks and charging in `consume_messages`, the
+   recipient-side point rule in `deliver_messages` (no new system, no new
+   random draw), and the `ping_cost` and `channels` knobs; tests on the real
+   schedule in `thaw-sim/src/messaging_tests.rs`.
+3. Witness: `ping_latshort_1x` (latshort_1x plus `ping_cost = 2`) replays
+   latshort_1x's exhaustive schedule with seven scripted pings that
+   `dp_replay_agent.py` sends from the schedule's `pings` list. Recorded as
+   `docs/reboot/witness/pings.json`.
+4. Observation and tool: the inbox entry, `send_message` with `kind="ping"`,
+   the observation text, the served rules, `docs/api.md`, and a ping round
+   trip in `tools/smoke_test.py`.
+5. Viewer: rings and captions in isometric and first person from what the
+   view may know, hidden in world-only captures (`thaw-viewer/src/pings.rs`).
+6. Knob and metrics: `ping_cost`, `channels` and
+   `tools/experiments/ping_metrics.py`.
+
+Left: the human seat's ping menu (the seat input files are another track's;
+the menu lands with that owner), first-person arcs for the seat's own sends,
+and a free scripted comparison of the "pings only", "notes only" and "both"
+arms, which needs a scripted controller that pings.

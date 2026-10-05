@@ -193,6 +193,8 @@ fn registration_response(
                 drop_chance: config.agents.bandwidth.drop_chance,
                 range_limit: config.agents.bandwidth.range_limit,
                 payload_corruption_chance: config.agents.bandwidth.payload_corruption_chance,
+                ping_cost: config.agents.bandwidth.ping_cost,
+                channels: config.agents.bandwidth.channels.clone(),
             },
             resource_types,
             params: ParamsInfo {

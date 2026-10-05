@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import struct
+import sys
 from pathlib import Path
 
 import msgpack
@@ -39,13 +40,41 @@ def test_discover_conditions_reads_exhaustive_schedules(tmp_path):
 
 
 def test_repo_has_the_exhaustive_conditions():
-    # The 16 conditions of the Bevy 0.18 baseline, the four P1 fog members and
-    # the four P2 axis members.
+    # The 16 conditions of the Bevy 0.18 baseline, the four P1 fog members,
+    # the four P2 axis members and the ping condition.
     conditions = witness.discover_conditions()
-    assert len(conditions) == 24
+    assert len(conditions) == 25
+    assert "ping_latshort_1x" in conditions
     assert "latstress_1x" in conditions and "scale4_1x" in conditions
     assert {"fog_open_1x", "fog_r140_1x", "fog_r100_1x", "fog_r60_1x"} <= set(conditions)
     assert {"deplete_1x", "scalem3_1x", "scalem4_1x", "frontfog_1x"} <= set(conditions)
+
+
+def test_the_ping_condition_is_latshort_with_scripted_pings():
+    """ping_latshort_1x replays latshort_1x's exhaustive schedule, round for
+    round, plus the scripted pings dp_replay sends (docs/play/pings.md), on a
+    config that differs only by agents.bandwidth.ping_cost."""
+    import tomllib
+    sys.path.insert(0, str(witness.ROOT / "tools" / "baselines"))
+    import dp_replay_agent
+
+    schedules = witness.ROOT / "episodes" / "schedules"
+    ping = json.loads((schedules / "schedule_ping_latshort_1x_exhaustive.json").read_text())
+    base = json.loads((schedules / "schedule_latshort_1x_exhaustive.json").read_text())
+    assert ping["rounds"] == base["rounds"]
+    assert ping["config"] == "episodes/ping_latshort_1x.toml"
+    episodes = witness.ROOT / "episodes"
+    member = tomllib.loads((episodes / "ping_latshort_1x.toml").read_text())
+    twin = tomllib.loads((episodes / "latshort_1x.toml").read_text())
+    assert member["agents"]["bandwidth"].pop("ping_cost") == 2
+    assert member == twin
+    pings = dp_replay_agent.schedule_pings(schedules / "schedule_ping_latshort_1x_exhaustive.json")
+    assert [p["tick"] for p in pings] == sorted(p["tick"] for p in pings)
+    first = pings[0]["action"]["SendMessage"]
+    assert first["message"]["payload"]["Ping"] == {
+        "kind": "look", "zone_id": 0, "position": {"x": 4.0, "y": -3.0}}
+    assert first["target"] == "Broadcast"
+    assert dp_replay_agent.schedule_pings(None) == []
 
 
 def test_witness_command_matches_certification_cell():

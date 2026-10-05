@@ -288,6 +288,15 @@ pub struct BandwidthInfo {
     /// Chance a delivered payload becomes the recipient-only Garbled variant.
     #[serde(default, skip_serializing_if = "is_zero_f32")]
     pub payload_corruption_chance: f32,
+    /// What a Ping costs when the config sets it (protocol 0.11.0,
+    /// docs/play/pings.md). A config that sets it, or lists "Ping" in
+    /// `channels`, opts its tools into offering pings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ping_cost: Option<u32>,
+    /// The payload kinds scientists may send, when the config limits them
+    /// (receipt kinds: "Ping", "Note", ...). Absent: every kind.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub channels: Option<Vec<String>>,
 }
 
 #[derive(Serialize)]
@@ -304,7 +313,21 @@ struct BandwidthInfoWithoutOptionalChannel {
 
 impl Serialize for BandwidthInfo {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        if self.payload_corruption_chance > 0.0 {
+        if self.ping_cost.is_some() || self.channels.is_some() {
+            // Positional MessagePack: every earlier field, then both ping
+            // fields.
+            let mut state = serializer.serialize_struct("BandwidthInfo", 9)?;
+            state.serialize_field("max", &self.max)?;
+            state.serialize_field("refill_per_tick", &self.refill_per_tick)?;
+            state.serialize_field("refill_every_ticks", &self.refill_every_ticks)?;
+            state.serialize_field("delivery_delay_ticks", &self.delivery_delay_ticks)?;
+            state.serialize_field("drop_chance", &self.drop_chance)?;
+            state.serialize_field("range_limit", &self.range_limit)?;
+            state.serialize_field("payload_corruption_chance", &self.payload_corruption_chance)?;
+            state.serialize_field("ping_cost", &self.ping_cost)?;
+            state.serialize_field("channels", &self.channels)?;
+            state.end()
+        } else if self.payload_corruption_chance > 0.0 {
             // MessagePack is positional: include every earlier optional field.
             let mut state = serializer.serialize_struct("BandwidthInfo", 7)?;
             state.serialize_field("max", &self.max)?;
@@ -1799,6 +1822,8 @@ mod tests {
             drop_chance: 0.0,
             range_limit: None,
             payload_corruption_chance: 0.0,
+            ping_cost: None,
+            channels: None,
         };
         assert_eq!(
             rmp_serde::to_vec(&info).unwrap(),
@@ -1815,33 +1840,49 @@ mod tests {
         assert_eq!(back.payload_corruption_chance, 0.0);
         let slow = super::BandwidthInfo {
             refill_every_ticks: 10,
-            ..info
+            ..info.clone()
         };
         let back: super::BandwidthInfo =
             serde_json::from_str(&serde_json::to_string(&slow).unwrap()).unwrap();
         assert_eq!(back.refill_every_ticks, 10);
         let limited = super::BandwidthInfo {
             range_limit: Some(30.0),
-            ..slow
+            ..slow.clone()
         };
         let back: super::BandwidthInfo =
             rmp_serde::from_slice(&rmp_serde::to_vec(&limited).unwrap()).unwrap();
         assert_eq!(back.range_limit, Some(30.0));
         let corrupted = super::BandwidthInfo {
             payload_corruption_chance: 0.5,
-            ..slow
+            ..slow.clone()
         };
         let back: super::BandwidthInfo =
             rmp_serde::from_slice(&rmp_serde::to_vec(&corrupted).unwrap()).unwrap();
         assert_eq!(back.payload_corruption_chance, 0.5);
         let both = super::BandwidthInfo {
             payload_corruption_chance: 0.5,
-            ..limited
+            ..limited.clone()
         };
         let back: super::BandwidthInfo =
             rmp_serde::from_slice(&rmp_serde::to_vec(&both).unwrap()).unwrap();
         assert_eq!(back.range_limit, Some(30.0));
         assert_eq!(back.payload_corruption_chance, 0.5);
+        let pinged = super::BandwidthInfo {
+            ping_cost: Some(2),
+            channels: Some(vec!["Ping".into()]),
+            ..slow.clone()
+        };
+        for bytes in [
+            rmp_serde::to_vec(&pinged).unwrap(),
+            serde_json::to_vec(&pinged).unwrap(),
+        ] {
+            let back: super::BandwidthInfo = rmp_serde::from_slice(&bytes)
+                .or_else(|_| serde_json::from_slice(&bytes))
+                .unwrap();
+            assert_eq!(back.ping_cost, Some(2));
+            assert_eq!(back.channels.as_deref(), Some(&["Ping".to_string()][..]));
+            assert_eq!(back.refill_every_ticks, 10);
+        }
     }
 
     #[derive(Serialize)]

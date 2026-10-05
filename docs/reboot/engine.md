@@ -55,9 +55,10 @@ unused `bevy_state`. The only source change was deriving `Resource` on
 
 ### 1.1 The witness references (2026-09-25)
 
-Six references are checked on every sim change (updated 2026-09-28: this
-section first listed five, before `p4_corruption.json` was recorded), and
-seven reference files are committed with `bevy019.json`. Each was recorded with the
+Seven references are checked on every sim change (updated 2026-09-28: this
+section first listed five, before `p4_corruption.json` was recorded; updated
+2026-10-05 for `pings.json`), and eight reference files are committed with
+`bevy019.json`. Each was recorded with the
 release binary; the mechanic phases added theirs without re-recording any
 earlier one.
 
@@ -69,6 +70,7 @@ earlier one.
 | `p2_axes.json` | `deplete_1x`, `scalem3_1x`, `scalem4_1x`, `frontfog_1x` | the P2 members | `p2_wp1/README.md` |
 | `p3_fauna.json` | `levm3_1x`, `stkm2_1x`, `foglev_1x`, `fogm3_1x` | the P3 fauna members, each replaying its fauna-free twin's schedule (`witness.py --replay-schedule-of`; the twins are read from the record) | `p3_calibration.md` section 7 |
 | `p4_corruption.json` | `corrm3_1x`, `corrm3null_1x`, `corrm3quiet_1x`, `corrm3quietnull_1x` | the P4 corruption members and their dry-run matched controls | `p4_design.md` section 13; recorded in P4 WP2 (`0fab1b1f`) |
+| `pings.json` | `ping_latshort_1x` | the ping path (protocol 0.11.0): latshort_1x's schedule plus seven scripted pings, two refused, with `ping_cost = 2`; the metrics, score and snapshot hashes | `../play/pings.md` |
 
 `bevy019.json` is the 0.19.1 record that matched the 0.18 baseline on all 16
 conditions (section 1); it is kept as that record. P4 plans
@@ -76,10 +78,12 @@ conditions (section 1); it is kept as that record. P4 plans
 Update 2026-09-28: it was recorded on 2026-09-25 and is in the table above.
 
 - **Checks.** CI runs the two short conditions against `baseline_bevy018.json`
-  and `bevy019_full.json`. A sim change is accepted when all six pass on
+  and `bevy019_full.json`, `stkm2_1x` against `p3_fauna.json`, and
+  `ping_latshort_1x` against `pings.json`. A sim
+  change is accepted when all seven pass on
   every condition with the release binary (`p3_calibration.md` section 7;
   the P4 WP1 acceptance, `p4_design.md` section 11). The commands are in
-  `CONTRIBUTING.md`; the other four take the same form with their file and
+  `CONTRIBUTING.md`; the other five take the same form with their file and
   conditions.
 - **The owner's rule** (`STATUS.md`, 2026-09-24; `p3_design.md` decision 14):
   a new reference that only adds conditions may be recorded without asking.

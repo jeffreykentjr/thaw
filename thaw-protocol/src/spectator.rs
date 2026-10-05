@@ -420,6 +420,8 @@ mod tests {
                     drop_chance: 0.0,
                     range_limit: None,
                     payload_corruption_chance: 0.0,
+                    ping_cost: None,
+                    channels: None,
                 },
                 resource_types: vec!["GeothermalOre".into()],
                 params: ParamsInfo {

@@ -18,6 +18,38 @@ pub fn load_episode_config(path: &Path) -> Result<EpisodeConfig, String> {
 
 fn validate_config(config: &EpisodeConfig) -> Result<(), String> {
     validate_interactions(config)?;
+    if config
+        .agents
+        .bandwidth
+        .ping_cost
+        .is_some_and(|cost| cost > 20)
+    {
+        return Err("agents.bandwidth.ping_cost must be at most 20".to_string());
+    }
+    if let Some(channels) = &config.agents.bandwidth.channels {
+        const KINDS: [&str; 14] = [
+            "ResourceSighting",
+            "ThreatAlert",
+            "PositionReport",
+            "RoleDeclaration",
+            "CoordinationRequest",
+            "CoordinationAck",
+            "InventoryReport",
+            "Warning",
+            "Intent",
+            "Note",
+            "FaunaAlert",
+            "Rally",
+            "Suspect",
+            "Ping",
+        ];
+        if let Some(bad) = channels.iter().find(|k| !KINDS.contains(&k.as_str())) {
+            return Err(format!(
+                "agents.bandwidth.channels: unknown payload kind {bad:?}; kinds are {}",
+                KINDS.join(", ")
+            ));
+        }
+    }
     if config.agents.bandwidth.delivery_delay_ticks > 120 {
         return Err("agents.bandwidth.delivery_delay_ticks must be at most 120".to_string());
     }

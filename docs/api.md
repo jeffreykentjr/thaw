@@ -834,6 +834,25 @@ fixed number of slots; `Process` at a station with no open slot fails with
 The recipient-only payload `"Garbled"` can appear in an inbox when optional
 channel corruption occurs. Sending it directly is refused as `invalid_payload`.
 
+A ping (protocol 0.11.0) is a placed signal from a closed vocabulary, shared by
+people and models ([pings](play/pings.md)):
+
+```
+{"Ping": {"kind": "look" | "go" | "help" | "danger" | "done" | "no",
+          "zone_id": u32, "position": {"x": f32, "y": f32} | null}}
+```
+
+The zone must exist. A `position`, when given, must lie in that zone (the zone
+whose center is nearest) and within the sender's perception range; otherwise
+the send is `invalid_target` and charges nothing. A recipient gets the
+`position` only if it can see that point when the ping arrives, and the zone
+alone otherwise. Two optional `[agents.bandwidth]` fields make pings a scenario
+knob: `ping_cost` replaces a ping's base cost, and `channels` lists the payload
+kinds scientists may send (for example `["Ping"]`); any other kind is refused
+as `channel_closed` and charges nothing. When a config sets either, the episode
+info's `bandwidth_budget` carries it (`ping_cost`, `channels`), and the Python
+tools offer the ping kind only then.
+
 | kind | base cost |
 |---|---|
 | `ResourceSighting` | 2 |
@@ -849,6 +868,7 @@ channel corruption occurs. Sending it directly is refused as `invalid_payload`.
 | `FaunaAlert` | 1 |
 | `Rally` | 2 |
 | `Suspect` | 1 |
+| `Ping` | 1 |
 
 Text is charged by length. A message costs its base cost plus one unit per
 started 16 bytes of its string fields (UTF-8, summed) beyond the first 16

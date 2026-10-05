@@ -777,10 +777,21 @@ fn hide_hud(
             Or<(With<Text2d>, With<Mesh2d>, With<Sprite>)>,
             Without<Node>,
             Without<crate::intent::ArcRibbon>,
+            Without<crate::pings::PingRings>,
         ),
     >,
-    // The first-person message ribbons: a 3D mesh, but an overlay.
-    mut ribbons: Query<&mut Visibility, (With<crate::intent::ArcRibbon>, Without<Node>)>,
+    // The first-person message ribbons and the ping rings: 3D meshes, but
+    // overlays.
+    mut ribbons: Query<
+        &mut Visibility,
+        (
+            Or<(
+                With<crate::intent::ArcRibbon>,
+                With<crate::pings::PingRings>,
+            )>,
+            Without<Node>,
+        ),
+    >,
 ) {
     for mut visibility in roots
         .iter_mut()

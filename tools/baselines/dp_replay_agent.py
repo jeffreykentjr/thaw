@@ -1000,6 +1000,39 @@ def _prepare_replay_runtime(
 
 
 
+def schedule_pings(schedule_path: Path | None) -> list[dict]:
+    """The scripted pings a schedule lists (docs/play/pings.md), sorted by
+    tick: each {"tick", "agent", "kind", "zone", "x"?, "y"?, "to"?}, with
+    "to" a teammate id or "all" (the default). A witness condition uses
+    them to put the ping path under the determinism witness; a schedule
+    without the key has none."""
+    if schedule_path is None:
+        return []
+    raw = json.loads(Path(schedule_path).read_text()).get("pings") or []
+    pings = []
+    for entry in raw:
+        to = entry.get("to", "all")
+        position = (
+            {"x": float(entry["x"]), "y": float(entry["y"])}
+            if "x" in entry else None
+        )
+        pings.append({
+            "tick": int(entry["tick"]),
+            "agent": int(entry["agent"]),
+            "action": {"SendMessage": {
+                "message": {"sender": int(entry["agent"]), "tick": 0, "payload": {
+                    "Ping": {
+                        "kind": str(entry["kind"]),
+                        "zone_id": int(entry["zone"]),
+                        "position": position,
+                    },
+                }},
+                "target": "Broadcast" if to == "all" else {"Agent": int(to)},
+            }},
+        })
+    return sorted(pings, key=lambda p: p["tick"])
+
+
 def snapshot_requests(snapshot_at_tick, snapshot_out) -> list[tuple[int, str]]:
     """(tick, path) pairs of the requested world snapshots, sorted by tick.
     Each argument is None, one value, or a list; the n-th tick pairs with
@@ -1057,6 +1090,7 @@ def run(
     witness. Roofline certification cells must keep "gate"."""
     run_wall_start = _time.monotonic()
     snapshot_plan = snapshot_requests(snapshot_at_tick, snapshot_out)
+    ping_plan = schedule_pings(schedule_path)
     if snapshot_plan and not synchronous:
         raise ValueError("--snapshot-at-tick needs --synchronous")
     if guided_mantle:
@@ -1505,6 +1539,16 @@ def run(
                     (at, out) for at, out in snapshot_plan if cur_tick < at
                 ]
 
+            # Scripted pings: each sent once, at the first tick >= its tick
+            # (the advance below stops on that tick), before this tick's
+            # dispatch. A message is a side channel and never replaces the
+            # scientist's action.
+            for ping in [p for p in ping_plan if cur_tick >= p["tick"]]:
+                env.bridge.send_action(ping["agent"], ping["action"])
+                print(f"PING tick={cur_tick} agent={ping['agent']} "
+                      f"{json.dumps(ping['action'])}", flush=True)
+            ping_plan = [p for p in ping_plan if cur_tick < p["tick"]]
+
             # --- Dispatch at most one action ---
             dispatched_aid = None
             dispatched_action_name = None
@@ -1907,6 +1951,12 @@ def run(
                 advance_n = max(1, min(skip, max_steps - step))
             else:
                 advance_n = 1
+            if ping_plan and advance_n > 1:
+                # Stop a skip on the next scripted ping's tick, as for a
+                # snapshot.
+                ahead = ping_plan[0]["tick"] - cur_tick
+                if ahead > 0:
+                    advance_n = min(advance_n, ahead)
             if snapshot_plan and advance_n > 1:
                 # Stop a skip on the next requested snapshot tick, so a
                 # snapshot lands on the tick asked for even when the replay
