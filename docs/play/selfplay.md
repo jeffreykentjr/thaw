@@ -440,3 +440,30 @@ buffers and millisecond lateness. Production audio scheduling did not change.
 The revised WebGL2 run passes both scheduling and mixed-output checks. All
 fourteen selfplay unit checks pass; strict native and WASM viewer checks pass
 444 tests with two ignored.
+
+## Capture determinism validation
+
+`tools/viewer/determinism_check.sh` now requires exactly 450 frames for the
+15-second isometric clip and 300 for each 10-second first-person clip, at
+1280 by 720 RGBA. Every still must be a single 1920 by 1080 PNG. The checker
+decodes PNG filters before comparing pixels and removes each previous output
+before recording. Matching short clips, trailing partial frames, tiny stills,
+and stills with different dimensions fail. PNG rasters must contain every row
+and a complete zlib stream; Pillow otherwise silently pads some missing rows.
+The bounded length check uses Pillow's PNG reader and supports standard sample
+formats and Adam7 interlace. Identical pixels saved with different
+PNG filters pass. The existing allowances remain 16 RGB pixels per clip frame
+with a channel difference greater than 8 levels, and 16 differing channel bytes
+per still.
+
+Run both camera sets with
+`PYTHON="$PWD/.venv/bin/python" CAMERA=all tools/viewer/determinism_check.sh <viewer-binary> <output-directory>`.
+The script requires the repository virtual environment or an explicit `PYTHON`.
+The reusable checker is `tools/viewer/capture_pixels.py`; its focused checks run
+with `.venv/bin/python -m pytest -q tools/viewer/test_capture_pixels.py` and need
+no display or GPU. The inherited checker was reproduced accepting a matching
+one-frame clip with three trailing bytes, 1 by 1 stills, and a 1 by 1 versus
+2 by 1 pair, and rejecting identical decoded pixels with different PNG filters.
+The repaired checker reverses those four results. These checks establish
+capture completeness and pixel comparison behavior; a real viewer capture is
+still needed to measure rendering determinism.
