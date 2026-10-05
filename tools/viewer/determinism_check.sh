@@ -25,7 +25,9 @@
 #   mid-clip), and four stills (the
 #   repel frame at tick 900, where a leviathan holds the eye's zone; the
 #   fauna fixture at tick 2000; the seat at seq 3244; a world-only seat
-#   still at tick 400, the dataset frame). CAMERA=all runs both sets.
+#   still at tick 400, the dataset frame), and a still with a message arc
+#   and its caption up (art_fog at tick 3250 from a fixed eye looking at
+#   the recipient, intent.rs). CAMERA=all runs both sets.
 set -euo pipefail
 
 binary="$(realpath "$1")"
@@ -64,6 +66,7 @@ if [[ "$camera" != iso ]]; then
         "ego_fauna|--frames tests/art_fixtures/art_fauna.thawrec --at-tick 2000 --camera ego --follow 0 --paused --wait-frames 60"
         "ego_seat|--seat-capture $seat --at-seq 3244 --camera ego --wait-frames 60"
         "ego_dataset|--seat-capture $seat --at-tick 400 --camera ego --world-only --wait-frames 60"
+        "ego_arc|--frames tests/art_fixtures/art_fog.thawrec --at-tick 3250 --camera ego --follow 1 --ego-at 0.2564,0.6397,-5.7,6 --paused --wait-frames 60"
     )
 fi
 clip_names=()

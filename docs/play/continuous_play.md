@@ -132,6 +132,55 @@ when the command lands; a target can become unavailable in the meantime.
 For an automated check of actual keyboard input, live command delivery, cargo,
 mission progress, and reconnects, use the [UI selfplay loop](selfplay.md).
 
+### Read what the crew is doing
+
+Each scientist at work carries a short caption over its helmet with its
+current task in plain words: "GATHERING CRYO CRYSTAL", "TO EMBER FLATS",
+"DEPOSITING", on a small dark chip so it reads over snow and ground. A task
+that takes time adds a thin progress bar. In isometric view a seat's
+teammates are named on the chip ("KEPLER  PROCESSING"); your own scientist and
+a replay's crew show the task alone, since the scientist card and the Team
+panel name them. A waiting teammate shows only its name, and a waiting
+scientist in a replay shows nothing. In first person (V) every teammate in
+view is named on its chip. Captions fade with distance in first person and
+stack rather than overlap. With the analysis layer on, the detailed research
+labels replace them in isometric view.
+
+In first person a radio message draws as an arc from the sender's chest to each
+recipient's. The arc grows from the sender over three quarters of a second, so
+you can see who is talking to whom, then fades with the message after four
+seconds. The newest arc carries what was said ("sighting at Ember Flats"). A
+teammate the message was meant for but did not reach gets a broken amber arc.
+
+Everything comes from what your seat knows. A teammate's caption is the team
+report's action word, without a target, since your seat is not told where a
+teammate is heading. Arcs show only the messages that reached you; a
+teammate's message to someone else, and your own sends, draw no arc in a seat.
+A replay or a live spectator view shows every send with its recipients. An arc
+never draws to or from a teammate your view does not show, and with a
+scientist in focus, messages that do not involve it fade, as the map's message
+lines do. World-only captures (`--world-only`, the dataset frames) draw no
+captions or arcs.
+
+To see it, play or open a recording in first person:
+
+```sh
+cd thaw-viewer
+cargo run --release -- --seat-capture ../target/local-play/SESSION/seat.jsonl --camera ego
+```
+
+Limits: a caption needs an action word the viewer knows (move, gather,
+deposit, process, repel, build, repair); other actions show none. Seat
+teammates appear only at zone centers, so their arcs start there. Older
+replays without per-send records show no first-person arcs. The determinism
+check renders one first-person moment with an arc and its caption up
+(`ego_arc`, art_fog at tick 3250). The tests are in
+`thaw-viewer/src/intent.rs`, and the seat boundary test now covers it.
+Before and after stills of the full map and of first person are in
+`docs/play/shots/legibility_*.jpg`. The
+shared ping vocabulary that builds on these marks is specified in
+[pings](pings.md).
+
 ## Supply chains
 
 | Gather | Process | Deposit for |
