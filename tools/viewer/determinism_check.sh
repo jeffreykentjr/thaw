@@ -7,8 +7,9 @@
 #   scientist 1 at zoom 1.7; 5b: the active human seat, seat 3244 with
 #   --seat-play), both at 1920x1080 with --wait-frames 120 as the paper
 #   captures them. Exits 1 and names the frames that differ. A frame
-#   counts as different when more than TOLERANCE_PX pixels differ (default
-#   16): the GPU can break a depth tie on a single edge pixel either way.
+#   counts as different when more than TOLERANCE_PX RGB pixels differ in
+#   a clip, or channel bytes in a still (default 16): the GPU can break a
+#   depth tie on a single edge pixel either way.
 #   In the clip a pixel differs only when a channel moves by more than
 #   LEVEL_TOLERANCE levels (default 8). Bevy's bloom settles into one of two
 #   states per process, about 1 run in 15, and in the other state the
@@ -17,7 +18,7 @@
 #   identical frame by frame in both states (2026-10-01, captures under
 #   thaw-look-shared/captures/vfx/determinism), and with bloom off 40 runs
 #   matched, so the clip tolerates that and still catches a real change.
-#   Stills keep the byte comparison.
+#   Stills keep the decoded channel-byte comparison.
 #   CAMERA=ego runs the first-person set instead (--camera ego): a 10 s
 #   walking clip (art_thaw from tick 6180, scientist 1), a 10 s clip of
 #   scientist 0 of art_pacing walking out, gathering and working at the
@@ -34,6 +35,13 @@ binary="$(realpath "$1")"
 out="$(realpath -m "${2:-$(mktemp -d)}")"
 mkdir -p "$out"
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+python="${PYTHON:-$root/.venv/bin/python}"
+if ! command -v "$python" >/dev/null 2>&1; then
+    echo "Python not found: $python (set PYTHON to the repository virtual environment)" >&2
+    exit 2
+fi
+python="$(realpath -s "$(command -v "$python")")"
+export PYTHON="$python"
 cd "$root/thaw-viewer"
 
 camera="${CAMERA:-iso}"
@@ -70,11 +78,20 @@ if [[ "$camera" != iso ]]; then
     )
 fi
 clip_names=()
+clip_frames=()
 for entry in "${clips[@]}"; do
     name="${entry%%|*}"
     clip_names+=("$name")
     read -r -a args <<<"${entry#*|}"
+    seconds=0
+    for ((i=0; i<${#args[@]}; i++)); do
+        if [[ "${args[i]}" == --clip-seconds ]]; then
+            seconds="${args[i+1]}"
+        fi
+    done
+    clip_frames+=("$((seconds * 30))")
     for run in a b; do
+        rm -f -- "$out/${name}_$run.rgba"
         "$binary" "${args[@]}" "${clip_size[@]}" --clip "$out/${name}_$run.rgba" \
             >"$out/${name}_$run.log" 2>&1
     done
@@ -85,61 +102,27 @@ for entry in "${stills[@]}"; do
     names+=("$name")
     read -r -a args <<<"${entry#*|}"
     for run in 1 2 3; do
+        rm -f -- "$out/${name}_$run.png"
         "$binary" "${args[@]}" --screenshot-size 1920x1080 --screenshot "$out/${name}_$run.png" \
             >"$out/${name}_$run.log" 2>&1
     done
 done
 
-python3 - "$out" "${TOLERANCE_PX:-16}" "${LEVEL_TOLERANCE:-8}" "${clip_names[*]}" "${names[@]}" <<'PY'
-import sys, zlib, struct
-out = sys.argv[1]
-tolerance = int(sys.argv[2])
-levels = int(sys.argv[3])
-clip_names = sys.argv[4].split()
-names = sys.argv[5:]
-W, H = 1280, 720
-frame = W * H * 4
-
-def png_pixels(path):
-    data = open(path, "rb").read()
-    pos, chunks, dims = 8, b"", None
-    while pos < len(data):
-        n = struct.unpack(">I", data[pos:pos + 4])[0]
-        kind = data[pos + 4:pos + 8]
-        body = data[pos + 8:pos + 8 + n]
-        if kind == b"IHDR":
-            dims = struct.unpack(">II", body[:8])
-        elif kind == b"IDAT":
-            chunks += body
-        pos += 12 + n
-    return dims, zlib.decompress(chunks)
-
-failed = False
-def differing_px(x, y):
-    if x == y:
-        return 0
-    return sum(
-        1
-        for k in range(0, len(x), 4)
-        if x[k:k + 3] != y[k:k + 3] and max(abs(x[k + c] - y[k + c]) for c in range(3)) > levels
-    )
-
-for clip in clip_names:
-    a = open(f"{out}/{clip}_a.rgba", "rb").read()
-    b = open(f"{out}/{clip}_b.rgba", "rb").read()
-    frames = min(len(a), len(b)) // frame
-    counts = [differing_px(a[i * frame:(i + 1) * frame], b[i * frame:(i + 1) * frame])
-              for i in range(frames)]
-    bad = [i for i, n in enumerate(counts) if n > tolerance]
-    print(f"{clip}: {frames} frames, {len(bad)} differ by more than {tolerance} px of over {levels} levels",
-          bad[:20], f"(max {max(counts, default=0)} px, {sum(c == 0 for c in counts)} byte-equal)")
-    failed |= bool(bad) or len(a) != len(b) or frames == 0
-for name in names:
-    shots = [png_pixels(f"{out}/{name}_{r}.png") for r in (1, 2, 3)]
-    # PNG rows start with a filter byte; compare decoded bytes as a whole.
-    worst = max(0 if s == shots[0] else sum(1 for p, q in zip(s[1], shots[0][1]) if p != q) for s in shots)
-    same = worst <= tolerance
-    print(f"{name}: 3 stills, up to {worst} bytes differ -> {'ok' if same else 'DIFFER'}")
-    failed |= not same
-sys.exit(1 if failed else 0)
-PY
+failed=0
+for ((i=0; i<${#clip_names[@]}; i++)); do
+    name="${clip_names[i]}"
+    if ! "$python" "$root/tools/viewer/capture_pixels.py" clip \
+        --width 1280 --height 720 --frames "${clip_frames[i]}" \
+        --tolerance-px "${TOLERANCE_PX:-16}" --level-tolerance "${LEVEL_TOLERANCE:-8}" \
+        "$out/${name}_a.rgba" "$out/${name}_b.rgba"; then
+        failed=1
+    fi
+done
+for name in "${names[@]}"; do
+    if ! "$python" "$root/tools/viewer/capture_pixels.py" still \
+        --width 1920 --height 1080 --tolerance-bytes "${TOLERANCE_PX:-16}" \
+        "$out/${name}_1.png" "$out/${name}_2.png" "$out/${name}_3.png"; then
+        failed=1
+    fi
+done
+exit "$failed"
