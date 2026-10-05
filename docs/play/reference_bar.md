@@ -45,6 +45,14 @@ improve motion, run `UPDATE=1 tools/viewer/motion_check.sh BIN` to record the
 new baseline, and commit `tools/viewer/motion_baseline.json` with the change,
 so that later work cannot give the gain back.
 
+The clip log must contain contiguous frame numbers. Coverage includes the
+sampled scientist, bone and action cases, so missing frames or work cases
+cannot improve a score by disappearing. First-person contact distances use
+the propagated root of the arm and tool. This coverage and contact metadata
+was added from integrated main with a logging-only capture, preserving the
+existing numeric limits. Measuring contact does not make it player-ready:
+the recorded glove and tool can still miss the work by several suit meters.
+
 ### Where the numbers come from
 
 `--clip` prints a `motion {json}` line beside each `clip frame` line. A
@@ -128,10 +136,12 @@ and slows down (`eye_look` in `thaw-viewer/src/ego.rs`):
   turning right round about 2.
 - The look down at the work eases the same way at up to 45 degrees a
   second, so a turn and a look together stay near 120.
-- A repel is the exception. The look up at a creature moves at up to 270
-  degrees a second with no ease, because the creature can come into view
-  a third of a second before the beam and has to be on screen when it
-  fires. In `ego_fauna` those frames are the only ones over 120.
+- A repel uses faster acceleration, up to 2160 degrees a second squared,
+  and a 270 degrees a second speed cap, because a creature can come into
+  view a third of a second before the beam. The fast look now accelerates
+  and brakes instead of changing speed immediately. Its pitch still reaches
+  the recorded target within 5 degrees when the beam fires. In `ego_fauna`
+  those frames are the only ones over 120.
 - Teammates' suits still turn at 270 degrees a second, because a walking
   suit has to face along its path or its feet slide. The eye's own suit is
   not drawn.
@@ -182,20 +192,56 @@ At tick 356 of `art_pacing`, main shows the view from about 90 units away,
 on the far side of the station. With the glide the eye is half way across,
 just behind a teammate who fills much of the frame for a moment.
 
-Cost: a seek integrates at most 24 seconds of history, however long the
-episode. In a release build with a scientist's fog layer on, on episodes
-built by repeating `art_fog` end to end, the first `eye_pose` at the end of
-the episode took 108 milliseconds at 10 minutes, 44 at 40 and 248 at 60 (it
-depends on where the tick falls between anchors, not on the length), and
-playback took 160 to 290 microseconds a frame, the fog at each new step
-included (the `eye_cost` test, ignored by default). Without fog, on
-`art_fog` itself, it took about 90 microseconds a frame against 107 on
-main. Before this rework a first seek built the whole episode: 20 to 37
-seconds at 60 minutes with fog.
+Cost: a seek integrates at most 24 seconds of look history plus the short
+ground and clearance windows, however long the episode. In a release build
+with the rendered terrain and a scientist's fog layer on, on episodes built
+by repeating `art_fog` end to end, the first `eye_pose` at the end took 76
+milliseconds at 10 minutes, 59 at 40 and 80 at 60. Playback took 153 to 182
+microseconds a frame, including the fog at each new step. These local CPU
+timings vary with the anchor and machine load; they do not measure GPU frame
+pacing. Reproduce them with `cargo test --release eye_cost -- --ignored
+--nocapture`, from `thaw-viewer/`, in a process running only that ignored
+probe. Before the bounded history rework a first seek built the whole
+episode: 20 to 37 seconds at 60 minutes with fog.
 
 To see it, record `ego_work` or `ego_fauna` with
 `tools/viewer/motion_check.sh`, or play `art_pacing` in first person past
 tick 350, where the scientist crosses the station.
+
+### Terrain height and fast look acquisition
+
+The eye now averages the terrain under its cleared position over the last
+0.2 world seconds, with a smooth weight that vanishes at both ends. The
+horizontal clearance glide remains the same. This reduces vertical shaking
+as that glide crosses uneven ground. Each terrain sample uses its own tick's
+fog and position before sideways avoidance. The work dip, walk bob and
+height change from stepping toward the station's door retain their authored
+motion. Pitch targets use the same averaged terrain height.
+
+The terrain samples share the bounded eye memo, are discarded when a frame
+is replaced or rewound, and are rebuilt on a seek. Tests cover seek equality,
+causal fog, terrain invalidation and repel acceleration. Removing the repel
+ease makes the acceleration test fail at tick 2774, at about 8100 degrees a
+second squared; the eased version stays within its 2160 limit and retains
+the beam timing test.
+
+The five committed clips, captured at 1280x720 and 30 fps with
+`tools/viewer/motion_check.sh BIN OUTDIR`, passed both the original motion
+gate and its coverage and contact additions on 2026-10-05:
+
+| Quantity | Integrated main | Camera fix | Existing reference |
+| --- | --- | --- | --- |
+| Walking linear jerk, p95, m/s3 | 1441.113 | 938.460 | 1441.113 |
+| Work linear jerk, p95, m/s3 | 4929.241 | 4844.403 | 4629.125 |
+| Repel angular jerk, p95, degrees/s3 | 30308.037 | 11342.852 | 15129.535 |
+
+All five clips retain their frame counts and tick spans, and the three
+first-person clips have zero camera pops. Work jerk remains above the older
+reference, within its existing 5% plus 2 m/s3 allowance. The numeric reference
+was not raised. The terrain filter follows ground changes about 0.1 seconds
+behind the cleared position. It does not resolve the turn-history winding
+issue below or prevent the clearance glide from passing close to a station
+part.
 
 ### Open item: the blend can sweep a whole turn
 

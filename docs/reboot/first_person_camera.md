@@ -95,8 +95,9 @@ scientist's eye, world only. The worked command and the dataset rules are in
   the map). The eye eases toward that heading at most 110 degrees a world
   second, speeding up and slowing down at 360 degrees a second squared (a
   right angle takes about 1.1 seconds, a reversal about 2), and the look
-  toward the work eases at most 45 degrees a second (270 with no ease
-  during a repel). The look is integrated in steps of a thirtieth of a
+  toward the work eases at most 45 degrees a second. Repel acquisition and
+  release ease with a faster acceleration and a 270 degree-per-second cap.
+  The look is integrated in steps of a thirtieth of a
   second on a fixed grid (`eye_look`), each step turning toward the heading
   held at its start, in runs from fixed anchors 8 seconds apart blended
   across each interval, and kept in the model's `EyeMemo` so a frame
