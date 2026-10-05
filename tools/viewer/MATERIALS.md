@@ -278,3 +278,44 @@ Add a source/license row for every shipped asset in
 `thaw-viewer/assets/LICENSES.md`. Use CC0, OFL, or owned source artwork. The
 separately authorized generated radio clips have their account terms recorded
 there; they are not CC0 sound recordings.
+
+## Work contact on custom resource scenes
+
+An optional `contacts` array in a version 1 presentation appearance identifies
+points on its exported GLB surface. The viewer uses these for gathering contact
+and effects, applying the scene's actual placement, scale and observed resource
+growth. Observed empty stock hides the replacement scene and rejects contact
+on that absent asset. Old appearances without this array keep their generic
+work point; old recordings without quantities retain their fallback.
+This protects creators replacing a crystal or rock: equipment must not keep
+striking the bundled asset's footprint after the visible asset changes.
+
+Pick points on the material a scientist should sample. Coordinates use the
+exported scene's Y-up convention before appearance scale. The offline helper
+chooses actual triangle centers near one or more requested positions:
+
+```sh
+.venv/bin/python tools/viewer/asset_contact_points.py assets/sample.glb \
+    --near 2,1,0 --near=-2,1,0
+```
+
+Copy the emitted points into the appearance:
+
+```json
+{
+  "scene": "sample.glb#Scene0",
+  "scale": 0.5,
+  "contacts": [[2.0, 1.0, 0.0], [-2.0, 1.0, 0.0]]
+}
+```
+
+These example coordinates illustrate the format; use the helper's points for
+your own asset. A pack accepts at most 64 finite points per appearance. Review
+an entire legal gathering sequence in both cameras, with the HUD, at the
+original dimensions and 900 pixels wide. Verify anticipation, physical contact,
+observed stock and cargo changes, and recovery. A short tool-to-target distance
+alone does not establish that the gesture or the asset reads correctly.
+
+Bundled resource scenes retain their existing gathering fallback while the
+camera approach is developed separately. Optional points are presentation
+geometry, not a simulation location or a claim about unseen resource state.

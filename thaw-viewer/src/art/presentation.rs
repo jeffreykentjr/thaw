@@ -23,6 +23,9 @@ pub struct Appearance {
     pub scale: f32,
     #[serde(default)]
     pub biome: Option<String>,
+    /// Authored points on the exported scene surface, before appearance scale.
+    #[serde(default)]
+    pub contacts: Vec<[f32; 3]>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -56,6 +59,14 @@ pub fn parse(text: &str) -> Result<Pack, String> {
     {
         return Err("presentation root must be a relative directory".into());
     }
+    if pack
+        .fauna
+        .values()
+        .chain(pack.structures.values())
+        .any(|a| !a.contacts.is_empty())
+    {
+        return Err("contact points currently apply to resource appearances".into());
+    }
     for appearance in pack
         .resources
         .values()
@@ -64,6 +75,11 @@ pub fn parse(text: &str) -> Result<Pack, String> {
     {
         if !appearance.scale.is_finite() || !(0.001..=100.0).contains(&appearance.scale) {
             return Err("appearance scale must be between 0.001 and 100".into());
+        }
+        if appearance.contacts.len() > 64
+            || appearance.contacts.iter().flatten().any(|v| !v.is_finite())
+        {
+            return Err("contacts require at most 64 finite scene points".into());
         }
         let scene = appearance
             .scene
@@ -115,6 +131,80 @@ pub fn resource_position(
         .map(|p| p + Vec2::new(12.0, 7.0))
 }
 
+pub(crate) fn nearest_contact(
+    points: &[[f32; 3]],
+    transform: Transform,
+    from: Vec3,
+) -> Option<Vec3> {
+    points
+        .iter()
+        .map(|p| transform.transform_point(Vec3::from_array(*p)))
+        .min_by(|a, b| {
+            a.distance_squared(from)
+                .total_cmp(&b.distance_squared(from))
+        })
+}
+
+/// Missing quantity in an old recording keeps its fallback; observed empty
+/// stock cannot retain a live replacement asset or a contact on that asset.
+pub(crate) fn resource_stocked(frame: &crate::replay::Frame, id: u64) -> bool {
+    frame
+        .nodes
+        .as_deref()
+        .unwrap_or_default()
+        .iter()
+        .find(|node| node.id == id)
+        .is_none_or(|node| node.q > 0.0)
+}
+
+/// A pack's resource contact uses the same placement and observed growth as its mesh.
+/// Packs without contacts retain the existing generic work point.
+pub(crate) fn resource_contact(
+    replay: &ReplayRes,
+    node: &crate::replay::ResourceNode,
+    tick: f32,
+    from: Vec3,
+    ground: impl Fn(Vec2) -> f32,
+) -> Option<Vec3> {
+    let appearance = PACK.get()?.resources.get(&node.resource_type)?;
+    let frame = replay.try_frame(tick)?;
+    if !resource_stocked(frame, node.id) {
+        return None;
+    }
+    let transform = resource_transform(replay, node, frame, appearance.scale, ground)?;
+    nearest_contact(&appearance.contacts, transform, from)
+}
+
+/// Both the scene root and its exported contact points use this placement.
+fn resource_transform(
+    replay: &ReplayRes,
+    node: &crate::replay::ResourceNode,
+    frame: &crate::replay::Frame,
+    scale: f32,
+    ground: impl Fn(Vec2) -> f32,
+) -> Option<Transform> {
+    let p = resource_position(replay, node)?;
+    let quantity = frame
+        .nodes
+        .as_deref()
+        .unwrap_or_default()
+        .iter()
+        .find(|n| n.id == node.id)
+        .map_or(0.0, |n| n.q);
+    let growth = (quantity / node.quantity_max.unwrap_or(1.0).max(1.0)).clamp(0.0, 1.0);
+    Some(
+        Transform::from_xyz(p.x, ground(p) + 0.2, p.y)
+            .with_scale(Vec3::splat(scale * (0.35 + growth * 0.65))),
+    )
+}
+
+pub(crate) fn known_resource_regions(replay: &ReplayRes, fog: &FogView) -> Vec<regions::Region> {
+    regions::regions(replay)
+        .into_iter()
+        .filter(|r| regions::region_known(fog, r.zone))
+        .collect()
+}
+
 pub fn fauna_scene(kind: &str, default: &str) -> (String, f32) {
     let entry = PACK.get().and_then(|p| p.fauna.get(kind));
     entry
@@ -157,7 +247,6 @@ fn scene_path(appearance: &Appearance) -> String {
 pub struct Site {
     id: u64,
     structure: bool,
-    scale: f32,
 }
 
 /// Whether a built structure at `at` is drawn in this view: always without
@@ -200,6 +289,7 @@ pub fn update_sites(
         return;
     };
     let regions = regions::regions(&replay);
+    let known = known_resource_regions(&replay, &fog);
     let mut rows = HashMap::new();
     for node in &replay.map.resources {
         if ["geothermal_ore", "cryo_crystal", "xenoflora_sample"]
@@ -215,30 +305,25 @@ pub fn update_sites(
         if !visible {
             continue;
         }
-        let Some(zone) = replay.map.zones.iter().find(|z| z.id == node.zone_id) else {
+        if !replay.map.zones.iter().any(|z| z.id == node.zone_id) {
             continue;
-        };
+        }
         let appearance = PACK
             .get()
             .and_then(|p| p.resources.get(&node.resource_type));
-        let position = resource_position(&replay, node).unwrap_or(Vec2::new(zone.x, zone.y));
-        let quantity = frame
-            .nodes
-            .as_deref()
-            .unwrap_or_default()
-            .iter()
-            .find(|n| n.id == node.id)
-            .map_or(0.0, |n| n.q);
-        let growth = (quantity / node.quantity_max.unwrap_or(1.0).max(1.0)).clamp(0.0, 1.0);
-        rows.insert(
-            (false, node.id),
-            (
-                position,
-                appearance.map(scene_path),
-                appearance.map_or(3.0, |a| a.scale),
-                0.35 + growth * 0.65,
-            ),
-        );
+        if appearance.is_some() && !resource_stocked(frame, node.id) {
+            continue;
+        }
+        let Some(transform) = resource_transform(
+            &replay,
+            node,
+            frame,
+            appearance.map_or(3.0, |a| a.scale),
+            |p| visible_ground_height(p, &known, &replay),
+        ) else {
+            continue;
+        };
+        rows.insert((false, node.id), (appearance.map(scene_path), transform));
     }
     for structure in &frame.structures {
         if !structure_shown(&replay, &fog, Vec2::new(structure.x, structure.y)) {
@@ -254,37 +339,32 @@ pub fn update_sites(
         rows.insert(
             (true, u64::from(structure.id)),
             (
-                Vec2::new(structure.x, structure.y),
                 Some(scene),
-                appearance.map_or(0.65, |a| a.scale),
-                1.0,
+                Transform::from_xyz(
+                    structure.x,
+                    visible_ground_height(Vec2::new(structure.x, structure.y), &regions, &replay)
+                        + 0.2,
+                    structure.y,
+                )
+                .with_scale(Vec3::splat(appearance.map_or(0.65, |a| a.scale))),
             ),
         );
     }
     for (_, site, mut visible, mut transform) in &mut sites {
-        if let Some((_, _, _, growth)) = rows.remove(&(site.structure, site.id)) {
+        if let Some((_, placement)) = rows.remove(&(site.structure, site.id)) {
             *visible = Visibility::Inherited;
-            transform.scale = Vec3::splat(site.scale * growth);
+            *transform = placement;
         } else {
             *visible = Visibility::Hidden;
         }
     }
-    for ((structure, id), (position, scene, scale, growth)) in rows {
+    for ((structure, id), (scene, transform)) in rows {
         let mut entity = commands.spawn((
             DespawnOnExit(ViewState::Ready),
-            Site {
-                id,
-                structure,
-                scale,
-            },
+            Site { id, structure },
             RenderLayers::layer(0),
             Visibility::Inherited,
-            Transform::from_xyz(
-                position.x,
-                visible_ground_height(position, &regions, &replay) + 0.2,
-                position.y,
-            )
-            .with_scale(Vec3::splat(scale * growth)),
+            transform,
         ));
         if let Some(scene) = scene {
             entity.insert(WorldAssetRoot(server.load(scene)));
@@ -304,6 +384,118 @@ pub fn update_sites(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn resource_roots_and_contacts_follow_fog_and_rewind() {
+        use crate::overlay_fog::NodeFog;
+        use crate::replay::{NodeFrame, Replay};
+        let mut replay = ReplayRes(Replay::from_json(crate::replay::SAMPLE_REPLAY).unwrap());
+        let mut node = replay
+            .map
+            .resources
+            .iter()
+            .find(|n| n.id == 10)
+            .unwrap()
+            .clone();
+        node.x = Some(83.0);
+        node.y = Some(-6.0);
+        // Exercise a generic marker without installing a process-global pack.
+        node.resource_type = "placement_probe".into();
+        *replay
+            .map
+            .resources
+            .iter_mut()
+            .find(|n| n.id == 10)
+            .unwrap() = node.clone();
+        replay.frames[0].structures.clear();
+        replay.frames[0].nodes = Some(vec![NodeFrame {
+            id: 10,
+            q: 80.0,
+            acc: true,
+            by: None,
+        }]);
+        let mut fog = FogView {
+            on: true,
+            ..default()
+        };
+        fog.zones.insert(4, FogState::Never);
+        fog.nodes.insert(
+            10,
+            NodeFog {
+                state: FogState::InView,
+                remembered: Some(80.0),
+                seen: Some(1),
+            },
+        );
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, AssetPlugin::default()))
+            .insert_resource(replay)
+            .insert_resource(fog)
+            .insert_resource(Playback {
+                tick: 1.0,
+                playing: false,
+                speed_idx: 0,
+                following: false,
+            })
+            .insert_resource(Assets::<Mesh>::default())
+            .insert_resource(Assets::<StandardMaterial>::default())
+            .add_systems(Update, update_sites);
+        let entity = app
+            .world_mut()
+            .spawn((
+                Site {
+                    id: 10,
+                    structure: false,
+                },
+                Visibility::Hidden,
+                Transform::default(),
+            ))
+            .id();
+        let mut origins = Vec::new();
+        for state in [FogState::Never, FogState::InView, FogState::Never] {
+            app.world_mut()
+                .resource_mut::<FogView>()
+                .zones
+                .insert(4, state);
+            app.update();
+            let replay = app.world().resource::<ReplayRes>();
+            let fog = app.world().resource::<FogView>();
+            let p = resource_position(replay, &node).unwrap();
+            let known = known_resource_regions(replay, fog);
+            let expected = visible_ground_height(p, &known, replay) + 0.2;
+            let drawn = *app.world().get::<Transform>(entity).unwrap();
+            assert!((drawn.translation.y - expected).abs() < 1e-4);
+            assert_eq!(
+                *app.world().get::<Visibility>(entity).unwrap(),
+                Visibility::Inherited
+            );
+            let authored =
+                resource_transform(replay, &node, replay.try_frame(1.0).unwrap(), 0.5, |p| {
+                    visible_ground_height(p, &known, replay)
+                })
+                .unwrap();
+            let contact = nearest_contact(&[[0.0, 0.0, 0.0]], authored, Vec3::ZERO).unwrap();
+            assert!(contact.distance(drawn.translation) < 1e-4);
+            origins.push(drawn.translation);
+        }
+        assert!(
+            origins[0].distance(origins[1]) > 30.0,
+            "fixture must expose the terrain-mask mismatch"
+        );
+        assert_eq!(origins[0], origins[2]);
+        app.world_mut()
+            .resource_mut::<FogView>()
+            .nodes
+            .get_mut(&10)
+            .unwrap()
+            .state = FogState::Never;
+        app.update();
+        assert_eq!(
+            *app.world().get::<Visibility>(entity).unwrap(),
+            Visibility::Hidden
+        );
+    }
+
     #[test]
     fn observed_species_select_a_pack_model_or_a_visible_fallback() {
         let pack = parse(r#"{"version":1,"fauna":{"ore_mite":{"scene":"embedded://mesh/thaw_grazer.glb#Scene0","scale":0.6}}}"#).unwrap();
@@ -324,6 +516,26 @@ mod tests {
             Some("cryo_crystal")
         );
     }
+    #[test]
+    fn old_packs_load_and_authored_contacts_follow_scene_scale_and_rotation() {
+        let old = parse(
+            r#"{"version":1,"resources":{"sample":{"scene":"sample.glb#Scene0","scale":0.5}}}"#,
+        )
+        .unwrap();
+        assert!(old.resources["sample"].contacts.is_empty());
+        let authored = parse(r#"{"version":1,"resources":{"sample":{"scene":"sample.glb#Scene0","scale":0.5,"contacts":[[2,1,0],[-2,1,0]]}}}"#).unwrap();
+        let transform = Transform::from_xyz(10.0, 3.0, 5.0)
+            .with_scale(Vec3::splat(0.5))
+            .with_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2));
+        let point = nearest_contact(
+            &authored.resources["sample"].contacts,
+            transform,
+            Vec3::new(10.0, 3.5, 3.0),
+        )
+        .unwrap();
+        assert!(point.distance(Vec3::new(10.0, 3.5, 4.0)) < 1e-5);
+    }
+
     #[test]
     fn bad_paths_versions_and_scales_fail_before_loading() {
         for scene in ["../evil.glb#Scene0", "/evil.glb#Scene0", "mesh/x.png"] {

@@ -31,6 +31,14 @@ pub struct StationAnchors {
     entities: Vec<(Entity, &'static str)>,
 }
 
+impl StationAnchors {
+    /// The door anchor is its sill; the authored handle and work panel are
+    /// six world units above it, at about a scientist's hand height.
+    pub(crate) fn work_panel(&self) -> Option<Vec3> {
+        self.door.map(|door| door + Vec3::Y * 6.0)
+    }
+}
+
 /// How bright the station windows are relative to their authored glow,
 /// written by the Process beat (1 at rest); how far they flush red for a
 /// hit on the station (0 at rest); and the power gain (1 with power, .15
@@ -230,7 +238,7 @@ fn puffs(events: &[(u64, usize)]) -> Vec<(u64, usize, Option<u64>)> {
     out
 }
 
-/// A stack puff for each Process event in the last 2.6 s, while the
+/// A stack puff for each successful observed Process output in the last 2.6 s, while the
 /// station is known to this view. Scientists processing on the same tick
 /// share one puff, and a newer puff retires the older ones over
 /// `PUFF_RETIRE`, so a run of Process events reads as separate puffs rather
@@ -257,7 +265,7 @@ pub(super) fn process_puffs(
     let window = 2.6 * clock.rate;
     let events: Vec<(u64, usize)> = table
         .recent(super::beats::BeatKind::Process, pb.tick, window)
-        .filter(|(_, event)| event.zone.is_some() && event.zone == outpost)
+        .filter(|(_, event)| event.result && event.zone.is_some() && event.zone == outpost)
         .map(|(k, event)| (event.event_tick, k))
         .collect();
     for (tick, k, newer) in puffs(&events) {
