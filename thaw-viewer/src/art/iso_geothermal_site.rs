@@ -42,6 +42,52 @@ fn layout(replay: &crate::replay::Replay, zone_id: u32) -> Option<(Vec2, Vec2, V
     Some((center + side * 18.0, away, side))
 }
 
+/// The scan rocks' footprint in the site's own frame (along the road, out
+/// from the zone's center), world units, from `thaw_geothermal_site.glb`.
+const ROCKS_ALONG: (f32, f32) = (-8.6, 7.6);
+const ROCKS_OUT: (f32, f32) = (-8.8, 5.6);
+
+/// Whether `p` lies on the scan rocks of a geothermal site, or within
+/// `margin` of them: a function of the public map only.
+pub(crate) fn on_rocks(replay: &crate::replay::Replay, p: Vec2, margin: f32) -> bool {
+    let mut zones: Vec<u32> = replay
+        .map
+        .resources
+        .iter()
+        .filter(|n| {
+            n.resource_type == "geothermal_ore"
+                && !super::presentation::replaces_resource(&n.resource_type)
+        })
+        .map(|n| n.zone_id)
+        .collect();
+    zones.dedup();
+    zones.into_iter().any(|zone| {
+        layout(replay, zone).is_some_and(|(anchor, along, side)| {
+            // The site's yaw turns its own +z to `side` and +x to `along`.
+            let d = p - anchor;
+            let (x, z) = (d.dot(along), d.dot(side));
+            x > ROCKS_ALONG.0 - margin
+                && x < ROCKS_ALONG.1 + margin
+                && z > ROCKS_OUT.0 - margin
+                && z < ROCKS_OUT.1 + margin
+        })
+    })
+}
+
+/// The point of the scan rocks' footprint in `zone` nearest `from` on the
+/// ground: the rock face a scientist at `from` works. None where the zone
+/// has no site, or `from` is on the rocks.
+pub(crate) fn rock_face(replay: &crate::replay::Replay, zone: u32, from: Vec2) -> Option<Vec2> {
+    let (anchor, along, side) = layout(replay, zone)?;
+    let d = from - anchor;
+    let (x, z) = (d.dot(along), d.dot(side));
+    let (cx, cz) = (
+        x.clamp(ROCKS_ALONG.0, ROCKS_ALONG.1),
+        z.clamp(ROCKS_OUT.0, ROCKS_OUT.1),
+    );
+    ((cx, cz) != (x, z)).then(|| anchor + along * cx + side * cz)
+}
+
 /// A visible work point on this site's rock face. Its slight along-road shift
 /// distinguishes nodes that share a zone without using hidden coordinates.
 pub(crate) fn contact(replay: &crate::replay::Replay, node: &ResourceNode) -> Option<Vec2> {

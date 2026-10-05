@@ -62,6 +62,34 @@ fn site_origin(replay: &crate::replay::Replay, node: &ResourceNode) -> Option<(V
     Some((p + shoulder * 25.0, p))
 }
 
+/// The cryo outcrops' footprints on the ground in first person, where they
+/// stand at `iso_eye_ground::EYE_CRYSTAL_SCALE` of their size: center and
+/// radius (the model reaches about 19.4 units from its origin at scale 1).
+/// A function of the public map only.
+pub(crate) fn eye_footprints(replay: &crate::replay::Replay) -> Vec<(Vec2, f32)> {
+    let radius = 19.4 * SITE_SCALE * super::iso_eye_ground::EYE_CRYSTAL_SCALE;
+    replay
+        .map
+        .resources
+        .iter()
+        .filter(|n| !super::presentation::replaces_resource(&n.resource_type))
+        .filter_map(|n| site_origin(replay, n))
+        .map(|(origin, _)| (origin, radius))
+        .collect()
+}
+
+/// The cryo outcrop a gather at `node` works, if it has one: its center on
+/// the ground and the radius of its crystal mass in first person, where it
+/// stands at `iso_eye_ground::EYE_CRYSTAL_SCALE` of its size (the spires
+/// stand within about 0.6 of the model's reach of 19.4 units).
+pub(crate) fn eye_mass(replay: &crate::replay::Replay, node: &ResourceNode) -> Option<(Vec2, f32)> {
+    let (origin, _) = site_origin(replay, node)?;
+    Some((
+        origin,
+        0.6 * 19.4 * SITE_SCALE * super::iso_eye_ground::EYE_CRYSTAL_SCALE,
+    ))
+}
+
 /// The Gather effect and the authored scene use the same transform, so the
 /// beam lands on the exposed seam. Both coordinates come from seat-public
 /// map data when this is a restricted view.

@@ -188,22 +188,37 @@ impl BeatTable {
     /// queued beats holds at 1 and only the run's ends ease. A function of
     /// the beats started at or before `tick`.
     pub fn work_weight(&self, agent: usize, tick: f32, ramp: f32) -> f32 {
-        let Some(beats) = self.beats.get(agent) else {
-            return 0.0;
-        };
-        let i = beats.partition_point(|b| b.start <= tick);
-        let ramp = ramp.max(1e-3);
-        beats[..i]
-            .iter()
-            .rev()
-            .take(4)
-            .map(|b| {
-                let end = b.start + b.length;
-                ((tick - b.start) / ramp)
-                    .min((end - tick) / ramp)
-                    .clamp(0.0, 1.0)
-            })
+        self.weighted(agent, tick, ramp, ramp)
+            .map(|(_, w)| w)
             .fold(0.0, f32::max)
+    }
+
+    /// The last few beats started at or before `tick`, each with its own
+    /// weight: in over `ramp_in` ticks from its start, out over `ramp_out`
+    /// ticks after its end (`work_weight` eases out before the end, with
+    /// one ramp both ways), newest first.
+    pub fn weighted(
+        &self,
+        agent: usize,
+        tick: f32,
+        ramp_in: f32,
+        ramp_out: f32,
+    ) -> impl Iterator<Item = (&Beat, f32)> {
+        let beats = self.beats.get(agent).map_or(&[][..], |b| b.as_slice());
+        let i = beats.partition_point(|b| b.start <= tick);
+        let (ramp_in, ramp_out) = (ramp_in.max(1e-3), ramp_out.max(1e-3));
+        // The same ramp both ways keeps `work_weight`'s ease inside the beat.
+        let inside = (ramp_in - ramp_out).abs() < 1e-6;
+        beats[..i].iter().rev().take(4).map(move |b| {
+            let end = b.start + b.length;
+            let out = if inside {
+                (end - tick) / ramp_out
+            } else {
+                1.0 - (tick - end) / ramp_out
+            };
+            let w = ((tick - b.start) / ramp_in).min(out).clamp(0.0, 1.0);
+            (b, w)
+        })
     }
 
     #[cfg(test)]
@@ -533,7 +548,6 @@ const EGO_AHEAD: f32 = 10.0;
 #[allow(clippy::too_many_arguments)]
 fn ego_impact_point(
     beat: &Beat,
-    foot: Vec3,
     eye: Transform,
     replay: &ReplayRes,
     fog: &FogView,
@@ -564,7 +578,15 @@ fn ego_impact_point(
             frame,
             anchors,
         ),
-        BeatKind::Gather => impact_point(beat, foot, replay, fog, known, frame, anchors),
+        // The near face of the node's site the glove works in first person.
+        BeatKind::Gather => crate::ego::work_site(
+            replay,
+            Some(fog),
+            Some(anchors),
+            beat,
+            frame.tick as f32,
+            eye.translation,
+        ),
     }
 }
 
@@ -824,21 +846,21 @@ pub(super) fn play_beats(
                 })
                 .flatten();
             let target = match eye {
-                Some(eye) => {
-                    ego_impact_point(beat, foot, eye, &replay, &fog, &known, frame, &anchors)
-                }
+                Some(eye) => ego_impact_point(beat, eye, &replay, &fog, &known, frame, &anchors),
                 None => impact_point(beat, foot, &replay, &fog, &known, frame, &anchors),
             }?;
             let hand = eye.map_or(hand, |eye| {
-                let local = crate::ego::view_model_aimed(
+                let local = crate::ego::view_model_reach(
                     beat.kind,
                     u,
+                    crate::ego::view_model_raise(&replay, k, pb.tick, u),
+                    crate::ego::work_settled(&replay, k, pb.tick),
                     ego.vfov(),
                     ego.aspect(),
                     eye,
                     Some(target),
                 );
-                eye.transform_point(local.transform_point(crate::ego::VM_TIP))
+                eye.transform_point(local.transform_point(crate::ego::contact_point(beat.kind)))
             });
             if beat.kind == BeatKind::Process && anchors.stack_top.is_some() {
                 let since = u * beat.kind.seconds();
@@ -862,14 +884,7 @@ pub(super) fn play_beats(
                 // at the eye's scale.
                 let since = (u - IMPACT) * beat.kind.seconds();
                 let seed = beat.event_tick as u32 ^ (k as u32).wrapping_mul(0x51ed_270b);
-                gather_burst_at(
-                    &mut buffer,
-                    seed,
-                    since,
-                    target - Vec3::Y * 1.2,
-                    1.0,
-                    EGO_GATHER_SU,
-                );
+                gather_burst_at(&mut buffer, seed, since, target, 1.0, EGO_GATHER_SU);
             }
             // A scientist already walking on keeps its stride: the pose
             // only plays while it stands at the work.
@@ -1759,7 +1774,9 @@ mod first_person {
             crate::ego::vertical_fov(aspect),
             aspect,
         );
-        let tip = eye.transform_point(local.transform_point(crate::ego::VM_TIP));
+        // A deposit leaves from the glove, which holds the cargo.
+        let tip = eye
+            .transform_point(local.transform_point(crate::ego::contact_point(BeatKind::Deposit)));
         assert!(
             (ego[0] - (tip + Vec3::Y * 2.0)).length() < 1e-3,
             "first person: from the view-model {} not {tip}",

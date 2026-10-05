@@ -11,7 +11,7 @@ from pathlib import Path
 import sys
 
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -111,6 +111,24 @@ def ring(name, center, axis, radius, width, surface):
                 [radius, radius], surface, sides=24)
 
 
+def hinge(obj, point):
+    """Move the object's origin to `point` (viewer coordinates) without
+    moving its geometry, so it turns about that point."""
+    at = xyz(point)
+    obj.data.transform(Matrix.Translation(-(at - obj.location)))
+    obj.location = at
+    return obj
+
+
+def parent(child, to):
+    """Parent `child` to `to`, keeping it where it is in the world."""
+    bpy.context.view_layer.update()
+    world = child.matrix_world.copy()
+    child.parent = to
+    child.matrix_parent_inverse = Matrix.Identity(4)
+    child.matrix_world = world
+
+
 def export(path):
     # Project the formed boxes and end caps while retaining loft charts.
     for obj in list(bpy.context.scene.objects):
@@ -157,19 +175,29 @@ def build(out):
     ring('sealed wrist cuff', ARM*.37, ARM, .385, .22, rubber)
     ring('cuff retention rim', ARM*.49, ARM, .395, .065, alloy)
     box('wrist latch', ARM*.47+Vector((0, .30, 0)), (.22, .075, .15), ceramic, .03)
-    # A formed palm and four separately jointed fingers curl around the
-    # instrument grip. Their knuckle pads and tendon seams give a glove read.
+    # A formed palm and four jointed fingers curl around the instrument
+    # grip. Each finger is two segments: the proximal one hinges at the
+    # knuckle and carries its knuckle pad and joint seam, the distal one
+    # hinges at the middle joint. The viewer curls them about the viewer's
+    # Z axis from these grip shapes (ego::FINGER_* in thaw-viewer), so the
+    # objects keep their origins at the hinges and no rotation of their own.
     box('glove palm', (.13, 0, -.22), (.49, .34, .78), fabric, .12)
     box('backhand protective panel', (.17, .19, -.21), (.40, .09, .59), rubber, .045)
     for i, z in enumerate((.03, -.15, -.33, -.51)):
         points = [( .16, .10, z), (-.12, .08, z-.025),
                   (-.27, -.045, z-.045), (-.16, -.17, z-.055)]
-        tube(f'finger {i}', points, [.09, .095, .085, .065], fabric, sides=12)
-        box(f'knuckle pad {i}', (-.08, .155, z-.02), (.16, .07, .13), rubber, .026)
-        ring(f'finger joint {i}', points[1], Vector(points[2])-Vector(points[0]), .10, .022, seam)
-    tube('opposing thumb', [(.18, .03, -.61), (.03, .18, -.67),
-                           (-.14, .22, -.52), (-.18, .13, -.38)],
-         [.12, .115, .10, .075], fabric, sides=14)
+        base = tube(f'finger {i}', points[:3], [.09, .095, .085], fabric, sides=12)
+        tip = tube(f'finger {i} tip', points[2:], [.085, .065], fabric, sides=12)
+        pad = box(f'knuckle pad {i}', (-.08, .155, z-.02), (.16, .07, .13), rubber, .026)
+        joint = ring(f'finger joint {i}', points[1], Vector(points[2])-Vector(points[0]), .10, .022, seam)
+        hinge(base, points[0])
+        hinge(tip, points[2])
+        for child in (pad, joint, tip):
+            parent(child, base)
+    thumb = tube('opposing thumb', [(.18, .03, -.61), (.03, .18, -.67),
+                                    (-.14, .22, -.52), (-.18, .13, -.38)],
+                 [.12, .115, .10, .075], fabric, sides=14)
+    hinge(thumb, (.18, .03, -.61))
     export(out/'thaw_field_forearm_raw.glb')
     clear()
     axis = TIP.normalized()

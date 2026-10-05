@@ -157,6 +157,22 @@ fn actor_clearance(p: Vec3, actors: &[Clearance]) -> f32 {
     })
 }
 
+/// In first person a broad particle (steam, smoke, dust) thins as it
+/// nears the eye, so a vent the eye kneels beside does not fill the frame
+/// with one puff: it keeps `NEAR_EYE_KEEP` of its alpha at the eye and all
+/// of it from `NEAR_EYE_CLEAR` units. Small ones (sparks, snow) do not.
+const NEAR_EYE_CLEAR: f32 = 14.0;
+const NEAR_EYE_KEEP: f32 = 0.1;
+const NEAR_EYE_BROAD: f32 = 2.0;
+
+fn near_eye(p: Vec3, size: Vec2, eye: Vec3) -> f32 {
+    if size.max_element() < NEAR_EYE_BROAD {
+        return 1.0;
+    }
+    let d = ((p.distance(eye) - size.max_element() * 0.5) / NEAR_EYE_CLEAR).clamp(0.0, 1.0);
+    NEAR_EYE_KEEP + (1.0 - NEAR_EYE_KEEP) * d * d * (3.0 - 2.0 * d)
+}
+
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Batch {
     Particles,
@@ -364,9 +380,11 @@ pub(super) fn build_meshes(
     replay: Option<Res<ReplayRes>>,
     fog: Option<Res<FogView>>,
     camera: Query<&Transform, With<IsoCamera>>,
+    rig: Option<Res<crate::camera::CameraRig>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut batches: Query<(&Batch, &mut Visibility, Option<&mut Aabb>)>,
 ) {
+    let ego = rig.is_some_and(|r| r.mode.is_ego());
     let (Some(handles), Some(replay), Some(fog)) = (handles, replay, fog) else {
         return;
     };
@@ -386,6 +404,9 @@ pub(super) fn build_meshes(
         let mut p = *p;
         if p.clear_of_actors {
             p.color.alpha *= actor_clearance(p.pos, &buffer.actors);
+        }
+        if ego {
+            p.color.alpha *= near_eye(p.pos, p.size, camera.translation);
         }
         if p.color.alpha <= 0.002 {
             continue;
