@@ -171,6 +171,7 @@ pub struct FogPlugin;
 impl Plugin for FogPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<FogView>()
+            .insert_resource(crate::ego::FogLayerAt(fog_layer_at))
             .add_systems(Startup, register_table)
             .add_systems(OnEnter(ViewState::Ready), spawn_fog)
             .add_systems(
@@ -191,6 +192,17 @@ impl Plugin for FogPlugin {
 /// ones already loaded.
 fn register_table(mut replay: ResMut<ReplayRes>) {
     replay.register::<FogTable>();
+}
+
+/// The fog layer at `tick` for `focus`, as the playhead would show it with
+/// the fog layer on: the first-person eye's history reads it for each past
+/// step (`ego::FogLayerAt`).
+pub fn fog_layer_at(replay: &Replay, tick: f32, focus: Focus) -> FogView {
+    let layers = Layers {
+        fog: true,
+        ..default()
+    };
+    fog_view_at(replay, tick, focus, &layers)
 }
 
 /// Compute the fog states at the recorded frame at or before `tick`.

@@ -92,11 +92,16 @@ scientist's eye, world only. The worked command and the dataset rules are in
   a work beat plays it faces the work (see "Own work in first person");
   while its action works a node or a zone it faces that; otherwise the last
   heading holds (looking back up to 1800 ticks, then toward the middle of
-  the map). The eye turns toward that heading at most 270 degrees a world
-  second (4.5 degrees a tick at 60 ticks a second; a reversal takes two
-  thirds of a second), integrated in steps of a thirtieth of a second on a
-  grid fixed to the tick over the last 1.6 seconds, each step turning
-  toward the heading held at its start. Everything is a function of the
+  the map). The eye eases toward that heading at most 110 degrees a world
+  second, speeding up and slowing down at 360 degrees a second squared (a
+  right angle takes about 1.1 seconds, a reversal about 2), and the look
+  toward the work eases at most 45 degrees a second (270 with no ease
+  during a repel). The look is integrated in steps of a thirtieth of a
+  second on a fixed grid (`eye_look`), each step turning toward the heading
+  held at its start, in runs from fixed anchors 8 seconds apart blended
+  across each interval, and kept in the model's `EyeMemo` so a frame
+  extends them by a step. See "First-person
+  turning" in docs/play/reference_bar.md. Everything is a function of the
   replay tick up to the playhead, never a later frame, wall time or a
   random draw.
 - The walk bob (0.22 units at 1.9 steps a second) comes from `FxClock`, the
@@ -245,7 +250,7 @@ scientist's eye, world only. The worked command and the dataset rules are in
   tool or turn for them.
 - A seat replay carries no tick rate, so its effects keep the 60 ticks a
   second default: in a 2 ticks a second dataset episode a work beat spans
-  about 57 ticks and the eye turns 4.5 degrees a tick. The Gather pair's
+  about 57 ticks and the eye turns up to about 1.8 degrees a tick. The Gather pair's
   four ticks therefore show the tool rising, not the strike.
 - The view-model is simple shapes (an enamel sleeve, a graphite glove, an
   alloy tool with a ceramic head); the judge called the sleeve pipe-like.
@@ -629,8 +634,8 @@ Defects found and fixed:
   back on its path (art_thaw from tick 6180, gather then walk home: the
   view cut from a cliff to the station between two frames). The heading
   was a weighted mean of past headings, which jumps when they are
-  opposite. It now turns at most 270 degrees a world second (4.5 a tick
-  at 60 ticks a second). Test:
+  opposite. It turned at most 270 degrees a world second, and since the
+  eased turn (2026-10-05) at most 110 with easing. Test:
   `turning_back_turns_the_view_round_smoothly`. After the fix the largest
   frame-to-frame change in the clip is during that turn (mean absolute
   change 44 of 255 at 240x135 against 76 for the cut).
@@ -745,16 +750,16 @@ difference and the exporter refused it. Built:
   isometric run has no extra entity or asset (an earlier version spawned
   it at start and shifted the HUD's draw order by a few levels).
 - **Facing and looking at the work** (`ego.rs`, `raw_heading`,
-  `beat_site`, `work_pitch`): while a beat plays and the scientist stands,
+  `beat_site`, `work_look`, `eye_look`): while a beat plays and the scientist stands,
   the eye turns toward the work (the node's public contact point, the
   station's door or stack anchor, the nearest creature in its zone that
   the view shows) at the usual turn rate, and holds that heading after.
   The pitch eases from 8 degrees toward the work over 0.2 seconds at the
   ends of a run of beats: down to 30 degrees at a node, up to 6 above the
   horizon at the stack, up to 55 for a creature overhead. The turn rate is
-  now in world seconds (unchanged at 60 ticks a second), so at the 2 ticks
-  a second of a dataset episode the eye has turned by the next tick. The
-  minimap's heading arrow is the same function.
+  in world seconds, so at the 2 ticks a second of a dataset episode the
+  eye has turned to the work within three ticks. The minimap's heading
+  arrow is the same function.
 - **Honesty**: all of it reads the seat's own frames up to the playhead
   (its beats, its action target, its map, the creatures its frame holds and
   its fog shows) and public layout (node contact points, station anchors).

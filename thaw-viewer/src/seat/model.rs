@@ -752,6 +752,57 @@ mod tests {
         (hello, views)
     }
 
+    /// The seat's first-person eye reads its history's fog from the seat's
+    /// own frames and nothing after the playhead: cutting the seat's data
+    /// after a view leaves the eye at that view unchanged, and the history
+    /// reads the seat frames' fog, not one derived from true frames.
+    #[test]
+    fn the_seat_eye_reads_only_the_seats_own_frames_up_to_the_playhead() {
+        use crate::ego::{EyeMemo, FogHistory, eye_pose};
+        use crate::replay::ReplayRes;
+        let (hello, views) = hello_and_views(&fixtures::session());
+        let k = hello.seat as usize;
+        let build = |upto: usize| {
+            let (mut r, mut world) = replay_from_hello(&hello);
+            r.register::<crate::fx::beats::BeatTable>();
+            r.register::<EyeMemo>();
+            let mut frames = SeatFrames::default();
+            for v in &views[..upto] {
+                grow_nodes(&mut r, &v.obs);
+                let (frame, seat) = frames_from_view(&r, &mut world, &hello, v.tick, &v.obs);
+                r.push_frame(frame);
+                frames.push(seat);
+            }
+            (ReplayRes(r), frames)
+        };
+        let (full, full_frames) = build(views.len());
+        let eye = |r: &ReplayRes, frames: &SeatFrames, tick: f32| {
+            let fog = frames.fog_view(tick, k);
+            assert!(fog.on);
+            eye_pose(
+                r,
+                Some(&fog),
+                FogHistory::Seat(frames, k),
+                None,
+                k,
+                tick,
+                tick / 60.0,
+            )
+        };
+        for cut in [views.len() / 3, views.len() / 2, views.len() * 2 / 3] {
+            let (part, part_frames) = build(cut + 1);
+            let tick = views[cut].tick as f32;
+            let whole = eye(&full, &full_frames, tick);
+            assert!(whole.is_some());
+            assert_eq!(whole, eye(&part, &part_frames, tick), "view {cut}");
+        }
+        let tick = views[views.len() / 2].tick as f32;
+        assert_eq!(
+            FogHistory::Seat(&full_frames, k).at(&full, tick),
+            Some(full_frames.fog_view(tick, k))
+        );
+    }
+
     #[test]
     fn the_map_comes_from_the_seat_episode_without_nodes() {
         let (hello, _) = hello_and_views(&fixtures::capture());

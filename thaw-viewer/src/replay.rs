@@ -529,6 +529,14 @@ impl AgentFrame {
 }
 
 impl Replay {
+    /// Empty the model for a run the viewer refused, keeping its registered
+    /// derived tables (emptied) so a later run still fills them.
+    pub fn reset_keeping_tables(&mut self) {
+        let derived = std::mem::take(&mut self.derived).emptied();
+        *self = Replay::default();
+        self.derived = derived;
+    }
+
     pub fn from_json(text: &str) -> Result<Self, String> {
         let mut replay: Replay = serde_json::from_str(text).map_err(|e| e.to_string())?;
         crate::art::ground::check_capacity(
@@ -1533,6 +1541,22 @@ mod tests {
             }]),
             ..default()
         }
+    }
+
+    /// A refused run empties the model but keeps its tables registered, so
+    /// the next run's frames fill them (found in review: a capacity
+    /// rejection dropped the tables, and the views that read them).
+    #[test]
+    fn a_reset_keeps_the_tables_registered_and_empty() {
+        let mut r = Replay::default();
+        r.register::<FirstThaw>();
+        r.push_frame(thawing(1, 3));
+        r.reset_keeping_tables();
+        assert!(r.frames.is_empty());
+        let t = r.table::<FirstThaw>().expect("still registered");
+        assert!(t.first.is_empty());
+        r.push_frame(thawing(5, 4));
+        assert_eq!(r.table::<FirstThaw>().unwrap().first[&4], 5);
     }
 
     #[test]

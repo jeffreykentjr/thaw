@@ -554,7 +554,8 @@ mod tests {
                 assert_eq!(a, b, "reach at {t}");
                 let [a, b] = both.map(|r| shown_cargo(r, 0, t).map(<[String]>::to_vec));
                 assert_eq!(a, b, "cargo at {t}");
-                let [a, b] = both.map(|r| eye_pose(r, None, None, 0, t, t / 60.0));
+                let [a, b] = both
+                    .map(|r| eye_pose(r, None, crate::ego::FogHistory::Off, None, 0, t, t / 60.0));
                 assert_eq!(a, b, "eye at {t}");
             }
         }

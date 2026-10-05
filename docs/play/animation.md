@@ -31,8 +31,8 @@ now draws the suit on a body path instead (`thaw-viewer/src/art/motion_plan.rs`)
   station, is averaged over the same window.
 - **The gait matches the body.** The walk cycle reads the distance walked
   over the same window, so the stride slows and stops with the suit.
-- **Turning.** The suit turns at the first-person eye's bounded rate (270
-  degrees a second) toward its walk or its work, in both views, instead of
+- **Turning.** The suit turns at a bounded rate (270 degrees a second)
+  toward its walk or its work, in both views, instead of
   snapping to face the work when a beat starts. A spectator's suit reads the
   path 0.1 s ahead, so it leads into a turn; a seat's does not.
 - **Reach.** During a gather, deposit or process beat, a two-bone solve on
@@ -243,8 +243,8 @@ Keep all requested decoded frames; an incomplete recording is not acceptance.
 
 ## Measuring motion
 
-`tools/viewer/motion_check.sh BIN` records four fixed clips, two isometric
-and two first person, and measures planted-foot slide, the hand's distance
+`tools/viewer/motion_check.sh BIN` records five fixed clips, two isometric
+and three first person, and measures planted-foot slide, the hand's distance
 from the work when the action lands, camera turn rate, jerk and pops, overlap
 between suits and with creatures, and sudden velocity changes. It fails when
 a number gets worse than main's committed baseline. To include it in the
@@ -383,9 +383,12 @@ not add skeleton clips to an unrigged creature.
 
 ## Helmet pitch transitions
 
-The camera approaches its observed work pitch at the existing horizontal turn
-limit of 270 degrees per simulation second. The integration uses a fixed
-past-time grid, preserving repeated seeks and excluding later observations.
+The camera eases toward its observed work pitch at up to 45 degrees per
+simulation second, and moves at up to 270 with no ease while a repel plays,
+so a creature that comes into view just before the beam is on screen when
+it fires. The integration runs on a fixed grid from fixed anchors,
+preserving repeated seeks and excluding later observations (see "First-person
+turning" in [the reference bar](reference_bar.md)).
 A missing repel target returns the eye toward its resting pitch over time.
 
 A regression uses the committed fauna recording at ticks 2717 through 2807;

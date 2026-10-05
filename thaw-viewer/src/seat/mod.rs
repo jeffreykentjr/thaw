@@ -272,7 +272,7 @@ pub fn ingest(
                 {
                     link.status = reason;
                     next.set(ViewState::Waiting);
-                    replay.0 = Default::default();
+                    replay.reset_keeping_tables();
                     continue;
                 }
                 match seat.apply(*msg) {
@@ -461,10 +461,15 @@ mod tests {
             "thaw_centers",
             "corruption",
             "sidecar",
+            // Fog computed from true frames, which reads the fog table.
+            "fog_view_at",
+            "fog_layer_at",
         ];
         for (name, text) in SOURCES.into_iter().chain(EGO_SOURCES) {
-            // The test module itself lists the words.
-            let code = text.split("#[cfg(test)]").next().unwrap_or(text);
+            // The test modules list the words and build spectator worlds;
+            // everything before the first one is checked, including
+            // single items marked for tests.
+            let code = text.split("#[cfg(test)]\nmod ").next().unwrap_or(text);
             for word in forbidden {
                 assert!(!code.contains(word), "{name} mentions {word}");
             }
@@ -490,6 +495,33 @@ mod tests {
                     .chain(),
             );
         app
+    }
+
+    /// In a seat the first-person eye's history reads the seat's own fog
+    /// (`ego::EyeFog`), whatever the fog overlay would compute.
+    #[test]
+    fn the_seat_eye_history_reads_the_seat_frames() {
+        use bevy::ecs::system::RunSystemOnce;
+        let mut app = app(fixtures::session());
+        app.update();
+        app.update();
+        app.insert_resource(crate::ego::FogLayerAt(|_, _, _| FogView {
+            on: true,
+            ..default()
+        }));
+        let seat = app
+            .world_mut()
+            .run_system_once(|eye: crate::ego::EyeFog| {
+                matches!(
+                    eye.history(Some(&FogView {
+                        on: true,
+                        ..default()
+                    })),
+                    crate::ego::FogHistory::Seat(_, 0)
+                )
+            })
+            .unwrap();
+        assert!(seat);
     }
 
     #[test]

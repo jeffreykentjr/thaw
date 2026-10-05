@@ -35,6 +35,7 @@ clips=(
     "iso_work|--frames tests/art_fixtures/art_pacing.thawrec --at-tick 0 --camera follow --follow 0 --zoom 2.3 --clip-seconds 10"
     "ego_walk|--frames tests/art_fixtures/art_thaw.thawrec --at-tick 6180 --camera ego --follow 1 --clip-seconds 10"
     "ego_work|--frames tests/art_fixtures/art_pacing.thawrec --at-tick 0 --camera ego --follow 0 --clip-seconds 10"
+    "ego_fauna|--frames tests/art_fixtures/art_fauna.thawrec --at-tick 2700 --camera ego --follow 1 --clip-seconds 10"
 )
 
 record() {

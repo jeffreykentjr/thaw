@@ -487,6 +487,7 @@ pub fn fauna_body(kind: &str) -> (f32, f32) {
 #[derive(bevy::ecs::system::SystemParam)]
 pub(super) struct EgoView<'w, 's> {
     rig: Option<Res<'w, crate::camera::CameraRig>>,
+    fog: crate::ego::EyeFog<'w>,
     focus: Option<Res<'w, crate::focus::Focus>>,
     window: Query<'w, 's, &'static Window, With<bevy::window::PrimaryWindow>>,
 }
@@ -811,7 +812,15 @@ pub(super) fn play_beats(
             // view-model's tool tip and land at the work site in view.
             let eye = (eye_of == Some(k))
                 .then(|| {
-                    crate::ego::eye_pose(&replay, Some(&fog), Some(&anchors), k, pb.tick, clock.t)
+                    crate::ego::eye_pose(
+                        &replay,
+                        Some(&fog),
+                        ego.fog.history(Some(&fog)),
+                        Some(&anchors),
+                        k,
+                        pb.tick,
+                        clock.t,
+                    )
                 })
                 .flatten();
             let target = match eye {
@@ -1736,6 +1745,7 @@ mod first_person {
         let eye = crate::ego::eye_pose(
             replay,
             Some(&FogView::default()),
+            crate::ego::FogHistory::Off,
             None,
             0,
             tick,

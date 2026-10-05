@@ -1355,7 +1355,15 @@ mod tests {
         for frame in 0..(seconds * FPS as f32) as usize {
             tick += tps / FPS as f32;
             let eye = ego.and_then(|k| {
-                crate::ego::eye_pose(&replay, None, None, k, tick, frame as f32 / FPS as f32)
+                crate::ego::eye_pose(
+                    &replay,
+                    None,
+                    crate::ego::FogHistory::Off,
+                    None,
+                    k,
+                    tick,
+                    frame as f32 / FPS as f32,
+                )
             });
             let listener = match (eye, follow.and_then(|i| replay.agent_position(i, tick))) {
                 (Some(eye), _) => {
