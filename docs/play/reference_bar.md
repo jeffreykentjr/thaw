@@ -76,9 +76,9 @@ measured as a sudden change of velocity, not a large step.
 
 | Quantity | Target | Main today (baseline) | Basis |
 | --- | --- | --- | --- |
-| Foot slide while planted, p95 | 10 cm/s or less | 318 to 3348 cm/s | Motion papers count a contact frame as skating above 2 cm of travel between frames, and report learned controllers near 0.1 cm a frame ([Ling et al. 2020, Motion VAEs](https://arxiv.org/abs/2103.14274); [Zou et al. 2020](https://openaccess.thecvf.com/content_WACV_2020/papers/Zou_Reducing_Footskate_in_Human_Motion_Reconstruction_with_Ground_Contact_Constraints_WACV_2020_paper.pdf)) |
-| Slide over one contact, p95 | 2 cm or less | 79 to 550 cm | Same sources: one contact should stay under the per-frame skate threshold |
-| Hand to work at the action tick, median (gathers and deposits) | 0.1 m or less | 1.9 to 2.8 m (none in `ego_walk`) | The hand should land on the frame the action resolves; at 30 fps one frame is 33 ms, inside the 45 ms at which viewers start to notice audio running ahead of picture ([ITU-R BT.1359](https://www.itu.int/rec/R-REC-BT.1359/en)) |
+| Foot slide while planted, p95 | 10 cm/s or less | 156 to 700 cm/s | Motion papers count a contact frame as skating above 2 cm of travel between frames, and report learned controllers near 0.1 cm a frame ([Ling et al. 2020, Motion VAEs](https://arxiv.org/abs/2103.14274); [Zou et al. 2020](https://openaccess.thecvf.com/content_WACV_2020/papers/Zou_Reducing_Footskate_in_Human_Motion_Reconstruction_with_Ground_Contact_Constraints_WACV_2020_paper.pdf)) |
+| Slide over one contact, p95 | 2 cm or less | 87 to 120 cm | Same sources: one contact should stay under the per-frame skate threshold |
+| Hand to work at the action tick, median (gathers and deposits) | 0.1 m or less | 2.1 to 2.7 m (none in `ego_walk`) | The hand should land on the frame the action resolves; at 30 fps one frame is 33 ms, inside the 45 ms at which viewers start to notice audio running ahead of picture ([ITU-R BT.1359](https://www.itu.int/rec/R-REC-BT.1359/en)) |
 | First-person camera turn, p95 | 120 deg/s or less, eased | 270 and 276 deg/s | Meta's reference smooth turn is 120 deg/s, with speed and acceleration tuned for comfort ([Meta locomotion best practices](https://developers.meta.com/horizon/design/locomotion-best-practices/), [turning](https://developers.meta.com/vr/documentation/iwsdk/concepts/locomotion/turn/)) |
 | Camera pops (one-frame velocity change over 1 m) | 0 | 2 and 8 in first person, 0 in isometric | A playback camera should never cut unless the viewer asks for it |
 | First-person horizontal field of view | 75 to 90 degrees | 75 (vertical 46.7 at 16:9) | About 60 degrees on console and 90 to 100 on PC ([Field of view in video games](https://en.wikipedia.org/wiki/Field_of_view_in_video_games)) |
@@ -89,8 +89,9 @@ measured as a sudden change of velocity, not a large step.
 | Creature pops (one-frame velocity change over 1 m) | 0 | 10 in `iso_follow`, 0 elsewhere | Same |
 
 The baselines are the values in `tools/viewer/motion_baseline.json`, recorded
-from main at `2fddf7761` (2026-10-04), after the eased body path and arm
-reach merged, with this branch's logging. The ranges above span the four clips.
+from main at `948d6cb30` (2026-10-05), after the library clips, the
+first-person near field, the render tiers, the audio and the work captions
+merged. Only the library clips moved a number. The ranges above span the four clips.
 
 ### Reading today's numbers
 
