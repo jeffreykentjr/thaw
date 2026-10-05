@@ -456,6 +456,14 @@ pub struct InterestTimer(pub u64); // ticks of remaining interest/departure; a s
 #[derive(Debug, Clone, Copy, Component, Serialize, Deserialize, Default)]
 pub struct ForagerFedTicks(pub u32);
 
+impl ForagerFedTicks {
+    /// Whether a snapshot can leave the count out: zero is the default it
+    /// loads as, so a world without foragers keeps its snapshot bytes.
+    pub fn is_zero(&self) -> bool {
+        self.0 == 0
+    }
+}
+
 /// Per-fauna state added in P3 (`p3_design.md` section 4, D3 and D4).
 #[derive(Debug, Clone, Copy, Component, Serialize, Deserialize)]
 pub struct FaunaMemory {
@@ -465,8 +473,14 @@ pub struct FaunaMemory {
     /// Ticks until a grazer can strike again (D4); 0 when ready.
     pub strike_cooldown: u64,
     /// Seed units carried by a seed carrier while searching for a patch.
-    #[serde(default)]
+    /// Skipped when it is exactly +0.0, so a world without seed carriers
+    /// keeps its snapshot bytes; -0.0 is kept so it round-trips.
+    #[serde(default, skip_serializing_if = "is_positive_zero")]
     pub seed_cargo: f32,
+}
+
+fn is_positive_zero(value: &f32) -> bool {
+    value.to_bits() == 0
 }
 
 impl FaunaMemory {

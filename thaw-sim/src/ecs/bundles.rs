@@ -103,7 +103,7 @@ pub struct FaunaBundle {
     pub home_zone: FaunaHomeZone,
     pub interest_timer: InterestTimer,
     pub memory: FaunaMemory,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "ForagerFedTicks::is_zero")]
     pub forager_fed_ticks: ForagerFedTicks,
 }
 
