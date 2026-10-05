@@ -107,7 +107,7 @@ pub(crate) fn xenoflora_contact(
     if !replay.map.resources.iter().any(|candidate| {
         candidate.zone_id == node.zone_id && candidate.resource_type == "geothermal_ore"
     }) {
-        return None;
+        return node.position().or_else(|| replay.node_position(node));
     }
     let (_, _, side) = layout(replay, node.zone_id)?;
     let zone = replay
@@ -152,9 +152,9 @@ pub(crate) fn spawn_sites(
             Visibility::Hidden,
         ));
     }
-    // Where heat and xenoflora share a zone, a small established colony
-    // occupies the opposite shoulder. It is a visible resource site, not
-    // generic dressing, and follows the node's current-view gate.
+    // Shared heat and xenoflora sites keep the opposite shoulder placement.
+    // A standalone observed biological node gets the same colony at its
+    // node position. Current visibility and quantity gate this resource.
     for node in replay.map.resources.iter().filter(|node| {
         node.resource_type == "xenoflora_sample"
             && !super::presentation::replaces_resource(&node.resource_type)
@@ -181,26 +181,31 @@ pub(crate) fn spawn_sites(
 pub(crate) fn update_sites(
     replay: Res<ReplayRes>,
     fog: Res<FogView>,
+    playback: Res<crate::playback::Playback>,
     mut sites: Query<(&GeothermalSite, &mut Visibility)>,
     mut crevices: Query<(&WarmCrevice, &mut Visibility), Without<GeothermalSite>>,
 ) {
-    if !fog.is_changed() {
-        return;
-    }
-    for (site, mut visible) in &mut sites {
-        let exposed = replay.map.resources.iter().any(|node| {
-            node.zone_id == site.0
-                && node.resource_type == "geothermal_ore"
-                && node_current(&fog, node.id)
-        });
-        *visible = if exposed {
-            Visibility::Inherited
-        } else {
-            Visibility::Hidden
-        };
+    if fog.is_changed() {
+        for (site, mut visible) in &mut sites {
+            let exposed = replay.map.resources.iter().any(|node| {
+                node.zone_id == site.0
+                    && node.resource_type == "geothermal_ore"
+                    && node_current(&fog, node.id)
+            });
+            *visible = if exposed {
+                Visibility::Inherited
+            } else {
+                Visibility::Hidden
+            };
+        }
     }
     for (site, mut visible) in &mut crevices {
-        *visible = if node_current(&fog, site.0) {
+        let stocked = replay
+            .try_frame(playback.tick)
+            .and_then(|frame| frame.nodes.as_ref())
+            .and_then(|nodes| nodes.iter().find(|node| node.id == site.0))
+            .is_none_or(|node| node.q > 0.0);
+        *visible = if node_current(&fog, site.0) && stocked {
             Visibility::Inherited
         } else {
             Visibility::Hidden
@@ -212,6 +217,78 @@ pub(crate) fn update_sites(
 mod tests {
     use super::*;
     use crate::overlay_fog::NodeFog;
+
+    #[test]
+    fn colonies_added_after_a_paused_frame_obey_current_stock_and_rewinds() {
+        use crate::replay::{Frame, NodeFrame, Replay};
+        let mut app = App::new();
+        app.insert_resource(FogView::default())
+            .insert_resource(crate::playback::Playback {
+                tick: 0.0,
+                playing: false,
+                speed_idx: 0,
+                following: false,
+            })
+            .insert_resource(ReplayRes(Replay {
+                frames: vec![
+                    Frame {
+                        tick: 0,
+                        nodes: Some(vec![NodeFrame {
+                            id: 8,
+                            q: 1.0,
+                            acc: true,
+                            by: None,
+                        }]),
+                        ..default()
+                    },
+                    Frame {
+                        tick: 1,
+                        nodes: Some(vec![NodeFrame {
+                            id: 8,
+                            q: 0.0,
+                            acc: true,
+                            by: None,
+                        }]),
+                        ..default()
+                    },
+                ],
+                ..default()
+            }))
+            .add_systems(Update, update_sites);
+        app.update();
+        // A scene can attach after the paused playback resource last changed.
+        let entity = app
+            .world_mut()
+            .spawn((WarmCrevice(8), Visibility::Hidden))
+            .id();
+        app.update();
+        assert_eq!(
+            *app.world().get::<Visibility>(entity).unwrap(),
+            Visibility::Inherited
+        );
+        app.world_mut()
+            .resource_mut::<crate::playback::Playback>()
+            .tick = 1.0;
+        app.update();
+        assert_eq!(
+            *app.world().get::<Visibility>(entity).unwrap(),
+            Visibility::Hidden
+        );
+        app.world_mut()
+            .resource_mut::<crate::playback::Playback>()
+            .tick = 0.0;
+        app.update();
+        assert_eq!(
+            *app.world().get::<Visibility>(entity).unwrap(),
+            Visibility::Inherited
+        );
+        app.world_mut().resource_mut::<FogView>().on = true;
+        app.update();
+        assert_eq!(
+            *app.world().get::<Visibility>(entity).unwrap(),
+            Visibility::Hidden
+        );
+    }
 
     #[test]
     fn site_requires_current_node_visibility_in_a_seat() {

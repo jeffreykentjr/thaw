@@ -97,6 +97,8 @@ pub struct Beat {
     /// A gather that throws sparks: the first at its node in `REARM`
     /// seconds. Decided from earlier events only, as the frame arrives.
     pub burst: bool,
+    /// A successful completion accompanied by an observed cargo change.
+    pub result: bool,
 }
 
 /// The shortest time between two spark bursts at one node, in seconds, so
@@ -110,6 +112,7 @@ struct Watch {
     target: Vec<Option<String>>,
     lane: Vec<&'static str>,
     started: Vec<Option<BeatKind>>,
+    carrying: Vec<Vec<String>>,
 }
 
 /// Every beat, per scientist, in start order.
@@ -274,6 +277,11 @@ impl DerivedTable for BeatTable {
                         }
                     }
                 };
+                let result = a.last_result.as_deref() == Some("success")
+                    && prev
+                        .carrying
+                        .get(k)
+                        .is_some_and(|items| items != &a.carrying);
                 let burst = kind == BeatKind::Gather
                     && node.is_some()
                     && !self.events.iter().rev().any(|(_, b)| {
@@ -293,6 +301,7 @@ impl DerivedTable for BeatTable {
                         lane,
                         zone: a.zone,
                         burst,
+                        result,
                     },
                 ));
                 let beats = &mut self.beats[k];
@@ -324,6 +333,7 @@ impl DerivedTable for BeatTable {
                         lane,
                         zone: a.zone,
                         burst,
+                        result,
                     });
                 }
             }
@@ -331,6 +341,7 @@ impl DerivedTable for BeatTable {
             now.action.push(a.action.clone());
             now.target.push(a.target.clone());
             now.lane.push(cargo_lane(&a.carrying));
+            now.carrying.push(a.carrying.clone());
             now.started.push(
                 if resolved.is_some() && a.last_result.as_deref() == Some("started") {
                     last_kind.filter(|k| matches!(k, BeatKind::Gather | BeatKind::Process))
@@ -428,12 +439,83 @@ pub(crate) fn lane_rgb(lane: &str) -> LinearRgba {
     }
 }
 
-/// The station point a beat lands on: the airlock door for a deposit, the
-/// condenser stack's top for a process (the kit's named anchors).
+/// The original deposit door point, or the panel a process operates.
 fn station_anchor(anchors: &StationAnchors, kind: BeatKind) -> Option<Vec3> {
     match kind {
-        BeatKind::Process => anchors.stack_top,
+        BeatKind::Process => anchors.work_panel(),
         _ => anchors.door,
+    }
+}
+
+/// A replacement resource's target, with the same visible transform in
+/// either camera and in the per-event world spark effect.
+fn replacement_work_site(
+    replay: &ReplayRes,
+    node: &crate::replay::ResourceNode,
+    seam: Vec2,
+    tick: f32,
+    known: &[Region],
+) -> Option<Vec3> {
+    if replay
+        .try_frame(tick)
+        .is_some_and(|frame| !crate::art::presentation::resource_stocked(frame, node.id))
+    {
+        return None;
+    }
+    let ground = |p| visible_ground_height(p, known, replay);
+    let origin = replay.node_position(node).unwrap_or(seam);
+    let from = Vec3::new(origin.x, ground(origin) + crate::ego::EYE_HEIGHT, origin.y);
+    crate::art::presentation::resource_contact(replay, node, tick, from, ground)
+        .or_else(|| Some(Vec3::new(seam.x, ground(seam) + 1.2, seam.y)))
+}
+
+/// One observed work surface for poses, first-person equipment and effects.
+/// A replacement asset's authored contacts take precedence over bundled sites.
+/// The same visible ground and exported asset transform place every point.
+#[allow(clippy::too_many_arguments)]
+pub fn observed_work_site(
+    replay: &ReplayRes,
+    fog: &FogView,
+    anchors: &StationAnchors,
+    beat: &Beat,
+    tick: f32,
+    eye: Vec3,
+    ego: bool,
+) -> Option<Vec3> {
+    if beat.frame_tick as f32 > tick {
+        return None;
+    }
+    match beat.kind {
+        BeatKind::Gather => {
+            let (node, p) = node_contact(beat.node?, replay, fog)?;
+            if crate::art::presentation::replaces_resource(&node.resource_type) {
+                let known = crate::art::presentation::known_resource_regions(replay, fog);
+                return replacement_work_site(replay, node, p, tick, &known);
+            }
+            // Bundled scenes keep their existing view-specific fallback until
+            // the gathering approach can pass all original framing limits.
+            if ego {
+                Some(crate::ego::gather_face(replay, Some(fog), beat, p, eye))
+            } else {
+                let known: Vec<Region> = regions::regions(replay)
+                    .into_iter()
+                    .filter(|r| regions::region_known(fog, r.zone))
+                    .collect();
+                Some(Vec3::new(
+                    p.x,
+                    visible_ground_height(p, &known, replay) + 1.2,
+                    p.y,
+                ))
+            }
+        }
+        BeatKind::Deposit | BeatKind::Process => {
+            let outpost = replay.map.zones.iter().find(|z| z.is_outpost)?;
+            if beat.zone != Some(outpost.id) || !regions::region_known(fog, outpost.id) {
+                return None;
+            }
+            anchors.work_panel()
+        }
+        BeatKind::Repel => None,
     }
 }
 
@@ -449,12 +531,24 @@ fn impact_point(
 ) -> Option<Vec3> {
     match beat.kind {
         BeatKind::Gather => {
-            let (_, p) = node_contact(beat.node?, replay, fog)?;
-            Some(Vec3::new(
-                p.x,
-                visible_ground_height(p, known, replay) + 1.2,
-                p.y,
-            ))
+            let (node, p) = node_contact(beat.node?, replay, fog)?;
+            if crate::art::presentation::replaces_resource(&node.resource_type) {
+                observed_work_site(
+                    replay,
+                    fog,
+                    anchors,
+                    beat,
+                    frame.tick as f32,
+                    at + Vec3::Y * crate::ego::EYE_HEIGHT,
+                    false,
+                )
+            } else {
+                Some(Vec3::new(
+                    p.x,
+                    visible_ground_height(p, known, replay) + 1.2,
+                    p.y,
+                ))
+            }
         }
         BeatKind::Deposit | BeatKind::Process => {
             let outpost = replay.map.zones.iter().find(|zone| zone.is_outpost);
@@ -559,7 +653,18 @@ fn ego_impact_point(
         BeatKind::Deposit | BeatKind::Process => {
             let outpost = replay.map.zones.iter().find(|zone| zone.is_outpost);
             if outpost.is_some_and(|o| beat.zone == Some(o.id)) {
-                return station_anchor(anchors, beat.kind);
+                if beat.kind == BeatKind::Deposit {
+                    return station_anchor(anchors, beat.kind);
+                }
+                return observed_work_site(
+                    replay,
+                    fog,
+                    anchors,
+                    beat,
+                    frame.tick as f32,
+                    eye.translation,
+                    true,
+                );
             }
             let ahead = Vec2::new(eye.forward().x, eye.forward().z).normalize_or_zero();
             let p = Vec2::new(eye.translation.x, eye.translation.z) + ahead * EGO_AHEAD;
@@ -805,6 +910,22 @@ pub(super) fn play_beats(
         .into_iter()
         .filter(|r| regions::region_known(&fog, r.zone))
         .collect();
+    // A long process does not queue a second pose when it completes. Its
+    // observed output still answers at the station, independently of the pose.
+    let outpost = replay.map.zones.iter().find(|z| z.is_outpost).map(|z| z.id);
+    if anchors.stack_top.is_some() && outpost.is_some_and(|zone| regions::region_known(&fog, zone))
+    {
+        for (k, event) in table.recent(BeatKind::Process, pb.tick, 1.25 * clock.rate) {
+            if event.result
+                && event.zone == outpost
+                && agent_visible(k, seat, &fog, replay.agent_position(k, pb.tick))
+            {
+                windows.0 = windows.0.max(super::station::process_boost(
+                    (pb.tick - event.event_tick as f32) / clock.rate,
+                ));
+            }
+        }
+    }
     let eye_of = ego.scientist(&replay);
     for (root, agent, mut t, pose_state) in &mut roots {
         let k = agent.index();
@@ -862,7 +983,13 @@ pub(super) fn play_beats(
                 );
                 eye.transform_point(local.transform_point(crate::ego::contact_point(beat.kind)))
             });
-            if beat.kind == BeatKind::Process && anchors.stack_top.is_some() {
+            // The operating lamp answers visible work at a known station.
+            // It does not claim output; completion effects require cargo change.
+            if beat.kind == BeatKind::Process
+                && anchors.stack_top.is_some()
+                && beat.zone == outpost
+                && outpost.is_some_and(|zone| regions::region_known(&fog, zone))
+            {
                 let since = u * beat.kind.seconds();
                 windows.0 = windows.0.max(super::station::process_boost(since));
             }
@@ -950,6 +1077,62 @@ mod tests {
             }],
             ..default()
         }
+    }
+
+    #[test]
+    fn a_work_surface_is_not_known_before_its_observed_event_frame() {
+        let map = MapData {
+            resources: vec![
+                serde_json::from_str(
+                    r#"{"id":3,"zone_id":0,"resource_type":"custom_sample","x":30,"y":10}"#,
+                )
+                .unwrap(),
+            ],
+            ..default()
+        };
+        let mut table = BeatTable::default();
+        table.push(
+            &EpisodeInfo::default(),
+            &map,
+            &frame(104, Some(100), "gather"),
+        );
+        let replay = ReplayRes(crate::replay::Replay { map, ..default() });
+        let event = &table.events[0].1;
+        let site = |tick| {
+            observed_work_site(
+                &replay,
+                &FogView::default(),
+                &StationAnchors::default(),
+                event,
+                tick,
+                Vec3::ZERO,
+                true,
+            )
+        };
+        assert_eq!(site(103.0), None);
+        assert!(site(104.0).is_some());
+    }
+
+    #[test]
+    fn process_result_effects_require_an_observed_cargo_change() {
+        let info = EpisodeInfo::default();
+        let map = MapData::default();
+        let mut table = BeatTable::default();
+        let mut before = frame(10, None, "");
+        before.agents[0].carrying = vec!["cryo_crystal x1".into()];
+        table.push(&info, &map, &before);
+        let mut receipt = before.clone();
+        receipt.tick = 11;
+        receipt.agents[0].last_tick = Some(11);
+        receipt.agents[0].last = Some("process".into());
+        table.push(&info, &map, &receipt);
+        assert!(!table.events.last().unwrap().1.result);
+        let mut completed = receipt.clone();
+        completed.tick = 12;
+        completed.agents[0].last_tick = Some(12);
+        completed.agents[0].carrying = vec!["fuel_rod x1".into()];
+        table.push(&info, &map, &completed);
+        assert!(table.events.last().unwrap().1.result);
     }
 
     #[test]
@@ -1392,10 +1575,17 @@ pub(super) fn gather_bursts(
         }
     }
     for (id, tick, k, newer) in strikes(&seen) {
-        let Some((_, p)) = node_contact(id, &replay, &fog) else {
+        let Some((resource, p)) = node_contact(id, &replay, &fog) else {
             continue;
         };
-        let node = Vec3::new(p.x, visible_ground_height(p, &known, &replay), p.y);
+        let node = if crate::art::presentation::replaces_resource(&resource.resource_type) {
+            let Some(target) = replacement_work_site(&replay, resource, p, pb.tick, &known) else {
+                continue;
+            };
+            target
+        } else {
+            Vec3::new(p.x, visible_ground_height(p, &known, &replay), p.y)
+        };
         let since = (pb.tick - tick as f32) / clock.rate;
         let fade = newer.map_or(1.0, |n| {
             1.0 - ((pb.tick - n as f32) / clock.rate / RETIRE).clamp(0.0, 1.0)

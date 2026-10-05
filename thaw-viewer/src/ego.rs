@@ -1837,7 +1837,25 @@ fn raw_work_pitch(
     let Some((beat, _)) = table.active(k, tick) else {
         return PITCH_DEG;
     };
-    let Some(site) = work_site(replay, fog, anchors, beat, tick, eye) else {
+    let site = if beat.kind == BeatKind::Process {
+        beat_site(
+            replay,
+            EgoInputs { fog, anchors },
+            beat,
+            tick,
+            Vec2::new(eye.x, eye.z),
+        )
+        .map(|site| {
+            anchors.and_then(|a| a.stack_top).unwrap_or(Vec3::new(
+                site.x,
+                ground(replay, fog, site) + 8.0,
+                site.y,
+            ))
+        })
+    } else {
+        work_site(replay, fog, anchors, beat, tick, eye)
+    };
+    let Some(site) = site else {
         return PITCH_DEG;
     };
     let across = Vec2::new(site.x - eye.x, site.z - eye.z).length();
@@ -1876,17 +1894,31 @@ pub fn work_site(
         Vec2::new(eye.x, eye.z),
     )?;
     match beat.kind {
-        BeatKind::Gather => Some(gather_face(replay, fog, beat, site, eye)),
-        // A deposit hands its cargo in at the airlock door's panel, where
-        // the glove can reach; a process looks at the stack it starts.
+        BeatKind::Gather => {
+            let replacement = beat
+                .node
+                .and_then(|id| replay.map.resources.iter().find(|node| node.id == id))
+                .is_some_and(|node| {
+                    crate::art::presentation::replaces_resource(&node.resource_type)
+                });
+            if replacement {
+                let empty = FogView::default();
+                let default_anchors = StationAnchors::default();
+                crate::fx::beats::observed_work_site(
+                    replay,
+                    fog.unwrap_or(&empty),
+                    anchors.unwrap_or(&default_anchors),
+                    beat,
+                    tick,
+                    eye,
+                    true,
+                )
+            } else {
+                Some(gather_face(replay, fog, beat, site, eye))
+            }
+        }
         BeatKind::Deposit | BeatKind::Process => {
-            let anchor = anchors.and_then(|a| {
-                if beat.kind == BeatKind::Process {
-                    a.stack_top
-                } else {
-                    a.door.map(|door| door + Vec3::Y * DOOR_PANEL)
-                }
-            });
+            let anchor = anchors.and_then(|a| a.work_panel());
             Some(anchor.unwrap_or(Vec3::new(site.x, ground(replay, fog, site) + 8.0, site.y)))
         }
         BeatKind::Repel => {
@@ -1913,7 +1945,7 @@ const FACE_CRYSTAL: f32 = 3.0;
 const FACE_ROCK: f32 = 2.0;
 const FACE_GROUND: f32 = 1.2;
 
-fn gather_face(
+pub(crate) fn gather_face(
     replay: &ReplayRes,
     fog: Option<&FogView>,
     beat: &Beat,
@@ -1939,10 +1971,6 @@ fn gather_face(
     }
     on_ground(seam, FACE_GROUND)
 }
-
-/// How far over the door's anchor (at its sill) a hand works the door: its
-/// handle and panel, at about 0.6 m.
-const DOOR_PANEL: f32 = 6.0;
 
 /// The seat's own work in first person: the beat scientist `k` plays at
 /// `tick` while it stands at the work, when this view may show its action
@@ -2175,8 +2203,7 @@ pub fn view_model_reach(
     target: Option<Vec3>,
 ) -> Transform {
     let rest = view_model_aimed(kind, u, raise, vfov, aspect, eye, target);
-    // A process keeps the glove at its rest, framed as before the reach.
-    let r = if crate::art::motion_plan::reaches(kind) && kind != BeatKind::Process {
+    let r = if crate::art::motion_plan::reaches(kind) {
         crate::art::motion_plan::reach_weight(u) * raise * settled
     } else {
         0.0
@@ -3670,7 +3697,7 @@ mod tests {
     /// creature while the eye does other work, are.
     #[test]
     fn a_creature_in_the_way_of_a_gather_is_not_drawn() {
-        for kind in [BeatKind::Gather, BeatKind::Deposit] {
+        for kind in [BeatKind::Gather, BeatKind::Deposit, BeatKind::Process] {
             let mut app = App::new();
             app.add_plugins(MinimalPlugins)
                 .insert_resource(CameraRig::new(CameraMode::Ego, 1.0, true))
@@ -4505,7 +4532,7 @@ mod own_work {
         let eye = Transform::default();
         let rest = view_model_aimed(BeatKind::Deposit, IMPACT, 1.0, vfov, 16.0 / 9.0, eye, None);
         let near = Vec3::new(0.0, -2.0, -6.0);
-        for kind in [BeatKind::Gather, BeatKind::Deposit] {
+        for kind in [BeatKind::Gather, BeatKind::Deposit, BeatKind::Process] {
             let pose = view_model_reach(kind, IMPACT, 1.0, 1.0, vfov, 16.0 / 9.0, eye, Some(near));
             let touch = pose.transform_point(contact_point(kind));
             assert!(touch.distance(near) < 0.05, "{kind:?} touches at {touch}");
