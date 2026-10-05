@@ -316,7 +316,21 @@ class LiveSession:
         for controller, frame in self._frames.items():
             # Capture every fixed tick, including ticks between UI refreshes.
             self._world_events[controller].extend(observed_events(frame.observations, frame.tick))
-            for obs in frame.observations.values():
+            for scientist, obs in frame.observations.items():
+                for message in obs.get("message_receipts", []):
+                    # One atomic command per scientist per fixed tick. The
+                    # simulator stamps this receipt with that exact send tick,
+                    # including its later delivery update.
+                    matches = [r for (c, _), r in self._receipts.items()
+                               if c == controller and r["request"]["scientist"] == scientist
+                               and r["request"]["tool"] == "send_message"
+                               and r.get("land_tick") == message["tick"]]
+                    if len(matches) == 1:
+                        history = matches[0].setdefault("message_receipts", [])
+                        if not any(row["receipt"] == message for row in history):
+                            history.append({"observed_tick": frame.tick,
+                                            "receipt": copy.deepcopy(message)})
+                            del history[:-8]
                 self._seen[controller].update(z["zone_id"] for z in obs.get("visible_zones", []))
                 for node in obs.get("visible_resources", []):
                     self._known[controller][node["node_id"]] = {

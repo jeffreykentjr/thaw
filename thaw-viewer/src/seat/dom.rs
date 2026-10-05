@@ -69,6 +69,9 @@ fn open(at: (f32, f32, f32, f32)) -> Option<NoteField> {
             return;
         }
         e.prevent_default();
+        if e.repeat() && matches!(key.as_str(), "Enter" | "Escape") {
+            return;
+        }
         k.borrow_mut().push((key, e.shift_key()));
     });
     input.set_onkeydown(Some(on_key.as_ref().unchecked_ref()));
@@ -152,11 +155,28 @@ pub fn note_field(
                     intent, shift, true, &mut seat, &mut desk, &world, speed.0, &link, now,
                 );
             }
+            if desk.mode != Mode::Compose {
+                break;
+            }
         }
         let Some(c) = desk.composer.as_ref() else {
             return;
         };
         let on_note = c.focused() == ComposerField::Note;
+        // Closed Note channels still need a focused keyboard receiver for
+        // choice fields, without presenting an editable note box.
+        if let Some(at) = note_box.0 {
+            place(&field.input, at);
+        }
+        if !c.note_open {
+            let style = field.input.get_attribute("style").unwrap_or_default();
+            let _ = field
+                .input
+                .set_attribute("style", &format!("{style};opacity:0;pointer-events:none"));
+        }
+        if !on_note {
+            let _ = field.input.focus();
+        }
         field.note_focused.set(on_note);
         let value = field.input.value();
         if on_note {

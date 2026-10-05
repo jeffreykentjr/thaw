@@ -26,10 +26,15 @@
   "episode": {
     "agent_count": 2,
     "bandwidth_budget": {
+      "channels": [
+        "Ping",
+        "Note"
+      ],
       "delivery_delay_ticks": 2,
       "drop_chance": 0.25,
       "max": 10,
       "payload_corruption_chance": 0.5,
+      "ping_cost": 2,
       "range_limit": 30.0,
       "refill_every_ticks": 10,
       "refill_per_tick": 1

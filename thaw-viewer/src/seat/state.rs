@@ -145,8 +145,29 @@ pub const COMMAND_TOOLS: [&str; 14] = [
 /// in the team log (the receipt carries only the kind).
 #[derive(Debug, Clone, PartialEq)]
 pub struct SentCall {
+    pub turn_id: u64,
+    pub from: u32,
     pub land_tick: u64,
+    pub receipt_tick: Option<u64>,
     pub arguments: Value,
+    /// Actual matching ping receipt, never inferred from the requested target.
+    pub ping_receipts: Vec<PingReceipt>,
+}
+
+/// A receipt state and the observation tick that first exposed it to this seat.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PingReceipt {
+    pub observed_tick: u64,
+    pub content: Value,
+}
+
+impl SentCall {
+    pub fn ping_receipt_at(&self, now: u64) -> Option<&PingReceipt> {
+        self.ping_receipts
+            .iter()
+            .rev()
+            .find(|r| r.observed_tick <= now)
+    }
 }
 
 /// What one message changed, for the systems that rebuild views.
@@ -301,7 +322,8 @@ impl SeatState {
                         text: format!(
                             "{}: {}",
                             self.name(radio.sender),
-                            crate::adapter::message_text(&radio.payload)
+                            ping_words_in(&radio.payload, self.hello.as_ref().map(|h| &h.episode))
+                                .unwrap_or_else(|| crate::adapter::message_text(&radio.payload))
                         ),
                         warn: false,
                     };
@@ -338,8 +360,20 @@ impl SeatState {
             }
             SeatServerMessage::Result(r) => {
                 let fresh = !self.results.contains_key(&r.turn_id);
-                self.pending.remove(&r.turn_id);
+                if self
+                    .results
+                    .get(&r.turn_id)
+                    .is_some_and(|old| old.tool != r.tool || old.arguments != r.arguments)
+                {
+                    return Change::None;
+                }
+                let updated = self.results.get(&r.turn_id).is_some_and(|old| {
+                    old.tool == r.tool
+                        && old.arguments == r.arguments
+                        && (old.content != r.content || old.land_tick != r.land_tick)
+                });
                 if fresh {
+                    self.pending.remove(&r.turn_id);
                     // Only the call the front holds: after a replace, a
                     // release from the old queue is not the new front.
                     if r.source == "queue"
@@ -352,22 +386,69 @@ impl SeatState {
                     }
                     if r.tool == "send_message" {
                         self.sends.push(SentCall {
+                            turn_id: r.turn_id,
                             land_tick: r.land_tick.or(r.decided_tick).unwrap_or(0),
+                            receipt_tick: None,
                             arguments: r.arguments.clone(),
+                            from: self.seat().unwrap_or(0),
+                            ping_receipts: Vec::new(),
                         });
                         let excess = self.sends.len().saturating_sub(LOG_KEEP);
                         self.sends.drain(..excess);
                     }
+                }
+                if fresh || updated {
+                    let content = serde_json::from_str::<Value>(&r.content).ok();
+                    let from = content
+                        .as_ref()
+                        .and_then(|v| {
+                            v.get("scientist")
+                                .or_else(|| v.pointer("/request/scientist"))
+                                .and_then(Value::as_u64)
+                                .and_then(|a| u32::try_from(a).ok())
+                        })
+                        .unwrap_or_else(|| self.seat().unwrap_or(0));
+                    let continuous = self
+                        .hello
+                        .as_ref()
+                        .is_some_and(|h| h.arm.clock == "continuous");
+                    if r.tool == "send_message"
+                        && let Some(send) = self.sends.iter_mut().find(|s| s.turn_id == r.turn_id)
+                    {
+                        send.from = from;
+                        if let Some(land_tick) = r.land_tick {
+                            send.land_tick = land_tick;
+                            send.receipt_tick = Some(if continuous {
+                                land_tick
+                            } else {
+                                land_tick.saturating_add(1)
+                            });
+                        }
+                    }
+                    update_ping_receipts(&mut self.sends, &r.content, from);
                     for got in received_in(&r.content) {
                         self.receive(got);
                     }
-                    let lines = log_lines_with(&r.content, |a| self.name(a), &self.sends);
-                    self.log.extend(lines);
+                    let lines = log_lines_with(
+                        &r.content,
+                        |a| self.name(a),
+                        &self.sends,
+                        self.hello.as_ref().map(|h| &h.episode),
+                    );
+                    for line in lines {
+                        if !self.log.contains(&line) {
+                            self.log.push(line);
+                        }
+                    }
                     let excess = self.log.len().saturating_sub(LOG_KEEP);
                     self.log.drain(..excess);
                 }
                 self.results.insert(r.turn_id, r);
-                if fresh { Change::Result } else { Change::None }
+                if fresh || updated {
+                    Change::Result
+                } else {
+                    Change::None
+                }
             }
             SeatServerMessage::Clock(c) => {
                 self.clock = Some(c);
@@ -666,19 +747,99 @@ fn received_in(content: &str) -> Vec<Received> {
 /// (an error text) has none.
 #[cfg(test)]
 pub fn log_lines(content: &str, name: impl Fn(u32) -> String) -> Vec<LogLine> {
-    log_lines_with(content, name, &[])
+    log_lines_with(content, name, &[], None)
+}
+
+fn ping_words_in(
+    entry: &Value,
+    episode: Option<&thaw_protocol::seat::SeatEpisode>,
+) -> Option<String> {
+    let (kind, zone, _) = crate::pings::ping_of(entry)?;
+    let place = zone.map(|id| {
+        episode.map_or_else(
+            || format!("Zone {id}"),
+            |ep| {
+                crate::ui::words::zone_name(
+                    ep.zones
+                        .iter()
+                        .find(|z| z.zone_id == id)
+                        .and_then(|z| z.name.as_deref()),
+                    id,
+                    ep.outpost.zone_id,
+                )
+            },
+        )
+    });
+    Some(crate::pings::ping_words(&kind, place.as_deref()))
+}
+
+/// Match only actual ping receipts to a send with the same tick and target.
+fn update_ping_receipts(sends: &mut [SentCall], content: &str, from: u32) {
+    let Ok(obs) = serde_json::from_str::<Value>(content) else {
+        return;
+    };
+    let Some(observed_tick) = obs.get("tick").and_then(Value::as_u64) else {
+        return;
+    };
+    for receipt in obs
+        .get("sent")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        if !receipt
+            .get("kind")
+            .and_then(Value::as_str)
+            .is_some_and(|kind| kind.eq_ignore_ascii_case("ping"))
+        {
+            continue;
+        }
+        let Some(tick) = receipt.get("tick").and_then(Value::as_u64) else {
+            continue;
+        };
+        let recipient = |v: &Value| match v.as_str() {
+            Some(s) => s.to_string(),
+            None => v.to_string(),
+        };
+        let matching: Vec<usize> = sends
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| {
+                s.from == from
+                    && s.arguments.get("kind").and_then(Value::as_str) == Some("ping")
+                    && s.receipt_tick == Some(tick)
+                    && s.arguments
+                        .get("to")
+                        .zip(receipt.get("to"))
+                        .is_some_and(|(a, b)| recipient(a) == recipient(b))
+            })
+            .map(|(i, _)| i)
+            .collect();
+        if matching.len() == 1
+            && let Some(send) = sends.get_mut(matching[0])
+            && observed_tick >= tick
+            && send.ping_receipts.iter().all(|r| r.content != *receipt)
+        {
+            send.ping_receipts.push(PingReceipt {
+                observed_tick,
+                content: receipt.clone(),
+            });
+        }
+    }
 }
 
 /// The content of the send a receipt answers: a send of that kind whose
-/// landing tick is the receipt's tick or just before it (the sim stamps a
-/// receipt a tick after the send lands). A note sent with a sighting or a
+/// exact simulator stamp matches the receipt. A note sent with a sighting or a
 /// claim has its own receipt, of kind note.
 fn sent_content(receipt: &Value, sends: &[SentCall]) -> Option<Value> {
     let kind = receipt.get("kind")?.as_str()?;
     let tick = receipt.get("tick")?.as_u64()?;
     let call = sends.iter().rev().find(|s| {
-        tick >= s.land_tick
-            && tick <= s.land_tick + 2
+        s.receipt_tick == Some(tick)
+            && receipt
+                .get("scientist")
+                .and_then(Value::as_u64)
+                .is_none_or(|from| from == u64::from(s.from))
             && (s.arguments.get("kind").and_then(Value::as_str) == Some(kind)
                 || (kind == "note" && s.arguments.get("note").is_some()))
     })?;
@@ -696,6 +857,9 @@ fn sent_content(receipt: &Value, sends: &[SentCall]) -> Option<Value> {
             "eta_ticks",
             "fauna_type",
             "at_tick",
+            "ping",
+            "x",
+            "y",
         ] {
             if let Some(v) = call.arguments.get(key) {
                 content.insert(key.into(), v.clone());
@@ -711,11 +875,14 @@ pub fn log_lines_with(
     content: &str,
     name: impl Fn(u32) -> String,
     sends: &[SentCall],
+    episode: Option<&thaw_protocol::seat::SeatEpisode>,
 ) -> Vec<LogLine> {
     let Ok(obs) = serde_json::from_str::<Value>(content) else {
         return Vec::new();
     };
     let mut out = Vec::new();
+    let words =
+        |entry: &Value| ping_words_in(entry, episode).unwrap_or_else(|| message_words(entry));
     for e in obs
         .get("inbox")
         .and_then(Value::as_array)
@@ -727,7 +894,7 @@ pub fn log_lines_with(
         out.push(LogLine {
             tick: e.get("tick").and_then(Value::as_u64).unwrap_or(0),
             from,
-            text: format!("{who}: {}", message_words(e)),
+            text: format!("{who}: {}", words(e)),
             warn: false,
         });
     }
@@ -764,9 +931,13 @@ pub fn log_lines_with(
         } else {
             format!("you to {to}")
         };
-        let words = sent_content(r, sends).map_or_else(|| message_words(r), |c| message_words(&c));
+        let words = sent_content(r, sends).map_or_else(|| words(r), |c| words(&c));
         out.push(LogLine {
-            tick: r.get("tick").and_then(Value::as_u64).unwrap_or(0),
+            tick: obs
+                .get("tick")
+                .and_then(Value::as_u64)
+                .or_else(|| r.get("tick").and_then(Value::as_u64))
+                .unwrap_or(0),
             from: None,
             text: format!("{who}: {words}, cost {cost}, {receipt}"),
             warn: status != "delivered" || reached.is_empty(),
@@ -778,6 +949,161 @@ pub fn log_lines_with(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn delayed_same_target_ping_keeps_its_exact_send_binding() {
+        let mut sends: Vec<SentCall> = [(50, "look"), (51, "danger")]
+            .into_iter()
+            .map(|(land_tick, ping)| SentCall {
+                turn_id: land_tick,
+                from: 0,
+                land_tick,
+                receipt_tick: Some(land_tick + 1),
+                arguments: serde_json::json!({"kind":"ping","ping":ping,"to":"1","zone":0}),
+                ping_receipts: vec![],
+            })
+            .collect();
+        for (observed_tick, tick, status) in [
+            (51, 51, "queued"),
+            (52, 52, "queued"),
+            (53, 51, "delivered"),
+        ] {
+            update_ping_receipts(
+                &mut sends,
+                &serde_json::json!({"tick":observed_tick,
+                "sent":[{"tick":tick,"kind":"ping","to":1,"status":status,"delivered_to":[1]}]})
+                .to_string(),
+                0,
+            );
+        }
+        assert_eq!(
+            sends[0].ping_receipt_at(53).unwrap().content["status"],
+            "delivered"
+        );
+        assert_eq!(
+            sends[1].ping_receipt_at(53).unwrap().content["status"],
+            "queued"
+        );
+        assert_eq!(
+            sent_content(&sends[0].ping_receipt_at(53).unwrap().content, &sends).unwrap()["ping"],
+            "look"
+        );
+        assert_eq!(
+            sends[0].ping_receipt_at(52).unwrap().content["status"],
+            "queued"
+        );
+    }
+
+    #[test]
+    fn continuous_result_update_retains_sender_age_and_other_pending_commands() {
+        let mut state = SeatState::new(false);
+        let mut hello = fixtures::session()
+            .into_iter()
+            .find_map(|m| match m {
+                SeatServerMessage::Hello(h) => Some(h),
+                _ => None,
+            })
+            .unwrap();
+        hello.arm.clock = "continuous".into();
+        hello.controller = Some(thaw_protocol::seat::SeatController {
+            name: "player".into(),
+            scientists: vec![0, 1],
+        });
+        state.apply(SeatServerMessage::Hello(hello.clone()));
+        let result = |seq, content: Value, land_tick| {
+            SeatServerMessage::Result(SeatResult {
+                seq,
+                turn_id: 10,
+                tool: "send_message".into(),
+                arguments: serde_json::json!({"kind":"ping","ping":"look","to":"1","zone":0}),
+                source: "key".into(),
+                content: content.to_string(),
+                charge_ticks: Some(0),
+                decided_tick: Some(50),
+                land_tick,
+            })
+        };
+        state.apply(result(
+            1,
+            serde_json::json!({"status":"queued","request":{"scientist":0}}),
+            None,
+        ));
+        state.pending.insert(
+            11,
+            SeatClientMessage::Ping(thaw_protocol::seat::SeatPing { nonce: 11 }),
+        );
+        hello.seat = 1;
+        state.apply(SeatServerMessage::Hello(hello));
+        let queued = serde_json::json!({"tick":51,"scientist":0,"sent":[{"tick":51,"to":1,"kind":"ping","status":"queued","delivered_to":[]}]});
+        let delivered = serde_json::json!({"tick":54,"scientist":0,"sent":[{"tick":51,"to":1,"kind":"ping","status":"delivered","delivered_to":[1]}]});
+        state.apply(result(2, queued.clone(), Some(51)));
+        state.apply(result(3, delivered.clone(), Some(51)));
+        state.apply(result(4, queued, Some(51)));
+        state.apply(result(5, delivered, Some(51)));
+        assert_eq!(state.sends.len(), 1);
+        assert_eq!(state.sends[0].from, 0);
+        assert_eq!(state.sends[0].ping_receipts.len(), 2);
+        assert_eq!(
+            state.sends[0].ping_receipt_at(53).unwrap().content["status"],
+            "queued"
+        );
+        assert_eq!(
+            state.sends[0].ping_receipt_at(54).unwrap().observed_tick,
+            54
+        );
+        assert!(state.pending.contains_key(&11));
+        assert!(state.outgoing.is_empty());
+        assert_eq!(state.log.last().unwrap().tick, 54);
+    }
+
+    #[test]
+    fn ping_receipts_match_actual_tick_and_target_and_retain_kind_and_point() {
+        let mut sends = vec![SentCall {
+            turn_id: 1,
+            from: 0,
+            land_tick: 50,
+            receipt_tick: Some(51),
+            arguments: serde_json::json!({"to":"1", "kind":"ping", "ping":"danger", "zone":2, "x":1.0, "y":2.0}),
+            ping_receipts: Vec::new(),
+        }];
+        for receipt in [
+            serde_json::json!({"tick":30, "to":1, "kind":"ping", "status":"delivered", "delivered_to":[1]}),
+            serde_json::json!({"tick":51, "to":2, "kind":"ping", "status":"delivered", "delivered_to":[2]}),
+        ] {
+            update_ping_receipts(
+                &mut sends,
+                &serde_json::json!({"tick":52,"sent":[receipt]}).to_string(),
+                0,
+            );
+            assert!(sends[0].ping_receipts.is_empty());
+        }
+        let receipt = serde_json::json!({"tick":51, "to":1, "kind":"ping", "status":"delivered", "delivered_to":[1]});
+        update_ping_receipts(
+            &mut sends,
+            &serde_json::json!({"tick":52,"sent":[receipt.clone()]}).to_string(),
+            0,
+        );
+        assert_eq!(sends[0].ping_receipt_at(52).unwrap().content, receipt);
+        assert!(sends[0].ping_receipt_at(51).is_none());
+        let dropped = serde_json::json!({"tick":51,"to":1,"kind":"ping","status":"dropped","delivered_to":[]});
+        update_ping_receipts(
+            &mut sends,
+            &serde_json::json!({"tick":60,"sent":[dropped.clone()]}).to_string(),
+            0,
+        );
+        assert_eq!(sends[0].ping_receipt_at(59).unwrap().content, receipt);
+        assert_eq!(sends[0].ping_receipt_at(60).unwrap().content, dropped);
+        update_ping_receipts(
+            &mut sends,
+            &serde_json::json!({"tick":61,"sent":[dropped]}).to_string(),
+            0,
+        );
+        assert_eq!(sends[0].ping_receipts.len(), 2);
+        let content = sent_content(&receipt, &sends).unwrap();
+        assert_eq!(content["ping"], "danger");
+        assert_eq!(content["x"], 1.0);
+        assert_eq!(content["y"], 2.0);
+    }
     use crate::seat::fixtures;
 
     #[test]

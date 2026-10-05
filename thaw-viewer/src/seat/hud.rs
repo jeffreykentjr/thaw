@@ -433,7 +433,8 @@ fn layout_hud(
     seat: Res<SeatRes>,
     rig: Option<Res<crate::camera::CameraRig>>,
     mut lane: ResMut<ToastLane>,
-    mut last: Local<Option<(Vec2, bool, bool, bool)>>,
+    command_bar: Query<&ComputedNode, With<super::controls::ActionBar>>,
+    mut last: Local<Option<(Vec2, bool, bool, bool, f32)>>,
 ) {
     let size = logical(&window, scale.0);
     // The command keys take the bottom middle only while they show.
@@ -442,10 +443,15 @@ fn layout_hud(
     // compact layout too, smaller.
     let ego = rig.is_some_and(|r| r.mode.is_ego());
     let ended = seat.end.is_some();
-    if *last == Some((size, keys, ego, ended)) && added.is_empty() {
+    let key_height = command_bar
+        .iter()
+        .map(|node| node.size().y * node.inverse_scale_factor())
+        .next()
+        .unwrap_or(0.0);
+    if *last == Some((size, keys, ego, ended, key_height)) && added.is_empty() {
         return;
     }
-    *last = Some((size, keys, ego, ended));
+    *last = Some((size, keys, ego, ended, key_height));
     let compact = compact_for(size);
     for (o, mut node) in &mut only {
         let want = if o.0 == compact {
@@ -496,7 +502,7 @@ fn layout_hud(
             }
             Slot::Comms => {
                 node.left = Val::Px(e);
-                node.bottom = Val::Px(over_keys(compact, keys, e));
+                node.bottom = Val::Px(over_keys(compact, keys, e, key_height));
                 node.width = Val::Px(if compact {
                     COMMS_WIDTH_COMPACT
                 } else {
@@ -508,7 +514,7 @@ fn layout_hud(
                 // In the compact layout the command keys can span the
                 // width, so the first-person map rises over them as the
                 // team channel does.
-                node.bottom = Val::Px(over_keys(compact, keys, e));
+                node.bottom = Val::Px(over_keys(compact, keys, e, key_height));
                 // The debrief replaces navigation. Free this corner for
                 // browser sound controls while the result is displayed.
                 node.display = if ended || (compact && !ego) {
@@ -541,8 +547,14 @@ fn layout_hud(
 /// The bottom of a bottom-corner panel: on the edge, or in the compact
 /// layout while the command keys show, over them (in a small window they
 /// can span the whole width).
-fn over_keys(compact: bool, keys: bool, edge: f32) -> f32 {
-    if compact && keys { edge + 96.0 } else { edge }
+fn over_keys(compact: bool, keys: bool, edge: f32, key_height: f32) -> f32 {
+    if compact && keys {
+        // Composer instructions can wrap and make the deck taller. Use
+        // its measured height so a radio line never sits behind it.
+        edge + (key_height + space::MD).max(96.0)
+    } else {
+        edge
+    }
 }
 
 /// The survey map's size: full in the full layout, folded away in the
@@ -3194,9 +3206,10 @@ mod tests {
     fn bottom_corner_panels_rise_over_the_keys_only_when_compact() {
         // The first-person survey map sat under a full-width command bar
         // at 640x480; it now rises with the team channel.
-        assert_eq!(over_keys(true, true, 12.0), 108.0);
-        assert_eq!(over_keys(true, false, 12.0), 12.0);
-        assert_eq!(over_keys(false, true, 24.0), 24.0);
+        assert_eq!(over_keys(true, true, 12.0, 0.0), 108.0);
+        assert_eq!(over_keys(true, false, 12.0, 140.0), 12.0);
+        assert_eq!(over_keys(false, true, 24.0, 140.0), 24.0);
+        assert_eq!(over_keys(true, true, 12.0, 140.0), 152.0 + space::MD);
     }
 
     #[test]

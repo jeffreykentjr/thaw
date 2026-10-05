@@ -88,7 +88,8 @@ EPISODE = {
     "bandwidth_budget": {"max": LEAF, "refill_per_tick": LEAF,
                          "refill_every_ticks": LEAF, "delivery_delay_ticks": LEAF,
                          "drop_chance": LEAF, "range_limit": LEAF,
-                         "payload_corruption_chance": LEAF},
+                         "payload_corruption_chance": LEAF,
+                         "ping_cost": LEAF, "channels": [LEAF]},
     "scenario_goal_groups": [{"any_of": LEAF, "goals": [TaggedUnion({
         "deliver_item_quantity": {"type": LEAF, "item": LEAF},
         "build_structure": {"type": LEAF, "structure": LEAF, "zone_id": LEAF},

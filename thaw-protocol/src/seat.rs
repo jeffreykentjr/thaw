@@ -253,6 +253,10 @@ pub struct SeatBandwidth {
     pub range_limit: Option<f32>,
     #[serde(default, skip_serializing_if = "is_zero_f32")]
     pub payload_corruption_chance: f32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ping_cost: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub channels: Option<Vec<String>>,
 }
 
 fn is_zero_f32(value: &f32) -> bool {

@@ -156,6 +156,46 @@ pub fn arcs(
     Vec::new()
 }
 
+/// Own ping arcs use only the recipients named by the actual send receipt.
+pub fn own_ping_arcs(
+    replay: &Replay,
+    me: usize,
+    sends: &[crate::seat::state::SentCall],
+    now: u64,
+) -> Vec<Arc> {
+    let from = now.saturating_sub(LINE_TICKS - 1);
+    sends
+        .iter()
+        .filter_map(|s| {
+            if s.from as usize != me {
+                return None;
+            }
+            let known = s.ping_receipt_at(now)?;
+            let receipt = &known.content;
+            let tick = known.observed_tick;
+            if !(from..=now).contains(&tick) || receipt.get("status")?.as_str()? != "delivered" {
+                return None;
+            }
+            crate::pings::ping_of(&s.arguments)?;
+            let reached = receipt
+                .get("delivered_to")
+                .and_then(serde_json::Value::as_array)
+                .into_iter()
+                .flatten()
+                .filter_map(|a| a.as_u64().map(|a| a as usize))
+                .filter(|a| *a != me && *a < replay.episode.agent_count)
+                .collect();
+            Some(Arc {
+                from: me,
+                tick,
+                reached,
+                missed: Vec::new(),
+                words: message_words(replay, &s.arguments, None),
+            })
+        })
+        .collect()
+}
+
 /// What a message said, in player words: "heading to Ember Flats",
 /// "cryo crystal at Ember Flats", a note's own text, or its kind and zone.
 /// `content` is a frame send's content (kind, zone, resource), a seat
@@ -705,10 +745,17 @@ fn draw_arcs(
     let seat_received = seat
         .as_deref()
         .and_then(|s| Some((s.seat()? as usize, s.received.as_slice())));
-    let list = match eye {
+    let mut list = match eye {
         Some(_) => arcs(&replay, seat_received, now),
         None => Vec::new(),
     };
+    if eye.is_some()
+        && let Some(s) = seat.as_deref()
+        && let Some(me) = s.seat()
+    {
+        list.extend(own_ping_arcs(&replay, me as usize, &s.sends, now));
+        list.sort_by_key(|a| a.tick);
+    }
     let rate = replay.episode.tick_rate.unwrap_or(words::DEFAULT_TICK_RATE);
     let own = crate::ego::ego_scientist(&replay, focus.as_deref().map_or(Focus::Team, |f| *f));
     // An end is drawn only where the view shows its suit this frame: the
@@ -1175,6 +1222,35 @@ mod tests {
             ),
             "geothermal ore at Ember Flats"
         );
+    }
+
+    #[test]
+    fn own_ping_arcs_require_receipts_and_never_invent_recipients() {
+        let r = world();
+        let mut sends = vec![crate::seat::state::SentCall {
+            turn_id: 1,
+            from: 0,
+            land_tick: 10,
+            receipt_tick: Some(11),
+            arguments: serde_json::json!({"to":"all", "kind":"ping", "ping":"help", "zone":2}),
+            ping_receipts: Vec::new(),
+        }];
+        assert!(own_ping_arcs(&r, 0, &sends, 12).is_empty());
+        sends[0]
+            .ping_receipts
+            .push(crate::seat::state::PingReceipt {
+                observed_tick: 11,
+                content: serde_json::json!({"tick":11, "status":"delivered", "delivered_to":[1]}),
+            });
+        assert!(own_ping_arcs(&r, 0, &sends, 10).is_empty());
+        let arcs = own_ping_arcs(&r, 0, &sends, 12);
+        assert_eq!(arcs[0].reached, vec![1]);
+        assert!(arcs[0].missed.is_empty());
+        assert_eq!(arcs[0].words, "help needed at Ember Flats");
+        assert!(own_ping_arcs(&r, 1, &sends, 12).is_empty());
+        assert!(own_ping_arcs(&r, 0, &sends, 11 + LINE_TICKS).is_empty());
+        sends[0].ping_receipts[0].content["status"] = serde_json::json!("channel_closed");
+        assert!(own_ping_arcs(&r, 0, &sends, 12).is_empty());
     }
 
     #[test]

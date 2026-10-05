@@ -12,6 +12,41 @@ from openreward import sim_manager
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def test_delayed_ping_receipts_retain_exact_command_and_granted_sender(tmp_path):
+    config = tmp_path / "pings.toml"
+    config.write_text((ROOT / "episodes/nansen_first_supply.toml").read_text()
+                      .replace("[agents.bandwidth]", "[agents.bandwidth]\nping_cost = 1\ndelivery_delay_ticks = 3"))
+    session = LiveSession({"sender": [0], "recipient": [1]}, pace_tps=10)
+    try:
+        session.reset(str(config),42,now=0.)
+        for command, word, now in [("look","look",.101),("danger","danger",.201)]:
+            session.submit("sender",0,"send_message",{"kind":"ping","ping":word,"to":"1","zone":0},command)
+            session.pump(now=now)
+        queued = session.observe("sender")["receipts"]
+        assert [r["land_tick"] for r in queued] == [2,3]
+        assert [r["message_receipts"][0]["receipt"]["status"] for r in queued] == ["queued","queued"]
+        assert session.observe("recipient")["receipts"] == []
+        session.pump(now=.501,max_ticks=3)
+        delivered = session.observe("sender")["receipts"]
+        for command, tick in zip(delivered,[2,3]):
+            assert [row["receipt"]["tick"] for row in command["message_receipts"]] == [tick,tick]
+            assert [row["observed_tick"] for row in command["message_receipts"]] == [tick,tick+3]
+            actual = command["message_receipts"][-1]["receipt"]
+            assert actual["status"] == "delivered" and actual["delivered_to"] == [1]
+            assert actual["cost"] == 0 and actual["delivered_at_tick"] == tick+3
+        session.pump(now=1.,max_ticks=4)
+        assert not session.observe("sender")["observations"][0].get("message_receipts")
+        assert session.observe("sender")["receipts"] == delivered
+        assert session.submit("sender",0,"send_message",{"kind":"ping","ping":"look","to":"1","zone":0},"look") == delivered[0]
+        session.submit("sender",0,"send_message",{"kind":"ping","ping":"no","to":"1","zone":0,"x":2000.,"y":0.},"refused")
+        session.pump(now=1.101,max_ticks=2)
+        refused = session.observe("sender")["receipts"][-1]["message_receipts"][0]["receipt"]
+        assert refused["status"] == "invalid_target"
+        assert refused["cost"] == 0 and refused["delivered_to"] == []
+    finally:
+        session.close()
+
+
 def test_quake_is_retained_between_refreshes_only_when_observed(tmp_path):
     from tools.seat.continuous import controller_view
 

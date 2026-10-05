@@ -208,6 +208,7 @@ pub enum Chip {
     Cancel,
     AutoWait,
     Log,
+    Ping,
 }
 
 impl Chip {
@@ -230,6 +231,7 @@ impl Chip {
             Chip::Cancel => "X",
             Chip::AutoWait => "A",
             Chip::Log => "H",
+            Chip::Ping => "Q",
         }
     }
 
@@ -242,6 +244,7 @@ impl Chip {
             Chip::Cancel => Intent::CancelQueued(None),
             Chip::AutoWait => Intent::AutoWait,
             Chip::Log => Intent::ToggleLog,
+            Chip::Ping => Intent::QuickPing,
         }
     }
 }
@@ -473,6 +476,7 @@ pub fn key_intent(code: KeyCode) -> Option<Intent> {
         KeyCode::KeyE => Intent::Open(ActionKind::WaitMessage),
         KeyCode::KeyT => Intent::Open(ActionKind::WaitTicks),
         KeyCode::KeyC => Intent::Open(ActionKind::Message),
+        KeyCode::KeyQ => Intent::QuickPing,
         KeyCode::KeyX => Intent::CancelQueued(None),
         KeyCode::KeyH => Intent::ToggleLog,
         KeyCode::KeyA => Intent::AutoWait,
@@ -570,6 +574,7 @@ pub fn script_step(step: &str) -> (Vec<Intent>, bool, Option<u32>) {
                 'e' => KeyCode::KeyE,
                 't' => KeyCode::KeyT,
                 'c' => KeyCode::KeyC,
+                'q' => KeyCode::KeyQ,
                 'x' => KeyCode::KeyX,
                 'h' => KeyCode::KeyH,
                 'a' => KeyCode::KeyA,
@@ -652,10 +657,21 @@ pub(crate) fn read_keys(
         // On the web the composer's keys come from its text field.
         if cfg!(not(target_arch = "wasm32")) {
             for ev in events.iter().filter(|e| e.state == ButtonState::Pressed) {
+                if ev.repeat
+                    && matches!(
+                        ev.key_code,
+                        KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::Escape
+                    )
+                {
+                    continue;
+                }
                 for intent in composer_intent(ev.key_code, shift, ev.text.as_deref()) {
                     dispatch(
                         intent, shift, true, &mut seat, &mut desk, &world, speed.0, &link, now,
                     );
+                }
+                if desk.mode != Mode::Compose {
+                    break;
                 }
             }
         }
@@ -850,6 +866,15 @@ fn to_screen(window: &Window, rig: &CameraRig, world: Vec2) -> Vec2 {
     Vec2::new(window.width() / 2.0 + rel.x, window.height() / 2.0 - rel.y)
 }
 
+fn ping_point_intent(window: &Window, rig: &CameraRig, pixel: Vec2) -> Intent {
+    let rel = pixel - Vec2::new(window.width(), window.height()) / 2.0;
+    let point = rig.center + rig.unproject_delta(Vec2::new(rel.x, -rel.y) * rig.scale);
+    Intent::PingPoint {
+        x: f64::from(point.x),
+        y: f64::from(point.y),
+    }
+}
+
 fn dist_to_segment(p: Vec2, a: Vec2, b: Vec2) -> f32 {
     let ab = b - a;
     let t = ((p - a).dot(ab) / ab.length_squared().max(1e-6)).clamp(0.0, 1.0);
@@ -950,6 +975,14 @@ pub fn click_intent(hit: &MapHit, right: bool) -> Option<Intent> {
     })
 }
 
+/// A press remembers whether it began in a ping draft, so cancellation
+/// cannot turn its eventual release into a move command.
+#[derive(Default)]
+struct MapPress {
+    mouse: Option<(Vec2, bool, bool)>,
+    ping_touches: BTreeSet<u64>,
+}
+
 /// Hover and click on the map. A click sends at once: a zone or a route
 /// moves there, the scientist lists its actions (a right click gathers),
 /// and a right click on a queued move's marker cancels it.
@@ -964,7 +997,7 @@ fn map_pointer(
     blocks: Query<&Interaction, UiBlockers>,
     markers: Query<(&EdgeTarget, &GlobalTransform, &InheritedVisibility)>,
     replay: Res<ReplayRes>,
-    mut press: Local<Option<(Vec2, bool)>>,
+    mut press: Local<MapPress>,
     mut seat: ResMut<SeatRes>,
     mut desk: ResMut<SeatDesk>,
     world: Res<SeatWorldRes>,
@@ -977,7 +1010,7 @@ fn map_pointer(
         // First person: nothing on screen is the map, so nothing is under
         // the cursor and a click or a tap does nothing. A press begun on
         // the isometric map does not finish in first person.
-        *press = None;
+        press.mouse = None;
         if desk.hover.is_some() && desk.zone_entry.is_empty() {
             desk.hover = None;
         }
@@ -997,7 +1030,13 @@ fn map_pointer(
         }
         return;
     }
-    if !controls_live(&seat) || desk.mode == Mode::Compose {
+    let ping_draft = desk.mode == Mode::Compose
+        && desk
+            .composer
+            .as_ref()
+            .is_some_and(|c| c.kind_name() == "ping");
+    if !controls_live(&seat) || (desk.mode == Mode::Compose && !ping_draft) {
+        press.mouse = None;
         return;
     }
     let over_ui = blocks.iter().any(|i| *i != Interaction::None);
@@ -1102,19 +1141,27 @@ fn map_pointer(
             continue;
         }
         if mouse.just_pressed(button) {
-            *press = point.map(|p| (p, right));
+            press.mouse = point.map(|p| (p, right, ping_draft));
         }
         if !mouse.just_released(button) {
             continue;
         }
-        let start = press.take();
-        let (Some((a, was_right)), Some(b)) = (start, point) else {
+        let start = press.mouse.take();
+        let (Some((a, was_right, was_ping)), Some(b)) = (start, point) else {
             continue;
         };
-        if was_right != right || a.distance(b) > CLICK_PX {
+        if was_right != right || was_ping != ping_draft || a.distance(b) > CLICK_PX {
             continue;
         }
-        let Some(intent) = under.as_ref().and_then(|h| click_intent(h, right)) else {
+        let intent = if ping_draft {
+            if right {
+                continue;
+            }
+            Some(ping_point_intent(&window, &rig, b))
+        } else {
+            under.as_ref().and_then(|h| click_intent(h, right))
+        };
+        let Some(intent) = intent else {
             continue;
         };
         let shift = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
@@ -1136,19 +1183,31 @@ fn map_pointer(
         let ids: Vec<_> = tap.touches.iter().map(|t| t.id()).collect();
         tap.blocked.extend(ids);
     }
+    if ping_draft {
+        press
+            .ping_touches
+            .extend(tap.touches.iter_just_pressed().map(|t| t.id()));
+    }
     let released: Vec<_> = tap.touches.iter_just_released().copied().collect();
     for touch in released {
-        if tap.blocked.remove(&touch.id())
+        let was_ping = press.ping_touches.remove(&touch.id());
+        let blocked = tap.blocked.remove(&touch.id());
+        if was_ping != ping_draft
+            || blocked
             || touch.distance().length() > TOUCH_TAP_PX
             || !area.contains(touch.position())
             || over_ui
         {
             continue;
         }
-        let Some(intent) = hit_at(touch.position())
-            .as_ref()
-            .and_then(|h| click_intent(h, false))
-        else {
+        let intent = if ping_draft {
+            Some(ping_point_intent(&window, &rig, touch.position()))
+        } else {
+            hit_at(touch.position())
+                .as_ref()
+                .and_then(|h| click_intent(h, false))
+        };
+        let Some(intent) = intent else {
             continue;
         };
         dispatch(
@@ -1165,6 +1224,7 @@ fn map_pointer(
     }
     let canceled: Vec<_> = tap.touches.iter_just_canceled().map(|t| t.id()).collect();
     for id in canceled {
+        press.ping_touches.remove(&id);
         tap.blocked.remove(&id);
     }
 }
@@ -1225,6 +1285,7 @@ impl Chip {
             Chip::Cancel => UiIcon::Alert,
             Chip::AutoWait => UiIcon::Clock,
             Chip::Log => UiIcon::Eye,
+            Chip::Ping => UiIcon::Message,
         }
     }
 
@@ -1257,6 +1318,10 @@ impl Chip {
             Chip::Cancel => ("Cancel queued", "Drop the newest queued command."),
             Chip::AutoWait => ("Auto-wait", "Wait on your own when nothing is queued."),
             Chip::Log => ("Sent commands", "Show the commands you have sent."),
+            Chip::Ping => (
+                "Ping",
+                "Choose a signal, a visible place and a recipient. Enter sends; Esc closes.",
+            ),
         }
     }
 }
@@ -1431,6 +1496,7 @@ fn spawn_controls(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<
                 ))
                 .with_children(|extra| {
                     for which in [
+                        Chip::Ping,
                         Chip::Kind(ActionKind::WaitMessage),
                         Chip::Kind(ActionKind::WaitTicks),
                         Chip::Cancel,
@@ -1798,12 +1864,22 @@ fn layout_controls(
     let composer_width = column
         .map_or(COMPOSER_WIDTH, |c| c.max(300.0))
         .min(width - 2.0 * edge);
-    for (_, mut node, mut shift) in &mut composer {
+    for (computed, mut node, mut shift) in &mut composer {
         let w = Val::Px(composer_width);
         if node.width != w {
             node.width = w;
         }
-        dock_left(&mut node, &mut shift, edge, dock);
+        let clear_top = scientist_bottom.map_or(edge, |bottom| bottom + space::MD);
+        let fits = dock + computed.size().y * computed.inverse_scale_factor() <= height - clear_top;
+        let (left, bottom) = if fits {
+            (edge, dock)
+        } else {
+            (
+                (edge * 2.0 + column.unwrap_or(300.0)).min(width - composer_width - edge),
+                edge + size.y + space::MD,
+            )
+        };
+        dock_left(&mut node, &mut shift, left, bottom);
     }
 }
 
@@ -2004,6 +2080,10 @@ fn chip_look(chip: Chip, on: bool, seat: &SeatRes, desk: &Desk) -> UiButton {
                     && seat.open_turn().is_some())
         }
         Chip::Log => desk.log_open,
+        Chip::Ping => desk
+            .composer
+            .as_ref()
+            .is_some_and(|c| c.kind_name() == "ping"),
         _ => false,
     };
     UiButton {
@@ -2019,6 +2099,17 @@ fn chip_state(chip: Chip, seat: &SeatRes, desk: &Desk) -> (String, bool) {
     let turn = seat.open_turn();
     let obs = seat.latest.as_ref().map(|v| &v.obs);
     match chip {
+        Chip::Ping => (
+            "Ping".into(),
+            composer::offered_kinds(hello).iter().any(|k| k == "ping")
+                && Offer {
+                    tools: &turn_tools(turn),
+                    obs,
+                    arm: &hello.arm,
+                }
+                .kind(ActionKind::Message)
+                .is_ok(),
+        ),
         Chip::Start => (
             "Start mission".into(),
             hello.controller.is_some() && turn_tools(turn).iter().any(|tool| tool == "start_game"),
@@ -2385,7 +2476,15 @@ fn draw_controls(
                 )
             }),
             ControlText::Problems => {
-                let p = c.map(|c| c.problems(bandwidth)).unwrap_or_default();
+                let p = c
+                    .map(|c| {
+                        c.current_problems(&super::desk::context(
+                            hello,
+                            seat.latest.as_ref().map(|v| &v.obs),
+                            &env,
+                        ))
+                    })
+                    .unwrap_or_default();
                 tc.0 = if p.is_empty() {
                     palette::TEXT_FAINT
                 } else {
@@ -2682,6 +2781,30 @@ fn set_vis(v: &mut Visibility, on: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ping_ground_coordinates_round_trip_at_narrow_window_size() {
+        let window = Window {
+            resolution: bevy::window::WindowResolution::new(900, 507),
+            ..default()
+        };
+        let mut rig = CameraRig::new(camera::CameraMode::Follow, 2.0, true);
+        rig.center = Vec2::new(20.0, -30.0);
+        rig.scale = 0.8;
+        let point = Vec2::new(26.0, -32.0);
+        let Intent::PingPoint { x, y } =
+            ping_point_intent(&window, &rig, to_screen(&window, &rig, point))
+        else {
+            panic!("a point");
+        };
+        assert!((x - f64::from(point.x)).abs() < 0.001);
+        assert!((y - f64::from(point.y)).abs() < 0.001);
+        assert_eq!(key_intent(KeyCode::KeyQ), Some(Intent::QuickPing));
+        assert_eq!(
+            composer_intent(KeyCode::KeyQ, false, Some("q")),
+            vec![Intent::Composer(composer::Key::Char('q'))]
+        );
+    }
 
     fn ready_keyboard_app() -> App {
         use thaw_protocol::seat::SeatController;
@@ -3015,7 +3138,7 @@ mod tests {
                 vec![Intent::Open(k)]
             );
         }
-        assert_eq!(key_intent(KeyCode::KeyQ), None);
+        assert_eq!(key_intent(KeyCode::KeyQ), Some(Intent::QuickPing));
         assert_eq!(key_intent(KeyCode::KeyX), Some(Intent::CancelQueued(None)));
         assert_eq!(key_intent(KeyCode::KeyH), Some(Intent::ToggleLog));
         assert_eq!(key_intent(KeyCode::KeyA), Some(Intent::AutoWait));
@@ -3262,6 +3385,18 @@ mod tests {
                 },
             ))
             .id();
+        let composer = app
+            .world_mut()
+            .spawn((
+                ComposerCard,
+                Node::default(),
+                UiTransform::default(),
+                ComputedNode {
+                    size: Vec2::new(300.0, 286.0),
+                    ..default()
+                },
+            ))
+            .id();
         app.update();
         let node = app.world().get::<Node>(popup).unwrap();
         let (Val::Px(left), Val::Px(bottom)) = (node.left, node.bottom) else {
@@ -3271,6 +3406,21 @@ mod tests {
         assert!(
             left >= 209.0 || top >= 138.0 + space::MD,
             "the popup must not obscure the scientist's status"
+        );
+        app.world_mut().resource_mut::<SeatDesk>().mode = Mode::Compose;
+        app.update();
+        let node = app.world().get::<Node>(composer).unwrap();
+        let (Val::Px(left), Val::Px(bottom)) = (node.left, node.bottom) else {
+            panic!("composer dock");
+        };
+        let top = 507.0 - bottom - 286.0;
+        assert!(
+            left >= 209.0 || top >= 138.0 + space::MD,
+            "composer clears scientist card"
+        );
+        assert!(
+            top >= space::EDGE_COMPACT && bottom >= 74.0 + space::MD,
+            "composer stays on screen above commands"
         );
     }
 }
@@ -3325,6 +3475,16 @@ type PanelBounds = (
     &'static InheritedVisibility,
 );
 
+type ComposerBounds = (
+    Option<&'static ComposerCard>,
+    Option<&'static ComposerSlot>,
+    &'static ComputedNode,
+    &'static UiGlobalTransform,
+    &'static InheritedVisibility,
+);
+type ComposerProbe<'w, 's> =
+    Query<'w, 's, ComposerBounds, Or<(With<ComposerCard>, With<ComposerSlot>)>>;
+
 #[derive(SystemParam)]
 struct DisplayProbe<'w, 's> {
     replay: Res<'w, ReplayRes>,
@@ -3345,6 +3505,7 @@ struct DisplayProbe<'w, 's> {
     model_meshes: Query<'w, 's, (&'static Mesh3d, &'static InheritedVisibility)>,
     meshes: Res<'w, Assets<Mesh>>,
     panels: Query<'w, 's, PanelBounds>,
+    composer: ComposerProbe<'w, 's>,
 }
 
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
@@ -3558,7 +3719,37 @@ fn log_visible_controls(
                 ])
             })
     };
+    let composer = (playing && desk.mode == Mode::Compose).then(|| {
+        let mut bounds = None;
+        let mut rows = Vec::new();
+        for (card, row, node, at, visible) in &display.composer {
+            if !visible.get() || node.size().min_element() <= 0.0 { continue; }
+            let scale = window.scale_factor().max(0.1);
+            let size = node.size() / scale;
+            let center = at.translation / scale;
+            let rect = [center.x - size.x / 2.0, center.y - size.y / 2.0, size.x, size.y];
+            if card.is_some() { bounds = Some(rect); }
+            if let Some(row) = row {
+                let text = |value: bool| labels.iter().find_map(|(kind, text)| {
+                    match kind {
+                        ControlText::Label(i) if !value && *i == row.0 => Some(text.0.clone()),
+                        ControlText::Value(i) if value && *i == row.0 => Some(text.0.clone()),
+                        _ => None,
+                    }
+                }).unwrap_or_default();
+                let label = text(false);
+                if label.is_empty() { continue; }
+                let focused = desk.composer.as_ref().is_some_and(|c| {
+                    slot_fields(&c.fields())[row.0] == Some(c.focused())
+                });
+                rows.push(serde_json::json!({"slot": row.0, "label": label, "value": text(true), "focused": focused, "bounds": rect}));
+            }
+        }
+        rows.sort_by_key(|r| r["slot"].as_u64());
+        serde_json::json!({"bounds": bounds, "rows": rows})
+    });
     let value = serde_json::json!({"debrief_settled": debrief_settled, "buttons": buttons, "camera": format!("{:?}", rig.mode).to_lowercase(), "debrief": debrief_bounds.is_some(), "debrief_bounds": debrief_bounds, "menu_bounds": picker_bounds(&desk, &window, &menu),
+        "composer": composer,
         "displayed_tick": frame.map(|f| f.tick), "displayed_zone": agent.and_then(|a| a.zone),
         "pose": pose, "goals": goals, "focused_actor": focused_actor, "focused_model_ready": focused_model_ready,
         "viewport": [window.width(), window.height()]
