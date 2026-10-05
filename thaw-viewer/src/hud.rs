@@ -1661,7 +1661,7 @@ fn update_hud(
         None => replay
             .recent_log(tick, LOG_LINES)
             .into_iter()
-            .map(|entry| log_line(&entry, (!research).then_some(rate)))
+            .map(|entry| log_line(&entry, (!research).then_some(rate), Some(&replay)))
             .collect(),
     };
     let status = match &feed {
@@ -1755,10 +1755,27 @@ fn update_hud(
     }
 }
 
+/// What a message said, in player words. The kinds that name a place
+/// (a claim, a sighting, a threat, a rally, a ping) name its zone from the
+/// map, never an id or coordinates, when the map is at hand.
+fn said(payload: &serde_json::Value, replay: Option<&Replay>) -> String {
+    let kind = payload
+        .as_object()
+        .and_then(|o| o.keys().next())
+        .map(String::as_str);
+    match (replay, kind) {
+        (
+            Some(r),
+            Some("Intent" | "ResourceSighting" | "ThreatAlert" | "FaunaAlert" | "Rally" | "Ping"),
+        ) => crate::intent::message_words(r, &serde_json::Value::Null, Some(payload)),
+        _ => adapter::message_text(payload),
+    }
+}
+
 /// "  1234  Fourier: heading to Ember Flats" in the sender's color, or an event
 /// in the muted color. With a tick rate (the players' view) the tick is a
 /// mission clock and the sender's name: "0:20  Fourier: heading to ...".
-fn log_line(entry: &LogEntry, plain: Option<f32>) -> (String, Color) {
+fn log_line(entry: &LogEntry, plain: Option<f32>, replay: Option<&Replay>) -> (String, Color) {
     let (tick, line, color) = match entry {
         LogEntry::Message {
             agent,
@@ -1769,7 +1786,7 @@ fn log_line(entry: &LogEntry, plain: Option<f32>) -> (String, Color) {
             format!(
                 "{}: {}",
                 words::scientist_name(*agent),
-                adapter::message_text(payload)
+                said(payload, replay)
             ),
             palette::agent_color(*agent),
         ),
@@ -2006,8 +2023,12 @@ mod tests {
             text: "fauna_struck: stalker struck scientist 0 for 12.20 energy",
         };
         for rate in [None, Some(60.0)] {
-            assert!(super::log_line(&message, rate).0.contains("Fourier:"));
-            assert!(super::log_line(&event, rate).0.contains("struck Fourier"));
+            assert!(super::log_line(&message, rate, None).0.contains("Fourier:"));
+            assert!(
+                super::log_line(&event, rate, None)
+                    .0
+                    .contains("struck Fourier")
+            );
         }
         let line = plain_event("fauna_struck: stalker struck scientist 0 for 12.20 energy");
         assert_eq!(line, "stalker struck Fourier for 12 energy");
@@ -2031,8 +2052,14 @@ mod tests {
             tick: 1907,
             text: "fauna_spawned: leviathan spawned",
         };
-        assert_eq!(super::log_line(&e, Some(60.0)).0, "0:31  Leviathan spawned");
-        assert_eq!(super::log_line(&e, None).0, " 1907  leviathan spawned");
+        assert_eq!(
+            super::log_line(&e, Some(60.0), None).0,
+            "0:31  Leviathan spawned"
+        );
+        assert_eq!(
+            super::log_line(&e, None, None).0,
+            " 1907  leviathan spawned"
+        );
     }
 
     #[test]

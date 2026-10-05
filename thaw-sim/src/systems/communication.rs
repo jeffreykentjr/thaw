@@ -5,7 +5,8 @@ use crate::config::{EpisodeConfig, GameParams, Position2D};
 use crate::ecs::components::{
     AgentId, BandwidthBudget, BiosphereActivity, CommInterference, CorruptionState, CurrentZone,
     Message, MessageInbox, MessageOutbox, MessageTarget, MessagesReceivedThisTick,
-    MessagesSentThisTick, Position, ResourceNodeId, ResourceNodeType, ZoneBounds, ZoneId,
+    MessagesSentThisTick, PerceptionRange, Position, ResourceNodeId, ResourceNodeType, ZoneBounds,
+    ZoneId,
 };
 use crate::ecs::resources::*;
 use crate::systems::simulation::distance;
@@ -123,6 +124,71 @@ pub fn refill_bandwidth(
     }
 }
 
+/// The zone a point lies in: the one whose center is nearest (the lower
+/// id on a tie), as a scientist standing there would be placed.
+pub fn zone_of_point(config: &EpisodeConfig, point: Position2D) -> Option<u32> {
+    config
+        .map
+        .zones
+        .iter()
+        .min_by(|a, b| {
+            distance(&a.position, &point)
+                .total_cmp(&distance(&b.position, &point))
+                .then(a.zone_id.cmp(&b.zone_id))
+        })
+        .map(|z| z.zone_id)
+}
+
+/// Whether a ping names a place its sender may name (docs/play/pings.md):
+/// a zone of the map, and, when it carries a point, one inside that zone
+/// that the sender can see from `sender` = (its position, its effective
+/// perception range). A sender cannot probe hidden ground with a ping.
+pub fn ping_placement_ok(
+    config: &EpisodeConfig,
+    zone_id: u32,
+    point: Option<Position2D>,
+    sender: Option<(Position2D, f32)>,
+) -> bool {
+    if !config.map.zones.iter().any(|z| z.zone_id == zone_id) {
+        return false;
+    }
+    let Some(point) = point else {
+        return true;
+    };
+    if !point.x.is_finite() || !point.y.is_finite() {
+        return false;
+    }
+    let Some((at, sight)) = sender else {
+        return false;
+    };
+    zone_of_point(config, point) == Some(zone_id) && distance(&at, &point) <= sight
+}
+
+/// A scientist's effective perception range, as its observation uses it.
+fn sight(config: &EpisodeConfig, power: Option<&PowerStatus>, range: f32) -> f32 {
+    crate::systems::output::effective_perception_ranges(
+        range,
+        config.agents.perception_noise_range,
+        power.map_or(1.0, |p| p.perception_factor),
+    )
+    .0
+}
+
+/// The message as recipient `at` (its position and effective perception
+/// range) receives it: a ping keeps its point only when the recipient can
+/// see that point; otherwise it names the zone alone, so a ping never
+/// shows a recipient ground it has not seen.
+pub fn as_received(message: &Message, at: Option<(Position2D, f32)>) -> Message {
+    let mut out = message.clone();
+    if let MessagePayload::Ping { position, .. } = &mut out.payload
+        && let Some(point) = *position
+        && at.is_none_or(|(p, range)| distance(&p, &point) > range)
+    {
+        *position = None;
+    }
+    out
+}
+
 /// A receipt for a message sent this tick. `delivered_to` is filled by
 /// `deliver_messages`.
 fn receipt(sent: &SentMessage, cost: u32, status: &str) -> MessageReceipt {
@@ -154,6 +220,7 @@ fn receipt(sent: &SentMessage, cost: u32, status: &str) -> MessageReceipt {
 ///
 /// P4: a message from a quarantined scientist is `quarantined` and is not
 /// charged (`p4_design.md` section 5.3).
+#[allow(clippy::too_many_arguments)]
 pub fn consume_messages(
     mut counters: ResMut<LifetimeCounters>,
     mut sends: ResMut<MessageReceipts>,
@@ -168,6 +235,9 @@ pub fn consume_messages(
     >,
     program: Option<Res<crate::corruption_program::CorruptionProgram>>,
     mut corruption_log: Option<ResMut<crate::corruption_log::CorruptionLog>>,
+    config: Option<Res<EpisodeConfigRes>>,
+    power_status: Option<Res<PowerStatus>>,
+    places: Query<(&AgentId, &Position, Option<&PerceptionRange>)>,
 ) {
     let quarantined = |agent: u32| {
         program
@@ -179,8 +249,13 @@ pub fn consume_messages(
     for (agent_id, mut outbox, mut budget, mut msgs_sent) in agents.iter_mut() {
         let mut kept = Vec::new();
         let mut injected = Vec::new();
+        let cost_of = |payload: &MessagePayload| {
+            config.as_ref().map_or(payload.bandwidth_cost(), |c| {
+                c.0.agents.bandwidth.cost_of(payload)
+            })
+        };
         for (msg, target) in outbox.messages.drain(..) {
-            let cost = msg.payload.bandwidth_cost();
+            let cost = cost_of(&msg.payload);
             let mut record = SentMessage {
                 message: msg.clone(),
                 target: target.clone(),
@@ -211,7 +286,27 @@ pub fn consume_messages(
                 MessageTarget::Agent(target) => target != agent_id.0 && agent_ids.contains(&target),
                 MessageTarget::Broadcast => true,
             };
-            let cost = message.message.payload.bandwidth_cost();
+            let cost = cost_of(&message.message.payload);
+            let channel_open = config
+                .as_ref()
+                .is_none_or(|c| c.0.agents.bandwidth.channel_open(&message.message.payload));
+            let placed = match (&message.message.payload, config.as_ref()) {
+                (
+                    MessagePayload::Ping {
+                        zone_id, position, ..
+                    },
+                    Some(c),
+                ) => {
+                    let sender = places.iter().find(|(aid, ..)| aid.0 == agent_id.0).map(
+                        |(_, pos, range)| {
+                            let range = range.map_or(c.0.agents.perception_range, |r| r.0);
+                            (pos.0, sight(&c.0, power_status.as_deref(), range))
+                        },
+                    );
+                    ping_placement_ok(&c.0, *zone_id, *position, sender)
+                }
+                _ => true,
+            };
             let (charged, status) = if quarantined(agent_id.0) {
                 crate::corruption_log::log_row(
                     &mut corruption_log,
@@ -223,8 +318,10 @@ pub fn consume_messages(
                     }),
                 );
                 (0, "quarantined")
-            } else if !valid_target {
+            } else if !valid_target || !placed {
                 (0, "invalid_target")
+            } else if !channel_open {
+                (0, "channel_closed")
             } else if matches!(message.message.payload, MessagePayload::Garbled) {
                 (0, "invalid_payload")
             } else if message.message.payload.is_too_long() {
@@ -282,6 +379,7 @@ pub fn deliver_messages(
             &Position,
             &mut MessageInbox,
             &mut MessagesReceivedThisTick,
+            Option<&PerceptionRange>,
         ),
         With<AgentId>,
     >,
@@ -451,7 +549,7 @@ pub fn deliver_messages(
         let mut in_range = Vec::new();
         match &target {
             MessageTarget::Agent(target_id) => {
-                for (aid, apos, _, _) in inboxes.iter_mut() {
+                for (aid, apos, ..) in inboxes.iter_mut() {
                     if aid.0 == *target_id {
                         if distance(&sender_pos, &apos.0) <= effective_range {
                             in_range.push(aid.0);
@@ -461,7 +559,7 @@ pub fn deliver_messages(
                 }
             }
             MessageTarget::Broadcast => {
-                for (aid, apos, _, _) in inboxes.iter_mut() {
+                for (aid, apos, ..) in inboxes.iter_mut() {
                     if aid.0 == sender_id {
                         continue;
                     }
@@ -485,9 +583,13 @@ pub fn deliver_messages(
         }
         let mut delivered_to = Vec::new();
         if !dropped {
-            for (aid, _, mut inbox, mut recv_count) in inboxes.iter_mut() {
+            for (aid, apos, mut inbox, mut recv_count, range) in inboxes.iter_mut() {
                 if in_range.contains(&aid.0) {
-                    inbox.messages.push(received_message.clone());
+                    let range = range.map_or(config.0.agents.perception_range, |r| r.0);
+                    let at = (apos.0, sight(&config.0, Some(&power_status), range));
+                    inbox
+                        .messages
+                        .push(as_received(&received_message, Some(at)));
                     recv_count.0 += 1;
                     delivered_to.push(aid.0);
                 }
@@ -799,6 +901,8 @@ mod tests {
                     drop_chance: 0.0,
                     range_limit: None,
                     payload_corruption_chance: 0.0,
+                    ping_cost: None,
+                    channels: None,
                 },
                 perception_noise_range: None,
             },

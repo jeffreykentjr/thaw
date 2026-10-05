@@ -453,6 +453,11 @@ def _format_message_payload(payload):
         if "Suspect" in payload:
             d = payload["Suspect"]
             return f"Suspect: scientist {d.get('agent', '?')} ({d.get('reason_code', '?')})"
+        if "Ping" in payload:
+            d = payload["Ping"]
+            at = d.get("position")
+            where = f" at ({at['x']:.0f},{at['y']:.0f})" if isinstance(at, dict) else ""
+            return f"Ping: {d.get('kind', '?')} in zone {d.get('zone_id', '?')}{where}"
         # Flat dict fallback (externally tagged might have type field)
         ptype = payload.get("type", "")
         if ptype:

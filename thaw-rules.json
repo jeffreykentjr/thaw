@@ -148,7 +148,8 @@
         "Note": {"bandwidth_cost": 1},
         "FaunaAlert": {"bandwidth_cost": 1},
         "Rally": {"bandwidth_cost": 2},
-        "Suspect": {"bandwidth_cost": 1}
+        "Suspect": {"bandwidth_cost": 1},
+        "Ping": {"bandwidth_cost": 1}
       },
       "text_free_bytes": 16,
       "text_max_bytes": 120,
@@ -163,11 +164,20 @@
           "queued": "charged; a delayed send awaits a final zero-cost receipt at routing",
           "no_bandwidth": "not charged; the remaining budget did not cover the cost",
           "too_long": "not charged; text over text_max_bytes",
-          "invalid_target": "not charged; the target is the sender or no such agent",
+          "invalid_target": "not charged; the target is the sender or no such agent, or a Ping names a zone that does not exist, or a point outside that zone or out of the sender's sight",
+          "channel_closed": "not charged; the config's agents.bandwidth.channels does not list this payload kind",
           "quarantined": "not charged; the sender is quarantined (only on configs with a corruption schedule)"
         }
       },
-      "refill": "the budget gains refill_per_tick on ticks divisible by refill_every_ticks (default 1), up to max"
+      "refill": "the budget gains refill_per_tick on ticks divisible by refill_every_ticks (default 1), up to max",
+      "ping": {
+        "payload": "Ping {kind, zone_id, position?}",
+        "kinds": {"look": "look here", "go": "I am going here", "help": "need help here", "danger": "danger here", "done": "done here", "no": "do not come here"},
+        "placement": "zone_id must exist; a position, when given, must lie in that zone (nearest zone center) and within the sender's perception range",
+        "received": "a recipient gets the position only if it can see that point at delivery; otherwise the zone alone",
+        "cost": "bandwidth_cost 1, or agents.bandwidth.ping_cost when the config sets it",
+        "channels": "agents.bandwidth.channels, when set, lists the payload kinds scientists may send"
+      }
     }
   },
   "fauna": {

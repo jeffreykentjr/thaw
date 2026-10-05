@@ -1,0 +1,47 @@
+{
+  "conditions": {
+    "ping_latshort_1x": {
+      "command": "python tools/baselines/dp_replay_agent.py --config ping_latshort_1x --synchronous --no-realtime --seed 1 --schedule episodes/schedules/schedule_ping_latshort_1x_exhaustive.json --overrun-tolerance-ticks 0 --action-interval-ticks 1 --action-interval-jitter-cv 0.0 --max-steps 40000 --divergence-policy gate --snapshot-at-tick 1750 --snapshot-out /tmp/thaw-witness-kchf1t4u/attempt1/ping_latshort_1x.mid.snapshot --snapshot-at-tick 3499 --snapshot-out /tmp/thaw-witness-kchf1t4u/attempt1/ping_latshort_1x.final.snapshot",
+      "condition": "ping_latshort_1x",
+      "episode_score_sha256": "a76dedfa4f3d6de36edeaa2aebf8e5db445d4ddd4b8cf7179715e5be9f3ecf3f",
+      "metrics_records_hashed": 3500,
+      "metrics_records_total": 3500,
+      "metrics_sha256_nowall": "5ec7360d330f4b52c80b1c881e7c05393ab39a2cf42d80ba9af0a0a9b3a663de",
+      "outcome": "win",
+      "replays": 2,
+      "replays_agreeing": 2,
+      "returncode": 0,
+      "snapshot_final_sha256": "7a0813ee35143fb7606304abb04be041735de67c20ef6949030281b11f9d2260",
+      "snapshot_final_tick": 3499,
+      "snapshot_mid_sha256": "a44a67875052ad30f3cd914b01dabe90315b013357183c8318f25d003d288e32",
+      "snapshot_mid_tick": 1750,
+      "survival_ticks": 3500
+    }
+  },
+  "created_utc": "2026-10-05T08:10:54.312435+00:00",
+  "format_version": 2,
+  "platform": {
+    "machine": "x86_64",
+    "python": "3.14.6",
+    "system": "Linux"
+  },
+  "score_excluded_fields": [
+    "action_staleness_mean",
+    "decision_latency_p50",
+    "decision_latency_p95",
+    "decision_latency_p99"
+  ],
+  "seed": 1,
+  "sim_binary": "$CHECKOUT/release/thaw-sim",
+  "sim_binary_sha256": "233a9f7b05110f31a8aad5b36aaffef9c1da942d81eda46b5e5725eb4dbc725b",
+  "snapshot_excluded_fields": [
+    "format_version",
+    "protocol_version",
+    "config_fingerprint"
+  ],
+  "source": {
+    "commit": "401e7d1f160e8e889d0983ea51328a33aebbbaf9",
+    "sim_source_commit": "401e7d1f160e8e889d0983ea51328a33aebbbaf9",
+    "sim_source_dirty": false
+  }
+}

@@ -103,9 +103,14 @@ from openreward.server import (
     MESSAGE_KIND_COSTS,
     MESSAGE_TEXT_FREE_BYTES,
     MESSAGE_TEXT_MAX_BYTES,
+    PING_KINDS,
     SendMessageParams,
+    channel_open,
     compute_poll_timeout,
     fog_view,
+    message_channels,
+    ping_cost,
+    pings_offered,
     plan_message,
     wire_message_kind,
 )
@@ -544,6 +549,87 @@ def send_message_tool(episode_info, fauna=None, corruption=None):
             "enum": list(corruption_text.SUSPECT_REASON_CODES),
             "description": "Why you suspect it (suspect)",
         }
+    if pings_offered(info):
+        # A config that opts into pings (docs/play/pings.md); every other
+        # config's tool is unchanged.
+        function = tool["function"]
+        cost = ping_cost(info)
+        function["description"] += (
+            " kind ping: a placed signal, one of look (look here), go (I am "
+            "going here), help (need help here), danger (danger here), done "
+            "(done here) or no (do not come here), with zone and optionally a "
+            f"point x, y you can see in that zone; costs {cost} "
+            f"unit{'' if cost == 1 else 's'}. A teammate gets the point only if "
+            "it can see it. A ping naming a zone that does not exist, or a "
+            "point outside its zone or out of your sight, is refused as "
+            "invalid_target and costs nothing."
+        )
+        properties = function["parameters"]["properties"]
+        properties["kind"]["enum"] = list(properties["kind"]["enum"]) + ["ping"]
+        properties["kind"]["description"] = (
+            properties["kind"]["description"].replace(" or ", ", ") + " or ping"
+        )
+        properties["ping"] = {
+            "type": "string",
+            "enum": list(PING_KINDS),
+            "description": "The ping word (ping)",
+        }
+        properties["x"] = {"type": "number", "description": "A point you can see (ping, with y)"}
+        properties["y"] = {"type": "number", "description": "A point you can see (ping, with x)"}
+    channels = message_channels(info)
+    if channels is not None:
+        # A config that limits the channels (docs/play/pings.md): only the
+        # open kinds are offered and described; with every channel open the
+        # tool is unchanged.
+        function = tool["function"]
+        properties = function["parameters"]["properties"]
+        opened = [k for k in properties["kind"]["enum"] if channel_open(info, k)]
+        sentences = {
+            "sighting": (
+                "kind sighting: a resource you saw (zone, resource_type, "
+                f"quantity); costs {MESSAGE_KIND_COSTS['sighting']} units. "
+            ),
+            "claim": (
+                "kind claim: the zone (and resource_type) you are heading for, "
+                f"with eta_ticks; costs {MESSAGE_KIND_COSTS['claim']} unit. "
+            ),
+            "threat": (
+                "kind threat: a fauna you saw (zone, fauna_type); costs "
+                f"{FAUNA_MESSAGE_KIND_COSTS['threat']} unit. "
+            ),
+            "rally": (
+                "kind rally: a zone and the tick to meet there (zone, at_tick); "
+                f"costs {FAUNA_MESSAGE_KIND_COSTS['rally']} units. "
+            ),
+            "suspect": (
+                "kind suspect: a scientist you suspect of corruption (agent, and "
+                "reason_code: " + ", ".join(corruption_text.SUSPECT_REASON_CODES)
+                + f"); costs {CORRUPTION_MESSAGE_KIND_COSTS['suspect']} unit. "
+            ),
+            "note": (
+                f"kind note: free text in note, at most {limit} bytes; costs "
+                f"{MESSAGE_KIND_COSTS['note']} plus 1 per started {free} bytes "
+                f"past the first {free} (a {example}-byte note costs "
+                f"{example_cost}). A note on a sighting or claim is sent as a "
+                "second message and charged separately. "
+            ),
+        }
+        text = function["description"]
+        for kind, sentence in sentences.items():
+            if kind not in opened:
+                text = text.replace(sentence, "")
+        text += (
+            f" Only these kinds are open on this mission: {', '.join(opened) or 'none'}. "
+            "A send of any other kind is refused as channel_closed and costs nothing."
+        )
+        function["description"] = text
+        properties["kind"]["enum"] = opened
+        properties["kind"]["description"] = (
+            ", ".join(opened[:-1]) + " or " + opened[-1] if len(opened) > 1
+            else (opened[0] if opened else "none")
+        )
+        if "note" not in opened:
+            properties.pop("note", None)
     return tool
 
 
@@ -2014,6 +2100,14 @@ class FogTracker:
             entry.update({
                 "agent": body.get("agent"),
                 "reason_code": body.get("reason_code"),
+            })
+        elif name == "Ping":
+            # The point is there only when the recipient could see it (the
+            # sim strips it otherwise).
+            entry.update({
+                "ping": body.get("kind"),
+                "zone": body.get("zone_id"),
+                "position": body.get("position"),
             })
         return entry
 

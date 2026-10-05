@@ -312,6 +312,24 @@ pub fn message_text(payload: &serde_json::Value) -> String {
             crate::ui::words::scientist_name(n("target_agent") as usize),
             s("reason")
         ),
+        // Without the map a zone reads as the HUD names an unnamed one.
+        "Intent" => {
+            let mut text = format!("heading to Zone {:.0}", n("zone_id"));
+            if !s("resource_type").is_empty() {
+                text.push_str(&format!(
+                    " for {}",
+                    crate::ui::words::resource(&snake_case(s("resource_type")))
+                ));
+            }
+            text
+        }
+        "FaunaAlert" => format!("{} at Zone {:.0}", s("fauna_type"), n("zone_id")),
+        "Rally" => format!("meet at Zone {:.0}", n("zone_id")),
+        "Suspect" => format!(
+            "suspects {}",
+            crate::ui::words::scientist_name(n("agent") as usize)
+        ),
+        "Ping" => crate::pings::ping_words(s("kind"), Some(&format!("Zone {:.0}", n("zone_id")))),
         other => other.to_string(),
     }
 }
@@ -669,6 +687,8 @@ pub mod tests {
                     drop_chance: 0.0,
                     range_limit: None,
                     payload_corruption_chance: 0.0,
+                    ping_cost: None,
+                    channels: None,
                 },
                 resource_types: vec![],
                 params: ParamsInfo {
@@ -1362,6 +1382,18 @@ pub mod tests {
             (
                 serde_json::json!({"Warning": {"target_agent": 1, "reason": "stalker"}}),
                 "warning to Kepler: stalker",
+            ),
+            (
+                serde_json::json!({"Intent": {"zone_id": 3, "resource_type": "CryoCrystal", "eta_ticks": 40}}),
+                "heading to Zone 3 for cryo crystal",
+            ),
+            (
+                serde_json::json!({"Rally": {"zone_id": 2, "at_tick": 900}}),
+                "meet at Zone 2",
+            ),
+            (
+                serde_json::json!({"Ping": {"kind": "danger", "zone_id": 2, "position": null}}),
+                "danger at Zone 2",
             ),
             (serde_json::json!({"SomethingNew": {}}), "SomethingNew"),
             (serde_json::json!("plain"), "plain"),

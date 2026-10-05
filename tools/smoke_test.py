@@ -389,6 +389,73 @@ def test_send_message_side_channel(endpoints, use_json=True):
     return True
 
 
+def test_ping_round_trip(endpoints, use_json=True):
+    """A ping (protocol 0.11.0) round trip: agent 0 broadcasts a danger ping
+    on zone 0 and, in the same tick, one naming a zone the map lacks. The
+    first is delivered at cost 1 and agent 1's observation carries it; the
+    second is refused as invalid_target and charges nothing."""
+    print("test_ping_round_trip ... ", end="", flush=True)
+    import json as json_mod
+
+    ctx = zmq.Context()
+    obs_sock = ctx.socket(zmq.SUB)
+    obs_sock.connect(endpoints["obs"])
+    for aid in (0, 1):
+        obs_sock.setsockopt(zmq.SUBSCRIBE, aid.to_bytes(4, "little"))
+    obs_sock.setsockopt(zmq.RCVTIMEO, 5000)
+    act_sock = ctx.socket(zmq.PUSH)
+    act_sock.connect(endpoints["act"])
+    time.sleep(0.2)
+
+    def send(agent, payload):
+        action = {"SendMessage": {
+            "message": {"sender": agent, "tick": 0, "payload": payload},
+            "target": "Broadcast"}}
+        act_sock.send(agent.to_bytes(4, "little") + json_mod.dumps(action).encode())
+
+    seen = {}
+
+    def read_until(done, timeout=10.0):
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            msg = obs_sock.recv()
+            agent = int.from_bytes(msg[0:4], "little")
+            obs = json_mod.loads(msg[12:])
+            seen.setdefault(obs["tick"], {})[agent] = obs
+            if done(agent, obs):
+                return obs
+        raise AssertionError("condition not reached")
+
+    send(0, {"Ping": {"kind": "danger", "zone_id": 0, "position": None}})
+    send(0, {"Ping": {"kind": "look", "zone_id": 999, "position": None}})
+    sent = read_until(lambda agent, obs: agent == 0 and any(
+        r.get("kind") == "Ping" for r in obs.get("message_receipts") or []))
+    tick = sent["tick"]
+    receipts = [(r["status"], r["cost"]) for r in sent["message_receipts"]
+                if r["kind"] == "Ping"]
+    assert receipts == [("delivered", 1), ("invalid_target", 0)], receipts
+    print("receipts OK", end=" ", flush=True)
+    other = seen.get(tick, {}).get(1) or read_until(
+        lambda agent, obs: agent == 1 and obs["tick"] == tick)
+    pings = [m["payload"]["Ping"] for m in other["messages"]
+             if m["sender"] == 0 and "Ping" in m["payload"]]
+    if pings:
+        assert pings == [{"kind": "danger", "zone_id": 0, "position": None}], pings
+        print("delivery OK", end=" ", flush=True)
+    else:
+        # Out of comm range after the earlier move: the broadcast reached
+        # no one, which its receipt says.
+        delivered = [r for r in sent["message_receipts"] if r["kind"] == "Ping"][0]
+        assert delivered["delivered_to"] == [], delivered
+        print("out of range OK", end=" ", flush=True)
+
+    obs_sock.close()
+    act_sock.close()
+    ctx.term()
+    print("PASS")
+    return True
+
+
 REPEL_CONFIG = "episodes/test_fauna_repel.toml"
 
 
@@ -599,6 +666,7 @@ def main():
             test_phase3_connect_register_observe,
             test_phase4_movement,
             test_send_message_side_channel,
+            test_ping_round_trip,
         ]:
             try:
                 if test_fn(endpoints, use_json=True):

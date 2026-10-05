@@ -334,9 +334,28 @@ pub fn place_labels(items: &[LabelBox]) -> Vec<(f32, Option<f32>)> {
         .collect()
 }
 
-fn bubble_for(agent: &AgentFrame, now: u64) -> Option<String> {
+fn bubble_for(replay: &Replay, agent: &AgentFrame, now: u64) -> Option<String> {
     let m = agent.msg.as_ref()?;
-    bubble_text(&adapter::message_text(&m.payload), m.tick, now)
+    bubble_text(&bubble_words(replay, &m.payload), m.tick, now)
+}
+
+/// A message as its bubble says it: a placed message names its zone by the
+/// map's name ("look at Station Nansen", "cryo crystal at Ember Flats") and
+/// a note is its own text, as the first-person caption reads it; anything
+/// else keeps the feed's wording.
+fn bubble_words(replay: &Replay, payload: &serde_json::Value) -> String {
+    let body = payload
+        .as_object()
+        .and_then(|o| o.values().next())
+        .and_then(serde_json::Value::as_object);
+    let placed = body.is_some_and(|b| {
+        b.contains_key("zone_id") || b.contains_key("position") || b.contains_key("text")
+    });
+    if placed {
+        crate::intent::message_words(replay, &serde_json::Value::Null, Some(payload))
+    } else {
+        adapter::message_text(payload)
+    }
 }
 
 /// The action label of scientist `i`: " Fourier  move Ember Flats ", or with
@@ -397,7 +416,7 @@ fn frame_lifts(
             let bubble_width = frame
                 .agents
                 .get(i)
-                .and_then(|a| bubble_for(a, now))
+                .and_then(|a| bubble_for(replay, a, now))
                 .map(|b| text_width(&b));
             let bubble_x = replay
                 .agent_position(i, tick)
@@ -784,7 +803,10 @@ fn update_bubbles(
         .collect();
     let lifts = frame_lifts(&rig, &replay, &fog, &known, pb.tick, grow.0, compact);
     for (bubble, mut t, mut vis, children) in &mut bubbles {
-        let text = frame.agents.get(bubble.0).and_then(|a| bubble_for(a, now));
+        let text = frame
+            .agents
+            .get(bubble.0)
+            .and_then(|a| bubble_for(&replay, a, now));
         let (Some(text), Some(p)) = (text, replay.agent_position(bubble.0, pb.tick)) else {
             if *vis != Visibility::Hidden {
                 *vis = Visibility::Hidden;
@@ -1211,6 +1233,25 @@ mod tests {
         app.update();
         assert_eq!(alpha(&app, &ring), 1.0);
         assert_eq!(text_alpha(&app), 1.0);
+    }
+
+    #[test]
+    fn a_placed_bubble_names_its_zone_from_the_map() {
+        let mut r = Replay::default();
+        r.map.zones = vec![crate::replay::Zone {
+            id: 0,
+            name: "Outpost".into(),
+            x: 0.0,
+            y: 0.0,
+            is_outpost: true,
+            terrain: None,
+        }];
+        let ping = serde_json::json!({"Ping": {"kind": "look", "zone_id": 0, "position": null}});
+        assert_eq!(bubble_words(&r, &ping), "look at Station Nansen");
+        let note = serde_json::json!({"Note": {"text": "on my way"}});
+        assert_eq!(bubble_words(&r, &note), "on my way");
+        let role = serde_json::json!({"RoleDeclaration": {"role": "scout"}});
+        assert_eq!(bubble_words(&r, &role), adapter::message_text(&role));
     }
 
     #[test]

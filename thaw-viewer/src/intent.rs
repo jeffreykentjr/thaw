@@ -162,7 +162,7 @@ pub fn arcs(
 /// inbox entry (the same, plus a note's text), or `{"payload": ...}` for a
 /// radio payload, whose position is named by its nearest zone. Zones are
 /// always named, never shown by id.
-fn message_words(
+pub(crate) fn message_words(
     replay: &Replay,
     content: &serde_json::Value,
     payload: Option<&serde_json::Value>,
@@ -196,6 +196,11 @@ fn message_words(
     let note = field("text")
         .and_then(Value::as_str)
         .filter(|_| kind == "note");
+    if let Some((ping, _, _)) =
+        crate::pings::ping_of(content).or_else(|| payload.and_then(crate::pings::ping_of))
+    {
+        return crate::pings::ping_words(&ping, zone.as_deref());
+    }
     match (kind.as_str(), zone, resource, note) {
         (_, _, _, Some(text)) => text.to_string(),
         ("claim", Some(z), Some(r), _) => format!("heading to {z} for {r}"),
@@ -317,7 +322,8 @@ pub struct IntentPlugin;
 
 impl Plugin for IntentPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(OnEnter(ViewState::Ready), spawn_intent)
+        app.add_plugins(crate::pings::PingsPlugin)
+            .add_systems(OnEnter(ViewState::Ready), spawn_intent)
             .add_systems(
                 PostUpdate,
                 (place_tags, draw_arcs)

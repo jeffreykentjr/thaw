@@ -36,10 +36,11 @@ def rust_base_costs() -> dict[str, int]:
 def test_the_rust_source_parses():
     assert rust_constants() == {"TEXT_FREE_BYTES": 16, "TEXT_MAX_BYTES": 120}
     costs = rust_base_costs()
-    assert len(costs) == 13, costs
+    assert len(costs) == 14, costs
     assert costs["Intent"] == 1 and costs["Note"] == 1
     assert costs["FaunaAlert"] == 1 and costs["Rally"] == 2
     assert costs["Suspect"] == 1
+    assert costs["Ping"] == 1
 
 
 def test_rules_json_mirrors_the_protocol():
@@ -52,7 +53,7 @@ def test_rules_json_mirrors_the_protocol():
     assert send["text_max_bytes"] == constants["TEXT_MAX_BYTES"]
     assert set(send["receipt"]["statuses"]) == {
         "delivered", "out_of_range", "dropped", "queued", "no_bandwidth",
-        "too_long", "invalid_target", "quarantined"}
+        "too_long", "invalid_target", "quarantined", "channel_closed"}
 
 
 def test_api_doc_mirrors_the_protocol():

@@ -9,6 +9,7 @@ use super::*;
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use thaw_protocol::PingKind;
 use thaw_sim::config::{EpisodeConfig, Position2D};
 use thaw_sim::ecs::components::*;
 use thaw_sim::net::ZmqSockets;
@@ -1652,4 +1653,143 @@ fn injected_messages_are_flagged_and_charged_and_observations_keep_their_bytes()
     let (watched, injected) = run(true);
     assert!(injected > 10, "only {injected} injected messages");
     assert_eq!(plain, watched);
+}
+
+fn ping(kind: PingKind, zone: u32, position: Option<Position2D>) -> MessagePayload {
+    MessagePayload::Ping {
+        kind,
+        zone_id: zone,
+        position,
+    }
+}
+
+/// The receipts of agent `agent` as (status, cost).
+fn receipts(obs: &BTreeMap<u32, Observation>, agent: u32) -> Vec<(String, u32)> {
+    obs[&agent]
+        .message_receipts
+        .iter()
+        .map(|r| (r.status.clone(), r.cost))
+        .collect()
+}
+
+#[test]
+fn a_ping_costs_one_and_reaches_teammates_in_range_with_its_point() {
+    let config = load_config("econ_m133_b50_1x");
+    let here = zone_center(&config, 0);
+    let mut wire = Wire::new(config, true, false);
+    let obs = wire.observe(&[
+        (
+            0,
+            send(
+                MessageTarget::Broadcast,
+                ping(PingKind::Danger, 0, Some(here)),
+            ),
+        ),
+        (
+            0,
+            send(MessageTarget::Agent(1), ping(PingKind::Go, 3, None)),
+        ),
+    ]);
+    assert_eq!(
+        receipts(&obs, 0),
+        vec![("delivered".into(), 1), ("delivered".into(), 1)]
+    );
+    let got: Vec<&serde_json::Value> = obs[&1].messages.iter().map(|m| &m.payload).collect();
+    assert_eq!(got.len(), 2);
+    assert_eq!(got[0]["Ping"]["kind"], "danger");
+    assert_eq!(got[0]["Ping"]["zone_id"], 0);
+    assert!(
+        got[0]["Ping"]["position"].is_object(),
+        "a seen point is kept"
+    );
+    assert_eq!(got[1]["Ping"]["kind"], "go");
+    assert!(got[1]["Ping"]["position"].is_null());
+    assert_eq!(wire.counters().total_messages_sent, 2);
+}
+
+#[test]
+fn a_ping_cannot_name_a_missing_zone_or_a_point_the_sender_cannot_see() {
+    let mut config = load_config("econ_m133_b50_1x");
+    config.agents.perception_range = 40.0;
+    let far = zone_center(&config, 3);
+    let here = zone_center(&config, 0);
+    let mut wire = Wire::new(config, true, false);
+    let obs = wire.observe(&[
+        // Zone 3's center, out of sight from the outpost.
+        (
+            0,
+            send(MessageTarget::Broadcast, ping(PingKind::Look, 3, Some(far))),
+        ),
+        // A point in sight, but named as another zone.
+        (
+            0,
+            send(
+                MessageTarget::Broadcast,
+                ping(PingKind::Look, 3, Some(here)),
+            ),
+        ),
+        (
+            0,
+            send(MessageTarget::Broadcast, ping(PingKind::Look, 99, None)),
+        ),
+        (
+            0,
+            send(MessageTarget::Broadcast, ping(PingKind::Look, 3, None)),
+        ),
+    ]);
+    assert_eq!(
+        receipts(&obs, 0),
+        vec![
+            ("invalid_target".into(), 0),
+            ("invalid_target".into(), 0),
+            ("invalid_target".into(), 0),
+            ("delivered".into(), 1),
+        ]
+    );
+    assert_eq!(obs[&1].messages.len(), 1);
+}
+
+#[test]
+fn a_recipient_that_cannot_see_the_point_gets_the_zone_alone() {
+    let mut config = load_config("econ_m133_b50_1x");
+    // Zone 3 is 95 from the outpost: the sender there sees its own zone's
+    // center, the teammate at the outpost does not, and the radio reaches.
+    config.agents.perception_range = 40.0;
+    config.params.comm_base_range = 400.0;
+    let center = zone_center(&config, 3);
+    let to_zone_3 = Action::Move { target: center };
+    let mut wire = Wire::new(config, true, false);
+    wire.observe(&[(0, to_zone_3)]);
+    wire.run_until(400, |obs| in_zone(&obs[&0], 3));
+    let obs = wire.observe(&[(
+        0,
+        send(
+            MessageTarget::Agent(1),
+            ping(PingKind::Help, 3, Some(center)),
+        ),
+    )]);
+    assert_eq!(receipts(&obs, 0), vec![("delivered".into(), 1)]);
+    let payload = &obs[&1].messages[0].payload;
+    assert_eq!(payload["Ping"]["zone_id"], 3);
+    assert!(payload["Ping"]["position"].is_null(), "{payload}");
+}
+
+#[test]
+fn channels_and_ping_cost_are_scenario_knobs() {
+    let mut config = load_config("econ_m133_b50_1x");
+    config.agents.bandwidth.channels = Some(vec!["Ping".into()]);
+    config.agents.bandwidth.ping_cost = Some(3);
+    let mut wire = Wire::new(config, true, false);
+    let obs = wire.observe(&[
+        (0, send(MessageTarget::Broadcast, note(4))),
+        (
+            0,
+            send(MessageTarget::Broadcast, ping(PingKind::Done, 0, None)),
+        ),
+    ]);
+    assert_eq!(
+        receipts(&obs, 0),
+        vec![("channel_closed".into(), 0), ("delivered".into(), 3)]
+    );
+    assert_eq!(obs[&1].messages.len(), 1);
 }

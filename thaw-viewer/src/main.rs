@@ -86,6 +86,7 @@ mod overlay_decisions;
 mod overlay_fog;
 mod overlay_messages;
 mod palette;
+mod pings;
 mod playback;
 mod render_tier;
 mod replay;

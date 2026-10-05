@@ -127,9 +127,12 @@ def _feed(tracker, agent_id, obs):
 # send_message: validation and cost
 # --------------------------------------------------------------------------- #
 def _plan(budget=10, **kwargs):
+    kinds = {k: kwargs.pop(k) for k in ("ping_kinds",) if k in kwargs}
+    if kwargs.get("kind") == "ping":
+        kinds.setdefault("ping_kinds", True)
     params = SendMessageParams(agent_id=0, **kwargs)
     return plan_message(params, episode_info=_episode_info(), agent_count=2,
-                        tick=5, bandwidth_remaining=budget)
+                        tick=5, bandwidth_remaining=budget, **kinds)
 
 
 def test_message_costs_follow_the_protocol():
@@ -1102,3 +1105,146 @@ def test_a_mistaken_scripted_seat_on_both_schedules(tmp_path):
     result, header, _ = _seat_run(tmp_path, tag="seat_competent", max_steps=40)
     assert "scripted_seat_mistake" not in header
     assert "scripted_seat_mistakes" not in result["per_agent"]["1"]
+
+
+# --------------------------------------------------------------------------- #
+# ping: the shared vocabulary (protocol 0.11.0, docs/play/pings.md)
+# --------------------------------------------------------------------------- #
+def _ping_info(**budget):
+    info = _episode_info()
+    info["bandwidth_budget"] = {"max": 10, "refill_per_tick": 1, **budget}
+    return info
+
+
+def test_pings_are_offered_only_on_a_config_that_opts_in():
+    with pytest.raises(ValueError, match="kind must be one of sighting, claim, note, got"):
+        _plan(to="all", kind="ping", ping="look", zone=2, ping_kinds=None)
+    plain = llm_agent.send_message_tool(_episode_info())
+    assert "ping" not in plain["function"]["parameters"]["properties"]["kind"]["enum"]
+    tool = llm_agent.send_message_tool(_ping_info(ping_cost=2))
+    props = tool["function"]["parameters"]["properties"]
+    assert props["kind"]["enum"][-1] == "ping"
+    assert props["ping"]["enum"] == ["look", "go", "help", "danger", "done", "no"]
+    assert "costs 2 units" in tool["function"]["description"]
+    plan = plan_message(SendMessageParams(agent_id=0, to="all", kind="ping", ping="go",
+                                          zone=2),
+                        episode_info=_ping_info(channels=["Ping", "Note"]),
+                        agent_count=2, tick=5, bandwidth_remaining=10)
+    assert plan.cost == 1
+
+
+def test_a_ping_costs_one_by_default():
+    plan = _plan(to="all", kind="ping", ping="Danger", zone=2)
+    assert plan.kinds == ["ping"] and plan.cost == 1
+    payload = plan.actions[0]["SendMessage"]["message"]["payload"]
+    assert payload == {"Ping": {"kind": "danger", "zone_id": 2, "position": None}}
+    placed = _plan(to=1, kind="ping", ping="go", zone=2, x=88, y=2)
+    body = placed.actions[0]["SendMessage"]["message"]["payload"]["Ping"]
+    assert body["position"] == {"x": 88.0, "y": 2.0}
+    assert "ping" in placed.summary and "go" in placed.summary
+
+
+@pytest.mark.parametrize("kwargs, reason", [
+    ({"to": "all", "kind": "ping", "zone": 2}, "a ping needs ping"),
+    ({"to": "all", "kind": "ping", "ping": "hurry", "zone": 2}, "a ping needs ping"),
+    ({"to": "all", "kind": "ping", "ping": "look"}, "a ping needs zone"),
+    ({"to": "all", "kind": "ping", "ping": "look", "zone": 9}, "zone 9 does not exist"),
+    ({"to": "all", "kind": "ping", "ping": "look", "zone": 2, "x": 1.0}, "both x and y"),
+])
+def test_invalid_pings_are_refused_before_sending(kwargs, reason):
+    with pytest.raises(ValueError, match=reason):
+        _plan(**kwargs)
+
+
+def test_a_received_ping_reads_as_kind_zone_and_point_when_kept():
+    tracker = _tracker()
+    seen = tracker._inbox_entry(
+        {"payload": {"Ping": {"kind": "help", "zone_id": 2,
+                              "position": {"x": 90.0, "y": 0.0}}}},
+        1, 40, 0,
+    )
+    assert seen == {"tick": 40, "from": 1, "seq": 0, "kind": "ping", "ping": "help",
+                    "zone": 2, "position": {"x": 90.0, "y": 0.0}}
+    zone_only = tracker._inbox_entry(
+        {"payload": {"Ping": {"kind": "no", "zone_id": 1, "position": None}}}, 1, 41, 0,
+    )
+    assert zone_only["ping"] == "no" and zone_only["position"] is None
+
+
+# The send_message tool every config without the ping and channel knobs
+# sees, as main built it before pings (sha256 of its sorted-key JSON): the
+# preregistered surfaces stay byte for byte.
+_DEFAULT_TOOL_SHA256 = {
+    ("plain", "p1"): "075de358ae4577bf4704963e0700bdb28f34215521f363872f4aeb2bed454227",
+    ("plain", "fauna"): "24fd6e7f7e570187ac296df29ec02bcd7dff8e225a1afad5084295ec3fba0940",
+    ("plain", "corr"): "0c35bcb044d4ed70f5ee53cf24140493a3d20271d32adcc4dcb0a391a70216ea",
+    ("plain", "both"): "c34c7a9fa9248041e4ec61c783a6520776fe7e5e56eaf2e227d2851f548642ab",
+    ("slow_delay_drop", "p1"): "1f5fbe479830859ea971019e819d1b7e7a6c07976acc36c0c304de56caa8b7b9",
+    ("slow_delay_drop", "fauna"): "d3818589e6a9a3c846aeeb957489f02b36d5444ad8f22658d6efbc444d3d89f3",
+    ("slow_delay_drop", "corr"): "f7f4bf75f344ece40f54fc9810381c502e7534863da09af2369ccfac0c52e5a6",
+    ("slow_delay_drop", "both"): "2992165a150de337f7fdbb1b38c97bae8f88d0277c8641c2758da1868c90922c",
+}
+
+
+def test_configs_without_the_ping_knobs_keep_the_tool_byte_for_byte():
+    import hashlib
+    infos = {
+        "plain": {"bandwidth_budget": {"max": 10, "refill_per_tick": 1},
+                  "params": {"comm_base_range": 200.0}},
+        "slow_delay_drop": {"bandwidth_budget": {
+            "max": 8, "refill_per_tick": 2, "refill_every_ticks": 5,
+            "delivery_delay_ticks": 3, "drop_chance": 0.2},
+            "params": {"comm_base_range": 150.0}},
+    }
+    arms = {"p1": {}, "fauna": {"fauna": object()}, "corr": {"corruption": object()},
+            "both": {"fauna": object(), "corruption": object()}}
+    for (name, arm), want in _DEFAULT_TOOL_SHA256.items():
+        tool = llm_agent.send_message_tool(infos[name], **arms[arm])
+        got = hashlib.sha256(json.dumps(tool, sort_keys=True).encode()).hexdigest()
+        assert got == want, (name, arm)
+
+
+def _arm(channels, **budget):
+    return _ping_info(channels=channels, **budget)
+
+
+def test_the_no_words_arm_offers_only_pings():
+    info = _arm(["Ping"])
+    tool = llm_agent.send_message_tool(info, fauna=object())
+    props = tool["function"]["parameters"]["properties"]
+    text = tool["function"]["description"]
+    assert props["kind"]["enum"] == ["ping"]
+    assert "note" not in props
+    for closed in ("kind sighting", "kind claim", "kind note", "kind threat", "kind rally"):
+        assert closed not in text, closed
+    assert "kind ping" in text and "channel_closed" in text and "invalid_target" in text
+    plan = plan_message(SendMessageParams(agent_id=0, to="all", kind="ping", ping="help",
+                                          zone=2),
+                        episode_info=info, agent_count=2, tick=5, bandwidth_remaining=10)
+    assert plan.kinds == ["ping"]
+    for kwargs in ({"kind": "note", "note": "hi"},
+                   {"kind": "sighting", "zone": 2, "resource_type": "CryoCrystal",
+                    "quantity": 3},
+                   {"kind": "ping", "ping": "go", "zone": 2, "note": "hi"}):
+        with pytest.raises(ValueError, match="channel is closed"):
+            plan_message(SendMessageParams(agent_id=0, to="all", **kwargs),
+                         episode_info=info, agent_count=2, tick=5,
+                         bandwidth_remaining=10)
+
+
+def test_the_words_only_arm_offers_only_notes_even_with_a_ping_cost():
+    info = _arm(["Note"], ping_cost=2)
+    from openreward.server import pings_offered
+    assert not pings_offered(info)
+    tool = llm_agent.send_message_tool(info)
+    props = tool["function"]["parameters"]["properties"]
+    assert props["kind"]["enum"] == ["note"]
+    assert "kind note" in tool["function"]["description"]
+    assert "kind ping" not in tool["function"]["description"]
+    assert plan_message(SendMessageParams(agent_id=0, to="all", kind="note", note="ok"),
+                        episode_info=info, agent_count=2, tick=5,
+                        bandwidth_remaining=10).kinds == ["note"]
+    with pytest.raises(ValueError, match="the claim channel is closed"):
+        plan_message(SendMessageParams(agent_id=0, to="all", kind="claim", zone=2,
+                                       eta_ticks=5),
+                     episode_info=info, agent_count=2, tick=5, bandwidth_remaining=10)

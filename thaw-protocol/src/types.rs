@@ -567,6 +567,57 @@ pub enum MessagePayload {
     },
     /// Recipient-only result of opt-in channel corruption. Scientists cannot send it.
     Garbled,
+    /// A placed signal from the shared ping vocabulary (protocol 0.11.0,
+    /// docs/play/pings.md): `kind` in zone `zone_id`, at `position` when the
+    /// sender places it on a point it can see. Appended after `Garbled` so
+    /// every earlier variant keeps its encoding.
+    Ping {
+        kind: PingKind,
+        zone_id: u32,
+        #[serde(default)]
+        position: Option<Position2D>,
+    },
+}
+
+/// The closed ping vocabulary (protocol 0.11.0): each kind has one plain
+/// meaning, shared by people and models.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PingKind {
+    /// Look here.
+    Look,
+    /// I am going here.
+    Go,
+    /// Need help here.
+    Help,
+    /// Danger here.
+    Danger,
+    /// Done here.
+    Done,
+    /// Do not come here.
+    No,
+}
+
+impl PingKind {
+    pub const ALL: [PingKind; 6] = [
+        PingKind::Look,
+        PingKind::Go,
+        PingKind::Help,
+        PingKind::Danger,
+        PingKind::Done,
+        PingKind::No,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            PingKind::Look => "look",
+            PingKind::Go => "go",
+            PingKind::Help => "help",
+            PingKind::Danger => "danger",
+            PingKind::Done => "done",
+            PingKind::No => "no",
+        }
+    }
 }
 
 /// Text bytes a payload carries at its base cost. Each started block of 16
@@ -595,6 +646,7 @@ impl MessagePayload {
             MessagePayload::Rally { .. } => 2,
             MessagePayload::Suspect { .. } => 1,
             MessagePayload::Garbled => 0,
+            MessagePayload::Ping { .. } => 1,
         }
     }
 
@@ -607,7 +659,8 @@ impl MessagePayload {
             | MessagePayload::Intent { .. }
             | MessagePayload::FaunaAlert { .. }
             | MessagePayload::Rally { .. }
-            | MessagePayload::Suspect { .. } => 0,
+            | MessagePayload::Suspect { .. }
+            | MessagePayload::Ping { .. } => 0,
             MessagePayload::Garbled => 0,
             MessagePayload::PositionReport { current_action, .. } => current_action.len(),
             MessagePayload::RoleDeclaration { role } => role.len(),
@@ -649,6 +702,7 @@ impl MessagePayload {
             MessagePayload::Rally { .. } => "Rally",
             MessagePayload::Suspect { .. } => "Suspect",
             MessagePayload::Garbled => "Garbled",
+            MessagePayload::Ping { .. } => "Ping",
         }
     }
 }
@@ -691,6 +745,52 @@ pub struct ActionSummary {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_ping_round_trips_in_json_and_messagepack_and_costs_one() {
+        let parsed: MessagePayload =
+            serde_json::from_str(r#"{"Ping":{"kind":"danger","zone_id":2}}"#).unwrap();
+        let MessagePayload::Ping {
+            kind,
+            zone_id,
+            position,
+        } = &parsed
+        else {
+            panic!("not a ping: {parsed:?}");
+        };
+        assert_eq!((*kind, *zone_id), (PingKind::Danger, 2));
+        assert!(position.is_none(), "the point is optional");
+        assert_eq!(parsed.kind(), "Ping");
+        assert_eq!(parsed.bandwidth_cost(), 1);
+        let placed = MessagePayload::Ping {
+            kind: PingKind::Go,
+            zone_id: 3,
+            position: Some(Position2D { x: 90.0, y: 30.0 }),
+        };
+        let json = serde_json::to_value(&placed).unwrap();
+        assert_eq!(json["Ping"]["kind"], "go");
+        let back: MessagePayload =
+            rmp_serde::from_slice(&rmp_serde::to_vec(&placed).unwrap()).unwrap();
+        assert!(matches!(
+            back,
+            MessagePayload::Ping { kind: PingKind::Go, zone_id: 3, position: Some(p) } if p.x == 90.0
+        ));
+        for k in PingKind::ALL {
+            assert_eq!(serde_json::to_value(k).unwrap(), k.as_str());
+        }
+    }
+
+    /// Appending Ping kept every earlier variant's encoding.
+    #[test]
+    fn earlier_payloads_encode_as_before() {
+        let note = MessagePayload::Note { text: "hi".into() };
+        let garbled = MessagePayload::Garbled;
+        assert_eq!(
+            rmp_serde::to_vec(&note).unwrap(),
+            vec![0x81, 0xa4, b'N', b'o', b't', b'e', 0x91, 0xa2, b'h', b'i']
+        );
+        assert_eq!(serde_json::to_string(&garbled).unwrap(), "\"Garbled\"");
+    }
 
     fn note(bytes: usize) -> MessagePayload {
         MessagePayload::Note {

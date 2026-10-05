@@ -707,7 +707,7 @@ class SendMessageParams(BaseModel):
     """
     agent_id: int = Field(description="Sending agent (0 to agent_count-1)")
     to: str | int = Field(default="all", description='"all" or a teammate id')
-    kind: str = Field(description="sighting, claim or note")
+    kind: str = Field(description="sighting, claim, note or ping")
     zone: int | None = Field(default=None, description="Zone the message is about")
     resource_type: str | None = Field(
         default=None,
@@ -740,6 +740,20 @@ class SendMessageParams(BaseModel):
         default=None,
         description="spoiled_deposit, drain_at_station, idle or other (suspect only)",
     )
+    # The ping vocabulary (protocol 0.11.0, docs/play/pings.md): a Ping
+    # { kind, zone_id, position? }. These fields are used only on a config
+    # that opts into pings (pings_offered: it sets ping_cost or lists "Ping"
+    # in channels); the sim accepts pings on every config.
+    ping: str | None = Field(
+        default=None,
+        description="look, go, help, danger, done or no (ping only)",
+    )
+    x: float | None = Field(
+        default=None, description="A point you can see in the zone (ping only, with y)",
+    )
+    y: float | None = Field(
+        default=None, description="A point you can see in the zone (ping only, with x)",
+    )
 
 
 # Message costs, mirrored from thaw-protocol (MessagePayload::base_cost and
@@ -762,6 +776,45 @@ FAUNA_TYPES = ("leviathan", "stalker", "grazer")
 # Suspect { agent, reason_code } at cost 1, offered only on a config with a
 # corruption schedule (plan_message corruption_kinds).
 CORRUPTION_MESSAGE_KIND_COSTS = {"suspect": SUSPECT_MESSAGE_COST}
+# The ping kind (protocol 0.11.0, docs/play/pings.md): a Ping { kind,
+# zone_id, position? } at cost 1, or the config's agents.bandwidth.ping_cost.
+# The sim accepts pings on every config, but the tools offer them only on a
+# config that opts in (pings_offered), so the tools and their refusal texts
+# are unchanged everywhere else.
+PING_MESSAGE_KIND_COSTS = {"ping": 1}
+PING_KINDS = ("look", "go", "help", "danger", "done", "no")
+
+
+def message_channels(episode_info) -> list[str] | None:
+    """The payload kinds a config lets scientists send (its
+    agents.bandwidth.channels, by receipt kind), or None for every kind."""
+    budget = (episode_info or {}).get("bandwidth_budget") or {}
+    channels = budget.get("channels")
+    return None if channels is None else [str(k) for k in channels]
+
+
+def channel_open(episode_info, kind: str) -> bool:
+    """Whether a send_message kind (sighting, claim, note, ...) is open on
+    this config; the sim refuses a closed one as channel_closed."""
+    channels = message_channels(episode_info)
+    return channels is None or _KIND_WIRE.get(kind, kind) in channels
+
+
+def pings_offered(episode_info) -> bool:
+    """Whether a config opts into pings: it lists "Ping" among its
+    channels, or, with every channel open, sets ping_cost."""
+    channels = message_channels(episode_info)
+    if channels is not None:
+        return "Ping" in channels
+    budget = (episode_info or {}).get("bandwidth_budget") or {}
+    return budget.get("ping_cost") is not None
+
+
+def ping_cost(episode_info) -> int:
+    """What a ping costs on this config."""
+    budget = (episode_info or {}).get("bandwidth_budget") or {}
+    cost = budget.get("ping_cost")
+    return PING_MESSAGE_KIND_COSTS["ping"] if cost is None else int(cost)
 RAW_RESOURCE_TYPES = ("GeothermalOre", "CryoCrystal", "XenofloraSample")
 _WIRE_KIND = {
     "ResourceSighting": "sighting",
@@ -770,7 +823,10 @@ _WIRE_KIND = {
     "FaunaAlert": "threat",
     "Rally": "rally",
     "Suspect": "suspect",
+    "Ping": "ping",
 }
+# The send_message kinds by the payload kind (receipt kind) the sim names.
+_KIND_WIRE = {kind: wire for wire, kind in _WIRE_KIND.items()}
 
 
 def note_cost(text: str) -> int:
@@ -800,7 +856,8 @@ def plan_message(params: SendMessageParams, *, episode_info: dict,
                  agent_count: int, tick: int,
                  bandwidth_remaining: int | None,
                  fauna_kinds: bool = False,
-                 corruption_kinds: bool = False) -> MessagePlan:
+                 corruption_kinds: bool = False,
+                 ping_kinds: bool | None = None) -> MessagePlan:
     """Validate a send_message call and build its wire actions.
 
     Raises ValueError naming the reason when the call fails validation: an
@@ -812,18 +869,36 @@ def plan_message(params: SendMessageParams, *, episode_info: dict,
     FaunaAlert: zone and fauna_type) and rally (a Rally: zone and at_tick).
     corruption_kinds (a config with a corruption schedule) also accepts
     suspect (a Suspect: agent and reason_code).
+
+    ping_kinds (default: whether the config opts in, pings_offered) also
+    accepts ping (a Ping: ping word, zone, and an optional point x, y).
     """
+    if ping_kinds is None:
+        ping_kinds = pings_offered(episode_info)
     sender = int(params.agent_id)
     kind = str(params.kind or "").strip().lower()
     allowed = (
         MESSAGE_KINDS
         + (tuple(FAUNA_MESSAGE_KIND_COSTS) if fauna_kinds else ())
         + (tuple(CORRUPTION_MESSAGE_KIND_COSTS) if corruption_kinds else ())
+        + (tuple(PING_MESSAGE_KIND_COSTS) if ping_kinds else ())
     )
     if kind not in allowed:
         raise ValueError(
             f"kind must be one of {', '.join(allowed)}, got {params.kind!r}"
         )
+    if message_channels(episode_info) is not None:
+        # A config that limits the channels (docs/play/pings.md): a closed
+        # kind, or a note on a closed note channel, is refused here, before
+        # it takes the turn, rather than as channel_closed by the sim.
+        opened = [k for k in allowed if channel_open(episode_info, k)]
+        if kind not in opened:
+            raise ValueError(
+                f"the {kind} channel is closed on this mission; open: "
+                f"{', '.join(opened) or 'none'}"
+            )
+        if params.note and kind != "note" and not channel_open(episode_info, "note"):
+            raise ValueError("the note channel is closed on this mission; send no note")
     raw_to = params.to
     if isinstance(raw_to, str) and raw_to.strip().lower() in ("all", "broadcast", "team"):
         target: str | int = "all"
@@ -841,7 +916,7 @@ def plan_message(params: SendMessageParams, *, episode_info: dict,
         for z in (episode_info or {}).get("zones") or []
     }
     zone = params.zone
-    if kind in ("sighting", "claim", "threat", "rally"):
+    if kind in ("sighting", "claim", "threat", "rally", "ping"):
         if zone is None:
             raise ValueError(f"a {kind} needs zone")
         if int(zone) not in zone_centers:
@@ -923,6 +998,21 @@ def plan_message(params: SendMessageParams, *, episode_info: dict,
         payloads.append({"Suspect": {"agent": suspect, "reason_code": reason}})
         kinds.append("suspect")
         cost += CORRUPTION_MESSAGE_KIND_COSTS["suspect"]
+    elif kind == "ping":
+        ping = str(params.ping or "").strip().lower()
+        if ping not in PING_KINDS:
+            raise ValueError(f"a ping needs ping, one of {', '.join(PING_KINDS)}")
+        if (params.x is None) != (params.y is None):
+            raise ValueError("a ping's point needs both x and y")
+        position = (
+            None if params.x is None
+            else {"x": float(params.x), "y": float(params.y)}
+        )
+        payloads.append({"Ping": {
+            "kind": ping, "zone_id": int(zone), "position": position,
+        }})
+        kinds.append("ping")
+        cost += ping_cost(episode_info)
     elif not note:
         raise ValueError("a note needs note text")
     if note:
@@ -950,6 +1040,8 @@ def plan_message(params: SendMessageParams, *, episode_info: dict,
         about += f" at {int(params.at_tick)}"
     if kind == "suspect":
         about += f" scientist {int(params.agent)} {str(params.reason_code).strip().lower()}"
+    if kind == "ping":
+        about = f" {str(params.ping).strip().lower()}{about}"
     extra_note = " +note" if note and kind != "note" else ""
     summary = f"send_message({kind}{about} -> {target}{extra_note})"
     return MessagePlan(

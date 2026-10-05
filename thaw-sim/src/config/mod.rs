@@ -381,6 +381,34 @@ pub struct BandwidthConfig {
     /// Chance that a delivered message arrives with a Garbled payload.
     #[serde(default, skip_serializing_if = "is_zero_f32")]
     pub payload_corruption_chance: f32,
+    /// Bandwidth a Ping costs, in place of its base cost of 1
+    /// (docs/play/pings.md, "Ping density as a scenario knob").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ping_cost: Option<u32>,
+    /// The payload kinds scientists may send, by receipt kind ("Ping",
+    /// "Note", "ResourceSighting", ...). Absent: every kind. A send of a
+    /// kind not listed is refused as `channel_closed` and not charged, so
+    /// `["Ping"]` is a "no words" arm and `["Note"]` a "words only" one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub channels: Option<Vec<String>>,
+}
+
+impl BandwidthConfig {
+    /// What `payload` costs on this config: its own cost, or `ping_cost`
+    /// for a Ping.
+    pub fn cost_of(&self, payload: &thaw_protocol::MessagePayload) -> u32 {
+        match (payload, self.ping_cost) {
+            (thaw_protocol::MessagePayload::Ping { .. }, Some(cost)) => cost,
+            _ => payload.bandwidth_cost(),
+        }
+    }
+
+    /// Whether scientists may send `payload` on this config.
+    pub fn channel_open(&self, payload: &thaw_protocol::MessagePayload) -> bool {
+        self.channels
+            .as_ref()
+            .is_none_or(|open| open.iter().any(|k| k == payload.kind()))
+    }
 }
 
 impl std::fmt::Debug for BandwidthConfig {
@@ -399,6 +427,12 @@ impl std::fmt::Debug for BandwidthConfig {
         }
         if self.payload_corruption_chance != 0.0 {
             debug.field("payload_corruption_chance", &self.payload_corruption_chance);
+        }
+        if let Some(cost) = self.ping_cost {
+            debug.field("ping_cost", &cost);
+        }
+        if let Some(channels) = &self.channels {
+            debug.field("channels", channels);
         }
         debug.finish()
     }

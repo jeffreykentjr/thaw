@@ -419,8 +419,8 @@ mod tests {
     /// The sound a seat hears is held to it too: the listener at the eye,
     /// the room it stands in, and where a radio voice comes from.
     /// The scientists' labels and the intent marks and message arcs
-    /// (`agents.rs`, `intent.rs`) run in every seat view.
-    const EGO_SOURCES: [(&str, &str); 11] = [
+    /// (`agents.rs`, `intent.rs`, `pings.rs`) run in every seat view.
+    const EGO_SOURCES: [(&str, &str); 12] = [
         ("ego.rs", include_str!("../ego.rs")),
         ("camera.rs", include_str!("../camera.rs")),
         ("look.rs", include_str!("../look.rs")),
@@ -438,6 +438,7 @@ mod tests {
         ("audio/radio.rs", include_str!("../audio/radio.rs")),
         ("agents.rs", include_str!("../agents.rs")),
         ("intent.rs", include_str!("../intent.rs")),
+        ("pings.rs", include_str!("../pings.rs")),
     ];
 
     /// The seat view, first person included, never reads spectator-only
