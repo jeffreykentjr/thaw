@@ -313,6 +313,21 @@ struct ArcCaptionText;
 #[derive(Component)]
 pub struct ArcRibbon;
 
+/// Hidden world markers still need allocated vertex and index buffers.
+/// A transparent, zero-area triangle keeps the render allocator valid
+/// before the first message without drawing anything.
+pub(crate) fn hidden_marker_mesh() -> Mesh {
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    );
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, vec![[0.0f32; 3]; 3]);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0f32, 1.0, 0.0]; 3]);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, vec![[0.0f32; 4]; 3]);
+    mesh.insert_indices(Indices::U32(vec![0, 1, 2]));
+    mesh
+}
+
 /// The systems that place the tags and draw the arcs, so a capture that
 /// hides the HUD (`--world-only`) can run after them.
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
@@ -441,18 +456,10 @@ fn spawn_intent(
             )],
         )],
     ));
-    let mut mesh = Mesh::new(
-        PrimitiveTopology::TriangleList,
-        RenderAssetUsages::default(),
-    );
-    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, Vec::<[f32; 3]>::new());
-    mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, Vec::<[f32; 3]>::new());
-    mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, Vec::<[f32; 4]>::new());
-    mesh.insert_indices(Indices::U32(Vec::new()));
     commands.spawn((
         scope,
         ArcRibbon,
-        Mesh3d(meshes.add(mesh)),
+        Mesh3d(meshes.add(hidden_marker_mesh())),
         MeshMaterial3d(materials.add(StandardMaterial {
             base_color: Color::WHITE,
             unlit: true,
@@ -691,7 +698,6 @@ fn draw_arcs(
     mut caption_text: Query<(&mut Text, &mut TextColor), With<ArcCaptionText>>,
     mut meshes: ResMut<Assets<Mesh>>,
     ui_scale: Option<Res<UiScale>>,
-    mut was_empty: Local<bool>,
 ) {
     let ui = ui_scale.map_or(1.0, |s| s.0).max(0.1);
     let eye = eye(&rig, &camera);
@@ -749,9 +755,11 @@ fn draw_arcs(
         } else {
             Visibility::Inherited
         };
-        // An empty ribbon stays as it was: no upload while nothing is up.
-        let unchanged = indices.is_empty() && *was_empty;
-        if !unchanged && let Some(mut mesh) = meshes.get_mut(&handle.0) {
+        // Expiry hides the last valid mesh. Uploading empty buffers would
+        // copy data for keys the render allocator never allocated.
+        if !indices.is_empty()
+            && let Some(mut mesh) = meshes.get_mut(&handle.0)
+        {
             let normals = vec![[0.0, 1.0, 0.0]; positions.len()];
             mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions.clone());
             mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
@@ -762,7 +770,6 @@ fn draw_arcs(
             *vis = want;
         }
     }
-    *was_empty = indices.is_empty();
     // At the middle of the drawn arc (the growing head's half way), or the
     // nearest point of it in the frame.
     let shown = eye
@@ -1222,10 +1229,7 @@ mod tests {
         r
     }
 
-    /// The first-person arc system on `sends_world` at tick 30, riding
-    /// scientist 0, with scientist 2 out of its view when `fogged`: the
-    /// ribbon's vertex x positions.
-    fn ribbon_xs(fogged: bool) -> Vec<f32> {
+    fn ribbon_app(fogged: bool) -> (App, Handle<Mesh>, Entity) {
         use crate::camera::CameraMode;
         use crate::overlay_fog::FogView;
         let mut app = App::new();
@@ -1277,12 +1281,18 @@ mod tests {
         let mesh = app
             .world_mut()
             .resource_mut::<Assets<Mesh>>()
-            .add(Mesh::new(
-                PrimitiveTopology::TriangleList,
-                RenderAssetUsages::default(),
-            ));
-        app.world_mut()
-            .spawn((ArcRibbon, Mesh3d(mesh.clone()), Visibility::Hidden));
+            .add(hidden_marker_mesh());
+        let entity = app
+            .world_mut()
+            .spawn((ArcRibbon, Mesh3d(mesh.clone()), Visibility::Hidden))
+            .id();
+        (app, mesh, entity)
+    }
+
+    /// The first-person arc system at tick 30, riding scientist 0,
+    /// with scientist 2 out of its view when `fogged`.
+    fn ribbon_xs(fogged: bool) -> Vec<f32> {
+        let (mut app, mesh, _) = ribbon_app(fogged);
         app.update();
         let meshes = app.world().resource::<Assets<Mesh>>();
         match meshes
@@ -1295,6 +1305,72 @@ mod tests {
             }
             _ => Vec::new(),
         }
+    }
+
+    #[test]
+    fn expired_ribbons_hide_without_uploading_empty_buffers() {
+        use crate::camera::CameraMode;
+        let (mut app, handle, entity) = ribbon_app(false);
+        let initial = app.world().resource::<Assets<Mesh>>().get(&handle).unwrap();
+        assert_eq!(initial.count_vertices(), 3);
+        assert_eq!(initial.indices().unwrap().len(), 3);
+        let Some(bevy::mesh::VertexAttributeValues::Float32x4(colors)) =
+            initial.attribute(Mesh::ATTRIBUTE_COLOR)
+        else {
+            panic!("missing colors")
+        };
+        assert!(colors.iter().all(|c| c[3] == 0.0));
+
+        app.update();
+        let live_vertices = app
+            .world()
+            .resource::<Assets<Mesh>>()
+            .get(&handle)
+            .unwrap()
+            .count_vertices();
+        assert!(live_vertices > 3);
+        assert_eq!(
+            app.world().get::<Visibility>(entity),
+            Some(&Visibility::Inherited)
+        );
+        // Expiry and an isometric switch both hide the previous geometry.
+        app.world_mut().resource_mut::<Playback>().tick = 10_000.0;
+        for _ in 0..3 {
+            app.update();
+        }
+        assert_eq!(
+            app.world().get::<Visibility>(entity),
+            Some(&Visibility::Hidden)
+        );
+        assert_eq!(
+            app.world()
+                .resource::<Assets<Mesh>>()
+                .get(&handle)
+                .unwrap()
+                .count_vertices(),
+            live_vertices
+        );
+        app.world_mut().resource_mut::<Playback>().tick = 30.0;
+        app.world_mut().resource_mut::<CameraRig>().mode = CameraMode::Full;
+        app.update();
+        assert_eq!(
+            app.world().get::<Visibility>(entity),
+            Some(&Visibility::Hidden)
+        );
+        app.world_mut().resource_mut::<CameraRig>().mode = CameraMode::Ego;
+        app.update();
+        assert_eq!(
+            app.world().get::<Visibility>(entity),
+            Some(&Visibility::Inherited)
+        );
+        assert!(
+            app.world()
+                .resource::<Assets<Mesh>>()
+                .get(&handle)
+                .unwrap()
+                .count_vertices()
+                > 3
+        );
     }
 
     #[test]
