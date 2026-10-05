@@ -1,11 +1,14 @@
 """The motion metrics measure what they name, on synthetic motion logs."""
 
 import json
+import copy
 import math
 import os
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import motion_metrics as mm
@@ -48,6 +51,15 @@ def test_still_suit_has_no_slide_pops_or_camera_motion():
     assert m["pops"]["scientist"] == 0
     assert m["camera"]["turn_deg_s_p95"] == 0.0
     assert m["camera"]["pops"] == 0
+
+
+@pytest.mark.parametrize("field,value", [("p", [0, 0]), ("p", [0, "bad", 0]),
+                                        ("q", [0, 0, 0, 0]), ("q", [0, 0, 1])])
+def test_invalid_camera_transform_cannot_be_measured(field, value):
+    frames = [frame(i, {"0": suit(0, 0)}) for i in range(6)]
+    frames[3]["camera"][field] = value
+    with pytest.raises(ValueError, match="camera"):
+        mm.metrics(frames, FPS)
 
 
 def test_skating_suit_slides_at_its_speed_in_suit_meters():
@@ -225,6 +237,109 @@ def test_motion_check_fails_when_the_viewer_fails(tmp_path):
 def test_parse_reads_motion_lines_among_other_output(tmp_path):
     log = tmp_path / "clip.log"
     lines = ["clip frame 1 tick 2.000 camera 0 0 0", "INFO something"]
-    lines += ["motion " + json.dumps(frame(i, {})) for i in (1, 0)]
+    lines += ["motion " + json.dumps(frame(i, {})) for i in (0, 1)]
     log.write_text("\n".join(lines) + "\n")
     assert [f["frame"] for f in mm.parse(str(log))] == [0, 1]
+
+
+@pytest.mark.parametrize("change", ["duplicate", "reorder", "missing", "tick", "nan"])
+def test_malformed_sequence_is_rejected(change):
+    frames = [frame(i, {"0": suit(0.0, 0.0)}) for i in range(30)]
+    if change == "duplicate":
+        frames[10] = copy.deepcopy(frames[9])
+    elif change == "reorder":
+        frames[10], frames[11] = frames[11], frames[10]
+    elif change == "missing":
+        frames.pop(10)
+    elif change == "tick":
+        frames[10]["tick"] = frames[9]["tick"]
+    else:
+        frames[10]["camera"]["p"][0] = math.nan
+    with pytest.raises(ValueError):
+        mm.metrics(frames, FPS)
+
+
+def test_a_clip_can_hold_the_final_tick():
+    frames = [frame(i, {}) for i in range(30)]
+    for f in frames[20:]:
+        f["tick"] = frames[19]["tick"]
+    assert mm.metrics(frames, FPS)["frames"] == 30
+
+
+def test_faster_clip_then_early_hold_cannot_match_baseline(tmp_path):
+    frames = [frame(i, {"0": suit(0.0, 0.0)}) for i in range(30)]
+    baseline = recorded(tmp_path, clip=mm.metrics(frames, FPS))
+    for f in frames:
+        f["tick"] = min(4.0 * f["frame"], 58.0)
+    assert mm.check({"clip": mm.metrics(frames, FPS)}, baseline, False) == 1
+
+
+def test_fixed_clock_keeps_its_final_clamp_and_frame_rate(tmp_path):
+    frames = [frame(i, {}) for i in range(30)]
+    for f in frames:
+        f["tick"] = min(f["tick"], 37.0)
+    baseline = recorded(tmp_path, clip=mm.metrics(frames, FPS))
+    assert mm.check({"clip": mm.metrics(frames, FPS)}, baseline, False) == 0
+    assert mm.check({"clip": mm.metrics(frames, FPS / 2)}, baseline, False) == 1
+
+
+@pytest.mark.parametrize("field", ["contact", "target", "reach", "creature"])
+def test_all_measured_world_vectors_have_exactly_three_coordinates(field):
+    frames = [frame(i, {"0": suit(0, 0)}) for i in range(30)]
+    malformed = [0, 0, 0, 999]
+    if field in ("contact", "target"):
+        frames[0]["view_model"] = {"contact": [0, 0, 0], "target": [0, 0, 0]}
+        frames[0]["view_model"][field] = malformed
+    elif field == "reach":
+        frames[0]["scientists"]["0"]["reach"] = {"at": malformed}
+    else:
+        frames[0]["fauna"]["1"] = {"p": malformed}
+    with pytest.raises(ValueError, match="invalid"):
+        mm.metrics(frames, FPS)
+
+
+@pytest.mark.parametrize("change", ["camera", "hidden", "bone", "deposit"])
+def test_check_rejects_lost_case_coverage(tmp_path, change):
+    frames = [frame(i, {"0": suit(0.0, 0.0)}) for i in range(30)]
+    for f in frames:
+        kind, tick = ("gather", 20) if f["frame"] < 20 else ("deposit", 40)
+        f["scientists"]["0"]["reach"] = {"kind": kind, "tick": tick, "at": [0.0, 1.0, 0.0]}
+    baseline = recorded(tmp_path, clip=mm.metrics(frames, FPS))
+    changed = copy.deepcopy(frames)
+    for f in changed:
+        if change == "camera":
+            f["mode"] = "Ego"
+        elif change == "hidden" and f["frame"] >= 3:
+            f["scientists"]["0"] = suit(0.0, 0.0, drawn=False)
+        elif change == "bone" and f["frame"] >= 3:
+            f["scientists"]["0"]["bones"][0] = None
+        elif change == "deposit" and f["frame"] >= 20:
+            f["scientists"]["0"].pop("reach")
+    assert mm.check({"clip": mm.metrics(changed, FPS)}, baseline, False) == 1
+
+
+@pytest.mark.parametrize("change", ["missing", "distance"])
+def test_check_rejects_lost_or_distant_view_model_contact(tmp_path, change):
+    frames = [frame(i, {}, mode="Ego") for i in range(30)]
+    for f in frames:
+        f["view_model"] = {"kind": "deposit", "impact": 20.0,
+                           "contact": [0.0, 1.0, 0.0], "target": [0.0, 1.0, 0.0]}
+    baseline = recorded(tmp_path, clip=mm.metrics(frames, FPS))
+    changed = copy.deepcopy(frames)
+    for f in changed:
+        if change == "missing":
+            f.pop("view_model")
+        else:
+            f["view_model"]["contact"][0] = 1000.0
+    assert mm.check({"clip": mm.metrics(changed, FPS)}, baseline, False) == 1
+
+
+def test_repel_distance_is_reported_without_requiring_physical_contact(tmp_path):
+    frames = [frame(i, {}, mode="Ego") for i in range(30)]
+    for f in frames:
+        f["view_model"] = {"kind": "repel", "impact": 20.0,
+                           "contact": [0.0, 1.0, 0.0], "target": [0.0, 1.0, 10.0]}
+    baseline = recorded(tmp_path, clip=mm.metrics(frames, FPS))
+    for f in frames:
+        f["view_model"]["target"][2] = 100.0
+    assert mm.check({"clip": mm.metrics(frames, FPS)}, baseline, False) == 0

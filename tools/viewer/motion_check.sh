@@ -7,7 +7,8 @@
 # recorded; the allowances and the targets the motion work aims for are in
 # GATES in motion_metrics.py, and the targets are reported, not enforced.
 # A viewer that fails, a clip that ends short, or a number that stops being
-# measured fails the check.
+# measured fails the check. Camera modes, drawn actor and bone sample counts,
+# and measured action identities must also retain the baseline's coverage.
 #
 # Usage: tools/viewer/motion_check.sh BIN [OUTDIR]
 #   BIN is a built thaw-viewer (release recommended). Needs a display, like
@@ -26,7 +27,7 @@ rm -f "$out"/*.failed
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root/thaw-viewer"
 python="${PYTHON:-$root/.venv/bin/python}"
-[[ -x "$python" ]] || python=python3
+[[ -x "$python" ]] || { echo "Missing repository Python: $python" >&2; exit 1; }
 jobs="${JOBS:-2}"
 
 # name|viewer arguments

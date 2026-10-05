@@ -92,8 +92,76 @@ def parse(path: str) -> list[dict]:
         if at < 0:
             continue
         frames.append(json.loads(line[at + len("motion ") :]))
-    frames.sort(key=lambda f: f["frame"])
+    validate_frames(frames)
     return frames
+
+
+def validate_frames(frames: list[dict]) -> None:
+    """A fixed-clock clip has contiguous frames and a steady tick step.
+    It may hold its final tick when the recording ends. Reordering a log
+    would conceal dropped, duplicated or late records, so retain its order.
+    """
+    def finite(value):
+        if isinstance(value, float) and not math.isfinite(value):
+            raise ValueError("motion record contains a nonfinite number")
+        if isinstance(value, dict):
+            for v in value.values():
+                finite(v)
+        elif isinstance(value, list):
+            for v in value:
+                finite(v)
+
+    def vector(value, size, label):
+        if (not isinstance(value, list) or len(value) != size
+                or any(type(v) not in (int, float) for v in value)):
+            raise ValueError(f"motion record has invalid {label}")
+
+    held, stride = False, None
+    for i, f in enumerate(frames):
+        finite(f)
+        if type(f.get("frame")) is not int or f["frame"] != i:
+            raise ValueError(f"motion frame {i}: expected contiguous frame id, got {f.get('frame')}")
+        if not isinstance(f.get("mode"), str) or not f["mode"]:
+            raise ValueError(f"motion frame {i}: missing camera mode")
+        if type(f.get("tick")) not in (int, float):
+            raise ValueError(f"motion frame {i}: invalid tick")
+        vector(f["camera"]["p"], 3, "camera position")
+        vector(f["camera"]["q"], 4, "camera rotation")
+        if not math.isclose(sum(v * v for v in f["camera"]["q"]), 1, abs_tol=0.001):
+            raise ValueError(f"motion frame {i}: camera rotation is not a unit quaternion")
+        for k, s in f["scientists"].items():
+            if not isinstance(s["scale"], (int, float)) or s["scale"] <= 0:
+                raise ValueError(f"motion frame {i}: invalid scale for scientist {k}")
+            if s["drawn"] and (s["p"] is None or len(s["bones"]) != 4):
+                raise ValueError(f"motion frame {i}: missing drawn scientist {k} transforms")
+            if s["drawn"]:
+                vector(s["p"], 3, f"scientist {k} position")
+                for bone in s["bones"]:
+                    if bone is not None:
+                        vector(bone, 3, f"scientist {k} bone")
+            if s.get("reach"):
+                vector(s["reach"]["at"], 3, f"scientist {k} reach target")
+        for k, creature in f["fauna"].items():
+            vector(creature["p"], 3, f"creature {k} position")
+        if f.get("view_model"):
+            vector(f["view_model"]["contact"], 3, "view-model contact")
+            vector(f["view_model"]["target"], 3, "view-model target")
+        if i == 0:
+            continue
+        step = f["tick"] - frames[i - 1]["tick"]
+        if step < 0 or (held and step > 0):
+            raise ValueError(f"motion frame {i}: tick did not follow the fixed clock")
+        if step == 0:
+            held = True
+        elif stride is None:
+            stride = step
+        elif not math.isclose(step, stride, rel_tol=0.001, abs_tol=0.002):
+            # Clamping to the recording's last tick may shorten its final
+            # step; the remaining frames must then hold there.
+            if step < stride and all(g["tick"] == f["tick"] for g in frames[i + 1:]):
+                held = True
+            else:
+                raise ValueError(f"motion frame {i}: tick step {step} differs from {stride}")
 
 
 def sub(a, b):
@@ -191,7 +259,7 @@ def reach(frames: list[dict]) -> dict:
                 continue
             beat = beats.setdefault((k, r["tick"]), {"kind": r.get("kind", "beat"), "at": r["at"], "frames": []})
             beat["frames"].append(i)
-    at_tick, closest, kinds = [], [], {}
+    at_tick, closest, kinds, cases = [], [], {}, []
 
     def wrist_distance(s, target):
         dists = [norm(sub(w, target)) for w in s["bones"][2:] if w is not None]
@@ -210,6 +278,7 @@ def reach(frames: list[dict]) -> dict:
         if beat["kind"] in REACHABLE:
             at_tick.append(d)
         kinds.setdefault(beat["kind"], []).append(d)
+        cases.append([str(k), beat["kind"], tick])
         over = [wrist_distance(frames[i]["scientists"][k], beat["at"]) for i in beat["frames"]]
         over = [x for x in over if x is not None]
         if over:
@@ -220,6 +289,7 @@ def reach(frames: list[dict]) -> dict:
         "at_tick_m_max": r3(max(at_tick, default=None)),
         "closest_m_median": r3(pct(closest, 0.5)),
         "by_kind_m_median": {kind: r3(pct(d, 0.5)) for kind, d in sorted(kinds.items())},
+        "cases": sorted(cases),
     }
 
 
@@ -235,18 +305,25 @@ def view_model(frames: list[dict]) -> dict:
         if v:
             beats.setdefault((v["kind"], round(v["impact"], 3)), []).append(i)
     kinds: dict[str, list[float]] = {}
+    cases, distances = [], {}
     for (kind, impact), shown in beats.items():
         near = min(shown, key=lambda i: abs(frames[i]["tick"] - impact))
         if abs(frames[near]["tick"] - impact) > 2.0 * max(1.0, tick_step(frames)):
             continue
         v = frames[near]["view_model"]
-        kinds.setdefault(kind, []).append(norm(sub(v["contact"], v["target"])) / VIEW_MODEL_UNITS_PER_M)
+        distance = norm(sub(v["contact"], v["target"])) / VIEW_MODEL_UNITS_PER_M
+        kinds.setdefault(kind, []).append(distance)
+        cases.append([kind, impact])
+        if kind != "repel":
+            distances[f"{kind}@{impact:.3f}"] = r3(distance)
     touched = [d for kind, ds in kinds.items() if kind != "repel" for d in ds]
     return {
         "beats": sum(len(d) for d in kinds.values()),
         "contact_m_median": r3(pct(touched, 0.5)),
         "contact_m_max": r3(max(touched, default=None)),
         "by_kind_m_median": {kind: r3(pct(d, 0.5)) for kind, d in sorted(kinds.items())},
+        "cases": sorted(cases),
+        "contact_m_by_case": distances,
     }
 
 
@@ -377,16 +454,32 @@ def pops(frames: list[dict], dt: float) -> dict:
 
 
 def metrics(frames: list[dict], fps: float) -> dict:
+    validate_frames(frames)
+    if not frames or not math.isfinite(fps) or fps <= 0:
+        raise ValueError("motion metrics require frames and a positive finite fps")
     dt = 1.0 / fps
+    steps = [b["tick"] - a["tick"] for a, b in zip(frames, frames[1:])
+             if b["tick"] > a["tick"]]
+    scientists = {}
+    for f in frames:
+        for k, s in f["scientists"].items():
+            counts = scientists.setdefault(k, {"drawn": 0, "bones": [0] * 4})
+            if s["drawn"]:
+                counts["drawn"] += 1
+                for j, bone in enumerate(s["bones"]):
+                    counts["bones"][j] += bone is not None
     return {
         "frames": len(frames),
         "ticks": [frames[0]["tick"], frames[-1]["tick"]],
+        "clock": {"fps": fps, "step": steps[0] if steps else 0,
+                  "advancing_frames": len(steps), "last_step": steps[-1] if steps else 0},
         "foot_slide": foot_slide(frames, dt),
         "reach": reach(frames),
         "view_model": view_model(frames),
         "camera": camera(frames, dt),
         "overlap": overlap(frames),
         "pops": pops(frames, dt),
+        "coverage": {"modes": sorted({f["mode"] for f in frames}), "scientists": scientists},
     }
 
 
@@ -399,6 +492,7 @@ GATES = {
     "foot_slide.speed_cm_s_p95": (2.0, 10.0),
     "foot_slide.per_contact_cm_p95": (1.0, 2.0),
     "reach.at_tick_m_median": (0.02, 0.1),
+    "view_model.contact_m_max": (0.02, 0.1),
     "camera.turn_deg_s_p95": (1.0, 120.0),
     "camera.turn_jerk_deg_s3_p95": (10.0, None),
     "camera.jerk_m_s3_p95": (2.0, None),
@@ -459,6 +553,36 @@ def check(results: dict, path: str, update: bool) -> int:
         span = [m["frames"], m["ticks"]]
         if span != [base.get("frames"), base.get("ticks")]:
             fail(f"{name}: {m['frames']} frames over ticks {m['ticks']}, baseline {base.get('frames')} over {base.get('ticks')}")
+        if not update:
+            clock = base.get("clock")
+            if clock is None:
+                fail(f"{name}: baseline has no fixed-clock schedule")
+            elif (m["clock"]["advancing_frames"] != clock["advancing_frames"]
+                  or any(not math.isclose(m["clock"][key], clock[key], rel_tol=0.001, abs_tol=0.002)
+                         for key in ("fps", "step", "last_step"))):
+                fail(f"{name}: fixed-clock schedule changed from {clock} to {m['clock']}")
+            coverage = base.get("coverage")
+            if coverage is None:
+                fail(f"{name}: baseline has no case coverage; record it from the reviewed build")
+            else:
+                if m["coverage"]["modes"] != coverage["modes"]:
+                    fail(f"{name}: camera modes changed from {coverage['modes']} to {m['coverage']['modes']}")
+                for k, was in coverage["scientists"].items():
+                    now = m["coverage"]["scientists"].get(k, {"drawn": 0, "bones": [0] * 4})
+                    if now["drawn"] < was["drawn"] or any(a < b for a, b in zip(now["bones"], was["bones"])):
+                        fail(f"{name}: lost drawn or bone samples for scientist {k}: {now}, baseline {was}")
+            for metric in ("reach.cases", "view_model.cases"):
+                required = base.get(metric)
+                if required is None:
+                    fail(f"{name}: baseline has no {metric} coverage")
+                else:
+                    missing = {tuple(c) for c in required} - {tuple(c) for c in lookup(m, metric)}
+                    if missing:
+                        fail(f"{name}: missing {metric}: {sorted(missing)}")
+            for case, was in base.get("view_model.contact_m_by_case", {}).items():
+                now = m["view_model"]["contact_m_by_case"].get(case)
+                if now is None or now > was * (1 + RELATIVE) + 0.02:
+                    fail(f"{name}: view-model contact {case}: {now}, baseline {was}")
         for metric, (slack, target) in GATES.items():
             now, was = lookup(m, metric), base.get(metric)
             note = "" if target is None else f" (target {target})"
@@ -476,6 +600,8 @@ def check(results: dict, path: str, update: bool) -> int:
         for name, m in results.items():
             entry = {metric: lookup(m, metric) for metric in GATES}
             entry["frames"], entry["ticks"] = m["frames"], m["ticks"]
+            for metric in ("clock", "coverage", "reach.cases", "view_model.cases", "view_model.contact_m_by_case"):
+                entry[metric] = lookup(m, metric)
             baseline["clips"][name] = entry
         with open(path, "w") as f:
             json.dump(baseline, f, indent=1, sort_keys=True)
@@ -502,11 +628,19 @@ def main(argv: list[str]) -> int:
     results = {}
     for log in args.logs:
         name = log.rsplit("/", 1)[-1].removesuffix(".log")
-        frames = parse(log)
+        try:
+            frames = parse(log)
+        except (ValueError, KeyError, TypeError) as error:
+            print(f"{log}: invalid motion log: {error}", file=sys.stderr)
+            return 1
         if len(frames) < 4:
             print(f"{log}: too few motion lines ({len(frames)})", file=sys.stderr)
             return 1
-        results[name] = metrics(frames, args.fps)
+        try:
+            results[name] = metrics(frames, args.fps)
+        except (ValueError, KeyError, TypeError) as error:
+            print(f"{log}: invalid motion log: {error}", file=sys.stderr)
+            return 1
         print(summary(name, results[name]))
     if args.json:
         with open(args.json, "w") as f:
