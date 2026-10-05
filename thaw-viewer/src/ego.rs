@@ -793,7 +793,7 @@ impl History<'_> {
             (Some(replay), Some(p)) => {
                 // The look is aimed from where the eye stood at that step.
                 let empty = FogView::default();
-                let placed = crate::agents::placed_position(
+                let placed = crate::agents::unpushed_position(
                     replay,
                     fog.as_ref().unwrap_or(&empty),
                     self.k,
@@ -1240,7 +1240,10 @@ pub fn eye_pose(
 fn eye_spot(replay: &Replay, fog: Option<&FogView>, k: usize, tick: f32) -> Option<(Vec2, Vec2)> {
     let empty = FogView::default();
     let p = replay.agent_position(k, tick)?;
-    let at = crate::agents::placed_position(replay, fog.unwrap_or(&empty), k, tick, p, false);
+    // The eye takes no avoidance step of its own (`art::avoidance`): its
+    // body is not drawn, a sidestep would only swing the view, and the eye
+    // keeps clear of what it sees with its own push.
+    let at = crate::agents::unpushed_position(replay, fog.unwrap_or(&empty), k, tick, p, false);
     let clear = clear_of_creatures(replay, fog, tick, at);
     let clear = clear_of_structures(replay, fog, tick, clear);
     Some((at, clear_of_station(&replay.map, clear)))
@@ -1267,7 +1270,7 @@ fn eye_ground(
 ) -> Option<Vec2> {
     let empty = FogView::default();
     let p = replay.agent_position(k, tick)?;
-    let here = crate::agents::placed_position(replay, fog.unwrap_or(&empty), k, tick, p, false);
+    let here = crate::agents::unpushed_position(replay, fog.unwrap_or(&empty), k, tick, p, false);
     let push = with_history(replay, Some(replay), history, anchors, k, |h| {
         h.eased_push(tick)
     });

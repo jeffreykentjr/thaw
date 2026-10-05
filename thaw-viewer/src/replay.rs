@@ -39,6 +39,53 @@ pub struct Replay {
     /// `push_frame` as frames arrive. They survive a model reset, emptied.
     #[serde(skip)]
     pub derived: DerivedTables,
+    /// Values of pure presentation functions that many systems ask for at
+    /// the same tick (`memo_vec2`).
+    #[serde(skip)]
+    pub memo: Memo,
+}
+
+/// What `Replay::memo_vec2` keys a value by: what it is, the scientist,
+/// the tick's bits, the view's window and a fingerprint of the view.
+pub type MemoKey = (u8, usize, u32, bool, u64);
+
+/// A bounded store of values computed from the frames, so a function that
+/// many systems call for the same scientist at the same tick (the drawn
+/// position with its avoidance step) runs once. It is emptied whenever the
+/// frames change and when it grows past `MEMO_LIMIT`, so it never answers
+/// from frames it was not computed from, and it only stores what the
+/// function would return: a capture with or without it draws the same.
+#[derive(Default)]
+pub struct Memo(std::sync::Mutex<MemoState>);
+
+#[derive(Default)]
+struct MemoState {
+    frames: (usize, u64, u64),
+    values: std::collections::HashMap<MemoKey, Vec2>,
+}
+
+/// Entries the memo holds before it starts over.
+const MEMO_LIMIT: usize = 8192;
+
+impl Memo {
+    /// Forget every remembered value.
+    pub fn clear(&self) {
+        if let Ok(mut state) = self.0.lock() {
+            state.values.clear();
+        }
+    }
+}
+
+impl Clone for Memo {
+    fn clone(&self) -> Self {
+        Memo::default()
+    }
+}
+
+impl std::fmt::Debug for Memo {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Memo")
+    }
 }
 
 #[allow(dead_code, reason = "read by the overlay packages that follow UI-1")]
@@ -618,6 +665,9 @@ impl Replay {
                 .is_some_and(|prev| frame.tick == prev.tick)
         {
             self.derived.truncate_from(frame.tick);
+            // A replaced frame can leave the frame count and the last tick as
+            // they were, so the memo's own check would not see it.
+            self.memo.clear();
         }
         self.push_or_replace(frame);
         if let Some(last) = self.frames.last() {
@@ -811,6 +861,35 @@ impl Replay {
         self.frames
             .last()
             .is_some_and(|f| f.agents.iter().any(|a| a.bandwidth.is_some()))
+    }
+
+    /// `compute()`, remembered under `key` until the frames change. The
+    /// store is unlocked while `compute` runs, so it may itself use the memo.
+    pub fn memo_vec2(&self, key: MemoKey, compute: impl FnOnce() -> Vec2) -> Vec2 {
+        let frames = (
+            self.frames.len(),
+            self.frames.last().map_or(0, |f| f.tick),
+            self.generation,
+        );
+        if let Ok(mut state) = self.memo.0.lock() {
+            if state.frames != frames {
+                state.values.clear();
+                state.frames = frames;
+            }
+            if let Some(v) = state.values.get(&key) {
+                return *v;
+            }
+        }
+        let value = compute();
+        if let Ok(mut state) = self.memo.0.lock()
+            && state.frames == frames
+        {
+            if state.values.len() >= MEMO_LIMIT {
+                state.values.clear();
+            }
+            state.values.insert(key, value);
+        }
+        value
     }
 
     pub fn agent_position(&self, agent: usize, tick: f32) -> Option<Vec2> {
@@ -1121,6 +1200,42 @@ impl std::fmt::Debug for DerivedTables {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_replaced_frame_is_not_answered_from_the_memo() {
+        let at = |tick: u64, x: f32| Frame {
+            tick,
+            agents: vec![AgentFrame {
+                x: Some(x),
+                y: Some(0.0),
+                ..default()
+            }],
+            ..default()
+        };
+        let mut r = Replay::default();
+        r.push_frame(at(0, 0.0));
+        r.push_frame(at(10, 5.0));
+        let key = (9, 0, 10.0f32.to_bits(), true, 0);
+        let read = |r: &Replay| r.memo_vec2(key, || r.agent_position(0, 10.0).unwrap());
+        assert_eq!(read(&r), Vec2::new(5.0, 0.0));
+        // The same tick again with a corrected position: the count, the
+        // last tick and the generation are as they were.
+        r.push_frame(at(10, 7.0));
+        assert_eq!(read(&r), Vec2::new(7.0, 0.0));
+        // A rewind forgets too.
+        r.push_frame(at(20, 9.0));
+        let later = (9, 0, 20.0f32.to_bits(), true, 0);
+        assert_eq!(
+            r.memo_vec2(later, || r.agent_position(0, 20.0).unwrap()),
+            Vec2::new(9.0, 0.0)
+        );
+        r.push_frame(at(10, 1.0));
+        r.push_frame(at(20, 2.0));
+        assert_eq!(
+            r.memo_vec2(later, || r.agent_position(0, 20.0).unwrap()),
+            Vec2::new(2.0, 0.0)
+        );
+    }
 
     #[test]
     fn legacy_json_station_labels_use_nansen_and_preserve_authored_names() {

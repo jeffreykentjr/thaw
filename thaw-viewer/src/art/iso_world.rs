@@ -3342,6 +3342,9 @@ pub fn update_world(
         };
     }
     let mut motions = vec![AgentMotion::Idle; replay.episode.agent_count];
+    // Where this view draws each scientist that takes part in avoidance;
+    // creatures on the ground step back from these.
+    let mut drawn_scientists = Vec::new();
     let mut carrying = vec![0usize; replay.episode.agent_count];
     let mut cargo_colors = vec![[palette::TEXT_MUTED; 4]; replay.episode.agent_count];
     // A spectator's suits move on a centered window; a seat's never read a
@@ -3388,6 +3391,9 @@ pub fn update_world(
             // markers already do. The offset is visual and only counts
             // scientists visible to this view.
             let render_p = crate::agents::visual_position(&replay, &fog, agent.0, pb.tick, p);
+            if fog.agent_alpha(agent.0) > 0.2 && super::avoidance::takes_part(&fog, agent.0) {
+                drawn_scientists.push(agent.0);
+            }
             let phase = if matches!(motions[agent.0], AgentMotion::Walk) {
                 super::locomotion::cycle_in(&replay, agent.0, pb.tick, ahead)
                     * std::f32::consts::TAU
@@ -3563,6 +3569,8 @@ pub fn update_world(
     } else {
         Vec::new()
     };
+    // Built on the first creature that needs it, once a frame.
+    let mut creature_samples = None;
     for (slot, mut t, mut vis) in &mut fauna {
         let ghost = ghosts.iter().find(|g| g.slot == slot.0);
         let Some(f) = frame.fauna.get(slot.0).or_else(|| ghost.map(|g| &g.fauna)) else {
@@ -3582,10 +3590,34 @@ pub fn update_world(
             .iter()
             .find(|(animal, _)| animal.id == f.id)
             .map_or(Vec2::new(f.x, f.y), |(_, p)| *p);
-        let shown = spaced
+        let mut shown = spaced
             .iter()
             .find(|(id, _)| *id == f.id)
             .map_or(p, |(_, p)| *p);
+        // A creature on the ground steps back from a suit it would walk
+        // through; a hovering leviathan stays over its zone.
+        if f.kind != "leviathan" {
+            let scale = fauna_pose(
+                crate::fauna::shape_kind(&f.kind),
+                &f.state,
+                f.id,
+                pb.tick,
+                f.repel_points,
+            )
+            .3;
+            let radius = footprints.radius(super::presentation::fauna_kind(&f.kind)) * scale;
+            let samples = creature_samples.get_or_insert_with(|| {
+                super::avoidance::CreatureSamples::new(
+                    &replay,
+                    &fog,
+                    pb.tick,
+                    ahead,
+                    !positions.is_empty(),
+                    &drawn_scientists,
+                )
+            });
+            shown += samples.push(f.id, p, shown, radius);
+        }
         let (mut bob, _, _, _) = fauna_pose(
             crate::fauna::shape_kind(&f.kind),
             &f.state,
