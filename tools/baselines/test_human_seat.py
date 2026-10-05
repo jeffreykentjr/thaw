@@ -555,6 +555,14 @@ def test_teammate_names_and_the_seat_episode_allowlist():
     assert corrupted_episode["bandwidth_budget"]["payload_corruption_chance"] == 0.5
     assert "payload_corruption_chance" not in episode["bandwidth_budget"]
     assert sp.violations(sp.EPISODE, corrupted_episode) == []
+    for cost, channels in [(0, []), (4, ["Ping"]), (1, ["Ping", "Note"])]:
+        info["bandwidth_budget"].update(ping_cost=cost, channels=channels)
+        ping_episode = hs.build_seat_episode(info)
+        assert ping_episode["bandwidth_budget"]["ping_cost"] == cost
+        assert ping_episode["bandwidth_budget"]["channels"] == channels
+        assert sp.violations(sp.EPISODE, ping_episode) == []
+    assert "ping_cost" not in episode["bandwidth_budget"]
+    assert "channels" not in episode["bandwidth_budget"]
 
 
 # --------------------------------------------------------------------------- #

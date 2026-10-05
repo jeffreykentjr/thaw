@@ -67,6 +67,11 @@ pub enum Mode {
 pub enum Intent {
     StartMission,
     Open(ActionKind),
+    QuickPing,
+    PingPoint {
+        x: f64,
+        y: f64,
+    },
     /// A choice from the pick list, from 1.
     Pick(usize),
     Digit(char),
@@ -221,6 +226,51 @@ impl Desk {
             return Vec::new();
         };
         match intent {
+            Intent::QuickPing => {
+                let cx = context(&hello, seat.latest.as_ref().map(|v| &v.obs), env);
+                let Some(mut c) = Composer::open(&cx) else {
+                    return Vec::new();
+                };
+                let Some(kind) = c.kinds.iter().position(|k| k == "ping") else {
+                    self.note("pings are not offered on this mission");
+                    return Vec::new();
+                };
+                self.close();
+                c.kind = kind;
+                c.prefill(&cx);
+                c.field = c
+                    .fields()
+                    .iter()
+                    .position(|f| *f == composer::Field::Ping)
+                    .unwrap_or(0);
+                self.composer = Some(c);
+                self.mode = Mode::Compose;
+                Vec::new()
+            }
+            Intent::PingPoint { x, y } => {
+                if self.mode != Mode::Compose
+                    || self
+                        .composer
+                        .as_ref()
+                        .is_none_or(|c| c.kind_name() != "ping")
+                {
+                    return Vec::new();
+                }
+                let zone = seat
+                    .latest
+                    .as_ref()
+                    .and_then(|v| composer::point_zone(&hello, &v.obs, x, y));
+                if let Some(c) = &mut self.composer
+                    && let Some(index) = zone.and_then(|z| c.zones.iter().position(|id| *id == z))
+                {
+                    c.zone = index;
+                    c.point = Some((x, y));
+                    self.notice = None;
+                } else {
+                    self.note("choose ground in a currently visible place");
+                }
+                Vec::new()
+            }
             Intent::StartMission => self.send(
                 Gesture::Controller {
                     tool: "start_game".into(),
@@ -592,15 +642,11 @@ impl Desk {
                 }
             },
             Mode::Compose => {
-                let left = seat
-                    .latest
-                    .as_ref()
-                    .and_then(|v| v.obs.available_actions.can_send_message.as_ref())
-                    .and_then(|s| s.bandwidth_remaining);
                 let Some(c) = self.composer.as_ref() else {
                     return Vec::new();
                 };
-                let problems = c.problems(left);
+                let problems =
+                    c.current_problems(&context(hello, seat.latest.as_ref().map(|v| &v.obs), env));
                 if !problems.is_empty() {
                     self.note(problems.join("; "));
                     return Vec::new();
@@ -764,6 +810,9 @@ impl Desk {
     /// The target of a move the map draws: the zone or route under the
     /// cursor, or the zone typed in move mode.
     pub fn move_target(&self) -> Option<&Gesture> {
+        if self.mode == Mode::Compose {
+            return None;
+        }
         self.hover
             .as_ref()
             .filter(|g| matches!(g, Gesture::MoveZone(_) | Gesture::MoveRoute(_)))
@@ -868,7 +917,15 @@ impl Desk {
             Mode::Compose => (
                 "TEAM MESSAGE".into(),
                 if notice.is_empty() {
-                    "Writing a team message".into()
+                    if self
+                        .composer
+                        .as_ref()
+                        .is_some_and(|c| c.kind_name() == "ping")
+                    {
+                        "Arrows choose; Tab changes field; map click places; Enter sends; Esc closes".into()
+                    } else {
+                        "Writing a team message".into()
+                    }
                 } else {
                     notice
                 },
@@ -1403,6 +1460,69 @@ mod tests {
                 && at_outpost(s)
                 && !in_flight(s.latest.as_ref().map(|v| &v.obs))
         })
+    }
+
+    #[test]
+    fn quick_ping_places_without_moving_cancels_and_sends_once() {
+        let mut s = idle_at_outpost();
+        s.hello
+            .as_mut()
+            .unwrap()
+            .tools
+            .iter_mut()
+            .find(|t| t.name == "send_message")
+            .unwrap()
+            .parameters["properties"]["kind"]["enum"] = serde_json::json!(["ping"]);
+        s.latest.as_mut().unwrap().obs.agent.position =
+            Some(thaw_protocol::seat::SeatPoint { x: 0.0, y: 0.0 });
+        let mut d = Desk::new();
+        assert!(d.handle(Intent::QuickPing, &mut s, &env()).is_empty());
+        assert!(
+            d.handle(Intent::PingPoint { x: 2.0, y: 1.0 }, &mut s, &click())
+                .is_empty()
+        );
+        assert_eq!(d.composer.as_ref().unwrap().point, Some((2.0, 1.0)));
+        assert!(d.handle(Intent::RightZone(3), &mut s, &click()).is_empty());
+        assert!(d.handle(Intent::Route(3), &mut s, &click()).is_empty());
+        assert!(d.handle(Intent::Cancel, &mut s, &env()).is_empty());
+        assert!(s.open_turn().is_some() && d.sent.is_empty());
+        assert!(
+            d.handle(Intent::PingPoint { x: 2.0, y: 1.0 }, &mut s, &click())
+                .is_empty()
+        );
+        d.handle(Intent::QuickPing, &mut s, &env());
+        d.handle(Intent::PingPoint { x: 2.0, y: 1.0 }, &mut s, &click());
+        let sent = d.handle(Intent::Confirm, &mut s, &env());
+        let call = command(&sent);
+        assert_eq!(call.tool, "send_message");
+        assert_eq!(
+            call.arguments,
+            serde_json::json!({"to":"all", "kind":"ping", "ping":"look", "zone":0, "x":2.0, "y":1.0})
+        );
+        assert!(d.handle(Intent::Confirm, &mut s, &env()).is_empty());
+        assert_eq!(d.sent.len(), 1);
+    }
+
+    #[test]
+    fn quick_ping_refuses_a_place_lost_before_enter() {
+        let mut s = idle_at_outpost();
+        s.hello
+            .as_mut()
+            .unwrap()
+            .tools
+            .iter_mut()
+            .find(|t| t.name == "send_message")
+            .unwrap()
+            .parameters["properties"]["kind"]["enum"] = serde_json::json!(["ping"]);
+        let mut d = Desk::new();
+        d.map_off = true;
+        d.handle(Intent::QuickPing, &mut s, &env());
+        let obs = &mut s.latest.as_mut().unwrap().obs;
+        obs.world.clear();
+        obs.agent.zone = None;
+        assert!(d.handle(Intent::Confirm, &mut s, &env()).is_empty());
+        assert!(d.notice.as_deref().unwrap().contains("currently visible"));
+        assert!(s.open_turn().is_some());
     }
 
     /// An open turn at the outpost with the scientist's action in flight.

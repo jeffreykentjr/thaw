@@ -26,7 +26,7 @@ from openreward.live_events import observed_events
 from openreward.observation import render_observation_json
 from tools.baselines.human_seat import SeatServer, build_seat_episode, write_endpoints_file
 from tools.baselines import seat_protocol as sp
-from tools.baselines.llm_agent import build_tools, send_message_tool
+from tools.baselines.llm_agent import build_tools, send_message_tool, _receipt_view
 from openreward.corruption_text import corruption_settings
 
 CREW = ("Fourier", "Kepler", "Margulis", "Wegener")
@@ -51,6 +51,13 @@ def controller_view(frame, selected, info):
                 rows[row[identifier]] = row
         own[key] = [copy.deepcopy(rows[k]) for k in sorted(rows)]
     view = render_observation_json(selected, own, observations, info, world_details=True)
+    send_info = (own.get("available_actions") or {}).get("can_send_message")
+    if isinstance(send_info, dict):
+        view["available_actions"]["can_send_message"] = {
+            "bandwidth_remaining": send_info.get("bandwidth_remaining"),
+            "agents_in_comm_range": [agent for agent in send_info.get("agents_in_comm_range", [])
+                                     if agent != selected],
+        }
     # The historical model renderer intentionally summarizes fauna by zone.
     # Human pixels need the positions already in these granted observations.
     positions = {row["fauna_id"]: row.get("position") for row in own["visible_fauna"]}
@@ -104,6 +111,7 @@ class ControllerSeat:
         self.turn_id = 0
         self.turn_scientists = {}
         self.resolved = {}
+        self.forwarded_receipts = set()
         self.attached = False
         self.last_view_time = 0.
         self.ended = False
@@ -172,6 +180,7 @@ class ControllerSeat:
             return
         self.last_view_time = now
         frame = self.game.observe(self.controller)
+        self._message_results(frame)
         self.send("view", tick=frame["tick"], obs=controller_view(frame, self.selected, self.game.episode_info))
         if frame["terminated"]:
             if not self.ended:
@@ -188,6 +197,7 @@ class ControllerSeat:
             oldest = next(iter(self.turn_scientists))
             del self.turn_scientists[oldest]
             self.resolved.pop(oldest, None)
+            self.forwarded_receipts = {key for key in self.forwarded_receipts if key[0] != oldest}
         names = [t["name"] for t in self.tools] if self.game.started else ["start_game", "select_scientist"]
         if self.game.started:
             names.remove("start_game")
@@ -204,6 +214,7 @@ class ControllerSeat:
             if kind == "resume":
                 self.attached = True
                 self.ended = False
+                self.forwarded_receipts.clear()
                 self.hello()
                 self.refresh(force=True)
             elif kind == "ping":
@@ -217,6 +228,40 @@ class ControllerSeat:
             else:
                 self.send("error", code="not_in_this_arm", message_type=kind, turn_id=None,
                           text="Continuous sessions have a fixed clock and cancellable orders.")
+
+    def _message_results(self, frame):
+        """Forward retained own receipts against the original command slot."""
+        for command in frame["receipts"]:
+            if command["request"]["tool"] != "send_message":
+                continue
+            if not command["command_id"].isdigit():
+                continue
+            turn = int(command["command_id"])
+            resolved = self.resolved.get(turn)
+            if not resolved or resolved[0] != "result":
+                continue
+            if command["status"] == "rejected":
+                key = (turn, None, json.dumps(command, sort_keys=True))
+                if key not in self.forwarded_receipts:
+                    fields = {**resolved[1], "content": json.dumps(command)}
+                    self.resolved[turn] = ("result", fields)
+                    self.send("result", **fields)
+                    self.forwarded_receipts.add(key)
+            for observed in command.get("message_receipts", []):
+                key = (turn, observed["observed_tick"], json.dumps(observed["receipt"], sort_keys=True))
+                if key in self.forwarded_receipts:
+                    continue
+                receipt = _receipt_view(observed["receipt"])
+                receipt["scientist"] = command["request"]["scientist"]
+                if "delivered_at_tick" in observed["receipt"]:
+                    receipt["delivered_at_tick"] = observed["receipt"]["delivered_at_tick"]
+                fields = {**resolved[1], "land_tick": command["land_tick"],
+                          "content": json.dumps({"tick": observed["observed_tick"],
+                                                 "scientist": command["request"]["scientist"],
+                                                 "sent": [receipt]})}
+                self.resolved[turn] = ("result", fields)
+                self.send("result", **fields)
+                self.forwarded_receipts.add(key)
 
     def _command(self, message):
         turn = message["turn_id"]

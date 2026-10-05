@@ -226,6 +226,10 @@ def build_seat_episode(episode_info, *, own_perception_range=None,
                if budget.get("range_limit") is not None else {}),
             **({"payload_corruption_chance": float(budget["payload_corruption_chance"])}
                if budget.get("payload_corruption_chance") else {}),
+            **({"ping_cost": int(budget["ping_cost"])}
+               if budget.get("ping_cost") is not None else {}),
+            **({"channels": list(budget["channels"])}
+               if budget.get("channels") is not None else {}),
         },
         "scenario_goal_groups": goal_groups,
     }

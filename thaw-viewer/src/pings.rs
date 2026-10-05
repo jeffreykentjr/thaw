@@ -134,11 +134,21 @@ pub fn marks(
                 });
             }
         }
-        for s in sends.iter().filter(|s| (from..=now).contains(&s.land_tick)) {
+        for s in sends.iter().filter(|s| s.from as usize == me) {
+            let Some(known) = s.ping_receipt_at(now) else {
+                continue;
+            };
+            let tick = known.observed_tick;
+            let receipt = &known.content;
+            if !(from..=now).contains(&tick)
+                || receipt.get("status").and_then(Value::as_str) != Some("delivered")
+            {
+                continue;
+            }
             if let Some((kind, zone, at)) = ping_of(&s.arguments) {
                 out.push(PingMark {
                     from: me,
-                    tick: s.land_tick,
+                    tick,
                     kind,
                     zone,
                     at,
@@ -817,8 +827,15 @@ mod tests {
             },
         ];
         let sends = vec![SentCall {
+            turn_id: 1,
+            from: 1,
             land_tick: 15,
+            receipt_tick: Some(16),
             arguments: serde_json::json!({"kind": "ping", "ping": "go", "zone": 2}),
+            ping_receipts: vec![crate::seat::state::PingReceipt {
+                observed_tick: 15,
+                content: serde_json::json!({"kind":"ping", "tick":15, "status":"delivered", "delivered_to":[2]}),
+            }],
         }];
         let list = marks(&r, Some((1, &received, &sends)), 20);
         let kinds: Vec<(&str, usize)> = list.iter().map(|m| (m.kind.as_str(), m.from)).collect();
@@ -828,6 +845,14 @@ mod tests {
             "no point unless the message carried it"
         );
         assert!(marks(&r, Some((1, &[], &[])), 20).is_empty());
+        assert!(marks(&r, Some((1, &[], &sends)), 14).is_empty());
+        let mut refused = sends.clone();
+        refused[0].ping_receipts[0].content =
+            serde_json::json!({"tick":15, "kind":"ping", "status":"invalid_target"});
+        assert!(marks(&r, Some((1, &[], &refused)), 20).is_empty());
+        refused[0].ping_receipts.clear();
+        assert!(marks(&r, Some((1, &[], &refused)), 20).is_empty());
+        assert!(marks(&r, Some((2, &[], &sends)), 20).is_empty());
     }
 
     #[test]

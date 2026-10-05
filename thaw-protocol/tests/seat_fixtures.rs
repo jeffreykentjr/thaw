@@ -25,6 +25,22 @@ fn point(x: f64, y: f64) -> SeatPoint {
     SeatPoint { x, y }
 }
 
+#[test]
+fn optional_ping_budget_preserves_legacy_seat_data_and_zero_and_empty() {
+    let legacy = json!({"max":10, "refill_per_tick":1, "refill_every_ticks":10});
+    let mut budget: SeatBandwidth = serde_json::from_value(legacy.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&budget).unwrap(), legacy);
+    budget.ping_cost = Some(0);
+    budget.channels = Some(vec![]);
+    let value = serde_json::to_value(&budget).unwrap();
+    assert_eq!(value["ping_cost"], 0);
+    assert_eq!(value["channels"], json!([]));
+    assert_eq!(
+        serde_json::from_value::<SeatBandwidth>(value).unwrap(),
+        budget
+    );
+}
+
 fn full_observation() -> SeatObservation {
     let subsystem = |status: &str| SeatSubsystem {
         buffer: 42.0,
@@ -384,6 +400,8 @@ fn server_fixtures() -> Vec<(&'static str, SeatServerMessage)> {
                         drop_chance: 0.25,
                         range_limit: Some(30.0),
                         payload_corruption_chance: 0.5,
+                        ping_cost: Some(2),
+                        channels: Some(vec!["Ping".into(), "Note".into()]),
                     },
                     scenario_goal_groups: vec![SeatScenarioGoalGroup {
                         any_of: true,

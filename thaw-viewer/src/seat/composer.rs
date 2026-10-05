@@ -37,6 +37,7 @@ pub fn kind_cost(kind: &str) -> Option<u32> {
         "note" => Some(1),
         "threat" => Some(1),
         "rally" => Some(2),
+        "ping" => Some(1),
         _ => None,
     }
 }
@@ -58,10 +59,68 @@ pub fn offered_kinds(hello: &SeatHello) -> Vec<String> {
         .map(|a| {
             a.iter()
                 .filter_map(Value::as_str)
+                .filter(|kind| channel_open(hello, kind))
                 .map(String::from)
                 .collect()
         })
         .unwrap_or_default()
+}
+
+pub fn channel_open(hello: &SeatHello, kind: &str) -> bool {
+    let wire = match kind {
+        "sighting" => "ResourceSighting",
+        "claim" => "Intent",
+        "note" => "Note",
+        "threat" => "FaunaAlert",
+        "rally" => "Rally",
+        "ping" => "Ping",
+        _ => return false,
+    };
+    hello
+        .episode
+        .bandwidth_budget
+        .channels
+        .as_ref()
+        .is_none_or(|channels| channels.iter().any(|channel| channel == wire))
+}
+
+/// Only current observed zones are offered for ping placement.
+pub fn visible_zones(obs: Option<&SeatObservation>) -> Vec<u32> {
+    let mut zones: Vec<u32> = obs
+        .into_iter()
+        .flat_map(|o| o.world.iter().filter_map(|z| z.zone_id).chain(o.agent.zone))
+        .collect();
+    zones.sort_unstable();
+    zones.dedup();
+    zones
+}
+
+/// A map point names its nearest public zone, with the sim's tie rule.
+/// Exact placement also needs the scientist's current observed position.
+pub fn point_zone(hello: &SeatHello, obs: &SeatObservation, x: f64, y: f64) -> Option<u32> {
+    if !x.is_finite() || !y.is_finite() {
+        return None;
+    }
+    let here = obs.agent.position.as_ref()?;
+    let range = obs
+        .agent
+        .perception_range
+        .unwrap_or(hello.episode.perception_range);
+    if (x - here.x).hypot(y - here.y) > range {
+        return None;
+    }
+    let zone = hello
+        .episode
+        .zones
+        .iter()
+        .min_by(|a, b| {
+            (x - a.position.x)
+                .hypot(y - a.position.y)
+                .total_cmp(&(x - b.position.x).hypot(y - b.position.y))
+                .then(a.zone_id.cmp(&b.zone_id))
+        })?
+        .zone_id;
+    visible_zones(Some(obs)).contains(&zone).then_some(zone)
 }
 
 /// The composer's fields.
@@ -72,6 +131,7 @@ pub enum Field {
     /// Sighting: a remembered node.
     Subject,
     Zone,
+    Ping,
     Resource,
     Quantity,
     Eta,
@@ -87,6 +147,7 @@ impl Field {
             Field::To => "To",
             Field::Subject => "Find",
             Field::Zone => "Place",
+            Field::Ping => "Signal",
             Field::Resource => "Resource",
             Field::Quantity => "Amount",
             Field::Eta => "Arriving in",
@@ -113,6 +174,7 @@ pub fn fields(kind: &str) -> Vec<Field> {
         "claim" => vec![Field::Zone, Field::Resource, Field::Eta],
         "threat" => vec![Field::Zone, Field::Fauna],
         "rally" => vec![Field::Zone, Field::AtTick],
+        "ping" => vec![Field::Ping, Field::Zone],
         _ => vec![],
     });
     f.push(Field::Note);
@@ -152,6 +214,10 @@ pub struct Composer {
     pub subject: usize,
     pub zones: Vec<u32>,
     pub zone: usize,
+    pub ping: usize,
+    pub point: Option<(f64, f64)>,
+    pub ping_cost: u32,
+    pub note_open: bool,
     /// None, then the three raw types.
     pub resource: usize,
     pub fauna: usize,
@@ -218,6 +284,10 @@ impl Composer {
             subject: 0,
             zones,
             zone: 0,
+            ping: 0,
+            point: None,
+            ping_cost: hello.episode.bandwidth_budget.ping_cost.unwrap_or(1),
+            note_open: channel_open(hello, "note"),
             resource: 0,
             fauna: 0,
             quantity: String::new(),
@@ -236,6 +306,14 @@ impl Composer {
     /// remembered node, the zone the scientist is heading for with the
     /// ETA along the public route lengths, a leviathan in view.
     pub fn prefill(&mut self, ctx: &Context) {
+        let ping = self.kind_name() == "ping";
+        self.zones = if ping {
+            visible_zones(ctx.obs)
+        } else {
+            ctx.hello.episode.zones.iter().map(|z| z.zone_id).collect()
+        };
+        self.point = None;
+        self.zone = 0;
         if let Some(s) = self.subjects.first() {
             self.quantity = format!("{}", round1(s.quantity));
         }
@@ -263,6 +341,7 @@ impl Composer {
             .and_then(|f| f.zone_id);
         let fauna = obs.visible_fauna.first();
         let focus = match self.kind_name() {
+            "ping" => obs.agent.zone,
             "threat" => fauna.and_then(|f| f.zone_id).or(obs.agent.zone),
             "rally" => lev.or(obs.agent.zone),
             _ => heading,
@@ -307,7 +386,11 @@ impl Composer {
     }
 
     pub fn fields(&self) -> Vec<Field> {
-        fields(self.kind_name())
+        let mut out = fields(self.kind_name());
+        if !self.note_open {
+            out.retain(|f| *f != Field::Note);
+        }
+        out
     }
 
     pub fn focused(&self) -> Field {
@@ -397,8 +480,10 @@ impl Composer {
             }
             Field::Zone => {
                 self.zone = wrap(self.zone, self.zones.len());
+                self.point = None;
                 self.refresh_eta(ctx);
             }
+            Field::Ping => self.ping = wrap(self.ping, crate::pings::KINDS.len()),
             Field::Resource => self.resource = wrap(self.resource, RESOURCE_TYPES.len() + 1),
             Field::Fauna => self.fauna = wrap(self.fauna, FAUNA_TYPES.len()),
             Field::Quantity | Field::Eta | Field::AtTick => {
@@ -446,10 +531,18 @@ impl Composer {
                     )
                 },
             ),
-            Field::Zone => self
-                .zones
-                .get(self.zone)
-                .map_or_else(|| "none".into(), |z| zone_words(*z)),
+            Field::Zone => self.zones.get(self.zone).map_or_else(
+                || "none visible".into(),
+                |z| {
+                    let place = zone_words(*z);
+                    if self.point.is_some() {
+                        format!("{place} (map point)")
+                    } else {
+                        place
+                    }
+                },
+            ),
+            Field::Ping => crate::pings::KINDS[self.ping.min(5)].to_string(),
             Field::Resource => match self.resource {
                 0 => "none".into(),
                 i => crate::seat::state::resource_words(RESOURCE_TYPES[i - 1]),
@@ -479,6 +572,16 @@ impl Composer {
         a.insert("kind".into(), Value::String(kind.to_string()));
         let zone = self.zones.get(self.zone).copied();
         match kind {
+            "ping" => {
+                a.insert("ping".into(), json!(crate::pings::KINDS[self.ping.min(5)]));
+                if let Some(z) = zone {
+                    a.insert("zone".into(), json!(z));
+                }
+                if let Some((x, y)) = self.point {
+                    a.insert("x".into(), json!(x));
+                    a.insert("y".into(), json!(y));
+                }
+            }
             "sighting" => {
                 if let Some(s) = self.subjects.get(self.subject) {
                     a.insert("zone".into(), json!(s.zone));
@@ -529,7 +632,9 @@ impl Composer {
     /// goes as a second message, charged separately).
     pub fn cost(&self) -> u32 {
         let kind = self.kind_name();
-        let base = if kind == "note" {
+        let base = if kind == "ping" {
+            self.ping_cost
+        } else if kind == "note" {
             0
         } else {
             kind_cost(kind).unwrap_or(0)
@@ -583,7 +688,7 @@ impl Composer {
                     out.push("a sighting needs a quantity".into());
                 }
             }
-            "claim" | "threat" if self.zones.get(self.zone).is_none() => {
+            "claim" | "threat" | "ping" if self.zones.get(self.zone).is_none() => {
                 out.push(format!("a {kind} needs a zone"));
             }
             "rally" => {
@@ -596,6 +701,9 @@ impl Composer {
             }
             "note" if self.note.is_empty() => out.push("a note needs text".into()),
             _ => {}
+        }
+        if !self.note_open && !self.note.is_empty() {
+            out.push("the note channel is closed on this mission; send no note".into());
         }
         if self.note.len() > NOTE_MAX_BYTES {
             out.push(format!(
@@ -610,6 +718,42 @@ impl Composer {
                 "the call costs {} units and {left:.0} remain",
                 self.cost()
             ));
+        }
+        out
+    }
+
+    /// Recheck the current offers and observation immediately before a send.
+    pub fn current_problems(&self, ctx: &Context) -> Vec<String> {
+        let left = ctx
+            .obs
+            .and_then(|o| o.available_actions.can_send_message.as_ref())
+            .and_then(|s| s.bandwidth_remaining);
+        let mut draft = self.clone();
+        draft.ping_cost = ctx.hello.episode.bandwidth_budget.ping_cost.unwrap_or(1);
+        draft.note_open = channel_open(ctx.hello, "note");
+        let mut out = draft.problems(left);
+        if ctx
+            .obs
+            .is_none_or(|o| o.available_actions.can_send_message.is_none())
+        {
+            out.push("no message channel now".into());
+        }
+        if !offered_kinds(ctx.hello)
+            .iter()
+            .any(|k| k == self.kind_name())
+        {
+            out.push("this message channel is no longer offered".into());
+        }
+        if self.kind_name() == "ping" {
+            let zone = self.zones.get(self.zone).copied();
+            if !zone.is_some_and(|z| visible_zones(ctx.obs).contains(&z)) {
+                out.push("choose a currently visible place".into());
+            }
+            if let Some((x, y)) = self.point
+                && ctx.obs.and_then(|o| point_zone(ctx.hello, o, x, y)) != zone
+            {
+                out.push("the map point is no longer visible".into());
+            }
         }
         out
     }
@@ -645,6 +789,91 @@ mod tests {
             speed: Some(0.5),
             route_open: &|_| true,
         }
+    }
+
+    #[test]
+    fn pings_use_current_schema_cost_channels_and_visible_places() {
+        let (mut hello, views) = session();
+        hello
+            .tools
+            .iter_mut()
+            .find(|t| t.name == "send_message")
+            .unwrap()
+            .parameters["properties"]["kind"]["enum"] = json!(["note", "ping"]);
+        hello.episode.bandwidth_budget.ping_cost = Some(0);
+        hello.episode.bandwidth_budget.channels = Some(vec!["Ping".into()]);
+        let mut obs = views[0].obs.clone();
+        obs.agent.zone = Some(0);
+        obs.agent.position = Some(thaw_protocol::seat::SeatPoint { x: 0.0, y: 0.0 });
+        obs.world.retain(|z| z.zone_id == Some(0));
+        let cx = ctx(&hello, Some(&obs));
+        let mut c = Composer::open(&cx).unwrap();
+        assert_eq!(c.kinds, vec!["ping"]);
+        assert_eq!(c.zones, vec![0]);
+        assert!(!c.fields().contains(&Field::Note));
+        assert_eq!(c.cost(), 0);
+        c.ping = 3;
+        c.point = Some((1.0, 2.0));
+        c.to = 1;
+        assert_eq!(
+            c.arguments(),
+            json!({"to":"1", "kind":"ping", "ping":"danger", "zone":0, "x":1.0, "y":2.0})
+        );
+        assert!(c.current_problems(&cx).is_empty());
+        c.note = "hidden note".into();
+        assert!(
+            c.current_problems(&cx)
+                .iter()
+                .any(|p| p.contains("note channel is closed"))
+        );
+        c.note.clear();
+        hello.episode.bandwidth_budget.ping_cost = Some(7);
+        obs.available_actions
+            .can_send_message
+            .as_mut()
+            .unwrap()
+            .bandwidth_remaining = Some(2.0);
+        let cx = ctx(&hello, Some(&obs));
+        assert!(
+            c.current_problems(&cx)
+                .iter()
+                .any(|p| p.contains("costs 7 units"))
+        );
+        c.point = Some((1000.0, 1000.0));
+        assert!(
+            c.current_problems(&cx)
+                .iter()
+                .any(|p| p.contains("no longer visible"))
+        );
+        hello.episode.bandwidth_budget.channels = Some(vec![]);
+        assert!(Composer::open(&ctx(&hello, Some(&obs))).is_none());
+    }
+
+    #[test]
+    fn each_ping_word_and_zone_choice_make_exact_tool_arguments() {
+        let (mut hello, views) = session();
+        hello
+            .tools
+            .iter_mut()
+            .find(|t| t.name == "send_message")
+            .unwrap()
+            .parameters["properties"]["kind"]["enum"] = json!(["ping"]);
+        let cx = ctx(&hello, Some(&views[0].obs));
+        let mut c = Composer::open(&cx).unwrap();
+        c.field = c.fields().iter().position(|f| *f == Field::Ping).unwrap();
+        for word in crate::pings::KINDS {
+            assert_eq!(
+                c.arguments(),
+                json!({"to":"all", "kind":"ping", "ping":word, "zone":c.zones[c.zone]})
+            );
+            c.key(Key::Right, &cx);
+        }
+        assert_eq!(c.ping, 0);
+        c.point = Some((0.0, 0.0));
+        c.field = c.fields().iter().position(|f| *f == Field::Zone).unwrap();
+        c.key(Key::Right, &cx);
+        assert_eq!(c.point, None);
+        assert!(c.arguments().get("x").is_none());
     }
 
     /// The costs are the ones the model's tool description states.

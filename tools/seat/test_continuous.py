@@ -14,6 +14,73 @@ from tools.seat.test_bridge_seat_route import Bridge, requires_bridge
 ROOT = Path(__file__).resolve().parents[2]
 
 
+@requires_bridge
+def test_ping_delivery_updates_original_turn_and_reconnect_preserves_observation_tick(tmp_path):
+    from tools.baselines import seat_protocol as sp
+
+    config = tmp_path / "pings.toml"
+    config.write_text((ROOT / "episodes/nansen_first_supply.toml").read_text()
+                      .replace("[agents.bandwidth]", "[agents.bandwidth]\nping_cost = 1\ndelivery_delay_ticks = 3"))
+    game = LiveSession({"player": [0,1],"other":[2]},pace_tps=10)
+    seat = bridge = ws = None
+    try:
+        game.reset(str(config),42,now=0.)
+        seat = ControllerSeat(game)
+        endpoints = tmp_path / "endpoints.json"
+        write_endpoints_file(endpoints,{"seat_router":seat.server.endpoint,
+                             "relay_key":seat.server.relay_key.decode(),"seats":[0]})
+        bridge = Bridge(tmp_path,endpoints)
+        ws = WebSocket.connect(bridge.seat_url())
+
+        def until(predicate):
+            deadline = time.monotonic()+8
+            while time.monotonic()<deadline:
+                seat.dispatch_inputs()
+                seat.refresh()
+                message=ws.recv(timeout=.01)
+                if message and message[0]=="text":
+                    row=json.loads(message[1])
+                    assert not sp.validate_server(row)
+                    if predicate(row):return row
+            raise AssertionError("receipt did not reach real player route")
+
+        ws.send_text(json.dumps({"type":"resume","last_seq":0}))
+        view=until(lambda m:m["type"]=="view")["obs"]
+        own=game.observe("player")["observations"][0]["available_actions"]["can_send_message"]
+        assert view["available_actions"]["can_send_message"] == {
+            "bandwidth_remaining":own["bandwidth_remaining"],
+            "agents_in_comm_range":[a for a in own["agents_in_comm_range"] if a!=0],
+        }
+        turn=until(lambda m:m["type"]=="turn")["turn_id"]
+        ws.send_text(json.dumps({"type":"command","turn_id":turn,"tool":"send_message",
+                     "arguments":{"kind":"ping","ping":"look","to":"1","zone":0},"source":"test"}))
+        ack=until(lambda m:m["type"]=="result" and m["turn_id"]==turn)
+        assert json.loads(ack["content"])["status"]=="queued" and ack["land_tick"] is None
+        game.pump(now=.101)
+        queued=until(lambda m:m["type"]=="result" and "sent" in json.loads(m["content"]))
+        assert queued["turn_id"]==turn and queued["land_tick"]==2
+        assert json.loads(queued["content"])["sent"][0]["status"]=="queued"
+        seat.selected=1
+        game.pump(now=.501,max_ticks=4)
+        delivered=until(lambda m:m["type"]=="result" and json.loads(m["content"]).get("sent",[{}])[0].get("status")=="delivered")
+        content=json.loads(delivered["content"])
+        assert delivered["turn_id"]==turn and content["scientist"]==0
+        assert content["tick"]==5 and content["sent"][0]["tick"]==2
+        assert content["sent"][0]["delivered_to"]==[1]
+        assert game.observe("other")["receipts"]==[]
+        ws.close()
+        ws=WebSocket.connect(bridge.seat_url())
+        ws.send_text(json.dumps({"type":"resume","last_seq":0}))
+        replayed=until(lambda m:m["type"]=="result" and json.loads(m["content"]).get("sent",[{}])[0].get("status")=="delivered")
+        assert json.loads(replayed["content"])==content
+        assert len(game.observe("player")["receipts"])==1
+    finally:
+        if ws:ws.close()
+        if bridge:bridge.close()
+        if seat:seat.close()
+        game.close()
+
+
 def test_visual_events_keep_observed_identity_without_ungranted_data():
     from copy import deepcopy
     from openreward.live_events import observed_events
@@ -60,22 +127,29 @@ def test_fauna_positions_follow_current_grants_without_changing_model_records():
               "behavior_state": "foraging", "position": {"x": 4.5, "y": -3.}}
     other = {**deepcopy(animal), "fauna_id": 10, "position": {"x": 80., "y": 12.}}
     own, teammate = observation([animal]), observation([other])
+    own["available_actions"]["can_send_message"] = {"bandwidth_remaining":3.,"agents_in_comm_range":[0,1]}
+    teammate["available_actions"]["can_send_message"] = {"bandwidth_remaining":7.,"agents_in_comm_range":[0,1]}
     frame = {"observations": {0: own}, "radio": [], "known_nodes": [],
              "unseen_zones": [], "order_history": [], "orders": {}}
     before = deepcopy(frame)
     single = controller_view(frame, 0, {})
     assert [(f["fauna_id"], f["position"]) for f in single["visible_fauna"]] == [(9, animal["position"])]
     assert frame == before
+    assert single["available_actions"]["can_send_message"] == {
+        "bandwidth_remaining":3.,"agents_in_comm_range":[1]}
     assert "position" not in render_observation_json(0, own, {0: own}, {}, world_details=True)["visible_fauna"][0]
 
     frame["observations"][1] = teammate
     commander = controller_view(frame, 0, {})
+    assert commander["available_actions"]["can_send_message"] == single["available_actions"]["can_send_message"]
     assert {f["fauna_id"] for f in commander["visible_fauna"]} == {9, 10}
     assert commander["visible_fauna"][1]["position"] == other["position"]
     own["visible_fauna"] = []
     assert {f["fauna_id"] for f in controller_view(frame, 0, {})["visible_fauna"]} == {10}
     del frame["observations"][1]
     assert not controller_view(frame, 0, {}).get("visible_fauna")
+    del own["available_actions"]["can_send_message"]
+    assert "can_send_message" not in controller_view(frame,0,{})["available_actions"]
 
 
 @requires_bridge

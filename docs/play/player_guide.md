@@ -66,3 +66,16 @@ and [episode list](../../episodes/README.md).
 For the expedition's history, crew relationships, ecology, and future story
 material, read the [full world bible](../lore/README.md). It includes deeper
 mysteries and author-facing campaign ideas.
+
+## Point something out to the team
+
+On missions that offer pings, press Q or choose More > Ping. Use left and
+right to choose look, go, help, danger, done, or no. Tab moves between Signal,
+Place, and To. To shows all teammates or the named teammate who will receive
+the request. The radio readout shows the cost and remaining budget.
+
+In the map view, click visible ground to place a point. In first person,
+choose a currently visible place with the arrow keys. Enter sends one ping;
+Esc closes the draft. Choosing a point does not move your scientist. The
+team log reports what happened to the send, including refused or undelivered
+messages. Pings share the mission's normal radio range, delay and bandwidth.

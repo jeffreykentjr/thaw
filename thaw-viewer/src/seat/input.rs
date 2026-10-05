@@ -96,6 +96,17 @@ impl Call {
                     crate::ui::words::span(ticks, crate::ui::words::DEFAULT_TICK_RATE)
                 )
             }
+            "send_message"
+                if self.arguments.get("kind").and_then(Value::as_str) == Some("ping") =>
+            {
+                crate::pings::ping_words(
+                    self.arguments
+                        .get("ping")
+                        .and_then(Value::as_str)
+                        .unwrap_or("ping"),
+                    zone("zone").as_deref(),
+                )
+            }
             "send_message" => "Send a message".into(),
             other => crate::ui::words::verb(other).to_string(),
         }

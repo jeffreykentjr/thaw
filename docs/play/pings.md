@@ -1,8 +1,7 @@
 # Pings: a shared vocabulary for people and models
 
-Status: built (protocol 0.11.0), except the human seat's ping menu, which
-waits for the seat input owner. "What shipped" at the end lists each piece
-and what is left. The determinism witness covers the ping path through a new
+Status: the human seat controls are implemented and undergoing review.
+The protocol and sim path are built (protocol 0.11.0). The determinism witness covers the ping path through a new
 condition (`ping_latshort_1x`, reference `docs/reboot/witness/pings.json`),
 and every earlier reference still passes (`p3_fauna.json`'s `stkm2_1x`
 since PR #681 fixed snapshot hashes that had already drifted on main).
@@ -36,7 +35,7 @@ three ways:
 | `done` | Done here | a site worked out, a delivery made |
 | `no` | Do not come here | a dead end, a spent node, a closed route |
 
-Six kinds keep the radial menu one ring and the model's tool schema small.
+Six kinds keep the signal picker and the model's tool schema small.
 New kinds are a protocol version bump, never a free string.
 
 ## Protocol (thaw-protocol)
@@ -116,18 +115,41 @@ Built on the intent marks and message arcs that already ship (the section
   250 ms in, a hold, 400 ms out, then a faint ring until the message's 240
   ticks are up. Danger uses the amber-to-red telegraph colors.
 - First person: the same ring on the ground, plus the message arc from the
-  sender's chest to the recipient's. Today that arc draws for every send in a
-  replay or a spectator view, but in a seat only for messages that reached
-  the seat: the seat's own sends draw none yet. Its caption names the kind
+  sender's chest to the recipient's. In a seat an outgoing ping
+  arc uses the real send receipt's delivered recipients. It never invents
+  delivery from the requested target, and hidden teammates get no arc. Its caption names the kind
   and zone ("danger at Ember Flats").
 - The seat's team log shows "Kepler: danger at Ember Flats".
 - Seat honesty: the viewer draws a ping only from the seat's own inbox and
   its own sends. A teammate's ping to someone else is never drawn in a seat,
   nor is any arc to or from a teammate the view does not show.
-- Sending: the seat gets a radial menu on a hold of the existing select
-  button over the ground (fenced files: `seat/controls.rs` and `seat/desk.rs`
-  belong to the seat input track, so this lands with that owner). One ping
-  per key press, rate limited by bandwidth alone.
+- Sending: Q or More > Ping opens a draft focused on the six-word Signal
+  choice. Left and right change the choice; Tab and up/down move between
+  fields. The To field explicitly selects all teammates or one named
+  teammate. The Place field offers currently visible zones. In isometric
+  view, a short left click or tap on visible ground places an exact point;
+  changing Place clears that point. In first person, choose a visible zone
+  with the Place field. Enter sends once; Esc closes without a send or move.
+  Right clicks and route clicks do not issue movement while composing.
+  C opens the full message composer, which offers ping on the same missions.
+- Costs and channels: the seat copies the episode's optional `ping_cost`
+  and `channels` into its public hello. Zero cost and an empty channel list
+  retain their meaning. A closed Note channel removes the note field.
+  The draft checks its current schema offer, visible place, exact point,
+  remaining bandwidth and any attached note immediately before sending.
+  The sim remains the final authority if visibility changes during transit.
+- Outgoing rings wait for an accepted ping receipt. Refused sends appear in
+  the team log with their actual status and cost, without a success ring.
+  Received pings and outgoing receipt feedback remain hidden in world-only
+  captures.
+- Continuous seats copy the selected scientist's current radio offer from
+  its own observation. The host retains actual receipts between refreshes
+  in its bounded command history, with at most eight distinct receipt states
+  per command. It forwards each state on the original turn's result, keeping
+  the first observation tick and exact simulator send tick. A queue
+  acknowledgment is not delivery. Reconnect resends the retained states
+  without resetting a ring's age or resending the command. Adjacent sends to
+  the same teammate cannot borrow one another's receipts.
 
 ## Ping density as a scenario knob
 
@@ -199,7 +221,65 @@ map lacks), each charged 2 by the condition's `ping_cost`.
 6. Knob and metrics: `ping_cost`, `channels` and
    `tools/experiments/ping_metrics.py`.
 
-Left: the human seat's ping menu (the seat input files are another track's;
-the menu lands with that owner), first-person arcs for the seat's own sends,
-and a free scripted comparison of the "pings only", "notes only" and "both"
+The human seat now composes and places pings, with outgoing rings and
+first-person arcs sourced from receipts. Validation and independent review
+are recorded below. Left: a free scripted comparison of the "pings only", "notes only" and "both"
 arms, which needs a scripted controller that pings.
+
+## Human seat validation
+
+The controls add no sim mechanic or new action. Existing missions retain
+their original tool offers; use a local mission that opts in with
+`[agents.bandwidth] ping_cost = 2` or `channels = ["Ping", "Note"]` to see
+Q and More > Ping. A mission with `channels = ["Ping"]` offers no note box.
+
+Behavior tests cover the six exact tool calls, zero cost, empty and closed
+channels, current bandwidth, points no longer visible, cancellation and a
+second Enter, public metadata defaults, receipt matching, and receipt-only
+outgoing arcs and rings. The local engineering checks passed:
+
+- `tools/viewer/check_viewer.sh`: native and web compilation and lint, 574
+  tests passed and four existing tests ignored.
+- `cargo fmt --check`, workspace clippy and workspace tests, then a matching
+  workspace build for the seat runner.
+- Separate Python processes for `tools/baselines/test_human_seat.py` (26
+  passed), `tools/baselines/test_seat_protocol.py` (27 passed), and
+  `tools/seat/test_replay_session.py` (57 passed, four skipped).
+- After receipt-path review, separate processes for
+  `openreward/test_live_session.py` (eight passed) and
+  `tools/seat/test_continuous.py` (seven passed). These use the matching sim
+  and bridge binaries and exercise delayed same-target receipts, actual
+  refusal, the current radio budget, the real player WebSocket route and
+  reconnect with the original receipt timestamps.
+
+These checks used private viewer and backend targets, the repository Python
+environment, and the native art pkg-config path. Native input and both browser renderers each sent all six signals, canceled
+without a command, reconnected and won the unchanged supply mission. Those
+captures predate the merged camera repair; they establish radio input and
+receipt behavior, not current camera motion. Independent review found one
+clipped final glyph in the narrow browser radio caption while composing.
+Compact corner panels now clear the measured command deck, including wrapped
+instructions. Fresh native and both 900 by 507 browser runs now win the supply mission;
+the whole caption is visible in both browser repair frames. Native passes
+eight input checks, each browser thirteen including sound and reconnect.
+[Actual-input records](selfplay.md) retain the commands, source and paths.
+Fresh independent review accepts the six controls, authoritative receipt
+binding and measured command-deck clearance. It inspected the complete repair
+frames and original simulator records, reran all 574 viewer tests and real
+WebSocket checks, and defeated deliberate clearance, layout-cache and receipt
+matching regressions. Human playtesting remains deferred. The controls expose the
+displayed composer labels, values and bounds in the read-only `THAW_UI`
+probe so an input exercise can choose from what the player sees.
+
+Log inspection subsequently found render allocator errors during startup and
+view changes in the otherwise winning captures. Hidden rings and ribbons now
+start with valid transparent mesh buffers and retain them when messages expire;
+visibility removes the geometry. The stricter selfplay runner rejects these
+engine errors, including styled browser logs. Rebuilt native and both browser radio runs now win with zero renderer
+errors; their source bindings, commands and full paths are in the
+[actual-input record](selfplay.md). The standalone mesh repair has merged
+with independent review and green CI; its checks are in
+[the rendering record](render_errors.md). The controls were rebased onto that
+main commit without a production-code change. Independent approval covers
+radio input, receipts and caption clearance; equipment art, full motion,
+subjective sound and human acceptance remain open.
