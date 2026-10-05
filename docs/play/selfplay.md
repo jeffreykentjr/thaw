@@ -467,3 +467,27 @@ one-frame clip with three trailing bytes, 1 by 1 stills, and a 1 by 1 versus
 The repaired checker reverses those four results. These checks establish
 capture completeness and pixel comparison behavior; a real viewer capture is
 still needed to measure rendering determinism.
+
+### World labels after transform propagation
+
+World label culling now reads the propagated transform before visibility is
+propagated. The label's lift away from a panel and its projected position
+therefore describe the same frame. Previously, their unordered updates could
+leave the Ember Flats label at different heights in a fixed capture.
+
+The local before and after check uses main's ordinary fauna recording and the
+retained 48-scientist recording from `docs/play/crowd_scale.md`, at tick 2000,
+full map, 1280 by 720, with 120, 121 and 122 settled frames. The original
+ordinary captures differ by up to 5,775 channel bytes; the crowd captures by
+up to 8,326. With only the scheduling change, all three captures in each scene
+are identical. No pixel allowance changes. The original failures, source and
+binary bindings, and exact commands remain under the sibling
+`thaw-crowd-scale-work/reconcile/label-order-diagnostic/` directory; the command
+is `source/label-capture-phase-v2.sh SIDE BINARY` in that record's parent.
+The display-free lifecycle regression moves a label's parent outside the
+viewport and back. Both the label visibility and inherited visibility must
+change in the same frame. The old scheduling order fails this regression;
+the repaired production registration passes.
+Native and WASM viewer checks pass 575 tests with four ignored, and the
+existing all-camera determinism check passes. This establishes the label
+ordering repair; browser first-person shader noise remains a separate issue.
