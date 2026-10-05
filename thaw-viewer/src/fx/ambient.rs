@@ -44,14 +44,14 @@ const SNOW_BOTTOM: f32 = -12.0;
 /// Wind across the map, world units a second.
 const WIND: Vec2 = Vec2::new(7.0, 3.0);
 
-fn known_regions(replay: &ReplayRes, fog: &FogView) -> Vec<Region> {
+pub(super) fn known_regions(replay: &ReplayRes, fog: &FogView) -> Vec<Region> {
     regions::regions(replay)
         .into_iter()
         .filter(|r| regions::region_known(fog, r.zone))
         .collect()
 }
 
-fn in_view(fog: &FogView, zone: u32) -> bool {
+pub(super) fn in_view(fog: &FogView, zone: u32) -> bool {
     !fog.on || fog.zones.get(&zone) == Some(&FogState::InView)
 }
 

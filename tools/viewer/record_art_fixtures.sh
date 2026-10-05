@@ -13,7 +13,7 @@
 #   PYTHON    Python with pyzmq and msgpack (default: .venv/bin/python)
 #   SIM       thaw-sim binary (default: target/release/thaw-sim, built here)
 #   ONLY      record only this fixture: fauna, thaw, fog, repel, pacing,
-#             pacing3, deplete, scalem4
+#             pacing3, quake, deplete, scalem4
 #
 # Outputs (committed, each under 3 MB):
 #   art_fauna.thawrec     test_viewer_fauna, ticks 0..3096 every 4: thaw,
@@ -28,6 +28,9 @@
 #   art_pacing3.thawrec   test_viewer_pacing3, the same with three scientists
 #                         (ticks 300..1500 every 2), so the third suit (the
 #                         biologist, S2) is on screen
+#   art_quake.thawrec     quake_repair_dev to tick 900 with scientist 0 walked
+#                         into the quake's zone (tools/viewer/quake_demo.py):
+#                         the quake at tick 570, for the rubble
 # Also recorded for screenshots (not committed; large):
 #   deplete_1x (plague and depletion), scalem4_1x (four scientists).
 
@@ -112,6 +115,10 @@ if want pacing3; then
     record test_viewer_pacing3 pacing3
     "$PYTHON" "$ROOT/tools/viewer/trim_recording.py" "$WORK/pacing3.thawrec" \
         "$OUT/art_pacing3.thawrec" --from 300 --to 1500 --every 2
+fi
+if want quake; then
+    (cd "$ROOT" && THAW_SIM_BINARY="$SIM" "$PYTHON" tools/viewer/quake_demo.py \
+        --out "$OUT/art_quake.thawrec")
 fi
 if want deplete; then
     record deplete_1x deplete
