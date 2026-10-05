@@ -3414,6 +3414,73 @@ fn seed_carrier_reseeds_a_depleted_patch_and_saves_its_cargo() {
     assert_eq!(target_stock(&mut restored), target_stock(&mut carrying));
 }
 
+#[test]
+fn fauna_snapshot_omits_default_forager_and_seed_cargo_and_round_trips_set_values() {
+    use thaw_sim::ecs::bundles::FaunaBundle;
+
+    fn fauna(fed_ticks: u32, seed_cargo: f32) -> FaunaBundle {
+        let at = Position2D { x: 3.0, y: 4.0 };
+        let mut memory = FaunaMemory::at(at);
+        memory.seed_cargo = seed_cargo;
+        FaunaBundle {
+            fauna_id: FaunaId(7),
+            position: Position(at),
+            velocity: Velocity(Position2D::default()),
+            current_zone: CurrentZone(ZoneId(1)),
+            fauna_type: FaunaType::Forager,
+            behavior: FaunaBehavior::Patrolling,
+            stats: FaunaStats {
+                speed_multiplier: 0.5,
+                damage: 0.0,
+                perception_range: 40.0,
+            },
+            target: FaunaTarget(None),
+            home_zone: FaunaHomeZone(ZoneId(1)),
+            interest_timer: InterestTimer(0),
+            memory,
+            forager_fed_ticks: ForagerFedTicks(fed_ticks),
+        }
+    }
+    // Snapshots encode with named fields, as WorldSnapshot::to_bytes does.
+    fn as_value(bundle: &FaunaBundle) -> serde_json::Value {
+        rmp_serde::from_slice(&rmp_serde::to_vec_named(bundle).unwrap()).unwrap()
+    }
+    fn decode(value: &serde_json::Value) -> FaunaBundle {
+        rmp_serde::from_slice(&rmp_serde::to_vec_named(value).unwrap()).unwrap()
+    }
+
+    // Defaults are left out, so a world without foragers or seed carriers
+    // keeps the snapshot bytes the committed witness references hash.
+    let default = as_value(&fauna(0, 0.0));
+    assert!(default.get("forager_fed_ticks").is_none());
+    assert!(default["memory"].get("seed_cargo").is_none());
+    let loaded = decode(&default);
+    assert_eq!(loaded.forager_fed_ticks.0, 0);
+    assert_eq!(loaded.memory.seed_cargo.to_bits(), 0);
+
+    // A snapshot written with the fields present at zero still loads.
+    let mut written_out = default.clone();
+    written_out["forager_fed_ticks"] = serde_json::json!(0);
+    written_out["memory"]["seed_cargo"] = serde_json::json!(0.0);
+    assert_eq!(as_value(&decode(&written_out)), default);
+
+    // Set values are written and round-trip exactly, -0.0 included.
+    for (fed_ticks, seed_cargo) in [(17, 2.75_f32), (1, f32::MIN_POSITIVE), (0, -0.0)] {
+        let set = as_value(&fauna(fed_ticks, seed_cargo));
+        assert_eq!(
+            set["memory"]["seed_cargo"]
+                .as_f64()
+                .map(|v| v as f32)
+                .map(f32::to_bits),
+            Some(seed_cargo.to_bits())
+        );
+        let loaded = decode(&set);
+        assert_eq!(loaded.forager_fed_ticks.0, fed_ticks);
+        assert_eq!(loaded.memory.seed_cargo.to_bits(), seed_cargo.to_bits());
+        assert_eq!(as_value(&loaded), set);
+    }
+}
+
 impl Sim {
     /// The binary's app for `config`, with sockets in a fresh directory and
     /// the Startup schedule run.
