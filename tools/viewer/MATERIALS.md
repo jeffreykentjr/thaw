@@ -117,43 +117,92 @@ is unchanged.
 
 ## Close-view field equipment
 
-The first-person forearm and sampling instrument have reproducible authoring
-sources. Independent complete motion review accepts the corrected equipment
-as an incremental asset improvement; [the review record](../../docs/play/first_person_equipment.md)
-keeps action contact, transfer, threat framing and recovery unfinished.
+The bundled first-person forearm and instrument retain their incremental
+October 4 review. The next coherent field-kit family is an offline preview,
+awaiting independent review at the real helmet camera. It does not establish
+reachable contact, finished extraction, recipe-specific output, or completed
+cargo transfer. [The equipment record](../../docs/play/first_person_equipment.md)
+retains the gameplay limits.
+
+The October 5 preview decodes to 5,564 forearm triangles and 3,052 instrument
+triangles, with 34 and 21 nodes, three embedded images each, and 354,000 and
+184,220 bytes. The existing fast surface suite passes 74 checks. A local
+raw/export audit also checks the original hinge, pad and joint transforms,
+moving parents, UV area, unit normals/tangents and physical contact rim center.
+Paired native ore, crystal and Process originals at 1920 by 1080 and exact
+900-pixel downscales are preliminary inspection. Full action chronology,
+cartridge fit, role pigments, low sun, native rendering gates, four official
+camera comparisons and both browser renderers remain before acceptance.
+
+Generate both raw models from one construction recipe, then finish their
+packed charts without replacing the bundled assets:
 
 ```sh
-blender -b --python tools/viewer/build_field_instrument.py
-.venv/bin/python tools/viewer/procedural_surfaces.py target/art/field_instrument/thaw_field_forearm_raw.glb thaw-viewer/assets/mesh/thaw_field_forearm.glb --size 256 --materials tools/viewer/materials/field_instrument_profiles.json
-.venv/bin/python tools/viewer/procedural_surfaces.py target/art/field_instrument/thaw_field_instrument_raw.glb thaw-viewer/assets/mesh/thaw_field_instrument.glb --size 256 --materials tools/viewer/materials/field_instrument_profiles.json
+blender -b --python tools/viewer/build_field_instrument.py -- --output target/art/equipment_family/raw
+.venv/bin/python tools/viewer/equipment_surfaces.py target/art/equipment_family/raw/thaw_field_forearm_raw.glb target/art/equipment_family/preview/mesh/thaw_field_forearm.glb
+.venv/bin/python tools/viewer/equipment_surfaces.py target/art/equipment_family/raw/thaw_field_instrument_raw.glb target/art/equipment_family/preview/mesh/thaw_field_instrument.glb
 ```
 
-The Blender source works in viewer coordinates and converts to glTF at export.
-Lofted sleeves, fingers, cuffs and collars have continuous spatial UV charts;
-formed boxes use projected charts. Fabric, rubber, ceramic and alloy select
-separate shared material tiles. These sources need no image-generation account.
-The sleeve's `insulated role enamel` material changes role pigment at runtime
-without changing its texture. Keep that name if editing its geometry.
+`materials/equipment_family.json` owns sleeve stations, cuff dimensions, finger
+guard thickness, housing dimensions, physical material factors and atlas
+padding. `--recipe PATH` selects another offline recipe in both commands.
+Material roles resolve by their explicit authored names and all six roles
+must be present. Reordering the JSON materials leaves Blender's exported
+part bindings and role pigment unchanged.
+The builder forms tapered insulation panels, visible binding, a compact open
+cuff, a curved palm and guards, a split service shell and a recessed sampling
+throat. Geometry uses ten viewer units per meter. The sleeve and soft parts
+have continuous charts whose longitudinal coordinates use physical distance;
+caps have independent planar islands. Formed shell parts are projected after
+beveling. All charts are averaged to a common surface density and packed
+together by area. No part is reduced to a color swatch.
 
-Each finger is two segments: `finger N` hinges at its knuckle and carries
-its knuckle pad, joint seam and `finger N tip`, which hinges at the middle
-joint; `opposing thumb` hinges at its base. Their origins sit at the hinges
-with no rotation of their own, because the viewer turns them about the
-glove's Z axis from the authored grip (`ego::GloveJoint`). Keep those names
-and origins when editing the glove.
+The finisher reads actual material regions and spatial charts and appends one
+shared base, tangent-normal and ORM atlas per GLB. Construction binding and
+guards are geometry; restrained yarn, fitting-edge polish and a small service
+mark support them. There is no baked directional light, occlusion or emission.
+The original base-color, roughness and metallic factors are retained: ORM
+channels multiply those factors rather than replacing the authored alloy with
+a generic profile. Normal relief is in pixels because Bevy ignores the glTF
+normal scale. The helper refuses every core or extension material texture
+binding in a raw source, including partial normal, ORM, occlusion and emissive
+bindings. It also refuses collapsed charts, charts outside the atlas, unknown
+material regions and absent tangents.
+Charts with different mesh or material ownership must not overlap, including
+different material primitives within one mesh. The finisher rejects those
+inputs before replacing an existing output. Shared triangle boundaries in
+one part and material remain usable when their physical position and authored
+normal/tangent frame agree across the complete range of shared samples. A
+chain of individually close samples must not exceed the total tolerance.
+Their result is independent of traversal order.
+The ownership repair leaves both retained
+preview GLBs byte-identical; it does not improve their unfinished surfaces.
+Independent source review also checks all chart sample orders and tolerance
+boundaries. This accepts the authoring workflow; finished assets remain
+unaccepted.
 
-The instrument's central contact is `(-0.3, 0.42, -1.9)` in view-model space,
-matching `ego::VM_TIP`. Edit geometry and contact together if changing reach.
-Gather and repel show the instrument; process and deposit show the glove.
-The common root follows the existing recorded work beat. Separate assets keep
-the instrument's visibility independent of the sleeve and fingers.
+Keep `insulated role enamel` as the runtime pigment tag. Keep the existing
+`finger N`, `finger N tip` and `opposing thumb` names, their knuckle/middle/thumb
+origins, identity rotations and moving parent relationships. The builder keeps
+those contracts; finishing asserts byte-identical geometry, accessors, nodes,
+scenes and animation. Do not pass these assets through the static baker,
+which joins objects and removes the hinges.
 
-The initial candidate has 3,232 forearm triangles and 2,512 instrument triangles,
-with embedded 256-pixel tiles and under 800 KiB combined. Inspect at native
-and narrow browser sizes, during complete gather, process, deposit and repel
-sequences. Check the finger-to-grip contact, seams, material response, tool tip,
-world occlusion and return to idle. A posed glove alone does not demonstrate
-an open-hand transfer, articulated fingers or visible harvested cargo.
+The sampling contact remains `(-0.3, 0.42, -1.9)` in view-model space, matching
+`ego::VM_TIP`; the palm, grip and cargo attachment contracts remain the viewer's
+existing ones. Gather and repel expose the tool independently of the forearm;
+process and deposit use the glove. New art cannot correct the inherited
+Process reach: the target correction moved the logged target, while the actual
+glove contact stayed unchanged.
+
+Start at 256 pixels. The two loaded GLBs each embed three maps, approximately
+2 MiB combined if decoded as RGBA with mipmaps. A 512-pixel comparison would
+use about 8 MiB combined. PNG bytes are not GPU allocation. Increase only if
+paired real-camera frames show a concrete loss. Preserve raw sources and
+inspect open/closed fingers, cartridge fit, panel seams and shell normals in
+complete chronology, whole originals and exact 900-pixel downscales. Native
+`--asset-override target/art/equipment_family/preview` loads these two mesh
+names. A native override does not test embedded browser assets.
 
 ## First-person near surfaces
 
