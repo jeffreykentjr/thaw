@@ -22,9 +22,8 @@
 //! cannot see it. A world-only capture hides rings and captions with the
 //! HUD (`devtools::WorldOnlyPlugin`).
 
-use bevy::asset::RenderAssetUsages;
 use bevy::light::NotShadowCaster;
-use bevy::mesh::{Indices, PrimitiveTopology};
+use bevy::mesh::Indices;
 use bevy::prelude::*;
 use serde_json::Value;
 
@@ -372,18 +371,10 @@ fn spawn_pings(
             )],
         ));
     }
-    let mut mesh = Mesh::new(
-        PrimitiveTopology::TriangleList,
-        RenderAssetUsages::default(),
-    );
-    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, Vec::<[f32; 3]>::new());
-    mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, Vec::<[f32; 3]>::new());
-    mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, Vec::<[f32; 4]>::new());
-    mesh.insert_indices(Indices::U32(Vec::new()));
     commands.spawn((
         scope,
         PingRings,
-        Mesh3d(meshes.add(mesh)),
+        Mesh3d(meshes.add(crate::intent::hidden_marker_mesh())),
         MeshMaterial3d(materials.add(StandardMaterial {
             base_color: Color::WHITE,
             unlit: true,
@@ -438,7 +429,6 @@ fn draw_pings(
     mut texts: Query<(&PingCaptionText, &mut Text, &mut TextColor)>,
     mut meshes: ResMut<Assets<Mesh>>,
     ui_scale: Option<Res<UiScale>>,
-    mut was_empty: Local<bool>,
 ) {
     let now = pb.tick.max(0.0) as u64;
     let seat_view = seat.as_deref().and_then(|s| {
@@ -484,8 +474,10 @@ fn draw_pings(
         } else {
             Visibility::Inherited
         };
-        let unchanged = indices.is_empty() && *was_empty;
-        if !unchanged && let Some(mut mesh) = meshes.get_mut(&handle.0) {
+        // Keep a valid mesh when a ping expires; visibility removes it.
+        if !indices.is_empty()
+            && let Some(mut mesh) = meshes.get_mut(&handle.0)
+        {
             let normals = vec![[0.0, 1.0, 0.0]; positions.len()];
             mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions.clone());
             mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
@@ -496,7 +488,6 @@ fn draw_pings(
             *vis = want;
         }
     }
-    *was_empty = indices.is_empty();
 
     // Captions for the newest pings, projected over their rings.
     let ui = ui_scale.map_or(1.0, |s| s.0).max(0.1);
@@ -628,6 +619,93 @@ mod tests {
             });
         }
         r
+    }
+
+    #[test]
+    fn expired_pings_hide_without_uploading_empty_buffers() {
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .init_resource::<Assets<Mesh>>()
+            .insert_resource(ReplayRes(replay_with(vec![sent(
+                10,
+                serde_json::json!({"Ping": {"kind": "danger", "zone_id": 2}}),
+                "delivered",
+                vec![1],
+            )])))
+            .insert_resource(Playback {
+                tick: 0.0,
+                playing: false,
+                speed_idx: 0,
+                following: false,
+            })
+            .add_systems(Update, draw_pings);
+        let handle = app
+            .world_mut()
+            .resource_mut::<Assets<Mesh>>()
+            .add(crate::intent::hidden_marker_mesh());
+        let entity = app
+            .world_mut()
+            .spawn((PingRings, Mesh3d(handle.clone()), Visibility::Hidden))
+            .id();
+        // The first empty frame must retain allocated buffers as well.
+        app.update();
+        assert_eq!(
+            app.world().get::<Visibility>(entity),
+            Some(&Visibility::Hidden)
+        );
+        assert_eq!(
+            app.world()
+                .resource::<Assets<Mesh>>()
+                .get(&handle)
+                .unwrap()
+                .count_vertices(),
+            3
+        );
+        app.world_mut().resource_mut::<Playback>().tick = 20.0;
+        app.update();
+        let live_vertices = app
+            .world()
+            .resource::<Assets<Mesh>>()
+            .get(&handle)
+            .unwrap()
+            .count_vertices();
+        assert!(live_vertices > 3);
+        assert_eq!(
+            app.world().get::<Visibility>(entity),
+            Some(&Visibility::Inherited)
+        );
+        app.world_mut().resource_mut::<Playback>().tick = 10_000.0;
+        for _ in 0..3 {
+            app.update();
+        }
+        assert_eq!(
+            app.world().get::<Visibility>(entity),
+            Some(&Visibility::Hidden)
+        );
+        assert_eq!(
+            app.world()
+                .resource::<Assets<Mesh>>()
+                .get(&handle)
+                .unwrap()
+                .count_vertices(),
+            live_vertices
+        );
+        app.world_mut().resource_mut::<Playback>().tick = 20.0;
+        app.update();
+        assert_eq!(
+            app.world().get::<Visibility>(entity),
+            Some(&Visibility::Inherited)
+        );
+        assert!(
+            app.world()
+                .resource::<Assets<Mesh>>()
+                .get(&handle)
+                .unwrap()
+                .indices()
+                .unwrap()
+                .len()
+                > 3
+        );
     }
 
     #[test]
