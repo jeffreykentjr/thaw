@@ -10,14 +10,18 @@ import argparse
 import copy
 from io import BytesIO
 import json
+import os
 from pathlib import Path
 import sys
+import tempfile
 
 import numpy as np
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from optimize_glb_png import pack_glb, unpack_glb
+from equipment_surface_fields import (construction, feature_edges, fitting_wear,
+                                      part_frame, relief_gradient, tangent_normals, validate_recipe)
 
 RECIPE = Path(__file__).resolve().parent / 'materials/equipment_family.json'
 _DTYPES = {5121: 'u1', 5123: '<u2', 5125: '<u4', 5126: '<f4'}
@@ -60,25 +64,43 @@ def charts(document, binary, recipe, size):
     """Rasterize material and construction identity from actual source charts."""
     regions = np.full((size, size), -1, dtype=int)
     positions = np.zeros((size, size, 3), dtype=float)
-    chart_normals = np.zeros_like(positions)
-    chart_tangents = np.zeros((size, size, 4), dtype=float)
+    normals = np.zeros_like(positions)
+    tangents = np.zeros((size, size, 4), dtype=float)
     position_max = np.zeros_like(positions)
-    normal_max = np.zeros_like(chart_normals)
-    tangent_max = np.zeros_like(chart_tangents)
+    normal_max = np.zeros_like(normals)
+    tangent_max = np.zeros_like(tangents)
+    footprints = np.zeros((size, size), dtype=float)
+    edges = [[] for _ in document['meshes']]
+    frames = []
     part = np.full((size, size), -1, dtype=int)
     names = [mesh.get('name', '') for mesh in document['meshes']]
     for mesh_index, mesh in enumerate(document['meshes']):
         for primitive in mesh['primitives']:
-            attributes = primitive['attributes']
-            if not {'POSITION', 'NORMAL', 'TEXCOORD_0', 'TANGENT'} <= attributes.keys():
+            if primitive.get('mode', 4) != 4:
+                raise ValueError('Equipment source requires indexed triangles')
+            if not {'POSITION', 'NORMAL', 'TEXCOORD_0', 'TANGENT'} <= primitive['attributes'].keys():
                 raise ValueError('Equipment requires spatial UVs and authored tangents')
+        vertices = np.concatenate([accessor(document, binary, primitive['attributes']['POSITION'])/10
+                                   for primitive in mesh['primitives']])
+        if not np.all(np.isfinite(vertices)):
+            raise ValueError('Invalid equipment source positions')
+        frames.append(part_frame(vertices))
+        for primitive in mesh['primitives']:
+            attributes = primitive['attributes']
             uv = accessor(document, binary, attributes['TEXCOORD_0'])
             position = accessor(document, binary, attributes['POSITION'])
             normal = accessor(document, binary, attributes['NORMAL'])
             tangent = accessor(document, binary, attributes['TANGENT'])
+            if not np.all(np.isfinite(normal)) or np.any(np.linalg.norm(normal, axis=1) < 1e-6):
+                raise ValueError('Invalid equipment normal frame')
+            if not np.all(np.isfinite(tangent)) or np.any(np.linalg.norm(np.cross(normal, tangent[:, :3]), axis=1) < 1e-6):
+                raise ValueError('Invalid equipment tangent frame')
+            if not np.all(np.isclose(np.abs(tangent[:, 3]), 1, atol=1e-6, rtol=0)):
+                raise ValueError('Invalid equipment tangent handedness')
             if not np.all(np.isfinite(uv)) or uv.min() < -1e-5 or uv.max() > 1.00001:
                 raise ValueError('Equipment source charts must fit the packed atlas')
             indices = accessor(document, binary, primitive['indices']).ravel().reshape(-1, 3)
+            edges[mesh_index].append(feature_edges(position/10, indices))
             material_index = primitive['material']
             name = document['materials'][material_index]['name']
             if name not in recipe['materials']:
@@ -92,94 +114,72 @@ def charts(document, binary, recipe, size):
                 if raster is None:
                     continue
                 y, x, weight = raster
-                owned = part[y, x] >= 0
-                incoming_position = weight @ position[indices_triangle]
+                incoming_position = weight @ position[indices_triangle]/10
                 incoming_normal = weight @ normal[indices_triangle]
                 incoming_tangent = weight @ tangent[indices_triangle]
+                uv_edges = np.stack((points[1]-points[0], points[2]-points[0]))
+                physical_edges = (position[indices_triangle[1:]]-position[indices_triangle[0]])/10
+                metric = np.linalg.solve(uv_edges, physical_edges)
+                footprint = np.linalg.svd(metric, compute_uv=False)[0]/size
+                owned = part[y, x] >= 0
                 conflict = owned & ((part[y, x] != mesh_index) | (regions[y, x] != material_index))
-                for existing, maximum, incoming, tolerance in (
-                    (positions[y, x], position_max[y, x], incoming_position, 1e-5),
-                    (chart_normals[y, x], normal_max[y, x], incoming_normal, 1e-6),
-                    (chart_tangents[y, x], tangent_max[y, x], incoming_tangent, 1e-6),
+                for existing, maximum, incoming in (
+                    (positions[y, x], position_max[y, x], incoming_position),
+                    (normals[y, x], normal_max[y, x], incoming_normal),
+                    (tangents[y, x], tangent_max[y, x], incoming_tangent),
                 ):
-                    conflict |= owned & np.any(np.abs(existing-incoming) > tolerance, axis=1)
-                    conflict |= owned & np.any(np.abs(maximum-incoming) > tolerance, axis=1)
+                    conflict |= owned & np.any(np.abs(existing-incoming) > 1e-6, axis=1)
+                    conflict |= owned & np.any(np.abs(maximum-incoming) > 1e-6, axis=1)
                 if np.any(conflict):
                     raise ValueError('Equipment construction charts overlap with conflicting ownership')
+                # Shared boundary samples must agree in material, geometry and
+                # tangent frame. Canonical minima/maxima make agreeing samples
+                # independent of triangle/primitive traversal order.
                 regions[y, x] = material_index
                 part[y, x] = mesh_index
                 positions[y, x] = np.where(owned[:, None], np.minimum(positions[y, x], incoming_position), incoming_position)
-                chart_normals[y, x] = np.where(owned[:, None], np.minimum(chart_normals[y, x], incoming_normal), incoming_normal)
-                chart_tangents[y, x] = np.where(owned[:, None], np.minimum(chart_tangents[y, x], incoming_tangent), incoming_tangent)
-                # Retain both ends: pairwise tolerance against only a minimum
-                # can forget an earlier maximum and accept a chained overlap.
+                normals[y, x] = np.where(owned[:, None], np.minimum(normals[y, x], incoming_normal), incoming_normal)
+                tangents[y, x] = np.where(owned[:, None], np.minimum(tangents[y, x], incoming_tangent), incoming_tangent)
+                # Keep the full spread, including maxima that a later
+                # minimum would otherwise erase from the ownership check.
                 position_max[y, x] = np.where(owned[:, None], np.maximum(position_max[y, x], incoming_position), incoming_position)
                 normal_max[y, x] = np.where(owned[:, None], np.maximum(normal_max[y, x], incoming_normal), incoming_normal)
                 tangent_max[y, x] = np.where(owned[:, None], np.maximum(tangent_max[y, x], incoming_tangent), incoming_tangent)
+                footprints[y, x] = np.maximum(footprints[y, x], footprint)
     if not np.any(regions >= 0):
         raise ValueError('Equipment source has no rasterized chart area')
-    return regions, positions, part, names
-
-
-def _interior(mask, iterations=5):
-    """Distance to chart boundary used for narrow fitting wear, never shading."""
-    inside = mask.copy()
-    depth = np.zeros(mask.shape, dtype=float)
-    for _ in range(iterations):
-        inside = inside & np.roll(inside, 1, 0) & np.roll(inside, -1, 0)
-        inside &= np.roll(inside, 1, 1) & np.roll(inside, -1, 1)
-        inside[[0, -1], :] = False
-        inside[:, [0, -1]] = False
-        depth += inside
-    return depth
+    edges = [np.concatenate(group, axis=0) for group in edges]
+    return regions, positions, normals, tangents, footprints, part, names, edges, frames
 
 
 def maps(document, binary, recipe, size=256):
     if size not in (128, 256, 512):
         raise ValueError('Equipment atlas size must be 128, 256 or 512')
-    regions, position, parts, names = charts(document, binary, recipe, size)
+    validate_recipe(recipe)
+    regions, position, geometric_normals, tangents, footprints, parts, names, edges, frames = charts(document, binary, recipe, size)
     base = np.ones((size, size, 3), dtype=float)
     rough = np.ones((size, size), dtype=float)
-    height = np.zeros((size, size), dtype=float)
+    normal = np.zeros_like(base)
+    normal[..., 2] = 1.
     for index, material in enumerate(document['materials']):
-        mask = regions == index
-        if not np.any(mask):
-            continue
         family = recipe['materials'][material['name']]['surface']
-        edge = 1 - _interior(mask)/5
-        if family in ('insulation', 'fabric', 'binding'):
-            # Position-based fine yarn stays subordinate to sewn geometry.
-            yarn = np.sin(position[..., 0]*90)*np.sin(position[..., 2]*90)
-            base[mask] = (.974 + .005*yarn[mask, None])
-            rough[mask] = .985 - .018*edge[mask]
-            height[mask] = .00010*yarn[mask]
-        elif family == 'rubber':
-            base[mask] = .98
-            rough[mask] = .98 - .075*edge[mask]
-            height[mask] = .00012*np.cos(position[..., 2][mask]*65)
-        elif family == 'shell':
-            # Edge polish changes physical response, without painted light.
-            base[mask] = .985
-            rough[mask] = .96 - .10*edge[mask]
-        elif family == 'alloy':
-            base[mask] = .98
-            rough[mask] = .97 - .15*edge[mask]
-    # Small functional service marks belong to the removable cover chart.
-    # They have no emission and cannot indicate an unobserved game state.
-    for index, name in enumerate(names):
-        if name != 'service cover':
-            continue
-        mask = parts == index
-        if not np.any(mask):
-            continue
-        y, x = np.where(mask)
-        yy = (np.arange(size)[:, None]-y.min())/max(1, y.max()-y.min())
-        xx = (np.arange(size)[None, :]-x.min())/max(1, x.max()-x.min())
-        mark = mask & (yy > .25) & (yy < .38) & (xx > .22) & (xx < .70)
-        base[mark] = (.42, .49, .51)
-        rough[mark] = .98
-    # Finite chart-local relief. Bleed neighboring construction pixels into
-    # gutters before deriving normals to prevent hard mip seams.
+        for mesh_index, name in enumerate(names):
+            mask = (regions == index) & (parts == mesh_index)
+            if not np.any(mask):
+                continue
+            positions = position[mask]
+            values = recipe['surfaces'][family]
+            pigment, response, _ = construction(positions, family, name, recipe, footprints[mask], frames[mesh_index])
+            gradient = relief_gradient(positions, family, name, recipe, footprints[mask], frames[mesh_index])
+            normal[mask] = tangent_normals(gradient, geometric_normals[mask], tangents[mask])
+            if 'wear_width_m' in values:
+                wear = fitting_wear(positions, edges[mesh_index], values['wear_width_m'])
+                pigment = np.clip(pigment+values['wear_base']*wear, 0, 1)
+                response = np.clip(response-values['wear_polish']*wear, 0, 1)
+            base[mask] = pigment[:, None]
+            rough[mask] = response
+    # Bleed completed maps, not height. Gutter boundaries never create relief,
+    # and chart packing cannot change a physical slope or authored tangent.
     filled = regions >= 0
     for _ in range(recipe['atlas']['padding_pixels']):
         next_filled = filled.copy()
@@ -192,23 +192,21 @@ def maps(document, binary, recipe, size=256):
             if dx == -1: available[:, -1] = False
             base[available] = np.roll(base, (dy, dx), (0, 1))[available]
             rough[available] = np.roll(rough, (dy, dx), (0, 1))[available]
-            height[available] = np.roll(height, (dy, dx), (0, 1))[available]
+            normal[available] = np.roll(normal, (dy, dx), (0, 1))[available]
             next_filled |= available
         filled = next_filled
-    dy, dx = np.gradient(height)
-    normal = np.stack((-dx*size, -dy*size, np.ones_like(height)), axis=-1)
-    normal /= np.linalg.norm(normal, axis=-1)[..., None]
     return {
         'base': np.rint(np.clip(base, 0, 1)*255).astype(np.uint8),
         'normal': np.rint((normal*.5+.5)*255).astype(np.uint8),
-        # Factors in the source own metalness and roughness. These pixels
-        # multiply them, retaining .72 metalness instead of replacing it.
+        # Source factors own pigment, metalness and overall roughness.
         'orm': np.rint(np.stack((np.ones_like(rough), rough, np.ones_like(rough)), axis=-1)*255).astype(np.uint8),
     }
 
 
 def _has_texture_binding(properties):
     """Find core and extension texture bindings, excluding application extras."""
+    if isinstance(properties, list):
+        return any(_has_texture_binding(value) for value in properties)
     if not isinstance(properties, dict):
         return False
     for name, value in properties.items():
@@ -267,7 +265,15 @@ def main():
     args = parser.parse_args()
     result = attach(args.source.read_bytes(), size=args.size, recipe=json.loads(args.recipe.read_text()))
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_bytes(result)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=args.output.parent, prefix=args.output.name+'.', delete=False) as output:
+            temporary = Path(output.name)
+            output.write(result)
+        os.replace(temporary, args.output)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
     print(f'Wrote {args.output}; three shared maps, geometry and hinges preserved.')
 
 

@@ -124,9 +124,9 @@ reachable contact, finished extraction, recipe-specific output, or completed
 cargo transfer. [The equipment record](../../docs/play/first_person_equipment.md)
 retains the gameplay limits.
 
-The October 5 preview decodes to 5,564 forearm triangles and 3,052 instrument
+The retained first October 5 preview decodes to 5,564 forearm triangles and 3,052 instrument
 triangles, with 34 and 21 nodes, three embedded images each, and 354,000 and
-184,220 bytes. The existing fast surface suite passes 74 checks. A local
+184,220 bytes. The current fast surface suite passes 102 checks. A local
 raw/export audit also checks the original hinge, pad and joint transforms,
 moving parents, UV area, unit normals/tangents and physical contact rim center.
 Paired native ore, crystal and Process originals at 1920 by 1080 and exact
@@ -163,8 +163,9 @@ guards are geometry; restrained yarn, fitting-edge polish and a small service
 mark support them. There is no baked directional light, occlusion or emission.
 The original base-color, roughness and metallic factors are retained: ORM
 channels multiply those factors rather than replacing the authored alloy with
-a generic profile. Normal relief is in pixels because Bevy ignores the glTF
-normal scale. The helper refuses every core or extension material texture
+a generic profile. Relief heights use meters; their physical gradients are
+projected into the exported tangent frame. The normal map contains that
+response directly because Bevy ignores the glTF normal scale. The helper refuses every core or extension material texture
 binding in a raw source, including partial normal, ORM, occlusion and emissive
 bindings. It also refuses collapsed charts, charts outside the atlas, unknown
 material regions and absent tangents.
@@ -175,8 +176,9 @@ one part and material remain usable when their physical position and authored
 normal/tangent frame agree across the complete range of shared samples. A
 chain of individually close samples must not exceed the total tolerance.
 Their result is independent of traversal order.
-The ownership repair leaves both retained
-preview GLBs byte-identical; it does not improve their unfinished surfaces.
+The ownership repair preserved its original quiet-map previews byte-identically.
+The construction fields below generate a different surface preview; they do
+not improve the bundled assets or establish finished texture quality.
 Independent source review also checks all chart sample orders and tolerance
 boundaries. This accepts the authoring workflow; finished assets remain
 unaccepted.
@@ -203,6 +205,48 @@ inspect open/closed fingers, cartridge fit, panel seams and shell normals in
 complete chronology, whole originals and exact 900-pixel downscales. Native
 `--asset-override target/art/equipment_family/preview` loads these two mesh
 names. A native override does not test embedded browser assets.
+
+### Physical construction surfaces
+
+The same recipe's `surfaces` fields describe sewn reinforcement, compressed
+fabric, grip inserts, cover marks and fitting wear. Widths, pitches and relief
+heights ending in `_m` use meters. Source geometry uses ten viewer units per
+meter. `surface_derivative_step_m` controls physical gradient evaluation; it
+does not change texture resolution. Use the raw-to-preview commands above
+with a fresh output directory for each recipe.
+
+`equipment_surface_fields.py` evaluates each field in geometry coordinates,
+interpolates the exported normal and tangent frame, and projects physical
+gradients into tangent space. Geometry-derived part centers make compensated
+local-origin changes preserve the surface. Source axes retain semantic palm
+and cover orientation. Circular parts use a stable radial frame. Geometric
+feature edges drive fitting wear; UV island boundaries do not create relief.
+Normal pixels extend into atlas gutters after relief is evaluated.
+
+Keep three shared 256-pixel maps per GLB, approximately 2 MiB decoded RGBA
+with mipmaps for both loads. Inspect the actual chart density before choosing
+fine detail: the current visible glove charts have about 2.3 to 3.1 mm per
+texel, so 4.5 mm yarn is mostly filtered. Broad seams, inserts and shape must
+carry the construction when the atlas cannot resolve weave. Pigment and
+metalness stay in source factors; base maps modulate grayscale, occlusion
+stays white, and there is no emission or baked directional light.
+
+Only indexed triangles with finite positions and valid normal/tangent frames
+are accepted. Existing texture bindings, incompatible shared chart samples
+and invalid handedness are rejected before output replacement. The CLI
+atomically replaces a completed preview and preserves prior output on invalid
+input. Independent source review checks origin compensation, normal fields,
+geometry preservation and chart tolerance boundaries. All 102 registered
+surface tests pass. This approval covers the authoring source.
+
+Finished equipment art remains unaccepted. Earlier paired whole native
+ore, biological and Process previews expose mottled glove reinforcement and
+a soft service-jacket band; those images retain their original source bindings
+at `target/art/equipment_surfaces_coverage_candidate/` in the equipment-surfaces
+checkout. They do not depict the later source repairs. Review complete grip,
+cargo and recovery chronology, every role, low sun, the four official cameras,
+native and both browser renderers before replacing bundled assets. A measured
+material range or passing source test does not establish visual quality.
 
 ## First-person near surfaces
 
