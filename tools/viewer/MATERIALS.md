@@ -135,6 +135,13 @@ separate shared material tiles. These sources need no image-generation account.
 The sleeve's `insulated role enamel` material changes role pigment at runtime
 without changing its texture. Keep that name if editing its geometry.
 
+Each finger is two segments: `finger N` hinges at its knuckle and carries
+its knuckle pad, joint seam and `finger N tip`, which hinges at the middle
+joint; `opposing thumb` hinges at its base. Their origins sit at the hinges
+with no rotation of their own, because the viewer turns them about the
+glove's Z axis from the authored grip (`ego::GloveJoint`). Keep those names
+and origins when editing the glove.
+
 The instrument's central contact is `(-0.3, 0.42, -1.9)` in view-model space,
 matching `ego::VM_TIP`. Edit geometry and contact together if changing reach.
 Gather and repel show the instrument; process and deposit show the glove.

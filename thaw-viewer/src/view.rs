@@ -83,6 +83,7 @@ impl Plugin for ViewPlugin {
             .init_resource::<Grow>()
             .init_resource::<CameraRig>()
             .init_resource::<crate::ego::EgoLook>()
+            .init_resource::<crate::ego::ViewModelContact>()
             .add_systems(
                 OnEnter(ViewState::Ready),
                 (compute_bounds, camera::spawn_edge_markers),
@@ -134,6 +135,7 @@ impl Plugin for ViewPlugin {
                         .run_if(in_state(ViewState::Ready))
                         .run_if(crate::palette::isometric),
                     crate::ego::prepare_view_model.run_if(in_state(ViewState::Ready)),
+                    crate::ego::tag_glove_joints.run_if(in_state(ViewState::Ready)),
                     crate::ego::pose_view_model.run_if(in_state(ViewState::Ready)),
                     camera::fit_iso_camera,
                 )

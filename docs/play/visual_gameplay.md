@@ -14,8 +14,11 @@ accepted a narrower geometry correction, not the quality of a finished game asse
 The [authored equipment pass](first_person_equipment.md) replaces the plain sleeve,
 mitten and shaft with a textured forearm, formed glove grip and field instrument.
 Independent complete motion review accepts this incremental asset improvement.
-It does not resolve clear contact, sample extraction, processing, transfer or
-recovery. The fingers and forearm remain rigid; first-person play is unfinished.
+Since October 5 the glove reaches the station's door for a deposit and
+hands a cargo cartridge into it, a gather aims its instrument at the node's
+near face, and the fingers curl from a grip
+([reach, grip and handover](first_person_equipment.md#reach-grip-and-handover)).
+Sample extraction and recipe-specific processing remain unfinished.
 
 The next action pass needs readable contact surfaces, visible sample handling,
 and enough articulation to communicate grip and work. Reuse authored geometry,

@@ -27,6 +27,11 @@ scientists' mean scale in that frame. The numbers, lower is better for all:
   the frame nearest the tick the action resolved (median and max over
   gathers and deposits, and the median per beat kind), with the closest
   the wrist gets over the beat (median);
+- view-model contact: in first person, the distance from the glove's or
+  the instrument's contact point to the work site at the frame nearest
+  each beat's impact (median and max per beat kind, in m), from the
+  `view_model` field of the motion line; a repel fires at its creature
+  from where it stands and is reported, not touched;
 - camera turn: angular speed in degrees a second (p95, max), angular jerk
   in degrees a second cubed (p95), and the largest one-frame turn, with
   the vertical and horizontal fields of view seen;
@@ -218,6 +223,33 @@ def reach(frames: list[dict]) -> dict:
     }
 
 
+# World units per suit meter for the view-model, which is drawn at the
+# eye's scale: an 18.6-unit scientist in a 1.82 m suit.
+VIEW_MODEL_UNITS_PER_M = 18.6 / 1.82
+
+
+def view_model(frames: list[dict]) -> dict:
+    beats: dict[tuple, list[int]] = {}
+    for i, f in enumerate(frames):
+        v = f.get("view_model")
+        if v:
+            beats.setdefault((v["kind"], round(v["impact"], 3)), []).append(i)
+    kinds: dict[str, list[float]] = {}
+    for (kind, impact), shown in beats.items():
+        near = min(shown, key=lambda i: abs(frames[i]["tick"] - impact))
+        if abs(frames[near]["tick"] - impact) > 2.0 * max(1.0, tick_step(frames)):
+            continue
+        v = frames[near]["view_model"]
+        kinds.setdefault(kind, []).append(norm(sub(v["contact"], v["target"])) / VIEW_MODEL_UNITS_PER_M)
+    touched = [d for kind, ds in kinds.items() if kind != "repel" for d in ds]
+    return {
+        "beats": sum(len(d) for d in kinds.values()),
+        "contact_m_median": r3(pct(touched, 0.5)),
+        "contact_m_max": r3(max(touched, default=None)),
+        "by_kind_m_median": {kind: r3(pct(d, 0.5)) for kind, d in sorted(kinds.items())},
+    }
+
+
 def tick_step(frames: list[dict]) -> float:
     steps = [b["tick"] - a["tick"] for a, b in zip(frames, frames[1:]) if b["tick"] > a["tick"]]
     return pct(steps, 0.5) or 1.0
@@ -351,6 +383,7 @@ def metrics(frames: list[dict], fps: float) -> dict:
         "ticks": [frames[0]["tick"], frames[-1]["tick"]],
         "foot_slide": foot_slide(frames, dt),
         "reach": reach(frames),
+        "view_model": view_model(frames),
         "camera": camera(frames, dt),
         "overlap": overlap(frames),
         "pops": pops(frames, dt),
@@ -390,7 +423,8 @@ def summary(name: str, m: dict) -> str:
         f"{name}: {m['frames']} frames, ticks {m['ticks'][0]:.0f}-{m['ticks'][1]:.0f}; "
         f"foot slide p95 {fs['speed_cm_s_p95']} cm/s, per contact p95 {fs['per_contact_cm_p95']} cm "
         f"({fs['contacts']} contacts); reach at tick median {rc['at_tick_m_median']} m "
-        f"({rc['beats']} beats); camera {'/'.join(cam['modes'])} turn p95 {cam['turn_deg_s_p95']} deg/s, "
+        f"({rc['beats']} beats); view-model contact median {m['view_model']['contact_m_median']} m "
+        f"({m['view_model']['beats']} beats); camera {'/'.join(cam['modes'])} turn p95 {cam['turn_deg_s_p95']} deg/s, "
         f"turn jerk p95 {cam['turn_jerk_deg_s3_p95']}, jerk p95 {cam['jerk_m_s3_p95']} m/s3, pops {cam['pops']}; "
         f"overlap {ov['scientist_pair_share']:.0%} pairs, {ov['scientist_creature_share']:.0%} creature; "
         f"pops {pp['scientist']} scientist, {pp['creature']} creature, accel p95 {pp['scientist_accel_m_s2_p95']} m/s2"

@@ -1220,13 +1220,18 @@ pub fn eye_pose(
     seconds: f32,
 ) -> Option<Transform> {
     let at = eye_ground(replay, fog, history, anchors, k, tick)?;
+    // The step in to the work: one offset, applied here only, after the
+    // eased eye.
+    let work = work_offset(replay, fog, anchors, k, tick, at);
+    let at = at + work.step;
     let eye = Vec3::new(
         at.x,
-        ground(replay, fog, at) + EYE_HEIGHT + bob(walk_amount(replay, k, tick), seconds),
+        ground(replay, fog, at) + EYE_HEIGHT - work.drop
+            + bob(walk_amount(replay, k, tick), seconds),
         at.y,
     );
     let look = eye_look(replay, Some(replay), history, anchors, k, tick);
-    Some(eye_transform(eye, look.heading, look.pitch))
+    Some(eye_transform(eye, work.turn(look.heading), look.pitch))
 }
 
 /// Where the eye wants to stand at `tick`: the scientist's placed spot,
@@ -1267,6 +1272,233 @@ fn eye_ground(
         h.eased_push(tick)
     });
     Some(here + push)
+}
+
+/// While a deposit plays at the station's door, the eye steps in so the
+/// glove can reach it (a process keeps the eye as it is): to a spot
+/// `STAND_REACH` on the ground from the door, chosen so the eye neither stands on nor looks
+/// through an authored site (`work_blocked`), as near straight back along
+/// its look as allows, bending by `BEND` to the door's panel. A gather
+/// keeps the eye where it stands and dips it by `GATHER_DIP`, its look left
+/// to the heading, which already faces the node; at the door the look
+/// turns toward the work, by at most `WORK_TURN_MAX`.
+/// The step eases in over `APPROACH_IN` from a beat's start, so the glove
+/// reaches the work by the impact, holds while the scientist's action is
+/// still work, and eases back over `APPROACH_OUT` once it is not. Each
+/// recent beat pulls toward its own work by its own weight, so the eye
+/// moves on smoothly between them. A beat that starts while the scientist
+/// walks, and a repel, keep the eye where it is. The eye comes this close
+/// to the station's door when it deposits or processes: the station's
+/// clearance is for walking past, not for work at the door.
+const STAND_REACH: f32 = 5.5;
+const LEAN_MAX: f32 = 24.0;
+/// How far the eye drops while working: a dip toward a node, a bend to the
+/// door's panel.
+const GATHER_DIP: f32 = 3.0;
+const BEND: f32 = 4.0;
+const APPROACH_IN: f32 = 0.45;
+/// The most the look turns from the scientist's heading toward its work,
+/// degrees: within the eye's turn limit over the step's ease.
+const WORK_TURN_MAX: f32 = 30.0;
+const APPROACH_OUT: f32 = 0.7;
+/// The eye keeps this far off an authored site's footprint, and the line
+/// to the work may cross one only this close to the work itself (the work
+/// point can be on the site).
+const SITE_MARGIN: f32 = 1.5;
+const SITE_NEAR_WORK: f32 = 3.0;
+
+/// The eye's step in to the work at a tick (`work_offset`): a move on the
+/// ground, a drop, and the way to the work it turns to, by `weight`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct WorkOffset {
+    pub step: Vec2,
+    pub drop: f32,
+    pub face: Option<Vec2>,
+    pub weight: f32,
+}
+
+impl WorkOffset {
+    /// `heading` turned toward the work by the step's weight, by at most
+    /// `WORK_TURN_MAX` degrees.
+    pub fn turn(&self, heading: Vec2) -> Vec2 {
+        match self.face {
+            Some(face) if self.weight > 0.0 => {
+                let angle = heading.angle_to(face);
+                let most = WORK_TURN_MAX.to_radians();
+                Vec2::from_angle(angle.clamp(-most, most) * self.weight).rotate(heading)
+            }
+            _ => heading,
+        }
+    }
+}
+
+/// Whether scientist `k`'s action at `tick` is a move.
+fn moving_at(replay: &Replay, k: usize, tick: f32) -> bool {
+    replay
+        .try_frame(tick)
+        .and_then(|f| f.agents.get(k))
+        .is_some_and(|a| verb(&a.action) == "move")
+}
+
+/// Whether scientist `k`'s action at `tick` is the work of a beat of
+/// `kind`: a gather for a gather, and at the station a deposit or a process
+/// for either (the station takes deposits through its process slots).
+fn working_at(replay: &Replay, k: usize, tick: f32, kind: BeatKind) -> bool {
+    replay
+        .try_frame(tick)
+        .and_then(|f| f.agents.get(k))
+        .is_some_and(|a| {
+            matches!(
+                (verb(&a.action), kind),
+                ("gather", BeatKind::Gather)
+                    | ("deposit" | "process", BeatKind::Deposit | BeatKind::Process)
+            )
+        })
+}
+
+/// Whether a spot on the ground is on an authored work site the eye must
+/// not stand in: a geothermal site's scan rocks, or a cryo outcrop as first
+/// person draws it. A function of the public map only.
+fn work_blocked(replay: &Replay, p: Vec2) -> bool {
+    crate::art::iso_geothermal_site::on_rocks(replay, p, SITE_MARGIN)
+        || crate::art::iso_resource_site::eye_footprints(replay)
+            .iter()
+            .any(|&(c, r)| p.distance(c) < r + SITE_MARGIN)
+}
+
+/// Where to stand `stand` from `site` on the ground to work it: the first
+/// spot, turning out from straight back along the way the eye looks
+/// (`look`) in steps of a sixteenth of a turn, that is clear of the
+/// authored sites with a clear line to the work; else straight back. So
+/// the eye mostly keeps looking the way it does and turns only to see past
+/// a site.
+fn work_stand(replay: &Replay, site: Vec2, look: Vec2, stand: f32) -> Vec2 {
+    let back = -look.try_normalize().unwrap_or(Vec2::Y);
+    let clear = |spot: Vec2| {
+        !work_blocked(replay, spot)
+            && (1..8).all(|i| {
+                let q = spot.lerp(site, i as f32 / 8.0);
+                q.distance(site) < SITE_NEAR_WORK || !work_blocked(replay, q)
+            })
+    };
+    for i in 0..=8 {
+        for sign in [1.0, -1.0] {
+            let turn = Vec2::from_angle(sign * i as f32 * std::f32::consts::TAU / 16.0);
+            let spot = site + turn.rotate(back) * stand;
+            if clear(spot) {
+                return spot;
+            }
+        }
+    }
+    site + back * stand
+}
+
+/// The recent beats pulling the eye in at `tick`, with their weights: each
+/// eases in over `APPROACH_IN` from its start, holds while the scientist's
+/// action is still work, and eases out over `APPROACH_OUT` after its end or
+/// the work's, whichever is later (a smootherstep both ways). A beat begun
+/// on the move pulls nothing.
+fn work_pulls(replay: &Replay, k: usize, tick: f32) -> Vec<(&Beat, f32)> {
+    let Some(table) = replay.table::<BeatTable>() else {
+        return Vec::new();
+    };
+    let hz = crate::fx::tick_rate(&replay.episode);
+    let (ramp_in, ramp_out) = (APPROACH_IN * hz, APPROACH_OUT * hz);
+    table
+        .weighted(k, tick, ramp_in, f32::MAX)
+        .enumerate()
+        .filter(|(_, (beat, _))| {
+            matches!(beat.kind, BeatKind::Gather | BeatKind::Deposit)
+                && !moving_at(replay, k, beat.start)
+        })
+        .map(|(i, (beat, w_in))| {
+            let end = beat.start + beat.length;
+            // The newest beat holds while the action is still its work:
+            // the latest tick, back to its end, the action was work of its
+            // kind. Older beats ease out from their own ends.
+            let mut held = end;
+            let mut t = tick.floor();
+            while i == 0 && t > end && tick - t <= ramp_out {
+                if working_at(replay, k, t, beat.kind) {
+                    held = t.max(end);
+                    break;
+                }
+                t -= 1.0;
+            }
+            let w_out = (1.0 - (tick - held) / ramp_out).clamp(0.0, 1.0);
+            let w = w_in.min(w_out);
+            (beat, w * w * w * (w * (w * 6.0 - 15.0) + 10.0))
+        })
+        .filter(|(_, w)| *w > 0.0)
+        .collect()
+}
+
+/// How settled the eye's step in is for scientist `k` at `tick`, 0 to 1:
+/// the glove reaches the work only as the eye arrives. Outside a beat, for
+/// a repel (which does not step in) and for a beat begun on the move, it
+/// counts as settled.
+pub fn work_settled(replay: &Replay, k: usize, tick: f32) -> f32 {
+    let Some((beat, _)) = replay.table::<BeatTable>().and_then(|t| t.active(k, tick)) else {
+        return 1.0;
+    };
+    if matches!(beat.kind, BeatKind::Process | BeatKind::Repel) || moving_at(replay, k, beat.start)
+    {
+        return 1.0;
+    }
+    work_pulls(replay, k, tick)
+        .into_iter()
+        .map(|(_, w)| w)
+        .fold(0.0, f32::max)
+}
+
+/// The eye's step in to the work while scientist `k` works at `tick`, from
+/// where it would stand (`at`). A pure function of the view's beats, map,
+/// frame and drawn ground up to `tick`.
+pub fn work_offset(
+    replay: &ReplayRes,
+    fog: Option<&FogView>,
+    anchors: Option<&StationAnchors>,
+    k: usize,
+    tick: f32,
+    at: Vec2,
+) -> WorkOffset {
+    let eye = Vec3::new(at.x, ground(replay, fog, at) + EYE_HEIGHT, at.y);
+    let look = heading_in(replay, EgoInputs { fog, anchors }, k, tick);
+    let (mut pull, mut drop, mut face) = (Vec2::ZERO, 0.0_f32, Vec2::ZERO);
+    let (mut total, mut most) = (0.0_f32, 0.0_f32);
+    for (beat, w) in work_pulls(replay, k, tick) {
+        let Some(site) = work_site(replay, fog, anchors, beat, tick, eye) else {
+            continue;
+        };
+        let site = Vec2::new(site.x, site.z);
+        // A gather keeps the eye where it stands and only dips toward the
+        // node; the look turns to it and the reach does the rest. Work at
+        // the station's door steps in to it.
+        let (spot, down) = match beat.kind {
+            BeatKind::Gather => (at, GATHER_DIP),
+            _ => (work_stand(replay, site, look, STAND_REACH), BEND),
+        };
+        let step = (spot - at).clamp_length_max(LEAN_MAX);
+        pull += step * w;
+        drop += down * w;
+        // The way to the work from where the step settles. A gather's look
+        // is the heading's own: it already faces the node, and turning past
+        // it would outrun the eye's turn limit.
+        if beat.kind != BeatKind::Gather {
+            face += (site - spot).normalize_or_zero() * w;
+        }
+        total += w;
+        most = most.max(w);
+    }
+    if total <= 0.0 {
+        return WorkOffset::default();
+    }
+    WorkOffset {
+        step: pull / total * most,
+        drop: drop / total * most,
+        face: face.try_normalize(),
+        weight: most,
+    }
 }
 
 /// The station's solid parts on the ground (`thaw_station.glb`, placed at
@@ -1461,10 +1693,11 @@ fn station_clear(q: Vec2) -> bool {
 /// While a work beat plays the eye looks down (or up) at the work, as far
 /// as `WORK_PITCH_MAX` below the horizon and `WORK_PITCH_MIN` above it; a
 /// repel may look up as far as `REPEL_PITCH_MIN`, at a leviathan hovering
-/// over the zone.
-const WORK_PITCH_MAX: f32 = 30.0;
+/// over the zone: no further, so the horizon stays in frame and the eye
+/// sees the animal against the land rather than its underside alone.
+const WORK_PITCH_MAX: f32 = 40.0;
 const WORK_PITCH_MIN: f32 = -6.0;
-const REPEL_PITCH_MIN: f32 = -55.0;
+const REPEL_PITCH_MIN: f32 = -30.0;
 /// The look toward the work eases in and out over this many world seconds
 /// at the ends of a run of beats.
 const WORK_EASE_SECONDS: f32 = 0.2;
@@ -1526,9 +1759,10 @@ fn raw_work_pitch(
     PITCH_DEG + (down - PITCH_DEG) * w
 }
 
-/// Where a beat works in the world, for the eye to look at: the node's
-/// contact a little over the ground, the station's door (deposit) or stack
-/// top (process), or the creature's body at its near side toward the eye.
+/// Where a beat works in the world, for the eye to look at and the glove to
+/// touch: the near face of the node's site toward the eye (`gather_face`),
+/// the station's door (deposit and process), or the creature's body at its
+/// near side toward the eye.
 /// None for work away from these. Reads only the view's beat, map, frame
 /// and drawn ground.
 pub fn work_site(
@@ -1547,13 +1781,15 @@ pub fn work_site(
         Vec2::new(eye.x, eye.z),
     )?;
     match beat.kind {
-        BeatKind::Gather => Some(Vec3::new(site.x, ground(replay, fog, site) + 1.2, site.y)),
+        BeatKind::Gather => Some(gather_face(replay, fog, beat, site, eye)),
+        // A deposit hands its cargo in at the airlock door's panel, where
+        // the glove can reach; a process looks at the stack it starts.
         BeatKind::Deposit | BeatKind::Process => {
             let anchor = anchors.and_then(|a| {
                 if beat.kind == BeatKind::Process {
                     a.stack_top
                 } else {
-                    a.door
+                    a.door.map(|door| door + Vec3::Y * DOOR_PANEL)
                 }
             });
             Some(anchor.unwrap_or(Vec3::new(site.x, ground(replay, fog, site) + 8.0, site.y)))
@@ -1570,6 +1806,48 @@ pub fn work_site(
         }
     }
 }
+
+/// In first person a gather works the face of its node's site nearest the
+/// eye, not the seam inside it that the isometric effects use (which lies
+/// among a cryo outcrop's spires or within a vent's scan rocks): for a cryo
+/// outcrop the edge of its crystal mass toward the eye at `FACE_CRYSTAL`
+/// over the ground, for a geothermal site the edge of its rocks at
+/// `FACE_ROCK`, and for any other node its work point at `FACE_GROUND`. A
+/// function of the public map, the beat and the eye.
+const FACE_CRYSTAL: f32 = 3.0;
+const FACE_ROCK: f32 = 2.0;
+const FACE_GROUND: f32 = 1.2;
+
+fn gather_face(
+    replay: &ReplayRes,
+    fog: Option<&FogView>,
+    beat: &Beat,
+    seam: Vec2,
+    eye: Vec3,
+) -> Vec3 {
+    let from = Vec2::new(eye.x, eye.z);
+    let node = beat
+        .node
+        .and_then(|id| replay.map.resources.iter().find(|n| n.id == id));
+    let on_ground = |p: Vec2, over: f32| Vec3::new(p.x, ground(replay, fog, p) + over, p.y);
+    if let Some((center, radius)) =
+        node.and_then(|n| crate::art::iso_resource_site::eye_mass(replay, n))
+    {
+        let toward = (from - center).try_normalize().unwrap_or(Vec2::Y);
+        return on_ground(center + toward * radius, FACE_CRYSTAL);
+    }
+    if let Some(face) = node
+        .filter(|n| n.resource_type == "geothermal_ore")
+        .and_then(|n| crate::art::iso_geothermal_site::rock_face(replay, n.zone_id, from))
+    {
+        return on_ground(face, FACE_ROCK);
+    }
+    on_ground(seam, FACE_GROUND)
+}
+
+/// How far over the door's anchor (at its sill) a hand works the door: its
+/// handle and panel, at about 0.6 m.
+const DOOR_PANEL: f32 = 6.0;
 
 /// The seat's own work in first person: the beat scientist `k` plays at
 /// `tick` while it stands at the work, when this view may show its action
@@ -1660,11 +1938,23 @@ fn ease_in(x: f32) -> f32 {
 /// beat, winds back to the impact (`fx::beats` phases), strikes forward
 /// and down, holds and settles, and sinks out of the frame over the last
 /// fifth. A function of the beat's progress only.
+#[cfg(test)]
 pub fn view_model_pose(kind: BeatKind, u: f32, vfov: f32, aspect: f32) -> Transform {
+    view_model_raised(kind, u, beat_raise(u), vfov, aspect)
+}
+
+/// How far a single beat raises the view-model at progress `u`: in over
+/// its first fifth, out over its last.
+fn beat_raise(u: f32) -> f32 {
+    ease_out(u / 0.2).min(1.0 - ease_in((u - 0.8) / 0.2))
+}
+
+/// `view_model_pose` with the raise given (0 below the frame, 1 in the
+/// lower right), for a run of beats that holds the arm up between them.
+pub fn view_model_raised(kind: BeatKind, u: f32, raise: f32, vfov: f32, aspect: f32) -> Transform {
     use crate::fx::beats::{HOLD_END, IMPACT};
     let hh = VM_DEPTH * (vfov * 0.5).tan();
     let hw = hh * aspect;
-    let raise = ease_out(u / 0.2).min(1.0 - ease_in((u - 0.8) / 0.2));
     let (wind, strike, push) = match kind {
         BeatKind::Gather => (0.5, -0.4, 0.5),
         BeatKind::Repel => (0.2, 0.3, 0.7),
@@ -1704,12 +1994,13 @@ const VM_AIM_GATHER: f32 = 0.45;
 pub fn view_model_aimed(
     kind: BeatKind,
     u: f32,
+    raise: f32,
     vfov: f32,
     aspect: f32,
     eye: Transform,
     target: Option<Vec3>,
 ) -> Transform {
-    let mut pose = view_model_pose(kind, u, vfov, aspect);
+    let mut pose = view_model_raised(kind, u, raise, vfov, aspect);
     let most = match kind {
         BeatKind::Repel => VM_AIM_REPEL,
         BeatKind::Gather => VM_AIM_GATHER,
@@ -1730,6 +2021,234 @@ pub fn view_model_aimed(
     pose.rotation = Quat::from_axis_angle(axis, angle.min(most)) * pose.rotation;
     pose
 }
+
+/// The arm the view-model hangs from, in the camera's space (world units,
+/// x right, y up, -z ahead): the shoulder, a little right of and well below
+/// the visor, and the forearm's length from the wrist (the glove's origin)
+/// to the elbow. The forearm runs from the wrist along `VM_ARM` in the
+/// view-model's own space, as the forearm model is built
+/// (`tools/viewer/build_field_instrument.py`, `ARM`).
+const VM_SHOULDER: Vec3 = Vec3::new(2.4, -3.2, -0.4);
+const VM_FOREARM: f32 = 3.4;
+const VM_ARM: Vec3 = Vec3::new(1.1, -0.45, 0.55);
+/// The point of the glove that touches the work for a deposit or a process,
+/// in the view-model's own space: the front of the fist, where it holds the
+/// cargo it hands over and meets the door's panel.
+pub const VM_PALM: Vec3 = Vec3::new(-0.2, -0.05, -0.75);
+
+/// The point of the view-model that touches the work in a beat of `kind`:
+/// the instrument's tip for a gather or a repel, the glove for the rest.
+pub fn contact_point(kind: BeatKind) -> Vec3 {
+    if shows_tool(kind) { VM_TIP } else { VM_PALM }
+}
+
+/// How far the view-model is raised at `tick` for scientist `k`: a run of
+/// beats holds it up and only the run's ends ease (the beat table's work
+/// weight over `VM_RAISE_SECONDS`), never less than the beat's own raise.
+const VM_RAISE_SECONDS: f32 = 0.18;
+pub fn view_model_raise(replay: &Replay, k: usize, tick: f32, u: f32) -> f32 {
+    let held = replay.table::<BeatTable>().map_or(0.0, |t| {
+        t.work_weight(
+            k,
+            tick,
+            VM_RAISE_SECONDS * crate::fx::tick_rate(&replay.episode),
+        )
+    });
+    ease_out(held).max(beat_raise(u))
+}
+
+/// The view-model's pose, reaching for the work: `view_model_aimed`, then,
+/// for a gather, a deposit or a process, the glove carried toward the work
+/// so the contact point (`contact_point`) lands on `target` at the impact
+/// and holds there to the hold's end (`motion_plan::reach_weight`), as far
+/// as the eye has settled at the work (`settled`, `work_settled`). The arm
+/// is a two-bone chain from `VM_SHOULDER` (`fx::bones::two_bone`): a target
+/// a little out of its reach gets the straight arm toward it, and one well
+/// past it none, so the glove stays where it rests, aimed at the work. The
+/// forearm turns half way toward the solved elbow, so the sleeve trails
+/// back to the shoulder. A repel fires from where it stands. A pure
+/// function of the beat's progress, the raise, the eye and the target.
+#[allow(clippy::too_many_arguments)]
+pub fn view_model_reach(
+    kind: BeatKind,
+    u: f32,
+    raise: f32,
+    settled: f32,
+    vfov: f32,
+    aspect: f32,
+    eye: Transform,
+    target: Option<Vec3>,
+) -> Transform {
+    let rest = view_model_aimed(kind, u, raise, vfov, aspect, eye, target);
+    // A process keeps the glove at its rest, framed as before the reach.
+    let r = if crate::art::motion_plan::reaches(kind) && kind != BeatKind::Process {
+        crate::art::motion_plan::reach_weight(u) * raise * settled
+    } else {
+        0.0
+    };
+    let Some(target) = target.filter(|_| r > 0.0) else {
+        return rest;
+    };
+    let local = eye.compute_affine().inverse().transform_point3(target);
+    let contact = contact_point(kind);
+    let arm = VM_ARM.normalize();
+    let elbow = rest.translation + rest.rotation * arm * VM_FOREARM;
+    let reach = (elbow - VM_SHOULDER).length() + VM_FOREARM;
+    // Where the wrist must be for the contact to touch, held to the arm's
+    // reach, then the elbow the two bones bend to for it.
+    let place = |rotation: Quat| {
+        let want = local - rotation * contact;
+        let from = want - VM_SHOULDER;
+        VM_SHOULDER + from.clamp_length_max(reach * 0.999)
+    };
+    // A target well past the arm's reach keeps the glove where it rests,
+    // aimed at the work: framing first, contact second.
+    let needed = (local - rest.rotation * contact - VM_SHOULDER).length();
+    let r = r * ((reach * 1.3 - needed) / (reach * 0.3)).clamp(0.0, 1.0);
+    // Nor does the glove reach for work below or beside the frame, out of
+    // the eye's view: it would leave the frame with it.
+    let (half_v, half_h) = ((vfov * 0.5).tan(), (vfov * 0.5).tan() * aspect);
+    let depth = -local.z;
+    let shown = |side: f32, half: f32| {
+        ((half - side.abs() / depth.max(1e-3)) / (half * 0.2)).clamp(0.0, 1.0)
+    };
+    let r = if depth > 0.0 {
+        r * shown(local.y, half_v).min(shown(local.x, half_h))
+    } else {
+        0.0
+    };
+    if r <= 0.0 {
+        return rest;
+    }
+    let mut rotation = rest.rotation;
+    let wrist = place(rotation);
+    let (upper, _) = crate::fx::bones::two_bone(VM_SHOULDER, elbow, rest.translation, wrist);
+    let solved = VM_SHOULDER + upper * (elbow - VM_SHOULDER);
+    if let Some(toward) = (solved - wrist).try_normalize() {
+        let swing = Quat::from_rotation_arc(rotation * arm, toward);
+        rotation = Quat::IDENTITY.slerp(swing, 0.5) * rotation;
+    }
+    let wrist = place(rotation);
+    Transform::from_translation(rest.translation.lerp(wrist, r))
+        .with_rotation(rest.rotation.slerp(rotation, r))
+}
+
+/// How far the glove's fingers close at beat progress `u`, 0 open to 1
+/// the authored grip: closed on the instrument for a gather or a repel;
+/// for a deposit, closed on the cargo until the impact, opened as it lets
+/// go, then easing half shut; for a process, open as it reaches, flat on
+/// the panel at the impact, then easing half shut.
+pub fn finger_curl(kind: BeatKind, u: f32) -> f32 {
+    use crate::fx::beats::{HOLD_END, IMPACT};
+    let after = |from: f32| {
+        if u < IMPACT {
+            from
+        } else if u < IMPACT + 0.08 {
+            from + (0.05 - from) * ease_out((u - IMPACT) / 0.08)
+        } else if u < HOLD_END {
+            0.05
+        } else {
+            0.05 + 0.45 * ease_out((u - HOLD_END) / (1.0 - HOLD_END))
+        }
+    };
+    match kind {
+        BeatKind::Gather | BeatKind::Repel => 1.0,
+        BeatKind::Deposit => after(0.8),
+        BeatKind::Process => after(0.2),
+    }
+}
+
+/// The finger joints' opening at full open, radians, about the glove's own
+/// Z axis (the axis the fingers' knuckles line up along): the knuckle
+/// hinge lifts a little, the middle joint straightens the curled tip
+/// forward, so an open hand is flat; and the thumb swings out.
+const FINGER_OPEN: f32 = 0.35;
+const FINGER_TIP_OPEN: f32 = 1.4;
+const THUMB_OPEN: f32 = 0.5;
+
+/// A hinged part of the glove, with its rest (grip) rotation.
+#[derive(Component, Clone, Copy, Debug)]
+pub struct GloveJoint {
+    pub kind: GloveJointKind,
+    rest: Quat,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum GloveJointKind {
+    Knuckle,
+    Middle,
+    Thumb,
+}
+
+impl GloveJointKind {
+    fn from_name(name: &str) -> Option<Self> {
+        if name == "opposing thumb" {
+            return Some(Self::Thumb);
+        }
+        let rest = name.strip_prefix("finger ")?;
+        match rest.split_once(' ') {
+            None => rest.parse::<u8>().ok().map(|_| Self::Knuckle),
+            Some((n, "tip")) => n.parse::<u8>().ok().map(|_| Self::Middle),
+            _ => None,
+        }
+    }
+
+    /// The joint's rotation from its grip shape at `curl` (1 the grip).
+    pub fn turn(self, curl: f32) -> Quat {
+        let open = 1.0 - curl.clamp(0.0, 1.0);
+        match self {
+            Self::Knuckle => Quat::from_rotation_z(-FINGER_OPEN * open),
+            Self::Middle => Quat::from_rotation_z(-FINGER_TIP_OPEN * open),
+            Self::Thumb => Quat::from_rotation_x(THUMB_OPEN * open),
+        }
+    }
+}
+
+/// The cargo the glove carries into a deposit and hands over at the
+/// impact. It shows only while the scientist's own frame shows cargo to
+/// hand over (`motion_plan::shown_cargo`).
+#[derive(Component)]
+pub struct HeldCargo;
+
+/// The held cargo's size in the view-model (its model is in meters): a
+/// sample cartridge that fills the glove's grip, held along the grip's
+/// axis, where the instrument's handle sits for a gather.
+const CARGO_SCALE: f32 = 2.2;
+const CARGO_IN_HAND: Vec3 = Vec3::new(-0.06, 0.08, -0.38);
+
+/// The cargo's pose in the glove's own space.
+fn cargo_in_hand() -> Transform {
+    Transform::from_translation(CARGO_IN_HAND)
+        .with_rotation(Quat::from_rotation_arc(Vec3::Y, VM_TIP.normalize()))
+        .with_scale(Vec3::splat(CARGO_SCALE))
+}
+
+/// Where the handed-over cargo is at deposit progress `u`, in the camera's
+/// space: in the glove (`glove`, the view-model's pose now) up to the
+/// impact, then left where the glove let it go (`released`, the pose at
+/// the impact), sinking into the door and shrinking away by the hold's
+/// end. None when it is gone.
+pub fn cargo_place(u: f32, glove: Transform, released: Transform) -> Option<Transform> {
+    use crate::fx::beats::{HOLD_END, IMPACT};
+    let held = cargo_in_hand();
+    if u < IMPACT {
+        return Some(glove * held);
+    }
+    let a = ((u - IMPACT) / (HOLD_END - IMPACT)).clamp(0.0, 1.0);
+    (a < 1.0).then(|| {
+        let mut left = released * held;
+        left.translation += left.rotation * Vec3::Y * 0.4 * a;
+        left.scale *= 1.0 - ease_in(a);
+        left
+    })
+}
+
+/// The view-model's contact this frame, for the motion log
+/// (`devtools::log_motion_frame`): the beat's kind, the tick its impact
+/// lands on (its start plus `IMPACT` of its length), and the contact point
+/// and the work site, in world space.
+#[derive(Resource, Default, Clone, Copy, Debug)]
+pub struct ViewModelContact(pub Option<(BeatKind, f32, Vec3, Vec3)>);
 
 /// Whether a beat shows the tool (a gather strikes with it, a repel fires
 /// it); a deposit or a process works with the glove alone.
@@ -1796,6 +2315,37 @@ pub fn spawn_view_model(
                 NotShadowReceiver,
             ));
         });
+    // The cargo a deposit hands over: placed in the camera's space, in the
+    // glove and then at the door (`cargo_place`).
+    commands.spawn((
+        HeldCargo,
+        WorldAssetRoot(server.load("embedded://mesh/thaw_cargo_vessel.glb#Scene0")),
+        Transform::default(),
+        Visibility::Hidden,
+        ChildOf(camera),
+        DespawnOnExit(crate::live::ViewState::Ready),
+    ));
+}
+
+/// Tag the glove's hinged parts (`GloveJoint`) as the forearm model loads,
+/// keeping each one's authored grip rotation.
+pub fn tag_glove_joints(
+    mut commands: Commands,
+    fresh: Query<(Entity, &Name, &Transform), Added<Name>>,
+    parents: Query<&ChildOf>,
+    roots: Query<(), With<ViewModel>>,
+) {
+    for (entity, name, transform) in &fresh {
+        let Some(kind) = GloveJointKind::from_name(name.as_str()) else {
+            continue;
+        };
+        if parents.iter_ancestors(entity).any(|a| roots.contains(a)) {
+            commands.entity(entity).insert(GloveJoint {
+                kind,
+                rest: transform.rotation,
+            });
+        }
+    }
 }
 
 /// Tag newly loaded close-view surfaces without touching any world asset.
@@ -1875,10 +2425,29 @@ pub fn pose_view_model(
             Option<&MeshMaterial3d<StandardMaterial>>,
             &mut Visibility,
         ),
-        Without<ViewModel>,
+        (Without<ViewModel>, Without<HeldCargo>),
     >,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut joints: Query<
+        (&GloveJoint, &mut Transform),
+        (Without<ViewModel>, Without<IsoCamera>, Without<HeldCargo>),
+    >,
+    mut cargo: Query<
+        (&mut Transform, &mut Visibility),
+        (
+            With<HeldCargo>,
+            Without<ViewModel>,
+            Without<IsoCamera>,
+            Without<ViewModelPart>,
+        ),
+    >,
+    (mut materials, mut contact_log): (
+        ResMut<Assets<StandardMaterial>>,
+        Option<ResMut<ViewModelContact>>,
+    ),
 ) {
+    if let Some(log) = contact_log.as_deref_mut() {
+        log.0 = None;
+    }
     let Ok((root, mut transform, mut vis, authored)) = roots.single_mut() else {
         return;
     };
@@ -1903,6 +2472,11 @@ pub fn pose_view_model(
         if *vis != Visibility::Hidden {
             *vis = Visibility::Hidden;
         }
+        for (_, mut cargo_vis) in &mut cargo {
+            if *cargo_vis != Visibility::Hidden {
+                *cargo_vis = Visibility::Hidden;
+            }
+        }
         return;
     };
     let aspect = window.width().max(1.0) / window.height().max(1.0);
@@ -1917,14 +2491,71 @@ pub fn pose_view_model(
         )
         .map(|site| (*eye, site))
     });
+    let raise = view_model_raise(&replay, k, tick, u);
+    let settled = work_settled(&replay, k, tick);
+    let vfov = vertical_fov(aspect);
     let pose = match target {
         Some((eye, site)) => {
-            view_model_aimed(beat.kind, u, vertical_fov(aspect), aspect, eye, Some(site))
+            view_model_reach(beat.kind, u, raise, settled, vfov, aspect, eye, Some(site))
         }
-        None => view_model_pose(beat.kind, u, vertical_fov(aspect), aspect),
+        None => view_model_raised(beat.kind, u, raise, vfov, aspect),
     };
     if *transform != pose {
         *transform = pose;
+    }
+    if let (Some(log), Some((eye, site))) = (contact_log.as_deref_mut(), target) {
+        let at = eye.transform_point(pose.transform_point(contact_point(beat.kind)));
+        let impact = beat.start + crate::fx::beats::IMPACT * beat.length;
+        log.0 = Some((beat.kind, impact, at, site));
+    }
+    let curl = finger_curl(beat.kind, u);
+    for (joint, mut t) in &mut joints {
+        let want = joint.rest * joint.kind.turn(curl);
+        if t.rotation != want {
+            t.rotation = want;
+        }
+    }
+    // A deposit hands over the cargo the scientist carried into it: before
+    // the impact the scientist's own frame shows it; after, the frame just
+    // before the impact (an earlier tick) did.
+    let carried = beat.kind == BeatKind::Deposit && {
+        use crate::fx::beats::IMPACT;
+        let at = if u < IMPACT {
+            tick
+        } else {
+            beat.start + (IMPACT - 0.01) * beat.length
+        };
+        crate::art::motion_plan::shown_cargo(&replay, k, at).is_some_and(|c| !c.is_empty())
+    };
+    let place = carried
+        .then(|| {
+            let released = match target {
+                Some((eye, site)) => view_model_reach(
+                    beat.kind,
+                    crate::fx::beats::IMPACT,
+                    raise,
+                    settled,
+                    vfov,
+                    aspect,
+                    eye,
+                    Some(site),
+                ),
+                None => pose,
+            };
+            cargo_place(u, pose, released)
+        })
+        .flatten();
+    for (mut t, mut cargo_vis) in &mut cargo {
+        let (want_vis, want) = match place {
+            Some(at) => (Visibility::Inherited, at),
+            None => (Visibility::Hidden, *t),
+        };
+        if *t != want {
+            *t = want;
+        }
+        if *cargo_vis != want_vis {
+            *cargo_vis = want_vis;
+        }
     }
     if *vis != Visibility::Inherited {
         *vis = Visibility::Inherited;
@@ -2114,6 +2745,9 @@ pub fn clear_eye(
     }
 }
 
+/// A teammate within this of the line from the eye to the node it gathers
+/// is in the way of the work: about a suit's half width and an arm.
+pub const CLEAR_TEAMMATE: f32 = 6.0;
 /// A scientist whose ground contact is within this distance of the eye (on
 /// the ground) is not drawn while it is: a teammate walking into the eye
 /// would otherwise fill the frame from inside its suit.
@@ -2127,6 +2761,16 @@ pub const CLEAR_GRAZER: f32 = 9.0;
 pub const CLEAR_STALKER: f32 = 8.0;
 pub const CLEAR_LEVIATHAN: f32 = 30.0;
 
+/// Whether a creature standing at `foot` with clearance `radius` is in the
+/// way of the eye's look at `site`: within its radius of the line between
+/// them on the ground, and between them.
+fn between(eye: Vec3, site: Vec3, foot: Vec3, radius: f32) -> bool {
+    let (a, b, p) = (eye.xz(), site.xz(), foot.xz());
+    let d = b - a;
+    let t = (p - a).dot(d) / d.length_squared().max(1e-6);
+    (0.0..1.0).contains(&t) && p.distance(a + d * t) < radius
+}
+
 fn creature_clearance(kind: &str) -> f32 {
     match crate::fauna::shape_kind(kind) {
         "leviathan" => CLEAR_LEVIATHAN,
@@ -2135,7 +2779,8 @@ fn creature_clearance(kind: &str) -> f32 {
     }
 }
 
-/// Hide every actor the eye stands inside: a scientist within
+/// Hide every actor the eye stands inside, and while the eye gathers any
+/// creature between it and its work (`ViewModelContact`): a scientist within
 /// `CLEAR_SCIENTIST` of the eye on the ground (a teammate crossing the
 /// seat's own scientist's path), and a creature within its kind's
 /// clearance (a grazer wandering through the eye, a stalker at the strike).
@@ -2172,10 +2817,16 @@ pub fn clear_eye_of_actors(
             Without<crate::art::iso_world::IsoFaunaModel>,
         ),
     >,
+    contact: Option<Res<ViewModelContact>>,
 ) {
     if !rig.mode.is_ego() {
         return;
     }
+    // While the eye gathers, the line from it to the work.
+    let gathering = contact
+        .and_then(|c| c.0)
+        .filter(|(kind, ..)| *kind == BeatKind::Gather)
+        .map(|(_, _, _, site)| site);
     let Ok(eye) = camera.single().map(|t| t.translation) else {
         return;
     };
@@ -2185,7 +2836,10 @@ pub fn clear_eye_of_actors(
             && eye.y < foot.y + tall
     };
     for (at, mut vis) in &mut agents {
-        if within(at.translation(), CLEAR_SCIENTIST, EYE_HEIGHT + 8.0) && *vis != Visibility::Hidden
+        let foot = at.translation();
+        let in_the_way = gathering.is_some_and(|site| between(eye, site, foot, CLEAR_TEAMMATE));
+        if (within(foot, CLEAR_SCIENTIST, EYE_HEIGHT + 8.0) || in_the_way)
+            && *vis != Visibility::Hidden
         {
             *vis = Visibility::Hidden;
         }
@@ -2198,7 +2852,10 @@ pub fn clear_eye_of_actors(
             continue;
         };
         let radius = creature_clearance(model.kind());
-        if *vis != Visibility::Hidden && within(at.translation(), radius, radius * 2.0 + EYE_HEIGHT)
+        let foot = at.translation();
+        let in_the_way = gathering.is_some_and(|site| between(eye, site, foot, radius));
+        if *vis != Visibility::Hidden
+            && (within(foot, radius, radius * 2.0 + EYE_HEIGHT) || in_the_way)
         {
             *vis = Visibility::Hidden;
         }
@@ -2912,6 +3569,55 @@ mod tests {
             assert_eq!(vis(&app, unseen), Visibility::Hidden);
         }
     }
+
+    /// While the eye gathers, a creature standing between it and the work
+    /// is not drawn; one off to the side, one beyond the work, and any
+    /// creature while the eye does other work, are.
+    #[test]
+    fn a_creature_in_the_way_of_a_gather_is_not_drawn() {
+        for kind in [BeatKind::Gather, BeatKind::Deposit] {
+            let mut app = App::new();
+            app.add_plugins(MinimalPlugins)
+                .insert_resource(CameraRig::new(CameraMode::Ego, 1.0, true))
+                .insert_resource(ViewModelContact(Some((
+                    kind,
+                    0.0,
+                    Vec3::ZERO,
+                    Vec3::new(0.0, 1.0, -40.0),
+                ))))
+                .add_systems(Update, clear_eye_of_actors);
+            app.world_mut()
+                .spawn((IsoCamera, Transform::from_xyz(0.0, EYE_HEIGHT, 0.0)));
+            let mut creature = |x: f32, z: f32| {
+                let root = app
+                    .world_mut()
+                    .spawn((
+                        crate::art::iso_world::IsoFauna::for_test(0),
+                        Visibility::Inherited,
+                    ))
+                    .id();
+                app.world_mut().spawn((
+                    crate::art::iso_world::IsoFaunaModel::for_test("grazer"),
+                    GlobalTransform::from_xyz(x, 0.0, z),
+                    Visibility::Inherited,
+                    ChildOf(root),
+                ));
+                root
+            };
+            let in_way = creature(2.0, -20.0);
+            let aside = creature(CLEAR_GRAZER + 5.0, -20.0);
+            let beyond = creature(0.0, -60.0);
+            app.update();
+            let want = if kind == BeatKind::Gather {
+                Visibility::Hidden
+            } else {
+                Visibility::Inherited
+            };
+            assert_eq!(vis(&app, in_way), want, "{kind:?}");
+            assert_eq!(vis(&app, aside), Visibility::Inherited);
+            assert_eq!(vis(&app, beyond), Visibility::Inherited);
+        }
+    }
 }
 
 /// The eased look and the eased clearance keep one history from the
@@ -3541,6 +4247,249 @@ mod own_work {
     /// The pose follows the beat: below the frame at its start and end,
     /// raised in the lower right through the strike, and a pure function
     /// of the progress.
+    /// While it gathers, the eye stays where the scientist stands and dips
+    /// toward the node (40 units north), its look left to the heading;
+    /// after the beat it eases back up without a jump. A gather begun on
+    /// the move changes nothing.
+    #[test]
+    fn the_eye_dips_and_turns_to_gather_without_stepping() {
+        let replay = ReplayRes(gather(None, None));
+        let ev = EVENT as f32;
+        let work = |tick: f32| work_offset(&replay, None, None, 0, tick, Vec2::ZERO);
+        assert_eq!(work(ev - 1.0), WorkOffset::default());
+        let held = ev + 0.5 * BeatKind::Gather.seconds() * rate(&replay);
+        let at = work(held);
+        assert_eq!(at.step, Vec2::ZERO);
+        assert!((at.drop - GATHER_DIP).abs() < 1e-3);
+        assert_eq!(at.face, None);
+        let end = ev + BeatKind::Gather.seconds() * rate(&replay);
+        let mut previous = work(end - 1.0).drop;
+        for t in 0..=(APPROACH_OUT * rate(&replay)) as i32 {
+            let now = work(end + t as f32).drop;
+            assert!((now - previous).abs() < 0.2, "jumped at {t}");
+            previous = now;
+        }
+        assert_eq!(
+            work(end + APPROACH_OUT * rate(&replay) + 1.0),
+            WorkOffset::default()
+        );
+        let moving = ReplayRes(gather(None, Some(EVENT - 5)));
+        assert_eq!(
+            work_offset(&moving, None, None, 0, held, Vec2::ZERO),
+            WorkOffset::default()
+        );
+        // The look turns toward the work by at most `WORK_TURN_MAX`.
+        let side = WorkOffset {
+            face: Some(Vec2::X),
+            weight: 1.0,
+            ..default()
+        };
+        let turned = side.turn(Vec2::Y);
+        assert!((turned.angle_to(Vec2::Y).abs().to_degrees() - WORK_TURN_MAX).abs() < 1e-3);
+    }
+
+    /// A stand at a geothermal site's rock face (`work_stand`) keeps off the
+    /// scan rocks where it can; within a few units of the work point, which
+    /// is inside them, it cannot, and stands straight back along the look,
+    /// as it does on open ground.
+    #[test]
+    fn the_eye_stands_clear_of_the_site_it_gathers_at() {
+        let zone = |id: u32, x: f32, outpost: bool| Zone {
+            id,
+            name: format!("Z{id}"),
+            x,
+            y: 0.0,
+            is_outpost: outpost,
+            terrain: None,
+        };
+        let mut r = Replay {
+            map: MapData {
+                zones: vec![zone(0, 0.0, true), zone(1, 120.0, false)],
+                resources: vec![
+                    serde_json::from_str::<crate::replay::ResourceNode>(
+                        r#"{"id": 4, "zone_id": 1, "resource_type": "geothermal_ore", "x": 120.0, "y": 0.0}"#,
+                    )
+                    .unwrap(),
+                ],
+                ..default()
+            },
+            ..default()
+        };
+        r.episode.agent_count = 1;
+        let node = r.map.resources[0].clone();
+        let site = crate::art::iso_geothermal_site::contact(&r, &node).unwrap();
+        // Looking from the zone's middle toward the rock face: the work
+        // point sits inside the scan rocks' footprint, so within a gather's
+        // reach every spot is on the rocks; the eye stands straight back.
+        let look = (site - Vec2::new(120.0, 0.0)).normalize();
+        assert!(work_blocked(&r, site - look * STAND_REACH));
+        assert_eq!(
+            work_stand(&r, site, look, STAND_REACH),
+            site - look * STAND_REACH
+        );
+        // Open ground: straight back.
+        let open = Vec2::new(-300.0, 0.0);
+        assert_eq!(
+            work_stand(&r, open, Vec2::X, STAND_REACH),
+            open - Vec2::X * STAND_REACH
+        );
+    }
+
+    /// The glove reaches: at the impact the contact point of a reachable
+    /// target lands on it; an unreachable one gets the arm straight toward
+    /// it, short of it; before the reach builds and for a repel the pose
+    /// is the resting one.
+    #[test]
+    fn the_glove_touches_the_work_at_the_impact() {
+        use crate::fx::beats::IMPACT;
+        let vfov = vertical_fov(16.0 / 9.0);
+        let eye = Transform::default();
+        let rest = view_model_aimed(BeatKind::Deposit, IMPACT, 1.0, vfov, 16.0 / 9.0, eye, None);
+        let near = Vec3::new(0.0, -2.0, -6.0);
+        for kind in [BeatKind::Gather, BeatKind::Deposit] {
+            let pose = view_model_reach(kind, IMPACT, 1.0, 1.0, vfov, 16.0 / 9.0, eye, Some(near));
+            let touch = pose.transform_point(contact_point(kind));
+            assert!(touch.distance(near) < 0.05, "{kind:?} touches at {touch}");
+        }
+        // Before the eye has arrived the glove waits at its rest.
+        assert_eq!(
+            view_model_reach(
+                BeatKind::Gather,
+                IMPACT,
+                1.0,
+                0.0,
+                vfov,
+                16.0 / 9.0,
+                eye,
+                Some(near)
+            ),
+            view_model_aimed(
+                BeatKind::Gather,
+                IMPACT,
+                1.0,
+                vfov,
+                16.0 / 9.0,
+                eye,
+                Some(near)
+            )
+        );
+        // A little out of reach: the straight arm toward it, in frame.
+        let mid = Vec3::new(0.0, -2.5, -8.0);
+        let reach_for = |target: Vec3| {
+            view_model_reach(
+                BeatKind::Deposit,
+                IMPACT,
+                1.0,
+                1.0,
+                vfov,
+                16.0 / 9.0,
+                eye,
+                Some(target),
+            )
+        };
+        let wrist = reach_for(mid).translation;
+        assert!(wrist.z < rest.translation.z, "reaches ahead toward it");
+        assert!(wrist.distance(VM_SHOULDER) < 9.0, "but not off the arm");
+        let half = (vfov * 0.5).tan();
+        assert!(
+            wrist.y / -wrist.z > -half && wrist.x / -wrist.z < half * 16.0 / 9.0,
+            "{wrist}"
+        );
+        // Far out of reach: the glove stays at its rest.
+        assert_eq!(reach_for(Vec3::new(0.0, -2.0, -40.0)), rest);
+        let early = view_model_reach(
+            BeatKind::Deposit,
+            0.0,
+            1.0,
+            1.0,
+            vfov,
+            16.0 / 9.0,
+            eye,
+            Some(near),
+        );
+        assert_eq!(
+            early,
+            view_model_aimed(BeatKind::Deposit, 0.0, 1.0, vfov, 16.0 / 9.0, eye, None)
+        );
+        let repel = view_model_reach(
+            BeatKind::Repel,
+            IMPACT,
+            1.0,
+            1.0,
+            vfov,
+            16.0 / 9.0,
+            eye,
+            Some(near),
+        );
+        assert_eq!(
+            repel,
+            view_model_aimed(
+                BeatKind::Repel,
+                IMPACT,
+                1.0,
+                vfov,
+                16.0 / 9.0,
+                eye,
+                Some(near)
+            )
+        );
+    }
+
+    /// The fingers grip the instrument through a gather or a repel; close
+    /// on the cargo into a deposit and open as it is handed over; are open
+    /// as a process reaches and flat at its impact; and settle half shut.
+    /// The joints' authored shape is the grip.
+    #[test]
+    fn the_fingers_grip_carry_open_and_settle() {
+        use crate::fx::beats::{HOLD_END, IMPACT};
+        assert_eq!(finger_curl(BeatKind::Gather, 0.5), 1.0);
+        assert_eq!(finger_curl(BeatKind::Repel, 0.1), 1.0);
+        assert!(finger_curl(BeatKind::Deposit, IMPACT - 0.01) > 0.7);
+        assert!(finger_curl(BeatKind::Deposit, (IMPACT + HOLD_END) / 2.0) < 0.1);
+        assert!(finger_curl(BeatKind::Process, 0.1) < 0.3);
+        assert!(finger_curl(BeatKind::Process, 0.99) > 0.4);
+        for joint in [
+            GloveJointKind::Knuckle,
+            GloveJointKind::Middle,
+            GloveJointKind::Thumb,
+        ] {
+            assert_eq!(joint.turn(1.0), Quat::IDENTITY);
+            assert!(joint.turn(0.0).angle_between(Quat::IDENTITY) > 0.3);
+        }
+        assert_eq!(
+            GloveJointKind::from_name("finger 2"),
+            Some(GloveJointKind::Knuckle)
+        );
+        assert_eq!(
+            GloveJointKind::from_name("finger 2 tip"),
+            Some(GloveJointKind::Middle)
+        );
+        assert_eq!(
+            GloveJointKind::from_name("opposing thumb"),
+            Some(GloveJointKind::Thumb)
+        );
+        assert_eq!(GloveJointKind::from_name("finger joint 2"), None);
+    }
+
+    /// The cargo rides in the glove into a deposit, stays where the glove
+    /// let it go at the impact, and shrinks away by the hold's end.
+    #[test]
+    fn the_cargo_is_handed_over_at_the_impact() {
+        use crate::fx::beats::{HOLD_END, IMPACT};
+        let glove = Transform::from_xyz(1.0, -1.0, -5.0);
+        let released = Transform::from_xyz(0.0, -2.0, -6.0);
+        let before = cargo_place(0.1, glove, released).unwrap();
+        assert_eq!(before.translation, glove.transform_point(CARGO_IN_HAND));
+        let left = cargo_place(IMPACT + 0.01, glove, released).unwrap();
+        assert!(
+            left.translation
+                .distance(released.transform_point(CARGO_IN_HAND))
+                < 0.1
+        );
+        assert!(left.scale.x < CARGO_SCALE + 1e-3);
+        assert!(cargo_place(HOLD_END, glove, released).is_none());
+    }
+
     #[test]
     fn the_view_model_rises_strikes_and_sinks() {
         let vfov = vertical_fov(16.0 / 9.0);

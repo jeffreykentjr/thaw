@@ -72,6 +72,23 @@ def test_lifted_foot_is_not_planted():
     assert fs["speed_cm_s_p95"] == 0.0
 
 
+def test_view_model_contact_is_measured_at_the_impact():
+    target = [0.0, 10.0, -6.0]
+    frames = []
+    for i in range(20):
+        f = frame(i, {"0": suit(0.0, 0.0)}, mode="Ego")
+        # The glove closes on the door and touches it at frame 10 (tick 20),
+        # the beat's impact; a repel at frame 5 fires from 2 m away.
+        off = 0.5 * abs(10 - i)
+        f["view_model"] = {"kind": "deposit", "impact": 20.0, "contact": [off, 10.0, -6.0], "target": target}
+        frames.append(f)
+    frames[5]["view_model"] = {"kind": "repel", "impact": 10.0, "contact": [0.0, 10.0, -6.0 + 2.0 * mm.VIEW_MODEL_UNITS_PER_M], "target": target}
+    vm = mm.metrics(frames, FPS)["view_model"]
+    assert vm["beats"] == 2
+    assert vm["contact_m_median"] == 0.0
+    assert math.isclose(vm["by_kind_m_median"]["repel"], 2.0, rel_tol=1e-3)
+
+
 def test_reach_is_measured_at_the_action_tick():
     target = [1.0, 1.0, 0.0]
     frames = []

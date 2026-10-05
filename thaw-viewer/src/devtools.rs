@@ -457,6 +457,7 @@ fn log_motion_frame(
         &InheritedVisibility,
     )>,
     footprints: Option<Res<crate::art::fauna_footprint::Footprints>>,
+    contact: Option<Res<crate::ego::ViewModelContact>>,
     mut logged: Local<u32>,
 ) {
     let Some(pb) = pb else {
@@ -529,6 +530,12 @@ fn log_motion_frame(
         "camera": {"p": v3(translation), "q": [rotation.x, rotation.y, rotation.z, rotation.w], "fov": fov, "aspect": aspect},
         "scientists": scientists,
         "fauna": creatures,
+        "view_model": contact.and_then(|c| c.0).map(|(kind, impact, at, site)| serde_json::json!({
+            "kind": format!("{kind:?}").to_lowercase(),
+            "impact": impact,
+            "contact": v3(at),
+            "target": v3(site),
+        })),
     });
     println!("motion {line}");
 }
