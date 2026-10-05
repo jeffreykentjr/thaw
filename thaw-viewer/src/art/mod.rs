@@ -20,6 +20,7 @@
 //!   hide until the analysis layer is on (key A, `--layers analysis`).
 
 pub mod actors;
+pub mod avoidance;
 pub mod beasts;
 pub mod fauna_finish;
 pub(crate) mod fauna_footprint;

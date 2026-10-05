@@ -203,6 +203,104 @@ working on the move, so a short action at the end of a walk can show none of
 its clip. Clip choice is not foot
 inverse kinematics; feet can still slide on slopes.
 
+## Bodies keep apart
+
+The sim has no bodies, so drawn scientists used to pass through each
+other and creatures walked through the scientists they hunted. The viewer
+now moves only the drawing (`thaw-viewer/src/art/avoidance.rs`):
+
+- **Passing scientists sidestep.** Two scientists walking past each other
+  step to their right, keeping a suit's width (two suit radii plus half a
+  unit) and three units of extra berth while they are level. The step
+  builds over the half second before they meet, or the last four gaps when
+  that is nearer, and eases out the same way after. Where a curving path
+  carries a pair across the other's line, the step fades through zero
+  rather than flipping sides.
+- **Standing scientists step apart** along the line between them to the
+  same width, on their drawn positions (after the co-located spread and the
+  station apron). Contact is rounded off over a unit either side of the
+  gap, so a push starts with no jump in speed.
+- **The faster one goes round.** The step goes to whichever of the pair is
+  faster: a walker goes round one who stands, so a standing suit is never
+  slid across the ground with its feet planted, and one catching up goes
+  round the one ahead.
+- **Work keeps its place.** A scientist whose action works something
+  (gather, process, deposit, build, repair), or whose beat plays while it
+  stands, never moves: it takes none of a step, and two at work side by side
+  both stay put (overlapping workers are a matter for the layout). A step
+  taken while walking up eases out over the quarter second before the work
+  starts for a spectator, and ends when it starts for a seat or the eye,
+  which cannot see the work coming. A test scans the art_fauna, art_pacing
+  and art_pacing3 recordings and checks that no scientist at work is moved.
+- **The eye keeps its own line.** In first person the followed scientist
+  takes no step of its own: its body is not drawn, a sidestep would only
+  swing the view, and the eye already keeps clear of what it sees. Its
+  teammates still step round it.
+- **Creatures go round suits.** A creature on the ground steps straight
+  back from any suit inside its core (half its footprint radius at its drawn
+  pose scale) plus a suit radius and a quarter unit. The scientist does not
+  move. A leviathan hovers over its zone and is left where it is.
+- **Eased.** Every push is averaged over 0.18 s, a triangle centered on the
+  tick for a spectator and ending at it for a seat or the eye, so it builds
+  and releases at a bounded rate however fast the bodies close. The average
+  stops at, and eases in after, a held position's jump of the scientist or
+  a teammate within reach of it; a far teammate's jump moves no one.
+- **Seat honesty.** Only bodies the view draws take part: in a seat, a
+  teammate out of view (its last-known marker) and a hidden creature
+  neither push nor are pushed, a focused spectator holds a creature's path
+  still, and a seat's scientist and creature steps read no frame past the
+  one the playhead is interpolating toward (tested between frames).
+- **Cost.** Each scientist's drawn position and step are kept per tick in a
+  bounded memo on the replay, emptied whenever the frames change, and the
+  creature step builds its sample suits once a frame. On art_fauna a frame's
+  position calls and creature steps cost about 0.2 ms, no more than the
+  drawn positions alone did before (the ignored `frame_cost` test).
+
+Every push is a function of the drawn positions at a few ticks around the
+playhead, so pause, seek and a second capture agree, and the determinism
+check is unchanged.
+
+Two scientists walking out of the station together
+(`--frames tests/art_fixtures/art_pacing.thawrec --at-tick 354 --camera
+follow --follow 0 --zoom 4 --paused`): on main their suits run through each
+other (left); now they walk a suit apart (right).
+
+![Scientists walking together, before and after](shots/avoid_pass.jpg)
+
+Metric (`tools/viewer/motion_check.sh`, gated against main's baseline):
+
+| clip | number | main | new |
+|---|---|---|---|
+| iso_work | scientist pair overlap share | 7.3% | 2.3% |
+| iso_follow | scientist pair overlap share | 6.2% | 6.2% |
+| iso_follow | scientist and grazer overlap share | 3.1% | 2.2% |
+| iso_follow | scientist and leviathan overlap share | 6.2% | 6.2% |
+| iso_follow | scientist and creature pops | 0 and 10 | 0 and 10 |
+| all four | slide per contact p95 | unchanged | unchanged |
+| iso_follow | scientist accel p95, m/s2 | 266 | 267 |
+| iso_work | scientist accel p95, m/s2 | 45 | 57 (accepted) |
+
+The baseline records only the accepted iso_work acceleration; every other
+number is main's.
+
+Limits:
+
+- The iso_work acceleration rise was accepted: a body passing through
+  another is a worse defect than a firmer sidestep. It comes from two
+  moments at ticks 350 to 360 and 500 to 516 of art_pacing, where one
+  scientist's station apron step sweeps it through its teammate; main
+  already peaks at 110 to 130 m/s2 as it leaves the station just before.
+  Separating the suits during that sweep adds about ten frames over
+  52 m/s2. The apron layout stays as it is.
+- In art_fauna the scientists run between work spells in a few ticks at
+  540 units a second, so they are never a quarter second clear of their
+  work and are never moved: the pair overlap there stays at main's.
+- The leviathan's overlap with scientists below it is counted by the motion
+  check but is not a pass-through: it hovers over the zone.
+- A creature's threat decals still read its recorded position, so while
+  it is deflected they sit up to its core plus a suit radius off its body.
+  The scientists' marks move with their suits.
+
 ## Authoring a walk
 
 The current surveyor, engineer, and biologist share the same 1.333-second walk

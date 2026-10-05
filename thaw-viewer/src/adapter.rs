@@ -159,6 +159,7 @@ pub fn replay_from_header(h: &SpectatorHeader) -> Replay {
         live: false,
         generation: 0,
         derived: Default::default(),
+        memo: Default::default(),
     }
 }
 

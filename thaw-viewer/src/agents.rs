@@ -105,8 +105,67 @@ pub(crate) fn visual_position(
 }
 
 /// `visual_position` with the body path's window chosen by the caller:
-/// the first-person eye never reads a later frame, in any view.
+/// the first-person eye never reads a later frame, in any view. Passing
+/// teammates step aside (`art::avoidance`).
 pub(crate) fn placed_position(
+    replay: &Replay,
+    fog: &FogView,
+    agent: usize,
+    tick: f32,
+    p: Vec2,
+    ahead: bool,
+) -> Vec2 {
+    let key = (
+        MEMO_PUSH,
+        agent,
+        tick.to_bits(),
+        ahead,
+        crate::art::avoidance::fog_key(fog),
+    );
+    // The common call, at the scientist's own recorded position, reads the
+    // memo; a point carried with it (a footprint, a target) is placed fresh.
+    let unpushed = if replay.agent_position(agent, tick) == Some(p) {
+        drawn_unpushed(replay, fog, agent, tick, ahead).unwrap_or(p)
+    } else {
+        unpushed_position(replay, fog, agent, tick, p, ahead)
+    };
+    unpushed
+        + replay.memo_vec2(key, || {
+            crate::art::avoidance::scientist_push(replay, fog, agent, tick, ahead)
+        })
+}
+
+/// What `Replay::memo_vec2` holds for the drawn scientists: the avoidance
+/// step, and the drawn position before it.
+const MEMO_PUSH: u8 = 1;
+const MEMO_UNPUSHED: u8 = 2;
+
+/// Scientist `agent`'s drawn position at `tick` before teammates step
+/// apart (`unpushed_position` at its own recorded position), remembered for
+/// the tick so every scientist's step reads it once.
+pub(crate) fn drawn_unpushed(
+    replay: &Replay,
+    fog: &FogView,
+    agent: usize,
+    tick: f32,
+    ahead: bool,
+) -> Option<Vec2> {
+    let p = replay.agent_position(agent, tick)?;
+    let key = (
+        MEMO_UNPUSHED,
+        agent,
+        tick.to_bits(),
+        ahead,
+        crate::art::avoidance::fog_key(fog),
+    );
+    Some(replay.memo_vec2(key, || {
+        unpushed_position(replay, fog, agent, tick, p, ahead)
+    }))
+}
+
+/// `placed_position` before teammates step aside: the eased body path, the
+/// co-located spread and the station apron.
+pub(crate) fn unpushed_position(
     replay: &Replay,
     fog: &FogView,
     agent: usize,
@@ -1023,9 +1082,14 @@ mod tests {
         let full = spread_offset(&r, &fog, 0, 60.0, Vec2::ZERO);
         assert!(full.length() > 1.0, "S0 is spread while S1 is there");
         let shown = |tick: f32| visual_position(&r, &fog, 0, tick, Vec2::ZERO);
-        // Alone before the meeting, fully spread once the ease has run.
+        // Alone before the meeting, fully spread once the ease has run. While
+        // the spread eases in the suits stand closer than a suit's width, so
+        // the step apart (`art::avoidance`, averaged over its own window)
+        // runs a little past the spread's ease.
+        let settled = SPREAD_EASE_TICKS
+            + crate::art::avoidance::PUSH_EASE_SECONDS * crate::fx::DEFAULT_TICK_RATE;
         assert_eq!(shown(29.0), Vec2::ZERO);
-        assert!((shown(30.0 + SPREAD_EASE_TICKS) - full).length() < 1e-4);
+        assert!((shown(30.0 + settled) - full).length() < 1e-4);
         assert!((shown(80.0) - full).length() < 1e-4);
         // Back alone once the departure has eased out.
         assert!(shown(90.0 + SPREAD_EASE_TICKS).length() < 1e-4);
