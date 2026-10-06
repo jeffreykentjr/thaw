@@ -128,3 +128,55 @@ gets the full tier's contact shadows and atmosphere.
   atmosphere, a faint cool glow opposite the sun.
 - The atmosphere's sky and the hand drawn specular sky map (which lights
   reflections in first person) differ slightly in hue.
+
+
+## Capture without bloom
+
+For a native capture that needs to exclude bloom, derive a temporary look from
+this checkout. Use the same derived file for every sample in the comparison.
+This disables only the two quality presets' bloom switches; fog, exposure,
+materials, camera, atmosphere and other renderer effects keep their values.
+Run these commands from the repository root:
+
+```sh
+.venv/bin/python - <<'PYTHON'
+from pathlib import Path
+import re
+source = Path("thaw-viewer/assets/look.ron").read_text()
+look, count = re.subn(r"(?m)^(\s*bloom: )(?:true|false)(,)$", r"\g<1>false\2", source)
+assert count == 2, "Inspect the quality presets before deriving a capture look"
+output = Path(".cache/capture-profile/bloom-off.ron")
+output.parent.mkdir(parents=True, exist_ok=True)
+output.write_text(look)
+PYTHON
+THAW_LOOK_FILE="$PWD/.cache/capture-profile/bloom-off.ron" \
+  /absolute/path/to/thaw-viewer --seat-capture thaw-viewer/tests/seat_fixtures/session_fog_r60.jsonl \
+  --at-seq 3244 --seat-play --paused --wait-frames 120 \
+  --screenshot-size 1920x1080 --screenshot "$PWD/.cache/capture-profile/seat.png"
+```
+
+Replace the binary path with the matching build. Record that build, the source
+revision, generated look, fixture, selected sequence and command with exported
+captures. The usual [decoded-image checks](selfplay.md#capture-determinism-validation)
+still apply, including their existing tolerances. This is a native file override;
+browser builds embed their look and require a separate build to change it.
+
+### October 5 diagnostic and limits
+
+A free local check of the inherited still variance rendered twenty default-look
+and twenty bloom-free captures at sequence 3244, with 120 settling frames and
+1920 by 1080 output. Each group produced one decoded raster, zero differing
+channel bytes and zero renderer errors. The two looks were compared within
+their own groups. They are different looks.
+
+The failure did not reproduce. This sample establishes neither a bloom root
+cause nor determinism across states, devices or longer clips. The experimental
+bloom branch remains unmerged; settling and mip initialization remain open if
+the failure returns. The explicit bloom-free command is a capture fallback,
+not a change to the accepted game look or a repair claim.
+
+Reproduction, exact build and look hashes, full images, logs and per-file pixel
+comparisons are retained once at
+`~/Documents/scratch/thaw-radio-mesh-uploads/.cache/bloom-profile-probe/`.
+The command and inputs are in `run.sh` and `context.txt`; `README.md` records
+results and limits. No frozen paper files or paid services were changed.

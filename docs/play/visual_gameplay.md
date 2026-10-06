@@ -3,8 +3,64 @@
 This inventory helps players and content authors see which simulation behaviors
 have a readable representation in the playable viewer. It also directs the next
 art work toward missing feedback instead of adding unrelated decorative assets.
-It is a manual source audit dated October 4, 2026, not a visual acceptance gate.
+It is a manual source audit updated October 6, 2026, not a visual acceptance gate.
 An implemented cue does not establish that it is readable in both cameras.
+
+## Integrated work and active reviews
+
+The tables below describe integrated behavior. Each addition has its own
+review scope and remaining gates:
+
+- Merged shared authored resource placement and contact anchors repair alignment
+  through fog discovery and replay rewind. Physical gathering contact and
+  station framing remain open. A smaller processing target-distance metric
+  came from correcting the target, without moving the glove into contact.
+- The merged offline equipment authoring workflow uses named material roles, packed
+  construction charts and three shared texture maps. Its selected preview
+  stills improve glove and instrument form. The maps remain nearly plain;
+  finished texture quality, carried-item fit and complete action motion are
+  unaccepted. The preview assets have not replaced the bundled assets.
+- A public evidence drawer names observed supply deliveries and confinement.
+  Full trust-mission input and visual checks across native and both browser
+  renderers remain open. A legal mission win alone does not accept its UI.
+- Background near-field geometry preparation and a readiness check address
+  stalls and incomplete captures when changing views or discovering ground.
+  First-person transition completeness and live browser checks remain open.
+  Earlier client video showed a discovery blackout. A connected native repair
+  retains terrain through discovery and wins the same mission. Independent
+  source review accepts the subsequent repair for hidden rebuilt decoration;
+  captures from the earlier build do not validate that repair. Installed height
+  publication, thermal replacement and complete browser coverage remain open.
+
+## Generated-world defects under repair
+
+The October 5 actual-input and fixed-view diagnoses separate three inherited
+defects. None is repaired merely by completing near-field geometry:
+
+- Discovery removes the primary terrain and detail slots while the HUD keeps
+  running. A paired retained-ground-cache control still blacks out, rejecting
+  that cache as the cause. The required scene-lifetime repair must preserve
+  same-session scenery, update newly observed layers and still clear a new
+  session. Public geothermal discoveries can also change terrain inputs.
+- Huge first-person sky slabs are scientist role equipment. Meter-authored
+  additions inherit the imported armature's scale and rotation when parented
+  without preserving their world transforms. Independent review approves
+  the two-role asset repair and verifies original failures, five clips,
+  preserved body surfaces and complete native before/after frames. The repair
+  is merged; finished first-person equipment art remains open.
+- The floating-looking fungus colony has the correct center height. Its wide,
+  rigid contact skirt crosses steep terrain, leaving low vertices far above
+  nearby ground. Root stretching and a compact-form trial both fail visual
+  acceptance. A reusable habitat rule must select supported decorative
+  placements using known terrain; actual harvestable resources remain
+  separate. Camera-specific hiding cannot establish correct placement.
+
+These findings are bounded to the retained generated trust-mission view and
+paired discovery runs. Their corrected whole views and complete live
+transitions still need acceptance on native and both browser renderers.
+
+The [continuation course](continuation_2026_10_05.md) defines the gates. Update
+these entries when the corresponding change integrates and its scope changes.
 
 ## First-person quality
 
@@ -18,7 +74,9 @@ Since October 5 the glove reaches the station's door for a deposit and
 hands a cargo cartridge into it, a gather aims its instrument at the node's
 near face, and the fingers curl from a grip
 ([reach, grip and handover](first_person_equipment.md#reach-grip-and-handover)).
-Sample extraction and recipe-specific processing remain unfinished.
+Sample extraction, item-specific carried goods and recipe-specific processing
+remain unfinished. A shared cartridge currently represents every cargo type;
+the deposit gesture does not establish distinct held items or accepted quality.
 
 The next action pass needs readable contact surfaces, visible sample handling,
 and enough articulation to communicate grip and work. Reuse authored geometry,
@@ -39,12 +97,13 @@ The current close-view beat queue covers only gather, process, deposit, and repe
 | Harvest ore | Gather pose, generic strike burst, vent steam follows reserve | Resource-specific contact, excavation and loaded sample |
 | Harvest fungus or custom resource | Gather pose and shared burst; custom appearances can scale with quantity | Sampling action distinct from mining; contact at actual biological height; creator-defined cues |
 | Process | Glove beat, station puff and brighter windows, cargo result in HUD; observed completion preserves result effects without restarting the long pose | Input insertion, recipe-specific transformation and visible output; custom processing stations |
-| Deposit | Glove beat, cargo arc and destination ring, supply counters; immediate delivery after processing retains its own pose | Held item and socket contact; distinguish accepted supply from spoiled supply |
+| Deposit | Glove and cartridge handover at the station door, cargo arc and destination ring, supply counters; immediate delivery after processing retains its own pose | Item-specific cargo, arbitrary destination contact, distinguish accepted supply from spoiled supply |
 | Build | Isometric work pose and completed structure appearance | Construction stages, material placement and a first-person build beat |
 | Repair | Isometric work pose and health progress in HUD | Damaged versus repaired surface, correct component contact and close-view repair beat |
 | Maintain station | Command receipt and subsystem state | Identify the serviced subsystem; replace parts and show restored operation |
 | Repel fauna | Tool pulse, impact sparks, repel pips and window; witnessed leviathan departure requires an explicit observed ID and visible zone | Reliable target framing in live seats, instrument identity, impact and retreat visible together |
 | Send message | Radio receipt, captions and matched delivered phrases | Human microphone flow; message quality must not be inferred from a decorative signal |
+| Send a placed ping | Six signal choices, explicit recipients, visible place, current cost and channel offer; rings and arcs follow actual simulator receipts in both cameras | Wider mission and narrow browser visual coverage; signals do not establish spoken human communication |
 | Quarantine | Pose/status and audio cue | Recognizable station location and transition; distinguish action receipt from actual confinement |
 | Set marker, claim or release task | Shared note/task UI | Field marker and clear ownership/state change if world-space presentation is added |
 | Store or take raw goods | Inventory/cache UI | Cache prop, stack insertion/removal and carried sample |
@@ -71,6 +130,7 @@ The current close-view beat queue covers only gather, process, deposit, and repe
 | Route opens, closes or becomes hazardous | Known route state and map presentation | A readable physical crossing, obstruction or hazard at eye level |
 | Corruption or misleading reports | Restricted telemetry, actual radio text and status | Evidence-based visual discrepancies; never reveal hidden corruption with a special glow or pose |
 | Custom goods, species, structures and Lua effects | Presentation pack or generic fallback, actual known state | A documented creator contract for animation/contact/effect cues beyond static appearances |
+| Large teams | Scientists, work captions and crew cards are drawn; a 48-scientist fixture exercises the scene | Overlapping commander captions and crew cards extending below the viewport; performance improvement does not establish readable large-team play |
 | Exhaustion, injury and recovery | Scientist pose, energy/status and some strike cues | Live feedback at the affected body and clear recovery transition |
 | Win or loss | Settled mission debrief and result | In-world end beat and continuity into the next session |
 
