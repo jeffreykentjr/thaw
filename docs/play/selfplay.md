@@ -552,3 +552,46 @@ fails that test. The original rejection and focused repair review are retained
 in `/tmp/thaw-paused-shader-capture-review.md`; the local repair gate and
 negative are in `.cache/paused-live-follow-gate.log` and
 `.cache/paused-live-follow-negative.log` in the coordinator checkout.
+
+## Camera surfaces in native motion captures
+
+Smooth camera motion can still cross a wall. Native motion logs now include
+the imported scene roots that have visible mesh descendants, their asset
+paths, and their propagated world transforms. A local geometry check uses
+those transforms and Blender's actual glTF importer to measure the camera
+against a selected static asset:
+
+```sh
+.venv/bin/python tools/viewer/camera_surface_check.py /absolute/path/viewer.log \
+  --asset thaw-viewer/assets/mesh/thaw_station.glb \
+  --asset-path 'embedded://mesh/thaw_station.glb#Scene0' \
+  --expected-frames 90 --out /absolute/path/station-surfaces.json
+```
+
+Use the GLB that the captured build loaded, including an override when one
+was used. The report binds that GLB and the log by checksum. The default
+clearance is the first-person near plane, 0.5 world units. Exit 0 means no
+sample was closer than that distance and no straight segment between
+consecutive samples hit a triangle; exit 1 records measured contacts; exit
+2 means the check could not complete. Missing frames, roots or transforms,
+and changed or moved roots are incomplete checks.
+Use a new output path for each run; existing reports are preserved.
+
+This is a sampled static-mesh diagnostic. It does not prove that a camera
+starts outside a closed volume, cover curved motion between samples, check
+animated geometry, or test other assets and terrain. The selected GLB must
+be static and contain exactly one scene, selected as `Scene0`. Inspect the video with the report, and increase capture sampling
+when a curved path could make a straight segment misleading. It is not a CI
+acceptance gate while the station return path has a known clipping defect.
+Camera smoothing, input behavior and the existing motion baseline are unchanged.
+
+Independent review passes six imported hierarchy and world-transform controls
+against a separate triangle oracle, 31 incomplete-input controls, three
+reconstruction mutants, strict native checks and WASM compatibility. The actual
+90-frame return clip retains every original RGBA byte. Its station check
+correctly fails: one sample is 0.19691 world units from the mesh and two sampled
+segments cross it. This validates the diagnostic, not the camera path.
+Commands, original failures, immutable capture and the independent report remain
+under the sibling `thaw-ego-station-path-work/` and
+`thaw-camera-surface-review-evidence/` directories. The review report is
+`$CHECKOUT`.

@@ -5,6 +5,7 @@ import copy
 import math
 import os
 import subprocess
+import struct
 import sys
 from pathlib import Path
 
@@ -12,8 +13,75 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import motion_metrics as mm
+import camera_surface_check as surface
 
 FPS = 30.0
+
+
+def surface_log(tmp_path, change=None):
+    matrix = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 20, 30, 1]
+    rows = [{"frame": i, "tick": i * 2, "camera": {"p": [40, 20, i]},
+             "world_assets": [{"root": "station", "path": "station.glb#Scene0",
+                               "transform": matrix.copy()}]} for i in range(3)]
+    if change:
+        change(rows)
+    path = tmp_path / "surface.log"
+    path.write_text("loading\n" + "\n".join("motion " + json.dumps(row) for row in rows))
+    return path
+
+
+def test_camera_surface_check_keeps_actual_static_root_transform(tmp_path):
+    data = surface.samples(surface_log(tmp_path), "station.glb#Scene0")
+    assert len(data) == 3
+    assert data[2]["camera"] == [40, 20, 2]
+    assert data[0]["roots"][0]["transform"][12:15] == [10, 20, 30]
+
+
+@pytest.mark.parametrize("change,reason", [
+    (lambda rows: rows[1].pop("world_assets"), "lacks propagated"),
+    (lambda rows: rows[1].update(world_assets=[]), "missing"),
+    (lambda rows: rows[1]["world_assets"][0].update(root="replacement"), "changed or moved"),
+    (lambda rows: rows[1]["world_assets"][0]["transform"].__setitem__(12, 11), "changed or moved"),
+    (lambda rows: rows[1]["world_assets"][0]["transform"].__setitem__(15, 0), "affine"),
+    (lambda rows: rows[1]["world_assets"][0]["transform"].__setitem__(1, float("nan")), "root transform"),
+    (lambda rows: rows[1]["camera"].update(p=[0, 0]), "camera position"),
+    (lambda rows: rows[1].update(frame=2), "consecutive"),
+    (lambda rows: rows[1].update(tick=0), "ticks must increase"),
+])
+def test_camera_surface_check_refuses_incomplete_or_moving_scene(tmp_path, change, reason):
+    with pytest.raises(ValueError, match=reason):
+        surface.samples(surface_log(tmp_path, change), "station.glb#Scene0")
+
+
+def test_camera_surface_check_requires_exact_asset_and_multiple_samples(tmp_path):
+    log = surface_log(tmp_path)
+    with pytest.raises(ValueError, match="missing"):
+        surface.samples(log, "other/station.glb#Scene0")
+    log.write_text(log.read_text().splitlines()[1] + "\n")
+    with pytest.raises(ValueError, match="at least two"):
+        surface.samples(log, "station.glb#Scene0")
+
+
+@pytest.mark.parametrize("scene", [{"animations": [{}]}, {"nodes": [{"skin": 0}]}])
+def test_camera_surface_check_refuses_animated_asset_rest_geometry(tmp_path, scene):
+    text = json.dumps(scene).encode()
+    text += b" " * ((-len(text)) % 4)
+    path = tmp_path / "animated.glb"
+    path.write_bytes(b"glTF" + struct.pack("<IIII", 2, 20 + len(text), len(text), 0x4e4f534a) + text)
+    with pytest.raises(ValueError, match="animated or skinned"):
+        surface.static_glb(path)
+
+
+def test_camera_surface_incomplete_command_preserves_existing_report(tmp_path):
+    path = tmp_path / "existing.json"
+    path.write_text("original report")
+    command = [sys.executable, str(Path(surface.__file__)), str(tmp_path / "missing.log"),
+               "--asset", str(tmp_path / "missing.glb"), "--asset-path", "station.glb#Scene0",
+               "--expected-frames", "90", "--out", str(path)]
+    run = subprocess.run(command, capture_output=True, text=True)
+    assert run.returncode == 2
+    assert "output already exists" in run.stderr
+    assert path.read_text() == "original report"
 
 
 def frame(i, scientists, camera=None, fauna=None, mode="Follow"):
