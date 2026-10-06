@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from tools.viewer.selfplay import Capture, UIInput, audible_output, check_image, parse_ui_line
+from tools.viewer.selfplay import Browser, Capture, UIInput, audible_output, check_image, parse_ui_line
 
 
 def test_capture_waits_for_complete_appended_lines(tmp_path):
@@ -68,6 +68,76 @@ class FakeUI(UIInput):
     def click(self, x, y):
         self.clicks.append((x, y))
         self.page = min(self.page + 1, len(self.pages) - 1)
+
+
+def test_crew_selection_scrolls_clipped_card_before_click(monkeypatch):
+    # These are the actual failed narrow-browser bounds: Margulis lies
+    # inside the window but below the 90-pixel scroll parent's bottom.
+    hidden = {'key': 'crew:2', 'label': 'MARGULIS', 'enabled': True,
+              'bounds': [26, 247, 201, 43]}
+    visible = dict(hidden, bounds=[26, 205, 201, 43])
+    driver = FakeUI([[hidden], [visible]])
+    scrolls = []
+
+    def state():
+        return {'buttons': driver.pages[driver.page],
+                'team_channel_bounds': [10, 148, 232, 90]}
+
+    def scroll(x, y, delta):
+        scrolls.append((x, y, delta))
+        driver.page = 1
+
+    now = [0.]
+    monkeypatch.setattr(driver, 'ui', state)
+    monkeypatch.setattr(driver, 'scroll', scroll, raising=False)
+    monkeypatch.setattr('tools.viewer.selfplay.time.monotonic', lambda: now[0])
+    monkeypatch.setattr('tools.viewer.selfplay.time.sleep', lambda seconds: now.__setitem__(0, now[0] + seconds))
+    driver.press(driver.crew_button(2, 'Margulis'))
+    assert scrolls == [(126, 193, 60)]
+    assert driver.clicks == [(126.5, 221.5)]
+
+
+def test_crew_selection_scrolls_up_and_rejects_disabled_card(monkeypatch):
+    card = {'key': 'crew:0', 'label': 'FOURIER', 'enabled': False,
+            'bounds': [26, 60, 201, 43]}
+    driver = FakeUI([[card], [dict(card, bounds=[26, 170, 201, 43])]])
+    scrolls = []
+
+    def scroll(x, y, delta):
+        scrolls.append((x, y, delta))
+        driver.page = 1
+
+    monkeypatch.setattr(driver, 'ui', lambda: {'buttons': driver.pages[driver.page],
+                                             'team_channel_bounds': [10, 148, 232, 90]})
+    monkeypatch.setattr(driver, 'scroll', scroll, raising=False)
+    now = [0.]
+    monkeypatch.setattr('tools.viewer.selfplay.time.monotonic', lambda: now[0])
+    monkeypatch.setattr('tools.viewer.selfplay.time.sleep', lambda seconds: now.__setitem__(0, now[0] + seconds))
+    with pytest.raises(RuntimeError, match='disabled'):
+        driver.crew_button(0, 'Fourier')
+    assert scrolls == [(126, 193, -60)]
+    assert driver.clicks == []
+
+
+def test_crew_selection_does_not_substitute_a_name_match_for_identity():
+    driver = FakeUI([[{'key': 'crew:3', 'label': 'MARGULIS', 'enabled': True,
+                       'bounds': [26, 170, 201, 43]}]])
+    with pytest.raises(RuntimeError, match='No displayed crew card'):
+        driver.crew_button(2, 'Margulis')
+    assert driver.clicks == []
+
+
+def test_browser_cannot_claim_requested_viewport_from_outer_window_size():
+    driver = Browser.__new__(Browser)
+    driver.viewport = [900, 507]
+    # Actual failures with different Chrome decoration heights. A ready
+    # scene and successful connection do not make these the requested size.
+    for actual in ([900, 364], [900, 451], None):
+        driver.ui = lambda: {'viewport': actual}
+        with pytest.raises(RuntimeError, match='expected'):
+            driver.assert_viewport()
+    driver.ui = lambda: {'viewport': [900, 507]}
+    driver.assert_viewport()
 
 
 def test_action_menu_cannot_hide_scientist_status(monkeypatch):
