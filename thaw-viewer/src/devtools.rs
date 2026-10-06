@@ -431,7 +431,17 @@ fn scientist_entry(root: &GlobalTransform, drawn: bool) -> serde_json::Value {
 /// space and the work its beat lands on with the tick the action resolved;
 /// and each drawn creature's position, kind and footprint radius in world
 /// units. Everything is read from transforms after propagation, so it is
-/// what the frame drew.
+/// what the frame drew. Static imported scene roots with visible mesh
+/// descendants carry their asset paths and propagated transforms for local
+/// camera-surface checks against those meshes.
+#[derive(bevy::ecs::system::SystemParam)]
+struct MotionAssetRoots<'w, 's> {
+    server: Res<'w, AssetServer>,
+    roots: Query<'w, 's, (Entity, &'static WorldAssetRoot, &'static GlobalTransform)>,
+    children: Query<'w, 's, &'static Children>,
+    mesh_visibility: Query<'w, 's, &'static InheritedVisibility, With<Mesh3d>>,
+}
+
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn log_motion_frame(
     state: Res<ClipState>,
@@ -459,6 +469,7 @@ fn log_motion_frame(
     footprints: Option<Res<crate::art::fauna_footprint::Footprints>>,
     contact: Option<Res<crate::ego::ViewModelContact>>,
     view_models: Query<(&GlobalTransform, &InheritedVisibility), With<crate::ego::ViewModel>>,
+    world: MotionAssetRoots,
     mut logged: Local<u32>,
 ) {
     let Some(pb) = pb else {
@@ -524,6 +535,21 @@ fn log_motion_frame(
             || serde_json::json!({"p": v3(at), "kind": model.kind(), "radius": radius}),
         );
     }
+    let world_assets: Vec<_> = world
+        .roots
+        .iter()
+        .filter(|(entity, _, _)| {
+            visible_mesh_below(*entity, &world.children, &world.mesh_visibility)
+        })
+        .filter_map(|(entity, root, transform)| {
+            let path = world.server.get_path(root.0.id())?;
+            Some(serde_json::json!({
+                "root": entity.to_bits().to_string(),
+                "path": path.to_string(),
+                "transform": transform.to_matrix().to_cols_array(),
+            }))
+        })
+        .collect();
     let line = serde_json::json!({
         "frame": *logged - 1,
         "tick": pb.tick,
@@ -531,12 +557,25 @@ fn log_motion_frame(
         "camera": {"p": v3(translation), "q": [rotation.x, rotation.y, rotation.z, rotation.w], "fov": fov, "aspect": aspect},
         "scientists": scientists,
         "fauna": creatures,
+        "world_assets": world_assets,
         "view_model": contact.and_then(|c| c.0).and_then(|(kind, impact, _, site)| {
             let (root, visible) = view_models.single().ok()?;
             view_model_entry(kind, impact, site, root, visible.get())
         }),
     });
     println!("motion {line}");
+}
+
+/// A loaded root alone cannot establish that a mesh was visible. Read the
+/// same propagated visibility used for the frame's actor samples.
+fn visible_mesh_below(
+    root: Entity,
+    children: &Query<&Children>,
+    meshes: &Query<&InheritedVisibility, With<Mesh3d>>,
+) -> bool {
+    std::iter::once(root)
+        .chain(children.iter_descendants(root))
+        .any(|entity| meshes.get(entity).is_ok_and(|visibility| visibility.get()))
 }
 
 /// Read the propagated attachment, including any late camera effects. The
@@ -650,6 +689,37 @@ mod clip_tests {
         assert!((scale - expected).abs() < 1e-4, "{scale} != {expected}");
         // A suit the frame does not draw logs no position.
         assert!(scientist_entry(&root, false)["p"].is_null());
+    }
+
+    #[test]
+    fn motion_asset_roots_require_a_visible_mesh_descendant() {
+        use bevy::ecs::system::SystemState;
+        let mut world = World::new();
+        let root = world.spawn_empty().id();
+        let holder = world.spawn(ChildOf(root)).id();
+        let mesh = world
+            .spawn((
+                ChildOf(holder),
+                Mesh3d::default(),
+                InheritedVisibility::HIDDEN,
+            ))
+            .id();
+        let mut queries = SystemState::<(
+            Query<&Children>,
+            Query<&InheritedVisibility, With<Mesh3d>>,
+        )>::new(&mut world);
+        {
+            let (children, meshes) = queries.get(&world).unwrap();
+            assert!(!visible_mesh_below(root, &children, &meshes));
+        }
+        world.entity_mut(mesh).insert(InheritedVisibility::VISIBLE);
+        {
+            let (children, meshes) = queries.get(&world).unwrap();
+            assert!(visible_mesh_below(root, &children, &meshes));
+        }
+        world.entity_mut(mesh).remove::<Mesh3d>();
+        let (children, meshes) = queries.get(&world).unwrap();
+        assert!(!visible_mesh_below(root, &children, &meshes));
     }
 
     #[test]
