@@ -1200,8 +1200,7 @@ mod capture {
         }
     }
 
-    /// Frames past `--wait-frames` to wait for the view to settle before
-    /// capturing anyway.
+    /// Frames past `--wait-frames` to wait before refusing an incomplete view.
     const SETTLE_LIMIT: u32 = 1800;
 
     #[allow(clippy::too_many_arguments)]
@@ -1212,6 +1211,7 @@ mod capture {
         settle: Res<crate::devtools::Settle>,
         actors: Option<Res<crate::devtools::ActorScreen>>,
         rects: Option<Res<crate::devtools::UiRects>>,
+        mut exit: MessageWriter<AppExit>,
         mut frames: Local<u32>,
         mut settled: Local<u32>,
     ) {
@@ -1223,10 +1223,14 @@ mod capture {
         // the same on every run however long loading took.
         *frames += 1;
         if !settle.settled() {
+            *settled = 0;
             if *frames < capture.wait_frames + SETTLE_LIMIT {
                 return;
             }
-            eprintln!("capture: the view did not settle; capturing anyway");
+            capture.taken = true;
+            eprintln!("capture: the requested view did not settle; no screenshot saved");
+            exit.write(AppExit::error());
+            return;
         } else {
             *settled += 1;
             if *settled < capture.wait_frames.max(1) {
@@ -1260,6 +1264,30 @@ mod capture {
     #[cfg(test)]
     mod tests {
         use super::*;
+
+        #[test]
+        fn incomplete_capture_exits_with_error_without_requesting_a_screenshot() {
+            let mut app = App::new();
+            app.insert_resource(Capture {
+                path: "never-captured.png".into(),
+                wait_frames: 0,
+                taken: false,
+                target: None,
+            })
+            .init_resource::<crate::devtools::Settle>()
+            .add_message::<AppExit>()
+            .add_systems(Update, take_screenshot);
+            for _ in 0..SETTLE_LIMIT - 1 {
+                app.update();
+                assert!(!app.world().resource::<Capture>().taken);
+                assert!(app.should_exit().is_none());
+            }
+            app.update();
+            assert_eq!(app.should_exit(), Some(AppExit::error()));
+            assert!(app.world().resource::<Capture>().taken);
+            let mut screenshots = app.world_mut().query::<&Screenshot>();
+            assert_eq!(screenshots.iter(app.world()).count(), 0);
+        }
 
         #[test]
         fn fixed_capture_keeps_requested_size_despite_desktop_clamping() {
