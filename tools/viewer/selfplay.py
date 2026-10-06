@@ -213,6 +213,41 @@ class UIInput:
             raise RuntimeError('Displayed control has no clickable bounds')
         self.click(x + width / 2, y + height / 2)
 
+    def crew_button(self, scientist, label):
+        """Scroll the actual team channel until the requested card is clickable."""
+        deadline = time.monotonic() + 15
+        previous, since = None, None
+        while time.monotonic() < deadline:
+            state = self.ui()
+            card = next((b for b in state.get('buttons', [])
+                         if b['key'] == f'crew:{scientist}'), None)
+            channel = state.get('team_channel_bounds')
+            if card is None or not channel:
+                raise RuntimeError(f'No displayed crew card or team channel for {label}')
+            x, y, width, height = channel
+            left, top, w, h = card['bounds']
+            # The viewer probe clips to the window, while picking also clips
+            # to the scroll parent. Use their intersection for the real click.
+            right, bottom = min(left + w, x + width), min(top + h, y + height)
+            left, top = max(left, x), max(top, y)
+            if right > left and bottom > top:
+                shown = dict(card, bounds=[left, top, right - left, bottom - top])
+                if shown != previous:
+                    previous, since = shown, time.monotonic()
+                if time.monotonic() - since >= .5:
+                    if not shown['enabled']:
+                        raise RuntimeError(f'Displayed control is disabled: {label}')
+                    return shown
+                time.sleep(.1)
+            else:
+                if min(width, height) <= 0:
+                    raise RuntimeError('Team channel has no scrollable bounds')
+                delta = 60 if card['bounds'][1] >= y + height else -60
+                self.scroll(x + width / 2, y + height / 2, delta)
+                previous, since = None, None
+                time.sleep(.25)
+        raise RuntimeError(f'Crew card never became clickable: {label}')
+
     def choose(self, label):
         # Menus can have several pages. Inspect actual displayed labels and
         # click the visible paging row instead of assuming choice numbers.
@@ -378,6 +413,9 @@ def audible_output(stats):
 
 class Browser(UIInput):
     def __init__(self, args, route, out):
+        self.viewport = list(map(int, args.browser_size.split('x')))
+        if len(self.viewport) != 2 or min(self.viewport) <= 0:
+            raise ValueError('Browser size must be positive WIDTHxHEIGHT')
         import websocket
         from tools.viewer.web_check import free_port, serve
         self.ui_log = (out / 'viewer-ui.jsonl').open('w')
@@ -410,6 +448,10 @@ class Browser(UIInput):
         self.ui_state = {"buttons": []}
         self.call('Page.enable')
         self.call('Runtime.enable')
+        # Chrome's outer window includes decorations whose height varies by
+        # version. Set the actual page viewport before the viewer is loaded.
+        self.call('Emulation.setDeviceMetricsOverride', width=self.viewport[0],
+                  height=self.viewport[1], deviceScaleFactor=1, mobile=False)
         if args.enable_sound:
             self.call('Page.addScriptToEvaluateOnNewDocument', source=AUDIO_OUTPUT_PROBE)
         endpoint, token = route.split('?token=')
@@ -440,6 +482,11 @@ class Browser(UIInput):
         self.call('Runtime.evaluate', expression='0')
         return self.ui_state
 
+    def assert_viewport(self):
+        actual = self.ui().get('viewport')
+        if actual != self.viewport:
+            raise RuntimeError(f'Browser canvas is {actual}, expected {self.viewport}')
+
     def key(self, key):
         special = {'Enter': ('Enter', 13), 'Tab': ('Tab', 9), 'Escape': ('Escape', 27), 'Home': ('Home', 36)}
         code, vk = special.get(key, (f'Digit{key}' if key.isdigit() else f'Key{key.upper()}', ord(key.upper()[0])))
@@ -454,6 +501,13 @@ class Browser(UIInput):
         for kind in ('mousePressed', 'mouseReleased'):
             self.call('Input.dispatchMouseEvent', type=kind, x=x, y=y, button='left', clickCount=1)
             time.sleep(.15)
+
+    def scroll(self, x, y, delta):
+        self.ui_log.write(json.dumps({'scroll': [x, y, delta]}) + '\n')
+        self.ui_log.flush()
+        self.call('Input.dispatchMouseEvent', type='mouseMoved', x=x, y=y)
+        self.call('Input.dispatchMouseEvent', type='mouseWheel', x=x, y=y,
+                  deltaX=0, deltaY=delta)
 
     def screenshot(self, path):
         path.write_bytes(base64.b64decode(self.call('Page.captureScreenshot', format='png')['data']))
@@ -969,7 +1023,7 @@ def run(args):
             command(['Tab'], 'select_scientist')
         else:
             offset = len(capture.refresh())
-            driver.press(driver.button(name))
+            driver.press(driver.crew_button(scientist, name))
             capture.single_receipt(offset, 'select_scientist')
         capture.wait(lambda: capture.latest('hello')['seat'] == scientist, f'{name} selection')
     def pick(menu, label, tool):
@@ -1004,6 +1058,8 @@ def run(args):
             driver.focus()
         driver.displayed(capture.obs()['tick'])
         driver.framed()
+        if isinstance(driver, Browser):
+            driver.assert_viewport()
         driver.checked_screenshot(out / 'reconnected.png')
         if isinstance(driver, Browser) and args.enable_sound:
             renewed = out / 'reconnected-sound'
@@ -1045,6 +1101,8 @@ def run(args):
         driver.button('Start')
         driver.displayed(capture.obs()['tick'])
         driver.framed()
+        if isinstance(driver, Browser):
+            driver.assert_viewport()
         driver.checked_screenshot(out / 'ready.png')
         if args.enable_sound:
             before_sound = len(capture.refresh())
@@ -1315,7 +1373,7 @@ def main():
     parser.add_argument('--pace', type=float, default=30)
     parser.add_argument('--start-click', action='store_true', help='Test the visible start button instead of Enter')
     parser.add_argument('--enable-sound', action='store_true', help='Browser: click sound and require a running audio context')
-    parser.add_argument('--browser-size', default='1280x720', help='Browser window size as WIDTHxHEIGHT')
+    parser.add_argument('--browser-size', default='1280x720', help='Actual browser page viewport as WIDTHxHEIGHT')
     args = parser.parse_args()
     if args.scripted_crew and (args.mission != 'first_supply' or args.seat != 0):
         parser.error('--scripted-crew selfplay requires --mission first_supply --seat 0')

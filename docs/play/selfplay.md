@@ -636,3 +636,58 @@ repair; its source and command bindings are preserved in
 These checks accept the bounded walking-sample correction. They do not approve
 the rejected camera route or establish complete visual quality. Physical
 habitat camera contacts, first-person equipment and work framing remain open.
+
+### Clipped crew controls in browser self-play
+
+An October 6 narrow browser run completed manual supply work and reconnected,
+then clicked Margulis below the team channel's clipped area. The viewer probe
+reports window-clipped button bounds; that alone does not establish that a
+scroll parent's contents are clickable. The failed card occupied y=247..290
+while its channel occupied y=148..238. The requested outer window was 900 by
+507; its actual canvas was 900 by 364.
+
+Browser crew selection now finds the granted scientist by its `crew:N` control
+identity, intersects its bounds with the displayed team channel, and uses real
+wheel input over that channel when the card is above or below it. It clicks
+only the stable visible intersection and retains the existing single-receipt
+and selected-scientist checks. It adds no API command or receipt fallback.
+Three focused regressions cover scrolling down, scrolling back up, disabled
+cards and mismatched identities. The viewport follow-up below brings the
+complete runner suite to 18 passing tests.
+
+The original failure and read-only click diagnostics remain under
+`~/Documents/scratch/thaw-apron-turn-integration-work/browser-input-88-v2/`
+and `browser-input-88-v3/`. The repair's actual-input rerun is at
+`browser-input-88-v4/`. WebGPU and WebGL2 each win with 12 checks, including
+all four scientists, both crew orders, reconnect, audio and the settled
+debrief. Each uses 17 real clicks and three wheel inputs. A runtime old-consumer
+control fails the real clipped-card regression; its original name-only method
+clicks the hidden card without scrolling. The command and consumer hashes are
+preserved with the run.
+
+Independent review remains pending: a genuinely fresh reviewer could not be
+created because the session's agent thread limit was reached. No reviewer ran
+and no source approval is claimed for this consumer fix. This repair does not
+change HUD placement or certify general ancestor clipping in the viewer's
+control probe.
+
+### Actual browser viewport dimensions
+
+Chrome's outer window includes decoration height. One settled 900 by 594
+window produced a 900 by 451 canvas; the earlier 900 by 507 window produced
+900 by 364. An initial `about:blank` reading before Chrome settled differed
+from the later production page, so compensating with an assumed decoration
+height is unreliable.
+
+The browser runner now sets the requested page viewport through CDP before
+loading the viewer, at a device scale of one, and checks the viewer's actual
+viewport before the first game command and after reconnect. `--browser-size`
+therefore specifies the game viewport. A focused regression rejects both
+observed wrong dimensions and a missing report. The actual commander rerun
+with this consumer is under `browser-input-88-v5/` in the walking repair's
+evidence directory. WebGPU and WebGL2 each win all 12 checks, with actual
+900 by 507 ready and debrief captures and matching initial/reconnect viewport
+reports. Both source-bound runs use the same frozen viewer package as the
+earlier input checks; the later CLI help edit only clarifies the dimension
+description. Fresh independent review remains blocked on reviewer capacity.
+Earlier wins retain their original 900 by 364 dimensions.
