@@ -386,6 +386,28 @@ These checks do not accept the first-person equipment or establish readable
 creature impact. See the [gameplay visual inventory](visual_gameplay.md).
 
 
+### Native screenshot settling failures
+
+A native `--screenshot` waits for consecutive settled frames. If the view stays
+incomplete for the existing settling limit, the viewer exits with code 1 and
+saves no new image. Previously it forced a screenshot and reported success.
+Callers must check the exit code and use a fresh output path. This change does
+not add a new asset-readiness guarantee or change clips and browser captures.
+
+The production-system regression reaches the deadline and verifies an error
+exit without a screenshot request. Fresh independent review also checks a
+nonzero wait, interrupted readiness, zero/one-frame waits, terminal refusal
+and recovery at the deadline; reverting the old behavior fails the negative
+and interrupted-readiness assertions. Its fresh ordinary native repeat is
+identical in decoded RGB pixels. A development structure-state renderer
+control supplied a valid empty requested scene: the former path saved the old
+normal scene, while the repaired path exits 1 without an image. Its ordinary
+scene still saves a screenshot with code 0 and identical decoded RGB pixels.
+These runtime controls include the separate, unmerged structure-state CPU
+settling extension; they are not evidence that stock main detects empty scenes.
+Exact commands, builds, failed controls and outputs remain at
+`$CHECKOUT/capture-guard/`.
+
 ## Action menus and completed-state captures
 
 The Actions picker uses the measured scientist-card height when deciding
