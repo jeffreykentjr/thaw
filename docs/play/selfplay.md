@@ -595,3 +595,44 @@ Commands, original failures, immutable capture and the independent report remain
 under the sibling `thaw-ego-station-path-work/` and
 `thaw-camera-surface-review-evidence/` directories. The review report is
 `~/Documents/scratch/thaw-camera-surface-independent-review.md`.
+
+### Station walking sample repair
+
+A direct four-scientist public-route probe found a sampling jump in the drawn
+body path on an approach opposite the scientist's station apron position. The
+sixteen midpoint samples changed one diameter contribution at once, producing
+3.1276 world units of movement across 0.001 tick. Integrating the cells that
+span that turn reduced the same probe to 0.0068 units; other cells retain their
+ordinary midpoint sample. Independent review of the first prototype found
+new 0.16 to 0.17-unit jumps when the sampling method changed on nearby
+approaches. The revised estimate blends smoothly across that transition.
+Regressions cover the original pole and those two nearby approaches at
+shrinking time intervals, with matching four-agent, 60 Hz metadata.
+
+The proposed body-path repair is isolated from the unaccepted camera route.
+It does not change simulation positions, replay data or camera clearance.
+The local investigation and retained failed camera trials are at
+`~/Documents/scratch/thaw-ego-hab-clearance-work/README.md`.
+Strict native checks pass 591 tests with four existing ignores. All five
+unchanged native motion checks pass. Independent source review approves the
+isolated repair, executes both old-kernel negatives, checks ordinary cells
+against the original arithmetic, and exercises translated, interrupted,
+replaced, rewound and random-seek routes. Its report is
+`~/Documents/scratch/thaw-apron-plane-source-review.md`.
+
+Packaged WebGPU and WebGL2 first-supply runs each win through actual input with
+12 checks, including both cameras, manual work, all four scientists, crew
+orders, reconnect, audio and the settled debrief. The command is
+`tools/viewer/selfplay.py --renderer webgpu --mission first_supply
+--browser-size 900x507 --enable-sound --start-click`, repeated for `webgl2`
+with the source-bound package, explicit bridge and fresh verification recorded
+in `~/Documents/scratch/thaw/.cache/apron-turn-browser-input-v4.sh`.
+The actual canvas is 900 by 364, because this argument sets the outer window.
+The original stale-verification failure and clipped crew-card failure remain
+in the preceding runs. The successful consumer uses the separate scroll
+repair; its source and command bindings are preserved in
+`~/Documents/scratch/thaw-apron-turn-integration-work/browser-input-88-v4/`.
+
+These checks accept the bounded walking-sample correction. They do not approve
+the rejected camera route or establish complete visual quality. Physical
+habitat camera contacts, first-person equipment and work framing remain open.

@@ -212,13 +212,66 @@ fn eased_apron(replay: &Replay, agent: usize, tick: f32, base: Vec2, ahead: bool
     ) else {
         return step(base);
     };
+    let sample = |t| {
+        let then = replay.agent_position(agent, t).unwrap_or(now);
+        step(base + then - now)
+    };
     let mut sum = Vec2::ZERO;
     for i in 0..APRON_SAMPLES {
+        let a = lo + (hi - lo) * i as f32 / APRON_SAMPLES as f32;
+        let b = lo + (hi - lo) * (i + 1) as f32 / APRON_SAMPLES as f32;
         let t = lo + (hi - lo) * (i as f32 + 0.5) / APRON_SAMPLES as f32;
-        let then = replay.agent_position(agent, t).unwrap_or(now);
-        sum += step(base + then - now);
+        let middle = sample(t);
+        let left = sample(a);
+        let right = sample(b);
+        // The radial apron projection changes sides when an approach
+        // crosses its center. One midpoint then contributes a whole
+        // diameter in a single instant. Blend into the integrated estimate
+        // as a cell spans a large turn; switching estimates at a hard
+        // threshold would introduce a smaller jump on other approaches.
+        let turn = left
+            .distance(right)
+            .max(left.distance(middle))
+            .max(right.distance(middle));
+        let t = ((turn - HAB_CLEARANCE * 0.5) / (HAB_CLEARANCE * 0.5)).clamp(0.0, 1.0);
+        sum += if t > 0.0 {
+            let blend = t * t * t * (10.0 + t * (-15.0 + 6.0 * t));
+            middle.lerp(
+                apron_cell_mean(&sample, a, b, [left, middle, right], 12),
+                blend,
+            )
+        } else {
+            middle
+        };
     }
     sum / APRON_SAMPLES as f32
+}
+
+fn apron_cell_mean(
+    sample: &impl Fn(f32) -> Vec2,
+    a: f32,
+    b: f32,
+    values: [Vec2; 3],
+    depth: u8,
+) -> Vec2 {
+    let [left, middle, right] = values;
+    let midpoint = (a + b) * 0.5;
+    let quarter = sample((a + midpoint) * 0.5);
+    let three_quarters = sample((midpoint + b) * 0.5);
+    let coarse = (left + middle * 4.0 + right) / 6.0;
+    let fine = (left + quarter * 4.0 + middle * 2.0 + three_quarters * 4.0 + right) / 12.0;
+    if depth == 0 || midpoint == a || midpoint == b || fine.distance(coarse) < 0.015 {
+        return fine;
+    }
+    (apron_cell_mean(sample, a, midpoint, [left, quarter, middle], depth - 1)
+        + apron_cell_mean(
+            sample,
+            midpoint,
+            b,
+            [middle, three_quarters, right],
+            depth - 1,
+        ))
+        * 0.5
 }
 
 fn projected_art_anchor(
@@ -1027,6 +1080,98 @@ fn update_trails(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn apron_roundtrip(agent: usize, bearing: usize, together: bool) -> Replay {
+        let mut r = Replay::default();
+        r.episode.agent_count = 4;
+        r.episode.tick_rate = Some(60.0);
+        r.map.zones = vec![crate::replay::Zone {
+            id: 0,
+            name: "Outpost".into(),
+            x: 0.0,
+            y: 0.0,
+            is_outpost: true,
+            terrain: None,
+        }];
+        let direction = Vec2::from_angle(bearing as f32 * std::f32::consts::TAU / 64.0);
+        for tick in 0..=300 {
+            let progress = if tick < 35 {
+                0.0
+            } else if tick < 65 {
+                (tick - 35) as f32 / 30.0
+            } else if tick < 175 {
+                1.0
+            } else {
+                (1.0 - (tick - 175) as f32 / 30.0).max(0.0)
+            };
+            r.push_frame(Frame {
+                tick,
+                agents: (0..4)
+                    .map(|k| {
+                        let p = if k == agent {
+                            direction * (93.214 * progress)
+                        } else if together {
+                            Vec2::ZERO
+                        } else {
+                            Vec2::new(1000.0 + k as f32 * 100.0, 1000.0)
+                        };
+                        AgentFrame {
+                            x: Some(p.x),
+                            y: Some(p.y),
+                            zone: Some(0),
+                            action: if k == agent && progress > 0.0 && progress < 1.0 {
+                                "move"
+                            } else {
+                                "noop"
+                            }
+                            .into(),
+                            ..default()
+                        }
+                    })
+                    .collect(),
+                ..default()
+            });
+        }
+        r
+    }
+
+    #[test]
+    fn an_opposite_apron_approach_has_no_subtick_body_jump() {
+        let r = apron_roundtrip(0, 56, true);
+        for delta in [0.25, 0.01, 0.001] {
+            let mut worst = (0.0f32, 0.0f32);
+            for i in 0..=5000 {
+                let t = 197.0 + i as f32 * 0.001;
+                let position = |t| {
+                    let p = r.agent_position(0, t).unwrap();
+                    unpushed_position(&r, &FogView::default(), 0, t, p, false)
+                };
+                let step = position(t).distance(position(t + delta));
+                if step > worst.0 {
+                    worst = (step, t);
+                }
+            }
+            // A midpoint changing sides used to move the body 3.125 units
+            // even as delta approached zero. Movement must scale with time.
+            assert!(worst.0 < delta * 8.0 + 0.002, "delta={delta}: {worst:?}");
+        }
+    }
+
+    #[test]
+    fn nearby_apron_approaches_do_not_jump_when_the_sampling_method_changes() {
+        for (agent, bearing, lo, hi) in [(2, 7, 200.61, 200.63), (1, 63, 201.14, 201.16)] {
+            let r = apron_roundtrip(agent, bearing, false);
+            let position = |t| {
+                let p = r.agent_position(agent, t).unwrap();
+                unpushed_position(&r, &FogView::default(), agent, t, p, false)
+            };
+            for i in 0..=1000 {
+                let t = lo + (hi - lo) * i as f32 / 1000.0;
+                let step = position(t).distance(position(t + 0.00005));
+                assert!(step < 0.003, "agent={agent} tick={t}: step={step}");
+            }
+        }
+    }
 
     #[test]
     fn station_actors_walk_around_the_hab() {
