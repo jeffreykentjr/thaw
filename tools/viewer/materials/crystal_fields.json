@@ -1,0 +1,19 @@
+{
+  "materials": [
+    "crystal body",
+    "crystal fracture face",
+    "crystal tip"
+  ],
+  "fields": {
+    "striation_spacing_m": 0.14,
+    "striation_width_m": 0.03,
+    "striation_depth_m": 0.0012,
+    "striation_contrast": 0.1,
+    "inclusion_spacing_m": 0.3,
+    "inclusion_width_m": 0.035,
+    "inclusion_contrast": 0.04,
+    "roughness": 0.24,
+    "striation_roughness": 0.07,
+    "inclusion_roughness": 0.025
+  }
+}

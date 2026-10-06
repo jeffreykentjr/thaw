@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 import subprocess
 import sys
@@ -51,21 +52,35 @@ def bake(job):
     bpy.ops.object.join()
     obj = bpy.context.object
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    metric = None
+    if job.get("metric_uv"):
+        if not obj.data.uv_layers or job.get("uv_layout") != "source":
+            raise ValueError("metric crystal fields require authored source UV charts")
+        metric = obj.data.uv_layers.new(name="CrystalMetric", do_init=True)
+        obj.data.uv_layers.active_index = 0
+        obj.data.uv_layers[0].active_render = True
     pigment = job.get("pigment_attribute")
     if pigment and pigment not in obj.data.color_attributes:
         raise ValueError(f"source does not contain pigment attribute {pigment}")
-    if job.get("reference"):
-        before = set(bpy.context.scene.objects)
-        bpy.ops.import_scene.gltf(filepath=job["reference"])
-        references = [o for o in bpy.context.scene.objects if o not in before and o.type == "MESH"]
+    if job.get("reference") or job.get("height_units") is not None:
         from mathutils import Vector
         def height(objects):
             z = [(o.matrix_world @ Vector(p)).z for o in objects for p in o.bound_box]
             return max(z) - min(z)
-        ratio = height(references) / height([obj])
-        for reference in list(bpy.context.scene.objects):
-            if reference not in before:
-                bpy.data.objects.remove(reference, do_unlink=True)
+        if job.get("reference"):
+            before = set(bpy.context.scene.objects)
+            bpy.ops.import_scene.gltf(filepath=job["reference"])
+            references = [o for o in bpy.context.scene.objects if o not in before and o.type == "MESH"]
+            target_height = height(references)
+            for reference in list(bpy.context.scene.objects):
+                if reference not in before:
+                    bpy.data.objects.remove(reference, do_unlink=True)
+        else:
+            target_height = job["height_units"]
+        ratio = target_height / height([obj])
+        if metric is not None:
+            for loop in metric.data:
+                loop.uv *= ratio
         bpy.ops.object.select_all(action="DESELECT")
         obj.select_set(True)
         bpy.context.view_layer.objects.active = obj
@@ -83,7 +98,7 @@ def bake(job):
     if job.get("bevel_meters", 0) > 0:
         bevel = obj.modifiers.new("Physical edges", "BEVEL")
         bevel.width = job["bevel_meters"] * 10.0
-        bevel.segments = 3
+        bevel.segments = job.get("bevel_segments", 3)
         bevel.limit_method = "ANGLE"
         bevel.angle_limit = .35
         bpy.ops.object.modifier_apply(modifier=bevel.name)
@@ -132,6 +147,44 @@ def bake(job):
                                 margin_method="FRACTION", rotate=True)
     bpy.ops.object.mode_set(mode="OBJECT")
     obj.data.uv_layers.active.name = "MaterialUV"
+    if job.get("tangents"):
+        # Pack polygon charts before triangulation so chart scale does not
+        # depend on the bevel's diagonal split.
+        triangulate = obj.modifiers.new("Tangent triangles", "TRIANGULATE")
+        triangulate.keep_custom_normals = True
+        bpy.ops.object.modifier_apply(modifier=triangulate.name)
+        # A bevel can duplicate UV corners on a real triangle. Give only
+        # collapsed charts a planar island at the existing physical density.
+        from mathutils import Vector
+        uv = obj.data.uv_layers.active.data
+        densities, collapsed = [], []
+        for face in obj.data.polygons:
+            a, b, c = (uv[i].uv for i in face.loop_indices)
+            ab, ac = b - a, c - a
+            area = abs(ab.x * ac.y - ab.y * ac.x) / 2
+            if area < 1e-10:
+                collapsed.append(face)
+            elif face.area > 1e-10:
+                densities.append(area / face.area)
+        density = median(densities) ** .5
+        for index, face in enumerate(collapsed):
+            points = [obj.data.vertices[i].co for i in face.vertices]
+            origin = points[0]
+            x = (points[1] - origin).normalized()
+            y = (points[1] - origin).cross(points[2] - origin).normalized().cross(x)
+            if y.length < .99:
+                raise ValueError("tangent triangle has degenerate physical geometry")
+            for loop, point in zip(face.loop_indices, points):
+                uv[loop].uv = Vector((2 + index * 2 + (point - origin).dot(x) * density,
+                                     2 + (point - origin).dot(y) * density))
+        if collapsed:
+            bpy.ops.object.mode_set(mode="EDIT")
+            bpy.ops.mesh.select_all(action="SELECT")
+            bpy.ops.uv.select_all(action="SELECT")
+            bpy.ops.uv.pack_islands(margin=job["uv_margin_pixels"] / job["size"],
+                                    margin_method="FRACTION", rotate=True)
+            bpy.ops.object.mode_set(mode="OBJECT")
+            print(f"Recharted {len(collapsed)} collapsed tangent triangles", flush=True)
     obj.data.calc_loop_triangles()
     uv = obj.data.uv_layers.active.data
     areas = []
@@ -223,7 +276,22 @@ def bake(job):
         bump.inputs["Distance"].default_value = p["bump"] * 10.0
         links.new(surface, bump.inputs["Height"])
         links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
+        if mat.name in (job.get("crystal_fields") or {}).get("materials", []):
+            if metric is None:
+                raise ValueError("crystal fields require metric source charts")
+            sys.path.insert(0, str(Path(__file__).resolve().parent))
+            from crystal_material import nodes_for_fields
+            chart = nodes.new("ShaderNodeUVMap")
+            chart.uv_map = "CrystalMetric"
+            albedo, roughness, normal = nodes_for_fields(nodes, links, chart.outputs["UV"], color,
+                                                        job["crystal_fields"]["fields"])
+            links.new(albedo, bsdf.inputs["Base Color"])
+            links.new(roughness, bsdf.inputs["Roughness"])
+            links.new(normal, bsdf.inputs["Normal"])
         mat["bake_profile"] = overrides.get(mat.name, job["profile"])
+    field_materials = (job.get("crystal_fields") or {}).get("materials", [])
+    if job.get("crystal_fields") and not any(mat.name in field_materials for mat in materials):
+        raise ValueError("crystal fields recipe matches no source material")
     for kind, image in images.items():
         links_saved = []
         for mat in materials:
@@ -296,9 +364,12 @@ def bake(job):
         face.material_index = 0
     for attr in list(obj.data.color_attributes):
         obj.data.color_attributes.remove(attr)
+    if job.get("metric_uv"):
+        obj.data.uv_layers.remove(obj.data.uv_layers["CrystalMetric"])
     for im in (images["BaseColor"], images["Normal"], images["Emission"], orm):
         im.pack()
-    bpy.ops.export_scene.gltf(filepath=job["output"], export_format="GLB", use_selection=True)
+    bpy.ops.export_scene.gltf(filepath=job["output"], export_format="GLB", use_selection=True,
+                              export_tangents=job.get("tangents", False))
 
 
 def main():
@@ -323,10 +394,27 @@ def main():
     parser.add_argument("--emission-fraction", type=float, default=0,
                         help="Match an accepted living material's low internal emission, zero by default")
     parser.add_argument("--pigment-attribute", help="Explicit source vertex pigment to bake; never an AO or light mask")
-    parser.add_argument("--match-size", type=Path, help="Match an accepted GLB's world height")
+    sizing = parser.add_mutually_exclusive_group()
+    sizing.add_argument("--match-size", type=Path, help="Match a reference GLB's height before beveling")
+    sizing.add_argument("--height-units", type=float,
+                        help="Fixed height in asset units before beveling; independent of prior outputs")
     parser.add_argument("--bevel-meters", type=float, default=0,
                         help="Optional physical edge width, assuming ten asset units per meter")
+    parser.add_argument("--bevel-segments", type=int, default=3,
+                        help="Segments across physical edges; one gives a planar chamfer")
+    parser.add_argument("--metric-uv", action="store_true",
+                        help="Preserve source UV coordinates in asset units for physical crystal fields")
+    parser.add_argument("--crystal-fields", type=Path,
+                        help="JSON named material selection and axial crystal growth recipe")
+    parser.add_argument("--tangents", action="store_true",
+                        help="Export explicit tangent frames for the baked normal map")
     args = parser.parse_args()
+    if args.height_units is not None and (not math.isfinite(args.height_units) or args.height_units <= 0):
+        parser.error("height must be finite and positive in asset units")
+    if args.crystal_fields and not args.metric_uv:
+        parser.error("crystal fields require metric source UVs")
+    if args.bevel_segments < 1:
+        parser.error("bevel segments must be positive")
     if not 2 <= args.uv_margin_pixels <= 16:
         parser.error("UV margin must be between 2 and 16 pixels")
     if args.tri_budget is not None and args.tri_budget < 1:
@@ -338,12 +426,17 @@ def main():
     args.output.parent.mkdir(parents=True, exist_ok=True)
     job = {"source": str(args.source.resolve()), "output": str(args.output.resolve()),
            "profile": args.profile, "size": args.size, "bevel_meters": args.bevel_meters,
+           "bevel_segments": args.bevel_segments, "tangents": args.tangents,
+           "metric_uv": args.metric_uv,
+           "crystal_fields": json.loads(args.crystal_fields.read_text()) if args.crystal_fields else None,
            "pigment_attribute": args.pigment_attribute,
            "uv_layout": args.uv_layout,
            "uv_margin_pixels": args.uv_margin_pixels, "tri_budget": args.tri_budget,
            "materials": json.loads(args.materials.read_text()) if args.materials else {}}
     if args.match_size:
         job["reference"] = str(args.match_size.resolve())
+    if args.height_units is not None:
+        job["height_units"] = args.height_units
     document, binary = unpack_glb(args.source.read_bytes())
     job["swatches"] = {m.get("name", ""): m.get("pbrMetallicRoughness", {})
                        .get("baseColorFactor", [1., 1., 1., 1.])
@@ -381,6 +474,9 @@ def main():
             job["pigment_attribute"] = "Color"
         subprocess.run([find_blender(), "-b", "--factory-startup", "-t", "4", "--python-exit-code", "1",
                         "--python", str(Path(__file__).resolve()), "--", "--blender-job", json.dumps(job)], check=True)
+    if args.tangents:
+        from crystal_material import validate_baked_frames
+        validate_baked_frames(args.output.read_bytes())
 
 
 if __name__ == "__main__":

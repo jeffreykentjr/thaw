@@ -179,3 +179,56 @@ For a matching captured session, run the release viewer with
 The official four review cameras and prescribed vent mirror check reference
 appearance separately. These samples do not prove every generated seed's
 placement quality, animation, or human play; equipment foundations remain open.
+
+## Shared dressing cluster continuation
+
+![Previous and revised crystal dressing on native and both browser renderers](shots/crystal-dressing.jpg)
+
+October 6. Independent source and visual reviews accept the shared
+`thaw_crystal_cluster.glb` dressing improvement. This is separate from the
+previously accepted resource outcrop. Short termination facets, physical
+chamfers, continuous prism charts and restrained axial growth fields improve
+close planar highlights. Detail remains subtle at follow scale, and the root
+plates remain simple. Only this dressing GLB replaces a bundled asset.
+
+The first review rejected the published regeneration recipe: matching raw
+geometry to its already beveled output caused about 0.97% height shrink.
+The [corrected creator command](../../tools/viewer/MATERIALS.md#crystal-dressing-growth-fields)
+uses a fixed prebevel height in asset units. Fresh independent bakes, including
+one without the bundled reference, reproduce captured positions, normals and
+indices exactly. Default authoring and baking products remain byte-identical
+to the parent. Atlas, tangent and a few one-level texture differences across
+fresh executions remain; this is geometry reproducibility, not universal
+byte-deterministic Blender packing. The source suite passes 116 cases, with
+nine additional independent CLI rejection probes.
+
+Final packaged checks use the same actual recorded filtered player view and
+unchanged camera, Look and surrounding assets within each pair. The candidate
+uses the bundled GLB; the before side replaces only that GLB. Review covers
+two paired native still views, neutral five-angle sheets, paired follow and
+first-person approach/gather/return clips, and five actual Home/End rewind
+views. Each clip retains 90 raw frames over six seconds at 15 fps; sampled
+sequences show no new dressing instability in that selected sequence.
+
+Eight packaged WebGPU/WebGL2 stills cover both cameras, with four additional
+first-person gathering views at an exact 1280 by 763 browser client size.
+All twelve verify the actual asset fetch and report no load or renderer errors.
+The browser fixture serves verbatim recorded filtered-seat prefixes through
+the production read-only transport; it does not establish a live mission win
+or human server. Earlier reference frames without this asset, old motion
+samples that mostly exclude it, and an invalid first-person body-visibility
+oracle are retained and excluded from acceptance.
+
+WebGPU contact views show sparse dark speckling on both old and new crystals
+and nearby unchanged objects. Its cause is unestablished; this asset does not
+cure it. WebGL2 contact views do not show that pattern in this sample. Floating
+colony bases, distant label stacks, station-shell camera clipping during return,
+and unfinished glove/instrument surfaces remain open. Procedural talus is
+unchanged. No full action matrix, browser motion, performance or all-world
+placement claim is made. No image API was used.
+
+Exact commands, builds, inputs, failed attempts and independent reviews are in
+`$CHECKOUT/README.md`,
+with final renderer artifacts in `packaged-current-main/`. The bundled asset
+has one PBR material, 1,366 triangles, four 512-pixel maps and 420,592 bytes.
+Neutral-sheet generic bounds labels are asset units for this recipe.

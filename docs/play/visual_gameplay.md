@@ -59,6 +59,12 @@ These findings are bounded to the retained generated trust-mission view and
 paired discovery runs. Their corrected whole views and complete live
 transitions still need acceptance on native and both browser renderers.
 
+October 6 packaged crystal controls also expose first-person station-shell
+clipping during the recorded return and sparse WebGPU contact speckling on
+both old and new crystals, rocks and colonies. The speckle cause remains
+unestablished. The [accepted dressing improvement](material_review.md#shared-dressing-cluster-continuation)
+does not close those renderer/camera gaps or finish the equipment surfaces.
+
 The [continuation course](continuation_2026_10_05.md) defines the gates. Update
 these entries when the corresponding change integrates and its scope changes.
 
@@ -92,7 +98,7 @@ The current close-view beat queue covers only gather, process, deposit, and repe
 
 | Gameplay | Current representation | Missing or unverified |
 | --- | --- | --- |
-| Travel and arrival | Moving scientist, distance-driven gait, camera movement and settled idle | Foot contact on arbitrary slopes, readable turns, first-person comfort |
+| Travel and arrival | Moving scientist, distance-driven gait, camera movement and settled idle | Foot contact on arbitrary slopes, readable turns, first-person comfort and station-shell clipping during return |
 | Harvest crystal | Gather pose, generic strike burst, quantity-dependent resource look | Recognizable cutting/mining instrument, visible contact on the crystal, chips and changed working surface |
 | Harvest ore | Gather pose, generic strike burst, vent steam follows reserve | Resource-specific contact, excavation and loaded sample |
 | Harvest fungus or custom resource | Gather pose and shared burst; custom appearances can scale with quantity | Sampling action distinct from mining; contact at actual biological height; creator-defined cues |
