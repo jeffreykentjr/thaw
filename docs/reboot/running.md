@@ -270,6 +270,28 @@ Then check the build matches: every reference in `docs/reboot/witness/` should
 pass with the release binary (`CONTRIBUTING.md`, "Determinism"). Model traces and
 logs that git does not hold are fetched from S3 as `run_archive.md` describes.
 
+## Offline process recovery checks
+
+Run the frontier runner's offline suite with the repository environment:
+
+```
+.venv/bin/python -m pytest -q tools/rebuttal/test_frontier_runner.py
+```
+
+The descendant recovery fixtures explicitly model an exited leader. Their
+fake PID must not read a coincident real process in `/proc`: that caused three
+failures on a hosted runner and on the local machine. The selective missing
+stat fixture leaves the journal reads and descendant identity assertions
+intact. The resume fixture uses the same interpreter stand-in for simulator
+provenance during manifest creation and execution, so it needs no compiled
+release simulator.
+
+On October 6, all 39 tests and 18 subtests passed after these fixture repairs.
+A bounded control supplying an unrelated process at the fake PID makes the
+three original tests fail; the repaired tests pass without reading that
+process. Existing live supervisor and cleanup tests still run. Production
+runner code, process identity checks, and historical run records are unchanged.
+
 ## Credentials and prices
 
 Only profile names are recorded here; the credentials themselves stay in each

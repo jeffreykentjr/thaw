@@ -18,6 +18,21 @@ from unittest import mock
 from tools.rebuttal import run_frontier_matrix as runner
 
 
+@contextmanager
+def missing_process_stat(pid):
+    """Model an exited leader without reading a coincident host PID."""
+    read_text = Path.read_text
+    stat_path = Path(f"/proc/{pid}/stat")
+
+    def read(path, *args, **kwargs):
+        if path == stat_path:
+            raise FileNotFoundError(stat_path)
+        return read_text(path, *args, **kwargs)
+
+    with mock.patch.object(Path, "read_text", new=read):
+        yield
+
+
 class FrontierRunnerTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -580,12 +595,13 @@ class FrontierRunnerTest(unittest.TestCase):
             "".join(json.dumps(row) + "\n" for row in records)
         )
         args = self.args(resume=True)
-        manifest = runner.make_manifest(
-            {"commit": "abc", "upstream_commit": "abc"},
-            args,
-            specs,
-            records,
-        )
+        with mock.patch.object(runner, "SIMULATOR", runner.PYTHON):
+            manifest = runner.make_manifest(
+                {"commit": "abc", "upstream_commit": "abc"},
+                args,
+                specs,
+                records,
+            )
         (condition_dir / "manifest.json").write_text(json.dumps(manifest))
         with (
             mock.patch.object(
@@ -902,6 +918,7 @@ class FrontierRunnerTest(unittest.TestCase):
             "command": running["command"],
         }))
         with (
+            missing_process_stat(123),
             mock.patch.object(
                 runner,
                 "process_group_members",
@@ -934,6 +951,7 @@ class FrontierRunnerTest(unittest.TestCase):
             "proc_start_ticks": 1,
         }
         with (
+            missing_process_stat(123),
             mock.patch.object(
                 runner,
                 "process_group_members",
@@ -976,6 +994,7 @@ class FrontierRunnerTest(unittest.TestCase):
             "proc_start_ticks": 1,
         }
         with (
+            missing_process_stat(123),
             mock.patch.object(
                 runner, "process_group_members", return_value=[124]
             ),
