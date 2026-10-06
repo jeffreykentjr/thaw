@@ -19,6 +19,32 @@ from clean_rig_surfaces import clean
 ROOT = Path(__file__).resolve().parents[2]
 
 
+@pytest.mark.parametrize("height", ["0", "-1", "nan", "inf", "-inf"])
+def test_baker_refuses_invalid_fixed_height_before_creating_output(tmp_path, height):
+    output = tmp_path / "candidate" / "mesh.glb"
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "tools/viewer/bake_materials.py"),
+         str(tmp_path / "unread-source.glb"), str(output), "--profile", "mineral",
+         f"--height-units={height}"],
+        capture_output=True, text=True, timeout=10,
+    )
+    assert result.returncode == 2, result.stderr
+    assert "height must be finite and positive" in result.stderr
+    assert not output.parent.exists()
+
+
+def test_baker_refuses_conflicting_size_sources(tmp_path):
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "tools/viewer/bake_materials.py"),
+         str(tmp_path / "source.glb"), str(tmp_path / "out.glb"), "--profile", "mineral",
+         "--height-units", "14.88", "--match-size", str(tmp_path / "reference.glb")],
+        capture_output=True, text=True, timeout=10,
+    )
+    assert result.returncode == 2, result.stderr
+    assert "not allowed with argument" in result.stderr
+    assert not (tmp_path / "out.glb").exists()
+
+
 def _renderer_fixture(tmp_path, mode, failing_shot):
     pixels = BytesIO()
     Image.new("RGB", (1, 1), "white").save(pixels, format="PNG")
@@ -717,3 +743,40 @@ def test_equipment_rejects_tolerance_chain_in_every_order(attribute, order, tmp_
     with pytest.raises(ValueError, match='charts overlap with conflicting ownership'):
         finish_main()
     assert output.read_bytes() == b'previous artifact'
+
+
+def test_baked_crystal_frames_carry_spatial_normal_fields():
+    from crystal_material import validate_baked_frames
+    validate_baked_frames(_equipment_source())
+
+
+@pytest.mark.parametrize("defect", ["collapsed_uv", "outside_uv", "parallel_tangent",
+                                     "nonunit_tangent", "bad_handedness", "nonfinite_position"])
+def test_baked_crystal_frames_refuse_unusable_normal_fields(defect):
+    from crystal_material import validate_baked_frames
+    from optimize_glb_png import pack_glb
+    document, binary = unpack_glb(_equipment_source())
+    values = {"collapsed_uv": (2, [[0, 0]] * 3), "outside_uv": (2, [[2, 2]] * 3),
+              "parallel_tangent": (3, [[0, 0, 1, 1]] * 3),
+              "nonunit_tangent": (3, [[2, 0, 0, 1]] * 3),
+              "bad_handedness": (3, [[1, 0, 0, 0]] * 3),
+              "nonfinite_position": (0, [[float("nan"), 0, 0]] * 3)}
+    index, replacement = values[defect]
+    view = document["bufferViews"][document["accessors"][index]["bufferView"]]
+    binary = bytearray(binary)
+    start = view.get("byteOffset", 0)
+    binary[start:start + view["byteLength"]] = np.array(replacement, dtype="<f4").tobytes()
+    with pytest.raises(ValueError):
+        validate_baked_frames(pack_glb(document, bytes(binary)))
+
+
+def test_shared_crystal_asset_has_bound_spatial_normal_map():
+    from crystal_material import validate_baked_frames
+    data = (ROOT / "thaw-viewer/assets/mesh/thaw_crystal_cluster.glb").read_bytes()
+    validate_baked_frames(data)
+    document, _ = unpack_glb(data)
+    for material in document["materials"]:
+        assert material["normalTexture"].get("texCoord", 0) == 0
+        pbr = material["pbrMetallicRoughness"]
+        assert pbr["baseColorTexture"].get("texCoord", 0) == 0
+        assert pbr["metallicRoughnessTexture"].get("texCoord", 0) == 0

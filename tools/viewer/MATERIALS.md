@@ -412,3 +412,36 @@ alone does not establish that the gesture or the asset reads correctly.
 Bundled resource scenes retain their existing gathering fallback while the
 camera approach is developed separately. Optional points are presentation
 geometry, not a simulation location or a claim about unseen resource state.
+
+## Crystal dressing growth fields
+
+The shared dressing cluster uses its own static source. The resource outcrop
+keeps its existing source and published GLB. Build a candidate pack offline:
+
+```sh
+blender -b --factory-startup --python tools/viewer/build_crystal_growth.py -- --part cluster --output target/crystal_source
+.venv/bin/python tools/viewer/bake_materials.py target/crystal_source/thaw_crystal_cluster_raw.glb target/crystal_preview/mesh/thaw_crystal_cluster.glb --profile mineral --materials tools/viewer/materials/crystal_dressing_profiles.json --swatches tools/viewer/materials/crystal_swatches.json --uv-layout source --metric-uv --crystal-fields tools/viewer/materials/crystal_fields.json --bevel-meters .008 --bevel-segments 1 --tangents --height-units 14.880319952964783 --size 512
+```
+
+The builder charts each prism around its circumference and along its growth
+axis in asset units. The baker preserves those coordinates in a separate metric
+layer while packing the exported UV atlas. The recipe uses 14 cm axial striation
+spacing, 3 cm width, 1.2 mm relief, and restrained transverse mineral inclusions.
+These are material fields, with no baked illumination or speckle noise. Ten asset
+units represent one meter in the authoring recipe. Instance scaling also scales
+the finished fields.
+
+The fixed height is the original cluster's size before beveling, in asset units.
+Beveling slightly reduces its final bounds. Keep this recipe value stable when
+regenerating; matching against the last beveled output would shrink every new
+generation. Size matching also scales the separate metric chart, preserving
+the recipe's physical spacing. `--height-units` and `--match-size` are exclusive.
+
+Pack polygon islands before triangulation. Any collapsed bevel triangle gets
+its own planar chart at the existing density. Explicit tangent export refuses
+nonfinite, nonunit, nonorthogonal, incorrectly handed, or collapsed frames.
+Changing this shared asset changes dressing in every world that uses it; it
+does not change the separate procedural talus plates. Review whole frozen,
+close, follow, and art reference views before accepting a candidate. The
+current branch candidate has local mapping and frame checks; visual acceptance
+and browser and motion coverage remain separate requirements.
