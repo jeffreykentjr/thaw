@@ -1,5 +1,10 @@
 # Continuing the playable-world work
 
+The [October 6 production course](production_course.md) adds whole-scene and
+equipment-family production to this sequence. It retains every curated mission
+action below and distinguishes integrated gameplay acceptance from narrow
+source, still-image or motion checks.
+
 The owner authorized this course after the October 5 viewer handover. Finish
 all curated mission actions before calling the first playability milestone
 complete. Broader worlds, creator workflows and engine improvements follow;

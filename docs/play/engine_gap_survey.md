@@ -382,4 +382,6 @@ Upgrade once the crates above have ported.
 - Self-play through real input wins on native, WebGPU and WebGL2.
 - The seat-honesty and determinism tests for captures pass.
 - The new motion metrics pass.
-- For the vertical slice, a human playtest is the acceptance test.
+- Human playtesting remains a later acceptance activity. The owner deferred
+  it on October 3; it does not block the engineering and actual-input checks.
+  Use the [production course](production_course.md) for current delivery order.

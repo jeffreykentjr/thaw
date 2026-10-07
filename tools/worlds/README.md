@@ -180,8 +180,10 @@ must be repaired as geometry.
    thawed site. Verify that single-scientist grants do not expose another seat.
 4. Capture isometric and first-person views at useful distances, whole frame
    and 900 pixels wide. Include movement, work, a state change, and return travel.
-5. Have a fresh creator follow this guide. Curated player release also needs the
-   novice and emergency tests in `docs/play/richer_worlds.md`.
+5. Follow the example from a fresh output directory and verify the created
+   world through legal actions, repeat and replay. A fresh creator walkthrough
+   and novice/emergency human sessions are deferred to a later milestone;
+   they do not block current engineering or scripted validation.
 
 Capture a controller view, without privileged observer access:
 

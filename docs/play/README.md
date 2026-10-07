@@ -9,6 +9,8 @@ custom resources, species, and presentation packs.
 [Motion reference bar](reference_bar.md) gives the measured motion baseline and its targets.
 [Gameplay visuals](visual_gameplay.md) inventories action and world-change
 feedback, including the unfinished first-person arm, tool, and materials.
+[The production course](production_course.md) sequences complete scene,
+equipment and gameplay improvements across distinct worlds.
 [Presentation physics](presentation_physics.md) covers quake rubble, cargo
 sway and repel recoil.
 [Positional sound](audio.md) covers the first-person listener, distance
