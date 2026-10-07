@@ -665,11 +665,10 @@ control fails the real clipped-card regression; its original name-only method
 clicks the hidden card without scrolling. The command and consumer hashes are
 preserved with the run.
 
-Independent review remains pending: a genuinely fresh reviewer could not be
-created because the session's agent thread limit was reached. No reviewer ran
-and no source approval is claimed for this consumer fix. This repair does not
-change HUD placement or certify general ancestor clipping in the viewer's
-control probe.
+The first review attempt reached the session's agent thread limit. A subsequent
+fresh independent review approved the unchanged consumer after the viewport
+follow-up below. The repair does not certify general ancestor clipping in the
+viewer's control probe.
 
 ### Actual browser viewport dimensions
 
@@ -689,5 +688,22 @@ evidence directory. WebGPU and WebGL2 each win all 12 checks, with actual
 900 by 507 ready and debrief captures and matching initial/reconnect viewport
 reports. Both source-bound runs use the same frozen viewer package as the
 earlier input checks; the later CLI help edit only clarifies the dimension
-description. Fresh independent review remains blocked on reviewer capacity.
+description.
 Earlier wins retain their original 900 by 364 dimensions.
+
+Fresh independent review approved the exact consumer at
+`a65c850916e4725d0d0538cceaf59d81ab0700a5`. It reran all 18 runner checks and
+eight live-session checks, reproduced the old hidden-card click, and exercised
+scrolling both directions, wrong identities, disabled controls, no click at
+the retry deadline, viewport setup order and wrong reported dimensions.
+Fresh commander missions won through actual browser input: WebGPU at 900 by
+364 used 17 clicks and three wheel inputs; WebGL2 at 900 by 507 used 17 clicks.
+Both passed all 12 checks including crew selection, orders, reconnect, audio
+and debrief. Two bridge tests skipped for a missing private binary and are not
+counted as passes.
+
+The durable review record
+includes the report and reproduction commands. Raw runs and the report are
+under `$XDG_RUNTIME_DIR/thaw-crew-scroll-current-review/`; this temporary location
+was required after the host filesystem became read-only. The repair is merged
+and main's full CI passes.
