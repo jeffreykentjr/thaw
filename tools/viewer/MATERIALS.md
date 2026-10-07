@@ -134,13 +134,15 @@ Paired native ore, crystal and Process originals at 1920 by 1080 and exact
 cartridge fit, role pigments, low sun, native rendering gates, four official
 camera comparisons and both browser renderers remain before acceptance.
 
-Generate both raw models from one construction recipe, then finish their
+Generate the four raw models from one construction recipe, then finish their
 packed charts without replacing the bundled assets:
 
 ```sh
 blender -b --python tools/viewer/build_field_instrument.py -- --output target/art/equipment_family/raw
 .venv/bin/python tools/viewer/equipment_surfaces.py target/art/equipment_family/raw/thaw_field_forearm_raw.glb target/art/equipment_family/preview/mesh/thaw_field_forearm.glb
 .venv/bin/python tools/viewer/equipment_surfaces.py target/art/equipment_family/raw/thaw_field_instrument_raw.glb target/art/equipment_family/preview/mesh/thaw_field_instrument.glb
+.venv/bin/python tools/viewer/equipment_surfaces.py target/art/equipment_family/raw/thaw_cargo_vessel_raw.glb target/art/equipment_family/preview/mesh/thaw_cargo_vessel.glb
+.venv/bin/python tools/viewer/equipment_surfaces.py target/art/equipment_family/raw/thaw_station_interface_raw.glb target/art/equipment_family/preview/mesh/thaw_station_interface.glb
 ```
 
 `materials/equipment_family.json` owns sleeve stations, cuff dimensions, finger
@@ -149,6 +151,9 @@ padding. `--recipe PATH` selects another offline recipe in both commands.
 Material roles resolve by their explicit authored names and all six roles
 must be present. Reordering the JSON materials leaves Blender's exported
 part bindings and role pigment unchanged.
+The station additionally resolves `station teal enamel` by name; it uses the
+existing ceramic, rubber and alloy roles. The full builder checks required
+materials and the vessel/socket fit before exporting any part.
 The builder forms tapered insulation panels, visible binding, a compact open
 cuff, a curved palm and guards, a split service shell and a recessed sampling
 throat. Geometry uses ten viewer units per meter. The sleeve and soft parts
@@ -205,6 +210,57 @@ inspect open/closed fingers, cartridge fit, panel seams and shell normals in
 complete chronology, whole originals and exact 900-pixel downscales. Native
 `--asset-override target/art/equipment_family/preview` loads these two mesh
 names. A native override does not test embedded browser assets.
+
+### Sample vessel and station transfer panel
+
+The October 7 continuation adds two offline parts to the same family. They are
+unaccepted previews. The forearm and instrument retain the preceding recipe's
+geometry, chart packing and attachments. The sealed vessel has cream ceramic,
+metal pressure caps, rubber seals and retaining webbing. The station panel has
+cream construction, teal socket housings and open metal/rubber input and output
+rims. Physical registration bars distinguish the ports without inventing a
+successful process or deposit.
+
+All source meshes still use ten authoring units per meter. The two new GLBs
+have a named root with scale 0.1 so their exported scenes load in meters, as
+the existing cargo vessel does. Do not remove that root or apply another 0.1
+scale when attaching them. Finishing retains it unchanged. The vessel is
+upright along +Y, centered at the existing cargo origin; its radius is 0.122 m,
+height 0.355 m, and latch extends to -Z = -0.141 m. It retains the existing
+first-person `CARGO_SCALE` and `CARGO_IN_HAND` contract. No runtime attachment
+change accompanies these authoring sources.
+
+The station panel faces +Z. Input and output socket entrances are at
+`(-0.22, 0, 0)` and `(0.22, 0, 0)` in exported meters. The inner radius is
+0.160 m and depth 0.120 m. The vessel cap's +Y end inserts along -Z; rotate
+the vessel -90 degrees about X. At full geometric insertion its center is
+`(port_x, 0, 0.0575)`. These are local asset placement points, not observed
+simulation targets. The runtime owner must place the panel on the station's
+accessible workface and use one observed target/outcome for reach and goods.
+`validate_transfer_fit` rejects nonfinite or nonpositive dimensions, closed
+walls, colliding ports, overhanging sockets, missing body/cap overlap and a
+socket that catches the latch corners even when it admits the circular cap.
+Clearance uses the apothem of the actual 24-sided bore, rather than its vertex
+radius. The builder and validator share the collar side count. Cap, latch and
+webbing envelopes must all fit inside every bore face; this remains
+conservative when a vessel rotates during insertion. A 0.122 m cap therefore
+does not fit a 0.1222 m vertex-radius socket. The default 0.160 m bore is
+unchanged.
+
+The provisional exports contain 1,156 vessel triangles and 1,904 panel
+triangles, with eight and eleven nodes. Each embeds three shared 256-pixel
+maps. Loading all four parts adds approximately 4 MiB of decoded RGBA textures
+with mipmaps; measure actual device allocation after integration.
+
+The existing native asset override can load the vessel under
+`mesh/thaw_cargo_vessel.glb` along with the forearm and instrument. The new
+station panel has no bundled asset consumer yet. A renderer loading only the
+first three does not review the panel or establish station contact. Stage the
+panel for the runtime owner; do not rename it to an unrelated station asset.
+Before accepting the family, integrate and capture complete gather, carry,
+process, pickup and deposit sequences with the actual workfaces, all roles,
+neutral and game light, normal and low sun, both cameras, native, WebGPU and
+WebGL2. Review original and exact 900-pixel frames plus normal-speed motion.
 
 ### Physical construction surfaces
 

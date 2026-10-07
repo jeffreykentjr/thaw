@@ -15,7 +15,7 @@ import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from equipment_materials import build_materials
+from equipment_materials import COLLAR_SIDES, MATERIAL_NAMES, build_materials, validate_transfer_fit
 
 ROOT = Path(__file__).resolve().parents[2]
 RECIPE = ROOT / 'tools/viewer/materials/equipment_family.json'
@@ -151,13 +151,14 @@ def hollow_collar(name, center, axis, outside, inside, width, surface):
     verts, faces = [], []
     for radius, offset in ((outside, -width/2), (outside, width/2),
                            (inside, width/2), (inside, -width/2)):
-        for j in range(24):
-            angle = j/24*math.tau
+        for j in range(COLLAR_SIDES):
+            angle = j/COLLAR_SIDES*math.tau
             verts.append(xyz(center+axis*offset+radius*(right*math.cos(angle)+up*math.sin(angle))))
     for k in range(4):
-        for j in range(24):
-            faces.append((k*24+j, ((k+1)%4)*24+j,
-                          ((k+1)%4)*24+(j+1)%24, k*24+(j+1)%24))
+        for j in range(COLLAR_SIDES):
+            faces.append((k*COLLAR_SIDES+j, ((k+1)%4)*COLLAR_SIDES+j,
+                          ((k+1)%4)*COLLAR_SIDES+(j+1)%COLLAR_SIDES,
+                          k*COLLAR_SIDES+(j+1)%COLLAR_SIDES))
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(verts, [], faces)
     mesh.update()
@@ -165,12 +166,12 @@ def hollow_collar(name, center, axis, outside, inside, width, surface):
     bpy.context.collection.objects.link(obj)
     chart = mesh.uv_layers.new(name='UVMap')
     for face in mesh.polygons:
-        k, j = divmod(face.index, 24)
+        k, j = divmod(face.index, COLLAR_SIDES)
         for loop, uv in zip(face.loop_indices,
-                            ((j/24*math.tau*outside, k*width),
-                             (j/24*math.tau*outside, (k+1)*width),
-                             ((j+1)/24*math.tau*outside, (k+1)*width),
-                             ((j+1)/24*math.tau*outside, k*width)), strict=True):
+                            ((j/COLLAR_SIDES*math.tau*outside, k*width),
+                             (j/COLLAR_SIDES*math.tau*outside, (k+1)*width),
+                             ((j+1)/COLLAR_SIDES*math.tau*outside, (k+1)*width),
+                             ((j+1)/COLLAR_SIDES*math.tau*outside, k*width)), strict=True):
             chart.data[loop].uv = uv
     return finish(obj, name, surface)
 
@@ -191,7 +192,7 @@ def parent(child, to):
     child.matrix_world = world
 
 
-def export(path, recipe):
+def export(path, recipe, meters=False):
     meshes = [obj for obj in bpy.context.scene.objects if obj.type == 'MESH']
     # Packing all construction charts together allocates area by surface area.
     # It changes UVs only: no joining, transform baking, or hinge flattening.
@@ -210,6 +211,16 @@ def export(path, recipe):
         bpy.context.view_layer.objects.active = obj
         triangulate = obj.modifiers.new('export triangles', 'TRIANGULATE')
         bpy.ops.object.modifier_apply(modifier=triangulate.name)
+    if meters:
+        # Goods and station parts load in meters, unlike the helmet model.
+        # Keep mesh coordinates at the surface recipe's ten units per meter.
+        root = bpy.data.objects.new('meter attachment root', None)
+        bpy.context.collection.objects.link(root)
+        for obj in meshes:
+            if obj.parent is None:
+                parent(obj, root)
+        root.scale = (.1, .1, .1)
+        root.select_set(True)
     bpy.ops.export_scene.gltf(filepath=str(path), export_format='GLB',
         use_selection=True, export_apply=True, export_animations=False,
         export_tangents=True)
@@ -225,6 +236,8 @@ def clear():
 
 def build(out, recipe_path=RECIPE):
     recipe = json.loads(recipe_path.read_text())
+    validate_transfer_fit(recipe)
+    build_materials(recipe, lambda name, values: None, (*MATERIAL_NAMES, 'station teal enamel'))
     out.mkdir(parents=True, exist_ok=True)
     clear()
     surfaces = build_materials(recipe, material)
@@ -332,6 +345,77 @@ def build(out, recipe_path=RECIPE):
             (.068, .12, .19), alloy, .022, axis)
     hollow_collar('central sample contact', TIP, axis, .056, .045, .075, ceramic)
     export(out/'thaw_field_instrument_raw.glb', recipe)
+    build_sample(out, recipe)
+    build_station_interface(out, recipe)
+
+
+def build_sample(out, recipe):
+    """Preserve the cargo vessel's meter envelope, origin and upright axis."""
+    clear()
+    surfaces = build_materials(recipe, material)
+    ceramic, alloy = surfaces['ivory ceramic'], surfaces['titanium alloy']
+    rubber, seam = surfaces['grip rubber'], surfaces['woven seam binding']
+    sample = recipe['sample']
+    radius = sample['body_radius_m']*10
+    cap = sample['cap_radius_m']*10
+    half_length = sample['length_m']*5
+    depth = sample['cap_depth_m']*10
+    axis = Vector((0, 1, 0))
+    ring('sealed specimen vessel', (0, 0, 0), axis, radius,
+         sample['body_length_m']*10, ceramic)
+    for sign, label in ((1, 'upper'), (-1, 'lower')):
+        bevel = min(depth*.20, .045)
+        stations = [half_length-depth, half_length-depth+bevel,
+                    half_length-bevel, half_length]
+        rim = min(cap*.30, .06)
+        tube(f'{label} pressure cap', [axis*sign*t for t in stations],
+             [cap-rim, cap, cap, cap-rim], alloy, sides=32)
+        ring(f'{label} seal gasket', axis*sign*(half_length-depth), axis,
+             min(radius+.01, cap), min(depth*.15, .06), rubber)
+    # Keep the existing webbing and latch envelope. The socket checks include
+    # the latch's corners, not merely the vessel's circular pressure cap.
+    webbing_depth = min(.20, sample['webbing_front_m']*10)
+    box('retaining webbing', (0, 0, -sample['webbing_front_m']*10+webbing_depth/2),
+        (sample['webbing_width_m']*10, sample['webbing_length_m']*10, webbing_depth), seam, .06)
+    latch_depth = min(.18, sample['latch_front_m']*10)
+    latch_height = min(.50, sample['body_length_m']*2.5)
+    latch_y = min(.60, sample['body_length_m']*5-latch_height/2)
+    box('pressure latch', (0, latch_y, -sample['latch_front_m']*10+latch_depth/2),
+        (sample['latch_width_m']*10, latch_height, latch_depth), alloy, .04)
+    export(out/'thaw_cargo_vessel_raw.glb', recipe, meters=True)
+
+
+def build_station_interface(out, recipe):
+    """Two open transfer sockets, facing +Z, with independently named parts."""
+    clear()
+    names = ('ivory ceramic', 'titanium alloy', 'grip rubber', 'station teal enamel')
+    surfaces = build_materials(recipe, material, names)
+    ceramic, alloy = surfaces['ivory ceramic'], surfaces['titanium alloy']
+    rubber, teal = surfaces['grip rubber'], surfaces['station teal enamel']
+    station = recipe['station_interface']
+    depth = station['socket_depth_m']*10
+    radius = station['socket_radius_m']*10
+    outside = station['socket_outer_radius_m']*10
+    housing = station['housing_radius_m']*10
+    wall = outside-radius
+    axis = Vector((0, 0, 1))
+    # The panel sits behind both sockets. Front faces and seated vessels remain
+    # accessible without intersecting a sealed decorative front plate.
+    box('station transfer panel', (0, 0, -depth-.30),
+        (station['panel_width_m']*10, station['panel_height_m']*10, .60), ceramic, .12)
+    for sign, label in ((-1, 'input'), (1, 'output')):
+        center = Vector((sign*station['port_spacing_m']*5, 0, 0))
+        hollow_collar(f'{label} socket liner', center-axis*depth/2, axis,
+                      radius+wall*.90, radius, depth, rubber)
+        hollow_collar(f'{label} socket pressure rim', center, axis,
+                      outside, radius, min(.12, depth*.10), alloy)
+        hollow_collar(f'{label} socket housing', center-axis*(depth*.70), axis,
+                      housing, radius+wall*.80, depth*.55, teal)
+        # Upper input bar and split output bars are physical registration marks.
+        for offset in ((0,) if label == 'input' else (-.24, .24)):
+            box(f'{label} port marker {offset}', center+Vector((offset, outside+.23, -depth-.005)),
+                (.28, .09, .08), teal, .025)
+    export(out/'thaw_station_interface_raw.glb', recipe, meters=True)
 
 
 if __name__ == '__main__':

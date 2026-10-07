@@ -387,6 +387,118 @@ def test_equipment_material_resolution_refuses_a_missing_required_role(name):
     assert called == []
 
 
+@pytest.mark.parametrize('group,name,value,diagnostic', [
+    ('sample', 'length_m', float('nan'), 'Invalid transfer dimension'),
+    ('sample', 'cap_radius_m', True, 'Invalid transfer dimension'),
+    ('station_interface', 'socket_depth_m', 0, 'Invalid transfer dimension'),
+    ('sample', 'body_radius_m', .13, 'caps must retain'),
+    ('sample', 'cap_depth_m', .18, 'leave no body'),
+    ('sample', 'body_length_m', .20, 'must meet both'),
+    ('sample', 'webbing_length_m', .40, 'overhangs the sample body'),
+    ('station_interface', 'socket_radius_m', .12, 'admit the sample cap'),
+    ('station_interface', 'socket_radius_m', .13, 'admit the sample latch'),
+    ('station_interface', 'socket_outer_radius_m', .15, 'real wall'),
+    ('station_interface', 'housing_radius_m', .18, 'retain the socket rim'),
+    ('station_interface', 'port_spacing_m', .30, 'sockets collide'),
+    ('station_interface', 'panel_width_m', .75, 'panel width'),
+    ('station_interface', 'panel_height_m', .30, 'panel height'),
+    ('station_interface', 'socket_depth_m', .40, 'hides the complete sample'),
+])
+def test_equipment_transfer_fit_refuses_unusable_construction(group, name, value, diagnostic):
+    from equipment_materials import validate_transfer_fit
+    from equipment_surfaces import RECIPE
+    recipe = json.loads(RECIPE.read_text())
+    recipe[group][name] = value
+    with pytest.raises(ValueError, match=diagnostic):
+        validate_transfer_fit(recipe)
+
+
+def test_equipment_transfer_fit_checks_latch_corners_not_only_cap_radius():
+    from equipment_materials import validate_transfer_fit
+    from equipment_surfaces import RECIPE
+    recipe = json.loads(RECIPE.read_text())
+    validate_transfer_fit(recipe)
+    # A port wide enough for both the cap and the latch front can still strike
+    # the corners of the latch when an upright vessel moves through it.
+    recipe['station_interface']['socket_radius_m'] = .145
+    with pytest.raises(ValueError, match='admit the sample latch'):
+        validate_transfer_fit(recipe)
+
+
+def test_equipment_transfer_fit_checks_retaining_webbing_with_a_flush_latch():
+    from equipment_materials import validate_transfer_fit
+    from equipment_surfaces import RECIPE
+    recipe = json.loads(RECIPE.read_text())
+    recipe['sample']['latch_front_m'] = .11
+    recipe['station_interface']['socket_radius_m'] = .125
+    with pytest.raises(ValueError, match='admit the retaining webbing'):
+        validate_transfer_fit(recipe)
+
+
+@pytest.mark.parametrize('intersecting', [False, True])
+def test_equipment_transfer_fit_uses_cap_vertices_and_actual_bore_faces(intersecting):
+    from equipment_materials import validate_transfer_fit
+    from equipment_surfaces import RECIPE
+    recipe = json.loads(RECIPE.read_text())
+    if intersecting:
+        # This recipe was admitted by the circular-radius comparison. Actual
+        # Blender cap vertices penetrated the liner by 0.845 mm on insertion.
+        recipe['sample']['latch_front_m'] = .10
+        recipe['sample']['webbing_front_m'] = .10
+        recipe['station_interface']['socket_radius_m'] = .1222
+    # Independent polygon half-planes, rather than the validator's apothem
+    # formula: the authored cap has 32 sides and the bore has 24 sides.
+    bore_angles = np.arange(24)*2*np.pi/24
+    bore = recipe['station_interface']['socket_radius_m']*np.c_[np.cos(bore_angles), np.sin(bore_angles)]
+    edge = np.roll(bore, -1, axis=0)-bore
+    normals = np.c_[edge[:, 1], -edge[:, 0]]
+    normals /= np.linalg.norm(normals, axis=1)[:, None]
+    limits = np.sum(normals*bore, axis=1)
+    cap_angles = np.arange(32)*2*np.pi/32
+    cap = recipe['sample']['cap_radius_m']*np.c_[np.cos(cap_angles), np.sin(cap_angles)]
+    penetration = np.max(normals @ cap.T-limits[:, None])
+    if intersecting:
+        assert recipe['sample']['cap_radius_m'] < recipe['station_interface']['socket_radius_m']
+        assert penetration > .0008
+        with pytest.raises(ValueError, match='admit the sample cap'):
+            validate_transfer_fit(recipe)
+    else:
+        assert penetration < 0
+        validate_transfer_fit(recipe)
+
+
+@pytest.mark.parametrize('part,socket_radius,diagnostic', [
+    ('latch_front_m', .147, 'admit the sample latch'),
+    ('webbing_front_m', .1306, 'admit the retaining webbing'),
+])
+def test_equipment_transfer_fit_uses_bore_face_clearance_for_corner_envelopes(part, socket_radius, diagnostic):
+    from equipment_materials import validate_transfer_fit
+    from equipment_surfaces import RECIPE
+    recipe = json.loads(RECIPE.read_text())
+    if part == 'webbing_front_m':
+        recipe['sample']['latch_front_m'] = .10
+    recipe['station_interface']['socket_radius_m'] = socket_radius
+    width = recipe['sample']['latch_width_m' if part == 'latch_front_m' else 'webbing_width_m']
+    envelope = np.hypot(width/2, recipe['sample'][part])
+    assert envelope < socket_radius
+    assert envelope > socket_radius*np.cos(np.pi/24)
+    with pytest.raises(ValueError, match=diagnostic):
+        validate_transfer_fit(recipe)
+
+
+def test_equipment_station_material_resolution_never_replaces_role_pigment():
+    from equipment_materials import build_materials
+    from equipment_surfaces import RECIPE
+    recipe = json.loads(RECIPE.read_text())
+    names = ('ivory ceramic', 'titanium alloy', 'grip rubber', 'station teal enamel')
+    resolved = build_materials(recipe, lambda name, value: value, names)
+    assert resolved['station teal enamel']['color'] == [.20, .50, .42]
+    assert recipe['materials']['insulated role enamel']['color'] == [.72, .75, .04]
+    del recipe['materials']['station teal enamel']
+    with pytest.raises(ValueError, match='Missing required equipment materials'):
+        build_materials(recipe, lambda name, value: value, names)
+
+
 def _physical_cloth_source(uv, tangent):
     from optimize_glb_png import pack_glb
     document, binary = unpack_glb(_equipment_source())
