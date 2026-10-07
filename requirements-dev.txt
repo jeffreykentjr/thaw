@@ -23,6 +23,8 @@ PyYAML
 toml
 pydantic>=2,<3
 requests
+# Browser capture and real socket teardown tests use the WebSocket client.
+websocket-client
 boto3
 # >=3.6: Responses API with prompt_cache_key, include, and
 # usage.input_tokens_details (cached_tokens, cache_write_tokens).

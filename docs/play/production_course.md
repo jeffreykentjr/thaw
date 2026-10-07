@@ -5,8 +5,9 @@ human commands and research presentation. It supplements the
 [curated-action continuation](continuation_2026_10_05.md), retaining all of its
 mission coverage. Human feedback is deferred and does not block engineering. The owner approved
 the full presentation program, including later LOD, GPU effects with fallbacks
-and an optional shoulder camera. The October 6 drafts survive remotely; their
-missing temporary artifacts must be recovered or reproduced before acceptance.
+and an optional shoulder camera. [The recovery and working handoff](restart_progress.md) records portable source
+histories, reproduced artifacts, owned continuations and remaining acceptance
+gates. Temporary artifacts must still be recovered or reproduced where absent.
 
 ## The production goal
 
@@ -143,8 +144,9 @@ accurately. Future novice and creator feedback remains a later milestone.
 Use an independent healthy checkout at
 `~/Documents/scratch/thaw-restart`, with linked worktrees under
 `thaw-restart-work/`, private builds under `thaw-restart-builds/` and durable
-records under `thaw-restart-evidence/`. The damaged original checkout remains
-preserved until unique work is recovered. The local recovery inventory protects
+records under `thaw-restart-evidence/`. The original checkout remains preserved. All registered source histories now
+have verified closure in the healthy clone and recovery bundle; each original
+still needs its own evidence, process and disposition checks before retirement. The local recovery inventory protects
 against deleting uncommitted sources, local commits or required run evidence.
 
 Recover the complete terrain/discovery/thermal/public-evidence integration and
@@ -154,8 +156,10 @@ scoped records; the videos and wrappers formerly under
 review the pending-work pose repair separately. After acceptance, inspect
 residual diffs and close only fully covered older drafts.
 
-The station camera checkpoint fails motion, colony habitat is test-only and
-structure states have no accepted damage art. Assign their continuations;
+The original station camera checkpoint fails motion. Its new continuation
+passes motion but still faces a plain wall; physical service hardware and safe
+work positioning remain. Colony habitat is test-only and structure states
+have no accepted damage art. Assign their continuations;
 repair and review them rather than merging checkpoints as finished features.
 Preserve the crowd correctness fix, remeasure its integrated source and keep
 bloom probes outside production. Each remaining old effort receives an owner,
