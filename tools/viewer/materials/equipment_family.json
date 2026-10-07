@@ -133,6 +133,16 @@
       "roughness": 0.46,
       "metallic": 0.72,
       "surface": "alloy"
+    },
+    "station teal enamel": {
+      "color": [
+        0.2,
+        0.5,
+        0.42
+      ],
+      "roughness": 0.48,
+      "metallic": 0,
+      "surface": "shell"
     }
   },
   "surface_derivative_step_m": 0.0001,
@@ -248,5 +258,26 @@
       "wear_base": 0.02,
       "mark_base": 0.43
     }
+  },
+  "sample": {
+    "body_radius_m": 0.115,
+    "body_length_m": 0.29,
+    "cap_radius_m": 0.122,
+    "cap_depth_m": 0.045,
+    "length_m": 0.355,
+    "latch_width_m": 0.08,
+    "latch_front_m": 0.141,
+    "webbing_width_m": 0.08,
+    "webbing_front_m": 0.124,
+    "webbing_length_m": 0.24
+  },
+  "station_interface": {
+    "socket_radius_m": 0.16,
+    "socket_outer_radius_m": 0.185,
+    "socket_depth_m": 0.12,
+    "port_spacing_m": 0.44,
+    "panel_width_m": 0.86,
+    "panel_height_m": 0.48,
+    "housing_radius_m": 0.188
   }
 }
