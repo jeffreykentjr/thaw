@@ -1,6 +1,6 @@
 # Presentation restart: recovery and working handoff
 
-October 7, 2026. The [production course](production_course.md) remains the
+October 8, 2026. The [production course](production_course.md) remains the
 approved goal. This record replaces the initial assumption that surviving
 remote drafts were the only recoverable work. It distinguishes source recovery,
 developer tools and presentation acceptance.
@@ -49,22 +49,39 @@ or supplies missing visual, listening or actual-input acceptance.
 | Pending-work poses; coordinator | [Pose continuation](https://github.com/jeffreykentjr/thaw-full/pull/728) | Fresh source review passes delayed-receipt, prefix and spectator controls; five full native motion checks and both browser builds pass. Actual supply input with these artifacts, integration with current main and combined visual acceptance remain. |
 | Station work framing; coordinator | [Camera continuation](https://github.com/jeffreykentjr/thaw-full/pull/730) | Camera and hand target the same reachable panel instead of the exhaust. Fresh source review and five unchanged motion checks pass. Full paired frames now face a cropped plain wall: the visible service hardware, safe approach and physical transfer still need implementation. Keep this draft. |
 | Mineral workfaces; equipment implementer | [Offline blockout authoring](https://github.com/jeffreykentjr/thaw-full/pull/731) | Original low hosts and exposed crystal/ore faces use already consumed resource contacts. Independent packed-geometry, triangle-contact and stock-scale visibility controls pass. Actual supply-seat replay pairs now show a plain slab in scene view and no readable workface in eye view. The bounded wave stopped safely at ten of twelve stills. Placement/contact, depletion/recovery, fog/rewind, materials and candidate input runs remain. No asset is bundled. |
+| Lower mineral placement; coordinator | [Asymmetric blockout continuation](https://github.com/jeffreykentjr/thaw-full/pull/735) | Fresh source review passes actual packed geometry, contact and supported creator-command controls. Twelve paired ore stills with the combined runtime complete within their budget. The lower host improves scene composition; the selected early eye sample still misses the workface. Later motion, crystal views and candidate actual input remain. |
+| Browser capture repair; terrain implementer | [Capture-driver continuation](https://github.com/jeffreykentjr/thaw-full/pull/737) | A timed diagnostic shows prompt viewer debrief emission but stale event consumption, plus a separate odd-height recorder startup frame. Bounded CDP ownership, command deadlines, log writing and actual viewport readiness are being implemented. Fresh review precedes any renewed game capture. |
+| Observed contact sound; sound implementer | [Shared-contact continuation](https://github.com/jeffreykentjr/thaw-full/pull/736) | Own executed receipts, prefix-known material and positive cargo changes feed the shared hand-contact schedule. Implementation and source controls are in flight. Existing generic samples remain in use; material clips, listening and integrated runtime acceptance remain open. |
 
-A separate combined terrain and pending-work draft is being prepared on
-`restart/terrain-pose-integration`, owned by the terrain implementer. It starts
-from the latest main and retains both parents' privacy, receipt and motion
-checks. Neither isolated source approval transfers to the integration. The
+A separate [combined terrain and pending-work draft](https://github.com/jeffreykentjr/thaw-full/pull/734),
+owned by the coordinator, now has matching native and both browser builds,
+workspace smoke/validation checks and fresh integration source approval. Its
+independent controls exercise the actual observed/prefix pose path and privacy
+boundaries. Source approval supplies no actual-input or art acceptance. The
 station camera and bundled art are excluded from this comparison; their
 negative pictures remain unresolved.
 
 [Offline contact-sound authoring](https://github.com/jeffreykentjr/thaw-full/pull/733)
-now stages three original crystal, ore and biological candidates without paid
+has merged after fresh repair and current-main integration review and exact-head
+green CI. It stages three original crystal, ore and biological candidates without paid
 calls or downloads. Its fresh review found that a failed record write could
 hide an encoder error or timeout. The pushed repair preserves the original
-error and reports the secondary failure; thirty tests pass, and fresh review
-of the repair and current-main integration is pending. Runtime audio, bank,
+error and reports the secondary failure; thirty tests and independent real
+encoder/record-write failure controls pass. Runtime audio, bank,
 existing cast and bundled samples remain unchanged. Listening, causal material
-selection and shared contact timing remain future gates.
+selection and shared contact timing remain runtime gates; their source
+continuation is owned above. The completed tool worktree has been removed with
+its source pinned and generated files verified externally.
+
+The bounded browser diagnostic retains the original 15-second displayed-debrief
+gate. The viewer emitted settled counters within one second, but the driver's
+command consumed thousands of old UI events before returning after the gate.
+Instrumentation adds substantial overhead, so the measured drain is not a
+historical uninstrumented latency claim. An actual 1280x577 startup JPEG also
+failed the encoder despite 1280x720 metadata. This deliberately unadmitted
+diagnostic produced no valid movie or audio and cannot classify the earlier
+browser audio gaps. Repair the driver and viewport race without relaxing the
+gate or silently altering frames.
 
 Evidence is under `thaw-restart-evidence/`, beside the healthy checkout.
 The terrain `HANDOVER-source-030.md`, field-kit authoring guide,
@@ -72,7 +89,10 @@ The terrain `HANDOVER-source-030.md`, field-kit authoring guide,
 `station-framing/paired-stills/` and `mineral-workface-source-review/REVIEW.md`
 give commands, raw results and limits. `terrain/HANDOVER-supply-030.md`,
 `mineral-workface/capture-continuation/ORE-WAVE-RESULT.md` and
-`sound-continuation/REPAIR.md` record the new failures and next steps. Keep failed attempts and earlier source
+`sound-continuation/REPAIR.md`, `terrain-pose/HANDOVER.md`,
+`terrain-debrief-diagnosis/HANDOVER.md` and
+`mineral-placement/ORE-PREVIEW-RESULT.md` record the new results, failures and
+next steps. Keep failed attempts and earlier source
 bindings; do not relabel historical movies with a later producer.
 
 ## Queue after the immediate repairs
@@ -81,7 +101,12 @@ The largest visible defects are the unreadable mineral worksite, missing
 station input/output hardware, and hand/body intersection. The first actual
 ore comparison exposes a broad plain slab beside the scientist while the eye
 view still faces a terrain bank. Flat-ground CPU contact tests did not establish
-readable contact on this installed scene. Fix their form and placement
+readable contact on this installed scene. The lower asymmetric continuation
+removes the tall host and improves scene composition, but its selected eye
+sample is only about 0.167 seconds after work starts, within the look easing
+interval. It cannot establish failure throughout the gather. Review a later
+point or complete approach/contact chronology before drawing that conclusion.
+Fix their form and placement
 before another glove-detail pass. The coordinator owns the real station pack
 consumer and physical service positioning; the equipment owner supplies the
 compatible panel and vessel. Existing resource contacts already have consumers.
@@ -90,8 +115,9 @@ and old-pack fallback in the same change. The pack-aware input runner is a
 separate creator seam: native accepts a pack file, while browser accepts encoded
 JSON text with a relative asset root. Stage actual consumed assets on a private
 loopback mount and bind those inputs without modifying a shared live bundle.
-The existing mineral example also needs its obsolete native capture flags
-corrected before its creator workflow can be accepted.
+The lower mineral continuation corrects the existing example's obsolete native
+capture flags and browser JSON-text contract. Its source workflow is reviewed;
+the consumed candidate input path remains to be implemented.
 
 | Queue | Accountable owner and next production gate |
 | --- | --- |
@@ -115,8 +141,9 @@ structure and performance drafts only after their own residual review.
 ## Completion discipline now in use
 
 Bounded CI package installation, the guarded worktree cleanup command and
-compatible field-kit authoring have merged through exact-head green CI and
-fresh independent reviews. All three completed healthy worktrees were retired
+compatible field-kit authoring, recovery tracking and offline contact-sound
+authoring have merged through exact-head green CI and fresh independent
+reviews. All five completed healthy worktrees were retired
 after source pinning, verified generated-file preservation and an owned-process
 audit. The original completed
 crew-control review tree was separately retired after its source, index flags

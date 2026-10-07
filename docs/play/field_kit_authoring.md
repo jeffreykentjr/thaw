@@ -3,8 +3,9 @@
 ## Handover
 
 The authoring continuation produces forearm, glove, instrument, sealed cargo
-vessel and station transfer panel previews from one offline recipe. It is ready
-for independent source review and actual preview integration. The new panel
+vessel and station transfer panel previews from one offline recipe. The source
+tools have merged after independent review and exact-head green CI. Actual
+preview integration remains open. The new panel
 has no runtime consumer. The existing arm/tool construction has been preserved;
 its known surface and grip defects still need full-family visual inspection
 and repair. No generated candidate asset is committed or visually accepted.
@@ -35,8 +36,9 @@ face clearance and shares the collar side count with the builder. Executable
 polygon half-plane regressions cover that recipe and the unchanged default,
 plus latch and webbing envelopes. The original rejected source and evidence
 remain preserved. The fresh successor review approved the repaired generator.
-Integration with current main leaves all authoring code and recipe unchanged
-and awaits affected review. This is developer-tool approval; no generated
+Integration with current main left all authoring code and recipe unchanged;
+fresh affected review and exact-head green CI passed before merge. This is
+developer-tool approval; no generated
 asset is bundled, and station runtime and visual acceptance remain open.
 
 The bounded local source and export record is
