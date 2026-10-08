@@ -182,7 +182,12 @@ impl Plugin for ArtPlugin {
                     iso_world::sync_fauna_models.after(FogCompute),
                     fauna_footprint::update_footprints.after(iso_world::sync_fauna_models),
                     iso_world::update_world.after(fauna_footprint::update_footprints),
-                    presentation::update_sites.after(FogCompute),
+                    (
+                        presentation::update_sites,
+                        presentation::update_structure_states,
+                    )
+                        .chain()
+                        .after(FogCompute),
                     landform_patch::update_detail
                         .after(FogCompute)
                         .run_if(resource_exists::<landform_patch::LandformDetail>),
