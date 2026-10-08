@@ -183,16 +183,17 @@ selfplay suite previously passed 138 tests. Complete historical reconciliation f
 the current canonical supply configuration does not offer the six signals
 expected by the retained radio exercise flag. An explicit
 [creator-config exercise](pings.md#exercise-signals-with-an-explicit-creator-config)
-is in review with 165 passing selfplay controls, preserving the eight canonical
-missions. The coordinator owns current native/browser radio and normal-speed
-listening. The seventeen old
+merged after fresh current-head review and exact-green CI, preserving the eight
+canonical missions. The first current native exercise failed while reading
+available host tools; the coordinator is repairing that handshake and owns
+current native/browser radio and normal-speed listening. The seventeen old
 historical commits remain owned until their full residual disposition is
 reviewed; no old draft is closed on declaration coverage alone.
 The first fresh audit rejected interrupted construction, private cleanup logs
 and secondary report failures. The shared cleanup and launcher repairs pass
 all 19 independent reproductions, with interruption preserved as the original
-failure and every remaining owned cleanup attempted. A new fresh source review
-is required before landing.
+failure and every remaining owned cleanup attempted. Fresh source review and
+exact-green CI passed before the creator-config repair landed.
 The external `remaining-world-action-continuations/HANDOVER.md` binds exact
 sources, controls, next commands and limits for these queues.
 
@@ -222,11 +223,12 @@ structure and performance drafts only after their own residual review.
 Bounded CI package installation, the guarded worktree cleanup command and
 compatible field-kit authoring, recovery tracking and offline contact-sound
 authoring have merged through exact-head green CI and fresh independent
-reviews. 22 completed healthy worktrees, including the current tracking,
+reviews. 23 completed healthy worktrees, including the current tracking,
 browser tools, sound-export handoffs, replay identity, package-policy repairs,
 consumed-input, station-consumer, raw browser clock and station-panel capture
 engineering, the loaded-tool grip check, audio scheduling observer and structure-state
-staging, the optional structure consumer and the latest owned restart tracking, were retired
+staging, the optional structure consumer, the latest owned restart tracking and
+the creator-config radio repair, were retired
 after source pinning, verified generated-file preservation and an owned-process
 audit. Two completed private replay build caches, roughly 62 GiB in logical
 size, were also disposed after process/lock and output audits. Reflink sharing
