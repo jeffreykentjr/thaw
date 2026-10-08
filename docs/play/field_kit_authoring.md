@@ -5,8 +5,9 @@
 The authoring continuation produces forearm, glove, instrument, sealed cargo
 vessel and station transfer panel previews from one offline recipe. The source
 tools have merged after independent review and exact-head green CI. Actual
-preview integration remains open. The new panel
-has no runtime consumer. The existing arm/tool construction has been preserved;
+preview visual acceptance remains open. An optional presentation-pack consumer
+can mount the new panel on the existing station's loaded airlock anchor and
+route deposit and process hands to actual loaded surface points. The existing arm/tool construction has been preserved;
 its known surface and grip defects still need full-family visual inspection
 and repair. No generated candidate asset is committed or visually accepted.
 
@@ -71,3 +72,91 @@ visual acceptance. Then run the native viewer checks, the four art-bible
 camera comparisons, WebGPU and WebGL2 loading/rendering and actual frame/memory
 measurements. Source approval or a static socket fit does not close those
 gates. The coordinator owns fresh review, the PR, CI, integration and merge.
+
+## Optional station-service preview
+
+The consumer adds hardware alongside the bundled station. Packs that omit
+`station_service` keep the existing station, door and chimney targeting.
+The panel uses the loaded `fx_door` world position and faces outward from
+the public outpost center. No held camera-framing branch is required.
+Only a completed scene with actual mesh triangles matching both contacts can
+publish service targets. Each contact must also have an available, unhidden
+path through the loaded visibility hierarchy. Missing, unfinished, hidden or
+mismatched contact meshes retain the old targets. Restoring geometry or
+visibility restores readiness. Removing the scene root or public outpost
+also hides the old panel. The panel and its targets follow public station fog.
+Explicit `Never` and `Remembered` states suppress actionable service targets;
+an absent fog entry retains the existing world view's visibility compatibility.
+Publication runs after the world visibility update and before effects and
+camera consumers; the consumer's temporary root hiding cannot prevent recovery.
+Current local transform chains must match propagated contact transforms, and
+readiness must belong to the current unchanged scene handle. Moving a contact
+or replacing its scene selects fallback before effects in that first frame.
+Modification events for the same scene asset also select fallback before
+Bevy replaces its descendants later in that frame. The next frame checks the
+loaded geometry again; repeated, debounced events cannot leave readiness stuck.
+
+Stage the original generated panel under its own filename. From the repository
+root, with `PANEL_GLB` set to that original exported GLB:
+
+```sh
+mkdir -p target/station_service_pack/assets/mesh
+cp "$PANEL_GLB" target/station_service_pack/assets/mesh/thaw_station_interface.glb
+cp thaw-viewer/tests/art_fixtures/station_service_pack.json target/station_service_pack/presentation.json
+cargo run --manifest-path thaw-viewer/Cargo.toml -- \
+    --frames thaw-viewer/tests/art_fixtures/art_pacing3.thawrec \
+    --camera ego --focus 0 \
+    --presentation-pack target/station_service_pack/presentation.json
+```
+
+The [runnable pack](../../thaw-viewer/tests/art_fixtures/station_service_pack.json)
+contains a relative `scene`, `scale`, `offset`, two port centers and two surface
+contacts. The direct viewer command above consumes this optional hardware. The
+bounded candidate-input capture helper currently rejects `station_service`;
+its staging schema must be extended before producer-bound station games can
+use it. All triples use exported meters in the scene's Y-up coordinates.
+`offset` is right, up and outward from the loaded door sill. `scale` converts
+meters to world units once. The GLB's authored 0.1 meter root remains intact;
+do not apply that conversion again in the pack.
+
+The example's scale is 7.3 world units per meter, matching the existing world
+cargo vessel's scientist-root attachment. The modeled scientist is about 18.6
+world units tall because the 1.82-meter shell is separately enlarged by 1.4;
+18.6 is a height, not a meter conversion. The panel's ports stay 0.44 meters
+apart, or 3.212 world units. Its bore centers sit six world units above the
+door sill. Its 0.20-meter outward offset keeps the whole panel outside the
+loaded door plane, including the 0.18-meter-deep back plate.
+
+The example contacts are actual triangle centers extracted with
+`asset_contact_points.py` from the preserved original panel. Deposit touches
+the input socket's entrance liner; process touches its upper registration bar. The source
+contains no meter. The output bore remains visible hardware. It does not yet
+drive an observed output-pickup gesture. Service work approaches the outward
+face only; a straight presentation step through the habitat is rejected.
+
+Headless source checks exercise scene loading readiness, fog, visibility
+ancestors, geometry contacts, the old fallback and meter-root conversion.
+The external-source oracles load the bundled station and original panel
+through Bevy, check actual hidden contact meshes and ancestors, restoration,
+scene reload including same-handle asset modification and changed meshes, and
+check original triangles, wall occlusion
+and the actual hand solver without rendering:
+
+```sh
+THAW_STATION_SERVICE_GLB="$PANEL_GLB" \
+    cargo test --manifest-path thaw-viewer/Cargo.toml \
+    original_external_service_geometry_and_reach -- --ignored
+THAW_STATION_SERVICE_GLB="$PANEL_GLB" \
+    cargo test --manifest-path thaw-viewer/Cargo.toml \
+    original_station_service_visibility_recovery -- --ignored
+THAW_STATION_SERVICE_GLB="$PANEL_GLB" \
+    cargo test --manifest-path thaw-viewer/Cargo.toml \
+    original_station_service_same_handle_asset_reload -- --ignored
+```
+
+These checks establish source placement and reach, not visual acceptance.
+First-person cargo still uses scale 2.2 while world cargo uses 7.3. Vessel
+insertion, port clearance during motion, process output pickup, whole-scene
+composition, native/browser rendering and actual frame/memory measurements
+remain open. This change neither bundles the provisional GLB nor substitutes
+a generated still for a gameplay capture.

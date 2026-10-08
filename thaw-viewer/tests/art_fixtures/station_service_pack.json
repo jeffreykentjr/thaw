@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "root": "assets",
+  "station_service": {
+    "scene": "mesh/thaw_station_interface.glb#Scene0",
+    "scale": 7.3,
+    "offset": [0.0, 0.8219178, 0.20],
+    "input_port": [-0.22, 0.0, 0.0],
+    "output_port": [0.22, 0.0, 0.0],
+    "deposit_contact": [-0.2061963271, 0.1656827157, 0.0],
+    "process_contact": [-0.2161666746, 0.2073333287, -0.1165000061]
+  }
+}

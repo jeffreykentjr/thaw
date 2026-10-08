@@ -329,6 +329,14 @@ pub fn beat_site(
             if beat.zone != Some(outpost.id) {
                 return None;
             }
+            if let Some(service) = view.anchors.and_then(|a| a.service)
+                && let Some(contact) = service.contact(beat.kind)
+                && view
+                    .fog
+                    .is_none_or(|fog| crate::art::regions::region_known(fog, outpost.id))
+            {
+                return Some(Vec2::new(contact.x, contact.z));
+            }
             // The station's own anchor for the work (the airlock door, the
             // condenser stack): facing the station's middle from its apron
             // would fill the frame with the dome a few units away.
@@ -625,7 +633,7 @@ pub struct EyeMemo {
 /// One eye's history: the scientist, the fog it is computed under, the
 /// station anchors its station work faces (bit patterns), and whether it
 /// carries the look at the work (the camera) or only the heading.
-type MemoKey = (usize, FogMode, [u32; 6], bool);
+type MemoKey = (usize, FogMode, [u32; 12], bool);
 
 impl crate::replay::DerivedTable for EyeMemo {
     fn push(
@@ -678,12 +686,15 @@ pub fn register_memo(mut replay: ResMut<ReplayRes>) {
     replay.register::<EyeMemo>();
 }
 
-fn anchor_bits(anchors: Option<&StationAnchors>) -> [u32; 6] {
+fn anchor_bits(anchors: Option<&StationAnchors>) -> [u32; 12] {
     let bits = |v: Option<Vec3>| v.map_or([u32::MAX; 3], |v| v.to_array().map(f32::to_bits));
     let (door, stack) = anchors.map_or((None, None), |a| (a.door, a.stack_top));
     let [a, b, c] = bits(door);
     let [d, e, f] = bits(stack);
-    [a, b, c, d, e, f]
+    let service = anchors.and_then(|a| a.service);
+    let [g, h, i] = bits(service.map(|s| s.deposit));
+    let [j, k, l] = bits(service.map(|s| s.process));
+    [a, b, c, d, e, f, g, h, i, j, k, l]
 }
 
 /// The step grid: step `i` starts at tick `i * step`, from the replay's
@@ -1493,7 +1504,7 @@ fn work_stand(replay: &Replay, site: Vec2, look: Vec2, stand: f32) -> Vec2 {
 /// action is still work, and eases out over `APPROACH_OUT` after its end or
 /// the work's, whichever is later (a smootherstep both ways). A beat begun
 /// on the move pulls nothing.
-fn work_pulls(replay: &Replay, k: usize, tick: f32) -> Vec<(&Beat, f32)> {
+fn work_pulls(replay: &Replay, k: usize, tick: f32, service: bool) -> Vec<(&Beat, f32)> {
     let Some(table) = replay.table::<BeatTable>() else {
         return Vec::new();
     };
@@ -1503,7 +1514,8 @@ fn work_pulls(replay: &Replay, k: usize, tick: f32) -> Vec<(&Beat, f32)> {
         .weighted(k, tick, ramp_in, f32::MAX)
         .enumerate()
         .filter(|(_, (beat, _))| {
-            matches!(beat.kind, BeatKind::Gather | BeatKind::Deposit)
+            (matches!(beat.kind, BeatKind::Gather | BeatKind::Deposit)
+                || (service && beat.kind == BeatKind::Process))
                 && !moving_at(replay, k, beat.start)
         })
         .map(|(i, (beat, w_in))| {
@@ -1540,7 +1552,7 @@ pub fn work_settled(replay: &Replay, k: usize, tick: f32) -> f32 {
     {
         return 1.0;
     }
-    work_pulls(replay, k, tick)
+    work_pulls(replay, k, tick, false)
         .into_iter()
         .map(|(_, w)| w)
         .fold(0.0, f32::max)
@@ -1561,17 +1573,30 @@ pub fn work_offset(
     let look = heading_in(replay, EgoInputs { fog, anchors }, k, tick);
     let (mut pull, mut drop, mut face) = (Vec2::ZERO, 0.0_f32, Vec2::ZERO);
     let (mut total, mut most) = (0.0_f32, 0.0_f32);
-    for (beat, w) in work_pulls(replay, k, tick) {
+    let service = anchors.and_then(|a| a.service);
+    for (beat, w) in work_pulls(replay, k, tick, service.is_some()) {
         let Some(site) = work_site(replay, fog, anchors, beat, tick, eye) else {
             continue;
         };
         let site = Vec2::new(site.x, site.z);
+        let service_stand = service
+            .filter(|_| matches!(beat.kind, BeatKind::Deposit | BeatKind::Process))
+            .and_then(|s| service_stand(replay, at, site, s.outward));
+        if service.is_some()
+            && matches!(beat.kind, BeatKind::Deposit | BeatKind::Process)
+            && service_stand.is_none()
+        {
+            continue;
+        }
         // A gather keeps the eye where it stands and only dips toward the
         // node; the look turns to it and the reach does the rest. Work at
         // the station's door steps in to it.
         let (spot, down) = match beat.kind {
             BeatKind::Gather => (at, GATHER_DIP),
-            _ => (work_stand(replay, site, look, STAND_REACH), BEND),
+            _ => (
+                service_stand.unwrap_or_else(|| work_stand(replay, site, look, STAND_REACH)),
+                BEND,
+            ),
         };
         let step = (spot - at).clamp_length_max(LEAN_MAX);
         pull += step * w;
@@ -1594,6 +1619,31 @@ pub fn work_offset(
         face: face.try_normalize(),
         weight: most,
     }
+}
+
+/// Optional service work approaches the outward face only. A scientist on
+/// the opposite apron cannot take a straight presentation step through the
+/// habitat or another station module. Walking still follows the public map.
+fn service_stand(replay: &Replay, at: Vec2, site: Vec2, outward: Vec3) -> Option<Vec2> {
+    let center = replay.map.zones.iter().find(|z| z.is_outpost)?;
+    let center = Vec2::new(center.x, center.y);
+    let spot = site + Vec2::new(outward.x, outward.z) * STAND_REACH;
+    if spot.distance(at) > LEAN_MAX || work_blocked(replay, spot) {
+        return None;
+    }
+    // Sample more finely than the station's smallest solid footprint, with
+    // a half-unit eye margin. The existing model oracle covers these bounds.
+    let count = (at.distance(spot) / 0.25).ceil().max(1.0) as usize;
+    let clear = (0..=count).all(|i| {
+        let q = at.lerp(spot, i as f32 / count as f32) - center;
+        q.length() >= STATION_HAB + 0.5
+            && STATION_SOLIDS.iter().all(|&(lo, hi)| {
+                let lo = Vec2::from_array(lo) - Vec2::splat(0.5);
+                let hi = Vec2::from_array(hi) + Vec2::splat(0.5);
+                q.x < lo.x || q.x > hi.x || q.y < lo.y || q.y > hi.y
+            })
+    });
+    clear.then_some(spot)
 }
 
 /// The station's solid parts on the ground (`thaw_station.glb`, placed at
@@ -1837,7 +1887,7 @@ fn raw_work_pitch(
     let Some((beat, _)) = table.active(k, tick) else {
         return PITCH_DEG;
     };
-    let site = if beat.kind == BeatKind::Process {
+    let site = if beat.kind == BeatKind::Process && anchors.is_none_or(|a| a.service.is_none()) {
         beat_site(
             replay,
             EgoInputs { fog, anchors },
@@ -1918,6 +1968,12 @@ pub fn work_site(
             }
         }
         BeatKind::Deposit | BeatKind::Process => {
+            let outpost = replay.map.zones.iter().find(|z| z.is_outpost)?;
+            if fog.is_none_or(|fog| crate::art::regions::region_known(fog, outpost.id))
+                && let Some(service) = anchors.and_then(|a| a.service)
+            {
+                return service.contact(beat.kind);
+            }
             let anchor = anchors.and_then(|a| a.work_panel());
             Some(anchor.unwrap_or(Vec3::new(site.x, ground(replay, fog, site) + 8.0, site.y)))
         }
@@ -2614,7 +2670,16 @@ pub fn pose_view_model(
         .map(|site| (*eye, site))
     });
     let raise = view_model_raise(&replay, k, tick, u);
-    let settled = work_settled(&replay, k, tick);
+    let settled = if anchors.as_deref().is_some_and(|a| a.service.is_some())
+        && beat.kind == BeatKind::Process
+    {
+        work_pulls(&replay, k, tick, true)
+            .into_iter()
+            .map(|(_, w)| w)
+            .fold(0.0, f32::max)
+    } else {
+        work_settled(&replay, k, tick)
+    };
     let vfov = vertical_fov(aspect);
     let pose = match target {
         Some((eye, site)) => {
@@ -4518,6 +4583,86 @@ mod own_work {
         assert_eq!(
             work_stand(&r, open, Vec2::X, STAND_REACH),
             open - Vec2::X * STAND_REACH
+        );
+    }
+
+    #[test]
+    fn service_contacts_replace_only_loaded_visible_station_work() {
+        let mut replay = ReplayRes(gather(None, None));
+        replay.map.zones[0].is_outpost = true;
+        replay.map.resources.clear();
+        let (source, _) = replay
+            .table::<BeatTable>()
+            .unwrap()
+            .active(0, EVENT as f32 + 20.0)
+            .unwrap();
+        let mut beat = source.clone();
+        beat.zone = Some(replay.map.zones[0].id);
+        let mut anchors = StationAnchors::default();
+        anchors.door = Some(Vec3::new(1.0, 2.0, 3.0));
+        anchors.stack_top = Some(Vec3::new(4.0, 40.0, 6.0));
+        let fallback = anchor_bits(Some(&anchors));
+        let service = crate::art::station_service::Targets {
+            input_port: Vec3::new(-14.0, 9.0, 14.0),
+            output_port: Vec3::new(-11.0, 9.0, 17.0),
+            deposit: Vec3::new(-14.0, 10.0, 14.0),
+            process: Vec3::new(-13.5, 10.5, 13.5),
+            outward: Vec3::new(-1.0, 0.0, 1.0).normalize(),
+        };
+        for kind in [BeatKind::Deposit, BeatKind::Process] {
+            beat.kind = kind;
+            let old = work_site(
+                &replay,
+                None,
+                Some(&anchors),
+                &beat,
+                EVENT as f32 + 20.0,
+                Vec3::ZERO,
+            )
+            .unwrap();
+            assert_eq!(old, anchors.work_panel().unwrap());
+            anchors.service = Some(service);
+            let want = service.contact(kind).unwrap();
+            assert_eq!(
+                work_site(
+                    &replay,
+                    None,
+                    Some(&anchors),
+                    &beat,
+                    EVENT as f32 + 20.0,
+                    Vec3::ZERO
+                ),
+                Some(want)
+            );
+            assert_eq!(
+                beat_site(
+                    &replay,
+                    EgoInputs {
+                        fog: None,
+                        anchors: Some(&anchors)
+                    },
+                    &beat,
+                    EVENT as f32 + 20.0,
+                    Vec2::ZERO
+                ),
+                Some(Vec2::new(want.x, want.z))
+            );
+            assert_ne!(
+                anchor_bits(Some(&anchors)),
+                fallback,
+                "a late loaded panel must invalidate cached old eye targets"
+            );
+            anchors.service = None;
+        }
+        let site = Vec2::new(-14.5, 14.5);
+        let normal = service.outward;
+        let outward = Vec2::new(normal.x, normal.z);
+        let spot = service_stand(&replay, outward * 33.0, site, normal).unwrap();
+        assert!((spot.distance(site) - STAND_REACH).abs() < 1e-4);
+        assert!(service_stand(&replay, -outward * 33.0, site, normal).is_none());
+        assert!(
+            service_stand(&replay, site - outward * 4.0, site, normal).is_none(),
+            "a near approach through the habitat wall must fail too"
         );
     }
 

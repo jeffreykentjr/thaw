@@ -40,6 +40,8 @@ pub struct Pack {
     pub fauna: BTreeMap<String, Appearance>,
     #[serde(default)]
     pub structures: BTreeMap<String, Appearance>,
+    #[serde(default)]
+    pub station_service: Option<super::station_service::Appearance>,
 }
 
 fn default_root() -> String {
@@ -51,6 +53,9 @@ pub fn parse(text: &str) -> Result<Pack, String> {
     let pack: Pack = serde_json::from_str(text).map_err(|e| e.to_string())?;
     if pack.version != 1 {
         return Err("presentation pack requires version 1".into());
+    }
+    if let Some(service) = &pack.station_service {
+        service.validate()?;
     }
     if pack.root.is_empty()
         || pack.root.starts_with('/')
@@ -103,6 +108,9 @@ pub fn parse(text: &str) -> Result<Pack, String> {
 
 pub fn install(pack: Pack) {
     let _ = PACK.set(pack);
+}
+pub(crate) fn station_service() -> Option<&'static super::station_service::Appearance> {
+    PACK.get()?.station_service.as_ref()
 }
 pub fn biome_kind(kind: &str) -> &str {
     PACK.get()

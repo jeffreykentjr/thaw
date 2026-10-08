@@ -60,6 +60,7 @@ pub mod props;
 pub mod regions;
 pub mod registry;
 mod scientist_clips;
+pub mod station_service;
 pub mod tokens;
 pub mod weather;
 
@@ -214,6 +215,15 @@ impl Plugin for ArtPlugin {
             app.add_systems(
                 Update,
                 fauna_finish::finish_fauna_materials.run_if(in_state(ViewState::Ready)),
+            );
+            app.add_systems(
+                Update,
+                station_service::update_service
+                    .after(crate::fx::station::find_anchors)
+                    .after(FogCompute)
+                    .after(iso_world::update_world)
+                    .before(crate::fx::FxEmit)
+                    .run_if(in_state(ViewState::Ready)),
             );
             // First person's per-camera scale and the zones' near field.
             app.add_systems(
