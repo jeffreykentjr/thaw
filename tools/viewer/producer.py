@@ -66,19 +66,22 @@ def check_loaded_callables(module, path):
                 raise RuntimeError(f'Loaded capture setting differs: {path.name}:{node.targets[0].id}')
 
 
+def loaded_helper(root, name):
+    """Select and check the actual launcher realm, including script entry."""
+    path = root / 'tools/viewer' / name
+    module = sys.modules.get('__main__') if name == 'selfplay.py' else None
+    if module is None or Path(getattr(module, '__file__', '')).resolve() != path.resolve():
+        module = importlib.import_module('tools.viewer.' + Path(name).stem)
+    loaded = getattr(module, 'LOADED_RUNNER_SHA256' if name == 'selfplay.py' else 'LOADED_SOURCE_SHA256', None)
+    if Path(module.__file__).resolve() != path.resolve() or loaded != digest(path):
+        raise RuntimeError(f'Loaded capture helper differs from the frozen source: {name}')
+    check_loaded_callables(module, path)
+    return module
+
+
 def loaded_helpers(root):
     """Reject cached helper source and retained imported cleanup aliases."""
-    modules = {}
-    for name in (*RUNNER_FILES, 'producer.py'):
-        module = sys.modules.get('__main__') if name == 'selfplay.py' else None
-        if module is None or Path(getattr(module, '__file__', '')).resolve() != (root/'tools/viewer'/name).resolve():
-            module = importlib.import_module('tools.viewer.' + Path(name).stem)
-        path = root / 'tools/viewer' / name
-        loaded = getattr(module, 'LOADED_RUNNER_SHA256' if name == 'selfplay.py' else 'LOADED_SOURCE_SHA256', None)
-        if Path(module.__file__).resolve() != path.resolve() or loaded != digest(path):
-            raise RuntimeError(f'Loaded capture helper differs from the frozen source: {name}')
-        check_loaded_callables(module, path)
-        modules[name] = module
+    modules = {name: loaded_helper(root, name) for name in (*RUNNER_FILES, 'producer.py')}
     cleanup, recorder = modules['cleanup.py'], modules['session_video.py']
     if modules['selfplay.py'].Teardown is not cleanup.Teardown:
         raise RuntimeError('Loaded launcher cleanup alias differs from the bound helper')
@@ -171,7 +174,7 @@ def validate(root, record, recorder=None, driver=None):
                     or getattr(recorder, 'ws', None) is not None and recorder.ws.lock is not recorder.send_lock):
                 raise RuntimeError('Loaded recorder transport owner differs from the bound helper')
     if driver is not None and record['renderer'] != 'native':
-        validate_browser_owner(driver)
+        validate_browser_owner(driver, root)
     if 'browser_root' in record:
         expected = {name for name in record['artifacts'] if name.startswith('browser/')}
         if set(bundle_paths(Path(record['browser_root']))) != expected:
@@ -181,9 +184,10 @@ def validate(root, record, recorder=None, driver=None):
             raise RuntimeError(f'Capture artifact changed during the run: {name}')
 
 
-def validate_browser_owner(driver):
+def validate_browser_owner(driver, root=None):
     """Bind the browser callbacks actually consumed by the live reader."""
-    from tools.viewer import selfplay, cdp
+    from tools.viewer import cdp
+    selfplay = loaded_helper(Path(__file__).resolve().parents[2] if root is None else root, 'selfplay.py')
     if type(driver) is not selfplay.Browser:
         raise RuntimeError('Loaded browser driver differs from the bound helper')
     seen = set()
