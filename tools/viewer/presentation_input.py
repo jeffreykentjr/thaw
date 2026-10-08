@@ -38,7 +38,7 @@ def relative(value):
 
 def document(text):
     pack = json.loads(text)
-    if not isinstance(pack, dict) or set(pack) - {'version', 'root', 'resources', 'fauna', 'structures'}:
+    if not isinstance(pack, dict) or set(pack) - {'version', 'root', 'resources', 'fauna', 'structures', 'station_service'}:
         raise ValueError('Unknown presentation pack fields')
     if type(pack.get('version')) is not int or pack['version'] != 1:
         raise ValueError('Presentation pack requires version 1')
@@ -67,6 +67,38 @@ def document(text):
                 if (not isinstance(point, list) or len(point) != 3
                         or any(not finite_f32(x) for x in point)):
                     raise ValueError('Contact points require three finite f32 coordinates')
+    service = pack.get('station_service')
+    if service is not None:
+        fields = {'scene', 'scale', 'offset', 'input_port', 'output_port',
+                  'deposit_contact', 'process_contact'}
+        if not isinstance(service, dict) or set(service) != fields:
+            raise ValueError('Station service requires its scene, scale and five meter points')
+        scene = service['scene']
+        if not isinstance(scene, str) or not scene.endswith('.glb#Scene0'):
+            raise ValueError('Station service scene must end in .glb#Scene0')
+        relative(scene)
+        scale = service['scale']
+        if not finite_f32(scale):
+            raise ValueError('Station service scale must be finite f32')
+        def rounded(value):
+            return struct.unpack('<f', struct.pack('<f', value))[0]
+        if not rounded(.001) <= rounded(scale) <= 100:
+            raise ValueError('Station service scale must be between .001 and 100')
+        points = {}
+        for name in fields - {'scene', 'scale'}:
+            point = service[name]
+            if (not isinstance(point, list) or len(point) != 3
+                    or any(not finite_f32(value) for value in point)):
+                raise ValueError('Station service points require three finite f32 meter coordinates')
+            points[name] = [rounded(value) for value in point]
+            if any(abs(value) > 10 for value in points[name]):
+                raise ValueError('Station service meter coordinates must be within 10')
+        delta = [rounded(a - b) for a, b in zip(points['input_port'], points['output_port'])]
+        squares = [rounded(value * value) for value in delta]
+        squared = rounded(rounded(squares[0] + squares[1]) + squares[2])
+        distance = rounded(math.sqrt(squared))
+        if points['offset'][2] <= 0 or distance < rounded(.01):
+            raise ValueError('Station service requires an outward offset and distinct ports')
     return pack
 
 
@@ -192,19 +224,22 @@ def stage(source, out):
             raise ValueError('Presentation assets exceed the 64 MiB staging bound')
         assets[name] = (path, content)
         return content
-    for group in ('resources', 'fauna', 'structures'):
-        for appearance in pack.get(group, {}).values():
-            if appearance['scene'].startswith('embedded://'):
-                continue
-            name = appearance['scene'].removesuffix('#Scene0')
-            content = add(name)
-            for dependency in glb_dependencies(content):
-                # GLB textures commonly live beside the mesh directory. Keep
-                # their relative layout, rejecting escape from the asset root.
-                if dependency.startswith('/'):
-                    raise ValueError('GLB dependency must be relative')
-                member = posixpath.normpath(posixpath.join(posixpath.dirname(name), dependency))
-                add(member, dependency=True)
+    appearances = [appearance for group in ('resources', 'fauna', 'structures')
+                   for appearance in pack.get(group, {}).values()]
+    if pack.get('station_service') is not None:
+        appearances.append(pack['station_service'])
+    for appearance in appearances:
+        if appearance['scene'].startswith('embedded://'):
+            continue
+        name = appearance['scene'].removesuffix('#Scene0')
+        content = add(name)
+        for dependency in glb_dependencies(content):
+            # GLB textures commonly live beside the mesh directory. Keep
+            # their relative layout, rejecting escape from the asset root.
+            if dependency.startswith('/'):
+                raise ValueError('GLB dependency must be relative')
+            member = posixpath.normpath(posixpath.join(posixpath.dirname(name), dependency))
+            add(member, dependency=True)
     destination = Path(out).resolve() / 'presentation-input'
     destination.mkdir(exist_ok=False)
     (destination / 'assets').mkdir()

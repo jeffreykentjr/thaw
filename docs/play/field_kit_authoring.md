@@ -111,10 +111,17 @@ cargo run --manifest-path thaw-viewer/Cargo.toml -- \
 
 The [runnable pack](../../thaw-viewer/tests/art_fixtures/station_service_pack.json)
 contains a relative `scene`, `scale`, `offset`, two port centers and two surface
-contacts. The direct viewer command above consumes this optional hardware. The
-bounded candidate-input capture helper currently rejects `station_service`;
-its staging schema must be extended before producer-bound station games can
-use it. All triples use exported meters in the scene's Y-up coordinates.
+contacts. Both the direct viewer command and bounded candidate-input capture
+helper consume this optional hardware. The capture helper stages the actual
+panel GLB and its external textures alongside any resource appearances. It
+binds the staged bytes to native pack arguments and browser JSON/private asset
+delivery; a changed panel invalidates producer input checks. The shared 64 MiB
+asset bound and descriptor-owned reads still apply. These input checks do not
+accept panel geometry, service motion or whole-scene art. All triples use
+exported meters in the scene's Y-up coordinates.
+For an actual-input run, add
+`--presentation-pack target/station_service_pack/presentation.json` to the
+native or browser mission command in the [selfplay guide](selfplay.md).
 `offset` is right, up and outward from the loaded door sill. `scale` converts
 meters to world units once. The GLB's authored 0.1 meter root remains intact;
 do not apply that conversion again in the pack.
