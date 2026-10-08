@@ -462,4 +462,48 @@ mod tests {
         );
         assert_eq!(app.world().resource::<ReplayRes>().episode.config, "b");
     }
+
+    #[test]
+    fn rejected_then_valid_header_in_one_update_advances_generation() {
+        let (mut app, queue) = live_app();
+        queue.push_bytes(&SpectatorMessage::Header(header("old")).to_msgpack());
+        queue.push_bytes(&SpectatorMessage::Frame(frame(10)).to_msgpack());
+        app.update();
+        let old_generation = app.world().resource::<ReplayRes>().generation;
+
+        let mut oversized = header("refused");
+        oversized.episode.zones.resize(
+            crate::art::ground::MAX_ZONES + 1,
+            oversized.episode.zones[0].clone(),
+        );
+        queue.push_bytes(&SpectatorMessage::Header(oversized).to_msgpack());
+        queue.push_bytes(&SpectatorMessage::Header(header("replacement")).to_msgpack());
+        queue.push_bytes(&SpectatorMessage::Frame(frame(2)).to_msgpack());
+        // Drain the rejection and replacement together, as a busy feed can.
+        app.update();
+
+        let replay = app.world().resource::<ReplayRes>();
+        assert_eq!(replay.episode.config, "replacement");
+        assert_eq!(replay.frames.len(), 1);
+        assert_eq!(replay.frames[0].tick, 2);
+        assert!(
+            app.world()
+                .resource::<LiveFeed>()
+                .status
+                .contains("exceeds viewer capacity")
+        );
+        assert!(
+            replay.generation > old_generation,
+            "a replacement must not reuse the rejected model's generation"
+        );
+        let replacement_generation = replay.generation;
+
+        queue.push_bytes(&SpectatorMessage::Header(header("replacement")).to_msgpack());
+        app.update();
+        assert_eq!(
+            app.world().resource::<ReplayRes>().generation,
+            replacement_generation,
+            "a reconnect header for the same run does not replace the model"
+        );
+    }
 }
