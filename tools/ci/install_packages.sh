@@ -14,4 +14,4 @@ network_options=(
 )
 sudo timeout --kill-after=15s 5m apt-get "${network_options[@]}" \
   -o APT::Update::Error-Mode=any update
-sudo timeout --kill-after=15s 15m apt-get "${network_options[@]}" install -y "$@"
+sudo timeout --kill-after=15s 15m apt-get "${network_options[@]}" install -y --no-install-recommends "$@"
