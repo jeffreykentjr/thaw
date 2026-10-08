@@ -28,6 +28,8 @@ pub struct StationAnchors {
     pub exhaust_plant: Option<Vec3>,
     pub exhaust_hab: Option<Vec3>,
     pub door: Option<Vec3>,
+    /// Validated surface targets of an optional loaded presentation panel.
+    pub service: Option<crate::art::station_service::Targets>,
     entities: Vec<(Entity, &'static str)>,
 }
 
@@ -68,7 +70,7 @@ const ANCHORS: [&str; 4] = [
     "fx_door",
 ];
 
-pub(super) fn find_anchors(
+pub(crate) fn find_anchors(
     mut anchors: ResMut<StationAnchors>,
     named: Query<(Entity, &Name), Added<Name>>,
     transforms: Query<&GlobalTransform>,
@@ -81,6 +83,7 @@ pub(super) fn find_anchors(
     }
     let mut found = StationAnchors {
         entities: std::mem::take(&mut anchors.entities),
+        service: anchors.service.take(),
         ..default()
     };
     found

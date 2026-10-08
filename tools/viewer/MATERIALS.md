@@ -254,9 +254,10 @@ with mipmaps; measure actual device allocation after integration.
 
 The existing native asset override can load the vessel under
 `mesh/thaw_cargo_vessel.glb` along with the forearm and instrument. The new
-station panel has no bundled asset consumer yet. A renderer loading only the
-first three does not review the panel or establish station contact. Stage the
-panel for the runtime owner; do not rename it to an unrelated station asset.
+station panel can load through the optional
+[station-service presentation pack](../../docs/play/field_kit_authoring.md#optional-station-service-preview).
+It remains external preview art. Loading only the first three does not review
+the panel or establish station contact. Keep the panel's own filename.
 Before accepting the family, integrate and capture complete gather, carry,
 process, pickup and deposit sequences with the actual workfaces, all roles,
 neutral and game light, normal and low sun, both cameras, native, WebGPU and
