@@ -107,7 +107,7 @@ use markers::MarkerState;
 use replay::{Replay, ReplayRes};
 use sidecar::{Sidecar, SidecarRes};
 
-// On the web only `live` is set (from the page URL); the rest are native flags.
+// Browser options come from the page URL; captures also have native flags.
 #[derive(Debug, Default)]
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 struct Args {
@@ -372,33 +372,45 @@ fn parse_args() -> Args {
 
 #[cfg(target_arch = "wasm32")]
 fn parse_args() -> Args {
+    parse_web_args(web_query_param)
+}
+
+#[cfg(any(target_arch = "wasm32", test))]
+fn parse_web_args(mut query: impl FnMut(&str) -> Option<String>) -> Args {
+    let at_tick = query("at_tick").map(|value| {
+        let tick = value.parse::<f32>().expect("at_tick must be a number");
+        assert!(
+            tick.is_finite() && tick >= 0.0,
+            "at_tick must be finite and nonnegative"
+        );
+        tick
+    });
     let mut args = Args {
-        live: web_query_param("live"),
-        presentation_pack: web_query_param("pack"),
+        at_tick,
+        live: query("live"),
+        presentation_pack: query("pack"),
         wait_frames: 30,
-        layers: web_query_param("layers")
+        layers: query("layers")
             .and_then(|l| Layers::parse(&l).ok())
             .unwrap_or_default(),
-        focus: web_query_param("focus").and_then(|k| k.parse().ok()),
-        markers: web_query_param("markers").and_then(|m| MarkerState::parse(&m).ok()),
-        jump: web_query_param("jump")
-            .and_then(|j| j.parse().ok())
-            .unwrap_or(0),
-        classic: web_query_param("classic").is_some_and(|v| v != "0")
-            || web_query_param("art").is_some_and(|v| v == "0"),
-        flat_art: web_query_param("flat").is_some_and(|v| v != "0"),
-        seat: web_query_param("seat"),
-        fauna_close: web_query_param("fauna").and_then(|v| v.parse().ok()),
-        token: web_query_param("token"),
-        seat_ui_probe: web_query_param("ui_probe").is_some_and(|v| v == "1"),
-        watch: web_query_param("watch").is_some_and(|v| v != "0"),
+        focus: query("focus").and_then(|k| k.parse().ok()),
+        markers: query("markers").and_then(|m| MarkerState::parse(&m).ok()),
+        jump: query("jump").and_then(|j| j.parse().ok()).unwrap_or(0),
+        classic: query("classic").is_some_and(|v| v != "0")
+            || query("art").is_some_and(|v| v == "0"),
+        flat_art: query("flat").is_some_and(|v| v != "0"),
+        seat: query("seat"),
+        fauna_close: query("fauna").and_then(|v| v.parse().ok()),
+        token: query("token"),
+        seat_ui_probe: query("ui_probe").is_some_and(|v| v == "1"),
+        watch: query("watch").is_some_and(|v| v != "0"),
         ..default()
     };
-    let camera = web_query_param("camera").and_then(|c| camera::CameraMode::parse(&c).ok());
+    let camera = query("camera").and_then(|c| camera::CameraMode::parse(&c).ok());
     args.camera_set = camera.is_some();
     args.camera = camera.unwrap_or_default();
-    args.zoom = web_query_param("zoom").and_then(|z| z.parse().ok());
-    if let Some(k) = web_query_param("follow").and_then(|k| k.parse().ok()) {
+    args.zoom = query("zoom").and_then(|z| z.parse().ok());
+    if let Some(k) = query("follow").and_then(|k| k.parse().ok()) {
         args.focus = Some(k);
         if !matches!(
             args.camera,
@@ -409,6 +421,167 @@ fn parse_args() -> Args {
         args.camera_set = true;
     }
     args
+}
+
+#[cfg(test)]
+mod web_args_tests {
+    use super::*;
+
+    fn query(values: &[(&str, &str)]) -> Args {
+        parse_web_args(|name| {
+            values
+                .iter()
+                .find_map(|(key, value)| (*key == name).then(|| (*value).to_owned()))
+        })
+    }
+
+    #[test]
+    fn browser_start_ticks_use_f32_and_refuse_malformed_values() {
+        assert_eq!(query(&[]).at_tick, None);
+        for (value, expected) in [
+            ("0", 0.0),
+            ("1200", 1200.0),
+            ("20.5", 20.5),
+            ("0.1", 0.1_f32),
+            ("16777217", 16777216.0),
+        ] {
+            assert_eq!(query(&[("at_tick", value)]).at_tick, Some(expected));
+        }
+        for value in ["", "wrong", "NaN", "inf", "-inf", "-1", "1e100"] {
+            assert!(std::panic::catch_unwind(|| query(&[("at_tick", value)])).is_err());
+        }
+    }
+
+    fn start_playback(args: Args, live: bool) -> playback::Playback {
+        let replay = Replay {
+            live,
+            frames: vec![
+                replay::Frame {
+                    tick: 10,
+                    ..default()
+                },
+                replay::Frame {
+                    tick: 30,
+                    ..default()
+                },
+            ],
+            ..default()
+        };
+        let mut app = App::new();
+        app.add_plugins(bevy::state::app::StatesPlugin)
+            .insert_state(ViewState::Ready)
+            .insert_resource(ReplayRes(replay))
+            .insert_resource(Time::<()>::default())
+            .insert_resource(ButtonInput::<KeyCode>::default())
+            .add_plugins(playback::PlaybackPlugin {
+                start_tick: args.at_tick,
+                autoplay: false,
+            });
+        app.update();
+        app.world_mut()
+            .remove_resource::<playback::Playback>()
+            .unwrap()
+    }
+
+    #[test]
+    fn browser_requests_reach_real_playback_with_fractional_ticks_and_clamping() {
+        assert_eq!(start_playback(query(&[]), false).tick, 10.0);
+        for (requested, expected) in [("0", 10.0), ("20.5", 20.5), ("40", 30.0)] {
+            let playback = start_playback(query(&[("at_tick", requested)]), false);
+            assert_eq!(playback.tick, expected);
+            assert!(!playback.playing);
+            assert!(!playback.following);
+        }
+    }
+
+    #[test]
+    fn browser_start_does_not_rewind_a_live_seat() {
+        let playback = start_playback(
+            query(&[("at_tick", "40"), ("seat", "ws://localhost/seat/0")]),
+            true,
+        );
+        assert_eq!(playback.tick, 10.0);
+        assert!(playback.following);
+        assert!(!playback.playing);
+    }
+
+    #[test]
+    fn browser_start_preserves_player_and_capture_options() {
+        let args = query(&[
+            ("at_tick", "20.5"),
+            ("live", "ws://localhost/live"),
+            ("seat", "ws://localhost/seat/0"),
+            ("token", "public-test-token"),
+            ("watch", "1"),
+            ("ui_probe", "1"),
+            ("pack", "{\"structure\":{}}"),
+            ("layers", "fog,messages,decisions,markers,compare,analysis"),
+            ("markers", "world,readouts"),
+            ("focus", "2"),
+            ("jump", "-2"),
+            ("classic", "1"),
+            ("flat", "1"),
+            ("fauna", "17"),
+            ("camera", "ego"),
+            ("zoom", "1.7"),
+            ("follow", "3"),
+            ("frame_stats", "12"),
+        ]);
+        assert_eq!(args.at_tick, Some(20.5));
+        assert_eq!(args.live.as_deref(), Some("ws://localhost/live"));
+        assert_eq!(args.seat.as_deref(), Some("ws://localhost/seat/0"));
+        assert_eq!(args.token.as_deref(), Some("public-test-token"));
+        assert!(args.watch && args.seat_ui_probe && args.classic && args.flat_art);
+        assert_eq!(
+            args.presentation_pack.as_deref(),
+            Some("{\"structure\":{}}")
+        );
+        assert_eq!(
+            args.layers,
+            Layers::parse("fog,messages,decisions,markers,compare,analysis").unwrap()
+        );
+        assert_eq!(
+            args.markers,
+            Some(MarkerState::parse("world,readouts").unwrap())
+        );
+        assert_eq!(args.focus, Some(3));
+        assert_eq!(args.jump, -2);
+        assert_eq!(args.fauna_close, Some(17));
+        assert_eq!(args.camera, camera::CameraMode::Ego);
+        assert!(args.camera_set);
+        assert_eq!(args.zoom, Some(1.7));
+        assert_eq!(args.wait_frames, 30);
+        assert_eq!(args.frame_stats, None, "frame stats remains native-only");
+        assert!(!args.paused);
+    }
+
+    #[test]
+    fn browser_camera_and_boolean_defaults_stay_compatible() {
+        for camera in ["full", "follow", "scene", "ego"] {
+            let args = query(&[("camera", camera)]);
+            assert_eq!(args.camera, camera::CameraMode::parse(camera).unwrap());
+            assert!(args.camera_set);
+            let followed = query(&[("camera", camera), ("follow", "3")]);
+            assert_eq!(followed.focus, Some(3));
+            assert_eq!(
+                followed.camera,
+                if matches!(camera, "scene" | "ego") {
+                    camera::CameraMode::parse(camera).unwrap()
+                } else {
+                    camera::CameraMode::Follow
+                }
+            );
+        }
+        let args = query(&[
+            ("watch", "0"),
+            ("ui_probe", "2"),
+            ("flat", "0"),
+            ("classic", "0"),
+        ]);
+        assert!(!args.watch && !args.seat_ui_probe && !args.flat_art && !args.classic);
+        assert!(query(&[("art", "0")]).classic);
+        assert!(!query(&[]).camera_set);
+    }
 }
 
 /// `?name=value` from the page URL.

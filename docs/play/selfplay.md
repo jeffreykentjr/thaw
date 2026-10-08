@@ -539,6 +539,24 @@ Native and WASM viewer checks pass 575 tests with four ignored, and the
 existing all-camera determinism check passes. This establishes the label
 ordering repair; browser first-person shader noise remains a separate issue.
 
+### Browser replay starting tick
+
+Add `at_tick=1200` to a browser replay URL to begin at that tick. The browser
+now passes this value to the same playback startup used by native captures;
+previously it ignored the query and began at the replay's first tick.
+Fractional values such as `at_tick=1200.5` remain fractional. Values use f32
+precision and clamp to the replay's first or last tick when outside its range.
+An absent or empty value keeps the ordinary first-tick default. Malformed,
+negative or nonfinite values stop startup instead of silently selecting a
+different tick. A live seat still follows the observed present and cannot be
+rewound with this parameter.
+
+Camera, follow, zoom, layers, presentation pack, seat token, watch and shader
+capture options retain their existing behavior. Native frame statistics stay
+native-only. Display-free tests exercise the production URL argument parser
+and real playback startup, including fractional starts, clamping and live
+following. Actual browser rendering remains a separate runtime check.
+
 ### Paused browser shader clock
 
 An explicit `capture_frame=0` browser query pins only the shader globals frame
