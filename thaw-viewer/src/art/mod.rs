@@ -55,6 +55,7 @@ pub mod landform_patch;
 mod locomotion;
 pub mod look;
 pub mod motion_plan;
+pub mod player_readiness;
 pub mod presentation;
 pub mod props;
 pub mod regions;
@@ -117,6 +118,7 @@ impl Plugin for ArtPlugin {
             warn!("art token rule broken: {broken}");
         }
         ground::register(app);
+        player_readiness::register(app);
         app.init_resource::<Theme>()
             .init_resource::<props::NodeHistory>()
             .init_resource::<props::NodeLooks>()

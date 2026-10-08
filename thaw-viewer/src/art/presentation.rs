@@ -18,7 +18,6 @@ use crate::replay::ReplayRes;
 
 mod structure_states;
 pub(crate) use structure_states::StructureVariants;
-#[cfg(not(target_arch = "wasm32"))]
 pub(crate) use structure_states::Variant as StructureVariant;
 pub(crate) use structure_states::update as update_structure_states;
 

@@ -750,3 +750,38 @@ includes the report and reproduction commands. Raw runs and the report are
 under `/run/user/1000/thaw-crew-scroll-current-review/`; this temporary location
 was required after the host filesystem became read-only. The repair is merged
 and main's full CI passes.
+
+## First-person capture readiness
+
+The opt-in player UI probe reports `ego_geometry_ready` after open-ground and
+zone geometry are constructed for the current replay generation, visible meshes
+and material textures are available, observed structure scenes settle and render
+pipelines compile. A lost dependency or replaced scene requires three new
+complete frames. Zone geometry does not substitute for open-ground construction.
+The observer runs on native and browser viewers without altering the clock.
+
+The explicit creator signal run on the previous viewer delivered look, go and
+help, then stopped because that readiness field was absent. These partial inputs
+are retained failures. A subsequent native run completed all six signals,
+both-camera cancellation and reconnect. Independent review then rejected the
+observer's acceptance of missing thermal textures and bare meshes. The repair
+checks the base material and all five terrain extension image bindings explicitly;
+each missing binding or material restarts the three-frame wait. The generic
+extended-material dependency visitor does not enumerate those image bindings.
+Fresh independent source and runtime review accepts matching native, WebGPU
+and WebGL2 repeats: each delivers all six signals, cancels drafts in both cameras
+and reconnects with the same session and advancing clock. All forty-five full
+screenshots and raw action/receipt/UI records were independently checked. Earlier
+WebGL2 readiness and active-browser reconnect failures remain preserved.
+Capture-only `THAW_READY_WAIT` logs identify changing construction, asset and
+pipeline waiting states. The narrow WebGL2 exception requires Bevy's complete
+default sparse-update compute descriptor, actual device storage limits below
+three and an existing empty job queue. Excluded entries cannot establish a
+nonempty pipeline cache; every other queued, creating or failed entry blocks.
+
+This flag checks construction and asset availability; a stored empty mesh can
+pass it. Pipeline extraction observes the preceding processed render cache,
+so the three-frame guard does not establish zero-latency arbitrary late pipeline
+insertion or device recovery. It does not establish nonempty rendered pixels,
+physical contact, polished art or an unoccluded camera view. Normal-speed
+listening and canonical mission acceptance remain open.

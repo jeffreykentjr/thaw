@@ -188,8 +188,9 @@ expected by the retained radio exercise flag. An explicit
 [creator-config exercise](pings.md#exercise-signals-with-an-explicit-creator-config)
 merged after fresh current-head review and exact-green CI, preserving the eight
 canonical missions. The first current native exercise failed while reading
-available host tools; the coordinator is repairing that handshake and owns
-current native/browser radio and normal-speed listening. The seventeen old
+available host tools. The current handshake, readiness and reconnect repairs
+now pass fresh independent review and matching native/browser input exercises;
+normal-speed listening remains owned and unfinished. The seventeen old
 historical commits remain owned until their full residual disposition is
 reviewed; no old draft is closed on declaration coverage alone.
 The first fresh audit rejected interrupted construction, private cleanup logs
@@ -260,3 +261,37 @@ completed worktree without force and dispose only of proven build caches.
 Unmerged continuations stay pushed, with an owner, next command and remaining
 gate. No blanket original-worktree or target deletion is authorized by recovery.
 No paid generation, public release or frozen-paper change is part of this work.
+
+The browser starting-tick repair merged after fresh current-main review and
+exact-head green CI. Its completed worktree is preserved and retired in the
+external `main-browser-start-completion/completion.json`. The merged optional
+colony tooling tree is also preserved and retired; there are now 25 completed
+healthy retirements. The optional adult authoring also merged after fresh
+independent review and green exact-head CI; its completion cleanup is in progress.
+
+The composed live-capture repair uses the production player-tool format and
+reports actual near-field construction, current materials and all six thermal
+image bindings. All 615 native tests and both strict browser checks pass.
+Matching current-source native, WebGPU and WebGL2 input exercises each pass
+six delivered signals, explicit recipient/point placement, both-camera draft
+cancellation and advancing same-session reconnect. Fresh independent review
+checks the production observer, negative controls, exact consumed artifacts,
+raw receipts/actions/UI and all forty-five complete screenshots.
+
+The external `player-disabled-sparse-readiness-repair` peer preserves corrected
+WebGL2 source checks, distribution and input; `player-current-native-webgpu-input`
+binds matching optimized native and WebGPU builds and actual runs. Independent
+admission is in `supported-pipeline-reconnect-fresh-review/REPORT.md`. Earlier
+partial inputs and failed readiness/reconnect attempts remain in their original
+peers, including `player-material-readiness-browser-input`; the rejected
+observer and subsequent repairs retain separate immutable build targets.
+
+Actual WebGL2 diagnostics identify Bevy's unused sparse-update compute
+placeholder on a zero-storage-buffer device. Its exception requires the complete
+default descriptor, actual low device limit and an existing empty sparse-job
+queue; excluded-only caches remain unready. Every other processed queued,
+creating or failed pipeline blocks. Extraction observes the preceding processed
+render cache, so this is not zero-latency arbitrary late pipeline insertion or
+device recovery. Final main composition and exact-head CI remain required.
+These records establish bounded input and availability checks, not visual art,
+physical contact, voice listening, movies or canonical mission victories.

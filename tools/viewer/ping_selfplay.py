@@ -52,8 +52,7 @@ def check_hello(hello, *, expected_session=None):
     if expected_session is not None and session != expected_session:
         raise RuntimeError('Reconnect replaced the creator session')
     tools = hello.get('tools', [])
-    message = next((t['function'] for t in tools
-                    if t.get('function', {}).get('name') == 'send_message'), {})
+    message = next((t for t in tools if t.get('name') == 'send_message'), {})
     properties = message.get('parameters', {}).get('properties', {})
     if 'ping' not in properties.get('kind', {}).get('enum', []):
         raise RuntimeError('Live player hello does not offer the ping tool')
@@ -68,7 +67,10 @@ def ready(driver, capture, *, reconnect_offset=None):
         driver.focus()
     else:
         offset = len(capture.refresh())
-        driver.focus_game()
+        if reconnect_offset is None:
+            driver.focus_game()
+        else:
+            driver.focus_active_game()
         time.sleep(.4)
         if reconnect_offset is None:
             require_no_commands(capture, offset)

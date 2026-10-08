@@ -48,9 +48,40 @@ def test_live_signal_hello_checks_the_production_offer():
     from tools.seat.continuous import send_message_tool
     from tools.viewer.ping_selfplay import check_hello
     hello = {'seat': 0, 'session_id': 'creator-world', 'teammates': [{'agent_id': 1, 'name': 'Kepler'}],
-             'tools': [send_message_tool({'bandwidth_budget': {'ping_cost': 2}})]}
+             'tools': [send_message_tool({'bandwidth_budget': {'ping_cost': 2}})['function']]}
     check_hello(hello)
-    hello['tools'] = [send_message_tool({'bandwidth_budget': {}})]
+    hello['tools'] = [send_message_tool({'bandwidth_budget': {}})['function']]
+    with pytest.raises(RuntimeError, match='does not offer the ping tool'):
+        check_hello(hello)
+
+
+@pytest.mark.parametrize('budget,offered', [({'ping_cost': 2}, True), ({}, False),
+                                          ({'ping_cost': 2, 'channels': ['Note']}, False)])
+def test_signal_hello_uses_actual_controller_seat_tools(budget, offered):
+    from types import SimpleNamespace
+    from tools.seat.continuous import ControllerSeat
+    from tools.viewer.ping_selfplay import check_hello
+    seat = ControllerSeat.__new__(ControllerSeat)
+    seat.selected = 0
+    seat.game = SimpleNamespace(config_text='seed = 42\n',
+                                episode_info={'agent_count': 2, 'bandwidth_budget': budget})
+    hello = {'seat': 0, 'session_id': 'creator-world',
+             'teammates': [{'agent_id': 1, 'name': 'Kepler'}],
+             'tools': seat._tools()}
+    assert all('name' in tool and 'function' not in tool for tool in hello['tools'])
+    if offered:
+        assert check_hello(hello) == 'creator-world'
+    else:
+        with pytest.raises(RuntimeError, match='does not offer the ping tool'):
+            check_hello(hello)
+
+
+def test_signal_hello_does_not_accept_model_api_tools():
+    from tools.seat.continuous import send_message_tool
+    from tools.viewer.ping_selfplay import check_hello
+    hello = {'seat': 0, 'session_id': 'creator-world',
+             'teammates': [{'agent_id': 1, 'name': 'Kepler'}],
+             'tools': [send_message_tool({'bandwidth_budget': {'ping_cost': 2}})]}
     with pytest.raises(RuntimeError, match='does not offer the ping tool'):
         check_hello(hello)
 
@@ -125,7 +156,7 @@ def test_signal_launcher_reconnect_and_partial_teardown_preserve_first_error(tmp
     path = tmp_path / 'source.toml'
     path.write_text('seed = 7\n[agents]\ncount = 2\n[agents.bandwidth]\nping_cost = 1\n')
     hello = {'type': 'hello', 'seat': 0, 'session_id': 'creator-world', 'teammates': [{'agent_id': 1, 'name': 'Kepler'}],
-             'tools': [send_message_tool({'bandwidth_budget': {'ping_cost': 1}})]}
+             'tools': [send_message_tool({'bandwidth_budget': {'ping_cost': 1}})['function']]}
     seat = [None]
     def append(*rows):
         with seat[0].open('a') as stream:
@@ -396,6 +427,137 @@ def test_browser_focus_stays_in_canvas_and_keeps_one_enter_start_gesture(canvas,
 def test_browser_focus_refuses_a_canvas_covered_by_start():
     with pytest.raises(RuntimeError, match='outside Start'):
         canvas_focus_point([0, 0, 900, 507], [0, 0, 900, 507])
+
+
+def signal_browser(calls, *, active, focused=True, on_focus=lambda: None):
+    """Use the real Browser methods with a CDP transport response fixture."""
+    from io import StringIO
+    import threading
+    from types import SimpleNamespace
+    driver = object.__new__(Browser)
+    driver.viewport = [900, 507]
+    driver.ui_state = {'buttons': [] if active else [
+        {'label': 'Start', 'key': 'Enter', 'enabled': True, 'bounds': [270, 304, 360, 126]}],
+        'viewport': driver.viewport, 'displayed_tick': 20 if active else 0,
+        'camera': 'scene', 'focused_model_ready': True, 'focused_actor': [450, 250]}
+    driver.ui_log = StringIO()
+    driver.evidence_state = None
+    driver.state_lock = threading.Lock()
+    driver.render_errors = []
+    driver.public_logs = SimpleNamespace(check=lambda: None)
+    def call(method, params):
+        calls.append((method, params))
+        if method == 'Runtime.evaluate':
+            expression = params['expression']
+            if 'canvas.focus' in expression:
+                assert "document.querySelector('canvas')" in expression
+                assert 'if (!canvas) return null' in expression
+                assert 'canvas.focus({preventScroll: true})' in expression
+                assert 'return document.activeElement === canvas' in expression
+                assert params['returnByValue'] is True
+                on_focus()
+                return {'result': {'value': focused}}
+            if 'getBoundingClientRect' in expression:
+                return {'result': {'value': [0, 0, 900, 507]}}
+            assert expression == '0'
+        else:
+            assert method in ('Input.dispatchMouseEvent', 'Input.dispatchKeyEvent')
+        return {}
+    driver.cdp = SimpleNamespace(call=call)
+    return driver
+
+
+@pytest.mark.parametrize('active,old_focus', [(False, False), (True, False), (True, True)])
+def test_signal_ready_uses_real_browser_focus_for_paused_start_and_active_reconnect(
+        tmp_path, monkeypatch, active, old_focus):
+    from tools.viewer import ping_selfplay
+    fake_clock(monkeypatch)
+    path = tmp_path / 'seat.jsonl'
+    prior = {'type': 'result', 'turn_id': 1, 'tool': 'start_game', 'arguments': {}, 'content': '{}'}
+    rows = [prior, dict(prior), {'type': 'view', 'obs': {'tick': 20}}] if active else [
+        {'type': 'view', 'obs': {'tick': 0}}]
+    original = ''.join(json.dumps(row) + '\n' for row in rows)
+    path.write_text(original)
+    calls = []
+    driver = signal_browser(calls, active=active)
+    queries = []
+    actual_button = driver.button
+    def button(label):
+        queries.append(label)
+        return actual_button(label)
+    monkeypatch.setattr(driver, 'button', button)
+    if old_focus:
+        # The old consumer fails even with a present canvas and advancing world.
+        monkeypatch.setattr(driver, 'focus_active_game', driver.focus_game)
+        with pytest.raises(RuntimeError, match="No stable displayed control matching 'Start'"):
+            ping_selfplay.ready(driver, Capture(path), reconnect_offset=1)
+        assert queries == ['Start']
+        assert not any('canvas.focus' in params.get('expression', '') for _, params in calls)
+    else:
+        ping_selfplay.ready(driver, Capture(path), reconnect_offset=1 if active else None)
+        focus = [params for _, params in calls if 'canvas.focus' in params.get('expression', '')]
+        pointer = [params for method, params in calls if method == 'Input.dispatchMouseEvent']
+        if active:
+            assert len(focus) == 1 and not pointer
+            assert queries == []
+            assert driver.ui_state['buttons'] == []
+            assert all(method == 'Runtime.evaluate' for method, _ in calls)
+        else:
+            assert not focus
+            assert queries == ['Start']
+            assert [params['type'] for params in pointer] == ['mouseMoved', 'mousePressed', 'mouseReleased']
+            x, y = pointer[0]['x'], pointer[0]['y']
+            assert 0 < x < 900 and 0 < y < 507
+            assert not (270 <= x <= 630 and 304 <= y <= 430)
+    assert path.read_text() == original
+    assert not any(method in ('Page.reload', 'Page.navigate', 'Input.dispatchKeyEvent') for method, _ in calls)
+
+
+@pytest.mark.parametrize('focused,message', [(None, 'canvas is unavailable'), (False, 'did not receive')])
+def test_signal_ready_refuses_missing_or_unfocused_active_canvas_without_fallback(
+        tmp_path, monkeypatch, focused, message):
+    from tools.viewer.ping_selfplay import ready
+    clock = fake_clock(monkeypatch)
+    path = tmp_path / 'seat.jsonl'
+    path.write_text('{"type":"view","obs":{"tick":20}}\n')
+    calls = []
+    driver = signal_browser(calls, active=True, focused=focused)
+    with pytest.raises(RuntimeError, match=message):
+        ready(driver, Capture(path), reconnect_offset=0)
+    assert clock[0] == 0
+    assert len(calls) == 1 and calls[0][0] == 'Runtime.evaluate'
+
+
+@pytest.mark.parametrize('tool', ['start_game', 'move'])
+def test_signal_ready_reconnect_still_rejects_new_commands(tmp_path, monkeypatch, tool):
+    from tools.viewer.ping_selfplay import ready
+    fake_clock(monkeypatch)
+    path = tmp_path / 'seat.jsonl'
+    path.write_text('{"type":"view","obs":{"tick":20}}\n')
+    def command():
+        with path.open('a') as stream:
+            stream.write(json.dumps({'type': 'result', 'turn_id': 2, 'tool': tool,
+                                     'arguments': {}, 'content': '{}'}) + '\n')
+    calls = []
+    driver = signal_browser(calls, active=True, on_focus=command)
+    with pytest.raises(RuntimeError, match='Reconnect submitted a new command'):
+        ready(driver, Capture(path), reconnect_offset=1)
+    assert len(calls) == 1 and calls[0][0] == 'Runtime.evaluate'
+
+
+def test_active_browser_focus_keeps_keyboard_and_pointer_input_on_cdp(monkeypatch):
+    fake_clock(monkeypatch)
+    calls = []
+    driver = signal_browser(calls, active=True)
+    driver.focus_active_game()
+    assert len(calls) == 1 and calls[0][0] == 'Runtime.evaluate'
+    driver.key('p')
+    driver.click(300, 250)
+    assert [(method, params['type']) for method, params in calls[1:]] == [
+        ('Input.dispatchKeyEvent', 'keyDown'), ('Input.dispatchKeyEvent', 'keyUp'),
+        ('Input.dispatchMouseEvent', 'mouseMoved'), ('Input.dispatchMouseEvent', 'mousePressed'),
+        ('Input.dispatchMouseEvent', 'mouseReleased')]
+    assert [params['key'] for method, params in calls if method == 'Input.dispatchKeyEvent'] == ['p', 'p']
 
 
 def test_native_client_class_requires_the_exact_requested_executable():
