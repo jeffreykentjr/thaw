@@ -39,6 +39,19 @@ Active send-lock methods, cancellation owner and socket alias are also bound.
 The actual encoder controls exposed a missing fast-tier CI dependency: that
 runner now installs ffmpeg through the same bounded package helper before
 running the tests. The failed dependency run remains preserved.
+The helper now excludes optional package recommendations after a subsequent
+mirror download hit its existing install deadline. Explicit packages, complete
+indexes, network retries and process deadlines remain required; installer and
+actual encoder controls cover the repair. The failure and local coverage limits
+are retained under `thaw-restart-evidence/ci-recording-packages/HANDOVER.md`.
+The next hosted run completed installation but failed an immediate descendant
+state assertion after group SIGKILL returned 137. The test now gives the same
+recorded child one second to exit, still rejects a child that remains alive,
+and binds observation and failure cleanup to its PID and start time. Installer
+deadlines and process-group killing are unchanged. Positive, broken-group-kill
+negative and restored-positive evidence remain under
+`thaw-restart-evidence/ci-child-exit-repair/HANDOVER.md`; the hosted failure is
+preserved there without claiming its unrecorded later child state.
 The sealed rejection and separate repair handover remain under
 `thaw-restart-evidence/browser-capture-tools-review/` and
 `thaw-restart-evidence/browser-capture-tools-repair/`.
