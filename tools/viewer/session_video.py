@@ -37,7 +37,36 @@ AUDIO_RECORDING = r"""
     const groups = new WeakMap(), sources = new WeakMap();
     const epoch = crypto.randomUUID();
     const pending = new Set();
+    const clocks = new WeakMap(), failures = new WeakMap(), stopping = new WeakMap();
     window.thawSessionRecorders = [];
+    const releaseClock = recorder => {
+        const owned = clocks.get(recorder);
+        if (!owned) return;
+        clocks.delete(recorder);
+        owned.source.context.removeEventListener('statechange', owned.closed);
+        for (const release of [() => owned.source.stop(), () => disconnect.call(owned.source)]) {
+            try { release(); }
+            catch (error) { if (!failures.has(recorder)) failures.set(recorder, error); }
+        }
+    };
+    const stopRecorder = recorder => {
+        if (!stopping.has(recorder)) {
+            const work = (async () => {
+                try {
+                    await new Promise((resolve, reject) => {
+                        if (recorder.state === 'inactive') return resolve();
+                        recorder.addEventListener('stop', resolve, {once: true});
+                        try { recorder.stop(); } catch (error) { reject(error); }
+                    });
+                } catch (error) {
+                    if (!failures.has(recorder)) failures.set(recorder, error);
+                } finally { releaseClock(recorder); }
+                if (failures.has(recorder)) throw failures.get(recorder);
+            })();
+            stopping.set(recorder, work);
+        }
+        return stopping.get(recorder);
+    };
     AudioNode.prototype.connect = function (...args) {
         const result = connect.apply(this, args);
         if (args[0] === this.context.destination) {
@@ -59,7 +88,24 @@ AUDIO_RECORDING = r"""
                     pending.add(work);
                     work.finally(() => pending.delete(work));
                 };
-                recorder.start(500);
+                // Keep the recording clock alive when mirrored sources fall silent.
+                // This zero-valued node never connects to the audible destination.
+                const source = this.context.createConstantSource();
+                source.offset.value = 0;
+                connect.call(source, destination);
+                const closed = () => {
+                    if (this.context.state === 'closed') {
+                        stopRecorder(recorder).catch(error => console.error('Audio recording cleanup failed', error));
+                    }
+                };
+                clocks.set(recorder, {source, closed});
+                this.context.addEventListener('statechange', closed);
+                recorder.addEventListener('stop', () => releaseClock(recorder), {once: true});
+                recorder.addEventListener('error', event => {
+                    if (!failures.has(recorder)) failures.set(recorder, event.error);
+                });
+                try { source.start(); recorder.start(500); }
+                catch (error) { releaseClock(recorder); throw error; }
                 window.thawSessionRecorders.push(recorder);
                 group = {destination};
                 groups.set(this.context, group);
@@ -89,13 +135,14 @@ AUDIO_RECORDING = r"""
         return result;
     };
     window.thawSessionStopAudio = async () => {
-        await Promise.all(window.thawSessionRecorders.map(recorder => new Promise(resolve => {
-            if (recorder.state === 'inactive') return resolve();
-            recorder.addEventListener('stop', resolve, {once: true});
-            recorder.stop();
-        })));
-        await Promise.all([...pending]);
+        const stopped = await Promise.allSettled(window.thawSessionRecorders.map(stopRecorder));
+        const flushed = await Promise.allSettled([...pending]);
+        const failed = [...stopped, ...flushed].find(result => result.status === 'rejected');
+        if (failed) throw failed.reason;
     };
+    window.addEventListener('pagehide', () => {
+        window.thawSessionStopAudio().catch(error => console.error('Audio recording cleanup failed', error));
+    });
 })();
 """
 

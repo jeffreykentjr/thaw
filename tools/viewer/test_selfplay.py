@@ -616,6 +616,120 @@ def test_audio_probe_ignores_roundoff_but_detects_real_scheduling_faults():
     assert json.loads(result.stdout) == {'adjacent': 1, 'roundedLate': 0, 'overlap': 3, 'late': 1}
 
 
+@pytest.mark.parametrize('mode', ['normal', 'inactive', 'closed', 'pagehide',
+                                  'recorder_error', 'stop_error', 'clock_error', 'start_error',
+                                  'error_then_stop_error', 'pending_then_stop_error', 'two_recorder_errors'])
+def test_browser_audio_recording_clock_lifecycle(mode):
+    import shutil
+    import subprocess
+    from tools.viewer.session_video import AUDIO_RECORDING
+    node = shutil.which('node')
+    if not node:
+        pytest.skip('Node is needed to exercise the browser recording lifecycle')
+    setup = r"""
+    const assert = require('assert');
+    global.window = global;
+    global.crypto = require('crypto');
+    class Events {
+        constructor() { this.listeners = new Map(); }
+        addEventListener(name, fn, options) {
+            const rows = this.listeners.get(name) || [];
+            rows.push({fn, once: options?.once}); this.listeners.set(name, rows);
+        }
+        removeEventListener(name, fn) {
+            this.listeners.set(name, (this.listeners.get(name) || []).filter(row => row.fn !== fn));
+        }
+        fire(name, event = {}) {
+            for (const row of [...(this.listeners.get(name) || [])]) {
+                if (row.once) this.removeEventListener(name, row.fn);
+                row.fn(event);
+            }
+        }
+    }
+    const page = new Events();
+    window.addEventListener = page.addEventListener.bind(page);
+    let delivered = 0;
+    window.thawSessionAudio = payload => {
+        assert.equal(JSON.parse(payload).start, 123456); delivered++;
+    };
+    Date.now = () => 123456000;
+    global.AudioNode = class {
+        constructor(context) { this.context = context; this.edges = []; this.stops = 0; }
+        connect(target, ...args) { this.edges.push({target, args}); return target; }
+        disconnect(target) { this.edges = target ? this.edges.filter(e => e.target !== target) : []; }
+        start() {}
+        stop() { this.stops++; if (MODE === 'clock_error') throw new Error('clock failed'); }
+    };
+    const context = new Events(); context.state = 'running';
+    context.destination = new AudioNode(context);
+    context.createMediaStreamDestination = () => {
+        context.tap = new AudioNode(context); context.tap.stream = {}; return context.tap;
+    };
+    context.createConstantSource = () => {
+        context.clock = new AudioNode(context); context.clock.offset = {value: 1}; return context.clock;
+    };
+    global.MediaRecorder = class extends Events {
+        constructor() { super(); this.state = 'inactive'; this.stops = 0; }
+        start(timeslice) {
+            assert.equal(timeslice, 500);
+            if (MODE === 'start_error') throw new Error('start failed');
+            this.state = 'recording';
+        }
+        stop() {
+            this.stops++;
+            if (['stop_error', 'error_then_stop_error', 'pending_then_stop_error'].includes(MODE)) throw new Error('stop failed');
+            this.state = 'inactive';
+            queueMicrotask(() => {
+                this.ondataavailable({data: {size: 1, arrayBuffer: async () => new Uint8Array([9]).buffer}});
+                this.fire('stop');
+            });
+        }
+    };
+    """
+    exercise = r"""
+    (async () => {
+        const source = new AudioNode(context);
+        if (MODE === 'start_error') {
+            assert.throws(() => source.connect(context.destination), /start failed/);
+            assert.equal(context.clock.stops, 1); assert.equal(context.clock.edges.length, 0);
+            return;
+        }
+        source.connect(context.destination, 0);
+        assert.equal(source.edges.length, 2);
+        assert.equal(context.clock.offset.value, 0);
+        assert.equal(context.clock.edges.length, 1);
+        assert.equal(context.clock.edges[0].target, context.tap);
+        source.disconnect(context.destination);
+        assert.equal(source.edges.length, 0);
+        assert.equal(context.clock.edges.length, 1);
+        const recorder = thawSessionRecorders[0];
+        if (MODE === 'pending_then_stop_error') recorder.ondataavailable({data: {
+            size: 1, arrayBuffer: () => new Promise(resolve => setTimeout(() => resolve(new Uint8Array([9]).buffer), 20))}});
+        if (MODE === 'inactive') recorder.state = 'inactive';
+        if (['recorder_error', 'error_then_stop_error', 'two_recorder_errors'].includes(MODE)) recorder.fire('error', {error: new Error('recorder failed')});
+        if (MODE === 'two_recorder_errors') recorder.fire('error', {error: new Error('later recorder failed')});
+        if (MODE === 'closed') { context.state = 'closed'; context.fire('statechange'); }
+        if (MODE === 'pagehide') page.fire('pagehide');
+        let error;
+        try { await Promise.all([thawSessionStopAudio(), thawSessionStopAudio()]); }
+        catch (failed) { error = failed.message; }
+        const expected = {recorder_error: 'recorder failed', stop_error: 'stop failed', clock_error: 'clock failed', error_then_stop_error: 'recorder failed', pending_then_stop_error: 'stop failed', two_recorder_errors: 'recorder failed'};
+        assert.equal(error, expected[MODE]);
+        assert.equal(context.clock.stops, 1); assert.equal(context.clock.edges.length, 0);
+        assert.equal(context.listeners.get('statechange').length, 0);
+        assert.equal(recorder.stops, MODE === 'inactive' ? 0 : 1);
+        assert.equal(delivered, ['inactive', 'stop_error', 'error_then_stop_error'].includes(MODE) ? 0 : 1);
+        let repeated;
+        try { await thawSessionStopAudio(); } catch (failed) { repeated = failed.message; }
+        assert.equal(repeated, expected[MODE]);
+        assert.equal(context.clock.stops, 1);
+    })().catch(error => { console.error(error); process.exitCode = 1; });
+    """
+    result = subprocess.run([node, '-e', f'const MODE = {json.dumps(mode)};\n' + setup + AUDIO_RECORDING + exercise],
+                            text=True, capture_output=True, timeout=10)
+    assert result.returncode == 0, result.stderr
+
+
 def test_browser_arrow_keys_are_real_cdp_arrow_events(monkeypatch):
     from tools.viewer.selfplay import Browser
     monkeypatch.setattr('tools.viewer.selfplay.time.sleep', lambda _: None)
