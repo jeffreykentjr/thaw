@@ -456,8 +456,12 @@ def supported_main(argv):
     parser.add_argument('--supported-parts', action='store_true', required=True)
     parser.add_argument('--out', type=Path, required=True)
     parser.add_argument('--only', default='adult,juvenile,spent')
+    parser.add_argument('--budgeted-adult', action='store_true',
+                        help='author a new lower-polygon adult topology; requires --only adult')
     args = parser.parse_args(argv)
     selected = set(args.only.split(','))
+    if args.budgeted_adult and selected != {'adult'}:
+        raise ValueError('budgeted adult requires --only adult; other forms retain their existing recipes')
     if not selected or not selected <= set(DECORATIVE_RECIPES):
         raise ValueError('supported parts apply only to decorative adult, juvenile and spent forms')
     if args.out.resolve().is_relative_to(ROOT / 'thaw-viewer' / 'assets'):
@@ -469,7 +473,11 @@ def supported_main(argv):
             continue
         materials = reset()
         for index, (seed, height, cups, pods, spread, offset) in enumerate(recipes):
-            part = Part(materials, supported=True)
+            if args.budgeted_adult:
+                from fungus_budgeted_adult import make_part
+                part = make_part(materials, index)
+            else:
+                part = Part(materials, supported=True)
             bush(part, random.Random(seed), height, cups, spent=name == 'spent', pods=pods, spread=spread)
             finish(part, f'colony_bush_{index}', Vector(offset), pods)
         export(name, supported=True)
@@ -507,7 +515,7 @@ def default_main():
 if __name__ == '__main__':
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     arguments = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
-    if '--supported-parts' in arguments:
+    if '--supported-parts' in arguments or '--budgeted-adult' in arguments:
         supported_main(arguments)
     else:
         default_main()

@@ -1059,6 +1059,12 @@ def run_asset(manifest: dict, asset: dict, out_dir: Path, sheets: Path | None) -
             if device_lines != [f'Supported colony AO device=CPU samples={ao.get("samples", 48)}']:
                 raise RuntimeError('missing supported colony CPU bake witness')
             print(device_lines[0], flush=True)
+        if asset.get('supported_parts'):
+            from colony_support import restore_child_transforms
+            from optimize_glb_png import pack_glb, unpack_glb
+            original, _ = unpack_glb(source.read_bytes())
+            exported, binary = unpack_glb(output.read_bytes())
+            output.write_bytes(pack_glb(restore_child_transforms(original, exported), binary))
     if not report["rigged"]:
         canonicalize_triangle_indices(output)
     os.environ.setdefault("THAW_ASSET_PYTHON", sys.executable)

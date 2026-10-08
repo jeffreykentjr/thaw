@@ -1,6 +1,6 @@
 # Author attached decorative colony parts
 
-This optional authoring path keeps each decorative bush's existing upright
+By default this optional authoring path keeps each decorative bush's upright
 `stem_canopy`, separates `basal_core` at the trunk's actual first ring, and adds
 a rounded socket around that joint. Existing buttress wedges and tendrils keep
 their exact coordinates and gain their own attachment sockets. Pods, nodules
@@ -8,7 +8,7 @@ and foot cups are separate root children with explicit authored support points.
 Each bush owns its meshes. The gatherable fungus and the default builder and
 restyle recipes keep their existing behavior.
 
-The additional sockets are intentional candidate morphology. The original
+The additional sockets are intentional candidate morphology. The original recipe's
 faces, UVs, shade, material choices and random draws stay unchanged before
 that addition. Attachment points come from the generated trunk/tendril rings,
 wedge tops, cup base rings and sphere poles. They are not inferred by a height
@@ -43,6 +43,33 @@ original surface UVs. It adds `PaletteUV` for the existing palette atlas and
 applies the existing scale chart to bush roots. It refuses geometry-changing
 bevels and refuses a source above the unchanged triangle budget rather than
 decimating attachment seams. An over-budget adult remains a negative candidate.
+After export it restores exact source child transforms, having first checked
+unchanged parentage and extras and refused changes beyond serialization error.
+Roots retain the existing chart transform. This prevents floating point parent
+decomposition from opening an authored seam during the material pass.
+
+`--supported-parts --budgeted-adult --only adult` selects a separate authored
+adult topology. It retains all three grown bush layouts and every support part,
+but constructs fewer angular samples and profile rings in the cups, and fewer
+socket faces. The full rim, three lip bevel rings and deep throat remain. This
+candidate intentionally changes cup surfaces and does not claim legacy rest
+geometry identity. Existing adult, juvenile, spent and default recipes are
+unchanged. Its exported indices and attachments must pass the same budget and
+support checks before the material pass.
+
+The separate real topology checker is
+`tools/viewer/check_budgeted_adult.py`. Set `THAW_BUDGETED_ADULT_CONTROLS=1`
+when running the source suite in a reserved Blender CPU slot to execute it.
+It compares unchanged trunk and host surfaces, layout random state and origins,
+checks every actual attachment and socket under articulation, and exports and
+imports all three bushes against the existing budget.
+
+`tools/viewer/render_colony_comparison.py` takes `--reference`, `--candidate`
+and `--out` paths under Blender. It renders the complete reference on the left
+and candidate on the right from front, oblique and overhead views, with matched
+orthographic framing and neutral light. It explicitly uses Cycles CPU, eight
+threads and 16 samples. These shape images support engineering review and do
+not replace the production whole-frame gate.
 
 The registered source controls run with:
 
@@ -66,3 +93,5 @@ Production placement, whole-frame review and native/browser captures remain
 separate gates in [the production course](production_course.md).
 The [provisional check record](colony_supported_parts_record.md) gives the
 single reproduction command, results and limits, including the adult rejection.
+The separate [budgeted adult check](colony_budgeted_adult_record.md) records the
+new topology, strict material round trip and neutral full-shape comparisons.

@@ -7,7 +7,68 @@ Snapshots contain complete meshes, matrices and explicit attachment vertices.
 from __future__ import annotations
 
 import numpy as np
+import copy
 from itertools import product
+
+
+def restore_child_transforms(original, exported):
+    """Retain exact authored child transforms after a supported material pass.
+
+    Blender exports child transforms by subtracting scaled parent world matrices.
+    Float cancellation can open a previously closed seam. Roots retain the chart
+    transform; children must already match within 2e-6 serialization error before
+    their original glTF local transform fields are restored. Geometry is untouched.
+    """
+    def nodes(document):
+        rows = document['nodes']
+        result = {n['name']:n for n in rows}
+        if len(result) != len(rows):
+            raise ValueError('duplicate supported export object')
+        parents = {}
+        for node in rows:
+            for index in node.get('children', []):
+                name = rows[index]['name']
+                if name in parents:
+                    raise ValueError('duplicate supported export parent')
+                parents[name] = node['name']
+        return result, parents
+    def matrix(node):
+        if 'matrix' in node:
+            if any(k in node for k in ('translation', 'rotation', 'scale')):
+                raise ValueError('ambiguous supported export transform')
+            result = np.asarray(node['matrix'], dtype=float).reshape(4,4,order='F')
+        else:
+            x,y,z,w = node.get('rotation', [0,0,0,1])
+            if abs(x*x+y*y+z*z+w*w-1) > 1e-6:
+                raise ValueError('invalid supported export rotation')
+            rotation = np.array([[1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w)],
+                                 [2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w)],
+                                 [2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y)]])
+            result = np.eye(4)
+            result[:3,:3] = rotation @ np.diag(node.get('scale', [1,1,1]))
+            result[:3,3] = node.get('translation', [0,0,0])
+        if (not np.isfinite(result).all() or abs(np.linalg.det(result)) < 1e-12
+                or not np.allclose(result[3], [0,0,0,1], atol=1e-12, rtol=0)):
+            raise ValueError('invalid supported export transform')
+        return result
+    source, source_parents = nodes(original)
+    current, current_parents = nodes(exported)
+    if source.keys() != current.keys() or source_parents != current_parents:
+        raise ValueError('supported export changed objects or hierarchy')
+    result = copy.deepcopy(exported)
+    output, _ = nodes(result)
+    for name, node in source.items():
+        if node.get('extras', {}) != current[name].get('extras', {}):
+            raise ValueError('supported export changed authored extras')
+        if name not in source_parents:
+            continue
+        if not np.allclose(matrix(node), matrix(current[name]), atol=2e-6, rtol=0):
+            raise ValueError('supported export changed a child transform')
+        for field in ('matrix', 'translation', 'rotation', 'scale'):
+            output[name].pop(field, None)
+            if field in node:
+                output[name][field] = copy.deepcopy(node[field])
+    return result
 
 
 def check_original_surfaces(original, current, tolerance=1e-6):

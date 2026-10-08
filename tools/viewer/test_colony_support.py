@@ -12,8 +12,9 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from colony_support import check_original_surfaces, check_restyle, enclosed, validate
+from colony_support import check_original_surfaces, check_restyle, enclosed, restore_child_transforms, validate
 from restyle_family import run_asset, supported_colony_assets
+from fungus_budgeted_adult import profile_samples
 
 
 @pytest.mark.skipif(not os.environ.get('THAW_COLONY_AUTHORING_BASELINE'),
@@ -23,6 +24,15 @@ def test_real_blender_authoring_controls(tmp_path):
     subprocess.run([find_blender(), '-b', '--factory-startup', '-t', '8', '--python-exit-code', '1', '--python',
                     str(Path(__file__).with_name('check_colony_authoring.py')), '--',
                     '--baseline', os.environ['THAW_COLONY_AUTHORING_BASELINE'], '--out', str(tmp_path)],
+                   check=True, timeout=1200)
+
+
+@pytest.mark.skipif(not os.environ.get('THAW_BUDGETED_ADULT_CONTROLS'),
+                    reason='new adult topology controls require an explicit reserved Blender CPU slot')
+def test_real_budgeted_adult_authoring_controls(tmp_path):
+    from blender_path import find_blender
+    subprocess.run([find_blender(), '-b', '--factory-startup', '-t', '8', '--python-exit-code', '1', '--python',
+                    str(Path(__file__).with_name('check_budgeted_adult.py')), '--', '--out', str(tmp_path)],
                    check=True, timeout=1200)
 
 
@@ -143,6 +153,41 @@ def test_material_pass_preserves_parent_transforms_and_source_uvs():
     assert original==state()
 
 
+def transform_documents():
+    original = {'nodes':[{'name':'root', 'children':[1], 'extras':{'colony_root':True}},
+                         {'name':'child', 'translation':[.1,.2,.3], 'extras':{'colony_part':'basal_core'}}]}
+    exported = copy.deepcopy(original)
+    exported['nodes'][0].update(scale=[1.7,1.7,1.7], translation=[-9,0,9])
+    exported['nodes'][1]['translation'][1] += 5e-7
+    return original, exported
+
+
+def test_material_export_restores_authored_child_transform_without_changing_roots_or_inputs():
+    original, exported = transform_documents()
+    before = copy.deepcopy(exported)
+    restored = restore_child_transforms(original, exported)
+    assert restored['nodes'][0] == exported['nodes'][0]
+    assert restored['nodes'][1] == original['nodes'][1]
+    assert exported == before and original == transform_documents()[0]
+
+
+@pytest.mark.parametrize('bad', ['duplicate','missing','parent','extras','translation','scale','rotation','nonfinite'])
+def test_material_export_refuses_changes_beyond_transform_serialization(bad):
+    original, exported = transform_documents()
+    if bad == 'duplicate':exported['nodes'].append(copy.deepcopy(exported['nodes'][1]))
+    if bad == 'missing':exported['nodes'][1]['name'] = 'missing'
+    if bad == 'parent':exported['nodes'][0].pop('children')
+    if bad == 'extras':exported['nodes'][1]['extras']['colony_part'] = 'other'
+    if bad == 'translation':exported['nodes'][1]['translation'][0] += .0001
+    if bad == 'scale':exported['nodes'][1]['scale'] = [2,1,1]
+    if bad == 'rotation':exported['nodes'][1]['rotation'] = [0,0,1,0]
+    if bad == 'nonfinite':exported['nodes'][1]['translation'][0] = float('nan')
+    before = copy.deepcopy(exported)
+    with pytest.raises(ValueError):restore_child_transforms(original, exported)
+    # JSON preserves the NaN token here; this checks no partial mutation.
+    assert json.dumps(exported) == json.dumps(before)
+
+
 @pytest.mark.parametrize('bad', ['parent','flatten','mesh','uv','wrong_scale'])
 def test_restyle_refuses_geometry_or_hierarchy_changes(bad):
     original=state();current=copy.deepcopy(original)
@@ -204,3 +249,18 @@ def test_finished_surface_comparison_refuses_real_changes(bad):
     if bad == 'material':current[0] = ('rim', current[0][1])
     if bad == 'duplicate':current[1] = copy.deepcopy(current[0])
     with pytest.raises(ValueError):check_original_surfaces(original, current)
+
+
+@pytest.mark.parametrize('primary,foot', [(True,False),(False,False),(True,True),(False,True)])
+def test_adult_profile_retains_anatomical_endpoints_and_complete_beveled_rim(primary, foot):
+    outer = profile_samples(15, primary=primary, foot=foot)
+    inner = profile_samples(12, primary=primary, foot=foot)
+    assert outer[0] == 0 and outer[-1] == 14 and 6 in outer
+    assert inner[:3] == (0,1,2) and inner[-1] == 11
+    assert tuple(sorted(set(outer))) == outer
+    assert tuple(sorted(set(inner))) == inner
+
+
+@pytest.mark.parametrize('ring_count', [0, 6, 11, 13, 14, 16])
+def test_adult_profile_refuses_unknown_anatomy_instead_of_truncating(ring_count):
+    with pytest.raises(ValueError, match='complete authored'):profile_samples(ring_count, primary=True, foot=False)
