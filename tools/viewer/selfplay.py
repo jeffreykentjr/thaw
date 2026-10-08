@@ -12,6 +12,7 @@ import base64
 import ctypes as C
 import ctypes.util
 import json
+import hashlib
 import math
 import os
 from pathlib import Path
@@ -22,6 +23,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import threading
 import urllib.request
 from urllib.parse import urlencode
 import uuid
@@ -29,15 +31,32 @@ import uuid
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
+from tools.viewer.cleanup import Teardown
+from tools.viewer.cdp import Connection as CDPConnection, PublicLogs, CallDeadline, prepare_viewport
+
+LOADED_RUNNER_SHA256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+
 
 def stop(process):
     if process and process.poll() is None:
-        process.send_signal(signal.SIGINT)
-        try:
-            process.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait()
+        teardown = Teardown()
+        teardown.attempt('Signal owned process', lambda: process.send_signal(signal.SIGINT), timeout=2)
+        def kill():
+            count = len(teardown.errors)
+            teardown.attempt('Kill owned process', process.kill, timeout=2)
+            if len(teardown.errors) != count:
+                teardown.attempt('Retry owned process kill', process.kill, timeout=2)
+        if teardown.errors:
+            kill()
+        code = teardown.attempt('Wait for owned process', lambda: process.wait(timeout=5), timeout=6)
+        if code is None:
+            kill()
+            teardown.attempt('Reap owned process', lambda: process.wait(timeout=5), timeout=6)
+        # A graceful timeout is expected when stopping a hung child. Once it is
+        # killed and reaped, preserve other failures but accept that fallback.
+        if isinstance(teardown.first, subprocess.TimeoutExpired) and len(teardown.errors) == 1:
+            return
+        teardown.raise_first()
 
 
 class Capture:
@@ -64,7 +83,9 @@ class Capture:
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             self.refresh()
-            if value := predicate():
+            with CallDeadline(deadline):
+                value = predicate()
+            if value and time.monotonic() < deadline:
                 return value
             time.sleep(.1)
         raise RuntimeError(f'No {label} within {timeout:g} seconds')
@@ -75,6 +96,8 @@ class Capture:
     def receipt(self, offset, tool):
         def found():
             for row in self.rows[offset:]:
+                if row['type'] == 'error' and row.get('message_type') == 'command':
+                    raise RuntimeError(f'{tool} command failed: {row.get("text", row)}')
                 if row['type'] == 'result' and row['tool'] == tool:
                     content = json.loads(row['content'])
                     if content.get('status') in ('rejected', 'refused', 'error') or content.get('error'):
@@ -87,10 +110,35 @@ class Capture:
         # A UI action may close its menu on press, then leak a second command
         # from the release. Observe the complete click before the next input.
         time.sleep(.4)
-        tools = [r['tool'] for r in self.refresh()[offset:] if r['type'] == 'result']
-        if tools != [tool]:
-            raise RuntimeError(f'{tool} UI gesture also submitted commands: {tools}')
+        if any(r['type'] == 'error' and r.get('message_type') == 'command'
+               for r in self.refresh()[offset:]):
+            raise RuntimeError(f'{tool} UI gesture produced a command error')
+        results = [r for r in self.refresh()[offset:] if r['type'] == 'result']
+        # Continuous play updates the original result as a radio signal lands
+        # and arrives. These are one command only when identity and arguments
+        # match; a second command, even for the same tool, remains a failure.
+        if any((r.get('turn_id'), r['tool'], r.get('arguments')) !=
+               (row.get('turn_id'), tool, row.get('arguments')) for r in results):
+            raise RuntimeError(f'{tool} UI gesture also submitted commands: '
+                               f'{[(r.get("turn_id"), r["tool"]) for r in results]}')
+        if len(results) > 1 and not isinstance(row.get('turn_id'), int):
+            raise RuntimeError(f'{tool} result updates have no command identity')
         return row
+
+    def ping_delivery(self, offset, command, before_tick):
+        def found():
+            for row in self.rows[offset:]:
+                if (row['type'] != 'result' or row.get('tool') != 'send_message'
+                        or row.get('turn_id') != command.get('turn_id')
+                        or row.get('arguments') != command.get('arguments')):
+                    continue
+                content = json.loads(row['content'])
+                for receipt in content.get('sent', []):
+                    if (receipt.get('kind') == 'ping' and receipt.get('tick', -1) > before_tick
+                            and receipt.get('status') == 'delivered' and receipt.get('delivered_to')):
+                        return receipt
+            return None
+        return self.wait(found, 'actual ping delivery for the submitted command')
 
 
 def parse_ui_line(line):
@@ -102,6 +150,95 @@ def parse_ui_line(line):
     if not isinstance(value.get('buttons'), list):
         raise RuntimeError('Invalid viewer UI probe')
     return value
+
+
+def parse_evidence_line(line):
+    """Read actual laid-out public text, without consulting spectator state."""
+    marker = 'THAW_EVIDENCE '
+    if marker not in line:
+        return None
+    value, _ = json.JSONDecoder().raw_decode(line.split(marker, 1)[1])
+    if not isinstance(value.get('buttons'), list):
+        raise RuntimeError('Invalid evidence UI probe')
+    return value
+
+
+def client_class_matches(names, executable):
+    return Path(executable).name in names
+
+
+def canvas_focus_point(canvas, start):
+    """Focus inside the actual canvas without pressing its Start control."""
+    if len(canvas) != 4 or len(start) != 4 or not all(math.isfinite(v) for v in (*canvas, *start)):
+        raise RuntimeError('Invalid canvas or Start bounds')
+    x, y, width, height = canvas
+    left, top, w, h = start
+    if min(width, height, w, h) <= 0:
+        raise RuntimeError('Empty canvas or Start bounds')
+    dx, dy = min(8, width / 4), min(8, height / 4)
+    for px, py in ((x + width - dx, y + height / 2), (x + dx, y + height / 2),
+                   (x + width / 2, y + dy), (x + width / 2, y + height - dy)):
+        if not (left <= px <= left + w and top <= py <= top + h):
+            return px, py
+    raise RuntimeError('No canvas focus point outside Start')
+
+
+def check_evidence(state, expected):
+    """A recorded fact counts only when its rendered text fits the drawer."""
+    evidence = state.get('evidence') or {}
+    card, body = evidence.get('bounds'), evidence.get('body')
+    if not card or not body or not all(word in body.get('text', '') for word in expected):
+        raise RuntimeError('Expected public evidence is not displayed')
+    def contains(outer, inner):
+        if len(outer) != 4 or len(inner) != 4 or not all(math.isfinite(v) for v in (*outer, *inner)):
+            return False
+        x, y, w, h = outer
+        a, b, width, height = inner
+        return (w > 0 and h > 0 and width > 0 and height > 0
+                and x - .5 <= a and y - .5 <= b
+                and a + width <= x + w + .5 and b + height <= y + h + .5)
+    def overlaps(a, b):
+        x, y, w, h = a
+        left, top, width, height = b
+        return min(x + w, left + width) > max(x, left) and min(y + h, top + height) > max(y, top)
+    viewport = state.get('viewport')
+    if not viewport or not contains([0, 0, *viewport], card) or not contains(card, body.get('bounds', [])):
+        raise RuntimeError('Public evidence text is clipped or outside the viewport')
+    for button in evidence['buttons']:
+        box = button.get('bounds')
+        if not box or not contains([0, 0, *viewport], box):
+            raise RuntimeError('Evidence control is outside the viewport')
+        if button['label'] not in ('Station evidence', 'Close evidence') and not contains(card, box):
+            raise RuntimeError('Evidence paging control is clipped')
+    panels = [state[key] for key in ('scientist_card_bounds', 'team_channel_bounds',
+              'clock_bounds', 'minimap_bounds', 'menu_bounds', 'debrief_bounds') if state.get(key)]
+    panels += [b['bounds'] for b in state.get('buttons', []) if b.get('bounds')]
+    if any(overlaps(card, panel) for panel in panels):
+        raise RuntimeError('Public evidence overlaps another player control or panel')
+    return evidence
+
+
+def require_no_commands(capture, offset):
+    if any(row['type'] == 'result' or
+           (row['type'] == 'error' and row.get('message_type') == 'command')
+           for row in capture.refresh()[offset:]):
+        raise RuntimeError('Read-only evidence gesture submitted a world command')
+
+
+def viewer_error(line, *, console_error=False):
+    """Do not let a mission win hide an engine panic or rendering error."""
+    text = re.sub(r'\x1b\[[0-9;]*m', '', line).replace('%c', '')
+    # Player text inside the read-only UI probe is not an engine log level.
+    if 'THAW_UI ' in text or 'THAW_EVIDENCE ' in text:
+        return None
+    if console_error or re.search(r'\bERROR\b|\bpanicked at\b', text):
+        return text
+    return None
+
+
+def public_console_text(text):
+    """Console evidence keeps the failure without retaining a bearer URL."""
+    return re.sub(r'([?&]token=)[^\s&"\'<>]+', r'\1[redacted]', text)
 
 
 def check_image(path, *, field=False):
@@ -128,14 +265,53 @@ class UIInput:
         self.check_field_panels()
         deadline = time.monotonic() + timeout
         while True:
+            state = self.ui()
+            if not self.geometry_complete(state):
+                if time.monotonic() >= deadline:
+                    raise RuntimeError(f'First-person geometry never completed: {state}')
+                time.sleep(.1)
+                continue
             self.screenshot(path)
+            after = self.ui()
+            if (not self.geometry_complete(after)
+                    or after.get('camera') != state.get('camera')
+                    or (state.get('displayed_tick') is not None
+                        and (after.get('displayed_tick') is None
+                             or after['displayed_tick'] < state['displayed_tick']))):
+                # Preserve a screenshot crossing a public-key or session reset;
+                # it cannot stand in for the requested complete scene.
+                incomplete = path.with_name(f'{path.stem}-incomplete-{uuid.uuid4().hex[:8]}{path.suffix}')
+                path.replace(incomplete)
+                if time.monotonic() >= deadline:
+                    raise RuntimeError('Scene reset or became incomplete during capture')
+                time.sleep(.1)
+                continue
             try:
                 check_image(path, field=field)
+                if getattr(self, 'video', None):
+                    self.video.witness(path, field)
                 return
             except RuntimeError:
                 if time.monotonic() >= deadline:
                     raise
             time.sleep(.25)
+
+    @staticmethod
+    def geometry_complete(state):
+        return state.get('camera') != 'ego' or state.get('ego_geometry_ready') is True
+
+    def set_view(self, ego, capture, timeout=15):
+        def mode_selected(state):
+            camera = state.get('camera')
+            return camera == 'ego' if ego else camera in ('scene', 'follow', 'full', 'free')
+        # Readiness can change while the desired mode is already selected.
+        # Wait for its geometry without sending a second toggle.
+        if not mode_selected(self.ui()):
+            self.key('v')
+        def selected():
+            state = self.ui()
+            return mode_selected(state) and self.geometry_complete(state)
+        capture.wait(selected, 'complete first-person view' if ego else 'displayed isometric view', timeout=timeout)
 
     def check_field_panels(self):
         state = self.ui()
@@ -164,7 +340,8 @@ class UIInput:
             state = self.ui()
             if (state.get('displayed_tick') is not None
                     and state['displayed_tick'] >= tick
-                    and (zone is None or state.get('displayed_zone') == zone)):
+                    and (zone is None or state.get('displayed_zone') == zone)
+                    and self.geometry_complete(state)):
                 # The read-only probe runs before GPU presentation. Allow
                 # subsequent frames to reach the window before capturing.
                 time.sleep(.25)
@@ -184,7 +361,10 @@ class UIInput:
             state = self.ui()
             actor, viewport = state.get('focused_actor'), state.get('viewport')
             if state.get('camera') == 'ego':
-                return
+                if self.geometry_complete(state):
+                    return
+                time.sleep(.1)
+                continue
             if (state.get('focused_model_ready') and actor and viewport
                     and all(0 <= at < size for at, size in zip(actor, viewport))):
                 time.sleep(.25)
@@ -274,6 +454,60 @@ class UIInput:
             self.press(next_page)
             time.sleep(.5)
         raise RuntimeError('Action picker did not reach its last page')
+
+    def composer_row(self, label):
+        rows = (self.ui().get('composer') or {}).get('rows', [])
+        matches = [row for row in rows if row['label'].casefold() == label.casefold()]
+        if len(matches) != 1:
+            raise RuntimeError(f'No unique displayed composer field {label!r}')
+        return matches[0]
+
+    def composer_focus(self, label):
+        for _ in range(12):
+            row = self.composer_row(label)
+            if row['focused']:
+                return row
+            self.key('Tab')
+            time.sleep(.2)
+        raise RuntimeError(f'Composer did not focus {label!r}')
+
+    def composer_choose(self, label, value):
+        self.composer_focus(label)
+        seen = set()
+        for _ in range(64):
+            row = self.composer_row(label)
+            shown = composer_value(row['value']).casefold()
+            if shown == value.casefold():
+                return
+            if shown in seen:
+                break
+            seen.add(shown)
+            self.key('Right')
+            time.sleep(.2)
+        raise RuntimeError(f'Composer has no displayed {label!r} choice {value!r}')
+
+    def place_ping_point(self):
+        state = self.ui()
+        actor, viewport = state.get('focused_actor'), state.get('viewport')
+        form = (state.get('composer') or {}).get('bounds')
+        if not actor or not viewport or not form:
+            raise RuntimeError('No displayed scientist and composer for map placement')
+        x, y, width, height = form
+        candidates = [actor, [x + width + 12, actor[1]], [x - 12, actor[1]],
+                      [actor[0], y + height + 12], [actor[0], y - 12]]
+        panels = [form] + [state[key] for key in
+                  ('scientist_card_bounds', 'team_channel_bounds', 'clock_bounds',
+                   'menu_bounds', 'minimap_bounds') if state.get(key)]
+        panels += [button['bounds'] for button in state.get('buttons', []) if button.get('bounds')]
+        for px, py in candidates:
+            if not (12 <= px < viewport[0] - 12 and 12 <= py < viewport[1] - 12):
+                continue
+            if any(left - 4 <= px <= left + w + 4 and top - 4 <= py <= top + h + 4
+                   for left, top, w, h in panels):
+                continue
+            self.click(px, py)
+            return
+        raise RuntimeError('No exposed map point beside the displayed ping composer')
 
 
 # Installed only by the test browser. Read the final signal without changing
@@ -413,12 +647,23 @@ def audible_output(stats):
 
 class Browser(UIInput):
     def __init__(self, args, route, out):
+        self.out = out
+        try:
+            self.open(args, route, out)
+        except Exception as error:
+            teardown = Teardown(first=error)
+            teardown.attempt('Close partially opened driver', self.close)
+            teardown.raise_first()
+
+    def open(self, args, route, out):
         self.viewport = list(map(int, args.browser_size.split('x')))
         if len(self.viewport) != 2 or min(self.viewport) <= 0:
             raise ValueError('Browser size must be positive WIDTHxHEIGHT')
         import websocket
         from tools.viewer.web_check import free_port, serve
         self.ui_log = (out / 'viewer-ui.jsonl').open('w')
+        self.console_log = (out / 'viewer-console.jsonl').open('w')
+        self.render_errors = []
         self.server, http = serve(str(args.web_dist.resolve()))
         self.profile = tempfile.mkdtemp(prefix='thaw-selfplay-browser-')
         port = free_port()
@@ -441,46 +686,70 @@ class Browser(UIInput):
                 pass
             time.sleep(.1)
         if not page:
-            self.close()
             raise RuntimeError('Chromium never opened a page')
         self.ws = websocket.create_connection(page['webSocketDebuggerUrl'], timeout=15)
-        self.ident = 0
         self.ui_state = {"buttons": []}
+        self.evidence_state = None
+        self.state_lock = threading.Lock()
+        self.public_logs = PublicLogs({"ui": self.ui_log, "console": self.console_log})
+        self.cdp = CDPConnection(self.ws, self.event)
         self.call('Page.enable')
         self.call('Runtime.enable')
         # Chrome's outer window includes decorations whose height varies by
         # version. Set the actual page viewport before the viewer is loaded.
-        self.call('Emulation.setDeviceMetricsOverride', width=self.viewport[0],
-                  height=self.viewport[1], deviceScaleFactor=1, mobile=False)
+        prepare_viewport(self.cdp, self.viewport, out)
         if args.enable_sound:
             self.call('Page.addScriptToEvaluateOnNewDocument', source=AUDIO_OUTPUT_PROBE)
+        self.video = None
+        if getattr(args, 'record_video', False):
+            from tools.viewer.session_video import SessionVideo
+            self.video = SessionVideo.browser(out, args, page['webSocketDebuggerUrl'])
         endpoint, token = route.split('?token=')
         self.url = f'http://127.0.0.1:{http}/?' + urlencode({
             'renderer': args.renderer, 'seat': endpoint, 'token': token, 'ui_probe': '1'})
         self.call('Page.navigate', url=self.url)
 
     def call(self, method, **params):
-        self.ident += 1
-        self.ws.send(json.dumps({'id': self.ident, 'method': method, 'params': params}))
-        while True:
-            row = json.loads(self.ws.recv())
-            if row.get('method') == 'Runtime.consoleAPICalled':
-                for arg in row.get('params', {}).get('args', []):
-                    value = arg.get('value')
-                    if isinstance(value, str) and (state := parse_ui_line(value)):
+        return self.cdp.call(method, params)
+
+    def event(self, row):
+        if (row.get('method') == 'Runtime.executionContextsCleared'
+                or (row.get('method') == 'Page.frameNavigated'
+                    and not row.get('params', {}).get('frame', {}).get('parentId'))):
+            with self.state_lock:
+                self.ui_state, self.evidence_state = {"buttons": []}, None
+        if row.get('method') == 'Runtime.consoleAPICalled':
+            params = row.get('params', {})
+            text = ' '.join(str(arg.get('value', arg.get('description', '')))
+                            for arg in params.get('args', []))
+            if 'THAW_UI ' not in text and 'THAW_EVIDENCE ' not in text:
+                text = public_console_text(text)
+                self.public_logs.submit('console', {'type': params.get('type'), 'text': text})
+                if error := viewer_error(text, console_error=params.get('type') == 'error'):
+                    with self.state_lock:
+                        if not self.render_errors:
+                            self.render_errors.append(error)
+            for arg in params.get('args', []):
+                value = arg.get('value')
+                if isinstance(value, str) and (state := parse_ui_line(value)):
+                    with self.state_lock:
                         self.ui_state = state
-                        self.ui_log.write(json.dumps(state) + '\n')
-                        self.ui_log.flush()
-            if row.get('method') == 'Runtime.exceptionThrown':
-                raise RuntimeError('Browser raised an exception; see failure screenshot')
-            if row.get('id') == self.ident:
-                if 'error' in row:
-                    raise RuntimeError(f'DevTools {method} failed')
-                return row.get('result', {})
+                    self.public_logs.submit('ui', state)
+                elif isinstance(value, str) and (evidence := parse_evidence_line(value)):
+                    with self.state_lock:
+                        self.evidence_state = evidence
+                    self.public_logs.submit('ui', {'evidence': evidence})
+        if row.get('method') == 'Runtime.exceptionThrown':
+            self.public_logs.submit('console', {'type': 'error', 'text': 'Browser raised an exception'})
+            raise RuntimeError('Browser raised an exception; see failure screenshot')
 
     def ui(self):
         self.call('Runtime.evaluate', expression='0')
-        return self.ui_state
+        self.public_logs.check()
+        with self.state_lock:
+            if self.render_errors:
+                raise RuntimeError('Viewer rendering error; see viewer-console.jsonl: ' + self.render_errors[0])
+            return {**self.ui_state, 'evidence': self.evidence_state}
 
     def assert_viewport(self):
         actual = self.ui().get('viewport')
@@ -488,11 +757,27 @@ class Browser(UIInput):
             raise RuntimeError(f'Browser canvas is {actual}, expected {self.viewport}')
 
     def key(self, key):
-        special = {'Enter': ('Enter', 13), 'Tab': ('Tab', 9), 'Escape': ('Escape', 27), 'Home': ('Home', 36)}
+        key = {'Left': 'ArrowLeft', 'Right': 'ArrowRight', 'Up': 'ArrowUp', 'Down': 'ArrowDown'}.get(key, key)
+        special = {'Enter': ('Enter', 13), 'Tab': ('Tab', 9), 'Escape': ('Escape', 27), 'Home': ('Home', 36),
+                   'ArrowLeft': ('ArrowLeft', 37), 'ArrowUp': ('ArrowUp', 38),
+                   'ArrowRight': ('ArrowRight', 39), 'ArrowDown': ('ArrowDown', 40)}
         code, vk = special.get(key, (f'Digit{key}' if key.isdigit() else f'Key{key.upper()}', ord(key.upper()[0])))
         for kind in ('keyDown', 'keyUp'):
             self.call('Input.dispatchKeyEvent', type=kind, key=key, code=code, windowsVirtualKeyCode=vk)
             time.sleep(.1)
+
+    def focus_game(self):
+        start = self.button('Start')['bounds']
+        result = self.call('Runtime.evaluate', expression="""(() => {
+            const canvas = document.querySelector('canvas');
+            if (!canvas) return null;
+            const box = canvas.getBoundingClientRect();
+            return [box.x, box.y, box.width, box.height];
+        })()""", returnByValue=True)
+        canvas = result.get('result', {}).get('value')
+        if not canvas:
+            raise RuntimeError('Browser canvas bounds are unavailable')
+        self.click(*canvas_focus_point(canvas, start))
 
     def click(self, x, y):
         self.ui_log.write(json.dumps({'click': [x, y], 'state': self.ui_state}) + '\n')
@@ -666,22 +951,52 @@ class Browser(UIInput):
             raise RuntimeError('Browser audio buffers did not recover without late or overlapping starts')
 
     def reconnect(self):
-        self.ui_state = {"buttons": []}
+        if getattr(self, 'video', None):
+            self.video.flush_audio()
+        with self.state_lock:
+            self.ui_state = {"buttons": []}
+            self.evidence_state = None
         self.call('Page.reload')
 
     def close(self):
-        if hasattr(self, 'ui_log'):
-            self.ui_log.close()
-        if hasattr(self, 'ws'):
-            self.ws.close()
-        stop(self.process)
-        self.server.shutdown()
-        shutil.rmtree(self.profile, ignore_errors=True)
+        teardown = Teardown()
+        if getattr(self, 'video', None):
+            teardown.attempt('Finalize recording', self.video.finish)
+        if hasattr(self, 'cdp'):
+            teardown.attempt('Close CDP owner', self.cdp.close)
+        if hasattr(self, 'public_logs'):
+            teardown.attempt('Drain public log owner', self.public_logs.close)
+        for name in ('ui_log', 'console_log', 'ws'):
+            if hasattr(self, name):
+                teardown.attempt(f'Close {name}', getattr(self, name).close, timeout=2)
+        teardown.attempt('Stop browser', lambda: stop(getattr(self, 'process', None)))
+        if hasattr(self, 'server'):
+            teardown.attempt('Stop HTTP server', self.server.shutdown, timeout=2)
+            if hasattr(self.server, 'server_close'):
+                teardown.attempt('Close HTTP socket', self.server.server_close, timeout=2)
+        if hasattr(self, 'profile'):
+            teardown.attempt('Remove browser profile', lambda: shutil.rmtree(self.profile) if Path(self.profile).exists() else None)
+        self.record_cleanup(teardown)
+
+    def record_cleanup(self, teardown):
+        if teardown.errors and hasattr(self, 'out'):
+            teardown.attempt('Record cleanup errors', lambda: (self.out / 'driver-cleanup-errors.json').write_text(
+                json.dumps(teardown.errors, indent=2) + '\n'))
+        teardown.raise_first()
 
 
 class Native(UIInput):
     """Own an isolated compositor; never send input to the user's desktop."""
     def __init__(self, args, route, out):
+        self.out = out
+        try:
+            self.open(args, route, out)
+        except Exception as error:
+            teardown = Teardown(first=error)
+            teardown.attempt('Close partially opened driver', self.close)
+            teardown.raise_first()
+
+    def open(self, args, route, out):
         import fcntl
         self.display_lock = (args.out / 'native-display.lock').open('a')
         print('Waiting for the isolated native test display', flush=True)
@@ -711,7 +1026,6 @@ class Native(UIInput):
         deadline = time.monotonic() + 5
         while not (runtime / 'input-bus').exists():
             if self.bus_process.poll() is not None or time.monotonic() >= deadline:
-                self.close()
                 raise RuntimeError('Private native input bus did not start')
             time.sleep(.05)
         compositor_env['DBUS_SESSION_BUS_ADDRESS'] = bus_address
@@ -730,7 +1044,6 @@ class Native(UIInput):
                 raise RuntimeError('Isolated compositor stopped; see display.log')
             time.sleep(.1)
         else:
-            self.close()
             raise RuntimeError('Isolated X11 display did not start')
         env = os.environ.copy()
         env.pop('WAYLAND_DISPLAY', None)
@@ -747,7 +1060,6 @@ class Native(UIInput):
         self.x.XOpenDisplay.restype = C.c_void_p
         self.display = self.x.XOpenDisplay(match[1].encode())
         if not self.display:
-            self.close()
             raise RuntimeError('Cannot open owned X11 display')
         for fn in ('XDefaultRootWindow', 'XFlush', 'XCloseDisplay'):
             getattr(self.x, fn).argtypes = [C.c_void_p]
@@ -762,11 +1074,11 @@ class Native(UIInput):
         self.viewer_path = out / 'viewer.log'
         self.viewer_log = self.viewer_path.open('w')
         self.env, self.args, self.route = env, args, route
-        try:
-            self.launch()
-        except Exception:
-            self.close()
-            raise
+        self.video = None
+        if getattr(args, 'record_video', False):
+            from tools.viewer.session_video import SessionVideo
+            self.video = SessionVideo.native(out, args, env)
+        self.launch()
 
     def is_client(self, window):
         class ClassHint(C.Structure):
@@ -777,7 +1089,7 @@ class Native(UIInput):
             return False
         try:
             names = [C.string_at(value).decode(errors='replace') for value in (hint.name, hint.kind) if value]
-            return any('thaw' in name.lower() for name in names)
+            return client_class_matches(names, self.args.viewer_binary)
         finally:
             for value in (hint.name, hint.kind):
                 if value:
@@ -810,6 +1122,8 @@ class Native(UIInput):
                             candidates.append(window)
             if candidates:
                 self.window = candidates[-1]
+                if getattr(self, 'video', None):
+                    self.video.native_window(self.window)
                 return
             if self.process.poll() is not None:
                 raise RuntimeError('Viewer stopped before opening its window')
@@ -864,13 +1178,18 @@ class Native(UIInput):
 
     def ui(self):
         state = {"buttons": []}
+        evidence = None
         with self.viewer_path.open() as stream:
             stream.seek(self.probe_offset)
             lines = stream.read().splitlines()
         for line in lines:
+            if viewer_error(line):
+                raise RuntimeError('Viewer rendering error; see viewer.log')
             if value := parse_ui_line(line):
                 state = value
-        return state
+            elif value := parse_evidence_line(line):
+                evidence = value
+        return {**state, 'evidence': evidence}
 
     def press(self, button):
         self.key(button['key'])
@@ -952,29 +1271,38 @@ class Native(UIInput):
             self.x.XDestroyImage(image)
 
     def reconnect(self):
+        if getattr(self, 'video', None):
+            self.video.native_pause()
         stop(self.process)
         self.launch()
 
     def close(self):
-        stop(self.process)
+        teardown = Teardown()
+        if getattr(self, 'video', None):
+            teardown.attempt('Finalize recording', self.video.finish)
+        teardown.attempt('Stop viewer', lambda: stop(getattr(self, 'process', None)))
         if getattr(self, 'display', None):
-            self.x.XCloseDisplay(self.display)
+            def close_display():
+                self.x.XCloseDisplay(self.display)
+                self.display = None
+            teardown.attempt('Close X11 display', close_display, timeout=2)
         if getattr(self, 'native_input', None):
-            self.native_input.close()
-        stop(self.compositor)
-        if hasattr(self, 'bus_process'):
-            stop(self.bus_process)
+            teardown.attempt('Close native input', self.native_input.close, timeout=3)
+        teardown.attempt('Stop compositor', lambda: stop(getattr(self, 'compositor', None)))
+        teardown.attempt('Stop input bus', lambda: stop(getattr(self, 'bus_process', None)))
         if hasattr(self, 'old_auth'):
-            if self.old_auth is None:
-                os.environ.pop('XAUTHORITY', None)
-            else:
-                os.environ['XAUTHORITY'] = self.old_auth
-        self.log.close()
-        shutil.rmtree(self.runtime, ignore_errors=True)
-        if hasattr(self, 'viewer_log'):
-            self.viewer_log.close()
-        if hasattr(self, 'display_lock'):
-            self.display_lock.close()
+            def restore_auth():
+                if self.old_auth is None:
+                    os.environ.pop('XAUTHORITY', None)
+                else:
+                    os.environ['XAUTHORITY'] = self.old_auth
+            teardown.attempt('Restore X11 authority', restore_auth)
+        for name in ('log', 'viewer_log', 'display_lock'):
+            if hasattr(self, name):
+                teardown.attempt(f'Close {name}', getattr(self, name).close, timeout=2)
+        if hasattr(self, 'runtime'):
+            teardown.attempt('Remove native runtime', lambda: shutil.rmtree(self.runtime) if Path(self.runtime).exists() else None)
+        Browser.record_cleanup(self, teardown)
 
 
 def busy(obs):
@@ -983,24 +1311,111 @@ def busy(obs):
             or (agent.get('last_action_outcome') or {}).get('result') in ('started', 'pending'))
 
 
+def composer_value(text):
+    """Focused choice rows draw arrows around the same displayed value."""
+    return text[2:-2] if text.startswith('< ') and text.endswith(' >') else text
+
+
+def check_ping_call(row, word, recipient, *, point=False):
+    """A send receipt alone cannot establish which draft was submitted."""
+    args = row.get('arguments') or {}
+    if args.get('kind') != 'ping' or args.get('ping') != word or args.get('to') != recipient:
+        raise RuntimeError(f'Ping draft sent different arguments: {args}')
+    if type(args.get('zone')) is not int:
+        raise RuntimeError('Ping draft omitted its visible zone')
+    if point and not all(isinstance(args.get(k), (int, float)) and math.isfinite(args[k]) for k in ('x', 'y')):
+        raise RuntimeError('Placed ping omitted its finite point')
+
+
+def exercise_pings(driver, capture, out, view):
+    """Exercise displayed drafts through real input in both playable cameras."""
+    def no_command(offset):
+        time.sleep(.4)
+        if any(row['type'] == 'result' or
+               (row['type'] == 'error' and row.get('message_type') == 'command')
+               for row in capture.refresh()[offset:]):
+            raise RuntimeError('Ping placement or cancellation submitted a world command')
+
+    def opened():
+        capture.wait(lambda: driver.ui().get('composer'), 'displayed ping composer')
+        driver.composer_choose('Kind', 'ping')
+
+    view(False)
+    offset = len(capture.refresh())
+    driver.key('q')
+    opened()
+    driver.place_ping_point()
+    capture.wait(lambda: '(map point)' in driver.composer_row('Place')['value'], 'visible ping point')
+    no_command(offset)
+    driver.checked_screenshot(out / 'ping-point-draft-iso.png')
+    driver.key('Escape')
+    capture.wait(lambda: not driver.ui().get('composer'), 'canceled ping draft')
+    no_command(offset)
+
+    for i, word in enumerate(('look', 'go', 'help', 'danger', 'done', 'no')):
+        ego = i >= 3
+        view(ego)
+        driver.key('q')
+        opened()
+        recipient = 'Kepler' if i == 0 else 'all'
+        driver.composer_choose('To', recipient)
+        driver.composer_choose('Signal', word)
+        if i == 0:
+            driver.place_ping_point()
+            capture.wait(lambda: '(map point)' in driver.composer_row('Place')['value'], 'placed draft')
+        if i == 3:
+            # Cycling is the first-person placement gesture; remain on known
+            # ground by cycling through the displayed choices back to camp.
+            home = composer_value(driver.composer_row('Place')['value'])
+            driver.composer_focus('Place')
+            driver.key('Right')
+            time.sleep(.3)
+            driver.composer_choose('Place', home)
+        driver.checked_screenshot(out / f'ping-{word}-draft.png')
+        before_tick = capture.obs()['tick']
+        offset = len(capture.refresh())
+        driver.key('Enter')
+        row = capture.single_receipt(offset, 'send_message')
+        check_ping_call(row, word, '1' if i == 0 else 'all', point=i == 0)
+        sent = capture.ping_delivery(offset, row, before_tick)
+        if i == 0 and sent['delivered_to'] != [1]:
+            raise RuntimeError(f'Explicit ping reached unexpected recipients: {sent}')
+        capture.wait(lambda: not driver.ui().get('composer'), 'closed sent draft')
+        driver.displayed(capture.obs()['tick'])
+        driver.checked_screenshot(out / f'ping-{word}-delivered.png')
+    view(True)
+    offset = len(capture.refresh())
+    driver.key('q')
+    opened()
+    driver.key('Escape')
+    capture.wait(lambda: not driver.ui().get('composer'), 'canceled first-person draft')
+    no_command(offset)
+    view(False)
+
+
+def capture_sources():
+    """Check cached producer/helpers before invoking them or owning resources."""
+    from tools.viewer import cleanup, producer
+    path = ROOT / 'tools/viewer/producer.py'
+    if (Path(producer.__file__).resolve() != path.resolve()
+            or getattr(producer, 'LOADED_SOURCE_SHA256', None) != hashlib.sha256(path.read_bytes()).hexdigest()):
+        raise RuntimeError('Loaded capture helper differs from the frozen source: producer.py')
+    producer.loaded_helpers(ROOT)
+    if Teardown is not cleanup.Teardown:
+        raise RuntimeError('Loaded launcher cleanup alias differs from the bound helper')
+    return producer
+
+
 def run(args):
+    capture_producer = capture_sources() if getattr(args, 'record_video', False) else None
     out = args.out.resolve() / f'{args.renderer}-{args.mission}-{uuid.uuid4().hex[:8]}'
     out.mkdir(parents=True)
     host_log = out / 'host.private.log'
-    host_log.touch(mode=0o600)
-    stream = host_log.open('w')
-    host_args = [sys.executable, 'tools/seat/continuous.py', '--mission', args.mission,
-                 '--pace', str(args.pace), '--viewer', 'none', '--bridge-binary',
-                 str(args.bridge_binary.resolve()), '--verification', str(args.verification.resolve()),
-                 '--out', str(out / 'session')]
-    if args.seat is not None:
-        host_args.extend(['--seat', str(args.seat)])
-    if args.scripted_crew:
-        host_args.append('--scripted-crew')
-    host = subprocess.Popen(host_args,
-                            cwd=ROOT, stdout=stream, stderr=stream)
+    stream = None
+    host = None
     driver = None
-    capture = Capture(out / 'session/seat.jsonl')
+    producer = None
+    capture = None
     checks = []
     def command(keys, tool):
         # The host capture precedes WebSocket delivery and a rendered frame.
@@ -1031,7 +1446,7 @@ def run(args):
         offset = len(capture.refresh())
         driver.press(driver.button(menu))
         time.sleep(.5)
-        if args.enable_sound:
+        if args.enable_sound and isinstance(driver, Browser):
             driver.check_menu_sound()
         driver.checked_screenshot(out / f'{menu.casefold()}-menu.png')
         driver.choose(label)
@@ -1061,6 +1476,8 @@ def run(args):
         if isinstance(driver, Browser):
             driver.assert_viewport()
         driver.checked_screenshot(out / 'reconnected.png')
+        if isinstance(driver, Native) and args.enable_sound:
+            driver.video.verify_native_audio(driver.process.pid)
         if isinstance(driver, Browser) and args.enable_sound:
             renewed = out / 'reconnected-sound'
             renewed.mkdir(exist_ok=True)
@@ -1068,19 +1485,27 @@ def run(args):
             driver.check_audio_output(renewed)
             checks.append('browser sound restarts through a new gesture after reconnect')
         checks.append('reconnect preserves selected scientist and advancing work')
-    def view(ego):
-        def selected():
-            camera = driver.ui().get('camera')
-            return camera == 'ego' if ego else camera in ('scene', 'follow', 'full', 'free')
-        # A new native viewer returns to its default isometric camera. Do not
-        # toggle an already correct view or accept its stale pre-key state.
-        if not selected():
-            driver.key('v')
-        capture.wait(selected, 'displayed first-person view' if ego else 'displayed isometric view')
+    def view(ego, *, timeout=15):
+        driver.set_view(ego, capture, timeout=timeout)
     def zone(zone_id):
         return next(z for z in capture.obs()['world'] if z['zone_id'] == zone_id)
 
     try:
+        if capture_producer is not None:
+            producer = capture_producer.begin(ROOT, out, args, LOADED_RUNNER_SHA256)
+        host_log.touch(mode=0o600)
+        stream = host_log.open('w')
+        host_args = [sys.executable, 'tools/seat/continuous.py', '--mission', args.mission,
+                     '--pace', str(args.pace), '--viewer', 'none', '--bridge-binary',
+                     str(args.bridge_binary.resolve()), '--verification', str(args.verification.resolve()),
+                     '--out', str(out / 'session')]
+        if args.seat is not None:
+            host_args.extend(['--seat', str(args.seat)])
+        if args.scripted_crew:
+            host_args.append('--scripted-crew')
+        capture = Capture(out / 'session/seat.jsonl')
+        host = subprocess.Popen(host_args,
+                                cwd=ROOT, stdout=stream, stderr=stream)
         deadline = time.monotonic() + 20
         while time.monotonic() < deadline:
             match = re.search(r'Local player route: (\S+)', host_log.read_text())
@@ -1097,14 +1522,19 @@ def run(args):
         if isinstance(driver, Native):
             driver.focus()
         else:
-            driver.click(900, 450)
+            focus_offset = len(capture.refresh())
+            driver.focus_game()
+            time.sleep(.4)
+            require_no_commands(capture, focus_offset)
         driver.button('Start')
         driver.displayed(capture.obs()['tick'])
         driver.framed()
         if isinstance(driver, Browser):
             driver.assert_viewport()
         driver.checked_screenshot(out / 'ready.png')
-        if args.enable_sound:
+        if isinstance(driver, Native) and args.enable_sound:
+            driver.video.verify_native_audio(driver.process.pid)
+        if args.enable_sound and isinstance(driver, Browser):
             before_sound = len(capture.refresh())
             driver.enable_sound(out)
             driver.check_audio_recovery(out)
@@ -1121,8 +1551,95 @@ def run(args):
         capture.wait(lambda: capture.obs().get('tick', 0) > 1, 'mission clock to start')
         checks.append('ready start through real input')
         print(f'{args.renderer}: started mission', flush=True)
+        if args.test_pings:
+            exercise_pings(driver, capture, out, view)
+            checks.append('six ping kinds, explicit recipient, visible point and zone placement, one send, actual delivery, and cancellation in both views')
         home = next(z['zone_id'] for z in capture.latest('hello')['episode']['zones'] if z['name'].startswith('Station'))
-        if args.mission == 'research_fieldwork':
+        if args.mission in ('conflicting_reports', 'conflicting_reports_null'):
+            names = ('Fourier', 'Kepler', 'Margulis', 'Wegener')
+            def inspect_evidence(expected, filename, *, page=False, confinement=False):
+                driver.displayed(capture.obs()['tick'])
+                if (driver.ui().get('evidence') or {}).get('body'):
+                    raise RuntimeError('Evidence drawer should start closed')
+                offset = len(capture.refresh())
+                driver.key('j')
+                capture.wait(lambda: (driver.ui().get('evidence') or {}).get('body'), 'opened rendered evidence')
+                buttons = driver.ui()['evidence']['buttons']
+                showing_confinement = any(b['label'] == 'Receipts' for b in buttons)
+                if showing_confinement != confinement:
+                    label = 'Confinement' if confinement else 'Receipts'
+                    UIInput.press(driver, next(b for b in buttons if b['label'] == label))
+                    capture.wait(lambda: any(b['label'] == ('Receipts' if confinement else 'Confinement')
+                                 for b in driver.ui()['evidence']['buttons']), 'changed rendered evidence section')
+                check_evidence(driver.ui(), expected)
+                driver.checked_screenshot(out / filename)
+                # A debrief or deadline transition during capture must not
+                # leave a screenshot that no longer displays the asserted fact.
+                check_evidence(driver.ui(), expected)
+                if page:
+                    for label in ('Older', 'Newer'):
+                        button = next(b for b in driver.ui()['evidence']['buttons'] if b['label'] == label)
+                        UIInput.press(driver, button)
+                        time.sleep(.3)
+                        check_evidence(driver.ui(), expected)
+                toggle = next(b for b in driver.ui()['evidence']['buttons'] if b['label'] == 'Close evidence')
+                UIInput.press(driver, toggle)
+                capture.wait(lambda: not (driver.ui().get('evidence') or {}).get('body'), 'closed rendered evidence')
+                time.sleep(.4)
+                require_no_commands(capture, offset)
+            if (driver.ui().get('evidence') or {}).get('body'):
+                raise RuntimeError('Public drawer is not closed by default')
+            view(True, timeout=45)
+            crystal = next(z['zone_id'] for z in capture.obs()['world']
+                           if any(r['type'] == 'CryoCrystal' for r in z['resources']))
+            move(crystal)
+            driver.checked_screenshot(out / 'arrived-ego.png', field=True)
+            gather('CryoCrystal')
+            checks.append('first-person travel and crystal gathering through public offers')
+            view(False, timeout=45)
+            move(home)
+            process('Fuel rod')
+            selected = capture.latest('hello')['seat']
+            pick('Actions', ('deposit', 'Fuel rod'), 'deposit')
+            idle()
+            receipt = capture.wait(lambda: next((row for row in capture.obs().get('station_log', [])
+                                  if row['agent_id'] == selected and row['item'] == 'FuelRod'
+                                  and row['quantity'] > 0 and row['tick'] <= capture.obs()['tick']), None),
+                                  'public FuelRod delivery receipt')
+            capture.wait(lambda: any(g['item'] == 'FuelRod' and g['delivered'] >= g['required']
+                         for g in capture.obs()['scenario_item_progress']), 'observed FuelRod goal')
+            expected = [f"Receipt t{receipt['tick']}: {names[selected]} delivered {receipt['quantity']} fuel rod",
+                        f"{receipt['buffer_before']:.1f} to {receipt['buffer_after']:.1f} of {receipt['buffer_max']:.1f}"]
+            inspect_evidence(expected, 'delivery-evidence-iso.png', page=True)
+            checks.append('observed FuelRod delivery and buffer facts rendered; drawer keys and clicks submit zero world commands')
+            targets = (capture.obs().get('available_actions', {}).get('can_quarantine') or {}).get('targets', [])
+            if not targets:
+                raise RuntimeError('No public quarantine choice is currently offered')
+            target = targets[0]
+            row = pick('Actions', f'quarantine {names[target]}', 'quarantine')
+            if row.get('arguments', {}).get('target') != target:
+                raise RuntimeError('Named quarantine choice sent a different target')
+            public = capture.wait(lambda: next((q for q in capture.obs().get('quarantined_until', [])
+                                  if q['agent_id'] == target and (q.get('until_tick') or 0) > capture.obs()['tick']), None),
+                                  'public confinement start')
+            until = public['until_tick']
+            idle()
+            inspect_evidence([f'{names[target]}: confined until tick {until}'], 'confinement-start-iso.png', confinement=True)
+            checks.append('named offered quarantine target and actual public confinement deadline displayed')
+            reconnect()
+            view(True, timeout=45)
+            inspect_evidence([f'{names[target]}: confined until tick {until}'], 'confinement-reconnected-ego.png', confinement=True)
+            remaining = (capture.latest('hello')['episode'].get('max_ticks') or 2400) - capture.obs()['tick']
+            if until >= capture.obs()['tick'] + remaining:
+                raise RuntimeError('Confinement cannot expire within this unchanged mission')
+            capture.wait(lambda: capture.obs()['tick'] >= until and any(
+                         q['agent_id'] == target and (q.get('until_tick') or 0) <= capture.obs()['tick']
+                         for q in capture.obs().get('quarantined_until', [])), 'public confinement expiry',
+                         timeout=max(15, (until - capture.obs()['tick']) / args.pace + 10))
+            inspect_evidence([f'{names[target]}: not confined'], 'confinement-expired-ego.png', confinement=True)
+            checks.append('reconnected public drawer and confinement expiry visible in first person without a truth oracle')
+            view(False, timeout=45)
+        elif args.mission == 'research_fieldwork':
             sites = {z['name']: z['zone_id'] for z in capture.latest('hello')['episode']['zones']}
             entry, crystal, habitat = [sites[name] for name in ('Gate camp', 'Crystal crossing', 'Living basin')]
             view(True)
@@ -1277,7 +1794,7 @@ def run(args):
             home = next(z['zone_id'] for z in capture.latest('hello')['episode']['zones'] if z['name'].startswith('Station'))
             move(home)
             command(['p'], 'process')
-            capture.wait(lambda: cargo('HeatCell'), 'processed heat cell')
+            capture.wait(lambda: cargo('HeatCell'), 'processed heat cell', timeout=max(15, 90 / args.pace + 10))
             idle()
             command(['d'], 'deposit')
             capture.wait(lambda: any(g['item'] == 'HeatCell' and g['delivered'] >= g['required'] for g in capture.obs()['scenario_item_progress']), 'delivered heat goal')
@@ -1320,7 +1837,10 @@ def run(args):
                 idle()
                 capture.wait(lambda: not (capture.obs().get('available_actions', {}).get('can_repel') or {}).get('in_leviathan_zone'), 'leviathan repelled')
                 checks.append('first-person emergency repel through actual keyboard')
-            capture.wait(lambda: all(g['delivered'] >= g['required'] for g in capture.obs()['scenario_item_progress']), 'all delivery goals', timeout=45)
+            remaining_ticks = max(0, (capture.latest('hello')['episode'].get('max_ticks') or 2400)
+                                  - capture.obs()['tick'])
+            capture.wait(lambda: all(g['delivered'] >= g['required'] for g in capture.obs()['scenario_item_progress']),
+                         'all delivery goals', timeout=max(45, remaining_ticks / args.pace + 10))
         mission_ticks = capture.latest('hello')['episode'].get('max_ticks') or 2400
         end = capture.wait(lambda: capture.latest('end'), 'mission debrief', timeout=mission_ticks / args.pace + 10)
         if end['outcome'] != 'win':
@@ -1334,13 +1854,20 @@ def run(args):
             driver.check_debrief_sound(out)
             checks.append('collapsed and expanded sound controls clear the debrief')
         driver.screenshot(out / 'debrief.png')
+        if getattr(driver, 'video', None):
+            driver.video.witness(out / 'debrief.png')
+        # Drain browser console events and the native log after the final
+        # displayed frame as well as during the preceding input checks.
+        driver.ui()
+        if getattr(driver, 'video', None):
+            driver.video.finish()
+        if producer is not None:
+            capture_producer.validate(ROOT, producer, driver.video, driver=driver)
         checks.append('mission win and debrief')
         result = {'renderer': args.renderer, 'mission': args.mission, 'checks': checks,
                   'outcome': end['outcome'], 'input':
-                  ('X11 window keys and private compositor pointer' if args.start_click
+                  ('X11 window keys and private compositor pointer' if args.start_click or args.mission in ('conflicting_reports', 'conflicting_reports_null')
                    else 'X11 window keyboard events') if args.renderer == 'native' else 'Chrome CDP'}
-        (out / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
-        print(f'{args.renderer}: {args.mission}: {len(checks)} UI checks passed, mission won. {out}', flush=True)
     except Exception:
         if driver:
             try:
@@ -1350,18 +1877,32 @@ def run(args):
         print(f'Selfplay failed; inspect {out}', file=sys.stderr)
         raise
     finally:
+        active_error = sys.exception()
+        teardown = Teardown(first=active_error)
         if driver:
-            driver.close()
-        stop(host)
-        stream.close()
-        # Contains the private bearer route, not a useful failure artifact.
-        host_log.unlink(missing_ok=True)
+            teardown.attempt('Close player driver', driver.close)
+        teardown.attempt('Stop mission host', lambda: stop(host))
+        if stream is not None:
+            teardown.attempt('Close private host stream', stream.close, timeout=2)
+        # Contains a private bearer route. Its removal cannot depend on any
+        # driver/process/stream operation succeeding.
+        teardown.attempt('Remove private host log', lambda: host_log.unlink(missing_ok=True))
+        if teardown.errors:
+            teardown.attempt('Record launcher cleanup errors', lambda: (out / 'cleanup-error.log').write_text(
+                '\n'.join(teardown.errors) + '\n'))
+        if producer is not None:
+            teardown.attempt('Finalize capture producer record', lambda: capture_producer.finish(
+                ROOT, out, producer, active_error is not None or bool(teardown.errors),
+                getattr(driver, 'video', None)))
+        teardown.raise_first()
+    (out / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
+    print(f'{args.renderer}: {args.mission}: {len(checks)} UI checks passed, mission won. {out}', flush=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--renderer', choices=('native', 'webgpu', 'webgl2'), default='native')
-    parser.add_argument('--mission', choices=('first_supply', 'field_emergency', 'changing_habitat', 'reconnect_expedition', 'research_fieldwork', 'living_colony'), default='first_supply')
+    parser.add_argument('--mission', choices=('first_supply', 'field_emergency', 'changing_habitat', 'reconnect_expedition', 'research_fieldwork', 'living_colony', 'conflicting_reports', 'conflicting_reports_null'), default='first_supply')
     parser.add_argument('--viewer-binary', type=Path, default=ROOT / 'thaw-viewer/target/release/thaw-viewer')
     parser.add_argument('--bridge-binary', type=Path, default=ROOT / 'target/debug/thaw-bridge')
     parser.add_argument('--web-dist', type=Path, default=ROOT / 'thaw-viewer/dist')
@@ -1372,15 +1913,23 @@ def main():
     parser.add_argument('--scripted-crew', action='store_true', help='Test first supply with Fourier and scripted companions')
     parser.add_argument('--pace', type=float, default=30)
     parser.add_argument('--start-click', action='store_true', help='Test the visible start button instead of Enter')
+    parser.add_argument('--test-pings', action='store_true', help='Exercise six real-input ping drafts before the supply mission')
     parser.add_argument('--enable-sound', action='store_true', help='Browser: click sound and require a running audio context')
     parser.add_argument('--browser-size', default='1280x720', help='Actual browser page viewport as WIDTHxHEIGHT')
+    parser.add_argument('--record-video', action='store_true', help='Stream the full loading and mission chronology to video')
+    parser.add_argument('--video-fps', type=int, default=12)
+    parser.add_argument('--video-seconds', type=int, default=600, help='Recording duration bound; exceeding it fails acceptance')
     args = parser.parse_args()
     if args.scripted_crew and (args.mission != 'first_supply' or args.seat != 0):
         parser.error('--scripted-crew selfplay requires --mission first_supply --seat 0')
+    if args.test_pings and (args.mission != 'first_supply' or args.seat is not None or args.scripted_crew):
+        parser.error('--test-pings requires first_supply with the default commander grant')
     if args.pace <= 0:
         parser.error('--pace must be positive')
-    if args.enable_sound and args.renderer == 'native':
-        parser.error('--enable-sound requires a browser renderer')
+    if args.video_fps <= 0 or args.video_seconds <= 0:
+        parser.error('Video rate and duration must be positive')
+    if args.enable_sound and args.renderer == 'native' and not args.record_video:
+        parser.error('Native sound checks require --record-video')
     if not re.fullmatch(r'[1-9][0-9]*x[1-9][0-9]*', args.browser_size):
         parser.error('--browser-size must be positive WIDTHxHEIGHT')
     os.chdir(ROOT)

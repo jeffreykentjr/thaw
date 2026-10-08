@@ -1,9 +1,13 @@
 """Pointer input through the owned headless Mutter's private D-Bus."""
 
+import hashlib
+from pathlib import Path
 import ctypes as C
 import ctypes.util
 import math
 import re
+
+LOADED_SOURCE_SHA256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 
 
 class MutterInput:

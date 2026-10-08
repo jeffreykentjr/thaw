@@ -20,6 +20,7 @@ page over the DevTools protocol instead. Exits 1 on any failure.
 
 from __future__ import annotations
 
+import hashlib
 import argparse
 import base64
 import functools
@@ -37,6 +38,8 @@ import urllib.request
 from urllib.parse import unquote, urlsplit
 
 import websocket
+
+LOADED_SOURCE_SHA256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 
 try:
     from .profile_native import memory
