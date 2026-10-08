@@ -36,6 +36,16 @@ def relative(value):
     return value
 
 
+def appearance_scenes(appearance):
+    """Enumerate every scene admitted by the validated appearance contract."""
+    yield appearance['scene']
+    states = appearance.get('states')
+    if states is not None:
+        for name in ('damaged', 'inactive'):
+            if states.get(name) is not None:
+                yield states[name]
+
+
 def document(text):
     pack = json.loads(text)
     if not isinstance(pack, dict) or set(pack) - {'version', 'root', 'resources', 'fauna', 'structures', 'station_service'}:
@@ -48,12 +58,21 @@ def document(text):
         if not isinstance(entries, dict):
             raise ValueError('Presentation mappings must be objects')
         for appearance in entries.values():
-            if not isinstance(appearance, dict) or set(appearance) - {'scene', 'scale', 'biome', 'contacts'}:
+            if not isinstance(appearance, dict) or set(appearance) - {'scene', 'scale', 'biome', 'contacts', 'states'}:
                 raise ValueError('Unknown presentation appearance fields')
-            scene = appearance.get('scene')
-            if not isinstance(scene, str) or not scene.endswith('.glb#Scene0'):
+            states = appearance.get('states')
+            if states is not None:
+                if group != 'structures':
+                    raise ValueError('State scenes apply only to structure appearances')
+                if (not isinstance(states, dict) or set(states) - {'damaged', 'inactive'}
+                        or not any(states.get(name) is not None for name in ('damaged', 'inactive'))):
+                    raise ValueError('Structure states require a damaged or inactive scene')
+            if 'scene' not in appearance:
                 raise ValueError('Presentation scene must end in .glb#Scene0')
-            relative(scene.removeprefix('embedded://'))
+            for scene in appearance_scenes(appearance):
+                if not isinstance(scene, str) or not scene.endswith('.glb#Scene0'):
+                    raise ValueError('Presentation scene must end in .glb#Scene0')
+                relative(scene.removeprefix('embedded://'))
             scale = appearance.get('scale')
             if isinstance(scale, bool) or not isinstance(scale, (int, float)) or not math.isfinite(scale) or not .001 <= scale <= 100:
                 raise ValueError('Presentation scale must be between .001 and 100')
@@ -229,17 +248,18 @@ def stage(source, out):
     if pack.get('station_service') is not None:
         appearances.append(pack['station_service'])
     for appearance in appearances:
-        if appearance['scene'].startswith('embedded://'):
-            continue
-        name = appearance['scene'].removesuffix('#Scene0')
-        content = add(name)
-        for dependency in glb_dependencies(content):
-            # GLB textures commonly live beside the mesh directory. Keep
-            # their relative layout, rejecting escape from the asset root.
-            if dependency.startswith('/'):
-                raise ValueError('GLB dependency must be relative')
-            member = posixpath.normpath(posixpath.join(posixpath.dirname(name), dependency))
-            add(member, dependency=True)
+        for scene in appearance_scenes(appearance):
+            if scene.startswith('embedded://'):
+                continue
+            name = scene.removesuffix('#Scene0')
+            content = add(name)
+            for dependency in glb_dependencies(content):
+                # GLB textures commonly live beside the mesh directory. Keep
+                # their relative layout, rejecting escape from the asset root.
+                if dependency.startswith('/'):
+                    raise ValueError('GLB dependency must be relative')
+                member = posixpath.normpath(posixpath.join(posixpath.dirname(name), dependency))
+                add(member, dependency=True)
     destination = Path(out).resolve() / 'presentation-input'
     destination.mkdir(exist_ok=False)
     (destination / 'assets').mkdir()
