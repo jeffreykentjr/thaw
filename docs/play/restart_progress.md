@@ -112,6 +112,9 @@ failed real attempt, and `crowd-readiness-negative-fresh-review/REPORT.md`
 supersedes the earlier measurement-source approval with executed defects.
 `audio-buffer-coverage-fresh-review/REPORT.md` binds the merged scheduling
 observer; `audio-buffer-coverage-completion/completed.json` records retirement.
+`main-browser-start-completion/completion.json` and
+`colony-supported-parts-completion/completion.json` record the newest actual
+removals after source pinning, tracked-byte checks and generated-file preservation.
 `shared-tool-and-sole-repair/` retains the rooted scanner/foot probes and the
 first-impact framing failure, while `mineral-tool-surface/HANDOVER.md` retains
 the earlier separate-tool failure. These are scoped CPU checks, not whole
@@ -223,12 +226,13 @@ structure and performance drafts only after their own residual review.
 Bounded CI package installation, the guarded worktree cleanup command and
 compatible field-kit authoring, recovery tracking and offline contact-sound
 authoring have merged through exact-head green CI and fresh independent
-reviews. 23 completed healthy worktrees, including the current tracking,
+reviews. 25 completed healthy worktrees, including the current tracking,
 browser tools, sound-export handoffs, replay identity, package-policy repairs,
 consumed-input, station-consumer, raw browser clock and station-panel capture
 engineering, the loaded-tool grip check, audio scheduling observer and structure-state
 staging, the optional structure consumer, the latest owned restart tracking and
-the creator-config radio repair, were retired
+the creator-config radio repair, browser startup readiness tooling and optional
+colony part authoring, were retired
 after source pinning, verified generated-file preservation and an owned-process
 audit. Two completed private replay build caches, roughly 62 GiB in logical
 size, were also disposed after process/lock and output audits. Reflink sharing

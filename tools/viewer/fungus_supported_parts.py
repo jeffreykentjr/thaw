@@ -31,7 +31,9 @@ def add_socket(part, role, center, radius):
     import bmesh
     part.route(role)
     sphere = bmesh.new()
-    bmesh.ops.create_uvsphere(sphere, u_segments=16, v_segments=8, radius=radius)
+    kind = role if role == 'socket_stem_canopy' else role.rsplit('_', 1)[0]
+    u_segments, v_segments = getattr(part, 'socket_resolution', {}).get(kind, (16, 8))
+    bmesh.ops.create_uvsphere(sphere, u_segments=u_segments, v_segments=v_segments, radius=radius)
     vertices = {v:part.bm.verts.new(v.co+center) for v in sphere.verts}
     for face in sphere.faces:
         new = part.face([vertices[v] for v in face.verts], 'stalk')
