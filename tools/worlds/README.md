@@ -147,6 +147,52 @@ path. Test both WebGPU and the reduced WebGL2 bundle. Native
 `--asset-override DIR` previews replacement bundled assets; see the
 [viewer guide](../../thaw-viewer/README.md).
 
+## Staging candidate structure states
+
+The capture-input tool can stage optional `damaged` and `inactive` structure
+scenes for the held observed-structure viewer extension. Current main's viewer
+does not select these states. Use a separately reviewed composed viewer before
+runtime capture; input staging alone does not establish renderer readiness or
+accepted damage art.
+
+```json
+{
+  "scene": "mesh/relay.glb#Scene0",
+  "scale": 0.65,
+  "states": {
+    "damaged": "mesh/relay_damaged.glb#Scene0",
+    "inactive": "mesh/relay_inactive.glb#Scene0"
+  }
+}
+```
+
+This appearance belongs in `structures`, keyed by the observed structure kind.
+An offered state requires a complete relative `.glb#Scene0` path or a bundled
+`embedded://` scene; an empty state object is rejected. Each scene must share
+the normal scene's authored origin and scale. The held consumer selects an
+offered inactive scene for a nonoperational structure before considering an
+offered damaged scene for finite health below one. The normal scene is used
+when neither offered state condition matches. These conditions read the current
+projected state and fog.
+
+`tools/viewer/presentation_input.py` stages every local state GLB and its external
+buffers/images, deduplicates shared files, and binds their bytes in the existing
+native/browser capture inputs. All scenes share the existing 64 MiB asset bound,
+source-root confinement and no-symlink requirement. Native inputs receive a
+staged pack path; browsers receive URL-encoded JSON and the private asset mount.
+Packs without states and packs with station service retain their existing routes.
+Embedded scenes remain supplied by the selected viewer build, not copied into
+the private mount. Test this staging workflow with the repository environment:
+
+```sh
+.venv/bin/python -m pytest -q tools/viewer/test_presentation_input.py
+```
+
+The state extension, complete normal/damaged/inactive geometry, repair motion,
+rewind/fog behavior and native/WebGPU/WebGL2 readiness still require independent
+source and full-view runtime review. A synthetic material recolor is not damage
+art acceptance.
+
 ## Terrain and dressing
 
 Generated maps use the public map for broad relief and place art on the same

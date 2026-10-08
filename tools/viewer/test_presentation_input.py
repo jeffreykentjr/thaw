@@ -1,6 +1,7 @@
 """Real staged asset inputs, external GLB dependencies and path failures."""
 
 import json
+import hashlib
 import io
 import os
 from pathlib import Path
@@ -58,6 +59,166 @@ def test_stage_binds_actual_native_file_browser_json_and_dependency(tmp_path):
 def test_no_pack_keeps_default_arguments_and_query():
     assert inputs.native_arguments(None) == []
     assert inputs.browser_query(None) == {}
+
+
+def state_sample(tmp_path):
+    root, source, out, pack = station_sample(tmp_path)
+    for name, uri in [('damaged', '../textures/damage.png'), ('inactive', '../textures/panel.png')]:
+        (root / f'assets/mesh/{name}.glb').write_bytes(glb({
+            'asset': {'version': '2.0'}, 'scenes': [{'nodes': []}],
+            'images': [{'uri': uri}]}))
+    (root / 'assets/textures/damage.png').write_bytes(b'damaged fixture texture')
+    pack['structures'] = {'comm_relay': {
+        'scene': 'mesh/ore.glb#Scene0', 'scale': .65,
+        'states': {'damaged': 'mesh/damaged.glb#Scene0', 'inactive': 'mesh/inactive.glb#Scene0'}}}
+    source.write_text(json.dumps(pack))
+    return root, source, out, pack
+
+
+def test_structure_states_bind_every_scene_dependency_and_both_consumer_routes(tmp_path):
+    from tools.viewer.web_check import serve
+    root, source, out, original = state_sample(tmp_path)
+    staged = inputs.stage(source, out)
+    native = json.loads(Path(inputs.native_arguments(staged)[1]).read_text())
+    browser = json.loads(parse_qs(urlencode(inputs.browser_query(staged)))['pack'][0])
+    for group in ('resources', 'structures', 'station_service'):
+        assert native[group] == browser[group] == original[group]
+    members = ['mesh/ore.glb', 'mesh/damaged.glb', 'mesh/inactive.glb',
+               'textures/damage.png', 'textures/panel.png',
+               original['station_service']['scene'].removesuffix('#Scene0')]
+    bundle = tmp_path / 'bundle'
+    bundle.mkdir()
+    (bundle / 'index.html').write_bytes(b'unchanged bundle')
+    server, port = serve(str(bundle), staged)
+    try:
+        for member in members:
+            content = (root / 'assets' / member).read_bytes()
+            for prefix in ('presentation/source/', 'presentation/staged/'):
+                name = prefix + member
+                assert staged['artifacts'][name].read_bytes() == content
+                assert staged['digests'][name] == hashlib.sha256(content).hexdigest()
+            with urllib.request.urlopen(f'http://127.0.0.1:{port}/{browser["root"]}/{member}', timeout=2) as response:
+                assert response.read() == content
+        assert sorted(path.name for path in bundle.iterdir()) == ['index.html']
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_structure_states_stage_real_bundled_glb_bytes_as_local_candidate_inputs(tmp_path):
+    root, source, out = sample(tmp_path)
+    bundled = Path(__file__).resolve().parents[2] / 'thaw-viewer/assets/mesh'
+    members = ['thaw_transect_pylon.glb', 'thaw_transect_hub.glb', 'thaw_transect_crawler.glb']
+    for member in members:
+        (root / 'assets/mesh' / member).write_bytes((bundled / member).read_bytes())
+    pack = {'version': 1, 'structures': {'comm_relay': {
+        'scene': f'mesh/{members[0]}#Scene0', 'scale': 1,
+        'states': {'damaged': f'mesh/{members[1]}#Scene0', 'inactive': f'mesh/{members[2]}#Scene0'}}}}
+    source.write_text(json.dumps(pack))
+    staged = inputs.stage(source, out)
+    assert json.loads(inputs.browser_query(staged)['pack'])['structures'] == pack['structures']
+    for member in members:
+        assert (staged['mount'] / 'assets/mesh' / member).read_bytes() == (bundled / member).read_bytes()
+
+
+@pytest.mark.parametrize('states', [None, {'damaged': 'embedded://mesh/thaw_transect_pylon.glb#Scene0'},
+                                      {'damaged': None, 'inactive': 'mesh/ore.glb#Scene0'}])
+def test_optional_or_embedded_structure_states_preserve_default_and_primary_input(tmp_path, states):
+    _, source, out = sample(tmp_path)
+    pack = json.loads(source.read_text())
+    pack['structures'] = {'comm_relay': {'scene': 'mesh/ore.glb#Scene0', 'scale': 1, 'states': states}}
+    source.write_text(json.dumps(pack))
+    staged = inputs.stage(source, out)
+    assert json.loads(staged['native_pack'].read_text())['structures'] == pack['structures']
+    assert set(staged['digests']) == {'presentation/source-pack', 'presentation/native-pack',
+                                      'presentation/browser-pack', 'presentation/source/mesh/ore.glb',
+                                      'presentation/staged/mesh/ore.glb'}
+
+
+@pytest.mark.parametrize('group', ['resources', 'fauna'])
+def test_nonstructure_state_scenes_fail_before_staging(tmp_path, group):
+    _, source, out = sample(tmp_path)
+    source.write_text(json.dumps({'version': 1, group: {'sample': {
+        'scene': 'mesh/ore.glb#Scene0', 'scale': 1, 'states': {'damaged': 'mesh/ore.glb#Scene0'}}}}))
+    with pytest.raises(ValueError, match='only to structure'):
+        inputs.stage(source, out)
+    assert not (out / 'presentation-input').exists()
+
+
+@pytest.mark.parametrize('states', [[], 'damaged', {}, {'damaged': None},
+    {'damaged': None, 'inactive': None}, {'normal': 'mesh/ore.glb#Scene0'},
+    {'damaged': False}, {'inactive': 3}, {'damaged': {'scene': 'mesh/ore.glb#Scene0'}},
+    {'damaged': 'mesh/ore.glb#Scene1'}, {'inactive': '../ore.glb#Scene0'},
+    {'damaged': '/ore.glb#Scene0'}, {'inactive': 'https://host/ore.glb#Scene0'},
+    {'damaged': 'embedded://../ore.glb#Scene0'}])
+def test_invalid_structure_states_fail_before_publication(tmp_path, states):
+    _, source, out = sample(tmp_path)
+    source.write_text(json.dumps({'version': 1, 'structures': {'comm_relay': {
+        'scene': 'mesh/ore.glb#Scene0', 'scale': 1, 'states': states}}}))
+    with pytest.raises(ValueError):
+        inputs.stage(source, out)
+    assert not (out / 'presentation-input').exists()
+
+
+def test_shared_structure_states_and_dependencies_count_once_against_aggregate_bound(tmp_path, monkeypatch):
+    root, source, out, pack = state_sample(tmp_path)
+    pack['structures']['comm_relay']['states']['inactive'] = 'mesh/damaged.glb#Scene0'
+    source.write_text(json.dumps(pack))
+    members = ['mesh/ore.glb', 'mesh/damaged.glb', 'textures/damage.png', 'textures/panel.png',
+               pack['station_service']['scene'].removesuffix('#Scene0')]
+    total = sum((root / 'assets' / member).stat().st_size for member in members)
+    monkeypatch.setattr(inputs, 'MAX_ASSET_BYTES', total)
+    staged = inputs.stage(source, out)
+    assert len(staged['artifacts']) == 3 + 2 * len(members)
+    assert 'presentation/source/mesh/inactive.glb' not in staged['artifacts']
+    second = tmp_path / 'too-small'
+    second.mkdir()
+    monkeypatch.setattr(inputs, 'MAX_ASSET_BYTES', total - 1)
+    with pytest.raises(ValueError, match='64 MiB staging bound'):
+        inputs.stage(source, second)
+    assert not (second / 'presentation-input').exists()
+
+
+@pytest.mark.parametrize('member', ['mesh/damaged.glb', 'mesh/inactive.glb', 'textures/damage.png'])
+@pytest.mark.parametrize('location', ['source', 'staged'])
+def test_structure_state_scene_and_dependency_changes_invalidate_both_routes(tmp_path, member, location):
+    _, source, out, _ = state_sample(tmp_path)
+    staged = inputs.stage(source, out)
+    path = staged['artifacts'][f'presentation/{location}/{member}']
+    path.write_bytes(path.read_bytes() + b'changed')
+    with pytest.raises(RuntimeError, match='changed after staging'):
+        inputs.native_arguments(staged)
+    with pytest.raises(RuntimeError, match='changed after staging'):
+        inputs.browser_query(staged)
+
+
+@pytest.mark.parametrize('failure', ['missing', 'truncated', 'symlink-outside', 'symlink-inside'])
+def test_state_scene_reuses_primary_file_and_symlink_guards(tmp_path, failure):
+    root, source, out, _ = state_sample(tmp_path)
+    path = root / 'assets/mesh/damaged.glb'
+    content = path.read_bytes()
+    path.unlink()
+    if failure == 'truncated':
+        path.write_bytes(content[:-1])
+    elif failure.startswith('symlink'):
+        other = (tmp_path / 'external.glb' if failure == 'symlink-outside'
+                 else root / 'assets/mesh/actual.glb')
+        other.write_bytes(content)
+        path.symlink_to(other)
+    with pytest.raises((ValueError, OSError)):
+        inputs.stage(source, out)
+    assert not (out / 'presentation-input').exists()
+
+
+@pytest.mark.parametrize('uri', ['https://host/damage.png', '../../../outside.png',
+                               'damage.png?alternate=1', '%2foutside.png'])
+def test_state_dependencies_reuse_external_path_guards(tmp_path, uri):
+    root, source, out, _ = state_sample(tmp_path)
+    (root / 'assets/mesh/damaged.glb').write_bytes(glb({
+        'asset': {'version': '2.0'}, 'scenes': [], 'images': [{'uri': uri}]}))
+    with pytest.raises((ValueError, OSError)):
+        inputs.stage(source, out)
+    assert not (out / 'presentation-input').exists()
 
 
 def station_sample(tmp_path):
