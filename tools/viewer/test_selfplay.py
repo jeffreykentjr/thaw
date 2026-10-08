@@ -616,6 +616,100 @@ def test_audio_probe_ignores_roundoff_but_detects_real_scheduling_faults():
     assert json.loads(result.stdout) == {'adjacent': 1, 'roundedLate': 0, 'overlap': 3, 'late': 1}
 
 
+def test_audio_probe_observes_expired_buffer_horizon_without_claiming_continuity():
+    import shutil
+    import subprocess
+    from tools.viewer.selfplay import AUDIO_OUTPUT_PROBE
+    node = shutil.which('node')
+    if not node:
+        pytest.skip('Node is needed to evaluate the actual browser observer')
+    setup = r"""
+    const assert = require('assert');
+    global.window = global;
+    global.setInterval = () => {};
+    global.AudioNode = class { connect() {} disconnect() {} };
+    global.AudioContext = class {
+        constructor() { this.currentTime = 0; this.state = 'running'; }
+        addEventListener(name, callback) { this.stateChanged = callback; }
+    };
+    global.AudioBufferSourceNode = class extends AudioNode {
+        constructor(context, duration = .1) {
+            super(); this.context = context; this.buffer = {duration};
+            this.playbackRate = {value: 1}; this.detune = {value: 0}; this.loop = false;
+        }
+        start() { if (this.reject) throw new Error('start rejected'); return 'started'; }
+        stop() { if (this.reject) throw new Error('stop rejected'); }
+    };
+    """
+    exercise = r"""
+    const context = new AudioContext();
+    const destination = {};
+    function source(c = context, duration = .1) {
+        const s = new AudioBufferSourceNode(c, duration);
+        // The existing output observer tracks direct destination connections.
+        c.destination = destination;
+        c.createGain = () => ({channelCount: 0, channelCountMode: ''});
+        c.createChannelSplitter = () => ({});
+        c.destination.channelCount = 0;
+        s.connect(c.destination);
+        return s;
+    }
+    const stats = () => thawTestAudioSample().buffer_coverage;
+    assert.equal(source().start(1), 'started'); // Initial startup is not a gap.
+    source().start(1.1 - Number.EPSILON);
+    context.currentTime = 1.15;
+    source().start(1.2);
+    assert.equal(stats().expirations, 0);
+    // Recovery chooses a future cursor, so no buffer starts late. The old
+    // horizon nevertheless expired for .2 seconds before the new start.
+    context.currentTime = 1.5;
+    source().start(1.6);
+    assert.equal(thawTestAudioLateBuffers, 0);
+    assert.equal(stats().expirations, 1);
+    assert(Math.abs(stats().expired_seconds - .2) < 1e-12);
+    assert.equal(stats().events[0].context, 0);
+    assert.equal(stats().events[0].next_start, 1.6);
+    // Out-of-order future starts and floating-point adjacency do not invent
+    // expired time. Only the maximum scheduled end is observed.
+    source().start(1.55);
+    context.currentTime = 1.7 + Number.EPSILON;
+    source().start(1.7);
+    assert.equal(stats().expirations, 1);
+    context.state = 'suspended'; context.stateChanged();
+    context.currentTime = 20; context.state = 'running'; context.stateChanged();
+    source().start(20.1);
+    assert.equal(stats().expirations, 1);
+    const other = new AudioContext(); other.currentTime = 100;
+    source(other).start(100.5);
+    assert.equal(stats().expirations, 1); // New contexts have independent horizons.
+    const cancelled = source(); cancelled.start(20.2); cancelled.stop();
+    context.currentTime = 30; source().start(30.1);
+    assert.equal(stats().expirations, 1); // Explicit stop marks an unknown boundary.
+    const removed = source(); removed.disconnect(destination);
+    context.currentTime = 40; source().start(40.1);
+    assert.equal(stats().expirations, 1);
+    const unsupported = source(); unsupported.loop = true; unsupported.start();
+    assert.equal(stats().unsupported_starts, 1);
+    context.currentTime = 50; source().start(50.1);
+    assert.equal(stats().expirations, 1);
+    const rejected = source(); rejected.reject = true;
+    const starts = stats().starts;
+    assert.throws(() => rejected.start());
+    assert.equal(stats().starts, starts);
+    // Event retention is bounded without discarding aggregate counts.
+    for (let i = 0; i < 70; i++) {
+        context.currentTime = 60 + i; source().start();
+    }
+    assert.equal(stats().events.length, 64);
+    assert(stats().dropped_events > 0);
+    assert.equal(stats().expirations, 71);
+    process.stdout.write(JSON.stringify(stats()));
+    """
+    result = subprocess.run([node, '-e', setup + AUDIO_OUTPUT_PROBE + exercise],
+                            text=True, capture_output=True, check=True, timeout=10)
+    assert json.loads(result.stdout)['expirations'] == 71
+
+
 @pytest.mark.parametrize('mode', ['normal', 'inactive', 'closed', 'pagehide',
                                   'recorder_error', 'stop_error', 'clock_error', 'start_error',
                                   'error_then_stop_error', 'pending_then_stop_error', 'two_recorder_errors'])
