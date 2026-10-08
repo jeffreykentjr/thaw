@@ -60,6 +60,105 @@ def test_no_pack_keeps_default_arguments_and_query():
     assert inputs.browser_query(None) == {}
 
 
+def station_sample(tmp_path):
+    root, source, out = sample(tmp_path)
+    service = json.loads((Path(__file__).resolve().parents[2]
+                         / 'thaw-viewer/tests/art_fixtures/station_service_pack.json').read_text())['station_service']
+    panel = root / 'assets' / service['scene'].removesuffix('#Scene0')
+    panel.write_bytes(glb({'asset': {'version': '2.0'}, 'scenes': [{'nodes': []}],
+                          'images': [{'uri': '../textures/panel.png'}]}))
+    (root / 'assets/textures').mkdir()
+    (root / 'assets/textures/panel.png').write_bytes(b'panel texture fixture')
+    pack = json.loads(source.read_text())
+    pack['station_service'] = service
+    source.write_text(json.dumps(pack))
+    return root, source, out, pack
+
+
+def test_station_pack_binds_both_routes_and_serves_its_assets(tmp_path):
+    from tools.viewer.web_check import serve
+    root, source, out, original = station_sample(tmp_path)
+    staged = inputs.stage(source, out)
+    native = json.loads(Path(inputs.native_arguments(staged)[1]).read_text())
+    browser = json.loads(parse_qs(urlencode(inputs.browser_query(staged)))['pack'][0])
+    assert native['station_service'] == browser['station_service'] == original['station_service']
+    assert native['resources'] == browser['resources'] == original['resources']
+    panel = original['station_service']['scene'].removesuffix('#Scene0')
+    assert 'presentation/staged/' + panel in staged['digests']
+    assert 'presentation/staged/textures/panel.png' in staged['digests']
+    bundle = tmp_path / 'bundle'
+    bundle.mkdir()
+    (bundle / 'index.html').write_bytes(b'unchanged bundle')
+    server, port = serve(str(bundle), staged)
+    try:
+        for member in (panel, 'textures/panel.png'):
+            with urllib.request.urlopen(f'http://127.0.0.1:{port}/{browser["root"]}/{member}', timeout=2) as response:
+                assert response.read() == (root / 'assets' / member).read_bytes()
+        assert sorted(path.name for path in bundle.iterdir()) == ['index.html']
+    finally:
+        server.shutdown()
+        server.server_close()
+    (staged['mount'] / 'assets' / panel).write_bytes(b'changed panel')
+    with pytest.raises(RuntimeError, match='changed'):
+        inputs.native_arguments(staged)
+    with pytest.raises(RuntimeError, match='changed'):
+        inputs.browser_query(staged)
+
+
+@pytest.mark.parametrize('member,value', [
+    ('scene', 'embedded://mesh/panel.glb#Scene0'),
+    ('scene', '../panel.glb#Scene0'), ('scene', 'mesh/panel.glb#Scene1'),
+    ('scale', True), ('scale', 1e40), ('scale', 101),
+    ('offset', [0, 0, 0]), ('offset', [0, 0, 1e-50]),
+    ('input_port', [1e40, 0, 0]), ('output_port', [0, 0]),
+    ('deposit_contact', [0, 11, 0]), ('process_contact', [0, False, 0]),
+    ('output_port', [-.22, 0, 0]),
+    ('output_port', [-.21000001, 0, 0]),
+])
+def test_station_invalid_contract_fails_before_staging(tmp_path, member, value):
+    _, source, out, pack = station_sample(tmp_path)
+    pack['station_service'][member] = value
+    source.write_text(json.dumps(pack))
+    with pytest.raises(ValueError, match='Station service|Presentation paths'):
+        inputs.stage(source, out)
+    assert not (out / 'presentation-input').exists()
+
+
+@pytest.mark.parametrize('service', [[], {}, {'unexpected': 1}])
+def test_station_schema_requires_the_complete_consumer_contract(tmp_path, service):
+    _, source, out = sample(tmp_path)
+    pack = json.loads(source.read_text())
+    pack['station_service'] = service
+    source.write_text(json.dumps(pack))
+    with pytest.raises(ValueError, match='Station service requires'):
+        inputs.stage(source, out)
+    assert not (out / 'presentation-input').exists()
+
+
+def test_null_service_retains_old_pack_and_f32_port_boundary(tmp_path):
+    _, source, out, pack = station_sample(tmp_path)
+    pack['station_service']['input_port'] = [0, 0, 0]
+    pack['station_service']['output_port'] = [.01, 0, 0]
+    pack['station_service']['process_contact'][1] = 10.0000001
+    assert inputs.document(json.dumps(pack)) == pack
+    pack['station_service'] = None
+    source.write_text(json.dumps(pack))
+    staged = inputs.stage(source, out)
+    assert json.loads(staged['native_pack'].read_text())['station_service'] is None
+    assert all('station_interface' not in name and 'panel.png' not in name for name in staged['artifacts'])
+
+
+def test_station_scene_and_dependencies_share_the_existing_asset_bound(tmp_path, monkeypatch):
+    root, source, out, pack = station_sample(tmp_path)
+    panel = pack['station_service']['scene'].removesuffix('#Scene0')
+    total = sum((root / 'assets' / member).stat().st_size
+                for member in ('mesh/ore.glb', panel, 'textures/panel.png'))
+    monkeypatch.setattr(inputs, 'MAX_ASSET_BYTES', total - 1)
+    with pytest.raises(ValueError, match='64 MiB staging bound'):
+        inputs.stage(source, out)
+    assert not (out / 'presentation-input').exists()
+
+
 @pytest.mark.parametrize('existing', ['directory', 'link', 'broken-link'])
 def test_staging_never_overwrites_existing_output(tmp_path, existing):
     _, source, out = sample(tmp_path)
