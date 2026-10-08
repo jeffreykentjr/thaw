@@ -10,6 +10,12 @@ Use three layers before asking a person to test:
    sends keyboard and mouse input, and checks the resulting observations and
 mission outcome. It does not submit commands directly to the bridge or sim.
 
+For signal input, use [the explicit creator-config exercise](pings.md#exercise-signals-with-an-explicit-creator-config).
+The canonical supply config currently does not offer pings through the player
+tools. Its retained `--test-pings` flag refuses that unavailable offer before
+launching resources; historical signal-enabled supply wins keep their original
+configuration scope.
+
 ## Single seat with scripted companions
 
 ```sh

@@ -151,6 +151,45 @@ Built on the intent marks and message arcs that already ship (the section
   without resetting a ring's age or resending the command. Adjacent sends to
   the same teammate cannot borrow one another's receipts.
 
+## Exercise signals with an explicit creator config
+
+The eight canonical play missions keep their original settings. First supply
+currently does not opt into pings through the player tools, so its historical
+signal-enabled runs do not establish current canonical coverage. The retained
+`selfplay.py --test-pings` flag now refuses that unavailable offer before
+starting a host or viewer.
+
+Use the existing signal-enabled development config for an isolated input
+exercise:
+
+```sh
+.venv/bin/python tools/viewer/ping_selfplay.py --config episodes/ping_latshort_1x.toml --renderer native --viewer-binary thaw-viewer/target/release/thaw-viewer --bridge-binary target/debug/thaw-bridge
+.venv/bin/python tools/viewer/ping_selfplay.py --config episodes/ping_latshort_1x.toml --renderer webgpu --web-dist thaw-viewer/dist --bridge-binary target/debug/thaw-bridge
+.venv/bin/python tools/viewer/ping_selfplay.py --config episodes/ping_latshort_1x.toml --renderer webgl2 --web-dist thaw-viewer/dist --bridge-binary target/debug/thaw-bridge
+```
+
+Build matching viewer, web and bridge binaries first. The exercise uses real
+keys and pointer gestures, the displayed tool offer and actual delivered
+receipts. It places and cancels drafts in both cameras, sends each of the six
+signals, checks an explicit teammate and exact visible point, then reconnects
+without another command or a clock reset. Replayed receipts retain their
+original command identity.
+
+Each output directory contains the exact config copy and declared seed,
+action and seat traces, screenshots and a scoped result or failure. The local
+host reads that copy with no inherited mission modifiers. Interrupting startup
+still closes acquired driver resources and the host. Private route logs are
+removed, driver cleanup records redact bearer tokens, and a failed report write
+retains the original error. Configs without an
+offered Ping channel or explicit `ping_cost`, or without two scientists,
+are refused before starting a display.
+
+The default pace is ten ticks per second for engineering checks. This exercise
+has no mission-win, voice-listening or video acceptance claim. Current live
+native, WebGPU and WebGL2 validation remains open; source controls are a
+separate gate. Existing cast clips, full radio chronology and normal-speed
+listening remain in the presentation course.
+
 ## Ping density as a scenario knob
 
 Pings make coordination measurable without parsing text:

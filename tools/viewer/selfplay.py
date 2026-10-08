@@ -715,7 +715,7 @@ class Browser(UIInput):
         self.out = out
         try:
             self.open(args, route, out)
-        except Exception as error:
+        except BaseException as error:
             teardown = Teardown(first=error)
             teardown.attempt('Close partially opened driver', self.close)
             teardown.raise_first()
@@ -1047,7 +1047,7 @@ class Browser(UIInput):
     def record_cleanup(self, teardown):
         if teardown.errors and hasattr(self, 'out'):
             teardown.attempt('Record cleanup errors', lambda: (self.out / 'driver-cleanup-errors.json').write_text(
-                json.dumps(teardown.errors, indent=2) + '\n'))
+                json.dumps([public_console_text(e) for e in teardown.errors], indent=2) + '\n'))
         teardown.raise_first()
 
 
@@ -1057,7 +1057,7 @@ class Native(UIInput):
         self.out = out
         try:
             self.open(args, route, out)
-        except Exception as error:
+        except BaseException as error:
             teardown = Teardown(first=error)
             teardown.attempt('Close partially opened driver', self.close)
             teardown.raise_first()
@@ -1474,6 +1474,13 @@ def capture_sources():
 
 
 def run(args):
+    if getattr(args, 'test_pings', False):
+        import tomllib
+        from openreward.server import pings_offered
+        config = tomllib.loads((ROOT / f'episodes/play/{args.mission}.toml').read_text())
+        if not pings_offered({'bandwidth_budget': config.get('agents', {}).get('bandwidth')}):
+            raise ValueError('This canonical mission does not offer pings. Use '
+                             'tools/viewer/ping_selfplay.py with an explicit signal-enabled config.')
     capture_producer = capture_sources() if getattr(args, 'record_video', False) else None
     out = args.out.resolve() / f'{args.renderer}-{args.mission}-{uuid.uuid4().hex[:8]}'
     out.mkdir(parents=True)

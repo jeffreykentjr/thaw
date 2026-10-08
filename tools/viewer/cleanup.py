@@ -19,7 +19,7 @@ def bounded(action, seconds):
     def work():
         try:
             result.append(action())
-        except Exception as error:
+        except BaseException as error:
             errors.append(error)
         finally:
             done.set()
@@ -40,7 +40,7 @@ class Teardown:
     def attempt(self, label, action, *, timeout=None):
         try:
             return action() if timeout is None else bounded(action, timeout)
-        except Exception as error:
+        except BaseException as error:
             self.errors.append(f'{label}: {type(error).__name__}: {error}')
             if self.first is None:
                 self.first = error
