@@ -498,9 +498,9 @@ pub fn spawn_eye_ground(
     frozen: Option<Res<FrozenTerrain>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    existing: Query<(), With<EyeOnly>>,
+    existing: Query<&super::player_readiness::GroundPrepared>,
 ) {
-    if !rig.mode.is_ego() || !existing.is_empty() {
+    if !rig.mode.is_ego() || existing.iter().any(|p| p.0 == replay.generation) {
         return;
     }
     let Some(frozen) = frozen else {
@@ -508,7 +508,11 @@ pub fn spawn_eye_ground(
     };
     let detail = eye_ground_mesh(&replay);
     // A marker in any case, so the meshes are not built again.
-    commands.spawn((DespawnOnExit(ViewState::Ready), EyeOnly));
+    commands.spawn((
+        DespawnOnExit(ViewState::Ready),
+        EyeOnly,
+        super::player_readiness::GroundPrepared(replay.generation),
+    ));
     if let Some(forms) = detail.forms {
         commands.spawn((
             DespawnOnExit(ViewState::Ready),

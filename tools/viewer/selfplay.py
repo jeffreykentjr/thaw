@@ -845,6 +845,20 @@ class Browser(UIInput):
             raise RuntimeError('Browser canvas bounds are unavailable')
         self.click(*canvas_focus_point(canvas, start))
 
+    def focus_active_game(self):
+        """Restore keyboard focus without clicking the running world."""
+        result = self.call('Runtime.evaluate', expression="""(() => {
+            const canvas = document.querySelector('canvas');
+            if (!canvas) return null;
+            canvas.focus({preventScroll: true});
+            return document.activeElement === canvas;
+        })()""", returnByValue=True)
+        focused = result.get('result', {}).get('value')
+        if focused is None:
+            raise RuntimeError('Browser canvas is unavailable for active-session focus')
+        if focused is not True:
+            raise RuntimeError('Browser canvas did not receive active-session focus')
+
     def click(self, x, y):
         self.ui_log.write(json.dumps({'click': [x, y], 'state': self.ui_state}) + '\n')
         self.ui_log.flush()

@@ -676,12 +676,15 @@ pub fn spawn_eye_zones(
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut images: ResMut<Assets<Image>>,
-    mut done: Local<bool>,
+    existing: Query<&super::player_readiness::ZonesPrepared>,
 ) {
-    if *done || !rig.mode.is_ego() {
+    if !rig.mode.is_ego() || existing.iter().any(|p| p.0 == replay.generation) {
         return;
     }
-    *done = true;
+    commands.spawn((
+        DespawnOnExit(ViewState::Ready),
+        super::player_readiness::ZonesPrepared(replay.generation),
+    ));
     let albedo = images.add(near_tile(
         crate::asset_source::raw("assets/terrain/near_rock_albedo_512.png"),
         true,

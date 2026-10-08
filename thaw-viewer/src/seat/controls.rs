@@ -370,6 +370,7 @@ impl Plugin for SeatControlsPlugin {
             .init_resource::<HoverKey>()
             .init_resource::<ExtraActionsOpen>()
             .init_resource::<UiProbe>()
+            .init_resource::<crate::art::player_readiness::PlayerReadiness>()
             .add_systems(Startup, spawn_controls)
             .add_systems(OnEnter(ViewState::Ready), spawn_targets)
             .add_systems(
@@ -408,6 +409,7 @@ impl Plugin for SeatControlsPlugin {
         app.add_systems(
             PostUpdate,
             (log_visible_controls, place_browser_sound)
+                .in_set(PlayerProbe)
                 .after(bevy::ui::UiSystems::PostLayout)
                 .after(TransformSystems::Propagate),
         );
@@ -3428,6 +3430,9 @@ mod tests {
 /// Opt-in, read-only UI inspection for the real-input selfplay loop.
 /// Protects control discoverability, mouse targeting, and capture freshness.
 /// The displayed location comes from this seat's replay, never spectator state.
+#[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
+pub struct PlayerProbe;
+
 #[derive(Resource, Default)]
 pub struct UiProbe(pub bool);
 
@@ -3504,6 +3509,7 @@ struct DisplayProbe<'w, 's> {
     children: Query<'w, 's, &'static Children>,
     model_meshes: Query<'w, 's, (&'static Mesh3d, &'static InheritedVisibility)>,
     meshes: Res<'w, Assets<Mesh>>,
+    readiness: Res<'w, crate::art::player_readiness::PlayerReadiness>,
     panels: Query<'w, 's, PanelBounds>,
     composer: ComposerProbe<'w, 's>,
 }
@@ -3750,6 +3756,7 @@ fn log_visible_controls(
     });
     let value = serde_json::json!({"debrief_settled": debrief_settled, "buttons": buttons, "camera": format!("{:?}", rig.mode).to_lowercase(), "debrief": debrief_bounds.is_some(), "debrief_bounds": debrief_bounds, "menu_bounds": picker_bounds(&desk, &window, &menu),
         "composer": composer,
+        "ego_geometry_ready": display.readiness.ready(),
         "displayed_tick": frame.map(|f| f.tick), "displayed_zone": agent.and_then(|a| a.zone),
         "pose": pose, "goals": goals, "focused_actor": focused_actor, "focused_model_ready": focused_model_ready,
         "viewport": [window.width(), window.height()]

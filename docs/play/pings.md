@@ -185,10 +185,35 @@ offered Ping channel or explicit `ping_cost`, or without two scientists,
 are refused before starting a display.
 
 The default pace is ten ticks per second for engineering checks. This exercise
-has no mission-win, voice-listening or video acceptance claim. Current live
-native, WebGPU and WebGL2 validation remains open; source controls are a
-separate gate. Existing cast clips, full radio chronology and normal-speed
-listening remain in the presentation course.
+has no mission-win, voice-listening or video acceptance claim. Matching native,
+WebGPU and WebGL2 builds each pass all six delivered signals, explicit teammate
+and visible-point placement, both-camera cancellation and active-session
+reconnect. Fresh independent review verifies their actual receipts, action and
+UI chronology, artifact bindings and all forty-five complete screenshots.
+Existing cast clips, full radio chronology and normal-speed listening remain
+in the presentation course.
+
+Initial paused browser focus clicks inside the canvas away from Start.
+Reconnect focuses the existing canvas and verifies DOM focus without pointer
+input or a game command; actual signal gestures still use CDP keys and pointer
+events. Both browsers retain the same session and seven command identities
+across reconnect. Earlier partial inputs, missing-material acceptance and the
+absent-Start reconnect failure remain preserved as rejected records.
+
+Capture-only first-person readiness checks current geometry, actual material
+and image assets, and a nonempty set of successfully compiled pipelines.
+Bevy 0.19 queues a disabled sparse-update compute placeholder on devices with
+fewer than three storage buffers per shader stage. It has no shader or layout;
+the engine uploads complete buffers instead. Only that exact default compute
+descriptor is excluded, and only with the actual low device limit and an
+existing empty sparse-job queue. It cannot satisfy the nonempty requirement.
+Every other queued, creating or failed pipeline still blocks readiness.
+Actual corrected WebGL2 logs confirm the zero-storage-buffer device and one
+disabled placeholder. Waiting diagnostics identify the pending pipeline label
+and disabled-placeholder count. Readiness observes the preceding processed
+render cache; its three-frame guard is not a zero-latency guarantee for arbitrary
+late pipeline insertion or device recovery. The source and runtime audit is in
+the external `supported-pipeline-reconnect-fresh-review/REPORT.md` peer.
 
 ## Ping density as a scenario knob
 
@@ -322,3 +347,9 @@ with independent review and green CI; its checks are in
 main commit without a production-code change. Independent approval covers
 radio input, receipts and caption clearance; equipment art, full motion,
 subjective sound and human acceptance remain open.
+
+The first live creator exercise exposed a tool-list shape mismatch before game
+start. The player connection sends flat tool descriptions, while model API
+helpers return function wrappers. The runner checks the player descriptions and
+its regression uses the production controller tool builder. A successful host
+preflight alone does not establish successful player input or listening.
