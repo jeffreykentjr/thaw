@@ -420,7 +420,7 @@ mod tests {
     /// the room it stands in, and where a radio voice comes from.
     /// The scientists' labels and the intent marks and message arcs
     /// (`agents.rs`, `intent.rs`, `pings.rs`) run in every seat view.
-    const EGO_SOURCES: [(&str, &str); 12] = [
+    const EGO_SOURCES: [(&str, &str); 14] = [
         ("ego.rs", include_str!("../ego.rs")),
         ("camera.rs", include_str!("../camera.rs")),
         ("look.rs", include_str!("../look.rs")),
@@ -439,6 +439,14 @@ mod tests {
         ("agents.rs", include_str!("../agents.rs")),
         ("intent.rs", include_str!("../intent.rs")),
         ("pings.rs", include_str!("../pings.rs")),
+        (
+            "art/presentation.rs",
+            include_str!("../art/presentation.rs"),
+        ),
+        (
+            "art/presentation/structure_states.rs",
+            include_str!("../art/presentation/structure_states.rs"),
+        ),
     ];
 
     /// The seat view, first person included, never reads spectator-only

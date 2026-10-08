@@ -136,22 +136,35 @@ fn loading(server: &AssetServer, value: &impl VisitAssetDependencies) -> bool {
     pending
 }
 
+#[allow(clippy::too_many_arguments)]
 fn update_settle(
     mut settle: ResMut<Settle>,
     server: Res<AssetServer>,
-    roots: Query<&WorldAssetRoot>,
+    roots: Query<&WorldAssetRoot, Without<crate::art::presentation::StructureVariant>>,
     standard: Res<Assets<StandardMaterial>>,
+    drawn_materials: Query<(&MeshMaterial3d<StandardMaterial>, &InheritedVisibility)>,
     thermal: Option<Res<Assets<ThermalTerrainMaterial>>>,
+    structures: Query<(&crate::art::presentation::StructureVariants, &Visibility)>,
 ) {
+    // Retained structure roots may load ahead of the observed state. Their
+    // visible requested scene has the complete dependency/geometry guard below.
+    // Only materials on drawn meshes can hold a capture for texture loading.
     let assets_loading = roots.iter().any(|root| {
         server
             .get_load_states(root.id())
             .is_some_and(|(state, _, recursive)| state.is_loading() || recursive.is_loading())
-    }) || standard.iter().any(|(_, m)| loading(&server, m))
-        || thermal
-            .as_ref()
-            .is_some_and(|t| t.iter().any(|(_, m)| loading(&server, m)));
-    if assets_loading || !settle.pipelines_idle {
+    }) || drawn_materials.iter().any(|(handle, visibility)| {
+        visibility.get()
+            && standard
+                .get(handle.id())
+                .is_some_and(|material| loading(&server, material))
+    }) || thermal
+        .as_ref()
+        .is_some_and(|t| t.iter().any(|(_, m)| loading(&server, m)));
+    let structure_pending = structures
+        .iter()
+        .any(|(state, visibility)| *visibility != Visibility::Hidden && !state.settled);
+    if assets_loading || structure_pending || !settle.pipelines_idle {
         settle.complete_frames = 0;
     } else {
         settle.complete_frames = settle.complete_frames.saturating_add(1);
@@ -1078,5 +1091,202 @@ fn override_rig(rig: Res<RigOverride>, mut look: ResMut<crate::look::LookConfig>
         && look.look.fill.azimuth_deg != fill
     {
         look.look.fill.azimuth_deg = fill;
+    }
+}
+
+#[cfg(test)]
+mod settle_tests {
+    use super::*;
+    use bevy::asset::{AssetLoader, LoadContext, io::Reader};
+    use bevy::ecs::system::RunSystemOnce;
+    use bevy::world_serialization::WorldAsset;
+    use std::sync::{Arc, Mutex};
+    use std::task::{Poll, Waker};
+
+    #[derive(Default)]
+    struct Gate(Mutex<(bool, Vec<Waker>)>);
+
+    impl Gate {
+        async fn wait(&self) {
+            std::future::poll_fn(|context| {
+                let mut state = self.0.lock().unwrap();
+                if state.0 {
+                    Poll::Ready(())
+                } else {
+                    if !state.1.iter().any(|waker| waker.will_wake(context.waker())) {
+                        state.1.push(context.waker().clone());
+                    }
+                    Poll::Pending
+                }
+            })
+            .await;
+        }
+
+        fn release(&self) {
+            let waiting = {
+                let mut state = self.0.lock().unwrap();
+                state.0 = true;
+                std::mem::take(&mut state.1)
+            };
+            for waker in waiting {
+                waker.wake();
+            }
+        }
+    }
+
+    #[derive(TypePath)]
+    struct GatedLoader<A: Asset> {
+        gate: Arc<Gate>,
+        create: fn() -> A,
+        extensions: &'static [&'static str],
+    }
+
+    impl<A: Asset> AssetLoader for GatedLoader<A> {
+        type Asset = A;
+        type Settings = ();
+        type Error = std::io::Error;
+
+        async fn load(
+            &self,
+            _reader: &mut dyn Reader,
+            _settings: &(),
+            _context: &mut LoadContext<'_>,
+        ) -> Result<A, Self::Error> {
+            self.gate.wait().await;
+            Ok((self.create)())
+        }
+
+        fn extensions(&self) -> &[&str] {
+            self.extensions
+        }
+    }
+
+    struct Inputs {
+        directory: std::path::PathBuf,
+        gate: Arc<Gate>,
+    }
+
+    impl Drop for Inputs {
+        fn drop(&mut self) {
+            // Release waiting asset tasks even when an assertion fails.
+            self.gate.release();
+            let _ = std::fs::remove_dir_all(&self.directory);
+        }
+    }
+
+    #[test]
+    fn pending_retained_roots_and_hidden_textures_do_not_block_capture() {
+        let inputs = Inputs {
+            directory: std::env::temp_dir().join(format!(
+                "thaw-settle-{}-{}",
+                std::process::id(),
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()
+            )),
+            gate: Arc::default(),
+        };
+        std::fs::create_dir(&inputs.directory).unwrap();
+        for file in ["pending.capture_world", "pending.capture_image"] {
+            std::fs::write(inputs.directory.join(file), b"controlled reader").unwrap();
+        }
+        let mut app = App::new();
+        app.add_plugins((
+            MinimalPlugins,
+            AssetPlugin {
+                file_path: inputs.directory.to_str().unwrap().into(),
+                ..default()
+            },
+        ))
+        .init_asset::<WorldAsset>()
+        .init_asset::<Image>()
+        .init_asset::<StandardMaterial>()
+        .register_asset_loader(GatedLoader {
+            gate: inputs.gate.clone(),
+            create: || WorldAsset::new(World::new()),
+            extensions: &["capture_world"],
+        })
+        .register_asset_loader(GatedLoader {
+            gate: inputs.gate.clone(),
+            create: Image::default,
+            extensions: &["capture_image"],
+        })
+        .insert_resource(Settle {
+            pipelines_idle: true,
+            complete_frames: 0,
+        });
+        app.finish();
+        app.cleanup();
+        let server = app.world().resource::<AssetServer>();
+        let scene: Handle<WorldAsset> = server.load("pending.capture_world");
+        let image: Handle<Image> = server.load("pending.capture_image");
+        for _ in 0..100 {
+            app.update();
+            let server = app.world().resource::<AssetServer>();
+            if [scene.id().untyped(), image.id().untyped()]
+                .into_iter()
+                .all(|id| server.get_load_state(id).is_some_and(|s| s.is_loading()))
+            {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let server = app.world().resource::<AssetServer>();
+        assert!(server.get_load_state(scene.id()).unwrap().is_loading());
+        assert!(server.get_load_state(image.id()).unwrap().is_loading());
+        let root = app.world_mut().spawn(WorldAssetRoot(scene.clone())).id();
+        let accumulate = |app: &mut App| {
+            app.world_mut().resource_mut::<Settle>().complete_frames = 10;
+            app.world_mut().run_system_once(update_settle).unwrap();
+            app.world().resource::<Settle>().complete_frames
+        };
+        // Ordinary loading roots retain the existing capture protection.
+        assert_eq!(accumulate(&mut app), 0);
+        app.world_mut()
+            .entity_mut(root)
+            .insert(crate::art::presentation::StructureVariant);
+        assert_eq!(accumulate(&mut app), 11);
+        let material = app
+            .world_mut()
+            .resource_mut::<Assets<StandardMaterial>>()
+            .add(StandardMaterial {
+                base_color_texture: Some(image.clone()),
+                ..default()
+            });
+        let mesh = app
+            .world_mut()
+            .spawn((MeshMaterial3d(material), InheritedVisibility::HIDDEN))
+            .id();
+        assert_eq!(accumulate(&mut app), 11);
+        app.world_mut()
+            .entity_mut(mesh)
+            .insert(InheritedVisibility::VISIBLE);
+        assert_eq!(accumulate(&mut app), 0);
+        app.world_mut()
+            .entity_mut(mesh)
+            .insert(InheritedVisibility::HIDDEN);
+        assert_eq!(accumulate(&mut app), 11);
+        inputs.gate.release();
+        for _ in 0..100 {
+            app.update();
+            let server = app.world().resource::<AssetServer>();
+            if server.is_loaded_with_dependencies(scene.id())
+                && server.is_loaded_with_dependencies(image.id())
+            {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let server = app.world().resource::<AssetServer>();
+        assert!(server.is_loaded_with_dependencies(scene.id()));
+        assert!(server.is_loaded_with_dependencies(image.id()));
+        app.world_mut()
+            .entity_mut(root)
+            .remove::<crate::art::presentation::StructureVariant>();
+        app.world_mut()
+            .entity_mut(mesh)
+            .insert(InheritedVisibility::VISIBLE);
+        assert_eq!(accumulate(&mut app), 11);
     }
 }

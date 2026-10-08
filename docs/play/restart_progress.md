@@ -168,19 +168,25 @@ recovering those tests and implementing supported living-basin placement. The
 [structure-state staging tools](https://github.com/jeffreykentjr/thaw-full/pull/759)
 merged after fresh review and exact-head green CI. Independent controls cover
 118 repository tests and 45 additional positive and negative cases with real
-bundled GLBs. Staging preserves old packs and station hardware. The separate
-[viewer composition](https://github.com/jeffreykentjr/thaw-full/pull/760) is pushed
-from current main, with 603 native tests, both strict browser checks and the
-118 composed staging tests passing. It loads real normal, damaged and inactive
-GLBs, retains their instances, and rewinds observed state without respawning.
-Fresh review has reproduced two required repairs: hidden sites still delay the
-capture settling loop, and the privacy guard omits the new consumer files.
-The audit finished with those source findings. The coordinator has implemented
-the settling scope and privacy inventory corrections; bounded native/browser
-checks and fresh re-review remain required. Actual renderer captures and damage art remain
-unaccepted. Radio receipt and existing delivered-phrase controls pass,
-but seventeen unique historical commits require a complete residual decision
-before retiring that draft. No old draft was closed on partial source coverage.
+bundled GLBs. Staging preserves old packs and station hardware. The optional
+[viewer consumer](https://github.com/jeffreykentjr/thaw-full/pull/760) loads real
+normal, damaged and inactive GLBs, retains their instances, and rewinds observed
+state without respawning. Fresh review reproduced hidden/unrequested capture
+blocking and missing consumer privacy coverage. Their corrections pass fresh
+independent source review, 604 native tests and both strict browser checks.
+The 118 composed staging tests pass. This carry preserves the unchanged
+reviewed production on the latest tracking main; affected fresh review and
+exact-head green CI still gate landing. Actual renderer captures and damage
+art remain unaccepted.
+
+Radio receipt and existing delivered-phrase controls pass, and the full current
+selfplay suite passes 138 tests. Complete historical reconciliation found that
+the current canonical supply configuration does not offer the six signals
+expected by the retained radio exercise flag. The coordinator owns an explicit
+opt-in creator-config exercise, preserving the eight canonical missions, plus
+current native/browser radio and normal-speed listening. The seventeen old
+historical commits remain owned until their full residual disposition is
+reviewed; no old draft is closed on declaration coverage alone.
 The external `remaining-world-action-continuations/HANDOVER.md` binds exact
 sources, controls, next commands and limits for these queues.
 
@@ -210,11 +216,11 @@ structure and performance drafts only after their own residual review.
 Bounded CI package installation, the guarded worktree cleanup command and
 compatible field-kit authoring, recovery tracking and offline contact-sound
 authoring have merged through exact-head green CI and fresh independent
-reviews. Twenty completed healthy worktrees, including the current tracking,
+reviews. 21 completed healthy worktrees, including the current tracking,
 browser tools, sound-export handoffs, replay identity, package-policy repairs,
 consumed-input, station-consumer, raw browser clock and station-panel capture
 engineering, the loaded-tool grip check, audio scheduling observer and structure-state
-staging, were retired
+staging and the latest owned restart tracking, were retired
 after source pinning, verified generated-file preservation and an owned-process
 audit. Two completed private replay build caches, roughly 62 GiB in logical
 size, were also disposed after process/lock and output audits. Reflink sharing

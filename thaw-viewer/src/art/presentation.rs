@@ -16,6 +16,21 @@ use crate::overlay_fog::{FogState, FogView};
 use crate::playback::Playback;
 use crate::replay::ReplayRes;
 
+mod structure_states;
+pub(crate) use structure_states::StructureVariants;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) use structure_states::Variant as StructureVariant;
+pub(crate) use structure_states::update as update_structure_states;
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StructureStates {
+    #[serde(default)]
+    pub damaged: Option<String>,
+    #[serde(default)]
+    pub inactive: Option<String>,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Appearance {
@@ -26,6 +41,9 @@ pub struct Appearance {
     /// Authored points on the exported scene surface, before appearance scale.
     #[serde(default)]
     pub contacts: Vec<[f32; 3]>,
+    /// Optional complete structure scenes in the same authored frame and scale.
+    #[serde(default)]
+    pub states: Option<StructureStates>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -72,12 +90,27 @@ pub fn parse(text: &str) -> Result<Pack, String> {
     {
         return Err("contact points currently apply to resource appearances".into());
     }
+    if pack
+        .resources
+        .values()
+        .chain(pack.fauna.values())
+        .any(|a| a.states.is_some())
+    {
+        return Err("state scenes currently apply to structure appearances".into());
+    }
     for appearance in pack
         .resources
         .values()
         .chain(pack.fauna.values())
         .chain(pack.structures.values())
     {
+        if appearance
+            .states
+            .as_ref()
+            .is_some_and(|s| s.damaged.is_none() && s.inactive.is_none())
+        {
+            return Err("structure states require at least one scene".into());
+        }
         if !appearance.scale.is_finite() || !(0.001..=100.0).contains(&appearance.scale) {
             return Err("appearance scale must be between 0.001 and 100".into());
         }
@@ -86,16 +119,20 @@ pub fn parse(text: &str) -> Result<Pack, String> {
         {
             return Err("contacts require at most 64 finite scene points".into());
         }
-        let scene = appearance
-            .scene
-            .strip_prefix("embedded://")
-            .unwrap_or(&appearance.scene);
-        if !scene.ends_with(".glb#Scene0")
-            || scene.starts_with('/')
-            || scene.contains("..")
-            || scene.contains('\\')
-        {
-            return Err("scene must be a relative GLB path ending in #Scene0".into());
+        for scene in std::iter::once(&appearance.scene).chain(
+            appearance
+                .states
+                .iter()
+                .flat_map(|s| s.damaged.iter().chain(s.inactive.iter())),
+        ) {
+            let scene = scene.strip_prefix("embedded://").unwrap_or(scene);
+            if !scene.ends_with(".glb#Scene0")
+                || scene.starts_with('/')
+                || scene.contains("..")
+                || scene.contains('\\')
+            {
+                return Err("scene must be a relative GLB path ending in #Scene0".into());
+            }
         }
         if appearance.biome.as_deref().is_some_and(|b| {
             !["geothermal_ore", "cryo_crystal", "xenoflora_sample", "ice"].contains(&b)
@@ -244,10 +281,14 @@ pub fn custom_fauna_scene(kind: &str) -> Option<(String, f32)> {
 }
 
 fn scene_path(appearance: &Appearance) -> String {
-    if appearance.scene.starts_with("embedded://") {
-        appearance.scene.clone()
+    asset_path(&appearance.scene)
+}
+
+fn asset_path(scene: &str) -> String {
+    if scene.starts_with("embedded://") {
+        scene.into()
     } else {
-        format!("pack://{}", appearance.scene)
+        format!("pack://{scene}")
     }
 }
 
@@ -291,7 +332,16 @@ pub fn update_sites(
     server: Res<AssetServer>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    mut sites: Query<(Entity, &Site, &mut Visibility, &mut Transform)>,
+    mut sites: Query<
+        (
+            Entity,
+            &Site,
+            &mut Visibility,
+            &mut Transform,
+            Option<&mut StructureVariants>,
+        ),
+        Without<structure_states::Variant>,
+    >,
 ) {
     let Some(frame) = replay.try_frame(playback.tick) else {
         return;
@@ -331,7 +381,10 @@ pub fn update_sites(
         ) else {
             continue;
         };
-        rows.insert((false, node.id), (appearance.map(scene_path), transform));
+        rows.insert(
+            (false, node.id),
+            (appearance.map(scene_path), transform, None),
+        );
     }
     for structure in &frame.structures {
         if !structure_shown(&replay, &fog, Vec2::new(structure.x, structure.y)) {
@@ -355,18 +408,24 @@ pub fn update_sites(
                     structure.y,
                 )
                 .with_scale(Vec3::splat(appearance.map_or(0.65, |a| a.scale))),
+                appearance
+                    .filter(|a| a.states.is_some())
+                    .map(|a| (a, structure.hp, structure.op)),
             ),
         );
     }
-    for (_, site, mut visible, mut transform) in &mut sites {
-        if let Some((_, placement)) = rows.remove(&(site.structure, site.id)) {
+    for (_, site, mut visible, mut transform, variants) in &mut sites {
+        if let Some((_, placement, states)) = rows.remove(&(site.structure, site.id)) {
             *visible = Visibility::Inherited;
             *transform = placement;
+            if let (Some(mut variants), Some((appearance, hp, operational))) = (variants, states) {
+                variants.request(appearance, hp, operational);
+            }
         } else {
             *visible = Visibility::Hidden;
         }
     }
-    for ((structure, id), (scene, transform)) in rows {
+    for ((structure, id), (scene, transform, states)) in rows {
         let mut entity = commands.spawn((
             DespawnOnExit(ViewState::Ready),
             Site { id, structure },
@@ -374,7 +433,10 @@ pub fn update_sites(
             Visibility::Inherited,
             transform,
         ));
-        if let Some(scene) = scene {
+        if let Some((appearance, hp, operational)) = states {
+            let owner = entity.id();
+            structure_states::spawn(&mut commands, &server, owner, appearance, hp, operational);
+        } else if let Some(scene) = scene {
             entity.insert(WorldAssetRoot(server.load(scene)));
         } else {
             entity.insert((

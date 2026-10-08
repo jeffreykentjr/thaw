@@ -149,11 +149,10 @@ path. Test both WebGPU and the reduced WebGL2 bundle. Native
 
 ## Staging candidate structure states
 
-The capture-input tool can stage optional `damaged` and `inactive` structure
-scenes for the held observed-structure viewer extension. Current main's viewer
-does not select these states. Use a separately reviewed composed viewer before
-runtime capture; input staging alone does not establish renderer readiness or
-accepted damage art.
+The capture-input tool stages optional `damaged` and `inactive` structure
+scenes for the observed-structure viewer consumer. Use the composed viewer and
+verify that offered scenes settle before runtime capture; input staging alone
+does not establish renderer readiness or accepted damage art.
 
 ```json
 {
@@ -192,6 +191,28 @@ The state extension, complete normal/damaged/inactive geometry, repair motion,
 rewind/fog behavior and native/WebGPU/WebGL2 readiness still require independent
 source and full-view runtime review. A synthetic material recolor is not damage
 art acceptance.
+
+### Observed structure appearance states
+
+The recovered viewer consumer is a separately reviewed continuation. It retains
+complete scene instances while selecting from the current observed health and
+operational flag. Health below one selects an offered damaged scene. An offered
+inactive scene takes precedence when operation is false. Missing states fall
+back to normal, except that offered damage still applies without an inactive
+scene. An appearance without states keeps its ordinary single-scene behavior.
+
+Export every scene with the same origin, orientation and scale. Keep the
+foundation, footprint and working contacts aligned across states. Model a
+recognizable broken part or instrument condition; a color change alone is a
+selection control. Review actual damage and repair at follow and helmet views
+in motion. Fog hides the complete site, and the previous selected scene remains
+while the requested one has incomplete dependencies or geometry. Rewind reuses
+the retained instances.
+
+Use [the structure-state checks](../../docs/play/structure_appearances.md) for
+the actual glTF/instantiation controls and integration limits. Renderer
+preparation, complete native and browser captures and bundled damage art remain
+open. The ordinary default pack is unchanged.
 
 ## Terrain and dressing
 
