@@ -173,10 +173,10 @@ structure and performance drafts only after their own residual review.
 Bounded CI package installation, the guarded worktree cleanup command and
 compatible field-kit authoring, recovery tracking and offline contact-sound
 authoring have merged through exact-head green CI and fresh independent
-reviews. Fifteen completed healthy worktrees, including the current tracking,
+reviews. Seventeen completed healthy worktrees, including the current tracking,
 browser tools, sound-export handoffs, replay identity, package-policy repairs,
 consumed-input, station-consumer, raw browser clock and station-panel capture
-engineering, were retired
+engineering and the loaded-tool grip check, were retired
 after source pinning, verified generated-file preservation and an owned-process
 audit. Two completed private replay build caches, roughly 62 GiB in logical
 size, were also disposed after process/lock and output audits. Reflink sharing

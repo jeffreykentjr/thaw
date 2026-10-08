@@ -524,11 +524,35 @@ window.thawTestAudioLateBuffers = 0;
 window.thawTestAudioMaxLateness = 0;
 window.thawTestAudioMaxOverlap = 0;
 const sourceWindows = new WeakMap();
+// These diagnostics describe finite buffers connected directly to output,
+// as used by CPAL. They do not measure acoustic silence or device delivery.
+const bufferCoverage = new WeakMap();
+const bufferCoverageStats = {starts: 0, expirations: 0, expired_seconds: 0,
+    max_expired_seconds: 0, boundaries: 0, unsupported_starts: 0,
+    events: [], dropped_events: 0};
+const coverageEvent = event => {
+    if (bufferCoverageStats.events.length === 64) {
+        bufferCoverageStats.events.shift();
+        bufferCoverageStats.dropped_events += 1;
+    }
+    bufferCoverageStats.events.push(event);
+};
+const coverageBoundary = (context, reason) => {
+    if (!bufferCoverage.has(context)) return;
+    bufferCoverage.delete(context);
+    bufferCoverageStats.boundaries += 1;
+    coverageEvent({kind: 'boundary', reason,
+        context: window.thawTestAudioContexts.indexOf(context),
+        state: context.state, context_time: context.currentTime,
+        wall_ms: performance.now()});
+};
 const originalBufferStart = AudioBufferSourceNode.prototype.start;
 AudioBufferSourceNode.prototype.start = function (...args) {
     const now = this.context.currentTime;
     const when = args[0] ?? 0;
     const start = Math.max(now, when);
+    // A rejected Web Audio start did not schedule a buffer.
+    const result = originalBufferStart.apply(this, args);
     // Adjacent buffers can differ by one double-precision rounding step.
     // One nanosecond excludes that artifact while retaining sample-sized faults.
     const epsilon = 1e-9;
@@ -544,13 +568,50 @@ AudioBufferSourceNode.prototype.start = function (...args) {
         windows.push([start, end]);
         sourceWindows.set(this.context, windows);
     }
-    return originalBufferStart.apply(this, args);
+    const outputs = audioOutputSources.get(this);
+    if (outputs?.size && this.buffer) {
+        const duration = this.buffer.duration;
+        const supported = this.context.state === 'running' && args.length <= 1 &&
+            !this.loop && this.playbackRate.value === 1 && this.detune.value === 0 &&
+            Number.isFinite(now) && Number.isFinite(start) &&
+            Number.isFinite(duration) && duration > 0 && Number.isFinite(start + duration);
+        if (!supported) {
+            bufferCoverageStats.unsupported_starts += 1;
+            coverageBoundary(this.context, 'unsupported_buffer');
+        } else {
+            const previous = bufferCoverage.get(this.context);
+            bufferCoverageStats.starts += 1;
+            // Count only coverage that expired before this successful start.
+            // The next future start may still be bridged by another buffer.
+            if (previous !== undefined && now > previous + epsilon) {
+                const expired = now - previous;
+                bufferCoverageStats.expirations += 1;
+                bufferCoverageStats.expired_seconds += expired;
+                bufferCoverageStats.max_expired_seconds = Math.max(
+                    bufferCoverageStats.max_expired_seconds, expired);
+                coverageEvent({kind: 'expired',
+                    context: window.thawTestAudioContexts.indexOf(this.context),
+                    state: this.context.state, previous_end: previous,
+                    context_time: now, next_start: start,
+                    expired_seconds: expired, wall_ms: performance.now()});
+            }
+            bufferCoverage.set(this.context, Math.max(previous ?? -Infinity, start + duration));
+        }
+    }
+    return result;
+};
+const originalBufferStop = AudioBufferSourceNode.prototype.stop;
+AudioBufferSourceNode.prototype.stop = function (...args) {
+    const result = originalBufferStop.apply(this, args);
+    if (audioOutputSources.get(this)?.size) coverageBoundary(this.context, 'source_stop');
+    return result;
 };
 const OriginalAudioContext = window.AudioContext;
 window.AudioContext = new Proxy(OriginalAudioContext, {
     construct(target, args) {
         const context = Reflect.construct(target, args);
         window.thawTestAudioContexts.push(context);
+        context.addEventListener('statechange', () => coverageBoundary(context, 'context_state'));
         return context;
     }
 });
@@ -589,6 +650,7 @@ AudioNode.prototype.connect = function (...args) {
 AudioNode.prototype.disconnect = function (...args) {
     const result = originalAudioDisconnect.apply(this, args);
     const outputs = audioOutputSources.get(this);
+    const previouslyConnected = !!outputs?.size;
     if (outputs && args[0] === this.context.destination) {
         const bus = audioOutputGroups.get(this.context).bus;
         if (args.length === 1) {
@@ -603,6 +665,7 @@ AudioNode.prototype.disconnect = function (...args) {
     } else if (outputs && typeof args[0] === 'number') {
         outputs.delete(args[0]);
     }
+    if (previouslyConnected && !outputs.size) coverageBoundary(this.context, 'output_disconnect');
     return result;
 };
 window.thawTestAudioSample = () => {
@@ -627,7 +690,8 @@ window.thawTestAudioSample = () => {
         max_rms: window.thawTestAudioRms, invalid: window.thawTestAudioInvalid,
         late_buffers: window.thawTestAudioLateBuffers,
         max_lateness: window.thawTestAudioMaxLateness,
-        max_buffer_overlap: window.thawTestAudioMaxOverlap};
+        max_buffer_overlap: window.thawTestAudioMaxOverlap,
+        buffer_coverage: bufferCoverageStats};
 };
 setInterval(window.thawTestAudioSample, 50);
 """

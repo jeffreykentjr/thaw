@@ -284,6 +284,25 @@ requires recovery without late or overlapping buffer starts. The observer
 records requested scheduling and final mixed samples without changing either.
 Failures retain `audio-output-invalid.json` when output statistics are invalid.
 
+The optional browser observer also returns `buffer_coverage` in each
+`audio-output*.json`. It counts successful finite buffer starts connected
+directly to output, as used by CPAL, and observes when their maximum scheduled
+end has expired before the next start. `expired_seconds` counts only elapsed
+context time through that observation, not a later planned start. A future
+buffer may still bridge a future scheduling hole. Initial startup and a new
+context do not count as expirations. State changes, explicit source stops,
+output disconnection and unsupported scheduling mark unknown boundaries.
+Offset/duration starts, looping and nondefault playback rate or detune are
+unsupported. The last 64 gap/boundary events retain wall time, context time
+and context identity; aggregate counts remain after older events are dropped.
+
+This diagnostic can expose starvation even when recovery records zero late
+starts and a nonzero output signal. Zero expirations do not prove continuous
+coverage, audible output, device delivery or sound quality: intermediate
+holes, cancelled sources and unobserved intervals remain outside its scope.
+The diagnostic does not change the audio queue, mixer, recordings or admission
+checks. The runtime audio repair and listening review remain open.
+
 On October 4, the First supply mission won through actual input in WebGPU and
 WebGL2 at a 900 by 507 viewport, with twelve checks per run. Both used clicked
 Start, `--enable-sound`, `--browser-size 900x650`, the matching admitted mission,
