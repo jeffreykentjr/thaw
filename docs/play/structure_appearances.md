@@ -59,10 +59,10 @@ Original failed captures and source histories remain preserved.
 
 The merged capture-input repair stages every offered scene and dependency
 for native and browser captures. It does not by itself accept this viewer.
-Current integration still needs fresh independent source review, green CI,
-renderer preparation and whole-view native/WebGPU/WebGL2 damage and repair
-captures. Keep the ordinary default pack until its replacement art passes
-those checks.
+The optional viewer consumer merged after fresh independent source and
+current-main composition review and exact-head green CI. Renderer preparation
+and whole-view native/WebGPU/WebGL2 damage and repair captures remain open. Keep the ordinary default pack until its replacement art
+passes those checks.
 
 Current-main recovery checks pass 603 native viewer tests, seven existing ignored,
 strict native clippy, both strict WASM clippy paths and workspace formatting,
@@ -95,5 +95,5 @@ clippy and both strict WASM paths. An initial browser check rejected an unused
 native-only export; that failed log is preserved, the export is now scoped to
 native, and both browser checks pass. The repaired settling and privacy tests
 also pass on that final configuration. Fresh focused review and exact-head
-CI remain required before landing. These checks do not accept rendered damage
-art, actual-input repair sequences or GPU preparation.
+CI passed before the optional consumer merged. These checks do not accept
+rendered damage art, actual-input repair sequences or GPU preparation.
