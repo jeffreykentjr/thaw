@@ -1633,7 +1633,7 @@ def test_native_audio_route_command_has_a_bound_before_its_poll_deadline(tmp_pat
         recorder.log.close()
 
 
-@pytest.mark.parametrize('helper', ['session_video', 'cleanup', 'native_input', 'web_check', 'producer', 'cdp', None])
+@pytest.mark.parametrize('helper', ['session_video', 'cleanup', 'native_input', 'web_check', 'producer', 'cdp', 'presentation_input', None])
 def test_capture_ordinary_cached_helper_rejected_and_current_cpu_finish(tmp_path, helper):
     """Use normal imports before/after a committed checkout update, no cache injection."""
     import os
@@ -1673,6 +1673,7 @@ if helper != 'current':
         'web_check': '\ndef free_port(): return 1\n',
         'producer': '\ndef begin(*args): return {"status": "completed"}\n',
         'cdp': '\nclass Connection: pass\n',
+        'presentation_input': '\ndef stage(*args): return {}\n',
     }
     old.write_text(old.read_text()+additions[helper])
     commit('Earlier callable source')
@@ -1709,7 +1710,7 @@ else:
     video.finish()
     producer.finish(root,out,record,False,video)
     assert video.finished and record['status']=='completed'
-    assert set(record['loaded_helpers'])=={'selfplay.py','session_video.py','cleanup.py','native_input.py','web_check.py','cdp.py','producer.py'}
+    assert set(record['loaded_helpers'])=={'selfplay.py','session_video.py','cleanup.py','native_input.py','web_check.py','cdp.py','presentation_input.py','producer.py'}
     print(json.dumps({'status':'completed','helper':'current','decoded_cpu_scene':True}))
 """)
     result = subprocess.run([sys.executable, str(script), str(root), str(out), str(source), helper or 'current'],
@@ -1733,7 +1734,7 @@ def test_capture_rejects_retained_imported_cleanup_alias(tmp_path, monkeypatch, 
         selfplay.capture_sources()
 
 
-@pytest.mark.parametrize('helper', ['session_video', 'cleanup', 'native_input', 'web_check', 'producer', 'cdp'])
+@pytest.mark.parametrize('helper', ['session_video', 'cleanup', 'native_input', 'web_check', 'producer', 'cdp', 'presentation_input'])
 def test_capture_finish_cannot_complete_after_loaded_helper_identity_changes(tmp_path, monkeypatch, helper):
     import importlib
     from pathlib import Path

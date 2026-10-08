@@ -15,7 +15,21 @@ import types
 
 LOADED_SOURCE_SHA256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 
-RUNNER_FILES = ('selfplay.py', 'session_video.py', 'cleanup.py', 'native_input.py', 'web_check.py', 'cdp.py')
+RUNNER_FILES = ('selfplay.py', 'session_video.py', 'cleanup.py', 'native_input.py', 'web_check.py', 'cdp.py', 'presentation_input.py')
+
+
+class CaptureRecord(dict):
+    """Retain the live launcher arguments without adding report fields."""
+    def __init__(self, *args, capture_args=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.capture_args = capture_args
+
+
+def artifact_digest(name, path):
+    if name.startswith('presentation/'):
+        from tools.viewer import presentation_input
+        return presentation_input.artifact_digest(name, path)
+    return digest(path)
 
 
 def digest(path):
@@ -93,6 +107,9 @@ def loaded_helpers(root):
         raise RuntimeError('Loaded browser owner aliases differ from the bound helper')
     if cdp.Teardown is not cleanup.Teardown or cdp.bounded is not cleanup.bounded:
         raise RuntimeError('Loaded browser cleanup aliases differ from the bound helper')
+    if (launcher.presentation_input is not modules['presentation_input.py']
+            or modules['web_check.py'].presentation_input is not modules['presentation_input.py']):
+        raise RuntimeError('Loaded presentation helper differs from the bound helper')
     return {name: {'origin': str(Path(module.__file__).resolve()),
                    'sha256': getattr(module, 'LOADED_RUNNER_SHA256' if name == 'selfplay.py' else 'LOADED_SOURCE_SHA256')}
             for name, module in modules.items()}
@@ -124,6 +141,11 @@ def begin(root, out, args, loaded_runner):
     helpers = loaded_helpers(root)
     paths = {f'runner/{name}': root / 'tools/viewer' / name for name in RUNNER_FILES}
     paths['runner/producer.py'] = Path(__file__)
+    presentation = getattr(args, 'presentation_inputs', None)
+    if presentation:
+        from tools.viewer import presentation_input
+        presentation_input.verify(presentation)
+        paths.update(presentation['artifacts'])
     sim = os.environ.get('THAW_SIM_BINARY')
     if not sim:
         raise RuntimeError('Recorded capture requires an explicit matching THAW_SIM_BINARY')
@@ -134,11 +156,11 @@ def begin(root, out, args, loaded_runner):
     else:
         dist = args.web_dist.resolve()
         paths.update(bundle_paths(dist))
-    record = {'source_commit': revision, 'renderer': args.renderer, 'mission': args.mission,
+    record = CaptureRecord({'source_commit': revision, 'renderer': args.renderer, 'mission': args.mission,
               'runtime_build_source_declaration': os.environ.get('THAW_RUNTIME_BUILD_SOURCE'),
               'runtime_build_source_limit': 'A declaration is not a new build. Artifact hashes bind actual bytes; retain their build record.',
-              'artifacts': {name: {'path': str(path), 'sha256': digest(path)} for name, path in paths.items()},
-              'status': 'started', 'errors': [], 'loaded_helpers': helpers}
+              'artifacts': {name: {'path': str(path), 'sha256': artifact_digest(name, path)} for name, path in paths.items()},
+              'status': 'started', 'errors': [], 'loaded_helpers': helpers}, capture_args=args)
     if args.renderer != 'native':
         record['browser_root'] = str(dist)
     save(out, record)
@@ -180,8 +202,24 @@ def validate(root, record, recorder=None, driver=None):
         if set(bundle_paths(Path(record['browser_root']))) != expected:
             raise RuntimeError('Capture browser bundle inventory changed during the run')
     for name, artifact in record['artifacts'].items():
-        if digest(artifact['path']) != artifact['sha256']:
+        if artifact_digest(name, artifact['path']) != artifact['sha256']:
             raise RuntimeError(f'Capture artifact changed during the run: {name}')
+
+    expected = {name: artifact for name, artifact in record['artifacts'].items()
+                if name.startswith('presentation/')}
+    if expected:
+        from tools.viewer import presentation_input
+        args = getattr(record, 'capture_args', None)
+        presentation = getattr(args, 'presentation_inputs', None)
+        if not presentation or set(presentation['artifacts']) != set(expected):
+            raise RuntimeError('Live presentation input inventory differs from the capture')
+        for name, artifact in expected.items():
+            if (str(presentation['artifacts'][name]) != artifact['path']
+                    or presentation['digests'][name] != artifact['sha256']):
+                raise RuntimeError(f'Live presentation input differs from the capture: {name}')
+        presentation_input.verify(presentation)
+    elif getattr(getattr(record, 'capture_args', None), 'presentation_inputs', None):
+        raise RuntimeError('Presentation input was added after capture start')
 
 
 def validate_browser_owner(driver, root=None):

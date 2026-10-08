@@ -33,6 +33,7 @@ sys.path.insert(0, str(ROOT))
 
 from tools.viewer.cleanup import Teardown
 from tools.viewer.cdp import Connection as CDPConnection, PublicLogs, CallDeadline, prepare_viewport
+from tools.viewer import presentation_input
 
 LOADED_RUNNER_SHA256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 
@@ -664,7 +665,7 @@ class Browser(UIInput):
         self.ui_log = (out / 'viewer-ui.jsonl').open('w')
         self.console_log = (out / 'viewer-console.jsonl').open('w')
         self.render_errors = []
-        self.server, http = serve(str(args.web_dist.resolve()))
+        self.server, http = serve(str(args.web_dist.resolve()), getattr(args, 'presentation_inputs', None))
         self.profile = tempfile.mkdtemp(prefix='thaw-selfplay-browser-')
         port = free_port()
         self.process = subprocess.Popen([
@@ -706,7 +707,8 @@ class Browser(UIInput):
             self.video = SessionVideo.browser(out, args, page['webSocketDebuggerUrl'])
         endpoint, token = route.split('?token=')
         self.url = f'http://127.0.0.1:{http}/?' + urlencode({
-            'renderer': args.renderer, 'seat': endpoint, 'token': token, 'ui_probe': '1'})
+            'renderer': args.renderer, 'seat': endpoint, 'token': token, 'ui_probe': '1',
+            **presentation_input.browser_query(getattr(args, 'presentation_inputs', None))})
         self.call('Page.navigate', url=self.url)
 
     def call(self, method, **params):
@@ -1098,7 +1100,8 @@ class Native(UIInput):
     def launch(self):
         self.probe_offset = self.viewer_path.stat().st_size
         self.process = subprocess.Popen([str(self.args.viewer_binary.resolve()), '--seat', self.route,
-                                        '--screenshot-size', '1280x720', '--seat-ui-probe'],
+                                        '--screenshot-size', '1280x720', '--seat-ui-probe',
+                                        *presentation_input.native_arguments(getattr(self.args, 'presentation_inputs', None))],
                                        cwd=ROOT, env=self.env, stdout=self.viewer_log, stderr=self.viewer_log)
         root = self.x.XDefaultRootWindow(self.display)
         deadline = time.monotonic() + 20
@@ -1410,6 +1413,8 @@ def run(args):
     capture_producer = capture_sources() if getattr(args, 'record_video', False) else None
     out = args.out.resolve() / f'{args.renderer}-{args.mission}-{uuid.uuid4().hex[:8]}'
     out.mkdir(parents=True)
+    args.presentation_inputs = (presentation_input.stage(args.presentation_pack, out)
+                                if getattr(args, 'presentation_pack', None) else None)
     host_log = out / 'host.private.log'
     stream = None
     host = None
@@ -1906,6 +1911,7 @@ def main():
     parser.add_argument('--viewer-binary', type=Path, default=ROOT / 'thaw-viewer/target/release/thaw-viewer')
     parser.add_argument('--bridge-binary', type=Path, default=ROOT / 'target/debug/thaw-bridge')
     parser.add_argument('--web-dist', type=Path, default=ROOT / 'thaw-viewer/dist')
+    parser.add_argument('--presentation-pack', type=Path, help='Stage a candidate pack and its consumed assets without altering the viewer bundle')
     parser.add_argument('--chromium', default=shutil.which('chromium-browser') or shutil.which('chromium') or 'chromium-browser')
     parser.add_argument('--out', type=Path, default=ROOT / 'target/ui-selfplay')
     parser.add_argument('--verification', type=Path, default=ROOT / 'target/play-missions')
