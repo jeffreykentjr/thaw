@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import math
 import random
+import sys
 from pathlib import Path
 
 import bmesh
@@ -58,17 +59,28 @@ def reset():
 class Part:
     """One bmesh with a material index per face; smooth shaded."""
 
-    def __init__(self, materials):
+    def __init__(self, materials, supported=False):
         self.bm = bmesh.new()
         self.uv = self.bm.loops.layers.uv.new("SurfaceUV")
         self.shade = {}
         self.names = list(materials)
         self.mats = materials
+        self.supported = supported
+        self.section = 'basal_core'
+        self.sections = {}
+        self.attachments = {}
+        self.supports = {}
+        self.pivots = {}
+
+    def route(self, name):
+        self.section = name
 
     def face(self, verts, material):
         f = self.bm.faces.new(verts)
         f.material_index = self.names.index(material)
         f.smooth = True
+        if self.supported:
+            self.sections[f] = self.section
         return f
 
     def lathe(self, rings, sides, material_of, xform, shade=None):
@@ -182,7 +194,7 @@ class Part:
             u = (i - 6) / (n_out - 7)
             return (0.18 + 0.6 * u ** 2) * (1.0 - 0.45 * groove(t)) * tint
 
-        self.lathe(outer, sides * 2, lambda i, s: "stalk" if i < 6 else "outer", xform, outer_shade)
+        outside = self.lathe(outer, sides * 2, lambda i, s: "stalk" if i < 6 else "outer", xform, outer_shade)
         # Rim lip, then the cup interior falling back to the throat: one cap
         # material, graded from the lit rim to a deep throat, with shallow
         # ribs whose grooves carry the gills.
@@ -211,6 +223,7 @@ class Part:
                     * (1.0 - 0.3 * vein(t) * (1 - u)) * (0.9 + 0.1 * worn(t)))
 
         self.lathe(inner, sides * 2, lambda i, s: "rim" if i < 2 else "cap", xform, inner_shade)
+        return outside[0]
 
     def blob(self, center, radius, squash, material, rng, pores=False, segments=12):
         bm_tmp = bmesh.new()
@@ -220,12 +233,16 @@ class Part:
             v.co.z *= squash
             v.co *= 1.0 + rng.uniform(-0.05, 0.05)
         vmap = {v: self.bm.verts.new(v.co + center) for v in bm_tmp.verts}
+        # The UV sphere's lower pole is an authored support point. Identify
+        # it by its pole topology, rather than fitting a height cutoff.
+        pole = [vmap[v] for v in bm_tmp.verts if len(v.link_edges) == segments and v.co.z < 0]
         for k, f in enumerate(bm_tmp.faces):
             m = material
             if pores and k % 7 == 3 and f.calc_center_median().z > 0.0:
                 m = "pore"
             self.face([vmap[v] for v in f.verts], m)
         bm_tmp.free()
+        return pole
 
     def root(self, base, direction, length, width):
         """A flared buttress: a tapering wedge from the stalk foot outward."""
@@ -238,6 +255,7 @@ class Part:
         v = [self.bm.verts.new(p) for p in (a, b, c, e)]
         self.face([v[0], v[2], v[1]], "root")
         self.face([v[0], v[1], v[3]], "root")
+        return v
 
     def finish(self, name):
         bmesh.ops.remove_doubles(self.bm, verts=self.bm.verts, dist=1e-5)
@@ -258,7 +276,7 @@ class Part:
         return obj
 
 
-def tube_path(part, points, radii, sides, material, shade=1.0):
+def tube_path(part, points, radii, sides, material, shade=1.0, split_first=False):
     """A tapered tube along a polyline (trunks, side stalks, root tendrils)."""
     rings = []
     for k, (p, r) in enumerate(zip(points, radii)):
@@ -276,10 +294,13 @@ def tube_path(part, points, radii, sides, material, shade=1.0):
             part.shade[v] = shade
             ring.append(v)
         rings.append(ring)
-    for a, b in zip(rings, rings[1:]):
+    for index, (a, b) in enumerate(zip(rings, rings[1:])):
+        if split_first:
+            part.route('basal_core' if index == 0 else 'stem_canopy')
         for sct in range(sides):
             n = (sct + 1) % sides
             part.face([a[sct], a[n], b[n], b[sct]], material)
+    return rings
 
 
 def bush(part, rng, height, cups, spent=False, pods=2, spread=1.0):
@@ -287,7 +308,10 @@ def bush(part, rng, height, cups, spent=False, pods=2, spread=1.0):
     trunk left visible, topped by a few (`cups`) large, deep funnel cups
     with dark throats, with root tendrils, seed pods and green nodules at
     its foot."""
-    part.blob(Vector((0, 0, -0.35)), 1.1 * spread, 0.28, "root", rng)
+    part.route('basal_core')
+    base_support = part.blob(Vector((0, 0, -0.35)), 1.1 * spread, 0.28, "root", rng)
+    if part.supported:
+        part.supports['basal_core'] = base_support
     trunk = []
     lean = Vector((rng.uniform(-0.25, 0.25), rng.uniform(-0.25, 0.25), 0))
     for k in range(8):
@@ -295,14 +319,32 @@ def bush(part, rng, height, cups, spent=False, pods=2, spread=1.0):
         wob = Vector((math.sin(u * 4.1 + height), math.cos(u * 3.3 + height), 0)) * 0.22 * spread
         trunk.append(Vector((0, 0, u * height * 0.62)) + lean * u * height * 0.25 + wob)
     radii = [spread * (0.7 - 0.38 * k / 7) * (1.18 if k in (2, 5) else 1.0) for k in range(8)]
-    tube_path(part, trunk, radii, 10, "stalk", 0.5)
+    rings = tube_path(part, trunk, radii, 10, "stalk", 0.5, split_first=part.supported)
+    if part.supported:
+        part.attachments['basal_core'] = rings[1]
+        part.attachments['stem_canopy'] = rings[1]
+        part.pivots['basal_core'] = trunk[1].copy()
+        part.socket_radius = radii[0] * 0.99
     for j in range(5):
         a = j * math.tau / 5 + rng.uniform(-0.3, 0.3)
         d = Vector((math.cos(a), math.sin(a), 0))
-        part.root(Vector((0, 0, 0)), d, 1.3 * spread + 0.2 * height, 0.55 * spread)
+        part.route(f'buttress_{j}')
+        wedge = part.root(Vector((0, 0, 0)), d, 1.3 * spread + 0.2 * height, 0.55 * spread)
+        if part.supported:
+            # The wedge's authored top is its stem attachment, not a low-vertex band.
+            top = wedge[0]
+            part.attachments[f'buttress_{j}'] = [top]
+            part.supports[f'buttress_{j}'] = wedge[1:]
+            part.pivots[f'buttress_{j}'] = top.co.copy()
         pts = [d * spread * (0.5 + 0.5 * k) + Vector((0, 0, 0.25 - 0.08 * k)) for k in range(5)]
         pts = [p + Vector((-d.y, d.x, 0)) * math.sin(k * 1.3 + j) * 0.3 * spread for k, p in enumerate(pts)]
-        tube_path(part, pts, [0.16 * spread * (1 - 0.15 * k) for k in range(5)], 5, "root", 0.45)
+        part.route(f'tendril_{j}')
+        tendril = tube_path(part, pts, [0.16 * spread * (1 - 0.15 * k) for k in range(5)], 5, "root", 0.45)
+        if part.supported:
+            part.attachments[f'tendril_{j}'] = tendril[0]
+            part.supports[f'tendril_{j}'] = tendril[-1]
+            part.pivots[f'tendril_{j}'] = pts[0].copy()
+    part.route('stem_canopy')
     # A few big, deep funnels from the crown, fanned out and tilted.
     crown = trunk[-1]
     for c in range(cups):
@@ -317,20 +359,29 @@ def bush(part, rng, height, cups, spent=False, pods=2, spread=1.0):
                      a + math.pi / 2, rng, sides=18, spent=spent, stalk_frac=0.12,
                      torn=rng.uniform(0.2, 0.4), depth=0.62)
     for k in range(pods):
+        part.route(f'pod_{k}')
         a = rng.uniform(0, math.tau)
         c = Vector((math.cos(a), math.sin(a), 0)) * spread * rng.uniform(0.9, 1.3)
-        part.blob(c + Vector((0, 0, 0.55 * spread)), 0.6 * spread, 1.05, "pod", rng, pores=True)
+        support = part.blob(c + Vector((0, 0, 0.55 * spread)), 0.6 * spread, 1.05, "pod", rng, pores=True)
+        if part.supported:
+            part.supports[part.section] = support
     for k in range(10):
+        part.route(f'nodule_{k}')
         a = rng.uniform(0, math.tau)
         c = Vector((math.cos(a), math.sin(a), 0)) * spread * rng.uniform(0.6, 1.6)
-        part.blob(c + Vector((0, 0, rng.uniform(0.1, 0.9) * spread)), rng.uniform(0.16, 0.3) * spread,
+        support = part.blob(c + Vector((0, 0, rng.uniform(0.1, 0.9) * spread)), rng.uniform(0.16, 0.3) * spread,
                   1.0, "nodule", rng, segments=6)
+        if part.supported:
+            part.supports[part.section] = support
     for k in range(3):
+        part.route(f'foot_cup_{k}')
         a = rng.uniform(0, math.tau)
         c = Vector((math.cos(a), math.sin(a), 0)) * spread * rng.uniform(1.4, 2.2)
         h = rng.uniform(0.5, 0.9) * spread
-        part.trumpet(c, h, h * 0.45, rng.uniform(0.2, 0.5), a, rng, sides=6, spent=spent,
+        support = part.trumpet(c, h, h * 0.45, rng.uniform(0.2, 0.5), a, rng, sides=6, spent=spent,
                      stalk_frac=0.3, torn=0.3, depth=0.5)
+        if part.supported:
+            part.supports[part.section] = support
 
 
 def cluster(part, rng, caps, spent=False, pods=2, buttons=5, spread=1.0, foot=2):
@@ -370,12 +421,12 @@ def cluster(part, rng, caps, spent=False, pods=2, buttons=5, spread=1.0, foot=2)
         part.blob(c + Vector((0, 0, 0.25)), 0.16, 1.0, "nodule", rng, segments=6)
 
 
-def export(name):
+def export(name, supported=False):
     OUT.mkdir(parents=True, exist_ok=True)
     path = OUT / f"thaw_fungus_{name}_raw.glb"
     bpy.ops.export_scene.gltf(filepath=str(path), export_format="GLB", export_yup=True,
                               export_apply=True, export_lights=False, export_cameras=False,
-                              export_vertex_color="ACTIVE")
+                              export_vertex_color="ACTIVE", export_extras=supported)
     print("wrote", path)
 
 
@@ -388,29 +439,75 @@ def placed(part, offset, build):
             v.co += offset
 
 
-# Adult: three bushes spaced apart, so ground and trunks show between them.
-p = Part(reset())
-bush(p, random.Random(31), 7.0, 4, pods=2, spread=1.5)
-placed(p, Vector((7.5, -3.0, 0)), lambda: bush(p, random.Random(32), 5.0, 3, pods=1, spread=1.15))
-placed(p, Vector((-5.5, -5.5, 0)), lambda: bush(p, random.Random(33), 4.2, 3, pods=1, spread=1.0))
-p.finish("fungus adult")
-export("adult")
+DECORATIVE_RECIPES = {
+    'adult': [(31, 7.0, 4, 2, 1.5, (0., 0., 0.)),
+              (32, 5.0, 3, 1, 1.15, (7.5, -3., 0.)),
+              (33, 4.2, 3, 1, 1.0, (-5.5, -5.5, 0.))],
+    'juvenile': [(57, 3.2, 3, 1, 0.9, (0., 0., 0.))],
+    'spent': [(83, 2.8, 3, 1, 0.9, (0., 0., 0.))],
+}
 
-# Juvenile: a young bush with four cups.
-p = Part(reset())
-bush(p, random.Random(57), 3.2, 3, pods=1, spread=0.9)
-p.finish("fungus juvenile")
-export("juvenile")
 
-# Colony: the xenoflora node's gathering bush, compact so the Gather beam
-# and the scientist beside it stay clear (iso_geothermal_site.rs).
-p = Part(reset())
-bush(p, random.Random(19), 3.6, 3, pods=1, spread=0.9)
-p.finish("fungus colony")
-export("colony")
+def supported_main(argv):
+    import argparse
+    from fungus_supported_parts import finish
 
-# Spent: a sagging bush with torn, drooping cups.
-p = Part(reset())
-bush(p, random.Random(83), 2.8, 3, spent=True, pods=1, spread=0.9)
-p.finish("fungus spent")
-export("spent")
+    parser = argparse.ArgumentParser(description='Author candidate attached decorative colony parts')
+    parser.add_argument('--supported-parts', action='store_true', required=True)
+    parser.add_argument('--out', type=Path, required=True)
+    parser.add_argument('--only', default='adult,juvenile,spent')
+    args = parser.parse_args(argv)
+    selected = set(args.only.split(','))
+    if not selected or not selected <= set(DECORATIVE_RECIPES):
+        raise ValueError('supported parts apply only to decorative adult, juvenile and spent forms')
+    if args.out.resolve().is_relative_to(ROOT / 'thaw-viewer' / 'assets'):
+        raise ValueError('candidate authoring must not overwrite bundled assets')
+    global OUT
+    OUT = args.out
+    for name, recipes in DECORATIVE_RECIPES.items():
+        if name not in selected:
+            continue
+        materials = reset()
+        for index, (seed, height, cups, pods, spread, offset) in enumerate(recipes):
+            part = Part(materials, supported=True)
+            bush(part, random.Random(seed), height, cups, spent=name == 'spent', pods=pods, spread=spread)
+            finish(part, f'colony_bush_{index}', Vector(offset), pods)
+        export(name, supported=True)
+
+
+def default_main():
+    # Adult: three bushes spaced apart, so ground and trunks show between them.
+    p = Part(reset())
+    bush(p, random.Random(31), 7.0, 4, pods=2, spread=1.5)
+    placed(p, Vector((7.5, -3.0, 0)), lambda: bush(p, random.Random(32), 5.0, 3, pods=1, spread=1.15))
+    placed(p, Vector((-5.5, -5.5, 0)), lambda: bush(p, random.Random(33), 4.2, 3, pods=1, spread=1.0))
+    p.finish("fungus adult")
+    export("adult")
+
+    # Juvenile: a young bush with four cups.
+    p = Part(reset())
+    bush(p, random.Random(57), 3.2, 3, pods=1, spread=0.9)
+    p.finish("fungus juvenile")
+    export("juvenile")
+
+    # Colony: the xenoflora node's gathering bush, compact so the Gather beam
+    # and the scientist beside it stay clear (iso_geothermal_site.rs).
+    p = Part(reset())
+    bush(p, random.Random(19), 3.6, 3, pods=1, spread=0.9)
+    p.finish("fungus colony")
+    export("colony")
+
+    # Spent: a sagging bush with torn, drooping cups.
+    p = Part(reset())
+    bush(p, random.Random(83), 2.8, 3, spent=True, pods=1, spread=0.9)
+    p.finish("fungus spent")
+    export("spent")
+
+
+if __name__ == '__main__':
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    arguments = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
+    if '--supported-parts' in arguments:
+        supported_main(arguments)
+    else:
+        default_main()

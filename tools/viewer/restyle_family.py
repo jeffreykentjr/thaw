@@ -226,6 +226,19 @@ def _blender_main(job: dict) -> None:
     meshes = [o for o in objects if o.type == "MESH"]
     rigged = any(o.type == "ARMATURE" for o in objects) or bool(bpy.data.actions)
     report["rigged"] = rigged
+    supported = asset.get('supported_parts', False)
+    if type(supported) is not bool:
+        raise ValueError('supported_parts must be a boolean')
+    if supported:
+        if rigged:
+            raise ValueError('supported colony parts must be static')
+        from colony_support import blender_snapshot, validate, restyle_snapshot, check_restyle
+        validate(blender_snapshot(objects))
+        support_before = restyle_snapshot(objects)
+        for obj in meshes:
+            if obj.data.users > 1:
+                obj.data = obj.data.copy()
+        report['supported_parts'] = True
 
     def select_only(objs, active=None):
         bpy.ops.object.select_all(action="DESELECT")
@@ -262,7 +275,7 @@ def _blender_main(job: dict) -> None:
     report["source_triangles"] = tri_count(meshes)
 
     # 1. Static: unparent, apply transforms, join into one mesh object.
-    if not rigged:
+    if not rigged and not supported:
         # The exporter shares one mesh between identical parts (instances);
         # applying a transform to shared data would move only one copy.
         for o in meshes:
@@ -288,6 +301,8 @@ def _blender_main(job: dict) -> None:
     budget = asset.get("tri_budget", family.get("tri_budget"))
     tris = tri_count(meshes)
     if budget and tris > budget:
+        if supported:
+            raise ValueError('supported parts exceed the unchanged triangle budget; refusing seam decimation')
         ratio = budget / tris
         for o in meshes:
             if o.data.shape_keys:
@@ -304,6 +319,8 @@ def _blender_main(job: dict) -> None:
 
     # 3. Bevel hard edges.
     bevel = asset.get("bevel", family.get("bevel"))
+    if bevel and supported:
+        raise ValueError('supported parts refuse geometry-changing bevels')
     if bevel and not rigged:
         for o in meshes:
             mod = o.modifiers.new("restyle_bevel", "BEVEL")
@@ -337,7 +354,7 @@ def _blender_main(job: dict) -> None:
         factor = 1.0
     report["scale_factor"] = round(factor, 4)
     if abs(factor - 1.0) > 1e-3:
-        if rigged:
+        if rigged or supported:
             roots = [o for o in objects if o.parent is None]
             for o in roots:
                 o.location = o.location * factor
@@ -582,6 +599,10 @@ def _blender_main(job: dict) -> None:
             node = nt.nodes.new("ShaderNodeTexImage")
             node.image = img
             node.interpolation = "Closest"
+            if supported:
+                uv_map = nt.nodes.new('ShaderNodeUVMap')
+                uv_map.uv_map = 'PaletteUV'
+                nt.links.new(uv_map.outputs['UV'], node.inputs['Vector'])
             return node
 
         base_node = tex(make_image(f"{fam} base", base_px, "sRGB"))
@@ -600,7 +621,7 @@ def _blender_main(job: dict) -> None:
             me = o.data
             if not me.uv_layers:
                 me.uv_layers.new(name="UVMap")
-            uv = me.uv_layers[0].data
+            uv = (me.uv_layers.new(name='PaletteUV').data if supported else me.uv_layers[0].data)
             slot_mats = [s.material for s in o.material_slots]
             keep = [m for m in slot_mats if m is not None and m not in flat]
             new_index = {}
@@ -620,7 +641,7 @@ def _blender_main(job: dict) -> None:
                 me.materials.append(m)
             for poly in me.polygons:
                 poly.material_index = new_index[poly.index]
-            while len(me.uv_layers) > 1:
+            while not supported and len(me.uv_layers) > 1:
                 me.uv_layers.remove(me.uv_layers[1])
         view_layer.update()
     report["materials"] = sorted(
@@ -634,6 +655,9 @@ def _blender_main(job: dict) -> None:
         scene.render.engine = "CYCLES"
         scene.cycles.device = "CPU"
         scene.cycles.samples = ao.get("samples", 48)
+        if supported:
+            assert scene.cycles.device == 'CPU'
+            print(f'Supported colony AO device={scene.cycles.device} samples={scene.cycles.samples}', flush=True)
         scene.render.bake.target = "VERTEX_COLORS"
         world = bpy.data.worlds.new("ao") if scene.world is None else scene.world
         scene.world = world
@@ -715,6 +739,11 @@ def _blender_main(job: dict) -> None:
             nt.links.new(mix.outputs[2], base)
 
     # 9. Export.
+    if supported:
+        view_layer.update()
+        validate(blender_snapshot(list(scene.objects)))
+        check_restyle(support_before, restyle_snapshot(list(scene.objects)),
+                      factor if abs(factor-1.0) > 1e-3 else 1.0)
     for o in meshes:
         for poly in o.data.polygons:
             poly.use_smooth = poly.use_smooth if not family.get("flat_shading") else False
@@ -738,7 +767,7 @@ def _blender_main(job: dict) -> None:
         export_lights=True,
         export_cameras=False,
         export_image_format="AUTO",
-        export_extras=False,
+        export_extras=supported,
     )
     report["triangles"] = tri_count(meshes)
     Path(job["report"]).write_text(json.dumps(report, indent=2))
@@ -975,12 +1004,16 @@ def _role_glow(document, binary, role_prims, role_rgb, glow):
 def run_asset(manifest: dict, asset: dict, out_dir: Path, sheets: Path | None) -> dict:
     from glb_canonical import canonicalize_triangle_indices, optimize_embedded_pngs
 
+    if type(asset.get('supported_parts', False)) is not bool:
+        raise ValueError('supported_parts must be a boolean')
     family_name = asset["family"]
     family = dict(manifest["families"][family_name])
     palette_name = family.get("palette", manifest.get("default_palette"))
     family["palette"] = manifest["palettes"][palette_name]
     output = out_dir / asset.get("output", f"mesh/{asset['name']}.glb")
     if family.get("in_place"):
+        if asset.get('supported_parts'):
+            raise ValueError('supported colony parts require the hierarchy-preserving Blender pass')
         source = asset["source"]
         data = (subprocess.run(["git", "-C", str(ROOT), "show", source[4:]], check=True,
                                capture_output=True).stdout if source.startswith("git:")
@@ -1020,6 +1053,12 @@ def run_asset(manifest: dict, asset: dict, out_dir: Path, sheets: Path | None) -
             sys.stderr.write(result.stdout[-6000:] + result.stderr[-3000:])
             raise RuntimeError(f"restyle failed for {asset['name']}")
         report = json.loads(report_path.read_text())
+        ao = asset.get('ao', family.get('ao', {'strength':0.8}))
+        if asset.get('supported_parts') and ao:
+            device_lines = [line for line in result.stdout.splitlines() if line.startswith('Supported colony AO device=')]
+            if device_lines != [f'Supported colony AO device=CPU samples={ao.get("samples", 48)}']:
+                raise RuntimeError('missing supported colony CPU bake witness')
+            print(device_lines[0], flush=True)
     if not report["rigged"]:
         canonicalize_triangle_indices(output)
     os.environ.setdefault("THAW_ASSET_PYTHON", sys.executable)
@@ -1044,6 +1083,17 @@ def run_asset(manifest: dict, asset: dict, out_dir: Path, sheets: Path | None) -
     return report
 
 
+def supported_colony_assets(manifest: dict, source_dir: Path) -> list[dict]:
+    """Use the existing decorative recipes, changing only source and opt-in."""
+    names = {f'thaw_trellis_moss_{kind}':kind for kind in ('adult', 'juvenile', 'spent')}
+    assets = [dict(a, supported_parts=True,
+                   source=str(source_dir.resolve() / f'thaw_fungus_{names[a["name"]]}_raw.glb'))
+              for a in manifest['assets'] if a['name'] in names]
+    if len(assets) != 3 or {a['name'] for a in assets} != set(names):
+        raise ValueError('supported colony authoring requires all three existing decorative recipes')
+    return assets
+
+
 def main() -> None:
     import argparse
 
@@ -1054,11 +1104,19 @@ def main() -> None:
     parser.add_argument("--only", help="comma-separated asset names")
     parser.add_argument("--sheets", type=Path, help="write contact sheets here")
     parser.add_argument("--jobs", type=int, default=4)
+    parser.add_argument('--supported-colony-source', type=Path,
+                        help='opt in to authored decorative colony parts from this raw source directory')
     args = parser.parse_args()
     manifest = json.loads(args.manifest.read_text())
     assets = manifest["assets"]
+    if args.supported_colony_source is not None:
+        if args.out.resolve().is_relative_to(ROOT / 'thaw-viewer' / 'assets'):
+            raise ValueError('candidate authoring must not overwrite bundled assets')
+        assets = supported_colony_assets(manifest, args.supported_colony_source)
     if args.only:
         wanted = set(args.only.split(","))
+        if args.supported_colony_source is not None and not wanted <= {a['name'] for a in assets}:
+            raise ValueError('supported colony selection must name existing decorative assets')
         assets = [a for a in assets if a["name"] in wanted]
     with ThreadPoolExecutor(args.jobs) as pool:
         futures = {a["name"]: pool.submit(run_asset, manifest, a, args.out, args.sheets)

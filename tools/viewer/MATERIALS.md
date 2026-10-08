@@ -40,6 +40,8 @@ because replacing their UVs could break skinning or existing painted maps.
 `--match-size` matches the accepted model's height, useful when an old restyle
 also changed units. Check width and ground contact in the game afterward.
 Static baking welds coincident vertices before UV generation.
+Decorative colony support authoring has a separate opt-in
+[hierarchy-preserving workflow](../../docs/play/colony_supported_parts.md).
 `--bevel-meters` adds physical edges before
 unwrapping. Mineral faces use their palette and physical reflections rather
 than a crackle overlay. `--swatches` accepts linear RGBA colors by material name;
