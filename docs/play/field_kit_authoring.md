@@ -73,6 +73,54 @@ camera comparisons, WebGPU and WebGL2 loading/rendering and actual frame/memory
 measurements. Source approval or a static socket fit does not close those
 gates. The coordinator owns fresh review, the PR, CI, integration and merge.
 
+## Check an actual rigid tool grip
+
+Before changing the camera or lengthening an arm, check the loaded tool against
+the actual posed wrist. The offline check resolves scene hierarchy, scale and
+rendered triangles using float64 arithmetic. Supply wrist and target positions in the same world units,
+with the unit wrist quaternion in glTF order (x, y, z, w):
+
+```sh
+.venv/bin/python tools/viewer/probe_tool_grip.py \
+    thaw-viewer/assets/mesh/thaw_field_instrument.glb \
+    --wrist 34.41286 4.6748104 -90.72388 \
+    --target 31.497175 3.4626293 -91.04872 \
+    --rotation 0.686756 0.012123823 0.5220538 -0.50564724
+```
+
+These example inputs come from the held surveyor-scanner CPU solve in the
+completed public supply recording. The existing instrument uses its authored
+origin as the grip. For a different tool, `--local-grip x y z` supplies its
+actual attachment point in the loaded scene coordinates. The wrist transform
+has unit scale; baked scene scale remains part of the loaded geometry.
+
+The loaded instrument's maximum radius about its grip is 2.12575 units. The
+example wrist lies 3.17429 units from the worked facet. After the reported
+roundoff allowance, the radius test still gives a 1.04854-unit lower bound. The
+inherited wrist rotation itself misses the nearest actual triangle by 1.53237
+units. A zero adjusted lower bound is inconclusive: it does not establish that the
+tool's surface touches, the grip fits, or a suitable rotation exists.
+
+`radius_numeric_uncertainty` retains a conservative arithmetic allowance for
+scene transforms, grip subtraction and wrist/target coordinates. Exact contact
+near the radius boundary stays inconclusive. Large world origins or cancelling
+scene translations can dominate the allowance even when the final geometry is
+small. This is a numerical estimate, not a certified interval proof or an
+estimate of asset measurement error. The tool refuses unrepresentable derived
+coordinates or unresolved triangle queries. Nondegenerate faces use relative
+edge coordinates; a small legal node scale does not turn a face into its edges.
+Viewer float32 transforms, propagated GPU geometry and actual attachment
+validation still need their own checks.
+
+The tool rejects skinned geometry without its posed joint transforms. It does
+not choose a rig attachment, change camera limits, or accept an asset or stance.
+The forearm-mounted world scanner and hand-held instrument still need a real
+compatible attachment and an achievable body/head stance. Feet support, full
+body clearance, readable contact and independent visual review remain open.
+The bounded public-prefix diagnostic, inherited-wrist attempt and source
+binding are retained under
+`$EVIDENCE/physical-first-person-contact/`.
+
 ## Optional station-service preview
 
 The consumer adds hardware alongside the bundled station. Packs that omit
