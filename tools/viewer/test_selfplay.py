@@ -1691,3 +1691,141 @@ def test_capture_completion_rejects_effective_retained_recorder_method(tmp_path,
     finally:
         video.log.close()
         if other: other.log.close()
+
+
+@pytest.mark.parametrize('realm, old_binding', [('imported', False), ('script', False), ('script', True)])
+def test_browser_source_binding_uses_actual_launcher_entry_realm(tmp_path, realm, old_binding):
+    """Execute the unchanged CLI source through main's call boundary, without a GPU.
+
+    The owners are unstarted source-class instances. Live CDP/recorder controls
+    remain in test_cdp.py; this checks module identity and capture validation.
+    """
+    import os
+    from pathlib import Path
+    import subprocess
+    import sys
+    from tools.viewer import producer
+    root, support, out = tmp_path/'checkout', tmp_path/'support', tmp_path/'run'
+    runner = root/'tools/viewer'
+    runner.mkdir(parents=True)
+    support.mkdir()
+    out.mkdir()
+    source = Path(producer.__file__).parent
+    for name in (*producer.RUNNER_FILES, 'producer.py', 'profile_native.py'):
+        (runner/name).write_bytes((source/name).read_bytes())
+    if old_binding:
+        path = runner/'producer.py'
+        current = path.read_text()
+        selector = "    from tools.viewer import cdp\n    selfplay = loaded_helper(Path(__file__).resolve().parents[2] if root is None else root, 'selfplay.py')"
+        assert selector in current
+        path.write_text(current.replace(selector, '    from tools.viewer import selfplay, cdp', 1))
+    subprocess.run(['git', 'init', '-q', str(root)], check=True, timeout=5)
+    subprocess.run(['git', 'add', 'tools'], cwd=root, check=True, timeout=5)
+    subprocess.run(['git', '-c', 'user.name=Capture Test', '-c', 'user.email=capture-test@localhost',
+                    'commit', '-qm', 'Frozen launcher source'], cwd=root, check=True, timeout=5)
+    (support/'binding_control.py').write_text(r"""
+import importlib, json, os
+from pathlib import Path
+import sys, types
+from types import SimpleNamespace
+
+def check(launcher):
+    from tools.viewer import producer, cdp
+    root, out = Path(os.environ['BINDING_ROOT']), Path(os.environ['BINDING_OUT'])
+    assert launcher.__name__ == ('__main__' if os.environ['BINDING_REALM']=='script' else 'tools.viewer.selfplay')
+    assert launcher.capture_sources() is producer
+    assert producer.loaded_helpers(root)['selfplay.py']['origin']==str(root/'tools/viewer/selfplay.py')
+    for name in ('sim', 'bridge'):
+        (out/name).write_bytes(('declared-only '+name).encode())
+    dist=out/'dist'; dist.mkdir(); (dist/'index.html').write_text('source-binding fixture')
+    os.environ['THAW_SIM_BINARY']=str(out/'sim')
+    record=producer.begin(root,out,SimpleNamespace(renderer='webgpu',mission='module-identity-only',
+                          bridge_binary=out/'bridge',web_dist=dist),launcher.LOADED_RUNNER_SHA256)
+    def owner(kind=launcher.Browser):
+        driver=object.__new__(kind)
+        driver.cdp=object.__new__(cdp.Connection)
+        driver.public_logs=object.__new__(cdp.PublicLogs)
+        driver.cdp.event_handler=driver.event
+        return driver
+    driver=owner()
+    if os.environ['BINDING_OLD']=='1':
+        try: producer.validate(root,record,driver=driver)
+        except RuntimeError as error:
+            assert str(error)=='Loaded browser driver differs from the bound helper', str(error)
+            print(json.dumps({'status':'original-binding-rejected-script','error':str(error)}))
+            return
+        raise AssertionError('Original binding accepted the script driver')
+    producer.validate(root,record,driver=driver)
+    checked=[]
+    def rejected(label, candidate, expected):
+        try: producer.validate(root,record,driver=candidate)
+        except RuntimeError as error:
+            assert expected in str(error), (label,str(error))
+            checked.append(label)
+        else: raise AssertionError('Accepted '+label)
+    rejected('subclass',owner(type('Subclass',(launcher.Browser,),{})),'browser driver differs')
+    foreign=types.ModuleType('__main__'); foreign.__file__=str(out/'foreign.py')
+    foreign.Browser=type('Browser',(),{'event':lambda self,row:None})
+    rejected('foreign class',owner(foreign.Browser),'browser driver differs')
+    for label, target, name in [('driver method','driver','call'), ('inherited method','driver','ui'),
+                                ('reader method','cdp','call'), ('log method','public_logs','close')]:
+        candidate=owner(); setattr(candidate if target=='driver' else getattr(candidate,target),name,lambda *args:None)
+        rejected(label,candidate,'effective method differs')
+    candidate=owner(); candidate.cdp.event_handler=lambda row:None
+    rejected('reader callback',candidate,'reader callback differs')
+    candidate=owner(); candidate.cdp.event_handler=owner().event
+    rejected('callback receiver',candidate,'reader callback differs')
+    canonical=importlib.import_module('tools.viewer.selfplay')
+    if launcher is not canonical:
+        assert launcher.Browser is not canonical.Browser
+        rejected('duplicate imported class',owner(canonical.Browser),'browser driver differs')
+    else:
+        original_main=sys.modules['__main__']; sys.modules['__main__']=foreign
+        try:
+            producer.validate(root,record,driver=driver)
+            rejected('foreign main driver',owner(foreign.Browser),'browser driver differs')
+        finally: sys.modules['__main__']=original_main
+    foreign.__file__=launcher.__file__
+    foreign.LOADED_RUNNER_SHA256=launcher.LOADED_RUNNER_SHA256
+    original_main=sys.modules['__main__']; sys.modules['__main__']=foreign
+    try: rejected('foreign main source claim',driver,'Loaded capture callable differs')
+    finally: sys.modules['__main__']=original_main
+    for name, value, expected in [('AUDIO_OUTPUT_PROBE','stale','Loaded capture setting differs'),
+                                  ('Teardown',type('EarlierTeardown',(),{}),'cleanup alias differs'),
+                                  ('LOADED_RUNNER_SHA256','old source','Loaded capture helper differs')]:
+        original=getattr(launcher,name); setattr(launcher,name,value)
+        try: rejected(name,driver,expected)
+        finally: setattr(launcher,name,original)
+    original=launcher.Browser.event; launcher.Browser.event=lambda self,row:None
+    try: rejected('old callable',driver,'Loaded capture callable differs')
+    finally: launcher.Browser.event=original
+    producer.validate(root,record,driver=driver)
+    assert record['status']=='started'  # No movie or game completion is claimed.
+    print(json.dumps({'status':'validated','realm':launcher.__name__,'rejected':checked,'resources_started':False}))
+""")
+    (support/'sitecustomize.py').write_text(r"""
+import os, sys
+if os.environ.get('BINDING_REALM')=='script':
+    def trace(frame,event,arg):
+        if event=='call' and frame.f_code.co_name=='main' and frame.f_code.co_filename==os.environ['BINDING_ENTRY']:
+            sys.settrace(None)
+            import binding_control
+            binding_control.check(sys.modules['__main__'])
+            raise SystemExit(0)
+        return trace
+    sys.settrace(trace)
+""")
+    entry = str(runner/'selfplay.py')
+    command = ([sys.executable, entry, '--help'] if realm == 'script' else
+               [sys.executable, '-c', 'import binding_control; from tools.viewer import selfplay; binding_control.check(selfplay)'])
+    result = subprocess.run(command, cwd=root, env={**os.environ, 'PYTHONDONTWRITEBYTECODE':'1',
+                            'PYTHONPATH':os.pathsep.join([str(support),str(root)]),
+                            'BINDING_ROOT':str(root), 'BINDING_OUT':str(out), 'BINDING_ENTRY':entry,
+                            'BINDING_REALM':realm, 'BINDING_OLD':str(int(old_binding))},
+                            text=True, capture_output=True, timeout=15)
+    assert result.returncode == 0, result.stdout+result.stderr
+    evidence = json.loads(result.stdout.splitlines()[-1])
+    assert evidence['status'] == ('original-binding-rejected-script' if old_binding else 'validated')
+    if not old_binding:
+        assert evidence['resources_started'] is False
+        assert len(evidence['rejected']) == 14

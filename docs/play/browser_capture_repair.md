@@ -49,6 +49,26 @@ constructor encodes nine 1280x720 frames that fully decode. This is a software
 browser control, with no game or audio admission. The earlier failed constructor
 attempt remains preserved in `thaw-restart-evidence/browser-capture-repair/`.
 
+After the event and viewport repairs passed fresh review and green CI, one
+unchanged browser companion capture reached the simulator win and the timely
+displayed settled debrief. Final producer validation still rejected the run:
+script entry defines `Browser` in `__main__`, while owner validation imported a
+second class from `tools.viewer.selfplay`. The failed producer record, complete
+session movie, original traceback and unchanged runtime inventory remain under
+`thaw-restart-evidence/recorder-companion-resume/`; this is not an admitted run.
+
+Helper and browser owner checks now share the same source-checked launcher
+selection. Both imported and direct-script classes must match that launcher
+exactly, with its source callables, defaults, constants, cleanup aliases,
+effective methods and reader callback still checked. Subprocess controls execute
+the unchanged script through its real `main` call boundary and reproduce the old
+selector's rejection. They also reject foreign classes, subclasses, the duplicate
+imported class and altered effective methods or callback receivers. These use
+unstarted owner instances and declared test artifacts, with no browser, game,
+audio or completed capture claim. Existing live CDP and encoder controls remain
+required; a renewed unchanged game capture still needs separate fresh review
+and exact green CI.
+
 This tools-only continuation preserves the nine Python capture/helper files
 from the combined repair checkpoint without carrying its candidate renderer.
 It starts from current main. Parent source reviews do not approve this repair
