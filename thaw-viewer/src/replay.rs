@@ -580,7 +580,9 @@ impl Replay {
     /// derived tables (emptied) so a later run still fills them.
     pub fn reset_keeping_tables(&mut self) {
         let derived = std::mem::take(&mut self.derived).emptied();
+        let generation = self.generation + 1;
         *self = Replay::default();
+        self.generation = generation;
         self.derived = derived;
     }
 
