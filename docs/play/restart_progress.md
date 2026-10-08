@@ -174,26 +174,32 @@ normal, damaged and inactive GLBs, retains their instances, and rewinds observed
 state without respawning. Fresh review reproduced hidden/unrequested capture
 blocking and missing consumer privacy coverage. Their corrections pass fresh
 independent source review, 604 native tests and both strict browser checks.
-The 118 composed staging tests pass. This carry preserves the unchanged
-reviewed production on the latest tracking main; affected fresh review and
-exact-head green CI still gate landing. Actual renderer captures and damage
-art remain unaccepted.
+The 118 composed staging tests pass. The unchanged production and tracking
+composition merged after a separate fresh current-main review and exact-head
+green CI. Actual renderer captures and damage art remain unaccepted.
 
 Radio receipt and existing delivered-phrase controls pass, and the full current
-selfplay suite passes 138 tests. Complete historical reconciliation found that
+selfplay suite previously passed 138 tests. Complete historical reconciliation found that
 the current canonical supply configuration does not offer the six signals
-expected by the retained radio exercise flag. The coordinator owns an explicit
-opt-in creator-config exercise, preserving the eight canonical missions, plus
-current native/browser radio and normal-speed listening. The seventeen old
+expected by the retained radio exercise flag. An explicit
+[creator-config exercise](pings.md#exercise-signals-with-an-explicit-creator-config)
+is in review with 165 passing selfplay controls, preserving the eight canonical
+missions. The coordinator owns current native/browser radio and normal-speed
+listening. The seventeen old
 historical commits remain owned until their full residual disposition is
 reviewed; no old draft is closed on declaration coverage alone.
+The first fresh audit rejected interrupted construction, private cleanup logs
+and secondary report failures. The shared cleanup and launcher repairs pass
+all 19 independent reproductions, with interruption preserved as the original
+failure and every remaining owned cleanup attempted. A new fresh source review
+is required before landing.
 The external `remaining-world-action-continuations/HANDOVER.md` binds exact
 sources, controls, next commands and limits for these queues.
 
 Fresh creator and renderer source reviews have completed in the existing
 session. Serial fresh allocation works after a reviewer finishes; the active
 team stays within four slots, including the coordinator. The implementers own physical contact and renderer correction; the coordinator
-owns the structure repairs. Fresh reviewers rotate through completed frozen
+owns radio and the remaining structure capture checks. Fresh reviewers rotate through completed frozen
 checkpoints before any merge. Earlier failed allocations remain preserved in the
 external `review-thread-limit-handoff/HANDOVER.md`, superseded by the working
 `agent-allocation-recovery/RESULT.md`. Interruption leaves a handle available
@@ -216,11 +222,11 @@ structure and performance drafts only after their own residual review.
 Bounded CI package installation, the guarded worktree cleanup command and
 compatible field-kit authoring, recovery tracking and offline contact-sound
 authoring have merged through exact-head green CI and fresh independent
-reviews. 21 completed healthy worktrees, including the current tracking,
+reviews. 22 completed healthy worktrees, including the current tracking,
 browser tools, sound-export handoffs, replay identity, package-policy repairs,
 consumed-input, station-consumer, raw browser clock and station-panel capture
 engineering, the loaded-tool grip check, audio scheduling observer and structure-state
-staging and the latest owned restart tracking, were retired
+staging, the optional structure consumer and the latest owned restart tracking, were retired
 after source pinning, verified generated-file preservation and an owned-process
 audit. Two completed private replay build caches, roughly 62 GiB in logical
 size, were also disposed after process/lock and output audits. Reflink sharing

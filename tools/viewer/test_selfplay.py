@@ -8,6 +8,276 @@ from tools.viewer.selfplay import (Browser, Capture, Native, UIInput, audible_ou
                                   canvas_focus_point, public_console_text, require_no_commands, viewer_error)
 
 
+@pytest.mark.parametrize('budget,offered', [
+    ('ping_cost = 0', True), ('channels = ["Ping"]', True),
+    ('ping_cost = 1\nchannels = ["Note"]', False), ('channels = []', False), ('', False),
+])
+def test_signal_config_uses_the_actual_public_tool_opt_in(tmp_path, budget, offered):
+    from tools.viewer.ping_selfplay import config_inputs
+    path = tmp_path / 'config.toml'
+    path.write_text('seed = 7\n[agents]\ncount = 2\n[agents.bandwidth]\n' + budget + '\n')
+    if offered:
+        data, seed = config_inputs(path)
+        assert seed == 7 and data == path.read_bytes()
+    else:
+        with pytest.raises(ValueError, match='does not offer pings'):
+            config_inputs(path)
+
+
+def test_canonical_signal_flag_refuses_before_host_or_output(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from tools.viewer import selfplay
+    monkeypatch.setattr(selfplay.subprocess, 'Popen', lambda *_a, **_k: pytest.fail('No host'))
+    with pytest.raises(ValueError, match='canonical mission does not offer pings'):
+        selfplay.run(SimpleNamespace(test_pings=True, mission='first_supply', out=tmp_path / 'absent'))
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize('invalid', ['seed = -1', 'seed = true', 'count = 1'])
+def test_signal_config_rejects_an_unbound_seed_or_no_recipient(tmp_path, invalid):
+    from tools.viewer.ping_selfplay import config_inputs
+    path = tmp_path / 'config.toml'
+    path.write_text(('seed = 42\n[agents]\ncount = 2\n[agents.bandwidth]\nping_cost = 1\n')
+                    .replace('seed = 42' if invalid.startswith('seed') else 'count = 2', invalid))
+    with pytest.raises(ValueError):
+        config_inputs(path)
+
+
+def test_live_signal_hello_checks_the_production_offer():
+    # The host's import also establishes its local baseline helper path.
+    from tools.seat.continuous import send_message_tool
+    from tools.viewer.ping_selfplay import check_hello
+    hello = {'seat': 0, 'session_id': 'creator-world', 'teammates': [{'agent_id': 1, 'name': 'Kepler'}],
+             'tools': [send_message_tool({'bandwidth_budget': {'ping_cost': 2}})]}
+    check_hello(hello)
+    hello['tools'] = [send_message_tool({'bandwidth_budget': {}})]
+    with pytest.raises(RuntimeError, match='does not offer the ping tool'):
+        check_hello(hello)
+
+
+@pytest.mark.parametrize('session', [None, 'new-session'])
+def test_signal_reconnect_refuses_missing_or_replaced_session(session):
+    from tools.viewer.ping_selfplay import check_hello
+    with pytest.raises(RuntimeError, match='session'):
+        check_hello({'session_id': session}, expected_session='original-session')
+
+
+@pytest.mark.parametrize('mutation', [None, 'identity', 'arguments', 'error', 'missing_identity'])
+def test_signal_reconnect_accepts_only_bound_receipt_replay(tmp_path, mutation):
+    from tools.viewer.ping_selfplay import check_reconnect_commands
+    old = {'type': 'result', 'turn_id': 12, 'tool': 'send_message',
+           'arguments': {'kind': 'ping', 'ping': 'look', 'to': '1'}, 'content': '{}'}
+    later = dict(old, content='{"sent": [{"status": "delivered"}]}')
+    if mutation == 'identity':
+        later['turn_id'] = 13
+    elif mutation == 'arguments':
+        later['arguments'] = dict(old['arguments'], to='all')
+    elif mutation == 'error':
+        later = {'type': 'error', 'message_type': 'command'}
+    elif mutation == 'missing_identity':
+        old.pop('turn_id')
+        later.pop('turn_id')
+    path = tmp_path / 'seat.jsonl'
+    path.write_text('\n'.join(json.dumps(r) for r in [old, later]) + '\n')
+    if mutation is None:
+        check_reconnect_commands(Capture(path), 1)
+    else:
+        with pytest.raises(RuntimeError, match='Reconnect'):
+            check_reconnect_commands(Capture(path), 1)
+
+
+def test_signal_spawn_failure_keeps_config_seed_and_closes_private_stream(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from tools.viewer import ping_selfplay
+    path = tmp_path / 'source.toml'
+    path.write_text('seed = 7\n[agents]\ncount = 2\n[agents.bandwidth]\nping_cost = 1\n')
+    original = OSError('host spawn failed')
+    streams = []
+    def spawn(argv, **kwargs):
+        config = argv[argv.index('--config') + 1]
+        assert Path(config).read_bytes() == path.read_bytes()
+        assert argv[argv.index('--seed') + 1] == '7'
+        assert 'THAW_SIM_EXTRA_ARGS' not in kwargs['env']
+        streams.append(kwargs['stdout'])
+        raise original
+    from pathlib import Path
+    monkeypatch.setenv('THAW_SIM_EXTRA_ARGS', '--unrecorded-modifier')
+    monkeypatch.setattr(ping_selfplay.subprocess, 'Popen', spawn)
+    args = SimpleNamespace(config=path, out=tmp_path / 'runs', renderer='native', pace=10,
+                           bridge_binary=tmp_path / 'bridge')
+    with pytest.raises(OSError) as raised:
+        ping_selfplay.run(args)
+    assert raised.value is original and streams[0].closed
+    out = next(args.out.iterdir())
+    assert not (out / 'host.private.log').exists()
+    assert not (out / 'result.json').exists()
+    assert json.loads((out / 'failure.json').read_text())['status'] == 'failed'
+
+
+@pytest.mark.parametrize('fail_exercise', [False, True])
+def test_signal_launcher_reconnect_and_partial_teardown_preserve_first_error(tmp_path, monkeypatch, fail_exercise):
+    from types import SimpleNamespace
+    from tools.viewer import ping_selfplay
+    from tools.seat.continuous import send_message_tool
+    from pathlib import Path
+    fake_clock(monkeypatch)
+    events = []
+    path = tmp_path / 'source.toml'
+    path.write_text('seed = 7\n[agents]\ncount = 2\n[agents.bandwidth]\nping_cost = 1\n')
+    hello = {'type': 'hello', 'seat': 0, 'session_id': 'creator-world', 'teammates': [{'agent_id': 1, 'name': 'Kepler'}],
+             'tools': [send_message_tool({'bandwidth_budget': {'ping_cost': 1}})]}
+    seat = [None]
+    def append(*rows):
+        with seat[0].open('a') as stream:
+            stream.write(''.join(json.dumps(r) + '\n' for r in rows))
+    def spawn(argv, **kwargs):
+        folder = Path(argv[argv.index('--out') + 1])
+        folder.mkdir()
+        seat[0] = folder / 'seat.jsonl'
+        append(hello, {'type': 'turn'}, {'type': 'view', 'obs': {'tick': 0}})
+        kwargs['stdout'].write('Local player route: ws://local/seat/0?token=private-token\n')
+        kwargs['stdout'].flush()
+        return SimpleNamespace(poll=lambda: None)
+    class Driver:
+        def __init__(self, args, route, out):
+            assert route.endswith('token=private-token')
+        def focus(self):
+            events.append('focus')
+        def displayed(self, tick):
+            events.append(('displayed', tick))
+        def framed(self):
+            events.append('framed')
+        def checked_screenshot(self, path):
+            path.write_bytes(b'fixture')
+        def button(self, label):
+            return {'key': 'Enter', 'bounds': [10, 20, 60, 30]}
+        def click(self, x, y):
+            assert (x, y) == (40, 35)
+            append({'type': 'result', 'turn_id': 1, 'tool': 'start_game', 'arguments': {}, 'content': '{}'},
+                   {'type': 'view', 'obs': {'tick': 2}})
+        def reconnect(self):
+            events.append('reconnect')
+            append(hello, {'type': 'result', 'turn_id': 1, 'tool': 'start_game', 'arguments': {}, 'content': '{}'},
+                   {'type': 'view', 'obs': {'tick': 20}})
+        def close(self):
+            events.append('close')
+            if fail_exercise:
+                raise OSError('secondary close failure')
+    original = RuntimeError('signal receipt failed')
+    def exercise(*_args):
+        events.append('exercise')
+        if fail_exercise:
+            raise original
+    monkeypatch.setattr(ping_selfplay.subprocess, 'Popen', spawn)
+    monkeypatch.setattr(ping_selfplay, 'Native', Driver)
+    monkeypatch.setattr(ping_selfplay, 'exercise_pings', exercise)
+    monkeypatch.setattr(ping_selfplay, 'stop', lambda _host: events.append('stop'))
+    args = SimpleNamespace(config=path, out=tmp_path / 'runs', renderer='native', pace=10,
+                           bridge_binary=tmp_path / 'bridge')
+    if fail_exercise:
+        with pytest.raises(RuntimeError) as raised:
+            ping_selfplay.run(args)
+        assert raised.value is original
+        assert events[-2:] == ['close', 'stop'] and 'reconnect' not in events
+    else:
+        out = ping_selfplay.run(args)
+        result = json.loads((out / 'result.json').read_text())
+        assert result['scope'] == 'creator signal input exercise' and result['last_tick'] == 20
+        assert result['seed'] == 7 and 'reconnect' in events
+    out = next(args.out.iterdir())
+    assert not (out / 'host.private.log').exists()
+
+
+@pytest.mark.parametrize('failure', ['report', 'interrupt'])
+def test_signal_failure_reporting_cannot_replace_the_original_failure(tmp_path, monkeypatch, failure):
+    from pathlib import Path
+    from types import SimpleNamespace
+    from tools.viewer import ping_selfplay
+    config = tmp_path / 'config.toml'
+    config.write_text('seed = 42\n[agents]\ncount = 2\n[agents.bandwidth]\nping_cost = 1\n')
+    original = OSError('primary spawn failure') if failure == 'report' else KeyboardInterrupt('primary interrupt')
+    streams = []
+    def spawn(*_args, **kwargs):
+        streams.append(kwargs['stdout'])
+        raise original
+    def stop(_host):
+        if failure == 'interrupt':
+            raise OSError('secondary cleanup failure')
+    write_text = Path.write_text
+    def fail_report(path, *args, **kwargs):
+        if failure == 'report' and path.name == 'failure.json':
+            raise OSError('secondary report failure')
+        return write_text(path, *args, **kwargs)
+    monkeypatch.setattr(ping_selfplay.subprocess, 'Popen', spawn)
+    monkeypatch.setattr(ping_selfplay, 'stop', stop)
+    monkeypatch.setattr(Path, 'write_text', fail_report)
+    args = SimpleNamespace(config=config, out=tmp_path / 'runs', renderer='native', pace=10,
+                           bridge_binary=tmp_path / 'bridge')
+    with pytest.raises(type(original)) as raised:
+        ping_selfplay.run(args)
+    assert raised.value is original and streams[0].closed
+    assert any('secondary' in note for note in original.__notes__)
+    out = next(args.out.iterdir())
+    assert not (out / 'host.private.log').exists() and not (out / 'result.json').exists()
+
+
+def test_partial_browser_cleanup_redacts_private_route_in_every_record(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from tools.viewer.selfplay import Browser
+    token = 'private-review-token'
+    route = 'ws://localhost/seat/0?token=' + token
+    original = RuntimeError('startup ' + route)
+    streams = []
+    class Logs:
+        def close(self):
+            raise OSError('cleanup ' + route)
+    def open_driver(self, args, actual_route, out):
+        assert actual_route == route
+        self.public_logs = Logs()
+        self.ui_log = (out / 'viewer-ui.jsonl').open('w')
+        streams.append(self.ui_log)
+        raise original
+    monkeypatch.setattr(Browser, 'open', open_driver)
+    with pytest.raises(RuntimeError) as raised:
+        Browser(SimpleNamespace(), route, tmp_path)
+    assert raised.value is original and streams[0].closed
+    assert '[redacted]' in (tmp_path / 'driver-cleanup-errors.json').read_text()
+    assert not any(token.encode() in p.read_bytes() for p in tmp_path.iterdir() if p.is_file())
+
+
+@pytest.mark.parametrize('driver_class,stream_name', [(Browser, 'ui_log'), (Native, 'viewer_log')])
+def test_interrupted_driver_constructor_closes_its_partial_stream(tmp_path, monkeypatch, driver_class, stream_name):
+    from types import SimpleNamespace
+    original = KeyboardInterrupt('interrupted after acquiring a stream')
+    streams = []
+    def open_driver(self, args, route, out):
+        stream = (out / 'partial.log').open('w')
+        setattr(self, stream_name, stream)
+        streams.append(stream)
+        raise original
+    monkeypatch.setattr(driver_class, 'open', open_driver)
+    with pytest.raises(KeyboardInterrupt) as raised:
+        driver_class(SimpleNamespace(), 'ws://local', tmp_path)
+    assert raised.value is original and streams[0].closed
+
+
+@pytest.mark.parametrize('bounded_call', [False, True])
+def test_teardown_attempts_after_cleanup_interrupt_and_preserves_first(bounded_call):
+    from tools.viewer.cleanup import Teardown
+    first = RuntimeError('primary failure')
+    secondary = KeyboardInterrupt('cleanup interrupted')
+    teardown = Teardown(first=first)
+    events = []
+    def interrupt():
+        raise secondary
+    teardown.attempt('Interrupted cleanup', interrupt, timeout=1 if bounded_call else None)
+    teardown.attempt('Remaining cleanup', lambda: events.append('completed'))
+    with pytest.raises(RuntimeError) as raised:
+        teardown.raise_first()
+    assert raised.value is first and events == ['completed']
+    assert any('KeyboardInterrupt' in note for note in first.__notes__)
+
+
 def fake_clock(monkeypatch):
     clock = [0.0]
     monkeypatch.setattr('tools.viewer.selfplay.time.monotonic', lambda: clock[0])
