@@ -3,7 +3,255 @@ import json
 
 import pytest
 
-from tools.viewer.selfplay import Browser, Capture, UIInput, audible_output, check_image, parse_ui_line
+from tools.viewer.selfplay import (Browser, Capture, Native, UIInput, audible_output,
+                                  check_evidence, check_image, parse_evidence_line, parse_ui_line,
+                                  canvas_focus_point, public_console_text, require_no_commands, viewer_error)
+
+
+def fake_clock(monkeypatch):
+    clock = [0.0]
+    monkeypatch.setattr('tools.viewer.selfplay.time.monotonic', lambda: clock[0])
+    monkeypatch.setattr('tools.viewer.selfplay.time.sleep', lambda value: clock.__setitem__(0, clock[0] + value))
+    return clock
+
+
+@pytest.mark.parametrize('already_ego', [False, True])
+def test_view_waits_for_geometry_and_does_not_toggle_an_incomplete_selected_mode(tmp_path, monkeypatch, already_ego):
+    clock = fake_clock(monkeypatch)
+    class Driver(UIInput):
+        def ui(self):
+            return {'camera': 'ego' if already_ego or events else 'scene',
+                    'ego_geometry_ready': clock[0] >= .3, 'buttons': []}
+        def key(self, key):
+            events.append(key)
+    events = []
+    Driver().set_view(True, Capture(tmp_path / 'seat.jsonl'))
+    assert events == ([] if already_ego else ['v'])
+    assert clock[0] >= .3
+    assert not UIInput.geometry_complete({'camera': 'ego', 'ego_geometry_ready': 1})
+    assert not UIInput.geometry_complete({'camera': 'ego'})
+    assert UIInput.geometry_complete({'camera': 'scene'})
+
+
+def test_field_arrival_and_framing_require_geometry_not_only_tick_and_mode(monkeypatch):
+    clock = fake_clock(monkeypatch)
+    class Driver(UIInput):
+        def ui(self):
+            return {'camera': 'ego', 'displayed_tick': 79, 'displayed_zone': 107,
+                    'ego_geometry_ready': clock[0] >= .3}
+    assert Driver().displayed(79, 107)['ego_geometry_ready'] is True
+    clock[0] = 0
+    Driver().framed()
+    assert clock[0] >= .3
+
+
+def test_capture_waits_and_retains_images_crossing_a_session_or_key_reset(tmp_path, monkeypatch):
+    clock = fake_clock(monkeypatch)
+    monkeypatch.setattr('tools.viewer.selfplay.check_image', lambda *_args, **_kwargs: None)
+    class Driver(UIInput):
+        shots = []
+        def ui(self):
+            reset = bool(self.shots)
+            return {'camera': 'ego', 'displayed_tick': 2 if reset else 120,
+                    'ego_geometry_ready': clock[0] >= (.3 if reset else .2)}
+        def screenshot(self, path):
+            assert self.geometry_complete(self.ui())
+            self.shots.append(clock[0])
+            path.write_bytes(str(len(self.shots)).encode())
+    path = tmp_path / 'field.png'
+    driver = Driver()
+    driver.checked_screenshot(path)
+    assert len(driver.shots) == 2
+    assert path.read_bytes() == b'2'
+    assert [p.read_bytes() for p in tmp_path.glob('field-incomplete-*.png')] == [b'1']
+
+
+def test_missing_geometry_never_produces_an_accepted_field_image(tmp_path, monkeypatch):
+    fake_clock(monkeypatch)
+    class Driver(UIInput):
+        def ui(self):
+            return {'camera': 'ego', 'displayed_tick': 100, 'ego_geometry_ready': False}
+        def screenshot(self, _path):
+            pytest.fail('Incomplete field must not be captured')
+    with pytest.raises(RuntimeError, match='geometry never completed'):
+        Driver().checked_screenshot(tmp_path / 'field.png', timeout=.3)
+    assert not list(tmp_path.iterdir())
+
+
+def test_native_reconnect_probe_offset_excludes_stale_geometry_readiness(tmp_path):
+    path = tmp_path / 'viewer.log'
+    old = 'THAW_UI ' + json.dumps({'buttons': [], 'camera': 'ego', 'ego_geometry_ready': True}) + '\n'
+    path.write_text(old)
+    driver = object.__new__(Native)
+    driver.viewer_path, driver.probe_offset = path, len(old)
+    with path.open('a') as stream:
+        stream.write('THAW_UI ' + json.dumps({'buttons': [], 'camera': 'ego', 'ego_geometry_ready': False}) + '\n')
+    assert not driver.geometry_complete(driver.ui())
+    with path.open('a') as stream:
+        stream.write('THAW_UI ' + json.dumps({'buttons': [], 'camera': 'ego', 'ego_geometry_ready': True}) + '\n')
+    assert driver.geometry_complete(driver.ui())
+
+
+@pytest.mark.parametrize('canvas', ([0, 0, 900, 507], [0, 0, 1280, 720], [31, 19, 280, 160]))
+def test_browser_focus_stays_in_canvas_and_keeps_one_enter_start_gesture(canvas, monkeypatch):
+    from io import StringIO
+    monkeypatch.setattr('tools.viewer.selfplay.time.sleep', lambda _: None)
+    x, y, width, height = canvas
+    start = [x + width * .3, y + height * .6, width * .4, height * .25]
+    driver = object.__new__(Browser)
+    driver.ui_state = {'buttons': [{'label': 'Start', 'key': 'Enter', 'enabled': True, 'bounds': start}]}
+    driver.ui_log = StringIO()
+    driver.ui = lambda: driver.ui_state
+    events = []
+    def call(method, **params):
+        if method == 'Runtime.evaluate':
+            assert 'getBoundingClientRect' in params['expression']
+            return {'result': {'value': canvas}}
+        events.append((method, params))
+        return {}
+    driver.call = call
+    driver.focus_game()
+    driver.key('Enter')
+    clicks = [p for method, p in events if method == 'Input.dispatchMouseEvent']
+    assert [p['type'] for p in clicks] == ['mouseMoved', 'mousePressed', 'mouseReleased']
+    px, py = clicks[0]['x'], clicks[0]['y']
+    assert x < px < x + width and y < py < y + height
+    a, b, w, h = start
+    assert not (a <= px <= a + w and b <= py <= b + h)
+    assert [(p['type'], p['key']) for method, p in events if method == 'Input.dispatchKeyEvent'] == [
+        ('keyDown', 'Enter'), ('keyUp', 'Enter')]
+    assert canvas_focus_point(canvas, [x + width - 16, y, 16, height])[0] < x + width - 16
+
+
+def test_browser_focus_refuses_a_canvas_covered_by_start():
+    with pytest.raises(RuntimeError, match='outside Start'):
+        canvas_focus_point([0, 0, 900, 507], [0, 0, 900, 507])
+
+
+def test_native_client_class_requires_the_exact_requested_executable():
+    import ctypes as C
+    from types import SimpleNamespace
+    from pathlib import Path
+    class Function:
+        def __init__(self, body):
+            self.body = body
+        def __call__(self, *args):
+            return self.body(*args)
+    class X:
+        def __init__(self, name):
+            self.name = C.create_string_buffer(name.encode())
+            self.freed = []
+            self.XGetClassHint = Function(self.hint)
+        def hint(self, display, window, hint):
+            assert display == 7 and window == 12
+            hint._obj.name = C.addressof(self.name)
+            return 1
+        def XFree(self, value):
+            self.freed.append(value.value)
+    driver = object.__new__(Native)
+    driver.display = 7
+    driver.args = SimpleNamespace(viewer_binary=Path('/candidate/viewer-mesh'))
+    for name, expected in [('viewer-mesh', True), ('viewer-mesh-old', False),
+                           ('other-viewer-mesh', False), ('thaw-other', False)]:
+        driver.x = X(name)
+        assert driver.is_client(12) is expected
+        assert driver.x.freed == [C.addressof(driver.x.name)]
+
+
+def evidence_state():
+    return {'viewport': [900, 507], 'buttons': [], 'evidence': {
+        'bounds': [280, 140, 340, 200], 'buttons': [
+            {'label': 'Station evidence', 'bounds': [280, 105, 340, 30]},
+            {'label': 'Older', 'bounds': [292, 298, 150, 30]}],
+        'body': {'text': 'Kepler delivered 3 fuel rod\nKepler: confined until tick 150',
+                 'bounds': [292, 152, 315, 135]}}}
+
+
+def test_evidence_requires_rendered_facts_and_full_uncovered_bounds():
+    import copy
+    good = evidence_state()
+    assert check_evidence(good, ['delivered 3 fuel rod', 'until tick 150']) == good['evidence']
+    for change in ('missing', 'clipped', 'outside', 'covered', 'paging'):
+        state = copy.deepcopy(good)
+        if change == 'missing':
+            state['evidence']['body']['text'] = 'No public receipt yet'
+        elif change == 'clipped':
+            state['evidence']['body']['bounds'][3] = 300
+        elif change == 'outside':
+            state['evidence']['bounds'][0] = 850
+        elif change == 'covered':
+            state['clock_bounds'] = [400, 125, 200, 80]
+        else:
+            state['evidence']['buttons'][1]['bounds'][1] = 340
+        with pytest.raises(RuntimeError):
+            check_evidence(state, ['delivered 3 fuel rod'])
+    assert parse_evidence_line('INFO THAW_EVIDENCE ' + json.dumps(good['evidence'])) == good['evidence']
+    assert parse_evidence_line('THAW_UI {"buttons": []}') is None
+
+
+def test_readonly_drawer_rejects_any_command_result_or_command_error(tmp_path):
+    path = tmp_path / 'seat.jsonl'
+    capture = Capture(path)
+    path.write_text(json.dumps({'type': 'view', 'obs': {'station_log': []}}) + '\n')
+    require_no_commands(capture, 0)
+    for row in ({'type': 'result', 'tool': 'move_to'},
+                {'type': 'error', 'message_type': 'command', 'text': 'bad command'}):
+        offset = len(capture.refresh())
+        with path.open('a') as stream:
+            stream.write(json.dumps(row) + '\n')
+        with pytest.raises(RuntimeError, match='Read-only'):
+            require_no_commands(capture, offset)
+
+
+def test_engine_errors_cannot_pass_as_playable_ui(tmp_path):
+    text = '\x1b[31m2026-10-05T17:00:00Z ERROR\x1b[0m bevy_render: Use-after-free'
+    assert viewer_error(text) is not None
+    assert viewer_error('%cERROR%c slab_allocator.rs:975%c Use-after-free color: red') is not None
+    assert viewer_error('thread main panicked at allocator.rs:1') is not None
+    assert viewer_error('GPU validation failed', console_error=True) is not None
+    assert viewer_error('INFO bevy_render: created buffers') is None
+    assert viewer_error('THAW_UI {"buttons": [], "radio": "ERROR"}') is None
+    evidence = 'THAW_EVIDENCE {"buttons": [], "body": {"text": "ERROR panicked at delivery"}}'
+    assert viewer_error(evidence) is None
+    driver = object.__new__(Native)
+    driver.viewer_path = tmp_path / 'viewer.log'
+    driver.probe_offset = 0
+    driver.viewer_path.write_text('THAW_UI {"buttons": []}\n' + text + '\n')
+    with pytest.raises(RuntimeError, match='Viewer rendering error'):
+        driver.ui()
+    driver.viewer_path.write_text(evidence + '\n')
+    assert driver.ui()['evidence']['body']['text'] == 'ERROR panicked at delivery'
+    with driver.viewer_path.open('a') as stream:
+        stream.write(text + '\n')
+    with pytest.raises(RuntimeError, match='Viewer rendering error'):
+        driver.ui()
+
+
+def test_browser_retains_non_ui_console_errors_and_rejects_them():
+    from io import StringIO
+    import threading
+    from tools.viewer.cdp import PublicLogs
+    driver = object.__new__(Browser)
+    driver.ui_state, driver.render_errors, driver.evidence_state = {'buttons': []}, [], None
+    driver.state_lock = threading.Lock()
+    driver.console_log, driver.ui_log = StringIO(), StringIO()
+    driver.public_logs = PublicLogs({'ui': driver.ui_log, 'console': driver.console_log})
+    driver.call = lambda *args, **kwargs: None
+    try:
+        driver.event({'method': 'Runtime.consoleAPICalled', 'params': {'type': 'log', 'args': [
+            {'value': 'ERROR bevy_render: unallocated key ws://localhost/?token=secret'}]}})
+        driver.event({'method': 'Runtime.consoleAPICalled', 'params': {'type': 'log', 'args': [
+            {'value': 'THAW_UI {"buttons": []}'}]}})
+        with pytest.raises(RuntimeError, match='Viewer rendering error'):
+            driver.ui()
+    finally:
+        driver.public_logs.close()
+    assert 'unallocated key' in driver.console_log.getvalue()
+    assert 'secret' not in driver.console_log.getvalue()
+    assert '[redacted]' in driver.console_log.getvalue()
+    assert 'THAW_UI' not in driver.console_log.getvalue()
+    assert json.loads(driver.ui_log.getvalue()) == {'buttons': []}
+    assert public_console_text('url?token=secret&renderer=webgpu') == 'url?token=[redacted]&renderer=webgpu'
 
 
 def test_capture_waits_for_complete_appended_lines(tmp_path):
@@ -54,6 +302,64 @@ def test_menu_gesture_cannot_pass_with_an_extra_world_command(tmp_path, monkeypa
         stream.write(row('move_to'))
     with pytest.raises(RuntimeError, match='also submitted commands'):
         capture.single_receipt(0, 'standing_order')
+
+
+def test_receipt_reports_command_errors_without_waiting(tmp_path):
+    path = tmp_path / 'seat.jsonl'
+    path.write_text(json.dumps({'type': 'error', 'message_type': 'command',
+                               'turn_id': 4, 'text': 'Command slot expired.'}) + '\n')
+    with pytest.raises(RuntimeError, match='Command slot expired'):
+        Capture(path).receipt(0, 'send_message')
+
+
+def test_one_ack_cannot_hide_a_second_command_error(tmp_path, monkeypatch):
+    monkeypatch.setattr('tools.viewer.selfplay.time.sleep', lambda _: None)
+    path = tmp_path / 'seat.jsonl'
+    rows = [{'type': 'result', 'turn_id': 7, 'tool': 'send_message',
+             'content': json.dumps({'status': 'queued'})},
+            {'type': 'error', 'message_type': 'command', 'turn_id': 7, 'text': 'Command slot expired.'}]
+    path.write_text('\n'.join(map(json.dumps, rows)) + '\n')
+    with pytest.raises(RuntimeError, match='command error'):
+        Capture(path).single_receipt(0, 'send_message')
+
+
+def test_one_command_can_have_delivery_updates_but_not_a_second_send(tmp_path, monkeypatch):
+    monkeypatch.setattr('tools.viewer.selfplay.time.sleep', lambda _: None)
+    path = tmp_path / 'seat.jsonl'
+    command = {'type': 'result', 'turn_id': 7, 'tool': 'send_message',
+               'arguments': {'kind': 'ping', 'ping': 'look'},
+               'content': json.dumps({'status': 'queued'})}
+    delivered = dict(command, content=json.dumps({'sent': [{'kind': 'ping', 'tick': 11,
+                       'status': 'delivered', 'delivered_to': [1]}]}))
+    path.write_text('\n'.join(map(json.dumps, [command, delivered])) + '\n')
+    capture = Capture(path)
+    assert capture.single_receipt(0, 'send_message')['turn_id'] == 7
+    assert capture.ping_delivery(0, command, 10)['delivered_to'] == [1]
+    with path.open('a') as stream:
+        stream.write(json.dumps(dict(command, turn_id=8)) + '\n')
+    with pytest.raises(RuntimeError, match='also submitted commands'):
+        capture.single_receipt(0, 'send_message')
+
+
+@pytest.mark.parametrize('change', [{'turn_id': 8}, {'arguments': {'ping': 'danger'}},
+                                  {'sent_status': 'queued'}, {'sent_tick': 10}])
+def test_ping_delivery_cannot_use_another_command_or_queue_ack(tmp_path, monkeypatch, change):
+    path = tmp_path / 'seat.jsonl'
+    command = {'type': 'result', 'turn_id': 7, 'tool': 'send_message',
+               'arguments': {'kind': 'ping', 'ping': 'look'}}
+    receipt = {'kind': 'ping', 'tick': change.get('sent_tick', 11),
+               'status': change.get('sent_status', 'delivered'), 'delivered_to': [1]}
+    result = dict(command, content=json.dumps({'sent': [receipt]}))
+    result.update({key: value for key, value in change.items() if key in ('turn_id', 'arguments')})
+    path.write_text(json.dumps(result) + '\n')
+    capture = Capture(path)
+    def once(predicate, label):
+        capture.refresh()
+        assert predicate() is None
+        raise RuntimeError('no matching delivery')
+    monkeypatch.setattr(capture, 'wait', once)
+    with pytest.raises(RuntimeError, match='no matching delivery'):
+        capture.ping_delivery(0, command, 10)
 
 
 class FakeUI(UIInput):
@@ -138,6 +444,20 @@ def test_browser_cannot_claim_requested_viewport_from_outer_window_size():
             driver.assert_viewport()
     driver.ui = lambda: {'viewport': [900, 507]}
     driver.assert_viewport()
+
+
+def test_ping_point_click_avoids_the_narrow_composer_covering_the_scientist(monkeypatch):
+    driver = FakeUI([[]])
+    state = {'focused_actor': [373, 319], 'viewport': [900, 507],
+             'composer': {'bounds': [252, 155, 249, 226]},
+             'team_channel_bounds': [10, 178, 232, 239], 'buttons': []}
+    monkeypatch.setattr(driver, 'ui', lambda: state)
+    driver.place_ping_point()
+    assert driver.clicks == [(513, 319)]
+    state['composer']['bounds'] = [0, 0, 900, 507]
+    with pytest.raises(RuntimeError, match='No exposed map point'):
+        driver.place_ping_point()
+    assert driver.clicks == [(513, 319)]
 
 
 def test_action_menu_cannot_hide_scientist_status(monkeypatch):
@@ -294,3 +614,1080 @@ def test_audio_probe_ignores_roundoff_but_detects_real_scheduling_faults():
     result = subprocess.run([node, '-e', setup + AUDIO_OUTPUT_PROBE + schedule],
                             text=True, capture_output=True, check=True, timeout=10)
     assert json.loads(result.stdout) == {'adjacent': 1, 'roundedLate': 0, 'overlap': 3, 'late': 1}
+
+
+def test_browser_arrow_keys_are_real_cdp_arrow_events(monkeypatch):
+    from tools.viewer.selfplay import Browser
+    monkeypatch.setattr('tools.viewer.selfplay.time.sleep', lambda _: None)
+    driver = object.__new__(Browser)
+    events = []
+    driver.call = lambda method, **args: events.append((method, args))
+    driver.key('Right')
+    assert [(event['type'], event['key'], event['code'], event['windowsVirtualKeyCode'])
+            for _, event in events] == [('keyDown', 'ArrowRight', 'ArrowRight', 39),
+                                        ('keyUp', 'ArrowRight', 'ArrowRight', 39)]
+
+
+def test_composer_choice_reads_displayed_focus_arrows(monkeypatch):
+    from tools.viewer.selfplay import composer_value
+    monkeypatch.setattr('tools.viewer.selfplay.time.sleep', lambda _: None)
+    class ComposerUI(UIInput):
+        def __init__(self):
+            self.focus = 0
+            self.choice = 0
+        def ui(self):
+            return {'composer': {'rows': [
+                {'label': 'Kind', 'value': '< ping >' if self.focus == 0 else 'ping', 'focused': self.focus == 0},
+                {'label': 'Signal', 'value': ['look', 'help'][self.choice], 'focused': self.focus == 1}]}}
+        def key(self, key):
+            if key == 'Tab':
+                self.focus = (self.focus + 1) % 2
+            elif key == 'Right':
+                self.choice = (self.choice + 1) % 2
+    driver = ComposerUI()
+    driver.composer_choose('Kind', 'ping')
+    driver.composer_choose('Signal', 'help')
+    assert driver.choice == 1 and driver.focus == 1
+    with pytest.raises(RuntimeError, match='no displayed'):
+        driver.composer_choose('Signal', 'absent')
+    with pytest.raises(RuntimeError, match='No unique'):
+        driver.composer_focus('absent')
+    assert composer_value('< real >') == 'real'
+    assert composer_value('place <east>') == 'place <east>'
+
+
+@pytest.mark.parametrize('change', [{'kind': 'note'}, {'ping': 'danger'}, {'to': 'all'},
+                                    {'zone': None}, {'x': float('nan')}, {'y': None}])
+def test_ping_call_cannot_pass_with_wrong_or_missing_draft_arguments(change):
+    from tools.viewer.selfplay import check_ping_call
+    args = {'kind': 'ping', 'ping': 'look', 'to': '1', 'zone': 100, 'x': 1., 'y': 2.}
+    check_ping_call({'arguments': args}, 'look', '1', point=True)
+    with pytest.raises(RuntimeError):
+        check_ping_call({'arguments': {**args, **change}}, 'look', '1', point=True)
+
+
+def test_session_video_holds_stalled_frames_without_shortening_chronology():
+    import io
+    from types import SimpleNamespace
+    from tools.viewer.session_video import SessionVideo, hold_count
+    recorder = object.__new__(SessionVideo)
+    recorder.fps, recorder.written = 4, 0
+    recorder.last = b'first'
+    recorder.process = SimpleNamespace(stdin=io.BytesIO())
+    recorder.emit(0)
+    recorder.emit(1.2)
+    assert recorder.written == 5
+    assert recorder.process.stdin.getvalue() == b'first' * 5
+    recorder.last = b'next'
+    recorder.emit(1.3)
+    assert recorder.written == 6
+    assert recorder.process.stdin.getvalue() == b'first' * 5 + b'next'
+    assert hold_count(.2, 4, 6) == 0
+
+
+def test_session_video_duration_bound_rejects_new_frames(monkeypatch):
+    from tools.viewer.session_video import SessionVideo
+    recorder = object.__new__(SessionVideo)
+    recorder.started, recorder.seconds = 10, 5
+    monkeypatch.setattr('tools.viewer.session_video.time.time', lambda: 16)
+    with pytest.raises(RuntimeError, match='duration bound'):
+        recorder.event({'method': 'Page.screencastFrame', 'params': {}})
+
+
+def test_session_audio_streams_chunks_and_preserves_reload_offsets(tmp_path):
+    import base64
+    from tools.viewer.session_video import SessionVideo
+    recorder = object.__new__(SessionVideo)
+    recorder.out, recorder.started, recorder.audio = tmp_path, 10, {}
+    for ident, start, data in [('old', 12, b'header'), ('old', 12, b'body'), ('new', 20, b'reload')]:
+        recorder.event({'method': 'Runtime.bindingCalled', 'params': {
+            'name': 'thawSessionAudio', 'payload': json.dumps({
+                'id': ident, 'start': start, 'data': base64.b64encode(data).decode()})}})
+    assert (tmp_path / 'session-audio-0.webm').read_bytes() == b'headerbody'
+    assert (tmp_path / 'session-audio-1.webm').read_bytes() == b'reload'
+    assert [row['start'] for row in recorder.audio.values()] == [2, 10]
+
+
+@pytest.mark.parametrize('color, accepted', [('black', False), ('cursor', False), ('scene', True)])
+def test_decoded_session_witness_rejects_rootless_black_video(tmp_path, color, accepted):
+    import shutil
+    import subprocess
+    import time
+    from tools.viewer.session_video import SessionVideo
+    if not shutil.which('ffmpeg'):
+        pytest.skip('ffmpeg is an optional capture tool')
+    recorder = SessionVideo(tmp_path, 4, 10)
+    subprocess.run(['ffmpeg', '-nostdin', '-y', '-loglevel', 'error', '-f', 'lavfi',
+                    '-i', ('testsrc2=s=320x180:r=4' if color == 'scene' else
+                           'color=black:s=320x180:r=4' +
+                           (',drawbox=x=150:y=90:w=2:h=2:color=white:t=fill' if color == 'cursor' else '')),
+                    '-t', '1',
+                    '-c:v', 'libx264', '-pix_fmt', 'yuv420p', str(recorder.video)], check=True)
+    recorder.started = time.time() - 1
+    recorder.process = None
+    recorder.native_finish = lambda _: None
+    recorder.witnesses = [{'path': 'expected-ready.png', 'elapsed': .5, 'field': False}]
+    if accepted:
+        recorder.finish()
+    else:
+        with pytest.raises(RuntimeError, match='Blank displayed capture|no visible scene detail'):
+            recorder.finish()
+    record = json.loads((tmp_path / 'session-recording.json').read_text())
+    assert bool(record['errors']) != accepted
+    assert (tmp_path / 'session-witness-0.png').exists()
+
+
+@pytest.mark.parametrize('sink_index', [70, 71])
+def test_native_audio_verifies_owned_process_and_sink_in_utf8(tmp_path, monkeypatch, sink_index):
+    from tools.viewer.session_video import SessionVideo
+    recorder = SessionVideo(tmp_path, 4, 10)
+    recorder.audio_process, recorder.sink = object(), 'owned_sink'
+    def output(command, **kwargs):
+        assert kwargs['env']['LC_ALL'] == 'C.UTF-8'
+        return json.dumps({
+            'clients': [{'index': 5, 'properties': {'application.process.id': '123'}}],
+            'sinks': [{'index': 70, 'name': 'owned_sink'}],
+            'sink-inputs': [{'client': '5', 'sink': sink_index}],
+        }[command[-1]]).encode()
+    monkeypatch.setattr('tools.viewer.session_video.subprocess.check_output', output)
+    if sink_index == 70:
+        recorder.verify_native_audio(123)
+        assert json.loads((tmp_path / 'session-audio-routes.jsonl').read_text())['pid'] == 123
+    else:
+        with pytest.raises(RuntimeError, match='owned recording sink'):
+            recorder.verify_native_audio(123)
+        assert not (tmp_path / 'session-audio-routes.jsonl').exists()
+    recorder.log.close()
+
+
+@pytest.mark.parametrize('driver_type', [Native, Browser])
+def test_video_finalize_failure_still_stops_owned_driver_resources(tmp_path, monkeypatch, driver_type):
+    import io
+    from types import SimpleNamespace
+    events = []
+    error = RuntimeError('incomplete recording')
+    def fail():
+        raise error
+    monkeypatch.setattr('tools.viewer.selfplay.stop', lambda process: events.append(process))
+    driver = object.__new__(driver_type)
+    driver.video = SimpleNamespace(finish=fail)
+    driver.process = 'viewer'
+    if driver_type is Native:
+        driver.compositor, driver.bus_process = 'compositor', 'input-bus'
+        driver.runtime = str(tmp_path / 'private-runtime')
+        driver.log = io.StringIO()
+        runtime = driver.runtime
+    else:
+        driver.server = SimpleNamespace(shutdown=lambda: events.append('server'))
+        driver.profile = str(tmp_path / 'private-profile')
+        driver.ws = SimpleNamespace(close=lambda: events.append('websocket'))
+        runtime = driver.profile
+    from pathlib import Path
+    Path(runtime).mkdir()
+    with pytest.raises(RuntimeError) as raised:
+        driver.close()
+    assert raised.value is error
+    assert not Path(runtime).exists()
+    assert events == (['viewer', 'compositor', 'input-bus'] if driver_type is Native
+                      else ['websocket', 'viewer', 'server'])
+
+
+@pytest.mark.parametrize('driver_type', [Native, Browser])
+@pytest.mark.parametrize('recording_fails', [False, True])
+def test_one_driver_close_failure_does_not_skip_later_cleanup(tmp_path, monkeypatch, driver_type, recording_fails):
+    import io
+    from types import SimpleNamespace
+    events = []
+    original = RuntimeError('recording failed first')
+    secondary = RuntimeError('owned input/socket close failed')
+    def fail(error):
+        def action():
+            raise error
+        return action
+    monkeypatch.setattr('tools.viewer.selfplay.stop', lambda process: events.append(process))
+    driver = object.__new__(driver_type)
+    driver.out = tmp_path
+    driver.video = SimpleNamespace(finish=fail(original)) if recording_fails else None
+    driver.process = 'viewer'
+    if driver_type is Native:
+        driver.compositor, driver.bus_process = 'compositor', 'bus'
+        driver.native_input = SimpleNamespace(close=fail(secondary))
+        driver.runtime = str(tmp_path / 'owned-runtime')
+        driver.log, driver.viewer_log, driver.display_lock = io.StringIO(), io.StringIO(), io.StringIO()
+        private_path = driver.runtime
+    else:
+        driver.ws = SimpleNamespace(close=fail(secondary))
+        driver.server = SimpleNamespace(shutdown=lambda: events.append('server'),
+                                        server_close=lambda: events.append('http-socket'))
+        driver.profile = str(tmp_path / 'owned-profile')
+        driver.ui_log, driver.console_log = io.StringIO(), io.StringIO()
+        private_path = driver.profile
+    from pathlib import Path
+    Path(private_path).mkdir()
+    with pytest.raises(RuntimeError) as raised:
+        driver.close()
+    assert raised.value is (original if recording_fails else secondary)
+    assert not Path(private_path).exists()
+    assert events == (['viewer', 'compositor', 'bus'] if driver_type is Native
+                      else ['viewer', 'server', 'http-socket'])
+    errors = json.loads((tmp_path / 'driver-cleanup-errors.json').read_text())
+    assert any(str(secondary) in error for error in errors)
+
+
+def test_native_encoder_timeout_still_reaps_audio_unloads_sink_and_records_failure(tmp_path, monkeypatch):
+    import subprocess
+    from types import SimpleNamespace
+    from tools.viewer.session_video import SessionVideo
+    recorder = SessionVideo(tmp_path, 4, 10)
+    original = subprocess.TimeoutExpired('owned-video', 30)
+    events = []
+    waits = 0
+    def wait(**kwargs):
+        nonlocal waits
+        waits += 1
+        if waits == 1:
+            raise original
+        return 0
+    recorder.process = SimpleNamespace(send_signal=lambda n: events.append('video-signal'),
+        kill=lambda: events.append('video-kill'), wait=wait)
+    recorder.segments = [{'path': 'owned-segment.mp4', 'start': 0}]
+    recorder.audio_process = SimpleNamespace(send_signal=lambda n: events.append('audio-signal'),
+        kill=lambda: events.append('audio-kill'), wait=lambda **kwargs: events.append('audio-wait') or 0)
+    recorder.audio_module = 'owned-module'
+    monkeypatch.setattr('tools.viewer.session_video.subprocess.run',
+        lambda command, **kwargs: events.append(command))
+    with pytest.raises(subprocess.TimeoutExpired) as raised:
+        recorder.finish()
+    assert raised.value is original
+    assert 'video-kill' in events and 'audio-signal' in events and 'audio-wait' in events
+    assert ['pactl', 'unload-module', 'owned-module'] in events
+    assert recorder.audio_process is None and recorder.audio_module is None
+    record = json.loads((tmp_path / 'session-recording.json').read_text())
+    assert any('TimeoutExpired' in error for error in record['errors'])
+    assert not recorder.finished and recorder.log.closed
+
+
+def test_failed_private_sink_unload_can_be_retried_after_failed_finish(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from tools.viewer.session_video import SessionVideo
+    recorder = SessionVideo(tmp_path, 4, 10)
+    recorder.process, recorder.audio_process, recorder.audio_module = None, None, 'owned-module'
+    recorder.segments = []
+    original = RuntimeError('owned sink unload failed')
+    calls = []
+    def unload(command, **kwargs):
+        calls.append(command)
+        if len(calls) <= 2:
+            raise original
+        return SimpleNamespace(returncode=0)
+    monkeypatch.setattr('tools.viewer.session_video.subprocess.run', unload)
+    with pytest.raises(RuntimeError) as raised:
+        recorder.finish()
+    assert raised.value is original
+    assert recorder.audio_module == 'owned-module' and len(calls) == 2
+    with pytest.raises(RuntimeError) as retried:
+        recorder.finish()
+    assert retried.value is original
+    assert recorder.audio_module is None and len(calls) == 3
+    assert (tmp_path / 'session-recording.json').exists()
+
+
+def test_browser_audio_flush_failure_still_stops_thread_socket_encoder_and_records_errors(tmp_path, monkeypatch):
+    import io
+    from types import SimpleNamespace
+    from tools.viewer.session_video import SessionVideo
+    recorder = SessionVideo(tmp_path, 4, 10)
+    original = RuntimeError('audio flush failed first')
+    events = []
+    def flush():
+        raise original
+    def socket_close():
+        events.append('socket')
+        raise RuntimeError('socket close failed too')
+    recorder.flush_audio = flush
+    recorder.ws = SimpleNamespace(close=socket_close)
+    recorder.done = SimpleNamespace(set=lambda: events.append('done'))
+    recorder.thread = SimpleNamespace(join=lambda n: events.append('join'), is_alive=lambda: False)
+    recorder.events = io.StringIO()
+    frame_log = recorder.events
+    recorder.emit = lambda seconds: events.append('final-frame')
+    recorder.process = SimpleNamespace(stdin=SimpleNamespace(close=lambda: events.append('stdin')),
+        wait=lambda **kwargs: events.append('wait') or 0)
+    with pytest.raises(RuntimeError) as raised:
+        recorder.finish()
+    assert raised.value is original
+    assert all(event in events for event in ('done', 'join', 'socket', 'stdin', 'wait'))
+    assert frame_log.closed and recorder.log.closed
+    record = json.loads((tmp_path / 'session-recording.json').read_text())
+    assert any('audio flush failed first' in error for error in record['errors'])
+    assert any('socket close failed too' in error for error in record['errors'])
+    assert not recorder.finished
+
+
+def test_native_recorder_setup_failure_unloads_already_acquired_private_module(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from tools.viewer.session_video import SessionVideo
+    original = OSError('audio encoder spawn failed')
+    calls = []
+    monkeypatch.setenv('XDG_RUNTIME_DIR', str(tmp_path))
+    monkeypatch.setattr('tools.viewer.session_video.subprocess.check_output', lambda *a, **kw: '123')
+    monkeypatch.setattr('tools.viewer.session_video.subprocess.run', lambda command, **kw: calls.append(command))
+    def spawn(*args, **kwargs):
+        raise original
+    monkeypatch.setattr('tools.viewer.session_video.subprocess.Popen', spawn)
+    with pytest.raises(OSError) as raised:
+        SessionVideo.native(tmp_path, SimpleNamespace(video_fps=4, video_seconds=10, enable_sound=True), {})
+    assert raised.value is original
+    assert ['pactl', 'unload-module', '123'] in calls
+    assert (tmp_path / 'session-recording.json').exists()
+
+
+@pytest.mark.parametrize('driver_type', [Native, Browser])
+def test_driver_startup_error_closes_partially_acquired_resources_without_masking_error(tmp_path, monkeypatch, driver_type):
+    from types import SimpleNamespace
+    original = RuntimeError('driver startup failed first')
+    events = []
+    def partial_open(driver, args, route, out):
+        driver.process = 'partial-process'
+        if driver_type is Native:
+            driver.compositor, driver.bus_process = 'compositor', 'bus'
+            driver.native_input = SimpleNamespace(close=lambda: (_ for _ in ()).throw(RuntimeError('input close')))
+            driver.runtime = str(tmp_path / 'owned-runtime')
+            private_path = driver.runtime
+        else:
+            driver.ws = SimpleNamespace(close=lambda: (_ for _ in ()).throw(RuntimeError('socket close')))
+            driver.server = SimpleNamespace(shutdown=lambda: events.append('http-server'))
+            driver.profile = str(tmp_path / 'owned-profile')
+            private_path = driver.profile
+        from pathlib import Path
+        Path(private_path).mkdir()
+        raise original
+    monkeypatch.setattr(driver_type, 'open', partial_open)
+    monkeypatch.setattr('tools.viewer.selfplay.stop', lambda process: events.append(process))
+    with pytest.raises(RuntimeError) as raised:
+        driver_type(SimpleNamespace(), 'ws://owned', tmp_path)
+    assert raised.value is original
+    assert 'partial-process' in events
+    assert not (tmp_path / ('owned-runtime' if driver_type is Native else 'owned-profile')).exists()
+
+
+@pytest.mark.parametrize('signal_fails', [False, True])
+def test_owned_process_signal_or_timeout_failure_still_kills_and_reaps(monkeypatch, signal_fails):
+    import subprocess
+    from types import SimpleNamespace
+    from tools.viewer.selfplay import stop
+    events = []
+    original = OSError('owned process signal failed')
+    waits = 0
+    def signal(number):
+        events.append('signal')
+        if signal_fails:
+            raise original
+    def wait(**kwargs):
+        nonlocal waits
+        waits += 1
+        events.append('wait')
+        if waits == 1 and not signal_fails:
+            raise subprocess.TimeoutExpired('owned-child', 5)
+        return 0
+    process = SimpleNamespace(poll=lambda: None, send_signal=signal, wait=wait,
+                              kill=lambda: events.append('kill'))
+    if signal_fails:
+        with pytest.raises(OSError) as raised:
+            stop(process)
+        assert raised.value is original
+    else:
+        stop(process)
+    assert events == (['signal', 'kill', 'wait'] if signal_fails else ['signal', 'wait', 'kill', 'wait'])
+
+
+def test_browser_recorder_setup_failure_closes_acquired_socket_and_encoder(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from tools.viewer.session_video import SessionVideo
+    original = RuntimeError('browser recorder setup send failed')
+    events = []
+    def send(message):
+        raise original
+    monkeypatch.setattr('websocket.create_connection', lambda *a, **kw: SimpleNamespace(
+        send=send, close=lambda: events.append('socket')))
+    monkeypatch.setattr('tools.viewer.session_video.subprocess.Popen', lambda *a, **kw: SimpleNamespace(
+        stdin=SimpleNamespace(close=lambda: events.append('stdin')),
+        wait=lambda **kw: events.append('wait') or 0))
+    with pytest.raises(RuntimeError) as raised:
+        SessionVideo.browser(tmp_path, SimpleNamespace(video_fps=4, video_seconds=10), 'ws://owned')
+    assert raised.value is original
+    assert events == ['socket', 'stdin', 'wait']
+    assert (tmp_path / 'session-recording.json').exists()
+
+
+def test_real_blocked_encoder_pipe_and_failed_kill_cannot_block_recording_or_driver_cleanup(tmp_path):
+    import io
+    import subprocess
+    import sys
+    import threading
+    import time
+    from types import SimpleNamespace
+    from tools.viewer.session_video import SessionVideo
+    children = []
+    def child():
+        process = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(90)'],
+                                   stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        children.append(process)
+        return process
+    encoder, browser = child(), child()
+    original = RuntimeError('audio flush failed first')
+    events = []
+    kills = 0
+    class Encoder:
+        stdin = encoder.stdin
+        def kill(self):
+            nonlocal kills
+            kills += 1
+            if kills == 1:
+                raise OSError('one-shot encoder kill failure')
+            encoder.kill()
+        def wait(self, **kwargs):
+            return encoder.wait(**kwargs)
+    recorder = SessionVideo(tmp_path, 4, 100)
+    recorder.process = Encoder()
+    recorder.ws = SimpleNamespace(close=lambda: events.append('recording-socket'))
+    recorder.done = threading.Event()
+    recorder.events = io.StringIO()
+    recorder.last, recorder.written = b'x' * (4 * 1024 * 1024), 0
+    entered = threading.Event()
+    def write():
+        entered.set()
+        try:
+            recorder.emit(0)
+        except BrokenPipeError:
+            events.append('writer-released')
+    writer = threading.Thread(target=write, daemon=True)
+    recorder.thread = writer
+    # Shorten only the test's join polling. The pipe and writer remain real,
+    # so a buffered close behind their lock still blocks until the owner reaps.
+    real_join = writer.join
+    writer.join = lambda seconds: real_join(min(seconds, .05))
+    def flush():
+        raise original
+    recorder.flush_audio = flush
+    driver = object.__new__(Browser)
+    driver.out, driver.video, driver.process = tmp_path, recorder, browser
+    driver.ws = SimpleNamespace(close=lambda: events.append('driver-socket'))
+    driver.server = SimpleNamespace(shutdown=lambda: events.append('http-stop'), server_close=lambda: None)
+    driver.profile = str(tmp_path / 'owned-profile')
+    from pathlib import Path
+    Path(driver.profile).mkdir()
+    driver.ui_log, driver.console_log = io.StringIO(), io.StringIO()
+    worker = None
+    try:
+        writer.start()
+        assert entered.wait(1)
+        time.sleep(.05)
+        assert writer.is_alive()
+        escaped = []
+        def close():
+            try:
+                driver.close()
+            except Exception as error:
+                escaped.append(error)
+        worker = threading.Thread(target=close, daemon=True)
+        worker.start()
+        worker.join(3)
+        assert not worker.is_alive(), 'Cleanup blocked behind the real pipe writer'
+        assert escaped[0] is original
+        assert encoder.poll() is not None and browser.poll() is not None
+        assert not writer.is_alive() and kills >= 2
+        assert not Path(driver.profile).exists()
+        assert driver.ui_log.closed and driver.console_log.closed
+        record = json.loads((tmp_path / 'session-recording.json').read_text())
+        assert any('one-shot encoder kill failure' in error for error in record['errors'])
+        assert 'driver-socket' in events and 'http-stop' in events
+    finally:
+        for process in children:
+            if process.poll() is None:
+                process.kill()
+            process.wait(timeout=5)
+        writer.join(2)
+        if worker is not None:
+            worker.join(2)
+        for process in children:
+            try:
+                process.stdin.close()
+            except BrokenPipeError:
+                pass
+
+
+@pytest.mark.parametrize('renderer', ['native', 'webgpu'])
+def test_real_host_stop_error_preserves_mission_error_closes_stream_and_removes_private_log(tmp_path, monkeypatch, renderer):
+    import subprocess
+    import sys
+    from types import SimpleNamespace
+    from tools.viewer import selfplay
+    host = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(90)'],
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    original = RuntimeError('original mission failure')
+    secondary = OSError('host SIGINT failed')
+    real_signal = host.send_signal
+    def signal(number):
+        if number == 2:
+            raise secondary
+        return real_signal(number)
+    host.send_signal = signal
+    streams = []
+    class Driver:
+        def __init__(self, *args): pass
+        def close(self): pass
+        def screenshot(self, path): pass
+    class Capture:
+        def __init__(self, *args): pass
+        def wait(self, *args, **kwargs): raise original
+    def start(args, **kwargs):
+        streams.append(kwargs['stdout'])
+        kwargs['stdout'].write('Local player route: ws://owned/?token=private-fixture\n')
+        kwargs['stdout'].flush()
+        return host
+    monkeypatch.setattr(selfplay, 'Native', Driver)
+    monkeypatch.setattr(selfplay, 'Browser', Driver)
+    monkeypatch.setattr(selfplay, 'Capture', Capture)
+    monkeypatch.setattr(selfplay.subprocess, 'Popen', start)
+    args = SimpleNamespace(out=tmp_path, renderer=renderer, mission='first_supply', pace=12,
+                           bridge_binary=tmp_path/'bridge', verification=tmp_path/'admissions',
+                           seat=None, scripted_crew=False)
+    try:
+        with pytest.raises(RuntimeError) as raised:
+            selfplay.run(args)
+        assert raised.value is original
+        out = next(tmp_path.iterdir())
+        assert host.poll() is not None
+        assert streams[0].closed and not (out / 'host.private.log').exists()
+        assert str(secondary) in (out / 'cleanup-error.log').read_text()
+    finally:
+        if host.poll() is None:
+            host.kill()
+        host.wait(timeout=5)
+        for stream in streams:
+            stream.close()
+
+
+def test_timed_out_stream_close_does_not_block_other_owned_teardown():
+    import threading
+    from tools.viewer.cleanup import Teardown
+    released, started, closed = threading.Event(), threading.Event(), threading.Event()
+    events = []
+    def close():
+        started.set()
+        released.wait(2)
+        events.append('closed')
+        closed.set()
+    teardown = Teardown()
+    try:
+        teardown.attempt('Close blocked stream', close, timeout=.02)
+        assert started.is_set()
+        teardown.attempt('Stop remaining owner', lambda: events.append('stopped'))
+        assert events == ['stopped']
+        with pytest.raises(TimeoutError):
+            teardown.raise_first()
+        assert any('Close blocked stream' in error for error in teardown.errors)
+    finally:
+        released.set()
+        assert closed.wait(1)
+
+
+@pytest.mark.parametrize('mutation', ['head', 'runner', 'binary'])
+def test_capture_producer_stamp_rejects_actual_source_or_artifact_swaps(tmp_path, monkeypatch, mutation):
+    from types import SimpleNamespace
+    from tools.viewer import producer
+    root, out = tmp_path / 'checkout', tmp_path / 'run'
+    runner = root / 'tools/viewer'
+    runner.mkdir(parents=True)
+    out.mkdir()
+    for name in producer.RUNNER_FILES:
+        (runner / name).write_text('frozen runner bytes')
+    for name in ('sim', 'bridge', 'viewer'):
+        (root / name).write_bytes(('frozen ' + name).encode())
+    args = SimpleNamespace(renderer='native', mission='first_supply',
+                           bridge_binary=root/'bridge', viewer_binary=root/'viewer')
+    monkeypatch.setenv('THAW_SIM_BINARY', str(root/'sim'))
+    monkeypatch.setattr(producer, 'source_revision', lambda _: 'frozen-head')
+    monkeypatch.setattr(producer, 'loaded_helpers', lambda _: {'artifact-only-fixture': 'unchanged'})
+    record = producer.begin(root, out, args, producer.digest(runner/'selfplay.py'))
+    producer.validate(root, record)
+    assert json.loads((out/'producer.json').read_text())['source_commit'] == 'frozen-head'
+    if mutation == 'head':
+        monkeypatch.setattr(producer, 'source_revision', lambda _: 'later-head')
+    elif mutation == 'runner':
+        (runner/'session_video.py').write_text('later recorder bytes')
+    else:
+        (root/'sim').write_bytes(b'different simulator binary')
+    with pytest.raises(RuntimeError, match='changed during the run'):
+        producer.finish(root, out, record, False)
+    failed = json.loads((out/'producer.json').read_text())
+    assert failed['status'] == 'failed' and failed['errors']
+
+
+def test_capture_producer_rejects_a_stale_loaded_input_runner(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from tools.viewer import producer
+    runner = tmp_path/'tools/viewer'
+    runner.mkdir(parents=True)
+    (runner/'selfplay.py').write_text('current runner')
+    monkeypatch.setattr(producer, 'source_revision', lambda _: 'head')
+    with pytest.raises(RuntimeError, match='Loaded input runner differs'):
+        producer.begin(tmp_path, tmp_path, SimpleNamespace(), 'old-loaded-runner')
+
+
+def test_host_spawn_failure_closes_and_removes_private_stream(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from tools.viewer import selfplay
+    original = OSError('host spawn failed')
+    streams = []
+    def start(args, **kwargs):
+        streams.append(kwargs['stdout'])
+        raise original
+    monkeypatch.setattr(selfplay.subprocess, 'Popen', start)
+    args = SimpleNamespace(out=tmp_path, renderer='native', mission='first_supply', pace=12,
+                           bridge_binary=tmp_path/'bridge', verification=tmp_path/'admissions',
+                           seat=None, scripted_crew=False)
+    with pytest.raises(OSError) as raised:
+        selfplay.run(args)
+    assert raised.value is original
+    out = next(tmp_path.iterdir())
+    assert streams[0].closed and not (out/'host.private.log').exists()
+    assert not (out/'result.json').exists()
+
+
+def test_capture_producer_rejects_an_added_unstamped_browser_asset(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from tools.viewer import producer
+    runner = tmp_path/'tools/viewer'
+    runner.mkdir(parents=True)
+    for name in producer.RUNNER_FILES:
+        (runner/name).write_text('frozen runner')
+    for name in ('sim', 'bridge'):
+        (tmp_path/name).write_bytes(b'frozen binary')
+    dist, out = tmp_path/'web-dist', tmp_path/'run'
+    dist.mkdir()
+    out.mkdir()
+    (dist/'viewer.wasm').write_bytes(b'frozen wasm')
+    monkeypatch.setenv('THAW_SIM_BINARY', str(tmp_path/'sim'))
+    monkeypatch.setattr(producer, 'source_revision', lambda _: 'head')
+    monkeypatch.setattr(producer, 'loaded_helpers', lambda _: {'artifact-only-fixture': 'unchanged'})
+    record = producer.begin(tmp_path, out, SimpleNamespace(renderer='webgpu',mission='first_supply',
+                            bridge_binary=tmp_path/'bridge',web_dist=dist),producer.digest(runner/'selfplay.py'))
+    (dist/'later-material.png').write_bytes(b'new surface')
+    with pytest.raises(RuntimeError, match='inventory changed'):
+        producer.validate(tmp_path, record)
+
+
+def test_browser_flush_blocked_on_real_socket_lock_still_releases_recorder_resources(tmp_path):
+    import base64
+    import io
+    import threading
+    from types import SimpleNamespace
+    from PIL import Image
+    from tools.viewer.session_video import SessionVideo
+    from tools.viewer.test_cdp import Endpoint, wait_for
+    encoded = io.BytesIO()
+    Image.new('RGB', (320, 180), 'orange').save(encoded, format='JPEG')
+    def handler(row, peer):
+        peer.send({'id': row['id'], 'result': {}})
+        if row['method'] == 'Page.startScreencast':
+            peer.send({'method': 'Page.screencastFrame', 'params': {
+                'data': base64.b64encode(encoded.getvalue()).decode(), 'sessionId': 1,
+                'metadata': {'deviceWidth': 320, 'deviceHeight': 180}}})
+    endpoint = Endpoint(handler)
+    recorder = SessionVideo.browser(tmp_path, SimpleNamespace(video_fps=4, video_seconds=60,
+                                       browser_size='320x180'), endpoint.address)
+    ws, receiver, encoder = recorder.ws, recorder.thread, recorder.process
+    original_lock = ws.lock.lock
+    try:
+        wait_for(lambda: recorder.written > 0)
+        before = set(threading.enumerate())
+        original_lock.acquire()
+        with pytest.raises(TimeoutError) as raised:
+            recorder.finish()
+        first = raised.value
+        assert str(first) == 'Owned cleanup operation exceeded 12 seconds'
+        # Do not release the injected real websocket lock to supply cleanup.
+        assert original_lock.locked()
+        assert ws.sock is None and not receiver.is_alive()
+        assert encoder.poll() is not None and recorder.process is None
+        assert not [thread for thread in threading.enumerate() if thread not in before]
+        assert recorder.log.closed and recorder.events is None
+        assert json.loads((tmp_path/'session-recording.json').read_text())['errors']
+        with pytest.raises(TimeoutError) as retried:
+            recorder.finish()
+        assert retried.value is first
+    finally:
+        if original_lock.locked():
+            original_lock.release()
+        ws.shutdown()
+        endpoint.close()
+
+
+def test_partial_browser_constructor_retries_actual_socket_close_without_masking_setup_error(tmp_path, monkeypatch):
+    import threading
+    from types import SimpleNamespace
+    import websocket
+    from tools.viewer import session_video
+    from tools.viewer.test_cdp import Endpoint
+    endpoint = Endpoint()
+    original = RuntimeError('Actual partial recorder setup failed')
+    secondary = RuntimeError('Actual socket first close failed')
+    connections, processes, closes = [], [], []
+    connect, spawn = websocket.create_connection, session_video.subprocess.Popen
+    def connection(*args, **kwargs):
+        ws = connect(*args, **kwargs)
+        connections.append(ws)
+        close = ws.close
+        def close_once():
+            closes.append(ws)
+            if len(closes) == 1:
+                raise secondary
+            return close()
+        ws.close = close_once
+        def send(message):
+            raise original
+        ws.send = send
+        return ws
+    def process(*args, **kwargs):
+        result = spawn(*args, **kwargs)
+        processes.append(result)
+        return result
+    monkeypatch.setattr(websocket, 'create_connection', connection)
+    monkeypatch.setattr(session_video.subprocess, 'Popen', process)
+    before = set(threading.enumerate())
+    try:
+        with pytest.raises(RuntimeError) as raised:
+            session_video.SessionVideo.browser(tmp_path, SimpleNamespace(video_fps=4,
+                video_seconds=60, browser_size='320x180'), endpoint.address)
+        assert raised.value is original and len(closes) == 2
+        assert connections[0].sock is None and processes[0].poll() is not None
+        assert not [thread for thread in threading.enumerate() if thread not in before]
+        record = json.loads((tmp_path/'session-recording.json').read_text())
+        assert any(str(secondary) in row for row in record['errors'])
+    finally:
+        for ws in connections:
+            ws.shutdown()
+        endpoint.close()
+
+
+@pytest.mark.parametrize('mutation', ['effective_method', 'cancellation_owner', 'socket_alias'])
+def test_producer_binds_actual_recorder_send_lock_owner(tmp_path, monkeypatch, mutation):
+    import threading
+    from pathlib import Path
+    from types import SimpleNamespace
+    from tools.viewer import producer
+    from tools.viewer.session_video import RecordingSendLock, SessionVideo
+    root = Path(producer.__file__).parents[2]
+    monkeypatch.setattr(producer.subprocess, 'check_output', lambda command, **kwargs:
+                        'frozen-owner-fixture' if 'rev-parse' in command else '')
+    record = {'source_commit': 'frozen-owner-fixture', 'loaded_helpers': producer.loaded_helpers(root),
+              'renderer': 'native', 'artifacts': {}}
+    recorder = SessionVideo(tmp_path, 4, 10)
+    recorder.done = threading.Event()
+    recorder.send_lock = RecordingSendLock(threading.Lock(), recorder.done)
+    recorder.ws = SimpleNamespace(lock=recorder.send_lock)
+    try:
+        producer.validate(root, record, recorder)
+        if mutation == 'effective_method':
+            recorder.send_lock.__enter__ = lambda: None
+        elif mutation == 'cancellation_owner':
+            recorder.send_lock.stopped = threading.Event()
+        else:
+            recorder.ws.lock = threading.Lock()
+        with pytest.raises(RuntimeError, match='(effective method|transport owner).*differ'):
+            producer.validate(root, record, recorder)
+    finally:
+        recorder.log.close()
+
+
+def test_timed_out_native_module_acquisition_discovers_and_unloads_only_its_owned_sink(tmp_path, monkeypatch):
+    import subprocess
+    from types import SimpleNamespace
+    from tools.viewer.session_video import SessionVideo
+    original = subprocess.TimeoutExpired('owned pactl acquisition', 10)
+    sink = None
+    unloaded = []
+    def output(command, **kwargs):
+        nonlocal sink
+        if command[1] == 'load-module':
+            assert kwargs['timeout'] == 10
+            sink = command[-1].split('=', 1)[1]
+            raise original
+        assert command == ['pactl', '--format=json', 'list', 'modules']
+        assert kwargs['timeout'] == 5
+        return json.dumps([
+            {'index': 90, 'name': 'module-null-sink', 'argument': 'sink_name=unrelated_user_sink'},
+            {'index': 89, 'name': 'module-null-sink', 'argument': None},
+            {'index': 88, 'name': 'module-null-sink', 'argument': 'invalid="'},
+            {'index': 87, 'name': 'module-null-sink', 'argument': f'sink_properties="description=other sink_name={sink}"'},
+            {'index': 91, 'name': 'module-null-sink', 'argument': f'sink_name={sink}'},
+        ])
+    def unload(command, **kwargs):
+        assert kwargs['timeout'] == 10
+        unloaded.append(command)
+    monkeypatch.setattr('tools.viewer.session_video.subprocess.check_output', output)
+    monkeypatch.setattr('tools.viewer.session_video.subprocess.run', unload)
+    with pytest.raises(subprocess.TimeoutExpired) as raised:
+        SessionVideo.native(tmp_path, SimpleNamespace(video_fps=4, video_seconds=10, enable_sound=True), {})
+    assert raised.value is original
+    assert unloaded == [['pactl', 'unload-module', '91']]
+    assert json.loads((tmp_path/'session-recording.json').read_text())['errors']
+
+
+def test_native_audio_route_command_has_a_bound_before_its_poll_deadline(tmp_path, monkeypatch):
+    import subprocess
+    from tools.viewer.session_video import SessionVideo
+    recorder = SessionVideo(tmp_path, 4, 10)
+    recorder.audio_process, recorder.sink = object(), 'owned'
+    original = subprocess.TimeoutExpired('pactl route', 5)
+    def output(command, **kwargs):
+        assert kwargs['timeout'] == 5
+        raise original
+    monkeypatch.setattr('tools.viewer.session_video.subprocess.check_output', output)
+    try:
+        with pytest.raises(subprocess.TimeoutExpired) as raised:
+            recorder.verify_native_audio(123)
+        assert raised.value is original
+    finally:
+        recorder.log.close()
+
+
+@pytest.mark.parametrize('helper', ['session_video', 'cleanup', 'native_input', 'web_check', 'producer', 'cdp', None])
+def test_capture_ordinary_cached_helper_rejected_and_current_cpu_finish(tmp_path, helper):
+    """Use normal imports before/after a committed checkout update, no cache injection."""
+    import os
+    from pathlib import Path
+    import subprocess
+    import sys
+    from tools.viewer import producer
+    root, out = tmp_path/'checkout', tmp_path/'run'
+    runner = root/'tools/viewer'
+    runner.mkdir(parents=True)
+    out.mkdir()
+    source = Path(producer.__file__).parent
+    names = (*producer.RUNNER_FILES, 'producer.py', 'profile_native.py')
+    for name in names:
+        (runner/name).write_bytes((source/name).read_bytes())
+    script = tmp_path/'ordinary.py'
+    script.write_text(r"""
+import importlib, json, os
+from pathlib import Path
+import subprocess, sys, time
+from types import SimpleNamespace
+root, out, source, helper = Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]), sys.argv[4]
+runner = root/'tools/viewer'
+def git(*args):
+    return subprocess.check_output(['git', *args], cwd=root, text=True, stderr=subprocess.STDOUT).strip()
+def commit(message):
+    git('add', 'tools')
+    git('-c', 'user.name=Capture Test', '-c', 'user.email=capture-test@localhost', 'commit', '-m', message)
+git('init')
+sys.path.insert(0, str(root))
+if helper != 'current':
+    old = runner/(helper+'.py')
+    additions = {
+        'session_video': '\ndef hold_count(elapsed, fps, written): return 0\n',
+        'cleanup': '\ndef bounded(action, seconds): return action()\n',
+        'native_input': '\nclass MutterInput: pass\n',
+        'web_check': '\ndef free_port(): return 1\n',
+        'producer': '\ndef begin(*args): return {"status": "completed"}\n',
+        'cdp': '\nclass Connection: pass\n',
+    }
+    old.write_text(old.read_text()+additions[helper])
+    commit('Earlier callable source')
+    importlib.import_module('tools.viewer.'+helper)
+    old.write_bytes((source/(helper+'.py')).read_bytes())
+commit('Current frozen source')
+assert not git('diff', '--name-only', 'HEAD')
+from tools.viewer import selfplay, producer
+if helper != 'current':
+    try:
+        selfplay.run(SimpleNamespace(record_video=True, out=out/'never-created'))
+    except RuntimeError as error:
+        assert 'Loaded' in str(error) and 'differs' in str(error), str(error)
+        assert not (out/'never-created').exists()
+        print(json.dumps({'status':'rejected', 'helper':helper, 'error':str(error), 'resources_started':False}))
+    else:
+        raise AssertionError('Cached helper was accepted')
+else:
+    assert selfplay.capture_sources() is producer
+    for name in ('sim', 'bridge', 'viewer'):
+        (out/name).write_bytes(('declared-only '+name).encode())
+    os.environ['THAW_SIM_BINARY']=str(out/'sim')
+    args=SimpleNamespace(renderer='native', mission='synthetic-cpu', bridge_binary=out/'bridge', viewer_binary=out/'viewer')
+    record=producer.begin(root,out,args,selfplay.LOADED_RUNNER_SHA256)
+    scene=out/'synthetic-scene.mp4'
+    subprocess.run(['ffmpeg','-nostdin','-y','-v','error','-f','lavfi','-i','testsrc2=s=320x180:r=4',
+                    '-t','1','-c:v','libx264','-pix_fmt','yuv420p',str(scene)],check=True,timeout=10)
+    from tools.viewer.session_video import SessionVideo
+    video=SessionVideo(out,4,10)
+    video.started=time.time()-1
+    video.segments=[{'path':str(scene),'start':0,'end':1}]
+    video.process=video.audio_process=video.audio_module=None
+    video.witnesses=[{'path':'synthetic-ready','elapsed':.5,'field':False}]
+    video.finish()
+    producer.finish(root,out,record,False,video)
+    assert video.finished and record['status']=='completed'
+    assert set(record['loaded_helpers'])=={'selfplay.py','session_video.py','cleanup.py','native_input.py','web_check.py','cdp.py','producer.py'}
+    print(json.dumps({'status':'completed','helper':'current','decoded_cpu_scene':True}))
+""")
+    result = subprocess.run([sys.executable, str(script), str(root), str(out), str(source), helper or 'current'],
+                            cwd=tmp_path, env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1'},
+                            text=True, capture_output=True, timeout=20)
+    assert result.returncode == 0, result.stdout+result.stderr
+    record = json.loads(result.stdout.splitlines()[-1])
+    assert record['status'] == ('rejected' if helper else 'completed')
+
+
+@pytest.mark.parametrize('alias', ['recorder_teardown', 'recorder_finish', 'launcher_teardown'])
+def test_capture_rejects_retained_imported_cleanup_alias(tmp_path, monkeypatch, alias):
+    from tools.viewer import selfplay, session_video
+    if alias == 'recorder_teardown':
+        monkeypatch.setattr(session_video, 'Teardown', type('EarlierTeardown', (), {}))
+    elif alias == 'recorder_finish':
+        monkeypatch.setattr(session_video, 'finish_process', lambda process: None)
+    else:
+        monkeypatch.setattr(selfplay, 'Teardown', type('EarlierTeardown', (), {}))
+    with pytest.raises(RuntimeError, match='alias.*differ'):
+        selfplay.capture_sources()
+
+
+@pytest.mark.parametrize('helper', ['session_video', 'cleanup', 'native_input', 'web_check', 'producer', 'cdp'])
+def test_capture_finish_cannot_complete_after_loaded_helper_identity_changes(tmp_path, monkeypatch, helper):
+    import importlib
+    from pathlib import Path
+    from types import SimpleNamespace
+    from tools.viewer import producer, selfplay
+    root = Path(producer.__file__).parents[2]
+    for name in ('sim', 'bridge', 'viewer'):
+        (tmp_path/name).write_bytes(('declared '+name).encode())
+    monkeypatch.setenv('THAW_SIM_BINARY', str(tmp_path/'sim'))
+    monkeypatch.setattr(producer.subprocess, 'check_output',
+                        lambda command, **kwargs: 'frozen-fixture' if 'rev-parse' in command else '')
+    record = producer.begin(root, tmp_path, SimpleNamespace(renderer='native',mission='fixture',
+                            bridge_binary=tmp_path/'bridge',viewer_binary=tmp_path/'viewer'),selfplay.LOADED_RUNNER_SHA256)
+    module = importlib.import_module('tools.viewer.'+helper)
+    monkeypatch.setattr(module, 'LOADED_SOURCE_SHA256', 'different-loaded-source')
+    with pytest.raises(RuntimeError, match='Loaded capture helper differs'):
+        producer.finish(root,tmp_path,record,False)
+    failed = json.loads((tmp_path/'producer.json').read_text())
+    assert failed['status']=='failed' and failed['errors']
+
+
+@pytest.mark.parametrize('state', ['missing', 'unfinished', 'retained_alias'])
+def test_capture_completion_requires_actual_current_finished_recorder(tmp_path, monkeypatch, state):
+    import importlib
+    from pathlib import Path
+    from types import SimpleNamespace
+    from tools.viewer import producer, selfplay, session_video
+    root = Path(producer.__file__).parents[2]
+    for name in ('sim', 'bridge', 'viewer'):
+        (tmp_path/name).write_bytes(('declared '+name).encode())
+    monkeypatch.setenv('THAW_SIM_BINARY', str(tmp_path/'sim'))
+    monkeypatch.setattr(producer.subprocess, 'check_output',
+                        lambda command, **kwargs: 'frozen-fixture' if 'rev-parse' in command else '')
+    record = producer.begin(root,tmp_path,SimpleNamespace(renderer='native',mission='fixture',
+                            bridge_binary=tmp_path/'bridge',viewer_binary=tmp_path/'viewer'),selfplay.LOADED_RUNNER_SHA256)
+    recorder = None
+    if state != 'missing':
+        recorder = session_video.SessionVideo(tmp_path,4,10)
+    if state == 'retained_alias':
+        # Ordinary reload leaves this actual older class instance and its
+        # method implementations alive, even though the module is now current.
+        recorder.finished = True
+        importlib.reload(session_video)
+    with pytest.raises(RuntimeError, match='bound.*recorder|recorder implementation differs'):
+        producer.finish(root,tmp_path,record,False,recorder)
+    failed = json.loads((tmp_path/'producer.json').read_text())
+    assert failed['status']=='failed' and failed['errors']
+
+
+@pytest.mark.parametrize('mutation', ['body', 'keyword_default', 'positional_default'])
+def test_capture_rejects_real_stale_bytecode_even_when_module_reads_current_source(tmp_path, mutation):
+    """A real timestamp cache must not turn a current file hash into old code."""
+    import os
+    from pathlib import Path
+    import subprocess
+    import sys
+    from tools.viewer import producer
+    root = tmp_path/'checkout'
+    runner = root/'tools/viewer'
+    runner.mkdir(parents=True)
+    source = Path(producer.__file__).parent
+    for name in (*producer.RUNNER_FILES,'producer.py','profile_native.py'):
+        (runner/name).write_bytes((source/name).read_bytes())
+    script = tmp_path/'cached-bytecode.py'
+    script.write_text(r"""
+import hashlib, json, os, py_compile
+from pathlib import Path
+import sys
+root=Path(sys.argv[1]); mutation=sys.argv[2]
+path=root/'tools/viewer'/('session_video.py' if mutation=='body' else 'cleanup.py')
+current=path.read_text()
+old=(current.replace('int(elapsed * fps)', 'int(elapsed * 0.0)', 1) if mutation=='body' else
+     current.replace('interrupt=False', 'interrupt=True ', 1) if mutation=='keyword_default' else
+     current.replace('errors=None, first=None', 'errors=True, first=None', 1))
+assert len(current)==len(old) and old!=current
+path.write_text(old)
+metadata=path.stat()
+py_compile.compile(str(path),doraise=True)
+path.write_text(current)
+os.utime(path,ns=(metadata.st_atime_ns,metadata.st_mtime_ns))
+sys.path.insert(0,str(root))
+from tools.viewer import session_video,selfplay,cleanup
+helper=session_video if mutation=='body' else cleanup
+assert helper.LOADED_SOURCE_SHA256==hashlib.sha256(path.read_bytes()).hexdigest()
+if mutation=='body': assert session_video.hold_count(1,10,0)==1
+elif mutation=='keyword_default': assert cleanup.finish_process.__kwdefaults__['interrupt'] is True
+else: assert cleanup.Teardown.__init__.__defaults__==(True,None)
+try:
+    selfplay.capture_sources()
+except RuntimeError as error:
+    expected=('Loaded capture callable differs: session_video.py:hold_count' if mutation=='body' else
+              'Loaded capture defaults differ: cleanup.py:'+('finish_process' if mutation=='keyword_default' else '__init__'))
+    assert expected in str(error), str(error)
+    print(json.dumps({'status':'rejected','error':str(error),'current_file_hash_but_old_callable':True}))
+else:
+    raise AssertionError('Old bytecode was accepted as current source')
+""")
+    result=subprocess.run([sys.executable,str(script),str(root),mutation],cwd=tmp_path,
+                          env={**os.environ,'PYTHONDONTWRITEBYTECODE':'1'},text=True,capture_output=True,timeout=10)
+    assert result.returncode==0,result.stdout+result.stderr
+    assert json.loads(result.stdout.splitlines()[-1])['status']=='rejected'
+
+
+@pytest.mark.parametrize('method', ['finish', 'finalize', 'native_finish', 'cleanup_recording', 'other_receiver'])
+def test_capture_completion_rejects_effective_retained_recorder_method(tmp_path, monkeypatch, method):
+    import importlib
+    from pathlib import Path
+    from types import SimpleNamespace, MethodType
+    from tools.viewer import producer, selfplay, session_video
+    root = Path(producer.__file__).parents[2]
+    for name in ('sim', 'bridge', 'viewer'):
+        (tmp_path/name).write_bytes(('declared '+name).encode())
+    monkeypatch.setenv('THAW_SIM_BINARY', str(tmp_path/'sim'))
+    monkeypatch.setattr(producer.subprocess, 'check_output',
+                        lambda command, **kwargs: 'frozen-fixture' if 'rev-parse' in command else '')
+    name = 'finish' if method=='other_receiver' else method
+    retained = getattr(session_video.SessionVideo,name)
+    importlib.reload(session_video)
+    record = producer.begin(root,tmp_path,SimpleNamespace(renderer='native',mission='fixture',
+                            bridge_binary=tmp_path/'bridge',viewer_binary=tmp_path/'viewer'),selfplay.LOADED_RUNNER_SHA256)
+    video=session_video.SessionVideo(tmp_path,4,10)
+    video.finished=True
+    other=None
+    try:
+        if method=='other_receiver':
+            other=session_video.SessionVideo(tmp_path,4,10)
+            video.finish=other.finish
+        else:
+            setattr(video,name,MethodType(retained,video))
+        with pytest.raises(RuntimeError,match='Loaded recorder effective method differs'):
+            producer.finish(root,tmp_path,record,False,video)
+        failed=json.loads((tmp_path/'producer.json').read_text())
+        assert failed['status']=='failed' and failed['errors']
+    finally:
+        video.log.close()
+        if other: other.log.close()
