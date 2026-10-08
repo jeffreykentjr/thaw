@@ -708,6 +708,185 @@ def test_session_audio_streams_chunks_and_preserves_reload_offsets(tmp_path):
     assert [row['start'] for row in recorder.audio.values()] == [2, 10]
 
 
+@pytest.fixture(scope='module')
+def session_audio_timeline_fixture(tmp_path_factory):
+    """Small real Opus input with known tones and three deliberate PTS holes."""
+    import shutil
+    import wave
+    import numpy as np
+    if not shutil.which('ffmpeg') or not shutil.which('ffprobe'):
+        pytest.skip('ffmpeg and ffprobe are optional capture tools')
+    root = tmp_path_factory.mktemp('session-audio-timeline')
+    samples = np.zeros(96000, dtype='<i2')
+    for begin, frequency in [(5760, 440), (34560, 880), (63360, 1320)]:
+        samples[begin:begin + 4800] = (12000 * np.sin(
+            2 * np.pi * frequency * np.arange(4800) / 48000)).astype('<i2')
+    samples[[16800, 45600, 79200]] = 24000
+    source = root / 'source.wav'
+    with wave.open(str(source), 'wb') as stream:
+        stream.setparams((1, 2, 48000, 0, 'NONE', 'not compressed'))
+        stream.writeframes(samples.tobytes())
+    pts = ('asetnsamples=n=960,asetpts=PTS+'
+           'if(gte(N\\,24000)\\,10992\\,0)+'
+           'if(gte(N\\,48000)\\,40608\\,0)+'
+           'if(gte(N\\,72000)\\,6384\\,0)')
+    _session_audio_ffmpeg(['-i', str(source), '-af', pts, '-c:a', 'libopus',
+                           '-frame_duration', '20', str(root / 'gapped.webm')])
+    _session_audio_ffmpeg(['-i', str(source), '-c:a', 'libopus', str(root / 'contiguous.webm')])
+    jitter = ('asetnsamples=n=2880,asetpts=PTS+'
+              'if(eq(N\\,0)\\,0\\,if(eq(mod(N/2880\\,8)\\,0)\\,288\\,96))')
+    _session_audio_ffmpeg(['-i', str(source), '-af', jitter, '-c:a', 'libopus',
+                           '-frame_duration', '60', str(root / 'jitter.webm')])
+    _session_audio_ffmpeg(['-f', 'lavfi', '-i', 'color=black:s=32x32:r=4', '-t', '6',
+                           '-c:v', 'libx264', str(root / 'video.mp4')])
+    return root
+
+
+def _session_audio_ffmpeg(arguments):
+    import subprocess
+    return subprocess.check_output([
+        'ffmpeg', '-nostdin', '-y', '-loglevel', 'error', '-threads', '2',
+        '-filter_threads', '2', '-filter_complex_threads', '2',
+        *arguments[:-1], '-threads', '2', arguments[-1]], timeout=30)
+
+
+def _session_audio_decoded(path):
+    import subprocess
+    import numpy as np
+    frames = json.loads(subprocess.check_output([
+        'ffprobe', '-v', 'error', '-threads', '2', '-select_streams', 'a:0',
+        '-show_frames', '-show_entries', 'frame=best_effort_timestamp_time,nb_samples',
+        '-of', 'json', str(path)], timeout=30))['frames']
+    spans = [(float(row['best_effort_timestamp_time']), row['nb_samples']) for row in frames]
+    gaps = [b[0] - a[0] - a[1] / 48000 for a, b in zip(spans, spans[1:])]
+    samples = np.frombuffer(_session_audio_ffmpeg([
+        '-i', str(path), '-map', '0:a:0', '-ar', '48000', '-ac', '1', '-f', 'f32le', 'pipe:1']), dtype='<f4')
+    window = 240
+    rms = np.sqrt(np.mean(samples[:len(samples) // window * window].reshape(-1, window) ** 2, axis=1))
+    edges = np.diff(np.r_[False, rms > .05, False].astype(int))
+    bursts = list(zip(np.flatnonzero(edges == 1) * window / 48000,
+                      np.flatnonzero(edges == -1) * window / 48000))
+    return samples, gaps, bursts
+
+
+def _session_audio_export(root, out, monkeypatch, names, browser=True):
+    import shutil
+    from tools.viewer.session_video import SessionVideo
+    recorder = SessionVideo(out, 4, 10)
+    shutil.copyfile(root / 'video.mp4', recorder.video)
+    recorder.audio = {str(index): {'path': str(root / name), 'start': start}
+                      for index, (name, start) in enumerate(names)}
+    recorder.native_finish = lambda duration: None
+    if browser:
+        recorder.ws = None
+        recorder.flush_audio_bounded = lambda: None
+        recorder.cleanup_recording = lambda *args: None
+    # Bound encoder threading without changing the production filter or mappings.
+    from tools.viewer import session_video
+    run = session_video.subprocess.run
+    def bounded(command, **kwargs):
+        if command[0] == 'ffmpeg':
+            command = [command[0], '-threads', '2', '-filter_threads', '2',
+                       '-filter_complex_threads', '2', *command[1:-1], '-threads', '2', command[-1]]
+        return run(command, **kwargs)
+    with monkeypatch.context() as patch:
+        patch.setattr(session_video.subprocess, 'run', bounded)
+        try:
+            recorder.finalize(6)
+        finally:
+            recorder.log.close()
+    return recorder
+
+
+def test_browser_mux_fills_recorded_timestamp_holes_without_moving_later_tones(
+        session_audio_timeline_fixture, tmp_path, monkeypatch):
+    import hashlib
+    import numpy as np
+    root = session_audio_timeline_fixture
+    original = hashlib.sha256((root / 'gapped.webm').read_bytes()).hexdigest()
+    _, source_gaps, _ = _session_audio_decoded(root / 'gapped.webm')
+    assert sorted(gap for gap in source_gaps if gap > .01) == pytest.approx([.133, .229, .846], abs=.001)
+    names = [('gapped.webm', .3), ('contiguous.webm', 4)]
+    corrected = _session_audio_export(root, tmp_path, monkeypatch, names)
+    assert corrected.errors == []
+    samples, gaps, bursts = _session_audio_decoded(tmp_path / 'session.mp4')
+    assert max(abs(gap) for gap in gaps) < 1 / 48000
+    assert len(samples) / 48000 == pytest.approx(6, abs=.025)  # AAC final-frame padding.
+    expected = [.42, .3 + .72 + .229, .3 + 1.32 + .229 + .846, 4.12, 4.72, 5.32]
+    assert [begin for begin, _ in bursts] == pytest.approx(expected, abs=.012)
+    assert [end - begin for begin, end in bursts] == pytest.approx([.1] * 6, abs=.012)
+    for expected_impulse in [.65, 1.479, 3.158, 4.35, 4.95, 5.65]:
+        start, end = round((expected_impulse - .02) * 48000), round((expected_impulse + .02) * 48000)
+        peak = np.argmax(abs(samples[start:end]))
+        assert (start + peak) / 48000 == pytest.approx(expected_impulse, abs=.012)
+        assert abs(samples[start + peak]) > .1
+    for (begin, end), frequency in zip(bursts, [440, 880, 1320] * 2):
+        tone = samples[round((begin + .02) * 48000):round((end - .02) * 48000)]
+        peak = np.argmax(abs(np.fft.rfft(tone))) * 48000 / len(tone)
+        assert peak == pytest.approx(frequency, abs=20)
+    # The missing-segment interval between reloads remains silent, as do packet holes.
+    for begin, end in [(.86, 1.04), (1.6, 2.35), (2.94, 3.02), (3.55, 4.05)]:
+        assert np.max(abs(samples[round(begin * 48000):round(end * 48000)])) < .001
+    assert hashlib.sha256((root / 'gapped.webm').read_bytes()).hexdigest() == original
+    old = tmp_path / 'disabled'
+    old.mkdir()
+    monkeypatch.setattr('tools.viewer.session_video.BROWSER_AUDIO_CLOCK', '')
+    negative = _session_audio_export(root, old, monkeypatch, names)
+    assert negative.errors == []
+    old_samples, old_gaps, old_bursts = _session_audio_decoded(old / 'session.mp4')
+    assert max(old_gaps) == pytest.approx(.846, abs=.001)
+    assert len(samples) - len(old_samples) > 48000
+    assert old_bursts[2][0] < expected[2] - 1
+
+
+@pytest.mark.parametrize('browser', [False, True])
+def test_contiguous_recorded_audio_keeps_its_offset_and_tones(
+        session_audio_timeline_fixture, tmp_path, monkeypatch, browser):
+    root = session_audio_timeline_fixture
+    name = 'contiguous.webm' if browser else 'source.wav'
+    recorder = _session_audio_export(root, tmp_path, monkeypatch, [(name, .3)], browser)
+    assert recorder.errors == []
+    samples, gaps, bursts = _session_audio_decoded(tmp_path / 'session.mp4')
+    assert max(abs(gap) for gap in gaps) < 1 / 48000
+    assert [begin for begin, _ in bursts] == pytest.approx([.42, 1.02, 1.62], abs=.012)
+    assert [end - begin for begin, end in bursts] == pytest.approx([.1] * 3, abs=.012)
+    if browser:
+        disabled = tmp_path / 'disabled'
+        disabled.mkdir()
+        monkeypatch.setattr('tools.viewer.session_video.BROWSER_AUDIO_CLOCK', '')
+        _session_audio_export(root, disabled, monkeypatch, [('contiguous.webm', .3)])
+        old_samples, _, old_bursts = _session_audio_decoded(disabled / 'session.mp4')
+        assert len(samples) == len(old_samples)
+        assert bursts == old_bursts
+
+
+def test_recorded_audio_mux_failure_is_retained(session_audio_timeline_fixture, tmp_path, monkeypatch):
+    root = session_audio_timeline_fixture
+    recorder = _session_audio_export(root, tmp_path, monkeypatch, [('missing.webm', .3)])
+    assert len(recorder.errors) == 1
+    assert recorder.errors[0].startswith('Audio/video mux failed:')
+    assert not (tmp_path / 'session.mp4').exists()
+
+
+def test_browser_packet_jitter_keeps_all_decoded_samples_and_contiguous_mux_clock(
+        session_audio_timeline_fixture, tmp_path, monkeypatch):
+    import numpy as np
+    from tools.viewer.session_video import BROWSER_AUDIO_CLOCK
+    root = session_audio_timeline_fixture
+    raw, raw_gaps, _ = _session_audio_decoded(root / 'jitter.webm')
+    assert max(raw_gaps) == pytest.approx(.004, abs=.001)
+    assert min(raw_gaps) == pytest.approx(-.004, abs=.001)
+    corrected = np.frombuffer(_session_audio_ffmpeg([
+        '-i', str(root / 'jitter.webm'), '-af', BROWSER_AUDIO_CLOCK,
+        '-ar', '48000', '-ac', '1', '-f', 'f32le', 'pipe:1']), dtype='<f4')
+    assert np.array_equal(corrected, raw)
+    recorder = _session_audio_export(root, tmp_path, monkeypatch, [('jitter.webm', .3)])
+    assert recorder.errors == []
+    _, gaps, bursts = _session_audio_decoded(tmp_path / 'session.mp4')
+    assert max(abs(gap) for gap in gaps) < 1 / 48000
+    assert [begin for begin, _ in bursts] == pytest.approx([.42, 1.02, 1.62], abs=.015)
+
+
 @pytest.mark.parametrize('color, accepted', [('black', False), ('cursor', False), ('scene', True)])
 def test_decoded_session_witness_rejects_rootless_black_video(tmp_path, color, accepted):
     import shutil

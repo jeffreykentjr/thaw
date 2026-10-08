@@ -23,6 +23,12 @@ from tools.viewer.cleanup import Teardown, finish_process
 
 LOADED_SOURCE_SHA256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 
+# MediaRecorder can leave timestamp holes without storing silent samples.
+# Fill/trim against that clock before adding the segment's recorder offset.
+# async=1 and max_soft_comp=0 prohibit time stretching and pitch changes.
+# Ignore up to 10 ms of packet-clock jitter instead of splicing ordinary audio.
+BROWSER_AUDIO_CLOCK = 'aresample=async=1:min_comp=0.01:min_hard_comp=0:max_soft_comp=0'
+
 
 AUDIO_RECORDING = r"""
 (() => {
@@ -541,7 +547,8 @@ class SessionVideo:
                 inputs.extend(['-i', audio['path']])
                 label = f'a{index}'
                 delay = max(0, round(audio['start'] * 1000))
-                filters.append(f'[{index}:a]adelay={delay}:all=1[{label}]')
+                clock = f'{BROWSER_AUDIO_CLOCK},' if hasattr(self, 'ws') and BROWSER_AUDIO_CLOCK else ''
+                filters.append(f'[{index}:a]{clock}adelay={delay}:all=1[{label}]')
                 labels.append(f'[{label}]')
             filters.append(''.join(labels) + f'amix=inputs={len(labels)}:normalize=0[audio]')
             with (self.out / 'session-video.log').open('a') as log:
