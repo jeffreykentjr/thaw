@@ -25,6 +25,7 @@ import argparse
 import base64
 import functools
 import http.server
+import io
 import json
 from pathlib import Path
 import shutil
@@ -43,8 +44,10 @@ LOADED_SOURCE_SHA256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
 
 try:
     from .profile_native import memory
+    from . import presentation_input
 except ImportError:
     from profile_native import memory
+    import presentation_input
 
 
 def gpu_memory(pid: int) -> dict[str, int]:
@@ -72,10 +75,51 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
-def serve(root: str) -> tuple[http.server.ThreadingHTTPServer, int]:
+def serve(root: str, presentation=None) -> tuple[http.server.ThreadingHTTPServer, int]:
+    prefix = '/__thaw_presentation__/assets/'
+    asset_root = Path(presentation['mount']) / 'assets' if presentation else None
+    published = {str(path.relative_to(asset_root)) for name, path in presentation['artifacts'].items()
+                 if name.startswith('presentation/staged/')} if presentation else set()
     class Quiet(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *args):
             pass
+
+        def presentation_path(self):
+            name = unquote(urlsplit(self.path).path)[len(prefix):]
+            if name not in published:
+                return None
+            candidate = asset_root / name
+            resolved = candidate.resolve()
+            if not resolved.is_relative_to(asset_root.resolve()) or not candidate.is_file():
+                return None
+            return candidate
+
+        def send_head(self):
+            if presentation and unquote(urlsplit(self.path).path).startswith(prefix):
+                candidate = self.presentation_path()
+                try:
+                    if candidate is None:
+                        raise ValueError('Unpublished presentation asset')
+                    content = presentation_input.bounded_read(
+                        asset_root, candidate, presentation_input.MAX_ASSET_BYTES + 1)
+                    if len(content) > presentation_input.MAX_ASSET_BYTES:
+                        raise ValueError('Presentation asset exceeds the staging bound')
+                except (OSError, ValueError):
+                    self.send_error(404, 'Presentation asset is not staged')
+                    return None
+                self.send_response(200)
+                self.send_header('Content-Type', self.guess_type(str(candidate)))
+                self.send_header('Content-Length', str(len(content)))
+                self.end_headers()
+                return io.BytesIO(content)
+            return super().send_head()
+
+        def translate_path(self, path):
+            if presentation and unquote(urlsplit(path).path).startswith(prefix):
+                candidate = self.presentation_path()
+                if candidate is not None:
+                    return str(candidate)
+            return super().translate_path(path)
 
     port = free_port()
     server = http.server.ThreadingHTTPServer(
