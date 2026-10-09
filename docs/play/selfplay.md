@@ -65,6 +65,23 @@ wins. The browser copy review above uses the same unchanged companion HUD.
 These checks do not establish autonomous completion of research, gates,
 custom recipes, threat coordination, or human acceptance.
 
+## Confinement timing in conflicting reports
+
+The runner files the named public quarantine offer at mission start, displays
+its actual deadline in isometric view, then reconnects and checks the same
+active deadline in first person. It next gathers crystal, processes and delivers
+fuel, and inspects the public delivery receipt and buffer change in isometric
+view, including both paging controls. Drawer gestures must still submit zero
+world commands. Finally it checks the authoritative expiry and displays the
+released scientist in first person before the ordinary mission debrief.
+
+This order gives the unchanged 1200-tick confinement time to expire within
+the unchanged 2400-tick mission while browser travel and receipt inspection
+consume the running clock. It also handles expiry during the supply trip.
+The source controls exercise both canonical missions and both early and late
+supply completion. Complete browser producer wins still require fresh actual
+input runs; these controls establish runner ordering only.
+
 ## Run the UI loop
 
 After building and verifying the collection:
