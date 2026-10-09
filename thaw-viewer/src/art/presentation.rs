@@ -62,6 +62,9 @@ pub struct Pack {
     /// Optional original/licensed short contacts. Missing classes use Gather.
     #[serde(default)]
     pub contact_sounds: BTreeMap<String, String>,
+    /// Optional physical action stems. New phases stay silent when absent.
+    #[serde(default)]
+    pub action_sounds: BTreeMap<String, String>,
 }
 
 fn default_root() -> String {
@@ -77,8 +80,24 @@ pub fn parse(text: &str) -> Result<Pack, String> {
     if let Some(service) = &pack.station_service {
         service.validate()?;
     }
-    for (kind, file) in &pack.contact_sounds {
-        if !["crystal", "ore", "biological"].contains(&kind.as_str()) {
+    for kind in pack.action_sounds.keys() {
+        if ![
+            "process_start",
+            "process_work",
+            "process_complete",
+            "repel_charge",
+            "repel",
+            "leviathan_retreat",
+        ]
+        .contains(&kind.as_str())
+        {
+            return Err("unknown action sound phase".into());
+        }
+    }
+    for (kind, file) in pack.contact_sounds.iter().chain(&pack.action_sounds) {
+        if pack.contact_sounds.contains_key(kind)
+            && !["crystal", "ore", "biological"].contains(&kind.as_str())
+        {
             return Err("contact sounds require crystal, ore or biological".into());
         }
         if file.is_empty()
@@ -100,7 +119,7 @@ pub fn parse(text: &str) -> Result<Pack, String> {
     }
     // Optional raw fetches must preserve the same literal path in a browser.
     // Percent aliases and controls can be normalized before fetch reaches us.
-    if !pack.contact_sounds.is_empty()
+    if (!pack.contact_sounds.is_empty() || !pack.action_sounds.is_empty())
         && (pack.root.contains(['%', '#', '?']) || pack.root.chars().any(char::is_control))
     {
         return Err("contact sound root must be a literal relative directory".into());
@@ -172,6 +191,13 @@ pub fn install(pack: Pack) {
 pub(crate) fn contact_sounds() -> impl Iterator<Item = (&'static str, &'static str)> {
     PACK.get().into_iter().flat_map(|p| {
         p.contact_sounds
+            .iter()
+            .map(|(k, v)| (k.as_str(), v.as_str()))
+    })
+}
+pub(crate) fn action_sounds() -> impl Iterator<Item = (&'static str, &'static str)> {
+    PACK.get().into_iter().flat_map(|p| {
+        p.action_sounds
             .iter()
             .map(|(k, v)| (k.as_str(), v.as_str()))
     })
@@ -659,6 +685,27 @@ mod tests {
         assert!(
             parse(r#"{"version":1,"resources":{"x":{"scene":"x.glb#Scene0","scale":0}}}"#).is_err()
         );
+    }
+
+    #[test]
+    fn optional_action_sounds_keep_old_packs_and_confine_members() {
+        assert!(parse(r#"{"version":1}"#).unwrap().action_sounds.is_empty());
+        let pack = parse(r#"{"version":1,"action_sounds":{"process_start":"audio/start.ogg","process_work":"audio/work.ogg","process_complete":"audio/complete.ogg","repel":"audio/pulse.ogg","leviathan_retreat":"audio/retreat.ogg"}}"#).unwrap();
+        assert_eq!(pack.action_sounds.len(), 5);
+        for value in [
+            serde_json::json!(null),
+            serde_json::json!([]),
+            serde_json::json!({"custom":"x.ogg"}),
+            serde_json::json!({"repel":"../x.ogg"}),
+            serde_json::json!({"repel":"/x.ogg"}),
+            serde_json::json!({"repel":"x.wav"}),
+            serde_json::json!({"repel":"x%20.ogg"}),
+            serde_json::json!({"repel":8}),
+        ] {
+            assert!(
+                parse(&serde_json::json!({"version":1,"action_sounds":value}).to_string()).is_err()
+            );
+        }
     }
 
     #[test]

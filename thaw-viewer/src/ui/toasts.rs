@@ -70,6 +70,7 @@ pub fn cue_toast(cue: Cue) -> Option<Toast> {
                 Good,
             )
         }
+        Cue::ProcessStart | Cue::RepelCharge => return None,
         Cue::Process => Toast::new(UiIcon::Process, "Cargo processed", "Ready to deposit", Info),
         Cue::Gather | Cue::GatherCrystal | Cue::GatherOre | Cue::GatherBiological => {
             Toast::new(UiIcon::Gather, "Sample gathered", "Stowed in cargo", Info)
@@ -119,7 +120,10 @@ pub fn cue_toast(cue: Cue) -> Option<Toast> {
             "Repel it before it reaches the station",
             Critical,
         ),
-        Cue::Repel => Toast::new(UiIcon::Repel, "Creature repelled", "The way is clear", Good),
+        Cue::Repel => Toast::new(UiIcon::Repel, "Repeller activated", "Pulse delivered", Info),
+        Cue::LeviathanRetreat => {
+            Toast::new(UiIcon::Repel, "Creature retreating", "Repel observed", Good)
+        }
         Cue::Message => Toast::new(
             UiIcon::Message,
             "Team message",

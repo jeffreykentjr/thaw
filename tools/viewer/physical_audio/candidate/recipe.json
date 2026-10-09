@@ -1,0 +1,85 @@
+{
+  "status": "candidate, listening review pending",
+  "sample_rate": 44100,
+  "source": "ElevenLabs eleven_text_to_sound_v2, October 9 scoped pilot",
+  "ffmpeg": "ffmpeg version 7.1.5 Copyright (c) 2000-2026 the FFmpeg developers",
+  "masters": {
+    "completion": "cda31f1da9cc1667c4af3663a4097ca5fe5511cc1514c7f2d0ed1ba518f5a385",
+    "repel": "5370780e3f441f7af9fe5e711d3b1bb20f2bf51ff7dc343c78b477429f041357",
+    "retreat": "c81cb8933a2b50a9c9fa23a1eb9f503258fe4a7f874d756be6bf4af61a7130f7"
+  },
+  "clips": {
+    "process_start": {
+      "source": "completion",
+      "cut_seconds": [
+        0.8,
+        1.8
+      ],
+      "duration_seconds": 0.55,
+      "short_term_dbfs": -19.000000000000014,
+      "decoded_peak_dbfs": -5.970346927642822,
+      "reconstructed_peak_dbtp": -5.7281107902526855,
+      "ogg_sha256": "18fd6e0fc10b715df8f84bd5f7a70900d8eef7c65aaa91d50b51e9345db463ad"
+    },
+    "process_work": {
+      "source": "completion",
+      "cut_seconds": [
+        2.2,
+        3.4
+      ],
+      "duration_seconds": 1.12,
+      "short_term_dbfs": -23.000000000000192,
+      "decoded_peak_dbfs": -11.885841369628906,
+      "reconstructed_peak_dbtp": -11.885841369628906,
+      "ogg_sha256": "37bbe19016006467d6b6af0cc8c6772264cddb790a5eaedbfdc5a58c99c7e483"
+    },
+    "process_complete": {
+      "source": "completion",
+      "cut_seconds": [
+        0.0,
+        0.68
+      ],
+      "duration_seconds": 0.68,
+      "short_term_dbfs": -16.00000000000007,
+      "decoded_peak_dbfs": -3.51021671295166,
+      "reconstructed_peak_dbtp": -3.449104070663452,
+      "ogg_sha256": "b9c89acf71bc5262ff0b5beef552e90d22ce0e2dd171e62e67a2c60ecdbdb256"
+    },
+    "repel_charge": {
+      "source": "repel",
+      "cut_seconds": [
+        0.0,
+        1.7
+      ],
+      "duration_seconds": 0.42,
+      "short_term_dbfs": -20.000000000000004,
+      "decoded_peak_dbfs": -11.35676383972168,
+      "reconstructed_peak_dbtp": -11.32512092590332,
+      "ogg_sha256": "4187d1b232e5f307698edbd4b5cbf49488bda14a8cfeb20d82820eceb9ab8246"
+    },
+    "repel": {
+      "source": "repel",
+      "cut_seconds": [
+        1.7,
+        3.35
+      ],
+      "duration_seconds": 1.65,
+      "short_term_dbfs": -14.000000000000231,
+      "decoded_peak_dbfs": -6.532561779022217,
+      "reconstructed_peak_dbtp": -6.485214710235596,
+      "ogg_sha256": "758989e77fbe3ad168ca83ebcf55f672b8fc7a8c3ed6115cfcbf727954437932"
+    },
+    "leviathan_retreat": {
+      "source": "retreat",
+      "cut_seconds": [
+        0.0,
+        5.65
+      ],
+      "duration_seconds": 5.65,
+      "short_term_dbfs": -17.000000000000206,
+      "decoded_peak_dbfs": -8.622953414916992,
+      "reconstructed_peak_dbtp": -8.60467529296875,
+      "ogg_sha256": "88d9d9f2a84c04d331149aabeac93a6f9c21961dc6e77255cbb55aecec939350"
+    }
+  }
+}

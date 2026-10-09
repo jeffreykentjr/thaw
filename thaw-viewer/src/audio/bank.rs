@@ -1,7 +1,8 @@
 //! The sample set, compiled into the native binary; the web build fetches
 //! `FILES` with the art (`asset_source::raw_sources`), so a new sample is
 //! one line in `bank!` below. `tools/viewer/build_audio_samples.py`
-//! rebuilds the files from their CC0 sources.
+//! rebuilds the ordinary files from their CC0 sources. Explicit packs can
+//! add separately licensed physical action stems.
 
 use std::sync::OnceLock;
 
@@ -16,20 +17,29 @@ static CONTACTS: OnceLock<Vec<ContactSample>> = OnceLock::new();
 
 /// Select only the explicit pack's optional sounds, before web fetching starts.
 /// The ordinary bundled bank and its existing radio cast are unchanged.
+/// Action stems use the same native confinement and browser fetch contract.
 pub(crate) fn configure_contact_samples(root: &str) {
     #[cfg(target_arch = "wasm32")]
     let _ = root;
     let samples = crate::art::presentation::contact_sounds()
+        .chain(crate::art::presentation::action_sounds())
         .map(|(kind, path)| {
             let sound = match kind {
                 "crystal" => Sound::GatherCrystal,
                 "ore" => Sound::GatherOre,
                 "biological" => Sound::GatherBiological,
-                _ => unreachable!("validated contact class"),
+                _ => Sound::from_action_key(kind).expect("validated action sound class"),
             };
             #[cfg(not(target_arch = "wasm32"))]
             let bytes = read_contact(std::path::Path::new(root), path).unwrap_or_else(|error| {
-                bevy::log::warn!("contact sample {path}: {error}; using Gather");
+                bevy::log::warn!(
+                    "optional sound {path}: {error}; using {}",
+                    if sound.phase() {
+                        "silence"
+                    } else {
+                        "its bundled fallback"
+                    }
+                );
                 Vec::new()
             });
             ContactSample {
@@ -127,15 +137,20 @@ macro_rules! bank {
             GatherCrystal,
             GatherOre,
             GatherBiological,
+            ProcessStart,
+            ProcessWork,
+            RepelCharge,
+            LeviathanRetreat,
         }
 
         impl Sound {
             pub const ALL: &[Sound] = &[$(Sound::$sound),*,
-                Sound::GatherCrystal, Sound::GatherOre, Sound::GatherBiological];
+                Sound::GatherCrystal, Sound::GatherOre, Sound::GatherBiological,
+                Sound::ProcessStart, Sound::ProcessWork, Sound::RepelCharge, Sound::LeviathanRetreat];
 
             #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
             fn path(self) -> &'static str {
-                FILES[if self.contact() { Sound::Gather as usize } else { self as usize }]
+                FILES[if self.contact() || self.phase() { Sound::Gather as usize } else { self as usize }]
             }
 
             /// On the web the samples are fetched with the art; read
@@ -146,7 +161,8 @@ macro_rules! bank {
                     $(Sound::$sound => include_bytes!(
                         concat!("../../assets/audio/", $file, ".ogg")
                     )),*,
-                    Sound::GatherCrystal | Sound::GatherOre | Sound::GatherBiological =>
+                    Sound::GatherCrystal | Sound::GatherOre | Sound::GatherBiological
+                    | Sound::ProcessStart | Sound::ProcessWork | Sound::RepelCharge | Sound::LeviathanRetreat =>
                         include_bytes!("../../assets/audio/gather.ogg"),
                 };
                 #[cfg(target_arch = "wasm32")]
@@ -206,7 +222,33 @@ bank! {
     RadioMargulisReceipts => "radio_margulis_receipts",
 }
 
+pub(super) fn selected(sound: Sound) -> bool {
+    CONTACTS
+        .get()
+        .is_some_and(|samples| samples.iter().any(|s| s.sound == sound))
+}
+
 impl Sound {
+    pub(super) fn from_action_key(key: &str) -> Option<Self> {
+        Some(match key {
+            "process_start" => Self::ProcessStart,
+            "process_work" => Self::ProcessWork,
+            "process_complete" => Self::Process,
+            "repel_charge" => Self::RepelCharge,
+            "repel" => Self::Repel,
+            "leviathan_retreat" => Self::LeviathanRetreat,
+            _ => return None,
+        })
+    }
+    pub(super) fn phase(self) -> bool {
+        matches!(
+            self,
+            Self::ProcessStart | Self::ProcessWork | Self::RepelCharge | Self::LeviathanRetreat
+        )
+    }
+    pub(super) fn action(self) -> bool {
+        self.phase() || matches!(self, Self::Process | Self::Repel)
+    }
     fn contact(self) -> bool {
         matches!(
             self,
