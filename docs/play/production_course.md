@@ -3,7 +3,8 @@
 Approved restart, October 7, 2026. This course connects visual production,
 human commands and research presentation. It supplements the
 [curated-action continuation](continuation_2026_10_05.md), retaining all of its
-mission coverage. Human feedback is deferred and does not block engineering. The owner approved
+mission coverage. The October 9 owner review now steers production through
+[the review continuation](owner_review_continuation.md). The owner approved
 the full presentation program, including later LOD, GPU effects with fallbacks
 and an optional shoulder camera. [The recovery and working handoff](restart_progress.md) records portable source
 histories, reproduced artifacts, owned continuations and remaining acceptance
@@ -223,8 +224,10 @@ CPU WebGL2 and deterministic-capture fallbacks. Ship only a measured worthwhile
 result. Otherwise record the reviewed negative conclusion and close the trial.
 
 The shoulder camera is optional after current eye/contact defects are repaired;
-first person remains supported for play and capture. Stay on current Bevy and
-Kira. HRTF, an engine migration and hosted play are outside this program.
+first person remains supported for play and capture. The separately approved
+[Bevy 0.20 continuation](review_milestone_and_bevy_020.md) now governs engine
+migration; preserve the patched audio path. HRTF and hosted play remain outside
+this program.
 
 ## Acceptance and delivery
 
@@ -257,8 +260,8 @@ next merge. Keep numeric allowances, coverage and art bands unchanged.
 
 Publish one accepted gallery and audible gameplay reel from the combined build
 covering the three worlds, both playable cameras and meaningful consequences.
-Player and creator docs accompany their consumers. Label scripted evidence;
-future human feedback remains separate.
+Player and creator docs accompany their consumers. Label scripted evidence
+and act on the current owner feedback without treating it as art approval.
 
 ## Resource discipline and completion
 
@@ -277,6 +280,8 @@ build cache. Unfinished work needs a pushed reproducible handoff, owner, next
 action, current failures and remaining gates; retained trees need a purpose.
 No unnamed WIP or unexplained draft remains at handoff.
 
-No new paid model, image, voice or sound calls or public releases are authorized.
-The frozen paper is outside this work. Engineering continues through the full
-program while novice feedback remains deferred.
+The October 9 owner instruction authorizes the bounded ElevenLabs sound-effects
+pilot in the [review continuation](owner_review_continuation.md#sound-authorization-and-limits).
+No new paid model campaigns, images, voices, subscriptions or public releases
+are authorized. The frozen paper is outside this work. Engineering continues
+through the full program with the owner review now directing production.

@@ -96,5 +96,7 @@ required evidence, verify residual coverage and retire completed worktrees
 without force. Audit live readers and Cargo locks before removing a completed
 cache. A timeout observation does not prove process termination.
 
-No new paid generation, voices, public release or frozen-paper edits are part
-of this stage.
+The later October 9 owner review authorizes a bounded ElevenLabs effects pilot
+and directs the [presentation continuation](owner_review_continuation.md).
+Other new paid generation, voices, subscriptions, public release and frozen-paper
+edits remain outside this stage.
