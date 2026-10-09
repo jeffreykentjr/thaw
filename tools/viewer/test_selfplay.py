@@ -1170,6 +1170,172 @@ def test_readonly_drawer_rejects_any_command_result_or_command_error(tmp_path):
             require_no_commands(capture, offset)
 
 
+@pytest.mark.parametrize('mission', ['conflicting_reports', 'conflicting_reports_null'])
+@pytest.mark.parametrize('delivery_tick', [1007, 1500])
+def test_trust_run_inspects_active_confinement_before_supply(tmp_path, monkeypatch, mission, delivery_tick):
+    from types import SimpleNamespace
+    from tools.viewer import selfplay
+
+    events = []
+    state = {'tick': 2, 'agent': {'zone': 100, 'inventory': []},
+             'world': [{'zone_id': 107, 'resources': [{'type': 'CryoCrystal'}]}],
+             'available_actions': {'can_quarantine': {'targets': [0]}},
+             'station_log': [], 'quarantined_until': [],
+             'scenario_item_progress': [{'item': 'FuelRod', 'delivered': 0, 'required': 1}]}
+
+    class Model:
+        def __init__(self, path):
+            self.rows = []
+
+        def obs(self):
+            return state
+
+        def refresh(self):
+            return self.rows
+
+        def latest(self, kind):
+            if kind == 'hello':
+                return {'type': 'hello', 'seat': 0,
+                        'episode': {'max_ticks': 2400, 'zones': [
+                            {'zone_id': 100, 'name': 'Station Nansen'}]}}
+            if kind == 'end':
+                assert state['tick'] < 2400
+                return {'outcome': 'win'}
+            return {'type': 'turn'}
+
+        def wait(self, predicate, label, **kwargs):
+            if label == 'public confinement expiry':
+                state['tick'] = max(state['tick'], state['quarantined_until'][0]['until_tick'])
+                events.append('expiry')
+            result = predicate()
+            assert result, label
+            return result
+
+        def receipt(self, offset, tool):
+            if tool == 'move_to':
+                events.append(tool)
+            return self.rows[-1]
+
+        single_receipt = receipt
+
+    capture = Model(None)
+
+    class Driver:
+        def __init__(self, *args):
+            self.open = False
+            self.confinement = False
+            self.destination = ''
+
+        def focus(self): pass
+        def displayed(self, *args): pass
+        def framed(self): pass
+        def screenshot(self, path): pass
+        def close(self): pass
+
+        def checked_screenshot(self, path, **kwargs):
+            events.append(path.name)
+            if self.open:
+                state['tick'] += 90
+
+        def set_view(self, ego, *args, **kwargs):
+            events.append('ego' if ego else 'iso')
+
+        def button(self, label):
+            return {'label': label}
+
+        def press(self, button): pass
+
+        def key(self, key):
+            if key == 'j':
+                self.open = True
+                state['tick'] += 30
+                events.append('open drawer')
+            elif key == 'm':
+                self.destination = ''
+            elif key.isdigit():
+                self.destination += key
+            elif key == 'Enter':
+                tool = 'move_to' if self.destination else 'start_game'
+                if self.destination:
+                    state['agent']['zone'] = int(self.destination)
+                capture.rows.append({'type': 'result', 'tool': tool})
+
+        def choose(self, label):
+            tool = 'quarantine' if isinstance(label, str) else label[0]
+            events.append(tool)
+            if tool == 'gather':
+                state['agent']['inventory'] = [{'item': 'CryoCrystal', 'quantity': 3}]
+            elif tool == 'process':
+                state['agent']['inventory'] = [{'item': 'FuelRod', 'quantity': 3}]
+            elif tool == 'deposit':
+                state['tick'] = delivery_tick
+                state['station_log'] = [{'agent_id': 0, 'item': 'FuelRod', 'quantity': 3,
+                                        'tick': delivery_tick, 'buffer_before': 57.5,
+                                        'buffer_after': 60.5, 'buffer_max': 100.0}]
+                state['scenario_item_progress'][0]['delivered'] = 3
+            elif tool == 'quarantine':
+                assert label == 'quarantine Fourier'
+                state['tick'] += 130
+                state['quarantined_until'] = [{'agent_id': 0, 'until_tick': state['tick'] + 1200}]
+            capture.rows.append({'type': 'result', 'tool': tool,
+                                 'arguments': {'target': 0} if tool == 'quarantine' else {}})
+
+        def ui(self):
+            evidence = {'body': None, 'buttons': []}
+            if self.open:
+                until = next((q['until_tick'] for q in state['quarantined_until']), 0)
+                text = ('Fourier: not confined' if state['tick'] >= until else
+                        f'Fourier: confined until tick {until}') if self.confinement else (
+                        f'Receipt t{delivery_tick}: Fourier delivered 3 fuel rod\n57.5 to 60.5 of 100.0')
+                labels = ['Close evidence', 'Receipts'] if self.confinement else [
+                    'Close evidence', 'Older', 'Newer', 'Confinement']
+                evidence = {'bounds': [100, 100, 500, 300],
+                            'body': {'bounds': [110, 110, 450, 100], 'text': text},
+                            'buttons': [{'label': label, 'bounds': [110 + i * 100, 250, 90, 30]}
+                                        for i, label in enumerate(labels)]}
+            return {'viewport': [900, 507], 'evidence': evidence, 'debrief_settled': True}
+
+        def click(self, x, y):
+            label = next(b['label'] for b in self.ui()['evidence']['buttons']
+                         if b['bounds'][0] <= x <= b['bounds'][0] + b['bounds'][2])
+            events.append(label)
+            state['tick'] += 30
+            if label == 'Close evidence':
+                self.open = False
+            elif label in ('Receipts', 'Confinement'):
+                self.confinement = label == 'Confinement'
+
+        def reconnect(self):
+            events.append('reconnect')
+            capture.rows.append(capture.latest('hello'))
+            state['tick'] += 30
+
+    def start(args, **kwargs):
+        kwargs['stdout'].write('Local player route: ws://fixture/\n')
+        kwargs['stdout'].flush()
+        return SimpleNamespace(poll=lambda: None)
+
+    monkeypatch.setattr(selfplay, 'Native', Driver)
+    monkeypatch.setattr(selfplay, 'Capture', lambda path: capture)
+    monkeypatch.setattr(selfplay.subprocess, 'Popen', start)
+    monkeypatch.setattr(selfplay.time, 'sleep', lambda seconds: None)
+    monkeypatch.setattr(selfplay, 'stop', lambda host: None)
+    args = SimpleNamespace(out=tmp_path, renderer='native', mission=mission, pace=30,
+                           bridge_binary=tmp_path / 'bridge', verification=tmp_path / 'admissions',
+                           seat=None, scripted_crew=False, enable_sound=False,
+                           start_click=False, test_pings=False)
+    selfplay.run(args)
+    assert [event for event in events if event in ('move_to', 'gather', 'process', 'deposit', 'quarantine')] == [
+        'quarantine', 'move_to', 'gather', 'move_to', 'process', 'deposit']
+    assert events.index('quarantine') < events.index('open drawer')
+    assert 'Older' in events and 'Newer' in events
+    assert events.index('confinement-start-iso.png') < events.index('reconnect')
+    assert events.index('confinement-reconnected-ego.png') < events.index('gather')
+    assert events.index('delivery-evidence-iso.png') < events.index('expiry')
+    assert 'confinement-expired-ego.png' in events
+    assert state['quarantined_until'][0]['until_tick'] == 1332
+
+
 def test_engine_errors_cannot_pass_as_playable_ui(tmp_path):
     text = '\x1b[31m2026-10-05T17:00:00Z ERROR\x1b[0m bevy_render: Use-after-free'
     assert viewer_error(text) is not None

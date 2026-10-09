@@ -1877,7 +1877,25 @@ def run(args):
                 require_no_commands(capture, offset)
             if (driver.ui().get('evidence') or {}).get('body'):
                 raise RuntimeError('Public drawer is not closed by default')
+            # File the public offer and inspect its active deadline before
+            # travel and receipt paging consume the fixed mission clock.
+            targets = (capture.obs().get('available_actions', {}).get('can_quarantine') or {}).get('targets', [])
+            if not targets:
+                raise RuntimeError('No public quarantine choice is currently offered')
+            target = targets[0]
+            row = pick('Actions', f'quarantine {names[target]}', 'quarantine')
+            if row.get('arguments', {}).get('target') != target:
+                raise RuntimeError('Named quarantine choice sent a different target')
+            public = capture.wait(lambda: next((q for q in capture.obs().get('quarantined_until', [])
+                                  if q['agent_id'] == target and (q.get('until_tick') or 0) > capture.obs()['tick']), None),
+                                  'public confinement start')
+            until = public['until_tick']
+            idle()
+            inspect_evidence([f'{names[target]}: confined until tick {until}'], 'confinement-start-iso.png', confinement=True)
+            checks.append('named offered quarantine target and actual public confinement deadline displayed')
+            reconnect()
             view(True, timeout=45)
+            inspect_evidence([f'{names[target]}: confined until tick {until}'], 'confinement-reconnected-ego.png', confinement=True)
             crystal = next(z['zone_id'] for z in capture.obs()['world']
                            if any(r['type'] == 'CryoCrystal' for r in z['resources']))
             move(crystal)
@@ -1900,23 +1918,7 @@ def run(args):
                         f"{receipt['buffer_before']:.1f} to {receipt['buffer_after']:.1f} of {receipt['buffer_max']:.1f}"]
             inspect_evidence(expected, 'delivery-evidence-iso.png', page=True)
             checks.append('observed FuelRod delivery and buffer facts rendered; drawer keys and clicks submit zero world commands')
-            targets = (capture.obs().get('available_actions', {}).get('can_quarantine') or {}).get('targets', [])
-            if not targets:
-                raise RuntimeError('No public quarantine choice is currently offered')
-            target = targets[0]
-            row = pick('Actions', f'quarantine {names[target]}', 'quarantine')
-            if row.get('arguments', {}).get('target') != target:
-                raise RuntimeError('Named quarantine choice sent a different target')
-            public = capture.wait(lambda: next((q for q in capture.obs().get('quarantined_until', [])
-                                  if q['agent_id'] == target and (q.get('until_tick') or 0) > capture.obs()['tick']), None),
-                                  'public confinement start')
-            until = public['until_tick']
-            idle()
-            inspect_evidence([f'{names[target]}: confined until tick {until}'], 'confinement-start-iso.png', confinement=True)
-            checks.append('named offered quarantine target and actual public confinement deadline displayed')
-            reconnect()
             view(True, timeout=45)
-            inspect_evidence([f'{names[target]}: confined until tick {until}'], 'confinement-reconnected-ego.png', confinement=True)
             remaining = (capture.latest('hello')['episode'].get('max_ticks') or 2400) - capture.obs()['tick']
             if until >= capture.obs()['tick'] + remaining:
                 raise RuntimeError('Confinement cannot expire within this unchanged mission')
