@@ -18,6 +18,8 @@ import numpy as np
 
 RATE = 44_100
 PEAK_DB = -1.0
+# Leave codec/interpolation headroom while retaining the encoded -1 dB ceiling.
+SOURCE_PEAK_DB = -2.0
 WORLD_DB = -15.0
 PROFILES = {"crystal": (0.28, 17), "ore": (0.26, 29), "biological": (0.34, 43)}
 
@@ -62,7 +64,7 @@ def normalized(samples):
         raise ValueError("contact must contain finite, nonzero samples")
     samples = samples / np.max(np.abs(samples))
     gain = 10 ** ((WORLD_DB - short_term_db(samples)) / 20)
-    ceiling = 10 ** (PEAK_DB / 20)
+    ceiling = 10 ** (SOURCE_PEAK_DB / 20)
     gain = min(gain, ceiling / np.max(np.abs(samples)))
     result = samples * gain
     # Prevent accidental late, looping or sustained recipes from becoming contacts.
@@ -75,6 +77,29 @@ def normalized(samples):
 
 def pcm(samples):
     return np.rint(samples * 32767).astype("<i2").tobytes()
+
+
+def decoded_samples(path, oversample=1):
+    """Decode the actual Vorbis bytes, optionally reconstructing at 4x rate."""
+    command = ["ffmpeg", "-nostdin", "-v", "error", "-i", str(path)]
+    if oversample != 1:
+        command += ["-af", f"aresample={RATE * oversample}:filter_size=32:filter_type=kaiser:kaiser_beta=9:exact_rational=1"]
+    result = subprocess.run(command + ["-f", "f32le", "pipe:1"],
+                            capture_output=True, check=True, timeout=20)
+    return np.frombuffer(result.stdout, dtype="<f4")
+
+
+def encoded_levels(path):
+    decoded = decoded_samples(path)
+    reconstructed = decoded_samples(path, 4)
+    for samples in (decoded, reconstructed):
+        if not len(samples) or not np.isfinite(samples).all() or not np.any(samples):
+            raise ValueError("encoded contact must contain finite nonzero samples")
+    peak = float(20 * np.log10(np.max(np.abs(decoded))))
+    true_peak = float(20 * np.log10(np.max(np.abs(reconstructed))))
+    if max(peak, true_peak) > PEAK_DB:
+        raise ValueError(f"encoded contact exceeds {PEAK_DB} dB ceiling: {peak:.3f} dBFS, {true_peak:.3f} dBTP")
+    return peak, true_peak
 
 
 def stage(out, seed=0):
@@ -104,12 +129,17 @@ def stage(out, seed=0):
                             "-map_metadata", "-1", "-c:a", "libvorbis", "-q:a", "3",
                             "-fflags", "+bitexact", "-flags:a", "+bitexact", str(ogg)],
                            check=True, timeout=20)
+            decoded_peak, true_peak = encoded_levels(ogg)
             record["clips"][name] = {
                 "frames": len(samples), "peak_dbfs": float(20 * np.log10(np.max(np.abs(samples)))),
                 "short_term_dbfs": short_term_db(samples),
+                "decoded_peak_dbfs": decoded_peak, "reconstructed_4x_peak_dbtp": true_peak,
                 "wav_sha256": hashlib.sha256(wav.read_bytes()).hexdigest(),
                 "ogg_sha256": hashlib.sha256(ogg.read_bytes()).hexdigest(),
             }
+        pack = {"version": 1, "root": ".", "contact_sounds": {
+            name: f"contact_{name}.ogg" for name in PROFILES}}
+        (out / "contact-pack.json").write_text(json.dumps(pack, indent=2) + "\n")
         record["status"] = "staged"
     except Exception as error:
         primary_error = error

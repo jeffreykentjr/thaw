@@ -1,5 +1,49 @@
 # Close-view field equipment
 
+## Observed human work under review (2026-10-06)
+
+Complete First supply captures exposed empty hands while gathering and
+processing were pending. When the seat missed the single start observation,
+the old presentation waited for success and then played the work gesture.
+
+The candidate projects the seat's own pending, started or in-progress work
+into a continuous pose. It enters once, holds contact and releases after an
+observed completion, interruption, target change or scientist change. Pending
+updates do not restart it. Successful completion still requires observed cargo
+change for output effects; canceling does not perform an extraction. A
+following deposit takes precedence over recovery.
+
+The projection marks only the human seat's own observed action. Teammates do
+not acquire inferred work, and spectator result events retain their existing
+beat schedule. Offline seat captures use the same projection. A later outcome
+cannot change an earlier replay prefix; rewind removes later starts and
+restores unfinished work. The markers are viewer state derived from observations,
+not a protocol change or an additional source of world knowledge.
+
+Native format, strict clippy and 598 tests pass, with four existing ignores.
+Focused checks cover real seat projection, missed starts, repeated pending
+updates, output honesty, early cancellation, changed targets, immediate
+delivery, prefix equality and rewind. Full motion, actual-input and renderer
+review remain required. No bundled equipment has changed.
+
+An initial broader prototype changed spectator beat timing. The existing
+motion checks rejected it for lost action contacts and increased camera jerk.
+It is excluded. Those allowances and historical cases remain unchanged.
+
+Fresh recovery review found that a delayed delivery receipt could replace
+an earlier processing recovery and enter its camera weights before the seat
+observed it. Finite seat gestures now respect the first observation frame in
+both queries; spectator timing is retained. The direct late-receipt regression
+and all 600 native tests pass, with four existing ignores. Fresh source review,
+rebuilt browser artifacts and actual-input acceptance remain pending. The
+original recovered build's five unchanged motion cases pass their existing
+limits; they do not exercise this new seat receipt repair.
+
+This repair does not finish the art. Current whole frames still show an
+unconvincing gather workface, empty processing gestures and a view facing the
+stack instead of a usable station panel. Fix their composition and shared
+physical contacts before accepting material previews.
+
 ## Shared work surfaces under development (2026-10-05)
 
 ### Fog-dependent placement repair

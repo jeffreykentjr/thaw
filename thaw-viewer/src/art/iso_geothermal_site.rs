@@ -9,7 +9,6 @@ use crate::live::ViewState;
 use crate::overlay_fog::{FogState, FogView};
 use crate::replay::{ReplayRes, ResourceNode};
 
-use super::iso_surface::visible_ground_height;
 use super::regions;
 
 const SCENE: &str = "embedded://mesh/thaw_geothermal_site.glb#Scene0";
@@ -18,8 +17,24 @@ const XENO_SCENE: &str = "embedded://mesh/thaw_moss_colony.glb#Scene0";
 #[derive(Component)]
 pub(crate) struct GeothermalSite(u32);
 
+impl GeothermalSite {
+    pub(crate) fn zone(&self) -> u32 {
+        self.0
+    }
+}
+
 #[derive(Component)]
 pub(crate) struct WarmCrevice(u64);
+impl WarmCrevice {
+    pub(super) fn visible(&self, replay: &crate::replay::Replay, fog: &FogView, tick: f32) -> bool {
+        let stocked = replay
+            .try_frame(tick)
+            .and_then(|frame| frame.nodes.as_ref())
+            .and_then(|nodes| nodes.iter().find(|node| node.id == self.0))
+            .is_none_or(|node| node.q > 0.0);
+        node_current(fog, self.0) && stocked
+    }
+}
 
 fn node_current(fog: &FogView, id: u64) -> bool {
     !fog.on
@@ -29,9 +44,13 @@ fn node_current(fog: &FogView, id: u64) -> bool {
 }
 
 fn layout(replay: &crate::replay::Replay, zone_id: u32) -> Option<(Vec2, Vec2, Vec2)> {
-    let zone = replay.map.zones.iter().find(|zone| zone.id == zone_id)?;
+    layout_on_map(&replay.map, zone_id)
+}
+
+fn layout_on_map(map: &crate::replay::MapData, zone_id: u32) -> Option<(Vec2, Vec2, Vec2)> {
+    let zone = map.zones.iter().find(|zone| zone.id == zone_id)?;
     let center = Vec2::new(zone.x, zone.y);
-    let outpost = replay.map.zones.iter().find(|zone| zone.is_outpost)?;
+    let outpost = map.zones.iter().find(|zone| zone.is_outpost)?;
     let mut away = (center - Vec2::new(outpost.x, outpost.y)).normalize_or_zero();
     if away.length_squared() < 0.5 {
         away = Vec2::X;
@@ -91,7 +110,11 @@ pub(crate) fn rock_face(replay: &crate::replay::Replay, zone: u32, from: Vec2) -
 /// A visible work point on this site's rock face. Its slight along-road shift
 /// distinguishes nodes that share a zone without using hidden coordinates.
 pub(crate) fn contact(replay: &crate::replay::Replay, node: &ResourceNode) -> Option<Vec2> {
-    let (anchor, along, side) = layout(replay, node.zone_id)?;
+    contact_on_map(&replay.map, node)
+}
+
+pub(super) fn contact_on_map(map: &crate::replay::MapData, node: &ResourceNode) -> Option<Vec2> {
+    let (anchor, along, side) = layout_on_map(map, node.zone_id)?;
     let spread = match node.id % 3 {
         0 => -4.0,
         1 => 0.0,
@@ -122,90 +145,162 @@ pub(crate) fn xenoflora_contact(
 pub(crate) fn spawn_sites(
     mut commands: Commands,
     replay: Res<ReplayRes>,
+    construction: Option<Res<super::surface_layers::Construction>>,
     server: Res<AssetServer>,
+    refresh: Option<Res<super::discovery::DiscoveryRefresh>>,
+    existing: Query<(
+        Entity,
+        &GeothermalSite,
+        Option<&super::surface_layers::StagedLayer>,
+    )>,
+    crevices: Query<(
+        Entity,
+        &WarmCrevice,
+        Option<&super::surface_layers::StagedLayer>,
+    )>,
 ) {
-    let known_regions = regions::regions(&replay);
+    let construction = construction.as_deref();
+    let replay = construction.map_or(&*replay, |construction| &construction.replay);
+
+    if super::discovery::refreshing(refresh.as_deref()) {
+        for (entity, site, staged) in &existing {
+            if !super::surface_layers::belongs(staged, construction) {
+                continue;
+            }
+            if super::discovery::site_zone(refresh.as_deref(), site.0) {
+                commands.entity(entity).despawn();
+            }
+        }
+        for (entity, site, staged) in &crevices {
+            if !super::surface_layers::belongs(staged, construction) {
+                continue;
+            }
+            if replay
+                .map
+                .resources
+                .iter()
+                .find(|node| node.id == site.0)
+                .is_none_or(|node| super::discovery::site_zone(refresh.as_deref(), node.zone_id))
+            {
+                commands.entity(entity).despawn();
+            }
+        }
+    }
+    let known_regions = regions::regions(replay);
     let mut zones = Vec::new();
     for node in replay.map.resources.iter().filter(|node| {
-        node.resource_type == "geothermal_ore"
+        super::discovery::site_zone(refresh.as_deref(), node.zone_id)
+            && node.resource_type == "geothermal_ore"
             && !super::presentation::replaces_resource(&node.resource_type)
     }) {
         if zones.contains(&node.zone_id) {
             continue;
         }
         zones.push(node.zone_id);
-        let Some((anchor, _, side)) = layout(&replay, node.zone_id) else {
+        let Some((anchor, _, side)) = layout(replay, node.zone_id) else {
             continue;
         };
         let yaw = side.x.atan2(side.y);
-        commands.spawn((
-            DespawnOnExit(ViewState::Ready),
-            GeothermalSite(node.zone_id),
-            WorldAssetRoot(server.load(SCENE)),
-            RenderLayers::layer(0),
-            Transform::from_xyz(
-                anchor.x,
-                visible_ground_height(anchor, &known_regions, &replay) + 1.4,
-                anchor.y,
-            )
-            .with_rotation(Quat::from_rotation_y(yaw)),
-            Visibility::Hidden,
-        ));
+        super::surface_layers::spawn(
+            &mut commands,
+            construction,
+            (
+                DespawnOnExit(ViewState::Ready),
+                GeothermalSite(node.zone_id),
+                WorldAssetRoot(server.load(SCENE)),
+                RenderLayers::layer(0),
+                Transform::from_xyz(
+                    anchor.x,
+                    super::surface_layers::height(anchor, &known_regions, replay, construction)
+                        + 1.4,
+                    anchor.y,
+                )
+                .with_rotation(Quat::from_rotation_y(yaw)),
+                Visibility::Hidden,
+            ),
+        );
     }
     // Shared heat and xenoflora sites keep the opposite shoulder placement.
     // A standalone observed biological node gets the same colony at its
     // node position. Current visibility and quantity gate this resource.
     for node in replay.map.resources.iter().filter(|node| {
-        node.resource_type == "xenoflora_sample"
+        super::discovery::site_zone(refresh.as_deref(), node.zone_id)
+            && node.resource_type == "xenoflora_sample"
             && !super::presentation::replaces_resource(&node.resource_type)
     }) {
-        let Some(at) = xenoflora_contact(&replay, node) else {
+        let Some(at) = xenoflora_contact(replay, node) else {
             continue;
         };
-        commands.spawn((
-            DespawnOnExit(ViewState::Ready),
-            WarmCrevice(node.id),
-            WorldAssetRoot(server.load(XENO_SCENE)),
-            RenderLayers::layer(0),
-            Transform::from_xyz(
-                at.x,
-                visible_ground_height(at, &known_regions, &replay) - 0.5,
-                at.y,
-            )
-            .with_scale(Vec3::splat(0.42)),
-            Visibility::Hidden,
-        ));
+        super::surface_layers::spawn(
+            &mut commands,
+            construction,
+            (
+                DespawnOnExit(ViewState::Ready),
+                WarmCrevice(node.id),
+                WorldAssetRoot(server.load(XENO_SCENE)),
+                RenderLayers::layer(0),
+                Transform::from_xyz(
+                    at.x,
+                    super::surface_layers::height(at, &known_regions, replay, construction) - 0.5,
+                    at.y,
+                )
+                .with_scale(Vec3::splat(0.42)),
+                Visibility::Hidden,
+            ),
+        );
     }
 }
 
+pub(crate) fn site_visible(map: &crate::replay::MapData, fog: &FogView, zone: u32) -> bool {
+    map.resources.iter().any(|node| {
+        node.zone_id == zone && node.resource_type == "geothermal_ore" && node_current(fog, node.id)
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn update_sites(
     replay: Res<ReplayRes>,
     fog: Res<FogView>,
     playback: Res<crate::playback::Playback>,
-    mut sites: Query<(&GeothermalSite, &mut Visibility)>,
-    mut crevices: Query<(&WarmCrevice, &mut Visibility), Without<GeothermalSite>>,
+    preparation: Option<Res<super::surface_prepare::SurfacePreparation>>,
+    construction: Option<Res<super::surface_layers::Construction>>,
+    mut last: Local<super::surface_layers::SceneryVisibilityState>,
+    mut sites: Query<(
+        Ref<GeothermalSite>,
+        Option<&super::surface_layers::StagedLayer>,
+        &mut Visibility,
+    )>,
+    mut crevices: Query<
+        (
+            &WarmCrevice,
+            Option<&super::surface_layers::StagedLayer>,
+            &mut Visibility,
+        ),
+        Without<GeothermalSite>,
+    >,
 ) {
-    if fog.is_changed() {
-        for (site, mut visible) in &mut sites {
-            let exposed = replay.map.resources.iter().any(|node| {
-                node.zone_id == site.0
-                    && node.resource_type == "geothermal_ore"
-                    && node_current(&fog, node.id)
-            });
-            *visible = if exposed {
-                Visibility::Inherited
-            } else {
-                Visibility::Hidden
-            };
+    let changed = last.refresh(&replay, preparation.as_deref(), construction.as_deref());
+    let policy = super::surface_layers::SceneryVisibility::new(
+        &replay,
+        preparation.as_deref(),
+        construction.as_deref(),
+    );
+    for (site, staged, mut visible) in &mut sites {
+        if !fog.is_changed() && !site.is_added() && !changed {
+            continue;
         }
+        let exposed =
+            site_visible(&replay.map, &fog, site.zone()) && policy.allows(site.zone(), staged);
+        *visible = if exposed {
+            Visibility::Inherited
+        } else {
+            Visibility::Hidden
+        };
     }
-    for (site, mut visible) in &mut crevices {
-        let stocked = replay
-            .try_frame(playback.tick)
-            .and_then(|frame| frame.nodes.as_ref())
-            .and_then(|nodes| nodes.iter().find(|node| node.id == site.0))
-            .is_none_or(|node| node.q > 0.0);
-        *visible = if node_current(&fog, site.0) && stocked {
+    for (site, staged, mut visible) in &mut crevices {
+        *visible = if site.visible(&replay, &fog, playback.tick)
+            && policy.allows_node(&replay.map, site.0, staged)
+        {
             Visibility::Inherited
         } else {
             Visibility::Hidden

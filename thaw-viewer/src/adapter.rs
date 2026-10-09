@@ -158,8 +158,13 @@ pub fn replay_from_header(h: &SpectatorHeader) -> Replay {
         frames: Vec::new(),
         live: false,
         generation: 0,
+        revision: 0,
+        rewinds: 0,
         derived: Default::default(),
         memo: Default::default(),
+        height_memo: Default::default(),
+        ground_memo: Default::default(),
+        path_memo: Default::default(),
     }
 }
 
@@ -188,6 +193,11 @@ fn agent_frame(a: &SpectatorAgent) -> AgentFrame {
         last: Some(action_name(&a.last_action)),
         last_result: Some(a.last_result.clone()),
         last_tick: Some(a.last_result_tick),
+        own_action_observed: false,
+        own_work_pending: false,
+        own_inventory_complete: false,
+        own_gather_support: None,
+        gather_receipt: None,
         exhausted: a.is_exhausted,
         msg: a.last_message.as_ref().map(|m| {
             std::sync::Arc::new(MessageFrame {

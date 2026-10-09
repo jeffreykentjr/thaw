@@ -1,6 +1,6 @@
 //! Live input captures must wait for the current first-person scene to load.
-//! Generation markers belong to the actual near-field constructors, including
-//! valid empty geometry. A zone marker cannot stand in for open ground.
+//! The async terrain installer owns construction readiness, including valid
+//! empty layers. Available zone detail cannot stand in for missing open ground.
 
 use bevy::asset::{AssetId, VisitAssetDependencies};
 use bevy::prelude::*;
@@ -13,11 +13,6 @@ use bevy::render::{ExtractSchedule, MainWorld, RenderApp};
 use bevy::world_serialization::WorldAssetRoot;
 
 use super::iso_thermal_material::ThermalTerrainMaterial;
-
-#[derive(Component)]
-pub struct GroundPrepared(pub u64);
-#[derive(Component)]
-pub struct ZonesPrepared(pub u64);
 
 #[derive(Resource, Default)]
 pub struct PlayerReadiness {
@@ -46,13 +41,16 @@ impl PlayerReadiness {
 }
 
 pub fn register(app: &mut App) {
-    app.init_resource::<PlayerReadiness>().add_systems(
-        PostUpdate,
-        update_readiness
-            .after(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate)
-            .before(crate::seat::controls::PlayerProbe)
-            .run_if(|probe: Res<crate::seat::controls::UiProbe>| probe.0),
-    );
+    app.init_resource::<PlayerReadiness>()
+        .init_resource::<super::geometry::GeometryReadiness>()
+        .add_systems(
+            PostUpdate,
+            update_readiness
+                .after(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate)
+                .after(super::geometry::GeometryReadinessUpdate)
+                .before(crate::seat::controls::PlayerProbe)
+                .run_if(|probe: Res<crate::seat::controls::UiProbe>| probe.0),
+        );
     if let Some(render) = app.get_sub_app_mut(RenderApp) {
         render.add_systems(ExtractSchedule, report_pipelines);
     }
@@ -187,8 +185,7 @@ fn update_readiness(
     rig: Res<crate::camera::CameraRig>,
     state: Res<State<crate::live::ViewState>>,
     server: Res<AssetServer>,
-    ground: Query<&GroundPrepared>,
-    zones: Query<&ZonesPrepared>,
+    geometry: Res<super::geometry::GeometryReadiness>,
     roots: Query<&WorldAssetRoot, Without<super::presentation::StructureVariant>>,
     drawn: Query<(
         &Mesh3d,
@@ -203,8 +200,7 @@ fn update_readiness(
     structures: Query<(&super::presentation::StructureVariants, &Visibility)>,
 ) {
     let generation = replay.generation;
-    let constructors_ready =
-        ground.iter().any(|p| p.0 == generation) && zones.iter().any(|p| p.0 == generation);
+    let constructors_ready = geometry.ready_for(generation);
     let roots_ready = roots.iter().all(|root| {
         server
             .get_load_states(root.id())
@@ -405,28 +401,54 @@ mod tests {
         assert!(!ready.ready());
     }
 
+    #[derive(Resource, Default)]
+    struct ProbeValues(Vec<bool>);
+
+    fn fixture() -> App {
+        let mut app = super::super::geometry::tests::lifecycle_app();
+        app.add_plugins((
+            MinimalPlugins,
+            bevy::asset::AssetPlugin::default(),
+            bevy::transform::TransformPlugin,
+            bevy::camera::visibility::VisibilityPlugin,
+        ));
+        app.insert_resource(crate::seat::controls::UiProbe(true))
+            .init_resource::<Assets<bevy::mesh::skinning::SkinnedMeshInverseBindposes>>()
+            .init_resource::<ProbeValues>();
+        register(&mut app);
+        app.add_systems(
+            PostUpdate,
+            (|ready: Res<PlayerReadiness>, mut values: ResMut<ProbeValues>| {
+                values.0.push(ready.ready());
+            })
+            .in_set(crate::seat::controls::PlayerProbe),
+        );
+        app
+    }
+
+    fn tick(app: &mut App) {
+        super::super::geometry::tests::render_frame(app);
+        app.world_mut()
+            .resource_mut::<PlayerReadiness>()
+            .pipelines_ready = true;
+        app.update();
+        assert_eq!(
+            app.world().resource::<ProbeValues>().0.last(),
+            Some(&app.world().resource::<PlayerReadiness>().ready()),
+            "the registered player probe sees the same-frame result"
+        );
+    }
+
+    fn settle(app: &mut App) {
+        for _ in 0..6 {
+            tick(app);
+        }
+        assert!(app.world().resource::<PlayerReadiness>().ready());
+    }
+
     #[test]
-    fn real_mesh_texture_and_constructor_loss_cannot_leave_a_successful_probe() {
-        use crate::camera::{CameraMode, CameraRig};
-        use crate::live::ViewState;
-        use crate::replay::{Replay, ReplayRes};
-        let mut app = App::new();
-        app.add_plugins((MinimalPlugins, bevy::asset::AssetPlugin::default()));
-        app.init_resource::<Assets<Mesh>>()
-            .init_resource::<Assets<Image>>()
-            .init_resource::<Assets<StandardMaterial>>()
-            .insert_resource(ReplayRes(Replay::default()))
-            .insert_resource({
-                let mut rig = CameraRig::default();
-                rig.mode = CameraMode::Ego;
-                rig
-            })
-            .insert_resource(State::new(ViewState::Ready))
-            .insert_resource(PlayerReadiness {
-                pipelines_ready: true,
-                ..default()
-            })
-            .add_systems(Update, update_readiness);
+    fn real_mesh_texture_and_material_loss_cannot_leave_a_successful_probe() {
+        let mut app = fixture();
         let mesh = app
             .world_mut()
             .resource_mut::<Assets<Mesh>>()
@@ -447,176 +469,87 @@ mod tests {
             .spawn((
                 Mesh3d(mesh.clone()),
                 MeshMaterial3d(material),
-                InheritedVisibility::VISIBLE,
+                Visibility::Visible,
             ))
             .id();
-        app.world_mut().spawn(ZonesPrepared(0));
-        for _ in 0..3 {
-            app.update();
-        }
-        assert!(
-            !app.world().resource::<PlayerReadiness>().ready(),
-            "zone construction is not ground construction"
-        );
-        let ground = app.world_mut().spawn(GroundPrepared(0)).id();
-        for _ in 0..3 {
-            app.update();
-        }
-        assert!(app.world().resource::<PlayerReadiness>().ready());
+        settle(&mut app);
         let texture = app
             .world_mut()
             .resource_mut::<Assets<Image>>()
             .remove(image.id())
             .unwrap();
-        app.update();
-        assert!(
-            !app.world().resource::<PlayerReadiness>().ready(),
-            "unmanaged missing image is not loaded"
-        );
+        tick(&mut app);
+        assert!(!app.world().resource::<PlayerReadiness>().ready());
         app.world_mut()
             .resource_mut::<Assets<Image>>()
             .insert(image.id(), texture)
             .unwrap();
-        for _ in 0..3 {
-            app.update();
+        for _ in 0..2 {
+            tick(&mut app);
+            assert!(!app.world().resource::<PlayerReadiness>().ready());
         }
+        tick(&mut app);
         assert!(app.world().resource::<PlayerReadiness>().ready());
         let material = app
             .world_mut()
             .entity_mut(entity)
             .take::<MeshMaterial3d<StandardMaterial>>()
             .unwrap();
-        app.update();
+        tick(&mut app);
         assert!(
             !app.world().resource::<PlayerReadiness>().ready(),
-            "a bare mesh is not a rendered material"
+            "a bare mesh cannot remain ready"
         );
         app.world_mut().entity_mut(entity).insert(material);
-        for _ in 0..3 {
-            app.update();
-        }
-        assert!(app.world().resource::<PlayerReadiness>().ready());
-        app.world_mut().despawn(ground);
-        app.update();
-        assert!(!app.world().resource::<PlayerReadiness>().ready());
-        app.world_mut().spawn(GroundPrepared(0));
-        app.world_mut().resource_mut::<ReplayRes>().generation = 1;
-        for _ in 0..3 {
-            app.update();
-        }
-        assert!(
-            !app.world().resource::<PlayerReadiness>().ready(),
-            "old generation markers do not complete a new scene"
-        );
-        app.world_mut().spawn((GroundPrepared(1), ZonesPrepared(1)));
-        for _ in 0..3 {
-            app.update();
-        }
-        assert!(app.world().resource::<PlayerReadiness>().ready());
+        settle(&mut app);
         app.world_mut()
             .resource_mut::<Assets<Mesh>>()
             .remove(mesh.id());
-        app.update();
+        tick(&mut app);
         assert!(!app.world().resource::<PlayerReadiness>().ready());
     }
 
     #[test]
-    fn actual_near_field_constructors_survive_zone_markers_and_scene_reset() {
-        use crate::camera::{CameraMode, CameraRig};
-        use crate::replay::{Replay, ReplayRes};
-        let mut app = App::new();
-        let mut rig = CameraRig::default();
-        rig.mode = CameraMode::Ego;
-        app.insert_resource(rig)
-            .insert_resource(ReplayRes(Replay::default()))
-            .insert_resource(super::super::iso_horizon::FrozenTerrain(Handle::default()))
-            .init_resource::<Assets<Mesh>>()
-            .init_resource::<Assets<StandardMaterial>>()
-            .init_resource::<Assets<Image>>()
-            .add_systems(
-                Update,
-                (
-                    super::super::iso_eye_zone::spawn_eye_zones,
-                    super::super::iso_eye_ground::spawn_eye_ground,
-                )
-                    .chain(),
-            );
-        // Another near-field entity existed before open ground was available.
-        app.world_mut().spawn(super::super::iso_eye_ground::EyeOnly);
-        app.update();
-        assert_eq!(
-            app.world_mut()
-                .query::<&GroundPrepared>()
-                .iter(app.world())
-                .count(),
-            1
-        );
-        assert_eq!(
-            app.world_mut()
-                .query::<&ZonesPrepared>()
-                .iter(app.world())
-                .count(),
-            1
-        );
-        app.update();
-        assert_eq!(
-            app.world_mut()
-                .query::<&GroundPrepared>()
-                .iter(app.world())
-                .count(),
-            1
-        );
-        // Emulate the entities removed on exit from the loaded view.
-        let owned: Vec<_> = app
-            .world_mut()
-            .query_filtered::<Entity, With<DespawnOnExit<crate::live::ViewState>>>()
-            .iter(app.world())
-            .collect();
-        for entity in owned {
-            app.world_mut().despawn(entity);
+    fn actual_async_installation_requires_ground_known_zones_and_current_generation() {
+        let mut app = fixture();
+        super::super::geometry::tests::constructor_probe_controls(&mut app, tick);
+    }
+
+    #[test]
+    fn disabled_probe_does_not_settle_or_mutate_the_clock() {
+        let mut app = fixture();
+        app.world_mut()
+            .resource_mut::<crate::seat::controls::UiProbe>()
+            .0 = false;
+        let generation = app
+            .world()
+            .resource::<crate::replay::ReplayRes>()
+            .generation;
+        for _ in 0..6 {
+            tick(&mut app);
         }
-        app.world_mut().resource_mut::<ReplayRes>().generation = 1;
-        app.update();
+        assert!(!app.world().resource::<PlayerReadiness>().ready());
         assert_eq!(
-            app.world_mut()
-                .query::<&GroundPrepared>()
-                .iter(app.world())
-                .map(|p| p.0)
-                .collect::<Vec<_>>(),
-            vec![1]
+            app.world()
+                .resource::<crate::replay::ReplayRes>()
+                .generation,
+            generation
         );
-        assert_eq!(
-            app.world_mut()
-                .query::<&ZonesPrepared>()
-                .iter(app.world())
-                .map(|p| p.0)
-                .collect::<Vec<_>>(),
-            vec![1]
-        );
+        app.world_mut()
+            .resource_mut::<crate::seat::controls::UiProbe>()
+            .0 = true;
+        for _ in 0..2 {
+            tick(&mut app);
+            assert!(!app.world().resource::<PlayerReadiness>().ready());
+        }
+        tick(&mut app);
+        assert!(app.world().resource::<PlayerReadiness>().ready());
     }
 
     #[test]
     fn every_real_thermal_image_binding_must_survive_loss_and_recovery() {
         use super::super::iso_thermal_material::ThermalExtension;
-        use crate::camera::{CameraMode, CameraRig};
-        use crate::live::ViewState;
-        use crate::replay::{Replay, ReplayRes};
-        let mut app = App::new();
-        app.add_plugins((MinimalPlugins, bevy::asset::AssetPlugin::default()));
-        let mut rig = CameraRig::default();
-        rig.mode = CameraMode::Ego;
-        app.init_resource::<Assets<Mesh>>()
-            .init_resource::<Assets<Image>>()
-            .init_resource::<Assets<StandardMaterial>>()
-            .init_resource::<Assets<ThermalTerrainMaterial>>()
-            .insert_resource(ReplayRes(Replay::default()))
-            .insert_resource(rig)
-            .insert_resource(State::new(ViewState::Ready))
-            .insert_resource(PlayerReadiness {
-                pipelines_ready: true,
-                ..default()
-            })
-            .add_systems(Update, update_readiness);
+        let mut app = fixture();
         let mesh = app
             .world_mut()
             .resource_mut::<Assets<Mesh>>()
@@ -645,26 +578,19 @@ mod tests {
                     uniform: default(),
                 },
             });
-        app.world_mut().spawn((
-            Mesh3d(mesh),
-            MeshMaterial3d(material),
-            InheritedVisibility::VISIBLE,
-        ));
-        app.world_mut().spawn((GroundPrepared(0), ZonesPrepared(0)));
-        for _ in 0..3 {
-            app.update();
-        }
-        assert!(app.world().resource::<PlayerReadiness>().ready());
+        app.world_mut()
+            .spawn((Mesh3d(mesh), MeshMaterial3d(material), Visibility::Visible));
+        settle(&mut app);
         for image in &images {
             let pixels = app
                 .world_mut()
                 .resource_mut::<Assets<Image>>()
                 .remove(image.id())
                 .unwrap();
-            app.update();
+            tick(&mut app);
             assert!(
                 !app.world().resource::<PlayerReadiness>().ready(),
-                "missing thermal shader image {:?}",
+                "missing actual terrain image {:?}",
                 image.id()
             );
             app.world_mut()
@@ -672,10 +598,10 @@ mod tests {
                 .insert(image.id(), pixels)
                 .unwrap();
             for _ in 0..2 {
-                app.update();
+                tick(&mut app);
+                assert!(!app.world().resource::<PlayerReadiness>().ready());
             }
-            assert!(!app.world().resource::<PlayerReadiness>().ready());
-            app.update();
+            tick(&mut app);
             assert!(app.world().resource::<PlayerReadiness>().ready());
         }
     }

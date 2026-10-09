@@ -54,6 +54,9 @@ pub struct Puff {
     phase: f32,
 }
 
+#[derive(Component)]
+pub(crate) struct MistZone(u32);
+
 /// How thick a vent's steam is for its stage.
 pub fn vent_strength(stage: &str) -> f32 {
     match stage {
@@ -80,7 +83,7 @@ fn offset(seed: u64) -> f32 {
     ((seed.wrapping_mul(2_654_435_761) >> 7) % 1000) as f32 / 1000.0
 }
 
-#[allow(clippy::type_complexity)]
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
 pub fn spawn_weather(
     mut commands: Commands,
     registry: Res<Registry>,
@@ -88,17 +91,41 @@ pub fn spawn_weather(
     regions: Res<Regions>,
     props: Query<(Entity, &NodeProp)>,
     sats: Query<(Entity, &Satellite)>,
+    refresh: Option<Res<super::discovery::DiscoveryRefresh>>,
+    puffs: Query<(Entity, &Puff)>,
+    mist: Query<(Entity, &MistZone)>,
 ) {
     if crate::palette::isometric() {
         return;
     }
+    if super::discovery::refreshing(refresh.as_deref()) {
+        for (entity, puff) in &puffs {
+            let zone = match puff.source {
+                PuffSource::Vent { node, .. } => replay
+                    .map
+                    .resources
+                    .iter()
+                    .find(|n| n.id == node)
+                    .map(|n| n.zone_id),
+                PuffSource::Mist { zone, .. } => Some(zone),
+            };
+            if zone.is_none_or(|zone| super::discovery::site_zone(refresh.as_deref(), zone)) {
+                commands.entity(entity).despawn();
+            }
+        }
+        for (entity, zone) in &mist {
+            if super::discovery::site_zone(refresh.as_deref(), zone.0) {
+                commands.entity(entity).despawn();
+            }
+        }
+    }
     let scope = DespawnOnExit(ViewState::Ready);
     let is_vent = |node: u64| {
-        replay
-            .map
-            .resources
-            .iter()
-            .any(|n| n.id == node && n.resource_type == "geothermal_ore")
+        replay.map.resources.iter().any(|n| {
+            n.id == node
+                && n.resource_type == "geothermal_ore"
+                && super::discovery::site_zone(refresh.as_deref(), n.zone_id)
+        })
     };
     let puff = |registry: &Registry, size: f32| registry.sprite("fx/steam", size, Color::NONE);
     for (entity, prop) in &props {
@@ -149,13 +176,18 @@ pub fn spawn_weather(
             }
         });
     }
-    for region in &regions.0 {
+    for region in regions
+        .0
+        .iter()
+        .filter(|region| super::discovery::site_zone(refresh.as_deref(), region.zone))
+    {
         if region.biome == Biome::Camp {
             continue;
         }
         commands
             .spawn((
                 scope.clone(),
+                MistZone(region.zone),
                 Transform::from_translation(region.center.extend(11.4)),
                 Visibility::default(),
                 ScreenScaled,

@@ -157,6 +157,65 @@ pub(crate) fn material_distance_image(map: &MapData, lo: Vec2, hi: Vec2) -> Imag
     image
 }
 
+/// Detached texture construction advances at most 64 texels per call. The
+/// original complete image above remains the independent byte oracle.
+pub(super) struct DistanceImageBuilder {
+    map: std::sync::Arc<MapData>,
+    lo: Vec2,
+    size: Vec2,
+    width: u32,
+    height: u32,
+    data: Vec<u8>,
+}
+impl DistanceImageBuilder {
+    pub(super) fn new(map: std::sync::Arc<MapData>, lo: Vec2, hi: Vec2) -> Self {
+        let size = hi - lo;
+        Self {
+            map,
+            lo,
+            size,
+            width: (size.x / 0.75).ceil().clamp(1.0, 1024.0) as u32,
+            height: (size.y / 0.75).ceil().clamp(1.0, 1024.0) as u32,
+            data: vec![],
+        }
+    }
+    pub(super) fn step(&mut self) -> bool {
+        let count = self.width as usize * self.height as usize;
+        for i in self.data.len()..(self.data.len() + 64).min(count) {
+            let col = i % self.width as usize;
+            let row = i / self.width as usize;
+            let p = self.lo
+                + Vec2::new(
+                    (col as f32 + 0.5) / self.width as f32 * self.size.x,
+                    (row as f32 + 0.5) / self.height as f32 * self.size.y,
+                );
+            self.data
+                .push((distance(p, &self.map).min(32.0) * (255.0 / 32.0)).round() as u8);
+        }
+        self.data.len() == count
+    }
+    pub(super) fn finish(self) -> Image {
+        assert_eq!(
+            self.data.len(),
+            self.width as usize * self.height as usize,
+            "partial distance image cannot finish"
+        );
+        let mut image = Image::new(
+            Extent3d {
+                width: self.width,
+                height: self.height,
+                depth_or_array_layers: 1,
+            },
+            TextureDimension::D2,
+            self.data,
+            TextureFormat::R8Unorm,
+            RenderAssetUsages::RENDER_WORLD,
+        );
+        image.sampler = ImageSampler::linear();
+        image
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

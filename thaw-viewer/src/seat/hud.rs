@@ -2757,10 +2757,12 @@ fn end_stats(end: &SeatEnd) -> Vec<EndStat> {
     stats
 }
 
+#[allow(clippy::too_many_arguments)]
 fn update_cards(
     seat: Res<SeatRes>,
     link: Res<SeatLink>,
     replay: Res<ReplayRes>,
+    load: Option<Res<crate::asset_source::ArtLoad>>,
     mut waiting: Query<&mut Visibility, (With<WaitingCard>, Without<EndCard>)>,
     mut ended: Query<&mut Visibility, (With<EndCard>, Without<WaitingCard>)>,
     mut end_rows_q: Query<(&EndRow, &mut Node)>,
@@ -2789,7 +2791,14 @@ fn update_cards(
         match which {
             SeatText::Waiting => {
                 let (label, _) = link.conn.label();
-                let value = if link.taken_over {
+                let value = if let Some(load) = load.as_deref().filter(|load| !load.complete()) {
+                    c.0 = if load.failed.is_some() {
+                        color::CRITICAL
+                    } else {
+                        color::DIM
+                    };
+                    load.message()
+                } else if link.taken_over {
                     link.status.clone()
                 } else {
                     format!("{label}\n{}", link.status)
@@ -3191,6 +3200,47 @@ mod tests {
     use crate::seat::fixtures;
     use crate::seat::model::{self, SeatWorld};
     use thaw_protocol::seat::{SeatRepairTarget, SeatServerMessage};
+
+    #[test]
+    fn the_actual_seat_waiting_card_displays_required_loading_failure() {
+        let mut app = App::new();
+        app.insert_resource(SeatRes(super::super::state::SeatState::new(true)))
+            .insert_resource(SeatLink::from_capture("empty", Vec::new()))
+            .insert_resource(ReplayRes::default())
+            .insert_resource(crate::asset_source::ArtLoad {
+                done: 9,
+                total: 9,
+                failed: Some("assets/terrain/rime_field_v1_f32.bin"),
+                ..default()
+            })
+            .add_systems(Update, update_cards);
+        let card = app
+            .world_mut()
+            .spawn((WaitingCard, Visibility::Hidden))
+            .id();
+        let text = app
+            .world_mut()
+            .spawn((SeatText::Waiting, Text::default(), TextColor(color::DIM)))
+            .id();
+        app.update();
+        assert_ne!(
+            *app.world().get::<Visibility>(card).unwrap(),
+            Visibility::Hidden
+        );
+        assert!(
+            app.world()
+                .get::<Text>(text)
+                .unwrap()
+                .0
+                .contains("World loading failed")
+        );
+        assert_eq!(
+            app.world().get::<TextColor>(text).unwrap().0,
+            color::CRITICAL
+        );
+        assert!(app.world().resource::<SeatRes>().hello.is_none());
+        assert!(app.world().resource::<ReplayRes>().frames.is_empty());
+    }
 
     // Bevy rejects a system whose queries can touch the same component
     // mutably, but only when the system first runs. Initializing it here

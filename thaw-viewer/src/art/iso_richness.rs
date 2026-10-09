@@ -14,12 +14,17 @@ use crate::live::ViewState;
 use crate::overlay_fog::FogView;
 use crate::replay::ReplayRes;
 
-use super::iso_surface::visible_ground_height;
 use super::iso_transect::public_transect;
 use super::regions::{self, Biome, Region};
 
 #[derive(Component)]
 pub(crate) struct ColonyZone(u32);
+
+impl ColonyZone {
+    pub(crate) fn zone(&self) -> u32 {
+        self.0
+    }
+}
 
 fn smooth(a: f32, b: f32, v: f32) -> f32 {
     let t = ((v - a) / (b - a)).clamp(0.0, 1.0);
@@ -59,7 +64,13 @@ pub(super) fn grove_ground_color(
     color.lerp(understory, cover * 0.31)
 }
 
-fn grove_floor_mesh(moss: &Region, toward: Vec2, regions: &[Region], replay: &ReplayRes) -> Mesh {
+fn grove_floor_mesh(
+    moss: &Region,
+    toward: Vec2,
+    regions: &[Region],
+    replay: &ReplayRes,
+    construction: Option<&super::surface_layers::Construction>,
+) -> Mesh {
     let side = Vec2::new(-toward.y, toward.x);
     let at = |x: f32, z: f32| moss.center + side * x + toward * z;
     let cells_x = 56u32;
@@ -95,7 +106,7 @@ fn grove_floor_mesh(moss: &Region, toward: Vec2, regions: &[Region], replay: &Re
                 let ray = (d.y.atan2(d.x) * 5.0 + phase).cos().max(0.0).powi(4);
                 buttress = buttress.max(reach * ray * 0.95);
             }
-            let y = visible_ground_height(p, regions, replay)
+            let y = super::surface_layers::height(p, regions, replay, construction)
                 + 0.03
                 + weight * (0.25 + relief * 0.13 + buttress);
             positions.push([p.x, y, p.y]);
@@ -148,7 +159,7 @@ fn grove_floor_mesh(moss: &Region, toward: Vec2, regions: &[Region], replay: &Re
     }
     let mut mesh = Mesh::new(
         PrimitiveTopology::TriangleList,
-        RenderAssetUsages::RENDER_WORLD,
+        RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
     );
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
     mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
@@ -186,35 +197,68 @@ fn resource_distance(p: Vec2, zone: u32, replay: &ReplayRes) -> f32 {
 pub fn spawn_richness(
     mut commands: Commands,
     replay: Res<ReplayRes>,
-    asset_server: Res<AssetServer>,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
+    construction: Option<Res<super::surface_layers::Construction>>,
+    refresh: Option<Res<super::discovery::DiscoveryRefresh>>,
+    existing: Query<(
+        Entity,
+        &ColonyZone,
+        Option<&super::surface_layers::StagedLayer>,
+    )>,
+    assets: (
+        Res<AssetServer>,
+        ResMut<Assets<Mesh>>,
+        ResMut<Assets<StandardMaterial>>,
+    ),
 ) {
-    let regions = regions::regions(&replay);
-    let transect = public_transect(&replay, &regions);
+    let (asset_server, mut meshes, mut materials) = assets;
+    let construction = construction.as_deref();
+    let replay = construction.map_or(&*replay, |construction| &construction.replay);
+
+    if super::discovery::refreshing(refresh.as_deref()) {
+        for (entity, zone, staged) in &existing {
+            if !super::surface_layers::belongs(staged, construction) {
+                continue;
+            }
+            if super::discovery::detail_zone(refresh.as_deref(), zone.0) {
+                commands.entity(entity).despawn();
+            }
+        }
+    }
+    let regions = regions::regions(replay);
+    let transect = public_transect(replay, &regions);
     let outpost = regions.iter().find(|region| region.biome == Biome::Camp);
-    for region in regions
-        .iter()
-        .filter(|region| region.biome == Biome::MossHollow)
-    {
+    for region in regions.iter().filter(|region| {
+        region.biome == Biome::MossHollow
+            && super::discovery::detail_zone(refresh.as_deref(), region.zone)
+    }) {
         let toward = outpost
             .map(|station| (station.center - region.center).normalize_or_zero())
             .unwrap_or(Vec2::Y);
         let side = Vec2::new(-toward.y, toward.x);
-        commands.spawn((
-            DespawnOnExit(ViewState::Ready),
-            ColonyZone(region.zone),
-            Mesh3d(meshes.add(grove_floor_mesh(region, toward, &regions, &replay))),
-            MeshMaterial3d(materials.add(StandardMaterial {
-                alpha_mode: AlphaMode::Blend,
-                perceptual_roughness: 0.94,
-                cull_mode: None,
-                ..default()
-            })),
-            RenderLayers::layer(0),
-            Transform::default(),
-            Visibility::Hidden,
-        ));
+        super::surface_layers::spawn(
+            &mut commands,
+            construction,
+            (
+                DespawnOnExit(ViewState::Ready),
+                ColonyZone(region.zone),
+                Mesh3d(meshes.add(grove_floor_mesh(
+                    region,
+                    toward,
+                    &regions,
+                    replay,
+                    construction,
+                ))),
+                MeshMaterial3d(materials.add(StandardMaterial {
+                    alpha_mode: AlphaMode::Blend,
+                    perceptual_roughness: 0.94,
+                    cull_mode: None,
+                    ..default()
+                })),
+                RenderLayers::layer(0),
+                Transform::default(),
+                Visibility::Hidden,
+            ),
+        );
         // Colonies trace the receding thaw line beside the public road. The
         // adult anchors the follow camera, with juvenile and spent satellites
         // that make the hollow a biome rather than a lone specimen.
@@ -333,33 +377,55 @@ pub fn spawn_richness(
             if transect.is_some_and(|place| place.clears_crawler(at)) {
                 continue;
             }
-            if route_distance(at, &replay) < 27.0
-                || resource_distance(at, region.zone, &replay) < 21.0
+            if route_distance(at, replay) < 27.0
+                || resource_distance(at, region.zone, replay) < 21.0
             {
                 continue;
             }
-            let ground = visible_ground_height(at, &regions, &replay);
+            let ground = super::surface_layers::height(at, &regions, replay, construction);
             let scene = format!("embedded://mesh/{mesh}#Scene0");
-            commands.spawn((
-                DespawnOnExit(ViewState::Ready),
-                ColonyZone(region.zone),
-                WorldAssetRoot(asset_server.load(scene)),
-                RenderLayers::layer(0),
-                Transform::from_xyz(at.x, ground - 0.18, at.y)
-                    .with_rotation(Quat::from_rotation_y(yaw))
-                    .with_scale(Vec3::splat(scale)),
-                Visibility::Hidden,
-            ));
+            super::surface_layers::spawn(
+                &mut commands,
+                construction,
+                (
+                    DespawnOnExit(ViewState::Ready),
+                    ColonyZone(region.zone),
+                    WorldAssetRoot(asset_server.load(scene)),
+                    RenderLayers::layer(0),
+                    Transform::from_xyz(at.x, ground - 0.18, at.y)
+                        .with_rotation(Quat::from_rotation_y(yaw))
+                        .with_scale(Vec3::splat(scale)),
+                    Visibility::Hidden,
+                ),
+            );
         }
     }
 }
 
-pub fn update_richness(fog: Res<FogView>, mut query: Query<(&ColonyZone, &mut Visibility)>) {
-    if !fog.is_changed() {
-        return;
-    }
-    for (zone, mut visible) in &mut query {
-        *visible = if regions::region_known(&fog, zone.0) {
+pub fn update_richness(
+    replay: Res<ReplayRes>,
+    fog: Res<FogView>,
+    preparation: Option<Res<super::surface_prepare::SurfacePreparation>>,
+    construction: Option<Res<super::surface_layers::Construction>>,
+    mut last: Local<super::surface_layers::SceneryVisibilityState>,
+    mut query: Query<(
+        Ref<ColonyZone>,
+        Option<&super::surface_layers::StagedLayer>,
+        &mut Visibility,
+    )>,
+) {
+    let changed = last.refresh(&replay, preparation.as_deref(), construction.as_deref());
+    let policy = super::surface_layers::SceneryVisibility::new(
+        &replay,
+        preparation.as_deref(),
+        construction.as_deref(),
+    );
+    for (zone, staged, mut visible) in &mut query {
+        if !fog.is_changed() && !zone.is_added() && !changed {
+            continue;
+        }
+        *visible = if regions::region_known(&fog, zone.zone()) && policy.allows(zone.zone(), staged)
+        {
             Visibility::Inherited
         } else {
             Visibility::Hidden

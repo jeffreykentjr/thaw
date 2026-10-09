@@ -1098,7 +1098,7 @@ fn all_context_options(seat: &SeatState, hello: &SeatHello) -> Vec<(Choice, Stri
                 if let Ok(target) = u32::try_from(target) {
                     gestures.push((
                         Gesture::Quarantine(target),
-                        format!("quarantine scientist {target} (costs team time)"),
+                        format!("quarantine {} (filing takes time)", seat.name(target)),
                     ));
                 }
             }
@@ -1690,6 +1690,41 @@ mod tests {
         assert!(d.handle(Intent::Orders, &mut s, &env()).is_empty());
         assert_eq!(d.mode, Mode::Idle);
         assert!(d.sent.is_empty());
+    }
+
+    #[test]
+    fn quarantine_picker_names_only_currently_offered_crew() {
+        let mut s = idle_at_outpost();
+        s.turns
+            .values_mut()
+            .next_back()
+            .unwrap()
+            .tools
+            .push("quarantine".into());
+        s.latest
+            .as_mut()
+            .unwrap()
+            .obs
+            .available_actions
+            .can_quarantine = Some(json!({"targets": [1, 3]}));
+        let choices = all_context_options(&s, s.hello.as_ref().unwrap());
+        let named: Vec<_> = choices
+            .iter()
+            .filter_map(|(gesture, label)| {
+                if let Choice::Do(Gesture::Quarantine(target)) = gesture {
+                    Some((*target, label.as_str()))
+                } else {
+                    None
+                }
+            })
+            .collect();
+        assert_eq!(
+            named,
+            vec![
+                (1, "quarantine Kepler (filing takes time)"),
+                (3, "quarantine Wegener (filing takes time)")
+            ]
+        );
     }
 
     #[test]

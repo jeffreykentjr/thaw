@@ -143,8 +143,10 @@ struct Args {
     /// The comparison curve shown first.
     compare_curve: Option<compare::Curve>,
     /// Measure frame times while playing at 480 ticks a second for this
-    /// many seconds, print them and exit (native only).
+    /// many seconds, print them and exit. Browser runs opt in by query.
     frame_stats: Option<f32>,
+    frame_stats_speed: Option<f32>,
+    frame_stats_window: bool,
     /// The classic theme (`--classic`, `?classic=1`): the analysis look
     /// every screenshot before the art pass used. The art theme
     /// (`art/mod.rs`, docs/reboot/art_design.md) is the default (D9).
@@ -202,7 +204,7 @@ const USAGE: &str = "thaw-viewer [--replay PATH | --frames REC.thawrec | --live 
                      [--focus K] [--markers world,fauna,scientists,messages,decisions,readouts] \
                      [--jump N] [--compare B.thawrec [--compare-curve coverage|ore|cryo|flora|thermal|power|biofilter]] \
                      [--screenshot OUT.png [--wait-frames N] [--screenshot-size WxH]] [--ui-gallery DIR] \
-                     [--clip OUT.rgba [--clip-seconds S] [--clip-fps F] [--clip-speed TICKS]] [--live-shot OUT.png] [--world-only] [--no-idle-rings] [--sun-azimuth DEG] [--fill-azimuth DEG] [--asset-override DIR] [--presentation-pack JSON] [--fx-shake S] [--frame-stats SECONDS] [--classic] \
+                     [--clip OUT.rgba [--clip-seconds S] [--clip-fps F] [--clip-speed TICKS]] [--live-shot OUT.png] [--world-only] [--no-idle-rings] [--sun-azimuth DEG] [--fill-azimuth DEG] [--asset-override DIR] [--presentation-pack JSON] [--fx-shake S] [--frame-stats SECONDS [--frame-stats-speed TICKS] [--frame-stats-window]] [--classic] \
                      [--camera full|follow|scene|ego] [--zoom Z] [--follow K] [--ego-at FX,FY,DEG[,LIFT[,PITCH]]] [--ego-void-probe] \
                      | --seat ws://HOST:PORT/seat/ID [--token T] [--watch] \
                      | --seat-capture FILE [--at-tick N] [--at-seq N] [--seat-play [--seat-keys STEPS]] [--fauna-close ID]";
@@ -228,7 +230,21 @@ fn parse_args() -> Args {
             "--flat-art" => args.flat_art = true,
             // The art theme is the default; the old flag still parses.
             "--art" => args.classic = false,
-            "--frame-stats" => args.frame_stats = it.next().and_then(|v| v.parse().ok()),
+            "--frame-stats" => {
+                args.frame_stats = Some(
+                    it.next()
+                        .and_then(|v| v.parse().ok())
+                        .expect("frame-stats seconds required"),
+                )
+            }
+            "--frame-stats-speed" => {
+                args.frame_stats_speed = Some(
+                    it.next()
+                        .and_then(|v| v.parse().ok())
+                        .expect("frame-stats speed required"),
+                )
+            }
+            "--frame-stats-window" => args.frame_stats_window = true,
             "--screenshot" => args.screenshot = it.next(),
             "--fx-shake" => {
                 args.fx_shake = Some(it.next().and_then(|v| v.parse().ok()).unwrap_or(1.0))
@@ -377,6 +393,7 @@ fn parse_args() -> Args {
 
 #[cfg(any(target_arch = "wasm32", test))]
 fn parse_web_args(mut query: impl FnMut(&str) -> Option<String>) -> Args {
+    let benchmark = query("benchmark").is_some_and(|v| v == "1");
     let at_tick = query("at_tick").map(|value| {
         let tick = value.parse::<f32>().expect("at_tick must be a number");
         assert!(
@@ -385,8 +402,23 @@ fn parse_web_args(mut query: impl FnMut(&str) -> Option<String>) -> Args {
         );
         tick
     });
+    assert!(
+        !benchmark || at_tick.is_some(),
+        "benchmark at_tick must be provided"
+    );
     let mut args = Args {
         at_tick,
+        frames: benchmark.then(|| "benchmark".into()),
+        frame_stats: benchmark.then(|| {
+            query("benchmark_seconds")
+                .and_then(|v| v.parse().ok())
+                .expect("positive benchmark seconds")
+        }),
+        frame_stats_speed: benchmark.then(|| {
+            query("benchmark_speed")
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(60.0)
+        }),
         live: query("live"),
         presentation_pack: query("pack"),
         wait_frames: 30,
@@ -436,10 +468,45 @@ mod web_args_tests {
     }
 
     #[test]
+    fn benchmark_routes_bind_the_requested_playhead_and_existing_camera_fields() {
+        for camera in ["full", "follow", "ego"] {
+            let args = query(&[
+                ("benchmark", "1"),
+                ("benchmark_seconds", "12"),
+                ("benchmark_speed", "60"),
+                ("at_tick", "1200"),
+                ("camera", camera),
+                ("zoom", "1.7"),
+            ]);
+            assert_eq!(args.at_tick, Some(1200.0));
+            assert_eq!(args.frame_stats, Some(12.0));
+            assert_eq!(args.frame_stats_speed, Some(60.0));
+            assert_eq!(
+                args.camera,
+                super::camera::CameraMode::parse(camera).unwrap()
+            );
+            assert!(args.camera_set);
+            assert_eq!(args.zoom, Some(1.7));
+        }
+    }
+
+    #[test]
+    fn a_benchmark_route_cannot_silently_use_the_recordings_first_tick() {
+        assert!(
+            std::panic::catch_unwind(|| {
+                query(&[("benchmark", "1"), ("benchmark_seconds", "12")])
+            })
+            .is_err()
+        );
+        assert_eq!(query(&[]).at_tick, None);
+    }
+
+    #[test]
     fn browser_start_ticks_use_f32_and_refuse_malformed_values() {
         assert_eq!(query(&[]).at_tick, None);
         for (value, expected) in [
             ("0", 0.0),
+            ("1", 1.0),
             ("1200", 1200.0),
             ("20.5", 20.5),
             ("0.1", 0.1_f32),
@@ -609,6 +676,19 @@ fn load_replay(args: &Args) -> Replay {
                 std::fs::read_to_string(path).unwrap_or_else(|e| panic!("cannot read {path}: {e}"));
             return Replay::from_json(&text).unwrap_or_else(|e| panic!("bad replay {path}: {e}"));
         }
+    }
+    #[cfg(target_arch = "wasm32")]
+    if args.frames.is_some() {
+        let window = web_sys::window().expect("browser window");
+        let value = js_sys::Reflect::get(&window, &"thawBenchmarkRecording".into())
+            .expect("benchmark recording provided by harness");
+        use wasm_bindgen::JsCast;
+        assert!(
+            value.is_instance_of::<js_sys::Uint8Array>(),
+            "benchmark recording must be bytes"
+        );
+        let bytes = js_sys::Uint8Array::new(&value).to_vec();
+        return adapter::replay_from_reader(bytes.as_slice()).expect("benchmark recording parses");
     }
     Replay::from_json(replay::SAMPLE_REPLAY).expect("bundled sample replay parses")
 }
@@ -848,6 +928,7 @@ fn main() {
             bevy::asset::io::AssetSourceBuilder::platform_default(&root, None),
         );
         art::presentation::install(pack);
+        audio::configure_contact_samples(&root);
     }
     let mut camera_rig = camera::CameraRig::new(
         args.camera,
@@ -1045,16 +1126,35 @@ fn main() {
         );
     }
 
-    #[cfg(not(target_arch = "wasm32"))]
     if let Some(seconds) = args.frame_stats {
         // Offscreen, as a screenshot is: a hidden or occluded window may
         // never present, which would stall the loop being measured.
-        app.add_plugins(bevy::render::diagnostic::RenderDiagnosticsPlugin);
-        app.insert_resource(stats::FrameStats::new(seconds))
-            .add_systems(PostStartup, capture::render_offscreen)
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            app.add_plugins(bevy::render::diagnostic::RenderDiagnosticsPlugin);
+            if !args.frame_stats_window {
+                app.add_systems(PostStartup, capture::render_offscreen);
+            }
+        }
+        app.insert_resource(stats::FrameStats::new(seconds, args.frame_stats_speed))
             .add_systems(First, stats::begin_work)
             .add_systems(Last, stats::end_work)
-            .add_systems(Update, stats::measure.run_if(in_state(ViewState::Ready)));
+            .add_systems(
+                PostUpdate,
+                stats::prepare_visible_meshes
+                    .after(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate)
+                    .before(bevy::camera::visibility::VisibilitySystems::CheckVisibility)
+                    .run_if(in_state(ViewState::Ready)),
+            )
+            .add_systems(
+                PostUpdate,
+                stats::measure
+                    .after(bevy::camera::visibility::VisibilitySystems::CheckVisibility)
+                    .run_if(in_state(ViewState::Ready)),
+            );
+        if let Some(render_app) = app.get_sub_app_mut(bevy::render::RenderApp) {
+            render_app.add_systems(bevy::render::ExtractSchedule, stats::report_pipelines);
+        }
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -1129,7 +1229,6 @@ fn add_replay_plugins(app: &mut App, args: &Args, autoplay: bool) {
     );
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 mod stats {
     //! --frame-stats SECONDS: play at 480 ticks a second from `--at-tick`
     //! (or the start), record every frame's wall time for SECONDS, print
@@ -1137,30 +1236,70 @@ mod stats {
     //! resident memory, then exit. The art design's performance check
     //! (art_design.md section 5) reads these lines.
 
-    use std::time::Instant;
+    use bevy::platform::time::Instant;
 
     use bevy::prelude::*;
 
     use crate::playback::{PULSE_MAX_SPEED, Playback, SPEEDS};
 
+    macro_rules! report {
+        ($($args:tt)*) => {{
+            #[cfg(not(target_arch = "wasm32"))]
+            println!($($args)*);
+            #[cfg(target_arch = "wasm32")]
+            web_sys::console::info_1(&format!("thaw: {}", format!($($args)*)).into());
+        }};
+    }
+
     #[derive(Resource)]
     pub struct FrameStats {
+        done: bool,
+        warmed: bool,
+        preparing_drawables: bool,
+        pipelines_idle: bool,
+        pending_pipeline: Option<String>,
         seconds: f32,
+        speed: f32,
         started: Instant,
         ready_at: Option<Instant>,
         last: Option<Instant>,
-        frames_ms: Vec<f32>,
+        frames_ms: Vec<f64>,
         /// Main-world time per frame, First to Last: the CPU work the
         /// viewer does, which the display rate does not cap.
-        work_ms: Vec<f32>,
+        work_ms: Vec<f64>,
         work_start: Option<Instant>,
         first_tick: f32,
+        /// Process CPU seconds when measuring began.
+        cpu_at_ready: Option<f32>,
+        real_seconds: f64,
+        virtual_seconds: f64,
+        max_real_delta: f64,
+        phase_start: f64,
+        max_delta: f64,
     }
 
     impl FrameStats {
-        pub fn new(seconds: f32) -> Self {
+        pub fn new(seconds: f32, speed: Option<f32>) -> Self {
+            assert!(
+                seconds.is_finite() && seconds > 0.0,
+                "frame-stats seconds must be finite and positive"
+            );
+            if let Some(speed) = speed {
+                assert!(
+                    speed.is_finite() && speed > 0.0 && SPEEDS.contains(&speed),
+                    "frame-stats speed must be one of the playback speeds"
+                );
+            }
             FrameStats {
+                done: false,
+                warmed: false,
+                preparing_drawables: true,
+                pipelines_idle: false,
+                pending_pipeline: None,
                 seconds,
+                speed: speed
+                    .filter(|v| v.is_finite() && *v > 0.0)
+                    .unwrap_or(PULSE_MAX_SPEED),
                 started: Instant::now(),
                 ready_at: None,
                 last: None,
@@ -1168,22 +1307,80 @@ mod stats {
                 work_ms: Vec::new(),
                 work_start: None,
                 first_tick: 0.0,
+                cpu_at_ready: None,
+                real_seconds: 0.0,
+                virtual_seconds: 0.0,
+                max_real_delta: 0.0,
+                phase_start: 0.0,
+                max_delta: 0.0,
+            }
+        }
+
+        /// Only statistics preparation may submit current visible drawables.
+        /// Normal play has no statistics resource, and seats never opt in.
+        pub fn prepares_drawables(&self) -> bool {
+            self.preparing_drawables && !self.warmed && !self.done
+        }
+    }
+
+    /// Identifies a culling override owned by statistics preparation.
+    #[derive(Component)]
+    pub(super) struct PreparedVisibility;
+
+    /// Submit current inherited-visible meshes before playback can turn them
+    /// into view. This preserves hidden ancestors and restores only overrides
+    /// added here before the next full settling interval.
+    #[allow(clippy::type_complexity)]
+    pub(super) fn prepare_visible_meshes(
+        stats: Option<Res<FrameStats>>,
+        seat: Option<Res<crate::seat::SeatFrames>>,
+        mut commands: Commands,
+        meshes: Query<
+            (
+                Entity,
+                &InheritedVisibility,
+                Option<&bevy::camera::visibility::NoFrustumCulling>,
+                Option<&PreparedVisibility>,
+            ),
+            With<Mesh3d>,
+        >,
+    ) {
+        use bevy::camera::visibility::NoFrustumCulling;
+        let preparing = seat.is_none() && stats.is_some_and(|stats| stats.prepares_drawables());
+        for (entity, visibility, no_culling, owned) in &meshes {
+            if preparing && visibility.get() {
+                if no_culling.is_none() {
+                    commands
+                        .entity(entity)
+                        .insert((NoFrustumCulling, PreparedVisibility));
+                }
+            } else if owned.is_some() {
+                commands
+                    .entity(entity)
+                    .remove::<(NoFrustumCulling, PreparedVisibility)>();
             }
         }
     }
 
-    /// Mean, 99th percentile and worst of `ms`.
-    pub fn summary(ms: &[f32]) -> (f32, f32, f32) {
+    /// Exact nearest rank, avoiding f32 multiplication and usize overflow.
+    fn percentile_rank(count: usize, percent: usize) -> usize {
+        assert!(count > 0 && (1..=100).contains(&percent));
+        (count / 100) * percent + ((count % 100) * percent).div_ceil(100)
+    }
+
+    /// Mean, nearest-rank 99th percentile and worst of `ms`.
+    pub fn summary(ms: &[f64]) -> (f64, f64, f64) {
         if ms.is_empty() {
             return (0.0, 0.0, 0.0);
         }
         let mut sorted = ms.to_vec();
-        sorted.sort_by(f32::total_cmp);
-        let mean = sorted.iter().sum::<f32>() / sorted.len() as f32;
-        let p99 = sorted[((sorted.len() as f32 * 0.99).ceil() as usize).min(sorted.len()) - 1];
+        sorted.sort_by(f64::total_cmp);
+        let mean = sorted.iter().sum::<f64>() / sorted.len() as f64;
+        let p99 = sorted[percentile_rank(sorted.len(), 99) - 1];
         (mean, p99, *sorted.last().unwrap())
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     fn resident_mb() -> Option<f32> {
         let out = std::process::Command::new("ps")
             .args(["-o", "rss=", "-p", &std::process::id().to_string()])
@@ -1193,58 +1390,462 @@ mod stats {
         Some(kb / 1024.0)
     }
 
+    /// User and system CPU seconds of this process, all threads (Linux).
+    /// Unlike wall time it barely moves when other processes share the
+    /// machine, so runs on a busy machine compare.
+    #[cfg(target_arch = "wasm32")]
+    fn resident_mb() -> Option<f32> {
+        None
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn cpu_seconds() -> Option<f32> {
+        None
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn cpu_seconds() -> Option<f32> {
+        let stat = std::fs::read_to_string("/proc/self/stat").ok()?;
+        // Fields after the command name, which is in parentheses.
+        let rest = &stat[stat.rfind(')')? + 2..];
+        let fields: Vec<&str> = rest.split_whitespace().collect();
+        let utime: f32 = fields.get(11)?.parse().ok()?;
+        let stime: f32 = fields.get(12)?.parse().ok()?;
+        // USER_HZ, 100 on Linux.
+        Some((utime + stime) / 100.0)
+    }
+
     pub fn begin_work(mut stats: ResMut<FrameStats>) {
         stats.work_start = Some(Instant::now());
     }
 
     pub fn end_work(mut stats: ResMut<FrameStats>) {
-        if stats.last.is_some()
+        if !stats.done
+            && stats.last.is_some()
             && let Some(start) = stats.work_start.take()
         {
-            let ms = start.elapsed().as_secs_f32() * 1000.0;
+            let ms = start.elapsed().as_secs_f64() * 1000.0;
             stats.work_ms.push(ms);
         }
     }
 
+    /// Match the same complete disabled descriptor and actual empty sparse
+    /// queue as geometry and capture readiness. Every other shader still waits.
+    fn pipeline_blocks_warmup(
+        descriptor: &bevy::render::render_resource::PipelineDescriptor,
+        storage_buffers_per_stage: u32,
+        sparse_jobs_empty: Option<bool>,
+    ) -> bool {
+        crate::art::geometry::pipeline_blocks_readiness(
+            descriptor,
+            storage_buffers_per_stage,
+            sparse_jobs_empty,
+        )
+    }
+
+    /// Inspect actual states even when Bevy's waiting iterator omits an Err.
+    /// Retryable shader availability keeps readiness false; terminal errors
+    /// retain the descriptor and actual error in the failed run's log.
+    fn pipeline_state_ready(
+        state: &bevy::render::render_resource::CachedPipelineState,
+        descriptor: &bevy::render::render_resource::PipelineDescriptor,
+    ) -> bool {
+        use bevy::render::render_resource::CachedPipelineState;
+        use bevy::shader::ShaderCacheError;
+        match state {
+            CachedPipelineState::Ok(_) => true,
+            CachedPipelineState::Queued | CachedPipelineState::Creating(_) => false,
+            CachedPipelineState::Err(
+                ShaderCacheError::ShaderNotLoaded(_)
+                | ShaderCacheError::ShaderImportNotYetAvailable,
+            ) => false,
+            CachedPipelineState::Err(error) => panic!(
+                "benchmark renderer pipeline failed: descriptor={descriptor:?}, error={error:?}"
+            ),
+        }
+    }
+
+    fn cached_pipeline_states_ready<'a>(
+        states: impl IntoIterator<
+            Item = (
+                &'a bevy::render::render_resource::CachedPipelineState,
+                &'a bevy::render::render_resource::PipelineDescriptor,
+            ),
+        >,
+    ) -> bool {
+        let mut ready = true;
+        let mut any = false;
+        for (state, descriptor) in states {
+            any = true;
+            ready &= pipeline_state_ready(state, descriptor);
+        }
+        ready && any
+    }
+
+    fn bounded_reason(reason: String) -> String {
+        let mut characters = reason.chars();
+        let mut bounded: String = characters.by_ref().take(4096).collect();
+        if characters.next().is_some() {
+            bounded.push_str(" [truncated]");
+        }
+        bounded
+    }
+
+    #[derive(bevy::ecs::system::SystemParam)]
+    pub struct PipelineOwners<'w> {
+        base: Option<Res<'w, bevy::pbr::SpecializedMaterialPipelineCache>>,
+        prepass: Option<Res<'w, bevy::pbr::SpecializedPrepassMaterialPipelineCache>>,
+        shadow: Option<Res<'w, bevy::pbr::SpecializedShadowMaterialPipelineCache>>,
+    }
+
+    impl PipelineOwners<'_> {
+        fn matching(&self, index: usize) -> Vec<(Entity, &'static str)> {
+            let mut owners = Vec::new();
+            if let Some(base) = &self.base {
+                for view in base.values() {
+                    for (owner, id) in view.iter() {
+                        if id.id() == index {
+                            owners.push((owner.id(), "base"));
+                        }
+                    }
+                }
+            }
+            if let Some(prepass) = &self.prepass {
+                for view in prepass.values() {
+                    for (owner, (_, id, _)) in view.iter() {
+                        if id.id() == index {
+                            owners.push((owner.id(), "prepass"));
+                        }
+                    }
+                }
+            }
+            if let Some(shadow) = &self.shadow {
+                for view in shadow.values() {
+                    for (owner, (id, _)) in view.iter() {
+                        if id.id() == index {
+                            owners.push((owner.id(), "shadow"));
+                        }
+                    }
+                }
+            }
+            owners.sort_unstable();
+            owners.dedup();
+            owners
+        }
+    }
+
+    fn owner_reason(world: &World, owner: Entity, pass: &str) -> String {
+        let mesh = world.get::<Mesh3d>(owner).map(|mesh| mesh.id());
+        let path = mesh.and_then(|mesh| {
+            world
+                .get_resource::<AssetServer>()
+                .and_then(|server| server.get_path(mesh))
+        });
+        let material = world.get::<MeshMaterial3d<StandardMaterial>>(owner);
+        let name = world.get::<Name>(owner);
+        let eye_zone = world.get::<crate::art::iso_eye_zone::EyeZone>(owner);
+        let mut ancestry = Vec::new();
+        let mut parent = world.get::<ChildOf>(owner).map(ChildOf::parent);
+        for _ in 0..8 {
+            let Some(entity) = parent else { break };
+            ancestry.push((
+                entity,
+                world.get::<Name>(entity),
+                world.get::<crate::art::iso_eye_zone::EyeZone>(entity),
+            ));
+            parent = world.get::<ChildOf>(entity).map(ChildOf::parent);
+        }
+        format!(
+            "pass={pass} entity={owner:?} name={name:?} eye_zone={eye_zone:?} mesh={mesh:?} path={path:?} material={material:?} ancestors={ancestry:?}"
+        )
+    }
+
+    pub fn report_pipelines(
+        mut world: ResMut<bevy::render::MainWorld>,
+        pipelines: Res<bevy::render::render_resource::PipelineCache>,
+        device: Res<bevy::render::renderer::RenderDevice>,
+        sparse_jobs: Option<Res<bevy::render::render_resource::SparseBufferUpdateJobs>>,
+        owners: PipelineOwners,
+    ) {
+        if !world.contains_resource::<FrameStats>() {
+            return;
+        }
+        let storage_limit = device.limits().max_storage_buffers_per_shader_stage;
+        let mut disabled = 0;
+        let mut pending = None;
+        let idle = cached_pipeline_states_ready(pipelines.pipelines().enumerate().filter_map(
+            |(index, pipeline)| {
+                if pipeline_blocks_warmup(
+                    &pipeline.descriptor,
+                    storage_limit,
+                    sparse_jobs.as_ref().map(|jobs| jobs.is_empty()),
+                ) {
+                    if pending.is_none()
+                        && !matches!(
+                            &pipeline.state,
+                            bevy::render::render_resource::CachedPipelineState::Ok(_)
+                        )
+                    {
+                        let matching = owners.matching(index);
+                        let details: Vec<_> = matching
+                            .iter()
+                            .take(4)
+                            .map(|(entity, pass)| owner_reason(&world, *entity, pass))
+                            .collect();
+                        // Keep state and owners ahead of the descriptor, whose
+                        // verbose layout can otherwise consume the whole limit.
+                        pending = Some(bounded_reason(format!(
+                            "cache index={index}, state={:?}, owners={}/{}, descriptor={:?}",
+                            pipeline.state,
+                            details.join("; "),
+                            matching.len(),
+                            pipeline.descriptor
+                        )));
+                    }
+                    Some((&pipeline.state, &pipeline.descriptor))
+                } else {
+                    disabled += 1;
+                    None
+                }
+            },
+        ));
+        let mut stats = world.resource_mut::<FrameStats>();
+        let was_idle = stats.pipelines_idle;
+        stats.pipelines_idle = idle;
+        stats.pending_pipeline = pending;
+        if !was_idle && idle && disabled > 0 {
+            report!(
+                "frame-stats: unused sparse compute pipeline disabled: storage buffers per stage {storage_limit} < 3"
+            );
+        }
+    }
+
+    fn pending_asset_with_reason(
+        server: &AssetServer,
+        id: bevy::asset::UntypedAssetId,
+        context: &str,
+        reason: &mut Option<String>,
+    ) -> bool {
+        let Some((state, dependencies, recursive)) = server.get_load_states(id) else {
+            return false;
+        };
+        assert!(
+            !state.is_failed() && !recursive.is_failed(),
+            "benchmark asset failed to load: {id:?}"
+        );
+        let pending = !state.is_loaded() || !recursive.is_loaded();
+        if pending && reason.is_none() {
+            *reason = Some(bounded_reason(format!(
+                "{context}: id={id:?}, path={:?}, states={state:?}/{dependencies:?}/{recursive:?}",
+                server.get_path(id),
+            )));
+        }
+        pending
+    }
+
+    fn readiness_retained(
+        warmed: bool,
+        loading: bool,
+        pipelines_idle: bool,
+        asset_reason: Option<&str>,
+        pipeline_reason: Option<&str>,
+    ) -> bool {
+        let ready = !loading && pipelines_idle;
+        assert!(
+            ready || !warmed,
+            "benchmark scene lost readiness during measurement: loading={loading}, \
+             pending_asset={asset_reason:?}, pipelines_idle={pipelines_idle}, \
+             pending_pipeline={pipeline_reason:?}"
+        );
+        ready
+    }
+
+    #[allow(clippy::too_many_arguments)]
     pub fn measure(
         mut stats: ResMut<FrameStats>,
         mut pb: ResMut<Playback>,
         diagnostics: Res<bevy::diagnostic::DiagnosticsStore>,
+        replay: Res<crate::replay::ReplayRes>,
+        real: Res<Time<Real>>,
+        virtual_clock: Res<Time<Virtual>>,
+        server: Res<AssetServer>,
+        roots: Query<&bevy::world_serialization::WorldAssetRoot>,
+        materials: Res<Assets<StandardMaterial>>,
+        thermal: Option<Res<Assets<crate::art::iso_thermal_material::ThermalTerrainMaterial>>>,
+        windows: Query<&Window, With<bevy::window::PrimaryWindow>>,
         mut exit: MessageWriter<AppExit>,
     ) {
+        if stats.done {
+            return;
+        }
         let now = Instant::now();
         let Some(ready) = stats.ready_at else {
             stats.ready_at = Some(now);
+            pb.playing = false;
+            return;
+        };
+        {
+            use bevy::asset::VisitAssetDependencies;
+            let mut asset_reason = None;
+            let mut loading = roots.iter().any(|root| {
+                pending_asset_with_reason(
+                    &server,
+                    root.id().into(),
+                    "world root",
+                    &mut asset_reason,
+                )
+            });
+            for (_, material) in materials.iter() {
+                material.visit_dependencies(&mut |id| {
+                    loading |= pending_asset_with_reason(
+                        &server,
+                        id,
+                        "standard material dependency",
+                        &mut asset_reason,
+                    );
+                });
+            }
+            if let Some(thermal) = thermal {
+                for (_, material) in thermal.iter() {
+                    material.visit_dependencies(&mut |id| {
+                        loading |= pending_asset_with_reason(
+                            &server,
+                            id,
+                            "thermal material dependency",
+                            &mut asset_reason,
+                        );
+                    });
+                }
+            }
+            if stats.warmed && (loading || !stats.pipelines_idle) {
+                report!(
+                    "frame-stats: readiness lost at tick {:.6}, sample started at {:.6}",
+                    pb.tick,
+                    stats.first_tick
+                );
+            }
+            if !readiness_retained(
+                stats.warmed,
+                loading,
+                stats.pipelines_idle,
+                asset_reason.as_deref(),
+                stats.pending_pipeline.as_deref(),
+            ) {
+                stats.ready_at = Some(now);
+                return;
+            }
+        }
+        if !stats.warmed {
+            if (now - ready).as_secs_f32() < 2.0 {
+                return;
+            }
+            if stats.preparing_drawables {
+                // Cargo scenes already exist on the suits. Draw their actual
+                // material and shadow variants before timing, then give the
+                // observed visibility another full settling interval.
+                stats.preparing_drawables = false;
+                // update_world still drew prepared cargo this frame. The next
+                // restored Update must acknowledge the new settling interval.
+                stats.ready_at = None;
+                report!(
+                    "frame-stats: drawable preparation complete; restoring observed visibility"
+                );
+                return;
+            }
+            let window = windows.single().expect("benchmark primary window");
+            report!(
+                "frame-stats: viewport {}x{}",
+                window.resolution.physical_width(),
+                window.resolution.physical_height()
+            );
+            stats.warmed = true;
+            stats.ready_at = Some(now);
+            stats.last = Some(now);
+            stats.cpu_at_ready = cpu_seconds();
             stats.first_tick = pb.tick;
-            pb.speed_idx = SPEEDS
-                .iter()
-                .position(|s| *s == PULSE_MAX_SPEED)
-                .unwrap_or(0);
+            stats.phase_start =
+                (now - real.last_update().expect("benchmark real clock")).as_secs_f64();
+            stats.max_delta = virtual_clock.max_delta().as_secs_f64();
+            report!(
+                "frame-stats: scene {} seed {:?}, {} scientists, {} recording frames",
+                replay.episode.config,
+                replay.episode.seed,
+                replay.episode.agent_count,
+                replay.frames.len()
+            );
+            pb.speed_idx = SPEEDS.iter().position(|s| *s == stats.speed).unwrap_or(0);
             pb.playing = true;
             pb.following = false;
             return;
-        };
+        }
+        assert!(
+            !virtual_clock.is_paused()
+                && virtual_clock.relative_speed_f64() == 1.0
+                && virtual_clock.max_delta().as_secs_f64() == stats.max_delta,
+            "benchmark playback clock changed during measurement"
+        );
         if let Some(last) = stats.last {
-            let ms = (now - last).as_secs_f32() * 1000.0;
+            let ms = (now - last).as_secs_f64() * 1000.0;
             stats.frames_ms.push(ms);
+            stats.real_seconds += real.delta_secs_f64();
+            stats.virtual_seconds += virtual_clock.delta_secs_f64();
+            stats.max_real_delta = stats.max_real_delta.max(real.delta_secs_f64());
         }
         stats.last = Some(now);
-        if (now - ready).as_secs_f32() >= stats.seconds || !pb.playing {
+        assert!(
+            pb.playing || (now - ready).as_secs_f32() >= stats.seconds,
+            "benchmark playback ended before requested measurement duration"
+        );
+        if (now - ready).as_secs_f64() >= f64::from(stats.seconds) {
             let (mean, p99, worst) = summary(&stats.frames_ms);
-            println!(
-                "frame-stats: {} frames over ticks {:.0}..{:.0} at {} ticks/s: \
-                 mean {mean:.2} ms, p99 {p99:.2} ms, worst {worst:.2} ms",
+            report!(
+                "frame-stats: {} frames over ticks {:.6}..{:.6} at {} ticks/s: \
+                 mean {mean:.6} ms, p99 {p99:.6} ms, worst {worst:.6} ms",
                 stats.frames_ms.len(),
                 stats.first_tick,
                 pb.tick,
                 pb.speed()
             );
+            let mut ordered = stats.frames_ms.clone();
+            ordered.sort_by(f64::total_cmp);
+            let percentile = |percent: usize| ordered[percentile_rank(ordered.len(), percent) - 1];
+            let missed = stats
+                .frames_ms
+                .iter()
+                .filter(|v| **v > 1000.0 / 60.0)
+                .count();
+            report!(
+                "frame-stats: pacing p50 {:.6} ms, p95 {:.6} ms, over 16.67 ms {missed}/{}",
+                percentile(50),
+                percentile(95),
+                ordered.len()
+            );
+            let phase_end = (now - real.last_update().expect("benchmark real clock")).as_secs_f64();
+            report!(
+                "frame-stats: sample elapsed {:.6} s, requested {:.6} s; clock real {:.6} s, virtual {:.6} s, max real delta {:.6} s, clamp {:.6} s, phase start {:.6} s, phase end {:.6} s",
+                (now - ready).as_secs_f64(),
+                f64::from(stats.seconds),
+                stats.real_seconds,
+                stats.virtual_seconds,
+                stats.max_real_delta,
+                stats.max_delta,
+                stats.phase_start,
+                phase_end
+            );
             let (w_mean, w_p99, w_worst) = summary(&stats.work_ms);
-            println!(
+            report!(
                 "frame-stats: main-world work mean {w_mean:.2} ms, p99 {w_p99:.2} ms, \
                  worst {w_worst:.2} ms"
             );
-            println!(
+            if let (Some(start), Some(end)) = (stats.cpu_at_ready, cpu_seconds())
+                && !stats.frames_ms.is_empty()
+            {
+                report!(
+                    "frame-stats: process CPU {:.2} ms per frame (all threads)",
+                    (end - start) * 1000.0 / (stats.frames_ms.len() + 1) as f32
+                );
+            }
+            report!(
                 "frame-stats: load {:.2} s, resident {:.0} MB",
                 (ready - stats.started).as_secs_f32(),
                 resident_mb().unwrap_or(f32::NAN)
@@ -1254,18 +1855,453 @@ mod stats {
                 if (path.contains("gpu") || path.contains("render"))
                     && let Some(value) = diagnostic.average()
                 {
-                    println!("frame-stats: {path} {value:.3}");
+                    report!("frame-stats: {path} {value:.3}");
                 }
             }
+            stats.done = true;
+            #[cfg(not(target_arch = "wasm32"))]
             exit.write(AppExit::Success);
+            #[cfg(target_arch = "wasm32")]
+            {
+                let _ = &mut exit;
+                pb.playing = false;
+            }
         }
     }
 
     #[cfg(test)]
     mod tests {
+        use super::pipeline_blocks_warmup;
+        use bevy::render::render_resource::{
+            BindGroupLayoutDescriptor, ComputePipelineDescriptor, PipelineDescriptor,
+            RenderPipelineDescriptor,
+        };
+
+        fn visibility_app() -> bevy::prelude::App {
+            use bevy::camera::visibility::{VisibilityPlugin, VisibilitySystems};
+            use bevy::prelude::*;
+            let mut app = App::new();
+            app.add_plugins((
+                MinimalPlugins,
+                AssetPlugin::default(),
+                TransformPlugin,
+                bevy::mesh::MeshPlugin,
+                VisibilityPlugin,
+            ))
+            .add_systems(
+                PostUpdate,
+                super::prepare_visible_meshes
+                    .after(VisibilitySystems::VisibilityPropagate)
+                    .before(VisibilitySystems::CheckVisibility),
+            );
+            app
+        }
+
+        #[test]
+        fn statistics_preparation_preserves_hidden_ancestors_seats_and_existing_culling() {
+            use bevy::camera::visibility::NoFrustumCulling;
+            use bevy::prelude::*;
+            for (statistics, seat) in [(true, false), (false, false), (true, true)] {
+                let mut app = visibility_app();
+                if statistics {
+                    app.insert_resource(super::FrameStats::new(12.0, Some(60.0)));
+                }
+                if seat {
+                    app.init_resource::<crate::seat::SeatFrames>();
+                }
+                let visible = app.world_mut().spawn(Visibility::Inherited).id();
+                let hidden = app.world_mut().spawn(Visibility::Hidden).id();
+                let child = |app: &mut App, parent| {
+                    app.world_mut()
+                        .spawn((Mesh3d::default(), Visibility::Inherited, ChildOf(parent)))
+                        .id()
+                };
+                let draw = child(&mut app, visible);
+                let private = child(&mut app, hidden);
+                let original = child(&mut app, visible);
+                app.world_mut()
+                    .entity_mut(original)
+                    .insert(NoFrustumCulling);
+                app.update();
+                assert_eq!(
+                    app.world().get::<NoFrustumCulling>(draw).is_some(),
+                    statistics && !seat
+                );
+                assert!(app.world().get::<NoFrustumCulling>(private).is_none());
+                assert!(
+                    !app.world()
+                        .get::<InheritedVisibility>(private)
+                        .unwrap()
+                        .get()
+                );
+                assert!(app.world().get::<NoFrustumCulling>(original).is_some());
+                assert!(
+                    app.world()
+                        .get::<super::PreparedVisibility>(original)
+                        .is_none()
+                );
+                *app.world_mut().get_mut::<Visibility>(visible).unwrap() = Visibility::Hidden;
+                app.update();
+                assert!(app.world().get::<NoFrustumCulling>(draw).is_none());
+                assert!(app.world().get::<NoFrustumCulling>(original).is_some());
+                *app.world_mut().get_mut::<Visibility>(visible).unwrap() = Visibility::Inherited;
+                app.update();
+                app.world_mut().remove_resource::<super::FrameStats>();
+                app.update();
+                assert!(app.world().get::<NoFrustumCulling>(draw).is_none());
+                assert!(app.world().get::<super::PreparedVisibility>(draw).is_none());
+                assert!(app.world().get::<NoFrustumCulling>(original).is_some());
+            }
+        }
+
+        #[test]
+        fn restored_mesh_culling_precedes_the_full_statistics_settle_interval() {
+            use bevy::camera::visibility::{NoFrustumCulling, VisibilitySystems};
+            use bevy::prelude::*;
+            use std::time::Duration;
+            let mut app = visibility_app();
+            app.init_resource::<Assets<StandardMaterial>>()
+                .init_resource::<crate::replay::ReplayRes>()
+                .init_resource::<bevy::diagnostic::DiagnosticsStore>()
+                .add_message::<AppExit>()
+                .insert_resource(crate::playback::Playback {
+                    tick: 1200.0,
+                    playing: false,
+                    speed_idx: 2,
+                    following: false,
+                })
+                .add_systems(
+                    PostUpdate,
+                    super::measure.after(VisibilitySystems::CheckVisibility),
+                );
+            app.world_mut()
+                .spawn((Window::default(), bevy::window::PrimaryWindow));
+            let mut stats = super::FrameStats::new(12.0, Some(60.0));
+            stats.pipelines_idle = true;
+            stats.ready_at = Some(super::Instant::now() - Duration::from_secs(3));
+            app.insert_resource(stats);
+            let mesh = app
+                .world_mut()
+                .spawn((Mesh3d::default(), Visibility::Inherited))
+                .id();
+            app.update();
+            assert!(app.world().get::<NoFrustumCulling>(mesh).is_some());
+            assert!(
+                app.world()
+                    .resource::<super::FrameStats>()
+                    .ready_at
+                    .is_none()
+            );
+            std::thread::sleep(Duration::from_millis(450));
+            app.update();
+            assert!(app.world().get::<NoFrustumCulling>(mesh).is_none());
+            assert!(app.world().get::<super::PreparedVisibility>(mesh).is_none());
+            let restored = super::Instant::now();
+            std::thread::sleep(Duration::from_millis(1700));
+            app.update();
+            assert!(restored.elapsed() < Duration::from_secs(2));
+            assert!(!app.world().resource::<super::FrameStats>().warmed);
+            assert!(app.world().resource::<super::FrameStats>().last.is_none());
+            std::thread::sleep(Duration::from_millis(400));
+            app.update();
+            assert!(restored.elapsed() >= Duration::from_secs(2));
+            assert!(app.world().resource::<super::FrameStats>().warmed);
+            assert_eq!(
+                app.world().resource::<super::FrameStats>().first_tick,
+                1200.0
+            );
+        }
+
+        #[test]
+        fn cargo_preparation_settles_then_restores_before_measurement() {
+            use bevy::ecs::system::RunSystemOnce;
+            use bevy::prelude::*;
+            use std::time::Duration;
+
+            let mut app = App::new();
+            app.add_plugins((MinimalPlugins, AssetPlugin::default()))
+                .init_resource::<Assets<StandardMaterial>>()
+                .init_resource::<crate::replay::ReplayRes>()
+                .init_resource::<bevy::diagnostic::DiagnosticsStore>()
+                .add_message::<AppExit>();
+            let mut stats = super::FrameStats::new(12.0, Some(60.0));
+            stats.pipelines_idle = true;
+            stats.ready_at = Some(super::Instant::now() - Duration::from_secs(3));
+            assert!(stats.prepares_drawables());
+            app.insert_resource(stats)
+                .insert_resource(crate::playback::Playback {
+                    tick: 1200.0,
+                    playing: false,
+                    speed_idx: 2,
+                    following: false,
+                });
+            app.world_mut().run_system_once(super::measure).unwrap();
+            let stats = app.world().resource::<super::FrameStats>();
+            assert!(!stats.prepares_drawables());
+            assert!(!stats.warmed && stats.last.is_none() && stats.frames_ms.is_empty());
+            assert!(stats.ready_at.is_none());
+            // A slow transition frame must not consume restored settling time.
+            std::thread::sleep(Duration::from_millis(450));
+            app.world_mut().run_system_once(super::measure).unwrap();
+            let stats = app.world().resource::<super::FrameStats>();
+            assert!(!stats.warmed);
+            assert!(stats.ready_at.unwrap().elapsed() < Duration::from_millis(100));
+            std::thread::sleep(Duration::from_millis(1700));
+            app.world_mut().run_system_once(super::measure).unwrap();
+            let stats = app.world().resource::<super::FrameStats>();
+            assert!(!stats.warmed && stats.last.is_none());
+            // A pipeline appearing during restored visibility still blocks.
+            let mut stats = app.world_mut().resource_mut::<super::FrameStats>();
+            stats.pipelines_idle = false;
+            stats.ready_at = Some(super::Instant::now() - Duration::from_secs(3));
+            app.world_mut().run_system_once(super::measure).unwrap();
+            let stats = app.world().resource::<super::FrameStats>();
+            assert!(!stats.warmed && !stats.prepares_drawables());
+            assert!(stats.ready_at.unwrap().elapsed() < Duration::from_secs(2));
+            let playback = app.world().resource::<crate::playback::Playback>();
+            assert_eq!(playback.tick, 1200.0);
+            assert!(!playback.playing);
+        }
+
+        fn disabled_sparse_descriptor() -> ComputePipelineDescriptor {
+            ComputePipelineDescriptor {
+                label: Some("sparse buffer update pipeline".into()),
+                ..Default::default()
+            }
+        }
+
+        #[test]
+        fn unused_sparse_compute_does_not_block_a_device_with_cpu_uploads() {
+            let descriptor = PipelineDescriptor::ComputePipelineDescriptor(Box::new(
+                disabled_sparse_descriptor(),
+            ));
+            for limit in 0..3 {
+                assert!(!pipeline_blocks_warmup(&descriptor, limit, Some(true)));
+            }
+        }
+
+        #[test]
+        fn sparse_compute_still_blocks_a_device_that_can_run_it() {
+            let descriptor = PipelineDescriptor::ComputePipelineDescriptor(Box::new(
+                disabled_sparse_descriptor(),
+            ));
+            assert!(pipeline_blocks_warmup(&descriptor, 0, Some(false)));
+            for limit in [3, 4, 8] {
+                assert!(pipeline_blocks_warmup(&descriptor, limit, Some(true)));
+            }
+        }
+
+        #[test]
+        fn an_actual_sparse_shader_or_layout_still_blocks_warmup() {
+            let mut compute = disabled_sparse_descriptor();
+            compute.shader = bevy::asset::uuid_handle!("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+            let descriptor = PipelineDescriptor::ComputePipelineDescriptor(Box::new(compute));
+            assert!(pipeline_blocks_warmup(&descriptor, 0, Some(true)));
+
+            let mut compute = disabled_sparse_descriptor();
+            compute
+                .layout
+                .push(BindGroupLayoutDescriptor::new("real", &[]));
+            let descriptor = PipelineDescriptor::ComputePipelineDescriptor(Box::new(compute));
+            assert!(pipeline_blocks_warmup(&descriptor, 0, Some(true)));
+        }
+
+        #[test]
+        fn other_missing_compute_and_render_shaders_still_block_warmup() {
+            for label in [None, Some("real compute shader".into())] {
+                let descriptor = PipelineDescriptor::ComputePipelineDescriptor(Box::new(
+                    ComputePipelineDescriptor {
+                        label,
+                        ..Default::default()
+                    },
+                ));
+                assert!(pipeline_blocks_warmup(&descriptor, 0, Some(true)));
+            }
+            let descriptor = PipelineDescriptor::RenderPipelineDescriptor(Box::default());
+            assert!(pipeline_blocks_warmup(&descriptor, 0, Some(true)));
+            let descriptor =
+                PipelineDescriptor::RenderPipelineDescriptor(Box::new(RenderPipelineDescriptor {
+                    label: Some("sparse buffer update pipeline".into()),
+                    ..Default::default()
+                }));
+            assert!(pipeline_blocks_warmup(&descriptor, 0, Some(true)));
+        }
+
+        #[test]
+        fn measurement_options_refuse_nonfinite_or_nonready_durations() {
+            for seconds in [0.0, -1.0, f32::NAN, f32::INFINITY] {
+                assert!(
+                    std::panic::catch_unwind(|| super::FrameStats::new(seconds, Some(60.0)))
+                        .is_err()
+                );
+            }
+            for speed in [0.0, -1.0, f32::NAN, 61.0] {
+                assert!(
+                    std::panic::catch_unwind(|| super::FrameStats::new(12.0, Some(speed))).is_err()
+                );
+            }
+            let stats = super::FrameStats::new(12.0, Some(60.0));
+            assert!(!stats.warmed && !stats.pipelines_idle && !stats.done);
+            assert!(stats.frames_ms.is_empty());
+        }
+
+        #[test]
+        fn warmed_measurements_still_refuse_asset_or_pipeline_readiness_loss() {
+            for (loading, pipelines_idle) in [(true, true), (false, false), (true, false)] {
+                let panic = std::panic::catch_unwind(|| {
+                    super::readiness_retained(
+                        true,
+                        loading,
+                        pipelines_idle,
+                        Some("mesh/new-creature.glb: recursive Loading"),
+                        Some("cache index=7, descriptor=real rendering shader, state=Queued"),
+                    )
+                })
+                .expect_err("readiness loss remains fatal");
+                let message = panic.downcast_ref::<String>().expect("diagnostic panic");
+                assert!(message.contains("benchmark scene lost readiness during measurement"));
+                assert!(message.contains(&format!("loading={loading}")));
+                assert!(message.contains(&format!("pipelines_idle={pipelines_idle}")));
+                assert!(message.contains("mesh/new-creature.glb"));
+                assert!(message.contains("state=Queued"));
+            }
+            assert!(super::readiness_retained(true, false, true, None, None));
+        }
+
+        #[test]
+        fn warmup_waits_for_both_existing_readiness_conditions() {
+            for loading in [false, true] {
+                for pipelines_idle in [false, true] {
+                    assert_eq!(
+                        super::readiness_retained(false, loading, pipelines_idle, None, None),
+                        !loading && pipelines_idle
+                    );
+                }
+            }
+        }
+
+        #[test]
+        fn first_pending_reason_is_bounded_at_a_character_boundary() {
+            let reason = "asset ".to_owned() + &"é".repeat(5000);
+            let bounded = super::bounded_reason(reason);
+            assert_eq!(bounded.chars().count(), 4096 + " [truncated]".len());
+            assert!(bounded.ends_with(" [truncated]"));
+            assert_eq!(super::bounded_reason("state=Queued".into()), "state=Queued");
+        }
+
+        #[test]
+        fn empty_and_excluded_only_pipeline_sets_cannot_warm_measurements() {
+            assert!(!super::cached_pipeline_states_ready(std::iter::empty()));
+            let descriptor = PipelineDescriptor::ComputePipelineDescriptor(Box::new(
+                disabled_sparse_descriptor(),
+            ));
+            for jobs in [None, Some(false)] {
+                assert!(pipeline_blocks_warmup(&descriptor, 0, jobs));
+            }
+            let state = bevy::render::render_resource::CachedPipelineState::Queued;
+            let remaining = [(&state, &descriptor)]
+                .into_iter()
+                .filter(|(_, descriptor)| pipeline_blocks_warmup(descriptor, 0, Some(true)));
+            assert!(!super::cached_pipeline_states_ready(remaining));
+        }
+
+        #[test]
+        fn actual_retryable_shader_errors_wait_without_a_waiting_iterator() {
+            use bevy::asset::AssetId;
+            use bevy::render::render_resource::CachedPipelineState;
+            use bevy::shader::{Shader, ShaderCacheError};
+            let descriptor = PipelineDescriptor::RenderPipelineDescriptor(Box::default());
+            for error in [
+                ShaderCacheError::ShaderNotLoaded(AssetId::<Shader>::default()),
+                ShaderCacheError::ShaderImportNotYetAvailable,
+            ] {
+                let state = CachedPipelineState::Err(error);
+                // Read every cached state; no waiting-ID iterator is consulted.
+                assert!(!super::cached_pipeline_states_ready([(
+                    &state,
+                    &descriptor
+                )]));
+            }
+            let state = CachedPipelineState::Queued;
+            assert!(!super::cached_pipeline_states_ready([(
+                &state,
+                &descriptor
+            )]));
+            let pool = bevy::tasks::TaskPoolBuilder::new().num_threads(1).build();
+            let state = CachedPipelineState::Creating(pool.spawn(std::future::pending()));
+            assert!(!super::cached_pipeline_states_ready([(
+                &state,
+                &descriptor
+            )]));
+        }
+
+        #[test]
+        fn an_actual_fatal_shader_error_retains_descriptor_and_error() {
+            use bevy::render::render_resource::CachedPipelineState;
+            use bevy::shader::ShaderCacheError;
+            let descriptor =
+                PipelineDescriptor::RenderPipelineDescriptor(Box::new(RenderPipelineDescriptor {
+                    label: Some("real terminal pipeline".into()),
+                    ..Default::default()
+                }));
+            let state = CachedPipelineState::Err(ShaderCacheError::CreateShaderModule(
+                "invalid shader witness".into(),
+            ));
+            let panic = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                super::cached_pipeline_states_ready([(&state, &descriptor)])
+            }))
+            .expect_err("actual terminal shader failure must abort");
+            let text = panic
+                .downcast_ref::<String>()
+                .expect("formatted pipeline panic");
+            assert!(text.contains("real terminal pipeline"));
+            assert!(text.contains("CreateShaderModule"));
+            assert!(text.contains("invalid shader witness"));
+        }
+
+        #[test]
+        fn a_pending_pipeline_cannot_hide_a_later_fatal_error() {
+            use bevy::render::render_resource::CachedPipelineState;
+            use bevy::shader::ShaderCacheError;
+            let descriptor = PipelineDescriptor::RenderPipelineDescriptor(Box::default());
+            let pending = CachedPipelineState::Queued;
+            let fatal = CachedPipelineState::Err(ShaderCacheError::CreateShaderModule(
+                "terminal after pending".into(),
+            ));
+            assert!(
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    super::cached_pipeline_states_ready([
+                        (&pending, &descriptor),
+                        (&fatal, &descriptor),
+                    ])
+                }))
+                .is_err()
+            );
+        }
+
+        #[test]
+        fn nearest_rank_uses_exact_integer_arithmetic() {
+            for (count, percent, expected) in [
+                (1, 99, 1),
+                (100, 50, 50),
+                (101, 50, 51),
+                (101, 99, 100),
+                (usize::MAX, 100, usize::MAX),
+            ] {
+                assert_eq!(super::percentile_rank(count, percent), expected);
+            }
+            let mut values = vec![16.0; 300];
+            values.extend(vec![22.0; 270]);
+            values.extend(vec![40.0; 24]);
+            values.extend(vec![50.0; 6]);
+            assert_eq!(super::summary(&values), (20.0, 40.0, 50.0));
+            assert_eq!(values[super::percentile_rank(values.len(), 50) - 1], 16.0);
+            assert_eq!(values[super::percentile_rank(values.len(), 95) - 1], 22.0);
+        }
+
         #[test]
         fn summary_takes_mean_p99_and_worst() {
-            let ms: Vec<f32> = (1..=100).map(|v| v as f32).collect();
+            let ms: Vec<f64> = (1..=100).map(f64::from).collect();
             let (mean, p99, worst) = super::summary(&ms);
             assert_eq!(mean, 50.5);
             assert_eq!(p99, 99.0);

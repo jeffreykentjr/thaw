@@ -25,6 +25,7 @@ pub mod ambient;
 pub mod atlas;
 pub mod beats;
 pub mod bones;
+pub mod contact;
 pub mod decals;
 pub mod particles;
 pub mod physics;

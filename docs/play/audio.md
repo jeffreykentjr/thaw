@@ -87,6 +87,54 @@ mission, not a load test.
 
 ## Limits
 
+### Observed gather contacts
+
+The material-contact source candidate depends on the combined terrain and
+observed-work source described in [the integration handover](terrain_pending_work.md).
+It freezes an own gather's executed node and material from the filtered seat
+observation, then confirms material specificity with a positive gain in that
+raw resource. Missing, custom or conflicting descriptors and ambiguous cargo
+changes retain a generic classification. Unknown occupied or malformed
+inventory slots cannot establish specific material; empty slots, split stacks
+and unchanged known unrelated cargo remain valid. A later target or later node
+discovery cannot change an earlier receipt's classification or color lane.
+
+The successful contact uses the hand's displayed beat boundary. A late finite
+receipt begins its reach only once observed; held work completes at its existing
+contact without another reach and reuses that reach's public work surface.
+Camera aiming, the glove and extraction effects use work points frozen from
+the observation's public layout and terrain, including authored pack contacts.
+Later crystal or ore discovery cannot move an earlier contact. Missing or
+unreachable physical targets produce no successful contact or compensating cue.
+Each own observation also supplies current physical support from its public
+fog and packed resource stock. Aiming, the glove and impact use that support.
+Audio and extraction effects test support at the contact's historical boundary,
+including boundaries between replay frames. A hidden finite impact or held
+completion cannot sound, and later rediscovery or restocking cannot revive its
+missed sound or result burst. Pending, canceled and interrupted work produce no
+successful contact. Replay replacement and rewind discard contacts from the removed future; pause does not repeat them.
+
+An explicit creator pack can select a bright crystal strike, a lower ore strike
+and a softer biological contact through optional `contact_sounds`. The
+[runnable authoring example](../../tools/viewer/CONTACT_AUDIO.md#hear-candidates-with-an-explicit-pack)
+stages original clips and passes their actual bytes to native and browser
+consumers. Each material cue retains the executed contact's frozen identity and
+position. Missing classes or invalid clips use the existing Gather sample;
+missing, custom and ambiguous material evidence stays generic. Old packs and the
+bundled game keep their existing sounds. The staged clips remain external,
+unbundled and unaccepted pending fresh source, runtime and listening review.
+Spectator recordings retain generic behavior because they do not publish an
+executed-result node. Encoded headroom checks and deterministic mixer output do
+not establish visible contact, browser continuity or listening acceptance.
+
+The focused executable fixtures are `material_contact_` tests in
+`thaw-viewer/src/seat/model.rs`. They cover actual projection, delayed target
+switching, held completion, duplicate and replaced receipts, uncertain cargo,
+later discovery, real particle and work-surface consumers, packed contacts,
+partial inventory, prefix rebuild, visibility and stock loss before contact,
+rediscovery across a playback interval, replacement and generation reset. The
+existing mixer, mute/reverb, alert reservation, radio privacy and cast are retained.
+
 - Panning is stereo with a distance and facing filter, not HRTF. There is
   no front and back cue beyond the duller sound behind, and no elevation.
 - The room is one reverb setting with a varying send, keyed to the distance from

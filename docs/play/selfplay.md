@@ -785,3 +785,21 @@ so the three-frame guard does not establish zero-latency arbitrary late pipeline
 insertion or device recovery. It does not establish nonempty rendered pixels,
 physical contact, polished art or an unoccluded camera view. Normal-speed
 listening and canonical mission acceptance remain open.
+
+## Held async terrain composition
+
+The renderer continuation connects the capture probe to actual completed ground
+and publicly known zone installation, including valid empty constructor layers.
+A missing installed slot, stale key, wrong material, removed mesh, hidden required
+layer or replaced scene restarts settling. Readiness runs before the same-frame
+player probe and retains the existing explicit thermal image checks. Capture
+and geometry availability checks include the base texture and all five terrain
+extension images, since the generic extended-material visitor omits them.
+
+This composed source needs new independent review and actual renderer evidence.
+The accepted creator-signal runs above remain bound to their earlier source.
+Historical supply-radio and terrain/movie records are preserved in Git and the
+external merge-stage evidence; they do not establish current canonical mission
+or listening acceptance. The canonical supply config currently offers no player
+pings. Performance measurements, physical art and complete audible chronology
+remain separate gates in the production course.

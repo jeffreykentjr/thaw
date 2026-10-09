@@ -602,6 +602,15 @@ pub fn spawn_map(
     let chip_fill = materials.add(palette::BACKGROUND);
     let bar_track = materials.add(palette::TRACK);
     let bar_gap = materials.add(palette::WARN);
+    let chip_assets = NodeChipAssets {
+        disc: disc.clone(),
+        chip_ring: chip_ring.clone(),
+        unit_quad: unit_quad.clone(),
+        chip_fill: chip_fill.clone(),
+        bar_track: bar_track.clone(),
+        bar_gap: bar_gap.clone(),
+    };
+    commands.insert_resource(chip_assets.clone());
     let flood_mesh = meshes.add(Annulus::new(ZONE_RADIUS + 1.0, ZONE_RADIUS + 4.5));
     let flood_mat = materials.add(palette::FLOOD);
 
@@ -781,121 +790,170 @@ pub fn spawn_map(
                 Transform::from_xyz(0.0, -ZONE_RADIUS - 21.0, 0.4),
             ));
 
-            // Resource nodes as chips orbiting the zone on its right side.
-            let nodes: Vec<_> = replay
-                .map
-                .resources
-                .iter()
-                .filter(|n| n.zone_id == zone.id)
-                .collect();
-            let count = nodes.len() as f32;
-            for (i, node) in nodes.iter().enumerate() {
-                // Fan on the upper right, clear of the name below the zone.
-                let angle = CHIP_FAN_CENTER.to_radians()
-                    + ((count - 1.0) / 2.0 - i as f32) * 58f32.to_radians();
-                let offset = Vec2::from_angle(angle) * RESOURCE_ORBIT;
-                let gated = node.requires_thaw_level > 0.0;
-                let alpha = if gated { GATED_ALPHA } else { 1.0 };
-                let lane = palette::lane_color(palette::resource_lane(&node.resource_type));
-                let ring = materials.add(lane.with_alpha(alpha));
-                let fill_mat = materials.add(lane.with_alpha(0.85));
-                let mem_line = materials.add(lane.with_alpha(0.9));
-                p.spawn((
-                    NodeChip {
-                        node: node.id,
-                        quantity_max: node.quantity_max.unwrap_or(0.0),
-                        ring: ring.clone(),
-                        fill: fill_mat.clone(),
-                        color: lane,
-                    },
-                    Transform::from_translation(offset.extend(0.5)),
-                    Visibility::default(),
-                    children![
-                        (
-                            AnalysisOnly,
-                            Mesh2d(disc.clone()),
-                            MeshMaterial2d(chip_fill.clone()),
-                            Transform::from_xyz(0.0, 0.0, 0.0).with_scale(Vec3::splat(11.0)),
-                        ),
-                        (
-                            AnalysisOnly,
-                            Mesh2d(chip_ring.clone()),
-                            MeshMaterial2d(ring),
-                            Transform::from_xyz(0.0, 0.0, 0.05),
-                        ),
-                        (
-                            AnalysisOnly,
-                            NodeIcon(node.id),
-                            Sprite {
-                                image: icons.for_resource(&node.resource_type),
-                                color: lane.with_alpha(alpha),
-                                custom_size: Some(Vec2::splat(14.0)),
-                                ..default()
-                            },
-                            Transform::from_xyz(0.0, 0.0, 0.1),
-                        ),
-                        (
-                            Mesh2d(unit_quad.clone()),
-                            MeshMaterial2d(bar_track.clone()),
-                            Transform::from_xyz(0.0, -15.0, 0.1).with_scale(Vec3::new(
-                                QTY_BAR_WIDTH,
-                                3.0,
-                                1.0
-                            )),
-                            Visibility::Hidden,
-                            NodeBar {
-                                node: node.id,
-                                part: BarPart::Track,
-                            },
-                        ),
-                        (
-                            Mesh2d(unit_quad.clone()),
-                            MeshMaterial2d(fill_mat),
-                            Transform::from_xyz(0.0, -15.0, 0.2).with_scale(Vec3::new(
-                                QTY_BAR_WIDTH,
-                                3.0,
-                                1.0
-                            )),
-                            Visibility::Hidden,
-                            NodeBar {
-                                node: node.id,
-                                part: BarPart::Fill,
-                            },
-                        ),
-                        (
-                            Mesh2d(unit_quad.clone()),
-                            MeshMaterial2d(mem_line),
-                            Transform::from_xyz(0.0, -14.5, 0.25),
-                            Visibility::Hidden,
-                            NodeBar {
-                                node: node.id,
-                                part: BarPart::MemOuter,
-                            },
-                        ),
-                        (
-                            Mesh2d(unit_quad.clone()),
-                            MeshMaterial2d(chip_fill.clone()),
-                            Transform::from_xyz(0.0, -14.5, 0.3),
-                            Visibility::Hidden,
-                            NodeBar {
-                                node: node.id,
-                                part: BarPart::MemInner,
-                            },
-                        ),
-                        (
-                            Mesh2d(unit_quad.clone()),
-                            MeshMaterial2d(bar_gap.clone()),
-                            Transform::from_xyz(0.0, -19.0, 0.3),
-                            Visibility::Hidden,
-                            NodeBar {
-                                node: node.id,
-                                part: BarPart::Diff,
-                            },
-                        ),
-                    ],
-                ));
-            }
+            spawn_node_chips(p, zone.id, &replay, &icons, &mut materials, &chip_assets);
         });
+    }
+}
+
+#[derive(Resource, Clone)]
+pub(crate) struct NodeChipAssets {
+    disc: Handle<Mesh>,
+    chip_ring: Handle<Mesh>,
+    unit_quad: Handle<Mesh>,
+    chip_fill: Handle<ColorMaterial>,
+    bar_track: Handle<ColorMaterial>,
+    bar_gap: Handle<ColorMaterial>,
+}
+
+fn spawn_node_chips(
+    p: &mut ChildSpawnerCommands,
+    zone: u32,
+    replay: &crate::replay::Replay,
+    icons: &Icons,
+    materials: &mut Assets<ColorMaterial>,
+    assets: &NodeChipAssets,
+) {
+    // Resource nodes as chips orbiting the zone on its right side.
+    let nodes: Vec<_> = replay
+        .map
+        .resources
+        .iter()
+        .filter(|n| n.zone_id == zone)
+        .collect();
+    let count = nodes.len() as f32;
+    for (i, node) in nodes.iter().enumerate() {
+        // Fan on the upper right, clear of the name below the zone.
+        let angle =
+            CHIP_FAN_CENTER.to_radians() + ((count - 1.0) / 2.0 - i as f32) * 58f32.to_radians();
+        let offset = Vec2::from_angle(angle) * RESOURCE_ORBIT;
+        let gated = node.requires_thaw_level > 0.0;
+        let alpha = if gated { GATED_ALPHA } else { 1.0 };
+        let lane = palette::lane_color(palette::resource_lane(&node.resource_type));
+        let ring = materials.add(lane.with_alpha(alpha));
+        let fill_mat = materials.add(lane.with_alpha(0.85));
+        let mem_line = materials.add(lane.with_alpha(0.9));
+        p.spawn((
+            NodeChip {
+                node: node.id,
+                quantity_max: node.quantity_max.unwrap_or(0.0),
+                ring: ring.clone(),
+                fill: fill_mat.clone(),
+                color: lane,
+            },
+            Transform::from_translation(offset.extend(0.5)),
+            Visibility::default(),
+            children![
+                (
+                    AnalysisOnly,
+                    Mesh2d(assets.disc.clone()),
+                    MeshMaterial2d(assets.chip_fill.clone()),
+                    Transform::from_xyz(0.0, 0.0, 0.0).with_scale(Vec3::splat(11.0)),
+                ),
+                (
+                    AnalysisOnly,
+                    Mesh2d(assets.chip_ring.clone()),
+                    MeshMaterial2d(ring),
+                    Transform::from_xyz(0.0, 0.0, 0.05),
+                ),
+                (
+                    AnalysisOnly,
+                    NodeIcon(node.id),
+                    Sprite {
+                        image: icons.for_resource(&node.resource_type),
+                        color: lane.with_alpha(alpha),
+                        custom_size: Some(Vec2::splat(14.0)),
+                        ..default()
+                    },
+                    Transform::from_xyz(0.0, 0.0, 0.1),
+                ),
+                (
+                    Mesh2d(assets.unit_quad.clone()),
+                    MeshMaterial2d(assets.bar_track.clone()),
+                    Transform::from_xyz(0.0, -15.0, 0.1).with_scale(Vec3::new(
+                        QTY_BAR_WIDTH,
+                        3.0,
+                        1.0
+                    )),
+                    Visibility::Hidden,
+                    NodeBar {
+                        node: node.id,
+                        part: BarPart::Track,
+                    },
+                ),
+                (
+                    Mesh2d(assets.unit_quad.clone()),
+                    MeshMaterial2d(fill_mat),
+                    Transform::from_xyz(0.0, -15.0, 0.2).with_scale(Vec3::new(
+                        QTY_BAR_WIDTH,
+                        3.0,
+                        1.0
+                    )),
+                    Visibility::Hidden,
+                    NodeBar {
+                        node: node.id,
+                        part: BarPart::Fill,
+                    },
+                ),
+                (
+                    Mesh2d(assets.unit_quad.clone()),
+                    MeshMaterial2d(mem_line),
+                    Transform::from_xyz(0.0, -14.5, 0.25),
+                    Visibility::Hidden,
+                    NodeBar {
+                        node: node.id,
+                        part: BarPart::MemOuter,
+                    },
+                ),
+                (
+                    Mesh2d(assets.unit_quad.clone()),
+                    MeshMaterial2d(assets.chip_fill.clone()),
+                    Transform::from_xyz(0.0, -14.5, 0.3),
+                    Visibility::Hidden,
+                    NodeBar {
+                        node: node.id,
+                        part: BarPart::MemInner,
+                    },
+                ),
+                (
+                    Mesh2d(assets.unit_quad.clone()),
+                    MeshMaterial2d(assets.bar_gap.clone()),
+                    Transform::from_xyz(0.0, -19.0, 0.3),
+                    Visibility::Hidden,
+                    NodeBar {
+                        node: node.id,
+                        part: BarPart::Diff,
+                    },
+                ),
+            ],
+        ));
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn refresh_nodes(
+    mut commands: Commands,
+    replay: Res<ReplayRes>,
+    icons: Res<Icons>,
+    mut materials: ResMut<Assets<ColorMaterial>>,
+    assets: Res<NodeChipAssets>,
+    refresh: Res<crate::art::discovery::DiscoveryRefresh>,
+    zones: Query<(Entity, &ZoneRoot)>,
+    chips: Query<(Entity, &NodeChip, &ChildOf)>,
+) {
+    for (entity, _, parent) in &chips {
+        if zones
+            .get(parent.parent())
+            .is_ok_and(|(_, zone)| refresh.nodes(zone.0))
+        {
+            commands.entity(entity).despawn();
+        }
+    }
+    for (entity, zone) in &zones {
+        if refresh.nodes(zone.0) {
+            commands.entity(entity).with_children(|p| {
+                spawn_node_chips(p, zone.0, &replay, &icons, &mut materials, &assets);
+            });
+        }
     }
 }
 
@@ -1240,6 +1298,113 @@ fn update_nodes(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn discovery_app(replay: crate::replay::ReplayRes) -> App {
+        use bevy::ecs::system::RunSystemOnce;
+        let mut app = App::new();
+        app.init_resource::<Assets<Mesh>>()
+            .init_resource::<Assets<ColorMaterial>>()
+            .init_resource::<Assets<Image>>()
+            .init_resource::<Assets<Font>>()
+            .init_resource::<Assets<TextureAtlasLayout>>()
+            .init_resource::<crate::ui::UiFonts>()
+            .init_resource::<crate::ui::UiArt>()
+            .init_resource::<crate::art::discovery::DiscoveryRefresh>()
+            .insert_resource(replay)
+            .insert_resource(Icons {
+                scientist: default(),
+                outpost: default(),
+                ore: default(),
+                crystal: default(),
+                flora: default(),
+            });
+        app.world_mut().run_system_once(spawn_map).unwrap();
+        app.world_mut()
+            .run_system_once(crate::art::discovery::initial)
+            .unwrap();
+        app
+    }
+
+    fn drawn_chips(world: &mut World) -> std::collections::BTreeMap<u64, ([u32; 3], u32)> {
+        world
+            .query::<(&NodeChip, &Transform)>()
+            .iter(world)
+            .map(|(chip, transform)| {
+                (
+                    chip.node,
+                    (
+                        transform.translation.to_array().map(f32::to_bits),
+                        chip.quantity_max.to_bits(),
+                    ),
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn discovery_reflows_only_node_children_and_matches_direct_final_map() {
+        use crate::art::discovery::{self, DiscoveryRefresh};
+        use bevy::ecs::system::RunSystemOnce;
+        let mut replay = crate::replay::Replay::from_json(crate::replay::SAMPLE_REPLAY).unwrap();
+        let zone = replay
+            .map
+            .zones
+            .iter()
+            .find(|zone| !zone.is_outpost && zone.id > 2)
+            .unwrap()
+            .id;
+        let mut node = replay.map.resources[0].clone();
+        node.id = 9001;
+        node.zone_id = zone;
+        node.resource_type = "public_sample".into();
+        node.x = None;
+        node.y = None;
+        replay.map.resources = vec![node.clone()];
+        let mut app = discovery_app(crate::replay::ReplayRes(replay.clone()));
+        let static_roots: Vec<_> = app
+            .world_mut()
+            .query_filtered::<Entity, With<ZoneRoot>>()
+            .iter(app.world())
+            .collect();
+        let old_chips = drawn_chips(app.world_mut());
+        node.id += 1;
+        node.quantity_max = Some(23.0);
+        replay.map.resources.push(node);
+        replay.generation += 1;
+        app.insert_resource(crate::replay::ReplayRes(replay.clone()));
+        app.world_mut().run_system_once(discovery::begin).unwrap();
+        assert!(app.world().resource::<DiscoveryRefresh>().pending());
+        app.world_mut().run_system_once(refresh_nodes).unwrap();
+        app.world_mut().run_system_once(discovery::finish).unwrap();
+        assert!(!app.world().resource::<DiscoveryRefresh>().pending());
+        assert!(
+            static_roots
+                .iter()
+                .all(|entity| app.world().get_entity(*entity).is_ok())
+        );
+        let refreshed = drawn_chips(app.world_mut());
+        assert_eq!(refreshed.len(), 2);
+        assert_ne!(
+            old_chips[&9001].0, refreshed[&9001].0,
+            "fan depends on total node count"
+        );
+        let mut direct = discovery_app(crate::replay::ReplayRes(replay));
+        assert_eq!(refreshed, drawn_chips(direct.world_mut()));
+        for _ in 0..3 {
+            app.world_mut().run_system_once(discovery::begin).unwrap();
+            app.world_mut().run_system_once(refresh_nodes).unwrap();
+            app.world_mut().run_system_once(discovery::finish).unwrap();
+        }
+        assert_eq!(
+            app.world_mut()
+                .query::<&NodeChip>()
+                .iter(app.world())
+                .count(),
+            2,
+            "idempotent refresh leaves no duplicate roots"
+        );
+        assert_eq!(refreshed, drawn_chips(app.world_mut()));
+    }
 
     fn remembered(q: f32) -> Option<NodeFog> {
         Some(NodeFog {

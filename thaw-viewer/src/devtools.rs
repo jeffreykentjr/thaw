@@ -69,11 +69,13 @@ impl Default for CaptureStep {
 pub struct SettlePlugin {
     pub fixed_clock: bool,
 }
+#[derive(SystemSet, Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) struct CaptureReadinessUpdate;
 
 impl Plugin for SettlePlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Settle>()
-            .add_systems(Last, update_settle);
+            .add_systems(Last, update_settle.in_set(CaptureReadinessUpdate));
         if self.fixed_clock {
             // The multi-threaded executor runs systems with no declared
             // order between them in a different order from run to run, so
@@ -101,23 +103,35 @@ fn for_each_main_schedule(app: &mut App, f: impl Fn(&mut Schedule)) {
         .edit_schedule(Last, &f);
 }
 
-/// Hold the clocks until the view first settles, then step them.
+/// Hold the clocks while incomplete, including a retry at the same clip tick.
 fn step_clock(
     settle: Res<Settle>,
     step: Res<CaptureStep>,
+    clip: Option<Res<ClipState>>,
     mut strategy: ResMut<TimeUpdateStrategy>,
-    mut started: Local<bool>,
 ) {
-    if !*started && settle.settled() {
-        *started = true;
-        *strategy = TimeUpdateStrategy::ManualDuration(step.0);
-    }
+    *strategy = TimeUpdateStrategy::ManualDuration(
+        if settle.settled() && !clip.is_some_and(|c| c.retrying) {
+            step.0
+        } else {
+            Duration::ZERO
+        },
+    );
 }
 
 /// The pipeline cache lives in the render world; copy its state out.
-fn report_pipelines(mut main_world: ResMut<MainWorld>, pipelines: Res<PipelineCache>) {
+fn report_pipelines(
+    mut main_world: ResMut<MainWorld>,
+    pipelines: Res<PipelineCache>,
+    device: Res<bevy::render::renderer::RenderDevice>,
+    sparse_jobs: Option<Res<bevy::render::render_resource::SparseBufferUpdateJobs>>,
+) {
     if let Some(mut settle) = main_world.get_resource_mut::<Settle>() {
-        settle.pipelines_idle = pipelines.waiting_pipelines().next().is_none();
+        settle.pipelines_idle = crate::art::geometry::pipelines_idle(
+            &pipelines,
+            device.limits().max_storage_buffers_per_shader_stage,
+            sparse_jobs.as_ref().map(|jobs| jobs.is_empty()),
+        );
     }
 }
 
@@ -144,6 +158,7 @@ fn update_settle(
     standard: Res<Assets<StandardMaterial>>,
     drawn_materials: Query<(&MeshMaterial3d<StandardMaterial>, &InheritedVisibility)>,
     thermal: Option<Res<Assets<ThermalTerrainMaterial>>>,
+    geometry: Option<Res<crate::art::geometry::GeometryReadiness>>,
     structures: Query<(&crate::art::presentation::StructureVariants, &Visibility)>,
 ) {
     // Retained structure roots may load ahead of the observed state. Their
@@ -164,7 +179,11 @@ fn update_settle(
     let structure_pending = structures
         .iter()
         .any(|(state, visibility)| *visibility != Visibility::Hidden && !state.settled);
-    if assets_loading || structure_pending || !settle.pipelines_idle {
+    if assets_loading
+        || structure_pending
+        || !settle.pipelines_idle
+        || geometry.is_some_and(|g| !g.ready())
+    {
         settle.complete_frames = 0;
     } else {
         settle.complete_frames = settle.complete_frames.saturating_add(1);
@@ -189,6 +208,9 @@ pub struct Clip {
 
 #[derive(Resource)]
 struct ClipState {
+    /// A request canceled after this frame's geometry/fog changed. The
+    /// clock stays at that tick until its replacement request is queued.
+    retrying: bool,
     settled_frames: u32,
     started: bool,
     requested: u32,
@@ -237,6 +259,7 @@ impl Plugin for ClipPlugin {
             start_tick: clip.start_tick,
         })
         .insert_resource(ClipState {
+            retrying: false,
             settled_frames: 0,
             started: false,
             requested: 0,
@@ -253,7 +276,15 @@ impl Plugin for ClipPlugin {
         .add_systems(Update, tag_motion_bones)
         .add_systems(
             Last,
-            (log_clip_frame, log_motion_frame, finish_clip).chain(),
+            (
+                cancel_incomplete_clip_request,
+                log_clip_frame,
+                log_motion_frame,
+                finish_clip,
+            )
+                .chain()
+                .after(CaptureReadinessUpdate)
+                .before(step_clock),
         );
     }
 }
@@ -275,11 +306,11 @@ fn record_clip(
     mut pb: ResMut<Playback>,
     targets: Query<&RenderTarget>,
 ) {
+    if !settle.settled() {
+        return;
+    }
     if !state.started {
         pb.playing = false;
-        if !settle.settled() {
-            return;
-        }
         state.settled_frames += 1;
         if state.settled_frames < clip.lead_in {
             return;
@@ -317,13 +348,42 @@ fn record_clip(
     };
     let index = state.requested;
     state.requested += 1;
+    state.retrying = false;
     commands
-        .spawn(Screenshot::image(target))
+        .spawn((Screenshot::image(target), PendingClipCapture(index)))
         .observe(move |shot: On<ScreenshotCaptured>| {
             let image = &shot.image;
             let bytes = image.data.clone().unwrap_or_default();
             let _ = sender.send((index, bytes));
         });
+}
+
+#[derive(Component)]
+struct PendingClipCapture(u32);
+
+/// A request uses the tick set before the scene schedules. A changed public
+/// key or newly visible detail may invalidate it later in that same frame.
+/// Cancel before extraction and logging, then retry that index at that tick.
+fn cancel_incomplete_clip_request(
+    mut commands: Commands,
+    settle: Res<Settle>,
+    mut state: ResMut<ClipState>,
+    pending: Query<(Entity, &PendingClipCapture)>,
+) {
+    for (entity, shot) in &pending {
+        if settle.settled() {
+            commands.entity(entity).remove::<PendingClipCapture>();
+        } else {
+            assert_eq!(
+                shot.0 + 1,
+                state.requested,
+                "only this frame's latest request may be canceled"
+            );
+            commands.entity(entity).despawn();
+            state.requested -= 1;
+            state.retrying = true;
+        }
+    }
 }
 
 /// One line per recorded frame in the clip log: the frame, the tick, the
@@ -635,6 +695,155 @@ mod clip_tests {
     use super::*;
 
     #[test]
+    fn canceled_clip_requests_emit_no_logs_and_retry_at_the_reached_tick() {
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "devtools::clip_tests::clip_retry_log_probe",
+                "--nocapture",
+            ])
+            .env("THAW_TEST_CLIP_RETRY", "1")
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let stdout = String::from_utf8(output.stdout).unwrap();
+        let motions: Vec<serde_json::Value> = stdout
+            .lines()
+            .filter_map(|line| line.strip_prefix("motion "))
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        assert_eq!(motions.len(), 3, "{stdout}");
+        for (index, line) in motions.iter().enumerate() {
+            assert_eq!(line["frame"], index);
+            assert_eq!(line["tick"].as_f64(), Some((42 + index) as f64));
+        }
+        let clips: Vec<_> = stdout
+            .lines()
+            .filter(|line| line.starts_with("clip frame "))
+            .collect();
+        assert_eq!(clips.len(), 3, "{stdout}");
+        for (index, line) in clips.iter().enumerate() {
+            assert!(
+                line.starts_with(&format!("clip frame {index} tick {}.000 ", 42 + index)),
+                "{stdout}"
+            );
+        }
+    }
+
+    #[test]
+    fn clip_retry_log_probe() {
+        if std::env::var_os("THAW_TEST_CLIP_RETRY").is_none() {
+            return;
+        }
+        let mut app = App::new();
+        // The production motion logger also resolves static scene asset paths.
+        app.add_plugins((MinimalPlugins, AssetPlugin::default()));
+        let (sender, _receiver) = mpsc::channel();
+        app.insert_resource(Settle {
+            pipelines_idle: true,
+            complete_frames: 3,
+        })
+        .insert_resource(CaptureStep(Duration::from_secs_f64(1.0 / 60.0)))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(Duration::ZERO))
+        .insert_resource(Playback {
+            tick: 42.0,
+            playing: true,
+            speed_idx: 2,
+            following: false,
+        })
+        .insert_resource(crate::replay::ReplayRes(crate::replay::Replay {
+            frames: vec![
+                crate::replay::Frame {
+                    tick: 0,
+                    ..default()
+                },
+                crate::replay::Frame {
+                    tick: 100,
+                    ..default()
+                },
+            ],
+            ..default()
+        }))
+        .insert_resource(Clip {
+            path: "unused-retry-output".into(),
+            frames: 3,
+            fps: 60,
+            speed: None,
+            lead_in: 0,
+            start_tick: None,
+        })
+        .insert_resource(ClipState {
+            retrying: false,
+            settled_frames: 0,
+            started: true,
+            requested: 0,
+            sender: Some(sender),
+            writer: None,
+        })
+        .add_systems(PreUpdate, (crate::playback::advance, record_clip).chain())
+        .add_systems(
+            Last,
+            (
+                cancel_incomplete_clip_request,
+                log_clip_frame,
+                log_motion_frame,
+                step_clock,
+            )
+                .chain(),
+        );
+        app.world_mut().spawn((
+            crate::camera::IsoCamera,
+            Transform::default(),
+            GlobalTransform::default(),
+            Projection::Perspective(default()),
+            RenderTarget::Image(Handle::<Image>::default().into()),
+        ));
+        app.update();
+        assert_eq!(app.world().resource::<ClipState>().requested, 1);
+        // This frame queues tick 43 in PreUpdate and becomes incomplete in
+        // Update, as a public key/required geometry change does in the app.
+        #[derive(Resource)]
+        struct Invalidate(bool);
+        app.insert_resource(Invalidate(true)).add_systems(
+            Update,
+            |mut flag: ResMut<Invalidate>, mut settle: ResMut<Settle>| {
+                if flag.0 {
+                    settle.complete_frames = 0;
+                    flag.0 = false;
+                }
+            },
+        );
+        app.update();
+        assert_eq!(app.world().resource::<Playback>().tick, 43.0);
+        assert_eq!(app.world().resource::<ClipState>().requested, 1);
+        assert!(app.world().resource::<ClipState>().retrying);
+        assert_eq!(
+            app.world_mut()
+                .query::<&PendingClipCapture>()
+                .iter(app.world())
+                .count(),
+            0
+        );
+        for _ in 0..2 {
+            app.update();
+            assert_eq!(app.world().resource::<Playback>().tick, 43.0);
+            assert_eq!(app.world().resource::<ClipState>().requested, 1);
+        }
+        app.world_mut().resource_mut::<Settle>().complete_frames = 3;
+        app.update();
+        assert_eq!(app.world().resource::<Playback>().tick, 43.0);
+        assert_eq!(app.world().resource::<ClipState>().requested, 2);
+        assert!(!app.world().resource::<ClipState>().retrying);
+        app.update();
+        assert_eq!(app.world().resource::<Playback>().tick, 44.0);
+        assert_eq!(app.world().resource::<ClipState>().requested, 3);
+    }
+
+    #[test]
     fn view_model_contact_uses_the_propagated_camera_attachment() {
         use crate::fx::beats::BeatKind;
         let camera = GlobalTransform::from(
@@ -676,6 +885,7 @@ mod clip_tests {
                     start_tick: None,
                 })
                 .insert_resource(ClipState {
+                    retrying: false,
                     settled_frames: 0,
                     started: true,
                     requested: 10,

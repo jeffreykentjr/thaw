@@ -61,6 +61,66 @@ def test_no_pack_keeps_default_arguments_and_query():
     assert inputs.browser_query(None) == {}
 
 
+def test_contact_sounds_are_consumed_bound_and_served_for_both_routes(tmp_path):
+    from tools.viewer.web_check import serve
+    root, source, out = sample(tmp_path)
+    document = json.loads(source.read_text())
+    document['contact_sounds'] = {'crystal': 'audio/crystal.ogg', 'ore': 'audio/ore.ogg'}
+    (root / 'assets/audio').mkdir()
+    for kind in document['contact_sounds']:
+        (root / f'assets/audio/{kind}.ogg').write_bytes(b'owned fixture ' + kind.encode())
+    source.write_text(json.dumps(document))
+    staged = inputs.stage(source, out)
+    native = json.loads(staged['native_pack'].read_text())
+    browser = json.loads(staged['browser_pack'].read_text())
+    assert native['contact_sounds'] == browser['contact_sounds'] == document['contact_sounds']
+    bundle = tmp_path / 'bundle'
+    bundle.mkdir()
+    server, port = serve(str(bundle), staged)
+    try:
+        for member in document['contact_sounds'].values():
+            original = (root / 'assets' / member).read_bytes()
+            assert staged['artifacts']['presentation/staged/' + member].read_bytes() == original
+            with urllib.request.urlopen(f'http://127.0.0.1:{port}/{browser["root"]}/{member}', timeout=2) as response:
+                assert response.read() == original
+        changed = staged['artifacts']['presentation/staged/audio/crystal.ogg']
+        changed.write_bytes(b'changed actual input')
+        with pytest.raises(RuntimeError, match='changed'):
+            inputs.verify(staged)
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.mark.parametrize('sounds', [None, [], {'custom': 'x.ogg'}, {'ore': '../x.ogg'},
+                                     {'ore': 'x.wav'}, {'ore': 'x.ogg?secret'}, {'ore': 'x.ogg#part'},
+                                     {'ore': '%2e%2e/contact.ogg'}, {'ore': 'sub%2fcontact.ogg'},
+                                     {'ore': 'x%25.ogg'}, {'ore': 'x\t.ogg'}, {'ore': 'x\n.ogg'},
+                                     {'ore': 'x\r.ogg'}, {'ore': 'x\x7f.ogg'}, {'ore': 'x\x85.ogg'}])
+def test_contact_sound_extension_rejects_malformed_fields(sounds):
+    with pytest.raises(ValueError):
+        inputs.document(json.dumps({'version': 1, 'contact_sounds': sounds}))
+
+
+@pytest.mark.parametrize('root', ['%2e%2e', 'sub%2froot', 'assets?x', 'assets#x', 'as\tsets', 'as\x7fsets'])
+def test_contact_root_keeps_literal_browser_path(root):
+    with pytest.raises(ValueError, match='aliases or controls'):
+        inputs.document(json.dumps({'version': 1, 'root': root, 'contact_sounds': {'ore': 'x.ogg'}}))
+
+
+def test_contact_staging_rejects_missing_and_overlarge_actual_samples(tmp_path):
+    root, source, out = sample(tmp_path)
+    document = json.loads(source.read_text())
+    document['contact_sounds'] = {'ore': 'audio/ore.ogg'}
+    source.write_text(json.dumps(document))
+    with pytest.raises(FileNotFoundError):
+        inputs.stage(source, out)
+    (root / 'assets/audio').mkdir()
+    (root / 'assets/audio/ore.ogg').write_bytes(b'x' * 1048577)
+    with pytest.raises(ValueError, match='1 MiB'):
+        inputs.stage(source, out)
+
+
 def state_sample(tmp_path):
     root, source, out, pack = station_sample(tmp_path)
     for name, uri in [('damaged', '../textures/damage.png'), ('inactive', '../textures/panel.png')]:

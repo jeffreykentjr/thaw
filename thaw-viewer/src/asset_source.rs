@@ -201,6 +201,7 @@ pub fn raw_sources() -> impl Iterator<Item = &'static str> {
     RAW.iter()
         .map(|file| file.source)
         .chain(crate::audio::SOUND_FILES.iter().copied())
+        .chain(crate::audio::contact_sources())
 }
 
 /// The bytes of a [`RAW`] file, or on the web a sound bank file. On the
@@ -223,6 +224,12 @@ pub fn raw(source: &str) -> &'static [u8] {
         .bytes
 }
 
+/// Optional pack audio may be absent without making the base bank unavailable.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn optional_raw(source: &str) -> Option<&'static [u8]> {
+    web::raw_bytes(raw_sources().position(|s| s == source)?)
+}
+
 /// Whether every [`RAW`] and sound bank file can be read: always on native, and on the
 /// web once the fetch has finished.
 pub fn raw_ready() -> bool {
@@ -243,13 +250,37 @@ pub struct ArtLoad {
     pub done: usize,
     pub total: usize,
     pub megabytes: f32,
+    /// The first required file that failed; optional contacts retain Gather.
+    pub failed: Option<&'static str>,
 }
 
 #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
 impl ArtLoad {
     pub fn complete(&self) -> bool {
-        self.done >= self.total
+        self.done >= self.total && self.failed.is_none()
     }
+
+    pub fn message(&self) -> String {
+        match self.failed {
+            Some(source) => {
+                format!("World loading failed: could not load {source}. Reload to try again.")
+            }
+            None => format!(
+                "Loading the world {}/{}, {:.1} MB",
+                self.done, self.total, self.megabytes
+            ),
+        }
+    }
+}
+
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+fn missing_required_raw(raw: &[Option<&[u8]>]) -> Option<usize> {
+    (0..RAW_COUNT).find(|&index| {
+        raw.get(index)
+            .copied()
+            .flatten()
+            .is_none_or(<[u8]>::is_empty)
+    })
 }
 
 /// Point Bevy's file watcher at `thaw-viewer/` before any plugin starts, so
@@ -471,10 +502,12 @@ mod web {
     use bevy::prelude::*;
     use bevy::tasks::IoTaskPool;
 
-    use super::{ART, ArtLoad, RAW_COUNT, raw_sources};
+    use super::{ART, ArtLoad, RAW_COUNT, missing_required_raw, raw_sources};
 
     /// Total files the page waits for.
-    const TOTAL: usize = ART.len() + RAW_COUNT;
+    fn total() -> usize {
+        ART.len() + RAW_COUNT + crate::audio::contact_sources().count()
+    }
 
     /// The fetched RAW files, leaked: they live as long as the page.
     static RAW_BYTES: Mutex<Vec<Option<&'static [u8]>>> = Mutex::new(Vec::new());
@@ -506,6 +539,10 @@ mod web {
 
     impl Plugin for WebArtPlugin {
         fn build(&self, app: &mut App) {
+            ALL_FETCHED.store(false, std::sync::atomic::Ordering::Release);
+            if let Ok(mut raw) = RAW_BYTES.lock() {
+                raw.clear();
+            }
             let server = app.world().resource::<AssetServer>().clone();
             let (sender, receiver) = mpsc::channel();
             let pool = IoTaskPool::get();
@@ -538,8 +575,9 @@ mod web {
             }
             app.insert_resource(ArtLoad {
                 done: ART.iter().filter(|a| !a.bytes.is_empty()).count(),
-                total: TOTAL,
+                total: total(),
                 megabytes: 0.0,
+                failed: None,
             })
             .insert_resource(Fetches {
                 receiver: Mutex::new(receiver),
@@ -561,9 +599,12 @@ mod web {
     }
 
     async fn fetch(server: &AssetServer, path: &'static str) -> Result<Vec<u8>, String> {
-        let source = server
-            .get_source(AssetSourceId::Default)
-            .map_err(|e| e.to_string())?;
+        let (source_id, path) = if let Some(path) = path.strip_prefix("pack://") {
+            (AssetSourceId::from("pack"), path)
+        } else {
+            (AssetSourceId::Default, path)
+        };
+        let source = server.get_source(source_id).map_err(|e| e.to_string())?;
         let mut reader = source
             .reader()
             .read(std::path::Path::new(path))
@@ -588,7 +629,7 @@ mod web {
         mut load: ResMut<ArtLoad>,
         registry: Res<EmbeddedAssetRegistry>,
     ) {
-        if fetches.done == TOTAL {
+        if fetches.done == total() {
             return;
         }
         let arrived: Vec<_> = fetches
@@ -602,6 +643,12 @@ mod web {
                 .map(|a| a.source)
                 .or_else(|| raw_sources().nth(index - ART.len()))
                 .unwrap_or("?");
+            let result = match result {
+                Ok(bytes) if index < ART.len() + RAW_COUNT && bytes.is_empty() => {
+                    Err("empty required response".into())
+                }
+                result => result,
+            };
             match result {
                 Ok(bytes) => {
                     fetches.bytes += bytes.len();
@@ -612,22 +659,41 @@ mod web {
                             bytes,
                         );
                     } else if let Ok(mut raw) = RAW_BYTES.lock() {
-                        raw.resize(RAW_COUNT, None);
+                        raw.resize(total() - ART.len(), None);
                         raw[index - ART.len()] = Some(Vec::leak(bytes));
                     }
                 }
                 // A missing file leaves that asset unloaded, as a bad path
                 // would; the rest of the world still comes up.
-                Err(e) => error!("cannot fetch {source}: {e}"),
+                Err(e) if source.starts_with("pack://") => {
+                    warn!("cannot fetch optional contact {source}: {e}; using Gather");
+                }
+                Err(e) => {
+                    load.failed.get_or_insert(source);
+                    error!("cannot fetch {source}: {e}");
+                }
             }
             fetches.done += 1;
         }
-        let (done, total, mb) = (fetches.done, TOTAL, fetches.bytes as f64 / 1e6);
+        let (done, total, mb) = (fetches.done, total(), fetches.bytes as f64 / 1e6);
         *load = ArtLoad {
             done,
             total,
             megabytes: mb as f32,
+            failed: load.failed,
         };
+        if load.complete() {
+            let missing = RAW_BYTES
+                .lock()
+                .ok()
+                .and_then(|raw| missing_required_raw(&raw))
+                .or_else(|| RAW_BYTES.is_poisoned().then_some(0));
+            if let Some(index) = missing {
+                let source = raw_sources().nth(index).unwrap_or("required world bytes");
+                load.failed = Some(source);
+                error!("required bytes unavailable after fetch: {source}");
+            }
+        }
         if load.complete() {
             ALL_FETCHED.store(true, std::sync::atomic::Ordering::Release);
             info!(
@@ -644,8 +710,8 @@ mod web {
 
     /// Hold the views back until the art is in: every `embedded://` load
     /// then finds its bytes.
-    fn hold_views(fetches: Res<Fetches>, mut next: ResMut<NextState<ViewState>>) {
-        if fetches.done < TOTAL
+    fn hold_views(load: Res<ArtLoad>, mut next: ResMut<NextState<ViewState>>) {
+        if (!load.complete() || !all_fetched())
             && matches!(
                 *next,
                 NextState::Pending(ViewState::Ready) | NextState::PendingIfNeq(ViewState::Ready)
@@ -659,6 +725,47 @@ mod web {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn required_raw_readiness_rejects_missing_and_empty_bytes_only_for_required_slots() {
+        let bytes = [1_u8];
+        let mut raw = vec![Some(bytes.as_slice()); RAW_COUNT + 3];
+        assert_eq!(missing_required_raw(&raw), None);
+        for index in 0..RAW_COUNT {
+            raw[index] = None;
+            assert_eq!(missing_required_raw(&raw), Some(index));
+            raw[index] = Some(&[]);
+            assert_eq!(missing_required_raw(&raw), Some(index));
+            raw[index] = Some(&bytes);
+        }
+        raw[RAW_COUNT] = None;
+        raw[RAW_COUNT + 1] = Some(&[]);
+        assert_eq!(missing_required_raw(&raw), None);
+        assert_eq!(
+            missing_required_raw(&raw[..RAW_COUNT - 1]),
+            Some(RAW_COUNT - 1)
+        );
+    }
+
+    #[test]
+    fn a_settled_required_failure_is_terminal_instead_of_ready() {
+        let load = ArtLoad {
+            done: 9,
+            total: 9,
+            failed: Some("assets/terrain/rime_field_v1_f32.bin"),
+            ..default()
+        };
+        assert!(!load.complete());
+        assert!(load.message().contains("World loading failed"));
+        assert!(load.message().contains("Reload"));
+        assert!(
+            ArtLoad {
+                failed: None,
+                ..load
+            }
+            .complete()
+        );
+    }
 
     fn sources(dir: &std::path::Path, out: &mut Vec<String>) {
         for entry in std::fs::read_dir(dir).unwrap().flatten() {

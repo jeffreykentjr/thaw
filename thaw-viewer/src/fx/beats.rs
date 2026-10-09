@@ -10,6 +10,8 @@
 //!
 //! The schedule is a derived table over the frames (`BeatTable`), extended
 //! as frames arrive, so it depends only on frames at or before each event.
+//! Observed long work holds at its contact until completion or interruption.
+//! Pending observations can establish the work when its start was missed.
 //! The beat is an overlay: it turns and leans the suit and draws effects,
 //! and never moves the recorded position. Everything is a function of the
 //! replay tick, so pause, seek and a second capture of a tick agree.
@@ -31,6 +33,7 @@ use crate::seat::SeatRes;
 
 use super::FxClock;
 use super::atlas;
+use super::contact::{ContactMaterial, GatherSupport, GatherSurface};
 use super::particles::{Decal, FxBuffer, Particle, hash3};
 use super::station::{StationAnchors, WindowBoost};
 
@@ -81,6 +84,11 @@ impl BeatKind {
 pub struct Beat {
     /// The frame that revealed the event: rewinds truncate by it.
     frame_tick: u64,
+    /// Seat gestures begin to affect queries only once their receipt is known.
+    /// Spectator beats retain their historical event-based timing.
+    observed_from_frame: bool,
+    /// The owner of an observed gather's public support, never a spectator.
+    observer: Option<usize>,
     /// When the action resolved.
     pub event_tick: u64,
     /// When the beat starts, in ticks.
@@ -90,6 +98,8 @@ pub struct Beat {
     pub kind: BeatKind,
     /// The node a gather worked.
     pub node: Option<u64>,
+    /// The physical work points known when an own gather began.
+    pub surface: Option<GatherSurface>,
     /// The resource lane for its color: the node's, or the cargo's.
     pub lane: &'static str,
     /// The zone the scientist was in.
@@ -99,6 +109,12 @@ pub struct Beat {
     pub burst: bool,
     /// A successful completion accompanied by an observed cargo change.
     pub result: bool,
+}
+
+impl Beat {
+    pub(crate) fn observed_gather(&self) -> bool {
+        self.observed_from_frame && self.kind == BeatKind::Gather
+    }
 }
 
 /// The shortest time between two spark bursts at one node, in seconds, so
@@ -112,18 +128,92 @@ struct Watch {
     target: Vec<Option<String>>,
     lane: Vec<&'static str>,
     started: Vec<Option<BeatKind>>,
+    work: Vec<Option<usize>>,
+    zone: Vec<Option<u32>>,
     carrying: Vec<Vec<String>>,
+    own: Vec<bool>,
+    inventory_complete: Vec<bool>,
+    support: Vec<Option<GatherSupport>>,
+}
+
+#[derive(Clone, Debug)]
+struct WorkSpan {
+    beat: Beat,
+    /// The first frame that observed completion, interruption or a new target.
+    /// A later end must not change an earlier prefix's pose or work weight.
+    end: Option<WorkEnd>,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct WorkEnd {
+    tick: u64,
+    completed: bool,
+}
+
+impl WorkSpan {
+    fn progress(&self, tick: f32) -> Option<f32> {
+        if tick < self.beat.start || tick < self.beat.frame_tick as f32 {
+            return None;
+        }
+        let elapsed = (tick - self.beat.start) / self.beat.length;
+        let held = elapsed.min(HOLD_END);
+        let u = match self.end.filter(|end| end.tick as f32 <= tick) {
+            Some(end) => {
+                let at_end = ((end.tick as f32 - self.beat.start) / self.beat.length).min(HOLD_END);
+                let recovery = (tick - end.tick as f32) / self.beat.length;
+                if end.completed {
+                    at_end + recovery
+                } else {
+                    // Release an interrupted reach from its observed pose.
+                    // Advancing through impact here would finish canceled work.
+                    let reverse = at_end - recovery;
+                    if reverse <= 0.0 {
+                        return None;
+                    }
+                    reverse
+                }
+            }
+            None => held,
+        };
+        (u < 1.0).then_some(u)
+    }
+
+    fn weight(&self, tick: f32, ramp_in: f32, ramp_out: f32) -> f32 {
+        if tick < self.beat.frame_tick as f32 {
+            return 0.0;
+        }
+        let incoming = (tick - self.beat.start) / ramp_in;
+        let outgoing = self
+            .end
+            .filter(|end| end.tick as f32 <= tick)
+            .map_or(1.0, |end| 1.0 - (tick - end.tick as f32) / ramp_out);
+        incoming.min(outgoing).clamp(0.0, 1.0)
+    }
 }
 
 /// Every beat, per scientist, in start order.
 #[derive(Clone, Debug, Default)]
 pub struct BeatTable {
     beats: Vec<Vec<Beat>>,
+    work: Vec<Vec<WorkSpan>>,
     /// Every resolved event, with the scientist who resolved it, before the
     /// beat queue spaces them out: gather sparks and the stack's Process
     /// puff fire on each one.
     events: Vec<(usize, Beat)>,
+    contacts: Vec<GatherContact>,
     watch: ChangeList<Watch>,
+}
+
+/// One successful own gather at its displayed hand contact. Identity and
+/// material come from its executed receipt, never a later action target.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GatherContact {
+    pub agent: usize,
+    pub tick: f32,
+    pub observed_tick: u64,
+    pub material: ContactMaterial,
+    pub at: Option<Vec2>,
+    pub beat: Beat,
 }
 
 fn node_id(target: Option<&str>) -> Option<u64> {
@@ -154,6 +244,75 @@ fn cargo_lane(carrying: &[String]) -> &'static str {
 }
 
 impl BeatTable {
+    fn add_contact(
+        &mut self,
+        agent: usize,
+        tick: f32,
+        material: ContactMaterial,
+        support: Option<&GatherSupport>,
+        mut beat: Beat,
+        rate: f32,
+    ) {
+        let Some(surface) = beat.surface else {
+            return;
+        };
+        if !support.is_some_and(|support| support.permits(beat.node)) {
+            return;
+        }
+        if self
+            .contacts
+            .iter()
+            .any(|c| c.agent == agent && c.beat.event_tick == beat.event_tick)
+        {
+            return;
+        }
+        beat.burst = !self
+            .contacts
+            .iter()
+            .any(|c| c.beat.node == beat.node && tick - c.tick < REARM * rate);
+        self.contacts.push(GatherContact {
+            agent,
+            tick,
+            observed_tick: beat.frame_tick,
+            material,
+            at: Some(surface.at),
+            beat,
+        });
+    }
+
+    /// Contacts crossed by ordinary playback. Empty on pause or a backward
+    /// interval; each contact is first known at its authorizing frame.
+    pub fn gather_contacts(
+        &self,
+        after: f32,
+        through: f32,
+    ) -> impl Iterator<Item = &GatherContact> {
+        self.contacts.iter().filter(move |contact| {
+            through > after
+                && contact.tick > after
+                && contact.tick <= through
+                && contact.observed_tick as f32 <= through
+                && self
+                    .watch
+                    .at(contact.tick.floor() as u64)
+                    .and_then(|w| w.support.get(contact.agent))
+                    .and_then(Option::as_ref)
+                    .is_some_and(|support| support.permits(contact.beat.node))
+                && self
+                    .active_pose(contact.agent, contact.tick)
+                    .is_some_and(|(beat, _)| {
+                        beat.kind == BeatKind::Gather
+                            && beat.start == contact.beat.start
+                            && beat.node == contact.beat.node
+                    })
+                && self
+                    .watch
+                    .at(contact.tick.floor() as u64)
+                    .and_then(|w| w.action.get(contact.agent))
+                    .is_none_or(|action| verb(action) != "move")
+        })
+    }
+
     /// Every event of `kind` that resolved within `window` ticks before
     /// `tick`, newest first, with its scientist. Frames after `tick` never
     /// count: an event is only known once its frame has arrived.
@@ -178,11 +337,42 @@ impl BeatTable {
 
     /// The beat playing for `agent` at `tick`, with its progress in [0, 1).
     pub fn active(&self, agent: usize, tick: f32) -> Option<(&Beat, f32)> {
-        let beats = self.beats.get(agent)?;
+        let (beat, u) = self.active_pose(agent, tick)?;
+        // Once the successful boundary is crossed, pose metadata comes from
+        // the same public fact used by extraction effects and audio. Before
+        // it, keep the pending reach and its original progress unchanged.
+        let contact = beat
+            .observed_from_frame
+            .then(|| {
+                self.gather_contacts(f32::NEG_INFINITY, tick).find(|c| {
+                    c.agent == agent && c.beat.start == beat.start && c.beat.node == beat.node
+                })
+            })
+            .flatten();
+        Some((contact.map_or(beat, |c| &c.beat), u))
+    }
+
+    fn active_pose(&self, agent: usize, tick: f32) -> Option<(&Beat, f32)> {
+        let beats = self.beats.get(agent).map_or(&[][..], |b| b.as_slice());
         let i = beats.partition_point(|b| b.start <= tick);
-        let beat = beats.get(i.checked_sub(1)?)?;
-        let u = (tick - beat.start) / beat.length;
-        (u < 1.0).then_some((beat, u))
+        let finite = beats[..i]
+            .iter()
+            .rev()
+            .find(|beat| !beat.observed_from_frame || beat.frame_tick as f32 <= tick)
+            .and_then(|beat| {
+                let u = (tick - beat.start) / beat.length;
+                (u < 1.0).then_some((beat, u))
+            });
+        let spans = self.work.get(agent).map_or(&[][..], |w| w.as_slice());
+        let i = spans.partition_point(|w| w.beat.start <= tick);
+        let working = i.checked_sub(1).and_then(|i| {
+            let span = &spans[i];
+            span.progress(tick).map(|u| (&span.beat, u))
+        });
+        match (finite, working) {
+            (Some(f), Some(w)) => Some(if f.0.start > w.0.start { f } else { w }),
+            (f, w) => f.or(w),
+        }
     }
 
     /// How much `agent` is at its work at `tick`, 0 to 1: each beat playing
@@ -210,18 +400,38 @@ impl BeatTable {
         let beats = self.beats.get(agent).map_or(&[][..], |b| b.as_slice());
         let i = beats.partition_point(|b| b.start <= tick);
         let (ramp_in, ramp_out) = (ramp_in.max(1e-3), ramp_out.max(1e-3));
-        // The same ramp both ways keeps `work_weight`'s ease inside the beat.
+        let spans = self.work.get(agent).map_or(&[][..], |w| w.as_slice());
+        let work_i = spans.partition_point(|w| w.beat.start <= tick);
+        let mut work = spans[..work_i]
+            .iter()
+            .rev()
+            .take(4)
+            .map(move |w| (&w.beat, w.weight(tick, ramp_in, ramp_out)))
+            .peekable();
+        // The same ramp both ways keeps finite work's ease inside the beat.
         let inside = (ramp_in - ramp_out).abs() < 1e-6;
-        beats[..i].iter().rev().take(4).map(move |b| {
-            let end = b.start + b.length;
-            let out = if inside {
-                (end - tick) / ramp_out
-            } else {
-                1.0 - (tick - end) / ramp_out
-            };
-            let w = ((tick - b.start) / ramp_in).min(out).clamp(0.0, 1.0);
-            (b, w)
+        let mut finite = beats[..i]
+            .iter()
+            .rev()
+            .filter(move |b| !b.observed_from_frame || b.frame_tick as f32 <= tick)
+            .take(4)
+            .map(move |b| {
+                let end = b.start + b.length;
+                let out = if inside {
+                    (end - tick) / ramp_out
+                } else {
+                    1.0 - (tick - end) / ramp_out
+                };
+                let w = ((tick - b.start) / ramp_in).min(out).clamp(0.0, 1.0);
+                (b, w)
+            })
+            .peekable();
+        std::iter::from_fn(move || match (finite.peek(), work.peek()) {
+            (Some(f), Some(w)) if f.0.start > w.0.start => finite.next(),
+            (_, Some(_)) => work.next(),
+            _ => finite.next(),
         })
+        .take(4)
     }
 
     #[cfg(test)]
@@ -237,43 +447,103 @@ impl DerivedTable for BeatTable {
         let mut now = Watch::default();
         if self.beats.len() < frame.agents.len() {
             self.beats.resize_with(frame.agents.len(), Vec::new);
+            self.work.resize_with(frame.agents.len(), Vec::new);
         }
         for (k, a) in frame.agents.iter().enumerate() {
             let before = prev.last_tick.get(k).copied().flatten();
-            let resolved = a.last_tick.filter(|&t| Some(t) != before);
+            let resolved = a
+                .last_tick
+                .filter(|&t| Some(t) != before && (!a.own_action_observed || t <= frame.tick));
             let started = prev.started.get(k).copied().flatten();
             let last_kind = a.last.as_deref().and_then(BeatKind::from_action);
-            if let (Some(at), Some(last)) = (resolved, a.last.as_deref())
-                && let Some(kind) = BeatKind::from_action(last)
-                && (kind == BeatKind::Repel
-                    || matches!(a.last_result.as_deref(), Some("success" | "started")))
-            {
+            let work_kind = BeatKind::from_action(&a.action)
+                .filter(|k| matches!(k, BeatKind::Gather | BeatKind::Process));
+            let ongoing = a.own_work_pending
+                && work_kind.is_some()
+                && work_kind == last_kind
+                && a.last_tick.is_some()
+                && matches!(
+                    a.last_result.as_deref(),
+                    Some("started" | "pending" | "in_progress")
+                );
+            let mut work = prev.work.get(k).copied().flatten();
+            let mut completed_work = None;
+            if let Some(index) = work {
+                let same_target = prev.target.get(k).cloned().flatten() == a.target;
+                let same_zone = prev.zone.get(k).copied().flatten() == a.zone;
+                if !ongoing || work_kind != started || !same_target || !same_zone {
+                    let completed = resolved.is_some()
+                        && last_kind == started
+                        && a.last_result.as_deref() == Some("success")
+                        && (!a.own_action_observed
+                            || last_kind != Some(BeatKind::Gather)
+                            || a.gather_receipt.as_ref().is_some_and(|r| {
+                                r.node.is_some()
+                                    && r.node == self.work[k][index].beat.node
+                                    && self.work[k][index].beat.surface.is_some()
+                            }));
+                    self.work[k][index].end = Some(WorkEnd {
+                        tick: frame.tick,
+                        completed,
+                    });
+                    completed_work = completed.then_some(index);
+                    work = None;
+                }
+            }
+            let begin_work = ongoing && work.is_none();
+            let event_kind = resolved.and(last_kind).filter(|&kind| {
+                kind == BeatKind::Repel
+                    || matches!(a.last_result.as_deref(), Some("success" | "started"))
+            });
+            if let Some(kind) = event_kind.or(work_kind.filter(|_| begin_work)) {
+                let at = if event_kind.is_some() {
+                    resolved.unwrap()
+                } else {
+                    frame.tick
+                };
                 // The target of the resolved action is the one the previous
                 // frame showed while it ran, else the current one.
                 let prev_action = prev.action.get(k).map(String::as_str).unwrap_or("");
-                let target = if BeatKind::from_action(prev_action) == Some(kind) {
+                let target = if !begin_work
+                    && event_kind.is_some()
+                    && BeatKind::from_action(prev_action) == Some(kind)
+                {
                     prev.target.get(k).cloned().flatten()
                 } else {
                     a.target.clone()
                 };
+                let own_gather = a.own_action_observed && kind == BeatKind::Gather;
                 // A frame can show the gather's result with no target left
                 // on the action; the node is then the nearest in its zone.
-                let node = (kind == BeatKind::Gather)
-                    .then(|| node_id(target.as_deref()).or_else(|| nearest_node(map, a)))
-                    .flatten();
-                let lane = match (kind, node) {
-                    (BeatKind::Gather, Some(id)) => map
-                        .resources
-                        .iter()
-                        .find(|n| n.id == id)
-                        .map(|n| palette::resource_lane(&n.resource_type))
-                        .unwrap_or(""),
-                    _ => {
-                        let carried = prev.lane.get(k).copied().unwrap_or("");
-                        if carried.is_empty() {
-                            cargo_lane(&a.carrying)
-                        } else {
-                            carried
+                let node = if own_gather {
+                    a.gather_receipt.as_ref().and_then(|r| r.node)
+                } else {
+                    (kind == BeatKind::Gather)
+                        .then(|| node_id(target.as_deref()).or_else(|| nearest_node(map, a)))
+                        .flatten()
+                };
+                let lane = if own_gather {
+                    match a.gather_receipt.as_ref().map(|r| r.material) {
+                        Some(ContactMaterial::Crystal) => "power",
+                        Some(ContactMaterial::Ore) => "thermal",
+                        Some(ContactMaterial::Biological) => "biofilter",
+                        _ => "",
+                    }
+                } else {
+                    match (kind, node) {
+                        (BeatKind::Gather, Some(id)) => map
+                            .resources
+                            .iter()
+                            .find(|n| n.id == id)
+                            .map(|n| palette::resource_lane(&n.resource_type))
+                            .unwrap_or(""),
+                        _ => {
+                            let carried = prev.lane.get(k).copied().unwrap_or("");
+                            if carried.is_empty() {
+                                cargo_lane(&a.carrying)
+                            } else {
+                                carried
+                            }
                         }
                     }
                 };
@@ -282,40 +552,99 @@ impl DerivedTable for BeatTable {
                         .carrying
                         .get(k)
                         .is_some_and(|items| items != &a.carrying);
-                let burst = kind == BeatKind::Gather
+                let material = a
+                    .gather_receipt
+                    .as_ref()
+                    .map_or(ContactMaterial::Generic, |r| {
+                        let before = prev
+                            .own
+                            .get(k)
+                            .copied()
+                            .unwrap_or(false)
+                            .then(|| prev.carrying.get(k).map(Vec::as_slice))
+                            .flatten();
+                        if r.node.is_some()
+                            && a.own_inventory_complete
+                            && prev.inventory_complete.get(k).copied().unwrap_or(false)
+                        {
+                            r.material.with_gain(before, &a.carrying)
+                        } else {
+                            ContactMaterial::Generic
+                        }
+                    });
+                let result = if own_gather {
+                    material != ContactMaterial::Generic
+                } else {
+                    result
+                };
+                let burst = event_kind.is_some()
+                    && kind == BeatKind::Gather
                     && node.is_some()
                     && !self.events.iter().rev().any(|(_, b)| {
                         b.burst
                             && b.node == node
                             && (at as f32 - b.event_tick as f32) < REARM * rate
                     });
-                self.events.push((
-                    k,
-                    Beat {
-                        frame_tick: frame.tick,
-                        event_tick: at,
-                        start: at as f32,
-                        length: kind.seconds() * rate,
-                        kind,
-                        node,
-                        lane,
-                        zone: a.zone,
-                        burst,
-                        result,
-                    },
-                ));
-                let beats = &mut self.beats[k];
-                let earliest = beats.last().map_or(f32::MIN, |b: &Beat| {
+                let observed = Beat {
+                    frame_tick: frame.tick,
+                    observed_from_frame: a.own_action_observed,
+                    observer: own_gather.then_some(k),
+                    event_tick: at,
+                    start: at as f32,
+                    length: kind.seconds() * rate,
+                    kind,
+                    node,
+                    surface: own_gather
+                        .then(|| a.gather_receipt.as_ref()?.surface)
+                        .flatten(),
+                    lane,
+                    zone: a.zone,
+                    burst,
+                    result,
+                };
+                if event_kind.is_some() {
+                    self.events.push((k, observed.clone()));
+                }
+                if begin_work {
+                    let mut beat = observed.clone();
+                    beat.start = (at as f32).max(frame.tick as f32);
+                    let spans = &mut self.work[k];
+                    work = Some(spans.len());
+                    spans.push(WorkSpan { beat, end: None });
+                }
+                let earliest = self.beats[k].last().map_or(f32::MIN, |b: &Beat| {
                     b.start + (MIN_GAP * rate).max(b.length * 0.6)
                 });
-                let start = (at as f32).max(earliest);
+                let authorized = if own_gather {
+                    frame.tick as f32
+                } else {
+                    at as f32
+                };
+                let start = authorized.max(at as f32).max(earliest);
                 // A long gather or process has already posed at its observed
                 // start. Its completion still emits result effects, but must
                 // not queue another long pose that hides the next handoff.
                 let completion = a.last_result.as_deref() == Some("success")
                     && started == Some(kind)
-                    && matches!(kind, BeatKind::Gather | BeatKind::Process);
-                if !completion && start - at as f32 <= MAX_LAG * rate {
+                    && matches!(kind, BeatKind::Gather | BeatKind::Process)
+                    && (!own_gather || completed_work.is_some());
+                let successful_contact = own_gather
+                    && event_kind.is_some()
+                    && a.last_result.as_deref() == Some("success")
+                    && at <= frame.tick;
+                if successful_contact && let Some(index) = completed_work {
+                    let mut beat = self.work[k][index].beat.clone();
+                    beat.event_tick = at;
+                    beat.frame_tick = frame.tick;
+                    beat.result = result;
+                    let tick = (beat.start + IMPACT * beat.length).max(frame.tick as f32);
+                    self.add_contact(k, tick, material, a.own_gather_support.as_ref(), beat, rate);
+                }
+                if event_kind.is_some()
+                    && !ongoing
+                    && !completion
+                    && start - authorized <= MAX_LAG * rate
+                {
                     let length = if kind == BeatKind::Process
                         && a.last_result.as_deref() == Some("success")
                     {
@@ -323,47 +652,84 @@ impl DerivedTable for BeatTable {
                     } else {
                         kind.seconds() * rate
                     };
-                    beats.push(Beat {
+                    let beat = Beat {
                         frame_tick: frame.tick,
+                        observed_from_frame: a.own_action_observed,
+                        observer: observed.observer,
                         event_tick: at,
                         start,
                         length,
                         kind,
                         node,
+                        surface: observed.surface,
                         lane,
                         zone: a.zone,
                         burst,
                         result,
-                    });
+                    };
+                    self.beats[k].push(beat.clone());
+                    if successful_contact {
+                        self.add_contact(
+                            k,
+                            start + IMPACT * length,
+                            material,
+                            a.own_gather_support.as_ref(),
+                            beat,
+                            rate,
+                        );
+                    }
                 }
             }
-            now.last_tick.push(a.last_tick.or(before));
+            now.last_tick.push(
+                a.last_tick
+                    .filter(|&t| !a.own_action_observed || t <= frame.tick)
+                    .or(before),
+            );
             now.action.push(a.action.clone());
             now.target.push(a.target.clone());
             now.lane.push(cargo_lane(&a.carrying));
             now.carrying.push(a.carrying.clone());
-            now.started.push(
-                if resolved.is_some() && a.last_result.as_deref() == Some("started") {
-                    last_kind.filter(|k| matches!(k, BeatKind::Gather | BeatKind::Process))
-                } else if resolved.is_some()
-                    && last_kind == started
-                    && a.last_result.as_deref() == Some("success")
-                {
-                    None
-                } else {
-                    started.filter(|&k| BeatKind::from_action(&a.action) == Some(k))
-                },
+            now.own.push(a.own_action_observed);
+            now.inventory_complete.push(a.own_inventory_complete);
+            now.support.push(
+                a.own_action_observed
+                    .then(|| a.own_gather_support.clone())
+                    .flatten(),
             );
+            now.work.push(work);
+            now.zone.push(a.zone);
+            now.started.push(if work.is_some() {
+                work_kind
+            } else if resolved.is_some() && a.last_result.as_deref() == Some("started") {
+                last_kind.filter(|k| matches!(k, BeatKind::Gather | BeatKind::Process))
+            } else if resolved.is_some()
+                && last_kind == started
+                && a.last_result.as_deref() == Some("success")
+            {
+                None
+            } else {
+                started.filter(|&k| BeatKind::from_action(&a.action) == Some(k))
+            });
         }
         self.watch.set(frame.tick, now);
     }
 
     fn truncate_from(&mut self, tick: u64) {
+        self.contacts.retain(|contact| contact.observed_tick < tick);
         let keep = self.events.partition_point(|(_, b)| b.frame_tick < tick);
         self.events.truncate(keep);
         for beats in &mut self.beats {
             let keep = beats.partition_point(|b| b.frame_tick < tick);
             beats.truncate(keep);
+        }
+        for spans in &mut self.work {
+            let keep = spans.partition_point(|w| w.beat.frame_tick < tick);
+            spans.truncate(keep);
+            for span in spans {
+                if span.end.is_some_and(|end| end.tick >= tick) {
+                    span.end = None;
+                }
+            }
         }
         self.watch.truncate_from(tick);
     }
@@ -469,6 +835,189 @@ fn replacement_work_site(
         .or_else(|| Some(Vec3::new(seam.x, ground(seam) + 1.2, seam.y)))
 }
 
+/// Capture existing public surface resolvers once, against the observation's
+/// layout and terrain. Stored points have no later-map dependency.
+pub(crate) fn gather_surface(
+    replay: &ReplayRes,
+    fog: &FogView,
+    id: u64,
+    tick: f32,
+    eye: Vec3,
+) -> Option<GatherSurface> {
+    let (node, at) = node_contact(id, replay, fog)?;
+    let known = crate::art::presentation::known_resource_regions(replay, fog);
+    let beat = Beat {
+        frame_tick: tick as u64,
+        observed_from_frame: false,
+        observer: None,
+        event_tick: tick as u64,
+        start: tick,
+        length: 1.0,
+        kind: BeatKind::Gather,
+        node: Some(id),
+        surface: None,
+        lane: "",
+        zone: Some(node.zone_id),
+        burst: false,
+        result: false,
+    };
+    let world = observed_work_site(
+        replay,
+        fog,
+        &StationAnchors::default(),
+        &beat,
+        tick,
+        eye,
+        false,
+    )?;
+    let eye = eye + Vec3::Y * visible_ground_height(Vec2::new(eye.x, eye.z), &known, replay);
+    let eye = observed_work_site(
+        replay,
+        fog,
+        &StationAnchors::default(),
+        &beat,
+        tick,
+        eye,
+        true,
+    )?;
+    (at.is_finite() && world.is_finite() && eye.is_finite()).then_some(GatherSurface {
+        at,
+        world,
+        eye,
+    })
+}
+
+pub(crate) fn frozen_gather_site(
+    replay: &crate::replay::Replay,
+    beat: &Beat,
+    fog: Option<&FogView>,
+    tick: f32,
+    ego: bool,
+) -> Option<Vec3> {
+    let support = beat
+        .observer
+        .and_then(|agent| replay.try_frame(tick)?.agents.get(agent))
+        .filter(|agent| agent.own_action_observed && verb(&agent.action) != "move")
+        .and_then(|agent| agent.own_gather_support.as_ref());
+    if beat.frame_tick as f32 > tick
+        || !support.is_some_and(|support| support.permits(beat.node))
+        || fog.is_some_and(|fog| {
+            fog.on
+                && beat
+                    .node
+                    .and_then(|id| fog.node(id))
+                    .is_none_or(|n| n.state != crate::overlay_fog::FogState::InView)
+        })
+    {
+        return None;
+    }
+    beat.surface
+        .map(|surface| if ego { surface.eye } else { surface.world })
+}
+
+/// Run the real particle consumer without opening a renderer or device.
+#[cfg(test)]
+pub(crate) fn contact_test_particles(
+    replay: crate::replay::Replay,
+    tick: f32,
+    agent: usize,
+    ego: bool,
+) -> Vec<Vec3> {
+    contact_test_particles_with_fog(replay, tick, agent, ego, &FogView::default())
+}
+
+#[cfg(test)]
+pub(crate) fn contact_test_particles_with_fog(
+    replay: crate::replay::Replay,
+    tick: f32,
+    agent: usize,
+    ego: bool,
+    fog: &FogView,
+) -> Vec<Vec3> {
+    use bevy::ecs::system::RunSystemOnce;
+    let mut world = World::new();
+    world.insert_resource(ReplayRes(replay));
+    world.insert_resource(Playback {
+        tick,
+        playing: false,
+        speed_idx: 3,
+        following: false,
+    });
+    world.insert_resource(fog.clone());
+    world.insert_resource(super::FxClock {
+        t: tick / 60.0,
+        rate: 60.0,
+        fast: false,
+        sun: Vec3::Y,
+        pull_back: 1.0,
+    });
+    world.insert_resource(FxBuffer::default());
+    world.insert_resource(StationAnchors::default());
+    if ego {
+        world.insert_resource(crate::camera::CameraRig::new(
+            crate::camera::CameraMode::Ego,
+            1.0,
+            true,
+        ));
+        world.insert_resource(crate::focus::Focus::Scientist(agent));
+    }
+    world.run_system_once(gather_bursts).unwrap();
+    world
+        .resource::<FxBuffer>()
+        .particles
+        .iter()
+        .map(|p| p.pos)
+        .collect()
+}
+
+#[cfg(test)]
+pub(crate) fn contact_test_sites(
+    replay: &ReplayRes,
+    beat: &Beat,
+    tick: f32,
+) -> (Option<Vec2>, Option<Vec3>, Option<Vec3>) {
+    contact_test_sites_with_fog(replay, beat, tick, &FogView::default())
+}
+
+#[cfg(test)]
+pub(crate) fn contact_test_sites_with_fog(
+    replay: &ReplayRes,
+    beat: &Beat,
+    tick: f32,
+    fog: &FogView,
+) -> (Option<Vec2>, Option<Vec3>, Option<Vec3>) {
+    let anchors = StationAnchors::default();
+    let aim = crate::ego::beat_site(
+        replay,
+        crate::ego::EgoInputs {
+            fog: Some(fog),
+            anchors: Some(&anchors),
+        },
+        beat,
+        tick,
+        Vec2::ZERO,
+    );
+    let eye = crate::ego::work_site(
+        replay,
+        Some(fog),
+        Some(&anchors),
+        beat,
+        tick,
+        Vec3::Y * crate::ego::EYE_HEIGHT,
+    );
+    let known = regions::regions(replay);
+    let world = impact_point(
+        beat,
+        Vec3::ZERO,
+        replay,
+        fog,
+        &known,
+        replay.frame(tick),
+        &anchors,
+    );
+    (aim, eye, world)
+}
+
 /// One observed work surface for poses, first-person equipment and effects.
 /// A replacement asset's authored contacts take precedence over bundled sites.
 /// The same visible ground and exported asset transform place every point.
@@ -487,6 +1036,9 @@ pub fn observed_work_site(
     }
     match beat.kind {
         BeatKind::Gather => {
+            if beat.observed_gather() {
+                return frozen_gather_site(replay, beat, Some(fog), tick, ego);
+            }
             let (node, p) = node_contact(beat.node?, replay, fog)?;
             if crate::art::presentation::replaces_resource(&node.resource_type) {
                 let known = crate::art::presentation::known_resource_regions(replay, fog);
@@ -531,6 +1083,9 @@ fn impact_point(
 ) -> Option<Vec3> {
     match beat.kind {
         BeatKind::Gather => {
+            if beat.observed_gather() {
+                return frozen_gather_site(replay, beat, Some(fog), frame.tick as f32, false);
+            }
             let (node, p) = node_contact(beat.node?, replay, fog)?;
             if crate::art::presentation::replaces_resource(&node.resource_type) {
                 observed_work_site(
@@ -1005,7 +1560,7 @@ pub(super) fn play_beats(
             for p in &mut buffer.particles[first..] {
                 p.size *= grow;
             }
-            if eye.is_some() && beat.kind == BeatKind::Gather {
+            if eye.is_some() && beat.kind == BeatKind::Gather && !beat.observed_from_frame {
                 // The own gather's sparks, timed to the beat's impact
                 // (`gather_bursts` leaves the eye's own scientist out),
                 // at the eye's scale.
@@ -1076,6 +1631,66 @@ mod tests {
                 ..default()
             }],
             ..default()
+        }
+    }
+
+    #[test]
+    fn a_late_seat_handoff_preserves_the_earlier_work_and_camera_prefix() {
+        let info = EpisodeInfo::default();
+        let map = MapData::default();
+        let mut table = BeatTable::default();
+        let mut pending = frame(100, Some(100), "process");
+        pending.agents[0].own_action_observed = true;
+        pending.agents[0].own_work_pending = true;
+        pending.agents[0].action = "process".into();
+        pending.agents[0].last_result = Some("pending".into());
+        table.push(&info, &map, &pending);
+        let mut done = frame(300, Some(300), "process");
+        done.agents[0].own_action_observed = true;
+        done.agents[0].action = "idle".into();
+        table.push(&info, &map, &done);
+        let prefix = table.clone();
+        assert_eq!(prefix.active(0, 305.0).unwrap().0.kind, BeatKind::Process);
+
+        let mut deposit = frame(310, Some(301), "deposit");
+        deposit.agents[0].own_action_observed = true;
+        deposit.agents[0].action = "idle".into();
+        table.push(&info, &map, &deposit);
+        for half_tick in 600..620 {
+            let tick = half_tick as f32 * 0.5;
+            assert_eq!(prefix.active(0, tick), table.active(0, tick));
+            assert_eq!(
+                prefix.weighted(0, tick, 7.0, 13.0).collect::<Vec<_>>(),
+                table.weighted(0, tick, 7.0, 13.0).collect::<Vec<_>>()
+            );
+            assert_eq!(
+                prefix.work_weight(0, tick, 10.0),
+                table.work_weight(0, tick, 10.0)
+            );
+        }
+        assert_eq!(table.active(0, 310.0).unwrap().0.kind, BeatKind::Deposit);
+        table.truncate_from(310);
+        assert_eq!(prefix.active(0, 305.0), table.active(0, 305.0));
+    }
+
+    #[test]
+    fn finite_seat_receipts_wait_for_observation_without_changing_spectator_timing() {
+        for action in ["gather", "process", "deposit", "repel"] {
+            let info = EpisodeInfo::default();
+            let map = MapData::default();
+            let mut receipt = frame(310, Some(301), action);
+            receipt.agents[0].action = "idle".into();
+            let mut spectator = BeatTable::default();
+            spectator.push(&info, &map, &receipt);
+            assert!(spectator.active(0, 305.0).is_some());
+
+            receipt.agents[0].own_action_observed = true;
+            let mut seat = BeatTable::default();
+            seat.push(&info, &map, &receipt);
+            assert!(seat.active(0, 305.0).is_none());
+            assert_eq!(seat.weighted(0, 305.0, 5.0, 10.0).count(), 0);
+            assert_eq!(seat.work_weight(0, 305.0, 10.0), 0.0);
+            assert!(seat.active(0, 310.0).is_some());
         }
     }
 
@@ -1181,7 +1796,9 @@ mod tests {
         let mut deposit = frame(206, Some(206), "deposit");
         deposit.agents[0].action = "idle".into();
         table.push(&info, &map, &deposit);
+        assert!(table.work[0].is_empty());
         assert_eq!(table.all(0).len(), 2);
+        assert_eq!(table.active(0, 116.0).unwrap().0.kind, BeatKind::Process);
         assert_eq!(table.active(0, 206.0).unwrap().0.kind, BeatKind::Deposit);
         assert_eq!(
             table
@@ -1195,8 +1812,154 @@ mod tests {
         table.truncate_from(205);
         table.push(&info, &map, &complete);
         table.push(&info, &map, &deposit);
+        assert!(table.work[0].is_empty());
         assert_eq!(table.all(0).len(), 2, "rewind restores the start history");
         assert_eq!(table.active(0, 206.0).unwrap().0.kind, BeatKind::Deposit);
+    }
+
+    #[test]
+    fn pending_work_holds_contact_without_inventing_a_completion() {
+        let info = EpisodeInfo::default();
+        let map = MapData::default();
+        for kind in [BeatKind::Gather, BeatKind::Process] {
+            let mut table = BeatTable::default();
+            let action = if kind == BeatKind::Gather {
+                "gather"
+            } else {
+                "process"
+            };
+            let mut observed = frame(100, Some(100), action);
+            observed.agents[0].own_work_pending = true;
+            observed.agents[0].action = action.into();
+            observed.agents[0].last_result = Some("pending".into());
+            observed.agents[0].carrying = vec!["cryo_crystal x1".into()];
+            table.push(&info, &map, &observed);
+            for tick in 101..300 {
+                observed.tick = tick;
+                observed.agents[0].last_tick = Some(tick);
+                table.push(&info, &map, &observed);
+                let (beat, u) = table.active(0, tick as f32).unwrap();
+                assert_eq!(
+                    beat.event_tick, 100,
+                    "pending updates must not restart the gesture"
+                );
+                assert_eq!(beat.kind, kind);
+                assert!(u <= HOLD_END);
+            }
+            assert_eq!(table.work[0].len(), 1);
+            assert!(
+                table.events.is_empty(),
+                "pending is no successful extraction or output"
+            );
+            assert_eq!(table.active(0, 299.0).unwrap().1, HOLD_END);
+            assert_eq!(table.work_weight(0, 299.0, 10.0), 1.0);
+
+            observed.tick = 300;
+            observed.agents[0].last_tick = Some(300);
+            observed.agents[0].action = "idle".into();
+            observed.agents[0].last_result = Some("success".into());
+            observed.agents[0].carrying = vec!["fuel_rod x1".into()];
+            table.push(&info, &map, &observed);
+            assert_eq!(table.events.len(), 1);
+            assert!(table.events[0].1.result);
+            assert_eq!(table.active(0, 300.0).unwrap().1, HOLD_END);
+            assert!(table.active(0, 310.0).unwrap().1 > HOLD_END);
+            assert!(table.active(0, 400.0).is_none());
+            assert!(
+                table.all(0).is_empty(),
+                "completion must not restart the full work pose"
+            );
+
+            let mut deposit = frame(301, Some(301), "deposit");
+            deposit.agents[0].action = "idle".into();
+            table.push(&info, &map, &deposit);
+            assert_eq!(table.active(0, 301.0).unwrap().0.kind, BeatKind::Deposit);
+        }
+    }
+
+    #[test]
+    fn later_work_outcomes_preserve_prefix_poses_and_rewind() {
+        let info = EpisodeInfo::default();
+        let map = MapData::default();
+        let mut table = BeatTable::default();
+        let mut pending = frame(110, Some(100), "process");
+        pending.agents[0].own_work_pending = true;
+        pending.agents[0].action = "process".into();
+        pending.agents[0].last_result = Some("pending".into());
+        table.push(&info, &map, &pending);
+        let prefix = table.clone();
+        assert!(
+            table.active(0, 109.0).is_none(),
+            "a late first observation cannot create past work"
+        );
+
+        let mut complete = pending.clone();
+        complete.tick = 300;
+        complete.agents[0].last_tick = Some(300);
+        complete.agents[0].last_result = Some("success".into());
+        complete.agents[0].action = "idle".into();
+        table.push(&info, &map, &complete);
+        for half_tick in 200..600 {
+            let tick = half_tick as f32 * 0.5;
+            assert_eq!(prefix.active(0, tick), table.active(0, tick));
+            assert_eq!(
+                prefix.work_weight(0, tick, 10.0),
+                table.work_weight(0, tick, 10.0)
+            );
+            assert_eq!(
+                prefix.weighted(0, tick, 5.0, 20.0).collect::<Vec<_>>(),
+                table.weighted(0, tick, 5.0, 20.0).collect::<Vec<_>>()
+            );
+        }
+        table.truncate_from(300);
+        assert_eq!(prefix.active(0, 350.0), table.active(0, 350.0));
+        assert!(table.work[0][0].end.is_none());
+        table.push(&info, &map, &complete);
+        assert!(table.active(0, 400.0).is_none());
+        assert_eq!(table.events.len(), 1);
+    }
+
+    #[test]
+    fn interrupted_work_recovers_and_a_new_target_uses_its_own_surface() {
+        let info = EpisodeInfo::default();
+        let map = MapData::default();
+        let mut table = BeatTable::default();
+        let mut pending = frame(100, Some(100), "gather");
+        pending.agents[0].own_work_pending = true;
+        pending.agents[0].last_result = Some("pending".into());
+        table.push(&info, &map, &pending);
+        let mut another = pending.clone();
+        another.tick = 150;
+        another.agents[0].last_tick = Some(150);
+        another.agents[0].target = Some("node 4".into());
+        table.push(&info, &map, &another);
+        assert_eq!(table.active(0, 151.0).unwrap().0.node, Some(4));
+        assert_eq!(table.work[0][0].end.unwrap().tick, 150);
+        let mut started = another.clone();
+        started.tick = 160;
+        started.agents[0].last_tick = Some(160);
+        started.agents[0].last_result = Some("started".into());
+        started.agents[0].target = Some("node 5".into());
+        table.push(&info, &map, &started);
+        assert_eq!(table.active(0, 161.0).unwrap().0.node, Some(5));
+        let mut canceled = started.clone();
+        canceled.tick = 200;
+        canceled.agents[0].last_tick = Some(200);
+        canceled.agents[0].last_result = Some("canceled".into());
+        canceled.agents[0].action = "idle".into();
+        table.push(&info, &map, &canceled);
+        assert!(table.active(0, 200.0).is_some());
+        assert!(table.active(0, 300.0).is_none());
+        assert_eq!(table.work_weight(0, 220.0, 10.0), 0.0);
+        assert_eq!(
+            table.events.len(),
+            1,
+            "only the observed start emits an event"
+        );
+        assert!(
+            !table.events[0].1.result,
+            "cancellation must not produce output effects"
+        );
     }
 
     #[test]
@@ -1223,6 +1986,49 @@ mod tests {
                 .all(|b| b.start - b.event_tick as f32 <= MAX_LAG * crate::fx::DEFAULT_TICK_RATE)
         );
         assert_eq!(beats[0].node, Some(3));
+    }
+
+    #[test]
+    fn a_late_start_receipt_does_not_restart_pending_work() {
+        let info = EpisodeInfo::default();
+        let map = MapData::default();
+        let mut table = BeatTable::default();
+        let mut observed = frame(100, Some(100), "process");
+        observed.agents[0].own_work_pending = true;
+        observed.agents[0].action = "process".into();
+        observed.agents[0].last_result = Some("pending".into());
+        table.push(&info, &map, &observed);
+        observed.tick = 110;
+        observed.agents[0].last_tick = Some(110);
+        observed.agents[0].last_result = Some("started".into());
+        table.push(&info, &map, &observed);
+        assert_eq!(table.work[0].len(), 1);
+        assert!(table.all(0).is_empty());
+        assert_eq!(table.active(0, 111.0).unwrap().0.start, 100.0);
+    }
+
+    #[test]
+    fn early_interruption_releases_without_reaching_the_impact() {
+        let info = EpisodeInfo::default();
+        let map = MapData::default();
+        let mut table = BeatTable::default();
+        let mut observed = frame(100, Some(100), "gather");
+        observed.agents[0].own_work_pending = true;
+        observed.agents[0].last_result = Some("pending".into());
+        table.push(&info, &map, &observed);
+        let before = table.active(0, 109.0).unwrap().1;
+        observed.tick = 110;
+        observed.agents[0].last_tick = Some(110);
+        observed.agents[0].last_result = Some("canceled".into());
+        observed.agents[0].action = "idle".into();
+        table.push(&info, &map, &observed);
+        let at_end = table.active(0, 110.0).unwrap().1;
+        assert!(at_end > before && at_end < IMPACT);
+        for tick in 111..120 {
+            assert!(table.active(0, tick as f32).unwrap().1 < at_end);
+        }
+        assert!(table.active(0, 120.0).is_none());
+        assert!(table.events.is_empty());
     }
 
     #[test]
@@ -1535,6 +2341,7 @@ fn strikes(events: &[(u64, u64, usize)]) -> Vec<(u64, u64, usize, Option<u64>)> 
 /// within the last 450 ms, at a node this view has in sight. One burst per
 /// strike: a newer strike at the same node retires the older burst over
 /// `RETIRE`, so quick repeated gathers never pile into a standing cloud.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn gather_bursts(
     replay: Res<ReplayRes>,
     pb: Res<Playback>,
@@ -1543,6 +2350,7 @@ pub(super) fn gather_bursts(
     clock: Res<FxClock>,
     mut buffer: ResMut<FxBuffer>,
     ego: EgoView,
+    anchors: Res<StationAnchors>,
 ) {
     if clock.fast {
         return;
@@ -1557,10 +2365,59 @@ pub(super) fn gather_bursts(
         .filter(|r| regions::region_known(&fog, r.zone))
         .collect();
     let window = 0.45 * clock.rate;
+    // Own successful contacts share the pose/audio schedule. Pending work
+    // and a later current target cannot produce extraction effects.
+    for contact in table.gather_contacts(pb.tick - window, pb.tick) {
+        let k = contact.agent;
+        if !contact.beat.burst
+            || !contact.beat.result
+            || !agent_visible(k, seat, &fog, replay.agent_position(k, pb.tick))
+        {
+            continue;
+        }
+        let Some(frame) = replay.try_frame(pb.tick) else {
+            continue;
+        };
+        let Some(p) = replay.agent_position(k, pb.tick) else {
+            continue;
+        };
+        let foot = Vec3::new(p.x, visible_ground_height(p, &known, &replay), p.y);
+        let eye = (eye_of == Some(k))
+            .then(|| {
+                crate::ego::eye_pose(
+                    &replay,
+                    Some(&fog),
+                    ego.fog.history(Some(&fog)),
+                    Some(&anchors),
+                    k,
+                    pb.tick,
+                    clock.t,
+                )
+            })
+            .flatten();
+        let target = match eye {
+            Some(eye) => {
+                ego_impact_point(&contact.beat, eye, &replay, &fog, &known, frame, &anchors)
+            }
+            None => impact_point(&contact.beat, foot, &replay, &fog, &known, frame, &anchors),
+        };
+        if let Some(target) = target {
+            let seed = contact.beat.event_tick as u32 ^ (k as u32).wrapping_mul(0x51ed_270b);
+            let since = (pb.tick - contact.tick) / clock.rate;
+            gather_burst_at(
+                &mut buffer,
+                seed,
+                since,
+                target,
+                1.0,
+                if eye.is_some() { EGO_GATHER_SU } else { 18.6 },
+            );
+        }
+    }
     let mut seen = Vec::new();
     for (k, event) in table.recent(BeatKind::Gather, pb.tick, window) {
         // The eye's own gathers play their sparks from the beat.
-        if !event.burst || eye_of == Some(k) {
+        if !event.burst || eye_of == Some(k) || event.observed_from_frame {
             continue;
         }
         let here = replay.agent_position(k, pb.tick);

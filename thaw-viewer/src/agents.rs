@@ -64,15 +64,12 @@ const SPREAD_EASE_TICKS: f32 = 20.0;
 const SPREAD_EASE_SAMPLES: usize = 80;
 
 /// The sideways offset that keeps scientist `agent` apart from teammates on
-/// the same spot at `tick`, or zero when it stands alone.
-fn spread_offset(replay: &Replay, fog: &FogView, agent: usize, tick: f32, p: Vec2) -> Vec2 {
-    let together: Vec<_> = (0..replay.episode.agent_count)
-        .filter(|&other| {
-            fog.agent_alpha(other) > 0.2
-                && replay
-                    .agent_position(other, tick)
-                    .is_some_and(|q| q.distance(p) < 2.0)
-        })
+/// the same spot at `tick`, or zero when it stands alone. `seen` and
+/// `positions` are every scientist's `fog.agent_alpha(k) > 0.2` and
+/// recorded position at `tick` (`Replay::memo_positions`).
+fn spread_offset(seen: &[bool], positions: &[Option<Vec2>], agent: usize, p: Vec2) -> Vec2 {
+    let together: Vec<_> = (0..positions.len())
+        .filter(|&other| seen[other] && positions[other].is_some_and(|q| q.distance(p) < 2.0))
         .collect();
     if together.len() <= 1 {
         return Vec2::ZERO;
@@ -173,6 +170,19 @@ pub(crate) fn unpushed_position(
     p: Vec2,
     ahead: bool,
 ) -> Vec2 {
+    let base = p + eased_spread(replay, fog, agent, tick, p);
+    let body = crate::art::motion_plan::offset(replay, agent, tick, ahead);
+    base + body + eased_apron(replay, agent, tick, base, ahead)
+}
+
+/// The co-located spread of `placed_position`, eased over
+/// `SPREAD_EASE_TICKS`. It reads every scientist's position at each of the
+/// samples. The shared Replay memo keeps sampled positions and the finished
+/// unpushed position, so avoidance and every suit placement reuse them.
+fn eased_spread(replay: &Replay, fog: &FogView, agent: usize, tick: f32, p: Vec2) -> Vec2 {
+    let seen: Vec<bool> = (0..replay.episode.agent_count)
+        .map(|k| fog.agent_alpha(k) > 0.2)
+        .collect();
     let here = replay.agent_position(agent, tick);
     let mut sum = Vec2::ZERO;
     let mut weight = 0.0;
@@ -188,12 +198,11 @@ pub(crate) fn unpushed_position(
             _ => p,
         };
         let w = (SPREAD_EASE_SAMPLES + 1 - k) as f32;
-        sum += spread_offset(replay, fog, agent, t, q) * w;
+        let positions = replay.memo_positions(t);
+        sum += spread_offset(&seen, &positions, agent, q) * w;
         weight += w;
     }
-    let base = p + sum / weight;
-    let body = crate::art::motion_plan::offset(replay, agent, tick, ahead);
-    base + body + eased_apron(replay, agent, tick, base, ahead)
+    sum / weight
 }
 
 /// Samples of the apron step across the body path's window.
@@ -1221,10 +1230,53 @@ mod tests {
     }
 
     #[test]
+    fn remembered_placement_respects_focused_permissions_and_shared_windows() {
+        let replay = meeting();
+        let spectator = FogView::default();
+        let mut focused = FogView {
+            on: true,
+            focus: Some(0),
+            ..default()
+        };
+        focused.dimmed_agents.insert(1);
+        let tick = 60.0;
+        let p = replay.agent_position(0, tick).unwrap();
+        let crowded = placed_position(&replay, &spectator, 0, tick, p, true);
+        let private = placed_position(&replay, &focused, 0, tick, p, false);
+        assert_ne!(
+            crowded, private,
+            "hidden teammate must not spread the focused scientist"
+        );
+        for fog in [&spectator, &focused, &spectator, &focused] {
+            let ahead = crate::art::motion_plan::may_look_ahead(fog);
+            let clean = replay.clone();
+            assert_eq!(
+                placed_position(&replay, fog, 0, tick, p, ahead),
+                placed_position(&clean, fog, 0, tick, p, ahead)
+            );
+        }
+        focused.dimmed_agents.clear();
+        let visible = placed_position(&replay, &focused, 0, tick, p, false);
+        assert_eq!(visible, crowded);
+        assert_ne!(visible, private);
+    }
+
+    /// `spread_offset` at one time, as `eased_spread` calls it.
+    fn spread_at(r: &Replay, fog: &FogView, agent: usize, tick: f32, p: Vec2) -> Vec2 {
+        let seen: Vec<bool> = (0..r.episode.agent_count)
+            .map(|k| fog.agent_alpha(k) > 0.2)
+            .collect();
+        let positions: Vec<_> = (0..r.episode.agent_count)
+            .map(|k| r.agent_position(k, tick))
+            .collect();
+        spread_offset(&seen, &positions, agent, p)
+    }
+
+    #[test]
     fn a_teammate_arriving_or_leaving_eases_the_spread() {
         let r = meeting();
         let fog = FogView::default();
-        let full = spread_offset(&r, &fog, 0, 60.0, Vec2::ZERO);
+        let full = spread_at(&r, &fog, 0, 60.0, Vec2::ZERO);
         assert!(full.length() > 1.0, "S0 is spread while S1 is there");
         let shown = |tick: f32| visual_position(&r, &fog, 0, tick, Vec2::ZERO);
         // Alone before the meeting, fully spread once the ease has run. While
@@ -1274,7 +1326,7 @@ mod tests {
         }
         let fog = FogView::default();
         let p = r.agent_position(1, 45.0).unwrap();
-        let full = spread_offset(&r, &fog, 1, 45.0, p);
+        let full = spread_at(&r, &fog, 1, 45.0, p);
         assert!(full.length() > 1.0);
         assert!((visual_position(&r, &fog, 1, 45.0, p) - (p + full)).length() < 1e-3);
     }

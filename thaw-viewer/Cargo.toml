@@ -92,6 +92,10 @@ kira = { version = "0.12.5", default-features = false, features = ["cpal", "ogg"
 tungstenite = "0.29"
 bevy_brp_extras = { version = "0.22.8", optional = true }
 
+# Confined descriptor-relative reads for optional native contact samples.
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["fs"] }
+
 # Browser platform glue (timers, web task pool) for the wasm build, and the
 # browser WebSocket for the live stream.
 [target.'cfg(target_arch = "wasm32")'.dependencies]

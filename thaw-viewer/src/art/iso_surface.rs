@@ -355,9 +355,9 @@ fn mesh_from_vertices(
     mesh
 }
 
-fn world_bounds(replay: &ReplayRes) -> (Vec2, Vec2) {
+fn world_bounds(map: &crate::replay::MapData) -> (Vec2, Vec2) {
     let (mut lo, mut hi) = (Vec2::splat(f32::MAX), Vec2::splat(f32::MIN));
-    for zone in &replay.map.zones {
+    for zone in &map.zones {
         let p = Vec2::new(zone.x, zone.y);
         lo = lo.min(p);
         hi = hi.max(p);
@@ -395,10 +395,8 @@ fn shelf_value(p: Vec2, known: &[Region]) -> f32 {
 /// The cold side rises as one continuous glacier instead of carrying a ring
 /// of scenery meshes. The falloff reaches zero at every known region cut, so
 /// the existing road and work sites remain on their original ground plane.
-fn route_distance(p: Vec2, replay: &ReplayRes) -> f32 {
-    replay
-        .map
-        .routes
+fn route_distance(p: Vec2, map: &crate::replay::MapData) -> f32 {
+    map.routes
         .iter()
         .map(|route| {
             let a = Vec2::from_array(route.a);
@@ -443,8 +441,8 @@ fn legacy_shelf(map: &crate::replay::MapData) -> bool {
     rime_glass_sites(map).is_some() || super::iso_mass::moss_vent_sites(map).is_some()
 }
 
-fn glacier_relief(p: Vec2, known: &[Region], replay: &ReplayRes) -> f32 {
-    if !legacy_shelf(&replay.map) {
+fn glacier_relief(p: Vec2, known: &[Region], map: &crate::replay::MapData) -> f32 {
+    if !legacy_shelf(map) {
         return 0.0;
     }
     let frontier = smooth(-30.0, 25.0, shelf_axis(p));
@@ -452,10 +450,10 @@ fn glacier_relief(p: Vec2, known: &[Region], replay: &ReplayRes) -> f32 {
     // Above the vent crater the shelf breaks off in a near-vertical ice
     // cliff rather than a 16 m ramp. The crater is placed by the public
     // positions of the two vent-pass zones, never by what a seat knows.
-    let cliff = vent_cliff(p, replay);
+    let cliff = vent_cliff(p, map);
     let ramp = (16.0 + reach * 55.0) * (1.0 - cliff) + cliff_ramp() * cliff;
     let edge = smooth(0.0, ramp, shelf_value(p, known));
-    let road = smooth(12.0, 42.0, route_distance(p, replay));
+    let road = smooth(12.0, 42.0, route_distance(p, map));
     let far_slope = 1.0 - smooth(135.0, 225.0, shelf_axis(p));
     let long_ridge = (p.x * 0.026 - p.y * 0.018).sin() * 7.0;
     let cross_ridge = (p.x * 0.014 + p.y * 0.037).cos() * 3.4;
@@ -489,13 +487,11 @@ fn cliff_ramp() -> f32 {
 const CLIFF_RAMP: f32 = 7.0;
 
 /// 1 near the vent pass (Cinder Gap and Ember Flats), easing to 0 by 130 m.
-fn vent_cliff(p: Vec2, replay: &ReplayRes) -> f32 {
+fn vent_cliff(p: Vec2, map: &crate::replay::MapData) -> f32 {
     let near = [(1, Vec2::new(-120.0, 60.0)), (2, Vec2::new(-80.0, 0.0))]
         .into_iter()
         .filter_map(|(id, at)| {
-            replay
-                .map
-                .zones
+            map.zones
                 .iter()
                 .find(|zone| zone.id == id && Vec2::new(zone.x, zone.y).distance(at) < 0.25)
                 .map(|_| p.distance(at))
@@ -504,56 +500,123 @@ fn vent_cliff(p: Vec2, replay: &ReplayRes) -> f32 {
     1.0 - smooth(90.0, 130.0, near)
 }
 
-fn glacier_height(p: Vec2, known: &[Region], replay: &ReplayRes) -> f32 {
-    height_at(p) + glacier_relief(p, known, replay).max(glacial_strata(p, &replay.map).0)
+fn glacier_height(p: Vec2, known: &[Region], map: &crate::replay::MapData) -> f32 {
+    height_at(p) + glacier_relief(p, known, map).max(glacial_strata(p, map).0)
 }
 
-fn base_vertex_height(p: Vec2, replay: &ReplayRes) -> f32 {
-    height_at(p) + mass_height(p, &replay.map) + iso_corridor::height(p, &replay.map)
+/// Bounded pure ground samples for one public surface. The exact map inputs
+/// and installed revision distinguish deferred replacements, including ones
+/// whose zone and node counts stay the same. Clones start with empty caches.
+#[derive(Default)]
+pub struct HeightMemo<K = (u32, u32)>(std::sync::Mutex<HeightMemoInner<K>>);
+
+#[derive(Default)]
+struct HeightMemoInner<K> {
+    source: Option<(u64, Option<u64>, crate::replay::MapData)>,
+    values: std::collections::HashMap<K, f32>,
 }
 
-fn base_planar_height(p: Vec2, replay: &ReplayRes) -> f32 {
-    let (triangle, weights) = cell_triangle(p, replay, GROUND_SPACING);
+type RegionKey = (u32, [u32; 3], u8);
+pub type GroundMemo = HeightMemo<(u32, u32, Vec<RegionKey>)>;
+
+impl<K: std::hash::Hash + Eq> HeightMemo<K> {
+    const MAX: usize = 1 << 18;
+
+    fn get(
+        &self,
+        source: (u64, Option<u64>, &crate::replay::MapData),
+        key: K,
+        compute: impl FnOnce() -> f32,
+    ) -> f32 {
+        {
+            let mut memo = self.0.lock().unwrap_or_else(|e| e.into_inner());
+            if memo
+                .source
+                .as_ref()
+                .is_none_or(|(generation, revision, map)| {
+                    (*generation, *revision) != (source.0, source.1) || map != source.2
+                })
+            {
+                memo.source = Some((source.0, source.1, source.2.clone()));
+                memo.values.clear();
+            }
+            if let Some(height) = memo.values.get(&key) {
+                return *height;
+            }
+        }
+        // Computing outside the lock also permits nested vertex-cache reads.
+        let height = compute();
+        let mut memo = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if memo
+            .source
+            .as_ref()
+            .is_some_and(|(generation, revision, map)| {
+                (*generation, *revision) == (source.0, source.1) && map == source.2
+            })
+        {
+            if memo.values.len() >= Self::MAX {
+                memo.values.clear();
+            }
+            memo.values.insert(key, height);
+        }
+        height
+    }
+}
+
+impl<K> std::fmt::Debug for HeightMemo<K> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("HeightMemo")
+    }
+}
+
+impl<K: Default> Clone for HeightMemo<K> {
+    fn clone(&self) -> Self {
+        Self::default()
+    }
+}
+
+fn base_vertex_height(p: Vec2, map: &crate::replay::MapData) -> f32 {
+    height_at(p) + mass_height(p, map) + iso_corridor::height(p, map)
+}
+
+fn base_planar_height(p: Vec2, map: &crate::replay::MapData) -> f32 {
+    let (triangle, weights) = cell_triangle(p, map, GROUND_SPACING);
     triangle
         .into_iter()
         .zip(weights)
-        .map(|(v, w)| base_vertex_height(v, replay) * w)
+        .map(|(v, w)| base_vertex_height(v, map) * w)
         .sum()
 }
 
 // Used only while building shelf vertices. Dynamic actors sample the planar
 // triangles below, rather than this analytic field between grid points.
-fn shelf_vertex_height(p: Vec2, known: &[Region], replay: &ReplayRes) -> f32 {
-    let base = base_vertex_height(p, replay);
+fn shelf_vertex_height(p: Vec2, known: &[Region], map: &crate::replay::MapData) -> f32 {
+    let base = base_vertex_height(p, map);
     if shelf_value(p, known) >= 0.0 {
-        let shelf = glacier_height(p, known, replay);
+        let shelf = glacier_height(p, known, map);
         let old = if shelf > base {
             shelf + 0.25
-        } else if glacial_strata(p, &replay.map).0 > 0.0 {
+        } else if glacial_strata(p, map).0 > 0.0 {
             base + 0.25
         } else {
             base
         };
         let reach = smooth(52.0, 87.0, p.x);
         if reach > 0.0 {
-            let joined = base_planar_height(p, replay).max(shelf) + 0.25;
-            return old + (joined - old) * reach + iso_rime_region::ice_delta(p, &replay.map);
+            let joined = base_planar_height(p, map).max(shelf) + 0.25;
+            return old + (joined - old) * reach + iso_rime_region::ice_delta(p, map);
         }
-        return old + iso_rime_region::ice_delta(p, &replay.map);
+        return old + iso_rime_region::ice_delta(p, map);
     }
     base
 }
 
-fn cell_triangle(p: Vec2, replay: &ReplayRes, spacing: f32) -> ([Vec2; 3], [f32; 3]) {
-    let (lo, hi) = world_bounds(replay);
+fn cell_triangle(p: Vec2, map: &crate::replay::MapData, spacing: f32) -> ([Vec2; 3], [f32; 3]) {
+    let (lo, hi) = world_bounds(map);
     // The ground grid uses the terrain mesh's own axes, refined over baked
     // landform patches, so feet sample the triangles the GPU draws.
-    let axes = landform_patch::grid_axes(
-        lo,
-        hi,
-        &replay.map,
-        (spacing != GROUND_SPACING).then_some(spacing),
-    );
+    let axes =
+        landform_patch::grid_axes(lo, hi, map, (spacing != GROUND_SPACING).then_some(spacing));
     let (_, x0, dx) = axes.0.locate(p.x);
     let (_, y0, dy) = axes.1.locate(p.y);
     let fx = ((p.x - x0) / dx).clamp(0.0, 1.0);
@@ -584,14 +647,18 @@ fn clip_polygon(polygon: &[Vec2], signed: impl Fn(Vec2) -> f32) -> Vec<Vec2> {
     clipped
 }
 
-fn clip_shelf_triangle(triangle: [Vec2; 3], known: &[Region], replay: &ReplayRes) -> Vec<Vec2> {
+fn clip_shelf_triangle(
+    triangle: [Vec2; 3],
+    known: &[Region],
+    map: &crate::replay::MapData,
+) -> Vec<Vec2> {
     let outside_regions = clip_polygon(&triangle, |p| shelf_value(p, known));
     // The shelf's coarser triangles otherwise interpolate across the public
     // road cut and reveal the terrain below as broken islands. Cut its mesh
     // at the same public corridor before sampling actor ground contact.
     // The centerline bends at most 1.8 m off its chord, so a 16 m chord cut
     // covers the entire road and shoulder without the profile's full search.
-    clip_polygon(&outside_regions, |p| route_distance(p, replay) - 16.0)
+    clip_polygon(&outside_regions, |p| route_distance(p, map) - 16.0)
 }
 
 fn barycentric(p: Vec2, a: Vec2, b: Vec2, c: Vec2) -> Option<[f32; 3]> {
@@ -609,17 +676,75 @@ fn barycentric(p: Vec2, a: Vec2, b: Vec2, c: Vec2) -> Option<[f32; 3]> {
 /// draws. Analytic relief at an arbitrary point can sit several meters above
 /// a mesh cell, leaving an actor visibly suspended in midair.
 pub(crate) fn visible_ground_height(p: Vec2, known: &[Region], replay: &ReplayRes) -> f32 {
-    let (base_triangle, weights) = cell_triangle(p, replay, GROUND_SPACING);
-    let corner_heights = base_triangle.map(|vertex| base_vertex_height(vertex, replay));
+    let installed = super::installed_terrain::inputs(replay);
+    let map = installed
+        .as_ref()
+        .map_or(&replay.map, |snapshot| &snapshot.map);
+    let applied = installed.as_ref().map(|snapshot| {
+        snapshot
+            .known
+            .iter()
+            .filter(|region| known.iter().any(|allowed| allowed.zone == region.zone))
+            .cloned()
+            .collect::<Vec<_>>()
+    });
+    let known = applied.as_deref().unwrap_or(known);
+    let source = (
+        replay.generation,
+        installed.as_ref().map(|s| s.revision),
+        map,
+    );
+    let regions = known
+        .iter()
+        .map(|r| {
+            (
+                r.zone,
+                [
+                    r.center.x.to_bits(),
+                    r.center.y.to_bits(),
+                    r.radius.to_bits(),
+                ],
+                r.biome as u8,
+            )
+        })
+        .collect();
+    replay
+        .ground_memo
+        .get(source, (p.x.to_bits(), p.y.to_bits(), regions), || {
+            ground_height_with(p, known, map, |vertex| {
+                replay
+                    .height_memo
+                    .get(source, (vertex.x.to_bits(), vertex.y.to_bits()), || {
+                        base_vertex_height(vertex, map)
+                    })
+            })
+        })
+}
+
+/// The same pure math for offline builders and the installed public surface.
+/// A live replacement never makes the sampler read a map the primary mesh
+/// has not installed. Applied known regions are intersected with the caller's current permission.
+pub(crate) fn ground_height_on_map(p: Vec2, known: &[Region], map: &crate::replay::MapData) -> f32 {
+    ground_height_with(p, known, map, |vertex| base_vertex_height(vertex, map))
+}
+
+fn ground_height_with(
+    p: Vec2,
+    known: &[Region],
+    map: &crate::replay::MapData,
+    vertex_height: impl Fn(Vec2) -> f32 + Copy,
+) -> f32 {
+    let (base_triangle, weights) = cell_triangle(p, map, GROUND_SPACING);
+    let corner_heights = base_triangle.map(&vertex_height);
     let center = base_triangle.into_iter().sum::<Vec2>() / 3.0;
-    let base = if super::iso_thermal_mesh::refine_triangle(center, known, &replay.map) {
-        let outer_edges = super::iso_thermal_mesh::outer_edges(base_triangle, known, &replay.map);
+    let base = if super::iso_thermal_mesh::refine_triangle(center, known, map) {
+        let outer_edges = super::iso_thermal_mesh::outer_edges(base_triangle, known, map);
         super::iso_thermal_mesh::height_within(
             base_triangle,
             weights,
             corner_heights,
             outer_edges,
-            |vertex| base_vertex_height(vertex, replay),
+            vertex_height,
         )
     } else {
         corner_heights
@@ -629,21 +754,21 @@ pub(crate) fn visible_ground_height(p: Vec2, known: &[Region], replay: &ReplayRe
             .sum()
     };
     // Baked patches move the base triangle's corners, as the mesh does.
-    let active: Vec<_> = landform_patch::visible(known, &replay.map).collect();
+    let active: Vec<_> = landform_patch::visible(known, map).collect();
     let base = base
         + base_triangle
             .into_iter()
             .zip(weights)
             .map(|(vertex, weight)| landform_patch::delta(vertex, &active) * weight)
             .sum::<f32>();
-    if !legacy_shelf(&replay.map) || rime_field_visible(known, &replay.map) {
+    if !legacy_shelf(map) || rime_field_visible(known, map) {
         return base;
     }
     if shelf_value(p, known) < 0.0 {
         return base;
     }
-    let (shelf_triangle, _) = cell_triangle(p, replay, 6.0);
-    let clipped = clip_shelf_triangle(shelf_triangle, known, replay);
+    let (shelf_triangle, _) = cell_triangle(p, map, 6.0);
+    let clipped = clip_shelf_triangle(shelf_triangle, known, map);
     if clipped.len() >= 3 {
         for i in 1..clipped.len() - 1 {
             let vertices = [clipped[0], clipped[i], clipped[i + 1]];
@@ -651,7 +776,7 @@ pub(crate) fn visible_ground_height(p: Vec2, known: &[Region], replay: &ReplayRe
                 return vertices
                     .into_iter()
                     .zip(weights)
-                    .map(|(v, w)| shelf_vertex_height(v, known, replay) * w)
+                    .map(|(v, w)| shelf_vertex_height(v, known, map) * w)
                     .sum();
             }
         }
@@ -662,11 +787,12 @@ pub(crate) fn visible_ground_height(p: Vec2, known: &[Region], replay: &ReplayRe
 fn glacier_color(p: Vec2, known: &[Region], replay: &ReplayRes, slope: f32) -> [f32; 4] {
     let tone = smooth(0.0, 90.0, shelf_axis(p));
     let shade = 0.02 * ((p.x * 0.10).sin() + (p.y * 0.08).cos());
-    let eroded = smooth(0.16, 0.65, slope) * smooth(2.0, 12.0, glacier_relief(p, known, replay));
+    let eroded =
+        smooth(0.16, 0.65, slope) * smooth(2.0, 12.0, glacier_relief(p, known, &replay.map));
     let weathering = (shelf_axis(p) * 0.12 + (p.x * 0.05).sin()).sin() * 0.025;
     let (_, cut, lip, scarp) = ice_structure(p);
-    let structure = smooth(2.0, 12.0, glacier_relief(p, known, replay))
-        * smooth(12.0, 42.0, route_distance(p, replay));
+    let structure = smooth(2.0, 12.0, glacier_relief(p, known, &replay.map))
+        * smooth(12.0, 42.0, route_distance(p, &replay.map));
     let mut rgb = Vec3::new(0.57, 0.67, 0.68)
         .lerp(Vec3::new(0.76, 0.83, 0.80), tone)
         .lerp(Vec3::new(0.30, 0.43, 0.47), eroded * 0.72)
@@ -702,11 +828,11 @@ fn shelf_triangle(
     normals: &mut Vec<[f32; 3]>,
     colors: &mut Vec<[f32; 4]>,
 ) {
-    let clipped = clip_shelf_triangle(triangle, known, replay);
+    let clipped = clip_shelf_triangle(triangle, known, &replay.map);
     if clipped.len() < 3 {
         return;
     }
-    let make = |p: Vec2| Vec3::new(p.x, shelf_vertex_height(p, known, replay), p.y);
+    let make = |p: Vec2| Vec3::new(p.x, shelf_vertex_height(p, known, &replay.map), p.y);
     for i in 1..clipped.len() - 1 {
         let a = clipped[0];
         let b = clipped[i];
@@ -721,11 +847,11 @@ fn shelf_triangle(
         }
         for vertex in triangle {
             let q = vertex.xz();
-            let dx = (shelf_vertex_height(q + Vec2::X, known, replay)
-                - shelf_vertex_height(q - Vec2::X, known, replay))
+            let dx = (shelf_vertex_height(q + Vec2::X, known, &replay.map)
+                - shelf_vertex_height(q - Vec2::X, known, &replay.map))
                 * 0.5;
-            let dz = (shelf_vertex_height(q + Vec2::Y, known, replay)
-                - shelf_vertex_height(q - Vec2::Y, known, replay))
+            let dz = (shelf_vertex_height(q + Vec2::Y, known, &replay.map)
+                - shelf_vertex_height(q - Vec2::Y, known, &replay.map))
                 * 0.5;
             positions.push(vertex.to_array());
             normals.push(Vec3::new(-dx, 1.0, -dz).normalize().to_array());
@@ -751,8 +877,8 @@ fn shelf_triangle(
         let toward = (site.center - middle).normalize_or_zero();
         let facing = Vec3::new(toward.x, 0.0, toward.y);
         let level = |q: Vec2, t: f32| {
-            let foot = base_vertex_height(q, replay);
-            let top = shelf_vertex_height(q, known, replay);
+            let foot = base_vertex_height(q, &replay.map);
+            let top = shelf_vertex_height(q, known, &replay.map);
             let lip = if (0.70..0.95).contains(&t) { 1.1 } else { 0.0 };
             Vec3::new(
                 q.x + toward.x * lip,
@@ -760,8 +886,8 @@ fn shelf_triangle(
                 q.y + toward.y * lip,
             )
         };
-        if (shelf_vertex_height(a, known, replay) - base_vertex_height(a, replay))
-            .min(shelf_vertex_height(b, known, replay) - base_vertex_height(b, replay))
+        if (shelf_vertex_height(a, known, &replay.map) - base_vertex_height(a, &replay.map))
+            .min(shelf_vertex_height(b, known, &replay.map) - base_vertex_height(b, &replay.map))
             < 2.0
         {
             continue;
@@ -791,7 +917,7 @@ fn shelf_triangle(
 
 /// The shelf's 6 m cells over the world bounds.
 fn shelf_grid(replay: &ReplayRes) -> (Vec2, Vec2, usize, usize) {
-    let (lo, hi) = world_bounds(replay);
+    let (lo, hi) = world_bounds(&replay.map);
     let width = hi - lo;
     let nx = (width.x / 6.0).ceil().max(2.0) as usize;
     let ny = (width.y / 6.0).ceil().max(2.0) as usize;
@@ -883,7 +1009,7 @@ fn glacier_shelf(replay: &ReplayRes, cells: &[ShelfCell]) -> Mesh {
 
 /// Shallow fracture pieces add physical relief along the ice shelf.
 fn glacier_plates(replay: &ReplayRes, known: &[Region]) -> Mesh {
-    let (lo, hi) = world_bounds(replay);
+    let (lo, hi) = world_bounds(&replay.map);
     let area = (hi.x - lo.x) * (hi.y - lo.y);
     let attempts = (area / 900.0).clamp(55.0, 200.0) as u32;
     let mut positions = Vec::new();
@@ -912,13 +1038,13 @@ fn glacier_plates(replay: &ReplayRes, known: &[Region]) -> Mesh {
         let across = Vec2::new(-direction.y, direction.x);
         let top = Color::srgb(0.56, 0.68, 0.70);
         let lit = Color::srgb(0.66, 0.76, 0.76);
-        let center = Vec3::new(p.x, glacier_height(p, known, replay) + 0.46, p.y);
+        let center = Vec3::new(p.x, glacier_height(p, known, &replay.map) + 0.46, p.y);
         let mut inner = [Vec3::ZERO; 6];
         for (j, vertex) in inner.iter_mut().enumerate() {
             let a = j as f32 * std::f32::consts::TAU / 6.0;
             let offset = direction * a.cos() * long + across * a.sin() * broad;
             let q = p + offset;
-            let y = glacier_height(q, known, replay);
+            let y = glacier_height(q, known, &replay.map);
             *vertex = Vec3::new(q.x, y + 0.42, q.y);
         }
         for j in 0..6 {
@@ -966,40 +1092,8 @@ pub fn spawn_surfaces(
     // continue across its seam with the ground.
     let snow = terrain.material();
     commands.insert_resource(SurfaceMaterials { water });
-    let shelf = meshes.add(glacier_shelf(&replay, &[]));
-    let plates = meshes.add(glacier_plates(&replay, &[]));
-    let shelf_visibility = if legacy_shelf(&replay.map) {
-        Visibility::Inherited
-    } else {
-        Visibility::Hidden
-    };
-    let shelf_entity = commands
-        .spawn((
-            DespawnOnExit(ViewState::Ready),
-            Mesh3d(shelf.clone()),
-            shelf_visibility,
-            MeshMaterial3d(snow.clone()),
-            RenderLayers::layer(0),
-        ))
-        .id();
-    let plates_entity = commands
-        .spawn((
-            DespawnOnExit(ViewState::Ready),
-            Mesh3d(plates.clone()),
-            shelf_visibility,
-            MeshMaterial3d(snow),
-            RenderLayers::layer(0),
-        ))
-        .id();
-    commands.insert_resource(GlacierMeshes {
-        shelf,
-        plates,
-        shelf_entity,
-        plates_entity,
-        known: Vec::new(),
-        cells: Vec::new(),
-        glacier_known: None,
-    });
+    let glacier = spawn_glacier(&mut commands, &replay, &mut meshes, snow);
+    commands.insert_resource(glacier);
     for region in regions {
         if region.biome == Biome::Camp {
             continue;
@@ -1020,6 +1114,61 @@ pub fn spawn_surfaces(
             RenderLayers::layer(0),
             Visibility::Hidden,
         ));
+    }
+}
+
+fn spawn_glacier(
+    commands: &mut Commands,
+    replay: &ReplayRes,
+    meshes: &mut Assets<Mesh>,
+    snow: Handle<super::iso_thermal_material::ThermalTerrainMaterial>,
+) -> GlacierMeshes {
+    let legacy = legacy_shelf(&replay.map);
+    // An empty hidden mesh still reaches the render allocator. Generated maps
+    // have no shelf to fill, so retain lifecycle slots without publishing one.
+    let (shelf, plates) = if legacy {
+        (
+            meshes.add(glacier_shelf(replay, &[])),
+            meshes.add(glacier_plates(replay, &[])),
+        )
+    } else {
+        (Handle::default(), Handle::default())
+    };
+    let shelf_visibility = if legacy {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    };
+    let shelf_entity = commands
+        .spawn((
+            DespawnOnExit(ViewState::Ready),
+            shelf_visibility,
+            MeshMaterial3d(snow.clone()),
+            RenderLayers::layer(0),
+        ))
+        .id();
+    let plates_entity = commands
+        .spawn((
+            DespawnOnExit(ViewState::Ready),
+            shelf_visibility,
+            MeshMaterial3d(snow),
+            RenderLayers::layer(0),
+        ))
+        .id();
+    if legacy {
+        commands.entity(shelf_entity).insert(Mesh3d(shelf.clone()));
+        commands
+            .entity(plates_entity)
+            .insert(Mesh3d(plates.clone()));
+    }
+    GlacierMeshes {
+        shelf,
+        plates,
+        shelf_entity,
+        plates_entity,
+        known: Vec::new(),
+        cells: Vec::new(),
+        glacier_known: None,
     }
 }
 
@@ -1044,7 +1193,9 @@ pub fn update_surfaces(
         .filter(|region| regions::region_known(&fog, region.zone))
         .collect();
     let known_ids: Vec<_> = known.iter().map(|region| region.zone).collect();
-    if glacier.known != known_ids {
+    // Generated maps never draw the reference glacier. Keep their flood
+    // surfaces below, without rebuilding the hidden shelf on discoveries.
+    if legacy_shelf(&replay.map) && glacier.known != known_ids {
         let visibility = if !legacy_shelf(&replay.map) || rime_field_visible(&known, &replay.map) {
             Visibility::Hidden
         } else {
@@ -1126,6 +1277,52 @@ mod tests {
     use super::*;
 
     #[test]
+    fn remembered_ground_uses_same_count_map_and_full_region_inputs() {
+        let mut replay =
+            ReplayRes(crate::replay::Replay::from_json(crate::replay::SAMPLE_REPLAY).unwrap());
+        let p = Vec2::new(-132.0, -11.0);
+        let known = regions::regions(&replay);
+        let old = visible_ground_height(p, &known, &replay);
+        for node in &mut replay.map.resources {
+            if [1, 2].contains(&node.zone_id) && node.resource_type == "geothermal_ore" {
+                node.resource_type = "unresolved".into();
+            }
+        }
+        let fresh = ground_height_on_map(p, &known, &replay.map);
+        assert!((fresh - old).abs() > 16.5);
+        assert_eq!(visible_ground_height(p, &known, &replay), fresh);
+        // The reference shelf needs a region-sensitive sample. Keep the
+        // same zone IDs while changing its shape, and require a finite
+        // production oracle to demonstrate that the input change matters.
+        let mut known = known[..1].to_vec();
+        known[0].center = Vec2::new(260.0, 100.0);
+        known[0].radius = 80.0;
+        let mut changed = known.clone();
+        for region in &mut changed {
+            region.center += Vec2::splat(1000.0);
+            region.radius *= 0.5;
+            region.biome = Biome::IceSheet;
+        }
+        let (point, original, different) = [
+            Vec2::new(260.0, 100.0),
+            Vec2::new(100.0, 0.0),
+            Vec2::new(0.0, 0.0),
+            Vec2::new(290.0, 140.0),
+        ]
+        .into_iter()
+        .find_map(|point| {
+            let a = ground_height_on_map(point, &known, &replay.map);
+            let b = ground_height_on_map(point, &changed, &replay.map);
+            (a != b).then_some((point, a, b))
+        })
+        .expect("the region shape must change at least one real shelf sample");
+        assert_eq!(visible_ground_height(point, &known, &replay), original);
+        assert_eq!(visible_ground_height(point, &changed, &replay), different);
+        let clone = ReplayRes(replay.0.clone());
+        assert_eq!(visible_ground_height(point, &changed, &clone), different);
+    }
+
+    #[test]
     fn arbitrary_maps_use_their_own_ground_without_the_reference_glacier() {
         let replay = ReplayRes(crate::replay::Replay {
             map: crate::replay::MapData {
@@ -1153,10 +1350,206 @@ mod tests {
         });
         assert!(!legacy_shelf(&replay.map));
         for p in [Vec2::new(110.0, 20.0), Vec2::new(290.0, 140.0)] {
-            assert_eq!(glacier_relief(p, &[], &replay), 0.0);
+            assert_eq!(glacier_relief(p, &[], &replay.map), 0.0);
             assert!(
-                (visible_ground_height(p, &[], &replay) - base_planar_height(p, &replay)).abs()
+                (visible_ground_height(p, &[], &replay) - base_planar_height(p, &replay.map)).abs()
                     < 0.001
+            );
+        }
+    }
+
+    #[test]
+    fn generated_shelf_slots_publish_no_empty_mesh_before_or_after_discovery() {
+        fn spawn(mut commands: Commands, replay: Res<ReplayRes>, mut meshes: ResMut<Assets<Mesh>>) {
+            let glacier = spawn_glacier(&mut commands, &replay, &mut meshes, Handle::default());
+            commands.insert_resource(glacier);
+        }
+        let mut replay =
+            ReplayRes(crate::replay::Replay::from_json(crate::replay::SAMPLE_REPLAY).unwrap());
+        // The old generated spawn published this empty mesh, while the update
+        // now intentionally never fills a reference shelf on generated maps.
+        assert_eq!(glacier_shelf(&replay, &[]).count_vertices(), 0);
+        for zone in &mut replay.map.zones {
+            zone.id += 100;
+        }
+        for node in &mut replay.map.resources {
+            node.zone_id += 100;
+        }
+        let zone = replay.map.zones[1].id;
+        let mut app = App::new();
+        app.init_resource::<Assets<Mesh>>()
+            .insert_resource(replay)
+            .insert_resource(Playback {
+                tick: 0.0,
+                playing: false,
+                speed_idx: 0,
+                following: false,
+            })
+            .insert_resource(FogView::default())
+            .insert_resource(SurfaceMaterials {
+                water: Handle::default(),
+            })
+            .add_systems(Startup, spawn)
+            .add_systems(Update, update_surfaces);
+        for discovery in [false, true] {
+            if discovery {
+                app.world_mut()
+                    .resource_mut::<FogView>()
+                    .zones
+                    .insert(zone, FogState::InView);
+            }
+            app.update();
+            assert_eq!(app.world().resource::<Assets<Mesh>>().len(), 0);
+            let glacier = app.world().resource::<GlacierMeshes>();
+            assert!(glacier.cells.is_empty());
+            for entity in [glacier.shelf_entity, glacier.plates_entity] {
+                assert!(app.world().get::<Mesh3d>(entity).is_none());
+                assert_eq!(
+                    *app.world().get::<Visibility>(entity).unwrap(),
+                    Visibility::Hidden
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn generated_discoveries_skip_shelf_work_and_keep_public_flood_updates() {
+        for generated in [false, true] {
+            let mut replay =
+                ReplayRes(crate::replay::Replay::from_json(crate::replay::SAMPLE_REPLAY).unwrap());
+            if generated {
+                for zone in &mut replay.map.zones {
+                    zone.id += 100;
+                }
+                for node in &mut replay.map.resources {
+                    node.zone_id += 100;
+                }
+            }
+            let region = regions::regions(&replay)[1].clone();
+            replay.frames = vec![crate::replay::Frame {
+                tick: 0,
+                zones: Some(vec![crate::replay::ZoneFrame {
+                    id: region.zone,
+                    terrain: "flooded".into(),
+                    thaw: 0.6,
+                    bio: 0.0,
+                }]),
+                ..default()
+            }];
+            let mut app = App::new();
+            app.init_resource::<Assets<Mesh>>();
+            let shelf_entity = app.world_mut().spawn(Visibility::Hidden).id();
+            let plates_entity = app.world_mut().spawn(Visibility::Hidden).id();
+            let empty = || {
+                Mesh::new(
+                    PrimitiveTopology::TriangleList,
+                    RenderAssetUsages::default(),
+                )
+            };
+            let shelf = app.world_mut().resource_mut::<Assets<Mesh>>().add(empty());
+            let plates = app.world_mut().resource_mut::<Assets<Mesh>>().add(empty());
+            let flood = app.world_mut().resource_mut::<Assets<Mesh>>().add(empty());
+            let sentinel = Vec2::new(99_999.0, 99_999.0);
+            app.insert_resource(GlacierMeshes {
+                shelf,
+                plates,
+                shelf_entity,
+                plates_entity,
+                known: Vec::new(),
+                cells: vec![ShelfCell {
+                    center: sentinel,
+                    ..default()
+                }],
+                glacier_known: None,
+            });
+            let water = bevy::asset::uuid_handle!("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+            app.insert_resource(SurfaceMaterials {
+                water: water.clone(),
+            });
+            let entity = app
+                .world_mut()
+                .spawn((
+                    SurfaceZone {
+                        zone: region.zone,
+                        region: region.clone(),
+                        appearance: None,
+                    },
+                    Mesh3d(flood.clone()),
+                    MeshMaterial3d::<StandardMaterial>(Handle::default()),
+                    Visibility::Hidden,
+                ))
+                .id();
+            let mut fog = FogView {
+                on: true,
+                ..default()
+            };
+            for zone in &replay.map.zones {
+                fog.zones.insert(zone.id, FogState::Never);
+            }
+            fog.zones.insert(region.zone, FogState::InView);
+            app.insert_resource(fog)
+                .insert_resource(replay)
+                .insert_resource(Playback {
+                    tick: 0.0,
+                    playing: false,
+                    speed_idx: 0,
+                    following: false,
+                })
+                .add_systems(Update, update_surfaces);
+            app.update();
+            assert_eq!(
+                *app.world().get::<Visibility>(entity).unwrap(),
+                Visibility::Inherited
+            );
+            assert_eq!(
+                app.world()
+                    .get::<MeshMaterial3d<StandardMaterial>>(entity)
+                    .unwrap()
+                    .0,
+                water
+            );
+            assert!(
+                app.world()
+                    .resource::<Assets<Mesh>>()
+                    .get(&flood)
+                    .unwrap()
+                    .count_vertices()
+                    > 0
+            );
+            let glacier = app.world().resource::<GlacierMeshes>();
+            assert_eq!(
+                glacier.cells.iter().any(|cell| cell.center == sentinel),
+                generated,
+                "only reference maps regenerate their shelf"
+            );
+            if generated {
+                assert!(glacier.known.is_empty());
+                assert_eq!(glacier.glacier_known, None);
+            } else {
+                assert_eq!(glacier.known, vec![region.zone]);
+            }
+            app.world_mut()
+                .resource_mut::<FogView>()
+                .zones
+                .insert(region.zone, FogState::Remembered);
+            app.update();
+            assert_eq!(
+                *app.world().get::<Visibility>(entity).unwrap(),
+                Visibility::Hidden
+            );
+            app.world_mut()
+                .resource_mut::<FogView>()
+                .zones
+                .insert(region.zone, FogState::InView);
+            app.world_mut().resource_mut::<ReplayRes>().frames[0]
+                .zones
+                .as_mut()
+                .unwrap()[0]
+                .terrain = "thawed".into();
+            app.update();
+            assert_eq!(
+                *app.world().get::<Visibility>(entity).unwrap(),
+                Visibility::Hidden
             );
         }
     }

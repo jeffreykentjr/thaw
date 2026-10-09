@@ -11,6 +11,11 @@ An implemented cue does not establish that it is readable in both cameras.
 The tables below describe integrated behavior. Each addition has its own
 review scope and remaining gates:
 
+- A candidate [observed-work repair](first_person_equipment.md#observed-human-work-under-review-2026-10-06)
+  makes the human seat's own pending gather and process visible without waiting
+  for completion. Continuous contact, interruption and replay checks pass
+  locally. Full renderer review remains open; equipment art and usable station
+  framing are unfinished.
 - Merged shared authored resource placement and contact anchors repair alignment
   through fog discovery and replay rewind. Physical gathering contact and
   station framing remain open. A smaller processing target-distance metric

@@ -239,7 +239,7 @@ pub(crate) fn public_ground(p: Vec2, map: &MapData) -> f32 {
     height_at(p) + mass_height(p, map) + iso_corridor::height(p, map)
 }
 
-fn terrain_normal(p: Vec2) -> Vec3 {
+pub(super) fn terrain_normal(p: Vec2) -> Vec3 {
     let sx = (p.x * 0.018).sin();
     let cx = (p.x * 0.018).cos();
     let sy = (p.y * 0.025).sin();
@@ -268,17 +268,13 @@ fn transect_strip(
     offset: f32,
     width: f32,
     lift: f32,
-    map: &MapData,
+    ground_at: impl Fn(Vec2) -> f32,
 ) -> Mesh {
     let steps = 34;
     let mut positions = Vec::with_capacity(steps * 6);
     let mut normals = Vec::with_capacity(steps * 6);
     let mut emit = |p: Vec2| {
-        positions.push([
-            p.x,
-            height_at(p) + mass_height(p, map) + iso_corridor::height(p, map) + lift,
-            p.y,
-        ]);
+        positions.push([p.x, ground_at(p) + lift, p.y]);
         normals.push([0.0, 1.0, 0.0]);
     };
     for i in 0..steps {
@@ -296,7 +292,7 @@ fn transect_strip(
     }
     let mut mesh = Mesh::new(
         PrimitiveTopology::TriangleList,
-        RenderAssetUsages::RENDER_WORLD,
+        RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
     );
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
     mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
@@ -305,11 +301,20 @@ fn transect_strip(
 
 /// A narrow shadow at each outer tread edge follows the visible terrain.
 /// It grounds the rigid belts without changing actor or route heights.
-fn crawler_track_marks(place: TransectPlacement, regions: &[Region], replay: &ReplayRes) -> Mesh {
+fn crawler_track_marks(
+    place: TransectPlacement,
+    regions: &[Region],
+    replay: &ReplayRes,
+    construction: Option<&super::surface_layers::Construction>,
+) -> Mesh {
     let mut positions = Vec::with_capacity(16 * 6 * 2);
     let mut normals = Vec::with_capacity(16 * 6 * 2);
     let mut emit = |p: Vec2| {
-        positions.push([p.x, visible_ground_height(p, regions, replay) + 0.065, p.y]);
+        positions.push([
+            p.x,
+            super::surface_layers::height(p, regions, replay, construction) + 0.065,
+            p.y,
+        ]);
         normals.push([0.0, 1.0, 0.0]);
     };
     for track_side in [-1.0, 1.0] {
@@ -337,7 +342,7 @@ fn crawler_track_marks(place: TransectPlacement, regions: &[Region], replay: &Re
     }
     let mut mesh = Mesh::new(
         PrimitiveTopology::TriangleList,
-        RenderAssetUsages::RENDER_WORLD,
+        RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
     );
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
     mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
@@ -365,7 +370,7 @@ pub(super) struct LandformSample {
     thermal_exposure: f32,
     thermal_fracture: f32,
     glacier_height: f32,
-    glacier_exposure: f32,
+    pub(super) glacier_exposure: f32,
     glacier_cap: f32,
 }
 
@@ -387,15 +392,15 @@ pub(super) fn landform_sample(p: Vec2, map: &MapData) -> LandformSample {
 
 /// The built terrain surface and the per-vertex inputs its material and
 /// the fog updates reuse.
-struct TerrainBuild {
-    mesh: Mesh,
-    sources: Vec<Vec2>,
-    profiles: Vec<CorridorProfile>,
-    landform_samples: Vec<LandformSample>,
-    curvature: Vec<f32>,
+pub(super) struct TerrainBuild {
+    pub(super) mesh: Mesh,
+    pub(super) sources: Vec<Vec2>,
+    pub(super) profiles: Vec<CorridorProfile>,
+    pub(super) landform_samples: Vec<LandformSample>,
+    pub(super) curvature: Vec<f32>,
     /// Smooth heightfield normals for the slope rules. The mesh itself
     /// gives exposed rock and the thermal lattice flat face normals.
-    slope_normals: Vec<[f32; 3]>,
+    pub(super) slope_normals: Vec<[f32; 3]>,
 }
 
 fn terrain_mesh(
@@ -788,8 +793,8 @@ fn apply_field_rock(
 /// about 2.5 radii from a zone.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct TerrainGlobals {
-    field: bool,
-    patches: Vec<usize>,
+    pub(super) field: bool,
+    pub(super) patches: Vec<usize>,
     vent: bool,
     glacier: bool,
     camp: Option<u32>,
@@ -799,7 +804,7 @@ pub(crate) struct TerrainGlobals {
     warm: Vec<u32>,
 }
 
-fn terrain_globals(known: &[Region], map: &MapData) -> TerrainGlobals {
+pub(super) fn terrain_globals(known: &[Region], map: &MapData) -> TerrainGlobals {
     let zone_of = |biome| {
         known
             .iter()
@@ -866,6 +871,30 @@ impl TerrainTiles {
         }
     }
 
+    pub(super) fn empty(min: Vec2, max: Vec2, size: f32) -> Self {
+        let nx = (((max.x - min.x) / size).floor() as usize + 1).max(1);
+        let ny = (((max.y - min.y) / size).floor() as usize + 1).max(1);
+        Self {
+            min,
+            size,
+            nx,
+            ny,
+            cells: vec![Vec::new(); nx * ny],
+        }
+    }
+
+    pub(super) fn append(&mut self, sources: &[Vec2], start: usize, end: usize) {
+        for (i, &p) in sources.iter().enumerate().take(end).skip(start) {
+            let tx = (((p.x - self.min.x) / self.size) as usize).min(self.nx - 1);
+            let ty = (((p.y - self.min.y) / self.size) as usize).min(self.ny - 1);
+            self.cells[ty * self.nx + tx].push(i as u32);
+        }
+    }
+
+    pub(super) fn complete(&self, count: usize) -> bool {
+        self.cells.iter().map(Vec::len).sum::<usize>() == count
+    }
+
     /// Vertices within `reach` of any of the centers, sorted and unique.
     fn near(&self, sources: &[Vec2], circles: &[(Vec2, f32)]) -> Vec<usize> {
         let mut out = Vec::new();
@@ -894,10 +923,20 @@ impl TerrainTiles {
 /// Colors and the two layer-weight attributes, parallel to an index list.
 type VertexAttributes = (Vec<[f32; 4]>, Vec<[f32; 4]>, Vec<[f32; 4]>);
 
+pub(super) struct TerrainAttributes<'a> {
+    pub(super) sources: &'a [Vec2],
+    pub(super) profiles: &'a [CorridorProfile],
+    pub(super) landform_samples: &'a [LandformSample],
+    pub(super) curvature: &'a [f32],
+    pub(super) vent_mouths: &'a [(u32, Vec2)],
+    pub(super) zone_floors: &'a [(u32, f32)],
+    pub(super) patch_samples: &'a landform_patch::VertexSamples,
+}
+
 /// Colors and layer weights for the vertices in `indices`, in that order.
 #[allow(clippy::too_many_arguments)]
-fn vertex_attributes(
-    terrain: &IsoTerrain,
+pub(super) fn vertex_attributes(
+    terrain: TerrainAttributes<'_>,
     indices: &[usize],
     positions: &[[f32; 3]],
     slope_normals: &[[f32; 3]],
@@ -908,32 +947,32 @@ fn vertex_attributes(
 ) -> VertexAttributes {
     let mut colors = terrain_colors(
         indices,
-        &terrain.sources,
-        &terrain.profiles,
-        &terrain.landform_samples,
+        terrain.sources,
+        terrain.profiles,
+        terrain.landform_samples,
         known,
-        &terrain.vent_mouths,
+        terrain.vent_mouths,
     );
     let (mut splat_a, mut splat_b) = terrain_splats(
         indices,
-        &terrain.sources,
-        &terrain.profiles,
-        &terrain.landform_samples,
+        terrain.sources,
+        terrain.profiles,
+        terrain.landform_samples,
         slope_normals,
         positions,
-        &terrain.curvature,
+        terrain.curvature,
         known,
         fields,
         map,
-        &terrain.zone_floors,
+        terrain.zone_floors,
     );
-    let samples = &terrain.patch_samples;
+    let samples = terrain.patch_samples;
     if globals.field {
         apply_field_rock(
             indices,
             samples,
             &globals.patches,
-            &terrain.sources,
+            terrain.sources,
             &mut colors,
             &mut splat_a,
             &mut splat_b,
@@ -989,7 +1028,7 @@ fn patch_terrain_near(
         return false;
     };
     let (colors, splat_a, splat_b) = vertex_attributes(
-        terrain,
+        terrain.attributes(),
         &indices,
         &positions,
         &terrain.shown_slope_normals,
@@ -1107,7 +1146,7 @@ fn report_terrain_drift(
     let globals = terrain_globals(known_regions, map);
     let all: Vec<usize> = (0..terrain.sources.len()).collect();
     let full = vertex_attributes(
-        terrain,
+        terrain.attributes(),
         &all,
         positions,
         &terrain.shown_slope_normals,
@@ -1134,7 +1173,7 @@ fn report_terrain_drift(
 }
 
 /// A heightfield normal tilted by the visible patches' local gradient.
-fn patch_normal(
+pub(super) fn patch_normal(
     samples: &landform_patch::VertexSamples,
     patches: &[usize],
     vertex: usize,
@@ -1259,17 +1298,306 @@ fn mesh_object(
     pos: Vec3,
     scale: Vec3,
     zone: Option<u32>,
+    construction: Option<&super::surface_layers::Construction>,
 ) {
-    let mut e = commands.spawn((
-        DespawnOnExit(ViewState::Ready),
-        Mesh3d(mesh),
-        MeshMaterial3d(mat),
-        RenderLayers::layer(0),
-        Transform::from_translation(pos).with_scale(scale),
-    ));
+    let mut e = super::surface_layers::spawn(
+        commands,
+        construction,
+        (
+            DespawnOnExit(ViewState::Ready),
+            Mesh3d(mesh),
+            MeshMaterial3d(mat),
+            RenderLayers::layer(0),
+            Transform::from_translation(pos).with_scale(scale),
+        ),
+    );
     if let Some(z) = zone {
-        e.insert(IsoRegion(z));
+        e.insert((IsoRegion(z), PublicRegionScenery(z)));
     }
+}
+
+#[derive(Component)]
+pub(crate) struct PublicRegionScenery(u32);
+impl PublicRegionScenery {
+    pub(super) fn zone(&self) -> u32 {
+        self.0
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn region_scenery(
+    commands: &mut Commands,
+    replay: &ReplayRes,
+    asset_server: &AssetServer,
+    look: &crate::look::LookConfig,
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<StandardMaterial>,
+    scree: &Handle<bevy::world_serialization::WorldAsset>,
+    refresh: Option<&super::discovery::DiscoveryRefresh>,
+    construction: Option<&super::surface_layers::Construction>,
+) {
+    let regions = regions::regions(replay);
+    let ground_at = |p| super::surface_layers::height(p, &regions, replay, construction);
+    // One authored research transect joins the inhabited station to the
+    // visible xenoflora frontier. Every part is gated by that region's fog;
+    // a focused scientist cannot infer a hidden resource from its dressing.
+    if let Some(transect) = public_transect(replay, &regions)
+        && super::discovery::detail_zone(refresh, transect.frontier_zone)
+    {
+        let a = transect.camp;
+        let b = transect.frontier;
+        let side = transect.side;
+        let angle = transect.angle;
+        mesh_object(
+            commands,
+            meshes.add(crawler_track_marks(
+                transect,
+                &regions,
+                replay,
+                construction,
+            )),
+            material(materials, Color::srgb(0.16, 0.14, 0.11)),
+            Vec3::ZERO,
+            Vec3::ONE,
+            Some(transect.frontier_zone),
+            construction,
+        );
+        // The hub stands behind the station tanks; the station modules
+        // cover its earlier spot beside the camp.
+        for (scene, t, shoulder) in [
+            ("thaw_transect_hub.glb", 0.55, 32.0),
+            ("thaw_transect_crawler.glb", 0.90, 35.0),
+            ("thaw_transect_pylon.glb", 0.69, 12.7),
+            ("thaw_transect_sampler.glb", 0.86, 13.4),
+        ] {
+            let p = a.lerp(b, t) + side * shoulder;
+            let (ground, pitch, roll) = if scene == "thaw_transect_crawler.glb" {
+                // Fit the rigid chassis to the two scaled tread footprints.
+                // A center sample can sit above the lower near-side soil and
+                // leave a visible gap beneath the belt at the play camera.
+                let tread_height = |along: f32, lateral: f32| {
+                    super::surface_layers::height(
+                        p + transect.direction * along + side * lateral,
+                        &regions,
+                        replay,
+                        construction,
+                    )
+                };
+                let span_x = 8.5;
+                let span_z = 6.1;
+                let front = (tread_height(span_x, -span_z) + tread_height(span_x, span_z)) * 0.5;
+                let rear = (tread_height(-span_x, -span_z) + tread_height(-span_x, span_z)) * 0.5;
+                let left = (tread_height(-span_x, -span_z) + tread_height(span_x, -span_z)) * 0.5;
+                let right = (tread_height(-span_x, span_z) + tread_height(span_x, span_z)) * 0.5;
+                let pitch = ((front - rear) / (span_x * 2.0)).atan();
+                let roll = ((left - right) / (span_z * 2.0)).atan();
+                let ground_fit = Quat::from_rotation_z(pitch) * Quat::from_rotation_x(roll);
+                let mut ground = f32::INFINITY;
+                for along in [-span_x, 0.0, span_x] {
+                    for lateral in [-span_z, span_z] {
+                        let belt_bottom = (ground_fit * Vec3::new(along, 0.09 * 1.25, lateral)).y;
+                        ground = ground.min(tread_height(along, lateral) - belt_bottom);
+                    }
+                }
+                (ground - 0.08, pitch, roll)
+            } else {
+                (ground_at(p) + 0.23, 0.0, 0.0)
+            };
+            super::surface_layers::spawn(
+                commands,
+                construction,
+                (
+                    DespawnOnExit(ViewState::Ready),
+                    PublicRegionScenery(transect.frontier_zone),
+                    IsoRegion(transect.frontier_zone),
+                    WorldAssetRoot(asset_server.load(format!("embedded://mesh/{scene}#Scene0"))),
+                    RenderLayers::layer(0),
+                    Transform::from_xyz(p.x, ground, p.y)
+                        .with_rotation(
+                            Quat::from_rotation_y(angle)
+                                * Quat::from_rotation_z(pitch)
+                                * Quat::from_rotation_x(roll),
+                        )
+                        .with_scale(if scene == "thaw_transect_crawler.glb" {
+                            Vec3::splat(1.25)
+                        } else {
+                            Vec3::ONE
+                        }),
+                ),
+            );
+            let light = match scene {
+                "thaw_transect_hub.glb" => Some(Color::srgb(1.0, 0.54, 0.23)),
+                "thaw_transect_sampler.glb" => Some(Color::srgb(0.49, 0.95, 0.65)),
+                _ => None,
+            };
+            if let Some(color) = light {
+                let lamp = LookPointLight::Transect(color.to_linear(), 180_000.0);
+                super::surface_layers::spawn(
+                    commands,
+                    construction,
+                    (
+                        DespawnOnExit(ViewState::Ready),
+                        PublicRegionScenery(transect.frontier_zone),
+                        IsoRegion(transect.frontier_zone),
+                        lamp,
+                        lamp.light(&look.look),
+                        Transform::from_xyz(p.x, ground_at(p) + 6.5, p.y),
+                    ),
+                );
+            }
+        }
+        let conduit = material(materials, Color::srgb(0.13, 0.22, 0.22));
+        let signal = emissive(materials, Color::srgb(0.88, 0.43, 0.13));
+        for (offset, width, lift, mat) in [(7.5, 3.3, 0.34, conduit), (6.0, 0.27, 0.37, signal)] {
+            mesh_object(
+                commands,
+                meshes.add(transect_strip(a, b, side, offset, width, lift, ground_at)),
+                mat,
+                Vec3::ZERO,
+                Vec3::ONE,
+                Some(transect.frontier_zone),
+                construction,
+            );
+        }
+    }
+    for region in regions
+        .iter()
+        .filter(|region| super::discovery::detail_zone(refresh, region.zone))
+    {
+        let zone = region.zone;
+        let p = region.center;
+        // The initial-only station group is retained across publication.
+        // Other scenery follows the actual installed or future constructor.
+        let h = if region.biome == Biome::Camp {
+            height_at(p)
+        } else {
+            ground_at(p)
+        };
+        if region.biome == Biome::Camp {
+            if super::discovery::refreshing(refresh) {
+                continue;
+            }
+            super::surface_layers::spawn(
+                commands,
+                construction,
+                (
+                    DespawnOnExit(ViewState::Ready),
+                    IsoRegion(zone),
+                    WorldAssetRoot(asset_server.load("embedded://mesh/thaw_station.glb#Scene0")),
+                    RenderLayers::layer(0),
+                    Transform::from_xyz(p.x, h + 0.5, p.y),
+                ),
+            );
+            super::surface_layers::spawn(
+                commands,
+                construction,
+                (
+                    DespawnOnExit(ViewState::Ready),
+                    LookPointLight::Station,
+                    LookPointLight::Station.light(&look.look),
+                    RenderLayers::layer(0),
+                    Transform::from_xyz(p.x, h + look.look.point_lights.station.height, p.y),
+                ),
+            );
+            continue;
+        }
+        if region.biome == Biome::MossHollow {
+            super::surface_layers::spawn(
+                commands,
+                construction,
+                (
+                    DespawnOnExit(ViewState::Ready),
+                    PublicRegionScenery(zone),
+                    IsoRegion(zone),
+                    LookPointLight::Moss,
+                    LookPointLight::Moss.light(&look.look),
+                    Transform::from_xyz(p.x, h + look.look.point_lights.moss.height, p.y),
+                ),
+            );
+            // Broken ice shelves frame the invasion front. Leave a narrow
+            // opening toward camp so the route remains visually navigable.
+            let camp = regions
+                .iter()
+                .find(|r| r.biome == Biome::Camp)
+                .map_or(Vec2::X, |r| (r.center - p).normalize_or_zero());
+            for j in 0..9 {
+                let angle = j as f32 * std::f32::consts::TAU / 9.0;
+                let dir = Vec2::from_angle(angle);
+                if dir.dot(camp) > 0.75 {
+                    continue;
+                }
+                let r = region.radius * (1.24 + (j as f32 * 1.83).sin() * 0.21);
+                let at = p + dir * r;
+                if replay.map.routes.iter().any(|route| {
+                    let a = Vec2::from_array(route.a);
+                    let b = Vec2::from_array(route.b);
+                    let d = b - a;
+                    let t = ((at - a).dot(d) / d.length_squared().max(0.01)).clamp(0.0, 1.0);
+                    at.distance(a + d * t) < 18.0
+                }) {
+                    continue;
+                }
+                let high = 4.0 + ((j * 13 + zone as usize * 5) % 7) as f32;
+                let scale = 1.55 + high * 0.055;
+                super::surface_layers::spawn(
+                    commands,
+                    construction,
+                    (
+                        DespawnOnExit(ViewState::Ready),
+                        PublicRegionScenery(zone),
+                        IsoRegion(zone),
+                        WorldAssetRoot(scree.clone()),
+                        RenderLayers::layer(0),
+                        Transform::from_xyz(at.x, ground_at(at) + scale * 0.65, at.y)
+                            .with_rotation(Quat::from_rotation_y(angle + j as f32 * 0.73))
+                            .with_scale(Vec3::new(scale, scale * 2.55, scale * 0.85)),
+                    ),
+                );
+            }
+        }
+        // Regional dressing, including ice, is assembled by iso_dressing.
+        // Duplicating it with box props crowded arbitrary generated worlds.
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn refresh_region_scenery(
+    mut commands: Commands,
+    replay: Res<ReplayRes>,
+    construction: Option<Res<super::surface_layers::Construction>>,
+    asset_server: Res<AssetServer>,
+    look: Res<crate::look::LookConfig>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    refresh: Res<super::discovery::DiscoveryRefresh>,
+    existing: Query<(
+        Entity,
+        &PublicRegionScenery,
+        Option<&super::surface_layers::StagedLayer>,
+    )>,
+) {
+    let construction = construction.as_deref();
+    let replay = construction.map_or(&*replay, |construction| &construction.replay);
+    for (entity, region, staged) in &existing {
+        if !super::surface_layers::belongs(staged, construction) {
+            continue;
+        }
+        if refresh.detail(region.0) {
+            commands.entity(entity).despawn();
+        }
+    }
+    let scree = asset_server.load("embedded://mesh/thaw_scree_cluster.glb#Scene0");
+    region_scenery(
+        &mut commands,
+        replay,
+        &asset_server,
+        &look,
+        &mut meshes,
+        &mut materials,
+        &scree,
+        Some(&refresh),
+        construction,
+    );
 }
 
 /// The rectangle the detailed terrain mesh covers: the zone centers'
@@ -1303,6 +1631,41 @@ pub(crate) fn public_baseline(map: &MapData) -> Mesh {
 #[derive(Component)]
 pub(crate) struct RetainedCrew(String);
 
+pub(super) fn coastal_axes(map: &MapData) -> (Vec4, Vec4) {
+    let thermal_site = |id| {
+        map.zones.iter().find(|zone| {
+            zone.id == id
+                && map
+                    .resources
+                    .iter()
+                    .any(|node| node.zone_id == zone.id && node.resource_type == "geothermal_ore")
+        })
+    };
+
+    if let (Some(ember), Some(cinder)) = (thermal_site(1), thermal_site(2)) {
+        let a = Vec2::new(ember.x, ember.y);
+        let b = Vec2::new(cinder.x, cinder.y);
+        let length = a.distance(b);
+        if length > 20.0 {
+            let forward = (b - a) / length;
+            let mut side = Vec2::new(-forward.y, forward.x);
+            if let Some(station) = map.zones.iter().find(|zone| zone.is_outpost)
+                && (Vec2::new(station.x, station.y) - (a + b) * 0.5).dot(side) > 0.0
+            {
+                side = -side;
+            }
+            (
+                Vec4::new(a.x, a.y, forward.x, forward.y),
+                Vec4::new(side.x, side.y, length, 1.0),
+            )
+        } else {
+            (Vec4::ZERO, Vec4::ZERO)
+        }
+    } else {
+        (Vec4::ZERO, Vec4::ZERO)
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub fn spawn_world(
     mut commands: Commands,
@@ -1317,7 +1680,15 @@ pub fn spawn_world(
     mut thermal_materials: ResMut<Assets<ThermalTerrainMaterial>>,
     mut animation_graphs: ResMut<Assets<AnimationGraph>>,
     look: Res<crate::look::LookConfig>,
+    mut ring_cache: ResMut<super::iso_horizon::RingCache>,
 ) {
+    // The primary stamp records the exact public inputs to the constructor,
+    // independently of later pending replacement metadata.
+    let primary = PrimaryTerrain {
+        map: std::sync::Arc::new(replay.map.clone()),
+        key: super::geometry::LayoutKey::new(&replay),
+        applied: std::sync::Arc::from([]),
+    };
     // The sun, fill, ambient and sky light come from the look (look.rs).
     let regions = regions::regions(&replay);
     let (lo, hi) = terrain_bounds(&replay.map);
@@ -1485,38 +1856,7 @@ pub fn spawn_world(
         })
         .load("embedded://materials/coastal_thermal_projected_512x192.png");
     let route_distance = images.add(iso_corridor::material_distance_image(&replay.map, lo, hi));
-    let thermal_site =
-        |id| {
-            replay.map.zones.iter().find(|zone| {
-                zone.id == id
-                    && replay.map.resources.iter().any(|node| {
-                        node.zone_id == zone.id && node.resource_type == "geothermal_ore"
-                    })
-            })
-        };
-    let (coastal_axis, coastal_side) =
-        if let (Some(ember), Some(cinder)) = (thermal_site(1), thermal_site(2)) {
-            let a = Vec2::new(ember.x, ember.y);
-            let b = Vec2::new(cinder.x, cinder.y);
-            let length = a.distance(b);
-            if length > 20.0 {
-                let forward = (b - a) / length;
-                let mut side = Vec2::new(-forward.y, forward.x);
-                if let Some(station) = replay.map.zones.iter().find(|zone| zone.is_outpost)
-                    && (Vec2::new(station.x, station.y) - (a + b) * 0.5).dot(side) > 0.0
-                {
-                    side = -side;
-                }
-                (
-                    Vec4::new(a.x, a.y, forward.x, forward.y),
-                    Vec4::new(side.x, side.y, length, 1.0),
-                )
-            } else {
-                (Vec4::ZERO, Vec4::ZERO)
-            }
-        } else {
-            (Vec4::ZERO, Vec4::ZERO)
-        };
+    let (coastal_axis, coastal_side) = coastal_axes(&replay.map);
     let textures = terrain_textures(&mut images);
     let terrain_material = thermal_materials.add(ThermalTerrainMaterial {
         base: StandardMaterial {
@@ -1588,6 +1928,8 @@ pub fn spawn_world(
         })
         .collect();
     commands.insert_resource(IsoTerrain {
+        installed_map: primary.map.clone(),
+        installed_key: primary.key.clone(),
         zone_floors,
         vent_mouths,
         vent_nodes,
@@ -1610,6 +1952,8 @@ pub fn spawn_world(
     let terrain_material_for_ring = terrain_material.clone();
     commands.spawn((
         DespawnOnExit(ViewState::Ready),
+        primary,
+        Visibility::Inherited,
         Mesh3d(terrain_surface),
         MeshMaterial3d(terrain_material),
         RenderLayers::layer(0),
@@ -1680,6 +2024,7 @@ pub fn spawn_world(
         lo,
         hi,
         &replay,
+        &mut ring_cache,
     );
 
     // Continuous packed trails follow the surface. A narrow guide inlay
@@ -1711,6 +2056,7 @@ pub fn spawn_world(
             Vec3::ZERO,
             Vec3::ONE,
             None,
+            None,
         );
         mesh_object(
             &mut commands,
@@ -1724,187 +2070,22 @@ pub fn spawn_world(
             Vec3::ZERO,
             Vec3::ONE,
             None,
+            None,
         );
     }
     commands.insert_resource(IsoRouteMaterials(route_mats));
 
-    // One authored research transect joins the inhabited station to the
-    // visible xenoflora frontier. Every part is gated by that region's fog;
-    // a focused scientist cannot infer a hidden resource from its dressing.
-    if let Some(transect) = public_transect(&replay, &regions) {
-        let a = transect.camp;
-        let b = transect.frontier;
-        let side = transect.side;
-        let angle = transect.angle;
-        mesh_object(
-            &mut commands,
-            meshes.add(crawler_track_marks(transect, &regions, &replay)),
-            material(&mut materials, Color::srgb(0.16, 0.14, 0.11)),
-            Vec3::ZERO,
-            Vec3::ONE,
-            Some(transect.frontier_zone),
-        );
-        // The hub stands behind the station tanks; the station modules
-        // cover its earlier spot beside the camp.
-        for (scene, t, shoulder) in [
-            ("thaw_transect_hub.glb", 0.55, 32.0),
-            ("thaw_transect_crawler.glb", 0.90, 35.0),
-            ("thaw_transect_pylon.glb", 0.69, 12.7),
-            ("thaw_transect_sampler.glb", 0.86, 13.4),
-        ] {
-            let p = a.lerp(b, t) + side * shoulder;
-            let (ground, pitch, roll) = if scene == "thaw_transect_crawler.glb" {
-                // Fit the rigid chassis to the two scaled tread footprints.
-                // A center sample can sit above the lower near-side soil and
-                // leave a visible gap beneath the belt at the play camera.
-                let tread_height = |along: f32, lateral: f32| {
-                    visible_ground_height(
-                        p + transect.direction * along + side * lateral,
-                        &regions,
-                        &replay,
-                    )
-                };
-                let span_x = 8.5;
-                let span_z = 6.1;
-                let front = (tread_height(span_x, -span_z) + tread_height(span_x, span_z)) * 0.5;
-                let rear = (tread_height(-span_x, -span_z) + tread_height(-span_x, span_z)) * 0.5;
-                let left = (tread_height(-span_x, -span_z) + tread_height(span_x, -span_z)) * 0.5;
-                let right = (tread_height(-span_x, span_z) + tread_height(span_x, span_z)) * 0.5;
-                let pitch = ((front - rear) / (span_x * 2.0)).atan();
-                let roll = ((left - right) / (span_z * 2.0)).atan();
-                let ground_fit = Quat::from_rotation_z(pitch) * Quat::from_rotation_x(roll);
-                let mut ground = f32::INFINITY;
-                for along in [-span_x, 0.0, span_x] {
-                    for lateral in [-span_z, span_z] {
-                        let belt_bottom = (ground_fit * Vec3::new(along, 0.09 * 1.25, lateral)).y;
-                        ground = ground.min(tread_height(along, lateral) - belt_bottom);
-                    }
-                }
-                (ground - 0.08, pitch, roll)
-            } else {
-                (
-                    height_at(p)
-                        + mass_height(p, &replay.map)
-                        + iso_corridor::height(p, &replay.map)
-                        + 0.23,
-                    0.0,
-                    0.0,
-                )
-            };
-            commands.spawn((
-                DespawnOnExit(ViewState::Ready),
-                IsoRegion(transect.frontier_zone),
-                WorldAssetRoot(asset_server.load(format!("embedded://mesh/{scene}#Scene0"))),
-                RenderLayers::layer(0),
-                Transform::from_xyz(p.x, ground, p.y)
-                    .with_rotation(
-                        Quat::from_rotation_y(angle)
-                            * Quat::from_rotation_z(pitch)
-                            * Quat::from_rotation_x(roll),
-                    )
-                    .with_scale(if scene == "thaw_transect_crawler.glb" {
-                        Vec3::splat(1.25)
-                    } else {
-                        Vec3::ONE
-                    }),
-            ));
-            let light = match scene {
-                "thaw_transect_hub.glb" => Some(Color::srgb(1.0, 0.54, 0.23)),
-                "thaw_transect_sampler.glb" => Some(Color::srgb(0.49, 0.95, 0.65)),
-                _ => None,
-            };
-            if let Some(color) = light {
-                let lamp = LookPointLight::Transect(color.to_linear(), 180_000.0);
-                commands.spawn((
-                    DespawnOnExit(ViewState::Ready),
-                    IsoRegion(transect.frontier_zone),
-                    lamp,
-                    lamp.light(&look.look),
-                    Transform::from_xyz(p.x, height_at(p) + 6.5, p.y),
-                ));
-            }
-        }
-        let conduit = material(&mut materials, Color::srgb(0.13, 0.22, 0.22));
-        let signal = emissive(&mut materials, Color::srgb(0.88, 0.43, 0.13));
-        for (offset, width, lift, mat) in [(7.5, 3.3, 0.34, conduit), (6.0, 0.27, 0.37, signal)] {
-            mesh_object(
-                &mut commands,
-                meshes.add(transect_strip(a, b, side, offset, width, lift, &replay.map)),
-                mat,
-                Vec3::ZERO,
-                Vec3::ONE,
-                Some(transect.frontier_zone),
-            );
-        }
-    }
-    for region in &regions {
-        let zone = region.zone;
-        let p = region.center;
-        let h = height_at(p);
-        if region.biome == Biome::Camp {
-            commands.spawn((
-                DespawnOnExit(ViewState::Ready),
-                IsoRegion(zone),
-                WorldAssetRoot(asset_server.load("embedded://mesh/thaw_station.glb#Scene0")),
-                RenderLayers::layer(0),
-                Transform::from_xyz(p.x, h + 0.5, p.y),
-            ));
-            commands.spawn((
-                DespawnOnExit(ViewState::Ready),
-                LookPointLight::Station,
-                LookPointLight::Station.light(&look.look),
-                RenderLayers::layer(0),
-                Transform::from_xyz(p.x, h + look.look.point_lights.station.height, p.y),
-            ));
-            continue;
-        }
-        if region.biome == Biome::MossHollow {
-            commands.spawn((
-                DespawnOnExit(ViewState::Ready),
-                IsoRegion(zone),
-                LookPointLight::Moss,
-                LookPointLight::Moss.light(&look.look),
-                Transform::from_xyz(p.x, h + look.look.point_lights.moss.height, p.y),
-            ));
-            // Broken ice shelves frame the invasion front. Leave a narrow
-            // opening toward camp so the route remains visually navigable.
-            let camp = regions
-                .iter()
-                .find(|r| r.biome == Biome::Camp)
-                .map_or(Vec2::X, |r| (r.center - p).normalize_or_zero());
-            for j in 0..9 {
-                let angle = j as f32 * std::f32::consts::TAU / 9.0;
-                let dir = Vec2::from_angle(angle);
-                if dir.dot(camp) > 0.75 {
-                    continue;
-                }
-                let r = region.radius * (1.24 + (j as f32 * 1.83).sin() * 0.21);
-                let at = p + dir * r;
-                if replay.map.routes.iter().any(|route| {
-                    let a = Vec2::from_array(route.a);
-                    let b = Vec2::from_array(route.b);
-                    let d = b - a;
-                    let t = ((at - a).dot(d) / d.length_squared().max(0.01)).clamp(0.0, 1.0);
-                    at.distance(a + d * t) < 18.0
-                }) {
-                    continue;
-                }
-                let high = 4.0 + ((j * 13 + zone as usize * 5) % 7) as f32;
-                let scale = 1.55 + high * 0.055;
-                commands.spawn((
-                    DespawnOnExit(ViewState::Ready),
-                    IsoRegion(zone),
-                    WorldAssetRoot(scree.clone()),
-                    RenderLayers::layer(0),
-                    Transform::from_xyz(at.x, height_at(at) + scale * 0.65, at.y)
-                        .with_rotation(Quat::from_rotation_y(angle + j as f32 * 0.73))
-                        .with_scale(Vec3::new(scale, scale * 2.55, scale * 0.85)),
-                ));
-            }
-        }
-        // Regional dressing, including ice, is assembled by iso_dressing.
-        // Duplicating it with box props crowded arbitrary generated worlds.
-    }
+    region_scenery(
+        &mut commands,
+        &replay,
+        &asset_server,
+        &look,
+        &mut meshes,
+        &mut materials,
+        &scree,
+        None,
+        None,
+    );
     let identity_ring = meshes.add(Torus::new(0.41, 0.46));
     // The selected seat has a double-value target, legible on pale ice and
     // dark soil without borrowing a scientist, route, heat, or hazard hue.
@@ -2430,6 +2611,172 @@ pub(crate) fn mount_cargo_on_spine(
 pub(crate) struct IsoRouteMaterials(Vec<(Option<u32>, Handle<StandardMaterial>)>);
 
 impl IsoTerrain {
+    /// Consume the worker's constructor inputs without recomputing the
+    /// heightfield or copying its arrays on the main thread. The caller owns
+    /// GPU validation and the same-frame drawable/stamp publication.
+    pub(super) fn prepared(
+        source: super::surface_prepare::PreparedSurface,
+        key: super::geometry::LayoutKey,
+        known: TerrainKnownKey,
+        surface: Handle<Mesh>,
+        material: Handle<ThermalTerrainMaterial>,
+        bank: Option<(Entity, Handle<Mesh>)>,
+    ) -> (Self, PrimaryTerrain) {
+        let super::surface_prepare::PreparedSurface {
+            map,
+            primary,
+            inputs,
+            bank: partition,
+            ..
+        } = source;
+        let super::terrain_prepare::KnownInputs {
+            known: applied,
+            base_positions,
+            base_normals,
+            shown_slopes,
+            samples,
+            zone_floors,
+            vent_mouths,
+            globals,
+            tiles,
+        } = inputs;
+        let stamp = PrimaryTerrain {
+            map: map.clone(),
+            key: key.clone(),
+            applied: applied.into(),
+        };
+        let rime_material =
+            partition.zip(bank).map(
+                |(partition, (rock_entity, rock_surface))| RimeBankMaterial {
+                    rock_local: partition.rock_local,
+                    full_indices: partition.full_indices,
+                    triangle_zones: partition.triangle_zones,
+                    rock_vertices: partition.rock_vertices,
+                    rock_triangles: partition.rock_triangles,
+                    rock_surface,
+                    rock_entity,
+                },
+            );
+        let vent_nodes = map
+            .resources
+            .iter()
+            .filter(|node| node.resource_type == "geothermal_ore")
+            .filter_map(|node| {
+                super::iso_geothermal_site::contact_on_map(&map, node).map(|at| (node.id, at))
+            })
+            .collect();
+        (
+            Self {
+                installed_map: map,
+                installed_key: key,
+                zone_floors,
+                vent_mouths,
+                vent_nodes,
+                surface,
+                material,
+                sources: primary.sources,
+                profiles: primary.profiles,
+                landform_samples: primary.landform_samples,
+                curvature: primary.curvature,
+                slope_normals: primary.slope_normals,
+                shown_slope_normals: shown_slopes,
+                base_positions,
+                base_normals,
+                known,
+                patch_samples: samples,
+                tiles,
+                globals: Some(globals),
+                rime_material,
+            },
+            stamp,
+        )
+    }
+
+    pub(super) fn bank(&self) -> Option<(Entity, Handle<Mesh>)> {
+        self.rime_material
+            .as_ref()
+            .map(|bank| (bank.rock_entity, bank.rock_surface.clone()))
+    }
+    #[cfg(test)]
+    pub(super) fn assert_prepared_bank(
+        &self,
+        bank: Option<&super::terrain_bank::PreparedBank>,
+        meshes: &Assets<Mesh>,
+    ) {
+        match (bank, &self.rime_material) {
+            (Some(bank), Some(original)) => {
+                assert_eq!(bank.rock_local, original.rock_local);
+                assert_eq!(bank.full_indices, original.full_indices);
+                assert_eq!(bank.triangle_zones, original.triangle_zones);
+                assert_eq!(bank.rock_vertices, original.rock_vertices);
+                assert_eq!(bank.rock_triangles, original.rock_triangles);
+                let old = meshes.get(&original.rock_surface).unwrap();
+                if let Some(mesh) = &bank.mesh {
+                    assert_eq!(
+                        super::geometry::mesh_bytes(mesh),
+                        super::geometry::mesh_bytes(old)
+                    );
+                    assert_eq!(bank.active, old.indices().is_some_and(|i| !i.is_empty()));
+                } else {
+                    assert_eq!(old.count_vertices(), 0);
+                    assert!(!bank.active);
+                }
+            }
+            (None, None) => {}
+            _ => panic!("prepared bank must match original public bank availability"),
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn assert_prepared_inputs(&self, inputs: &super::terrain_prepare::KnownInputs) {
+        assert_eq!(inputs.tiles.min, self.tiles.min);
+        assert_eq!(inputs.tiles.size, self.tiles.size);
+        assert_eq!(inputs.tiles.nx, self.tiles.nx);
+        assert_eq!(inputs.tiles.ny, self.tiles.ny);
+        assert_eq!(inputs.tiles.cells, self.tiles.cells);
+        assert_eq!(inputs.base_positions, self.base_positions);
+        assert_eq!(inputs.base_normals, self.base_normals);
+        assert_eq!(inputs.shown_slopes, self.shown_slope_normals);
+        assert_eq!(inputs.zone_floors, self.zone_floors);
+        assert_eq!(inputs.vent_mouths, self.vent_mouths);
+        assert_eq!(Some(&inputs.globals), self.globals.as_ref());
+        for vertex in 0..self.sources.len() {
+            let patches = &inputs.globals.patches;
+            assert_eq!(
+                inputs.samples.delta(vertex, patches),
+                self.patch_samples.delta(vertex, patches)
+            );
+            assert_eq!(
+                inputs.samples.slope(vertex, patches),
+                self.patch_samples.slope(vertex, patches)
+            );
+            assert_eq!(
+                inputs.samples.authored(vertex, patches),
+                self.patch_samples.authored(vertex, patches)
+            );
+            assert_eq!(
+                inputs.samples.regions(vertex, patches),
+                self.patch_samples.regions(vertex, patches)
+            );
+        }
+    }
+
+    fn attributes(&self) -> TerrainAttributes<'_> {
+        TerrainAttributes {
+            sources: &self.sources,
+            profiles: &self.profiles,
+            landform_samples: &self.landform_samples,
+            curvature: &self.curvature,
+            vent_mouths: &self.vent_mouths,
+            zone_floors: &self.zone_floors,
+            patch_samples: &self.patch_samples,
+        }
+    }
+
+    pub(super) fn layout(&self) -> &super::geometry::LayoutKey {
+        &self.installed_key
+    }
+
     pub(crate) fn surface(&self) -> Handle<Mesh> {
         self.surface.clone()
     }
@@ -2441,8 +2788,19 @@ impl IsoTerrain {
     }
 }
 
+/// Only this scene's actual primary drawable can publish height inputs.
+#[derive(Component)]
+pub(crate) struct PrimaryTerrain {
+    pub(super) map: std::sync::Arc<MapData>,
+    pub(super) key: super::geometry::LayoutKey,
+    /// Written only after successful actual height attribute application.
+    pub(super) applied: std::sync::Arc<[Region]>,
+}
+
 #[derive(Resource)]
 pub(crate) struct IsoTerrain {
+    installed_map: std::sync::Arc<MapData>,
+    installed_key: super::geometry::LayoutKey,
     /// Geothermal vent mouths by zone, for the crack heat.
     vent_mouths: Vec<(u32, Vec2)>,
     /// Each geothermal node's id and vent mouth, for the crack slots.
@@ -2632,7 +2990,20 @@ fn clip_state(
 /// changes between two sparse frames still begins at one fixed time, so the
 /// blend neither jumps when the change is first seen nor moves when the next
 /// frame arrives.
+#[cfg(test)]
 fn recent_states(replay: &Replay, tick: f32, agent: usize, ahead: bool) -> Vec<(f32, ClipState)> {
+    recent_states_with(replay, tick, agent, ahead, None)
+}
+
+/// `recent_states`, taking the grid times' states from `memo` where it has
+/// them. The current state is always worked out.
+fn recent_states_with(
+    replay: &Replay,
+    tick: f32,
+    agent: usize,
+    ahead: bool,
+    mut memo: Option<&mut ClipMemo>,
+) -> Vec<(f32, ClipState)> {
     let rate = replay.episode.tick_rate.unwrap_or(60.0).max(1.0);
     let span = scientist_clips::LOOKBACK * rate;
     let step = (scientist_clips::GRID * rate).max(1.0);
@@ -2656,13 +3027,66 @@ fn recent_states(replay: &Replay, tick: f32, agent: usize, ahead: bool) -> Vec<(
         at -= step;
     }
     while at >= first && tick - at <= span + step {
-        let Some(state) = state_at(at) else {
+        let state = match memo.as_deref_mut() {
+            Some(memo) => *memo
+                .states
+                .entry((agent, at.to_bits()))
+                .or_insert_with(|| state_at(at)),
+            None => state_at(at),
+        };
+        let Some(state) = state else {
             break;
         };
         states.push((at, state));
         at -= step;
     }
     states
+}
+
+/// The clip states at `recent_states`' grid times, kept across frames: a
+/// time's state is a function of the frames round it, and every frame asks
+/// again for the lookback's 150 or so, each one easing the body path over a
+/// window. When frames arrive, the states that could read a changed or new
+/// frame (from the third last frame seen, less the window ahead) are
+/// dropped; a replaced or rewound model, or another window, empties it.
+/// Only a cache: every state is the computation's.
+#[derive(Default, Clone)]
+pub struct ClipMemo {
+    model: (u64, u64, Option<u64>, bool),
+    revision: u64,
+    seen: usize,
+    states: HashMap<(usize, u32), Option<ClipState>>,
+}
+
+impl ClipMemo {
+    fn sync(&mut self, replay: &Replay, ahead: bool) {
+        let model = (
+            replay.generation,
+            replay.rewinds,
+            replay.frames.first().map(|f| f.tick),
+            ahead,
+        );
+        if model != self.model || replay.frames.len() < self.seen {
+            self.model = model;
+            self.states.clear();
+        } else if replay.revision != self.revision {
+            match self.seen.checked_sub(3).and_then(|i| replay.frames.get(i)) {
+                Some(frame) => {
+                    let (_, forward) = super::motion_plan::window_ticks(replay, ahead);
+                    let stable = frame.tick as f32 - forward;
+                    self.states
+                        .retain(|(_, at), _| f32::from_bits(*at) < stable);
+                }
+                None => self.states.clear(),
+            }
+        }
+        // A long replay seeks through more grid times than it needs again.
+        if self.states.len() > 1 << 18 {
+            self.states.clear();
+        }
+        self.revision = replay.revision;
+        self.seen = replay.frames.len();
+    }
 }
 
 /// Sample rig clips from replay time, so pause, seek, and a second capture of
@@ -2679,12 +3103,14 @@ pub fn update_rig_animations(
     children: Query<&Children>,
     mut players: Query<(Entity, &mut AnimationPlayer, Option<&AnimationGraphHandle>)>,
     clips: Res<Assets<AnimationClip>>,
+    mut memo: Local<ClipMemo>,
 ) {
     let rate = replay.episode.tick_rate.unwrap_or(60.0).max(1.0);
     let seconds = pb.tick / rate;
     let ahead = super::motion_plan::may_look_ahead(&fog);
+    memo.sync(&replay, ahead);
     for (shell, part, rig) in &shells {
-        let states = recent_states(&replay, pb.tick, part.agent, ahead);
+        let states = recent_states_with(&replay, pb.tick, part.agent, ahead, Some(&mut memo));
         let layers = scientist_clips::blend(&states, pb.tick, rate);
         let assigned = scientist_clips::assign_nodes(&layers);
         for entity in children.iter_descendants(shell) {
@@ -3082,6 +3508,82 @@ pub fn update_leviathan_rig_animations(
     }
 }
 
+pub(super) type TerrainKnownKey = Vec<(u32, Biome, u8, u8, u8)>;
+
+/// The current public fog and observed terrain fields. Geometry preparation
+/// and the installed surface use the same quantized attributes.
+pub(super) struct TerrainView {
+    pub(super) regions: Vec<Region>,
+    pub(super) key: TerrainKnownKey,
+    pub(super) fields: Vec<TerrainField>,
+}
+pub(super) fn terrain_view(
+    replay: &ReplayRes,
+    pb: &Playback,
+    fog: &FogView,
+    seat_frames: Option<&crate::seat::SeatFrames>,
+) -> TerrainView {
+    let known_regions: Vec<_> = regions::regions(replay)
+        .into_iter()
+        .filter(|r| regions::region_known(fog, r.zone))
+        .collect();
+    let frame = replay.try_frame(pb.tick);
+    let mut fields = Vec::new();
+    let mut known_key = Vec::with_capacity(known_regions.len());
+    for region in &known_regions {
+        let visible = !fog.on || fog.zones.get(&region.zone) == Some(&FogState::InView);
+        let state = frame
+            .filter(|_| visible)
+            .and_then(|f| f.zones.as_ref())
+            .and_then(|zones| zones.iter().find(|z| z.id == region.zone));
+        let (kind, thaw_step) = state.map_or((0, 0), |zone| {
+            let kind = match zone.terrain.as_str() {
+                "thawing" => 1,
+                "thawed" => 2,
+                "flooded" => 3,
+                "overgrown" => 4,
+                _ => 0,
+            };
+            let thaw_step = if kind == 1 {
+                (zone.thaw.clamp(0.0, 1.0) * 10.0).floor() as u8
+            } else {
+                0
+            };
+            (kind, thaw_step)
+        });
+        let pollution_step = if visible {
+            seat_frames
+                .and_then(|frames| frames.at(pb.tick))
+                .and_then(|frame| frame.pollution.get(&region.zone))
+                .map_or(0, |level| (level.clamp(0.0, 1.0) * 10.0).floor() as u8)
+        } else {
+            0
+        };
+        known_key.push((region.zone, region.biome, kind, thaw_step, pollution_step));
+        if kind != 0 || pollution_step != 0 {
+            fields.push(TerrainField {
+                region: region.clone(),
+                state: kind,
+                thaw_step,
+                pollution_step,
+            });
+        }
+    }
+    TerrainView {
+        regions: known_regions,
+        key: known_key,
+        fields,
+    }
+}
+
+fn cargo_visibility(count: usize, slot: usize, preparing: bool, seat: bool) -> Visibility {
+    if count > slot || (preparing && !seat) {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    }
+}
+
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn update_world(
     mut commands: Commands,
@@ -3094,7 +3596,15 @@ pub fn update_world(
     mut meshes: ResMut<Assets<Mesh>>,
     mut thermal_materials: ResMut<Assets<ThermalTerrainMaterial>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    mut regions: Query<(&IsoRegion, &mut Visibility), (Without<IsoAgent>, Without<IsoFauna>)>,
+    mut regions: Query<
+        (
+            &IsoRegion,
+            Option<&PublicRegionScenery>,
+            Option<&super::surface_layers::StagedLayer>,
+            &mut Visibility,
+        ),
+        (Without<IsoAgent>, Without<IsoFauna>),
+    >,
     mut agents: Query<
         (&IsoAgent, &mut Transform, &mut Visibility),
         (Without<IsoRegion>, Without<IsoFauna>, Without<IsoAgentPart>),
@@ -3137,13 +3647,25 @@ pub fn update_world(
         Option<Res<crate::seat::SeatFrames>>,
         Res<super::fauna_footprint::Footprints>,
         Option<Res<crate::fx::station::StationAnchors>>,
+        Query<(&Mesh3d, &mut PrimaryTerrain)>,
+        Option<Res<super::surface_prepare::SurfacePreparation>>,
+        Option<Res<super::surface_layers::Construction>>,
+        Option<Res<crate::stats::FrameStats>>,
     ),
 ) {
-    let (history, seat_frames, footprints, anchors) = histories;
-    let known_regions: Vec<_> = regions::regions(&replay)
-        .into_iter()
-        .filter(|r| regions::region_known(&fog, r.zone))
-        .collect();
+    let (history, seat_frames, footprints, anchors, mut primary, preparation, construction, stats) =
+        histories;
+    let prepare_cargo = stats
+        .as_ref()
+        .is_some_and(|stats| stats.prepares_drawables());
+    let TerrainView {
+        regions: known_regions,
+        key: known_key,
+        fields,
+    } = terrain_view(&replay, &pb, &fog, seat_frames.as_deref());
+    let frame = replay.try_frame(pb.tick);
+    let surface_map = terrain.installed_map.clone();
+    let mut height_applied = false;
     // Vent cracks follow the geothermal site: only a mouth whose node is in
     // current view cracks and glows, so no crack shows where no site does.
     let mouths = site_mouths(
@@ -3165,51 +3687,8 @@ pub fn update_world(
     {
         material.extension.uniform.site.vent_mouths = mouths;
     }
-    let frame = replay.try_frame(pb.tick);
-    let mut fields = Vec::new();
-    let mut known_key = Vec::with_capacity(known_regions.len());
-    for region in &known_regions {
-        let visible = !fog.on || fog.zones.get(&region.zone) == Some(&FogState::InView);
-        let state = frame
-            .filter(|_| visible)
-            .and_then(|f| f.zones.as_ref())
-            .and_then(|zones| zones.iter().find(|z| z.id == region.zone));
-        let (kind, thaw_step) = state.map_or((0, 0), |zone| {
-            let kind = match zone.terrain.as_str() {
-                "thawing" => 1,
-                "thawed" => 2,
-                "flooded" => 3,
-                "overgrown" => 4,
-                _ => 0,
-            };
-            let thaw_step = if kind == 1 {
-                (zone.thaw.clamp(0.0, 1.0) * 10.0).floor() as u8
-            } else {
-                0
-            };
-            (kind, thaw_step)
-        });
-        let pollution_step = if visible {
-            seat_frames
-                .as_ref()
-                .and_then(|frames| frames.at(pb.tick))
-                .and_then(|frame| frame.pollution.get(&region.zone))
-                .map_or(0, |level| (level.clamp(0.0, 1.0) * 10.0).floor() as u8)
-        } else {
-            0
-        };
-        known_key.push((region.zone, region.biome, kind, thaw_step, pollution_step));
-        if kind != 0 || pollution_step != 0 {
-            fields.push(TerrainField {
-                region: region.clone(),
-                state: kind,
-                thaw_step,
-                pollution_step,
-            });
-        }
-    }
     if terrain.known != known_key {
-        let globals = terrain_globals(&known_regions, &replay.map);
+        let globals = terrain_globals(&known_regions, &surface_map);
         // Zones whose entry was added, removed or changed. While the
         // view-wide knowledge holds, only the ground near them changes.
         let changed: Vec<Region> = {
@@ -3237,7 +3716,7 @@ pub fn update_world(
                 &changed,
                 &known_regions,
                 &fields,
-                &replay.map,
+                &surface_map,
                 &globals,
                 &mut meshes,
             )
@@ -3253,13 +3732,14 @@ pub fn update_world(
                 );
             }
             terrain.known = known_key.clone();
+            height_applied = true;
             if verify_terrain() {
-                report_terrain_drift(&terrain, &known_regions, &fields, &replay.map, &meshes);
+                report_terrain_drift(&terrain, &known_regions, &fields, &surface_map, &meshes);
             }
         }
     }
     if terrain.known != known_key {
-        let globals = terrain_globals(&known_regions, &replay.map);
+        let globals = terrain_globals(&known_regions, &surface_map);
         let field_visible = globals.field;
         if let Some(mut material) = thermal_materials.get_mut(&terrain.material) {
             material.extension.uniform.site.field_enabled.x = if field_visible { 1.0 } else { 0.0 };
@@ -3289,13 +3769,13 @@ pub fn update_world(
         let shown_slope_normals = with_patches(&terrain.slope_normals);
         let all: Vec<usize> = (0..terrain.sources.len()).collect();
         let (colors, splat_a, splat_b) = vertex_attributes(
-            terrain,
+            terrain.attributes(),
             &all,
             &positions,
             &shown_slope_normals,
             &known_regions,
             &fields,
-            &replay.map,
+            &surface_map,
             &globals,
         );
         if let Some(bank) = &terrain.rime_material {
@@ -3329,13 +3809,45 @@ pub fn update_world(
             mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
             mesh.insert_attribute(ATTRIBUTE_SPLAT_A, splat_a);
             mesh.insert_attribute(ATTRIBUTE_SPLAT_B, splat_b);
+            terrain.shown_slope_normals = shown_slope_normals;
+            terrain.globals = Some(globals);
+            terrain.known = known_key.clone();
+            height_applied = true;
         }
-        terrain.shown_slope_normals = shown_slope_normals;
-        terrain.globals = Some(globals);
-        terrain.known = known_key;
     }
-    for (region, mut vis) in &mut regions {
-        *vis = if regions::region_known(&fog, region.0) {
+    // Validate the actual drawable even when a fog change could not patch
+    // a missing mesh. Pending applied inputs cannot retain a removed asset.
+    if let Ok((mesh, mut source)) = primary.single_mut() {
+        if height_applied && mesh.0 == terrain.surface && source.key == terrain.installed_key {
+            source.applied = std::sync::Arc::from(known_regions.as_slice());
+        }
+        super::installed_terrain::publish(
+            &replay,
+            &terrain.surface,
+            Some((mesh, &source)),
+            &meshes,
+            terrain.installed_key.clone(),
+            &known_regions,
+        );
+    } else {
+        super::installed_terrain::publish(
+            &replay,
+            &terrain.surface,
+            None,
+            &meshes,
+            terrain.installed_key.clone(),
+            &known_regions,
+        );
+    }
+    let policy = super::surface_layers::SceneryVisibility::new(
+        &replay,
+        preparation.as_deref(),
+        construction.as_deref(),
+    );
+    for (region, scenery, staged, mut vis) in &mut regions {
+        *vis = if regions::region_known(&fog, region.0)
+            && scenery.is_none_or(|scenery| policy.allows(scenery.zone(), staged))
+        {
             Visibility::Inherited
         } else {
             Visibility::Hidden
@@ -3476,18 +3988,20 @@ pub fn update_world(
                 };
             }
             AgentPartKind::CargoFrame => {
-                *vis = if carrying.get(part.agent).copied().unwrap_or(0) > 0 {
-                    Visibility::Inherited
-                } else {
-                    Visibility::Hidden
-                };
+                *vis = cargo_visibility(
+                    carrying.get(part.agent).copied().unwrap_or(0),
+                    0,
+                    prepare_cargo,
+                    seat_frames.is_some(),
+                );
             }
             AgentPartKind::CargoSlot(slot) | AgentPartKind::CargoSignal(slot) => {
-                *vis = if carrying.get(part.agent).copied().unwrap_or(0) > slot {
-                    Visibility::Inherited
-                } else {
-                    Visibility::Hidden
-                };
+                *vis = cargo_visibility(
+                    carrying.get(part.agent).copied().unwrap_or(0),
+                    slot,
+                    prepare_cargo,
+                    seat_frames.is_some(),
+                );
                 if matches!(part.kind, AgentPartKind::CargoSignal(_))
                     && let Some(mut mat) = mat.and_then(|handle| materials.get_mut(&handle.0))
                 {
@@ -3825,6 +4339,26 @@ mod tests {
     use crate::replay::{EventFrame, Frame};
 
     #[test]
+    fn statistics_cargo_preparation_restores_observed_slots_and_never_overrides_seats() {
+        for count in 0..=4 {
+            for slot in 0..4 {
+                let observed = if count > slot {
+                    Visibility::Inherited
+                } else {
+                    Visibility::Hidden
+                };
+                assert_eq!(
+                    cargo_visibility(count, slot, true, false),
+                    Visibility::Inherited
+                );
+                assert_eq!(cargo_visibility(count, slot, false, false), observed);
+                assert_eq!(cargo_visibility(count, slot, true, true), observed);
+                assert_eq!(cargo_visibility(count, slot, false, true), observed);
+            }
+        }
+    }
+
+    #[test]
     fn an_arrived_move_blends_to_idle_and_settles_after_seek() {
         let mut replay = Replay::default();
         replay.register::<super::super::locomotion::WalkHistory>();
@@ -3896,6 +4430,195 @@ mod tests {
         assert!(walk > 0.0 && walk < 1.0);
         assert_eq!(clip_weight(&rig_layers(&replay, 23.0), Clip::Walk), 1.0);
         assert_eq!(rig_layers(&replay, 11.0), early);
+    }
+
+    #[test]
+    fn remembered_clips_preserve_observed_pending_work_and_late_receipt_prefix() {
+        let mut replay = Replay::default();
+        replay.episode.tick_rate = Some(120.0);
+        replay.register::<super::super::locomotion::WalkHistory>();
+        replay.register::<crate::fx::beats::BeatTable>();
+        let observed = |tick, action: &str, pending: bool, outcome| Frame {
+            tick,
+            agents: vec![AgentFrame {
+                x: Some(0.0),
+                y: Some(0.0),
+                action: action.into(),
+                own_action_observed: true,
+                own_work_pending: pending,
+                last: Some(if action == "idle" { "deposit" } else { action }.into()),
+                last_tick: Some(outcome),
+                last_result: Some(if pending { "pending" } else { "success" }.into()),
+                ..default()
+            }],
+            ..default()
+        };
+        let mut memo = ClipMemo::default();
+        for frame in [
+            observed(100, "process", true, 100),
+            observed(300, "process", true, 100),
+        ] {
+            replay.push_frame(frame);
+            memo.sync(&replay, false);
+            assert_eq!(
+                recent_states_with(&replay, 300.0, 0, false, Some(&mut memo)),
+                recent_states(&replay, 300.0, 0, false)
+            );
+        }
+        let prefix = recent_states(&replay, 299.0, 0, false);
+        assert_eq!(prefix[0].1, ClipState::StandWork);
+        // A receipt for an earlier outcome first arrives at 310. The owned
+        // observed-prefix flags must survive cache synchronization and seek.
+        replay.push_frame(observed(310, "idle", false, 301));
+        for ahead in [true, false, true, false] {
+            memo.sync(&replay, ahead);
+            for tick in [299.0, 305.0, 311.0] {
+                assert_eq!(
+                    recent_states_with(&replay, tick, 0, ahead, Some(&mut memo)),
+                    recent_states(&replay, tick, 0, ahead)
+                );
+            }
+        }
+        assert_eq!(recent_states(&replay, 299.0, 0, false), prefix);
+        assert!(
+            replay
+                .table::<crate::fx::beats::BeatTable>()
+                .unwrap()
+                .active(0, 299.0)
+                .is_some()
+        );
+        // Correcting that frame and then rewinding must evict its clip history.
+        for frame in [
+            observed(310, "gather", true, 310),
+            observed(150, "repair", true, 150),
+        ] {
+            replay.push_frame(frame);
+            memo.sync(&replay, false);
+            let tick = replay.frames.last().unwrap().tick as f32 + 1.0;
+            assert_eq!(
+                recent_states_with(&replay, tick, 0, false, Some(&mut memo)),
+                recent_states(&replay, tick, 0, false)
+            );
+        }
+    }
+
+    /// The clip memo gives what working every state out gives, while frames
+    /// arrive live, one replaces the last, and the stream rewinds.
+    #[test]
+    fn remembered_clip_states_match_the_computed_ones_as_frames_arrive() {
+        let frame = |tick: u64, x: f32, action: &str| Frame {
+            tick,
+            agents: vec![AgentFrame {
+                action: action.into(),
+                x: Some(x),
+                y: Some(0.0),
+                carrying: if tick > 120 {
+                    vec!["ice".into()]
+                } else {
+                    vec![]
+                },
+                ..default()
+            }],
+            ..default()
+        };
+        let mut replay = Replay::default();
+        replay.register::<super::super::locomotion::WalkHistory>();
+        let mut x = 0.0;
+        let mut pushes: Vec<Frame> = Vec::new();
+        // Bursts of walking and short stops, so a new frame changes the
+        // speed eased over the window ahead of states already asked for.
+        for tick in (0..400u64).step_by(2) {
+            let walking = (tick / 6) % 3 != 2;
+            x += if walking { 4.0 } else { 0.0 };
+            pushes.push(frame(
+                tick,
+                x,
+                if tick % 120 < 90 { "move" } else { "gather" },
+            ));
+        }
+        // A resend of a frame at the same tick with other content, and a
+        // restored snapshot that goes back in time.
+        pushes.insert(99, frame(196, 999.0, "move"));
+        pushes.push(frame(300, 5.0, "gather"));
+        pushes.push(frame(304, 9.0, "move"));
+        // One memo per window, as a view keeps one; and copies that skip the
+        // drop on every new frame, to show the drop matters.
+        let mut memos = [ClipMemo::default(), ClipMemo::default()];
+        let mut stale = 0;
+        for f in pushes {
+            let rewinds = replay.rewinds;
+            let mut kept = memos.clone();
+            replay.push_frame(f);
+            let tick = replay.frames.last().unwrap().tick as f32;
+            for (i, ahead) in [false, true].into_iter().enumerate() {
+                memos[i].sync(&replay, ahead);
+                for back in [0.0, 1.0, 9.0, 37.5, 120.0] {
+                    let t = (tick - back).max(0.0);
+                    let fresh = recent_states(&replay, t, 0, ahead);
+                    let remembered = recent_states_with(&replay, t, 0, ahead, Some(&mut memos[i]));
+                    assert_eq!(remembered, fresh, "tick {t}");
+                    let old = recent_states_with(&replay, t, 0, ahead, Some(&mut kept[i]));
+                    if replay.rewinds == rewinds {
+                        stale += usize::from(old != fresh);
+                    }
+                }
+            }
+        }
+        // New frames do change states already asked for.
+        assert!(stale > 0, "{stale}");
+    }
+
+    #[test]
+    fn a_rejected_run_cannot_reuse_clip_states_from_the_previous_model() {
+        let fill = |replay: &mut Replay, action: &str| {
+            for tick in (0..400).step_by(2) {
+                replay.push_frame(Frame {
+                    tick,
+                    agents: vec![AgentFrame {
+                        action: action.into(),
+                        x: Some(0.0),
+                        y: Some(0.0),
+                        ..default()
+                    }],
+                    ..default()
+                });
+            }
+        };
+        let mut replay = Replay::default();
+        replay.register::<super::super::locomotion::WalkHistory>();
+        crate::adapter::apply(
+            &mut replay,
+            thaw_protocol::SpectatorMessage::Header(crate::adapter::tests::header("old")),
+        );
+        fill(&mut replay, "noop");
+        let mut memo = ClipMemo::default();
+        memo.sync(&replay, false);
+        let old = recent_states_with(&replay, 50.0, 0, false, Some(&mut memo));
+        // A rejected hello and a valid hello can be drained in one update,
+        // so the local memo never sees the empty model between them.
+        replay.reset_keeping_tables();
+        crate::adapter::apply(
+            &mut replay,
+            thaw_protocol::SpectatorMessage::Header(crate::adapter::tests::header("new")),
+        );
+        fill(&mut replay, "gather");
+        let fresh = recent_states(&replay, 50.0, 0, false);
+        assert_ne!(old, fresh, "the replacement must actually change the clip");
+        // Reproduce the old reset's generation reuse: the memo really does
+        // answer from the previous model when the generation is reused.
+        let mut reused = replay.clone();
+        reused.generation = 1;
+        let mut stale = memo.clone();
+        stale.sync(&reused, false);
+        assert_ne!(
+            recent_states_with(&reused, 50.0, 0, false, Some(&mut stale)),
+            fresh
+        );
+        memo.sync(&replay, false);
+        assert_eq!(
+            recent_states_with(&replay, 50.0, 0, false, Some(&mut memo)),
+            fresh
+        );
     }
 
     fn rig_layers(replay: &Replay, tick: f32) -> Vec<scientist_clips::Layer> {

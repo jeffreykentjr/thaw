@@ -8,6 +8,541 @@ from tools.viewer.selfplay import (Browser, Capture, Native, UIInput, audible_ou
                                   canvas_focus_point, public_console_text, require_no_commands, viewer_error)
 
 
+def biofilter_receipt(tick=10):
+    arguments = {'kind': 'supply_trip', 'lane': 'biofilter'}
+    return {'type': 'result', 'tool': 'standing_order', 'turn_id': 100,
+            'arguments': arguments, 'content': json.dumps({'command_id': '100', 'status': 'queued',
+            'received_tick': tick, 'request': {'scientist': 2, 'tool': 'standing_order', 'arguments': arguments}})}
+
+
+class OrderCaptureModel:
+    """Standing-order fixture for scheduling; production history has separate controls."""
+    def __init__(self, selected, orders):
+        self.selected, self.orders, self.rows = selected, orders, []
+        self.pending = False
+
+    def latest(self, kind):
+        assert kind == 'hello'
+        return {'type': 'hello', 'seat': self.selected(), 'session_id': 'original-session',
+                'controller': {'name': 'player', 'scientists': [0, 1, 2, 3]}}
+
+    def obs(self):
+        return {'tick': 10, 'agent': {'id': self.selected()}, 'events': [], 'team': [],
+                'scenario_item_progress': [{'item': 'FilterCompound', 'delivered': 0}],
+                'orders': [{'scientist': row['scientist'], 'description': row['lane'],
+                            'started_tick': 10, 'phase': 'processing'} for row in self.orders]}
+
+    def refresh(self):
+        hello = self.latest('hello')
+        previous = next((row for row in reversed(self.rows) if row['type'] == 'hello'), None)
+        if previous is None or {key: value for key, value in previous.items() if key != 'seq'} != hello:
+            self.rows.append(hello)
+        view = {'type': 'view', 'obs': self.obs()}
+        if not self.rows or {key: value for key, value in self.rows[-1].items() if key != 'seq'} != view:
+            self.rows.append(view)
+        for index, row in enumerate(self.rows):
+            row['seq'] = index + 1
+        return self.rows
+
+    def wait(self, predicate, label):
+        if not predicate():
+            raise RuntimeError(label)
+
+
+# Minimal public prefix from the retained879 WebGPU run that legally won
+# but failed the active-order-only check. Keep its receipt, phases, actor,
+# completion event and goal deltas; unrelated presentation fields are omitted.
+COMPLETED_BIO_PREFIX = [{'type': 'hello',
+  'seat': 2,
+  'session_id': 'fed7e0ce4561ee4a26c94ee7',
+  'controller': {'name': 'player', 'scientists': [0, 1, 2, 3]}},
+ {'type': 'view',
+  'obs': {'tick': 1361,
+          'agent': {'id': 2},
+          'orders': [{'scientist': 1,
+                      'description': 'power',
+                      'phase': 'processing',
+                      'started_tick': 1066}],
+          'events': ['Scientist 1: order started'],
+          'team': [{'agent_id': 0, 'action': 'deposit'},
+                   {'agent_id': 1, 'action': 'process'},
+                   {'agent_id': 3, 'action': 'noop'}],
+          'scenario_item_progress': [{'item': 'FilterCompound', 'delivered': 0, 'required': 1}]}},
+ {'type': 'result',
+  'source': 'click', 'charge_ticks': 0, 'decided_tick': 1366, 'land_tick': None,
+  'turn_id': 337,
+  'tool': 'standing_order',
+  'arguments': {'kind': 'supply_trip', 'lane': 'biofilter'},
+  'content': '{"command_id": "337", "status": "queued", "received_tick": 1366, "request": '
+             '{"scientist": 2, "tool": "standing_order", "arguments": {"kind": "supply_trip", '
+             '"lane": "biofilter"}}}'},
+ {'type': 'view',
+  'obs': {'tick': 1451,
+          'agent': {'id': 1},
+          'orders': [{'scientist': 1,
+                      'description': 'power',
+                      'phase': 'processing',
+                      'started_tick': 1066},
+                     {'scientist': 2,
+                      'description': 'biofilter',
+                      'phase': 'gathering',
+                      'started_tick': 1366}],
+          'events': ['Scientist 1: order started', 'Scientist 2: order started'],
+          'team': [{'agent_id': 0, 'action': 'deposit'},
+                   {'agent_id': 2, 'action': 'gather'},
+                   {'agent_id': 3, 'action': 'noop'}],
+          'scenario_item_progress': [{'item': 'FilterCompound', 'delivered': 0, 'required': 1}]}},
+ {'type': 'view',
+  'obs': {'tick': 1623,
+          'agent': {'id': 1},
+          'orders': [{'scientist': 1,
+                      'description': 'power',
+                      'phase': 'processing',
+                      'started_tick': 1066},
+                     {'scientist': 2,
+                      'description': 'biofilter',
+                      'phase': 'processing',
+                      'started_tick': 1366}],
+          'events': ['Scientist 1: order started', 'Scientist 2: order started'],
+          'team': [{'agent_id': 0, 'action': 'deposit'},
+                   {'agent_id': 2, 'action': 'process'},
+                   {'agent_id': 3, 'action': 'noop'}],
+          'scenario_item_progress': [{'item': 'FilterCompound', 'delivered': 0, 'required': 1}]}},
+ {'type': 'view',
+  'obs': {'tick': 1985,
+          'agent': {'id': 1},
+          'orders': [{'scientist': 2,
+                      'description': 'biofilter',
+                      'phase': 'depositing',
+                      'started_tick': 1366}],
+          'events': ['Scientist 1: order started',
+                     'Scientist 2: order started',
+                     'Scientist 1: order completed'],
+          'team': [{'agent_id': 0, 'action': 'deposit'},
+                   {'agent_id': 2, 'action': 'deposit'},
+                   {'agent_id': 3, 'action': 'noop'}],
+          'scenario_item_progress': [{'item': 'FilterCompound', 'delivered': 12, 'required': 1}]}},
+ {'type': 'view',
+  'obs': {'tick': 1991,
+          'agent': {'id': 1},
+          'orders': [],
+          'events': ['Scientist 1: order started',
+                     'Scientist 2: order started',
+                     'Scientist 1: order completed',
+                     'Scientist 2: order completed'],
+          'team': [{'agent_id': 0, 'action': 'deposit'},
+                   {'agent_id': 2, 'action': 'deposit'},
+                   {'agent_id': 3, 'action': 'noop'}],
+          'scenario_item_progress': [{'item': 'FilterCompound', 'delivered': 16, 'required': 1}]}},
+ {'type': 'hello',
+  'seat': 3,
+  'session_id': 'fed7e0ce4561ee4a26c94ee7',
+  'controller': {'name': 'player', 'scientists': [0, 1, 2, 3]}},
+ {'type': 'view',
+  'obs': {'tick': 2058,
+          'agent': {'id': 3},
+          'orders': [],
+          'events': ['Scientist 1: order started',
+                     'Scientist 2: order started',
+                     'Scientist 1: order completed',
+                     'Scientist 2: order completed'],
+          'team': [{'agent_id': 0, 'action': 'deposit'},
+                   {'agent_id': 1, 'action': 'deposit'},
+                   {'agent_id': 2, 'action': 'deposit'}],
+          'scenario_item_progress': [{'item': 'FilterCompound', 'delivered': 16, 'required': 1}]}}]
+
+
+def completion_capture(tmp_path, trace):
+    # This minimal modeled excerpt has its own contiguous public sequence;
+    # the external retained raw-prefix check preserves all original sequences.
+    for index, row in enumerate(trace):
+        row['seq'] = index + 1
+    path = tmp_path / 'completed-trip.jsonl'
+    path.write_text(''.join(json.dumps(row) + '\n' for row in trace))
+    capture = Capture(path)
+    receipt = next(row for row in trace if row['type'] == 'result')
+    before = {'offset': 2, 'hello': trace[0], 'obs': trace[1]['obs']}
+    return capture, receipt, before
+
+
+def test_completed_margulis_trip_passes_production_history_where_active_only_failed(tmp_path):
+    from tools.viewer.selfplay import supply_order_survives
+    capture, receipt, before = completion_capture(tmp_path, COMPLETED_BIO_PREFIX)
+    assert not any(order['scientist'] == 2 for order in capture.obs()['orders'])
+    assert supply_order_survives(capture, receipt, before)
+
+
+@pytest.mark.parametrize('mutation', ['other_actor', 'other_completion', 'old_completion',
+    'no_deposit_phase', 'no_progress', 'other_good', 'lost', 'cancelled', 'replaced',
+    'other_biofilter', 'other_delivery', 'wrong_receipt_actor', 'missing_receipt',
+    'identity', 'reversed_phase', 'unselected_witness'])
+def test_completion_history_rejects_unrelated_lost_or_unproved_work(tmp_path, mutation):
+    import copy
+    from tools.viewer.selfplay import supply_order_survives
+    trace = copy.deepcopy(COMPLETED_BIO_PREFIX)
+    views = [row['obs'] for row in trace if row['type'] == 'view']
+    receipt = next(row for row in trace if row['type'] == 'result')
+    if mutation == 'other_actor':
+        for obs in views:
+            for member in obs['team']:
+                if member['agent_id'] == 2: member['agent_id'] = 3
+    elif mutation == 'other_completion':
+        for obs in views: obs['events'] = [event.replace('Scientist 2: order completed', 'Scientist 3: order completed') for event in obs['events']]
+    elif mutation == 'old_completion': views[0]['events'].append('Scientist 2: order completed')
+    elif mutation == 'no_deposit_phase':
+        for obs in views:
+            for order in obs['orders']:
+                if order['scientist'] == 2 and order['phase'] == 'depositing': order['phase'] = 'processing'
+    elif mutation == 'no_progress':
+        for obs in views: obs['scenario_item_progress'][0]['delivered'] = 0
+    elif mutation == 'other_good':
+        for obs in views: obs['scenario_item_progress'][0]['item'] = 'FuelRod'
+    elif mutation == 'lost':
+        for obs in views: obs['events'] = [event for event in obs['events'] if event != 'Scientist 2: order completed']
+    elif mutation == 'cancelled': views[-1]['events'].append('Scientist 2: order cancelled')
+    elif mutation == 'replaced':
+        for order in views[-2]['orders']: order['started_tick'] += 1
+        views[-1]['orders'] = [{'scientist': 2, 'description': 'biofilter', 'phase': 'outbound', 'started_tick': 2000}]
+    elif mutation == 'other_biofilter': views[1]['orders'].append({'scientist': 3, 'description': 'biofilter'})
+    elif mutation == 'other_delivery':
+        trace.insert(3, {'type': 'result', 'tool': 'deposit', 'content': json.dumps({'command_id': 'other', 'request': {'scientist': 3}})})
+    elif mutation == 'wrong_receipt_actor':
+        content = json.loads(receipt['content']); content['request']['scientist'] = 1; receipt['content'] = json.dumps(content)
+    elif mutation == 'identity': trace[-2]['session_id'] = 'different-session'
+    elif mutation == 'reversed_phase':
+        earlier = copy.deepcopy(views[1])
+        earlier['tick'] = 1700
+        trace.insert(5, {'type': 'view', 'obs': earlier})
+    elif mutation == 'unselected_witness': views[-1]['agent']['id'] = 1
+    capture, receipt, before = completion_capture(tmp_path, trace)
+    if mutation == 'missing_receipt':
+        trace.remove(receipt)
+        capture.path.write_text(''.join(json.dumps(row) + '\n' for row in trace))
+    try:
+        accepted = supply_order_survives(capture, receipt, before)
+    except RuntimeError:
+        accepted = False
+    assert not accepted, mutation
+
+
+@pytest.mark.parametrize('field', ['received_tick', 'status', 'tool', 'arguments',
+    'turn_id', 'command_id', 'request', 'source', 'decided_tick', 'land_tick', 'extra_content'])
+def test_conflicting_same_command_result_cannot_admit_completion(tmp_path, field):
+    import copy
+    from tools.viewer.selfplay import supply_order_survives
+    trace = copy.deepcopy(COMPLETED_BIO_PREFIX)
+    duplicate = copy.deepcopy(trace[2])
+    content = json.loads(duplicate['content'])
+    if field == 'received_tick': content[field] += 1
+    elif field == 'status': content[field] = 'rejected'
+    elif field == 'tool': duplicate[field] = 'cancel_order'
+    elif field == 'arguments': duplicate[field] = {}
+    elif field == 'turn_id': duplicate[field] += 1
+    elif field == 'command_id': content[field] = 'different'
+    elif field == 'request': content[field]['scientist'] = 1
+    elif field == 'extra_content': content['error'] = 'rejected'
+    else: duplicate[field] = 'changed'
+    duplicate['content'] = json.dumps(content)
+    trace.insert(3, duplicate)
+    capture, receipt, before = completion_capture(tmp_path, trace)
+    with pytest.raises(RuntimeError, match='envelope or content changed'):
+        supply_order_survives(capture, receipt, before)
+
+
+def test_identical_result_repeat_with_new_public_sequence_is_safe(tmp_path):
+    import copy
+    from tools.viewer.selfplay import supply_order_survives
+    trace = copy.deepcopy(COMPLETED_BIO_PREFIX)
+    duplicate = copy.deepcopy(trace[2])
+    # JSON spacing has no effect on the accepted content's semantic identity.
+    content = json.loads(duplicate['content'])
+    duplicate['content'] = json.dumps(dict(reversed(list(content.items()))), separators=(',', ':'))
+    duplicate = dict(reversed(list(duplicate.items())))
+    trace.insert(3, duplicate)
+    capture, receipt, before = completion_capture(tmp_path, trace)
+    assert supply_order_survives(capture, receipt, before)
+
+
+@pytest.mark.parametrize('field', ['received_tick', 'turn_id', 'scientist', 'charge_ticks'])
+@pytest.mark.parametrize('accepted_choice', ['original', 'duplicate'])
+def test_result_identity_preserves_json_types_independent_of_receipt_choice(tmp_path, field, accepted_choice):
+    import copy
+    from tools.viewer.selfplay import supply_order_survives
+    trace = copy.deepcopy(COMPLETED_BIO_PREFIX)
+    duplicate = copy.deepcopy(trace[2]); content = json.loads(duplicate['content'])
+    if field == 'received_tick': content[field] = float(content[field])
+    elif field == 'turn_id': duplicate[field] = float(duplicate[field])
+    elif field == 'scientist': content['request'][field] = float(content['request'][field])
+    else: duplicate[field] = False
+    duplicate['content'] = json.dumps(content)
+    trace.insert(3, duplicate)
+    capture, receipt, before = completion_capture(tmp_path, trace)
+    if accepted_choice == 'duplicate': receipt = duplicate
+    with pytest.raises(RuntimeError, match='envelope or content changed|actual accepted Margulis order'):
+        supply_order_survives(capture, receipt, before)
+
+
+def test_resequenced_receipt_after_witnesses_is_rejected(tmp_path):
+    import copy
+    from tools.viewer.selfplay import supply_order_survives
+    trace = copy.deepcopy(COMPLETED_BIO_PREFIX)
+    receipt = trace.pop(2)
+    trace.insert(-1, receipt)
+    capture, receipt, before = completion_capture(tmp_path, trace)
+    with pytest.raises(RuntimeError, match='precedes its observed acceptance'):
+        supply_order_survives(capture, receipt, before)
+
+
+@pytest.mark.parametrize('fault', ['dropped', 'reordered', 'duplicate', 'missing_seq', 'noninteger'])
+def test_observed_public_sequence_must_be_complete_and_ordered(tmp_path, fault):
+    import copy
+    from tools.viewer.selfplay import supply_order_survives
+    trace = copy.deepcopy(COMPLETED_BIO_PREFIX)
+    capture, receipt, before = completion_capture(tmp_path, trace)
+    if fault == 'dropped': trace.pop(4)
+    elif fault == 'reordered': trace[4], trace[5] = trace[5], trace[4]
+    elif fault == 'duplicate': trace.insert(4, copy.deepcopy(trace[3]))
+    elif fault == 'missing_seq': trace[4].pop('seq')
+    else: trace[4]['seq'] = True
+    capture.path.write_text(''.join(json.dumps(row) + '\n' for row in trace))
+    with pytest.raises(RuntimeError, match='public sequence'):
+        supply_order_survives(capture, receipt, before)
+
+
+@pytest.mark.parametrize('identity_changed', [False, True])
+def test_partial_trailing_record_is_pending_until_complete(tmp_path, identity_changed):
+    import copy
+    from tools.viewer.selfplay import supply_order_survives
+    capture, receipt, before = completion_capture(tmp_path, copy.deepcopy(COMPLETED_BIO_PREFIX))
+    assert supply_order_survives(capture, receipt, before)
+    hello = copy.deepcopy(COMPLETED_BIO_PREFIX[-2])
+    hello['seq'] = len(COMPLETED_BIO_PREFIX) + 1
+    if identity_changed: hello['session_id'] = 'changed-session'
+    with capture.path.open('a') as stream: stream.write(json.dumps(hello))
+    assert not supply_order_survives(capture, receipt, before)
+    assert capture.pending
+    with capture.path.open('a') as stream: stream.write('\n')
+    if identity_changed:
+        with pytest.raises(RuntimeError, match='identity changed'):
+            supply_order_survives(capture, receipt, before)
+    else:
+        assert supply_order_survives(capture, receipt, before)
+    assert not capture.pending
+
+
+def test_concurrent_partial_record_preserves_normal_capture_wait(tmp_path, monkeypatch):
+    import copy
+    from tools.viewer import selfplay
+    capture, receipt, before = completion_capture(tmp_path, copy.deepcopy(COMPLETED_BIO_PREFIX))
+    hello = copy.deepcopy(COMPLETED_BIO_PREFIX[-2]); hello['seq'] = len(COMPLETED_BIO_PREFIX) + 1
+    with capture.path.open('a') as stream: stream.write(json.dumps(hello))
+    def finish_record(seconds):
+        with capture.path.open('a') as stream: stream.write('\n')
+    monkeypatch.setattr(selfplay.time, 'sleep', finish_record)
+    assert capture.wait(lambda: selfplay.supply_order_survives(capture, receipt, before), 'completed public record')
+
+
+def test_active_order_history_still_passes_without_completion(tmp_path):
+    import copy
+    from tools.viewer.selfplay import supply_order_survives
+    trace = copy.deepcopy(COMPLETED_BIO_PREFIX[:5])
+    trace.append(copy.deepcopy(COMPLETED_BIO_PREFIX[-2]))
+    view = copy.deepcopy(trace[4]); view['obs']['agent']['id'] = 3
+    trace.append(view)
+    capture, receipt, before = completion_capture(tmp_path, trace)
+    assert supply_order_survives(capture, receipt, before)
+
+
+@pytest.fixture
+def native_selection(tmp_path, monkeypatch):
+    """Execute production selection and Capture with a granted-crew keyboard model."""
+    from tools.viewer import selfplay
+    import copy
+    monkeypatch.setattr(selfplay.time, 'sleep', lambda seconds: None)
+
+    def make(crew, selected, mutation=None):
+        path = tmp_path / 'selection.jsonl'
+        hello = {'type': 'hello', 'session_id': 'original-session', 'seat': selected,
+                 'controller': {'name': 'player', 'scientists': list(crew)}}
+        path.write_text(json.dumps(hello) + '\n')
+        capture = Capture(path)
+
+        class Keyboard(Native):
+            def __init__(self):
+                self.keys = []
+
+            def key(self, key):
+                assert key == 'Tab'
+                self.keys.append(key)
+                # Match Desk's actual forward cycle through granted IDs.
+                current = capture.latest('hello')
+                next_hello = copy.deepcopy(current)
+                granted = current['controller']['scientists']
+                scientist = granted[(granted.index(current['seat']) + 1) % len(granted)]
+                next_hello['seat'] = scientist
+                receipt = {'type': 'result', 'tool': 'select_scientist', 'turn_id': len(self.keys),
+                           'arguments': {'scientist': scientist}, 'content': json.dumps({'status': 'selected'})}
+                if mutation:
+                    mutation(next_hello, receipt)
+                with path.open('a') as stream:
+                    stream.write(json.dumps(receipt) + '\n' + json.dumps(next_hello) + '\n')
+
+        return Keyboard(), capture
+    return make
+
+
+@pytest.mark.parametrize('crew,start,target,tabs', [
+    ([0, 1, 2, 3], 2, 1, 3), ([0, 1, 2, 3], 1, 3, 2),
+    ([0, 1, 2, 3], 0, 1, 1), ([7, 2, 9, 5], 2, 7, 3),
+    ([3, 1, 0, 2], 1, 3, 3), ([7, 2, 9, 5], 7, 9, 2),
+    ([7], 7, 7, 0), ([0, 1, 2, 3], 2, 2, 0),
+])
+def test_native_selection_reaches_requested_scientist_through_capture_receipts(native_selection, crew, start, target, tabs):
+    from tools.viewer.selfplay import select_scientist
+    driver, capture = native_selection(crew, start)
+    select_scientist(driver, capture, target, 'requested scientist')
+    assert capture.latest('hello')['seat'] == target
+    assert driver.keys == ['Tab'] * tabs
+    assert len([row for row in capture.refresh() if row['type'] == 'result']) == tabs
+
+
+@pytest.mark.parametrize('crew,start,target', [([0, 2], 0, 1), ([], 0, 0),
+    ([0, 0, 2], 0, 2), ([0, 2], 1, 2), ([0, True], 0, 1)])
+def test_native_selection_refuses_ungranted_or_ambiguous_crew_before_input(native_selection, crew, start, target):
+    from tools.viewer.selfplay import select_scientist
+    driver, capture = native_selection(crew, start)
+    with pytest.raises(RuntimeError, match='granted'):
+        select_scientist(driver, capture, target, 'requested scientist')
+    assert not driver.keys and not any(row['type'] == 'result' for row in capture.refresh())
+
+
+@pytest.mark.parametrize('change', ['session', 'controller', 'grants', 'receipt', 'rejected'])
+def test_native_selection_stops_on_identity_drift_or_actual_bad_receipt(native_selection, change):
+    from tools.viewer.selfplay import select_scientist
+
+    def mutate(hello, receipt):
+        if change == 'session': hello['session_id'] = 'different-session'
+        elif change == 'controller': hello['controller']['name'] = 'different-controller'
+        elif change == 'grants': hello['controller']['scientists'] = [3, 2, 1, 0]
+        elif change == 'receipt': receipt['arguments']['scientist'] = 0
+        elif change == 'rejected': receipt['content'] = json.dumps({'status': 'rejected', 'error': 'request refused'})
+
+    driver, capture = native_selection([0, 1, 2, 3], 2, mutate)
+    with pytest.raises(RuntimeError, match='changed|receipt|was rejected'):
+        select_scientist(driver, capture, 1, 'Kepler')
+    assert driver.keys == ['Tab'], 'A failed transition must not issue another key'
+
+
+def test_supply_schedule_executes_production_native_selection_for_both_nonadjacent_transitions(native_selection):
+    from tools.viewer.selfplay import order_supply_crew, select_scientist
+    driver, capture = native_selection([0, 1, 2, 3], 0)
+    orders, selected, checks = [], [], []
+    observed_orders = OrderCaptureModel(lambda: capture.latest('hello')['seat'], orders)
+
+    def select(scientist, name):
+        select_scientist(driver, capture, scientist, name)
+        selected.append(capture.latest('hello')['seat'])
+
+    def pick(menu, label, tool):
+        orders.append({'scientist': capture.latest('hello')['seat'],
+                       'lane': {'Supply power:': 'power', 'Supply biofilter:': 'biofilter'}[label]})
+        if label == 'Supply biofilter:':
+            receipt = biofilter_receipt()
+            observed_orders.rows.append(receipt)
+            return receipt
+
+    def reconnect():
+        assert capture.latest('hello')['seat'] == 1
+        assert orders == [{'scientist': 1, 'lane': 'power'}, {'scientist': 2, 'lane': 'biofilter'}]
+
+    order_supply_crew(select, pick, reconnect, observed_orders, checks)
+    assert selected == [1, 2, 1, 3, 0] and len(checks) == 2
+
+
+@pytest.mark.parametrize('target', [2, 9])
+def test_browser_selection_keeps_direct_card_input_and_current_scientist_noop(native_selection, target):
+    from tools.viewer.selfplay import select_scientist
+    _, capture = native_selection([7, 2, 9, 5], 2)
+
+    class Cards(Browser):
+        def __init__(self):
+            self.pressed = []
+
+        def crew_button(self, scientist, name):
+            return {'scientist': scientist}
+
+        def press(self, button):
+            scientist = button['scientist']
+            self.pressed.append(scientist)
+            hello = capture.latest('hello')
+            hello = {**hello, 'seat': scientist}
+            receipt = {'type': 'result', 'tool': 'select_scientist', 'turn_id': 1,
+                       'arguments': {'scientist': scientist}, 'content': json.dumps({'status': 'selected'})}
+            with capture.path.open('a') as stream:
+                stream.write(json.dumps(receipt) + '\n' + json.dumps(hello) + '\n')
+
+    driver = Cards()
+    select_scientist(driver, capture, target, 'requested scientist')
+    assert capture.latest('hello')['seat'] == target
+    assert driver.pressed == ([] if target == 2 else [target])
+
+
+@pytest.mark.parametrize('lost_after_reconnect', [False, True])
+def test_both_supply_orders_run_before_reconnect_and_survive_other_crew_selection(lost_after_reconnect):
+    from tools.viewer.selfplay import order_supply_crew
+    selected = 0
+    orders = []
+    checks = []
+    reconnects = []
+    observed_orders = OrderCaptureModel(lambda: selected, orders)
+
+    def select(scientist, name):
+        nonlocal selected
+        selected = scientist
+
+    def pick(menu, label, tool):
+        assert menu == 'Orders' and tool == 'standing_order'
+        lane = {'Supply power:': 'power', 'Supply biofilter:': 'biofilter'}[label]
+        orders.append({'scientist': selected, 'lane': lane})
+        if lane == 'biofilter':
+            receipt = biofilter_receipt()
+            observed_orders.rows.append(receipt)
+            return receipt
+
+    def reconnect():
+        assert selected == 1, 'Kepler selection must survive reconnect'
+        assert orders == [{'scientist': 1, 'lane': 'power'},
+                          {'scientist': 2, 'lane': 'biofilter'}], 'Both trips need their head start'
+        reconnects.append(selected)
+        if lost_after_reconnect:
+            orders.clear()
+
+    if lost_after_reconnect:
+        with pytest.raises(RuntimeError, match='Margulis order continues'):
+            order_supply_crew(select, pick, reconnect, observed_orders, checks)
+        assert selected == 3
+    else:
+        order_supply_crew(select, pick, reconnect, observed_orders, checks)
+        assert selected == 0 and len(checks) == 2
+    assert reconnects == [1]
+
+
+@pytest.mark.parametrize('rejected_lane', ['power', 'biofilter'])
+def test_rejected_supply_order_stays_primary_and_does_not_reconnect(rejected_lane):
+    from tools.viewer.selfplay import order_supply_crew
+    original = RuntimeError('actual standing order rejected')
+    reconnects = []
+
+    def pick(menu, label, tool):
+        if label == {'power': 'Supply power:', 'biofilter': 'Supply biofilter:'}[rejected_lane]:
+            raise original
+
+    with pytest.raises(RuntimeError) as raised:
+        order_supply_crew(lambda scientist, name: None, pick,
+                          lambda: reconnects.append(True), OrderCaptureModel(lambda: 2, []), [])
+    assert raised.value is original and not reconnects
+
+
 @pytest.mark.parametrize('budget,offered', [
     ('ping_cost = 0', True), ('channels = ["Ping"]', True),
     ('ping_cost = 1\nchannels = ["Note"]', False), ('channels = []', False), ('', False),
@@ -697,6 +1232,44 @@ def test_capture_waits_for_complete_appended_lines(tmp_path):
         stream.write(row[10:] + '\n')
     assert capture.obs()['tick'] == 7
     assert len(capture.refresh()) == 1
+
+
+@pytest.mark.parametrize('renderer', ['native', 'webgpu'])
+def test_initial_turn_wait_reports_actual_driver_error_before_timeout(tmp_path, renderer):
+    from types import SimpleNamespace
+    import threading
+    from tools.viewer import selfplay
+    error = 'ERROR src/asset_source.rs: cannot fetch assets/terrain/rime_field_v1_f32.bin'
+    if renderer == 'native':
+        driver = object.__new__(selfplay.Native)
+        driver.viewer_path = tmp_path / 'viewer.log'
+        driver.viewer_path.write_text(error + '\n')
+        driver.probe_offset = 0
+    else:
+        driver = object.__new__(selfplay.Browser)
+        driver.call = lambda *args, **kwargs: {}
+        driver.public_logs = SimpleNamespace(check=lambda: None)
+        driver.state_lock = threading.Lock()
+        driver.render_errors = [error]
+    with pytest.raises(RuntimeError, match='Viewer rendering error') as caught:
+        selfplay.wait_for_connected_turn(Capture(tmp_path / 'no-turn.jsonl'), driver)
+    assert 'No connected UI turn' not in str(caught.value)
+
+
+def test_initial_turn_wait_checks_loading_until_the_actual_turn_arrives(tmp_path):
+    from tools.viewer import selfplay
+    path = tmp_path / 'seat.jsonl'
+    capture = Capture(path)
+    class Driver:
+        checks = 0
+        def ui(self):
+            self.checks += 1
+            if self.checks == 2:
+                path.write_text(json.dumps({'type': 'turn', 'turn_id': 17, 'tick': 1}) + '\n')
+            return {'buttons': []}
+    driver = Driver()
+    assert selfplay.wait_for_connected_turn(capture, driver)['turn_id'] == 17
+    assert driver.checks >= 2
 
 
 def test_receipt_refusal_cannot_count_as_ui_success(tmp_path):
@@ -1849,9 +2422,24 @@ def test_real_blocked_encoder_pipe_and_failed_kill_cannot_block_recording_or_dri
     from tools.viewer.session_video import SessionVideo
     children = []
     def child():
-        process = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(90)'],
-                                   stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        import select
+        # Shell background jobs inherit ignored SIGINT. This stand-in tests
+        # fast browser shutdown, independently of the real blocked pipe.
+        code = ('import signal,time; signal.signal(signal.SIGINT, signal.SIG_DFL); '
+                'print("ready", flush=True); time.sleep(90)')
+        process = subprocess.Popen([sys.executable, '-c', code],
+                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         children.append(process)
+        try:
+            assert select.select([process.stdout], [], [], 1)[0], 'Child did not install its signal handler'
+            assert process.stdout.readline() == b'ready\n'
+        except BaseException:
+            for owned in children:
+                if owned.poll() is None: owned.kill()
+                owned.wait(timeout=5)
+            raise
+        finally:
+            process.stdout.close()
         return process
     encoder, browser = child(), child()
     original = RuntimeError('audio flush failed first')

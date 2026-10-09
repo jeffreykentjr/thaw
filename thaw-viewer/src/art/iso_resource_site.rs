@@ -14,7 +14,6 @@ use crate::playback::Playback;
 use crate::replay::{ReplayRes, ResourceNode};
 use crate::seat::model::SeatFrames;
 
-use super::iso_surface::visible_ground_height;
 use super::regions;
 
 const SCENE: &str = "embedded://mesh/thaw_cryo_outcrop.glb#Scene0";
@@ -27,6 +26,24 @@ const SEAM_LOCAL: Vec2 = Vec2::new(1.2, 5.7);
 pub(crate) struct CryoOutcrop {
     node: u64,
     zone: u32,
+}
+
+impl CryoOutcrop {
+    pub(super) fn visible(&self, fog: &FogView, tick: f32, frames: Option<&SeatFrames>) -> bool {
+        let visible = if let Some(frames) = frames {
+            frames
+                .at(tick)
+                .and_then(|frame| frame.nodes.get(&self.node))
+                .is_some_and(|node| node.state == FogState::InView)
+        } else {
+            !fog.on
+                || fog.node(self.node).is_some_and(|node| {
+                    node.state == FogState::InView
+                        || (fog.focus.is_none() && node.state == FogState::Remembered)
+                })
+        };
+        regions::region_known(fog, self.zone) && visible
+    }
 }
 
 /// Put the authored crystal face beside the route instead of underneath the
@@ -127,9 +144,34 @@ fn route_yaw(replay: &crate::replay::Replay, p: Vec2) -> f32 {
     -tangent.y.atan2(tangent.x)
 }
 
-pub fn spawn_sites(mut commands: Commands, replay: Res<ReplayRes>, server: Res<AssetServer>) {
+pub fn spawn_sites(
+    mut commands: Commands,
+    replay: Res<ReplayRes>,
+    construction: Option<Res<super::surface_layers::Construction>>,
+    server: Res<AssetServer>,
+    refresh: Option<Res<super::discovery::DiscoveryRefresh>>,
+    existing: Query<(
+        Entity,
+        &CryoOutcrop,
+        Option<&super::surface_layers::StagedLayer>,
+    )>,
+) {
+    let construction = construction.as_deref();
+    let replay = construction.map_or(&*replay, |construction| &construction.replay);
+
+    if super::discovery::refreshing(refresh.as_deref()) {
+        for (entity, site, staged) in &existing {
+            if !super::surface_layers::belongs(staged, construction) {
+                continue;
+            }
+            if super::discovery::site_zone(refresh.as_deref(), site.zone) {
+                commands.entity(entity).despawn();
+            }
+        }
+    }
     for node in replay.map.resources.iter().filter(|node| {
-        node.resource_type == "cryo_crystal"
+        super::discovery::site_zone(refresh.as_deref(), node.zone_id)
+            && node.resource_type == "cryo_crystal"
             && !super::presentation::replaces_resource(&node.resource_type)
     }) {
         let zone = node.zone_id;
@@ -146,28 +188,37 @@ pub fn spawn_sites(mut commands: Commands, replay: Res<ReplayRes>, server: Res<A
         }) else {
             continue;
         };
-        let Some((site_origin, _)) = site_origin(&replay, node) else {
+        let Some((site_origin, _)) = site_origin(replay, node) else {
             continue;
         };
-        let public_regions = regions::regions(&replay);
-        commands.spawn((
-            DespawnOnExit(ViewState::Ready),
-            CryoOutcrop {
-                node: node.id,
-                zone,
-            },
-            super::iso_eye_ground::EyeScale::new(super::iso_eye_ground::EYE_CRYSTAL_SCALE),
-            WorldAssetRoot(server.load(SCENE)),
-            RenderLayers::layer(0),
-            Transform::from_xyz(
-                site_origin.x,
-                visible_ground_height(site_origin, &public_regions, &replay) + 0.12,
-                site_origin.y,
-            )
-            .with_rotation(Quat::from_rotation_y(route_yaw(&replay, p)))
-            .with_scale(Vec3::splat(SITE_SCALE)),
-            Visibility::Hidden,
-        ));
+        let public_regions = regions::regions(replay);
+        super::surface_layers::spawn(
+            &mut commands,
+            construction,
+            (
+                DespawnOnExit(ViewState::Ready),
+                CryoOutcrop {
+                    node: node.id,
+                    zone,
+                },
+                super::iso_eye_ground::EyeScale::new(super::iso_eye_ground::EYE_CRYSTAL_SCALE),
+                WorldAssetRoot(server.load(SCENE)),
+                RenderLayers::layer(0),
+                Transform::from_xyz(
+                    site_origin.x,
+                    super::surface_layers::height(
+                        site_origin,
+                        &public_regions,
+                        replay,
+                        construction,
+                    ) + 0.12,
+                    site_origin.y,
+                )
+                .with_rotation(Quat::from_rotation_y(route_yaw(replay, p)))
+                .with_scale(Vec3::splat(SITE_SCALE)),
+                Visibility::Hidden,
+            ),
+        );
     }
 }
 
@@ -178,23 +229,9 @@ pub fn update_sites(
     mut sites: Query<(&CryoOutcrop, &mut Visibility)>,
 ) {
     for (site, mut visibility) in &mut sites {
-        let known_zone = regions::region_known(&fog, site.zone);
-        // A seat frame marks InView only for resources in its current
-        // obs.world payload. known_nodes and remembered fog never reveal
-        // this mesh, even when their zone center is available.
-        let visible_node = if let Some(frames) = &seat_frames {
-            frames
-                .at(playback.tick)
-                .and_then(|frame| frame.nodes.get(&site.node))
-                .is_some_and(|node| node.state == FogState::InView)
-        } else {
-            !fog.on
-                || fog.node(site.node).is_some_and(|node| {
-                    node.state == FogState::InView
-                        || (fog.focus.is_none() && node.state == FogState::Remembered)
-                })
-        };
-        *visibility = if known_zone && visible_node {
+        // Seat frames require the resource in the current obs.world payload.
+        let visible = site.visible(&fog, playback.tick, seat_frames.as_deref());
+        *visibility = if visible {
             Visibility::Inherited
         } else {
             Visibility::Hidden

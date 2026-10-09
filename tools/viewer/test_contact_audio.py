@@ -79,6 +79,8 @@ def encoder(monkeypatch):
         path.write_bytes(b"fixture encoded candidate")
         commands.append(command)
     monkeypatch.setattr(audio.subprocess, "run", encode)
+    monkeypatch.setattr(audio, "decoded_samples", lambda path, oversample=1:
+                        audio.normalized(audio.contact(Path(path).stem.removeprefix("contact_"), 42)))
     return commands
 
 
@@ -226,4 +228,26 @@ def test_actual_encoder_repeats_wav_and_ogg_bytes_and_decodes_finite_output(tmp_
         decoded = np.frombuffer(result.stdout, dtype="<f4")
         assert np.isfinite(decoded).all() and np.any(decoded)
         assert 0.15 <= len(decoded) / audio.RATE <= 0.5
-        assert np.max(np.abs(decoded)) < 1
+        assert 20 * np.log10(np.max(np.abs(decoded))) <= audio.PEAK_DB
+        reconstructed = audio.decoded_samples(one / f"contact_{profile}.ogg", 4)
+        assert 20 * np.log10(np.max(np.abs(reconstructed))) <= audio.PEAK_DB
+
+
+@pytest.mark.parametrize("bad", [np.zeros(9000), np.full(9000, np.nan), np.full(9000, 0.92)])
+def test_encoded_failures_are_preserved_without_accepting_unsafe_samples(tmp_path, encoder, monkeypatch, bad):
+    monkeypatch.setattr(audio, "decoded_samples", lambda *args: bad)
+    out = tmp_path / "unsafe-encoded"
+    with pytest.raises(ValueError):
+        audio.stage(out, 42)
+    record = json.loads((out / "recipe.json").read_text())
+    assert record["status"] == "failed"
+    assert (out / "contact_crystal.ogg").exists()
+    assert not (out / "contact_ore.wav").exists()
+    assert not record["clips"]
+
+
+def test_reconstructed_peak_is_checked_even_when_decoded_samples_pass(tmp_path, encoder, monkeypatch):
+    monkeypatch.setattr(audio, "decoded_samples", lambda path, oversample=1:
+                        np.full(9000, 0.7 if oversample == 1 else 0.92))
+    with pytest.raises(ValueError, match="dBTP"):
+        audio.stage(tmp_path / "inter-sample-failure", 42)
