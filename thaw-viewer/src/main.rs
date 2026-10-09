@@ -1114,15 +1114,14 @@ fn main() {
     #[cfg(not(target_arch = "wasm32"))]
     if let Some(path) = args.screenshot.clone() {
         app.insert_resource(fx::FxSettings::capture(args.fx_shake.unwrap_or(0.0)));
-        app.insert_resource(capture::Capture {
-            path,
-            wait_frames: args.wait_frames,
-            taken: false,
-            target: None,
-        })
-        .add_systems(
-            Update,
-            capture::take_screenshot.run_if(in_state(ViewState::Ready)),
+        capture::install(
+            &mut app,
+            capture::Capture {
+                path,
+                wait_frames: args.wait_frames,
+                taken: false,
+                target: None,
+            },
         );
     }
 
@@ -2334,6 +2333,15 @@ mod capture {
         pub wait_frames: u32,
         pub taken: bool,
         pub target: Option<Handle<Image>>,
+    }
+
+    pub fn install(app: &mut App, capture: Capture) {
+        app.insert_resource(capture).add_systems(
+            Last,
+            take_screenshot
+                .after(crate::devtools::CaptureReadinessUpdate)
+                .run_if(in_state(crate::live::ViewState::Ready)),
+        );
     }
 
     /// Fixed captures use the requested logical size even when a desktop

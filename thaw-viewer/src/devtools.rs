@@ -1313,6 +1313,60 @@ mod settle_tests {
     use std::sync::{Arc, Mutex};
     use std::task::{Poll, Waker};
 
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn screenshot_waits_for_geometry_added_after_a_previously_settled_frame() {
+        use crate::art::geometry::GeometryReadiness;
+        use crate::capture::{self, Capture};
+        use bevy::render::view::screenshot::Screenshot;
+
+        let mut app = App::new();
+        app.add_plugins((
+            MinimalPlugins,
+            AssetPlugin::default(),
+            SettlePlugin { fixed_clock: false },
+        ))
+        .init_asset::<StandardMaterial>()
+        .insert_resource(State::new(ViewState::Ready))
+        .insert_resource(Settle {
+            pipelines_idle: true,
+            complete_frames: SETTLE_FRAMES,
+        })
+        .add_systems(
+            PostUpdate,
+            |mut commands: Commands, mut added: Local<bool>| {
+                if !*added {
+                    *added = true;
+                    commands.insert_resource(GeometryReadiness::default());
+                }
+            },
+        );
+        capture::install(
+            &mut app,
+            Capture {
+                path: "late-new-geometry.png".into(),
+                wait_frames: 1,
+                taken: false,
+                target: None,
+            },
+        );
+
+        app.update();
+        assert!(!app.world().resource::<Capture>().taken);
+        assert!(!app.world().resource::<Settle>().settled());
+        let mut screenshots = app.world_mut().query::<&Screenshot>();
+        assert_eq!(screenshots.iter(app.world()).count(), 0);
+
+        app.world_mut().remove_resource::<GeometryReadiness>();
+        for _ in 0..SETTLE_FRAMES - 1 {
+            app.update();
+            assert!(!app.world().resource::<Capture>().taken);
+        }
+        app.update();
+        assert!(app.world().resource::<Capture>().taken);
+        assert_eq!(screenshots.iter(app.world()).count(), 1);
+    }
+
     #[derive(Default)]
     struct Gate(Mutex<(bool, Vec<Waker>)>);
 
