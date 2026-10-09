@@ -413,6 +413,15 @@ creature impact. See the [gameplay visual inventory](visual_gameplay.md).
 
 ### Native screenshot settling failures
 
+Native screenshots evaluate settling in `Last`, after the current geometry
+readiness update. A screenshot must not rely on a previous settled frame when
+new geometry becomes pending in `PostUpdate`. The shared screenshot installer
+keeps this order in production and in its regression check. The check starts
+from a settled view, adds pending geometry later in the frame, requires no
+screenshot, then verifies capture resumes after three complete frames. The
+old `Update` registration fails by queuing a screenshot before that reset.
+This protects capture chronology; it does not establish visible art quality.
+
 A native `--screenshot` waits for consecutive settled frames. If the view stays
 incomplete for the existing settling limit, the viewer exits with code 1 and
 saves no new image. Previously it forced a screenshot and reported success.
