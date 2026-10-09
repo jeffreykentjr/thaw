@@ -162,6 +162,8 @@ pub trait Speaker {
     /// Set a looping layer's gain, pan and low-pass cutoff; a gain of 0
     /// silences it.
     fn layer(&mut self, layer: Layer, gain: f32, pan: f32, cutoff: f32);
+    /// Observed processing machinery, stopped immediately when work ceases.
+    fn work(&mut self, _shot: Option<Shot>) {}
     /// Set the master and the four bus gains.
     fn buses(&mut self, master: f32, gains: [f32; 5]);
     /// Stop the world one-shots in flight (a seek or a reset).

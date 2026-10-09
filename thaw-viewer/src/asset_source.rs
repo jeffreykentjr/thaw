@@ -204,6 +204,23 @@ pub fn raw_sources() -> impl Iterator<Item = &'static str> {
         .chain(crate::audio::contact_sources())
 }
 
+/// An optional fetch cannot establish which sound the decoder will choose.
+/// Required world bytes still hold the loading screen in its failure state.
+#[cfg(any(test, target_arch = "wasm32"))]
+fn record_fetch_error(load: &mut ArtLoad, source: &'static str, error: &str) -> (bool, String) {
+    if source.starts_with("pack://") {
+        (
+            true,
+            format!(
+                "cannot fetch optional sound {source}: {error}; optional replacement unavailable"
+            ),
+        )
+    } else {
+        load.failed.get_or_insert(source);
+        (false, format!("cannot fetch {source}: {error}"))
+    }
+}
+
 /// The bytes of a [`RAW`] file, or on the web a sound bank file. On the
 /// web this is only valid once the art is in, which holds for anything
 /// built on entering `ViewState::Ready`; the mixer waits for [`raw_ready`].
@@ -665,12 +682,13 @@ mod web {
                 }
                 // A missing file leaves that asset unloaded, as a bad path
                 // would; the rest of the world still comes up.
-                Err(e) if source.starts_with("pack://") => {
-                    warn!("cannot fetch optional contact {source}: {e}; using Gather");
-                }
                 Err(e) => {
-                    load.failed.get_or_insert(source);
-                    error!("cannot fetch {source}: {e}");
+                    let (optional, message) = super::record_fetch_error(&mut load, source, &e);
+                    if optional {
+                        warn!("{message}");
+                    } else {
+                        error!("{message}");
+                    }
                 }
             }
             fetches.done += 1;
@@ -725,6 +743,53 @@ mod web {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn optional_sound_fetch_failures_name_the_error_without_claiming_a_fallback() {
+        for source in [
+            "pack://process_start.ogg",
+            "pack://process_work.ogg",
+            "pack://process_complete.ogg",
+            "pack://repel_charge.ogg",
+            "pack://repel.ogg",
+            "pack://leviathan_retreat.ogg",
+            "pack://crystal.ogg",
+        ] {
+            let mut load = ArtLoad {
+                done: 9,
+                total: 9,
+                ..default()
+            };
+            let (optional, message) = record_fetch_error(&mut load, source, "HTTP 404 fixture");
+            assert!(optional);
+            assert!(load.complete());
+            assert_eq!(load.failed, None);
+            assert!(message.contains(source));
+            assert!(message.contains("HTTP 404 fixture"));
+            assert!(message.contains("optional replacement unavailable"));
+            assert!(!message.contains("Gather"));
+            assert!(!message.contains("contact"));
+            assert!(!message.contains("using"));
+        }
+    }
+
+    #[test]
+    fn required_fetch_error_dispatch_stays_terminal_and_keeps_the_first_failure() {
+        let mut load = ArtLoad {
+            done: 9,
+            total: 9,
+            ..default()
+        };
+        let source = "assets/terrain/rime_field_v1_f32.bin";
+        let (optional, message) = record_fetch_error(&mut load, source, "HTTP 503 fixture");
+        assert!(!optional);
+        assert_eq!(load.failed, Some(source));
+        assert!(!load.complete());
+        assert_eq!(message, format!("cannot fetch {source}: HTTP 503 fixture"));
+        let (optional, _) = record_fetch_error(&mut load, "assets/sound/process.ogg", "empty body");
+        assert!(!optional);
+        assert_eq!(load.failed, Some(source));
+    }
 
     #[test]
     fn required_raw_readiness_rejects_missing_and_empty_bytes_only_for_required_slots() {

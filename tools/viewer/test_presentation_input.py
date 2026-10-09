@@ -61,29 +61,31 @@ def test_no_pack_keeps_default_arguments_and_query():
     assert inputs.browser_query(None) == {}
 
 
-def test_contact_sounds_are_consumed_bound_and_served_for_both_routes(tmp_path):
+@pytest.mark.parametrize('field,classes', [('contact_sounds', ['crystal', 'ore']),
+                                          ('action_sounds', ['process_start', 'process_work', 'process_complete', 'repel_charge', 'repel', 'leviathan_retreat'])])
+def test_sounds_are_consumed_bound_and_served_for_both_routes(tmp_path, field, classes):
     from tools.viewer.web_check import serve
     root, source, out = sample(tmp_path)
     document = json.loads(source.read_text())
-    document['contact_sounds'] = {'crystal': 'audio/crystal.ogg', 'ore': 'audio/ore.ogg'}
+    document[field] = {kind: f'audio/{kind}.ogg' for kind in classes}
     (root / 'assets/audio').mkdir()
-    for kind in document['contact_sounds']:
+    for kind in document[field]:
         (root / f'assets/audio/{kind}.ogg').write_bytes(b'owned fixture ' + kind.encode())
     source.write_text(json.dumps(document))
     staged = inputs.stage(source, out)
     native = json.loads(staged['native_pack'].read_text())
     browser = json.loads(staged['browser_pack'].read_text())
-    assert native['contact_sounds'] == browser['contact_sounds'] == document['contact_sounds']
+    assert native[field] == browser[field] == document[field]
     bundle = tmp_path / 'bundle'
     bundle.mkdir()
     server, port = serve(str(bundle), staged)
     try:
-        for member in document['contact_sounds'].values():
+        for member in document[field].values():
             original = (root / 'assets' / member).read_bytes()
             assert staged['artifacts']['presentation/staged/' + member].read_bytes() == original
             with urllib.request.urlopen(f'http://127.0.0.1:{port}/{browser["root"]}/{member}', timeout=2) as response:
                 assert response.read() == original
-        changed = staged['artifacts']['presentation/staged/audio/crystal.ogg']
+        changed = staged['artifacts'][f'presentation/staged/audio/{classes[0]}.ogg']
         changed.write_bytes(b'changed actual input')
         with pytest.raises(RuntimeError, match='changed'):
             inputs.verify(staged)
@@ -831,3 +833,11 @@ def test_capture_report_does_not_serialize_live_arguments(producer_input):
         producer.validate(root, report)
     producer.finish(root, out, record, True)
     assert json.loads((out / 'producer.json').read_text())['errors'] == []
+
+
+@pytest.mark.parametrize('sounds', [None, [], {'custom': 'x.ogg'}, {'process_start': '../x.ogg'},
+                                  {'repel': '/x.ogg'}, {'process_work': 'x.wav'},
+                                  {'leviathan_retreat': 'x%20.ogg'}, {'repel': 8}])
+def test_action_sound_extension_rejects_malformed_fields(sounds):
+    with pytest.raises(ValueError):
+        inputs.document(json.dumps({'version': 1, 'action_sounds': sounds}))

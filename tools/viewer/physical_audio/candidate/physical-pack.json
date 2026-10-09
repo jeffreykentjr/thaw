@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "root": ".",
+  "action_sounds": {
+    "process_start": "process_start.ogg",
+    "process_work": "process_work.ogg",
+    "process_complete": "process_complete.ogg",
+    "repel_charge": "repel_charge.ogg",
+    "repel": "repel.ogg",
+    "leviathan_retreat": "leviathan_retreat.ogg"
+  }
+}

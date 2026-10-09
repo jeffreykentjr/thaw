@@ -169,3 +169,24 @@ Switching would lose the offline render the captures and the mixdown test
 depend on, and would change how the viewer is served. We stay on kira; HRTF
 is worth a second look if Firewheel gains a single-threaded web path and a
 manual render entry point.
+
+### Physical machinery and repel candidate
+
+An explicit version-one pack can now supply optional `action_sounds` for
+`process_start`, `process_work`, `process_complete`, `repel_charge`, `repel`
+and `leviathan_retreat`. The
+[runnable physical sound candidate](../../tools/viewer/physical_audio/README.md)
+contains preserved ElevenLabs effects from the owner's bounded October 9 pilot,
+local editorial cuts and reproduction commands. It keeps the default sound bank
+and radio cast unchanged while independent listening and runtime review remain
+open.
+
+Observed pending processing starts the ramp and a quiet machinery loop;
+completion, interruption and replay lifecycle stop the loop. Only a new success
+receipt plays the output handoff. A pending repel starts the charge, its success
+plays the pulse, and a typed placed observed event separately establishes the
+creature response. A successful pulse alone does not claim retreat. The response
+uses reserved alert voices; world mute also mutes machinery and its room return.
+Missing or invalid new phases stay silent; invalid completion or pulse members
+retain their existing bundled fallback. The same optional bytes flow through
+native and browser staging and deterministic offline mixdown.

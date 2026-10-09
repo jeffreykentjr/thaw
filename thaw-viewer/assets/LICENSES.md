@@ -203,3 +203,28 @@ viewer binaries. Paths below are relative to the repository root.
 | Source | File | Origin and license |
 |---|---|---|
 | Static grazer rig input | `tools/viewer/rigs/source/thaw_grazer.glb` | Retained on 2026-10-04 from this repository's accepted grazer, built and restyled as described in the runtime grazer row above. Thaw's repository license. 185,700 bytes; retains the accepted geometry, palette atlas, UVs, and shading. No external mesh or image data. |
+
+## Optional physical sound candidate
+
+This candidate is outside the default runtime asset bank. The owner authorized
+scoped ElevenLabs sound effects on October 9, 2026. Generated sources and
+editorial processing are documented in
+[the physical sound candidate](../../tools/viewer/physical_audio/README.md).
+These files use the existing grant account under the
+[ElevenLabs terms](https://elevenlabs.io/terms-of-use-eu), as generated effects,
+not CC0 recordings. Runtime needs no API account. No voices were generated.
+
+Paths below are relative to the repository root, like the offline authoring
+source rows above. They are selected only by an explicit pack.
+
+| Source | File | Terms and processing |
+| --- | --- | --- |
+| Generated machinery original | `tools/viewer/physical_audio/sources/completion.mp3` | ElevenLabs `eleven_text_to_sound_v2`, first returned take, six seconds, 192 kbps, 2026-10-09; account terms above |
+| Generated repeller original | `tools/viewer/physical_audio/sources/repel.mp3` | Same model, date, format and terms |
+| Generated creature original | `tools/viewer/physical_audio/sources/retreat.mp3` | Same model, date, format and terms |
+| Machinery ramp | `tools/viewer/physical_audio/candidate/process_start.ogg` | Retained machinery original; local cut, mono downmix, fades, level trim and Vorbis q4; same generated-output terms, Thaw editing |
+| Machinery work | `tools/viewer/physical_audio/candidate/process_work.ogg` | Retained machinery original; local cut, mono downmix, overlapped loop seam, level trim and Vorbis q4; same terms |
+| Output latch | `tools/viewer/physical_audio/candidate/process_complete.ogg` | Retained machinery original; local latch cut, mono downmix, fades, level trim and Vorbis q4; same terms |
+| Device charge | `tools/viewer/physical_audio/candidate/repel_charge.ogg` | Retained repeller original; local charge cut, mono downmix, fades, level trim and Vorbis q4; same terms |
+| Device pulse | `tools/viewer/physical_audio/candidate/repel.ogg` | Retained repeller original; local pulse cut, mono downmix, fades, level trim and Vorbis q4; same terms |
+| Creature response and retreat | `tools/viewer/physical_audio/candidate/leviathan_retreat.ogg` | Retained creature original; local cut, mono downmix, fades, level trim and Vorbis q4; same terms |

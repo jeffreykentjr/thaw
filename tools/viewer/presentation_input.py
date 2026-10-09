@@ -56,7 +56,7 @@ def appearance_scenes(appearance):
 
 def document(text):
     pack = json.loads(text)
-    if not isinstance(pack, dict) or set(pack) - {'version', 'root', 'resources', 'fauna', 'structures', 'station_service', 'contact_sounds'}:
+    if not isinstance(pack, dict) or set(pack) - {'version', 'root', 'resources', 'fauna', 'structures', 'station_service', 'contact_sounds', 'action_sounds'}:
         raise ValueError('Unknown presentation pack fields')
     if type(pack.get('version')) is not int or pack['version'] != 1:
         raise ValueError('Presentation pack requires version 1')
@@ -64,9 +64,12 @@ def document(text):
     sounds = pack.get('contact_sounds', {})
     if not isinstance(sounds, dict) or set(sounds) - {'crystal', 'ore', 'biological'}:
         raise ValueError('Contact sounds require crystal, ore or biological')
-    if sounds:
+    actions = pack.get('action_sounds', {})
+    if not isinstance(actions, dict) or set(actions) - {'process_start', 'process_work', 'process_complete', 'repel_charge', 'repel', 'leviathan_retreat'}:
+        raise ValueError('Unknown action sound phase')
+    if sounds or actions:
         literal_contact_path(pack.get('root', 'assets'))
-    for path in sounds.values():
+    for path in list(sounds.values()) + list(actions.values()):
         literal_contact_path(path)
         if not path.endswith('.ogg') or any(c in path for c in '#?\0'):
             raise ValueError('Contact sound must be a relative OGG path')
@@ -277,7 +280,7 @@ def stage(source, out):
                     raise ValueError('GLB dependency must be relative')
                 member = posixpath.normpath(posixpath.join(posixpath.dirname(name), dependency))
                 add(member, dependency=True)
-    for name in pack.get('contact_sounds', {}).values():
+    for name in list(pack.get('contact_sounds', {}).values()) + list(pack.get('action_sounds', {}).values()):
         content = add(name)
         if len(content) > 1048576:
             raise ValueError('Contact sound exceeds the 1 MiB runtime bound')

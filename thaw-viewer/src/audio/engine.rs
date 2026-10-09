@@ -121,6 +121,8 @@ pub struct Engine<B: Backend = kira::backend::DefaultBackend> {
     /// chimes, cues with no place), playing straight on the World bus.
     direct: Vec<(Sound, StaticSoundHandle)>,
     radio: Voice,
+    work: Voice,
+    work_shot: Option<Shot>,
 }
 
 impl<B: Backend> Engine<B> {
@@ -172,6 +174,7 @@ impl<B: Backend> Engine<B> {
             .map(|_| Voice::new(&mut buses[Bus::World as usize], &rooms[0]))
             .collect::<Result<Vec<_>, _>>()?;
         let radio = Voice::new(&mut buses[Bus::Radio as usize], &rooms[1])?;
+        let work = Voice::new(&mut buses[Bus::World as usize], &rooms[0])?;
         let mut layer_tracks = Vec::new();
         for _ in Layer::ALL {
             let mut builder = TrackBuilder::new();
@@ -197,6 +200,8 @@ impl<B: Backend> Engine<B> {
             voices,
             direct: Vec::new(),
             radio,
+            work,
+            work_shot: None,
         })
     }
 
@@ -207,22 +212,69 @@ impl<B: Backend> Engine<B> {
 
 /// Candidate failures retain the bundled generic sound. The material identity
 /// stays attached to the executed contact, so fallback never reclassifies it.
-fn load_sound(sound: Sound, candidate: Option<&[u8]>) -> Result<StaticSoundData, String> {
+pub(super) fn load_sound(
+    sound: Sound,
+    candidate: Option<&[u8]>,
+) -> Result<StaticSoundData, String> {
     if let Some(bytes) = candidate {
         let decoded = if bytes.len() > 1_048_576 {
-            Err("contact sound exceeds 1 MiB".into())
+            Err("optional sound exceeds 1 MiB".into())
         } else {
             StaticSoundData::from_cursor(Cursor::new(bytes))
                 .map_err(|error| error.to_string())
-                .and_then(|data| validate_contact(&data).map(|()| data))
+                .and_then(|data| {
+                    if sound.action() {
+                        validate_action(&data)
+                    } else {
+                        validate_contact(&data)
+                    }
+                    .map(|()| data)
+                })
         };
         match decoded {
             Ok(data) => return Ok(data),
-            Err(error) => bevy::log::warn!("{sound:?}: {error}; using Gather"),
+            Err(error) => bevy::log::warn!(
+                "{sound:?}: {error}; using {}",
+                if sound.phase() {
+                    "silence"
+                } else {
+                    "its bundled fallback"
+                }
+            ),
         }
     }
-    StaticSoundData::from_cursor(Cursor::new(sound.bytes()))
-        .map_err(|error| format!("{sound:?}: {error}"))
+    let mut data = StaticSoundData::from_cursor(Cursor::new(sound.bytes()))
+        .map_err(|error| format!("{sound:?}: {error}"))?;
+    // New phases have no historical counterpart. An invalid or missing member
+    // must stay silent, while completion and repel retain their old fallback.
+    if sound.phase() {
+        data.frames = vec![Frame::ZERO; 4410].into();
+    }
+    Ok(data)
+}
+
+fn validate_action(data: &StaticSoundData) -> Result<(), String> {
+    let rate = data.sample_rate as usize;
+    if rate == 0 || !(0.1..=6.0).contains(&(data.frames.len() as f64 / rate as f64)) {
+        return Err("action sound must last 0.1 to 6 seconds".into());
+    }
+    let mut peak = 0.0_f32;
+    for frame in data.frames.iter() {
+        if !frame.left.is_finite() || !frame.right.is_finite() {
+            return Err("action sound has nonfinite samples".into());
+        }
+        peak = peak.max(frame.left.abs()).max(frame.right.abs());
+    }
+    if peak == 0.0
+        || peak > 10_f32.powf(-1.0 / 20.0)
+        || reconstructed_contact_peak(&data.frames) > 10_f64.powf(-1.0 / 20.0)
+    {
+        return Err(
+            "action sound must be nonzero with at least 1 dB decoded and reconstructed headroom"
+                .into(),
+        );
+    }
+    Ok(())
 }
 
 fn validate_contact(data: &StaticSoundData) -> Result<(), String> {
@@ -331,6 +383,57 @@ fn reconstructed_contact_peak(frames: &[Frame]) -> f64 {
 }
 
 impl<B: Backend> Speaker for Engine<B> {
+    fn work(&mut self, shot: Option<Shot>) {
+        let Some(shot) = shot else {
+            self.work_shot = None;
+            if self
+                .work
+                .playing
+                .as_ref()
+                .is_some_and(|(_, h)| h.state() == PlaybackState::Playing)
+            {
+                self.work.stop();
+            }
+            return;
+        };
+        if !super::bank::selected(Sound::ProcessWork) {
+            return;
+        }
+        if self.work_shot == Some(shot)
+            && self
+                .work
+                .playing
+                .as_ref()
+                .is_some_and(|(_, h)| h.state() == PlaybackState::Playing)
+        {
+            return;
+        }
+        self.work_shot = Some(shot);
+        set_cutoff(&mut self.work.filter, shot.cutoff, tween(40));
+        let _ = self
+            .work
+            .track
+            .set_send(self.rooms[0].id(), Decibels(db(shot.wet)), tween(40));
+        if let Some((_, handle)) = &mut self.work.playing
+            && handle.state() == PlaybackState::Playing
+        {
+            handle.set_volume(Decibels(db(shot.gain)), tween(40));
+            handle.set_panning(Panning(shot.pan.clamp(-1.0, 1.0)), tween(40));
+            return;
+        }
+        if self.work.busy() {
+            return;
+        }
+        let data = self
+            .data(Sound::ProcessWork)
+            .loop_region(..)
+            .volume(Decibels(db(shot.gain)))
+            .panning(Panning(shot.pan.clamp(-1.0, 1.0)))
+            .fade_in_tween(tween(80));
+        if let Ok(handle) = self.work.track.play(data) {
+            self.work.playing = Some((Sound::ProcessWork, handle));
+        }
+    }
     fn play(&mut self, sound: Sound, bus: Bus, shot: Shot) -> bool {
         let data = self
             .data(sound)
@@ -462,6 +565,8 @@ impl<B: Backend> Speaker for Engine<B> {
 
     fn stop(&mut self) {
         self.radio.stop();
+        self.work.stop();
+        self.work_shot = None;
         for (_, handle) in &mut self.direct {
             handle.stop(tween(40));
         }
@@ -683,6 +788,99 @@ mod tests {
         data.frames = vec![Frame::from_mono(0.1)].into();
         assert!(reconstructed_contact_peak(&data.frames).is_finite());
         assert!(validate_contact(&data).is_err());
+    }
+
+    #[test]
+    fn invalid_action_phases_are_silent_and_old_actions_keep_their_fallback() {
+        for sound in [
+            Sound::ProcessStart,
+            Sound::ProcessWork,
+            Sound::RepelCharge,
+            Sound::LeviathanRetreat,
+        ] {
+            for bytes in [None, Some(&b"invalid"[..])] {
+                let data = load_sound(sound, bytes).unwrap();
+                assert!(data.frames.iter().all(|f| *f == Frame::ZERO));
+            }
+        }
+        for sound in [Sound::Process, Sound::Repel] {
+            assert!(
+                load_sound(sound, Some(b"invalid")).unwrap() == load_sound(sound, None).unwrap()
+            );
+        }
+        let mut data = load_sound(Sound::Gather, None).unwrap();
+        data.frames = vec![Frame::from_mono(f32::NAN); 4410].into();
+        assert!(validate_action(&data).is_err());
+        data.frames = vec![Frame::from_mono(0.95); 4410].into();
+        assert!(validate_action(&data).is_err());
+        data.frames = vec![Frame::from_mono(0.1); 7 * data.sample_rate as usize].into();
+        assert!(validate_action(&data).is_err());
+    }
+
+    #[test]
+    #[ignore = "requires explicit candidate pack, run alone to isolate global selection"]
+    fn physical_pack_loop_mutes_room_and_stops_on_reset() {
+        let path = std::path::PathBuf::from(std::env::var("THAW_PHYSICAL_TEST_PACK").unwrap());
+        let pack =
+            crate::art::presentation::parse(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let root = path.parent().unwrap().join(&pack.root);
+        let selected: Vec<_> = pack
+            .action_sounds
+            .keys()
+            .map(|key| Sound::from_action_key(key).unwrap())
+            .collect();
+        crate::art::presentation::install(pack);
+        super::super::bank::configure_contact_samples(root.to_str().unwrap());
+        let (mut engine, slot) = capture();
+        for sound in selected {
+            assert!(
+                engine.data(sound) != load_sound(sound, None).unwrap(),
+                "{sound:?} fell back"
+            );
+        }
+        engine.buses(1.0, [1.0; 5]);
+        engine.work(Some(Shot {
+            wet: 1.0,
+            cutoff: 3000.0,
+            ..Shot::flat(1.0)
+        }));
+        let mut out = Vec::new();
+        render(&slot, &mut out, RATE as usize);
+        assert!(
+            out.iter().any(|s| s.abs() > 0.01),
+            "real work candidate must reach the mixer"
+        );
+        assert!(engine.work.busy());
+        assert!(
+            engine.voices.iter().all(|v| !v.busy()),
+            "work must leave routine and alert voices available"
+        );
+        let mut gains = [1.0; 5];
+        gains[Bus::World as usize] = 0.0;
+        engine.buses(1.0, gains);
+        out.clear();
+        render(&slot, &mut out, RATE as usize / 5);
+        out.clear();
+        render(&slot, &mut out, RATE as usize / 5);
+        assert!(
+            out.iter().all(|s| s.abs() < 1e-4),
+            "world mute must silence the work room too"
+        );
+        engine.work(None);
+        out.clear();
+        render(&slot, &mut out, RATE as usize / 5);
+        assert!(!engine.work.busy());
+        engine.work(Some(Shot::flat(1.0)));
+        out.clear();
+        render(&slot, &mut out, RATE as usize / 5);
+        assert!(engine.work.busy());
+        engine.stop();
+        out.clear();
+        render(&slot, &mut out, RATE as usize / 5);
+        assert!(
+            !engine.work.busy(),
+            "reset cannot retain a stale machinery loop"
+        );
     }
 
     /// Run against real externally authored Vorbis bytes without an audio device.
