@@ -1,6 +1,6 @@
 # Presentation restart: recovery and working handoff
 
-October 8, 2026. The [production course](production_course.md) remains the
+October 9, 2026. The [production course](production_course.md) remains the
 approved goal. This record replaces the initial assumption that surviving
 remote drafts were the only recoverable work. It distinguishes source recovery,
 developer tools and presentation acceptance.
@@ -36,44 +36,43 @@ historical replay, external backup or new paid campaign is claimed.
 
 ## Current source continuations
 
-The coordinator owns integration, these records, shared runtime seams and
-retirement decisions. Implementers rotate through the queues below with a
-reserved fresh-review slot. A source approval never transfers to changed source
-or supplies missing visual, listening or actual-input acceptance.
+The [current inspection milestone](inspection_reference_019_milestone.md)
+supersedes the pre-milestone pending source descriptions below. It binds the
+combined engineering reference, all 27 selected actual-input sessions, sound
+and experimental checkpoints, completed cleanup and named next owners. The
+coordinator owns integration, these records and retirement decisions. Source
+approval does not supply missing visual, listening or actual-input acceptance.
 
 | Work and owner | Pushed continuation | Current evidence and next action |
 | --- | --- | --- |
-| Terrain, discovery and capture; coordinator | [Integrated draft](https://github.com/jeffreykentjr/thaw-full/pull/725) | All eight unchanged legal-action admissions repeat and replay exactly. Native motion passes; both combined browser release bundles are built and verified. Older native/WebGPU wins retain their original artifacts and producer limits. New native and WebGL2 combined-runtime candidate games pass source-bound input admission and independent full decode. Contact art and listening remain open. Earlier failed browser attempts remain unadmitted. |
+| Terrain, discovery and capture; coordinator | [Merged engineering reference](inspection_reference_019_milestone.md) | Integrated after fresh review and green CI; all 27 selected unchanged mission/renderer and companion sessions pass with complete media. Original failures and exact source identities remain preserved. Human art and listening review remain next. |
 | Compatible field-kit tools; equipment implementer | [Developer tooling](https://github.com/jeffreykentjr/thaw-full/pull/726) | Vessel, open transfer sockets and polygonal-bore fit have source approval and real Blender clearance checks. Integration with the cleanup helper passed fresh affected review and exact-head green CI, then merged. The completed tooling worktree is removed; source and generated check files are preserved. |
 | Glove and family surfaces; equipment implementer | [Staged art](https://github.com/jeffreykentjr/thaw-full/pull/729) | Three local rounds preserve the rig and improve articulation. Full native motion movies pass. Palm and cuff forms and body intersections remain unsatisfactory. Browser still attempts did not show the glove. Pause detail work until workface and station composition improve. |
-| Pending-work poses; coordinator | [Pose continuation](https://github.com/jeffreykentjr/thaw-full/pull/728) | Fresh source review passes delayed-receipt, prefix and spectator controls; five full native motion checks and both browser builds pass. New native and WebGL2 supply games win on combined artifacts. Current-main integration, all mission/renderer coverage and visual contact acceptance remain. |
-| Station work framing; coordinator | [Camera continuation](https://github.com/jeffreykentjr/thaw-full/pull/730) | Camera and hand target the same reachable panel instead of the exhaust. Fresh source review and five unchanged motion checks pass. Full paired frames now face a cropped plain wall: the visible service hardware, safe approach and physical transfer still need implementation. Keep this draft. |
+| Pending-work poses; coordinator | [Integrated engineering](inspection_reference_019_milestone.md) | Installed-terrain receipts and replay prefixes pass fresh composition review, native regressions and actual-input coverage. Absolute contact, anatomy and station transfer remain unaccepted. |
+| Station work framing; coordinator | [Current checkpoint](inspection_reference_019_milestone.md#experimental-checkpoints-and-next-owners) | Exact target/camera engineering is integrated; current first-person gallery and gameplay still crop a wall or ledge. Next: safe approach, visible hardware and physical transfer. |
 | Mineral workfaces; equipment implementer | [Offline blockout authoring](https://github.com/jeffreykentjr/thaw-full/pull/731) | Original low hosts and exposed crystal/ore faces use already consumed resource contacts. Independent packed-geometry, triangle-contact and stock-scale visibility controls pass. Actual supply-seat replay pairs now show a plain slab in scene view and no readable workface in eye view. The bounded wave stopped safely at ten of twelve stills. Placement/contact, depletion/recovery, fog/rewind, materials and candidate input runs remain. No asset is bundled. |
-| Mineral placement and contact; equipment implementer | [Lower blockout](https://github.com/jeffreykentjr/thaw-full/pull/735), [shared scanner and stance repair](https://github.com/jeffreykentjr/thaw-full/pull/755) | Fresh actual-loader review approves the narrow scanner consumer, valid stem recipe and root-down support transform math. All 717 native tests, both strict browser checks and 38 equipment tests pass. Independent full shoe-triangle checks reproduce the old support failure and accept six new original cases plus two translated-ground cases under the unchanged band. Default and cap still miss contact; the stem reaches its selected point but has about 58 to 59 degrees of normal error and only 18 or 26 of 64 referenced positions inside the eye frame. Whole body, host clearance, temporal contact and universal convergence remain unaccepted. A new authored-anchor and shared torso stance passes 722 native tests and both strict browser checks; actual loaded AnimationPlayer and host controls are next. The connected workface must preserve the original host root while fixing these physical defects. |
+| Mineral placement and contact; equipment implementer | [Held scanner/workface source](https://github.com/jeffreykentjr/thaw-full/pull/755) | The bounded actual-loader checkpoint passes scoped contact and foot support. Fresh review accepts only the small-angle support fix. New suit self pairs, rack crossings and incomplete housing framing remain FAIL. Next: coherent whole pose and clearance before another visual wave. |
 | Loaded scanner surface; coordinator | [Held rig checkpoint](https://github.com/jeffreykentjr/thaw-full/pull/749) | The surveyor scanner reaches actual mineral triangles in CPU pending-action checks. Formatting, clippy and 681 native tests pass. The separately loaded first-person instrument and eye framing remain negative. Keep this pushed checkpoint held for a shared grip, viable stance and bounded view acquisition; no GPU or art acceptance follows. |
-| Browser capture tools; coordinator | [Merged tools](https://github.com/jeffreykentjr/thaw-full/pull/740), [script-entry repair](https://github.com/jeffreykentjr/thaw-full/pull/742) | Event, viewport and real held-lock cleanup repairs merged after fresh review and green CI. The resumed actual companion run reached a timely settled debrief, then failed owner validation; it remains unadmitted. The script-entry repair merged after fresh review and green CI; its renewed companion capture passes producer admission and independent decoding. Both completed tools trees are preserved and removed. The older combined driver draft remains held for source carry and renderer acceptance. |
-| Observed contact sound; sound implementer | [Shared-contact continuation](https://github.com/jeffreykentjr/thaw-full/pull/736) | Fresh required-loader review passes 203 controls, 749 native tests and both strict browser checks; a separate current-main carry review passes. The older six-case matrix retains two synchronized native wins, one browser partial and three unattempted cells. Fresh production-selection review passes 205 selfplay tests, 54 independent controls and 12 detected mutants. The new browser attempt legally wins but its producer remains failed because Margulis completed the accepted biofilter trip before an active-only check. Fresh review rejects the completion-aware consumer for ambiguous receipts, retrospective acceptance and incomplete history despite 222 passing tests. A Python-only repair now binds complete result identity and acceptance chronology, checks the existing public sequence and waits on unfinished records. Further fresh review finds collapsed JSON numeric types and a real cleanup fixture failure from inherited ignored SIGINT. Type-preserving result identity and explicit fixture signal readiness are repaired with unchanged deadlines; fresh affected review and new runtime attempts remain. The new six-case denominator is one failed producer and five unattempted cells. One separate required WebGPU404 transport control passes; seven remain. Rust/assets/configurations and reused artifacts are unchanged; the historical build lacks immediate source-end binding. Listening, contact, source continuity and broader composition remain open. |
+| Browser capture tools; coordinator | [Integrated tools and timing repair](inspection_reference_019_milestone.md#reference-and-played-missions) | Typed receipts, real-child cleanup, readiness and early public confinement are integrated after fresh review and green CI. Four new browser conflict captures pass all producer/debrief/expiry gates; their originals stay failed. All 27 selected sessions are complete. |
+| Observed contact sound; sound implementer | [Integrated source and current audio](inspection_reference_019_milestone.md#sound-and-review-media) | Shared source is integrated; the covered draft closed only after its omitted screenshot guard was restored and reviewed. Current controls, material excerpts and actual companion radio are retained. Empty optional responses fail browser startup observation. Next: that narrow fault and human source-continuity/material/listening review. |
 | Relay state authoring; coordinator | [Held offline authoring](https://github.com/jeffreykentjr/thaw-full/pull/769) | Fresh packed-geometry and malformed-input review passes the corrected recipe. Normal, damaged and inactive candidates remain unbundled. Full installed construction/damage/repair/inactive chronology, both cameras, fog/rewind and native/browser art acceptance remain. |
-| Observed repair camera; coordinator | [Held camera continuation](https://github.com/jeffreykentjr/thaw-full/pull/770) | Fresh independent review accepts the corrected rendered-eye origin, bounded history and current fog-cache validity. At the earlier reviewed source, all 620 native tests and both strict browser checks pass, and that exact head has green CI. The current-main carry preserves all code and assets; fresh carry review, current-head CI, matching native/WebGPU/WebGL2 artifacts and complete repair chronology remain open. Independent controls reproduce the old aiming and stale-fog defects. Construction, vertical framing, body contact and visual acceptance are still open. |
+| Observed repair camera; coordinator | [Integrated camera](inspection_reference_019_milestone.md#reference-and-played-missions) | Fresh current-main source review and green CI preceded integration. Covered source draft is closed and preserved. Actual canonical quake/repair chronology is recorded on all three renderers; close-up damage/contact art remains next. |
 | Candidate pack input; coordinator | [Merged consumed-input engineering](https://github.com/jeffreykentjr/thaw-full/pull/739) | Fresh source and current-main audio integration review and exact-head green CI passed before merge. New native and WebGL2 supply games both win and pass producer admission; independent audit verifies consumed staged GLBs, exact runtime artifacts and full media decoding. The first browser attempt remains failed and preserved. Sustained mineral contact art fails, while sound continuity and listening remain open. Its source is pinned and generated files verified externally; the completed tree is removed. |
 | Station service consumer and capture inputs; coordinator | [Merged optional hardware](https://github.com/jeffreykentjr/thaw-full/pull/741), [merged capture extension](https://github.com/jeffreykentjr/thaw-full/pull/750) | Fresh current-main reviews and exact-head green CI passed before both merges. Real geometry, visibility and replacement controls protect publication; native/browser captures now stage and bind the actual panel and dependencies. Actual safe approaches, transfer motion and visual acceptance remain open. The provisional panel is not bundled. Both completed trees are pinned, preserved and removed without force. |
 | Replay replacement identity; coordinator | [Merged engineering](https://github.com/jeffreykentjr/thaw-full/pull/744) | Actual replacement/reset, deferred frames, registered tables, rewind and reconnect controls pass independent positive/old-source-negative/restored-positive execution. Fresh current-main review and green exact-head CI passed before merge. Its completed tree is pinned, preserved and removed without force. |
-| Crowd caches; coordinator | [Held recovery draft](https://github.com/jeffreykentjr/thaw-full/pull/746) | Scoped cache invalidation and bounded eviction controls pass. The new exact-build matrix admits 15 of 18 requested pacing samples; all three crowded native and six crowded browser samples miss the frame budget. Pure-cache source isolation, matching baseline, whole terrain/discovery dependency integration and actual rendered acceptance remain. Older source-bound timings supply no current performance gain. |
-| Crowd measurement harness; coordinator | [Held integrated harness](https://github.com/jeffreykentjr/thaw-full/pull/751), [reviewed source repair](https://github.com/jeffreykentjr/thaw-full/pull/756) | The preceding exact-build matrix remains 15 admitted samples among 18 attempts; crowded scenes miss the frame budget and browser images are blank pre-navigation checks. Actual owner diagnostics identify mounted cargo shadow variants as one late native failure. Statistics-only preparation passes 728 native tests and both strict browser checks. New ordinary native full and follow controls complete from the requested tick; ego still fails on a different prepass owner. Fresh review reproduced a timer starting one frame before observed restoration. A new independent production oracle accepts the correction after detecting the old source and five mutants; all 728 native tests, both strict browser checks and 65 consumers pass. The actual new ego control still fails, now bound to EyeZone zone 2 Stones. The known-stone-only repair passed 729 native tests and both strict browser checks, but its clean native first-person repeat still failed on mounted cargo-pannier prepass variants. A coherent statistics-only successor prepares all currently inherited-visible meshes, including offscreen cargo, after real visibility propagation. It preserves hidden ancestors, seats and existing culling overrides, then restores its own overrides before the full settling interval. All 730 native tests and both strict browser checks pass. The first new timer fixture lacked its primary window; that setup failure and corrected rerun are retained. Clean matching release artifacts, actual runtime repeats and fresh affected review remain next. Keep all failures, readiness checks and separate source bindings; no matched-baseline gain, full-camera acceptance or art pass follows. |
+| Crowd caches and renderer preparation; coordinator | [Integrated renderer checkpoint](inspection_reference_019_milestone.md#reference-and-played-missions) | All eighteen current ordinary/crowd camera/renderer samples are admitted. Crowded means range from 52.43 to 104.10 ms and miss 60 Hz. Earlier failed samples remain historical; numeric gain requires a matching baseline. Source-covered renderer draft is closed and preserved. |
+| Crowd measurement harness; coordinator | [Integrated measurement and repair](inspection_reference_019_milestone.md#reference-and-played-missions) | The current eighteen-cell ordinary/crowd camera/renderer matrix is complete. Earlier matrices and readiness failures remain preserved in the development evidence below. Current means miss 60 Hz in crowds. A numeric gain requires a matching earlier-source clock/viewport control. |
 | Recorded sound continuity; coordinator | [Merged raw-clock repair](https://github.com/jeffreykentjr/thaw-full/pull/747), [merged scheduling observer](https://github.com/jeffreykentjr/thaw-full/pull/754) | The recording-only zero clock and test-browser expired-buffer observer merged after fresh review and exact-head green CI. Actual isolated Web Audio controls expose expired coverage despite zero late starts and nonzero recovered output; parent/current offline PCM is identical for the control graph. These are diagnostics and capture engineering. Runtime source gaps, material sounds and listening remain open. Both completed trees are preserved and removed. |
 | CI package policy; coordinator | [Merged installer improvement](https://github.com/jeffreykentjr/thaw-full/pull/745) | Recommendations are excluded while explicit packages and existing deadlines remain. Fresh review rejects surviving descendants and verifies disappeared-process errors and PID identity. Exact-head green CI passed before merge. The completed tree is pinned, archived and removed; both earlier hosted/review failures remain preserved. |
+| Viewer compatibility; viewer implementer | [Approved Bevy 0.20 continuation](review_milestone_and_bevy_020.md#port-the-viewer-then-the-simulator) | Compatibility migration is underway from current main in a private version-specific target after producing the frozen package. Native, both browser renderers, patched audio and development features remain required. Fresh review and green CI precede integration; simulator migration follows separately. |
 
-A separate [combined terrain and pending-work draft](https://github.com/jeffreykentjr/thaw-full/pull/734),
-owned by the coordinator, has a matching native release build and both browser
-compile/lint paths,
-workspace smoke/validation checks and fresh integration source approval. Its
-independent controls exercise the actual observed/prefix pose path and privacy
-boundaries. Source approval supplies no actual-input or art acceptance. The
-WebGPU and WebGL2 release bundles have now built successfully; their output
-inventory is verified. Prior WASM compile checks did not produce these
-runnable bundles. The station camera and
-bundled art are excluded from this comparison; their
-negative pictures remain unresolved.
+## Earlier development evidence
+
+The following records retain earlier sources, rejected attempts and scoped
+approvals. Their old pending counts do not supersede the current milestone.
+The combined terrain and pending-work engineering is integrated. Its original
+artifacts and failures remain preserved; current reference bindings and all
+selected mission sessions are in the milestone record.
 
 [Offline contact-sound authoring](https://github.com/jeffreykentjr/thaw-full/pull/733)
 has merged after fresh repair and current-main integration review and exact-head
@@ -94,8 +93,9 @@ Instrumentation adds substantial overhead, so the measured drain is not a
 historical uninstrumented latency claim. An actual 1280x577 startup JPEG also
 failed the encoder despite 1280x720 metadata. This deliberately unadmitted
 diagnostic produced no valid movie or audio and cannot classify the earlier
-browser audio gaps. Repair the driver and viewport race without relaxing the
-gate or silently altering frames.
+browser audio gaps. At that checkpoint the driver and viewport race required
+repair without relaxing the gate or silently altering frames. The later
+integrated capture repairs and complete selected matrix supersede that task.
 
 Evidence is under `thaw-restart-evidence/`, beside the healthy checkout.
 The new `candidate-game-fresh-record-audit/AUDIT.md`,
@@ -156,8 +156,9 @@ and owner diagnostics while retaining the new first-person failure.
 source repair and original failed producer/legal-win distinction are bound in
 `material-sound-runtime-continuation/COMPLETED_SUPPLY_ORDER_REPAIR_HANDOFF.md`;
 its current-main carry is preserved. The fresh rejection is in
-`completed-supply-order-history-fresh-review/REPORT.md`; revised source still
-requires genuinely fresh affected review. The subsequent type-conflict and
+`completed-supply-order-history-fresh-review/REPORT.md`; revised source then
+required genuinely fresh affected review. The later typed-receipt replacement
+passed that review and is integrated. The subsequent type-conflict and
 cleanup rejection is preserved in `supply-receipt-sequence-repair-fresh-review/REPORT.md`. The separate
 required404 control is in `material-required-http-webgpu-root-control/REPORT.md`.
 `cargo-measurement-preparation-fresh-review/REPORT.md` preserves the restored
@@ -165,7 +166,7 @@ visibility timer rejection. `renderer-cargo-preparation/three-native-controls.js
 completed readiness controls and different first-person prepass failure. These records retain each source and failed
 attempt; later checkpoints do not relabel their evidence.
 
-## Queue after the immediate repairs
+## Owned follow-ups after the inspection milestone
 
 The largest visible defects are the unreadable mineral worksite, missing
 station input/output hardware, and hand/body intersection. The earlier eye
@@ -194,15 +195,16 @@ the consumed candidate input path is merged and independently admits the two com
 
 | Queue | Accountable owner and next production gate |
 | --- | --- |
-| Geothermal landforms and living basin | World/terrain implementer: use recovered thermal and colony work; compare large, medium and small forms in actual cameras. Three colony test-only commits remain a separate residual review. |
+| Geothermal landforms and living basin | World/terrain implementer: compare large, medium and small forms in actual cameras and implement supported installed placement. Fresh residual review retains fourteen unique colony controls in the held test-only draft. |
 | Scientists, fauna and action consequences | Motion/asset implementer: preserve rigs, finish sampling, repel, construction, damage, maintenance and known environmental response in their existing missions. |
 | Sound and existing cast | Sound implementer: material-specific contact, machine cycles, fauna and ambience driven by observed outcomes; deterministic mixdown, browser output and fresh listening review. Recorded nonzero audio does not establish a good mix. |
-| Crowd and rendering | Rendering implementer: measure the recovered correctness fix on the exact integrated build, ordinary and 48-scientist scenes, three cameras and three renderers. LOD and seeded GPU effects follow measured gains and retain CPU/deterministic fallbacks. Bloom remains a separate unproven investigation. |
-| Creator and player interface | Coordinator and UI implementer: consumed attachments, service contacts, structure states and rig mappings; honest action captions, cancellation/reconnect and all eight actual-input missions. Structure damage art is still unaccepted. |
+| Crowd and rendering | Rendering implementer: retain the completed eighteen-cell matrix, establish a matching numeric baseline and reduce the measured crowd cost. LOD and seeded GPU effects need measured gains and CPU/deterministic fallbacks. Bloom remains a separate unproven investigation. |
+| Creator and player interface | Coordinator and UI implementer: finish installed service contacts, structure-state art and rig mappings. The unchanged missions, both-camera cancellation and reconnect are recorded; physical contact and close-up damage art remain unaccepted. |
 
-A bounded source reconciliation identifies the colony remainder as three unique
-test-only commits, with no production placement consumer. The coordinator owns
-recovering those tests and implementing supported living-basin placement. The
+A fresh residual review identifies the held colony remainder as a 1,189-line
+test-only module with fourteen unique controls and no production placement
+consumer. Its source is preserved and its draft remains open. The world owner
+and coordinator own supported installed living-basin placement. The
 [structure-state staging tools](https://github.com/jeffreykentjr/thaw-full/pull/759)
 merged after fresh review and exact-head green CI. Independent controls cover
 118 repository tests and 45 additional positive and negative cases with real
@@ -229,9 +231,10 @@ native and both browser input exercises pass; normal-speed listening remains
 owned and unfinished. Two older signal-tool and active-canvas drafts were
 closed only after fresh review verified their complete source contributions
 in the accepted replacement. Their source and generated files are preserved;
-their worktrees are retired. Other historical residuals remain owned. The seventeen old
-historical commits remain owned until their full residual disposition is
-reviewed; no old draft is closed on declaration coverage alone.
+their worktrees are retired. The older radio draft's seventeen historical
+commits passed fresh residual review and its covered draft is closed. Its exact
+source and evidence remain preserved. The unique colony placement controls and
+other held art keep their explicit next owners and acceptance gates above.
 The first fresh audit rejected interrupted construction, private cleanup logs
 and secondary report failures. The shared cleanup and launcher repairs pass
 all 19 independent reproductions, with interruption preserved as the original
@@ -255,11 +258,12 @@ bounded task. This is an ownership handoff, not a claim that every queue has an
 active process. Sound, radio, creator, colony and performance history remains
 preserved rather than discarded while supply foundations are repaired.
 
-Seven older terrain/discovery/thermal/evidence drafts have their unique source
-carried into the integrated terrain continuation. They remain open until the
-replacement is accepted and merged. The older production-plan draft was closed
-only after its source carry was verified. Retire old camera, pose, colony,
-structure and performance drafts only after their own residual review.
+Seven older terrain/discovery/thermal/evidence drafts are closed after fresh
+residual review and accepted source integration. Three covered renderer,
+camera and sound continuations are also closed; the sound closure required the
+separately reviewed screenshot-order restoration. Their exact tips and raw
+evidence remain preserved. The unique colony placement draft stays open with
+the installed-placement task above. Other held art drafts keep their own gates.
 
 ## Completion discipline now in use
 
