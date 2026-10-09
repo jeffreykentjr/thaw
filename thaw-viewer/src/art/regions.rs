@@ -28,7 +28,7 @@ use crate::focus::Layers;
 use crate::live::ViewState;
 use crate::overlay_fog::{FogState, FogView};
 use crate::playback::Playback;
-use crate::replay::{Replay, ReplayRes};
+use crate::replay::{MapData, Replay, ReplayRes};
 use crate::view::ScreenScaled;
 
 use super::props::{NodeLooks, PROP_SCALE};
@@ -110,7 +110,11 @@ fn kind_of(b: Biome) -> &'static str {
 
 /// The regions of a map.
 pub fn regions(replay: &Replay) -> Vec<Region> {
-    let zones = &replay.map.zones;
+    on_map(&replay.map)
+}
+
+pub(super) fn on_map(map: &MapData) -> Vec<Region> {
+    let zones = &map.zones;
     zones
         .iter()
         .map(|z| {
@@ -125,8 +129,7 @@ pub fn regions(replay: &Replay) -> Vec<Region> {
             } else {
                 (nearest * RADIUS_SHARE).clamp(RADIUS_MIN, RADIUS_MAX)
             };
-            let kinds: Vec<&str> = replay
-                .map
+            let kinds: Vec<&str> = map
                 .resources
                 .iter()
                 .filter(|n| n.zone_id == z.id)
@@ -251,14 +254,36 @@ fn prop_z(y: f32) -> f32 {
     0.6 - (y * 0.0004).clamp(-0.3, 0.3)
 }
 
-pub fn spawn_regions(mut commands: Commands, replay: Res<ReplayRes>, registry: Res<Registry>) {
+pub fn spawn_regions(
+    mut commands: Commands,
+    replay: Res<ReplayRes>,
+    registry: Res<Registry>,
+    refresh: Option<Res<super::discovery::DiscoveryRefresh>>,
+    satellites: Query<(Entity, &Satellite)>,
+    dressing: Query<(Entity, &Dressing)>,
+) {
+    if super::discovery::refreshing(refresh.as_deref()) {
+        for (entity, satellite) in &satellites {
+            if super::discovery::site_zone(refresh.as_deref(), satellite.zone) {
+                commands.entity(entity).despawn();
+            }
+        }
+        for (entity, dressing) in &dressing {
+            if super::discovery::site_zone(refresh.as_deref(), dressing.zone) {
+                commands.entity(entity).despawn();
+            }
+        }
+    }
     let scope = DespawnOnExit(ViewState::Ready);
     let regions = regions(&replay);
     if crate::palette::isometric() {
         commands.insert_resource(Regions(regions));
         return;
     }
-    for region in &regions {
+    for region in regions
+        .iter()
+        .filter(|region| super::discovery::site_zone(refresh.as_deref(), region.zone))
+    {
         let dirs = route_dirs(&replay, region.center);
         let nodes: Vec<_> = replay
             .map

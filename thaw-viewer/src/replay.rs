@@ -35,6 +35,13 @@ pub struct Replay {
     /// Bumped whenever the model is replaced, so views can rebuild.
     #[serde(skip)]
     pub generation: u64,
+    /// Bumped by every `push_frame`, and `rewinds` by every one that cut
+    /// the timeline back, so a cache of values worked out from the frames
+    /// knows what may have changed (`iso_world::ClipMemo`).
+    #[serde(skip)]
+    pub revision: u64,
+    #[serde(skip)]
+    pub rewinds: u64,
     /// Tables derived from the frames (visibility, memory), extended by
     /// `push_frame` as frames arrive. They survive a model reset, emptied.
     #[serde(skip)]
@@ -43,6 +50,16 @@ pub struct Replay {
     /// the same tick (`memo_vec2`).
     #[serde(skip)]
     pub memo: Memo,
+    /// Ground heights already worked out (`iso_surface::HeightMemo`).
+    #[serde(skip)]
+    pub height_memo: crate::art::iso_surface::HeightMemo,
+    /// Visible ground heights already worked out
+    /// (`iso_surface::GroundMemo`).
+    #[serde(skip)]
+    pub ground_memo: crate::art::iso_surface::GroundMemo,
+    /// Eased body positions already worked out (`motion_plan::PathMemo`).
+    #[serde(skip)]
+    pub path_memo: crate::art::motion_plan::PathMemo,
 }
 
 /// What `Replay::memo_vec2` keys a value by: what it is, the scientist,
@@ -62,16 +79,52 @@ pub struct Memo(std::sync::Mutex<MemoState>);
 struct MemoState {
     frames: (usize, u64, u64),
     values: std::collections::HashMap<MemoKey, Vec2>,
+    positions: std::collections::HashMap<u32, Arc<[Option<Vec2>]>>,
 }
 
 /// Entries the memo holds before it starts over.
 const MEMO_LIMIT: usize = 8192;
 
+impl MemoState {
+    fn clear(&mut self) {
+        self.values.clear();
+        self.positions.clear();
+    }
+
+    fn for_frames(&mut self, frames: (usize, u64, u64)) {
+        if self.frames != frames {
+            self.clear();
+            self.frames = frames;
+        }
+    }
+
+    fn reserve_value(&mut self, agents: usize) {
+        if self.values.len() + self.positions.len() * agents.max(1) + 1 > MEMO_LIMIT {
+            self.positions.clear();
+        }
+        if self.values.len() >= MEMO_LIMIT {
+            self.clear();
+        }
+    }
+
+    fn reserve_positions(&mut self, agents: usize, additional: usize) -> bool {
+        // Position arrays are cheap to rebuild. Their churn must not discard
+        // the drawn positions that avoidance shares across a crowded frame.
+        if self.values.len() + additional > MEMO_LIMIT {
+            return false;
+        }
+        if self.values.len() + self.positions.len() * agents.max(1) + additional > MEMO_LIMIT {
+            self.positions.clear();
+        }
+        true
+    }
+}
+
 impl Memo {
     /// Forget every remembered value.
     pub fn clear(&self) {
         if let Ok(mut state) = self.0.lock() {
-            state.values.clear();
+            state.clear();
         }
     }
 }
@@ -184,7 +237,7 @@ pub struct SubsystemInfo {
     pub buffer_max: f32,
 }
 
-#[derive(Debug, Clone, Default, Deserialize)]
+#[derive(Debug, Clone, Default, Deserialize, PartialEq)]
 pub struct MapData {
     #[serde(default)]
     pub zones: Vec<Zone>,
@@ -194,7 +247,7 @@ pub struct MapData {
     pub resources: Vec<ResourceNode>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, PartialEq)]
 pub struct Zone {
     pub id: u32,
     pub name: String,
@@ -207,7 +260,7 @@ pub struct Zone {
     pub terrain: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, PartialEq)]
 pub struct Route {
     /// Route id as frames name it. Missing in the oldest replays.
     #[serde(default)]
@@ -219,7 +272,7 @@ pub struct Route {
 }
 
 #[allow(dead_code, reason = "read by the overlay packages that follow UI-1")]
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, PartialEq)]
 pub struct ResourceNode {
     /// Node id as frames name it. Version 1 replays use the config index.
     #[serde(default)]
@@ -429,6 +482,24 @@ pub struct AgentFrame {
     pub last_result: Option<String>,
     #[serde(default)]
     pub last_tick: Option<u64>,
+    /// Only this scientist's own action was projected from a filtered seat view.
+    /// Finite gestures cannot appear before that view first observed the action.
+    #[serde(skip)]
+    pub own_action_observed: bool,
+    /// The human seat currently observes its own long work in progress.
+    /// Derived from filtered seat views, including offline seat captures.
+    /// Spectator result events keep their existing presentation schedule.
+    #[serde(skip)]
+    pub own_work_pending: bool,
+    /// Executed own gather evidence frozen from this filtered observation.
+    #[serde(skip)]
+    pub gather_receipt: Option<crate::fx::contact::GatherReceipt>,
+    /// False when any own inventory slot has unknown occupied or malformed contents.
+    #[serde(skip)]
+    pub own_inventory_complete: bool,
+    /// Own public physical support at this observation, independent of its last receipt.
+    #[serde(skip)]
+    pub own_gather_support: Option<crate::fx::contact::GatherSupport>,
     #[serde(default)]
     pub exhausted: bool,
     /// Most recent message this scientist sent that reached a teammate.
@@ -654,7 +725,9 @@ impl Replay {
             .frames
             .last()
             .is_some_and(|prev| frame.tick < prev.tick);
+        self.revision += 1;
         if rewound {
+            self.rewinds += 1;
             let keep = self.frames.partition_point(|f| f.tick < frame.tick);
             self.frames.truncate(keep);
         }
@@ -874,10 +947,7 @@ impl Replay {
             self.generation,
         );
         if let Ok(mut state) = self.memo.0.lock() {
-            if state.frames != frames {
-                state.values.clear();
-                state.frames = frames;
-            }
+            state.for_frames(frames);
             if let Some(v) = state.values.get(&key) {
                 return *v;
             }
@@ -886,10 +956,35 @@ impl Replay {
         if let Ok(mut state) = self.memo.0.lock()
             && state.frames == frames
         {
-            if state.values.len() >= MEMO_LIMIT {
-                state.values.clear();
-            }
+            state.reserve_value(self.episode.agent_count);
             state.values.insert(key, value);
+        }
+        value
+    }
+
+    /// Every scientist's recorded position at this sample. This shares the
+    /// avoidance memo's model invalidation and bounds storage by positions,
+    /// including the scientists held in each array.
+    pub fn memo_positions(&self, tick: f32) -> Arc<[Option<Vec2>]> {
+        let frames = (
+            self.frames.len(),
+            self.frames.last().map_or(0, |f| f.tick),
+            self.generation,
+        );
+        if let Ok(mut state) = self.memo.0.lock() {
+            state.for_frames(frames);
+            if let Some(value) = state.positions.get(&tick.to_bits()) {
+                return value.clone();
+            }
+        }
+        let value: Arc<[Option<Vec2>]> = (0..self.episode.agent_count)
+            .map(|agent| self.agent_position(agent, tick))
+            .collect();
+        if let Ok(mut state) = self.memo.0.lock()
+            && state.frames == frames
+            && state.reserve_positions(self.episode.agent_count, value.len().max(1))
+        {
+            state.positions.insert(tick.to_bits(), value.clone());
         }
         value
     }
@@ -1214,11 +1309,21 @@ mod tests {
             }],
             ..default()
         };
-        let mut r = Replay::default();
+        let mut r = Replay {
+            episode: EpisodeInfo {
+                agent_count: 1,
+                ..default()
+            },
+            ..default()
+        };
         r.push_frame(at(0, 0.0));
         r.push_frame(at(10, 5.0));
         let key = (9, 0, 10.0f32.to_bits(), true, 0);
-        let read = |r: &Replay| r.memo_vec2(key, || r.agent_position(0, 10.0).unwrap());
+        let read = |r: &Replay| {
+            let direct = r.agent_position(0, 10.0).unwrap();
+            assert_eq!(r.memo_positions(10.0)[0], Some(direct));
+            r.memo_vec2(key, || direct)
+        };
         assert_eq!(read(&r), Vec2::new(5.0, 0.0));
         // The same tick again with a corrected position: the count, the
         // last tick and the generation are as they were.
@@ -1226,6 +1331,7 @@ mod tests {
         assert_eq!(read(&r), Vec2::new(7.0, 0.0));
         // A rewind forgets too.
         r.push_frame(at(20, 9.0));
+        assert_eq!(r.memo_positions(20.0)[0], Some(Vec2::new(9.0, 0.0)));
         let later = (9, 0, 20.0f32.to_bits(), true, 0);
         assert_eq!(
             r.memo_vec2(later, || r.agent_position(0, 20.0).unwrap()),
@@ -1233,10 +1339,75 @@ mod tests {
         );
         r.push_frame(at(10, 1.0));
         r.push_frame(at(20, 2.0));
+        assert_eq!(r.memo_positions(20.0)[0], Some(Vec2::new(2.0, 0.0)));
+        r.generation += 1;
+        r.frames.last_mut().unwrap().agents[0].x = Some(3.0);
+        assert_eq!(r.memo_positions(20.0)[0], Some(Vec2::new(3.0, 0.0)));
         assert_eq!(
             r.memo_vec2(later, || r.agent_position(0, 20.0).unwrap()),
-            Vec2::new(2.0, 0.0)
+            Vec2::new(3.0, 0.0)
         );
+    }
+
+    #[test]
+    fn sampled_position_churn_keeps_valid_drawn_values() {
+        let mut replay = tiny();
+        replay.episode.agent_count = 48;
+        let calls = std::cell::Cell::new(0);
+        let key = (9, 0, 0, false, 0);
+        let compute = || {
+            calls.set(calls.get() + 1);
+            Vec2::new(12.0, 34.0)
+        };
+        let expected = replay.memo_vec2(key, compute);
+        for tick in 0..MEMO_LIMIT {
+            replay.memo_positions(tick as f32 * 0.25);
+        }
+        assert_eq!(replay.memo_vec2(key, compute), expected);
+        assert_eq!(
+            calls.get(),
+            1,
+            "position samples evicted a valid drawn value"
+        );
+    }
+
+    #[test]
+    fn sampled_positions_do_not_replace_a_full_drawn_value_cache() {
+        let mut replay = tiny();
+        replay.episode.agent_count = 48;
+        let key = |tick| (9, 0, tick, false, 0);
+        for tick in 0..MEMO_LIMIT {
+            replay.memo_vec2(key(tick as u32), || Vec2::splat(tick as f32));
+        }
+        for tick in [0.25, 1.25, 2.25] {
+            let positions = replay.memo_positions(tick);
+            for (agent, actual) in positions.iter().enumerate() {
+                assert_eq!(*actual, replay.agent_position(agent, tick));
+            }
+        }
+        let calls = std::cell::Cell::new(0);
+        assert_eq!(
+            replay.memo_vec2(key(0), || {
+                calls.set(calls.get() + 1);
+                Vec2::ZERO
+            }),
+            Vec2::ZERO
+        );
+        assert_eq!(calls.get(), 0, "position samples replaced the full cache");
+        let state = replay.memo.0.lock().unwrap();
+        assert!(state.values.len() + state.positions.len() * 48 <= MEMO_LIMIT);
+    }
+
+    #[test]
+    fn memo_storage_is_bounded_for_crowds_and_seeks() {
+        let mut r = tiny();
+        r.episode.agent_count = 48;
+        for tick in 0..MEMO_LIMIT {
+            r.memo_positions(tick as f32 * 0.25);
+            r.memo_vec2((9, 0, tick as u32, false, 0), || Vec2::ZERO);
+            let state = r.memo.0.lock().unwrap();
+            assert!(state.values.len() + state.positions.len() * 48 <= MEMO_LIMIT);
+        }
     }
 
     #[test]

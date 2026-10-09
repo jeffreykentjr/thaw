@@ -41,12 +41,14 @@ pub mod radio;
 use bevy::prelude::*;
 
 use crate::camera::{CameraRig, IsoCamera};
+use crate::fx::contact::ContactMaterial;
 use crate::live::ViewState;
 use crate::playback::Playback;
 use crate::replay::{Frame, Replay, ReplayRes};
 
 pub use bank::FILES as SOUND_FILES;
 use bank::Sound;
+pub(crate) use bank::{configure_contact_samples, contact_sources};
 use engine::Engine;
 pub use mix::{AudioMix, Bus};
 use mix::{Class, Duck, Layer, Listener, Shot, Speaker, cue_shot, emitters, layer_levels};
@@ -57,6 +59,9 @@ pub enum Cue {
     Deposit(u8),
     Process,
     Gather,
+    GatherCrystal,
+    GatherOre,
+    GatherBiological,
     Critical,
     Failed,
     PowerDown,
@@ -83,6 +88,9 @@ impl Cue {
             Cue::Deposit(_) => Sound::DepositBio,
             Cue::Process => Sound::Process,
             Cue::Gather => Sound::Gather,
+            Cue::GatherCrystal => Sound::GatherCrystal,
+            Cue::GatherOre => Sound::GatherOre,
+            Cue::GatherBiological => Sound::GatherBiological,
             Cue::Critical => Sound::Critical,
             Cue::Failed => Sound::Failed,
             Cue::PowerDown => Sound::PowerDown,
@@ -107,7 +115,7 @@ impl Cue {
     fn trim(self) -> f32 {
         match self {
             Cue::Process => 0.5,
-            Cue::Gather => 0.9,
+            Cue::Gather | Cue::GatherCrystal | Cue::GatherOre | Cue::GatherBiological => 0.9,
             Cue::Deposit(_) => 0.8,
             // Repeats every 120 ticks while a buffer is low.
             Cue::Critical => 0.55,
@@ -343,7 +351,7 @@ pub(crate) fn heard(
         match agent.last.as_deref() {
             Some("deposit") => push(Cue::Deposit(lane(before, after)), at),
             Some("process") => push(Cue::Process, at),
-            Some("gather") => push(Cue::Gather, at),
+            Some("gather") if !agent.own_action_observed => push(Cue::Gather, at),
             Some("repel") => push(Cue::Repel, at),
             Some("quarantine") => push(Cue::Quarantine, at),
             _ => {}
@@ -504,6 +512,57 @@ fn heard_between(
     out.sort_by_key(|h| !matches!(h.cue.class(), Class::Alert | Class::Stinger));
     out.truncate(budget);
     out
+}
+
+/// The ordinary playback interval, shared by live audio and device-free
+/// rendering. Contacts may fall between frames, so time crosses them even
+/// when the frame index does not change. Callers skip seek/reset intervals.
+pub(crate) fn heard_interval(
+    replay: &Replay,
+    after: f32,
+    through: f32,
+    seat: bool,
+    own: Option<usize>,
+    budget: usize,
+) -> Vec<Heard> {
+    if through <= after {
+        return Vec::new();
+    }
+    let previous = replay.sample(after).a;
+    let index = replay.sample(through).a;
+    if index.saturating_sub(previous) > 24 {
+        return Vec::new();
+    }
+    let mut out = heard_between(replay, previous, index, seat, own, usize::MAX);
+    if let Some(table) = replay.table::<crate::fx::beats::BeatTable>() {
+        out.extend(
+            table
+                .gather_contacts(after, through)
+                .filter(|c| !seat || own == Some(c.agent))
+                .map(|c| Heard {
+                    cue: gather_cue(c.material),
+                    at: c.at,
+                    tick: c.tick.ceil() as u64,
+                }),
+        );
+    }
+    out.sort_by_key(|h| {
+        (
+            !matches!(h.cue.class(), Class::Alert | Class::Stinger),
+            h.tick,
+        )
+    });
+    out.truncate(budget);
+    out
+}
+
+pub(crate) fn gather_cue(material: ContactMaterial) -> Cue {
+    match material {
+        ContactMaterial::Generic => Cue::Gather,
+        ContactMaterial::Crystal => Cue::GatherCrystal,
+        ContactMaterial::Ore => Cue::GatherOre,
+        ContactMaterial::Biological => Cue::GatherBiological,
+    }
 }
 
 /// Seconds between the onsets of sounds that arrive together.
@@ -703,6 +762,7 @@ fn update(
         return;
     }
     let previous = audio.last_index.unwrap_or(index);
+    let previous_tick = audio.last_tick;
     audio.last_index = Some(index);
     audio.last_tick = playback.tick;
     let tick_rate = replay.episode.tick_rate.unwrap_or(60.0).max(1.0);
@@ -722,7 +782,7 @@ fn update(
     audio.active = active;
 
     let mut cues = Vec::new();
-    if active && index > previous && index - previous <= 24 {
+    if active && index - previous <= 24 {
         // A seek, reconnect catch-up or live snapshot jump must not burst
         // through all historical cues. Normal sparse stream frames are
         // still covered.
@@ -730,7 +790,7 @@ fn update(
             .as_ref()
             .and_then(|s| s.seat())
             .map(|id| id as usize);
-        cues = heard_between(&replay, previous, index, audio.seat, own, 4);
+        cues = heard_interval(&replay, previous_tick, playback.tick, audio.seat, own, 4);
     }
     if active && !audio.seat && ending {
         let won = replay.episode.outcome.as_deref().is_some_and(|v| {
@@ -1004,6 +1064,34 @@ mod tests {
         assert_eq!(sources.len(), crate::asset_source::RAW_COUNT);
     }
 
+    #[test]
+    fn observed_materials_select_distinct_routine_cues_with_the_existing_trim() {
+        for (material, cue, sound) in [
+            (ContactMaterial::Generic, Cue::Gather, Sound::Gather),
+            (
+                ContactMaterial::Crystal,
+                Cue::GatherCrystal,
+                Sound::GatherCrystal,
+            ),
+            (ContactMaterial::Ore, Cue::GatherOre, Sound::GatherOre),
+            (
+                ContactMaterial::Biological,
+                Cue::GatherBiological,
+                Sound::GatherBiological,
+            ),
+        ] {
+            assert_eq!(gather_cue(material), cue);
+            assert_eq!(cue.sound(), sound);
+            assert_eq!(cue.class(), Class::Action);
+            assert_eq!(cue.trim(), Cue::Gather.trim());
+            assert_eq!(
+                crate::ui::toasts::cue_toast(cue).unwrap().title,
+                "Sample gathered"
+            );
+        }
+        assert_eq!(Sound::RADIO.len(), 16);
+    }
+
     /// Records what reaches the output.
     #[derive(Default)]
     struct Recorder {
@@ -1259,6 +1347,10 @@ mod tests {
     /// or `ambience`, for stems). Each one-shot is printed as a `cue` line
     /// (time, sound, gain, pan, cutoff, send), or a `drop` line when the
     /// mixer refused it (a repeat, or no voice free).
+    /// `_SEAT` reads a filtered seat JSONL capture instead of `_REC`; `_PACK`
+    /// consumes an optional contact-sound pack and asserts its decoded samples
+    /// differ from the bundled fallback. Run only this ignored test in its own
+    /// process when selecting a pack, because runtime pack selection is global.
     #[test]
     #[ignore]
     fn mixdown() {
@@ -1300,6 +1392,25 @@ mod tests {
         };
         let env = |name: &str| std::env::var(format!("THAW_AUDIO_MIXDOWN_{name}")).ok();
         let num = |name: &str| env(name).map(|v| v.parse::<f32>().unwrap());
+        let mut selected_contacts = Vec::new();
+        if let Some(path) = env("PACK") {
+            let path = std::path::Path::new(&path).canonicalize().unwrap();
+            let pack =
+                crate::art::presentation::parse(&std::fs::read_to_string(&path).unwrap()).unwrap();
+            let root = path.parent().unwrap().join(&pack.root);
+            selected_contacts = pack
+                .contact_sounds
+                .keys()
+                .map(|kind| match kind.as_str() {
+                    "crystal" => Sound::GatherCrystal,
+                    "ore" => Sound::GatherOre,
+                    "biological" => Sound::GatherBiological,
+                    _ => unreachable!(),
+                })
+                .collect();
+            crate::art::presentation::install(pack);
+            configure_contact_samples(root.to_str().unwrap());
+        }
         let rec = env("REC").unwrap_or_else(|| {
             concat!(
                 env!("CARGO_MANIFEST_DIR"),
@@ -1307,9 +1418,43 @@ mod tests {
             )
             .into()
         });
-        let replay = crate::replay::ReplayRes(
-            crate::adapter::replay_from_recording(&std::fs::read(rec).unwrap()).unwrap(),
-        );
+        let mut own = None;
+        let replay = if let Some(path) = env("SEAT") {
+            use thaw_protocol::seat::SeatServerMessage;
+            let messages =
+                crate::seat::link::parse_capture(&std::fs::read_to_string(path).unwrap()).unwrap();
+            let hello = messages
+                .iter()
+                .find_map(|m| match m {
+                    SeatServerMessage::Hello(h) => Some(h),
+                    _ => None,
+                })
+                .expect("seat capture needs a hello");
+            own = Some(hello.seat as usize);
+            let (mut replay, mut world) = crate::seat::model::replay_from_hello(hello);
+            for message in &messages {
+                if let SeatServerMessage::View(view) = message
+                    && view.obs.agent.id == hello.seat
+                {
+                    crate::seat::model::grow_nodes(&mut replay, &view.obs);
+                    let (frame, _) = crate::seat::model::frames_from_view(
+                        &replay, &mut world, hello, view.tick, &view.obs,
+                    );
+                    replay.push_frame(frame);
+                }
+            }
+            assert!(
+                !replay.frames.is_empty(),
+                "seat capture needs matching filtered views"
+            );
+            crate::replay::ReplayRes(replay)
+        } else {
+            crate::replay::ReplayRes(
+                crate::adapter::replay_from_recording(&std::fs::read(rec).unwrap()).unwrap(),
+            )
+        };
+        let mut replay = replay;
+        replay.register::<crate::fx::beats::BeatTable>();
         const RATE: u32 = 44_100;
         const FPS: usize = 60;
         let seconds = num("SECONDS").unwrap_or(20.0);
@@ -1319,10 +1464,18 @@ mod tests {
 
         // The window with the most cues, unless a start is given.
         let start = num("START").unwrap_or_else(|| {
-            let ticks: Vec<f32> = (1..replay.frames.len())
-                .flat_map(|i| heard_between(&replay, i - 1, i, false, None, 4))
+            let mut ticks: Vec<f32> = (1..replay.frames.len())
+                .flat_map(|i| heard_between(&replay, i - 1, i, own.is_some(), own, 4))
                 .map(|h| h.tick as f32)
                 .collect();
+            ticks.extend(
+                replay
+                    .table::<crate::fx::beats::BeatTable>()
+                    .unwrap()
+                    .gather_contacts(replay.first_tick(), replay.last_tick())
+                    .filter(|c| own.is_none_or(|id| c.agent == id))
+                    .map(|c| c.tick),
+            );
             ticks
                 .iter()
                 .copied()
@@ -1337,6 +1490,23 @@ mod tests {
             renderer: slot.clone(),
         })
         .unwrap();
+        for sound in selected_contacts {
+            let data = engine.data(sound);
+            assert!(
+                data != engine.data(Sound::Gather),
+                "{sound:?} silently fell back to Gather"
+            );
+            let peak = data
+                .frames
+                .iter()
+                .map(|f| f.left.abs().max(f.right.abs()))
+                .fold(0.0_f32, f32::max);
+            eprintln!(
+                "loaded {sound:?}: {} frames, decoded peak {:.3} dBFS",
+                data.frames.len(),
+                20.0 * peak.log10()
+            );
+        }
         let mut mix = AudioMix::default();
         match env("MUTE").as_deref() {
             Some("world") => mix.world = 0.0,
@@ -1350,6 +1520,7 @@ mod tests {
         let mut duck = Duck::default();
         let mut tick = start.max(replay.first_tick());
         let mut last = replay.sample(tick).a;
+        let mut last_tick = tick;
         let mut samples = Vec::new();
         let mut count = 0;
         for frame in 0..(seconds * FPS as f32) as usize {
@@ -1379,12 +1550,13 @@ mod tests {
                 at: frame as f32 / FPS as f32,
             };
             let index = replay.sample(tick).a;
-            if index > last {
-                let heard = heard_between(&replay, last, index, false, None, 4);
+            if index >= last {
+                let heard = heard_interval(&replay, last_tick, tick, own.is_some(), own, 4);
                 voice(Some(&mut tap), &heard, &listener, &mut duck);
                 count += heard.len();
             }
             last = index;
+            last_tick = tick;
             duck.update(1.0 / FPS as f32);
             ambience(&mut tap, &replay, replay.frame(tick), &listener, true);
             let duck_gain = duck.gain();

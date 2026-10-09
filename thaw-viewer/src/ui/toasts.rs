@@ -71,7 +71,9 @@ pub fn cue_toast(cue: Cue) -> Option<Toast> {
             )
         }
         Cue::Process => Toast::new(UiIcon::Process, "Cargo processed", "Ready to deposit", Info),
-        Cue::Gather => Toast::new(UiIcon::Gather, "Sample gathered", "Stowed in cargo", Info),
+        Cue::Gather | Cue::GatherCrystal | Cue::GatherOre | Cue::GatherBiological => {
+            Toast::new(UiIcon::Gather, "Sample gathered", "Stowed in cargo", Info)
+        }
         Cue::Critical => Toast::new(
             UiIcon::Alert,
             "Reserve critical",

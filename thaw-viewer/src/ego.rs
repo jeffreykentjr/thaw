@@ -241,6 +241,29 @@ fn work_target(replay: &Replay, k: usize, tick: f32) -> Option<Vec2> {
     (!beside_station).then_some(at)
 }
 
+/// A repair faces its exact observed structure, never a guessed zone target.
+/// Its eye can stand outside the structure even when the recorded actor is
+/// at its center, so aiming must use the eye's eased historical spot.
+fn repair_target(replay: &Replay, view: EgoInputs, k: usize, tick: f32) -> Option<Vec2> {
+    let frame = replay.try_frame(tick)?;
+    let actor = frame.agents.get(k)?;
+    if verb(&actor.action) != "repair" {
+        return None;
+    }
+    let id = actor
+        .target
+        .as_deref()?
+        .strip_prefix("structure ")?
+        .parse::<u32>()
+        .ok()?;
+    let structure = frame.structures.iter().find(|s| s.id == id)?;
+    let at = Vec2::new(structure.x, structure.y);
+    let empty = FogView::default();
+    (at.is_finite()
+        && crate::art::presentation::structure_shown(replay, view.fog.unwrap_or(&empty), at))
+    .then_some(at)
+}
+
 /// The heading at `tick`, if the scientist has one there: the way it walked
 /// over the last `STEP_TICKS`, else toward the work its beat plays at
 /// (`beat_site`), else toward what its action works. The walk is along the
@@ -253,6 +276,19 @@ pub fn raw_heading(
     k: usize,
     tick: f32,
     ahead: bool,
+) -> Option<Vec2> {
+    raw_heading_from(replay, view, k, tick, ahead, None)
+}
+
+/// The history supplies its already sampled eye, avoiding a second history
+/// evaluation while it computes the targets of a step.
+fn raw_heading_from(
+    replay: &Replay,
+    view: EgoInputs,
+    k: usize,
+    tick: f32,
+    ahead: bool,
+    sampled_eye: Option<Vec2>,
 ) -> Option<Vec2> {
     use crate::art::motion_plan;
     let p = replay.agent_position(k, tick)?;
@@ -267,6 +303,27 @@ pub fn raw_heading(
     let walked = now - before;
     if walked.length() > WALK_EPS {
         return Some(walked.normalize());
+    }
+    if verb(&replay.try_frame(tick)?.agents.get(k)?.action) == "repair" {
+        let target = repair_target(replay, view, k, tick)?;
+        let eye = match sampled_eye {
+            Some(eye) => eye,
+            None => {
+                let (placed, _) = eye_spot(replay, view.fog, k, tick)?;
+                let fog = match view.fog {
+                    Some(f) if f.on => FogHistory::Current(f),
+                    _ => FogHistory::Off,
+                };
+                placed
+                    + with_history(replay, None, fog, view.anchors, k, |h| {
+                        let push = h.eased_push(tick);
+                        h.retain_near(tick);
+                        push
+                    })
+            }
+        };
+        let to = target - eye;
+        return (to.length() > FACE_MIN).then(|| to.normalize());
     }
     // The eye stands where the suit is drawn: on the station's apron there.
     let from = crate::agents::apron_position(replay, k, p);
@@ -320,6 +377,10 @@ pub fn beat_site(
 ) -> Option<Vec2> {
     match beat.kind {
         BeatKind::Gather => {
+            if beat.observed_gather() {
+                crate::fx::beats::frozen_gather_site(replay, beat, view.fog, tick, true)?;
+                return beat.surface.map(|surface| surface.at);
+            }
             let id = beat.node?;
             let node = replay.map.resources.iter().find(|n| n.id == id)?;
             crate::art::iso_effects::node_work_point(replay, node)
@@ -561,6 +622,9 @@ type Targets = (Option<Vec2>, f32, bool);
 #[derive(Clone, Default)]
 struct Track {
     grid: Grid,
+    /// Current fog applies one snapshot to every historical sample. Changing
+    /// it invalidates the cached clearance and look, even at the same tick.
+    current_fog: Option<FogView>,
     pushes: BTreeMap<i64, Vec2>,
     heights: BTreeMap<i64, f32>,
     targets: BTreeMap<i64, Targets>,
@@ -633,7 +697,7 @@ pub struct EyeMemo {
 /// One eye's history: the scientist, the fog it is computed under, the
 /// station anchors its station work faces (bit patterns), and whether it
 /// carries the look at the work (the camera) or only the heading.
-type MemoKey = (usize, FogMode, [u32; 12], bool);
+type MemoKey = (usize, FogMode, [u32; 12], bool, u64);
 
 impl crate::replay::DerivedTable for EyeMemo {
     fn push(
@@ -755,6 +819,15 @@ struct History<'a> {
 }
 
 impl History<'_> {
+    fn retain_near(&mut self, tick: f32) {
+        let (i, _) = self.grid.locate(tick);
+        let n = self.grid.anchor_steps();
+        let block = i.div_euclid(n);
+        let current = ((block - 1) * n).max(self.grid.first);
+        let earlier = ((block - 2) * n).max(self.grid.first);
+        self.track.keep_near(&[earlier, current], i + 1);
+    }
+
     fn fog_at(&mut self, tick: f32) -> Option<FogView> {
         let frame = self.replay.try_frame(tick).map_or(tick, |f| f.tick as f32);
         if let Some((at, fog)) = &self.last_fog
@@ -874,20 +947,22 @@ impl History<'_> {
             fog: fog.as_ref(),
             anchors: self.anchors,
         };
-        let raw = raw_heading(self.replay, view, self.k, t, false);
-        let targets = match (self.pitched, self.replay.agent_position(self.k, t)) {
-            (Some(replay), Some(p)) => {
-                // The look is aimed from where the eye stood at that step.
-                let empty = FogView::default();
-                let placed = crate::agents::unpushed_position(
-                    replay,
-                    fog.as_ref().unwrap_or(&empty),
-                    self.k,
-                    t,
-                    p,
-                    false,
-                );
-                let at = placed + self.eased_push(t);
+        let eye = self.replay.agent_position(self.k, t).map(|p| {
+            let empty = FogView::default();
+            let placed = crate::agents::unpushed_position(
+                self.replay,
+                fog.as_ref().unwrap_or(&empty),
+                self.k,
+                t,
+                p,
+                false,
+            );
+            placed + self.eased_push(t)
+        });
+        let raw = raw_heading_from(self.replay, view, self.k, t, false, eye);
+        let targets = match (self.pitched, eye) {
+            (Some(replay), Some(at)) => {
+                // Heading and pitch share the eye rendered at this step.
                 let from = Vec3::new(at.x, self.eased_ground(t) + EYE_HEIGHT, at.y);
                 let (down, repel) = work_look(replay, fog.as_ref(), self.anchors, self.k, t, from);
                 (raw, down, repel)
@@ -909,8 +984,8 @@ impl History<'_> {
                 fog: fog.as_ref(),
                 anchors: self.anchors,
             };
-            let h = held_heading(self.replay, view, self.k, t, false);
-            let (_, pitch, _) = self.targets(start);
+            let (raw, pitch, _) = self.targets(start);
+            let h = raw.unwrap_or_else(|| held_heading(self.replay, view, self.k, t, false));
             self.track.runs.insert(
                 start,
                 vec![Look {
@@ -1060,7 +1135,7 @@ fn eye_look(
         } else {
             look
         };
-        h.track.keep_near(&[earlier, current], i + 1);
+        h.retain_near(tick);
         out
     })
 }
@@ -1076,9 +1151,19 @@ fn with_history<R>(
     k: usize,
     f: impl FnOnce(&mut History) -> R,
 ) -> R {
-    let key: MemoKey = (k, fog.mode(), anchor_bits(anchors), pitched.is_some());
+    let key: MemoKey = (
+        k,
+        fog.mode(),
+        anchor_bits(anchors),
+        pitched.is_some(),
+        crate::art::installed_terrain::revision(replay),
+    );
     let grid = Grid::of(replay);
     let memo = replay.table::<EyeMemo>();
+    let current_fog = match fog {
+        FogHistory::Current(current) => Some(current),
+        _ => None,
+    };
     // Taken out of the memo while in use (no copy), and put back after.
     let track = memo
         .and_then(|m| {
@@ -1088,8 +1173,12 @@ fn with_history<R>(
                 .1
                 .remove(&key)
         })
-        .filter(|t| t.grid == grid)
-        .unwrap_or(Track { grid, ..default() });
+        .filter(|t| t.grid == grid && t.current_fog.as_ref() == current_fog)
+        .unwrap_or_else(|| Track {
+            grid,
+            current_fog: current_fog.cloned(),
+            ..default()
+        });
     let mut history = History {
         replay,
         pitched,
@@ -1936,6 +2025,9 @@ pub fn work_site(
     tick: f32,
     eye: Vec3,
 ) -> Option<Vec3> {
+    if beat.observed_gather() {
+        return crate::fx::beats::frozen_gather_site(replay, beat, fog, tick, true);
+    }
     let site = beat_site(
         replay,
         EgoInputs { fog, anchors },
@@ -3661,6 +3753,176 @@ mod tests {
         assert_eq!(clear_of_structures(&r, Some(&fog), 1.0, near), near);
         fog.zones.insert(4, crate::overlay_fog::FogState::InView);
         assert!(clear_of_structures(&r, Some(&fog), 1.0, near).distance(hub) > station);
+    }
+
+    fn repair_clearance_scene() -> Replay {
+        let mut replay = walk();
+        let target = Vec2::new(60.0, 10.0);
+        replay.map.zones = vec![zone(4, target.x, target.y)];
+        for frame in &mut replay.frames {
+            frame.agents[0].x = Some(target.x);
+            frame.agents[0].y = Some(target.y);
+            frame.agents[0].action = "repair".into();
+            frame.agents[0].target = Some("structure 287".into());
+            frame.structures = vec![crate::replay::StructureFrame {
+                id: 287,
+                kind: "comm_relay".into(),
+                x: target.x,
+                y: target.y,
+                hp: 0.65,
+                op: true,
+            }];
+            if frame.tick < 100 {
+                frame.fauna = vec![crate::replay::FaunaFrame {
+                    id: 7,
+                    kind: "leviathan".into(),
+                    x: 50.0,
+                    y: 10.0,
+                    ..default()
+                }];
+            }
+        }
+        replay
+    }
+
+    #[test]
+    fn repair_aim_tracks_the_rendered_eye_when_creature_clearance_eases() {
+        let replay = ReplayRes(repair_clearance_scene());
+        let target = Vec2::new(60.0, 10.0);
+        let tick = 103.0;
+        let (_, instant) = eye_spot(&replay, None, 0, tick).unwrap();
+        let eye = eye_ground(&replay, None, FogHistory::Off, None, 0, tick).unwrap();
+        assert!(eye.distance(instant) > 30.0);
+        let expected = (target - eye).normalize();
+        let raw = raw_heading(&replay, EgoInputs::default(), 0, tick, false).unwrap();
+        assert!(raw.distance(expected) < 1e-5);
+        let grid = Grid::of(&replay);
+        let (i, _) = grid.locate(tick);
+        let sampled_tick = grid.tick(i);
+        let sampled_eye =
+            eye_ground(&replay, None, FogHistory::Off, None, 0, sampled_tick).unwrap();
+        let sampled_expected = (target - sampled_eye).normalize();
+        for pitched in [None, Some(&replay)] {
+            let history_target = with_history(&replay, pitched, FogHistory::Off, None, 0, |h| {
+                h.targets(i).0.unwrap()
+            });
+            assert!(history_target.distance(sampled_expected) < 1e-5);
+        }
+        let mut prefix = replay.0.clone();
+        prefix.frames.truncate(tick as usize + 1);
+        assert_eq!(
+            raw_heading(&prefix, EgoInputs::default(), 0, tick, false),
+            Some(raw)
+        );
+    }
+
+    #[test]
+    fn repair_clearance_memo_respects_current_visibility_changes() {
+        let fresh = repair_clearance_scene();
+        let mut cached = fresh.clone();
+        cached.register::<EyeMemo>();
+        let visible = FogView {
+            on: true,
+            focus: Some(0),
+            zones: [(4, crate::overlay_fog::FogState::InView)].into(),
+            ..default()
+        };
+        let mut hidden = visible.clone();
+        hidden.hidden_fauna.insert(7);
+        let view = |fog| EgoInputs {
+            fog: Some(fog),
+            anchors: None,
+        };
+        let visible_aim = raw_heading(&fresh, view(&visible), 0, 50.0, false).unwrap();
+        let hidden_aim = raw_heading(&fresh, view(&hidden), 0, 50.0, false).unwrap();
+        assert!(visible_aim.distance(hidden_aim) > 0.5);
+        for fog in [&visible, &hidden, &visible] {
+            assert_eq!(
+                raw_heading(&cached, view(fog), 0, 50.0, false),
+                raw_heading(&fresh, view(fog), 0, 50.0, false)
+            );
+            assert_eq!(
+                heading_in(&cached, view(fog), 0, 50.0),
+                heading_in(&fresh, view(fog), 0, 50.0)
+            );
+        }
+    }
+
+    #[test]
+    fn direct_repair_queries_keep_only_the_active_history_window() {
+        let mut replay = repair_clearance_scene();
+        for tick in 301..=1800 {
+            let mut frame = replay.frames.last().unwrap().clone();
+            frame.tick = tick;
+            replay.frames.push(frame);
+        }
+        let fresh = replay.clone();
+        replay.register::<EyeMemo>();
+        let grid = Grid::of(&replay);
+        let bound = 3 * grid.anchor_steps() + grid.ease_steps() + grid.ground_steps() + 2;
+        for tick in (0..1800).step_by(2) {
+            let _ = raw_heading(&replay, EgoInputs::default(), 0, tick as f32, false);
+        }
+        for tick in [1700.0, 50.0, 1400.0, 103.0, 1700.0] {
+            assert_eq!(
+                raw_heading(&replay, EgoInputs::default(), 0, tick, false),
+                raw_heading(&fresh, EgoInputs::default(), 0, tick, false)
+            );
+            assert_eq!(heading(&replay, 0, tick), heading(&fresh, 0, tick));
+        }
+        let memo = replay.table::<EyeMemo>().unwrap();
+        for track in memo.tracks.lock().unwrap().1.values() {
+            assert!(track.pushes.len() <= bound as usize);
+            assert!(track.heights.len() <= bound as usize);
+            assert!(track.targets.len() <= bound as usize);
+            assert!(track.runs.len() <= 2);
+        }
+    }
+
+    #[test]
+    fn a_repair_at_the_structure_center_faces_it_from_the_cleared_eye() {
+        let mut replay = walk();
+        let at = Vec2::new(60.0, 10.0);
+        replay.map.zones = vec![zone(4, at.x, at.y)];
+        for frame in &mut replay.frames {
+            let actor = &mut frame.agents[0];
+            actor.x = Some(at.x);
+            actor.y = Some(at.y);
+            actor.action = "repair".into();
+            actor.target = Some("structure 287".into());
+            actor.zone = Some(4);
+            frame.structures = vec![crate::replay::StructureFrame {
+                id: 287,
+                kind: "comm_relay".into(),
+                x: at.x,
+                y: at.y,
+                hp: 0.65,
+                op: true,
+            }];
+        }
+        let view = EgoInputs::default();
+        let (_, eye) = eye_spot(&replay, None, 0, 100.0).unwrap();
+        let expected = (at - eye).normalize();
+        let actual = raw_heading(&replay, view, 0, 100.0, false).unwrap();
+        assert!((actual - expected).length() < 1e-6);
+        assert!((eye - at).length() > STRUCTURE_EYE_CLEAR);
+
+        let mut fog = FogView {
+            on: true,
+            ..default()
+        };
+        fog.zones
+            .insert(4, crate::overlay_fog::FogState::Remembered);
+        let hidden = EgoInputs {
+            fog: Some(&fog),
+            anchors: None,
+        };
+        assert_eq!(raw_heading(&replay, hidden, 0, 100.0, false), None);
+        replay.frames[100].structures.clear();
+        assert_eq!(raw_heading(&replay, view, 0, 100.0, false), None);
+        assert_eq!(repair_target(&replay, view, 0, 99.0), Some(at));
+        replay.frames[99].agents[0].target = Some("structure 999".into());
+        assert_eq!(raw_heading(&replay, view, 0, 99.0, false), None);
     }
 
     /// A frame with a leviathan (id 7) at `at`.

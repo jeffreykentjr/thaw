@@ -13,18 +13,16 @@
 //! routes, the nodes, the station and the baked landform sections, and it
 //! stands only where every state of knowledge draws the ground at the same
 //! height (so it never floats over a ground a view has not seen, or sinks
-//! into one it has). No seat knowledge, no frame, no terrain state.
+//! into one it has). Only the current public map, never frames or hidden
+//! terrain state.
 
 use bevy::asset::RenderAssetUsages;
-use bevy::camera::visibility::RenderLayers;
 use bevy::mesh::PrimitiveTopology;
 use bevy::prelude::*;
 
 use crate::camera::CameraRig;
-use crate::live::ViewState;
 use crate::replay::ReplayRes;
 
-use super::iso_horizon::FrozenTerrain;
 use super::iso_surface::visible_ground_height;
 use super::iso_thermal_material::{ATTRIBUTE_SPLAT_A, ATTRIBUTE_SPLAT_B};
 use super::landform_patch;
@@ -346,7 +344,398 @@ fn settled_ground(p: Vec2, replay: &ReplayRes, regions: &[Region]) -> Option<f32
 
 /// The eye-level detail mesh for this map: the scatter over the open field
 /// and the tors past the terrain edge. A function of the map layout only.
+#[cfg(test)]
 pub(crate) fn eye_ground_mesh(replay: &ReplayRes) -> EyeGround {
+    let mut builder = GroundBuilder::new(replay.map.clone());
+    while !builder.step() {}
+    builder.finish()
+}
+
+// One cell or vertex per step keeps browser preparation out of long frames.
+pub(crate) struct GroundBuilder {
+    replay: ReplayRes,
+    regions: Vec<Region>,
+    lo: Vec2,
+    hi: Vec2,
+    nx: usize,
+    ny: usize,
+    phase: u8,
+    cursor: usize,
+    kit: Kit,
+    ice: Kit,
+    colors: Vec<[f32; 4]>,
+    splat_a: Vec<[f32; 4]>,
+    splat_b: Vec<[f32; 4]>,
+}
+
+impl GroundBuilder {
+    pub(crate) fn new(map: crate::replay::MapData) -> Self {
+        let replay = ReplayRes(crate::replay::Replay { map, ..default() });
+        let regions = regions::regions(&replay);
+        let (lo, hi) = super::iso_world::terrain_bounds(&replay.map);
+        Self {
+            nx: ((hi.x - lo.x) / CELL) as usize,
+            ny: ((hi.y - lo.y) / CELL) as usize,
+            replay,
+            regions,
+            lo,
+            hi,
+            phase: 0,
+            cursor: 0,
+            kit: Kit::default(),
+            ice: Kit::default(),
+            colors: Vec::new(),
+            splat_a: Vec::new(),
+            splat_b: Vec::new(),
+        }
+    }
+
+    pub(crate) fn step(&mut self) -> bool {
+        match self.phase {
+            0 if self.cursor < self.nx * self.ny => {
+                let gx = (self.cursor % self.nx) as i32;
+                let gy = (self.cursor / self.nx) as i32;
+                ground_cell(
+                    gx,
+                    gy,
+                    &self.replay,
+                    &self.regions,
+                    self.lo,
+                    &mut self.kit,
+                    &mut self.ice,
+                );
+                self.cursor += 1;
+            }
+            0 => {
+                self.phase = 1;
+                self.cursor = 0;
+            }
+            1 if self.cursor < 18 => {
+                ground_tor(
+                    self.cursor as i32,
+                    &self.replay,
+                    self.lo,
+                    self.hi,
+                    &mut self.kit,
+                );
+                self.cursor += 1;
+            }
+            1 => {
+                self.phase = 2;
+                self.cursor = 0;
+            }
+            2 if self.cursor < self.kit.positions.len() => {
+                let position = self.kit.positions[self.cursor];
+                let source = Vec2::new(position[0], position[2]);
+                let curvature = ((position[1] - visible_ground_height(source, &[], &self.replay))
+                    * 0.5)
+                    .clamp(-1.0, 4.0);
+                let (colors, a, b) = super::iso_horizon::frozen_attributes(
+                    &[source],
+                    &[position],
+                    &[self.kit.normals[self.cursor]],
+                    &[curvature],
+                    &self.replay.map,
+                );
+                self.colors.push(colors[0]);
+                self.splat_a.push(a[0]);
+                self.splat_b.push(b[0]);
+                self.cursor += 1;
+            }
+            _ => {
+                self.phase = 3;
+            }
+        }
+        self.phase == 3
+    }
+
+    pub(crate) fn finish(self) -> EyeGround {
+        assert_eq!(self.phase, 3, "ground geometry is incomplete");
+        let forms = (!self.kit.is_empty()).then(|| {
+            let mut mesh = self.kit.finish();
+            mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, self.colors);
+            mesh.insert_attribute(ATTRIBUTE_SPLAT_A, self.splat_a);
+            mesh.insert_attribute(ATTRIBUTE_SPLAT_B, self.splat_b);
+            mesh
+        });
+        EyeGround {
+            forms,
+            ice: (!self.ice.is_empty()).then(|| self.ice.finish()),
+        }
+    }
+}
+
+fn ground_cell(
+    gx: i32,
+    gy: i32,
+    replay: &ReplayRes,
+    regions: &[Region],
+    lo: Vec2,
+    kit: &mut Kit,
+    ice: &mut Kit,
+) {
+    let ground = |p: Vec2| visible_ground_height(p, &[], replay);
+    let wind = Vec2::from_angle(WIND);
+    let roll = hash(gx, gy, 0x9a);
+    // About half the cells stay plain, in irregular patches, so the
+    // detail gathers in fields rather than covering the snow evenly.
+    let patch = hash(gx / 4, gy / 3, 0x9c) * 0.6 + hash(gx / 2, gy / 2, 0x9e) * 0.4;
+    if roll > patch * 1.3 {
+        return;
+    }
+    let p = lo
+        + Vec2::new(
+            (gx as f32 + 0.15 + 0.7 * hash(gx, gy, 0xa1)) * CELL,
+            (gy as f32 + 0.15 + 0.7 * hash(gx, gy, 0xa3)) * CELL,
+        );
+    if !open_field(p, replay, regions) || settled_ground(p, replay, regions).is_none() {
+        return;
+    }
+    let kind = hash(gx, gy, 0xa5);
+    let turn = hash(gx, gy, 0xa7) * std::f32::consts::TAU;
+    let veer = Vec2::from_angle(WIND + (hash(gx, gy, 0xa9) - 0.5) * 0.35);
+    let seed = (gx, gy);
+    if kind < 0.36 {
+        let length = 10.0 + 16.0 * hash(gx, gy, 0xab);
+        kit.sastruga(&ground, p, length, 0.7 + 1.0 * hash(gx, gy, 0xad), veer);
+        if hash(gx, gy, 0xaf) < 0.6 {
+            let q = p + wind.perp() * (2.5 + 2.0 * hash(gx, gy, 0xb1)) + wind * 3.0;
+            kit.sastruga(
+                &ground,
+                q,
+                length * 0.6,
+                0.5 + 0.6 * hash(gx, gy, 0xb3),
+                veer,
+            );
+        }
+    } else if kind < 0.56 {
+        kit.drift(
+            &ground,
+            p,
+            4.0 + 5.0 * hash(gx, gy, 0xb5),
+            0.8 + 1.0 * hash(gx, gy, 0xb7),
+            veer,
+            seed,
+        );
+    } else if kind < 0.74 {
+        kit.talus(&ground, p, seed);
+    } else if kind < 0.86 {
+        let size = 2.4 + 3.6 * hash(gx, gy, 0xb9);
+        kit.boulder(Vec3::new(p.x, ground(p), p.y), size, turn, seed);
+        if hash(gx, gy, 0xbb) < 0.5 {
+            kit.drift(
+                &ground,
+                p + wind * size * 1.9,
+                size * 0.9,
+                size * 0.3,
+                veer,
+                (gx + 99, gy),
+            );
+        }
+    } else {
+        ice.ice_plate(&ground, p, 2.5 + 4.5 * hash(gx, gy, 0xbd), turn, seed);
+    }
+}
+
+fn ground_tor(k: i32, replay: &ReplayRes, lo: Vec2, hi: Vec2, kit: &mut Kit) {
+    let middle = (lo + hi) * 0.5;
+    let bearing = (k as f32 + 0.8 * hash(k, 0, 0xc1)) / 18.0 * std::f32::consts::TAU;
+    let dir = Vec2::from_angle(bearing);
+    // From the middle to the rectangle's edge along the bearing.
+    let half = (hi - lo) * 0.5;
+    let to_edge = (half.x / dir.x.abs().max(1e-3)).min(half.y / dir.y.abs().max(1e-3));
+    let s = 240.0 + 200.0 * hash(k, 1, 0xc3);
+    let p = middle + dir * (to_edge + s);
+    let h = super::iso_horizon::ring_height(p, lo, hi, &replay.map);
+    let size = 10.0 + 16.0 * hash(k, 2, 0xc5);
+    kit.boulder(
+        Vec3::new(p.x, h - size * 0.1, p.y),
+        size,
+        bearing,
+        (k * 31, 5),
+    );
+    if hash(k, 3, 0xc7) < 0.6 {
+        let q = p + dir.perp() * size * 1.4;
+        let hq = super::iso_horizon::ring_height(q, lo, hi, &replay.map);
+        kit.boulder(
+            Vec3::new(q.x, hq - size * 0.1, q.y),
+            size * 0.6,
+            bearing + 1.0,
+            (k * 31, 6),
+        );
+    }
+}
+
+/// The eye-level detail: the snow and rock forms (in the terrain material)
+/// and the ice plates.
+pub(crate) struct EyeGround {
+    pub forms: Option<Mesh>,
+    pub ice: Option<Mesh>,
+}
+
+/// Show the eye-level detail in first person only.
+/// The zones' near-field detail (`iso_eye_zone`) is also `EyeOnly`, and
+/// `iso_eye_zone::show_eye_zones` shows it as the view knows each zone.
+#[allow(clippy::type_complexity)]
+pub fn show_eye_ground(
+    rig: Res<CameraRig>,
+    mut detail: Query<&mut Visibility, (With<EyeOnly>, Without<super::iso_eye_zone::EyeZone>)>,
+) {
+    let want = if rig.mode.is_ego() {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    };
+    for mut vis in &mut detail {
+        if *vis != want {
+            *vis = want;
+        }
+    }
+}
+
+/// A per-camera scale for a piece the isometric cameras draw larger than
+/// life so it reads from far away: in first person it is drawn at `factor`
+/// of the scale it would otherwise have, about its origin (its foot), so it
+/// stands at a person's scale beside the eye. The scale it would otherwise
+/// have is whatever its own systems last set, so this composes with them.
+#[derive(Component, Clone, Copy, Debug)]
+pub struct EyeScale {
+    factor: f32,
+    /// The scale without this rule, and the scale this rule last wrote.
+    base: Vec3,
+    written: Option<Vec3>,
+}
+
+impl EyeScale {
+    pub fn new(factor: f32) -> Self {
+        Self {
+            factor,
+            base: Vec3::ONE,
+            written: None,
+        }
+    }
+}
+
+/// First person draws crystals at this share of their isometric size: the
+/// cryo outcrop stands about a scientist tall (16 units by the scale chart)
+/// and the dressing clusters up to about 20, at or over the eye's 16.5,
+/// and at the eye they fill the frame as towers. At 0.65 the outcrop
+/// stands chest high to the eye, the size a person reads as a large
+/// crystal growth.
+pub const EYE_CRYSTAL_SCALE: f32 = 0.65;
+
+/// Apply each `EyeScale` for the current camera.
+pub fn apply_eye_scale(rig: Res<CameraRig>, mut pieces: Query<(&mut EyeScale, &mut Transform)>) {
+    let ego = rig.mode.is_ego();
+    for (mut rule, mut t) in &mut pieces {
+        if rule.written != Some(t.scale) {
+            // First seen, or another system set the scale since.
+            rule.base = t.scale;
+        }
+        let want = if ego {
+            rule.base * rule.factor
+        } else {
+            rule.base
+        };
+        if t.scale != want {
+            t.scale = want;
+        }
+        rule.written = Some(want);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::camera::CameraMode;
+
+    #[test]
+    fn incremental_ground_preserves_original_attribute_and_index_bytes() {
+        let mut replay =
+            ReplayRes(crate::replay::Replay::from_json(crate::replay::SAMPLE_REPLAY).unwrap());
+        for generated in [false, true] {
+            if generated {
+                for zone in &mut replay.map.zones {
+                    zone.id += 100;
+                }
+                for node in &mut replay.map.resources {
+                    node.zone_id += 100;
+                    node.x = Some(35.0 + node.zone_id as f32);
+                    node.y = Some(24.0);
+                }
+            }
+            let original = original_eye_ground_mesh(&replay);
+            let actual = eye_ground_mesh(&replay);
+            let bytes = |mesh: Option<Mesh>| mesh.map(|m| super::super::geometry::mesh_bytes(&m));
+            assert_eq!(
+                bytes(original.forms),
+                bytes(actual.forms),
+                "ground forms, generated={generated}"
+            );
+            assert_eq!(
+                bytes(original.ice),
+                bytes(actual.ice),
+                "ice, generated={generated}"
+            );
+        }
+    }
+
+    #[test]
+    fn crystals_shrink_about_their_foot_in_first_person_only() {
+        let mut app = App::new();
+        app.insert_resource(CameraRig::default());
+        app.add_systems(Update, apply_eye_scale);
+        let at = Vec3::new(4.0, 2.0, 9.0);
+        let piece = app
+            .world_mut()
+            .spawn((
+                EyeScale::new(0.5),
+                Transform::from_translation(at).with_scale(Vec3::splat(0.8)),
+            ))
+            .id();
+        let scale = |app: &App| app.world().get::<Transform>(piece).unwrap().scale;
+        app.update();
+        assert_eq!(scale(&app), Vec3::splat(0.8));
+        app.world_mut().resource_mut::<CameraRig>().mode = CameraMode::Ego;
+        app.update();
+        assert_eq!(scale(&app), Vec3::splat(0.4));
+        app.update();
+        assert_eq!(scale(&app), Vec3::splat(0.4), "the rule does not compound");
+        // Another system sets the piece's own scale: the rule applies to it.
+        app.world_mut().get_mut::<Transform>(piece).unwrap().scale = Vec3::splat(1.0);
+        app.update();
+        assert_eq!(scale(&app), Vec3::splat(0.5));
+        app.world_mut().resource_mut::<CameraRig>().mode = CameraMode::Follow;
+        app.update();
+        assert_eq!(scale(&app), Vec3::ONE);
+        assert_eq!(app.world().get::<Transform>(piece).unwrap().translation, at);
+    }
+
+    #[test]
+    fn the_eye_level_detail_shows_only_in_first_person() {
+        for (mode, want) in [
+            (CameraMode::Ego, Visibility::Inherited),
+            (CameraMode::Follow, Visibility::Hidden),
+            (CameraMode::Full, Visibility::Hidden),
+        ] {
+            let mut app = App::new();
+            let mut rig = CameraRig::default();
+            rig.mode = mode;
+            app.insert_resource(rig);
+            app.add_systems(Update, show_eye_ground);
+            let detail = app.world_mut().spawn((EyeOnly, Visibility::Hidden)).id();
+            app.update();
+            assert_eq!(
+                *app.world().get::<Visibility>(detail).unwrap(),
+                want,
+                "{mode:?}"
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+fn original_eye_ground_mesh(replay: &ReplayRes) -> EyeGround {
     let regions = regions::regions(replay);
     let (lo, hi) = super::iso_world::terrain_bounds(&replay.map);
     let ground = |p: Vec2| visible_ground_height(p, &[], replay);
@@ -477,198 +866,5 @@ pub(crate) fn eye_ground_mesh(replay: &ReplayRes) -> EyeGround {
     EyeGround {
         forms,
         ice: (!ice.is_empty()).then(|| ice.finish()),
-    }
-}
-
-/// The eye-level detail: the snow and rock forms (in the terrain material)
-/// and the ice plates.
-pub(crate) struct EyeGround {
-    pub forms: Option<Mesh>,
-    pub ice: Option<Mesh>,
-}
-
-/// Spawn the eye-level detail the first time the camera is in first
-/// person. A view that never enters first person spawns nothing, so the
-/// isometric frames keep every entity and asset as before (an entity
-/// spawned at the start shifts the HUD's draw order by a few levels).
-pub fn spawn_eye_ground(
-    mut commands: Commands,
-    rig: Res<CameraRig>,
-    replay: Res<ReplayRes>,
-    frozen: Option<Res<FrozenTerrain>>,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    existing: Query<&super::player_readiness::GroundPrepared>,
-) {
-    if !rig.mode.is_ego() || existing.iter().any(|p| p.0 == replay.generation) {
-        return;
-    }
-    let Some(frozen) = frozen else {
-        return;
-    };
-    let detail = eye_ground_mesh(&replay);
-    // A marker in any case, so the meshes are not built again.
-    commands.spawn((
-        DespawnOnExit(ViewState::Ready),
-        EyeOnly,
-        super::player_readiness::GroundPrepared(replay.generation),
-    ));
-    if let Some(forms) = detail.forms {
-        commands.spawn((
-            DespawnOnExit(ViewState::Ready),
-            EyeOnly,
-            Mesh3d(meshes.add(forms)),
-            MeshMaterial3d(frozen.0.clone()),
-            RenderLayers::layer(0),
-            Transform::default(),
-            Visibility::Inherited,
-        ));
-    }
-    if let Some(ice) = detail.ice {
-        // The art bible's lit ice face, smoother than snow.
-        let material = materials.add(StandardMaterial {
-            base_color: LinearRgba::rgb(0.20, 0.52, 0.85).into(),
-            perceptual_roughness: 0.25,
-            ..default()
-        });
-        commands.spawn((
-            DespawnOnExit(ViewState::Ready),
-            EyeOnly,
-            Mesh3d(meshes.add(ice)),
-            MeshMaterial3d(material),
-            RenderLayers::layer(0),
-            Transform::default(),
-            Visibility::Inherited,
-        ));
-    }
-}
-
-/// Show the eye-level detail in first person only.
-/// The zones' near-field detail (`iso_eye_zone`) is also `EyeOnly`, and
-/// `iso_eye_zone::show_eye_zones` shows it as the view knows each zone.
-#[allow(clippy::type_complexity)]
-pub fn show_eye_ground(
-    rig: Res<CameraRig>,
-    mut detail: Query<&mut Visibility, (With<EyeOnly>, Without<super::iso_eye_zone::EyeZone>)>,
-) {
-    let want = if rig.mode.is_ego() {
-        Visibility::Inherited
-    } else {
-        Visibility::Hidden
-    };
-    for mut vis in &mut detail {
-        if *vis != want {
-            *vis = want;
-        }
-    }
-}
-
-/// A per-camera scale for a piece the isometric cameras draw larger than
-/// life so it reads from far away: in first person it is drawn at `factor`
-/// of the scale it would otherwise have, about its origin (its foot), so it
-/// stands at a person's scale beside the eye. The scale it would otherwise
-/// have is whatever its own systems last set, so this composes with them.
-#[derive(Component, Clone, Copy, Debug)]
-pub struct EyeScale {
-    factor: f32,
-    /// The scale without this rule, and the scale this rule last wrote.
-    base: Vec3,
-    written: Option<Vec3>,
-}
-
-impl EyeScale {
-    pub fn new(factor: f32) -> Self {
-        Self {
-            factor,
-            base: Vec3::ONE,
-            written: None,
-        }
-    }
-}
-
-/// First person draws crystals at this share of their isometric size: the
-/// cryo outcrop stands about a scientist tall (16 units by the scale chart)
-/// and the dressing clusters up to about 20, at or over the eye's 16.5,
-/// and at the eye they fill the frame as towers. At 0.65 the outcrop
-/// stands chest high to the eye, the size a person reads as a large
-/// crystal growth.
-pub const EYE_CRYSTAL_SCALE: f32 = 0.65;
-
-/// Apply each `EyeScale` for the current camera.
-pub fn apply_eye_scale(rig: Res<CameraRig>, mut pieces: Query<(&mut EyeScale, &mut Transform)>) {
-    let ego = rig.mode.is_ego();
-    for (mut rule, mut t) in &mut pieces {
-        if rule.written != Some(t.scale) {
-            // First seen, or another system set the scale since.
-            rule.base = t.scale;
-        }
-        let want = if ego {
-            rule.base * rule.factor
-        } else {
-            rule.base
-        };
-        if t.scale != want {
-            t.scale = want;
-        }
-        rule.written = Some(want);
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::camera::CameraMode;
-
-    #[test]
-    fn crystals_shrink_about_their_foot_in_first_person_only() {
-        let mut app = App::new();
-        app.insert_resource(CameraRig::default());
-        app.add_systems(Update, apply_eye_scale);
-        let at = Vec3::new(4.0, 2.0, 9.0);
-        let piece = app
-            .world_mut()
-            .spawn((
-                EyeScale::new(0.5),
-                Transform::from_translation(at).with_scale(Vec3::splat(0.8)),
-            ))
-            .id();
-        let scale = |app: &App| app.world().get::<Transform>(piece).unwrap().scale;
-        app.update();
-        assert_eq!(scale(&app), Vec3::splat(0.8));
-        app.world_mut().resource_mut::<CameraRig>().mode = CameraMode::Ego;
-        app.update();
-        assert_eq!(scale(&app), Vec3::splat(0.4));
-        app.update();
-        assert_eq!(scale(&app), Vec3::splat(0.4), "the rule does not compound");
-        // Another system sets the piece's own scale: the rule applies to it.
-        app.world_mut().get_mut::<Transform>(piece).unwrap().scale = Vec3::splat(1.0);
-        app.update();
-        assert_eq!(scale(&app), Vec3::splat(0.5));
-        app.world_mut().resource_mut::<CameraRig>().mode = CameraMode::Follow;
-        app.update();
-        assert_eq!(scale(&app), Vec3::ONE);
-        assert_eq!(app.world().get::<Transform>(piece).unwrap().translation, at);
-    }
-
-    #[test]
-    fn the_eye_level_detail_shows_only_in_first_person() {
-        for (mode, want) in [
-            (CameraMode::Ego, Visibility::Inherited),
-            (CameraMode::Follow, Visibility::Hidden),
-            (CameraMode::Full, Visibility::Hidden),
-        ] {
-            let mut app = App::new();
-            let mut rig = CameraRig::default();
-            rig.mode = mode;
-            app.insert_resource(rig);
-            app.add_systems(Update, show_eye_ground);
-            let detail = app.world_mut().spawn((EyeOnly, Visibility::Hidden)).id();
-            app.update();
-            assert_eq!(
-                *app.world().get::<Visibility>(detail).unwrap(),
-                want,
-                "{mode:?}"
-            );
-        }
     }
 }

@@ -22,13 +22,16 @@
 pub mod actors;
 pub mod avoidance;
 pub mod beasts;
+pub(crate) mod discovery;
 pub mod fauna_finish;
 pub(crate) mod fauna_footprint;
 mod fauna_motion;
 mod fauna_spacing;
 pub mod front;
+pub(crate) mod geometry;
 pub mod ground;
 mod ground_swatch;
+pub(crate) mod installed_terrain;
 pub mod iso_corridor;
 pub mod iso_dressing;
 pub mod iso_effects;
@@ -62,6 +65,11 @@ pub mod regions;
 pub mod registry;
 mod scientist_clips;
 pub mod station_service;
+mod surface_layers;
+mod surface_prepare;
+mod terrain_bank;
+mod terrain_pipeline;
+mod terrain_prepare;
 pub mod tokens;
 pub mod weather;
 
@@ -118,6 +126,36 @@ impl Plugin for ArtPlugin {
             warn!("art token rule broken: {broken}");
         }
         ground::register(app);
+        app.init_resource::<discovery::DiscoveryRefresh>()
+            .add_systems(OnEnter(ViewState::Ready), discovery::initial)
+            .add_systems(OnExit(ViewState::Ready), discovery::clear)
+            .add_systems(
+                Update,
+                (
+                    discovery::begin,
+                    crate::map::refresh_nodes.run_if(discovery::active),
+                    props::spawn_props.run_if(discovery::active).run_if(art_on),
+                    regions::spawn_regions
+                        .run_if(discovery::active)
+                        .run_if(art_on),
+                    weather::spawn_weather
+                        .run_if(discovery::active)
+                        .run_if(art_on),
+                )
+                    .chain()
+                    .run_if(in_state(ViewState::Ready))
+                    .after(FogCompute)
+                    .before(props::update_props),
+            );
+
+        if !crate::palette::isometric() {
+            app.add_systems(
+                Update,
+                discovery::finish
+                    .after(weather::spawn_weather)
+                    .run_if(in_state(ViewState::Ready)),
+            );
+        }
         player_readiness::register(app);
         app.init_resource::<Theme>()
             .init_resource::<props::NodeHistory>()
@@ -162,8 +200,39 @@ impl Plugin for ArtPlugin {
                     .run_if(art_on),
             );
         if crate::palette::isometric() {
-            app.add_systems(Startup, (locomotion::register, fauna_motion::register));
+            app.add_systems(
+                Update,
+                (
+                    iso_world::refresh_region_scenery,
+                    iso_dressing::spawn_dressing,
+                    iso_richness::spawn_richness,
+                    iso_resource_site::spawn_sites,
+                    iso_geothermal_site::spawn_sites,
+                )
+                    .chain()
+                    .run_if(discovery::active)
+                    .run_if(in_state(ViewState::Ready))
+                    .after(weather::spawn_weather)
+                    .before(iso_world::update_world),
+            );
+            app.add_systems(
+                Update,
+                discovery::finish
+                    .after(iso_geothermal_site::spawn_sites)
+                    .run_if(in_state(ViewState::Ready)),
+            );
+            app.add_systems(
+                Startup,
+                (
+                    locomotion::register,
+                    fauna_motion::register,
+                    installed_terrain::register,
+                ),
+            );
+            app.add_systems(OnExit(ViewState::Ready), installed_terrain::clear);
             iso_thermal_material::register(app);
+            geometry::register(app);
+            surface_prepare::register(app);
             // Particles, beats, ground marks and shake (`crate::fx`).
             app.add_plugins(crate::fx::FxPlugin);
             app.add_systems(
@@ -208,11 +277,7 @@ impl Plugin for ArtPlugin {
                     iso_surface::update_surfaces.after(FogCompute),
                     iso_station_life::update_station_life.after(FogCompute),
                     iso_world::hide_flat_art.after(beasts::update_beasts),
-                    (
-                        iso_eye_ground::spawn_eye_ground,
-                        iso_eye_ground::show_eye_ground,
-                    )
-                        .chain(),
+                    iso_eye_ground::show_eye_ground,
                     crate::ego::hide_own_body
                         .after(iso_world::update_world)
                         .before(crate::fx::FxEmit),
@@ -237,11 +302,7 @@ impl Plugin for ArtPlugin {
                 Update,
                 (
                     iso_eye_ground::apply_eye_scale,
-                    (
-                        iso_eye_zone::spawn_eye_zones,
-                        iso_eye_zone::show_eye_zones.after(FogCompute),
-                    )
-                        .chain(),
+                    iso_eye_zone::show_eye_zones.after(FogCompute),
                 )
                     .run_if(in_state(ViewState::Ready)),
             );

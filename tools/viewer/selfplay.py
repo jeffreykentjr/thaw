@@ -65,13 +65,16 @@ class Capture:
         self.path = path
         self.rows = []
         self.offset = 0
+        self.pending = False
 
     def refresh(self):
+        self.pending = False
         if self.path.exists():
             with self.path.open() as stream:
                 stream.seek(self.offset)
                 while line := stream.readline():
                     if not line.endswith('\n'):
+                        self.pending = True
                         break
                     self.rows.append(json.loads(line))
                     self.offset = stream.tell()
@@ -1487,6 +1490,207 @@ def capture_sources():
     return producer
 
 
+def select_scientist(driver, capture, scientist, name):
+    """Use real input to reach the requested scientist in the granted crew."""
+    hello = capture.latest('hello') or {}
+    controller = hello.get('controller') or {}
+    crew = controller.get('scientists')
+    if (not isinstance(crew, list) or not crew
+            or any(type(member) is not int or member < 0 for member in crew)
+            or len(set(crew)) != len(crew) or type(hello.get('seat')) is not int
+            or hello.get('seat') not in crew):
+        raise RuntimeError('Scientist selection needs a valid current granted crew')
+    if type(scientist) is not int or scientist not in crew:
+        raise RuntimeError(f'{name} is not granted to this controller')
+    identity = (hello.get('session_id'), controller.get('name'), tuple(crew))
+    if not identity[0] or not identity[1]:
+        raise RuntimeError('Scientist selection needs a current session and controller identity')
+
+    def current():
+        latest = capture.latest('hello') or {}
+        grant = latest.get('controller') or {}
+        if (latest.get('session_id'), grant.get('name'), tuple(grant.get('scientists') or [])) != identity:
+            raise RuntimeError('Session or granted crew changed during scientist selection')
+        return latest.get('seat')
+
+    selected = current()
+    if selected == scientist:
+        return
+    if isinstance(driver, Native):
+        index = crew.index(selected)
+        steps = [crew[(index + step) % len(crew)]
+                 for step in range(1, (crew.index(scientist) - index) % len(crew) + 1)]
+    else:
+        steps = [scientist]
+    for expected in steps:
+        if current() != selected:
+            raise RuntimeError('Selected scientist changed before selection input')
+        if isinstance(driver, Native):
+            # Let the displayed controller offer catch up before the next Tab.
+            time.sleep(.5)
+            button = None
+        else:
+            button = driver.crew_button(expected, name)
+        if current() != selected:
+            raise RuntimeError('Selected scientist changed before selection input')
+        offset = len(capture.refresh())
+        if isinstance(driver, Native):
+            driver.key('Tab')
+        else:
+            driver.press(button)
+        receipt = capture.single_receipt(offset, 'select_scientist')
+        content = json.loads(receipt['content'])
+        if receipt.get('arguments') != {'scientist': expected} or content.get('status') != 'selected':
+            raise RuntimeError('Selection receipt does not match the requested scientist')
+        capture.wait(lambda: current() == expected, f'{name} selection')
+        selected = expected
+
+
+def supply_order_survives(capture, receipt, before):
+    """Require the accepted biofilter trip or its observed legal completion."""
+    rows = tuple(capture.refresh())
+    if capture.pending:
+        return False
+    if any(type(row.get('seq')) is not int or row['seq'] != index + 1
+           for index, row in enumerate(rows)):
+        raise RuntimeError('Standing order public sequence is missing or reordered')
+    def json_identity(value):
+        # Canonical spacing/key order must not erase integer/float/bool types.
+        return json.dumps(value, sort_keys=True, separators=(',', ':'), allow_nan=False)
+    request = json.loads(receipt['content'])
+    arguments = {'kind': 'supply_trip', 'lane': 'biofilter'}
+    if (receipt.get('type') != 'result' or type(receipt.get('turn_id')) is not int
+            or receipt.get('tool') != 'standing_order' or receipt.get('arguments') != arguments
+            or request.get('status') != 'queued'
+            or json_identity(request.get('request')) != json_identity(
+                {'scientist': 2, 'tool': 'standing_order', 'arguments': arguments})
+            or type(request.get('received_tick')) is not int
+            or request.get('command_id') != str(receipt.get('turn_id'))):
+        raise RuntimeError('Biofilter persistence needs the actual accepted Margulis order')
+    started = request['received_tick']
+    identity = before['hello']
+    def same_session(hello):
+        return (hello.get('session_id') == identity.get('session_id')
+                and hello.get('controller') == identity.get('controller'))
+    hello = next((row for row in reversed(rows) if row['type'] == 'hello'), {})
+    if not same_session(hello):
+        raise RuntimeError('Controller identity changed while checking standing work')
+    def delivered(obs):
+        return next((goal['delivered'] for goal in obs.get('scenario_item_progress', [])
+                     if goal.get('item') == 'FilterCompound'), 0)
+    def event_counts(obs):
+        from collections import Counter
+        return Counter(obs.get('events', []))
+    baseline_events = event_counts(before['obs'])
+    previous_goal = delivered(before['obs'])
+    previous_tick = before['obs']['tick']
+    phases = {'outbound': 0, 'gathering': 1, 'returning': 2, 'processing': 3, 'depositing': 4}
+    phase = -1
+    seen = deposited = completed = False
+    last_active = False
+    history = rows[before['offset']:]
+    if receipt not in history:
+        raise RuntimeError('Accepted Margulis receipt is missing from the observed prefix')
+    envelope = json_identity({key: value for key, value in receipt.items() if key not in ('seq', 'content')})
+    accepted_content = json_identity(request)
+    for row in rows:
+        if row['type'] != 'result':
+            continue
+        content = json.loads(row['content'])
+        if (row.get('turn_id') == receipt['turn_id']
+                or content.get('command_id') == request['command_id']):
+            candidate = json_identity({key: value for key, value in row.items() if key not in ('seq', 'content')})
+            if candidate != envelope or json_identity(content) != accepted_content:
+                raise RuntimeError('Accepted Margulis result envelope or content changed')
+    accepted = False
+    for row in history:
+        if row['type'] == 'hello' and not same_session(row):
+            raise RuntimeError('Controller identity changed while checking standing work')
+        if row['type'] == 'result':
+            content = json.loads(row['content'])
+            other = content.get('request') or {}
+            if content.get('command_id') == request.get('command_id'):
+                accepted = True
+            else:
+                if other.get('scientist') == 2 and row.get('tool') in ('standing_order', 'cancel_order'):
+                    raise RuntimeError('Margulis order was replaced or cancelled')
+                if row.get('tool') == 'deposit' or (row.get('tool') == 'standing_order'
+                        and other.get('arguments', {}).get('lane') == 'biofilter'):
+                    raise RuntimeError('Another delivery could explain biofilter progress')
+        if row['type'] != 'view':
+            continue
+        obs = row['obs']
+        if obs['tick'] < started:
+            continue
+        if obs['tick'] < previous_tick:
+            raise RuntimeError('Standing order observation history moved backwards')
+        previous_tick = obs['tick']
+        counts = event_counts(obs)
+        if any(count > baseline_events[text] for text, count in counts.items()
+               if text.startswith(('Scientist 2: order failed', 'Scientist 2: order cancelled',
+                                   'Scientist 2: order canceled'))):
+            raise RuntimeError('Margulis order failed or was cancelled')
+        orders = obs.get('orders', [])
+        if not accepted:
+            if any(order.get('scientist') == 2 for order in orders) or counts['Scientist 2: order completed'] > baseline_events['Scientist 2: order completed']:
+                raise RuntimeError('Margulis history precedes its observed acceptance')
+            continue
+        if any(order.get('scientist') != 2 and order.get('description') == 'biofilter' for order in orders):
+            raise RuntimeError('Another biofilter order could explain delivery progress')
+        own = next((order for order in orders if order.get('scientist') == 2), None)
+        last_active = own is not None
+        if own:
+            if own.get('started_tick') != started or own.get('description') != 'biofilter':
+                raise RuntimeError('Margulis order identity changed')
+            next_phase = phases.get(own.get('phase'), -1)
+            if next_phase < phase or next_phase < 0 or completed:
+                raise RuntimeError('Margulis order history is inconsistent')
+            phase, seen = next_phase, True
+        goal = delivered(obs)
+        if goal < previous_goal:
+            raise RuntimeError('Biofilter delivery progress moved backwards')
+        actor_deposit = any(member.get('agent_id') == 2 and member.get('action') == 'deposit'
+                            for member in obs.get('team', []))
+        fresh_completion = counts['Scientist 2: order completed'] > baseline_events['Scientist 2: order completed']
+        if goal > previous_goal and actor_deposit and phase == phases['depositing'] and (own or fresh_completion):
+            deposited = True
+        if fresh_completion:
+            if not seen or phase != phases['depositing'] or not deposited or goal <= delivered(before['obs']):
+                raise RuntimeError('Margulis completion lacks observed biofilter delivery')
+            completed = True
+        elif seen and own is None:
+            raise RuntimeError('Margulis order disappeared without positive completion evidence')
+        previous_goal = goal
+    final_obs = next((row['obs'] for row in reversed(rows) if row['type'] == 'view'), {})
+    return final_obs.get('agent', {}).get('id') == 3 and (last_active or completed)
+
+
+def order_supply_crew(select, pick, reconnect, capture, checks):
+    """Start both trips before reconnect and sound gestures use mission time."""
+    select(1, 'Kepler')
+    pick('Orders', 'Supply power:', 'standing_order')
+    checks.append('crew selection and visible power supply order')
+    select(2, 'Margulis')
+    before = {'offset': len(capture.refresh()), 'obs': capture.obs(), 'hello': capture.latest('hello')}
+    biofilter = pick('Orders', 'Supply biofilter:', 'standing_order')
+    select(1, 'Kepler')
+    reconnect()
+    select(3, 'Wegener')
+    capture.wait(lambda: supply_order_survives(capture, biofilter, before),
+                 'Margulis order continues while controlling Wegener')
+    select(0, 'Fourier')
+    checks.append('crew selection keeps standing orders running')
+
+
+def wait_for_connected_turn(capture, driver):
+    def connected_turn():
+        # Required fetch errors stay primary while seat projection waits
+        # for actual terrain bytes, rather than becoming a turn timeout.
+        driver.ui()
+        return capture.latest('turn')
+    return capture.wait(connected_turn, 'connected UI turn', timeout=30)
+
+
 def run(args):
     if getattr(args, 'test_pings', False):
         import tomllib
@@ -1524,13 +1728,7 @@ def run(args):
     def cargo(item):
         return any((s.get('item') or '').casefold() == item.casefold() and s['quantity'] > 0 for s in capture.obs()['agent']['inventory'])
     def select(scientist, name):
-        if isinstance(driver, Native):
-            command(['Tab'], 'select_scientist')
-        else:
-            offset = len(capture.refresh())
-            driver.press(driver.crew_button(scientist, name))
-            capture.single_receipt(offset, 'select_scientist')
-        capture.wait(lambda: capture.latest('hello')['seat'] == scientist, f'{name} selection')
+        select_scientist(driver, capture, scientist, name)
     def pick(menu, label, tool):
         driver.displayed(capture.obs()['tick'])
         offset = len(capture.refresh())
@@ -1607,7 +1805,7 @@ def run(args):
         else:
             raise RuntimeError('Local host never published its route')
         driver = Native(args, match[1], out) if args.renderer == 'native' else Browser(args, match[1], out)
-        capture.wait(lambda: capture.latest('turn'), 'connected UI turn', timeout=30)
+        wait_for_connected_turn(capture, driver)
         time.sleep(2)
         if isinstance(driver, Native):
             driver.focus()
@@ -1907,18 +2105,8 @@ def run(args):
                     assert capture.latest('hello')['controller']['scientists'] == [0]
                     checks.append('single-seat reconnect preserves companions')
                 else:
-                    select(1, 'Kepler')
-                    pick('Orders', 'Supply power:', 'standing_order')
+                    order_supply_crew(select, pick, reconnect, capture, checks)
                     driver.screenshot(out / 'ordered.png')
-                    checks.append('crew selection and visible power supply order')
-                    reconnect()
-                    select(2, 'Margulis')
-                    pick('Orders', 'Supply biofilter:', 'standing_order')
-                    select(3, 'Wegener')
-                    capture.wait(lambda: any(o['scientist'] == 2 for o in capture.obs().get('orders', [])),
-                                 'Margulis order continues while controlling Wegener')
-                    select(0, 'Fourier')
-                    checks.append('crew selection keeps standing orders running')
             else:
                 view(True)
                 capture.wait(lambda: (capture.obs().get('available_actions', {}).get('can_repel') or {}).get('in_leviathan_zone'), 'arriving leviathan', timeout=30)

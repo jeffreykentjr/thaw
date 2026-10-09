@@ -355,8 +355,14 @@ fn enabled(name: &str) -> bool {
     }
 }
 
+static PATCHES: OnceLock<Vec<Patch>> = OnceLock::new();
+
+#[cfg(test)]
+pub(super) fn patches_initialized() -> bool {
+    PATCHES.get().is_some()
+}
+
 pub(crate) fn patches() -> &'static [Patch] {
-    static PATCHES: OnceLock<Vec<Patch>> = OnceLock::new();
     PATCHES.get_or_init(|| {
         embedded()
             .iter()
@@ -407,6 +413,21 @@ struct PatchSamples {
 }
 
 impl VertexSamples {
+    /// A staged constructor must hold complete samples for every applied
+    /// patch before it can become an installed surface.
+    pub(super) fn complete(&self, active: &[usize], vertices: usize) -> bool {
+        active.iter().all(|&index| {
+            self.per_patch
+                .get(index)
+                .and_then(Option::as_ref)
+                .is_some_and(|s| {
+                    s.delta.len() == vertices
+                        && s.slope.len() == vertices
+                        && s.classes.as_ref().is_none_or(|v| v.len() == vertices)
+                        && s.regions.as_ref().is_none_or(|v| v.len() == vertices)
+                })
+        })
+    }
     /// Sample every patch in `active` that has not been sampled yet.
     pub fn ensure(&mut self, active: &[usize], sources: &[Vec2]) {
         let all = patches();
@@ -433,6 +454,44 @@ impl VertexSamples {
                         .collect()
                 }),
             });
+        }
+    }
+
+    /// Append one constructor's immutable source range in order. Partial
+    /// samples stay in the worker until every required source is present.
+    pub(super) fn append_range(
+        &mut self,
+        active: &[usize],
+        sources: &[Vec2],
+        start: usize,
+        end: usize,
+    ) {
+        let all = patches();
+        self.per_patch.resize_with(all.len(), || None);
+        for &index in active {
+            let patch = &all[index];
+            let samples = self.per_patch[index].get_or_insert_with(|| PatchSamples {
+                delta: vec![],
+                slope: vec![],
+                classes: patch.classes.as_ref().map(|_| vec![]),
+                regions: patch.regions.as_ref().map(|_| vec![]),
+            });
+            assert_eq!(
+                samples.delta.len(),
+                start,
+                "patch sources must append in constructor order"
+            );
+            let one = [patch];
+            for &p in &sources[start..end] {
+                samples.delta.push(patch.delta(p));
+                samples.slope.push(gradient(p, &one, 0.75));
+                if let Some(classes) = &mut samples.classes {
+                    classes.push(patch.classes(p).unwrap_or(Vec4::ZERO));
+                }
+                if let Some(regions) = &mut samples.regions {
+                    regions.push(patch.regions(p).unwrap_or(Vec4::ZERO));
+                }
+            }
         }
     }
 

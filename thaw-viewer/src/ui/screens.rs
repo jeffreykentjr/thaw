@@ -112,10 +112,7 @@ fn title_load(
             node.display = want;
         }
         if let Some(l) = load.filter(|_| !ready) {
-            let words = format!(
-                "Loading the world {}/{}, {:.1} MB",
-                l.done, l.total, l.megabytes
-            );
+            let words = l.message();
             if text.0 != words {
                 text.0 = words;
             }
@@ -852,9 +849,61 @@ mod tests {
             done: 3,
             total: 9,
             megabytes: 12.0,
+            failed: None,
         };
         assert!(!art_ready(Some(&partway)));
         assert!(art_ready(Some(&ArtLoad { done: 9, ..partway })));
+    }
+
+    #[test]
+    fn required_failure_displays_the_error_and_blocks_begin_click_and_enter() {
+        let mut app = App::new();
+        app.init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<ButtonInput<MouseButton>>()
+            .init_resource::<ResumePlaying>()
+            .add_message::<AppExit>()
+            .insert_resource(Screen::Title)
+            .insert_resource(crate::asset_source::ArtLoad {
+                done: 9,
+                total: 9,
+                failed: Some("assets/terrain/rime_field_v1_f32.bin"),
+                ..default()
+            })
+            .add_systems(Update, (title_load, screen_keys, menu_clicks).chain());
+        let line = app
+            .world_mut()
+            .spawn((LoadLine, Text::default(), Node::default()))
+            .id();
+        let button = app
+            .world_mut()
+            .spawn((MenuAction::Begin, UiButton::default(), Interaction::Pressed))
+            .id();
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(KeyCode::Enter);
+        app.update();
+        assert_eq!(*app.world().resource::<Screen>(), Screen::Title);
+        assert!(app.world().get::<UiButton>(button).unwrap().disabled);
+        assert_eq!(
+            app.world().get::<Node>(line).unwrap().display,
+            Display::Flex
+        );
+        assert!(
+            app.world()
+                .get::<Text>(line)
+                .unwrap()
+                .0
+                .contains("World loading failed")
+        );
+        app.world_mut()
+            .resource_mut::<crate::asset_source::ArtLoad>()
+            .failed = None;
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(KeyCode::Enter);
+        app.update();
+        assert_eq!(*app.world().resource::<Screen>(), Screen::Play);
+        assert!(!app.world().get::<UiButton>(button).unwrap().disabled);
     }
 
     #[test]

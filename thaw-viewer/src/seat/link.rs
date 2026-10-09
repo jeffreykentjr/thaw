@@ -75,6 +75,11 @@ impl LinkQueue {
             .map(|mut q| q.drain(..).collect())
             .unwrap_or_default()
     }
+
+    /// Keep observations in order while their terrain bytes are unavailable.
+    pub fn drain_when_ready(&self, ready: bool) -> Vec<LinkEvent> {
+        if ready { self.drain() } else { Vec::new() }
+    }
 }
 
 /// Client messages waiting to be sent, as JSON text.
@@ -441,6 +446,33 @@ pub use client::flush;
 mod tests {
     use super::*;
     use crate::seat::fixtures;
+
+    #[test]
+    fn waiting_for_assets_preserves_connections_and_exact_observation_order() {
+        let queue = LinkQueue::default();
+        let messages = fixtures::session();
+        queue.push(LinkEvent::Conn(Conn::Open, "reconnected".into()));
+        for message in &messages {
+            queue.push(LinkEvent::Message(Box::new(message.clone())));
+        }
+        assert!(queue.drain_when_ready(false).is_empty());
+        assert!(queue.drain_when_ready(false).is_empty());
+        queue.push(LinkEvent::Status("later arrival".into()));
+        let mut events = queue.drain_when_ready(true).into_iter();
+        assert!(
+            matches!(events.next(), Some(LinkEvent::Conn(Conn::Open, detail)) if detail == "reconnected")
+        );
+        for expected in messages {
+            assert!(
+                matches!(events.next(), Some(LinkEvent::Message(actual)) if *actual == expected)
+            );
+        }
+        assert!(
+            matches!(events.next(), Some(LinkEvent::Status(detail)) if detail == "later arrival")
+        );
+        assert!(events.next().is_none());
+        assert!(queue.drain_when_ready(true).is_empty());
+    }
 
     #[test]
     fn a_capture_reads_bare_messages_and_seat_io_rows() {

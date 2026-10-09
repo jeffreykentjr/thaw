@@ -296,6 +296,7 @@ pub fn spawn_props(
     replay: Res<ReplayRes>,
     mut icons: Query<(&mut Visibility, &ChildOf), With<OutpostIcon>>,
     chips: Query<(Entity, &NodeChip, &Transform)>,
+    refresh: Option<Res<super::discovery::DiscoveryRefresh>>,
     zones: Query<(Entity, &ZoneRoot)>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<ColorMaterial>>,
@@ -307,105 +308,110 @@ pub fn spawn_props(
         return;
     }
     let disc = meshes.add(Circle::new(1.0));
-    for (mut vis, parent) in &mut icons {
-        *vis = Visibility::Hidden;
-        let Some(pad) = registry.sprite("structure/station/pad", 0.5, Color::WHITE) else {
-            *vis = Visibility::Inherited;
-            continue;
-        };
-        commands.entity(parent.parent()).with_children(|p| {
-            p.spawn((pad, Transform::from_xyz(0.0, 0.0, 0.25)));
-            for b in STATION_BUILDINGS {
-                let Some(sprite) = registry.sprite(
-                    &format!("kit/{}", b.file),
-                    b.width / KIT_AUTHORED,
-                    Color::WHITE,
-                ) else {
-                    continue;
-                };
-                // Farther up the pad draws behind (three-quarter view).
-                let z = 0.3 + (60.0 - b.y) * 0.001;
-                p.spawn((sprite, Transform::from_xyz(b.x, b.y + b.width / 2.0, z)))
-                    .with_children(|s| {
-                        if let Some(lane) = b.lane {
-                            // The module light: bright as the lane's buffer is
-                            // full, pulsing when critical, dark with the
-                            // station down (update_station).
-                            s.spawn((
-                                StationLight(lane),
-                                Mesh2d(disc.clone()),
-                                MeshMaterial2d(materials.add(palette::lane_color(lane))),
-                                Transform::from_xyz(0.0, b.width * 0.08, 0.02)
-                                    .with_scale(Vec3::splat(4.5)),
-                            ));
-                        }
-                        if b.cracks {
-                            for n in 1..=2u8 {
-                                let Some(crack) = registry.sprite(
-                                    "structure/station/crack",
-                                    b.width / 64.0 * 0.8,
-                                    Color::WHITE,
-                                ) else {
-                                    continue;
-                                };
-                                let turn = if n == 2 {
-                                    std::f32::consts::PI * 0.6
-                                } else {
-                                    0.0
-                                };
+    if !super::discovery::refreshing(refresh.as_deref()) {
+        for (mut vis, parent) in &mut icons {
+            *vis = Visibility::Hidden;
+            let Some(pad) = registry.sprite("structure/station/pad", 0.5, Color::WHITE) else {
+                *vis = Visibility::Inherited;
+                continue;
+            };
+            commands.entity(parent.parent()).with_children(|p| {
+                p.spawn((pad, Transform::from_xyz(0.0, 0.0, 0.25)));
+                for b in STATION_BUILDINGS {
+                    let Some(sprite) = registry.sprite(
+                        &format!("kit/{}", b.file),
+                        b.width / KIT_AUTHORED,
+                        Color::WHITE,
+                    ) else {
+                        continue;
+                    };
+                    // Farther up the pad draws behind (three-quarter view).
+                    let z = 0.3 + (60.0 - b.y) * 0.001;
+                    p.spawn((sprite, Transform::from_xyz(b.x, b.y + b.width / 2.0, z)))
+                        .with_children(|s| {
+                            if let Some(lane) = b.lane {
+                                // The module light: bright as the lane's buffer is
+                                // full, pulsing when critical, dark with the
+                                // station down (update_station).
                                 s.spawn((
-                                    StationCracks(n),
-                                    crack,
-                                    Transform::from_xyz(0.0, 0.0, 0.01)
-                                        .with_rotation(Quat::from_rotation_z(turn)),
-                                    Visibility::Hidden,
-                                ));
-                            }
-                        }
-                        if b.slots {
-                            // Slot pips in a row over the hab's roof.
-                            for k in 0..4 {
-                                s.spawn((
-                                    SlotPip(k),
+                                    StationLight(lane),
                                     Mesh2d(disc.clone()),
-                                    MeshMaterial2d(materials.add(palette::STATION_AMBER)),
-                                    Transform::from_xyz(
-                                        (k as f32 - 1.5) * 6.0,
-                                        b.width / 2.0 + 4.0,
-                                        0.03,
-                                    )
-                                    .with_scale(Vec3::splat(2.2)),
-                                    Visibility::Hidden,
+                                    MeshMaterial2d(materials.add(palette::lane_color(lane))),
+                                    Transform::from_xyz(0.0, b.width * 0.08, 0.02)
+                                        .with_scale(Vec3::splat(4.5)),
                                 ));
                             }
-                        }
-                    });
-            }
-        });
-    }
-    for (entity, zone) in &zones {
-        let outpost = replay
-            .map
-            .zones
-            .iter()
-            .any(|z| z.id == zone.0 && z.is_outpost);
-        if outpost {
-            continue;
-        }
-        if let Some(beacon) = registry.sprite("zone/beacon", BEACON_SCALE, Color::WHITE) {
-            commands.entity(entity).with_children(|z| {
-                z.spawn((
-                    ZoneBeacon(zone.0),
-                    beacon,
-                    Transform::from_xyz(0.0, BEACON_Y, 0.15),
-                ));
+                            if b.cracks {
+                                for n in 1..=2u8 {
+                                    let Some(crack) = registry.sprite(
+                                        "structure/station/crack",
+                                        b.width / 64.0 * 0.8,
+                                        Color::WHITE,
+                                    ) else {
+                                        continue;
+                                    };
+                                    let turn = if n == 2 {
+                                        std::f32::consts::PI * 0.6
+                                    } else {
+                                        0.0
+                                    };
+                                    s.spawn((
+                                        StationCracks(n),
+                                        crack,
+                                        Transform::from_xyz(0.0, 0.0, 0.01)
+                                            .with_rotation(Quat::from_rotation_z(turn)),
+                                        Visibility::Hidden,
+                                    ));
+                                }
+                            }
+                            if b.slots {
+                                // Slot pips in a row over the hab's roof.
+                                for k in 0..4 {
+                                    s.spawn((
+                                        SlotPip(k),
+                                        Mesh2d(disc.clone()),
+                                        MeshMaterial2d(materials.add(palette::STATION_AMBER)),
+                                        Transform::from_xyz(
+                                            (k as f32 - 1.5) * 6.0,
+                                            b.width / 2.0 + 4.0,
+                                            0.03,
+                                        )
+                                        .with_scale(Vec3::splat(2.2)),
+                                        Visibility::Hidden,
+                                    ));
+                                }
+                            }
+                        });
+                }
             });
+        }
+        for (entity, zone) in &zones {
+            let outpost = replay
+                .map
+                .zones
+                .iter()
+                .any(|z| z.id == zone.0 && z.is_outpost);
+            if outpost {
+                continue;
+            }
+            if let Some(beacon) = registry.sprite("zone/beacon", BEACON_SCALE, Color::WHITE) {
+                commands.entity(entity).with_children(|z| {
+                    z.spawn((
+                        ZoneBeacon(zone.0),
+                        beacon,
+                        Transform::from_xyz(0.0, BEACON_Y, 0.15),
+                    ));
+                });
+            }
         }
     }
     for (entity, chip, t) in &chips {
         let Some(node) = replay.map.resources.iter().find(|n| n.id == chip.node) else {
             continue;
         };
+        if !super::discovery::node_zone(refresh.as_deref(), node.zone_id) {
+            continue;
+        }
         let out = t.translation.truncate().normalize_or_zero();
         let (at, scale) = prop_place(out, false);
         let key = format!("node/{}/full", node.resource_type);

@@ -30,6 +30,7 @@ pub mod desk;
 pub mod dom;
 #[cfg(test)]
 mod e2e;
+pub mod evidence;
 pub mod hud;
 pub mod input;
 pub mod link;
@@ -192,7 +193,11 @@ impl Plugin for SeatPlugin {
             .init_resource::<FogView>()
             .init_resource::<Focus>()
             .init_resource::<Layers>()
-            .add_plugins((hud::SeatHudPlugin, controls::SeatControlsPlugin))
+            .add_plugins((
+                hud::SeatHudPlugin,
+                controls::SeatControlsPlugin,
+                evidence::SeatEvidencePlugin,
+            ))
             .add_systems(
                 PreUpdate,
                 (
@@ -221,8 +226,8 @@ impl Plugin for SeatPlugin {
 }
 
 /// Drain the link into the seat state and the model. A new session builds
-/// the map; a view whose nodes grow the table rebuilds the views, since the
-/// map, props and regions are spawned from it.
+/// the map. Within a session, public node discoveries refresh their dependent
+/// layers while the installed scene and controls stay Ready.
 #[allow(clippy::too_many_arguments)]
 pub fn ingest(
     mut link: ResMut<SeatLink>,
@@ -235,7 +240,13 @@ pub fn ingest(
     mut next: ResMut<NextState<ViewState>>,
 ) {
     let mut rebuild = false;
-    for event in link.queue.drain() {
+    // A reconnect can contain completed gather receipts before the browser
+    // downloads terrain. Their frozen contact surfaces must use actual bytes,
+    // so retain the original observations rather than cache empty patches.
+    for event in link
+        .queue
+        .drain_when_ready(crate::asset_source::raw_ready())
+    {
         match event {
             LinkEvent::Status(s) => link.status = s,
             LinkEvent::Conn(conn, detail) => {
@@ -303,8 +314,9 @@ pub fn ingest(
                             replay.subsystems = model::subsystems(&v.obs);
                         }
                         if model::grow_nodes(&mut replay.0, &v.obs) {
+                            // Invalidate derived caches without using a
+                            // scene reset for a public resource discovery.
                             replay.generation += 1;
-                            rebuild = true;
                         }
                         let (frame, seat_frame) =
                             model::frames_from_view(&replay.0, &mut world.0, hello, v.tick, &v.obs);
@@ -399,7 +411,7 @@ mod tests {
     }
 
     /// Every seat source file, for the boundary test.
-    const SOURCES: [(&str, &str); 11] = [
+    const SOURCES: [(&str, &str); 12] = [
         ("mod.rs", include_str!("mod.rs")),
         ("state.rs", include_str!("state.rs")),
         ("model.rs", include_str!("model.rs")),
@@ -411,6 +423,7 @@ mod tests {
         ("desk.rs", include_str!("desk.rs")),
         ("controls.rs", include_str!("controls.rs")),
         ("dom.rs", include_str!("dom.rs")),
+        ("evidence.rs", include_str!("evidence.rs")),
     ];
 
     /// The first-person camera's sources outside the seat module. A seat
@@ -420,7 +433,7 @@ mod tests {
     /// the room it stands in, and where a radio voice comes from.
     /// The scientists' labels and the intent marks and message arcs
     /// (`agents.rs`, `intent.rs`, `pings.rs`) run in every seat view.
-    const EGO_SOURCES: [(&str, &str); 14] = [
+    const EGO_SOURCES: [(&str, &str); 26] = [
         ("ego.rs", include_str!("../ego.rs")),
         ("camera.rs", include_str!("../camera.rs")),
         ("look.rs", include_str!("../look.rs")),
@@ -434,11 +447,44 @@ mod tests {
             include_str!("../art/iso_eye_zone.rs"),
         ),
         ("audio.rs", include_str!("../audio.rs")),
+        ("audio/bank.rs", include_str!("../audio/bank.rs")),
+        ("audio/engine.rs", include_str!("../audio/engine.rs")),
+        ("fx/contact.rs", include_str!("../fx/contact.rs")),
         ("audio/mix.rs", include_str!("../audio/mix.rs")),
         ("audio/radio.rs", include_str!("../audio/radio.rs")),
         ("agents.rs", include_str!("../agents.rs")),
         ("intent.rs", include_str!("../intent.rs")),
         ("pings.rs", include_str!("../pings.rs")),
+        ("art/discovery.rs", include_str!("../art/discovery.rs")),
+        ("art/geometry.rs", include_str!("../art/geometry.rs")),
+        (
+            "art/player_readiness.rs",
+            include_str!("../art/player_readiness.rs"),
+        ),
+        (
+            "art/installed_terrain.rs",
+            include_str!("../art/installed_terrain.rs"),
+        ),
+        (
+            "art/surface_layers.rs",
+            include_str!("../art/surface_layers.rs"),
+        ),
+        (
+            "art/surface_prepare.rs",
+            include_str!("../art/surface_prepare.rs"),
+        ),
+        (
+            "art/terrain_bank.rs",
+            include_str!("../art/terrain_bank.rs"),
+        ),
+        (
+            "art/terrain_pipeline.rs",
+            include_str!("../art/terrain_pipeline.rs"),
+        ),
+        (
+            "art/terrain_prepare.rs",
+            include_str!("../art/terrain_prepare.rs"),
+        ),
         (
             "art/presentation.rs",
             include_str!("../art/presentation.rs"),
@@ -456,6 +502,15 @@ mod tests {
     /// true node positions, anyone's corruption phase).
     #[test]
     fn no_spectator_reads() {
+        if let Some((name, word)) = spectator_read_violation(SOURCES.into_iter().chain(EGO_SOURCES))
+        {
+            panic!("{name} mentions {word}");
+        }
+    }
+
+    fn spectator_read_violation<'a>(
+        sources: impl IntoIterator<Item = (&'a str, &'a str)>,
+    ) -> Option<(&'a str, &'static str)> {
         let forbidden = [
             "Spectator",
             "spectator::",
@@ -473,14 +528,57 @@ mod tests {
             "fog_view_at",
             "fog_layer_at",
         ];
-        for (name, text) in SOURCES.into_iter().chain(EGO_SOURCES) {
+        for (name, text) in sources {
             // The test modules list the words and build spectator worlds;
             // everything before the first one is checked, including
             // single items marked for tests.
             let code = text.split("#[cfg(test)]\nmod ").next().unwrap_or(text);
             for word in forbidden {
-                assert!(!code.contains(word), "{name} mentions {word}");
+                if code.contains(word) {
+                    return Some((name, word));
+                }
             }
+        }
+        None
+    }
+
+    #[test]
+    fn boundary_guard_rejects_spectator_imports_in_every_new_reader() {
+        for target in [
+            "evidence.rs",
+            "art/discovery.rs",
+            "art/geometry.rs",
+            "art/player_readiness.rs",
+            "art/installed_terrain.rs",
+            "art/surface_layers.rs",
+            "art/surface_prepare.rs",
+            "art/terrain_bank.rs",
+            "art/terrain_pipeline.rs",
+            "art/terrain_prepare.rs",
+        ] {
+            let injected = format!(
+                "use thaw_protocol::SpectatorMessage;\n{}",
+                SOURCES
+                    .into_iter()
+                    .chain(EGO_SOURCES)
+                    .find(|(name, _)| *name == target)
+                    .map_or("", |(_, text)| text),
+            );
+            let changed = SOURCES.into_iter().chain(EGO_SOURCES).map(|(name, text)| {
+                (
+                    name,
+                    if name == target {
+                        injected.as_str()
+                    } else {
+                        text
+                    },
+                )
+            });
+            assert_eq!(
+                spectator_read_violation(changed),
+                Some((target, "Spectator")),
+                "the production guard must reject a spectator import in {target}"
+            );
         }
     }
 
@@ -661,7 +759,7 @@ mod tests {
     }
 
     #[test]
-    fn a_growing_node_table_rebuilds_the_views() {
+    fn a_growing_node_table_keeps_the_installed_scene_and_controls() {
         let msgs = fixtures::session();
         let hello = msgs
             .iter()
@@ -680,6 +778,7 @@ mod tests {
             ViewState::Ready
         );
         let before = app.world().resource::<ReplayRes>().generation;
+        let installed = app.world_mut().spawn(DespawnOnExit(ViewState::Ready)).id();
         // Feed views until a node joins the table.
         let link = app.world().resource::<SeatLink>().queue.clone();
         for m in msgs[first_view + 1..].iter().cloned() {
@@ -687,7 +786,22 @@ mod tests {
         }
         app.update();
         assert!(app.world().resource::<ReplayRes>().generation > before);
+        assert!(
+            app.world().get_entity(installed).is_ok(),
+            "growth retained the scene"
+        );
+        assert!(
+            matches!(
+                app.world().resource::<NextState<ViewState>>(),
+                NextState::Unchanged
+            ),
+            "discovery must not schedule a reset for the next frame"
+        );
         app.update();
+        assert!(
+            app.world().get_entity(installed).is_ok(),
+            "no delayed Ready exit"
+        );
         app.update();
         assert_eq!(
             *app.world().resource::<State<ViewState>>().get(),

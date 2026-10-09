@@ -17,7 +17,6 @@ use crate::replay::ReplayRes;
 
 use super::ground_swatch::GroundSwatch;
 use super::iso_mass::{is_rime_glass_zone, moss_vent_sites, rime_glass_sites};
-use super::iso_surface::visible_ground_height;
 use super::iso_transect::public_transect;
 use super::iso_world::IsoTerrain;
 use super::landform_patch;
@@ -25,6 +24,12 @@ use super::regions::{self, Biome, Region};
 
 #[derive(Component)]
 pub(crate) struct DressingZone(u32);
+
+impl DressingZone {
+    pub(crate) fn zone(&self) -> u32 {
+        self.0
+    }
+}
 
 /// Camp edge ridges stay outside the station GLB's modules (its footprint
 /// is about 100 by 80 units round the camp center).
@@ -249,7 +254,7 @@ impl KitMesh {
         let mut last = [root; 3];
         for step in 1..=6 {
             let t = step as f32 / 6.0;
-            let spread = width * (t * std::f32::consts::PI).sin().powf(0.74);
+            let spread = width * (t * std::f32::consts::PI).sin().max(0.0).powf(0.74);
             let center = root + along * t + Vec3::Y * (t * std::f32::consts::PI).sin() * 0.8;
             let curl = sideways * (t * std::f32::consts::TAU).sin() * width * 0.13;
             let next = [
@@ -513,35 +518,67 @@ fn moss_formation(mesh: &mut KitMesh, p: Vec3, seed: f32, index: u32) {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 pub fn spawn_dressing(
     mut commands: Commands,
     replay: Res<ReplayRes>,
+    construction: Option<Res<super::surface_layers::Construction>>,
     terrain: Res<IsoTerrain>,
+    refresh: Option<Res<super::discovery::DiscoveryRefresh>>,
+    existing: Query<(
+        Entity,
+        &DressingZone,
+        Option<&super::surface_layers::StagedLayer>,
+    )>,
     asset_server: Res<AssetServer>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
+    let construction = construction.as_deref();
+    let replay = construction.map_or(&*replay, |construction| &construction.replay);
+
+    if super::discovery::refreshing(refresh.as_deref()) {
+        for (entity, zone, staged) in &existing {
+            if !super::surface_layers::belongs(staged, construction) {
+                continue;
+            }
+            if super::discovery::detail_zone(refresh.as_deref(), zone.0) {
+                commands.entity(entity).despawn();
+            }
+        }
+    }
+    let surface_handle = construction.map_or_else(
+        || terrain.surface(),
+        |construction| construction.primary.clone(),
+    );
+    let terrain_material = construction.map_or_else(
+        || terrain.material(),
+        |construction| construction.material.clone(),
+    );
     let material = materials.add(StandardMaterial {
         base_color: Color::WHITE,
         perceptual_roughness: 0.87,
         cull_mode: None,
         ..default()
     });
-    let public_regions = regions::regions(&replay);
-    let transect = public_transect(&replay, &public_regions);
-    // The reference map retains its accepted authored placements. Generated
-    // maps need the same mesh surface that supports the player, including
-    // their local relief and optional authored landform patches.
+    let public_regions = regions::regions(replay);
+    let transect = public_transect(replay, &public_regions);
+    // Initial reference dressing retains its accepted authored policy.
+    // A detached replacement follows its future constructor, as generated
+    // maps do, including local relief and authored landform patches.
     let generated =
         rime_glass_sites(&replay.map).is_none() && moss_vent_sites(&replay.map).is_none();
     let ground_at = |p| {
-        if generated {
-            visible_ground_height(p, &public_regions, &replay)
+        if generated || construction.is_some() {
+            super::surface_layers::height(p, &public_regions, replay, construction)
         } else {
             height_at(p)
         }
     };
-    for region in &public_regions {
+    for region in public_regions
+        .iter()
+        .filter(|region| super::discovery::detail_zone(refresh.as_deref(), region.zone))
+    {
         let joined_glacier = is_rime_glass_zone(&replay.map, region.zone);
         let mut kit = KitMesh::default();
         let mut swatches = KitMesh::default();
@@ -586,7 +623,7 @@ pub fn spawn_dressing(
             {
                 continue;
             }
-            if near_route(at, &replay, 13.0) {
+            if near_route(at, replay, 13.0) {
                 continue;
             }
             let scale = if region.biome == Biome::MossHollow {
@@ -606,7 +643,9 @@ pub fn spawn_dressing(
                     // A flat facet sits 0.3 m over the analytic height. It
                     // is skipped where the ground buries it, or where a
                     // baked landform drops the ground and it would float.
-                    let rise = visible_ground_height(q, &public_regions, &replay) - height_at(q);
+                    let rise =
+                        super::surface_layers::height(q, &public_regions, replay, construction)
+                            - height_at(q);
                     !(-0.15..=0.5).contains(&rise)
                 }) {
                     continue;
@@ -659,13 +698,17 @@ pub fn spawn_dressing(
             } else {
                 13.0
             };
-            if near_route(at, &replay, clearance)
-                || near_resource(at, region.zone, &replay, clearance + 2.0)
+            if near_route(at, replay, clearance)
+                || near_resource(at, region.zone, replay, clearance + 2.0)
             {
                 continue;
             }
-            let ground = if generated || region.biome == Biome::VentField || joined_glacier {
-                visible_ground_height(at, &public_regions, &replay)
+            let ground = if construction.is_some()
+                || generated
+                || region.biome == Biome::VentField
+                || joined_glacier
+            {
+                super::surface_layers::height(at, &public_regions, replay, construction)
             } else {
                 height_at(at)
             };
@@ -712,7 +755,7 @@ pub fn spawn_dressing(
             };
             for index in 0..ridge_count {
                 let at = spot(region, index + 15, region.radius * 1.05);
-                if near_route(at, &replay, 15.0)
+                if near_route(at, replay, 15.0)
                     || (region.biome == Biome::Camp
                         && at.distance(region.center) < STATION_CLEARANCE)
                 {
@@ -742,7 +785,7 @@ pub fn spawn_dressing(
         // A baked section's mineral beds take the clusters instead of the
         // hashed spots and their loose plates, so each is rooted.
         for &(at, size) in &mineral_beds {
-            let ground = visible_ground_height(at, &public_regions, &replay);
+            let ground = super::surface_layers::height(at, &public_regions, replay, construction);
             let turn =
                 hash(region.zone, (at.x * 7.0 + at.y) as u32, 0x2c31) * std::f32::consts::TAU;
             clusters.push(
@@ -752,86 +795,131 @@ pub fn spawn_dressing(
             );
         }
         for transform in clusters {
-            commands.spawn((
-                DespawnOnExit(ViewState::Ready),
-                DressingZone(region.zone),
-                super::iso_eye_ground::EyeScale::new(super::iso_eye_ground::EYE_CRYSTAL_SCALE),
-                WorldAssetRoot(
-                    asset_server.load("embedded://mesh/thaw_crystal_cluster.glb#Scene0"),
+            super::surface_layers::spawn(
+                &mut commands,
+                construction,
+                (
+                    DespawnOnExit(ViewState::Ready),
+                    DressingZone(region.zone),
+                    super::iso_eye_ground::EyeScale::new(super::iso_eye_ground::EYE_CRYSTAL_SCALE),
+                    WorldAssetRoot(
+                        asset_server.load("embedded://mesh/thaw_crystal_cluster.glb#Scene0"),
+                    ),
+                    RenderLayers::layer(0),
+                    transform,
+                    Visibility::Hidden,
                 ),
-                RenderLayers::layer(0),
-                transform,
-                Visibility::Hidden,
-            ));
+            );
         }
         if !swatches.positions.is_empty() {
             let positions = swatches.positions.clone();
             let accents = swatches.colors.iter().map(|color| color[3]).collect();
             let mut surface = swatches.finish();
             let handle = meshes.reserve_handle();
-            let swatch = GroundSwatch::new(handle.clone(), &positions, accents, &replay);
-            if let Some(source) = meshes.get(&terrain.surface()) {
+            let swatch = GroundSwatch::new(handle.clone(), &positions, accents, replay);
+            if let Some(source) = meshes.get(&surface_handle) {
                 swatch.shade(source, &mut surface);
             }
             meshes
                 .insert(handle.id(), surface)
                 .expect("reserved swatch handle");
-            commands.spawn((
-                DespawnOnExit(ViewState::Ready),
-                DressingZone(region.zone),
-                Mesh3d(handle),
-                MeshMaterial3d(terrain.material()),
-                swatch,
-                RenderLayers::layer(0),
-                Transform::default(),
-                Visibility::Hidden,
-            ));
+            super::surface_layers::spawn(
+                &mut commands,
+                construction,
+                (
+                    DespawnOnExit(ViewState::Ready),
+                    DressingZone(region.zone),
+                    Mesh3d(handle),
+                    MeshMaterial3d(terrain_material.clone()),
+                    swatch,
+                    RenderLayers::layer(0),
+                    Transform::default(),
+                    Visibility::Hidden,
+                ),
+            );
         }
         if kit.positions.is_empty() {
             continue;
         }
-        commands.spawn((
-            DespawnOnExit(ViewState::Ready),
-            DressingZone(region.zone),
-            Mesh3d(meshes.add(kit.finish())),
-            MeshMaterial3d(material.clone()),
-            RenderLayers::layer(0),
-            Transform::default(),
-            Visibility::Hidden,
-        ));
+        super::surface_layers::spawn(
+            &mut commands,
+            construction,
+            (
+                DespawnOnExit(ViewState::Ready),
+                DressingZone(region.zone),
+                Mesh3d(meshes.add(kit.finish())),
+                MeshMaterial3d(material.clone()),
+                RenderLayers::layer(0),
+                Transform::default(),
+                Visibility::Hidden,
+            ),
+        );
         if region.biome == Biome::MossHollow {
             for index in 0..2 {
                 let at = spot(region, index + 40, region.radius * 1.22);
                 if transect.is_some_and(|place| place.clears_crawler(at)) {
                     continue;
                 }
-                if near_route(at, &replay, 14.0) {
+                if near_route(at, replay, 14.0) {
                     continue;
                 }
                 let scale = 2.9 + hash(region.zone, index, 0x477a) * 0.6;
-                commands.spawn((
-                    DespawnOnExit(ViewState::Ready),
-                    DressingZone(region.zone),
-                    WorldAssetRoot(asset_server.load("embedded://mesh/thaw_moss_rocks.glb#Scene0")),
-                    RenderLayers::layer(0),
-                    Transform::from_xyz(at.x, height_at(at) + scale * 0.55, at.y)
+                super::surface_layers::spawn(
+                    &mut commands,
+                    construction,
+                    (
+                        DespawnOnExit(ViewState::Ready),
+                        DressingZone(region.zone),
+                        WorldAssetRoot(
+                            asset_server.load("embedded://mesh/thaw_moss_rocks.glb#Scene0"),
+                        ),
+                        RenderLayers::layer(0),
+                        Transform::from_xyz(
+                            at.x,
+                            super::surface_layers::height(
+                                at,
+                                &public_regions,
+                                replay,
+                                construction,
+                            ) + scale * 0.55,
+                            at.y,
+                        )
                         .with_rotation(Quat::from_rotation_y(
                             hash(region.zone, index, 0x4cba) * std::f32::consts::TAU,
                         ))
                         .with_scale(Vec3::splat(scale)),
-                    Visibility::Hidden,
-                ));
+                        Visibility::Hidden,
+                    ),
+                );
             }
         }
     }
 }
 
-pub fn update_dressing(fog: Res<FogView>, mut dressing: Query<(&DressingZone, &mut Visibility)>) {
-    if !fog.is_changed() {
-        return;
-    }
-    for (zone, mut visible) in &mut dressing {
-        *visible = if regions::region_known(&fog, zone.0) {
+pub fn update_dressing(
+    replay: Res<ReplayRes>,
+    fog: Res<FogView>,
+    preparation: Option<Res<super::surface_prepare::SurfacePreparation>>,
+    construction: Option<Res<super::surface_layers::Construction>>,
+    mut last: Local<super::surface_layers::SceneryVisibilityState>,
+    mut dressing: Query<(
+        Ref<DressingZone>,
+        Option<&super::surface_layers::StagedLayer>,
+        &mut Visibility,
+    )>,
+) {
+    let changed = last.refresh(&replay, preparation.as_deref(), construction.as_deref());
+    let policy = super::surface_layers::SceneryVisibility::new(
+        &replay,
+        preparation.as_deref(),
+        construction.as_deref(),
+    );
+    for (zone, staged, mut visible) in &mut dressing {
+        if !fog.is_changed() && !zone.is_added() && !changed {
+            continue;
+        }
+        *visible = if regions::region_known(&fog, zone.zone()) && policy.allows(zone.zone(), staged)
+        {
             Visibility::Inherited
         } else {
             Visibility::Hidden
@@ -840,8 +928,541 @@ pub fn update_dressing(fog: Res<FogView>, mut dressing: Query<(&DressingZone, &m
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+    use crate::art::{discovery, iso_geothermal_site, iso_richness};
+    use crate::overlay_fog::{FogState, FogView, NodeFog};
+    use crate::replay::{Frame, NodeFrame, Replay, ReplayRes};
+
+    pub(crate) fn visibility_app(update_before_builders: bool) -> App {
+        visibility_app_inner(update_before_builders, false)
+    }
+    pub(crate) fn visibility_app_with_propagation(update_before_builders: bool) -> App {
+        visibility_app_inner(update_before_builders, true)
+    }
+    fn visibility_app_inner(update_before_builders: bool, propagate: bool) -> App {
+        let mut replay = Replay::from_json(crate::replay::SAMPLE_REPLAY).unwrap();
+        let mut node = replay.map.resources[0].clone();
+        node.id = 9001;
+        node.zone_id = 3;
+        node.resource_type = "geothermal_ore".into();
+        node.x = None;
+        node.y = None;
+        let mut moss = node.clone();
+        moss.id = 9002;
+        moss.zone_id = 4;
+        moss.resource_type = "xenoflora_sample".into();
+        replay.map.resources = vec![node, moss];
+        let mut app = App::new();
+        app.add_plugins((
+            MinimalPlugins,
+            bevy::asset::AssetPlugin::default(),
+            bevy::state::app::StatesPlugin,
+        ))
+        .init_asset::<bevy::world_serialization::WorldAsset>()
+        .init_asset::<bevy::gltf::Gltf>()
+        .init_asset::<Image>()
+        .init_asset::<Mesh>()
+        .init_asset::<StandardMaterial>()
+        .init_asset::<AnimationGraph>()
+        .init_asset::<AnimationClip>()
+        .init_asset::<super::super::iso_thermal_material::ThermalTerrainMaterial>()
+        .init_resource::<super::super::iso_horizon::RingCache>()
+        .init_resource::<discovery::DiscoveryRefresh>()
+        .init_state::<ViewState>()
+        .insert_resource(ReplayRes(replay))
+        .insert_resource(FogView::default())
+        .insert_resource(crate::playback::Playback {
+            tick: 0.0,
+            playing: false,
+            speed_idx: 0,
+            following: false,
+        })
+        .insert_resource(crate::look::parse(crate::look::EMBEDDED, "full").unwrap())
+        .add_systems(
+            OnEnter(ViewState::Ready),
+            (
+                super::super::iso_world::spawn_world,
+                discovery::initial,
+                spawn_dressing,
+                iso_richness::spawn_richness,
+                iso_geothermal_site::spawn_sites,
+            )
+                .chain(),
+        )
+        .add_systems(OnExit(ViewState::Ready), discovery::clear);
+        let builders = (
+            discovery::begin,
+            spawn_dressing.run_if(discovery::active),
+            iso_richness::spawn_richness.run_if(discovery::active),
+            iso_geothermal_site::spawn_sites.run_if(discovery::active),
+            discovery::finish,
+        )
+            .chain();
+        let updates = (
+            update_dressing,
+            iso_richness::update_richness,
+            iso_geothermal_site::update_sites,
+        )
+            .chain();
+        if update_before_builders {
+            app.add_systems(
+                Update,
+                (updates, builders)
+                    .chain()
+                    .run_if(in_state(ViewState::Ready)),
+            );
+        } else {
+            app.add_systems(
+                Update,
+                (builders, updates)
+                    .chain()
+                    .run_if(in_state(ViewState::Ready)),
+            );
+        }
+        if propagate {
+            app.init_asset::<bevy::mesh::skinning::SkinnedMeshInverseBindposes>()
+                .add_plugins(bevy::camera::visibility::VisibilityPlugin);
+        }
+        app.world_mut()
+            .resource_mut::<NextState<ViewState>>()
+            .set(ViewState::Ready);
+        app.update();
+        app.update();
+        app
+    }
+
+    #[test]
+    fn authored_blade_endpoints_are_finite_and_keep_old_finite_bytes() {
+        let mut repaired_positions = 0;
+        let mut repaired_normals = 0;
+        for index in 0..10 {
+            let seed = hash(4, index, 5);
+            for j in [0, 2, 4, 6] {
+                let angle =
+                    seed * std::f32::consts::TAU + index as f32 * 0.38 + j as f32 * 2.399_963;
+                let dir = Vec3::new(angle.cos(), 0.0, angle.sin());
+                let reach = 4.2 + hash(index + 19, j, 0x64bd) * 2.6;
+                let root = Vec3::new(-132.0, 23.0, -11.0) + dir * (reach * 0.73) + Vec3::Y * 0.03;
+                let tip = root + dir * 1.7 + Vec3::Y * (0.52 + seed * 0.32);
+                let width = 0.55;
+                let turn = angle + 1.5;
+                let colors = [
+                    Color::srgb(0.32, 0.39, 0.27),
+                    Color::srgb(0.43, 0.45, 0.30),
+                    Color::srgb(0.37, 0.43, 0.29),
+                ];
+                let mut current = KitMesh::default();
+                current.blade(root, tip, width, turn, &colors);
+                // Independently reproduce the original author, including
+                // its fractional power at the f32 sine endpoint.
+                let mut original = KitMesh::default();
+                let along = tip - root;
+                let sideways = Vec3::new(turn.cos(), 0.0, turn.sin());
+                let mut last = [root; 3];
+                for step in 1..=6 {
+                    let t = step as f32 / 6.0;
+                    let spread = width * (t * std::f32::consts::PI).sin().powf(0.74);
+                    let center =
+                        root + along * t + Vec3::Y * (t * std::f32::consts::PI).sin() * 0.8;
+                    let curl = sideways * (t * std::f32::consts::TAU).sin() * width * 0.13;
+                    let next = [
+                        center - sideways * spread + curl,
+                        center + Vec3::Y * (spread * 0.19) + curl,
+                        center + sideways * spread + curl,
+                    ];
+                    for half in 0..2 {
+                        original.quad_up(
+                            last[half],
+                            last[half + 1],
+                            next[half + 1],
+                            next[half],
+                            colors[if half == 0 { 0 } else { 2 }],
+                        );
+                    }
+                    last = next;
+                }
+                assert_eq!(current.positions.len(), original.positions.len());
+                for (old, new) in original.positions.iter().zip(&current.positions) {
+                    assert!(Vec3::from_array(*new).is_finite());
+                    if Vec3::from_array(*old).is_finite() {
+                        assert_eq!(old.map(f32::to_bits), new.map(f32::to_bits));
+                    } else {
+                        repaired_positions += 1;
+                    }
+                }
+                for (vertex, (old, new)) in
+                    original.normals.iter().zip(&current.normals).enumerate()
+                {
+                    assert!(Vec3::from_array(*new).is_finite());
+                    let triangle = vertex / 3 * 3;
+                    if original.positions[triangle..triangle + 3]
+                        .iter()
+                        .all(|p| Vec3::from_array(*p).is_finite())
+                    {
+                        assert_eq!(old.map(f32::to_bits), new.map(f32::to_bits));
+                    } else {
+                        repaired_normals += 1;
+                    }
+                }
+                assert_eq!(original.colors, current.colors);
+                assert!(
+                    current
+                        .positions
+                        .iter()
+                        .any(|p| Vec3::from_array(*p).distance(tip) < 0.00001)
+                );
+            }
+        }
+        println!(
+            "authored 40 blades: repaired positions={repaired_positions}, normals={repaired_normals}; old finite positions and valid-triangle normal bytes unchanged"
+        );
+        assert!(repaired_positions > 0 && repaired_normals > 0);
+    }
+
+    #[test]
+    fn staged_procedural_moss_roots_use_prepared_terrain() {
+        use super::super::surface_layers::{Construction, StagedLayer};
+        use bevy::ecs::system::RunSystemOnce;
+        use bevy::mesh::VertexAttributeValues;
+        let (mut app, author) = super::super::surface_layers::tests::future_terrain_fixture(true);
+        for _ in 0..author.map.zones.len() {
+            app.world_mut().run_system_once(discovery::begin).unwrap();
+            app.world_mut().run_system_once(spawn_dressing).unwrap();
+            app.world_mut().run_system_once(discovery::finish).unwrap();
+        }
+        let meshes: Vec<_> = app
+            .world_mut()
+            .query::<(&DressingZone, &StagedLayer, &Mesh3d)>()
+            .iter(app.world())
+            .filter(|(zone, _, _)| zone.zone() == 4)
+            .map(|(_, _, mesh)| mesh.0.clone())
+            .collect();
+        assert_eq!(
+            meshes.len(),
+            1,
+            "actual selected-zone queue must emit the moss kit"
+        );
+        let Some(VertexAttributeValues::Float32x3(actual)) = app
+            .world()
+            .resource::<Assets<Mesh>>()
+            .get(&meshes[0])
+            .unwrap()
+            .attribute(Mesh::ATTRIBUTE_POSITION)
+        else {
+            panic!("production kit positions missing");
+        };
+        assert!(
+            actual
+                .iter()
+                .all(|position| Vec3::from_array(*position).is_finite())
+        );
+        let construction = app.world().resource::<Construction>();
+        let replay = &construction.replay;
+        let public = regions::regions(replay);
+        let region = public.iter().find(|region| region.zone == 4).unwrap();
+        assert_eq!(region.biome, Biome::MossHollow);
+        assert!(rime_glass_sites(&replay.map).is_some() || moss_vent_sites(&replay.map).is_some());
+        assert!(!is_rime_glass_zone(&replay.map, 4));
+        let transect = public_transect(replay, &public);
+        let mut sensitive_roots = 0;
+        for index in 0..10 {
+            let at = spot(region, index, region.radius);
+            if transect.is_some_and(|place| place.clears_crawler(at))
+                || near_route(at, replay, 13.0)
+                || near_resource(at, 4, replay, 15.0)
+            {
+                continue;
+            }
+            let future =
+                super::super::surface_layers::height(at, &public, replay, Some(construction));
+            if (future - height_at(at)).abs() < 5.0 {
+                continue;
+            }
+            sensitive_roots += 1;
+            // Keep the authored shape as the reference. This assertion tests
+            // its actual production placement against the future surface,
+            // not a replacement geometry author or an expected root count.
+            let mut shape = KitMesh::default();
+            moss_formation(
+                &mut shape,
+                Vec3::new(at.x, future + 0.2, at.y),
+                hash(4, index, 5),
+                index,
+            );
+            assert!(
+                shape
+                    .positions
+                    .iter()
+                    .all(|position| Vec3::from_array(*position).is_finite())
+            );
+            for expected in &shape.positions {
+                assert!(
+                    actual.iter().any(|vertex| (Vec3::from_array(*vertex)
+                        - Vec3::from_array(*expected))
+                    .abs()
+                    .max_element()
+                        < 0.00001),
+                    "prepared moss root missing at {at:?}, expected={expected:?}, future={future}, legacy={}",
+                    height_at(at)
+                );
+            }
+        }
+        assert!(
+            sensitive_roots > 0,
+            "fixture must expose a changed support height"
+        );
+    }
+
+    fn layer_visibility(app: &mut App) -> Vec<(u8, u32, bool)> {
+        let mut values = Vec::new();
+        for (zone, visibility) in app
+            .world_mut()
+            .query::<(&DressingZone, &Visibility)>()
+            .iter(app.world())
+        {
+            values.push((0, zone.zone(), *visibility != Visibility::Hidden));
+        }
+        for (zone, visibility) in app
+            .world_mut()
+            .query::<(&iso_richness::ColonyZone, &Visibility)>()
+            .iter(app.world())
+        {
+            values.push((1, zone.zone(), *visibility != Visibility::Hidden));
+        }
+        for (zone, visibility) in app
+            .world_mut()
+            .query::<(&iso_geothermal_site::GeothermalSite, &Visibility)>()
+            .iter(app.world())
+        {
+            values.push((2, zone.zone(), *visibility != Visibility::Hidden));
+        }
+        values.sort_unstable();
+        values
+    }
+
+    fn discover(app: &mut App, id: u64, zone: u32, kind: &str) {
+        let mut replay = app.world_mut().resource_mut::<ReplayRes>();
+        let mut node = replay.map.resources[0].clone();
+        node.id = id;
+        node.zone_id = zone;
+        node.resource_type = kind.into();
+        replay.map.resources.push(node);
+        replay.generation += 1;
+    }
+
+    fn drain(app: &mut App) {
+        let frames = app.world().resource::<ReplayRes>().map.zones.len() + 2;
+        for _ in 0..frames {
+            app.update();
+        }
+        assert!(
+            !app.world()
+                .resource::<discovery::DiscoveryRefresh>()
+                .pending()
+        );
+    }
+
+    fn assert_existing_layers_survive_refresh(update_before_builders: bool) {
+        let mut app = visibility_app(update_before_builders);
+        let baseline: Vec<_> = layer_visibility(&mut app)
+            .into_iter()
+            .filter(|(_, zone, _)| [3, 4].contains(zone))
+            .collect();
+        for layer in [0, 1, 2] {
+            assert!(
+                baseline
+                    .iter()
+                    .any(|(kind, _, shown)| *kind == layer && *shown)
+            );
+        }
+        assert!(baseline.iter().all(|(_, _, shown)| *shown));
+        discover(&mut app, 9003, 5, "cryo_crystal");
+        drain(&mut app);
+        let refreshed: Vec<_> = layer_visibility(&mut app)
+            .into_iter()
+            .filter(|(_, zone, _)| [3, 4].contains(zone))
+            .collect();
+        assert!(
+            layer_visibility(&mut app)
+                .iter()
+                .all(|(_, _, shown)| *shown)
+        );
+        assert_eq!(
+            refreshed, baseline,
+            "production replacements must initialize current fog visibility"
+        );
+        let settled = layer_visibility(&mut app);
+        drain(&mut app);
+        assert_eq!(
+            layer_visibility(&mut app),
+            settled,
+            "no duplicate layers after the queue drains"
+        );
+    }
+
+    #[test]
+    fn queued_layers_keep_current_visibility_after_builders() {
+        assert_existing_layers_survive_refresh(false);
+    }
+
+    #[test]
+    fn queued_layers_keep_current_visibility_before_deferred_builders() {
+        assert_existing_layers_survive_refresh(true);
+    }
+
+    #[test]
+    fn queued_layers_keep_unknown_and_remembered_fog_honest() {
+        let mut app = visibility_app(true);
+        {
+            let zones: Vec<_> = app
+                .world()
+                .resource::<ReplayRes>()
+                .map
+                .zones
+                .iter()
+                .map(|zone| zone.id)
+                .collect();
+            let mut fog = app.world_mut().resource_mut::<FogView>();
+            fog.on = true;
+            fog.focus = Some(0);
+            for zone in zones {
+                fog.zones.insert(zone, FogState::Never);
+            }
+            fog.zones.insert(4, FogState::Remembered);
+            fog.nodes.insert(
+                9001,
+                NodeFog {
+                    state: FogState::Remembered,
+                    remembered: Some(12.0),
+                    seen: Some(1),
+                },
+            );
+        }
+        app.update();
+        discover(&mut app, 9003, 5, "cryo_crystal");
+        drain(&mut app);
+        let layers = layer_visibility(&mut app);
+        assert!(layers.iter().any(|(_, zone, shown)| *zone == 4 && *shown));
+        assert!(
+            layers
+                .iter()
+                .filter(|(_, zone, _)| *zone != 4)
+                .all(|(_, _, shown)| !*shown)
+        );
+        {
+            let mut fog = app.world_mut().resource_mut::<FogView>();
+            fog.zones.insert(3, FogState::InView);
+            fog.nodes.get_mut(&9001).unwrap().state = FogState::InView;
+        }
+        app.update();
+        discover(&mut app, 9004, 5, "xenoflora_sample");
+        drain(&mut app);
+        assert!(
+            layer_visibility(&mut app)
+                .iter()
+                .filter(|(_, zone, _)| [3, 4].contains(zone))
+                .all(|(_, _, shown)| *shown)
+        );
+        {
+            let mut fog = app.world_mut().resource_mut::<FogView>();
+            fog.zones.insert(6, FogState::InView);
+            fog.nodes.insert(
+                9005,
+                NodeFog {
+                    state: FogState::InView,
+                    remembered: None,
+                    seen: Some(2),
+                },
+            );
+        }
+        discover(&mut app, 9005, 6, "geothermal_ore");
+        drain(&mut app);
+        assert!(
+            layer_visibility(&mut app).contains(&(2, 6, true)),
+            "a newly required resource site uses current node fog after the queue drains"
+        );
+    }
+
+    #[test]
+    fn queued_layers_obey_current_stock_after_refill_and_reset() {
+        let mut app = visibility_app(false);
+        {
+            let mut replay = app.world_mut().resource_mut::<ReplayRes>();
+            replay.frames = [0.0, 0.0, 8.0]
+                .into_iter()
+                .enumerate()
+                .map(|(tick, q)| Frame {
+                    tick: tick as u64,
+                    nodes: Some(vec![NodeFrame {
+                        id: 9002,
+                        q,
+                        acc: true,
+                        by: None,
+                    }]),
+                    ..default()
+                })
+                .collect();
+        }
+        let colony_count = |app: &mut App| {
+            app.world_mut()
+                .query_filtered::<&Visibility, With<iso_geothermal_site::WarmCrevice>>()
+                .iter(app.world())
+                .filter(|visibility| **visibility != Visibility::Hidden)
+                .count()
+        };
+        app.update();
+        assert_eq!(colony_count(&mut app), 0);
+        discover(&mut app, 9003, 5, "cryo_crystal");
+        drain(&mut app);
+        assert_eq!(
+            colony_count(&mut app),
+            0,
+            "new resource root uses depleted public stock"
+        );
+        app.world_mut()
+            .resource_mut::<crate::playback::Playback>()
+            .tick = 2.0;
+        app.update();
+        assert_eq!(
+            colony_count(&mut app),
+            1,
+            "refill is visible without a fog change"
+        );
+        app.world_mut()
+            .resource_mut::<crate::playback::Playback>()
+            .tick = 1.0;
+        app.update();
+        assert_eq!(colony_count(&mut app), 0, "rewind uses that frame's stock");
+        discover(&mut app, 9004, 6, "xenoflora_sample");
+        app.update();
+        assert!(
+            app.world()
+                .resource::<discovery::DiscoveryRefresh>()
+                .pending()
+        );
+        app.world_mut()
+            .resource_mut::<NextState<ViewState>>()
+            .set(ViewState::Waiting);
+        app.update();
+        assert!(
+            !app.world()
+                .resource::<discovery::DiscoveryRefresh>()
+                .pending()
+        );
+        assert!(layer_visibility(&mut app).is_empty());
+        app.world_mut()
+            .resource_mut::<NextState<ViewState>>()
+            .set(ViewState::Ready);
+        app.update();
+        drain(&mut app);
+        assert!(!layer_visibility(&mut app).is_empty());
+        assert!(
+            layer_visibility(&mut app)
+                .iter()
+                .all(|(_, _, shown)| *shown)
+        );
+    }
 
     #[test]
     fn set_dressing_faces_the_light() {

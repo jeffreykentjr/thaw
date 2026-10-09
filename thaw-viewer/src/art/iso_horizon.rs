@@ -30,7 +30,7 @@ use crate::replay::{MapData, ReplayRes};
 
 use super::iso_corridor;
 use super::iso_mass::mass_height;
-use super::iso_surface::visible_ground_height;
+use super::iso_surface::ground_height_on_map;
 use super::iso_thermal_material::{ATTRIBUTE_SPLAT_A, ATTRIBUTE_SPLAT_B, ThermalTerrainMaterial};
 use super::iso_world::{height_at, landform_sample, terrain_colors, terrain_splats};
 use super::landform_patch;
@@ -288,15 +288,15 @@ const SEAM_EASE: f32 = 220.0;
 /// ground moved by any baked landform patch this map has. All of them are
 /// functions of the public layout (the patches are baked public data), so
 /// the range is too, though which one a view draws is not.
-fn seam_range(p: Vec2, replay: &ReplayRes, patches: &[&landform_patch::Patch]) -> (f32, f32) {
-    let base = public(p, &replay.map);
+fn seam_range_on_map(p: Vec2, map: &MapData, patches: &[&landform_patch::Patch]) -> (f32, f32) {
+    let base = public(p, map);
     let mut lo = base;
     let mut hi = base;
     let mut take = |h: f32| {
         lo = lo.min(h);
         hi = hi.max(h);
     };
-    take(visible_ground_height(p, &[], replay));
+    take(ground_height_on_map(p, &[], map));
     take(base + landform_patch::delta(p, patches));
     for patch in patches {
         take(base + patch.delta(p));
@@ -322,7 +322,7 @@ pub(crate) fn ring_mesh(lo: Vec2, hi: Vec2, replay: &ReplayRes) -> Mesh {
     let edge = edge_loop(lo, hi, map);
     let seams: Vec<(f32, f32)> = edge
         .iter()
-        .map(|&p| seam_range(p, replay, &patches))
+        .map(|&p| seam_range_on_map(p, map, &patches))
         .collect();
     let ranges = massifs();
     let middle = (lo + hi) * 0.5;
@@ -428,6 +428,193 @@ pub(crate) fn ring_mesh(lo: Vec2, hi: Vec2, replay: &ReplayRes) -> Mesh {
     mesh
 }
 
+/// The same ring vertex/triangle order as `ring_mesh`, prepared in small
+/// slices. No phase touches replay tables or installed scene state.
+pub(super) struct RingBuilder {
+    map: std::sync::Arc<MapData>,
+    lo: Vec2,
+    hi: Vec2,
+    edge: Vec<Vec2>,
+    patches: Vec<&'static landform_patch::Patch>,
+    ranges: Vec<Massif>,
+    seams: Vec<(f32, f32)>,
+    sources: Vec<Vec2>,
+    positions: Vec<[f32; 3]>,
+    normals: Vec<[f32; 3]>,
+    curvature: Vec<f32>,
+    colors: Attribute4,
+    splat_a: Attribute4,
+    splat_b: Attribute4,
+    indices: Vec<u32>,
+    phase: u8,
+    cursor: usize,
+}
+impl RingBuilder {
+    pub(super) fn new(map: std::sync::Arc<MapData>, regions: &[super::regions::Region]) -> Self {
+        let (lo, hi) = super::iso_world::terrain_bounds(&map);
+        let edge = edge_loop(lo, hi, &map);
+        let patches = landform_patch::visible(regions, &map).collect();
+        Self {
+            map,
+            lo,
+            hi,
+            edge,
+            patches,
+            ranges: massifs(),
+            seams: vec![],
+            sources: vec![],
+            positions: vec![],
+            normals: vec![],
+            curvature: vec![],
+            colors: vec![],
+            splat_a: vec![],
+            splat_b: vec![],
+            indices: vec![],
+            phase: 0,
+            cursor: 0,
+        }
+    }
+    pub(super) fn step(&mut self) -> bool {
+        if self.phase == 8 {
+            return true;
+        }
+        let n = self.edge.len();
+        let count = match self.phase {
+            0 | 3 | 7 => n,
+            1 | 2 => (ROWS + 1) * n,
+            4 | 5 => (ROWS + 2) * n,
+            6 => ROWS * n,
+            _ => unreachable!(),
+        };
+        let end = (self.cursor + 16).min(count);
+        let middle = (self.lo + self.hi) * 0.5;
+        let rim = (self.hi - self.lo).length() * 0.5 + RING_REACH;
+        for i in self.cursor..end {
+            match self.phase {
+                0 => self
+                    .seams
+                    .push(seam_range_on_map(self.edge[i], &self.map, &self.patches)),
+                1 => {
+                    let row = i / n;
+                    let t = (row as f32 / ROWS as f32).powi(2);
+                    let at = self.edge[i % n];
+                    let low = self.seams[i % n].0;
+                    let r = at.distance(middle);
+                    let dir = (at - middle) / r.max(1e-3);
+                    let p = if row == 0 {
+                        at
+                    } else {
+                        middle + dir * (r + (rim - r) * t)
+                    };
+                    let lift = (low - public(at, &self.map))
+                        * (1.0 - smooth(0.0, SEAM_EASE, outside(p, self.lo, self.hi)));
+                    self.sources.push(p);
+                    self.positions.push([
+                        p.x,
+                        ring_height_with(p, self.lo, self.hi, &self.map, &self.ranges) + lift,
+                        p.y,
+                    ]);
+                }
+                2 => {
+                    let row = i / n;
+                    let col = i % n;
+                    let at =
+                        |row: usize, col: usize| Vec3::from_array(self.positions[row * n + col]);
+                    let along = at(row, (col + 1) % n) - at(row, (col + n - 1) % n);
+                    let out = at((row + 1).min(ROWS), col) - at(row.saturating_sub(1), col);
+                    let mut normal = out.cross(along).normalize_or(Vec3::Y);
+                    if normal.y < 0.0 {
+                        normal = -normal;
+                    }
+                    self.normals.push(normal.to_array());
+                }
+                3 => {
+                    let p = self.edge[i];
+                    let outward = (p - middle).normalize_or_zero();
+                    self.sources.push(p);
+                    self.positions.push([p.x, self.seams[i].1 + 0.5, p.y]);
+                    self.normals
+                        .push(Vec3::new(outward.x, 0.0, outward.y).to_array());
+                }
+                4 => {
+                    let p = self.sources[i];
+                    let height = |p| ring_height_with(p, self.lo, self.hi, &self.map, &self.ranges);
+                    self.curvature.push(
+                        [4.5_f32, 11.0]
+                            .into_iter()
+                            .zip([0.6_f32, 0.4])
+                            .map(|(r, share)| {
+                                let ring = (height(p + Vec2::X * r)
+                                    + height(p - Vec2::X * r)
+                                    + height(p + Vec2::Y * r)
+                                    + height(p - Vec2::Y * r))
+                                    / 4.0;
+                                (self.positions[i][1] - ring) * share
+                            })
+                            .sum::<f32>(),
+                    );
+                }
+                5 => {}
+                6 => {
+                    let row = i / n;
+                    let col = i % n;
+                    let j = (col + 1) % n;
+                    let a = (row * n + col) as u32;
+                    let b = (row * n + j) as u32;
+                    let c = ((row + 1) * n + j) as u32;
+                    let d = ((row + 1) * n + col) as u32;
+                    let y = |k: u32| self.positions[k as usize][1];
+                    if (y(a) - y(c)).abs() <= (y(b) - y(d)).abs() {
+                        self.indices.extend_from_slice(&[a, b, c, a, c, d]);
+                    } else {
+                        self.indices.extend_from_slice(&[a, b, d, b, c, d]);
+                    }
+                }
+                7 => {
+                    let wall = (ROWS + 1) * n;
+                    let j = (i + 1) % n;
+                    let (a, b) = (i as u32, j as u32);
+                    let (ua, ub) = ((wall + i) as u32, (wall + j) as u32);
+                    self.indices.extend_from_slice(&[a, ua, b, b, ua, ub]);
+                }
+                _ => unreachable!(),
+            }
+        }
+        if self.phase == 5 {
+            let (colors, a, b) = frozen_attributes(
+                &self.sources[self.cursor..end],
+                &self.positions[self.cursor..end],
+                &self.normals[self.cursor..end],
+                &self.curvature[self.cursor..end],
+                &self.map,
+            );
+            self.colors.extend(colors);
+            self.splat_a.extend(a);
+            self.splat_b.extend(b);
+        }
+        self.cursor = end;
+        if end == count {
+            self.cursor = 0;
+            self.phase += 1;
+        }
+        self.phase == 8
+    }
+    pub(super) fn finish(self) -> Mesh {
+        assert_eq!(self.phase, 8, "a partial horizon cannot install");
+        let mut mesh = Mesh::new(
+            PrimitiveTopology::TriangleList,
+            RenderAssetUsages::MAIN_WORLD | RenderAssetUsages::RENDER_WORLD,
+        );
+        mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, self.positions);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, self.normals);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, self.colors);
+        mesh.insert_attribute(ATTRIBUTE_SPLAT_A, self.splat_a);
+        mesh.insert_attribute(ATTRIBUTE_SPLAT_B, self.splat_b);
+        mesh.insert_indices(Indices::U32(self.indices));
+        mesh
+    }
+}
+
 /// One four-component vertex attribute, per vertex.
 type Attribute4 = Vec<[f32; 4]>;
 
@@ -470,10 +657,13 @@ pub(crate) fn frozen_attributes(
 #[derive(Resource, Clone)]
 pub(crate) struct FrozenTerrain(pub Handle<ThermalTerrainMaterial>);
 
+#[derive(Component)]
+pub(super) struct HorizonTerrain;
+
 /// The terrain material with no thaw state: no vent mouth, no Rime field,
 /// no scanned coastal face. Built once from the terrain material; nothing
 /// updates it.
-fn frozen_material(terrain: &ThermalTerrainMaterial) -> ThermalTerrainMaterial {
+pub(super) fn frozen_material(terrain: &ThermalTerrainMaterial) -> ThermalTerrainMaterial {
     let mut frozen = terrain.clone();
     let site = &mut frozen.extension.uniform.site;
     site.field_enabled = Vec4::ZERO;
@@ -482,7 +672,60 @@ fn frozen_material(terrain: &ThermalTerrainMaterial) -> ThermalTerrainMaterial {
     frozen
 }
 
+/// One public layout's ring handle survives a Ready scene rebuild. Material
+/// handles are recreated from that scene's terrain, whose textures can change.
+#[derive(Resource, Default)]
+pub(crate) struct RingCache {
+    entry: Option<(super::geometry::LayoutKey, [u32; 4], Handle<Mesh>)>,
+}
+impl RingCache {
+    pub(super) fn install(
+        &mut self,
+        key: super::geometry::LayoutKey,
+        map: &crate::replay::MapData,
+        handle: Handle<Mesh>,
+    ) {
+        let (lo, hi) = super::iso_world::terrain_bounds(map);
+        self.entry = Some((
+            key,
+            [
+                lo.x.to_bits(),
+                lo.y.to_bits(),
+                hi.x.to_bits(),
+                hi.y.to_bits(),
+            ],
+            handle,
+        ));
+    }
+    fn mesh(
+        &mut self,
+        lo: Vec2,
+        hi: Vec2,
+        replay: &ReplayRes,
+        meshes: &mut Assets<Mesh>,
+    ) -> Handle<Mesh> {
+        let key = super::geometry::LayoutKey::new(replay);
+        let bounds = [
+            lo.x.to_bits(),
+            lo.y.to_bits(),
+            hi.x.to_bits(),
+            hi.y.to_bits(),
+        ];
+        if let Some((old, old_bounds, handle)) = &self.entry
+            && *old == key
+            && *old_bounds == bounds
+            && meshes.contains(handle)
+        {
+            return handle.clone();
+        }
+        let mesh = meshes.add(ring_mesh(lo, hi, replay));
+        self.entry = Some((key, bounds, mesh.clone()));
+        mesh
+    }
+}
+
 /// Spawn the far ring round the detailed terrain over `lo..hi`.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn spawn_ring(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
@@ -491,6 +734,7 @@ pub(crate) fn spawn_ring(
     lo: Vec2,
     hi: Vec2,
     replay: &ReplayRes,
+    cache: &mut RingCache,
 ) {
     let Some(material) = materials.get(terrain).map(frozen_material) else {
         return;
@@ -499,7 +743,8 @@ pub(crate) fn spawn_ring(
     commands.insert_resource(FrozenTerrain(material.clone()));
     commands.spawn((
         DespawnOnExit(ViewState::Ready),
-        Mesh3d(meshes.add(ring_mesh(lo, hi, replay))),
+        HorizonTerrain,
+        Mesh3d(cache.mesh(lo, hi, replay, meshes)),
         MeshMaterial3d(material),
         RenderLayers::layer(0),
         NotShadowCaster,
@@ -509,7 +754,83 @@ pub(crate) fn spawn_ring(
 
 #[cfg(test)]
 mod tests {
+    use super::super::iso_surface::visible_ground_height;
     use super::*;
+
+    #[test]
+    fn ring_cache_key_matches_original_builder_dependencies() {
+        let replay =
+            ReplayRes(crate::replay::Replay::from_json(crate::replay::SAMPLE_REPLAY).unwrap());
+        let (lo, hi) = super::super::iso_world::terrain_bounds(&replay.map);
+        let mut cache = RingCache::default();
+        let mut meshes = Assets::<Mesh>::default();
+        let first = cache.mesh(lo, hi, &replay, &mut meshes);
+        let original = super::super::geometry::mesh_bytes(&ring_mesh(lo, hi, &replay));
+        assert_eq!(
+            super::super::geometry::mesh_bytes(meshes.get(&first).unwrap()),
+            original
+        );
+        // Search omitted data for a counterexample against the unchanged
+        // original builder, including public quantities, seed and node places.
+        let mut variant = ReplayRes(replay.0.clone());
+        variant.episode.seed = Some(999);
+        variant.frames.clear();
+        for zone in &mut variant.map.zones {
+            zone.name = "renamed".into();
+            zone.terrain = Some("flooded".into());
+        }
+        for route in &mut variant.map.routes {
+            route.length = Some(19.0);
+        }
+        for node in &mut variant.map.resources {
+            node.id += 900;
+            node.x = Some(70.0);
+            node.y = Some(92.0);
+            node.quantity_max = Some(12.0);
+            node.requires_thaw_level = 0.8;
+            node.regen_rate = Some(0.9);
+            node.quality = Some(0.4);
+            if node.zone_id > 2 {
+                node.resource_type = "cryo_crystal".into();
+            }
+        }
+        assert_eq!(
+            super::super::geometry::LayoutKey::new(&replay),
+            super::super::geometry::LayoutKey::new(&variant)
+        );
+        assert!(
+            original == super::super::geometry::mesh_bytes(&ring_mesh(lo, hi, &variant)),
+            "omitted inputs do not alter the old builder"
+        );
+        assert_eq!(first, cache.mesh(lo, hi, &variant, &mut meshes));
+        variant
+            .map
+            .resources
+            .retain(|node| !(node.zone_id == 2 && node.resource_type == "geothermal_ore"));
+        assert_ne!(
+            super::super::geometry::LayoutKey::new(&replay),
+            super::super::geometry::LayoutKey::new(&variant)
+        );
+        let changed = cache.mesh(lo, hi, &variant, &mut meshes);
+        let changed_original = super::super::geometry::mesh_bytes(&ring_mesh(lo, hi, &variant));
+        let near_lo = Vec2::new(-150.0, -20.0);
+        let near_hi = Vec2::new(-40.0, 80.0);
+        assert!(
+            super::super::geometry::mesh_bytes(&ring_mesh(near_lo, near_hi, &replay))
+                != super::super::geometry::mesh_bytes(&ring_mesh(near_lo, near_hi, &variant)),
+            "a seam near the public vents exercises their height dependency"
+        );
+        assert_ne!(first, changed);
+        assert_eq!(
+            changed_original,
+            super::super::geometry::mesh_bytes(meshes.get(&changed).unwrap())
+        );
+        assert_ne!(
+            changed,
+            cache.mesh(lo - Vec2::ONE, hi, &variant, &mut meshes),
+            "explicit ring bounds also invalidate"
+        );
+    }
 
     #[test]
     fn a_massif_blends_continuously_at_its_bearing_edge() {
@@ -795,13 +1116,15 @@ mod tests {
         // Every way of knowing the edge: nothing, each region alone, all.
         // The sample map's glacier shelf and baked field both reach the edge,
         // so the range is not trivial.
-        assert!(edge.iter().any(
-            |&p| seam_range(p, &replay, &patches).1 > seam_range(p, &replay, &patches).0 + 5.0
-        ));
+        assert!(
+            edge.iter()
+                .any(|&p| seam_range_on_map(p, &replay.map, &patches).1
+                    > seam_range_on_map(p, &replay.map, &patches).0 + 5.0)
+        );
         let mut views: Vec<Vec<crate::art::regions::Region>> = vec![Vec::new(), regions.clone()];
         views.extend(regions.iter().map(|r| vec![r.clone()]));
         for (i, &p) in edge.iter().enumerate() {
-            let (low, high) = seam_range(p, &replay, &patches);
+            let (low, high) = seam_range_on_map(p, &replay.map, &patches);
             // The inner row is at the lowest, the wall reaches the highest.
             assert_eq!(positions[i][1], low);
             assert!(positions[wall + i][1] > high);

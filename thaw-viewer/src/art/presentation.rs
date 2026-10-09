@@ -59,6 +59,9 @@ pub struct Pack {
     pub structures: BTreeMap<String, Appearance>,
     #[serde(default)]
     pub station_service: Option<super::station_service::Appearance>,
+    /// Optional original/licensed short contacts. Missing classes use Gather.
+    #[serde(default)]
+    pub contact_sounds: BTreeMap<String, String>,
 }
 
 fn default_root() -> String {
@@ -74,12 +77,33 @@ pub fn parse(text: &str) -> Result<Pack, String> {
     if let Some(service) = &pack.station_service {
         service.validate()?;
     }
+    for (kind, file) in &pack.contact_sounds {
+        if !["crystal", "ore", "biological"].contains(&kind.as_str()) {
+            return Err("contact sounds require crystal, ore or biological".into());
+        }
+        if file.is_empty()
+            || !file.ends_with(".ogg")
+            || file.starts_with('/')
+            || file.contains("..")
+            || file.contains(['\\', ':', '#', '?', '%'])
+            || file.chars().any(char::is_control)
+        {
+            return Err("contact sound must be a relative OGG path".into());
+        }
+    }
     if pack.root.is_empty()
         || pack.root.starts_with('/')
         || pack.root.contains("..")
         || pack.root.contains(['\\', ':'])
     {
         return Err("presentation root must be a relative directory".into());
+    }
+    // Optional raw fetches must preserve the same literal path in a browser.
+    // Percent aliases and controls can be normalized before fetch reaches us.
+    if !pack.contact_sounds.is_empty()
+        && (pack.root.contains(['%', '#', '?']) || pack.root.chars().any(char::is_control))
+    {
+        return Err("contact sound root must be a literal relative directory".into());
     }
     if pack
         .fauna
@@ -144,6 +168,13 @@ pub fn parse(text: &str) -> Result<Pack, String> {
 
 pub fn install(pack: Pack) {
     let _ = PACK.set(pack);
+}
+pub(crate) fn contact_sounds() -> impl Iterator<Item = (&'static str, &'static str)> {
+    PACK.get().into_iter().flat_map(|p| {
+        p.contact_sounds
+            .iter()
+            .map(|(k, v)| (k.as_str(), v.as_str()))
+    })
 }
 pub(crate) fn station_service() -> Option<&'static super::station_service::Appearance> {
     PACK.get()?.station_service.as_ref()
@@ -628,5 +659,44 @@ mod tests {
         assert!(
             parse(r#"{"version":1,"resources":{"x":{"scene":"x.glb#Scene0","scale":0}}}"#).is_err()
         );
+    }
+
+    #[test]
+    fn optional_contact_samples_keep_old_packs_and_reject_malformed_paths() {
+        assert!(parse(r#"{"version":1}"#).unwrap().contact_sounds.is_empty());
+        let pack = parse(r#"{"version":1,"contact_sounds":{"crystal":"audio/crystal.ogg","biological":"bio.ogg"}}"#).unwrap();
+        assert_eq!(pack.contact_sounds.len(), 2);
+        assert!(parse(r#"{"version":1,"contact_sounds":{"custom":"custom.ogg"}}"#).is_err());
+        for root in [
+            "%2e%2e",
+            "sub%2froot",
+            "assets?x",
+            "assets#x",
+            "as\tsets",
+            "as\u{7f}sets",
+        ] {
+            let value =
+                serde_json::json!({"version":1,"root":root,"contact_sounds":{"ore":"x.ogg"}});
+            assert!(parse(&value.to_string()).is_err(), "{root}");
+        }
+        for path in [
+            "../x.ogg",
+            "/x.ogg",
+            "https://x.ogg",
+            "x.wav",
+            "x.ogg#part",
+            "x.ogg?key",
+            "%2e%2e/contact.ogg",
+            "sub%2fcontact.ogg",
+            "x%25.ogg",
+            "x\t.ogg",
+            "x\n.ogg",
+            "x\r.ogg",
+            "x\u{7f}.ogg",
+            "x\u{85}.ogg",
+        ] {
+            let value = serde_json::json!({"version":1,"contact_sounds":{"ore":path}});
+            assert!(parse(&value.to_string()).is_err(), "{path}");
+        }
     }
 }

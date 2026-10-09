@@ -36,6 +36,14 @@ def relative(value):
     return value
 
 
+def literal_contact_path(value):
+    """Browser fetch must consume the exact literal member the stager binds."""
+    relative(value)
+    if any(c in value for c in '%#?') or any(ord(c) < 32 or 127 <= ord(c) <= 159 for c in value):
+        raise ValueError('Contact paths must contain no URL aliases or controls')
+    return value
+
+
 def appearance_scenes(appearance):
     """Enumerate every scene admitted by the validated appearance contract."""
     yield appearance['scene']
@@ -48,11 +56,20 @@ def appearance_scenes(appearance):
 
 def document(text):
     pack = json.loads(text)
-    if not isinstance(pack, dict) or set(pack) - {'version', 'root', 'resources', 'fauna', 'structures', 'station_service'}:
+    if not isinstance(pack, dict) or set(pack) - {'version', 'root', 'resources', 'fauna', 'structures', 'station_service', 'contact_sounds'}:
         raise ValueError('Unknown presentation pack fields')
     if type(pack.get('version')) is not int or pack['version'] != 1:
         raise ValueError('Presentation pack requires version 1')
     relative(pack.get('root', 'assets'))
+    sounds = pack.get('contact_sounds', {})
+    if not isinstance(sounds, dict) or set(sounds) - {'crystal', 'ore', 'biological'}:
+        raise ValueError('Contact sounds require crystal, ore or biological')
+    if sounds:
+        literal_contact_path(pack.get('root', 'assets'))
+    for path in sounds.values():
+        literal_contact_path(path)
+        if not path.endswith('.ogg') or any(c in path for c in '#?\0'):
+            raise ValueError('Contact sound must be a relative OGG path')
     for group in ('resources', 'fauna', 'structures'):
         entries = pack.get(group, {})
         if not isinstance(entries, dict):
@@ -260,6 +277,10 @@ def stage(source, out):
                     raise ValueError('GLB dependency must be relative')
                 member = posixpath.normpath(posixpath.join(posixpath.dirname(name), dependency))
                 add(member, dependency=True)
+    for name in pack.get('contact_sounds', {}).values():
+        content = add(name)
+        if len(content) > 1048576:
+            raise ValueError('Contact sound exceeds the 1 MiB runtime bound')
     destination = Path(out).resolve() / 'presentation-input'
     destination.mkdir(exist_ok=False)
     (destination / 'assets').mkdir()

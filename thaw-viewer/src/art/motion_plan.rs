@@ -256,7 +256,108 @@ pub fn window_ticks(replay: &Replay, ahead: bool) -> (f32, f32) {
 /// path eased over the view's window. `ahead` is `may_look_ahead`.
 pub fn position(replay: &Replay, agent: usize, tick: f32, ahead: bool) -> Option<Vec2> {
     let (behind, forward) = window_ticks(replay, ahead);
-    window_mean(replay, &Position(agent), tick, behind, forward)
+    replay
+        .path_memo
+        .get(replay, (agent, tick.to_bits(), ahead), || {
+            window_mean(replay, &Position(agent), tick, behind, forward)
+        })
+}
+
+/// Body positions already worked out, kept across frames: a crowd asks for
+/// each scientist's eased position many times a frame (the suit, its
+/// heading over the turn's steps, the eye, marks and effects), and again at
+/// the same grid times the next frame. A position is a function of the
+/// frames round its tick, so when frames arrive the ones that could read a
+/// changed or new frame (from the third last frame seen, less the window
+/// ahead) are dropped; a replaced or rewound model empties it, and so does
+/// growing past `PathMemo::MAX`. Only a cache: every value is the
+/// computation's.
+#[derive(Default)]
+pub struct PathMemo(std::sync::Mutex<PathMemoInner>);
+
+type PathKey = (usize, u32, bool);
+
+#[derive(Default)]
+struct PathMemoInner {
+    model: (u64, u64, Option<u64>),
+    revision: u64,
+    seen: usize,
+    last: Option<u64>,
+    positions: std::collections::HashMap<PathKey, Option<Vec2>>,
+}
+
+impl PathMemo {
+    const MAX: usize = 1 << 18;
+
+    fn get(
+        &self,
+        replay: &Replay,
+        key: PathKey,
+        position: impl FnOnce() -> Option<Vec2>,
+    ) -> Option<Vec2> {
+        {
+            let mut m = self.0.lock().unwrap_or_else(|e| e.into_inner());
+            m.sync(replay);
+            if let Some(p) = m.positions.get(&key) {
+                return *p;
+            }
+        }
+        let p = position();
+        let mut m = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        m.sync(replay);
+        if m.positions.len() >= Self::MAX {
+            m.positions.clear();
+        }
+        m.positions.insert(key, p);
+        p
+    }
+}
+
+impl PathMemoInner {
+    fn sync(&mut self, replay: &Replay) {
+        let model = (
+            replay.generation,
+            replay.rewinds,
+            replay.frames.first().map(|f| f.tick),
+        );
+        let last = replay.frames.last().map(|f| f.tick);
+        if model != self.model || replay.frames.len() < self.seen {
+            self.model = model;
+            self.positions.clear();
+        } else if replay.revision != self.revision
+            || replay.frames.len() != self.seen
+            || last != self.last
+        {
+            match self.seen.checked_sub(3).and_then(|i| replay.frames.get(i)) {
+                // One mode can sync first while the other has cached values.
+                // Invalidate for both actual windows at this episode's rate.
+                Some(frame) => {
+                    let reach = window_ticks(replay, true)
+                        .1
+                        .max(window_ticks(replay, false).1);
+                    let stable = frame.tick as f32 - reach;
+                    self.positions
+                        .retain(|(_, tick, _), _| f32::from_bits(*tick) < stable);
+                }
+                None => self.positions.clear(),
+            }
+        }
+        self.revision = replay.revision;
+        self.seen = replay.frames.len();
+        self.last = last;
+    }
+}
+
+impl std::fmt::Debug for PathMemo {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("PathMemo")
+    }
+}
+
+impl Clone for PathMemo {
+    fn clone(&self) -> Self {
+        PathMemo::default()
+    }
 }
 
 /// How far the body stands from the recorded position at `tick`: added to
@@ -375,6 +476,64 @@ mod tests {
             }],
             ..default()
         }
+    }
+
+    #[test]
+    fn causal_lookup_invalidates_ahead_samples_at_the_episode_tick_rate() {
+        let mut replay = Replay::default();
+        replay.episode.tick_rate = Some(1000.0);
+        for tick in [0, 990, 995, 1000] {
+            replay.push_frame(at(tick, 0.0, 0.0));
+        }
+        let tick = 950.0;
+        let old = position(&replay, 0, tick, true);
+        replay.push_frame(at(1100, 100.0, 0.0));
+        // A focused camera can synchronize the shared memo before a spectator.
+        position(&replay, 0, 10.0, false);
+        let (behind, forward) = window_ticks(&replay, true);
+        let fresh = window_mean(&replay, &Position(0), tick, behind, forward);
+        assert_ne!(old, fresh, "the appended movement must affect the sample");
+        assert_eq!(position(&replay, 0, tick, true), fresh);
+    }
+
+    /// Remembered body positions are the computed ones while frames arrive
+    /// live, one replaces the last, and the stream rewinds; a memo that
+    /// kept everything would go stale.
+    #[test]
+    fn remembered_positions_match_the_computed_ones_as_frames_arrive() {
+        let fresh = |r: &Replay, tick: f32, ahead: bool| {
+            let (behind, forward) = window_ticks(r, ahead);
+            window_mean(r, &Position(0), tick, behind, forward)
+        };
+        let source = corner();
+        let mut pushes: Vec<Frame> = source.frames.clone();
+        pushes.insert(30, at(58, 400.0, 0.0));
+        pushes.push(at(150, 5.0, 5.0));
+        pushes.push(at(152, 7.0, 5.0));
+        let mut r = Replay::default();
+        r.episode = source.episode.clone();
+        let mut stale = 0;
+        for f in pushes {
+            let before: Vec<_> = (0..200)
+                .map(|t| (t as f32, position(&r, 0, t as f32, true)))
+                .collect();
+            let rewinds = r.rewinds;
+            r.push_frame(f);
+            let last = r.frames.last().unwrap().tick as f32;
+            for ahead in [false, true] {
+                for back in [0.0, 0.5, 3.0, 9.0, 30.0] {
+                    let t = (last - back).max(0.0);
+                    assert_eq!(position(&r, 0, t, ahead), fresh(&r, t, ahead), "tick {t}");
+                }
+            }
+            if r.rewinds == rewinds {
+                stale += before
+                    .iter()
+                    .filter(|(t, p)| *p != fresh(&r, *t, true))
+                    .count();
+            }
+        }
+        assert!(stale > 0);
     }
 
     /// A sim-like walk at 60 ticks a second with a frame every 2 ticks:

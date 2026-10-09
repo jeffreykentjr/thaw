@@ -183,10 +183,7 @@ impl<B: Backend> Engine<B> {
         }
         let sounds = Sound::ALL
             .iter()
-            .map(|s| {
-                StaticSoundData::from_cursor(Cursor::new(s.bytes()))
-                    .map_err(|e| format!("{s:?}: {e}"))
-            })
+            .map(|&s| load_sound(s, super::bank::contact_bytes(s)))
             .collect::<Result<Vec<_>, _>>()?;
         Ok(Engine {
             manager,
@@ -203,9 +200,134 @@ impl<B: Backend> Engine<B> {
         })
     }
 
-    fn data(&self, sound: Sound) -> StaticSoundData {
+    pub(super) fn data(&self, sound: Sound) -> StaticSoundData {
         self.sounds[sound as usize].clone()
     }
+}
+
+/// Candidate failures retain the bundled generic sound. The material identity
+/// stays attached to the executed contact, so fallback never reclassifies it.
+fn load_sound(sound: Sound, candidate: Option<&[u8]>) -> Result<StaticSoundData, String> {
+    if let Some(bytes) = candidate {
+        let decoded = if bytes.len() > 1_048_576 {
+            Err("contact sound exceeds 1 MiB".into())
+        } else {
+            StaticSoundData::from_cursor(Cursor::new(bytes))
+                .map_err(|error| error.to_string())
+                .and_then(|data| validate_contact(&data).map(|()| data))
+        };
+        match decoded {
+            Ok(data) => return Ok(data),
+            Err(error) => bevy::log::warn!("{sound:?}: {error}; using Gather"),
+        }
+    }
+    StaticSoundData::from_cursor(Cursor::new(sound.bytes()))
+        .map_err(|error| format!("{sound:?}: {error}"))
+}
+
+fn validate_contact(data: &StaticSoundData) -> Result<(), String> {
+    let rate = data.sample_rate as usize;
+    let frames = &data.frames;
+    if rate == 0 || !(0.15..=0.5).contains(&(frames.len() as f64 / rate as f64)) {
+        return Err("contact must last 0.15 to 0.5 seconds".into());
+    }
+    let mut peak = 0.0_f32;
+    let mut peak_at = 0;
+    for (i, frame) in frames.iter().enumerate() {
+        if !frame.left.is_finite() || !frame.right.is_finite() {
+            return Err("contact has nonfinite samples".into());
+        }
+        let amplitude = frame.left.abs().max(frame.right.abs());
+        if amplitude > peak {
+            peak = amplitude;
+            peak_at = i;
+        }
+    }
+    if peak == 0.0 || peak > 10_f32.powf(-1.0 / 20.0) {
+        return Err("contact must be nonzero and decoded peak at most -1 dBFS".into());
+    }
+    if reconstructed_contact_peak(frames) > 10_f64.powf(-1.0 / 20.0) {
+        return Err("contact reconstructed 4x peak must be at most -1 dBTP".into());
+    }
+    let power = |slice: &[Frame]| {
+        slice
+            .iter()
+            .map(|f| (f.left as f64).powi(2) + (f.right as f64).powi(2))
+            .sum::<f64>()
+            / slice.len() as f64
+    };
+    let onset = rate / 10;
+    let tail = rate / 25;
+    if onset == 0
+        || tail == 0
+        || peak_at >= onset
+        || power(&frames[frames.len() - tail..]) >= 0.01 * power(&frames[..onset])
+    {
+        return Err("contact must peak in its first 100 ms and decay by 20 dB".into());
+    }
+    Ok(())
+}
+
+/// Four samples per source frame, with a 32-tap Kaiser-windowed sinc (beta 9)
+/// and mirrored edges. These are the explicit 4x SWResampler settings used by
+/// the offline authoring check. Evaluate both channels on native and WASM;
+/// sample peaks alone miss contacts whose largest pressure lies between them.
+fn reconstructed_contact_peak(frames: &[Frame]) -> f64 {
+    const TAPS: usize = 32;
+    fn bessel0(x: f64) -> f64 {
+        let mut sum = 1.0;
+        let mut term = 1.0;
+        for k in 1..64 {
+            term *= (x / (2.0 * k as f64)).powi(2);
+            sum += term;
+            if term < sum * f64::EPSILON {
+                break;
+            }
+        }
+        sum
+    }
+    let normalizer = bessel0(9.0);
+    let mut filters = [[0.0; TAPS]; 4];
+    // Phase zero is the original frame. The other three interpolate its gaps.
+    filters[0][15] = 1.0;
+    for (phase, filter) in filters.iter_mut().enumerate().take(3).skip(1) {
+        for (tap, coefficient) in filter.iter_mut().enumerate() {
+            let distance = tap as f64 - 15.0 - phase as f64 / 4.0;
+            let angle = std::f64::consts::PI * distance;
+            let sinc = angle.sin() / angle;
+            let radius = distance / 16.0;
+            let window = bessel0(9.0 * (1.0 - radius * radius).max(0.0).sqrt());
+            *coefficient = sinc * window / normalizer;
+        }
+    }
+    for tap in 0..TAPS {
+        filters[3][tap] = filters[1][TAPS - 1 - tap];
+    }
+    let frame_at = |index: isize| {
+        // Fold repeatedly for unusually low-rate clips with fewer than 16
+        // frames as well. Admission must fall back rather than index outside.
+        let index = index.unsigned_abs() % (2 * frames.len());
+        let index = if index >= frames.len() {
+            2 * frames.len() - index - 1
+        } else {
+            index
+        };
+        frames[index]
+    };
+    let mut peak = 0.0_f64;
+    for index in 0..frames.len() {
+        for filter in &filters {
+            let mut left = 0.0;
+            let mut right = 0.0;
+            for (tap, coefficient) in filter.iter().enumerate() {
+                let frame = frame_at(index as isize + tap as isize - 15);
+                left += frame.left as f64 * coefficient;
+                right += frame.right as f64 * coefficient;
+            }
+            peak = peak.max(left.abs()).max(right.abs());
+        }
+    }
+    peak
 }
 
 impl<B: Backend> Speaker for Engine<B> {
@@ -471,6 +593,132 @@ mod tests {
     use super::*;
 
     const RATE: u32 = 44_100;
+
+    #[test]
+    fn material_contact_decoding_retains_generic_for_missing_or_invalid_samples() {
+        let generic = load_sound(Sound::Gather, None).unwrap();
+        for sound in [
+            Sound::GatherCrystal,
+            Sound::GatherOre,
+            Sound::GatherBiological,
+        ] {
+            for bytes in [None, Some(b"invalid Vorbis".as_slice()), Some(&[])] {
+                assert!(load_sound(sound, bytes).unwrap() == generic);
+            }
+        }
+    }
+
+    #[test]
+    fn material_contact_decoded_headroom_and_decay_are_required() {
+        let mut data = load_sound(Sound::Gather, None).unwrap();
+        data.sample_rate = RATE;
+        let frames = (0..(RATE / 4))
+            .map(|i| {
+                let time = i as f32 / RATE as f32;
+                Frame::from_mono(0.5 * (time * 1200.0).sin() * (-30.0 * time).exp())
+            })
+            .collect::<Vec<_>>();
+        data.frames = frames.clone().into();
+        assert!(validate_contact(&data).is_ok());
+        for bad in [f32::NAN, f32::INFINITY, 0.92] {
+            let mut invalid = frames.clone();
+            invalid[40] = Frame::from_mono(bad);
+            data.frames = invalid.into();
+            assert!(validate_contact(&data).is_err(), "invalid decoded {bad}");
+        }
+        data.frames = vec![Frame::from_mono(0.0); RATE as usize / 4].into();
+        assert!(validate_contact(&data).is_err());
+        data.frames = vec![Frame::from_mono(0.3); RATE as usize / 4].into();
+        assert!(validate_contact(&data).is_err());
+        let mut late = frames;
+        late[(RATE / 5) as usize] = Frame::from_mono(0.8);
+        data.frames = late.into();
+        assert!(validate_contact(&data).is_err());
+    }
+
+    #[test]
+    fn material_contact_reconstruction_checks_both_channels_between_samples() {
+        let mut data = load_sound(Sound::Gather, None).unwrap();
+        data.sample_rate = RATE;
+        for right_channel in [false, true] {
+            let frames = (0..RATE / 4)
+                .map(|i| {
+                    let time = i as f32 / RATE as f32;
+                    let value = 1.08
+                        * (std::f32::consts::FRAC_PI_2 * i as f32 + std::f32::consts::FRAC_PI_4)
+                            .sin()
+                        * (-30.0 * time).exp();
+                    if right_channel {
+                        Frame {
+                            left: 0.0,
+                            right: value,
+                        }
+                    } else {
+                        Frame {
+                            left: value,
+                            right: 0.0,
+                        }
+                    }
+                })
+                .collect::<Vec<_>>();
+            assert!(
+                frames
+                    .iter()
+                    .all(|f| f.left.abs().max(f.right.abs()) < 10_f32.powf(-1.0 / 20.0))
+            );
+            assert!(reconstructed_contact_peak(&frames) > 1.0);
+            data.frames = frames.into();
+            assert!(
+                validate_contact(&data)
+                    .unwrap_err()
+                    .contains("reconstructed")
+            );
+        }
+    }
+
+    #[test]
+    fn material_contact_low_rate_short_frame_data_falls_back_without_panicking() {
+        let mut data = load_sound(Sound::Gather, None).unwrap();
+        data.sample_rate = 4;
+        data.frames = vec![Frame::from_mono(0.1)].into();
+        assert!(reconstructed_contact_peak(&data.frames).is_finite());
+        assert!(validate_contact(&data).is_err());
+    }
+
+    /// Run against real externally authored Vorbis bytes without an audio device.
+    /// THAW_CONTACT_TEST_PACK supplies a pack; THAW_CONTACT_REJECT lists classes
+    /// expected to use the bundled generic sound (comma-separated, or empty).
+    #[test]
+    #[ignore = "requires external opt-in contact pack"]
+    #[cfg(unix)]
+    fn contact_pack_admission() {
+        let path = std::path::PathBuf::from(std::env::var("THAW_CONTACT_TEST_PACK").unwrap());
+        let pack =
+            crate::art::presentation::parse(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let root = path.parent().unwrap().join(&pack.root);
+        let rejects = std::env::var("THAW_CONTACT_REJECT").unwrap_or_default();
+        let generic = load_sound(Sound::Gather, None).unwrap();
+        for (class, name) in &pack.contact_sounds {
+            let sound = match class.as_str() {
+                "crystal" => Sound::GatherCrystal,
+                "ore" => Sound::GatherOre,
+                "biological" => Sound::GatherBiological,
+                _ => unreachable!(),
+            };
+            let bytes = super::super::bank::read_contact(&root, name).unwrap_or_default();
+            let data = load_sound(sound, Some(&bytes)).unwrap();
+            let rejected = data == generic;
+            assert_eq!(rejected, rejects.split(',').any(|c| c == class), "{class}");
+            println!(
+                "{class}: {}",
+                if rejected {
+                    "generic fallback"
+                } else {
+                    "actual optional Vorbis"
+                }
+            );
+        }
+    }
 
     fn capture() -> (Engine<Capture>, Arc<Mutex<Option<Renderer>>>) {
         let slot = Arc::new(Mutex::new(None));

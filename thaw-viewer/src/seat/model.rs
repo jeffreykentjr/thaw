@@ -309,7 +309,7 @@ fn team_place(e: &SeatTeamEntry) -> TeamPlace {
 }
 
 /// Add the nodes the seat sees or knows of that the table lacks. Returns
-/// whether it grew (the views are then rebuilt).
+/// whether it grew (the dependent presentation layers are then refreshed).
 pub fn grow_nodes(replay: &mut Replay, obs: &SeatObservation) -> bool {
     let mut grew = false;
     let mut add = |id: u64, zone: u32, kind: &str, max: Option<f64>, regen: Option<f64>| {
@@ -549,6 +549,16 @@ pub fn frames_from_view(
                 Some(format!("{} x{}", snake_case(item), slot.quantity))
             })
             .collect();
+        me.own_inventory_complete = s.inventory.iter().all(|slot| {
+            slot.quantity.is_finite()
+                && slot.quantity >= 0.0
+                && slot.quantity.fract() == 0.0
+                && (slot.quantity == 0.0
+                    || slot
+                        .item
+                        .as_deref()
+                        .is_some_and(|item| !item.trim().is_empty()))
+        });
         let outcome = s.last_action_outcome.as_ref();
         let result = outcome
             .and_then(|o| o.get("result"))
@@ -566,12 +576,16 @@ pub fn frames_from_view(
         } else {
             "noop".into()
         };
-        me.target = if executed.as_deref() == Some("gather") {
+        me.target = if let Some(label) = match executed.as_deref() {
+            Some("gather") => Some("node"),
+            Some("repair") => Some("structure"),
+            _ => None,
+        } {
             outcome
                 .and_then(|o| o.get("action_executed"))
                 .and_then(|a| a.get("target"))
                 .and_then(|target| target.as_u64())
-                .map(|node| format!("node {node}"))
+                .map(|target| format!("{label} {target}"))
         } else {
             s.location
                 .as_ref()
@@ -584,6 +598,45 @@ pub fn frames_from_view(
         me.last_tick = outcome
             .and_then(|o| o.get("outcome_tick"))
             .and_then(|t| t.as_u64());
+        me.own_action_observed = true;
+        if me.last.as_deref() == Some("gather") {
+            let node = outcome
+                .and_then(|o| o.get("action_executed"))
+                .and_then(|a| a.get("target"))
+                .and_then(|n| n.as_u64());
+            // Use only descriptors in this observation. The map may already
+            // contain nodes learned by later frames during an offline rebuild.
+            let kinds: Vec<String> = obs
+                .world
+                .iter()
+                .flat_map(|z| &z.resources)
+                .filter(|n| n.node_id.is_some() && n.node_id == node)
+                .filter_map(|n| n.resource_type.as_deref().map(snake_case))
+                .chain(
+                    obs.known_nodes
+                        .iter()
+                        .filter(|n| {
+                            n.node_id.is_some() && n.node_id == node && n.known_at_tick <= tick
+                        })
+                        .filter_map(|n| n.resource_type.as_deref().map(snake_case)),
+                )
+                .collect();
+            let material = kinds
+                .first()
+                .filter(|first| kinds.iter().all(|kind| kind == *first))
+                .map_or(crate::fx::contact::ContactMaterial::Generic, |kind| {
+                    crate::fx::contact::ContactMaterial::from_resource(kind)
+                });
+            me.gather_receipt = Some(crate::fx::contact::GatherReceipt {
+                node,
+                material,
+                at: None,
+                surface: None,
+            });
+        }
+        me.own_work_pending = matches!(me.action.as_str(), "gather" | "process")
+            && me.last_tick.is_some_and(|at| at <= tick)
+            && matches!(result, Some("started" | "pending" | "in_progress"));
         me.bandwidth = obs
             .available_actions
             .can_send_message
@@ -622,7 +675,7 @@ pub fn frames_from_view(
 
     let b = &obs.base;
     let power = &b.subsystems.power;
-    let frame = Frame {
+    let mut frame = Frame {
         tick,
         base_health: Some(b.integrity as f32),
         agents,
@@ -700,6 +753,66 @@ pub fn frames_from_view(
         team,
         place: place_words(replay, obs),
     };
+    let fog = SeatFrames(vec![seat_frame.clone()]).fog_view(tick as f32, seat as usize);
+    let me = &frame.agents[seat as usize];
+    let support = if me
+        .x
+        .zip(me.y)
+        .is_some_and(|(x, y)| x.is_finite() && y.is_finite())
+    {
+        crate::fx::contact::GatherSupport::from_view(&replay.map, &frame, &fog)
+    } else {
+        default()
+    };
+    frame.agents[seat as usize].own_gather_support = Some(support);
+    if frame.agents[seat as usize].gather_receipt.is_some() {
+        // Reprojecting a prefix with a fully grown map must not select a
+        // later crystal or ore site's layout. Use this observation's public
+        // descriptors, including only remembered knowledge already acquired.
+        let mut kinds: HashMap<u64, Vec<(u32, String)>> = HashMap::new();
+        for (id, zone, kind) in obs
+            .world
+            .iter()
+            .flat_map(|z| {
+                z.resources.iter().filter_map(move |n| {
+                    Some((n.node_id?, z.zone_id?, n.resource_type.as_deref()?))
+                })
+            })
+            .chain(
+                obs.known_nodes
+                    .iter()
+                    .filter(|n| n.known_at_tick <= tick)
+                    .filter_map(|n| Some((n.node_id?, n.zone?, n.resource_type.as_deref()?))),
+            )
+        {
+            kinds.entry(id).or_default().push((zone, snake_case(kind)));
+        }
+        let mut map = replay.map.clone();
+        map.resources.retain(|n| {
+            kinds.get(&n.id).is_some_and(|kinds| {
+                !kinds.is_empty()
+                    && kinds
+                        .iter()
+                        .all(|(zone, kind)| *zone == n.zone_id && kind == &n.resource_type)
+            })
+        });
+        let mut prefix = crate::replay::ReplayRes(Replay {
+            episode: replay.episode.clone(),
+            map,
+            frames: vec![frame.clone()],
+            ..default()
+        });
+        crate::art::installed_terrain::carry_into_prefix(replay, &mut prefix);
+        let me = &mut frame.agents[seat as usize];
+        let eye =
+            me.x.zip(me.y)
+                .map(|(x, y)| Vec3::new(x, crate::ego::EYE_HEIGHT, y));
+        let receipt = me.gather_receipt.as_mut().unwrap();
+        receipt.surface = receipt.node.zip(eye).and_then(|(id, eye)| {
+            crate::fx::beats::gather_surface(&prefix, &fog, id, tick as f32, eye)
+        });
+        receipt.at = receipt.surface.map(|surface| surface.at);
+    }
     (frame, seat_frame)
 }
 
@@ -750,6 +863,1173 @@ mod tests {
             })
             .collect();
         (hello, views)
+    }
+
+    struct ContactFixture {
+        replay: Replay,
+        world: SeatWorld,
+        hello: SeatHello,
+        obs: SeatObservation,
+    }
+
+    impl ContactFixture {
+        fn new() -> Self {
+            let (hello, views) = hello_and_views(&fixtures::capture());
+            let (mut replay, world) = replay_from_hello(&hello);
+            // These synthetic contact timelines use a 60-tick clock, rather
+            // than the protocol fixture's deliberately accelerated clock.
+            replay.episode.tick_rate = Some(60.0);
+            replay.register::<crate::fx::beats::BeatTable>();
+            let mut obs = views[0].obs.clone();
+            obs.agent.location = None;
+            obs.agent.last_action_outcome = None;
+            obs.agent.inventory.clear();
+            obs.known_nodes.clear();
+            for zone in &mut obs.world {
+                zone.resources.clear();
+            }
+            let mut fixture = Self {
+                replay,
+                world,
+                hello,
+                obs,
+            };
+            fixture.push(100);
+            fixture
+        }
+
+        fn node(&mut self, id: u64, kind: &str) {
+            self.obs.world[0]
+                .resources
+                .push(thaw_protocol::seat::SeatNodeView {
+                    node_id: Some(id),
+                    resource_type: Some(kind.into()),
+                    quantity: Some(10.0),
+                    quality: Some(1.0),
+                    quantity_max: Some(10.0),
+                    regen_rate: None,
+                    accessible: true,
+                    gathered_by: None,
+                });
+        }
+
+        fn inventory(&mut self, kind: &str, quantity: f64) {
+            self.obs.agent.inventory = vec![thaw_protocol::seat::SeatSlot {
+                slot: 0,
+                item: Some(kind.into()),
+                quantity,
+                quality: 1.0,
+            }];
+        }
+
+        fn receipt(&mut self, node: Option<u64>, tick: u64, result: &str) {
+            self.obs.agent.last_action_outcome = Some(serde_json::json!({
+                "action_executed": {"action_type": "gather", "target": node},
+                "outcome_tick": tick, "result": result,
+            }));
+        }
+
+        fn push(&mut self, tick: u64) {
+            grow_nodes(&mut self.replay, &self.obs);
+            let (frame, _) =
+                frames_from_view(&self.replay, &mut self.world, &self.hello, tick, &self.obs);
+            self.replay.push_frame(frame);
+        }
+
+        fn contacts(&self) -> Vec<crate::fx::beats::GatherContact> {
+            self.replay
+                .table::<crate::fx::beats::BeatTable>()
+                .unwrap()
+                .gather_contacts(0.0, 10000.0)
+                .cloned()
+                .collect()
+        }
+    }
+
+    fn contact_map_growth_oracle(kind: &str, later_id: u64, later_kind: &str) {
+        let mut f = ContactFixture::new();
+        f.node(1001, kind);
+        f.inventory(kind, 1.0);
+        f.receipt(Some(1001), 110, "success");
+        f.push(110);
+        let earlier_observation = f.obs.clone();
+        let c = f.contacts().pop().unwrap();
+        let prefix = f.replay.clone();
+        let sites = crate::fx::beats::contact_test_sites(
+            &crate::replay::ReplayRes(prefix.clone()),
+            &c.beat,
+            c.tick,
+        );
+        assert_eq!(sites.0, c.at);
+        assert!(sites.1.is_some() && sites.2.is_some());
+        f.node(later_id, later_kind);
+        f.push(200);
+        assert_eq!(f.contacts()[0], c);
+        let later_sites = crate::fx::beats::contact_test_sites(
+            &crate::replay::ReplayRes(f.replay.clone()),
+            &c.beat,
+            c.tick,
+        );
+        for ego in [false, true] {
+            let before = crate::fx::beats::contact_test_particles(
+                prefix.clone(),
+                c.tick + 3.0,
+                c.agent,
+                ego,
+            );
+            assert!(
+                !before.is_empty(),
+                "actual consumer must emit positive particles"
+            );
+            let after = crate::fx::beats::contact_test_particles(
+                f.replay.clone(),
+                c.tick + 3.0,
+                c.agent,
+                ego,
+            );
+            eprintln!(
+                "CONTACT_PREFIX {kind} ego={ego} frozen={:?} before={:?} after={:?} sites={sites:?} later_sites={later_sites:?}",
+                c.at,
+                before[0],
+                after.first()
+            );
+            assert_eq!(
+                before, after,
+                "later map growth must not move the earlier result"
+            );
+        }
+        assert_eq!(sites, later_sites);
+        let (reprojected, _) =
+            frames_from_view(&f.replay, &mut f.world, &f.hello, 110, &earlier_observation);
+        assert_eq!(
+            prefix.frames.last().unwrap().agents[c.agent].gather_receipt,
+            reprojected.agents[c.agent].gather_receipt,
+            "projection against a later map also conserves the prefix"
+        );
+    }
+
+    #[test]
+    fn material_contact_lower_crystal_cannot_move_earlier_physical_consumers() {
+        contact_map_growth_oracle("CryoCrystal", 1000, "CryoCrystal");
+    }
+
+    #[test]
+    fn material_contact_higher_ore_cannot_move_earlier_biological_consumers() {
+        contact_map_growth_oracle("XenofloraSample", 1002, "GeothermalOre");
+    }
+
+    #[test]
+    fn material_contact_held_surface_survives_discovery_before_completion() {
+        let mut f = ContactFixture::new();
+        f.node(1001, "CryoCrystal");
+        f.receipt(Some(1001), 110, "pending");
+        f.push(110);
+        let pending_at = f.replay.frames.last().unwrap().agents[f.hello.seat as usize]
+            .gather_receipt
+            .as_ref()
+            .unwrap()
+            .at;
+        f.node(1000, "CryoCrystal");
+        f.inventory("CryoCrystal", 1.0);
+        f.receipt(Some(1001), 200, "success");
+        f.push(200);
+        let c = f.contacts().pop().unwrap();
+        assert_eq!(c.beat.start, 110.0);
+        assert_eq!(
+            c.at, pending_at,
+            "held result uses the existing hand surface"
+        );
+        let sites = crate::fx::beats::contact_test_sites(
+            &crate::replay::ReplayRes(f.replay.clone()),
+            &c.beat,
+            c.tick,
+        );
+        assert_eq!(sites.0, pending_at);
+        assert!(sites.1.is_some() && sites.2.is_some());
+    }
+
+    #[test]
+    fn material_contact_missing_physical_target_has_no_sound() {
+        for node in [None, Some(1001)] {
+            let mut f = ContactFixture::new();
+            f.inventory("CryoCrystal", 1.0);
+            f.receipt(node, 110, "success");
+            f.push(110);
+            assert!(
+                f.contacts().is_empty(),
+                "identity without a public physical surface is not a contact"
+            );
+            assert!(
+                crate::audio::heard_interval(
+                    &f.replay,
+                    109.0,
+                    200.0,
+                    true,
+                    Some(f.hello.seat as usize),
+                    4
+                )
+                .is_empty()
+            );
+            assert!(
+                crate::fx::beats::contact_test_particles(
+                    f.replay.clone(),
+                    131.0,
+                    f.hello.seat as usize,
+                    false
+                )
+                .is_empty()
+            );
+        }
+    }
+
+    #[test]
+    fn material_contact_remembered_surface_is_not_current_physical_contact() {
+        let mut f = ContactFixture::new();
+        f.hello.arm.fogged = true;
+        f.obs.known_nodes.push(thaw_protocol::seat::SeatKnownNode {
+            node_id: Some(1001),
+            zone: f.obs.world[0].zone_id,
+            resource_type: Some("CryoCrystal".into()),
+            quantity: 10.0,
+            quantity_max: Some(10.0),
+            regen_rate: None,
+            accessible: true,
+            known_at_tick: 100,
+            source: "seen".into(),
+        });
+        f.inventory("CryoCrystal", 1.0);
+        f.receipt(Some(1001), 110, "success");
+        f.push(110);
+        assert!(f.contacts().is_empty());
+        assert!(
+            crate::audio::heard_interval(
+                &f.replay,
+                109.0,
+                200.0,
+                true,
+                Some(f.hello.seat as usize),
+                4
+            )
+            .is_empty()
+        );
+    }
+
+    #[test]
+    fn material_contact_partial_inventory_is_generic_and_valid_stacks_remain_specific() {
+        use crate::fx::contact::ContactMaterial;
+        for malformed in [
+            "unknown",
+            "empty-name",
+            "fractional",
+            "negative",
+            "unknown-before",
+        ] {
+            let mut f = ContactFixture::new();
+            f.node(1001, "CryoCrystal");
+            f.inventory("CryoCrystal", 0.0);
+            let mut other = f.obs.agent.inventory[0].clone();
+            other.slot = 1;
+            other.item = match malformed {
+                "unknown" | "unknown-before" => None,
+                "empty-name" => Some(String::new()),
+                _ => Some("HeatCell".into()),
+            };
+            other.quantity = match malformed {
+                "fractional" => 1.5,
+                "negative" => -1.0,
+                _ => 3.0,
+            };
+            if malformed == "unknown-before" {
+                f.obs.agent.inventory.push(other.clone());
+                f.push(105);
+            }
+            f.inventory("CryoCrystal", 1.0);
+            if malformed != "unknown-before" {
+                f.obs.agent.inventory.push(other);
+            }
+            f.receipt(Some(1001), 110, "success");
+            f.push(110);
+            let c = f.contacts().pop().unwrap();
+            assert_eq!(c.material, ContactMaterial::Generic, "{malformed}");
+            assert!(!c.beat.result);
+            assert_eq!(
+                crate::audio::heard_interval(
+                    &f.replay,
+                    c.tick - 0.01,
+                    c.tick,
+                    true,
+                    Some(c.agent),
+                    4
+                )
+                .len(),
+                1,
+                "incomplete material evidence retains generic audio on a real surface"
+            );
+        }
+        let mut f = ContactFixture::new();
+        f.node(1001, "CryoCrystal");
+        f.inventory("CryoCrystal", 2.0);
+        let mut known = f.obs.agent.inventory[0].clone();
+        known.slot = 1;
+        known.item = Some("HeatCell".into());
+        known.quantity = 3.0;
+        f.obs.agent.inventory.push(known.clone());
+        f.push(105);
+        f.inventory("CryoCrystal", 2.0);
+        f.obs.agent.inventory.push(known.clone());
+        let mut split = f.obs.agent.inventory[0].clone();
+        split.slot = 2;
+        split.quantity = 1.0;
+        f.obs.agent.inventory.push(split);
+        let mut empty = known;
+        empty.slot = 3;
+        empty.item = None;
+        empty.quantity = 0.0;
+        f.obs.agent.inventory.push(empty);
+        f.receipt(Some(1001), 110, "success");
+        f.push(110);
+        assert_eq!(
+            f.contacts()[0].material,
+            ContactMaterial::Crystal,
+            "split stacks, unchanged known unrelated cargo and empty slots are valid evidence"
+        );
+    }
+
+    #[test]
+    fn material_contact_inventory_and_surface_facts_cannot_be_injected() {
+        let agent: AgentFrame = serde_json::from_value(serde_json::json!({
+            "own_action_observed": true, "own_inventory_complete": true,
+            "own_gather_support": {"nodes":[1001]},
+            "gather_receipt": {"node":1001,"material":"Crystal",
+                "surface":{"at":[1,2],"world":[1,2,3],"eye":[1,2,3]}}
+        }))
+        .unwrap();
+        assert!(!agent.own_action_observed && !agent.own_inventory_complete);
+        assert!(agent.gather_receipt.is_none());
+        assert!(agent.own_gather_support.is_none());
+    }
+
+    #[test]
+    fn material_contact_packed_surface_uses_actual_contact_and_terrain_resolvers() {
+        // The appearance pack is process-global. Run this exact oracle in
+        // a child so it cannot change unrelated suite presentation settings.
+        const CHILD: &str = "THAW_CONTACT_PACK_ORACLE";
+        if std::env::var_os(CHILD).is_none() {
+            let output = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["seat::model::tests::material_contact_packed_surface_uses_actual_contact_and_terrain_resolvers", "--exact", "--nocapture"])
+                .env(CHILD, "1").output().unwrap();
+            assert!(
+                output.status.success(),
+                "{}\n{}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            );
+            return;
+        }
+        crate::palette::set_isometric(true);
+        crate::art::presentation::install(
+            crate::art::presentation::parse(
+                r#"{
+            "version":1,"resources":{"cryo_crystal":{
+                "scene":"embedded://mesh/thaw_cryo_outcrop.glb#Scene0",
+                "scale":1.25,"contacts":[[2,3,4],[-2,3,-4]]
+            }}}
+        "#,
+            )
+            .unwrap(),
+        );
+        let mut f = ContactFixture::new();
+        f.node(1001, "CryoCrystal");
+        f.inventory("CryoCrystal", 1.0);
+        f.receipt(Some(1001), 110, "success");
+        f.push(110);
+        let c = f.contacts().pop().unwrap();
+        let prefix = crate::replay::ReplayRes(f.replay.clone());
+        let node = prefix.map.resources.iter().find(|n| n.id == 1001).unwrap();
+        let known = crate::art::presentation::known_resource_regions(
+            &prefix,
+            &crate::overlay_fog::FogView::default(),
+        );
+        let ground = |p| crate::art::iso_surface::visible_ground_height(p, &known, &prefix);
+        let origin = prefix.node_position(node).unwrap();
+        let from = Vec3::new(origin.x, ground(origin) + crate::ego::EYE_HEIGHT, origin.y);
+        let authored =
+            crate::art::presentation::resource_contact(&prefix, node, 110.0, from, ground).unwrap();
+        let sites = crate::fx::beats::contact_test_sites(&prefix, &c.beat, c.tick);
+        assert_eq!(sites.1, Some(authored));
+        assert_eq!(sites.2, Some(authored));
+        assert_eq!(sites.0, c.at);
+        let fallback = Vec3::new(
+            c.at.unwrap().x,
+            ground(c.at.unwrap()) + 1.2,
+            c.at.unwrap().y,
+        );
+        assert!(
+            authored.distance(fallback) > 1.0,
+            "the actual exported contact must beat the fallback"
+        );
+        f.node(1000, "CryoCrystal");
+        f.push(200);
+        assert_eq!(
+            sites,
+            crate::fx::beats::contact_test_sites(
+                &crate::replay::ReplayRes(f.replay.clone()),
+                &c.beat,
+                c.tick
+            )
+        );
+        for ego in [false, true] {
+            let before = crate::fx::beats::contact_test_particles(
+                prefix.0.clone(),
+                c.tick + 3.0,
+                c.agent,
+                ego,
+            );
+            assert!(!before.is_empty());
+            assert_eq!(
+                before,
+                crate::fx::beats::contact_test_particles(
+                    f.replay.clone(),
+                    c.tick + 3.0,
+                    c.agent,
+                    ego
+                )
+            );
+        }
+    }
+
+    // These controls use the actual filtered observation and production consumers.
+    fn contact_push_fog(f: &mut ContactFixture, tick: u64) -> crate::overlay_fog::FogView {
+        grow_nodes(&mut f.replay, &f.obs);
+        let (frame, seat) = frames_from_view(&f.replay, &mut f.world, &f.hello, tick, &f.obs);
+        f.replay.push_frame(frame);
+        SeatFrames(vec![seat]).fog_view(tick as f32, f.hello.seat as usize)
+    }
+
+    fn contact_sites(
+        f: &ContactFixture,
+        beat: &crate::fx::beats::Beat,
+        tick: f32,
+        fog: &crate::overlay_fog::FogView,
+    ) -> (Option<Vec2>, Option<Vec3>, Option<Vec3>) {
+        crate::fx::beats::contact_test_sites_with_fog(
+            &crate::replay::ReplayRes(f.replay.clone()),
+            beat,
+            tick,
+            fog,
+        )
+    }
+
+    fn contact_audio(f: &ContactFixture, after: f32, through: f32) -> Vec<crate::audio::Heard> {
+        crate::audio::heard_interval(
+            &f.replay,
+            after,
+            through,
+            true,
+            Some(f.hello.seat as usize),
+            4,
+        )
+    }
+
+    #[test]
+    fn material_contact_visibility_loss_suppresses_every_boundary_consumer() {
+        let mut f = ContactFixture::new();
+        f.hello.arm.fogged = true;
+        f.node(1001, "CryoCrystal");
+        f.inventory("CryoCrystal", 1.0);
+        f.receipt(Some(1001), 110, "success");
+        let visible = contact_push_fog(&mut f, 110);
+        let c = f.contacts()[0].clone();
+        let frozen = f.replay.frames.last().unwrap().agents[c.agent]
+            .gather_receipt
+            .clone();
+        let sites = contact_sites(&f, &c.beat, c.tick, &visible);
+        assert!(sites.0.is_some() && sites.1.is_some() && sites.2.is_some());
+        assert_eq!(contact_audio(&f, c.tick - 0.001, c.tick).len(), 1);
+        for ego in [false, true] {
+            let fx = crate::fx::beats::contact_test_particles_with_fog(
+                f.replay.clone(),
+                c.tick + 2.0,
+                c.agent,
+                ego,
+                &visible,
+            );
+            assert!(!fx.is_empty(), "visible physical positive ego={ego}");
+        }
+        f.obs.world[0].resources.clear();
+        let hidden = contact_push_fog(&mut f, c.tick.floor() as u64 - 1);
+        assert_eq!(
+            hidden.node(1001).unwrap().state,
+            crate::overlay_fog::FogState::Remembered
+        );
+        assert_eq!(contact_sites(&f, &c.beat, 126.0, &visible), sites);
+        assert!(contact_audio(&f, 125.0, 126.0).is_empty());
+        let hidden_sites = contact_sites(&f, &c.beat, c.tick, &hidden);
+        let heard = contact_audio(&f, c.tick - 0.001, c.tick);
+        eprintln!(
+            "FINITE_HIDDEN boundary={} sites={hidden_sites:?} cues={}",
+            c.tick,
+            heard.len()
+        );
+        assert_eq!(hidden_sites, (None, None, None));
+        for ego in [false, true] {
+            let fx = crate::fx::beats::contact_test_particles_with_fog(
+                f.replay.clone(),
+                c.tick + 2.0,
+                c.agent,
+                ego,
+                &hidden,
+            );
+            assert!(fx.is_empty(), "hidden boundary particles ego={ego}");
+        }
+        assert!(heard.is_empty(), "hidden hand contact cannot sound");
+        assert!(f.contacts().is_empty());
+        assert_eq!(f.replay.frames[1].agents[c.agent].gather_receipt, frozen);
+    }
+
+    #[test]
+    fn material_contact_rediscovery_cannot_revive_a_hidden_historical_boundary() {
+        let mut f = ContactFixture::new();
+        f.hello.arm.fogged = true;
+        f.node(1001, "CryoCrystal");
+        f.inventory("CryoCrystal", 1.0);
+        f.receipt(Some(1001), 110, "success");
+        let visible = contact_push_fog(&mut f, 110);
+        let c = f.contacts()[0].clone();
+        let prefix = f.replay.clone();
+        f.obs.world[0].resources.clear();
+        contact_push_fog(&mut f, 127);
+        f.node(1001, "CryoCrystal");
+        let rediscovered = contact_push_fog(&mut f, 130);
+        assert_eq!(
+            rediscovered.node(1001).unwrap().state,
+            crate::overlay_fog::FogState::InView
+        );
+        let after = contact_sites(&f, &c.beat, 130.0, &rediscovered);
+        assert!(after.0.is_some() && after.1.is_some() && after.2.is_some());
+        assert_eq!(
+            contact_sites(&f, &c.beat, c.tick, &rediscovered),
+            (None, None, None)
+        );
+        for ego in [false, true] {
+            let fx = crate::fx::beats::contact_test_particles_with_fog(
+                f.replay.clone(),
+                130.0,
+                c.agent,
+                ego,
+                &rediscovered,
+            );
+            assert!(
+                fx.is_empty(),
+                "rediscovery must not revive a missed burst ego={ego}"
+            );
+        }
+        let crossing = contact_audio(&f, 127.0, 140.0);
+        eprintln!(
+            "REDISCOVERY current_sites={after:?} historical_cues={}",
+            crossing.len()
+        );
+        assert!(
+            crossing.is_empty(),
+            "a spanning interval needs historical support, not its end's support"
+        );
+        assert!(contact_audio(&f, c.tick - 0.001, c.tick).is_empty());
+        assert!(contact_audio(&f, 130.0, 140.0).is_empty());
+        assert!(f.contacts().is_empty());
+        assert_eq!(
+            crate::fx::beats::contact_test_sites_with_fog(
+                &crate::replay::ReplayRes(prefix),
+                &c.beat,
+                126.0,
+                &visible
+            ),
+            contact_sites(&f, &c.beat, 126.0, &visible),
+            "full history retains the independently built visible prefix"
+        );
+    }
+
+    #[test]
+    fn material_contact_held_hidden_completion_does_not_reuse_permission() {
+        let mut f = ContactFixture::new();
+        f.hello.arm.fogged = true;
+        f.node(1001, "CryoCrystal");
+        f.receipt(Some(1001), 110, "started");
+        let visible = contact_push_fog(&mut f, 110);
+        f.receipt(Some(1001), 110, "pending");
+        contact_push_fog(&mut f, 140);
+        let pending = f
+            .replay
+            .table::<crate::fx::beats::BeatTable>()
+            .unwrap()
+            .active(f.hello.seat as usize, 140.0)
+            .unwrap()
+            .0
+            .clone();
+        let before = contact_sites(&f, &pending, 140.0, &visible);
+        assert!(before.0.is_some() && before.1.is_some() && before.2.is_some());
+        assert!(f.contacts().is_empty());
+        f.obs.world[0].resources.clear();
+        f.inventory("CryoCrystal", 1.0);
+        f.receipt(Some(1001), 180, "success");
+        let hidden = contact_push_fog(&mut f, 180);
+        let sites = contact_sites(&f, &pending, 180.0, &hidden);
+        let heard = contact_audio(&f, 179.0, 180.0);
+        eprintln!(
+            "HELD_HIDDEN sites={sites:?} cues={} contacts={}",
+            heard.len(),
+            f.contacts().len()
+        );
+        assert_eq!(sites, (None, None, None));
+        for ego in [false, true] {
+            assert!(
+                crate::fx::beats::contact_test_particles_with_fog(
+                    f.replay.clone(),
+                    182.0,
+                    f.hello.seat as usize,
+                    ego,
+                    &hidden,
+                )
+                .is_empty()
+            );
+        }
+        assert!(
+            heard.is_empty(),
+            "remembered held completion cannot authorize sound"
+        );
+        assert!(f.contacts().is_empty());
+        f.node(1001, "CryoCrystal");
+        contact_push_fog(&mut f, 190);
+        assert!(contact_audio(&f, 179.0, 200.0).is_empty());
+        assert!(
+            f.contacts().is_empty(),
+            "duplicate receipt after rediscovery cannot invent a new reach"
+        );
+    }
+
+    #[test]
+    fn material_contact_support_replacement_and_generation_clear_future_permission() {
+        let mut f = ContactFixture::new();
+        f.hello.arm.fogged = true;
+        f.node(1001, "CryoCrystal");
+        f.inventory("CryoCrystal", 1.0);
+        f.receipt(Some(1001), 110, "success");
+        contact_push_fog(&mut f, 110);
+        let c = f.contacts()[0].clone();
+        f.obs.world[0].resources.clear();
+        contact_push_fog(&mut f, 127);
+        f.node(1001, "CryoCrystal");
+        contact_push_fog(&mut f, 130);
+        assert!(contact_audio(&f, 127.0, 140.0).is_empty());
+        contact_push_fog(&mut f, 127);
+        assert_eq!(f.replay.frames.last().unwrap().tick, 127);
+        assert_eq!(contact_audio(&f, c.tick - 0.001, c.tick).len(), 1);
+        f.obs.world[0].resources.clear();
+        contact_push_fog(&mut f, 127);
+        assert!(contact_audio(&f, c.tick - 0.001, c.tick).is_empty());
+        f.node(1001, "CryoCrystal");
+        contact_push_fog(&mut f, 127);
+        assert_eq!(f.contacts().len(), 1);
+        assert_eq!(contact_audio(&f, c.tick - 0.001, c.tick).len(), 1);
+        let own = f.hello.seat as usize;
+        let mut default_frame = f.replay.frames.last().unwrap().clone();
+        default_frame.agents[own].own_action_observed = false;
+        f.replay.push_frame(default_frame);
+        assert!(
+            f.contacts().is_empty(),
+            "non-own defaults cannot carry private support"
+        );
+        f.replay.reset_keeping_tables();
+        assert!(f.contacts().is_empty());
+        assert!(contact_audio(&f, 127.0, 140.0).is_empty());
+        let (fresh, world) = replay_from_hello(&f.hello);
+        f.replay.map = fresh.map;
+        f.replay.episode = fresh.episode;
+        f.replay.episode.tick_rate = Some(60.0);
+        f.world = world;
+        f.obs.agent.last_action_outcome = None;
+        f.obs.agent.inventory.clear();
+        contact_push_fog(&mut f, 100);
+        f.inventory("CryoCrystal", 1.0);
+        f.receipt(Some(1001), 110, "success");
+        contact_push_fog(&mut f, 110);
+        assert_eq!(
+            f.contacts().len(),
+            1,
+            "new generation has its own supported contact"
+        );
+    }
+
+    #[test]
+    fn material_contact_packed_stock_loss_before_boundary_cannot_revive() {
+        const CHILD: &str = "THAW_CONTACT_STOCK_ORACLE";
+        if std::env::var_os(CHILD).is_none() {
+            let output = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["seat::model::tests::material_contact_packed_stock_loss_before_boundary_cannot_revive", "--exact", "--nocapture"])
+                .env(CHILD, "1").output().unwrap();
+            assert!(
+                output.status.success(),
+                "{}\n{}",
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            );
+            return;
+        }
+        crate::palette::set_isometric(true);
+        crate::art::presentation::install(
+            crate::art::presentation::parse(
+                r#"{
+            "version":1,"resources":{"cryo_crystal":{
+                "scene":"embedded://mesh/thaw_cryo_outcrop.glb#Scene0",
+                "scale":1.75,"contacts":[[3,4,5]]
+            }}}
+        "#,
+            )
+            .unwrap(),
+        );
+        let mut f = ContactFixture::new();
+        f.node(1001, "CryoCrystal");
+        f.inventory("CryoCrystal", 1.0);
+        f.receipt(Some(1001), 110, "success");
+        let visible = contact_push_fog(&mut f, 110);
+        let c = f.contacts()[0].clone();
+        let prefix = crate::replay::ReplayRes(f.replay.clone());
+        let node = prefix.map.resources.iter().find(|n| n.id == 1001).unwrap();
+        let known = crate::art::presentation::known_resource_regions(&prefix, &visible);
+        let ground = |p| crate::art::iso_surface::visible_ground_height(p, &known, &prefix);
+        let origin = prefix.node_position(node).unwrap();
+        let from = Vec3::new(origin.x, ground(origin) + crate::ego::EYE_HEIGHT, origin.y);
+        let authored =
+            crate::art::presentation::resource_contact(&prefix, node, 110.0, from, ground).unwrap();
+        let sites = contact_sites(&f, &c.beat, c.tick, &visible);
+        assert_eq!(sites.1, Some(authored));
+        assert_eq!(sites.2, Some(authored));
+        assert_eq!(contact_audio(&f, c.tick - 0.001, c.tick).len(), 1);
+        f.obs.world[0].resources[0].quantity = Some(0.0);
+        let depleted = contact_push_fog(&mut f, 127);
+        assert_eq!(
+            contact_sites(&f, &c.beat, c.tick, &depleted),
+            (None, None, None)
+        );
+        assert!(contact_audio(&f, c.tick - 0.001, c.tick).is_empty());
+        f.obs.world[0].resources[0].quantity = Some(10.0);
+        let stocked = contact_push_fog(&mut f, 130);
+        let after = contact_sites(&f, &c.beat, 130.0, &stocked);
+        assert_eq!(
+            after, sites,
+            "stock recovery preserves the frozen packed transform"
+        );
+        assert!(contact_audio(&f, 127.0, 140.0).is_empty());
+        for ego in [false, true] {
+            assert!(
+                crate::fx::beats::contact_test_particles_with_fog(
+                    f.replay.clone(),
+                    130.0,
+                    c.agent,
+                    ego,
+                    &stocked
+                )
+                .is_empty()
+            );
+        }
+    }
+
+    #[test]
+    fn material_contact_positive_classes_share_pose_and_audio_between_frames() {
+        use crate::fx::contact::ContactMaterial;
+        for (kind, material) in [
+            ("CryoCrystal", ContactMaterial::Crystal),
+            ("GeothermalOre", ContactMaterial::Ore),
+            ("XenofloraSample", ContactMaterial::Biological),
+        ] {
+            let mut f = ContactFixture::new();
+            f.node(1001, kind);
+            f.receipt(Some(1001), 110, "success");
+            f.inventory(kind, 1.0);
+            f.push(110);
+            let contacts = f.contacts();
+            assert_eq!(contacts.len(), 1);
+            let c = &contacts[0];
+            assert_eq!(c.material, material);
+            assert_eq!(c.beat.node, Some(1001));
+            assert!(c.beat.result);
+            let table = f.replay.table::<crate::fx::beats::BeatTable>().unwrap();
+            let (pose, u) = table.active(f.hello.seat as usize, c.tick).unwrap();
+            assert_eq!(pose.node, c.beat.node);
+            assert!((u - crate::fx::beats::IMPACT).abs() < 1e-5);
+            assert_eq!(crate::art::motion_plan::reach_weight(u), 1.0);
+            assert!(
+                crate::audio::heard_interval(&f.replay, 109.0, 110.0, true, Some(c.agent), 4)
+                    .is_empty(),
+                "receipt is not the hand impact"
+            );
+            assert!(
+                crate::audio::heard_interval(
+                    &f.replay,
+                    c.tick - 1.0,
+                    c.tick - 0.01,
+                    true,
+                    Some(c.agent),
+                    4
+                )
+                .is_empty()
+            );
+            assert_eq!(f.replay.sample(c.tick - 0.01).a, f.replay.sample(c.tick).a);
+            let heard = crate::audio::heard_interval(
+                &f.replay,
+                c.tick - 0.01,
+                c.tick,
+                true,
+                Some(c.agent),
+                4,
+            );
+            assert_eq!(heard.len(), 1);
+            assert_eq!(heard[0].cue, crate::audio::gather_cue(material));
+            assert_eq!(heard[0].tick, c.tick.ceil() as u64);
+            assert_eq!(heard[0].at, c.at);
+            assert!(
+                crate::audio::heard_interval(&f.replay, c.tick, c.tick, true, Some(c.agent), 4)
+                    .is_empty()
+            );
+            assert!(
+                crate::audio::heard_interval(&f.replay, c.tick - 1.0, c.tick, true, None, 4)
+                    .is_empty()
+            );
+        }
+    }
+
+    #[test]
+    fn material_contact_delayed_switch_uses_executed_node_and_waits_for_authorization() {
+        use crate::fx::contact::ContactMaterial;
+        let mut f = ContactFixture::new();
+        f.node(1001, "CryoCrystal");
+        f.node(1002, "GeothermalOre");
+        f.receipt(Some(1002), 105, "pending");
+        f.push(110);
+        let prefix = f.replay.clone();
+        f.receipt(Some(1001), 111, "success");
+        f.inventory("CryoCrystal", 2.0);
+        f.push(200);
+        let c = f.contacts().pop().unwrap();
+        assert_eq!(
+            c.beat.node,
+            Some(1001),
+            "the previous pending target must not override execution"
+        );
+        assert_eq!(c.material, ContactMaterial::Crystal);
+        assert!(c.tick > 200.0);
+        let table = f.replay.table::<crate::fx::beats::BeatTable>().unwrap();
+        assert!(table.gather_contacts(0.0, 199.0).next().is_none());
+        assert_eq!(
+            table.active(c.agent, 150.0),
+            prefix
+                .table::<crate::fx::beats::BeatTable>()
+                .unwrap()
+                .active(c.agent, 150.0)
+        );
+        assert_eq!(table.active(c.agent, c.tick).unwrap().0.node, Some(1001));
+    }
+
+    #[test]
+    fn material_contact_held_completion_does_not_restart_and_early_completion_waits_for_contact() {
+        for complete in [112, 300] {
+            let mut f = ContactFixture::new();
+            f.node(1001, "CryoCrystal");
+            f.receipt(Some(1001), 110, "pending");
+            f.push(110);
+            let before = f.replay.clone();
+            f.receipt(Some(1001), complete, "success");
+            f.inventory("CryoCrystal", 1.0);
+            f.push(complete);
+            let c = f.contacts().pop().unwrap();
+            let table = f.replay.table::<crate::fx::beats::BeatTable>().unwrap();
+            assert_eq!(
+                table.active(c.agent, complete as f32 - 0.5),
+                before
+                    .table::<crate::fx::beats::BeatTable>()
+                    .unwrap()
+                    .active(c.agent, complete as f32 - 0.5)
+            );
+            let (pose, u) = table.active(c.agent, c.tick).unwrap();
+            assert_eq!(pose.start, 110.0);
+            assert_eq!(crate::art::motion_plan::reach_weight(u), 1.0);
+            assert!(c.tick >= complete as f32);
+            assert_eq!(
+                c.tick,
+                (110.0 + crate::fx::beats::IMPACT * pose.length).max(complete as f32)
+            );
+        }
+    }
+
+    #[test]
+    fn material_contact_duplicates_replacement_and_rewind_are_prefix_stable() {
+        let mut f = ContactFixture::new();
+        f.node(1001, "CryoCrystal");
+        f.receipt(Some(1001), 110, "success");
+        f.inventory("CryoCrystal", 1.0);
+        f.push(110);
+        let original = f.contacts();
+        f.push(110);
+        assert_eq!(original, f.contacts());
+        for tick in [120, 130, 140] {
+            f.push(tick);
+        }
+        assert_eq!(original, f.contacts());
+        f.receipt(Some(1001), 300, "success");
+        f.inventory("CryoCrystal", 2.0);
+        f.push(300);
+        assert_eq!(f.contacts().len(), 2);
+        let prefix = f.replay.clone();
+        f.receipt(Some(1001), 400, "success");
+        f.inventory("CryoCrystal", 3.0);
+        f.push(400);
+        for tick in 100..400 {
+            let query = |r: &Replay| {
+                r.table::<crate::fx::beats::BeatTable>()
+                    .unwrap()
+                    .gather_contacts(0.0, tick as f32)
+                    .cloned()
+                    .collect::<Vec<_>>()
+            };
+            assert_eq!(query(&prefix), query(&f.replay));
+        }
+        f.receipt(Some(1001), 300, "success");
+        f.inventory("CryoCrystal", 2.0);
+        f.push(300);
+        assert_eq!(f.contacts().len(), 2);
+        assert!(
+            crate::audio::heard_interval(
+                &f.replay,
+                400.0,
+                100.0,
+                true,
+                Some(f.hello.seat as usize),
+                4
+            )
+            .is_empty()
+        );
+    }
+
+    #[test]
+    fn material_contact_nonpositive_mismatched_and_ambiguous_cargo_use_generic() {
+        use crate::fx::contact::ContactMaterial;
+        for (kind, amount, extra) in [
+            ("CryoCrystal", 0.0, false),
+            ("CryoCrystal", -1.0, false),
+            ("GeothermalOre", 2.0, false),
+            ("CryoCrystal", 2.0, true),
+            ("CryoCrystal", 1.5, false),
+        ] {
+            let mut f = ContactFixture::new();
+            f.node(1001, "CryoCrystal");
+            f.inventory("CryoCrystal", 1.0);
+            f.push(105);
+            f.receipt(Some(1001), 110, "success");
+            f.inventory(kind, amount);
+            if extra {
+                f.obs.agent.inventory.push(thaw_protocol::seat::SeatSlot {
+                    slot: 1,
+                    item: Some("GeothermalOre".into()),
+                    quantity: 1.0,
+                    quality: 1.0,
+                });
+            }
+            f.push(110);
+            let c = f.contacts().pop().unwrap();
+            assert_eq!(
+                c.material,
+                ContactMaterial::Generic,
+                "count evidence is conservative"
+            );
+            assert!(!c.beat.result);
+        }
+    }
+
+    #[test]
+    fn material_contact_later_learning_and_private_teammates_cannot_reclassify_a_prefix() {
+        use crate::fx::contact::ContactMaterial;
+        let mut f = ContactFixture::new();
+        f.receipt(Some(1001), 110, "success");
+        f.inventory("CryoCrystal", 1.0);
+        f.push(110);
+        let prefix = f.contacts();
+        assert!(
+            prefix.is_empty(),
+            "no public node has a physical work surface yet"
+        );
+        f.node(1001, "CryoCrystal");
+        f.push(140);
+        assert_eq!(prefix, f.contacts());
+        let frames = f.replay.frames.clone();
+        let mut rebuilt = Replay {
+            map: f.replay.map.clone(),
+            episode: f.replay.episode.clone(),
+            ..default()
+        };
+        rebuilt.register::<crate::fx::beats::BeatTable>();
+        for frame in frames {
+            rebuilt.push_frame(frame);
+        }
+        assert_eq!(
+            prefix,
+            rebuilt
+                .table::<crate::fx::beats::BeatTable>()
+                .unwrap()
+                .gather_contacts(0.0, 1000.0)
+                .cloned()
+                .collect::<Vec<_>>()
+        );
+        let unknown = rebuilt
+            .table::<crate::fx::beats::BeatTable>()
+            .unwrap()
+            .active(f.hello.seat as usize, 130.0)
+            .unwrap()
+            .0;
+        assert!(
+            !unknown.result && unknown.lane.is_empty(),
+            "later discovery cannot establish earlier extraction evidence"
+        );
+        assert!(
+            crate::audio::heard_interval(
+                &f.replay,
+                100.0,
+                1000.0,
+                true,
+                Some(f.hello.seat as usize + 1),
+                4
+            )
+            .is_empty()
+        );
+        // Replay the same raw earlier observation with a map already grown
+        // by later discovery. Projection must not consult that later map.
+        for zone in &mut f.obs.world {
+            zone.resources.clear();
+        }
+        let (frame, _) = frames_from_view(&f.replay, &mut f.world, &f.hello, 110, &f.obs);
+        assert_eq!(
+            frame.agents[f.hello.seat as usize]
+                .gather_receipt
+                .as_ref()
+                .unwrap()
+                .material,
+            ContactMaterial::Generic
+        );
+    }
+
+    #[test]
+    fn material_contact_failed_pending_cancel_and_future_receipts_emit_no_success() {
+        for result in [
+            "started",
+            "pending",
+            "in_progress",
+            "failed",
+            "canceled",
+            "interrupted",
+        ] {
+            let mut f = ContactFixture::new();
+            f.node(1001, "CryoCrystal");
+            f.receipt(Some(1001), 110, result);
+            f.inventory("CryoCrystal", 1.0);
+            f.push(110);
+            assert!(f.contacts().is_empty(), "{result}");
+        }
+        let mut f = ContactFixture::new();
+        f.node(1001, "CryoCrystal");
+        f.receipt(Some(1001), 500, "success");
+        f.inventory("CryoCrystal", 1.0);
+        f.push(110);
+        assert!(f.contacts().is_empty());
+    }
+
+    #[test]
+    fn material_contact_missing_custom_conflicting_and_future_knowledge_use_generic() {
+        use crate::fx::contact::ContactMaterial;
+        for case in ["missing", "custom", "conflict", "future"] {
+            let mut f = ContactFixture::new();
+            if case == "custom" {
+                f.node(1001, "CustomCrystal");
+            }
+            if case == "conflict" {
+                f.node(1001, "CryoCrystal");
+                f.node(1001, "GeothermalOre");
+            }
+            if case == "future" {
+                f.obs.known_nodes.push(thaw_protocol::seat::SeatKnownNode {
+                    node_id: Some(1001),
+                    zone: f.obs.world[0].zone_id,
+                    resource_type: Some("CryoCrystal".into()),
+                    quantity: 10.0,
+                    quantity_max: Some(10.0),
+                    regen_rate: None,
+                    accessible: true,
+                    known_at_tick: 500,
+                    source: "seen".into(),
+                });
+            }
+            f.receipt(
+                if case == "missing" { None } else { Some(1001) },
+                110,
+                "success",
+            );
+            f.inventory("CryoCrystal", 1.0);
+            f.push(110);
+            if case != "custom" {
+                assert!(
+                    f.contacts().is_empty(),
+                    "{case}: no unambiguous reachable surface"
+                );
+                continue;
+            }
+            let c = f.contacts().pop().unwrap();
+            assert_eq!(c.material, ContactMaterial::Generic, "{case}");
+            assert!(!c.beat.result);
+        }
+    }
+
+    #[test]
+    fn material_contact_preempted_reach_does_not_sound_at_a_later_target() {
+        for moving in [false, true] {
+            let mut f = ContactFixture::new();
+            f.node(1001, "CryoCrystal");
+            f.node(1002, "GeothermalOre");
+            f.receipt(Some(1001), 110, "success");
+            f.inventory("CryoCrystal", 1.0);
+            f.push(110);
+            let prefix = f.replay.clone();
+            let contact = f.contacts().pop().unwrap();
+            let mut frame = f.replay.frames.last().unwrap().clone();
+            frame.tick = 115;
+            let me = &mut frame.agents[f.hello.seat as usize];
+            if moving {
+                me.action = "move".into();
+            } else {
+                f.receipt(Some(1002), 115, "pending");
+                let (new, _) = frames_from_view(&f.replay, &mut f.world, &f.hello, 115, &f.obs);
+                frame = new;
+            }
+            f.replay.push_frame(frame);
+            assert!(f.contacts().is_empty(), "a displayed reach was preempted");
+            assert!(
+                crate::audio::heard_interval(
+                    &f.replay,
+                    contact.tick - 1.0,
+                    contact.tick,
+                    true,
+                    Some(contact.agent),
+                    4
+                )
+                .is_empty()
+            );
+            assert_eq!(
+                prefix
+                    .table::<crate::fx::beats::BeatTable>()
+                    .unwrap()
+                    .active(contact.agent, 114.0),
+                f.replay
+                    .table::<crate::fx::beats::BeatTable>()
+                    .unwrap()
+                    .active(contact.agent, 114.0)
+            );
+        }
     }
 
     /// The seat's first-person eye reads its history's fog from the seat's
@@ -816,6 +2096,139 @@ mod tests {
         assert!(r.episode.thaw_centers.is_empty());
         assert_eq!(r.episode.perception_range, Some(60.0));
         assert_eq!(r.episode.agent_count, 2);
+    }
+
+    #[test]
+    fn only_observed_own_work_uses_continuous_poses() {
+        let (hello, views) = hello_and_views(&fixtures::capture());
+        let (replay, mut world) = replay_from_hello(&hello);
+        let mut obs = views[0].obs.clone();
+        // Isolate outcome projection from travel in the source fixture.
+        obs.agent.location = None;
+        for action in ["gather", "process"] {
+            for result in [
+                "pending",
+                "started",
+                "in_progress",
+                "success",
+                "canceled",
+                "failed",
+            ] {
+                obs.agent.last_action_outcome = Some(serde_json::json!({
+                    "action_executed": {"action_type": action, "target": 3},
+                    "result": result,
+                    "outcome_tick": 110,
+                }));
+                let (frame, _) = frames_from_view(&replay, &mut world, &hello, 110, &obs);
+                let me = hello.seat as usize;
+                assert_eq!(
+                    frame.agents[me].own_work_pending,
+                    matches!(result, "pending" | "started" | "in_progress")
+                );
+                assert!(
+                    frame
+                        .agents
+                        .iter()
+                        .enumerate()
+                        .all(|(k, a)| k == me || !a.own_work_pending)
+                );
+                assert!(frame.agents[me].own_action_observed);
+                assert!(
+                    frame
+                        .agents
+                        .iter()
+                        .enumerate()
+                        .all(|(k, a)| k == me || !a.own_action_observed)
+                );
+            }
+        }
+        for (action, at) in [
+            ("move", Some(110)),
+            ("gather", None),
+            ("process", Some(111)),
+        ] {
+            obs.agent.last_action_outcome = Some(serde_json::json!({
+                "action_executed": {"action_type": action},
+                "result": "pending",
+                "outcome_tick": at,
+            }));
+            let (frame, _) = frames_from_view(&replay, &mut world, &hello, 110, &obs);
+            assert!(!frame.agents[hello.seat as usize].own_work_pending);
+        }
+    }
+
+    #[test]
+    fn seat_projection_keeps_the_glove_working_until_an_observed_outcome() {
+        use crate::fx::beats::{BeatKind, BeatTable};
+        let (hello, views) = hello_and_views(&fixtures::capture());
+        let (mut replay, mut world) = replay_from_hello(&hello);
+        replay.register::<BeatTable>();
+        let mut obs = views[0].obs.clone();
+        obs.agent.location = None;
+        let me = hello.seat as usize;
+        for tick in [110, 230, 350] {
+            obs.agent.last_action_outcome = Some(serde_json::json!({
+                "action_executed": {"action_type": "process"},
+                "result": "pending",
+                "outcome_tick": tick,
+            }));
+            let (frame, _) = frames_from_view(&replay, &mut world, &hello, tick, &obs);
+            replay.push_frame(frame);
+            let table = replay.table::<BeatTable>().unwrap();
+            let (beat, _) = table.active(me, tick as f32).unwrap();
+            assert_eq!(beat.kind, BeatKind::Process);
+            assert_eq!(beat.start, 110.0);
+            assert!(
+                table
+                    .recent(BeatKind::Process, tick as f32, 500.0)
+                    .next()
+                    .is_none()
+            );
+        }
+        let before = replay.clone();
+        obs.agent.last_action_outcome = Some(serde_json::json!({
+            "action_executed": {"action_type": "process"},
+            "result": "success",
+            "outcome_tick": 400,
+        }));
+        let (frame, _) = frames_from_view(&replay, &mut world, &hello, 400, &obs);
+        replay.push_frame(frame);
+        assert_eq!(
+            replay.table::<BeatTable>().unwrap().active(me, 350.0),
+            before.table::<BeatTable>().unwrap().active(me, 350.0)
+        );
+        let recovered =
+            400.0 + BeatKind::Process.seconds() * crate::fx::tick_rate(&replay.episode) + 1.0;
+        assert!(
+            replay
+                .table::<BeatTable>()
+                .unwrap()
+                .active(me, recovered)
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn the_own_repair_target_comes_from_the_executed_action() {
+        let (hello, views) = hello_and_views(&fixtures::capture());
+        let (replay, mut world) = replay_from_hello(&hello);
+        let mut obs = views[0].obs.clone();
+        obs.agent.location.as_mut().unwrap().kind = "in_zone".into();
+        for target in [serde_json::json!(287), serde_json::json!(null)] {
+            obs.agent.last_action_outcome = Some(serde_json::json!({
+                "action_submitted": {"action_type": "repair", "target": 999},
+                "action_executed": {"action_type": "repair", "target": target},
+                "result": "pending",
+                "outcome_tick": views[0].tick
+            }));
+            let (frame, _) = frames_from_view(&replay, &mut world, &hello, views[0].tick, &obs);
+            let own = &frame.agents[hello.seat as usize];
+            assert_eq!(own.action, "repair");
+            assert_eq!(
+                own.target,
+                target.as_u64().map(|id| format!("structure {id}"))
+            );
+        }
     }
 
     #[test]

@@ -100,7 +100,7 @@ impl GroundSwatch {
 pub(super) fn update_ground_swatches(
     terrain: Res<IsoTerrain>,
     mut events: MessageReader<AssetEvent<Mesh>>,
-    swatches: Query<&GroundSwatch>,
+    swatches: Query<&GroundSwatch, Without<super::surface_layers::StagedLayer>>,
     mut meshes: ResMut<Assets<Mesh>>,
 ) {
     let source = terrain.surface();

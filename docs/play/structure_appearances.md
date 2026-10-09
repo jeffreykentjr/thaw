@@ -97,3 +97,17 @@ native, and both browser checks pass. The repaired settling and privacy tests
 also pass on that final configuration. Fresh focused review and exact-head
 CI passed before the optional consumer merged. These checks do not accept
 rendered damage art, actual-input repair sequences or GPU preparation.
+
+## Observed repair targets
+
+The held camera continuation preserves the scientist's executed repair target
+from its own seat observation. While repairing, the heading faces that exact
+currently observed structure from the eye's eased historical position, using
+the same sampled clearance as the rendered camera. A missing or
+hidden structure supplies no aim target; the camera keeps its existing held
+heading. Direct queries retain only the active historical window. A changed
+current fog snapshot invalidates cached clearance and look, including a change
+at the same tick and focus. Submitted commands do not substitute for executed
+actions. This checkpoint does not finish construction framing, vertical composition, tool
+contact or body positioning. Actual chronology and independent source/visual
+review remain required before merge.

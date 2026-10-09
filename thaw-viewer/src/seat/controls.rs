@@ -409,6 +409,7 @@ impl Plugin for SeatControlsPlugin {
         app.add_systems(
             PostUpdate,
             (log_visible_controls, place_browser_sound)
+                .after(crate::art::geometry::GeometryReadinessUpdate)
                 .in_set(PlayerProbe)
                 .after(bevy::ui::UiSystems::PostLayout)
                 .after(TransformSystems::Propagate),
