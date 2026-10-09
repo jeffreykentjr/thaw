@@ -4,6 +4,9 @@ Run with Blender 5.2 or newer:
   blender -b --python tools/viewer/build_station_kit.py
 
 The raw GLB goes to target/art/thaw_station_kit_raw.glb (not committed).
+Use `-- --layout spacious --output /path/to/candidate.glb` for the optional
+open-court blockout. It is not a drop-in replacement: installed ground, actor
+positions, service contacts and eye clearance must migrate together.
 `tools/viewer/restyle_family.py` then applies the family palette, scale chart
 and AO, and writes the viewer GLB (see tools/viewer/families/*.json).
 
@@ -11,17 +14,18 @@ This is the bright outpost of the earlier authored station (Quonset huts, a
 teal hab dome, solar wings) rebuilt as a few large, simple modules so each one
 reads at the 900 px game camera (the direction-1 target frames drop
 the old solar wing). Coordinates are Blender Z-up in viewer units
-(the station spawns at scale 1). The layout follows the station ground wear in
-thaw-viewer/src/art/iso_station_site.rs (viewer x, z = Blender x, -y): hab at
-the center, a hut at viewer (-34, 15), the thermal plant at (34, 15) with its
-condenser stack under the steam origin (30, 44, 13) of iso_station_life.rs,
-and the workshop and tanks behind at (2, -34) and (-17, -35).
+(the station spawns at scale 1). The current layout follows the footprints in
+iso_station_site.rs. The
+spacious blockout keeps the habitat scale and separates the outbuildings,
+leaving a southwest service court with four distinct waist-height work bays.
 Every part is flat-colored; the restyle pass packs the colors into one atlas.
 """
 
 from __future__ import annotations
 
+import argparse
 import math
+import sys
 from pathlib import Path
 
 import bmesh
@@ -29,7 +33,22 @@ import bpy
 from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "target" / "art" / "thaw_station_kit_raw.glb"
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--layout", choices=("current", "spacious"), default="current")
+parser.add_argument("--output", type=Path)
+args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
+OUT = args.output or ROOT / "target" / "art" / (
+    "thaw_station_kit_raw.glb" if args.layout == "current" else "thaw_station_kit_spacious_raw.glb"
+)
+SPACIOUS = args.layout == "spacious"
+WEST_HUT = (-85.0, 55.0, 0.0) if SPACIOUS else (-49.0, 37.0, 0.0)
+EAST_HUT = (90.0, 75.0, 0.0) if SPACIOUS else (60.0, 50.0, 0.0)
+PLANT = (75.0, -65.0) if SPACIOUS else (25.0, -40.0)
+TANKS = ((65.0, 12.0), (78.0, 25.0)) if SPACIOUS else ((40.0, 12.0), (50.0, 21.0))
+MAST = (-25.0, 90.0) if SPACIOUS else (-20.0, 40.0)
+# Viewer x,z positions; Blender uses x,-z. These are independent crew bays,
+# not simulated positions or accepted runtime targets.
+SERVICE_BAYS = ((-46.0, 40.0), (-72.0, 22.0), (-45.0, 70.0), (-12.0, 58.0))
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -67,9 +86,12 @@ PANEL_SEAM = mat("panel seam", (0.30, 0.27, 0.24), 0.8)
 ROOF_SNOW = mat("roof snow", (0.80, 0.82, 0.85), 0.65)
 
 parts = []
+MODULE = "habitat"
 
 
 def add(obj, material, bevel=0.0, segments=1):
+    if SPACIOUS:
+        obj.name = f"{MODULE}_{obj.name}"
     obj.data.materials.clear()
     obj.data.materials.append(material)
     if bevel:
@@ -399,11 +421,14 @@ dp = pc + porch * 0.8
 
 # --- Quonset huts in the open sectors: one behind-left of the hab (between
 # the Cinder Gap road and the Moss Hollow road), one behind-right.
-quonset((-49.0, 37.0, 0.0), 30.0, 11.5, 0.0, door_end=1)
-quonset((60.0, 50.0, 0.0), 30.0, 12.0, 0.0, door_end=-1)
+MODULE = "west_hut"
+quonset(WEST_HUT, 30.0, 11.5, 0.0, door_end=1)
+MODULE = "east_hut"
+quonset(EAST_HUT, 30.0, 12.0, 0.0, door_end=-1)
 
 # --- Thermal plant in front-right, clear of the Rime Shelf road.
-PX, PY = 25.0, -40.0  # block center; walls at x 13..37, y -50..-30
+MODULE = "utilities"
+PX, PY = PLANT
 box((PX, PY - 1.0, 1.0), (28.0, 24.0, 2.0), STEEL, 0.6)
 box((PX, PY, 2.0 + 7.0), (24.0, 20.0, 14.0), ACCENT, 0.9)
 box((PX, PY, 2.0 + 14.6), (25.4, 21.4, 1.2), SHELL, 0.4)
@@ -426,7 +451,8 @@ EX, EY = PX + 6.0, PY + 9.0  # exhaust pipe
 cylinder((EX, EY, 2.0 + 10.0), 3.0, 20.0, TUBE, 12, 0.4)
 
 # --- Brass tanks to the right of the hab, between the apron and the road.
-for i, (x, y) in enumerate(((40.0, 12.0), (50.0, 21.0))):
+MODULE = "storage"
+for i, (x, y) in enumerate(TANKS):
     cylinder((x, y, 1.0), 6.8, 2.0, STEEL, 12, 0.4)
     # Smooth-shaded brass so the key paints a specular streak down the side.
     body = cylinder((x, y, 2.0 + 7.0), 5.8, 14.0, AMBER, 24, 0.6)
@@ -442,7 +468,8 @@ for i, (x, y) in enumerate(((40.0, 12.0), (50.0, 21.0))):
     box((x, y, 11.5), (12.2, 0.8, 1.2), STEEL, 0.2)
 
 # --- Comms mast with a dish behind the hab, off the walked ring round it.
-MX, MY = -20.0, 40.0
+MODULE = "communications"
+MX, MY = MAST
 cylinder((MX, MY, 1.0), 3.5, 2.0, STEEL, 8, 0.3)
 cylinder((MX, MY, 2.0 + 20.0), 0.9, 40.0, TUBE, 8, 0.2)
 cylinder((MX, MY, 2.0 + 40.5), 1.6, 1.4, GLOW, 8, 0.2)
@@ -459,6 +486,23 @@ dish.location = (MX, MY - 1.5, 2.0 + 31.0)
 dish.rotation_euler = (math.radians(-60), 0, math.radians(-30))
 add(dish, SHELL)
 dish.modifiers.new("shell", "SOLIDIFY").thickness = 0.6
+
+if SPACIOUS:
+    # A low working apron leaves the view across the court open. Physical
+    # service hardware faces the scientist, away from the habitat wall.
+    for slot, (x, z) in enumerate(SERVICE_BAYS):
+        MODULE = f"service_bay_{slot}"
+        y = -z
+        box((x, y, 0.35), (16.0, 16.0, 0.7), STEEL, 0.25)
+        box((x, y - 5.0, 5.0), (11.0, 5.0, 9.0), SHELL, 0.5)
+        box((x, y - 5.0, 9.8), (12.0, 6.0, 0.7), TRIM, 0.25)
+        for port_x in (-2.8, 2.8):
+            box((x + port_x, y - 2.4, 7.5), (2.0, 0.6, 2.0), ACCENT, 0.2)
+            box((x + port_x, y - 2.0, 7.5), (1.2, 0.25, 1.2), DOOR, 0.1)
+        box((x, y - 5.0, 11.0), (4.0, 1.0, 2.0), HAB, 0.25)
+        anchor = bpy.data.objects.new(f"fx_service_contact_{slot}", None)
+        anchor.location = (x, y - 2.0, 7.5)
+        scene.collection.objects.link(anchor)
 
 # The warm airlock work light: iso_station_life.rs dims warm lights near the
 # camp with the public power flag. Same color, power and range as before.
