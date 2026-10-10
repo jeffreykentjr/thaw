@@ -35,6 +35,66 @@ is preserved. The finite Blender services exited successfully with no remaining
 control group. They completed before per-process identity sampling; no complete
 thread-affinity history is claimed.
 
+## Separate camp compositions and exterior approaches
+
+Three optional compositions spread the same full-size modules and four work
+areas across a broad ice workfront, a geothermal camp with utilities on one
+flank, and a living-world camp with work areas on both sides of the habitat:
+
+```
+blender -b -t 2 --python tools/viewer/build_station_kit.py -- \
+  --layout spacious-ice --rear-service-pads --output /path/to/review/ice.glb
+```
+
+Use `spacious-geothermal` or `spacious-living` for the other two compositions.
+These are geometry candidates for the matching optional worlds, not automatic
+selections in a playable level. The existing `current` and `spacious` options
+retain their layouts. No whole-compound footprint normalization should shrink
+these candidates.
+
+The separate `--rear-service-pads` option moves each low service pad five
+units behind its old center, under the bench. It leaves the bench, display,
+opaque contact faces and effect anchors unchanged. Four new named
+`fx_service_approach_<slot>` locators sit two units outside the actual exported
+pad front edges. The locators have local height zero; they do not provide a
+standing height or prove installed-terrain support. A viewer consumer must
+certify the actual approach and ground, keep the body and eye together, and
+frame the measured task assembly. The option also works with `spacious` and
+is refused with `current`.
+
+The bounded development record is
+`$EVIDENCE/station-layout-variety/generate01/`. Eight actual Blender
+exports and the invalid-option refusal complete. Indexed Scene0 measurements
+find 11,194 triangles per candidate, unchanged bench/contact geometry, and
+minimum service-anchor separation of 47.43, 49.24 and 55 units in the three
+compositions, versus 30.02 in the earlier spacious layout. Oriented triangle
+multisets of both legacy-layout controls match within 0.00003 units; their
+maximum coordinate differences are below 0.000001. Export bytes and UVs need
+not match. The initial triangle-row comparison failed because export ordering
+changed; its script and failure remain preserved. These measurements establish
+authored geometry only. Terrain, routes, full soles, suit/tool contact, actual
+input, native/browser rendering, materials and visual acceptance remain open.
+
+## Inspection timing and rendered comparisons
+
+Six static full and follow views at tick 200 compare the new layouts in
+`$EVIDENCE/station-layout-variety/render01/index.html`. The retained
+older viewer ignores the new approach locators, so these views do not include
+the joint body and camera repair. Ice and living camp views expose buildings
+and pads overlapping terrain. The suit surface and station materials remain
+unfinished. These are rejected placement and art checkpoints, with the actual
+commands, images and completed finite-job cleanup retained.
+
+The earlier full-mission and sound pages called a selected 30 ticks per second
+normal speed. Actual recorded observations advance simulation time at 60 ticks
+per second, so those sessions advance simulation time at half speed; the
+12-tick engineering sessions advance at one-fifth speed. The source movies and
+original records remain unchanged. The consolidated owner page corrects their
+labels and links the observed clock samples in
+`$EVIDENCE/presentation-owner-review/recorded-clock-audit.json`.
+These paced sessions do not establish normal-speed flow. New flow captures
+must match the source simulation clock and keep video frame rate separate.
+
 ## Next runtime work, owned by the coordinator
 
 - Consume the loaded layout for ground wear, camera solids, station effect

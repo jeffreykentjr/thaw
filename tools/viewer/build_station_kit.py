@@ -7,6 +7,10 @@ The raw GLB goes to target/art/thaw_station_kit_raw.glb (not committed).
 Use `-- --layout spacious --output /path/to/candidate.glb` for the optional
 open-court blockout. It is not a drop-in replacement: installed ground, actor
 positions, service contacts and eye clearance must migrate together.
+The optional spacious-ice, spacious-geothermal and spacious-living layouts
+spread the work areas in different compositions. --rear-service-pads puts
+their pads under the benches and adds exterior approach locators; actual
+installed ground and the viewer's joint work stance still require validation.
 `tools/viewer/restyle_family.py` then applies the family palette, scale chart
 and AO, and writes the viewer GLB (see tools/viewer/families/*.json).
 
@@ -34,13 +38,19 @@ from mathutils import Matrix, Vector
 
 ROOT = Path(__file__).resolve().parents[2]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument("--layout", choices=("current", "spacious"), default="current")
+parser.add_argument("--layout", choices=("current", "spacious", "spacious-ice",
+                    "spacious-geothermal", "spacious-living"), default="current")
 parser.add_argument("--output", type=Path)
+parser.add_argument("--rear-service-pads", action="store_true",
+                    help="place spacious pads under the benches and mark exterior work approaches")
 args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
+if args.rear_service_pads and args.layout == "current":
+    parser.error("--rear-service-pads requires a spacious layout")
 OUT = args.output or ROOT / "target" / "art" / (
-    "thaw_station_kit_raw.glb" if args.layout == "current" else "thaw_station_kit_spacious_raw.glb"
+    "thaw_station_kit_raw.glb" if args.layout == "current"
+    else f"thaw_station_kit_{args.layout.replace('-', '_')}_raw.glb"
 )
-SPACIOUS = args.layout == "spacious"
+SPACIOUS = args.layout != "current"
 WEST_HUT = (-85.0, 55.0, 0.0) if SPACIOUS else (-49.0, 37.0, 0.0)
 EAST_HUT = (90.0, 75.0, 0.0) if SPACIOUS else (60.0, 50.0, 0.0)
 PLANT = (75.0, -65.0) if SPACIOUS else (25.0, -40.0)
@@ -49,6 +59,25 @@ MAST = (-25.0, 90.0) if SPACIOUS else (-20.0, 40.0)
 # Viewer x,z positions; Blender uses x,-z. These are independent crew bays,
 # not simulated positions or accepted runtime targets.
 SERVICE_BAYS = ((-46.0, 40.0), (-72.0, 22.0), (-45.0, 70.0), (-12.0, 58.0))
+
+# Optional compositions keep the same module dimensions and contact hardware.
+# Spread work around the habitat instead of repeating one foreground cluster.
+# Hut, utility, tank and mast coordinates use Blender's x,y convention above;
+# service bays use viewer x,z, just as the original spacious blockout does.
+if args.layout == "spacious-ice":
+    SERVICE_BAYS = ((-70.0, 40.0), (-25.0, 55.0), (25.0, 55.0), (70.0, 40.0))
+elif args.layout == "spacious-geothermal":
+    WEST_HUT, EAST_HUT = (-80.0, 65.0, 0.0), (55.0, 90.0, 0.0)
+    PLANT = (-85.0, -25.0)
+    TANKS = ((25.0, 15.0), (39.0, 28.0))
+    MAST = (-20.0, 105.0)
+    SERVICE_BAYS = ((-35.0, 40.0), (10.0, 70.0), (65.0, 40.0), (85.0, -5.0))
+elif args.layout == "spacious-living":
+    WEST_HUT, EAST_HUT = (-95.0, 45.0, 0.0), (90.0, 75.0, 0.0)
+    PLANT = (100.0, 35.0)
+    TANKS = ((-85.0, -60.0), (-70.0, -70.0))
+    MAST = (0.0, 110.0)
+    SERVICE_BAYS = ((-55.0, 35.0), (-55.0, -20.0), (55.0, 35.0), (55.0, -20.0))
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -493,7 +522,8 @@ if SPACIOUS:
     for slot, (x, z) in enumerate(SERVICE_BAYS):
         MODULE = f"service_bay_{slot}"
         y = -z
-        box((x, y, 0.35), (16.0, 16.0, 0.7), STEEL, 0.25)
+        pad_y = y - 5.0 if args.rear_service_pads else y
+        box((x, pad_y, 0.35), (16.0, 16.0, 0.7), STEEL, 0.25)
         box((x, y - 5.0, 5.0), (11.0, 5.0, 9.0), SHELL, 0.5)
         box((x, y - 5.0, 9.8), (12.0, 6.0, 0.7), TRIM, 0.25)
         for port_x in (-2.8, 2.8):
@@ -503,6 +533,14 @@ if SPACIOUS:
         anchor = bpy.data.objects.new(f"fx_service_contact_{slot}", None)
         anchor.location = (x, y - 2.0, 7.5)
         scene.collection.objects.link(anchor)
+        if args.rear_service_pads:
+            # The locator sits five units in front of the original bay
+            # center, two units outside the relocated pad's front edge.
+            # A consumer must measure its actual contact gap and ground height;
+            # the locator's height does not provide a standing datum.
+            approach = bpy.data.objects.new(f"fx_service_approach_{slot}", None)
+            approach.location = (x, y + 5.0, 0.0)
+            scene.collection.objects.link(approach)
 
 # The warm airlock work light: iso_station_life.rs dims warm lights near the
 # camp with the public power flag. Same color, power and range as before.
