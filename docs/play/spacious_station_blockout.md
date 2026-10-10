@@ -74,3 +74,30 @@ not keyboard play or performance measurements. The external development record
 retains the configurations, commands and complete replay journals. Integrated
 layout, camera and actual-input captures remain required before adding these
 prototypes to a playable collection.
+
+### Distinct route compositions
+
+The optional route composition goes beyond widening the original basin:
+
+```
+.venv/bin/python tools/worlds/spacious_worlds.py --distinct-routes \
+  --out-dir /path/to/review/distinct-worlds
+```
+
+The ice shelf has one camp exit and a linked cutting loop. The geothermal
+workcamp has two separated approaches into connected vent and cold-storage
+loops. The living valley has two banks and successive crossings toward a
+distant valley head. Zone and resource identities remain attached to their
+original mission settings; only site positions, names and route connections
+change from the spacious prototypes. Goals, timing, crew, fauna, hazards and
+all other settings are unchanged. Without `--distinct-routes`, the earlier
+prototype output remains unchanged.
+
+All three distinct compositions pass original-state legal wins, independent
+repeat schedules/results and exact recorded replay at tick 2400 using the
+same frozen Bevy 0.19 debug simulator. The development record is
+`$EVIDENCE/distinct-world-compositions/`, beside the healthy
+checkout. It contains the actual configurations, controller, complete journals,
+results and source binding. These checks establish playable route compositions,
+not distinct installed landform art or human playtests. Actual terrain relief,
+grouped growth, worksite surfaces and full/follow/eye inspection remain required.

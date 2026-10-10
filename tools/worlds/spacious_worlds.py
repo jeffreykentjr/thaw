@@ -23,8 +23,40 @@ PROTOTYPES = {
     "living_basin": ("living_colony", 2.4, "overgrown", 0.78),
 }
 
+# Positions and route pairs are authored together. Site indices refer to the
+# preserved source ordering; actual route endpoints retain arbitrary zone IDs.
+COMPOSITIONS = {
+    "ice_excavation": (
+        [(-230., -60.), (-340., -80.), (-410., 50.), (-260., 100.)],
+        [(0, 1), (1, 2), (2, 3), (1, 4), (3, 4)],
+        ["Ice cutting", "Shelter ridge", "Melt pocket", "Outer shelf"],
+    ),
+    "geothermal_workcamp": (
+        [(210., 80.), (250., -150.), (400., -170.), (425., 0.),
+         (300., 220.), (500., 250.), (550., 60.), (690., -120.),
+         (710., 100.), (650., 290.), (800., 320.)],
+        [(0, 1), (0, 2), (1, 4), (1, 5), (2, 3), (3, 4), (3, 7),
+         (4, 6), (5, 6), (5, 10), (6, 8), (7, 8), (8, 9),
+         (9, 10), (9, 11), (10, 11)],
+        ["Steam excavation", "Cold stores", "Basalt cutting", "Vent junction",
+         "Warm basin", "Upper vents", "Mineral crossing", "Ash shelf",
+         "Cooling flats", "Outer fumaroles", "Far survey"],
+    ),
+    "living_basin": (
+        [(210., -100.), (220., 100.), (370., -150.), (400., 90.),
+         (560., -120.), (560., 100.), (730., -100.), (760., 120.),
+         (910., -130.), (940., 120.), (1100., 0.)],
+        [(0, 1), (0, 2), (1, 3), (2, 4), (3, 4), (3, 5), (4, 6),
+         (5, 6), (5, 7), (6, 8), (7, 8), (7, 9), (8, 10),
+         (9, 11), (10, 11)],
+        ["Mineral ledge", "Trellis grove", "Lower bank", "Living crossing",
+         "Stone bank", "Moss reach", "Crystal bank", "Upper grove",
+         "Outer mineral shelf", "Far living bank", "Valley head"],
+    ),
+}
 
-def author(name: str) -> dict:
+
+def author(name: str, *, distinct_routes: bool = False) -> dict:
     source, spacing, terrain, thaw = PROTOTYPES[name]
     config = mission_config(source)
     home = config["outpost"]["zone_id"]
@@ -55,6 +87,19 @@ def author(name: str) -> dict:
             "Cross the open basin and bring heat and living samples home."
         )
     config["agents"]["perception_range"] = 450.0
+    if distinct_routes:
+        positions, edges, names = COMPOSITIONS[name]
+        if len(zones) != len(positions) + 1:
+            raise ValueError("source mission changed; review its authored composition")
+        for zone, (x, y), title in zip(zones[1:], positions, names):
+            zone["position"] = {"x": x, "y": y}
+            zone["name"] = title
+        config["map"]["routes"] = [
+            {"route_id": index, "zone_a": zones[a]["zone_id"],
+             "zone_b": zones[b]["zone_id"], "initial_traversable": True,
+             "base_traversal_cost": 1.0}
+            for index, (a, b) in enumerate(edges)
+        ]
     config["scenario"]["description"] = (
         name.replace("_", " ").capitalize() + ": "
         + config["scenario"]["description"]
@@ -69,12 +114,14 @@ def author(name: str) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out-dir", type=Path, required=True)
+    parser.add_argument("--distinct-routes", action="store_true",
+                        help="author an ice shelf, separated vent loops and a two-bank valley")
     args = parser.parse_args()
     args.out_dir.mkdir(parents=True, exist_ok=True)
     for name in PROTOTYPES:
         path = args.out_dir / f"{name}.toml"
         path.write_text("# Optional prototype. Legal play and installed visual acceptance are separate.\n"
-                        + toml.dumps(author(name)))
+                        + toml.dumps(author(name, distinct_routes=args.distinct_routes)))
         print(path)
 
 
