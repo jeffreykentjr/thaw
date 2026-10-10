@@ -1,5 +1,7 @@
 """Imported role equipment stays at authored size and preserves suit surfaces."""
 import copy
+import hashlib
+import json
 from itertools import product
 from pathlib import Path
 import sys
@@ -244,3 +246,126 @@ def test_named_equipment_uses_authored_meters_in_rest_and_five_clips(role):
                     if clip is None:
                         np.testing.assert_allclose(posed.min(axis=0), low, atol=2e-6)
                         np.testing.assert_allclose(posed.max(axis=0), high, atol=2e-6)
+def test_exact_surface_rejects_shared_edge_backfold():
+    from embedded_surface import inspect_intersections
+
+    points = [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, .25, 0]]
+    result = inspect_intersections(points, [[0, 1, 2], [1, 0, 3]])
+    assert result["coplanar_positive_area_overlap_pair_ids"] == [[0, 1]]
+
+
+def test_exact_surface_finds_sub_epsilon_interior_crossing():
+    from embedded_surface import inspect_intersections
+
+    depth = 2**-40
+    points = [[-1, -1, 0], [1, -1, 0], [0, 1, 0],
+              [0, 0, -depth], [0, .5, depth], [.25, 0, depth]]
+    result = inspect_intersections(points, [[0, 1, 2], [3, 4, 5]])
+    assert result["strict_noncoplanar_interior_pair_ids"] == [[0, 1]]
+
+
+def test_exact_surface_keeps_nonindexed_touch_separate():
+    from embedded_surface import inspect_intersections
+
+    points = [[0, 0, 0], [1, 0, 0], [0, 1, 0],
+              [0, 0, 0], [-1, 0, 0], [0, -1, 0]]
+    result = inspect_intersections(points, [[0, 1, 2], [3, 4, 5]])
+    assert result["unexpected_contact_pair_ids"] == [[0, 1]]
+    assert result["coplanar_positive_area_overlap_pair_ids"] == []
+
+
+def test_closed_surface_requires_full_oriented_vertex_links():
+    from author_closed_suit import require_closed_embedded_surface
+
+    points = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]])
+    faces = np.array([[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]])
+    result = require_closed_embedded_surface(points, faces)
+    assert result["unexpected_contact_pair_ids"] == []
+    with pytest.raises(ValueError, match="two-face"):
+        require_closed_embedded_surface(points, faces[:-1])
+    reversed_face = faces.copy()
+    reversed_face[0] = reversed_face[0, ::-1]
+    with pytest.raises(ValueError, match="oriented"):
+        require_closed_embedded_surface(points, reversed_face)
+    # Two otherwise closed bodies touching at one indexed vertex have a
+    # disconnected vertex link, even though every edge has two faces.
+    more_points = np.r_[points, -points[1:]]
+    more_faces = np.r_[faces, np.array([[0, 5, 4], [0, 4, 6], [4, 5, 6], [5, 0, 6]])]
+    with pytest.raises(ValueError, match="vertex links"):
+        require_closed_embedded_surface(more_points, more_faces)
+
+
+def test_source_projection_resolves_face_edge_and_vertex():
+    from author_closed_suit import closest_triangle_barycentric
+
+    triangle = [[0, 0, 0], [1, 0, 0], [0, 1, 0]]
+    np.testing.assert_allclose(closest_triangle_barycentric([.2, .3, 1], triangle), [.5, .2, .3])
+    np.testing.assert_allclose(closest_triangle_barycentric([.5, -.001, 0], triangle), [.5, .5, 0])
+    np.testing.assert_allclose(closest_triangle_barycentric([-1, -1, 0], triangle), [1, 0, 0])
+
+
+def _closed_suit_input(tmp_path):
+    from author_closed_suit import read_suit, closest_triangle_barycentric
+
+    source = Path(__file__).resolve().parents[2]/"thaw-viewer/assets/mesh/thaw_scientist_surveyor.glb"
+    doc, raw, node, fields, indices, names = read_suit(source)
+    first = fields["POSITION"][indices[0]].astype(float)
+    positions = first + np.array([[0, 0, 0], [.002, 0, 0], [0, .002, 0], [0, 0, .002]])
+    triangle = fields["POSITION"][indices[:3]]
+    data = dict(source_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
+                raw_position_units="meters", algorithm="authored closed garment Exact Boolean union",
+                positions=positions.tolist(), normals=[[0, 0, 1]]*4,
+                triangles=[[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]],
+                source_triangles=[0]*4,
+                source_barycentrics=[closest_triangle_barycentric(point, triangle).tolist()
+                                     for point in positions],
+                anatomical_skin_fields=[{"Hips": 1.} for _ in positions],
+                source_to_candidate_max_distance_m=1.)
+    geometry = tmp_path/"geometry.json"
+    geometry.write_text(json.dumps(data))
+    return source, geometry, data, doc, raw, node
+
+
+def test_closed_suit_appends_surface_without_rig_roundtrip(tmp_path):
+    from author_closed_suit import apply_closed_surface
+
+    source, geometry, _, old, raw, node = _closed_suit_input(tmp_path)
+    original_hash = hashlib.sha256(source.read_bytes()).hexdigest()
+    output = tmp_path/"candidate.glb"
+    report = apply_closed_surface(source, geometry, output, .01)
+    new, new_raw = unpack_glb(output.read_bytes())
+    assert new_raw[:len(raw)] == raw
+    restored = copy.deepcopy(new)
+    restored["meshes"][node["mesh"]] = old["meshes"][node["mesh"]]
+    for key in ("accessors", "bufferViews", "buffers"):
+        restored[key] = old[key]
+    assert restored == old
+    assert hashlib.sha256(source.read_bytes()).hexdigest() == original_hash
+    assert report["discarded_four_influence_mass"] == 0
+    assert report["rest_surface_contact_pairs"] == 0
+    candidate_hash = hashlib.sha256(output.read_bytes()).hexdigest()
+    with pytest.raises(ValueError, match="output already exists"):
+        apply_closed_surface(source, geometry, output, .01)
+    assert hashlib.sha256(output.read_bytes()).hexdigest() == candidate_hash
+
+
+@pytest.mark.parametrize("defect", ["source", "influences", "silhouette", "open"])
+def test_closed_suit_rejects_incompatible_inputs_before_output(tmp_path, defect):
+    from author_closed_suit import apply_closed_surface
+
+    source, geometry, data, _, _, _ = _closed_suit_input(tmp_path)
+    bound = .01
+    if defect == "source":
+        data["source_sha256"] = "incorrect"
+    elif defect == "influences":
+        data["anatomical_skin_fields"][0] = {name: .2 for name in
+                                             ["Hips", "Abdomen", "Torso", "Chest", "Neck"]}
+    elif defect == "silhouette":
+        bound = .0001
+    elif defect == "open":
+        data["triangles"].pop()
+    geometry.write_text(json.dumps(data))
+    output = tmp_path/"rejected.glb"
+    with pytest.raises(ValueError):
+        apply_closed_surface(source, geometry, output, bound)
+    assert not output.exists()
