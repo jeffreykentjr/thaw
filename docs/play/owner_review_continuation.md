@@ -25,11 +25,17 @@ an unbounded team or leaving drafts unowned.
 | Distinct worlds | An ice excavation with open approach and shelf relief, a geothermal emergency with separated service hazards, and a living basin with a legible expedition route and grouped growth. | Different silhouettes, spacing, terrain, routes and worksites must be visible in actual installed scenes. A renamed map graph or another crowded camp is insufficient. Keep the eight canonical configurations and committed witness references unchanged; optional new levels need legal initial-state wins and replay. |
 | Coherent inspection | One complete audible supply mission, then separate chronological emergency and basin chapters. | Preserve loading, orientation, travel, work, transfer and outcome in order, at normal speed. Show camera changes rather than hiding them. Label any time cuts and keep full source sessions accessible. Use captured audio; label candidate or offline replacement sound explicitly. |
 
-Begin the review correction with the existing complete supply footage so the
-owner can assess the current flow without a montage. That is a baseline review
-improvement, not evidence that the camp or assets have already changed. New
-production captures follow the composed runtime and must identify its actual
-build and consumed assets. Keep the sealed earlier package unchanged.
+A complete 46-second supply movie now preserves travel, work, crew orders,
+reconnect and debrief in order, with captured sound at normal speed. The
+inspection page labels its optional six-console station, ground support and
+sound candidates, the two recording windows and the brief reconnect gap.
+It does not include the new body candidate or approve the art or listening.
+The page, original movie and nine sampled frames are also in a portable ZIP:
+`~/Documents/scratch/thaw-restart-evidence/coherent-supply-production/supply-mission-review.zip`.
+The inspection hub is
+`~/Documents/scratch/thaw-restart-evidence/presentation-owner-review/index.html`.
+Keep the sealed earlier package unchanged. Later production captures must
+identify the actual build and consumed assets.
 
 ## Sound authorization and limits
 
@@ -46,10 +52,11 @@ listening; successful synthesis is not permission to claim accepted sound.
 ## Integration and retirement
 
 The Bevy 0.19 reference passed its within-version capture gates. The current
-Bevy 0.20 candidate passes motion, paired capture repeatability and all 208
-terrain void probes, but its exact return-from-first-person test still fails
-by three channel bytes in two snow pixels. Preserve that reproducible failure
-and repair it without changing the oracle. The separately tested simulator
+Bevy 0.20 candidate passes motion, paired capture repeatability, all 208
+terrain void probes and the original exact return-from-first-person check.
+The clipped ice-shelf geometry repair leaves zero differing pixels; the
+earlier two-pixel failure remains preserved. Actual-input browser checks and
+fresh integration review remain open. The separately tested simulator
 port has unchanged-witness evidence and remains unmerged until viewer
 compatibility lands. Rebase both ports to current main, rerun affected checks,
 and obtain fresh exact-source review and green CI before each merge.
