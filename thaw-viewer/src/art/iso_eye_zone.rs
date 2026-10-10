@@ -413,7 +413,7 @@ fn free(p: Vec2, region: &Region, regions: &[Region], replay: &ReplayRes) -> boo
         && regions
             .iter()
             .all(|r| r.zone == region.zone || p.distance(r.center) > p.distance(region.center))
-        && crate::ego::clear_of_station(&replay.map, p).distance(p) < 1e-3
+        && crate::ego::clear_of_drawn_station(replay, p).distance(p) < 1e-3
 }
 
 /// The ground at `p` if it is drawn at one height (within `SEAM_TOLERANCE`)
@@ -474,6 +474,13 @@ pub(crate) struct ZoneBuilder {
 }
 
 impl ZoneBuilder {
+    pub(crate) fn with_station(
+        mut self,
+        layout: Option<std::sync::Arc<super::station_layout::Layout>>,
+    ) -> Self {
+        super::station_layout::builder_inputs(layout, &mut self.replay);
+        self
+    }
     pub(crate) fn new(region: Region, regions: Vec<Region>, map: crate::replay::MapData) -> Self {
         Self {
             cells: (region.radius * REACH / CELL).ceil() as i32,

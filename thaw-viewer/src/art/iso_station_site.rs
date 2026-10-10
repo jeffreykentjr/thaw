@@ -33,13 +33,26 @@ fn site_distance(q: Vec2) -> f32 {
 
 /// Windblown gravel and old work stains around visible station structures.
 /// Corridor treads are painted after this, so their entrances stay readable.
-pub(crate) fn grade(p: Vec2, camp_center: Vec2, current: Vec3) -> Vec3 {
+pub(crate) fn grade(
+    p: Vec2,
+    camp_center: Vec2,
+    current: Vec3,
+    footprints: Option<&[super::station_layout::Footprint]>,
+) -> Vec3 {
     let q = p - camp_center;
-    if q.length_squared() > 68.0_f32.powi(2) {
+    if footprints.is_none() && q.length_squared() > 68.0_f32.powi(2) {
         return current;
     }
     let irregularity = 1.3 * (q.x * 0.13).sin() * (q.y * 0.10).cos();
-    let distance = site_distance(q) + irregularity;
+    let distance = footprints.map_or_else(
+        || site_distance(q),
+        |footprints| {
+            footprints
+                .iter()
+                .map(|f| rounded_box(p, (f.lo + f.hi) * 0.5, (f.hi - f.lo) * 0.5, 0.0))
+                .fold(f32::MAX, f32::min)
+        },
+    ) + irregularity;
     let strength = 1.0 - smooth(-5.0, 12.0, distance);
     if strength <= 0.0 {
         return current;

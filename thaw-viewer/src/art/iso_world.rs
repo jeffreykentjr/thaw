@@ -580,6 +580,7 @@ fn terrain_mesh(
         fields,
         map,
         &[],
+        None,
     );
     let mut mesh = Mesh::new(
         PrimitiveTopology::TriangleList,
@@ -674,6 +675,7 @@ pub(super) fn terrain_splats(
     fields: &[TerrainField],
     map: &MapData,
     zone_floors: &[(u32, f32)],
+    station: Option<&[super::station_layout::Footprint]>,
 ) -> (Vec<[f32; 4]>, Vec<[f32; 4]>) {
     let rules = SplatRules::default();
     let floors: Vec<f32> = regions
@@ -717,7 +719,8 @@ pub(super) fn terrain_splats(
             // The station wear and the grove floor keep their authored
             // shapes; their strength is read back from the color helpers.
             let precinct = camp.map_or(0.0, |camp| {
-                (super::iso_station_site::grade(p, camp.center, Vec3::ZERO).y / (0.355 * 0.84))
+                (super::iso_station_site::grade(p, camp.center, Vec3::ZERO, station).y
+                    / (0.355 * 0.84))
                     .clamp(0.0, 1.0)
             });
             let grove = grove.map_or(0.0, |(moss, camp)| {
@@ -802,6 +805,7 @@ pub(crate) struct TerrainGlobals {
     /// Known vent and moss zones: the warm valley joins each to the camp,
     /// which reaches past any single zone's reach.
     warm: Vec<u32>,
+    station: Option<std::sync::Arc<[super::station_layout::Footprint]>>,
 }
 
 pub(super) fn terrain_globals(known: &[Region], map: &MapData) -> TerrainGlobals {
@@ -826,6 +830,7 @@ pub(super) fn terrain_globals(known: &[Region], map: &MapData) -> TerrainGlobals
             .filter(|region| matches!(region.biome, Biome::VentField | Biome::MossHollow))
             .map(|region| region.zone)
             .collect(),
+        station: None,
     }
 }
 
@@ -965,6 +970,7 @@ pub(super) fn vertex_attributes(
         fields,
         map,
         terrain.zone_floors,
+        globals.station.as_deref(),
     );
     let samples = terrain.patch_samples;
     if globals.field {
@@ -1143,7 +1149,10 @@ fn report_terrain_drift(
     else {
         return;
     };
-    let globals = terrain_globals(known_regions, map);
+    let globals = terrain
+        .globals
+        .clone()
+        .unwrap_or_else(|| terrain_globals(known_regions, map));
     let all: Vec<usize> = (0..terrain.sources.len()).collect();
     let full = vertex_attributes(
         terrain.attributes(),
@@ -1477,17 +1486,27 @@ fn region_scenery(
             if super::discovery::refreshing(refresh) {
                 continue;
             }
-            super::surface_layers::spawn(
+            let appearance = super::presentation::station_layout();
+            let mut station = super::surface_layers::spawn(
                 commands,
                 construction,
                 (
                     DespawnOnExit(ViewState::Ready),
                     IsoRegion(zone),
-                    WorldAssetRoot(asset_server.load("embedded://mesh/thaw_station.glb#Scene0")),
+                    WorldAssetRoot(asset_server.load(appearance.map_or_else(
+                        || "embedded://mesh/thaw_station.glb#Scene0".to_owned(),
+                        |a| format!("pack://{}", a.scene),
+                    ))),
                     RenderLayers::layer(0),
-                    Transform::from_xyz(p.x, h + 0.5, p.y),
+                    Transform::from_xyz(p.x, h + 0.5, p.y)
+                        .with_scale(Vec3::splat(appearance.map_or(1.0, |a| a.scale))),
                 ),
             );
+            if appearance.is_some() {
+                station
+                    .insert(super::station_layout::LayoutRoot::default())
+                    .observe(super::station_layout::loaded);
+            }
             super::surface_layers::spawn(
                 commands,
                 construction,
@@ -2873,6 +2892,30 @@ fn agent_bob(motion: AgentMotion, phase: f32) -> f32 {
     }
 }
 
+/// The actual actor root, shared by the renderer and recorded loaded-mesh
+/// controls. Clip motion and the visible installed ground determine its
+/// vertical position; horizontal placement is supplied by the body path.
+pub(crate) fn scientist_root_position(
+    replay: &ReplayRes,
+    known: &[Region],
+    agent: usize,
+    tick: f32,
+    render: Vec2,
+    ahead: bool,
+    motion: AgentMotion,
+) -> Vec3 {
+    let phase = if matches!(motion, AgentMotion::Walk) {
+        super::locomotion::cycle_in(replay, agent, tick, ahead) * std::f32::consts::TAU
+    } else {
+        tick * 0.24 + agent as f32 * 0.71
+    };
+    Vec3::new(
+        render.x,
+        visible_ground_height(render, known, replay) + agent_bob(motion, phase),
+        render.y,
+    )
+}
+
 /// Whether scientist `state` is standing at rest at `tick` (idle or
 /// exhausted, no action under way), and if so whether exhausted: the
 /// effects breathe a resting suit, since the idle clip barely moves.
@@ -2921,7 +2964,12 @@ fn agent_motion(state: &AgentFrame, tick: u64) -> AgentMotion {
     }
 }
 
-fn observed_motion(replay: &Replay, state: &AgentFrame, tick: f32, agent: usize) -> AgentMotion {
+pub(crate) fn observed_motion(
+    replay: &Replay,
+    state: &AgentFrame,
+    tick: f32,
+    agent: usize,
+) -> AgentMotion {
     let mode = agent_motion(state, tick.max(0.0) as u64);
     if matches!(mode, AgentMotion::Walk)
         && super::locomotion::traveling(replay, agent, tick) == Some(false)
@@ -3687,8 +3735,11 @@ pub fn update_world(
     {
         material.extension.uniform.site.vent_mouths = mouths;
     }
-    if terrain.known != known_key {
-        let globals = terrain_globals(&known_regions, &surface_map);
+    let mut globals = terrain_globals(&known_regions, &surface_map);
+    globals.station = super::station_layout::inputs(&replay)
+        .filter(|layout| globals.camp == Some(layout.zone))
+        .map(|layout| layout.footprints.clone());
+    if terrain.known != known_key || terrain.globals.as_ref() != Some(&globals) {
         // Zones whose entry was added, removed or changed. While the
         // view-wide knowledge holds, only the ground near them changes.
         let changed: Vec<Region> = {
@@ -3738,8 +3789,7 @@ pub fn update_world(
             }
         }
     }
-    if terrain.known != known_key {
-        let globals = terrain_globals(&known_regions, &surface_map);
+    if terrain.known != known_key || terrain.globals.as_ref() != Some(&globals) {
         let field_visible = globals.field;
         if let Some(mut material) = thermal_materials.get_mut(&terrain.material) {
             material.extension.uniform.site.field_enabled.x = if field_visible { 1.0 } else { 0.0 };
@@ -3906,17 +3956,14 @@ pub fn update_world(
             if fog.agent_alpha(agent.0) > 0.2 && super::avoidance::takes_part(&fog, agent.0) {
                 drawn_scientists.push(agent.0);
             }
-            let phase = if matches!(motions[agent.0], AgentMotion::Walk) {
-                super::locomotion::cycle_in(&replay, agent.0, pb.tick, ahead)
-                    * std::f32::consts::TAU
-            } else {
-                pb.tick * 0.24 + agent.0 as f32 * 0.71
-            };
-            let bob = agent_bob(motions[agent.0], phase);
-            t.translation = Vec3::new(
-                render_p.x,
-                visible_ground_height(render_p, &known_regions, &replay) + bob,
-                render_p.y,
+            t.translation = scientist_root_position(
+                &replay,
+                &known_regions,
+                agent.0,
+                pb.tick,
+                render_p,
+                ahead,
+                motions[agent.0],
             );
             // The suit turns as the first-person eye does, at a bounded
             // rate toward its walk or its work. A focused seat cannot use a

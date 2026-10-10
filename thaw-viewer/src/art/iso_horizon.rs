@@ -647,6 +647,7 @@ pub(crate) fn frozen_attributes(
         &[],
         map,
         &[],
+        None,
     );
     let colors = terrain_colors(&all, sources, &profiles, &landform, &[], &[]);
     (colors, splat_a, splat_b)

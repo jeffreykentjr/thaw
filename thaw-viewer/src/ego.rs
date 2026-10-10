@@ -292,6 +292,43 @@ fn raw_heading_from(
 ) -> Option<Vec2> {
     use crate::art::motion_plan;
     let p = replay.agent_position(k, tick)?;
+    if let Some(layout) = crate::art::station_layout::inputs(replay).filter(|layout| {
+        layout.joint_work_stance()
+            && view
+                .fog
+                .is_none_or(|fog| crate::art::regions::region_known(fog, layout.zone))
+    }) && replay
+        .try_frame(tick)
+        .and_then(|frame| frame.agents.get(k))
+        .is_some_and(|actor| {
+            (actor.zone == Some(layout.zone)
+                && matches!(verb(&actor.action), "process" | "deposit"))
+                || (verb(&actor.action) == "move"
+                    && actor.target.as_deref() == Some(&format!("zone {}", layout.zone)))
+        })
+    {
+        // A causal body may still finish its preceding walk after the
+        // observed work starts. The currently observed camp destination also
+        // acquires its owned bay throughout the approach. Waiting until the
+        // last few hardware widths leaves too little time for the existing
+        // bounded turn integrator to acquire a bay behind the arriving actor.
+        let bay = layout.bays[k % 4];
+        let approaching = replay
+            .try_frame(tick)?
+            .agents
+            .get(k)?
+            .action
+            .starts_with("move");
+        // The destination has a measured exterior stance and facing. Acquire
+        // that facing while approaching, rather than tracking a close bench
+        // from the opposite side and reversing again at arrival.
+        let from = if approaching {
+            bay.approach
+        } else {
+            sampled_eye.unwrap_or_else(|| observed_apron(replay, view.fog, k, p))
+        };
+        return (layout.bays[k % 4].task_focus.xz() - from).try_normalize();
+    }
     let lead = if ahead {
         motion_plan::HEADING_LEAD_SECONDS * crate::fx::tick_rate(&replay.episode)
     } else {
@@ -302,7 +339,8 @@ fn raw_heading_from(
     let before = motion_plan::position(replay, k, (at - STEP_TICKS).max(0.0), ahead).unwrap_or(now);
     let walked = now - before;
     if walked.length() > WALK_EPS {
-        return Some(walked.normalize());
+        let walking = walked.normalize();
+        return Some(walking);
     }
     if verb(&replay.try_frame(tick)?.agents.get(k)?.action) == "repair" {
         let target = repair_target(replay, view, k, tick)?;
@@ -326,7 +364,7 @@ fn raw_heading_from(
         return (to.length() > FACE_MIN).then(|| to.normalize());
     }
     // The eye stands where the suit is drawn: on the station's apron there.
-    let from = crate::agents::apron_position(replay, k, p);
+    let from = observed_apron(replay, view.fog, k, p);
     if let Some((beat, _)) = work_beat(replay, k, tick)
         && let Some(site) = beat_site(replay, view, beat, tick, from)
     {
@@ -390,6 +428,14 @@ pub fn beat_site(
             if beat.zone != Some(outpost.id) {
                 return None;
             }
+            if let Some(layout) = crate::art::station_layout::inputs(replay)
+                && layout.zone == outpost.id
+                && view
+                    .fog
+                    .is_none_or(|fog| crate::art::regions::region_known(fog, outpost.id))
+            {
+                return Some(layout.bays[beat.agent % 4].contact.xz());
+            }
             if let Some(service) = view.anchors.and_then(|a| a.service)
                 && let Some(contact) = service.contact(beat.kind)
                 && view
@@ -437,7 +483,7 @@ pub fn held_heading(replay: &Replay, view: EgoInputs, k: usize, tick: f32, ahead
         }
     }
     let p = replay.agent_position(k, tick).unwrap_or(Vec2::ZERO);
-    start_heading(replay, k, p)
+    start_heading(replay, view.fog, k, p)
 }
 
 /// The heading before a scientist has walked or worked: out from the
@@ -447,8 +493,8 @@ pub fn held_heading(replay: &Replay, view: EgoInputs, k: usize, tick: f32, ahead
 /// the scientist's own position only. At the station a scientist stands on
 /// its service apron (`agents::apron_position`, public layout), so that is
 /// where the eye looks out from.
-fn start_heading(replay: &Replay, k: usize, p: Vec2) -> Vec2 {
-    let p = crate::agents::apron_position(replay, k, p);
+fn start_heading(replay: &Replay, fog: Option<&FogView>, k: usize, p: Vec2) -> Vec2 {
+    let p = observed_apron(replay, fog, k, p);
     let station = replay
         .map
         .zones
@@ -463,6 +509,16 @@ fn start_heading(replay: &Replay, k: usize, p: Vec2) -> Vec2 {
         .map(|m| m - p)
         .and_then(|d| d.try_normalize())
         .unwrap_or(Vec2::X)
+}
+
+fn observed_apron(replay: &Replay, fog: Option<&FogView>, k: usize, p: Vec2) -> Vec2 {
+    let known = crate::art::station_layout::inputs(replay)
+        .is_none_or(|layout| fog.is_none_or(|f| crate::art::regions::region_known(f, layout.zone)));
+    if known {
+        crate::agents::apron_position(replay, k, p)
+    } else {
+        crate::agents::compact_apron_position(replay, k, p)
+    }
 }
 
 /// A scientist this close to a station (world units on the map) stands at
@@ -697,7 +753,7 @@ pub struct EyeMemo {
 /// One eye's history: the scientist, the fog it is computed under, the
 /// station anchors its station work faces (bit patterns), and whether it
 /// carries the look at the work (the camera) or only the heading.
-type MemoKey = (usize, FogMode, [u32; 12], bool, u64);
+type MemoKey = (usize, FogMode, [u32; 12], bool, u64, u64, u32);
 
 impl crate::replay::DerivedTable for EyeMemo {
     fn push(
@@ -811,6 +867,7 @@ struct History<'a> {
     fog: FogHistory<'a>,
     anchors: Option<&'a StationAnchors>,
     k: usize,
+    aspect: f32,
     grid: Grid,
     track: Track,
     /// The fog last read, by the frame tick it is for: steps between two
@@ -964,7 +1021,15 @@ impl History<'_> {
             (Some(replay), Some(at)) => {
                 // Heading and pitch share the eye rendered at this step.
                 let from = Vec3::new(at.x, self.eased_ground(t) + EYE_HEIGHT, at.y);
-                let (down, repel) = work_look(replay, fog.as_ref(), self.anchors, self.k, t, from);
+                let (down, repel) = work_look(
+                    replay,
+                    fog.as_ref(),
+                    self.anchors,
+                    self.k,
+                    t,
+                    from,
+                    self.aspect,
+                );
                 (raw, down, repel)
             }
             _ => (raw, PITCH_DEG, false),
@@ -1107,7 +1172,19 @@ fn eye_look(
     k: usize,
     tick: f32,
 ) -> Look {
-    with_history(replay, pitched, fog, anchors, k, |h| {
+    eye_look_with_aspect(replay, pitched, fog, anchors, k, tick, 16. / 9.)
+}
+
+fn eye_look_with_aspect(
+    replay: &Replay,
+    pitched: Option<&ReplayRes>,
+    fog: FogHistory,
+    anchors: Option<&StationAnchors>,
+    k: usize,
+    tick: f32,
+    aspect: f32,
+) -> Look {
+    with_history_aspect(replay, pitched, fog, anchors, k, aspect, |h| {
         let (i, _) = h.grid.locate(tick);
         let n = h.grid.anchor_steps();
         let block = i.div_euclid(n);
@@ -1151,12 +1228,26 @@ fn with_history<R>(
     k: usize,
     f: impl FnOnce(&mut History) -> R,
 ) -> R {
+    with_history_aspect(replay, pitched, fog, anchors, k, 16. / 9., f)
+}
+
+fn with_history_aspect<R>(
+    replay: &Replay,
+    pitched: Option<&ReplayRes>,
+    fog: FogHistory,
+    anchors: Option<&StationAnchors>,
+    k: usize,
+    aspect: f32,
+    f: impl FnOnce(&mut History) -> R,
+) -> R {
     let key: MemoKey = (
         k,
         fog.mode(),
         anchor_bits(anchors),
         pitched.is_some(),
         crate::art::installed_terrain::revision(replay),
+        crate::art::station_layout::revision(replay),
+        aspect.to_bits(),
     );
     let grid = Grid::of(replay);
     let memo = replay.table::<EyeMemo>();
@@ -1185,6 +1276,7 @@ fn with_history<R>(
         fog,
         anchors,
         k,
+        aspect,
         grid,
         track,
         last_fog: None,
@@ -1355,7 +1447,7 @@ pub fn fit_ego_camera(
         }
     }
     if let Some(probe) = probe {
-        let at = clear_of_station(&replay.map, probe.ground(&replay.map));
+        let at = clear_of_drawn_station(&replay, probe.ground(&replay.map));
         #[cfg(not(target_arch = "wasm32"))]
         if std::env::var_os("THAW_EGO_DEBUG").is_some() {
             eprintln!("ego probe at {} from {}", at, probe.ground(&replay.map));
@@ -1371,7 +1463,7 @@ pub fn fit_ego_camera(
     let tick = pb.as_ref().map_or(0.0, |p| p.tick);
     let k = ego_scientist(&replay, focus.map_or(Focus::Team, |f| *f));
     let seconds = clock.map_or(tick / crate::fx::DEFAULT_TICK_RATE, |c| c.t);
-    if let Some(eye) = eye_pose(
+    if let Some(eye) = eye_pose_with_aspect(
         &replay,
         fog.as_deref(),
         eye_fog.history(fog.as_deref()),
@@ -1379,6 +1471,7 @@ pub fn fit_ego_camera(
         k,
         tick,
         seconds,
+        aspect,
     ) {
         *transform = eye;
         if let Some(look) = look.filter(|look| look.enabled) {
@@ -1403,6 +1496,20 @@ pub fn eye_pose(
     tick: f32,
     seconds: f32,
 ) -> Option<Transform> {
+    eye_pose_with_aspect(replay, fog, history, anchors, k, tick, seconds, 16. / 9.)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn eye_pose_with_aspect(
+    replay: &ReplayRes,
+    fog: Option<&FogView>,
+    history: FogHistory,
+    anchors: Option<&StationAnchors>,
+    k: usize,
+    tick: f32,
+    seconds: f32,
+    aspect: f32,
+) -> Option<Transform> {
     let at = eye_ground(replay, fog, history, anchors, k, tick)?;
     let terrain_height = with_history(replay, Some(replay), history, anchors, k, |h| {
         h.eased_ground(tick)
@@ -1410,7 +1517,12 @@ pub fn eye_pose(
     // The step in to the work: one offset, applied here only, after the
     // eased eye.
     let work = work_offset(replay, fog, anchors, k, tick, at);
-    let work_height = if work.step == Vec2::ZERO {
+    let loaded = crate::art::station_layout::inputs(replay).is_some_and(|layout| {
+        fog.is_none_or(|fog| crate::art::regions::region_known(fog, layout.zone))
+    });
+    let work_height = if loaded {
+        loaded_work_height(replay, history, anchors, k, tick)
+    } else if work.step == Vec2::ZERO {
         0.0
     } else {
         ground(replay, fog, at + work.step) - ground(replay, fog, at)
@@ -1422,8 +1534,45 @@ pub fn eye_pose(
             + bob(walk_amount(replay, k, tick), seconds),
         at.y,
     );
-    let look = eye_look(replay, Some(replay), history, anchors, k, tick);
+    let look = eye_look_with_aspect(replay, Some(replay), history, anchors, k, tick, aspect);
     Some(eye_transform(eye, work.turn(look.heading), look.pitch))
+}
+
+/// A work step can cross the lip of an actual raised pad. Its instantaneous
+/// height difference must not bypass the eye's causal ground easing. Keep
+/// the same fixed presentation grid and smooth bell as terrain height, with
+/// at most eight historical samples and their own observed fog.
+fn loaded_work_height(
+    replay: &ReplayRes,
+    history: FogHistory,
+    anchors: Option<&StationAnchors>,
+    k: usize,
+    tick: f32,
+) -> f32 {
+    let hz = crate::fx::tick_rate(&replay.episode);
+    let span = GROUND_EASE_SECONDS * hz;
+    let step = TURN_STEP_SECONDS * hz;
+    let last = (tick / step).floor();
+    let mut sum = 0.0;
+    let mut weight = 0.0;
+    for back in 0..=7 {
+        let at_tick = (last - back as f32) * step;
+        let age = tick - at_tick;
+        if age <= 0.0 || age >= span || at_tick < 0.0 {
+            continue;
+        }
+        let fog = history.at(replay, at_tick);
+        let Some(at) = eye_ground(replay, fog.as_ref(), history, anchors, k, at_tick) else {
+            continue;
+        };
+        let work = work_offset(replay, fog.as_ref(), anchors, k, at_tick, at);
+        let delta = ground(replay, fog.as_ref(), at + work.step) - ground(replay, fog.as_ref(), at);
+        let u = age / span;
+        let w = u * u * (1.0 - u) * (1.0 - u);
+        sum += delta * w;
+        weight += w;
+    }
+    if weight > 0.0 { sum / weight } else { 0.0 }
 }
 
 /// Where the eye wants to stand at `tick`: the scientist's placed spot,
@@ -1438,7 +1587,15 @@ fn eye_spot(replay: &Replay, fog: Option<&FogView>, k: usize, tick: f32) -> Opti
     let at = crate::agents::unpushed_position(replay, fog.unwrap_or(&empty), k, tick, p, false);
     let clear = clear_of_creatures(replay, fog, tick, at);
     let clear = clear_of_structures(replay, fog, tick, clear);
-    Some((at, clear_of_station(&replay.map, clear)))
+    let clear = if fog.is_some_and(|fog| {
+        crate::art::station_layout::inputs(replay)
+            .is_some_and(|layout| !crate::art::regions::region_known(fog, layout.zone))
+    }) {
+        clear_of_station(&replay.map, clear)
+    } else {
+        clear_of_drawn_station(replay, clear)
+    };
+    Some((at, clear))
 }
 
 /// Where the eye stands on the ground at `tick`: the scientist's placed
@@ -1599,6 +1756,7 @@ fn work_pulls(replay: &Replay, k: usize, tick: f32, service: bool) -> Vec<(&Beat
     };
     let hz = crate::fx::tick_rate(&replay.episode);
     let (ramp_in, ramp_out) = (APPROACH_IN * hz, APPROACH_OUT * hz);
+    let loaded_bays = crate::art::station_layout::inputs(replay);
     table
         .weighted(k, tick, ramp_in, f32::MAX)
         .enumerate()
@@ -1611,10 +1769,21 @@ fn work_pulls(replay: &Replay, k: usize, tick: f32, service: bool) -> Vec<(&Beat
             let end = beat.start + beat.length;
             // The newest beat holds while the action is still its work:
             // the latest tick, back to its end, the action was work of its
-            // kind. Older beats ease out from their own ends.
-            let mut held = end;
+            // kind. Loaded bays retain an outgoing station-work hold while
+            // its successor acquires that same contact. The compact station
+            // keeps the original newest-beat policy. Only actual work frames
+            // inside the release window can extend a hold.
+            let owned_station = loaded_bays.as_ref().is_some_and(|layout| {
+                beat.zone == Some(layout.zone)
+                    && matches!(beat.kind, BeatKind::Process | BeatKind::Deposit)
+            });
+            let mut held = if owned_station {
+                observed_station_end(replay, beat, tick).unwrap_or(end)
+            } else {
+                end
+            };
             let mut t = tick.floor();
-            while i == 0 && t > end && tick - t <= ramp_out {
+            while !owned_station && i == 0 && t > end && tick - t <= ramp_out {
                 if working_at(replay, k, t, beat.kind) {
                     held = t.max(end);
                     break;
@@ -1629,6 +1798,48 @@ fn work_pulls(replay: &Replay, k: usize, tick: f32, service: bool) -> Vec<(&Beat
         .collect()
 }
 
+/// The observed interval belonging to this station beat. An outgoing
+/// process holds through its own completion, never through a later process
+/// after departure. Only frames and receipts already observed at `tick`
+/// count; a result-only gesture retains its finite schedule.
+fn observed_station_end(replay: &Replay, beat: &Beat, tick: f32) -> Option<f32> {
+    let mut started = false;
+    for frame in replay
+        .frames
+        .iter()
+        .filter(|f| f.tick >= beat.observed_tick())
+        .take_while(|f| f.tick as f32 <= tick)
+    {
+        let agent = frame.agents.get(beat.agent)?;
+        let action = verb(&agent.action);
+        if matches!(agent.last_result.as_deref(), Some("canceled" | "failed"))
+            && agent.last.as_deref().is_some_and(|last| {
+                verb(last)
+                    == if beat.kind == BeatKind::Process {
+                        "process"
+                    } else {
+                        "deposit"
+                    }
+            })
+            && let Some(at) = agent.last_tick
+            && at >= beat.event_tick
+            && at <= frame.tick
+        {
+            return Some(at as f32);
+        }
+        if beat.kind == BeatKind::Process {
+            if action == "process" {
+                started = true;
+            } else if started {
+                return Some(frame.tick as f32);
+            }
+        } else if action == "move" {
+            return Some(frame.tick as f32);
+        }
+    }
+    started.then_some(tick)
+}
+
 /// How settled the eye's step in is for scientist `k` at `tick`, 0 to 1:
 /// the glove reaches the work only as the eye arrives. Outside a beat, for
 /// a repel (which does not step in) and for a beat begun on the move, it
@@ -1637,11 +1848,14 @@ pub fn work_settled(replay: &Replay, k: usize, tick: f32) -> f32 {
     let Some((beat, _)) = replay.table::<BeatTable>().and_then(|t| t.active(k, tick)) else {
         return 1.0;
     };
-    if matches!(beat.kind, BeatKind::Process | BeatKind::Repel) || moving_at(replay, k, beat.start)
+    let loaded_bays = crate::art::station_layout::inputs(replay).is_some();
+    if beat.kind == BeatKind::Repel
+        || (beat.kind == BeatKind::Process && !loaded_bays)
+        || moving_at(replay, k, beat.start)
     {
         return 1.0;
     }
-    work_pulls(replay, k, tick, false)
+    work_pulls(replay, k, tick, loaded_bays)
         .into_iter()
         .map(|(_, w)| w)
         .fold(0.0, f32::max)
@@ -1663,17 +1877,34 @@ pub fn work_offset(
     let (mut pull, mut drop, mut face) = (Vec2::ZERO, 0.0_f32, Vec2::ZERO);
     let (mut total, mut most) = (0.0_f32, 0.0_f32);
     let service = anchors.and_then(|a| a.service);
-    for (beat, w) in work_pulls(replay, k, tick, service.is_some()) {
+    let layout = crate::art::station_layout::inputs(replay)
+        .filter(|layout| fog.is_none_or(|fog| crate::art::regions::region_known(fog, layout.zone)));
+    for (beat, w) in work_pulls(replay, k, tick, service.is_some() || layout.is_some()) {
         let Some(site) = work_site(replay, fog, anchors, beat, tick, eye) else {
             continue;
         };
         let site = Vec2::new(site.x, site.z);
+        let station_work = matches!(beat.kind, BeatKind::Deposit | BeatKind::Process);
+        let loaded_stand = layout
+            .as_ref()
+            .filter(|layout| station_work && beat.zone == Some(layout.zone))
+            .and_then(|layout| {
+                if layout.joint_work_stance() {
+                    // The body already acquires the measured exterior stance.
+                    // Do not move its eye onto the platform independently.
+                    (at.distance(layout.bays[k % 4].approach) <= LEAN_MAX
+                        && layout.clear_at(at, 4.0))
+                    .then_some(at)
+                } else {
+                    layout.work_stand(k, at, STAND_REACH, LEAN_MAX)
+                }
+            });
         let service_stand = service
             .filter(|_| matches!(beat.kind, BeatKind::Deposit | BeatKind::Process))
             .and_then(|s| service_stand(replay, at, site, s.outward));
-        if service.is_some()
-            && matches!(beat.kind, BeatKind::Deposit | BeatKind::Process)
-            && service_stand.is_none()
+        if station_work
+            && ((layout.is_some() && loaded_stand.is_none())
+                || (layout.is_none() && service.is_some() && service_stand.is_none()))
         {
             continue;
         }
@@ -1683,7 +1914,9 @@ pub fn work_offset(
         let (spot, down) = match beat.kind {
             BeatKind::Gather => (at, GATHER_DIP),
             _ => (
-                service_stand.unwrap_or_else(|| work_stand(replay, site, look, STAND_REACH)),
+                loaded_stand
+                    .or(service_stand)
+                    .unwrap_or_else(|| work_stand(replay, site, look, STAND_REACH)),
                 BEND,
             ),
         };
@@ -1819,6 +2052,15 @@ pub fn clear_of_station(map: &crate::replay::MapData, at: Vec2) -> Vec2 {
     center + q
 }
 
+/// Optional loaded layouts use their actual tall triangles. The bundled
+/// station retains its established clearance and reference camera behavior.
+pub(crate) fn clear_of_drawn_station(replay: &Replay, at: Vec2) -> Vec2 {
+    crate::art::station_layout::inputs(replay).map_or_else(
+        || clear_of_station(&replay.map, at),
+        |layout| layout.clear(at, 4.0),
+    )
+}
+
 /// The eye keeps this far (world units, on the ground) from a leviathan
 /// the view can see. The leviathan spans about a hundred units wing to wing
 /// and holds low over the zone it attacks, so a scientist under it would
@@ -1945,18 +2187,23 @@ fn work_look(
     k: usize,
     tick: f32,
     eye: Vec3,
+    aspect: f32,
 ) -> (f32, bool) {
     let repel = replay
         .table::<BeatTable>()
         .and_then(|table| table.active(k, tick))
         .is_some_and(|(beat, _)| beat.kind == BeatKind::Repel);
-    (raw_work_pitch(replay, fog, anchors, k, tick, eye), repel)
+    (
+        raw_work_pitch_with_aspect(replay, fog, anchors, k, tick, eye, aspect),
+        repel,
+    )
 }
 
 /// The eye's pitch toward the work at `tick`, degrees below the horizon:
 /// `PITCH_DEG`, eased toward the work site of the beat playing
 /// (`work_site`) by the beat queue's work weight, so a run of quick beats
 /// holds the look and the eye rises again as the last one settles.
+#[cfg(test)]
 fn raw_work_pitch(
     replay: &ReplayRes,
     fog: Option<&FogView>,
@@ -1965,18 +2212,97 @@ fn raw_work_pitch(
     tick: f32,
     eye: Vec3,
 ) -> f32 {
+    raw_work_pitch_with_aspect(replay, fog, anchors, k, tick, eye, 16. / 9.)
+}
+
+fn raw_work_pitch_with_aspect(
+    replay: &ReplayRes,
+    fog: Option<&FogView>,
+    anchors: Option<&StationAnchors>,
+    k: usize,
+    tick: f32,
+    eye: Vec3,
+    aspect: f32,
+) -> f32 {
     let Some(table) = replay.table::<BeatTable>() else {
         return PITCH_DEG;
     };
     let ramp = WORK_EASE_SECONDS * crate::fx::tick_rate(&replay.episode);
-    let w = table.work_weight(k, tick, ramp);
+    let layout = crate::art::station_layout::inputs(replay)
+        .filter(|layout| fog.is_none_or(|fog| crate::art::regions::region_known(fog, layout.zone)));
+    let pulls = if layout.is_some() {
+        work_pulls(replay, k, tick, true)
+    } else {
+        Vec::new()
+    };
+    // A spectator's finite process gesture can finish before the observed
+    // processing action does. Keep an owned panel readable while that real
+    // action still holds, without changing the default beat schedule.
+    let held = pulls.iter().find(|(beat, _)| {
+        matches!(beat.kind, BeatKind::Process | BeatKind::Deposit)
+            && working_at(replay, k, tick, beat.kind)
+    });
+    let w = table
+        .work_weight(k, tick, ramp)
+        .max(held.map_or(0.0, |(_, w)| *w));
     if w <= 0.0 {
         return PITCH_DEG;
     }
-    let Some((beat, _)) = table.active(k, tick) else {
+    let Some(beat) = held
+        .map(|(beat, _)| *beat)
+        .or_else(|| table.active(k, tick).map(|(beat, _)| beat))
+    else {
         return PITCH_DEG;
     };
-    let site = if beat.kind == BeatKind::Process && anchors.is_none_or(|a| a.service.is_none()) {
+    let eye = if matches!(beat.kind, BeatKind::Process | BeatKind::Deposit) {
+        layout
+            .as_ref()
+            .and_then(|layout| {
+                if layout.joint_work_stance() {
+                    Some(eye.xz())
+                } else {
+                    layout.work_stand(k, eye.xz(), STAND_REACH, LEAN_MAX)
+                }
+            })
+            .map_or(eye, |spot| {
+                let approach = pulls
+                    .iter()
+                    .find(|(b, _)| b.start == beat.start)
+                    .map_or(0.0, |(_, w)| *w);
+                let step = (spot - eye.xz()).clamp_length_max(LEAN_MAX) * approach;
+                eye + Vec3::new(
+                    step.x,
+                    ground(replay, fog, eye.xz() + step)
+                        - ground(replay, fog, eye.xz())
+                        - BEND * approach,
+                    step.y,
+                )
+            })
+    } else {
+        eye
+    };
+    if matches!(beat.kind, BeatKind::Process | BeatKind::Deposit)
+        && let Some(layout) = layout.as_ref().filter(|layout| layout.joint_work_stance())
+        && let Some(pitch) = framed_assembly_pitch(
+            &layout.bays[k % 4],
+            &layout.task_vertices[k % 4],
+            eye,
+            aspect,
+        )
+    {
+        let w = w * w * (3.0 - 2.0 * w);
+        return PITCH_DEG + (pitch.clamp(WORK_PITCH_MIN, WORK_PITCH_MAX) - PITCH_DEG) * w;
+    }
+    let site = if matches!(beat.kind, BeatKind::Process | BeatKind::Deposit)
+        && let Some(layout) = layout.as_ref().filter(|layout| layout.joint_work_stance())
+    {
+        // The contact remains the physical effect and hand target. Looking
+        // at the complete measured upper assembly keeps its housing visible.
+        Some(layout.bays[k % 4].task_focus)
+    } else if beat.kind == BeatKind::Process
+        && crate::art::station_layout::inputs(replay).is_none()
+        && anchors.is_none_or(|a| a.service.is_none())
+    {
         beat_site(
             replay,
             EgoInputs { fog, anchors },
@@ -2009,6 +2335,30 @@ fn raw_work_pitch(
         .clamp(up_most, WORK_PITCH_MAX);
     let w = w * w * (3.0 - 2.0 * w);
     PITCH_DEG + (down - PITCH_DEG) * w
+}
+
+/// A complete housing that fits at this shared body/eye stance. A stance
+/// too close retains its original upper-task aim; it cannot claim complete
+/// framing by cutting the housing or changing the camera's field of view.
+fn framed_assembly_pitch(
+    bay: &crate::art::station_layout::Bay,
+    vertices: &[Vec3],
+    eye: Vec3,
+    aspect: f32,
+) -> Option<f32> {
+    let forward = (bay.task_focus.xz() - eye.xz()).try_normalize()?;
+    let mut angles = Vec2::new(f32::MAX, f32::MIN);
+    for vertex in vertices {
+        let depth = (vertex.xz() - eye.xz()).dot(forward);
+        if depth <= 0.0 {
+            return None;
+        }
+        let angle = (eye.y - vertex.y).atan2(depth);
+        angles.x = angles.x.min(angle);
+        angles.y = angles.y.max(angle);
+    }
+    let half = ((vertical_fov(aspect) * 0.5).tan() * 0.95).atan();
+    ((angles.y - angles.x) < half * 2.0).then_some((angles.x + angles.y).to_degrees() * 0.5)
 }
 
 /// Where a beat works in the world, for the eye to look at and the glove to
@@ -2061,6 +2411,12 @@ pub fn work_site(
         }
         BeatKind::Deposit | BeatKind::Process => {
             let outpost = replay.map.zones.iter().find(|z| z.is_outpost)?;
+            if let Some(layout) = crate::art::station_layout::inputs(replay)
+                && layout.zone == outpost.id
+                && fog.is_none_or(|fog| crate::art::regions::region_known(fog, outpost.id))
+            {
+                return Some(layout.bays[beat.agent % 4].contact);
+            }
             if fog.is_none_or(|fog| crate::art::regions::region_known(fog, outpost.id))
                 && let Some(service) = anchors.and_then(|a| a.service)
             {
@@ -2139,7 +2495,7 @@ pub fn own_work<'a>(
     // A repel with no creature in view has nothing to work at: the
     // isometric suit does not pose for it either.
     if beat.kind == BeatKind::Repel {
-        let from = crate::agents::apron_position(replay, k, here);
+        let from = observed_apron(replay, Some(fog), k, here);
         let view = EgoInputs {
             fog: Some(fog),
             anchors: None,
@@ -3213,6 +3569,10 @@ fn void_probe(
             )>();
     }
 }
+
+#[cfg(test)]
+#[path = "ego_station_tests.rs"]
+mod station_tests;
 
 #[cfg(test)]
 mod tests {

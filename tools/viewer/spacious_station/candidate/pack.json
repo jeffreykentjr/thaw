@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "root": "assets",
+  "station_layout": {
+    "scene": "mesh/station.glb#Scene0",
+    "scale": 1.0
+  }
+}

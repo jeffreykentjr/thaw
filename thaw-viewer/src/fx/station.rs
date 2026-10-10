@@ -63,6 +63,79 @@ pub(super) struct WindowMaterial {
     written: LinearRgba,
 }
 
+/// Each optional window has a private asset before effects write its glow.
+/// glTF instances can share the original handle with unrelated scenes.
+#[derive(Component, Clone)]
+pub(super) struct OwnedWindow {
+    source: Handle<StandardMaterial>,
+    private: Handle<StandardMaterial>,
+    base: LinearRgba,
+    written: LinearRgba,
+}
+
+#[allow(clippy::type_complexity)]
+pub(super) fn isolate_windows(
+    mut commands: Commands,
+    replay: Res<ReplayRes>,
+    roots: Query<(), With<crate::art::station_layout::LayoutRoot>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut parts: Query<(
+        Entity,
+        Option<&GltfMaterialName>,
+        &mut MeshMaterial3d<StandardMaterial>,
+        Option<&OwnedWindow>,
+    )>,
+) {
+    if roots.is_empty() {
+        return;
+    }
+    let layout = crate::art::station_layout::inputs(&replay);
+    let references: Vec<_> = parts.iter().map(|(e, _, m, _)| (e, m.0.id())).collect();
+    for (entity, name, mut material, owned) in &mut parts {
+        let selected = layout.as_ref().is_some_and(|layout| layout.owns(entity))
+            && name.is_some_and(|name| matches!(name.0.as_str(), WINDOWS | "window glow"));
+        if !selected {
+            if let Some(owned) = owned {
+                if material.0 == owned.private {
+                    material.0 = owned.source.clone();
+                }
+                commands.entity(entity).remove::<OwnedWindow>();
+            }
+            continue;
+        }
+        if let Some(owned) = owned
+            && material.0 == owned.private
+            && !references
+                .iter()
+                .any(|(e, id)| *e != entity && *id == owned.private.id())
+        {
+            continue;
+        }
+        let Some(mut clone) = materials.get(&material.0).cloned() else {
+            continue;
+        };
+        let source = if let Some(owned) = owned.filter(|owned| material.0 == owned.private) {
+            // A foreign instance acquired our private handle. Fork again,
+            // retaining the authored base instead of multiplying a prior pulse.
+            if clone.emissive == owned.written {
+                clone.emissive = owned.base;
+            }
+            owned.source.clone()
+        } else {
+            material.0.clone()
+        };
+        let base = clone.emissive;
+        let private = materials.add(clone);
+        material.0 = private.clone();
+        commands.entity(entity).insert(OwnedWindow {
+            source,
+            private,
+            base,
+            written: base,
+        });
+    }
+}
+
 const ANCHORS: [&str; 4] = [
     "fx_stack_top",
     "fx_exhaust_plant",
@@ -288,17 +361,49 @@ pub(super) fn process_puffs(
 /// Scale the window material's glow by the Process beat's boost. The look
 /// may rewrite the emissive (at load or on a look change); a value this
 /// module did not write becomes the new base.
+#[allow(clippy::type_complexity)]
 pub(super) fn boost_windows(
     boost: Res<WindowBoost>,
     mut state: ResMut<WindowMaterial>,
     mut materials: ResMut<Assets<StandardMaterial>>,
-    named: Query<(&GltfMaterialName, &MeshMaterial3d<StandardMaterial>)>,
+    replay: Res<ReplayRes>,
+    roots: Query<(), With<crate::art::station_layout::LayoutRoot>>,
+    mut named: Query<(
+        Entity,
+        &GltfMaterialName,
+        &MeshMaterial3d<StandardMaterial>,
+        Option<&mut OwnedWindow>,
+    )>,
 ) {
+    if crate::art::presentation::station_layout().is_some() || !roots.is_empty() {
+        state.handle = None;
+        let Some(layout) = crate::art::station_layout::inputs(&replay) else {
+            return;
+        };
+        for (entity, _, material, owned) in &mut named {
+            let Some(mut owned) = owned else { continue };
+            if !layout.owns(entity) || material.0 != owned.private {
+                continue;
+            }
+            let Some(current) = materials.get(&material.0).map(|m| m.emissive) else {
+                continue;
+            };
+            if current != owned.written {
+                owned.base = current;
+            }
+            let want = boosted(owned.base, &boost);
+            if want != current {
+                materials.get_mut(&material.0).unwrap().emissive = want;
+            }
+            owned.written = want;
+        }
+        return;
+    }
     if state.handle.is_none() {
         state.handle = named
             .iter()
-            .find(|(name, _)| name.0 == WINDOWS)
-            .map(|(_, m)| m.0.clone());
+            .find(|(_, name, _, _)| name.0 == WINDOWS)
+            .map(|(_, _, m, _)| m.0.clone());
     }
     let Some(handle) = state.handle.clone() else {
         return;
@@ -309,7 +414,16 @@ pub(super) fn boost_windows(
     if current != state.written {
         state.base = current;
     }
-    let b = state.base;
+    let want = boosted(state.base, &boost);
+    if want != current
+        && let Some(mut m) = materials.get_mut(&handle)
+    {
+        m.emissive = want;
+    }
+    state.written = want;
+}
+
+fn boosted(b: LinearRgba, boost: &WindowBoost) -> LinearRgba {
     // The boost lifts red fully, green by half and blue not at all, so a
     // brighter window stays amber instead of washing toward cream in the
     // tonemapper; the pulse reads mostly as a wider warm bloom.
@@ -329,13 +443,7 @@ pub(super) fn boost_windows(
     );
     let lit = hot.mix(&red, boost.1.clamp(0.0, 1.0));
     let g = boost.2;
-    let want = LinearRgba::new(lit.red * g, lit.green * g, lit.blue * g, lit.alpha);
-    if want != current
-        && let Some(mut m) = materials.get_mut(&handle)
-    {
-        m.emissive = want;
-    }
-    state.written = want;
+    LinearRgba::new(lit.red * g, lit.green * g, lit.blue * g, lit.alpha)
 }
 
 /// Peak window glow for a Process beat, relative to the authored glow.
@@ -369,6 +477,188 @@ pub fn process_boost(since: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn loaded_optional_windows_pulse_without_mutating_foreign_shared_instances() {
+        use crate::art::station_layout;
+        let mut app = station_layout::tests::candidate_app();
+        let layout = station_layout::tests::wait(&mut app);
+        let (owner, source) = {
+            let world = app.world_mut();
+            world
+                .query::<(Entity, &GltfMaterialName, &MeshMaterial3d<StandardMaterial>)>()
+                .iter(world)
+                .find(|(e, name, _)| layout.owns(*e) && name.0 == "window glow")
+                .map(|(e, _, m)| (e, m.0.clone()))
+                .expect("actual GLB supplies owned window glow")
+        };
+        let base = app
+            .world()
+            .resource::<Assets<StandardMaterial>>()
+            .get(&source)
+            .unwrap()
+            .emissive;
+        let draw_mesh = app.world().get::<Mesh3d>(owner).unwrap().clone();
+        let foreign = app
+            .world_mut()
+            .spawn((
+                GltfMaterialName("window glow".into()),
+                MeshMaterial3d(source.clone()),
+                draw_mesh.clone(),
+                Transform::IDENTITY,
+                GlobalTransform::IDENTITY,
+                Visibility::Inherited,
+            ))
+            .id();
+        let different = app
+            .world_mut()
+            .resource_mut::<Assets<StandardMaterial>>()
+            .add(StandardMaterial {
+                emissive: LinearRgba::new(0.2, 0.3, 0.4, 1.0),
+                ..default()
+            });
+        app.world_mut().spawn((
+            GltfMaterialName("window glow".into()),
+            MeshMaterial3d(different.clone()),
+            draw_mesh.clone(),
+            Transform::IDENTITY,
+            GlobalTransform::IDENTITY,
+            Visibility::Inherited,
+        ));
+        app.init_resource::<WindowMaterial>()
+            .insert_resource(WindowBoost(3.0, 0.0, 1.0))
+            .add_systems(
+                Update,
+                (isolate_windows, boost_windows)
+                    .chain()
+                    .after(station_layout::update_layout),
+            );
+        app.update();
+        let private = app
+            .world()
+            .get::<MeshMaterial3d<StandardMaterial>>(owner)
+            .unwrap()
+            .0
+            .clone();
+        assert_ne!(private, source);
+        let assets = app.world().resource::<Assets<StandardMaterial>>();
+        assert_eq!(
+            assets.get(&private).unwrap().emissive,
+            boosted(base, &WindowBoost(3.0, 0.0, 1.0))
+        );
+        assert_eq!(assets.get(&source).unwrap().emissive, base);
+        assert_eq!(
+            assets.get(&different).unwrap().emissive,
+            LinearRgba::new(0.2, 0.3, 0.4, 1.0)
+        );
+        assert_eq!(
+            app.world()
+                .get::<MeshMaterial3d<StandardMaterial>>(foreign)
+                .unwrap()
+                .0,
+            source
+        );
+
+        // Even a foreign instance copying an already-private handle cannot
+        // receive subsequent camp pulses. Ownership is a draw entity property.
+        let prior = assets.get(&private).unwrap().emissive;
+        let private_foreign = app
+            .world_mut()
+            .spawn((
+                MeshMaterial3d(private.clone()),
+                draw_mesh,
+                Transform::IDENTITY,
+                GlobalTransform::IDENTITY,
+                Visibility::Inherited,
+            ))
+            .id();
+        app.world_mut().resource_mut::<WindowBoost>().0 = 1.5;
+        app.update();
+        let fork = app
+            .world()
+            .get::<MeshMaterial3d<StandardMaterial>>(owner)
+            .unwrap()
+            .0
+            .clone();
+        assert_ne!(fork, private);
+        let assets = app.world().resource::<Assets<StandardMaterial>>();
+        assert_eq!(assets.get(&private).unwrap().emissive, prior);
+        assert_eq!(
+            assets.get(&fork).unwrap().emissive,
+            boosted(base, &WindowBoost(1.5, 0.0, 1.0))
+        );
+        assert_eq!(
+            app.world()
+                .get::<MeshMaterial3d<StandardMaterial>>(private_foreign)
+                .unwrap()
+                .0,
+            private
+        );
+
+        let mesh = app.world().get::<Mesh3d>(owner).unwrap().0.clone();
+        let removed = app
+            .world_mut()
+            .resource_mut::<Assets<Mesh>>()
+            .remove(mesh.id())
+            .unwrap();
+        app.update();
+        assert!(station_layout::inputs(app.world().resource::<ReplayRes>()).is_none());
+        assert_eq!(
+            app.world()
+                .get::<MeshMaterial3d<StandardMaterial>>(owner)
+                .unwrap()
+                .0,
+            source
+        );
+        assert!(app.world().get::<OwnedWindow>(owner).is_none());
+        assert_eq!(
+            app.world()
+                .resource::<Assets<StandardMaterial>>()
+                .get(&source)
+                .unwrap()
+                .emissive,
+            base
+        );
+        app.world_mut()
+            .resource_mut::<Assets<Mesh>>()
+            .insert(mesh.id(), removed)
+            .unwrap();
+        station_layout::tests::wait(&mut app);
+        assert!(app.world().get::<OwnedWindow>(owner).is_some());
+    }
+
+    #[test]
+    fn compact_station_keeps_its_existing_named_material_boost() {
+        let mut app = App::new();
+        app.init_resource::<Assets<StandardMaterial>>()
+            .init_resource::<WindowMaterial>()
+            .insert_resource(WindowBoost(2.0, 0.0, 1.0))
+            .insert_resource(ReplayRes(
+                crate::replay::Replay::from_json(crate::replay::SAMPLE_REPLAY).unwrap(),
+            ));
+        let base = LinearRgba::new(0.5, 0.4, 0.3, 1.0);
+        let handle = app
+            .world_mut()
+            .resource_mut::<Assets<StandardMaterial>>()
+            .add(StandardMaterial {
+                emissive: base,
+                ..default()
+            });
+        app.world_mut().spawn((
+            GltfMaterialName(WINDOWS.into()),
+            MeshMaterial3d(handle.clone()),
+        ));
+        use bevy::ecs::system::RunSystemOnce;
+        app.world_mut().run_system_once(boost_windows).unwrap();
+        assert_eq!(
+            app.world()
+                .resource::<Assets<StandardMaterial>>()
+                .get(&handle)
+                .unwrap()
+                .emissive,
+            boosted(base, &WindowBoost(2.0, 0.0, 1.0))
+        );
+    }
 
     #[test]
     fn the_window_boost_rises_holds_and_returns() {

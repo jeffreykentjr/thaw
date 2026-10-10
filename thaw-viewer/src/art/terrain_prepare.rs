@@ -184,6 +184,7 @@ impl BaselineBuilder {
                 &[],
                 &self.map,
                 &[],
+                None,
             );
             self.splat_a.extend(a);
             self.splat_b.extend(b);

@@ -38,6 +38,9 @@ use crate::art::iso_thermal_material::ThermalTerrainMaterial;
 use crate::live::ViewState;
 use crate::playback::{Playback, SPEEDS};
 
+#[path = "devtools_geometry.rs"]
+pub(crate) mod geometry_dump;
+
 /// Consecutive complete frames before the view counts as settled.
 const SETTLE_FRAMES: u32 = 3;
 
@@ -543,6 +546,7 @@ fn log_motion_frame(
     contact: Option<Res<crate::ego::ViewModelContact>>,
     view_models: Query<(&GlobalTransform, &InheritedVisibility), With<crate::ego::ViewModel>>,
     world: MotionAssetRoots,
+    geometry: geometry_dump::InstalledGeometry,
     mut logged: Local<u32>,
 ) {
     let Some(pb) = pb else {
@@ -637,6 +641,14 @@ fn log_motion_frame(
         }),
     });
     println!("motion {line}");
+    if *logged == 1
+        && let Some(path) = std::env::var_os("THAW_CAPTURE_GEOMETRY")
+    {
+        match geometry.write(std::path::Path::new(&path), pb.tick) {
+            Ok(()) => println!("capture geometry: {}", path.to_string_lossy()),
+            Err(error) => error!("Capture geometry dump failed: {error}"),
+        }
+    }
 }
 
 /// A loaded root alone cannot establish that a mesh was visible. Read the

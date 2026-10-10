@@ -803,6 +803,7 @@ pub fn frames_from_view(
             ..default()
         });
         crate::art::installed_terrain::carry_into_prefix(replay, &mut prefix);
+        crate::art::station_layout::carry_into_prefix(replay, &mut prefix);
         let me = &mut frame.agents[seat as usize];
         let eye =
             me.x.zip(me.y)

@@ -24,16 +24,32 @@ const TRAIL_SPACING: f32 = 5.0;
 /// Pixel spread between scientists, so markers at the same spot stay apart.
 const SPREAD_PX: f32 = 20.0;
 
+fn apron_weight(p: Vec2, center: Vec2) -> f32 {
+    (1.0 - ((p.distance(center) - 12.0) / 42.0).clamp(0.0, 1.0)).powi(2)
+}
+
 /// The outpost position in a replay is a single zone center. Place visible
 /// suits on its open service apron so roofs do not hide every station action.
 /// The offset fades along the public approach as an agent leaves the zone.
 pub(crate) fn apron_position(replay: &Replay, agent: usize, p: Vec2) -> Vec2 {
+    if !replay.map.zones.iter().any(|zone| zone.is_outpost) {
+        return p;
+    }
+    if let Some(layout) = crate::art::station_layout::inputs(replay) {
+        if let Some(at) = layout.approach(&replay.map, agent, p) {
+            return at;
+        }
+        return layout.certified_hold(agent, None);
+    }
+    compact_apron_position(replay, agent, p)
+}
+
+pub(crate) fn compact_apron_position(replay: &Replay, agent: usize, p: Vec2) -> Vec2 {
     let Some(outpost) = replay.map.zones.iter().find(|zone| zone.is_outpost) else {
         return p;
     };
     let center = Vec2::new(outpost.x, outpost.y);
-    let distance = p.distance(center);
-    let blend = (1.0 - ((distance - 12.0) / 42.0).clamp(0.0, 1.0)).powi(2);
+    let blend = apron_weight(p, center);
     let offset = match agent % 4 {
         0 => Vec2::new(-18.0, 18.0),
         1 => Vec2::new(-45.0, 8.0),
@@ -126,16 +142,115 @@ pub(crate) fn placed_position(
     } else {
         unpushed_position(replay, fog, agent, tick, p, ahead)
     };
-    unpushed
+    let position = unpushed
         + replay.memo_vec2(key, || {
             crate::art::avoidance::scientist_push(replay, fog, agent, tick, ahead)
+        });
+    if let Some(layout) = crate::art::station_layout::inputs(replay)
+        .filter(|layout| layout.joint_work_stance() && regions::region_known(fog, layout.zone))
+    {
+        return joint_gap_position(replay, fog, &layout, agent, tick, ahead).map_or_else(
+            || layout.clear(position, 2.0),
+            |root| {
+                layout.clear(
+                    root + p - replay.agent_position(agent, tick).unwrap_or(p),
+                    2.0,
+                )
+            },
+        );
+    }
+    crate::art::station_layout::inputs(replay)
+        .filter(|layout| regions::region_known(fog, layout.zone))
+        .map_or(position, |layout| layout.clear(position, 2.0))
+}
+
+/// Averaging a passing sidestep can leave its final roots closer than the
+/// existing suit gap. Resolve that residual for the supported loaded bays
+/// only, using current visible placements. Every proposed segment still
+/// clears the actual low decks and tall solids; a blocked proposal remains
+/// visible as a failed gap rather than moving through a module.
+fn joint_gap_position(
+    replay: &Replay,
+    fog: &FogView,
+    layout: &crate::art::station_layout::Layout,
+    agent: usize,
+    tick: f32,
+    ahead: bool,
+) -> Option<Vec2> {
+    let count = replay.episode.agent_count;
+    if count > 16 {
+        return None;
+    }
+    let mut speeds = vec![0.0; count];
+    let mut free = vec![0.0; count];
+    let mut positions: Vec<_> = (0..count)
+        .map(|owner| {
+            if !crate::art::avoidance::takes_part(fog, owner) {
+                return None;
+            }
+            let at = drawn_unpushed(replay, fog, owner, tick, ahead)?;
+            let before =
+                drawn_unpushed(replay, fog, owner, (tick - 0.5).max(0.0), ahead).unwrap_or(at);
+            speeds[owner] = at.distance(before) / 0.5;
+            free[owner] = crate::art::avoidance::free_to_move(replay, owner, tick, ahead);
+            let push = replay.memo_vec2(
+                (
+                    MEMO_PUSH,
+                    owner,
+                    tick.to_bits(),
+                    ahead,
+                    crate::art::avoidance::fog_key(fog),
+                ),
+                || crate::art::avoidance::scientist_push(replay, fog, owner, tick, ahead),
+            );
+            Some(layout.clear(at + push, 2.0))
         })
+        .collect();
+    // Four crew use six pairs. Finite deterministic passes also handle a
+    // third visible peer without keeping mutable rendered-frame history.
+    for _ in 0..8 {
+        let mut changed = false;
+        for i in 0..count {
+            for j in i + 1..count {
+                let (Some(a), Some(b)) = (positions[i], positions[j]) else {
+                    continue;
+                };
+                let distance = a.distance(b);
+                let need = (crate::art::avoidance::PAIR_GAP - distance).max(0.0);
+                if need < 1e-4 {
+                    continue;
+                }
+                let faster = (0.5 + (speeds[i] - speeds[j]) / 0.6).clamp(0.0, 1.0);
+                let mine = faster * free[i];
+                let theirs = (1.0 - faster) * free[j];
+                if mine + theirs <= 1e-4 {
+                    continue;
+                }
+                let share = mine / (mine + theirs);
+                let away = (a - b)
+                    .try_normalize()
+                    .unwrap_or(Vec2::splat(-std::f32::consts::FRAC_1_SQRT_2));
+                let pa = a + away * need * share;
+                let pb = b - away * need * (1.0 - share);
+                if layout.segment_clear(a, pa, 2.0) && layout.segment_clear(b, pb, 2.0) {
+                    positions[i] = Some(pa);
+                    positions[j] = Some(pb);
+                    changed = true;
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    positions.get(agent).copied().flatten()
 }
 
 /// What `Replay::memo_vec2` holds for the drawn scientists: the avoidance
 /// step, and the drawn position before it.
 const MEMO_PUSH: u8 = 1;
 const MEMO_UNPUSHED: u8 = 2;
+const MEMO_STATION_SAMPLE: u8 = 3;
 
 /// Scientist `agent`'s drawn position at `tick` before teammates step
 /// apart (`unpushed_position` at its own recorded position), remembered for
@@ -170,9 +285,131 @@ pub(crate) fn unpushed_position(
     p: Vec2,
     ahead: bool,
 ) -> Vec2 {
+    if crate::art::station_layout::inputs(replay)
+        .is_some_and(|layout| regions::region_known(fog, layout.zone))
+    {
+        return compound_position(replay, fog, agent, tick, p, ahead);
+    }
     let base = p + eased_spread(replay, fog, agent, tick, p);
     let body = crate::art::motion_plan::offset(replay, agent, tick, ahead);
     base + body + eased_apron(replay, agent, tick, base, ahead)
+}
+
+/// Loaded compounds can project an approach onto either side of a real
+/// module. Integrate held samples on an absolute presentation-time grid:
+/// a sample change enters with zero length at a cell boundary, so the
+/// smoothed path distance stays continuous. Each sample uses its own recorded point
+/// and spread, rather than moving all past samples with today's spread.
+/// The compact station retains its existing adaptive apron integration.
+fn compound_position(
+    replay: &Replay,
+    fog: &FogView,
+    agent: usize,
+    tick: f32,
+    p: Vec2,
+    ahead: bool,
+) -> Vec2 {
+    let layout = crate::art::station_layout::inputs(replay).unwrap();
+    let Some(now) = replay.agent_position(agent, tick) else {
+        return layout.certified_hold(agent, None);
+    };
+    let Some(samples) = compound_samples(replay, agent, tick, ahead) else {
+        return layout.certified_hold(agent, None);
+    };
+    let center = replay
+        .map
+        .zones
+        .iter()
+        .find(|z| z.is_outpost)
+        .map(|z| Vec2::new(z.x, z.y))
+        .unwrap();
+    let mut path: Vec<Vec2> = Vec::new();
+    let mut distance = 0.0;
+    let mut distance_sum = 0.0;
+    let mut weight = 0.0;
+    for (at, w) in samples {
+        let Some(recorded) = replay.agent_position(agent, at) else {
+            return layout.certified_hold(agent, path.last().copied());
+        };
+        let placed = replay.memo_vec2(
+            (
+                MEMO_STATION_SAMPLE,
+                agent,
+                at.to_bits(),
+                false,
+                crate::art::avoidance::fog_key(fog),
+            ),
+            || {
+                // The four owned bays already provide camp separation.
+                let spread = eased_spread(replay, fog, agent, at, recorded)
+                    * (1.0 - apron_weight(recorded, center));
+                apron_position(replay, agent, recorded + spread)
+            },
+        );
+        if let Some(previous) = path.last().copied() {
+            let Some(segment) = layout.clear_path(previous, placed, 2.0) else {
+                return layout.certified_hold(agent, Some(previous));
+            };
+            for next in segment.iter().skip(1).copied() {
+                distance += path.last().unwrap().distance(next);
+                path.push(next);
+            }
+        } else {
+            path.push(placed);
+        }
+        distance_sum += distance * w;
+        weight += w;
+    }
+    if weight > 0.0 {
+        let target = distance_sum / weight;
+        let mut walked = 0.0;
+        for segment in path.windows(2) {
+            let length = segment[0].distance(segment[1]);
+            if walked + length >= target && length > 0.0 {
+                return p - now
+                    + segment[0].lerp(segment[1], ((target - walked) / length).clamp(0.0, 1.0));
+            }
+            walked += length;
+        }
+        p - now + path.last().copied().unwrap_or(p)
+    } else {
+        layout.certified_hold(agent, path.last().copied())
+    }
+}
+
+/// At most 75 cells for the supported 0.3 second window. Sampling before a
+/// held-position cut would glide from an old/private position, so the first
+/// sample is clamped to that actual cut when it falls inside a grid cell.
+pub(crate) fn compound_samples(
+    replay: &Replay,
+    agent: usize,
+    tick: f32,
+    ahead: bool,
+) -> Option<Vec<(f32, f32)>> {
+    let (lo, hi) = crate::art::motion_plan::body_window(replay, agent, tick, ahead)?;
+    let step = crate::fx::tick_rate(&replay.episode) / 240.0;
+    if !lo.is_finite() || !hi.is_finite() || !step.is_finite() {
+        return None;
+    }
+    if hi <= lo {
+        return Some(vec![(lo, 1.0)]);
+    }
+    let first = (lo / step).floor() as i64;
+    let last = (hi / step).ceil() as i64;
+    if last.saturating_sub(first) > 75 {
+        return None;
+    }
+    let cut = crate::art::motion_plan::body_window(replay, agent, lo, false)?.0;
+    Some(
+        (first..last)
+            .filter_map(|i| {
+                let start = i as f32 * step;
+                let end = (i + 1) as f32 * step;
+                let weight = end.min(hi) - start.max(lo);
+                (weight > 0.0).then_some((start.max(cut), weight))
+            })
+            .collect(),
+    )
 }
 
 /// The co-located spread of `placed_position`, eased over
@@ -214,7 +451,7 @@ const APRON_SAMPLES: usize = 16;
 /// the station, and averaged it eases in and out like the walk. A standing
 /// suit gets the step at `base` exactly.
 fn eased_apron(replay: &Replay, agent: usize, tick: f32, base: Vec2, ahead: bool) -> Vec2 {
-    let step = |q: Vec2| apron_position(replay, agent, q) - q;
+    let step = |q: Vec2| compact_apron_position(replay, agent, q) - q;
     let (Some(now), Some((lo, hi))) = (
         replay.agent_position(agent, tick),
         crate::art::motion_plan::body_window(replay, agent, tick, ahead),

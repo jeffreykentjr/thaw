@@ -13,6 +13,7 @@ pub(super) fn update_station_life(
     mut commands: Commands,
     replay: Res<ReplayRes>,
     pb: Res<Playback>,
+    parents: Query<&ChildOf>,
     mut lights: Query<(
         Entity,
         &GlobalTransform,
@@ -35,11 +36,20 @@ pub(super) fn update_station_life(
         return;
     };
     let center = Vec2::new(camp.x, camp.y);
+    let layout = super::station_layout::inputs(&replay);
     for (entity, transform, mut light, original) in &mut lights {
         let p = transform.translation();
         let c = light.color.to_linear();
         let warm = c.red > c.green * 1.2 && c.red > c.blue * 1.5;
-        let station = Vec2::new(p.x, p.z).distance(center) < 45.0;
+        let station = layout.as_ref().map_or_else(
+            || Vec2::new(p.x, p.z).distance(center) < 45.0,
+            |layout| {
+                layout.owns(entity)
+                    || parents
+                        .iter_ancestors(entity)
+                        .any(|parent| parent == layout.root)
+            },
+        );
         if !warm || !station {
             continue;
         }

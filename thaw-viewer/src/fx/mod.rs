@@ -233,7 +233,10 @@ impl Plugin for FxPlugin {
             Update,
             (
                 (particles::clear_buffer, tick_clock, station::find_anchors).before(FxEmit),
-                station::boost_windows.after(FxEmit),
+                (station::isolate_windows, station::boost_windows)
+                    .chain()
+                    .after(crate::art::station_layout::update_layout)
+                    .after(FxEmit),
                 decals::hide_flat_cues
                     .after(beasts::update_beasts)
                     .after(beasts::update_effects)
