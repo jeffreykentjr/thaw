@@ -5,6 +5,13 @@ Panel joints, recessed fittings, steel tread and restrained brushed relief
 give the existing station parts construction detail without changing their
 shape or replacing the bundled asset.
 
+The recipe also covers the optional front-console control faces, formed shells
+and cantilever rails. Earlier finishing skipped these three material names,
+leaving the workface untextured even when the rest of the camp had construction
+maps. Faces and shells use the panel finish; rails use brushed metal. Original
+pigments, contacts and indexed geometry remain unchanged. The actual six-console
+kit still needs composed renderer inspection and owner art approval.
+
 Finish an untextured raw station builder export:
 
 ```

@@ -894,10 +894,10 @@ def test_shared_crystal_asset_has_bound_spatial_normal_map():
         assert pbr["metallicRoughnessTexture"].get("texCoord", 0) == 0
 
 
-def _station_surface_source():
+def _station_surface_source(material='hut shell ivory'):
     from optimize_glb_png import pack_glb
     document, binary = unpack_glb(_equipment_source())
-    document['materials'][0]['name'] = 'hut shell ivory'
+    document['materials'][0]['name'] = material
     document['nodes'][0] = {
         'name': 'service_bay_0', 'scale': [2, 3, 4], 'children': [1, 2],
     }
@@ -908,10 +908,16 @@ def _station_surface_source():
     return pack_glb(document, binary)
 
 
-def test_station_surfaces_keep_indexed_geometry_and_owned_contacts():
+@pytest.mark.parametrize('material, expected_edges', [
+    ('hut shell ivory', [[1/3, 0], [0, 1]]),
+    ('console_control_face', [[1/3, 0], [0, 1]]),
+    ('console_formed_shell', [[1/3, 0], [0, 1]]),
+    ('console_cantilever_rail', [[1, 0], [0, 1.5]]),
+])
+def test_station_surfaces_keep_indexed_geometry_and_owned_contacts(material, expected_edges):
     from equipment_surfaces import accessor
     from station_surfaces import finish
-    source = _station_surface_source()
+    source = _station_surface_source(material)
     before, old_binary = unpack_glb(source)
     after, binary = unpack_glb(finish(source, size=128))
     for key in ('nodes', 'scenes', 'scene'):
@@ -927,8 +933,7 @@ def test_station_surfaces_keep_indexed_geometry_and_owned_contacts():
         assert np.array_equal(original, changed)
     uv = accessor(after, binary, new_primitive['attributes']['TEXCOORD_0'])
     # The parent stretches the one-unit edges to 0.2 and 0.3 meters.
-    assert np.allclose(uv[1]-uv[0], [1/3, 0], atol=1e-7)
-    assert np.allclose(uv[2]-uv[0], [0, 1], atol=1e-7)
+    assert np.allclose(uv[1:3]-uv[0], expected_edges, atol=1e-7)
     frames = accessor(after, binary, new_primitive['attributes']['TANGENT'])
     assert np.allclose(np.linalg.norm(frames[:, :3], axis=1), 1)
     assert np.all(np.abs(frames[:, 3]) == 1)
