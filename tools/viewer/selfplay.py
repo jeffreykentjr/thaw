@@ -24,6 +24,7 @@ import sys
 import tempfile
 import time
 import threading
+import tomllib
 import urllib.request
 from urllib.parse import urlencode
 import uuid
@@ -1691,7 +1692,26 @@ def wait_for_connected_turn(capture, driver):
     return capture.wait(connected_turn, 'connected UI turn', timeout=30)
 
 
+def creator_config_inputs(args):
+    """Read an explicit prototype before starting a host or opening a display."""
+    path = getattr(args, 'config', None)
+    if path is None:
+        return None
+    if args.mission not in ('first_supply', 'field_emergency', 'living_colony'):
+        raise ValueError('--config supports the supply, emergency and living-colony input schedules')
+    if getattr(args, 'test_pings', False):
+        raise ValueError('Use ping_selfplay.py for explicit signal-enabled configs')
+    path = path.resolve()
+    data = path.read_bytes()
+    config = tomllib.loads(data.decode())
+    seed = config.get('seed')
+    if type(seed) is not int or not 0 <= seed < 2**64:
+        raise ValueError('Creator config must declare an unsigned 64-bit integer seed')
+    return data, seed
+
+
 def run(args):
+    creator = creator_config_inputs(args)
     if getattr(args, 'test_pings', False):
         import tomllib
         from openreward.server import pings_offered
@@ -1702,6 +1722,11 @@ def run(args):
     capture_producer = capture_sources() if getattr(args, 'record_video', False) else None
     out = args.out.resolve() / f'{args.renderer}-{args.mission}-{uuid.uuid4().hex[:8]}'
     out.mkdir(parents=True)
+    args.input_config = None
+    if creator is not None:
+        args.input_config = out / 'config.toml'
+        args.input_config.write_bytes(creator[0])
+        args.input_seed = creator[1]
     args.presentation_inputs = (presentation_input.stage(args.presentation_pack, out)
                                 if getattr(args, 'presentation_pack', None) else None)
     host_log = out / 'host.private.log'
@@ -1783,17 +1808,25 @@ def run(args):
             producer = capture_producer.begin(ROOT, out, args, LOADED_RUNNER_SHA256)
         host_log.touch(mode=0o600)
         stream = host_log.open('w')
-        host_args = [sys.executable, 'tools/seat/continuous.py', '--mission', args.mission,
-                     '--pace', str(args.pace), '--viewer', 'none', '--bridge-binary',
+        host_args = [sys.executable, 'tools/seat/continuous.py']
+        if args.input_config is None:
+            host_args.extend(['--mission', args.mission])
+        else:
+            host_args.extend(['--config', str(args.input_config), '--seed', str(args.input_seed)])
+        host_args.extend(['--pace', str(args.pace), '--viewer', 'none', '--bridge-binary',
                      str(args.bridge_binary.resolve()), '--verification', str(args.verification.resolve()),
-                     '--out', str(out / 'session')]
+                     '--out', str(out / 'session')])
         if args.seat is not None:
             host_args.extend(['--seat', str(args.seat)])
         if args.scripted_crew:
             host_args.append('--scripted-crew')
         capture = Capture(out / 'session/seat.jsonl')
-        host = subprocess.Popen(host_args,
-                                cwd=ROOT, stdout=stream, stderr=stream)
+        host_options = {'cwd': ROOT, 'stdout': stream, 'stderr': stream}
+        if args.input_config is not None:
+            env = os.environ.copy()
+            env.pop('THAW_SIM_EXTRA_ARGS', None)
+            host_options['env'] = env
+        host = subprocess.Popen(host_args, **host_options)
         deadline = time.monotonic() + 20
         while time.monotonic() < deadline:
             match = re.search(r'Local player route: (\S+)', host_log.read_text())
@@ -2148,6 +2181,9 @@ def run(args):
                   'outcome': end['outcome'], 'input':
                   ('X11 window keys and private compositor pointer' if args.start_click or args.mission in ('conflicting_reports', 'conflicting_reports_null')
                    else 'X11 window keyboard events') if args.renderer == 'native' else 'Chrome CDP'}
+        if args.input_config is not None:
+            result['creator_config'] = str(args.input_config)
+            result['mission_label_is_input_schedule'] = True
     except Exception:
         if driver:
             try:
@@ -2183,6 +2219,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--renderer', choices=('native', 'webgpu', 'webgl2'), default='native')
     parser.add_argument('--mission', choices=('first_supply', 'field_emergency', 'changing_habitat', 'reconnect_expedition', 'research_fieldwork', 'living_colony', 'conflicting_reports', 'conflicting_reports_null'), default='first_supply')
+    parser.add_argument('--config', type=Path, help='Explicit creator world; --mission selects its input schedule, without curated admission')
     parser.add_argument('--viewer-binary', type=Path, default=ROOT / 'thaw-viewer/target/release/thaw-viewer')
     parser.add_argument('--bridge-binary', type=Path, default=ROOT / 'target/debug/thaw-bridge')
     parser.add_argument('--web-dist', type=Path, default=ROOT / 'thaw-viewer/dist')

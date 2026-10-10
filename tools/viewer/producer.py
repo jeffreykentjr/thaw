@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tomllib
 import types
 
 LOADED_SOURCE_SHA256 = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
@@ -151,6 +152,12 @@ def begin(root, out, args, loaded_runner):
         raise RuntimeError('Recorded capture requires an explicit matching THAW_SIM_BINARY')
     paths['binary/sim'] = Path(sim).resolve()
     paths['binary/bridge'] = args.bridge_binary.resolve()
+    creator = getattr(args, 'input_config', None)
+    if creator is not None:
+        paths['input/config'] = Path(creator)
+        seed = tomllib.loads(Path(creator).read_text()).get('seed')
+        if type(seed) is not int or type(args.input_seed) is not int or seed != args.input_seed:
+            raise RuntimeError('Capture seed differs from the declared creator seed')
     if args.renderer == 'native':
         paths['binary/viewer'] = args.viewer_binary.resolve()
     else:
@@ -163,6 +170,9 @@ def begin(root, out, args, loaded_runner):
               'status': 'started', 'errors': [], 'loaded_helpers': helpers}, capture_args=args)
     if args.renderer != 'native':
         record['browser_root'] = str(dist)
+    if creator is not None:
+        record['creator_input'] = {'seed': args.input_seed,
+                                  'journal': str(out / 'session/actions.jsonl')}
     save(out, record)
     return record
 
@@ -204,6 +214,17 @@ def validate(root, record, recorder=None, driver=None):
     for name, artifact in record['artifacts'].items():
         if artifact_digest(name, artifact['path']) != artifact['sha256']:
             raise RuntimeError(f'Capture artifact changed during the run: {name}')
+
+    creator = record.get('creator_input')
+    if creator is not None:
+        with Path(creator['journal']).open() as stream:
+            header = json.loads(stream.readline())
+        config = Path(record['artifacts']['input/config']['path']).read_text()
+        if (header.get('type') != 'header' or type(header.get('seed')) is not int
+                or header['seed'] != creator['seed'] or header.get('config') != config
+                or header.get('sim_sha256') != record['artifacts']['binary/sim']['sha256']
+                or header.get('extra_args') != [] or header.get('external_sha256') != {}):
+            raise RuntimeError('Live creator inputs differ from the captured config, seed or simulator')
 
     expected = {name: artifact for name, artifact in record['artifacts'].items()
                 if name.startswith('presentation/')}
