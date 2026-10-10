@@ -369,3 +369,70 @@ def test_closed_suit_rejects_incompatible_inputs_before_output(tmp_path, defect)
     with pytest.raises(ValueError):
         apply_closed_surface(source, geometry, output, bound)
     assert not output.exists()
+
+
+def test_constant_affine_skin_preserves_surface_winding_and_edges():
+    from author_closed_suit import inspect_skin_deformation
+
+    points = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]])
+    faces = np.array([[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]])
+    affine = np.diag([2., 3., 4., 1.])
+    affine[:3, 3] = [10, 20, 30]
+    result = inspect_skin_deformation(points, faces, np.tile(affine, (4, 1, 1)))
+    assert result["vertices"] == 4 and result["triangles"] == 4
+    assert result["reference_normal_fold_triangle_ids"] == []
+    assert result["surface_intersections"]["unexpected_contact_pair_ids"] == []
+    assert result["maximum_edge_weight_change_term_world_units"] == 0
+    assert result["maximum_edge_decomposition_error_world_units"] == 0
+
+
+def test_positive_vertex_blends_can_fold_without_a_surface_crossing():
+    from author_closed_suit import inspect_skin_deformation
+
+    points = [[0, 0, 0], [1, 0, 0], [0, 1, 0]]
+    blends = np.tile(np.eye(4), (3, 1, 1))
+    blends[1, 0, 3] = -2
+    result = inspect_skin_deformation(points, [[0, 1, 2]], blends)
+    assert result["nonpositive_vertex_blend_determinant_ids"] == []
+    assert result["reference_normal_fold_triangle_ids"] == [0]
+    assert result["surface_intersections"]["unexpected_contact_pair_ids"] == []
+    assert result["maximum_edge_weight_change_term_world_units"] == 2
+    assert result["maximum_edge_decomposition_error_world_units"] == 0
+
+
+def test_skin_deformation_retains_collapsed_face_denominator():
+    from author_closed_suit import inspect_skin_deformation
+
+    blends = np.tile(np.eye(4), (3, 1, 1))
+    blends[1, 0, 3] = -1
+    result = inspect_skin_deformation([[0, 0, 0], [1, 0, 0], [0, 1, 0]], [[0, 1, 2]], blends)
+    assert result["triangles"] == 1
+    assert result["collapsed_posed_triangle_ids"] == [0]
+    assert result["reference_normal_fold_triangle_ids"] == []
+    assert result["surface_intersections"] is None
+    assert result["surface_intersections_unavailable_reason"]
+
+
+@pytest.mark.parametrize("defect", ["source", "indices", "missing_bone", "matrix"])
+def test_pose_diagnosis_refuses_mixed_loaded_inputs(tmp_path, defect):
+    from author_closed_suit import apply_closed_surface, read_suit, read_array, diagnose_suit_pose
+
+    original, geometry, _, _, _, _ = _closed_suit_input(tmp_path)
+    source = tmp_path / "candidate.glb"
+    apply_closed_surface(original, geometry, source, .01)
+    doc, raw, node, _, indices, names = read_suit(source)
+    binds = read_array(doc, raw, doc["skins"][node["skin"]]["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1)
+    frames = {name: np.linalg.inv(bind).T.ravel().tolist() for name, bind in zip(names, binds)}
+    reference = {"actual_loaded_source_path": str(source), "meshes": [{"mesh": node["name"], "source_indices": indices.tolist()}]}
+    valid = diagnose_suit_pose(source, reference, frames)
+    assert valid["triangles"] == 4 and valid["reference_normal_fold_triangle_ids"] == []
+    if defect == "source":
+        reference["actual_loaded_source_path"] = str(original)
+    elif defect == "indices":
+        reference["meshes"][0]["source_indices"].pop()
+    elif defect == "missing_bone":
+        frames.pop(names[0])
+    else:
+        frames[names[0]] = [0] * 16
+    with pytest.raises(ValueError):
+        diagnose_suit_pose(source, reference, frames)

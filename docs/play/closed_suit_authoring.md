@@ -61,6 +61,46 @@ Only then does it append the new surface arrays to the original binary and
 redirect the suit primitive. The old buffer prefix and other document fields
 remain available for independent comparison.
 
+## Diagnose an explicit posed surface
+
+`diagnose_suit_pose` reads raw rest positions, joint slots, weights and inverse
+binds directly from the candidate GLB. Supply the matching loaded reference,
+including its source path and complete suit indices, and a named `bone_world`
+map with world matrices in glTF column order. Do not supply model-local frames,
+already-multiplied skin matrices or posed vertices. The caller must preserve
+the actual loaded kit, prefix and pose provenance; this function does not infer
+them from a camera or reseed a fixture.
+
+```bash
+.venv/bin/python - <<'PY'
+import json
+import sys
+from pathlib import Path
+sys.path.insert(0, "tools/viewer")
+from author_closed_suit import diagnose_suit_pose
+reference = json.loads(Path("loaded-reference.json").read_text())
+pose = json.loads(Path("work-pose.json").read_text())
+print(json.dumps(diagnose_suit_pose(
+    Path("candidate.glb"), reference, pose["bone_world"]
+)))
+PY
+```
+
+The report retains every vertex and triangle. It reuses the exact whole-surface
+intersection predicates and separately compares each posed face's winding with
+its average affine transport from rest. A reference-normal fold is a diagnostic
+convention, not an intersection. Positive vertex blend determinants do not
+prove a valid posed surface: changing weights contribute a separate term to
+each edge. The exact edge decomposition reports its arithmetic residual.
+Collapsed posed faces remain explicit; the complete intersection query is
+unavailable for them, rather than silently omitting invalid triangles.
+
+The registered equipment tests include a constant affine surface, positive
+vertex blends that fold a face without a crossing, retained collapsed-face
+denominators, and rejection of mixed kits, indices and bone frames. This
+diagnostic does not replace full sole coverage, rack/housing checks or actual
+renderer installation.
+
 The registered equipment tests exercise open and folded surfaces, a sub-epsilon
 interior crossing, a nonindexed touch, disconnected vertex links, projection
 boundaries, unknown or excess influences, silhouette bounds and preservation
@@ -99,6 +139,26 @@ nonlocal contacts in the supported f64 suit controls. The 61 inherited sensor
 and survey-head hardware pairs remain explicit, with no suit/rack or
 suit/housing crossings in that control. The arms have not yet been driven into
 working contact.
+
+That earlier supported control is a standing body with undriven arms. Its
+instrument cannot reach the original work target. At the minimum body lowering
+that admits analytic wrist-contact reach, the original field has 366 exact
+interior pairs at each retained root. A continuous ankle field reduces that to 188; a continuous
+one-sided knee field retains the same 188 pairs. The single joint-radius field
+uses the authored knee and cuff radii of 0.077 and 0.060 raw meter. It leaves
+74 exact pairs at fixed frames and penetrates the ground by 0.208 and 0.177 world
+units. Refitting real foot support leaves 78 exact pairs and changes the leg
+frames. Both controls fail, and this field family is closed without a width or
+angle sweep. The authoring diagnostic immediately reproduces the retained 188
+and 74 whole-surface results. Original sealed inputs, failed helper attempts
+and full pair lists remain unchanged; continuation commands and limits are in
+`thaw-restart-evidence/crew-tool-mount-repair/working-pose-continuation.md`.
+
+The next coupled stance/contact input is the separate connected six-unit
+console and its original ice prefix. Its matching installed terrain/station
+and bone-frame export is required. The existing different-map support export
+and successful camera instrument framing do not establish standing contact or
+full sole support.
 
 Original observed mixed poses still produce 1,128 and 1,178 new-surface suit
 pairs. Candidate-to-source silhouette deviation reaches 0.149 raw meter and
