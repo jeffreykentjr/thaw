@@ -116,6 +116,13 @@ def loaded_helpers(root):
             for name, module in modules.items()}
 
 
+def loaded_crew_demo(root):
+    """Bind the opt-in schedule so cached or mutated controller code cannot match."""
+    module = loaded_helper(root, 'crew_demo.py')
+    return {'origin': str(Path(module.__file__).resolve()),
+            'sha256': module.LOADED_SOURCE_SHA256}
+
+
 def source_revision(root):
     revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=root, text=True, timeout=10).strip()
     changed = subprocess.check_output(['git', 'diff', '--name-only', 'HEAD'], cwd=root, text=True, timeout=10)
@@ -142,6 +149,9 @@ def begin(root, out, args, loaded_runner):
     helpers = loaded_helpers(root)
     paths = {f'runner/{name}': root / 'tools/viewer' / name for name in RUNNER_FILES}
     paths['runner/producer.py'] = Path(__file__)
+    if getattr(args, 'crew_demo', False):
+        helpers['crew_demo.py'] = loaded_crew_demo(root)
+        paths['runner/crew_demo.py'] = root / 'tools/viewer/crew_demo.py'
     presentation = getattr(args, 'presentation_inputs', None)
     if presentation:
         from tools.viewer import presentation_input
@@ -180,7 +190,13 @@ def begin(root, out, args, loaded_runner):
 def validate(root, record, recorder=None, driver=None):
     if source_revision(root) != record['source_commit']:
         raise RuntimeError('Capture source commit changed during the run')
-    if loaded_helpers(root) != record['loaded_helpers']:
+    helpers = loaded_helpers(root)
+    crew_demo = 'crew_demo.py' in record['loaded_helpers']
+    if crew_demo != bool(getattr(getattr(record, 'capture_args', None), 'crew_demo', False)):
+        raise RuntimeError('Optional crew input schedule changed during the capture')
+    if crew_demo:
+        helpers['crew_demo.py'] = loaded_crew_demo(root)
+    if helpers != record['loaded_helpers']:
         raise RuntimeError('Loaded capture helpers changed during the run')
     if recorder is not None:
         from tools.viewer.session_video import SessionVideo, RecordingSendLock

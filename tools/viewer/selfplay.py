@@ -110,7 +110,7 @@ class Capture:
                     return row
         return self.wait(found, f'{tool} UI receipt')
 
-    def single_receipt(self, offset, tool):
+    def single_receipt(self, offset, tool, *, validate=None):
         row = self.receipt(offset, tool)
         # A UI action may close its menu on press, then leak a second command
         # from the release. Observe the complete click before the next input.
@@ -128,6 +128,9 @@ class Capture:
                                f'{[(r.get("turn_id"), r["tool"]) for r in results]}')
         if len(results) > 1 and not isinstance(row.get('turn_id'), int):
             raise RuntimeError(f'{tool} result updates have no command identity')
+        if validate is not None:
+            for result in results:
+                validate(result)
         return row
 
     def ping_delivery(self, offset, command, before_tick):
@@ -1726,6 +1729,9 @@ def creator_config_inputs(args):
 
 
 def run(args):
+    if getattr(args, 'crew_demo', False):
+        from tools.viewer.crew_demo import validate_options
+        validate_options(args)
     creator = creator_config_inputs(args)
     if getattr(args, 'test_pings', False):
         import tomllib
@@ -1891,7 +1897,12 @@ def run(args):
             exercise_pings(driver, capture, out, view)
             checks.append('six ping kinds, explicit recipient, visible point and zone placement, one send, actual delivery, and cancellation in both views')
         home = next(z['zone_id'] for z in capture.latest('hello')['episode']['zones'] if z['name'].startswith('Station'))
-        if args.mission in ('conflicting_reports', 'conflicting_reports_null'):
+        if getattr(args, 'crew_demo', False):
+            from tools.viewer.crew_demo import run_hook
+            demo = run_hook(driver, capture, select, out,
+                            timeout=max(30, 2400 / args.pace))
+            checks.append(demo['schedule'])
+        elif args.mission in ('conflicting_reports', 'conflicting_reports_null'):
             names = ('Fourier', 'Kepler', 'Margulis', 'Wegener')
             def inspect_evidence(expected, filename, *, page=False, confinement=False):
                 driver.displayed(capture.obs()['tick'])
@@ -2194,11 +2205,13 @@ def run(args):
         checks.append('mission win and debrief')
         result = {'renderer': args.renderer, 'mission': args.mission, 'checks': checks,
                   'outcome': end['outcome'], 'input':
-                  ('X11 window keys and private compositor pointer' if args.start_click or args.mission in ('conflicting_reports', 'conflicting_reports_null')
+                  ('X11 window keys and private compositor pointer' if args.start_click or getattr(args, 'crew_demo', False) or args.mission in ('conflicting_reports', 'conflicting_reports_null')
                    else 'X11 window keyboard events') if args.renderer == 'native' else 'Chrome CDP'}
         if args.input_config is not None:
             result['creator_config'] = str(args.input_config)
             result['mission_label_is_input_schedule'] = True
+        if getattr(args, 'crew_demo', False):
+            result['optional_crew_schedule'] = 'early supply and observed fourth-scientist field work'
     except Exception:
         if driver:
             try:
@@ -2244,6 +2257,7 @@ def main():
     parser.add_argument('--verification', type=Path, default=ROOT / 'target/play-missions')
     parser.add_argument('--seat', type=int, help='Grant one scientist rather than the whole crew')
     parser.add_argument('--scripted-crew', action='store_true', help='Test first supply with Fourier and scripted companions')
+    parser.add_argument('--crew-demo', action='store_true', help='Optional creator supply world: order teammates early and give Wegener field work')
     parser.add_argument('--pace', type=float, default=30)
     parser.add_argument('--start-click', action='store_true', help='Test the visible start button instead of Enter')
     parser.add_argument('--test-pings', action='store_true', help='Exercise six real-input ping drafts before the supply mission')
@@ -2253,6 +2267,12 @@ def main():
     parser.add_argument('--video-fps', type=int, default=12)
     parser.add_argument('--video-seconds', type=int, default=600, help='Recording duration bound; exceeding it fails acceptance')
     args = parser.parse_args()
+    if args.crew_demo:
+        from tools.viewer.crew_demo import validate_options
+        try:
+            validate_options(args)
+        except ValueError as error:
+            parser.error(str(error))
     if args.scripted_crew and (args.mission != 'first_supply' or args.seat != 0):
         parser.error('--scripted-crew selfplay requires --mission first_supply --seat 0')
     if args.test_pings and (args.mission != 'first_supply' or args.seat is not None or args.scripted_crew):

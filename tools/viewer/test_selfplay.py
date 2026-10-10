@@ -1,7 +1,10 @@
 """The UI runner must not pass on missing, partial, or rejected receipts."""
+import copy
 import json
 
 import pytest
+
+from tools.viewer import crew_demo
 
 from tools.viewer.selfplay import (Browser, Capture, Native, UIInput, audible_output,
                                   check_evidence, check_image, parse_evidence_line, parse_ui_line,
@@ -3605,3 +3608,488 @@ if os.environ.get('BINDING_REALM')=='script':
     if not old_binding:
         assert evidence['resources_started'] is False
         assert len(evidence['rejected']) == 14
+
+
+def crew_demo_observation(owner=0):
+    """Actual published offer shapes from the retained successful supply seat."""
+    return {'tick': 10, 'agent': {'id': owner, 'zone': 100, 'inventory': [
+        {'slot': 0, 'item': 'GeothermalOre', 'quantity': 4},
+        {'slot': 1, 'item': None, 'quantity': 0}]},
+        'available_actions': {'can_move': True,
+            'can_gather': [{'node_id': 130, 'resource_type': 'GeothermalOre',
+                            'estimated_quantity': 30.0, 'estimated_quality': 1.0}],
+            'can_process': [{'station_id': 0, 'position': {'x': 0.0, 'y': 0.0},
+                            'open_slots': 4, 'processable_inventory_slots': [0]}],
+            'can_deposit': [{'target_id': 0, 'target_type': 'outpost',
+                            'accepts': ['HeatCell', 'FuelRod', 'FilterCompound'],
+                            'depositable_inventory_slots': [1]}]},
+        'world': [{'zone_id': 100, 'resources': []},
+                  {'zone_id': 114, 'resources': [{'node_id': 130, 'type': 'GeothermalOre',
+                                                'accessible': True, 'quantity': 30.0}]},
+                  {'zone_id': 128, 'resources': [{'node_id': 132, 'type': 'CryoCrystal',
+                                                'accessible': True, 'quantity': 30.0}]}],
+        'scenario_item_progress': [{'item': item, 'required': 1, 'delivered': 0}
+                                   for item in ['HeatCell', 'FuelRod', 'FilterCompound']]}
+
+
+class CrewDemoPublicCapture:
+    def __init__(self):
+        self.state = crew_demo_observation()
+        self.hello = {'session_id': 'public-demo', 'seat': 0,
+                      'controller': {'name': 'player', 'scientists': [0, 1, 2, 3]}}
+
+    def obs(self):
+        return self.state
+
+    def latest(self, kind):
+        assert kind == 'hello'
+        return self.hello
+
+
+def crew_demo_queued(tool='process', arguments=None, owner=0):
+    arguments = arguments or {'station': 0, 'input_slot': 0}
+    return {'type': 'result', 'tool': tool, 'arguments': arguments, 'turn_id': 161,
+            'content': json.dumps({'status': 'queued', 'command_id': '161', 'received_tick': 715,
+                'request': {'scientist': owner, 'tool': tool, 'arguments': arguments}})}
+
+
+def test_crew_demo_uses_actual_published_process_and_deposit_slots():
+    from tools.viewer.crew_demo import UICommands
+    capture = CrewDemoPublicCapture()
+    controls = UICommands(None, capture, lambda *_: None)
+    calls = []
+    def pick(label, tool, arguments):
+        calls.append((label, tool, arguments))
+        if tool == 'gather':
+            capture.state['agent']['inventory'][0]['quantity'] += 4
+        elif tool == 'process':
+            capture.state['agent']['inventory'][1] = {'slot': 1, 'item': 'HeatCell', 'quantity': 4}
+    controls.pick = pick
+    controls.wait = lambda predicate, _: predicate() or pytest.fail('completion not observed')
+    controls.gather('GeothermalOre')
+    controls.process_heat()
+    controls.deposit_heat()
+    assert [(tool, args) for _, tool, args in calls] == [
+        ('gather', {'resource_node': 130}), ('process', {'station': 0, 'input_slot': 0}),
+        ('deposit', {'slot': 1, 'target': 0})]
+    capture.state['available_actions']['can_process'][0]['processable_inventory_slots'] = []
+    with pytest.raises(RuntimeError, match='currently offered'):
+        controls.process_heat()
+    capture.state['available_actions']['can_deposit'][0]['depositable_inventory_slots'] = []
+    with pytest.raises(RuntimeError, match='currently offered'):
+        controls.deposit_heat()
+    assert len(calls) == 3
+
+
+@pytest.mark.parametrize('change', ['foreign-owner', 'new-session', 'single-grant'])
+def test_crew_demo_refuses_foreign_stale_or_ungranted_observations(change):
+    from tools.viewer.crew_demo import UICommands
+    capture = CrewDemoPublicCapture()
+    controls = UICommands(None, capture, lambda *_: None)
+    if change == 'foreign-owner':
+        capture.state['agent']['id'] = 3
+    elif change == 'new-session':
+        capture.hello['session_id'] = 'replacement'
+    else:
+        capture.hello['controller']['scientists'] = [0]
+    with pytest.raises(RuntimeError):
+        controls.obs()
+
+
+@pytest.mark.parametrize('change', ['wrong-owner', 'wrong-tool', 'different-slot', 'bool-slot', 'float-slot', 'rejected', 'missing-request'])
+def test_crew_demo_requires_exact_actual_queued_command_receipt(change):
+    from tools.viewer.crew_demo import check_receipt
+    row = crew_demo_queued()
+    assert check_receipt(row, 'process', {'station': 0, 'input_slot': 0}, 0) == 715
+    body = json.loads(row['content'])
+    if change == 'wrong-owner':
+        body['request']['scientist'] = 3
+    elif change == 'wrong-tool':
+        row['tool'] = 'gather'
+    elif change in ('different-slot', 'bool-slot', 'float-slot'):
+        row['arguments']['input_slot'] = {'different-slot': 1, 'bool-slot': False, 'float-slot': 0.0}[change]
+    elif change == 'rejected':
+        body['status'] = 'rejected'
+    else:
+        del body['request']
+    row['content'] = json.dumps(body)
+    with pytest.raises(RuntimeError, match='does not match'):
+        check_receipt(row, 'process', {'station': 0, 'input_slot': 0}, 0)
+
+
+def test_crew_demo_refuses_hidden_field_and_missing_gather_before_input():
+    from tools.viewer.crew_demo import UICommands, field_site
+    capture = CrewDemoPublicCapture()
+    controls = UICommands(None, capture, lambda *_: None)
+    with pytest.raises(RuntimeError, match='public world'):
+        controls.begin_move(999)
+    capture.state['available_actions']['can_move'] = False
+    with pytest.raises(RuntimeError, match='unavailable'):
+        controls.begin_move(114)
+    capture.state['world'][1]['resources'][0]['accessible'] = False
+    with pytest.raises(RuntimeError, match='currently observed'):
+        field_site(capture.state, 'GeothermalOre', 100)
+    capture.state['available_actions']['can_gather'] = []
+    with pytest.raises(RuntimeError, match='currently offered'):
+        controls.gather('GeothermalOre')
+
+
+def test_crew_demo_early_orders_fourth_field_return_and_unchanged_goals():
+    from tools.viewer.crew_demo import demonstrate
+    class OfferedSchedule:
+        def __init__(self):
+            self.state = crew_demo_observation()
+            self.events, self.clock = [], 20
+        def obs(self):
+            return self.state
+        def select(self, owner):
+            self.state['agent']['id'] = owner
+        def event(self, kind, argument):
+            self.clock += 1
+            self.events.append((self.state['agent']['id'], kind, argument))
+            return self.clock
+        def supply(self, lane):
+            return self.event('supply', lane)
+        def begin_move(self, zone):
+            return self.event('depart', zone)
+        def arrive(self, zone):
+            self.state['agent']['zone'] = zone
+            self.event('arrive', zone)
+        def move(self, zone):
+            tick = self.begin_move(zone)
+            self.arrive(zone)
+            return tick
+        def gather(self, raw):
+            self.event('gather', raw)
+        def process_heat(self):
+            self.event('process', 'HeatCell')
+        def deposit_heat(self):
+            self.event('deposit', 'HeatCell')
+    controls = OfferedSchedule()
+    initial = json.loads(json.dumps(controls.state['scenario_item_progress']))
+    result = demonstrate(controls)
+    assert controls.events[:3] == [(1, 'supply', 'power'), (2, 'supply', 'biofilter'), (3, 'depart', 128)]
+    assert (0, 'depart', 114) in controls.events
+    assert (3, 'gather', 'CryoCrystal') in controls.events
+    assert controls.events[-3:] == [(3, 'depart', 100), (3, 'arrive', 100), (0, 'deposit', 'HeatCell')]
+    assert result['queued_power_tick'] < result['fourier_departure_tick']
+    assert result['queued_biofilter_tick'] < result['fourier_departure_tick']
+    assert controls.state['scenario_item_progress'] == initial
+
+
+@pytest.mark.parametrize('field,value', [('config', None), ('mission', 'living_colony'),
+                                        ('seat', 0), ('scripted_crew', True), ('test_pings', True)])
+def test_crew_demo_is_explicit_creator_only_and_does_not_replace_canonical_schedules(field, value):
+    from types import SimpleNamespace
+    from tools.viewer.crew_demo import validate_options
+    args = SimpleNamespace(config='optional.toml', mission='first_supply', seat=None,
+                           scripted_crew=False, test_pings=False)
+    validate_options(args)
+    setattr(args, field, value)
+    with pytest.raises(ValueError, match='explicit first_supply'):
+        validate_options(args)
+
+
+def test_crew_demo_capture_binds_actual_loaded_hook_and_refuses_mutated_code(monkeypatch):
+    from pathlib import Path
+    from tools.viewer import producer, crew_demo
+    root = Path(__file__).resolve().parents[2]
+    binding = producer.loaded_crew_demo(root)
+    assert binding['sha256'] == producer.digest(root / 'tools/viewer/crew_demo.py')
+    monkeypatch.setattr(crew_demo, 'field_site', lambda *_: 999)
+    with pytest.raises(RuntimeError, match='callable differs'):
+        producer.loaded_crew_demo(root)
+
+
+def test_crew_demo_retains_initial_grant_refusal_without_input(tmp_path):
+    from tools.viewer.crew_demo import run_hook
+    capture = CrewDemoPublicCapture()
+    capture.hello['controller']['scientists'] = [0]
+    with pytest.raises(RuntimeError, match='commander grant'):
+        run_hook(None, capture, lambda *_: pytest.fail('input before grant'), tmp_path)
+    result = json.loads((tmp_path / 'crew-demo.json').read_text())
+    assert result['status'] == 'refused'
+    assert result['commands'] == []
+
+
+def test_crew_demo_capture_binds_opt_in_and_refuses_schedule_toggle(tmp_path, monkeypatch):
+    from pathlib import Path
+    from types import SimpleNamespace
+    from tools.viewer import producer, selfplay
+    root = Path(__file__).resolve().parents[2]
+    artifact = tmp_path / 'binary'
+    artifact.write_bytes(b'fixture executable bytes; never launched')
+    args = SimpleNamespace(renderer='native', mission='first_supply',
+                           bridge_binary=artifact, viewer_binary=artifact, crew_demo=True)
+    monkeypatch.setenv('THAW_SIM_BINARY', str(artifact))
+    monkeypatch.setattr(producer.subprocess, 'check_output',
+                        lambda command, **kwargs: 'frozen optional fixture' if command[1] == 'rev-parse' else '')
+    record = producer.begin(root, tmp_path, args, selfplay.LOADED_RUNNER_SHA256)
+    producer.validate(root, record)
+    assert record['artifacts']['runner/crew_demo.py']['sha256'] == producer.digest(root / 'tools/viewer/crew_demo.py')
+    assert 'crew_demo.py' in record['loaded_helpers']
+    args.crew_demo = False
+    with pytest.raises(RuntimeError, match='Optional crew input schedule changed'):
+        producer.validate(root, record)
+
+
+# Public journal/input seam adapted from the independently retained review.
+# This emits synchronous offered observations and receipts. Controller methods,
+# selector and Capture consumers below are the actual production implementations.
+class CrewDemoJournalFixture:
+    def __init__(self, directory, refusal=None):
+        self.path = directory / 'seat.jsonl'
+        self.capture = Capture(self.path)
+        self.tick, self.owner, self.turn = 10, 0, 0
+        self.refusal = refusal
+        self.moves = ''
+        self.events = []
+        self.agents = {k: {'id': k, 'zone': 100, 'location': {'kind': 'at_zone'},
+                          'inventory': []} for k in range(4)}
+        self.world = [{'zone_id': 100, 'resources': []},
+                      {'zone_id': 114, 'resources': [{'type': 'GeothermalOre', 'accessible': True, 'quantity': 30}]},
+                      {'zone_id': 128, 'resources': [{'type': 'CryoCrystal', 'accessible': True, 'quantity': 30}]}]
+        self.publish()
+
+    def append(self, row):
+        with self.path.open('a') as stream:
+            stream.write(json.dumps(row) + '\n')
+
+    def publish(self):
+        self.append({'type': 'hello', 'seat': self.owner, 'session_id': 'same-public-session',
+                     'controller': {'name': 'player', 'scientists': [0, 1, 2, 3]}})
+        a = self.agents[self.owner]
+        offers = {'can_move': True, 'can_gather': [], 'can_process': [], 'can_deposit': []}
+        if a['zone'] in (114, 128):
+            offers['can_gather'] = [{'node_id': 130 if a['zone'] == 114 else 132,
+                                    'resource_type': 'GeothermalOre' if a['zone'] == 114 else 'CryoCrystal'}]
+        if a['zone'] == 100:
+            offers['can_process'] = [{'station_id': 7, 'processable_inventory_slots': [4]}]
+            offers['can_deposit'] = [{'target_id': 9, 'accepts': ['HeatCell'], 'depositable_inventory_slots': [6]}]
+        self.append({'type': 'view', 'obs': {'tick': self.tick, 'agent': copy.deepcopy(a),
+                     'available_actions': offers, 'world': copy.deepcopy(self.world),
+                     'scenario_item_progress': [{'item': item, 'required': 1, 'delivered': 0}
+                                                for item in sorted(crew_demo.GOODS)]}})
+
+    def displayed(self, tick, zone=None):
+        assert self.capture.obs()['tick'] == tick
+        if zone is not None:
+            assert self.agents[self.owner]['zone'] == zone
+
+    def crew_button(self, owner, name):
+        assert name == crew_demo.NAMES[owner]
+        return ('select', owner)
+
+    def button(self, menu):
+        assert menu in ('Actions', 'Orders')
+        return ('menu', menu)
+
+    def press(self, button):
+        if button[0] == 'select':
+            self.owner = button[1]
+            self.tick += 1
+            self.publish()
+            self.turn += 1
+            self.append({'type': 'result', 'tool': 'select_scientist', 'turn_id': self.turn,
+                         'arguments': {'scientist': self.owner}, 'content': json.dumps({'status': 'selected'})})
+
+    def command(self, tool, args):
+        self.tick += 1
+        self.turn += 1
+        self.events.append((self.owner, tool, copy.deepcopy(args), self.tick))
+        a = self.agents[self.owner]
+        if tool == 'move_to':
+            a['zone'] = args['target_zone']
+            if self.refusal == 'busy-fourth-return' and self.owner == 3 and a['zone'] == 100:
+                a['location'] = {'kind': 'on_route'}
+        if tool == 'gather' and not (self.refusal == 'no-fourth-cargo' and self.owner == 3):
+            a['inventory'] = [{'slot': 4, 'item': 'GeothermalOre' if self.owner == 0 else 'CryoCrystal', 'quantity': 4}]
+        if tool == 'process':
+            assert args == {'station': 7, 'input_slot': 4}
+            a['inventory'] = [{'slot': 6, 'item': 'HeatCell', 'quantity': 4}]
+        if tool == 'deposit':
+            assert args == {'slot': 6, 'target': 9}
+        body = {'status': 'queued', 'command_id': str(self.turn), 'received_tick': self.tick,
+                'request': {'scientist': self.owner, 'tool': tool, 'arguments': args}}
+        if self.refusal == 'foreign-receipt':
+            body['request']['scientist'] = 0
+        self.append({'type': 'result', 'tool': tool, 'turn_id': self.turn,
+                     'arguments': args, 'content': json.dumps(body)})
+        self.publish()
+
+    def choose(self, label):
+        obs = self.capture.obs()
+        offers = obs['available_actions']
+        if isinstance(label, str):
+            lane = 'power' if 'power' in label else 'biofilter'
+            assert self.owner in (1, 2)
+            self.command('standing_order', {'kind': 'supply_trip', 'lane': lane})
+        elif label[0] == 'gather':
+            row, = offers['can_gather']
+            self.command('gather', {'resource_node': row['node_id']})
+        elif label[0] == 'process':
+            self.command('process', {'station': offers['can_process'][0]['station_id'], 'input_slot': 4})
+        elif label[0] == 'deposit':
+            self.command('deposit', {'slot': 6, 'target': offers['can_deposit'][0]['target_id']})
+        else:
+            raise AssertionError(label)
+
+    def key(self, key):
+        if key == 'm':
+            self.moves = ''
+        elif key == 'Enter':
+            self.command('move_to', {'target_zone': int(self.moves)})
+        else:
+            self.moves += key
+
+    def run(self, directory):
+        from tools.viewer import selfplay
+        return crew_demo.run_hook(self, self.capture,
+                                 lambda k, name: selfplay.select_scientist(self, self.capture, k, name),
+                                 directory, timeout=.6)
+
+
+
+@pytest.fixture
+def crew_demo_journal(tmp_path, monkeypatch):
+    import time
+    from tools.viewer import selfplay
+    real_sleep = time.sleep
+    # Every gesture writes all fixture receipts synchronously. Shorten only the
+    # post-click observation delay; these controls do not test runtime latency.
+    monkeypatch.setattr(selfplay.time, 'sleep',
+                        lambda seconds: real_sleep(.001 if seconds == .4 else seconds))
+    return CrewDemoJournalFixture(tmp_path)
+
+
+@pytest.mark.parametrize('command_id', ['unrelated-command', '9999', '0161', 161, None])
+def test_crew_demo_requires_canonical_string_command_identity(command_id):
+    from tools.viewer.crew_demo import check_receipt
+    row = crew_demo_queued()
+    assert check_receipt(row, 'process', {'station': 0, 'input_slot': 0}, 0) == 715
+    body = json.loads(row['content'])
+    if command_id is None:
+        body.pop('command_id')
+    else:
+        body['command_id'] = command_id
+    row['content'] = json.dumps(body)
+    with pytest.raises(RuntimeError, match='does not match'):
+        check_receipt(row, 'process', {'station': 0, 'input_slot': 0}, 0)
+
+
+def test_crew_demo_complete_hook_matches_all_actual_fixture_receipts(crew_demo_journal, tmp_path):
+    fixture = crew_demo_journal
+    result = fixture.run(tmp_path)
+    assert result['status'] == 'schedule-complete'
+    assert fixture.events[:3] == [(1, 'standing_order', {'kind': 'supply_trip', 'lane': 'power'}, 12),
+                                 (2, 'standing_order', {'kind': 'supply_trip', 'lane': 'biofilter'}, 14),
+                                 (3, 'move_to', {'target_zone': 128}, 16)]
+    assert fixture.events[-3:][0][:3] == (3, 'gather', {'resource_node': 132})
+    assert fixture.events[-3:][1][:3] == (3, 'move_to', {'target_zone': 100})
+    assert fixture.events[-1][:3] == (0, 'deposit', {'slot': 6, 'target': 9})
+    receipts = [row for row in fixture.capture.refresh()
+                if row['type'] == 'result' and row['tool'] != 'select_scientist']
+    assert len(result['commands']) == len(fixture.events) == len(receipts) == 10
+    for command, receipt in zip(result['commands'], receipts):
+        assert json.loads(receipt['content'])['command_id'] == str(command['turn_id'])
+    assert fixture.agents[3]['zone'] == 100
+    assert fixture.agents[3]['inventory'][0]['item'] == 'CryoCrystal'
+
+
+@pytest.mark.parametrize('command_id', ['unrelated-command', '9999', 161, None])
+def test_crew_demo_complete_hook_refuses_unbound_receipt(crew_demo_journal, tmp_path, command_id):
+    fixture = crew_demo_journal
+    append = fixture.append
+    def wrong_identity(row):
+        if row['type'] == 'result' and row['tool'] != 'select_scientist':
+            body = json.loads(row['content'])
+            if command_id is None:
+                body.pop('command_id')
+            else:
+                body['command_id'] = command_id
+            row['content'] = json.dumps(body)
+        append(row)
+    fixture.append = wrong_identity
+    with pytest.raises(RuntimeError, match='does not match'):
+        fixture.run(tmp_path)
+    recorded = json.loads((tmp_path / 'crew-demo.json').read_text())
+    assert recorded['status'] == 'refused' and recorded['commands'] == []
+    assert not any(row[1] == 'deposit' for row in fixture.events)
+
+
+@pytest.mark.parametrize('gesture', ['opening', 'selection'])
+def test_crew_demo_complete_hook_refuses_extra_menu_command(crew_demo_journal, tmp_path, gesture):
+    fixture = crew_demo_journal
+    press, choose = fixture.press, fixture.choose
+    def extra():
+        fixture.command('move_to', {'target_zone': fixture.agents[fixture.owner]['zone']})
+    def leaking_open(button):
+        if button[0] == 'menu':
+            extra()
+        press(button)
+    def leaking_choice(label):
+        extra()
+        choose(label)
+    if gesture == 'opening':
+        fixture.press = leaking_open
+    else:
+        fixture.choose = leaking_choice
+    with pytest.raises(RuntimeError, match='also submitted commands'):
+        fixture.run(tmp_path)
+    recorded = json.loads((tmp_path / 'crew-demo.json').read_text())
+    receipts = [row for row in fixture.capture.refresh()
+                if row['type'] == 'result' and row['tool'] != 'select_scientist']
+    assert recorded['status'] == 'refused' and recorded['commands'] == []
+    assert len(receipts) == 2
+    assert not any(row[1] == 'deposit' for row in fixture.events)
+
+
+@pytest.mark.parametrize('tool', ['standing_order', 'move_to'])
+@pytest.mark.parametrize('change', ['owner', 'command-id', 'arguments', 'request-tool',
+                                    'bool-turn', 'refused', 'malformed'])
+def test_crew_demo_complete_window_refuses_conflicting_updates(
+        crew_demo_journal, tmp_path, tool, change):
+    fixture = crew_demo_journal
+    append = fixture.append
+    def conflicting_update(row):
+        append(row)
+        if row['type'] != 'result' or row['tool'] != tool:
+            return
+        duplicate = copy.deepcopy(row)
+        body = json.loads(duplicate['content'])
+        if change == 'owner':
+            body['request']['scientist'] = (body['request']['scientist'] + 1) % 4
+        elif change == 'command-id':
+            body['command_id'] = 'unbound'
+        elif change == 'arguments':
+            body['request']['arguments'] = {'unexpected': 1}
+        elif change == 'request-tool':
+            body['request']['tool'] = 'gather'
+        elif change == 'bool-turn':
+            duplicate['turn_id'] = True
+        elif change == 'refused':
+            body['status'] = 'refused'
+        duplicate['content'] = '{' if change == 'malformed' else json.dumps(body)
+        append(duplicate)
+    fixture.append = conflicting_update
+    with pytest.raises(RuntimeError):
+        fixture.run(tmp_path)
+    recorded = json.loads((tmp_path / 'crew-demo.json').read_text())
+    assert recorded['status'] == 'refused'
+    assert not any(row[1] == 'deposit' for row in fixture.events)
+
+
+@pytest.mark.parametrize('tool', ['standing_order', 'move_to'])
+def test_crew_demo_complete_window_allows_identical_updates(crew_demo_journal, tmp_path, tool):
+    fixture = crew_demo_journal
+    append = fixture.append
+    def repeat(row):
+        append(row)
+        if row['type'] == 'result' and row['tool'] == tool:
+            duplicate = copy.deepcopy(row)
+            duplicate['content'] = json.dumps(json.loads(row['content']), indent=2)
+            append(duplicate)
+    fixture.append = repeat
+    recorded = fixture.run(tmp_path)
+    assert recorded['status'] == 'schedule-complete'
+    assert len(recorded['commands']) == len(fixture.events) == 10
