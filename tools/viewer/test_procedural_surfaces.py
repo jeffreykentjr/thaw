@@ -892,3 +892,121 @@ def test_shared_crystal_asset_has_bound_spatial_normal_map():
         pbr = material["pbrMetallicRoughness"]
         assert pbr["baseColorTexture"].get("texCoord", 0) == 0
         assert pbr["metallicRoughnessTexture"].get("texCoord", 0) == 0
+
+
+def _station_surface_source():
+    from optimize_glb_png import pack_glb
+    document, binary = unpack_glb(_equipment_source())
+    document['materials'][0]['name'] = 'hut shell ivory'
+    document['nodes'][0] = {
+        'name': 'service_bay_0', 'scale': [2, 3, 4], 'children': [1, 2],
+    }
+    document['nodes'].append({'name': 'fx_service_contact_0', 'translation': [0, 7.5, 2]})
+    # The raw exporter can omit charts or supply collapsed UVs. Construction
+    # finishing must build spatial charts without moving the physical surface.
+    del document['meshes'][0]['primitives'][0]['attributes']['TEXCOORD_0']
+    return pack_glb(document, binary)
+
+
+def test_station_surfaces_keep_indexed_geometry_and_owned_contacts():
+    from equipment_surfaces import accessor
+    from station_surfaces import finish
+    source = _station_surface_source()
+    before, old_binary = unpack_glb(source)
+    after, binary = unpack_glb(finish(source, size=128))
+    for key in ('nodes', 'scenes', 'scene'):
+        assert before[key] == after[key]
+    assert binary[:len(old_binary)] == old_binary
+    old_primitive = before['meshes'][0]['primitives'][0]
+    new_primitive = after['meshes'][0]['primitives'][0]
+    old_ids = accessor(before, old_binary, old_primitive['indices']).ravel()
+    new_ids = accessor(after, binary, new_primitive['indices']).ravel()
+    for attribute in ('POSITION', 'NORMAL'):
+        original = accessor(before, old_binary, old_primitive['attributes'][attribute])[old_ids]
+        changed = accessor(after, binary, new_primitive['attributes'][attribute])[new_ids]
+        assert np.array_equal(original, changed)
+    uv = accessor(after, binary, new_primitive['attributes']['TEXCOORD_0'])
+    # The parent stretches the one-unit edges to 0.2 and 0.3 meters.
+    assert np.allclose(uv[1]-uv[0], [1/3, 0], atol=1e-7)
+    assert np.allclose(uv[2]-uv[0], [0, 1], atol=1e-7)
+    frames = accessor(after, binary, new_primitive['attributes']['TANGENT'])
+    assert np.allclose(np.linalg.norm(frames[:, :3], axis=1), 1)
+    assert np.all(np.abs(frames[:, 3]) == 1)
+    assert after['materials'][0]['pbrMetallicRoughness']['baseColorFactor'] == before['materials'][0]['pbrMetallicRoughness']['baseColorFactor']
+
+
+@pytest.mark.parametrize('defect', ['rig', 'finished', 'shared_mesh', 'targets'])
+def test_station_surfaces_refuse_sources_that_cannot_keep_the_contract(defect):
+    from optimize_glb_png import pack_glb
+    from station_surfaces import finish
+    source = _station_surface_source()
+    document, binary = unpack_glb(source)
+    if defect == 'rig':
+        document['skins'] = [{'joints': [0]}]
+    elif defect == 'finished':
+        source = finish(source, size=128)
+    elif defect == 'shared_mesh':
+        document['nodes'].append({'mesh': 0})
+        document['scenes'][0]['nodes'].append(3)
+    else:
+        document['meshes'][0]['primitives'][0]['targets'] = [{'POSITION': 0}]
+    if defect != 'finished':
+        source = pack_glb(document, binary)
+    with pytest.raises(ValueError):
+        finish(source, size=128)
+
+
+def test_station_construction_maps_preserve_orm_and_have_recessed_fittings():
+    from station_surfaces import maps
+    pixels = maps('panel', .62, 0, size=256)
+    assert np.all(pixels['orm'][..., 0] == 255)
+    assert np.all(pixels['orm'][..., 2] == 0)
+    # Construction markings have four symmetric fitting seats, and the flat
+    # plate interior keeps its pigment rather than receiving a light bake.
+    assert np.all(pixels['base'][100:150, 100:150] == 255)
+    assert pixels['base'][25, 15, 0] < 240
+    assert np.array_equal(pixels['base'], pixels['base'][::-1, ::-1])
+    normals = pixels['normal'].astype(float)/255*2-1
+    assert np.allclose(np.linalg.norm(normals, axis=-1), 1, atol=.015)
+
+
+def test_station_half_shell_charts_join_across_triangles_and_keep_end_caps():
+    from equipment_surfaces import accessor
+    from optimize_glb_png import pack_glb
+    from station_surfaces import finish
+    document, _ = unpack_glb(_station_surface_source())
+    lo, hi = .2, .7
+    positions = np.array([
+        [-1, np.sin(lo), np.cos(lo)], [1, np.sin(lo), np.cos(lo)],
+        [-1, np.sin(hi), np.cos(hi)], [1, np.sin(hi), np.cos(hi)],
+        [-1, 0, 0], [-1, np.sin(lo), np.cos(lo)], [-1, np.sin(hi), np.cos(hi)],
+    ], dtype='<f4')
+    normals = np.array([
+        [0, np.sin(lo), np.cos(lo)], [0, np.sin(lo), np.cos(lo)],
+        [0, np.sin(hi), np.cos(hi)], [0, np.sin(hi), np.cos(hi)],
+        [-1, 0, 0], [-1, 0, 0], [-1, 0, 0],
+    ], dtype='<f4')
+    indices = np.array([0, 1, 2, 1, 3, 2, 4, 6, 5], dtype='<u4')
+    binary = bytearray()
+    document['bufferViews'] = []
+    document['accessors'] = []
+    for values, kind in ((positions, 'VEC3'), (normals, 'VEC3'), (indices, 'SCALAR')):
+        document['bufferViews'].append({'buffer': 0, 'byteOffset': len(binary), 'byteLength': values.nbytes})
+        document['accessors'].append({'bufferView': len(document['bufferViews'])-1,
+                                      'componentType': 5125 if kind == 'SCALAR' else 5126,
+                                      'count': len(values), 'type': kind})
+        binary.extend(values.tobytes())
+    document['buffers'][0]['byteLength'] = len(binary)
+    document['nodes'][0]['scale'] = [2, 2, 2]
+    document['meshes'][0]['name'] = 'hut shell'
+    document['meshes'][0]['primitives'][0].update(attributes={'POSITION': 0, 'NORMAL': 1}, indices=2)
+    after, output = unpack_glb(finish(pack_glb(document, bytes(binary)), size=128))
+    primitive = after['meshes'][0]['primitives'][0]
+    ids = accessor(after, output, primitive['indices']).ravel()
+    uv = accessor(after, output, primitive['attributes']['TEXCOORD_0'])[ids].reshape(-1, 3, 2)
+    assert np.array_equal(uv[0, 1], uv[1, 0])
+    assert np.array_equal(uv[0, 2], uv[1, 2])
+    edges = uv[:, 1:]-uv[:, :1]
+    area = edges[:, 0, 0]*edges[:, 1, 1]-edges[:, 0, 1]*edges[:, 1, 0]
+    assert np.all(np.abs(area)>1e-8), 'The physical end cap needs a planar chart'
+    assert np.allclose(uv[0, 2, 1]-uv[0, 0, 1], (hi-lo)*.2/.3, atol=1e-7)
