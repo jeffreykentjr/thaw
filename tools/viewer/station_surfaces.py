@@ -31,6 +31,9 @@ SURFACES = {
     'tube pale grey': ('metal', .2, .2),
     'stack oxide red': ('metal', .2, .2),
     'dish ceramic finish': ('metal', .2, .2),
+    'console_control_face': ('panel', .6, .3),
+    'console_cantilever_rail': ('metal', .2, .2),
+    'console_formed_shell': ('panel', .6, .3),
 }
 WIDTHS = {'SCALAR': 1, 'VEC2': 2, 'VEC3': 3, 'VEC4': 4}
 DTYPES = {5121: 'u1', 5123: '<u2', 5125: '<u4', 5126: '<f4'}
