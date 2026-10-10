@@ -18,6 +18,29 @@ configuration scope.
 
 ## Single seat with scripted companions
 
+### Optional creator worlds
+
+To inspect a spacious prototype through real input, provide its config and
+select the existing supply, emergency or living-colony input schedule:
+
+```sh
+.venv/bin/python tools/viewer/selfplay.py --config /path/to/ice_excavation.toml \
+  --mission first_supply --renderer native --record-video
+```
+
+The coordinator owns this development path. The config is copied unchanged
+before launch, its declared seed is passed explicitly, and inherited simulator
+modifiers are cleared for the creator host. Recorded capture rejects a changed
+copy or a live action header with different config, seed or simulator inputs.
+These bindings protect human review from a movie silently captured with the
+wrong prototype or the host's default seed. The selected mission label names
+the input schedule; it does not establish curated admission. A prototype must
+offer that schedule's commands and goals. Failed attempts retain their evidence.
+This path has source controls; actual native and browser prototype sessions
+remain required. Without `--config`, curated admission remains required.
+
+### Canonical supply companions
+
 ```sh
 .venv/bin/python tools/viewer/selfplay.py --mission first_supply --seat 0 --scripted-crew --renderer native
 .venv/bin/python tools/viewer/selfplay.py --mission first_supply --seat 0 --scripted-crew --renderer webgpu --start-click --enable-sound --browser-size 900x650

@@ -2826,6 +2826,102 @@ def test_host_spawn_failure_closes_and_removes_private_stream(tmp_path, monkeypa
     assert raised.value is original
     out = next(tmp_path.iterdir())
     assert streams[0].closed and not (out/'host.private.log').exists()
+
+
+@pytest.mark.parametrize('mission,seed', [('first_supply', 42), ('field_emergency', 227), ('living_colony', 1209)])
+def test_creator_host_stages_original_seed_and_clears_inherited_modifiers(tmp_path, monkeypatch, mission, seed):
+    from pathlib import Path
+    from types import SimpleNamespace
+    from tools.viewer import selfplay
+    source = selfplay.ROOT / f'episodes/play/{mission}.toml'
+    expected = source.read_bytes()
+    monkeypatch.setenv('THAW_SIM_EXTRA_ARGS', '--lua-mod unrelated.lua --seed 999')
+    spawned = []
+    original = OSError('host spawn failure after input staging')
+    def spawn(argv, **options):
+        spawned.append((argv, options))
+        raise original
+    monkeypatch.setattr(selfplay.subprocess, 'Popen', spawn)
+    args = SimpleNamespace(config=source, out=tmp_path, renderer='native', mission=mission,
+                           pace=30, bridge_binary=tmp_path/'bridge', verification=tmp_path/'admissions',
+                           seat=None, scripted_crew=False)
+    with pytest.raises(OSError) as raised:
+        selfplay.run(args)
+    assert raised.value is original
+    argv, options = spawned[0]
+    staged = Path(argv[argv.index('--config') + 1])
+    assert staged.read_bytes() == expected and staged != source
+    assert argv[argv.index('--seed') + 1] == str(seed)
+    assert '--mission' not in argv and 'THAW_SIM_EXTRA_ARGS' not in options['env']
+    assert options['stdout'].closed and not (staged.parent/'host.private.log').exists()
+    assert source.read_bytes() == expected
+
+
+@pytest.mark.parametrize('seed_text', ['', 'seed = true', 'seed = -1', 'seed = 18446744073709551616'])
+def test_invalid_creator_seed_refuses_before_host_or_output(tmp_path, monkeypatch, seed_text):
+    from types import SimpleNamespace
+    from tools.viewer import selfplay
+    config = tmp_path/'invalid.toml'
+    config.write_text(seed_text + '\n')
+    monkeypatch.setattr(selfplay.subprocess, 'Popen', lambda *_a, **_k: pytest.fail('No host'))
+    output = tmp_path/'never-created'
+    with pytest.raises(ValueError, match='unsigned 64-bit'):
+        selfplay.run(SimpleNamespace(config=config, mission='first_supply', out=output))
+    assert not output.exists()
+
+
+@pytest.mark.parametrize('mission,pings', [('research_fieldwork', False), ('first_supply', True)])
+def test_unsupported_creator_schedule_refuses_before_output(tmp_path, mission, pings):
+    from types import SimpleNamespace
+    from tools.viewer import selfplay
+    with pytest.raises(ValueError):
+        selfplay.run(SimpleNamespace(config=tmp_path/'absent.toml', mission=mission,
+                                    test_pings=pings, out=tmp_path/'never-created'))
+    assert not (tmp_path/'never-created').exists()
+
+
+@pytest.mark.parametrize('mutation', [None, 'declared_seed', 'config_copy', 'config_header', 'seed', 'seed_type',
+                                     'simulator', 'modifiers', 'external'])
+def test_creator_capture_binds_actual_host_inputs(tmp_path, monkeypatch, mutation):
+    from types import SimpleNamespace
+    from tools.viewer import producer
+    runner = tmp_path/'tools/viewer'
+    runner.mkdir(parents=True)
+    for name in producer.RUNNER_FILES:
+        (runner/name).write_text('bound source fixture')
+    for name in ('sim', 'bridge', 'viewer'):
+        (tmp_path/name).write_bytes(('bound ' + name).encode())
+    out = tmp_path/'run'
+    (out/'session').mkdir(parents=True)
+    config = out/'config.toml'
+    config.write_text('seed = 227\n')
+    header = {'type': 'header', 'config': config.read_text(), 'seed': 227,
+              'sim_sha256': producer.digest(tmp_path/'sim'), 'extra_args': [], 'external_sha256': {}}
+    args = SimpleNamespace(renderer='native', mission='field_emergency', input_config=config,
+                           input_seed=227, bridge_binary=tmp_path/'bridge', viewer_binary=tmp_path/'viewer')
+    monkeypatch.setenv('THAW_SIM_BINARY', str(tmp_path/'sim'))
+    monkeypatch.setattr(producer, 'source_revision', lambda _: 'frozen fixture')
+    monkeypatch.setattr(producer, 'loaded_helpers', lambda _: {'focused-input-fixture': 'same'})
+    if mutation == 'declared_seed':
+        args.input_seed = 42
+        with pytest.raises(RuntimeError, match='declared creator seed'):
+            producer.begin(tmp_path, out, args, producer.digest(runner/'selfplay.py'))
+        assert not (out/'producer.json').exists()
+        return
+    record = producer.begin(tmp_path, out, args, producer.digest(runner/'selfplay.py'))
+    if mutation == 'config_copy': config.write_text('seed = 42\n')
+    elif mutation == 'config_header': header['config'] = 'seed = 42\n'
+    elif mutation == 'seed': header['seed'] = 42
+    elif mutation == 'seed_type': header['seed'] = 227.0
+    elif mutation == 'simulator': header['sim_sha256'] = 'another build'
+    elif mutation == 'modifiers': header['extra_args'] = ['--seed', '42']
+    elif mutation == 'external': header['external_sha256'] = {'unrelated.lua': 'another input'}
+    (out/'session/actions.jsonl').write_text(json.dumps(header) + '\n')
+    if mutation is None:
+        producer.validate(tmp_path, record)
+    else:
+        with pytest.raises(RuntimeError, match='changed during the run|Live creator inputs differ'):
+            producer.validate(tmp_path, record)
     assert not (out/'result.json').exists()
 
 
