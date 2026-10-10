@@ -20,6 +20,8 @@ use crate::replay::{DerivedTable, EpisodeInfo, Frame, MapData, Replay, ReplayRes
 pub struct Appearance {
     pub scene: String,
     pub scale: f32,
+    #[serde(default)]
+    pub foundation: bool,
 }
 
 impl Appearance {
@@ -77,6 +79,7 @@ pub(crate) struct Layout {
     /// corners when a cantilever panel projects forward from a taller body.
     pub(crate) task_vertices: [Arc<[Vec3]>; 4],
     pub(crate) footprints: Arc<[Footprint]>,
+    pub(crate) foundation: Option<Arc<super::station_foundation::Foundation>>,
     surfaces: Arc<[Surface]>,
     pads: Arc<[Surface]>,
     cells: HashMap<(i32, i32), Vec<usize>>,
@@ -155,7 +158,7 @@ fn segment_surface_distance(a: Vec2, b: Vec2, surface: &Surface) -> f32 {
         .min(segment_distance(a, b, e, c))
 }
 
-fn convex_outline(mut points: Vec<Vec2>) -> Vec<Vec2> {
+pub(super) fn convex_outline(mut points: Vec<Vec2>) -> Vec<Vec2> {
     points.sort_by(|a, b| a.x.total_cmp(&b.x).then(a.y.total_cmp(&b.y)));
     points.dedup();
     let mut lower: Vec<Vec2> = Vec::new();
@@ -187,6 +190,11 @@ fn convex_outline(mut points: Vec<Vec2>) -> Vec<Vec2> {
 }
 
 impl Layout {
+    pub(crate) fn matches_map(&self, map: &MapData) -> bool {
+        map.zones.iter().any(|z| {
+            z.is_outpost && z.id == self.zone && Vec2::new(z.x, z.y).distance(self.center) < 0.01
+        })
+    }
     pub(crate) fn joint_work_stance(&self) -> bool {
         self.approach_entities.iter().all(Option::is_some)
     }
@@ -648,7 +656,13 @@ pub(crate) fn drawable(
         return true;
     }
     inputs(replay).is_some_and(|layout| {
-        !layout.draw_meshes.is_empty()
+        let supported = layout.foundation.as_ref().is_none_or(|foundation| {
+            super::installed_terrain::inputs(replay)
+                .and_then(|s| s.foundation)
+                .is_some_and(|s| s.foundation == *foundation)
+        });
+        supported
+            && !layout.draw_meshes.is_empty()
             && layout.draw_meshes.iter().all(|(owner, id)| {
                 parts.get(*owner).is_ok_and(|mesh| mesh.0.id() == *id)
                     && meshes
@@ -988,6 +1002,7 @@ fn derive(
         bays: [bays[0]?, bays[1]?, bays[2]?, bays[3]?],
         task_vertices,
         footprints: bounds.into_values().collect(),
+        foundation: None,
         surfaces: surfaces.into(),
         pads: pads.into(),
         cells,
@@ -1256,6 +1271,22 @@ pub(crate) fn update_layout(
                     layout.draw_meshes = stamp.iter().map(|(e, id, _, _)| (*e, *id)).collect();
                     layout.anchor_entities = anchor_entities;
                     layout
+                })
+                .and_then(|mut layout| {
+                    if super::presentation::station_layout().is_some_and(|a| a.foundation) {
+                        layout.foundation = Some(Arc::new(
+                            super::station_foundation::Foundation::derive(
+                                zone.id,
+                                world.translation().y,
+                                surfaces
+                                    .iter()
+                                    .map(|(module, s)| (module.as_str(), s.owner, s.vertices)),
+                            )
+                            .map_err(|reason| warn!("Station foundation refused: {reason}"))
+                            .ok()?,
+                        ));
+                    }
+                    Some(layout)
                 })
                 .map(Arc::new);
             root.stamp = stamp;
@@ -1748,6 +1779,49 @@ pub(crate) mod tests {
         panic!("loaded candidate did not publish: {count} actual mesh instances");
     }
 
+    pub(crate) fn enable_foundation(app: &mut App) -> Arc<Layout> {
+        let source = inputs(app.world().resource::<ReplayRes>()).unwrap();
+        let datum = app
+            .world()
+            .get::<GlobalTransform>(source.root)
+            .unwrap()
+            .translation()
+            .y;
+        let mut triangles = Vec::new();
+        for (owner, id) in source.draw_meshes.iter() {
+            let mut named = *owner;
+            let module = loop {
+                if let Some(name) = app.world().get::<Name>(named)
+                    && let Some(module) = module(name.as_str())
+                {
+                    break module.to_owned();
+                }
+                named = app.world().get::<ChildOf>(named).unwrap().parent();
+            };
+            let transform = app.world().get::<GlobalTransform>(*owner).unwrap();
+            let meshes = app.world().resource::<Assets<Mesh>>();
+            triangles.extend(meshes.get(*id).unwrap().triangles().unwrap().map(|t| {
+                (
+                    module.to_owned(),
+                    *owner,
+                    t.vertices.map(|p| transform.transform_point(p)),
+                )
+            }));
+        }
+        let mut layout = (*source).clone();
+        layout.foundation = Some(Arc::new(
+            super::super::station_foundation::Foundation::derive(layout.zone, datum, triangles)
+                .unwrap(),
+        ));
+        let layout = Arc::new(layout);
+        app.world_mut()
+            .get_mut::<LayoutRoot>(layout.root)
+            .unwrap()
+            .layout = Some(layout.clone());
+        publish(app.world().resource::<ReplayRes>(), Some(layout.clone()));
+        layout
+    }
+
     /// Construct and publish the same primary inputs consumed by the camera.
     pub(crate) fn install_camera_primary(app: &mut App, tick: f32, fog: &FogView) {
         use std::sync::Arc;
@@ -1781,6 +1855,7 @@ pub(crate) mod tests {
             map: Arc::new(replay.map.clone()),
             key: key.clone(),
             applied: Arc::from(known.clone()),
+            foundation: None,
         };
         let handle = app
             .world_mut()

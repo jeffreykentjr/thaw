@@ -20,6 +20,7 @@ pub(crate) struct InstalledInputs {
     pub(crate) map: Arc<MapData>,
     pub(crate) known: Arc<[Region]>,
     pub(crate) revision: u64,
+    pub(crate) foundation: Option<Arc<super::station_foundation::Installed>>,
 }
 
 #[derive(Clone, Default)]
@@ -167,7 +168,16 @@ pub(super) fn publish(
         })
         .collect();
     let mut snapshot = table.0.lock().unwrap_or_else(|e| e.into_inner());
-    if snapshot.key.as_ref() == Some(&key) && snapshot.known_key == known_key {
+    let same_foundation =
+        snapshot
+            .inputs
+            .as_ref()
+            .is_some_and(|old| match (&old.foundation, &source.foundation) {
+                (None, None) => true,
+                (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+                _ => false,
+            });
+    if snapshot.key.as_ref() == Some(&key) && snapshot.known_key == known_key && same_foundation {
         return;
     }
     snapshot.revision = snapshot.revision.wrapping_add(1);
@@ -175,6 +185,7 @@ pub(super) fn publish(
         map,
         known: source.applied.clone(),
         revision: snapshot.revision,
+        foundation: source.foundation.clone(),
     });
     snapshot.key = Some(key);
     snapshot.known_key = known_key;
@@ -209,6 +220,7 @@ mod tests {
                 map: map.clone(),
                 key: (key.clone()).clone(),
                 applied: Arc::from([]),
+                foundation: None,
             })),
             &meshes,
             key.clone(),
@@ -224,6 +236,7 @@ mod tests {
                 map: map.clone(),
                 key: (key.clone()).clone(),
                 applied: Arc::from([]),
+                foundation: None,
             })),
             &meshes,
             key.clone(),
@@ -241,6 +254,7 @@ mod tests {
                 map: map.clone(),
                 key: (key.clone()).clone(),
                 applied: Arc::from([]),
+                foundation: None,
             })),
             &meshes,
             key.clone(),
@@ -255,6 +269,7 @@ mod tests {
                 map: map,
                 key: (key).clone(),
                 applied: Arc::from([]),
+                foundation: None,
             })),
             &meshes,
             key,
@@ -270,6 +285,7 @@ mod tests {
                 map: Arc::new(replay.map.clone()),
                 key: (LayoutKey::new(&replay)).clone(),
                 applied: Arc::from([]),
+                foundation: None,
             })),
             &meshes,
             LayoutKey::new(&replay),
@@ -299,6 +315,7 @@ mod tests {
                     map: Arc::new(old.map.clone()),
                     key: LayoutKey::new(&old),
                     applied: Arc::from([]),
+                    foundation: None,
                 },
             ))
             .id();
@@ -376,6 +393,7 @@ mod tests {
                 map: Arc::new(source.map.clone()),
                 key: LayoutKey::new(source),
                 applied: Arc::from(applied),
+                foundation: None,
             };
             publish(
                 target,
@@ -435,6 +453,7 @@ mod tests {
                 map: installed.clone(),
                 key: (LayoutKey::new(&old)).clone(),
                 applied: Arc::from(applied.as_slice()),
+                foundation: None,
             })),
             &meshes,
             LayoutKey::new(&old),
@@ -468,6 +487,7 @@ mod tests {
                 map: Arc::new(replay.map.clone()),
                 key: (key.clone()).clone(),
                 applied: Arc::from(known.as_slice()),
+                foundation: None,
             })),
             &meshes,
             key.clone(),
@@ -495,6 +515,7 @@ mod tests {
                 map: Arc::new(replay.map.clone()),
                 key: (key).clone(),
                 applied: Arc::from(&known[..1]),
+                foundation: None,
             })),
             &meshes,
             key,
@@ -619,6 +640,7 @@ mod thermal_camera_regression {
                     map: Arc::new(previous.map.clone()),
                     key: LayoutKey::new(&previous),
                     applied: Arc::from(old_known.as_slice()),
+                    foundation: None,
                 },
                 Transform::default(),
                 Visibility::Inherited,
@@ -809,6 +831,7 @@ mod receipt_contact_regression {
             map: Arc::new(old.map.clone()),
             key: LayoutKey::new(&old),
             applied: old_regions.clone().into(),
+            foundation: None,
         };
         publish(
             &live,

@@ -96,6 +96,24 @@ def test_station_layout_rejects_unbound_coordinates_paths_and_scales(layout):
             inputs.document(json.dumps({'version': 1, 'station_layout': layout}))
 
 
+@pytest.mark.parametrize('foundation', [None, 0, 1, 'true', [], {}])
+def test_station_foundation_requires_explicit_boolean(foundation):
+    with pytest.raises(ValueError, match='boolean'):
+        inputs.document(json.dumps({'version': 1, 'station_layout': {
+            'scene': 'station.glb#Scene0', 'scale': 1, 'foundation': foundation}}))
+
+
+@pytest.mark.parametrize('foundation', [False, True])
+def test_station_foundation_boolean_is_consumed_in_native_and_browser_staging(tmp_path, foundation):
+    root, source, out = sample(tmp_path)
+    (root / 'assets/station.glb').write_bytes(glb({'asset': {'version': '2.0'}, 'scenes': [{'nodes': []}]}))
+    source.write_text(json.dumps({'version': 1, 'root': 'assets', 'station_layout': {
+        'scene': 'station.glb#Scene0', 'scale': 1, 'foundation': foundation}}))
+    staged = inputs.stage(source, out)
+    for path in (staged['native_pack'], staged['browser_pack']):
+        assert json.loads(path.read_text())['station_layout']['foundation'] is foundation
+
+
 @pytest.mark.parametrize('field,classes', [('contact_sounds', ['crystal', 'ore']),
                                           ('action_sounds', ['process_start', 'process_work', 'process_complete', 'repel_charge', 'repel', 'leviathan_retreat'])])
 def test_sounds_are_consumed_bound_and_served_for_both_routes(tmp_path, field, classes):
