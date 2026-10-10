@@ -100,6 +100,102 @@ def read_suit(source):
     return document, binary, node, fields, indices, names
 
 
+def inspect_skin_deformation(rest, triangles, vertex_blends):
+    """Compare raw-rest winding with average affine transport at every face.
+
+    A vertex blend is an affine matrix, not the spatial skin Jacobian. The
+    edge decomposition includes the term caused by changing vertex weights.
+    Reference-normal folds and exact surface intersections are separate facts.
+    """
+    rest = np.asarray(rest, dtype=float)
+    triangles = np.asarray(triangles)
+    blends = np.asarray(vertex_blends, dtype=float)
+    require(
+        rest.ndim == 2 and rest.shape[1] == 3 and len(rest) > 0
+        and triangles.ndim == 2 and triangles.shape[1] == 3 and len(triangles) > 0
+        and np.issubdtype(triangles.dtype, np.integer)
+        and np.all((triangles >= 0) & (triangles < len(rest)))
+        and blends.shape == (len(rest), 4, 4)
+        and np.isfinite(rest).all() and np.isfinite(blends).all()
+        and np.allclose(blends[:, 3], [0, 0, 0, 1], rtol=0, atol=3e-7),
+        "finite raw-rest triangles and affine vertex blends required",
+    )
+    raw = rest[triangles]
+    require(
+        np.all(np.linalg.norm(np.cross(raw[:, 1] - raw[:, 0], raw[:, 2] - raw[:, 0]), axis=1) > 0),
+        "nondegenerate raw-rest triangles required",
+    )
+    points = np.einsum("nij,nj->ni", blends, np.c_[rest, np.ones(len(rest))])[:, :3]
+    posed = points[triangles]
+    actual_normal = np.cross(posed[:, 1] - posed[:, 0], posed[:, 2] - posed[:, 0])
+    average = blends[triangles].mean(axis=1)[:, :3, :3]
+    transported = [np.einsum("nij,nj->ni", average, raw[:, i] - raw[:, 0]) for i in (1, 2)]
+    reference_normal = np.cross(*transported)
+    actual_area = np.linalg.norm(actual_normal, axis=1)
+    reference_area = np.linalg.norm(reference_normal, axis=1)
+    folds = np.flatnonzero(np.einsum("ni,ni->n", actual_normal, reference_normal) < 0)
+    collapsed = np.flatnonzero(actual_area == 0).tolist()
+    edge_error, weight_terms = 0., []
+    for a, b in ((0, 1), (0, 2), (1, 2)):
+        ia, ib = triangles[:, a], triangles[:, b]
+        mean = (blends[ia] + blends[ib]) * .5
+        affine = np.einsum("nij,nj->ni", mean[:, :3, :3], rest[ib] - rest[ia])
+        weight = np.einsum(
+            "nij,nj->ni", blends[ib] - blends[ia],
+            np.c_[(rest[ib] + rest[ia]) * .5, np.ones(len(triangles))],
+        )[:, :3]
+        edge_error = max(edge_error, float(np.linalg.norm(points[ib] - points[ia] - affine - weight, axis=1).max()))
+        weight_terms.append(np.linalg.norm(weight, axis=1))
+    return {
+        "vertices": len(rest), "triangles": len(triangles),
+        "reference_normal_fold_triangle_ids": folds.tolist(),
+        "collapsed_posed_triangle_ids": collapsed,
+        "collapsed_average_affine_reference_triangle_ids": np.flatnonzero(reference_area == 0).tolist(),
+        "nonpositive_vertex_blend_determinant_ids": np.flatnonzero(np.linalg.det(blends[:, :3, :3]) <= 0).tolist(),
+        "maximum_edge_decomposition_error_world_units": edge_error,
+        "maximum_edge_weight_change_term_world_units": float(np.max(weight_terms)),
+        "surface_intersections": None if collapsed else inspect_intersections(points, triangles),
+        "surface_intersections_unavailable_reason": "Collapsed posed faces prevent the complete nondegenerate-triangle query; no faces were dropped." if collapsed else None,
+        "limits": "Raw GLB rest positions reskinned in f64. Fold winding is compared with the average affine transport of each rest face; it is not an intersection test or full spatial skin Jacobian. Exact surface predicates are reported separately. Soles, hardware, continuous motion, installed renderers and art approval are not established.",
+    }
+
+
+def diagnose_suit_pose(source, loaded_reference, bone_world):
+    """Use one loaded kit's raw surface, palette and inverse binds.
+
+    bone_world contains explicit world matrices in glTF column order, not
+    model-local transforms, skin matrices or already-posed vertex arrays.
+    The reference must name this source and its complete loaded suit indices.
+    The caller remains responsible for the supplied pose's physical provenance.
+    """
+    require(
+        isinstance(loaded_reference, dict)
+        and Path(loaded_reference.get("actual_loaded_source_path", "")).resolve() == Path(source).resolve(),
+        "pose reference must name the consumed source kit",
+    )
+    document, binary, node, fields, indices, names = read_suit(source)
+    loaded = [m for m in loaded_reference.get("meshes", []) if m.get("mesh") == node["name"]]
+    require(
+        len(loaded) == 1 and loaded[0].get("source_indices") == indices.tolist(),
+        "complete loaded suit topology must match the raw source",
+    )
+    require(isinstance(bone_world, dict) and all(name in bone_world for name in names), "complete named world bone palette required")
+    frames = np.asarray([bone_world[name] for name in names], dtype=float)
+    require(frames.shape == (len(names), 16) and np.isfinite(frames).all(), "finite column-order world bone matrices required")
+    frames = frames.reshape(-1, 4, 4).transpose(0, 2, 1)
+    skin = document["skins"][node["skin"]]
+    binds = read_array(document, binary, skin["inverseBindMatrices"])
+    require(binds.shape == (len(names), 16), "complete source inverse-bind palette required")
+    binds = binds.reshape(-1, 4, 4).transpose(0, 2, 1).astype(float)
+    require(
+        np.allclose(frames[:, 3], [0, 0, 0, 1], rtol=0, atol=1e-12)
+        and np.allclose(binds[:, 3], [0, 0, 0, 1], rtol=0, atol=1e-12),
+        "affine world frames and source inverse binds required",
+    )
+    blends = np.einsum("nvab,nv->nab", (frames @ binds)[fields["JOINTS_0"]], fields["WEIGHTS_0"])
+    return inspect_skin_deformation(fields["POSITION"], indices.reshape(-1, 3), blends)
+
+
 def closest_triangle_barycentric(point, triangle):
     """Closest point on the actual source triangle in f64, including its edges."""
     point, triangle = np.asarray(point, dtype=float), np.asarray(triangle, dtype=float)
