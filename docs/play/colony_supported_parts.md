@@ -48,6 +48,32 @@ unchanged parentage and extras and refused changes beyond serialization error.
 Roots retain the existing chart transform. This prevents floating point parent
 decomposition from opening an authored seam during the material pass.
 
+The supported material pass now validates the actual input and final exported
+`Scene0`, including indexed surfaces, all parent transforms, authored points,
+socket closure and the rest seam. It converts the extras from Blender Z-up to
+glTF Y-up before matching their real surface vertices. Exact duplicate socket
+positions at UV or material seams are joined only in a temporary validation
+copy; the GLB and emitted surface records retain their original indices.
+An invalid source is rejected before Blender starts. A broken final export
+raises an error before a successful asset result or contact sheet is produced.
+
+Inspect an exported candidate without running Blender:
+
+```sh
+.venv/bin/python tools/viewer/probe_colony_support.py /tmp/colony-candidate/restyled/mesh/thaw_trellis_moss_adult.glb \
+    --snapshot /tmp/colony-surface-records.json
+```
+
+The report gives complete bounds and authored support points in world Y-up
+coordinates. The optional snapshot contains each actual primitive's local
+vertices, triangle indices and parent-resolved matrix for a later placement
+consumer. It requires a new output file and cannot overwrite an earlier
+snapshot. The decoder accepts at most 64 MiB, 512 nodes, 200,000 vertices and
+50,000 triangles; these resource limits do not replace the smaller art budget.
+The retained budgeted adult passes this exported check for all three bushes
+and all 13,758 triangles. This establishes usable source geometry, while
+installed-terrain support and a mature grove composition remain open.
+
 `--supported-parts --budgeted-adult --only adult` selects a separate authored
 adult topology. It retains all three grown bush layouts and every support part,
 but constructs fewer angular samples and profile rings in the cups, and fewer
