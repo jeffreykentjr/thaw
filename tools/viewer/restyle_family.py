@@ -1033,6 +1033,9 @@ def run_asset(manifest: dict, asset: dict, out_dir: Path, sheets: Path | None) -
                 check=True, capture_output=True).stdout)
         else:
             source = (ROOT / asset["source"]).resolve()
+        if asset.get('supported_parts'):
+            from probe_colony_support import exported_snapshot
+            exported_snapshot(source)
         report_path = Path(tmp) / "report.json"
         job = {
             "asset": asset,
@@ -1081,6 +1084,8 @@ def run_asset(manifest: dict, asset: dict, out_dir: Path, sheets: Path | None) -
     if colors:
         quantize_glb_pngs(output, colors)
     optimize_embedded_pngs(output)
+    if asset.get('supported_parts'):
+        exported_snapshot(output)
     report["bytes"] = output.stat().st_size
     if sheets is not None:
         from asset_sheet import sheet

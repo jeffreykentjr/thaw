@@ -5,6 +5,7 @@ import json
 import math
 import os
 import subprocess
+import struct
 import sys
 from pathlib import Path
 
@@ -15,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from colony_support import check_original_surfaces, check_restyle, enclosed, restore_child_transforms, validate
 from restyle_family import run_asset, supported_colony_assets
 from fungus_budgeted_adult import profile_samples
+from probe_colony_support import exported_snapshot, probe
 
 
 @pytest.mark.skipif(not os.environ.get('THAW_COLONY_AUTHORING_BASELINE'),
@@ -57,6 +59,163 @@ def scene():
                         'attachment':copy.deepcopy(ring if attached else []),
                         'support':copy.deepcopy(ring if role == 'basal_core' or role.startswith(('buttress_', 'tendril_', 'pod_', 'nodule_', 'foot_cup_')) else [])})
     return records
+
+
+def exported_glb(tmp_path, *, mutate=None, split_seams=False, other_default=False):
+    """Literal indexed GLB, with Blender extras and converted mesh positions."""
+    records = scene()
+    nodes, meshes, views, accessors = [], [], [], []
+    binary = bytearray()
+
+    def accessor(values, code, kind):
+        binary.extend(b'\0' * (-len(binary) % 4))
+        offset = len(binary)
+        binary.extend(b''.join(struct.pack('<' + code, *value) for value in values))
+        views.append({'buffer': 0, 'byteOffset': offset, 'byteLength': len(binary) - offset})
+        accessors.append({'bufferView': len(views) - 1, 'componentType': 5126 if kind == 'VEC3' else 5123,
+                          'count': len(values), 'type': kind})
+        return len(accessors) - 1
+
+    names = {record['name']: index for index, record in enumerate(records)}
+    for record in records:
+        extras = ({'colony_root': True, 'colony_pods': record['pods']} if record.get('root') else
+                  {'colony_part': record['part'], 'colony_attachment': np.asarray(record['attachment']).reshape(-1).tolist(),
+                   'colony_support': np.asarray(record['support']).reshape(-1).tolist()})
+        node = {'name': record['name'], 'extras': extras}
+        if record.get('root'):
+            node['translation'] = [6, 7, 8]
+            node['scale'] = [2, 3, 4]
+        else:
+            vertices = np.asarray(record['vertices'])[:, [0, 2, 1]]
+            vertices[:, 2] *= -1
+            faces = np.asarray(record['faces'])
+            if split_seams:
+                vertices = vertices[faces.reshape(-1)]
+                faces = np.arange(len(vertices)).reshape(-1, 3)
+            position = accessor(vertices.tolist(), 'fff', 'VEC3')
+            indices = accessor([[int(i)] for i in faces.reshape(-1)], 'H', 'SCALAR')
+            meshes.append({'primitives': [{'attributes': {'POSITION': position}, 'indices': indices}]})
+            node['mesh'] = len(meshes) - 1
+        nodes.append(node)
+    for index, record in enumerate(records):
+        if record.get('parent'):
+            nodes[names[record['parent']]].setdefault('children', []).append(index)
+    scenes = [{'nodes': [0]}]
+    if other_default:
+        nodes.append({'name': 'unrelated', 'mesh': 0, 'translation': [100, 0, 0]})
+        scenes.append({'nodes': [len(nodes) - 1]})
+    document = {'asset': {'version': '2.0'}, 'scene': 1 if other_default else 0, 'scenes': scenes,
+                'nodes': nodes, 'meshes': meshes, 'bufferViews': views, 'accessors': accessors,
+                'buffers': [{'byteLength': len(binary)}]}
+    if mutate:
+        mutate(document)
+    encoded = json.dumps(document).encode()
+    encoded += b' ' * (-len(encoded) % 4)
+    binary.extend(b'\0' * (-len(binary) % 4))
+    chunks = struct.pack('<I4s', len(encoded), b'JSON') + encoded
+    chunks += struct.pack('<I4s', len(binary), b'BIN\0') + binary
+    path = tmp_path / 'colony.glb'
+    path.write_bytes(b'glTF' + struct.pack('<II', 2, 12 + len(chunks)) + chunks)
+    return path
+
+
+@pytest.mark.parametrize('split_seams', [False, True])
+def test_actual_export_converts_extras_basis_and_keeps_complete_surfaces(tmp_path, split_seams):
+    path = exported_glb(tmp_path, split_seams=split_seams, other_default=True)
+    result, records = probe(path)
+    assert len(result['bushes']) == 1
+    assert result['bushes'][0]['triangles'] == sum(len(r.get('faces', [])) for r in scene())
+    assert result['bushes'][0]['world_bounds'] == [[4, 4, 4], [8, 10, 12]]
+    core = part(records, 'basal_core')
+    assert core['attachment'][1] == [0, 0, -.2]
+    assert np.asarray(core['matrix'])[:3, 3].tolist() == [6, 7, 8]
+    assert result['bushes'][0]['authored_support_world']['basal_core'][1] == [6, 7, 7.2]
+    # Validation joins exact socket aliases in a temporary copy only.
+    socket = part(records, 'socket_stem_canopy')
+    assert len(socket['vertices']) == (24 if split_seams else 6)
+
+
+@pytest.mark.parametrize('mutation', [
+    lambda d: d['nodes'][1]['extras'].update(colony_attachment=[0, 0, .1]),
+    lambda d: d['nodes'][2]['extras'].update(colony_support=[True, 0, 0]),
+    lambda d: d['nodes'][0].update(mesh=0),
+    lambda d: d['nodes'][0]['extras'].update(colony_root=1),
+    lambda d: d['nodes'][2].update(translation=[9, 0, 0]),
+    lambda d: d['accessors'][0].update(count=999),
+    lambda d: d['accessors'][0].update(count=10**12),
+    lambda d: d['nodes'].extend([{}] * 513),
+    lambda d: d['nodes'][1].update(skin=0),
+    lambda d: d['nodes'][2].update(name=d['nodes'][1]['name']),
+])
+def test_actual_export_refuses_false_points_hidden_surfaces_and_broken_inputs(tmp_path, mutation):
+    with pytest.raises(ValueError):
+        exported_snapshot(exported_glb(tmp_path, mutate=mutation))
+
+
+def test_export_snapshot_is_exclusive_and_invalid_input_creates_no_file(tmp_path):
+    script = Path(__file__).with_name('probe_colony_support.py')
+    snapshot = tmp_path / 'source.json'
+    path = exported_glb(tmp_path)
+    command = [sys.executable, '-B', str(script), str(path), '--snapshot', str(snapshot)]
+    first = subprocess.run(command, capture_output=True, text=True)
+    assert first.returncode == 0, first.stderr
+    before = snapshot.read_bytes()
+    assert subprocess.run(command, capture_output=True).returncode == 1
+    assert snapshot.read_bytes() == before
+    path = exported_glb(tmp_path, mutate=lambda d: d['nodes'][1].update(skin=0))
+    rejected = tmp_path / 'rejected.json'
+    assert subprocess.run(command[:-1] + [str(rejected)], capture_output=True).returncode == 1
+    assert not rejected.exists()
+
+
+@pytest.mark.parametrize('break_export', [False, True])
+def test_supported_material_pass_checks_final_loaded_geometry(tmp_path, monkeypatch, break_export):
+    import restyle_family
+    import glb_canonical
+    from optimize_glb_png import pack_glb, unpack_glb
+    source = exported_glb(tmp_path)
+    manifest = {'families': {'flora': {'palette': 'p', 'ao': None}}, 'palettes': {'p': {}},
+                'scale_chart': {'adult': {}}}
+    asset = {'name': 'candidate', 'family': 'flora', 'chart': 'adult',
+             'source': str(source), 'supported_parts': True}
+
+    def exporter(command, **kwargs):
+        job = json.loads(command[command.index('--job') + 1])
+        document, binary = unpack_glb(source.read_bytes())
+        if break_export:
+            # Transform/extras preservation alone cannot catch a newly skinned
+            # source, whose actual surface needs an animation-aware consumer.
+            document['nodes'][1]['skin'] = 0
+        output = Path(job['output'])
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_bytes(pack_glb(document, binary))
+        Path(job['report']).write_text(json.dumps({'rigged': False}))
+        return subprocess.CompletedProcess(command, 0, stdout='', stderr='')
+
+    monkeypatch.setattr(restyle_family.subprocess, 'run', exporter)
+    monkeypatch.setattr(glb_canonical, 'optimize_embedded_pngs', lambda path: None)
+    if break_export:
+        with pytest.raises(ValueError, match='skinned'):
+            run_asset(manifest, asset, tmp_path / 'out', None)
+    else:
+        result = run_asset(manifest, asset, tmp_path / 'out', None)
+        assert result['bytes'] > 0
+        assert len(probe(tmp_path / 'out/mesh/candidate.glb')[0]['bushes']) == 1
+
+
+def test_supported_source_rejection_precedes_blender_and_output(tmp_path, monkeypatch):
+    import restyle_family
+    source = exported_glb(tmp_path, mutate=lambda d: d['nodes'][1].update(skin=0))
+    manifest = {'families': {'flora': {'palette': 'p'}}, 'palettes': {'p': {}},
+                'scale_chart': {'adult': {}}}
+    asset = {'name': 'candidate', 'family': 'flora', 'chart': 'adult',
+             'source': str(source), 'supported_parts': True}
+    def unexpected(*args, **kwargs):
+        pytest.fail('invalid source must be rejected before Blender starts')
+    monkeypatch.setattr(restyle_family.subprocess, 'run', unexpected)
+    with pytest.raises(ValueError, match='skinned'):
+        run_asset(manifest, asset, tmp_path / 'out', None)
+    assert not (tmp_path / 'out').exists()
 
 
 def part(records, role):

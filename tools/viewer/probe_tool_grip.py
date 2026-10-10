@@ -37,9 +37,11 @@ def norm(value):
     return result
 
 
-def scene_triangles(path, *, numeric_details=False):
-    """Resolve rendered rigid triangles through the selected GLB scene."""
+def _scene_geometry(path, *, scene_index=None, collect_nodes=False, budget=None):
+    """Decode rigid surfaces once for triangle and authored-part consumers."""
     doc, binary, _ = read_glb(Path(path))
+    if budget is not None and len(doc.get('nodes', [])) > budget[0]:
+        raise ValueError('supported colony exceeds the node budget')
     if doc.get('animations') or doc.get('extensionsUsed') or doc.get('extensionsRequired'):
         raise ValueError('expected an unanimated rigid scene without extensions')
 
@@ -109,9 +111,13 @@ def scene_triangles(path, *, numeric_details=False):
 
     triangles = []
     coordinate_errors = []
+    records = []
+    vertex_count = 0
+    triangle_count = 0
     visited = set()
 
-    def visit(index, parent, parent_error):
+    def visit(index, parent, parent_error, parent_index=None):
+        nonlocal vertex_count, triangle_count
         if index in visited:
             raise ValueError('scene node is repeated or cyclic')
         visited.add(index)
@@ -159,6 +165,9 @@ def scene_triangles(path, *, numeric_details=False):
                 raise ValueError('scene roundoff allowance exceeds the finite float64 range') from error
         matrix_error[3] = 0
         matrix_error[:3] += 32 * SMALLEST
+        record = {'node': index, 'parent': parent_index, 'name': node.get('name'),
+                  'extras': node.get('extras', {}), 'matrix': matrix_array.tolist(),
+                  'vertices': [], 'faces': []} if collect_nodes else None
         if 'mesh' in node:
             mesh = entry(doc['meshes'], node['mesh'], 'mesh index')
             if 'weights' in mesh or 'weights' in node:
@@ -168,6 +177,16 @@ def scene_triangles(path, *, numeric_details=False):
                     raise ValueError('morph targets require the actual deformed pose')
                 if primitive.get('mode', 4) != 4:
                     raise ValueError('expected triangle primitives')
+                if budget is not None:
+                    position_count = integer(entry(doc['accessors'], primitive['attributes']['POSITION'],
+                                                   'accessor index')['count'], 'accessor count', positive=True)
+                    index_count = (integer(entry(doc['accessors'], primitive['indices'], 'accessor index')['count'],
+                                           'accessor count', positive=True)
+                                   if 'indices' in primitive else position_count)
+                    vertex_count += position_count
+                    triangle_count += (index_count + 2) // 3
+                    if vertex_count > budget[1] or triangle_count > budget[2]:
+                        raise ValueError('supported colony exceeds the geometry budget')
                 positions = accessor(primitive['attributes']['POSITION'], True)
                 if not np.isfinite(positions).all():
                     raise ValueError('expected finite position data')
@@ -176,6 +195,10 @@ def scene_triangles(path, *, numeric_details=False):
                 if (len(indices) % 3 or not np.all(indices == np.floor(indices))
                         or np.any(indices < 0) or np.any(indices >= len(positions))):
                     raise ValueError('invalid triangle indices')
+                if record is not None:
+                    start = len(record['vertices'])
+                    record['vertices'].extend(positions.tolist())
+                    record['faces'].extend((indices.reshape(-1, 3) + start).tolist())
                 selected = positions[indices.astype(int)]
                 with np.errstate(over='raise', invalid='raise', under='ignore'):
                     try:
@@ -191,18 +214,34 @@ def scene_triangles(path, *, numeric_details=False):
                         raise ValueError('vertex roundoff allowance exceeds the finite float64 range') from error
                 triangles.extend(vertices.reshape(-1, 3, 3))
                 coordinate_errors.extend(errors.reshape(-1, 3, 3))
+        if record is not None:
+            records.append(record)
         for child in node.get('children', []):
-            visit(child, matrix, matrix_error)
+            visit(child, matrix, matrix_error, index)
 
-    scene = entry(doc['scenes'], doc.get('scene', 0), 'scene index')
+    scene = entry(doc['scenes'], doc.get('scene', 0) if scene_index is None else scene_index, 'scene index')
     for root in scene['nodes']:
         visit(root, IDENTITY, np.zeros((4, 4)))
     result = np.asarray(triangles)
     if not len(result) or not np.isfinite(result).all():
         raise ValueError('expected nonempty finite loaded triangles')
-    if numeric_details:
-        return result, finite(coordinate_errors)
-    return result
+    return result, finite(coordinate_errors), records
+
+
+def scene_triangles(path, *, numeric_details=False):
+    """Resolve rendered rigid triangles through the declared default scene."""
+    triangles, errors, _ = _scene_geometry(path)
+    return (triangles, errors) if numeric_details else triangles
+
+
+def scene_nodes(path, *, scene_index=0):
+    """Read indexed local surfaces and world transforms of an explicit scene."""
+    # Keep malformed creator input from allocating an unbounded position or
+    # index table. These are decoder limits, independent of the art budget.
+    if Path(path).stat().st_size > 64 * 1024 * 1024:
+        raise ValueError('supported colony exceeds the 64 MiB input budget')
+    return _scene_geometry(path, scene_index=scene_index, collect_nodes=True,
+                           budget=(512, 200_000, 50_000))[2]
 
 
 def triangle_distance(target, triangle):
