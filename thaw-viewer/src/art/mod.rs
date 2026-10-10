@@ -19,6 +19,9 @@
 //!   and ids, node chips and bars, route lengths, terrain lines, the legend)
 //!   hide until the analysis layer is on (key A, `--layers analysis`).
 
+#[cfg(test)]
+mod crew_pose_probe;
+
 pub mod actors;
 pub mod avoidance;
 pub mod beasts;
