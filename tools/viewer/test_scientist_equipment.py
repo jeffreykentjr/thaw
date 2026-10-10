@@ -13,6 +13,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_scientist_organic_trio import preserve_surfaces
 from glb_report import local_matrix
 from optimize_glb_png import pack_glb, unpack_glb
+from check_closed_body import preserved_rig
+from stage_coupled_pose import check_reference, loaded_primitive_name, phase_grid
 
 ROOT = Path(__file__).resolve().parents[2]
 PARTS = {
@@ -32,6 +34,136 @@ PARTS = {
 
 def source(role):
     return (ROOT / f"thaw-viewer/assets/mesh/thaw_scientist_{role}.glb").read_bytes()
+
+
+@pytest.fixture(scope="module")
+def original_pose_source_control():
+    from author_closed_suit import read_array, read_suit
+    path = ROOT / "thaw-viewer/assets/mesh/thaw_scientist_surveyor.glb"
+    document, binary, node, fields, indices, names = read_suit(path)
+    identity = np.eye(4).T.ravel().tolist()
+    reference = {"tick": 270, "primary": [{}], "station": [{}], "crew": [{
+        "owner": 0, "name": loaded_primitive_name(document, node), "positions": fields["POSITION"].tolist(),
+        "indices": indices.tolist(), "world_transform": identity,
+        "skin": {"joint_indices": fields["JOINTS_0"].tolist(),
+                 "joint_weights": fields["WEIGHTS_0"].tolist(),
+                 "inverse_bindposes": read_array(document, binary,
+                     document["skins"][node["skin"]]["inverseBindMatrices"]).tolist(),
+                 "joints": [{"name": name, "world_transform": identity} for name in names]}}]}
+    return path, reference
+
+
+def test_pose_reference_accepts_complete_actual_source_arrays(original_pose_source_control):
+    path, reference = original_pose_source_control
+    report = check_reference(path, reference)
+    assert report["owner"] == 0 and report["triangles"] == 26281
+    assert reference["crew"][0]["name"] == "Mesh_0.Material_0"
+    assert report["actual_palette_count"] == len(reference["crew"][0]["skin"]["joints"])
+
+
+def test_loaded_primitive_identity_uses_mesh_and_material_names():
+    document = {"meshes": [{"primitives": [{"material": 0}]}], "materials": [{}]}
+    node = {"mesh": 0, "name": "authored parent label"}
+    assert loaded_primitive_name(document, node) == "Mesh"
+    document["meshes"][0]["name"] = "body mesh"
+    assert loaded_primitive_name(document, node) == "body mesh"
+    document["materials"][0]["name"] = "suit material"
+    assert loaded_primitive_name(document, node) == "body mesh.suit material"
+
+
+@pytest.mark.parametrize("defect", ["owner", "primitive_name", "topology", "palette", "bind", "weights", "matrix", "tick"])
+def test_pose_reference_refuses_false_loaded_match(original_pose_source_control, defect):
+    path, original = original_pose_source_control
+    reference = copy.deepcopy(original)
+    body = reference["crew"][0]
+    if defect == "owner":
+        body["owner"] = 1
+    elif defect == "primitive_name":
+        body["name"] = "surveyor organic pressure suit"
+    elif defect == "topology":
+        body["indices"][0], body["indices"][1] = body["indices"][1], body["indices"][0]
+    elif defect == "palette":
+        body["skin"]["joints"].reverse()
+    elif defect == "bind":
+        body["skin"]["inverse_bindposes"][0][12] += 0.01
+    elif defect == "weights":
+        body["skin"]["joint_weights"][0][0] += 0.01
+    elif defect == "matrix":
+        body["skin"]["joints"][0]["world_transform"][3] = 1
+    else:
+        reference["tick"] = 240
+    with pytest.raises(ValueError):
+        check_reference(path, reference)
+
+
+def test_phase_grid_is_source_clock_and_refuses_out_of_interval_work():
+    ticks = phase_grid()
+    assert ticks == [180, 195, 210, 225, 240, 255, 270, 285, 300, 315, 330, 345, 358]
+    with pytest.raises(ValueError):
+        phase_grid(180, 230)
+    with pytest.raises(ValueError):
+        phase_grid(step=1)
+
+
+@pytest.mark.parametrize("field, defect", [
+    ("joint_indices", "wrap"), ("indices", "wrap"),
+    ("joint_indices", "negative"), ("indices", "negative"),
+    ("joint_indices", "fractional"), ("indices", "fractional"),
+    ("joint_indices", "nan"), ("joint_indices", "infinity"),
+    ("joint_indices", "boolean"), ("indices", "boolean"),
+])
+def test_pose_reference_refuses_integer_aliases(original_pose_source_control, field, defect):
+    path, original = original_pose_source_control
+    reference = copy.deepcopy(original)
+    body = reference["crew"][0]
+    values = body["skin"][field][0] if field == "joint_indices" else body[field]
+    if defect == "wrap":
+        # The uint16 joint slot used to wrap; indices must also retain identity.
+        values[0] += 65536 if field == "joint_indices" else 2**32
+    else:
+        values[0] = {"negative": -1, "fractional": 0.5, "nan": float("nan"),
+                     "infinity": float("inf"), "boolean": True}[defect]
+    with pytest.raises(ValueError):
+        check_reference(path, reference)
+
+
+@pytest.mark.parametrize("defect", ["rig", "clip", "equipment", "body_owner", "binary"])
+def test_optional_body_preservation_refuses_other_changes(tmp_path, defect):
+    original = tmp_path / "source.glb"
+    original.write_bytes(source("surveyor"))
+    document, binary = unpack_glb(original.read_bytes())
+    binary = bytearray(binary)
+    if defect == "rig":
+        document["skins"][0]["joints"].reverse()
+    elif defect == "clip":
+        document["animations"][0]["name"] = "wrong clip"
+    elif defect == "equipment":
+        node = next(n for n in document["nodes"] if n.get("name", "").startswith("S0 "))
+        node["translation"] = [0, 1, 0]
+    elif defect == "body_owner":
+        node = next(n for n in document["nodes"] if n.get("name", "").endswith("pressure suit"))
+        node["name"] = "wrong body owner"
+    else:
+        binary[0] ^= 1
+    candidate = tmp_path / "changed.glb"
+    candidate.write_bytes(pack_glb(document, bytes(binary)))
+    with pytest.raises(ValueError, match="changed"):
+        preserved_rig(original, candidate)
+
+
+def test_optional_body_preservation_accepts_only_body_array_redirection(tmp_path):
+    original = tmp_path / "source.glb"
+    original.write_bytes(source("surveyor"))
+    document, binary = unpack_glb(original.read_bytes())
+    node = next(n for n in document["nodes"] if n.get("name", "").endswith("pressure suit"))
+    body = document["meshes"][node["mesh"]]["primitives"][0]
+    # Redirection is allowed; the separate full raw checker owns its geometry.
+    accessor = copy.deepcopy(document["accessors"][body["attributes"]["POSITION"]])
+    body["attributes"]["POSITION"] = len(document["accessors"])
+    document["accessors"].append(accessor)
+    candidate = tmp_path / "body.glb"
+    candidate.write_bytes(pack_glb(document, binary))
+    assert preserved_rig(original, candidate)["preserved_rig_clips_equipment_and_document"]
 
 
 def array(doc, binary, index):

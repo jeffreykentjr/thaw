@@ -203,6 +203,48 @@ pub fn plume_color(offset: Vec3, sun: Vec3) -> LinearRgba {
 
 pub struct FxPlugin;
 
+/// CPU fixture uses the production pose systems without render emitters.
+#[cfg(all(test, not(target_arch = "wasm32")))]
+pub(crate) fn add_pose_fixture_systems(app: &mut App) {
+    use crate::art::iso_world;
+    app.init_resource::<particles::FxBuffer>()
+        .init_resource::<FxClock>()
+        .init_resource::<FxSettings>()
+        .init_resource::<bones::BeatPoses>()
+        .init_resource::<bones::Reaches>()
+        .init_resource::<bones::BeatTargets>()
+        .init_resource::<bones::IdlePoses>()
+        .init_resource::<station::StationAnchors>()
+        .init_resource::<station::WindowBoost>()
+        .add_systems(
+            Update,
+            (
+                particles::clear_buffer,
+                tick_clock,
+                station::find_anchors,
+                readability::scale_actors,
+                bones::tag_bones,
+                beats::play_beats,
+                bones::idle_poses,
+            )
+                .chain()
+                .after(iso_world::update_world)
+                .after(iso_world::update_rig_animations),
+        )
+        .add_systems(
+            PostUpdate,
+            (
+                bones::rest_cargo,
+                bones::pose_bones,
+                bones::reach_arms,
+                physics::cargo_sway,
+            )
+                .chain()
+                .after(bevy::app::AnimationSystems)
+                .before(bevy::transform::TransformSystems::Propagate),
+        );
+}
+
 impl Plugin for FxPlugin {
     fn build(&self, app: &mut App) {
         use crate::art::{beasts, iso_world};

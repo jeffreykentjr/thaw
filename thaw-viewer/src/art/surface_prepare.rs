@@ -37,6 +37,23 @@ pub(super) struct PreparedSurface {
     route_distance: Option<Image>,
 }
 impl PreparedSurface {
+    #[cfg(all(test, not(target_arch = "wasm32")))]
+    pub(crate) fn primary_pose_fixture(
+        map: Arc<MapData>,
+        baseline: Arc<TerrainBuild>,
+        surface: KnownSurface,
+    ) -> Self {
+        Self {
+            map,
+            primary: surface.build,
+            inputs: surface.inputs,
+            baseline,
+            horizon: None,
+            bank: None,
+            route_distance: None,
+        }
+    }
+
     fn nonempty(&self) -> bool {
         !self.map.zones.is_empty()
             && self.primary.mesh.count_vertices() > 0
