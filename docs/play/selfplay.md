@@ -184,6 +184,16 @@ continues while controlling Wegener. The emergency run performs the heat supply
 chain and repels the arriving leviathan through the same keyboard surface. Supply orders use the
 visible Orders button rather than fixed context-menu numbers.
 
+The standing-order check accepts either the same active biofilter order or
+its attributed completed delivery. A public refresh can skip the short
+depositing phase. In that case, the first completion view must show the order
+gone, a new Margulis completion event, Margulis's last executed deposit action,
+and increased biofilter delivery after the same order was observed processing.
+Stock progress alone, another delivery, replacement, cancellation and missing
+completion evidence fail. Later views retain a validated completion when the
+bounded event history rolls off. Rechecking a retained failed session does not
+turn it into a successful actual-input run.
+
 The habitat run reaches the frozen ore and crystal site, checks the arrival
 thaw and unlocked harvest, mines ore and observes pollution, processes and
 delivers both supplies, reconnects, and observes weather cleanup. The expedition
