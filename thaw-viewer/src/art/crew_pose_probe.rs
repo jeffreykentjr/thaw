@@ -46,6 +46,7 @@ fn optional_station_geometry_budget() {
         map: std::sync::Arc::new(replay.map.clone()),
         key: super::geometry::LayoutKey::new(replay),
         applied: std::sync::Arc::from(prepared.inputs.known.clone()),
+        foundation: None,
     };
     let handle = app
         .world_mut()
@@ -301,6 +302,7 @@ fn current_loaded_authored_stance() {
         map: std::sync::Arc::new(replay.map.clone()),
         key: key.clone(),
         applied: std::sync::Arc::from(prepared.inputs.known.clone()),
+        foundation: None,
     };
     let primary = app
         .world_mut()

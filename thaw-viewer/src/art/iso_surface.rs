@@ -437,7 +437,7 @@ fn ice_structure(p: Vec2) -> (f32, f32, f32, f32) {
     (broad_folds, cut, lip, scarp)
 }
 
-fn legacy_shelf(map: &crate::replay::MapData) -> bool {
+pub(super) fn legacy_shelf(map: &crate::replay::MapData) -> bool {
     rime_glass_sites(map).is_some() || super::iso_mass::moss_vent_sites(map).is_some()
 }
 
@@ -711,16 +711,30 @@ pub(crate) fn visible_ground_height(p: Vec2, known: &[Region], replay: &ReplayRe
     let height = replay
         .ground_memo
         .get(source, (p.x.to_bits(), p.y.to_bits(), regions), || {
-            ground_height_with(p, known, map, |vertex| {
-                replay
-                    .height_memo
-                    .get(source, (vertex.x.to_bits(), vertex.y.to_bits()), || {
-                        base_vertex_height(vertex, map)
+            installed
+                .as_ref()
+                .and_then(|snapshot| snapshot.foundation.as_ref())
+                .and_then(|foundation| foundation.sample(p))
+                .unwrap_or_else(|| {
+                    ground_height_with(p, known, map, |vertex| {
+                        replay.height_memo.get(
+                            source,
+                            (vertex.x.to_bits(), vertex.y.to_bits()),
+                            || base_vertex_height(vertex, map),
+                        )
                     })
-            })
+                })
         });
     super::station_layout::inputs(replay)
         .filter(|layout| known.iter().any(|r| r.zone == layout.zone))
+        .filter(|layout| {
+            layout.foundation.as_ref().is_none_or(|foundation| {
+                installed
+                    .as_ref()
+                    .and_then(|s| s.foundation.as_ref())
+                    .is_some_and(|s| s.foundation == *foundation)
+            })
+        })
         .map_or(height, |layout| layout.standing_height(p, height))
 }
 

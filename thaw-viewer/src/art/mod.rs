@@ -67,6 +67,7 @@ pub mod props;
 pub mod regions;
 pub mod registry;
 mod scientist_clips;
+pub(crate) mod station_foundation;
 pub(crate) mod station_layout;
 pub mod station_service;
 mod surface_layers;
@@ -301,7 +302,7 @@ impl Plugin for ArtPlugin {
                 station_layout::update_layout
                     .after(crate::fx::station::find_anchors)
                     .after(FogCompute)
-                    .after(iso_world::update_world)
+                    .before(iso_world::update_world)
                     .before(station_service::update_service)
                     .before(crate::fx::FxEmit)
                     .run_if(in_state(ViewState::Ready)),

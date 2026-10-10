@@ -806,6 +806,7 @@ pub(crate) struct TerrainGlobals {
     /// which reaches past any single zone's reach.
     warm: Vec<u32>,
     station: Option<std::sync::Arc<[super::station_layout::Footprint]>>,
+    foundation: Option<std::sync::Arc<super::station_foundation::Foundation>>,
 }
 
 pub(super) fn terrain_globals(known: &[Region], map: &MapData) -> TerrainGlobals {
@@ -831,6 +832,7 @@ pub(super) fn terrain_globals(known: &[Region], map: &MapData) -> TerrainGlobals
             .map(|region| region.zone)
             .collect(),
         station: None,
+        foundation: None,
     }
 }
 
@@ -1707,6 +1709,7 @@ pub fn spawn_world(
         map: std::sync::Arc::new(replay.map.clone()),
         key: super::geometry::LayoutKey::new(&replay),
         applied: std::sync::Arc::from([]),
+        foundation: None,
     };
     // The sun, fill, ambient and sky light come from the look (look.rs).
     let regions = regions::regions(&replay);
@@ -1966,7 +1969,9 @@ pub fn spawn_world(
         patch_samples: Default::default(),
         tiles: TerrainTiles::new(&terrain_sources_for_tiles, 32.0),
         globals: None,
+        foundation: None,
         rime_material,
+        revocation_hidden: false,
     });
     let terrain_material_for_ring = terrain_material.clone();
     commands.spawn((
@@ -2663,6 +2668,7 @@ impl IsoTerrain {
             map: map.clone(),
             key: key.clone(),
             applied: applied.into(),
+            foundation: None,
         };
         let rime_material =
             partition.zip(bank).map(
@@ -2705,7 +2711,9 @@ impl IsoTerrain {
                 patch_samples: samples,
                 tiles,
                 globals: Some(globals),
+                foundation: None,
                 rime_material,
+                revocation_hidden: false,
             },
             stamp,
         )
@@ -2814,6 +2822,7 @@ pub(crate) struct PrimaryTerrain {
     pub(super) key: super::geometry::LayoutKey,
     /// Written only after successful actual height attribute application.
     pub(super) applied: std::sync::Arc<[Region]>,
+    pub(super) foundation: Option<std::sync::Arc<super::station_foundation::Installed>>,
 }
 
 #[derive(Resource)]
@@ -2841,6 +2850,8 @@ pub(crate) struct IsoTerrain {
     patch_samples: landform_patch::VertexSamples,
     tiles: TerrainTiles,
     globals: Option<TerrainGlobals>,
+    foundation: Option<std::sync::Arc<super::station_foundation::Installed>>,
+    revocation_hidden: bool,
     rime_material: Option<RimeBankMaterial>,
 }
 
@@ -3695,7 +3706,7 @@ pub fn update_world(
         Option<Res<crate::seat::SeatFrames>>,
         Res<super::fauna_footprint::Footprints>,
         Option<Res<crate::fx::station::StationAnchors>>,
-        Query<(&Mesh3d, &mut PrimaryTerrain)>,
+        Query<(Entity, &mut Mesh3d, &mut PrimaryTerrain)>,
         Option<Res<super::surface_prepare::SurfacePreparation>>,
         Option<Res<super::surface_layers::Construction>>,
         Option<Res<crate::stats::FrameStats>>,
@@ -3713,6 +3724,7 @@ pub fn update_world(
     } = terrain_view(&replay, &pb, &fog, seat_frames.as_deref());
     let frame = replay.try_frame(pb.tick);
     let surface_map = terrain.installed_map.clone();
+    let previous_surface = terrain.surface.clone();
     let mut height_applied = false;
     // Vent cracks follow the geothermal site: only a mouth whose node is in
     // current view cracks and glows, so no crack shows where no site does.
@@ -3739,6 +3751,12 @@ pub fn update_world(
     globals.station = super::station_layout::inputs(&replay)
         .filter(|layout| globals.camp == Some(layout.zone))
         .map(|layout| layout.footprints.clone());
+    let loaded_layout = super::station_layout::inputs(&replay)
+        .filter(|layout| globals.camp == Some(layout.zone) && layout.matches_map(&surface_map));
+    globals.foundation = loaded_layout
+        .as_ref()
+        .and_then(|layout| layout.foundation.clone());
+    let support_requested = globals.foundation.is_some();
     if terrain.known != known_key || terrain.globals.as_ref() != Some(&globals) {
         // Zones whose entry was added, removed or changed. While the
         // view-wide knowledge holds, only the ground near them changes.
@@ -3802,7 +3820,7 @@ pub fn update_world(
             .ensure(&globals.patches, &terrain.sources);
         let samples = &terrain.patch_samples;
         let patches = &globals.patches;
-        let positions: Vec<[f32; 3]> = terrain
+        let mut positions: Vec<[f32; 3]> = terrain
             .base_positions
             .iter()
             .enumerate()
@@ -3815,8 +3833,44 @@ pub fn update_world(
                 .map(|(vertex, &base)| patch_normal(samples, patches, vertex, base))
                 .collect()
         };
-        let normals = with_patches(&terrain.base_normals);
+        let mut normals = with_patches(&terrain.base_normals);
         let shown_slope_normals = with_patches(&terrain.slope_normals);
+        // Workers and the original constructor retain a neutral immutable
+        // basis. Apply loaded support only to the currently installed primary
+        // topology; replacements repeat this before this frame's extraction.
+        let foundation = globals.foundation.as_ref().and_then(|foundation| {
+            let mesh = meshes.get(&terrain.surface)?;
+            let reach = match foundation.reach(mesh) {
+                Ok(reach) => reach,
+                Err(reason) => { warn!("Station foundation refused: {reason}"); return None; }
+            };
+            // Legacy shelves are independently clipped drawables. This first
+            // primary-only path refuses them, including possible overlap.
+            let bank_overlap = terrain.rime_material.as_ref().is_some_and(|bank| {
+                meshes.get(&bank.rock_surface).is_none_or(|rock| {
+                    match rock.triangles() {
+                        Ok(triangles) => triangles.into_iter().any(|t| foundation.overlaps(t.vertices, reach + 12.0)),
+                        Err(_) => true,
+                    }
+                })
+            });
+            if super::iso_surface::legacy_shelf(&surface_map) || bank_overlap {
+                warn!("Station foundation refused: independently drawn shelf or bank overlaps local support");
+                return None;
+            }
+            let graded: Vec<_> = positions.iter().zip(&normals).map(|(p,n)| {
+                foundation.grade(Vec3::from_array(*p), Vec3::from_array(*n), reach)
+            }).collect();
+            let mut proposed = mesh.clone();
+            proposed.insert_attribute(Mesh::ATTRIBUTE_POSITION, graded.iter().map(|(p,_)| p.to_array()).collect::<Vec<_>>());
+            let installed = match super::station_foundation::Installed::from_mesh(foundation.clone(), reach, &proposed) {
+                Ok(installed) => installed,
+                Err(reason) => { warn!("Station foundation refused: {reason}"); return None; }
+            };
+            positions = graded.iter().map(|(p,_)| p.to_array()).collect();
+            normals = graded.iter().map(|(_,n)| n.to_array()).collect();
+            Some(std::sync::Arc::new(installed))
+        });
         let all: Vec<usize> = (0..terrain.sources.len()).collect();
         let (colors, splat_a, splat_b) = vertex_attributes(
             terrain.attributes(),
@@ -3853,28 +3907,59 @@ pub fn update_world(
                 &mut commands,
             );
         }
-        if let Some(mut mesh) = meshes.get_mut(&terrain.surface) {
-            mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
-            mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
-            mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
-            mesh.insert_attribute(ATTRIBUTE_SPLAT_A, splat_a);
-            mesh.insert_attribute(ATTRIBUTE_SPLAT_B, splat_b);
-            terrain.shown_slope_normals = shown_slope_normals;
-            terrain.globals = Some(globals);
-            terrain.known = known_key.clone();
-            height_applied = true;
+        // Private height content receives a new immutable mesh identity on
+        // activation, change and revocation. A renderer cannot mistake old
+        // uploaded grade data for this frame's restored neutral positions.
+        let replace_support = terrain.foundation.is_some() || foundation.is_some();
+        let replacement = replace_support
+            .then(|| meshes.get(&terrain.surface).cloned())
+            .flatten();
+        let mut replacement = replacement;
+        {
+            let mut current = if replace_support {
+                None
+            } else {
+                meshes.get_mut(&terrain.surface)
+            };
+            let mesh = replacement.as_mut().or(current.as_deref_mut());
+            if let Some(mesh) = mesh {
+                mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+                mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
+                mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, colors);
+                mesh.insert_attribute(ATTRIBUTE_SPLAT_A, splat_a);
+                mesh.insert_attribute(ATTRIBUTE_SPLAT_B, splat_b);
+                terrain.shown_slope_normals = shown_slope_normals;
+                terrain.globals = Some(globals);
+                terrain.known = known_key.clone();
+                terrain.foundation = foundation;
+                height_applied = true;
+            }
+        }
+        if height_applied && let Some(mesh) = replacement {
+            terrain.surface = meshes.add(mesh);
         }
     }
     // Validate the actual drawable even when a fog change could not patch
     // a missing mesh. Pending applied inputs cannot retain a removed asset.
-    if let Ok((mesh, mut source)) = primary.single_mut() {
-        if height_applied && mesh.0 == terrain.surface && source.key == terrain.installed_key {
+    if let Ok((entity, mut mesh, mut source)) = primary.single_mut() {
+        if height_applied && mesh.0 == previous_surface && source.key == terrain.installed_key {
+            mesh.0 = terrain.surface.clone();
             source.applied = std::sync::Arc::from(known_regions.as_slice());
+            source.foundation = terrain.foundation.clone();
+            if terrain.revocation_hidden {
+                commands.entity(entity).insert(Visibility::Inherited);
+                terrain.revocation_hidden = false;
+            }
+        }
+        let revoke_failed = !support_requested && source.foundation.is_some();
+        if revoke_failed {
+            commands.entity(entity).insert(Visibility::Hidden);
+            terrain.revocation_hidden = true;
         }
         super::installed_terrain::publish(
             &replay,
             &terrain.surface,
-            Some((mesh, &source)),
+            (!revoke_failed).then_some((&*mesh, &source)),
             &meshes,
             terrain.installed_key.clone(),
             &known_regions,
@@ -3888,6 +3973,21 @@ pub fn update_world(
             terrain.installed_key.clone(),
             &known_regions,
         );
+    }
+    // Refused optional support cannot masquerade as a ready, grounded camp.
+    // Permission loss restores actual positions/normals above, then publishes
+    // the matching neutral triangle snapshot before actors sample this frame.
+    if let Some(layout) = loaded_layout
+        .as_ref()
+        .filter(|layout| layout.foundation.is_some())
+    {
+        let supported = terrain.foundation.as_ref().is_some_and(|installed| {
+            layout.foundation.as_ref() == Some(&installed.foundation)
+                && meshes.contains(&terrain.surface)
+        });
+        if !supported {
+            commands.entity(layout.root).insert(Visibility::Hidden);
+        }
     }
     let policy = super::surface_layers::SceneryVisibility::new(
         &replay,

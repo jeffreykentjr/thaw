@@ -108,8 +108,10 @@ def document(text):
                     raise ValueError('Contact points require three finite f32 coordinates')
     layout = pack.get('station_layout')
     if layout is not None:
-        if not isinstance(layout, dict) or set(layout) != {'scene', 'scale'}:
+        if not isinstance(layout, dict) or not {'scene', 'scale'} <= set(layout) or set(layout) - {'scene', 'scale', 'foundation'}:
             raise ValueError('Station layout requires scene and scale')
+        if 'foundation' in layout and not isinstance(layout['foundation'], bool):
+            raise ValueError('Station layout foundation must be a boolean')
         if not isinstance(layout['scene'], str) or not layout['scene'].endswith('.glb#Scene0'):
             raise ValueError('Station layout scene must end in .glb#Scene0')
         literal_contact_path(layout['scene'].removesuffix('#Scene0'))
