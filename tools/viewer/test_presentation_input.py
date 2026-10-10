@@ -61,6 +61,41 @@ def test_no_pack_keeps_default_arguments_and_query():
     assert inputs.browser_query(None) == {}
 
 
+@pytest.mark.parametrize('rear_service_pads', [False, True])
+def test_loaded_station_scene_and_physical_audio_share_real_staged_inputs(tmp_path, rear_service_pads):
+    from tools.viewer.spacious_station.stage import stage
+    source = stage(tmp_path / 'authored', rear_service_pads=rear_service_pads)
+    filename = 'station-rear-pads.glb' if rear_service_pads else 'station.glb'
+    run = tmp_path / 'run'
+    run.mkdir()
+    staged = inputs.stage(source, run)
+    inputs.verify(staged)
+    native = json.loads(staged['native_pack'].read_text())
+    browser = json.loads(staged['browser_pack'].read_text())
+    assert native['station_layout'] == browser['station_layout'] == {
+        'scene': f'mesh/{filename}#Scene0', 'scale': 1.0}
+    assert len(native['action_sounds']) == 6
+    assert native['action_sounds'] == browser['action_sounds']
+    assert (staged['mount'] / 'assets/mesh' / filename).read_bytes() == (
+        source.parent / 'assets/mesh' / filename).read_bytes()
+    (staged['mount'] / 'assets/mesh' / filename).write_bytes(b'changed actual station')
+    with pytest.raises(RuntimeError, match='changed'):
+        inputs.verify(staged)
+
+
+@pytest.mark.parametrize('layout', [None, [], {'scene': 'x.glb#Scene0'},
+    {'scene': 'x.glb#Scene0', 'scale': 1, 'footprint': [[0, 0]]},
+    {'scene': '../x.glb#Scene0', 'scale': 1}, {'scene': '%2e/x.glb#Scene0', 'scale': 1},
+    {'scene': 'x#alias.glb#Scene0', 'scale': 1}, {'scene': 'x.glb#Scene0', 'scale': True},
+    {'scene': 'x.glb#Scene0', 'scale': 0}, {'scene': 'x.glb#Scene0', 'scale': 101}])
+def test_station_layout_rejects_unbound_coordinates_paths_and_scales(layout):
+    if layout is None:
+        assert inputs.document(json.dumps({'version': 1, 'station_layout': layout}))['station_layout'] is None
+    else:
+        with pytest.raises(ValueError):
+            inputs.document(json.dumps({'version': 1, 'station_layout': layout}))
+
+
 @pytest.mark.parametrize('field,classes', [('contact_sounds', ['crystal', 'ore']),
                                           ('action_sounds', ['process_start', 'process_work', 'process_complete', 'repel_charge', 'repel', 'leviathan_retreat'])])
 def test_sounds_are_consumed_bound_and_served_for_both_routes(tmp_path, field, classes):

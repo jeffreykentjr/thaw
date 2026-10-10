@@ -303,11 +303,14 @@ fn open_field(p: Vec2, replay: &ReplayRes, regions: &[Region]) -> bool {
     {
         return false;
     }
-    if map
-        .zones
-        .iter()
-        .any(|z| z.is_outpost && p.distance(Vec2::new(z.x, z.y)) < STATION_CLEAR)
-    {
+    if super::station_layout::inputs(replay).map_or_else(
+        || {
+            map.zones
+                .iter()
+                .any(|z| z.is_outpost && p.distance(Vec2::new(z.x, z.y)) < STATION_CLEAR)
+        },
+        |layout| !layout.clear_at(p, 18.0),
+    ) {
         return false;
     }
     if map
@@ -369,6 +372,13 @@ pub(crate) struct GroundBuilder {
 }
 
 impl GroundBuilder {
+    pub(crate) fn with_station(
+        mut self,
+        layout: Option<std::sync::Arc<super::station_layout::Layout>>,
+    ) -> Self {
+        super::station_layout::builder_inputs(layout, &mut self.replay);
+        self
+    }
     pub(crate) fn new(map: crate::replay::MapData) -> Self {
         let replay = ReplayRes(crate::replay::Replay { map, ..default() });
         let regions = regions::regions(&replay);

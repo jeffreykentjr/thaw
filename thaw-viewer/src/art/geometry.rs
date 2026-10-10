@@ -74,6 +74,7 @@ impl LayoutKey {
 struct GroundKey {
     layout: LayoutKey,
     positions: Vec<[u32; 2]>,
+    station: u64,
 }
 impl GroundKey {
     fn new(layout: &LayoutKey, map: &MapData) -> Self {
@@ -88,6 +89,7 @@ impl GroundKey {
         Self {
             layout: layout.clone(),
             positions,
+            station: 0,
         }
     }
 }
@@ -98,6 +100,7 @@ struct ZoneKey {
     zone: u32,
     biome: u8,
     warm: Vec<(u32, bool)>,
+    station: u64,
 }
 impl ZoneKey {
     fn new(layout: &LayoutKey, region: &Region, regions: &[Region]) -> Self {
@@ -110,6 +113,7 @@ impl ZoneKey {
                 .filter(|r| matches!(r.biome, Biome::VentField | Biome::MossHollow | Biome::Camp))
                 .map(|r| (r.zone, r.biome == Biome::Camp))
                 .collect(),
+            station: 0,
         }
     }
 }
@@ -475,10 +479,15 @@ fn report_pipelines(
 fn current_keys(replay: &ReplayRes) -> (LayoutKey, GroundKey, Vec<ZoneKey>) {
     let layout = LayoutKey::new(replay);
     let regions = regions::regions(replay);
-    let ground = GroundKey::new(&layout, &replay.map);
+    let mut ground = GroundKey::new(&layout, &replay.map);
+    ground.station = super::station_layout::revision(replay);
     let zones = regions
         .iter()
-        .map(|r| ZoneKey::new(&layout, r, &regions))
+        .map(|r| {
+            let mut key = ZoneKey::new(&layout, r, &regions);
+            key.station = ground.station;
+            key
+        })
         .collect();
     (layout, ground, zones)
 }
@@ -566,7 +575,7 @@ fn prepare(
             JobKey::Zone(k) => cache.zones.get(&k.zone).is_some_and(|(old, _)| old == k),
         };
         if !cached && !cache.jobs.iter().any(|(old, _)| old == &key) {
-            let work = work(&key, &replay.map, &regions);
+            let work = work(&key, &replay, &regions);
             cache.jobs.push((key, work));
         }
     }
@@ -647,14 +656,15 @@ pub(super) fn future_draws(
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-fn work(key: &JobKey, map: &MapData, regions: &[Region]) -> Work {
-    let map = map.clone();
+fn work(key: &JobKey, replay: &ReplayRes, regions: &[Region]) -> Work {
+    let map = replay.map.clone();
+    let station = super::station_layout::inputs(replay);
     let regions = regions.to_vec();
     let key = key.clone();
     bevy::tasks::AsyncComputeTaskPool::get().spawn(async move {
         match key {
             JobKey::Ground(_) => {
-                let mut builder = GroundBuilder::new(map);
+                let mut builder = GroundBuilder::new(map).with_station(station);
                 while !builder.step() {}
                 Prepared::Ground(Box::new(builder.finish()))
             }
@@ -664,7 +674,7 @@ fn work(key: &JobKey, map: &MapData, regions: &[Region]) -> Work {
                     .find(|r| r.zone == key.zone)
                     .expect("public zone")
                     .clone();
-                let mut builder = ZoneBuilder::new(region, regions, map);
+                let mut builder = ZoneBuilder::new(region, regions, map).with_station(station);
                 while !builder.step() {}
                 Prepared::Zone(Box::new(builder.finish()))
             }
@@ -677,18 +687,25 @@ fn poll(work: &mut Work) -> Option<Prepared> {
 }
 
 #[cfg(target_arch = "wasm32")]
-fn work(key: &JobKey, map: &MapData, regions: &[Region]) -> Work {
+fn work(key: &JobKey, replay: &ReplayRes, regions: &[Region]) -> Work {
+    let map = &replay.map;
+    let station = super::station_layout::inputs(replay);
     match key {
-        JobKey::Ground(_) => Work::Ground(Box::new(GroundBuilder::new(map.clone()))),
-        JobKey::Zone(key) => Work::Zone(Box::new(ZoneBuilder::new(
-            regions
-                .iter()
-                .find(|r| r.zone == key.zone)
-                .expect("public zone")
-                .clone(),
-            regions.to_vec(),
-            map.clone(),
-        ))),
+        JobKey::Ground(_) => Work::Ground(Box::new(
+            GroundBuilder::new(map.clone()).with_station(station),
+        )),
+        JobKey::Zone(key) => Work::Zone(Box::new(
+            ZoneBuilder::new(
+                regions
+                    .iter()
+                    .find(|r| r.zone == key.zone)
+                    .expect("public zone")
+                    .clone(),
+                regions.to_vec(),
+                map.clone(),
+            )
+            .with_station(station),
+        )),
     }
 }
 #[cfg(target_arch = "wasm32")]
@@ -965,6 +982,9 @@ struct PublicLayers<'w, 's> {
     surface_preparation: Option<Res<'w, super::surface_prepare::SurfacePreparation>>,
     terrain: Option<Res<'w, super::iso_world::IsoTerrain>>,
     primary: PrimaryDrawables<'w, 's>,
+    station_parts: Query<'w, 's, &'static Mesh3d>,
+    station_anchors: Query<'w, 's, &'static GlobalTransform>,
+    station_materials: Query<'w, 's, &'static MeshMaterial3d<StandardMaterial>>,
     dressing: Query<
         'w,
         's,
@@ -1088,6 +1108,32 @@ fn readiness(
     let mut mesh_ids = Vec::new();
     let mut image_ids = Vec::new();
     let mut drawable_assets = public_layers.primary_valid(&meshes);
+    drawable_assets &= super::station_layout::drawable(
+        super::presentation::station_layout().is_some(),
+        &replay,
+        &fog,
+        &meshes,
+        &public_layers.station_parts,
+        &public_layers.station_anchors,
+    );
+    if let Some(layout) = super::station_layout::inputs(&replay) {
+        for (owner, id) in layout.draw_meshes.iter() {
+            mesh_ids.push(*id);
+            let material = public_layers
+                .station_materials
+                .get(*owner)
+                .ok()
+                .and_then(|handle| materials.get(&handle.0));
+            drawable_assets &= material.is_some();
+            if let Some(material) = material {
+                material.visit_dependencies(&mut |id| {
+                    if let Ok(id) = id.try_typed::<Image>() {
+                        image_ids.push(id);
+                    }
+                });
+            }
+        }
+    }
     if let Some(terrain) = &public_layers.terrain {
         mesh_ids.push(terrain.surface().id());
         let material = thermal

@@ -708,7 +708,7 @@ pub(crate) fn visible_ground_height(p: Vec2, known: &[Region], replay: &ReplayRe
             )
         })
         .collect();
-    replay
+    let height = replay
         .ground_memo
         .get(source, (p.x.to_bits(), p.y.to_bits(), regions), || {
             ground_height_with(p, known, map, |vertex| {
@@ -718,7 +718,10 @@ pub(crate) fn visible_ground_height(p: Vec2, known: &[Region], replay: &ReplayRe
                         base_vertex_height(vertex, map)
                     })
             })
-        })
+        });
+    super::station_layout::inputs(replay)
+        .filter(|layout| known.iter().any(|r| r.zone == layout.zone))
+        .map_or(height, |layout| layout.standing_height(p, height))
 }
 
 /// The same pure math for offline builders and the installed public surface.

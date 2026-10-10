@@ -59,6 +59,10 @@ pub struct Pack {
     pub structures: BTreeMap<String, Appearance>,
     #[serde(default)]
     pub station_service: Option<super::station_service::Appearance>,
+    /// Optional complete station, in authored world units. Loaded surfaces
+    /// and named service anchors determine its occupied court at runtime.
+    #[serde(default)]
+    pub station_layout: Option<super::station_layout::Appearance>,
     /// Optional original/licensed short contacts. Missing classes use Gather.
     #[serde(default)]
     pub contact_sounds: BTreeMap<String, String>,
@@ -79,6 +83,12 @@ pub fn parse(text: &str) -> Result<Pack, String> {
     }
     if let Some(service) = &pack.station_service {
         service.validate()?;
+    }
+    if let Some(layout) = &pack.station_layout {
+        layout.validate()?;
+        if pack.station_service.is_some() {
+            return Err("station layout includes its own service hardware".into());
+        }
     }
     for kind in pack.action_sounds.keys() {
         if ![
@@ -119,7 +129,9 @@ pub fn parse(text: &str) -> Result<Pack, String> {
     }
     // Optional raw fetches must preserve the same literal path in a browser.
     // Percent aliases and controls can be normalized before fetch reaches us.
-    if (!pack.contact_sounds.is_empty() || !pack.action_sounds.is_empty())
+    if (!pack.contact_sounds.is_empty()
+        || !pack.action_sounds.is_empty()
+        || pack.station_layout.is_some())
         && (pack.root.contains(['%', '#', '?']) || pack.root.chars().any(char::is_control))
     {
         return Err("contact sound root must be a literal relative directory".into());
@@ -204,6 +216,9 @@ pub(crate) fn action_sounds() -> impl Iterator<Item = (&'static str, &'static st
 }
 pub(crate) fn station_service() -> Option<&'static super::station_service::Appearance> {
     PACK.get()?.station_service.as_ref()
+}
+pub(crate) fn station_layout() -> Option<&'static super::station_layout::Appearance> {
+    PACK.get()?.station_layout.as_ref()
 }
 pub fn biome_kind(kind: &str) -> &str {
     PACK.get()

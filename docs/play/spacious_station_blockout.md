@@ -4,7 +4,11 @@ October 9, 2026. The coordinator is continuing the owner-reviewed camp
 composition. An optional raw authored kit separates the habitat, two huts,
 storage, communications and utilities around an open southwest service court.
 Four waist-height service bays provide individual work areas. This is a
-geometry checkpoint, not an installed or accepted station.
+raw geometry checkpoint. The optional [runtime candidate](../../tools/viewer/spacious_station/README.md)
+now consumes the actual loaded surfaces and anchors for ground wear, standing
+pads, separate crew approaches, service effects and camera clearance. Headless
+loading and failure controls pass; actual-input camera, browser and visual
+acceptance remain open.
 
 Build it without replacing the bundled asset:
 
@@ -95,11 +99,11 @@ labels and links the observed clock samples in
 These paced sessions do not establish normal-speed flow. New flow captures
 must match the source simulation clock and keep video frame rate separate.
 
-## Next runtime work, owned by the coordinator
+## Remaining runtime work, owned by the coordinator
 
-- Consume the loaded layout for ground wear, camera solids, station effect
-  anchors, distinct crew positions and actual service targets together.
-- Check installed ground, all four scientists, nearby routes and camera-safe
+- Inspect the composed loaded layout for ground wear, camera solids, station
+  effects, distinct crew positions and actual service targets together.
+- Check rendered ground, all four scientists, nearby routes and camera-safe
   approach/work/recovery. The existing small canonical maps may need a more
   compact layout; do not move their resource sites or rewrite witnesses to fit
   an enlarged compound.

@@ -287,6 +287,46 @@ pub fn ease_samples(replay: &Replay, tick: f32, ahead: bool, seconds: f32) -> Ve
 /// Scientist `k`'s step at `tick` away from the teammates this view draws,
 /// averaged over `PUSH_EASE_SECONDS` (`ease_samples`).
 pub fn scientist_push(replay: &Replay, fog: &FogView, k: usize, tick: f32, ahead: bool) -> Vec2 {
+    // A causal body can still be finishing its approach when station work
+    // starts. Dropping its existing sidestep on that exact action frame
+    // teleports it. Loaded bays take the actual pre-work displacement back
+    // to zero before the slower hand approach finishes. The centered
+    // spectator window and the compact station keep their existing policy.
+    if !ahead
+        && let Some(layout) = super::station_layout::inputs(replay)
+        && super::regions::region_known(fog, layout.zone)
+        && replay
+            .try_frame(tick)
+            .and_then(|f| f.agents.get(k))
+            .is_some_and(|a| {
+                a.zone == Some(layout.zone)
+                    && matches!(crate::art::actors::verb(&a.action), "process" | "deposit")
+            })
+    {
+        let span = WORK_CLEAR_SECONDS * crate::fx::tick_rate(&replay.episode);
+        let start = replay
+            .frames
+            .iter()
+            .rev()
+            .filter(|f| f.tick as f32 <= tick)
+            .take_while(|f| tick - (f.tick as f32) < span)
+            .map(|f| f.tick as f32)
+            .find(|t| work_at(replay, k, *t) > 0.0 && work_at(replay, k, *t - 0.001) == 0.0);
+        if let Some(start) = start {
+            return scientist_push_original(replay, fog, k, start - 0.001, false)
+                * (1.0 - smoother((tick - start) / span));
+        }
+    }
+    scientist_push_original(replay, fog, k, tick, ahead)
+}
+
+fn scientist_push_original(
+    replay: &Replay,
+    fog: &FogView,
+    k: usize,
+    tick: f32,
+    ahead: bool,
+) -> Vec2 {
     if !takes_part(fog, k) {
         return Vec2::ZERO;
     }

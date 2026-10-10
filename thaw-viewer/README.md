@@ -945,6 +945,10 @@ analysis overlay. `src/art/iso_world.rs` draws faceted terrain, state-colored
 routes, region props, scientists and fauna; the station is the reconstructed
 `assets/mesh/thaw_station.glb`, reproducible from its
 [original concept and Blender conversion](../docs/reboot/art_shots/station_whole_compound_2026_09_29/README.md).
+An optional [spacious station candidate](../tools/viewer/spacious_station/README.md)
+uses its loaded meshes for separate crew work bays, ground wear, standing pads
+and camera clearance. It is paired with separate spacious world prototypes;
+the compact camp remains the default. Runtime and visual acceptance are open.
 The art method and screenshot criteria
 are in `docs/reboot/iso_art_direction.md`. `--flat-art` (`?flat=1` on the web)
 keeps the previous 2D art theme for comparison.

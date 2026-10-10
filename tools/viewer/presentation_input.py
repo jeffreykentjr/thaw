@@ -56,7 +56,7 @@ def appearance_scenes(appearance):
 
 def document(text):
     pack = json.loads(text)
-    if not isinstance(pack, dict) or set(pack) - {'version', 'root', 'resources', 'fauna', 'structures', 'station_service', 'contact_sounds', 'action_sounds'}:
+    if not isinstance(pack, dict) or set(pack) - {'version', 'root', 'resources', 'fauna', 'structures', 'station_service', 'station_layout', 'contact_sounds', 'action_sounds'}:
         raise ValueError('Unknown presentation pack fields')
     if type(pack.get('version')) is not int or pack['version'] != 1:
         raise ValueError('Presentation pack requires version 1')
@@ -67,7 +67,7 @@ def document(text):
     actions = pack.get('action_sounds', {})
     if not isinstance(actions, dict) or set(actions) - {'process_start', 'process_work', 'process_complete', 'repel_charge', 'repel', 'leviathan_retreat'}:
         raise ValueError('Unknown action sound phase')
-    if sounds or actions:
+    if sounds or actions or pack.get('station_layout') is not None:
         literal_contact_path(pack.get('root', 'assets'))
     for path in list(sounds.values()) + list(actions.values()):
         literal_contact_path(path)
@@ -106,6 +106,21 @@ def document(text):
                 if (not isinstance(point, list) or len(point) != 3
                         or any(not finite_f32(x) for x in point)):
                     raise ValueError('Contact points require three finite f32 coordinates')
+    layout = pack.get('station_layout')
+    if layout is not None:
+        if not isinstance(layout, dict) or set(layout) != {'scene', 'scale'}:
+            raise ValueError('Station layout requires scene and scale')
+        if not isinstance(layout['scene'], str) or not layout['scene'].endswith('.glb#Scene0'):
+            raise ValueError('Station layout scene must end in .glb#Scene0')
+        literal_contact_path(layout['scene'].removesuffix('#Scene0'))
+        scale = layout['scale']
+        if not finite_f32(scale):
+            raise ValueError('Station layout scale must be finite f32')
+        rounded_scale = struct.unpack('<f', struct.pack('<f', scale))[0]
+        if not struct.unpack('<f', struct.pack('<f', .001))[0] <= rounded_scale <= 100:
+            raise ValueError('Station layout scale must be between .001 and 100')
+        if pack.get('station_service') is not None:
+            raise ValueError('Station layout includes its own service hardware')
     service = pack.get('station_service')
     if service is not None:
         fields = {'scene', 'scale', 'offset', 'input_port', 'output_port',
@@ -267,6 +282,8 @@ def stage(source, out):
                    for appearance in pack.get(group, {}).values()]
     if pack.get('station_service') is not None:
         appearances.append(pack['station_service'])
+    if pack.get('station_layout') is not None:
+        appearances.append(pack['station_layout'])
     for appearance in appearances:
         for scene in appearance_scenes(appearance):
             if scene.startswith('embedded://'):

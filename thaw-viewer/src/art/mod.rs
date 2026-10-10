@@ -67,6 +67,7 @@ pub mod props;
 pub mod regions;
 pub mod registry;
 mod scientist_clips;
+pub(crate) mod station_layout;
 pub mod station_service;
 mod surface_layers;
 mod surface_prepare;
@@ -230,9 +231,13 @@ impl Plugin for ArtPlugin {
                     locomotion::register,
                     fauna_motion::register,
                     installed_terrain::register,
+                    station_layout::register,
                 ),
             );
-            app.add_systems(OnExit(ViewState::Ready), installed_terrain::clear);
+            app.add_systems(
+                OnExit(ViewState::Ready),
+                (installed_terrain::clear, station_layout::clear),
+            );
             iso_thermal_material::register(app);
             geometry::register(app);
             surface_prepare::register(app);
@@ -290,6 +295,16 @@ impl Plugin for ArtPlugin {
             app.add_systems(
                 Update,
                 fauna_finish::finish_fauna_materials.run_if(in_state(ViewState::Ready)),
+            );
+            app.add_systems(
+                Update,
+                station_layout::update_layout
+                    .after(crate::fx::station::find_anchors)
+                    .after(FogCompute)
+                    .after(iso_world::update_world)
+                    .before(station_service::update_service)
+                    .before(crate::fx::FxEmit)
+                    .run_if(in_state(ViewState::Ready)),
             );
             app.add_systems(
                 Update,

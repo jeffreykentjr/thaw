@@ -8,6 +8,133 @@ use bevy::{animation::graph::AnimationGraphHandle, ecs::system::RunSystemOnce, p
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, fs, path::Path};
 
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+#[ignore = "explicit record and fresh geometry output; CPU installed buffer budget, not a rendered pose verdict"]
+fn optional_station_geometry_budget() {
+    crate::palette::set_isometric(true);
+    let record = std::env::var("THAW_GEOMETRY_RECORD").unwrap();
+    let output = std::env::var("THAW_GEOMETRY_OUTPUT").unwrap();
+    let replay = crate::adapter::replay_from_recording(&fs::read(&record).unwrap()).unwrap();
+    let mut app = super::station_layout::tests::rear_candidate_app_with_replay(
+        crate::replay::ReplayRes(replay),
+    );
+    let layout = super::station_layout::tests::wait(&mut app);
+    let replay = app.world().resource::<crate::replay::ReplayRes>();
+    let known = super::regions::regions(replay);
+    let mut baseline =
+        super::terrain_prepare::BaselineBuilder::new(std::sync::Arc::new(replay.map.clone()));
+    while !baseline.step() {}
+    let pb = crate::playback::Playback {
+        tick: 270.,
+        playing: false,
+        speed_idx: 0,
+        following: false,
+    };
+    let view =
+        super::iso_world::terrain_view(replay, &pb, &crate::overlay_fog::FogView::default(), None);
+    let mut builder = super::terrain_prepare::KnownBuilder::new(
+        std::sync::Arc::new(baseline.finish()),
+        std::sync::Arc::new(replay.map.clone()),
+        &super::regions::regions(replay),
+        known,
+        view.fields,
+    );
+    while !builder.step() {}
+    let prepared = builder.finish();
+    let stamp = super::iso_world::PrimaryTerrain {
+        map: std::sync::Arc::new(replay.map.clone()),
+        key: super::geometry::LayoutKey::new(replay),
+        applied: std::sync::Arc::from(prepared.inputs.known.clone()),
+    };
+    let handle = app
+        .world_mut()
+        .resource_mut::<Assets<Mesh>>()
+        .add(prepared.build.mesh);
+    app.world_mut().spawn((
+        Mesh3d(handle),
+        stamp,
+        Transform::IDENTITY,
+        Visibility::Inherited,
+    ));
+    let server = app.world().resource::<AssetServer>().clone();
+    for owner in 0..4 {
+        let at = layout.bays[owner].approach;
+        let root = app
+            .world_mut()
+            .spawn((
+                super::iso_world::IsoAgent::for_test(owner),
+                Transform::from_xyz(at.x, 0., at.y)
+                    .with_scale(Vec3::splat(super::iso_world::SCIENTIST_ROOT_SCALE)),
+                Visibility::Inherited,
+            ))
+            .id();
+        let scene = match owner % 3 {
+            0 => "mesh/thaw_scientist_surveyor.glb#Scene0",
+            1 => "mesh/thaw_scientist_engineer.glb#Scene0",
+            _ => "mesh/thaw_scientist_biologist.glb#Scene0",
+        };
+        app.world_mut().spawn((
+            ChildOf(root),
+            WorldAssetRoot(server.load(scene)),
+            Transform::from_scale(Vec3::splat(super::iso_world::SCIENTIST_SHELL_SCALE)),
+            Visibility::Inherited,
+        ));
+    }
+    let output = std::path::PathBuf::from(output);
+    assert!(
+        !output.exists(),
+        "Geometry diagnostic requires a fresh output"
+    );
+    let mut last = String::new();
+    for _ in 0..1000 {
+        app.update();
+        let path = output.clone();
+        let result = app
+            .world_mut()
+            .run_system_once(
+                move |geometry: crate::devtools::geometry_dump::InstalledGeometry| {
+                    geometry.write(&path, 270.)
+                },
+            )
+            .unwrap();
+        match result {
+            Ok(()) => {
+                let data: Value = serde_json::from_slice(&fs::read(&output).unwrap()).unwrap();
+                assert_eq!(data["primary"].as_array().unwrap().len(), 1);
+                for owner in 0..4 {
+                    assert!(
+                        data["crew"]
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .any(|mesh| mesh["owner"] == owner && mesh.get("skin").is_some())
+                    );
+                }
+                println!(
+                    "THAW_GEOMETRY_BUDGET {}",
+                    json!({"record": record,
+                    "bytes": fs::metadata(&output).unwrap().len(), "output": output,
+                    "primary_meshes":1, "station_meshes":data["station"].as_array().unwrap().len(),
+                    "crew_meshes":data["crew"].as_array().unwrap().len(),
+                    "limits":"Actual CPU primary constructor and four loaded static rest-pose crew; full unrestricted recorded map. Serialization budget only, not actual rendered installation, animation or sole contact."})
+                );
+                return;
+            }
+            Err(error) => {
+                assert!(!error.starts_with("Support geometry requires"), "{error}");
+                assert!(
+                    !output.exists(),
+                    "Output failure after creation must remain preserved: {error}"
+                );
+                last = error;
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    panic!("Actual loaded geometry budget probe did not complete: {last}");
+}
+
 #[test]
 #[ignore = "external authored stance fixture requires explicit original own prefix, loaded GLB and unique output"]
 fn current_loaded_authored_stance() {

@@ -82,6 +82,8 @@ impl BeatKind {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Beat {
+    /// Scientist whose observed work created this beat and its work bay.
+    pub agent: usize,
     /// The frame that revealed the event: rewinds truncate by it.
     frame_tick: u64,
     /// Seat gestures begin to affect queries only once their receipt is known.
@@ -112,6 +114,11 @@ pub struct Beat {
 }
 
 impl Beat {
+    /// The first frame in which this beat's observed interval is available.
+    pub(crate) fn observed_tick(&self) -> u64 {
+        self.frame_tick
+    }
+
     pub(crate) fn observed_gather(&self) -> bool {
         self.observed_from_frame && self.kind == BeatKind::Gather
     }
@@ -586,6 +593,7 @@ impl DerivedTable for BeatTable {
                             && (at as f32 - b.event_tick as f32) < REARM * rate
                     });
                 let observed = Beat {
+                    agent: k,
                     frame_tick: frame.tick,
                     observed_from_frame: a.own_action_observed,
                     observer: own_gather.then_some(k),
@@ -653,6 +661,7 @@ impl DerivedTable for BeatTable {
                         kind.seconds() * rate
                     };
                     let beat = Beat {
+                        agent: k,
                         frame_tick: frame.tick,
                         observed_from_frame: a.own_action_observed,
                         observer: observed.observer,
@@ -847,6 +856,7 @@ pub(crate) fn gather_surface(
     let (node, at) = node_contact(id, replay, fog)?;
     let known = crate::art::presentation::known_resource_regions(replay, fog);
     let beat = Beat {
+        agent: 0,
         frame_tick: tick as u64,
         observed_from_frame: false,
         observer: None,
@@ -1065,7 +1075,10 @@ pub fn observed_work_site(
             if beat.zone != Some(outpost.id) || !regions::region_known(fog, outpost.id) {
                 return None;
             }
-            anchors.work_panel()
+            crate::art::station_layout::inputs(replay)
+                .filter(|layout| layout.zone == outpost.id)
+                .map(|layout| layout.bays[beat.agent % 4].contact)
+                .or_else(|| anchors.work_panel())
         }
         BeatKind::Repel => None,
     }
@@ -1108,6 +1121,11 @@ fn impact_point(
         BeatKind::Deposit | BeatKind::Process => {
             let outpost = replay.map.zones.iter().find(|zone| zone.is_outpost);
             if outpost.is_some_and(|o| beat.zone == Some(o.id)) {
+                if let Some(layout) = crate::art::station_layout::inputs(replay)
+                    && regions::region_known(fog, layout.zone)
+                {
+                    return Some(layout.bays[beat.agent % 4].contact);
+                }
                 station_anchor(anchors, beat.kind)
             } else {
                 Some(at + Vec3::new(3.0, 2.5, 3.0))
@@ -1208,6 +1226,11 @@ fn ego_impact_point(
         BeatKind::Deposit | BeatKind::Process => {
             let outpost = replay.map.zones.iter().find(|zone| zone.is_outpost);
             if outpost.is_some_and(|o| beat.zone == Some(o.id)) {
+                if let Some(layout) = crate::art::station_layout::inputs(replay)
+                    && regions::region_known(fog, layout.zone)
+                {
+                    return Some(layout.bays[beat.agent % 4].contact);
+                }
                 if beat.kind == BeatKind::Deposit {
                     return station_anchor(anchors, beat.kind);
                 }
