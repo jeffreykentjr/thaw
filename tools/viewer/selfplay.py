@@ -1652,14 +1652,29 @@ def supply_order_survives(capture, receipt, before):
             raise RuntimeError('Biofilter delivery progress moved backwards')
         actor_deposit = any(member.get('agent_id') == 2 and member.get('action') == 'deposit'
                             for member in obs.get('team', []))
-        fresh_completion = counts['Scientist 2: order completed'] > baseline_events['Scientist 2: order completed']
-        if goal > previous_goal and actor_deposit and phase == phases['depositing'] and (own or fresh_completion):
+        completion_count = counts['Scientist 2: order completed'] - baseline_events['Scientist 2: order completed']
+        fresh_completion = completion_count > 0
+        if completion_count > 1:
+            raise RuntimeError('Multiple Margulis completions cannot identify the accepted trip')
+        # A refresh can skip depositing entirely. Require its delivery evidence
+        # in the first completion view, after this same order was processing.
+        # Team action is the last executed action, not a new atomic receipt.
+        terminal_delivery = (not completed and fresh_completion and own is None
+                             and seen and phase == phases['processing']
+                             and actor_deposit and goal > previous_goal)
+        if goal > previous_goal:
+            if not (not completed and actor_deposit and phase == phases['depositing']
+                    and (own or fresh_completion)
+                    or terminal_delivery):
+                raise RuntimeError('Biofilter progress lacks an attributed Margulis delivery')
             deposited = True
-        if fresh_completion:
-            if not seen or phase != phases['depositing'] or not deposited or goal <= delivered(before['obs']):
+        if fresh_completion and not completed:
+            if (own is not None or not seen
+                    or (phase != phases['depositing'] and not terminal_delivery)
+                    or not deposited or goal <= delivered(before['obs'])):
                 raise RuntimeError('Margulis completion lacks observed biofilter delivery')
             completed = True
-        elif seen and own is None:
+        elif seen and own is None and not completed:
             raise RuntimeError('Margulis order disappeared without positive completion evidence')
         previous_goal = goal
     final_obs = next((row['obs'] for row in reversed(rows) if row['type'] == 'view'), {})

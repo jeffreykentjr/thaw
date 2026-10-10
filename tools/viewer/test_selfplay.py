@@ -353,6 +353,112 @@ def test_active_order_history_still_passes_without_completion(tmp_path):
     assert supply_order_survives(capture, receipt, before)
 
 
+def sampled_completion_prefix():
+    """Small public excerpt of the failed browser trip, with its real tick order.
+
+    Public refresh skipped depositing between processing at 2062 and completed
+    delivery at 2068. The modeled excerpt gets its own sequence in the helper;
+    the external reproduction retains the complete original 1498-row prefix.
+    """
+    receipt = biofilter_receipt(1447)
+    hello = {'type': 'hello', 'seat': 2, 'session_id': 'sampled-trip',
+             'controller': {'name': 'player', 'scientists': [0, 1, 2, 3]}}
+
+    def view(tick, phase=None, goal=0, action='process', complete=False, selected=1):
+        return {'type': 'view', 'obs': {
+            'tick': tick, 'agent': {'id': selected},
+            'orders': [] if phase is None else [{'scientist': 2,
+                'description': 'biofilter', 'started_tick': 1447, 'phase': phase}],
+            'team': [{'agent_id': 2, 'action': action}],
+            'events': ['Scientist 2: order completed'] if complete else [],
+            'scenario_item_progress': [{'item': 'FilterCompound', 'delivered': goal}]}}
+
+    return [hello, view(1447, selected=2), receipt,
+            view(1454, 'outbound', action='move', selected=2),
+            view(1485, 'gathering', action='gather', selected=2),
+            view(1670, 'returning', action='move'), view(1701, 'processing'),
+            view(2062, 'processing'), view(2068, goal=16, action='deposit', complete=True),
+            {**hello, 'seat': 3}, view(2174, goal=16, action='deposit', complete=True, selected=3)]
+
+
+def test_delivery_completion_can_skip_transient_depositing_sample(tmp_path):
+    from tools.viewer.selfplay import supply_order_survives
+    capture, receipt, before = completion_capture(tmp_path, sampled_completion_prefix())
+    assert supply_order_survives(capture, receipt, before)
+
+
+def test_validated_completion_survives_later_event_and_action_rolloff(tmp_path):
+    from tools.viewer.selfplay import supply_order_survives
+    trace = sampled_completion_prefix()
+    # The first terminal view proved delivery. Later bounded event history and
+    # last action need not keep repeating that same witness forever.
+    trace[-1]['obs']['events'] = []
+    trace[-1]['obs']['team'][0]['action'] = 'noop'
+    capture, receipt, before = completion_capture(tmp_path, trace)
+    assert supply_order_survives(capture, receipt, before)
+
+
+@pytest.mark.parametrize('phase', ['processing', 'depositing'])
+@pytest.mark.parametrize('tail', ['retained_event', 'rolled_off', 'repeated_view'])
+def test_completed_trip_cannot_attribute_later_stock_with_stale_action(tmp_path, phase, tail):
+    import copy
+    from tools.viewer.selfplay import supply_order_survives
+    trace = sampled_completion_prefix()
+    trace[7]['obs']['orders'][0]['phase'] = phase
+    if phase == 'depositing':
+        trace[7]['obs']['team'][0]['action'] = 'deposit'
+        trace[7]['obs']['scenario_item_progress'][0]['delivered'] = 12
+    # Completion at 2068 proves this trip's 16 units; a later increase at 2174
+    # cannot borrow its retained completion event and last deposit action.
+    trace[-1]['obs']['scenario_item_progress'][0]['delivered'] = 17
+    if tail == 'rolled_off': trace[-1]['obs']['events'] = []
+    elif tail == 'repeated_view': trace.insert(-1, copy.deepcopy(trace[8]))
+    capture, receipt, before = completion_capture(tmp_path, trace)
+    with pytest.raises(RuntimeError, match='progress lacks an attributed'):
+        supply_order_survives(capture, receipt, before)
+
+
+@pytest.mark.parametrize('mutation', ['wrong_actor', 'unrelated_deposit', 'absent_completion',
+    'stale_completion', 'repeated_completion', 'changed_order', 'stock_only',
+    'prior_stock_increase', 'early_phase', 'still_active', 'competing_order', 'cancelled',
+    'wrong_item', 'late_stock', 'unselected'])
+def test_unsampled_deposit_needs_attributable_terminal_delivery(tmp_path, mutation):
+    from tools.viewer.selfplay import supply_order_survives
+    trace = sampled_completion_prefix()
+    views = [row['obs'] for row in trace if row['type'] == 'view']
+    completion = views[-2]
+    if mutation == 'wrong_actor': completion['team'][0]['agent_id'] = 3
+    elif mutation == 'unrelated_deposit':
+        trace.insert(3, {'type': 'result', 'tool': 'deposit', 'content': json.dumps(
+            {'command_id': 'other', 'request': {'scientist': 3}})})
+    elif mutation == 'absent_completion':
+        for obs in views: obs['events'] = []
+    elif mutation == 'stale_completion': views[0]['events'] = list(completion['events'])
+    elif mutation == 'repeated_completion':
+        for obs in views[-2:]: obs['events'] *= 2
+    elif mutation == 'changed_order': views[-3]['orders'][0]['started_tick'] += 1
+    elif mutation == 'stock_only': completion['team'][0]['action'] = 'noop'
+    elif mutation == 'prior_stock_increase': views[-3]['scenario_item_progress'][0]['delivered'] = 1
+    elif mutation == 'early_phase':
+        for obs in views:
+            for order in obs['orders']:
+                if order['phase'] == 'processing': order['phase'] = 'returning'
+    elif mutation == 'still_active': completion['orders'] = list(views[-3]['orders'])
+    elif mutation == 'competing_order': completion['orders'] = [
+        {'scientist': 3, 'description': 'biofilter', 'started_tick': 1500, 'phase': 'depositing'}]
+    elif mutation == 'cancelled': completion['events'].append('Scientist 2: order cancelled')
+    elif mutation == 'wrong_item':
+        for obs in views: obs['scenario_item_progress'][0]['item'] = 'FuelRod'
+    elif mutation == 'late_stock': completion['scenario_item_progress'][0]['delivered'] = 0
+    elif mutation == 'unselected': views[-1]['agent']['id'] = 1
+    capture, receipt, before = completion_capture(tmp_path, trace)
+    try:
+        accepted = supply_order_survives(capture, receipt, before)
+    except RuntimeError:
+        accepted = False
+    assert not accepted, mutation
+
+
 @pytest.fixture
 def native_selection(tmp_path, monkeypatch):
     """Execute production selection and Capture with a granted-crew keyboard model."""
