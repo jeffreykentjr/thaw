@@ -46,7 +46,7 @@ pub(crate) struct InstalledGeometry<'w, 's> {
 }
 
 impl InstalledGeometry<'_, '_> {
-    pub(crate) fn write(&self, path: &Path, tick: f32) -> Result<(), String> {
+    pub(crate) fn snapshot(&self, tick: f32) -> Result<Value, String> {
         let replay = self.replay.as_ref().ok_or("No replay for support dump")?;
         let meshes = self
             .meshes
@@ -140,6 +140,11 @@ impl InstalledGeometry<'_, '_> {
             "crew": crew,
             "limits": "Actual visible Mesh3d CPU positions, indices, world transforms and current skin joint/weight/inverse-bind inputs; CPU skinning can reconstruct this prepared pose. Uploaded device vertices and rasterized depth are not measured. Support/contact verdicts are separate."
         });
+        Ok(data)
+    }
+
+    pub(crate) fn write(&self, path: &Path, tick: f32) -> Result<(), String> {
+        let data = self.snapshot(tick)?;
         // Count the complete immutable sample before creating a file. A cap
         // failure must report the whole requirement, not silently omit a mesh.
         let mut count = CountingWriter(0);

@@ -211,6 +211,52 @@ pub struct BeatTable {
     watch: ChangeList<Watch>,
 }
 
+#[cfg(all(test, not(target_arch = "wasm32")))]
+pub(crate) fn pose_fixture_landmarks(table: &BeatTable, agent: usize) -> Vec<(f32, String)> {
+    let mut result = Vec::new();
+    for beat in table.beats.get(agent).into_iter().flatten() {
+        for (phase, label) in [
+            (0.0, "entry"),
+            (IMPACT, "impact"),
+            (HOLD_END, "hold"),
+            (1.0, "release"),
+        ] {
+            result.push((
+                beat.start + beat.length * phase,
+                format!("finite {:?} {label}", beat.kind),
+            ));
+        }
+    }
+    for work in table.work.get(agent).into_iter().flatten() {
+        let beat = &work.beat;
+        result.push((
+            beat.start.max(beat.frame_tick as f32),
+            format!("observed {:?} entry", beat.kind),
+        ));
+        result.push((
+            beat.start + beat.length * IMPACT,
+            format!("observed {:?} impact", beat.kind),
+        ));
+        result.push((
+            beat.start + beat.length * HOLD_END,
+            format!("observed {:?} hold", beat.kind),
+        ));
+        if let Some(end) = work.end {
+            let at_end = ((end.tick as f32 - beat.start) / beat.length).min(HOLD_END);
+            let recovery = if end.completed { 1.0 - at_end } else { at_end };
+            result.push((
+                end.tick as f32,
+                format!("observed {:?} release begins", beat.kind),
+            ));
+            result.push((
+                end.tick as f32 + beat.length * recovery,
+                format!("observed {:?} release ends", beat.kind),
+            ));
+        }
+    }
+    result
+}
+
 /// One successful own gather at its displayed hand contact. Identity and
 /// material come from its executed receipt, never a later action target.
 #[derive(Clone, Debug, PartialEq)]

@@ -16,6 +16,10 @@ use bevy::mesh::{Indices, PrimitiveTopology, VertexAttributeValues};
 use bevy::prelude::*;
 use bevy::world_serialization::WorldAssetRoot;
 
+#[cfg(all(test, not(target_arch = "wasm32")))]
+#[path = "coupled_pose_fixture.rs"]
+mod coupled_pose_fixture;
+
 use crate::fauna::FAUNA_POOL;
 use crate::focus::{Focus, Layers};
 use crate::live::ViewState;
