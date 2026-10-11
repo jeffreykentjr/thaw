@@ -1369,3 +1369,337 @@ def test_formed_station_refuses_detached_complete_meridian_chains(formed_station
     assert shifted == 60, 'All actual sloping ribs retain their names, counts and angles'
     with pytest.raises(ValueError):
         author(pack_glb(document, binary))
+
+
+@pytest.fixture(scope='module')
+def field_finished_station():
+    from station_surfaces import finish as construction
+    from spacious_station.surfaces import finish
+    source = construction((ROOT / 'tools/viewer/spacious_station/candidate/assets/mesh/'
+                           'station-front-console-six.glb').read_bytes(), size=128)
+    before, old = unpack_glb(source)
+    output = finish(source)
+    after, binary = unpack_glb(output)
+    return source, before, old, after, binary, output
+
+
+def test_station_field_finish_keeps_all_geometry_contacts_and_original_dependencies(field_finished_station):
+    from spacious_station.surfaces import TARGETS, PREFIX, OUTPUT_CAP
+    _, before, old, after, binary, output = field_finished_station
+    assert len(output) < OUTPUT_CAP
+    assert binary[:len(old)] == old
+    for key in ('nodes', 'scenes', 'scene', 'accessors', 'samplers'):
+        assert before.get(key) == after.get(key)
+    for key in ('materials', 'images', 'textures', 'bufferViews'):
+        assert after[key][:len(before[key])] == before[key]
+    target_meshes = {node['mesh'] for node in before['nodes'] if node.get('name') in TARGETS}
+    changed = set()
+    for index, (original, current) in enumerate(zip(before['meshes'], after['meshes'], strict=True)):
+        if index not in target_meshes:
+            assert original == current
+            continue
+        for p, q in zip(original['primitives'], current['primitives'], strict=True):
+            assert p['material'] != q['material']
+            assert after['materials'][q['material']]['name'].startswith(PREFIX)
+            assert {k: v for k, v in p.items() if k != 'material'} == {
+                k: v for k, v in q.items() if k != 'material'}
+            assert before['materials'][p['material']]['pbrMetallicRoughness']['baseColorFactor'] == \
+                after['materials'][q['material']]['pbrMetallicRoughness']['baseColorFactor']
+        changed.add(index)
+    assert changed == target_meshes
+
+
+@pytest.mark.parametrize('kind,source_kind', [('paint', 'panel'), ('paint', 'coating'), ('metal', 'metal')])
+def test_station_field_finish_changes_reflection_without_noise_color_or_light_bake(kind, source_kind):
+    from station_surfaces import maps
+    from spacious_station.surfaces import refine
+    source = maps(source_kind, .5, .8, size=128)
+    result = refine(**source, kind=kind)
+    assert np.array_equal(result['orm'][..., 0], source['orm'][..., 0])
+    assert np.array_equal(result['orm'][..., 2], source['orm'][..., 2])
+    assert np.all(result['base'] <= source['base'])
+    assert np.max(source['base'].astype(int)-result['base']) <= 4
+    assert np.array_equal(result['base'][..., 0], result['base'][..., 2])
+    delta = result['orm'][..., 1].astype(int)-source['orm'][..., 1]
+    assert np.ptp(delta) >= (18 if kind == 'paint' else 8)
+    assert np.max(np.abs(result['normal'].astype(int)-source['normal'])) <= 2
+    assert not np.array_equal(result['normal'], source['normal'])
+    n = result['normal'].astype(float)/255*2-1
+    assert np.allclose(np.linalg.norm(n, axis=-1), 1, atol=.015)
+    # Clean tile interiors receive only low-frequency application in albedo.
+    # Grain is present in normals and reflection, not as visible speckles.
+    clean = np.full_like(source['base'], 255)
+    flat = np.full_like(source['normal'], 128); flat[..., 2] = 255
+    flat_result = refine(clean, flat, source['orm'], kind)
+    assert np.ptp(flat_result['base']) <= 2
+    for channel in ('base', 'normal', 'orm'):
+        # Existing panel grooves and brushed samples retain their original
+        # opposite edge response. The added field must not introduce a seam.
+        pixels = result[channel].astype(int)-source[channel].astype(int)
+        assert np.max(np.abs(pixels[:, 0]-pixels[:, -1])) <= 4
+        assert np.max(np.abs(pixels[0]-pixels[-1])) <= 4
+    assert all(np.array_equal(result[k], refine(**source, kind=kind)[k]) for k in result)
+
+
+@pytest.mark.parametrize('defect', [
+    'missing', 'duplicate', 'shared', 'hidden', 'skin', 'animation', 'extension',
+    'external', 'wrong-role', 'untextured', 'bad-factor', 'alpha', 'bad-image',
+    'texture-transform', 'clamp', 'nan-frame', 'bad-tangent', 'collapsed-chart',
+    'collapsed-geometry', 'float-indices', 'morph', 'non-affine', 'singular', 'repeat',
+    'negative-texture', 'bool-texture', 'negative-material', 'negative-accessor',
+    'negative-node', 'matrix-and-trs'])
+def test_station_field_finish_refuses_incompatible_inputs(field_finished_station, defect):
+    import copy
+    from optimize_glb_png import pack_glb
+    from spacious_station.surfaces import finish
+    _, original, old, _, _, output = field_finished_station
+    d, binary = copy.deepcopy(original), bytearray(old)
+    target = next(n for n in d['nodes'] if n.get('name') == 'habitat_Sphere')
+    p = d['meshes'][target['mesh']]['primitives'][0]
+    m = d['materials'][p['material']]
+    if defect == 'missing': target['name'] = 'other'
+    elif defect == 'duplicate': d['nodes'].append(dict(target)); d['scenes'][0]['nodes'].append(len(d['nodes'])-1)
+    elif defect == 'shared': d['nodes'].append({'mesh': target['mesh']}); d['scenes'][0]['nodes'].append(len(d['nodes'])-1)
+    elif defect == 'hidden': d['scenes'][0]['nodes'].remove(d['nodes'].index(target))
+    elif defect == 'skin': d['skins'] = [{'joints': [0]}]
+    elif defect == 'animation': d['animations'] = [{'channels': []}]
+    elif defect == 'extension': d['extensionsUsed'] = ['KHR_draco_mesh_compression']
+    elif defect == 'external': d['buffers'][0]['uri'] = 'other.bin'
+    elif defect == 'wrong-role': m['name'] = 'roof snow'
+    elif defect == 'untextured': del m['normalTexture']
+    elif defect == 'bad-factor': m['pbrMetallicRoughness']['roughnessFactor'] = .5
+    elif defect == 'alpha': m['pbrMetallicRoughness']['baseColorFactor'][3] = .5
+    elif defect == 'bad-image':
+        texture = d['textures'][m['normalTexture']['index']]
+        d['images'][texture['source']]['uri'] = 'other.png'
+    elif defect == 'texture-transform': m['normalTexture']['extensions'] = {'KHR_texture_transform': {}}
+    elif defect == 'clamp': d['samplers'][0]['wrapS'] = 33071
+    elif defect in ('nan-frame', 'bad-tangent', 'collapsed-chart', 'collapsed-geometry'):
+        field = {'nan-frame': 'NORMAL', 'bad-tangent': 'TANGENT', 'collapsed-chart': 'TEXCOORD_0',
+                 'collapsed-geometry': 'POSITION'}[defect]
+        a = d['accessors'][p['attributes'][field]]
+        v = d['bufferViews'][a['bufferView']]
+        start = v.get('byteOffset', 0) + a.get('byteOffset', 0)
+        count = {'VEC2': 2, 'VEC3': 3, 'VEC4': 4}[a['type']]
+        values = np.frombuffer(binary, dtype='<f4', count=a['count']*count, offset=start).reshape(-1, count)
+        values[:] = np.nan if defect == 'nan-frame' else 0
+    elif defect == 'float-indices': d['accessors'][p['indices']]['componentType'] = 5126
+    elif defect == 'morph': p['targets'] = [{'POSITION': 0}]
+    elif defect == 'non-affine': target['matrix'] = [1, 0, 0, .1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]
+    elif defect == 'singular': target['scale'] = [1, 0, 1]
+    elif defect == 'negative-texture': m['normalTexture']['index'] = -1
+    elif defect == 'bool-texture': m['normalTexture']['index'] = True
+    elif defect == 'negative-material': p['material'] = -1
+    elif defect == 'negative-accessor': p['attributes']['NORMAL'] = -1
+    elif defect == 'negative-node': d['scenes'][0]['nodes'][0] = -1
+    elif defect == 'matrix-and-trs': target['matrix'] = np.eye(4).ravel().tolist()
+    if defect == 'repeat':
+        data = output
+    else:
+        data = pack_glb(d, bytes(binary))
+    with pytest.raises(ValueError):
+        finish(data)
+
+
+def test_station_field_finish_refuses_overwrite_and_keeps_failed_output_absent(tmp_path, monkeypatch, field_finished_station):
+    from spacious_station.surfaces import main
+    source = tmp_path / 'input.glb'; source.write_bytes(field_finished_station[0])
+    output = tmp_path / 'output.glb'; output.write_bytes(b'keep original')
+    monkeypatch.setattr(sys, 'argv', ['surfaces.py', '--source', str(source), '--out', str(output)])
+    with pytest.raises(SystemExit): main()
+    assert output.read_bytes() == b'keep original'
+    output.unlink()
+    source.write_bytes(field_finished_station[-1])
+    with pytest.raises(ValueError, match='already'): main()
+    assert not output.exists()
+
+
+@pytest.mark.parametrize('defect', ['short-view', 'vec3-indices', 'normalized-float',
+                                  'inactive-instance', 'detached-instance'])
+def test_station_field_finish_review_counterexamples_write_no_output(
+        tmp_path, monkeypatch, field_finished_station, defect):
+    import copy
+    from optimize_glb_png import pack_glb
+    from spacious_station.surfaces import main
+    _, original, binary, _, _, _ = field_finished_station
+    d = copy.deepcopy(original)
+    target = next(n for n in d['nodes'] if n.get('name') == 'habitat_Sphere')
+    p = d['meshes'][target['mesh']]['primitives'][0]
+    uv = d['accessors'][p['attributes']['TEXCOORD_0']]
+    if defect == 'short-view':
+        d['bufferViews'][uv['bufferView']]['byteLength'] = 1
+    elif defect == 'vec3-indices':
+        item = d['accessors'][p['indices']]
+        assert item['count'] % 3 == 0
+        item['type'], item['count'] = 'VEC3', item['count']//3
+    elif defect == 'normalized-float':
+        uv['normalized'] = True
+    else:
+        d['nodes'].append({'name': 'unrelated', 'mesh': target['mesh']})
+        if defect == 'inactive-instance':
+            d['scenes'].append({'nodes': [len(d['nodes'])-1]})
+    source, output = tmp_path/'source.glb', tmp_path/'output.glb'
+    source.write_bytes(pack_glb(d, binary))
+    monkeypatch.setattr(sys, 'argv', ['surfaces.py', '--source', str(source), '--out', str(output)])
+    with pytest.raises(ValueError):
+        main()
+    assert not output.exists()
+
+
+@pytest.mark.parametrize('field', ['indices', 'POSITION', 'NORMAL', 'TEXCOORD_0', 'TANGENT'])
+@pytest.mark.parametrize('defect', ['short-view', 'past-buffer', 'negative-offset',
+                                  'bool-count', 'float-count', 'zero-count',
+                                  'misaligned-offset', 'bool-component', 'sparse'])
+def test_station_field_finish_refuses_selected_accessor_layouts(field_finished_station, field, defect):
+    import copy
+    from optimize_glb_png import pack_glb
+    from spacious_station.surfaces import finish
+    _, original, binary, _, _, _ = field_finished_station
+    d = copy.deepcopy(original)
+    target = next(n for n in d['nodes'] if n.get('name') == 'habitat_Sphere')
+    p = d['meshes'][target['mesh']]['primitives'][0]
+    a = d['accessors'][p['indices'] if field == 'indices' else p['attributes'][field]]
+    v = d['bufferViews'][a['bufferView']]
+    if defect == 'short-view': v['byteLength'] = 1
+    elif defect == 'past-buffer': v['byteOffset'] = d['buffers'][0]['byteLength']
+    elif defect == 'negative-offset': a['byteOffset'] = -4
+    elif defect == 'bool-count': a['count'] = True
+    elif defect == 'float-count': a['count'] = float(a['count'])
+    elif defect == 'zero-count': a['count'] = 0
+    elif defect == 'misaligned-offset': a['byteOffset'] = 1
+    elif defect == 'bool-component': a['componentType'] = True
+    elif defect == 'sparse': a['sparse'] = {}
+    with pytest.raises(ValueError):
+        finish(pack_glb(d, binary))
+
+
+@pytest.mark.parametrize('field,defect', [
+    ('indices', 'stride'), ('indices', 'normalized'), ('indices', 'normalized-number'),
+    ('POSITION', 'wrong-type'), ('NORMAL', 'integer'), ('TANGENT', 'wrong-type'),
+    ('TEXCOORD_0', 'normalized'), ('TEXCOORD_0', 'normalized-number'),
+    ('TEXCOORD_0', 'count-mismatch'), ('TEXCOORD_0', 'short-stride'),
+    ('TEXCOORD_0', 'long-stride'), ('TEXCOORD_0', 'misaligned-stride'),
+    ('TEXCOORD_0', 'bool-stride'), ('TEXCOORD_0', 'bool-view-length'),
+    ('TEXCOORD_0', 'bool-view-offset'), ('TEXCOORD_0', 'bool-buffer')])
+def test_station_field_finish_refuses_selected_frame_descriptors(field_finished_station, field, defect):
+    import copy
+    from optimize_glb_png import pack_glb
+    from spacious_station.surfaces import finish
+    _, original, binary, _, _, _ = field_finished_station
+    d = copy.deepcopy(original)
+    target = next(n for n in d['nodes'] if n.get('name') == 'habitat_Sphere')
+    p = d['meshes'][target['mesh']]['primitives'][0]
+    a = d['accessors'][p['indices'] if field == 'indices' else p['attributes'][field]]
+    v = d['bufferViews'][a['bufferView']]
+    if defect == 'stride': v['byteStride'] = 4
+    elif defect == 'normalized': a['normalized'] = True
+    elif defect == 'normalized-number': a['normalized'] = 0
+    elif defect == 'wrong-type': a['type'] = 'SCALAR'
+    elif defect == 'integer': a['componentType'] = 5123
+    elif defect == 'count-mismatch': a['count'] -= 1
+    elif defect == 'short-stride': v['byteStride'] = 4
+    elif defect == 'long-stride': v['byteStride'] = 256
+    elif defect == 'misaligned-stride': v['byteStride'] = 10
+    elif defect == 'bool-stride': v['byteStride'] = True
+    elif defect == 'bool-view-length': v['byteLength'] = True
+    elif defect == 'bool-view-offset': v['byteOffset'] = False
+    elif defect == 'bool-buffer': v['buffer'] = False
+    with pytest.raises(ValueError):
+        finish(pack_glb(d, binary))
+
+
+@pytest.mark.parametrize('component,interleaved', [(5126, False), (5126, True),
+                                                (5121, False), (5123, True)])
+def test_station_field_finish_preserves_valid_bounded_and_normalized_uv_frames(
+        field_finished_station, component, interleaved):
+    import copy
+    from optimize_glb_png import pack_glb
+    from equipment_surfaces import accessor
+    from spacious_station.surfaces import finish, frame_accessor
+    _, original, old, _, _, _ = field_finished_station
+    d, binary = copy.deepcopy(original), bytearray(old)
+    target = next(n for n in d['nodes'] if n.get('name') == 'habitat_Sphere')
+    p = d['meshes'][target['mesh']]['primitives'][0]
+    ids = accessor(original, old, p['indices']).ravel()[:3]
+    arrays = {field: accessor(original, old, index)[ids] for field, index in p['attributes'].items()}
+    uv = np.array([[0, 0], [1, 0], [0, 1]], dtype=float)
+    dtype = {5126: '<f4', 5121: 'u1', 5123: '<u2'}[component]
+    arrays['TEXCOORD_0'] = (uv if component == 5126 else uv*np.iinfo(dtype).max).astype(dtype)
+    arrays['indices'] = np.arange(3, dtype='<u2').reshape(3, 1)
+    for field, values in arrays.items():
+        binary.extend(b'\0' * (-len(binary) % 4))
+        start = len(binary)
+        element = values.shape[1]*values.dtype.itemsize
+        stride = element if field == 'indices' else (element+3)//4*4 + (4 if interleaved else 0)
+        offset = 4 if interleaved and field != 'indices' else 0
+        # Exact last-element footprint exercises the boundary and accessor offset.
+        payload = bytearray(offset + 2*stride + element)
+        np.ndarray(values.shape, dtype=values.dtype, buffer=payload, offset=offset,
+                   strides=(stride, values.dtype.itemsize))[:] = values
+        binary.extend(payload)
+        view = {'buffer': 0, 'byteOffset': start, 'byteLength': len(payload)}
+        if field != 'indices' and (interleaved or stride != element):
+            view['byteStride'] = stride
+        view_index = len(d['bufferViews']); d['bufferViews'].append(view)
+        item = {'bufferView': view_index, 'byteOffset': offset, 'count': 3,
+                'componentType': component if field == 'TEXCOORD_0' else (5123 if field == 'indices' else 5126),
+                'type': 'SCALAR' if field == 'indices' else {2: 'VEC2', 3: 'VEC3', 4: 'VEC4'}[values.shape[1]]}
+        if field == 'TEXCOORD_0': item['normalized'] = component != 5126
+        index = len(d['accessors']); d['accessors'].append(item)
+        if field == 'indices': p['indices'] = index
+        else: p['attributes'][field] = index
+    d['buffers'][0]['byteLength'] = len(binary)
+    assert np.array_equal(frame_accessor(d, binary, p['attributes']['TEXCOORD_0'],
+                                        'TEXCOORD_0', len(binary)), uv)
+    source = pack_glb(d, bytes(binary))
+    output = finish(source)
+    after, retained = unpack_glb(output)
+    assert after['accessors'] == d['accessors']
+    assert retained[:len(binary)] == binary
+    assert finish(source) == output
+
+
+def test_station_field_finish_preserves_unrelated_scene_sharing_materials_and_charts(field_finished_station):
+    import copy
+    from optimize_glb_png import pack_glb
+    from spacious_station.surfaces import finish
+    _, original, binary, _, _, _ = field_finished_station
+    d = copy.deepcopy(original)
+    target = next(n for n in d['nodes'] if n.get('name') == 'habitat_Sphere')
+    mesh = len(d['meshes'])
+    d['meshes'].append(copy.deepcopy(d['meshes'][target['mesh']]))
+    d['nodes'].append({'name': 'unrelated', 'mesh': mesh})
+    d['scenes'].append({'nodes': [len(d['nodes'])-1]})
+    after, retained = unpack_glb(finish(pack_glb(d, binary)))
+    assert after['meshes'][mesh] == d['meshes'][mesh]
+    assert after['nodes'] == d['nodes'] and after['scenes'] == d['scenes']
+    assert after['materials'][:len(d['materials'])] == d['materials']
+    assert retained[:len(binary)] == binary
+
+
+@pytest.mark.parametrize('defect', ['bool-buffer-length', 'float-buffer-length',
+                                  'past-bin-length', 'short-bin-length',
+                                  'bool-image-buffer', 'bool-image-offset',
+                                  'float-image-length', 'image-stride', 'image-past-buffer'])
+def test_station_field_finish_refuses_declared_buffer_and_selected_image_layouts(field_finished_station, defect):
+    import copy
+    from optimize_glb_png import pack_glb
+    from spacious_station.surfaces import finish
+    _, original, binary, _, _, _ = field_finished_station
+    d = copy.deepcopy(original)
+    target = next(n for n in d['nodes'] if n.get('name') == 'habitat_Sphere')
+    p = d['meshes'][target['mesh']]['primitives'][0]
+    material = d['materials'][p['material']]
+    texture = d['textures'][material['normalTexture']['index']]
+    v = d['bufferViews'][d['images'][texture['source']]['bufferView']]
+    if defect == 'bool-buffer-length': d['buffers'][0]['byteLength'] = True
+    elif defect == 'float-buffer-length': d['buffers'][0]['byteLength'] = float(len(binary))
+    elif defect == 'past-bin-length': d['buffers'][0]['byteLength'] = len(binary)+1
+    elif defect == 'short-bin-length': d['buffers'][0]['byteLength'] = len(binary)-4
+    elif defect == 'bool-image-buffer': v['buffer'] = False
+    elif defect == 'bool-image-offset': v['byteOffset'] = False
+    elif defect == 'float-image-length': v['byteLength'] = float(v['byteLength'])
+    elif defect == 'image-stride': v['byteStride'] = 0
+    elif defect == 'image-past-buffer': v['byteOffset'] = len(binary)
+    with pytest.raises(ValueError):
+        finish(pack_glb(d, binary))

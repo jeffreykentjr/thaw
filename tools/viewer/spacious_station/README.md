@@ -155,3 +155,20 @@ two exceeded the original cap. Those failures remain preserved. These size
 samples use constructor geometry and static crew; they do not establish a
 rendered pose. This supports full posed-mesh comparison against installed triangles;
 it does not measure device memory, raster depth or certify sole contact.
+
+An explicit offline field finish refines an already textured optional station.
+It retains all original construction data and rebinds only the named habitat,
+cabinet, receiver, fitting and console-rail surfaces to private coating maps:
+
+```
+.venv/bin/python -B tools/viewer/spacious_station/surfaces.py \
+  --source /path/to/formed-station.glb --out /path/to/field-station.glb
+```
+
+This adds restrained reflection variation and shallow paint or brushed relief,
+with wear guided by existing recesses. It refuses repeated finishing and
+incompatible ownership, images or frames. It changes no geometry, contacts,
+support or approach markers. The generated GLB can be selected through a fresh
+optional pack declaration; staging and the bundled default remain unchanged.
+See the [material record](../../../docs/play/station_construction_surfaces.md#physical-field-hardware-finish)
+for actual input measurements and the outstanding rendered review.
