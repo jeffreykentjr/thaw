@@ -930,6 +930,18 @@ fn derive(
         if pad {
             pads.push(surface.clone());
         }
+        // A real floor within a small step of the scene datum supports
+        // feet without becoming a route obstacle. Raised deck skirts keep
+        // their existing clearance; material and owner names do not opt out.
+        let flush = pad
+            && surface
+                .vertices
+                .iter()
+                .all(|v| v.y >= floor - 1e-4 && v.y <= floor + 0.05)
+            && surface
+                .vertices
+                .windows(2)
+                .all(|pair| (pair[0].y - pair[1].y).abs() <= 1e-4);
         let tall = surface.vertices.iter().any(|v| v.y > floor + 3.0);
         if tall {
             surfaces.push(surface.clone());
@@ -937,7 +949,7 @@ fn derive(
         // Approach paths stay off low deck skirts: their installed support
         // can be several units above the neighboring terrain. Working eyes
         // still use the deck height and tall-solid clearance separately.
-        if tall || pad {
+        if tall || (pad && !flush) {
             route_surfaces.push(surface.clone());
             navigation
                 .entry(name.clone())
@@ -1317,6 +1329,7 @@ pub(crate) fn update_layout(
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use bevy::mesh::VertexAttributeValues;
 
     #[test]
     fn loaded_departure_tangent_endpoints_take_a_local_safe_path() {
@@ -1692,6 +1705,13 @@ pub(crate) mod tests {
         runtime_candidate_app_with_scene(replay, "pack://mesh/station-rear-pads.glb#Scene0")
     }
 
+    pub(crate) fn stable_apron_runtime_candidate_app_with_replay(replay: ReplayRes) -> App {
+        runtime_candidate_app_with_scene(
+            replay,
+            "pack://mesh/station-ice-six-console-aprons.glb#Scene0",
+        )
+    }
+
     pub(crate) fn work_assembly_runtime_candidate_app_with_replay(replay: ReplayRes) -> App {
         runtime_candidate_app_with_scene(replay, "pack://mesh/station-work-assembly.glb#Scene0")
     }
@@ -1777,6 +1797,85 @@ pub(crate) mod tests {
         let world = app.world_mut();
         let count = world.query::<&Mesh3d>().iter(world).count();
         panic!("loaded candidate did not publish: {count} actual mesh instances");
+    }
+
+    #[test]
+    fn flush_aprons_support_owned_approaches_without_blocking_paths() {
+        let mut app = stable_apron_runtime_candidate_app_with_replay(ReplayRes(
+            crate::adapter::replay_from_recording(include_bytes!(
+                "../../tests/station_fixtures/ice_station_intervals.thawrec"
+            ))
+            .unwrap(),
+        ));
+        let layout = wait(&mut app);
+        let floor = app
+            .world()
+            .get::<GlobalTransform>(layout.root)
+            .unwrap()
+            .translation()
+            .y;
+        for bay in &layout.bays {
+            assert!(layout.route_clear_at(bay.approach, 2.0));
+            assert!(layout.clear_at(bay.approach, 4.0));
+            assert!(layout.segment_clear(
+                bay.approach - Vec2::X * 4.0,
+                bay.approach + Vec2::X * 4.0,
+                2.0,
+            ));
+            let supports = layout.support_triangles(bay.approach);
+            assert!(!supports.is_empty());
+            assert!(
+                supports
+                    .iter()
+                    .all(|(_, _, y)| (*y - floor - 0.02).abs() < 1e-4)
+            );
+            assert!((layout.standing_height(bay.approach, floor) - floor - 0.02).abs() < 1e-4);
+        }
+        // A walkable new floor must not remove the old raised deck skirts
+        // from exact segment clearance.
+        let raised = layout
+            .pads
+            .iter()
+            .find(|s| {
+                let [a, b, c] = s.vertices.map(Vec3::xz);
+                s.vertices.iter().all(|v| v.y > floor + 0.4) && (b - a).perp_dot(c - a).abs() > 1e-3
+            })
+            .unwrap();
+        let middle = raised.vertices.into_iter().sum::<Vec3>() / 3.0;
+        assert!(!layout.route_clear_at(middle.xz(), 0.01));
+    }
+
+    #[test]
+    fn raised_or_sloping_aprons_cannot_bypass_route_clearance() {
+        for sloping in [false, true] {
+            let mut app = stable_apron_runtime_candidate_app_with_replay(ReplayRes(
+                crate::adapter::replay_from_recording(include_bytes!(
+                    "../../tests/station_fixtures/ice_station_intervals.thawrec"
+                ))
+                .unwrap(),
+            ));
+            let layout = wait(&mut app);
+            let support = layout.support_triangles(layout.bays[0].approach)[0].0;
+            let handle = app.world().get::<Mesh3d>(support).unwrap().0.clone();
+            {
+                let mut meshes = app.world_mut().resource_mut::<Assets<Mesh>>();
+                let mut mesh = meshes.get_mut(&handle).unwrap();
+                let Some(VertexAttributeValues::Float32x3(positions)) =
+                    mesh.attribute_mut(Mesh::ATTRIBUTE_POSITION)
+                else {
+                    panic!("actual apron positions missing");
+                };
+                for p in positions {
+                    if p[1] > 0.01 && (!sloping || p[0] > 0.0) {
+                        p[1] = if sloping { 0.04 } else { 0.10 };
+                    }
+                }
+            }
+            for _ in 0..8 {
+                app.update();
+            }
+            assert!(inputs(app.world().resource::<ReplayRes>()).is_none());
+        }
     }
 
     pub(crate) fn enable_foundation(app: &mut App) -> Arc<Layout> {

@@ -15,11 +15,14 @@ sys.path.insert(0, str(ROOT))
 from tools.viewer import presentation_input  # noqa: E402
 
 
-def stage(out: Path, *, rear_service_pads: bool = False) -> Path:
+def stage(out: Path, *, rear_service_pads: bool = False, stable_aprons: bool = False) -> Path:
+    if rear_service_pads and stable_aprons:
+        raise ValueError('Select one station candidate')
     out.mkdir(parents=True, exist_ok=False)
     candidate = Path(__file__).parent / 'candidate'
     audio = ROOT / 'tools/viewer/physical_audio/candidate'
-    name = 'rear-pad-pack.json' if rear_service_pads else 'pack.json'
+    name = ('stable-apron-pack.json' if stable_aprons else
+            'rear-pad-pack.json' if rear_service_pads else 'pack.json')
     pack = presentation_input.document((candidate / name).read_text())
     sounds = presentation_input.document((audio / 'physical-pack.json').read_text())
     (out / 'assets/mesh').mkdir(parents=True)
@@ -39,10 +42,14 @@ def stage(out: Path, *, rear_service_pads: bool = False) -> Path:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--out-dir', type=Path, required=True)
-    parser.add_argument('--rear-service-pads', action='store_true',
+    options = parser.add_mutually_exclusive_group()
+    options.add_argument('--rear-service-pads', action='store_true',
                         help='Use the separately authored exterior work-stance candidate')
+    options.add_argument('--stable-aprons', action='store_true',
+                         help='Use the separate rich station with datum-level apron floors')
     args = parser.parse_args()
-    print(stage(args.out_dir, rear_service_pads=args.rear_service_pads))
+    print(stage(args.out_dir, rear_service_pads=args.rear_service_pads,
+                stable_aprons=args.stable_aprons))
 
 
 if __name__ == '__main__':

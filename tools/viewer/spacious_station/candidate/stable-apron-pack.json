@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "root": "assets",
+  "station_layout": {
+    "scene": "mesh/station-ice-six-console-aprons.glb#Scene0",
+    "scale": 1.0,
+    "foundation": true
+  }
+}

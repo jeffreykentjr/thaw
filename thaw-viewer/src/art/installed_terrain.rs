@@ -266,7 +266,7 @@ mod tests {
             &replay,
             &valid,
             (Some(&Mesh3d(valid.clone()))).zip(Some(&super::super::iso_world::PrimaryTerrain {
-                map: map,
+                map,
                 key: (key).clone(),
                 applied: Arc::from([]),
                 foundation: None,
