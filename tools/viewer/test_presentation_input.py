@@ -160,13 +160,287 @@ def test_apron_selection_refuses_conflicting_candidate_without_creating_director
     assert not (tmp_path / 'output').exists()
 
 
-@pytest.mark.parametrize('rear_service_pads,stable_aprons', [(False, False), (True, False), (False, True)])
+def test_raised_console_preserves_aprons_and_geometry_and_adds_closed_textured_supports(tmp_path):
+    import copy
+    import math
+    from tools.viewer.spacious_station import console_height as author
+    source = Path(__file__).parent / 'spacious_station/candidate/assets/mesh/station-ice-six-console-aprons.glb'
+    original, binary = author.read_glb(source)
+    document, added = author.raise_consoles(original, binary)
+    out = tmp_path / 'raised.glb'
+    author.write_glb(out, document, added)
+    assert out.read_bytes() == source.with_name('station-ice-raised-console-aprons.glb').read_bytes()
+    for key in ('meshes', 'accessors', 'bufferViews'):
+        assert document[key][:len(original[key])] == original[key]
+    for key in ('materials', 'images', 'textures', 'samplers'):
+        assert document.get(key) == original.get(key)
+    assert added[:len(binary)] == binary
+    changed = set()
+    for owner in range(4):
+        changed.add(f'fx_service_contact_{owner}')
+        changed.update(f'service_bay_{owner}_console_{part}' for part in author.PARTS)
+    assert len(changed) == 28
+    for before, after in zip(original['nodes'], document['nodes']):
+        expected = copy.deepcopy(before)
+        if before.get('name') in changed:
+            if 'matrix' in expected:
+                expected['matrix'][13] += 5.05
+            else:
+                expected['translation'][1] = 12.55
+        assert after == expected
+    assert document['scenes'][0]['nodes'][:len(original['scenes'][0]['nodes'])] == original['scenes'][0]['nodes']
+
+    def values(index):
+        a = document['accessors'][index]
+        view = document['bufferViews'][a['bufferView']]
+        width = {'VEC3': 3, 'VEC2': 2, 'SCALAR': 1}[a['type']]
+        code = {5126: 'f', 5123: 'H', 5125: 'I', 5121: 'B'}[a['componentType']]
+        data = struct.unpack_from('<' + code * a['count'] * width, added,
+                                  view.get('byteOffset', 0) + a.get('byteOffset', 0))
+        return [data[i:i + width] for i in range(0, len(data), width)]
+
+    def world_points(node, points):
+        matrix = node.get('matrix', [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0,
+                                    *node.get('translation', [0, 0, 0]), 1])
+        return [tuple(sum(matrix[c*4+k]*point[c] for c in range(3)) + matrix[12+k]
+                      for k in range(3)) for point in points]
+
+    def sub(a, b):
+        return tuple(x-y for x, y in zip(a, b))
+
+    def dot(a, b):
+        return sum(x*y for x, y in zip(a, b))
+
+    def cross_product(a, b):
+        return (a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0])
+
+    def closest_triangle(q, tri, normal):
+        # Independent plane projection plus clamped edge distances.
+        projection = tuple(q[k] - normal[k]*dot(sub(q, tri[0]), normal) for k in range(3))
+        inside = all(dot(cross_product(sub(b, a), sub(projection, a)), normal) >= -1e-7
+                     for a, b in zip(tri, tri[1:] + tri[:1]))
+        if inside:
+            return projection
+        choices = []
+        for a, b in zip(tri, tri[1:] + tri[:1]):
+            edge = sub(b, a)
+            t = max(0, min(1, dot(sub(q, a), edge)/dot(edge, edge)))
+            choices.append(tuple(a[k] + t*edge[k] for k in range(3)))
+        return min(choices, key=lambda p: math.dist(q, p))
+
+    supports = document['nodes'][len(original['nodes']):]
+    assert len(supports) == 20
+    for owner in range(4):
+        apron = next(n for n in original['nodes'] if n['name'] == f'service_bay_{owner}_flush_apron')
+        alo, ahi = author.bounds(original, binary, apron)
+        face = next(n for n in document['nodes'] if n['name'] == f'service_bay_{owner}_console_face')
+        flo, fhi = author.bounds(document, added, face)
+        contact = next(n['translation'] for n in document['nodes'] if n['name'] == f'fx_service_contact_{owner}')
+        assert flo[1] < contact[1] < fhi[1]
+        assert flo[2] - contact[2] == pytest.approx(.35, abs=1e-5)
+        choices = []
+        for node in document['nodes']:
+            if 'mesh' not in node or not node['name'].startswith(f'service_bay_{owner}_'):
+                continue
+            for primitive in document['meshes'][node['mesh']]['primitives']:
+                points = world_points(node, values(primitive['attributes']['POSITION']))
+                indices = [v[0] for v in values(primitive['indices'])]
+                for i in range(0, len(indices), 3):
+                    tri = [points[j] for j in indices[i:i + 3]]
+                    normal = cross_product(sub(tri[1], tri[0]), sub(tri[2], tri[0]))
+                    length = math.sqrt(dot(normal, normal))
+                    if length < 1e-8:
+                        continue
+                    normal = tuple(v/length for v in normal)
+                    if abs(normal[1]) > .4 or normal[2] >= -.5:
+                        continue
+                    point = closest_triangle(contact, tri, normal)
+                    choices.append((math.dist(contact, point), node['name'], point))
+        gap, selected, point = min(choices)
+        assert selected == f'service_bay_{owner}_console_face'
+        assert gap == pytest.approx(.35, abs=1e-5)
+        assert point == pytest.approx([contact[0], 12.55, flo[2]], abs=1e-5)
+        # The existing runtime selects the nearest outward-facing triangle.
+        # Every support is farther from the marker than the unchanged .35 face gap.
+        owned = [n for n in supports if n['name'].startswith(f'service_bay_{owner}_')]
+        assert len(owned) == 5
+        shell = next(n for n in document['nodes'] if n['name'] == f'service_bay_{owner}_console_shell')
+        for node in owned:
+            primitive = document['meshes'][node['mesh']]['primitives'][0]
+            points = values(primitive['attributes']['POSITION'])
+            normals = values(primitive['attributes']['NORMAL'])
+            uv = values(primitive['attributes']['TEXCOORD_0'])
+            indices = [v[0] for v in values(primitive['indices'])]
+            assert len(points) == len(normals) == len(uv) == 24
+            assert len(indices) == 36
+            edges = {}
+            for i in range(0, 36, 3):
+                tri = [points[j] for j in indices[i:i + 3]]
+                a, b, c = tri
+                ab, ac = [b[k]-a[k] for k in range(3)], [c[k]-a[k] for k in range(3)]
+                cross = (ab[1]*ac[2]-ab[2]*ac[1], ab[2]*ac[0]-ab[0]*ac[2], ab[0]*ac[1]-ab[1]*ac[0])
+                assert sum(v*w for v, w in zip(cross, normals[indices[i]])) > 0
+                for p, q in zip(tri, tri[1:] + tri[:1]):
+                    edge = tuple(sorted((p, q)))
+                    edges[edge] = edges.get(edge, 0) + 1
+            assert set(edges.values()) == {2}
+            for i in range(0, 24, 4):
+                u = math.dist(points[i], points[i + 1]) / 2
+                v = math.dist(points[i + 1], points[i + 2]) / 2
+                # Baked positions near x=70 have a 7.63e-6 f32 step. Their
+                # two-unit-repeat UV distances lose up to half that step.
+                assert [c for point in uv[i:i + 4] for c in point] == pytest.approx(
+                    [0, 0, u, 0, u, v, 0, v], abs=5e-6)
+            material = document['materials'][primitive['material']]
+            assert material['name'] == 'deck dark steel'
+            assert 'baseColorTexture' in material['pbrMetallicRoughness']
+            world = world_points(node, points)
+            lo = [min(p[k] for p in world) for k in range(3)]
+            hi = [max(p[k] for p in world) for k in range(3)]
+            assert alo[0] < lo[0] < hi[0] < ahi[0]
+            assert alo[2] < flo[2] < lo[2] < hi[2] < ahi[2]
+            assert lo[1] >= ahi[1] - 1e-6
+            # No support can steal the owned front-face contact.
+            box_gap = math.sqrt(sum(max(lo[k]-contact[k], contact[k]-hi[k], 0)**2 for k in range(3)))
+            assert box_gap > .35
+            if '_upright_' in node['name']:
+                assert lo[1] == pytest.approx(ahi[1], abs=1e-6)
+                x, z = (lo[0]+hi[0])/2, (lo[2]+hi[2])/2
+                underside = author.shell_underside(document, added, shell, x, z)
+                assert hi[1] > underside
+                assert hi[1] - underside == pytest.approx(.05, abs=1e-5)
+            elif '_brace_' in node['name']:
+                # Both actual diagonal end centers enter the closed uprights.
+                matrix = node['matrix']
+                for end in (min(p[0] for p in points), max(p[0] for p in points)):
+                    endpoint = [matrix[12+k] + matrix[k]*end for k in range(3)]
+                    hits = []
+                    for post in owned:
+                        if '_upright_' not in post['name']:
+                            continue
+                        prim = document['meshes'][post['mesh']]['primitives'][0]
+                        pp = world_points(post, values(prim['attributes']['POSITION']))
+                        hits.append(all(min(p[k] for p in pp)-1e-5 <= endpoint[k]
+                                        <= max(p[k] for p in pp)+1e-5 for k in range(3)))
+                    assert any(hits)
+            else:
+                assert node['name'].endswith('_header')
+                underside = author.shell_underside(document, added, shell,
+                                                   (lo[0]+hi[0])/2, (lo[2]+hi[2])/2)
+                assert lo[1] < underside < hi[1]
+                for post in owned:
+                    if '_upright_' not in post['name']:
+                        continue
+                    prim = document['meshes'][post['mesh']]['primitives'][0]
+                    pp = world_points(post, values(prim['attributes']['POSITION']))
+                    assert all(lo[k] < max(p[k] for p in pp) and hi[k] > min(p[k] for p in pp)
+                               for k in range(3))
+    before = out.read_bytes()
+    with pytest.raises(FileExistsError):
+        author.write_glb(out, document, added)
+    assert out.read_bytes() == before
+
+
+@pytest.mark.parametrize('fault', ['missing', 'duplicate', 'nested', 'rotated', 'detached',
+                                 'contact', 'approach', 'missing-apron', 'raised-apron',
+                                 'uv', 'untextured', 'already', 'bad-index', 'boolean',
+                                 'reversed-face', 'degenerate-face', 'face-index-range',
+                                 'closer-shell'])
+def test_raised_console_refuses_incompatible_owned_inputs_before_output(tmp_path, monkeypatch, fault):
+    from tools.viewer.spacious_station import console_height as author
+    source = Path(__file__).parent / 'spacious_station/candidate/assets/mesh/station-ice-six-console-aprons.glb'
+    document, binary = author.read_glb(source)
+    i = next(i for i, n in enumerate(document['nodes']) if n['name'] == 'service_bay_0_console_shell')
+    node = document['nodes'][i]
+    if fault == 'missing':
+        node['name'] = 'missing shell'
+    elif fault == 'duplicate':
+        document['nodes'].append(dict(node))
+    elif fault == 'nested':
+        document['nodes'][0]['children'] = [i]
+    elif fault == 'rotated':
+        node['matrix'][0] = .5
+    elif fault == 'detached':
+        mount = next(n for n in document['nodes'] if n['name'] == 'service_bay_0_console_mount_0')
+        mount['matrix'][12] += 30
+    elif fault in ('contact', 'approach', 'boolean'):
+        name = 'fx_service_approach_0' if fault == 'approach' else 'fx_service_contact_0'
+        marker = next(n for n in document['nodes'] if n['name'] == name)
+        marker['translation'][1] = True if fault == 'boolean' else 4
+    elif fault in ('missing-apron', 'raised-apron'):
+        apron = next(n for n in document['nodes'] if n['name'] == 'service_bay_0_flush_apron')
+        if fault == 'missing-apron':
+            apron['name'] = 'missing apron'
+        else:
+            apron['translation'][1] = 1
+    elif fault in ('uv', 'untextured'):
+        material = next(m for m in document['materials'] if m['name'] == 'deck dark steel')
+        if fault == 'uv':
+            material['normalTexture'] = {'index': 0, 'texCoord': 1}
+        else:
+            del material['pbrMetallicRoughness']['baseColorTexture']
+    elif fault == 'bad-index':
+        primitive = document['meshes'][node['mesh']]['primitives'][0]
+        document['accessors'][primitive['indices']]['componentType'] = 5126
+    elif fault in ('reversed-face', 'degenerate-face', 'face-index-range'):
+        face = next(n for n in document['nodes'] if n['name'] == 'service_bay_0_console_face')
+        primitive = document['meshes'][face['mesh']]['primitives'][0]
+        accessor = document['accessors'][primitive['indices']]
+        view = document['bufferViews'][accessor['bufferView']]
+        code = {5121: 'B', 5123: 'H', 5125: 'I'}[accessor['componentType']]
+        offset = view.get('byteOffset', 0) + accessor.get('byteOffset', 0)
+        indices = list(struct.unpack_from('<' + code * accessor['count'], binary, offset))
+        if fault == 'reversed-face':
+            for i in range(0, len(indices), 3):
+                indices[i], indices[i + 2] = indices[i + 2], indices[i]
+        elif fault == 'degenerate-face':
+            indices = [0] * len(indices)
+        else:
+            indices[0] = document['accessors'][primitive['attributes']['POSITION']]['count']
+        edited = bytearray(binary)
+        struct.pack_into('<' + code * len(indices), edited, offset, *indices)
+        binary = bytes(edited)
+    elif fault == 'closer-shell':
+        primitive = document['meshes'][node['mesh']]['primitives'][0]
+        accessor = document['accessors'][primitive['attributes']['POSITION']]
+        view = document['bufferViews'][accessor['bufferView']]
+        offset = view.get('byteOffset', 0) + accessor.get('byteOffset', 0)
+        points = list(struct.iter_unpack('<fff', binary[offset:offset + accessor['count'] * 12]))
+        front = min(p[2] for p in points)
+        edited = bytearray(binary)
+        for i, point in enumerate(points):
+            if point[2] == front:
+                struct.pack_into('<f', edited, offset + i * 12 + 8, point[2] - .3)
+        binary = bytes(edited)
+    else:
+        document['nodes'].append({'name': 'service_bay_0_console_support_upright_0'})
+    malformed = tmp_path / 'malformed.glb'
+    out = tmp_path / 'raised.glb'
+    author.write_glb(malformed, document, binary)
+    monkeypatch.setattr('sys.argv', ['console_height.py', '--source', str(malformed), '--out', str(out)])
+    with pytest.raises(ValueError):
+        author.main()
+    assert not out.exists()
+
+
+@pytest.mark.parametrize('other', ['rear_service_pads', 'stable_aprons'])
+def test_raised_console_selection_refuses_other_candidates_before_output(tmp_path, other):
+    from tools.viewer.spacious_station.stage import stage
+    with pytest.raises(ValueError, match='Select one'):
+        stage(tmp_path / 'output', raised_consoles=True, **{other: True})
+    assert not (tmp_path / 'output').exists()
+
+
+@pytest.mark.parametrize('rear_service_pads,stable_aprons,raised_consoles',
+                         [(False, False, False), (True, False, False),
+                          (False, True, False), (False, False, True)])
 def test_loaded_station_scene_and_physical_audio_share_real_staged_inputs(tmp_path, rear_service_pads,
-                                                                       stable_aprons):
+                                                                       stable_aprons, raised_consoles):
     from tools.viewer.spacious_station.stage import stage
     source = stage(tmp_path / 'authored', rear_service_pads=rear_service_pads,
-                   stable_aprons=stable_aprons)
-    filename = ('station-ice-six-console-aprons.glb' if stable_aprons else
+                   stable_aprons=stable_aprons, raised_consoles=raised_consoles)
+    filename = ('station-ice-raised-console-aprons.glb' if raised_consoles else
+                'station-ice-six-console-aprons.glb' if stable_aprons else
                 'station-rear-pads.glb' if rear_service_pads else 'station.glb')
     run = tmp_path / 'run'
     run.mkdir()
@@ -175,7 +449,7 @@ def test_loaded_station_scene_and_physical_audio_share_real_staged_inputs(tmp_pa
     native = json.loads(staged['native_pack'].read_text())
     browser = json.loads(staged['browser_pack'].read_text())
     expected = {'scene': f'mesh/{filename}#Scene0', 'scale': 1.0}
-    if stable_aprons:
+    if stable_aprons or raised_consoles:
         expected['foundation'] = True
     assert native['station_layout'] == browser['station_layout'] == expected
     assert len(native['action_sounds']) == 6

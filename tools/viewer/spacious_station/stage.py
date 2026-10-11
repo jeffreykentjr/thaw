@@ -15,13 +15,15 @@ sys.path.insert(0, str(ROOT))
 from tools.viewer import presentation_input  # noqa: E402
 
 
-def stage(out: Path, *, rear_service_pads: bool = False, stable_aprons: bool = False) -> Path:
-    if rear_service_pads and stable_aprons:
+def stage(out: Path, *, rear_service_pads: bool = False, stable_aprons: bool = False,
+          raised_consoles: bool = False) -> Path:
+    if sum((rear_service_pads, stable_aprons, raised_consoles)) > 1:
         raise ValueError('Select one station candidate')
     out.mkdir(parents=True, exist_ok=False)
     candidate = Path(__file__).parent / 'candidate'
     audio = ROOT / 'tools/viewer/physical_audio/candidate'
-    name = ('stable-apron-pack.json' if stable_aprons else
+    name = ('raised-console-pack.json' if raised_consoles else
+            'stable-apron-pack.json' if stable_aprons else
             'rear-pad-pack.json' if rear_service_pads else 'pack.json')
     pack = presentation_input.document((candidate / name).read_text())
     sounds = presentation_input.document((audio / 'physical-pack.json').read_text())
@@ -47,9 +49,11 @@ def main() -> None:
                         help='Use the separately authored exterior work-stance candidate')
     options.add_argument('--stable-aprons', action='store_true',
                          help='Use the separate rich station with datum-level apron floors')
+    options.add_argument('--raised-consoles', action='store_true',
+                         help='Use apron floors and separately supported higher consoles')
     args = parser.parse_args()
     print(stage(args.out_dir, rear_service_pads=args.rear_service_pads,
-                stable_aprons=args.stable_aprons))
+                stable_aprons=args.stable_aprons, raised_consoles=args.raised_consoles))
 
 
 if __name__ == '__main__':
