@@ -61,19 +61,123 @@ def test_no_pack_keeps_default_arguments_and_query():
     assert inputs.browser_query(None) == {}
 
 
-@pytest.mark.parametrize('rear_service_pads', [False, True])
-def test_loaded_station_scene_and_physical_audio_share_real_staged_inputs(tmp_path, rear_service_pads):
+def test_apron_derivative_preserves_real_source_and_has_closed_complete_floors(tmp_path):
+    from tools.viewer.spacious_station import aprons
+    source = Path(__file__).parent / 'spacious_station/candidate/assets/mesh/station-rear-pads.glb'
+    original, binary = aprons.read_glb(source)
+    document, added = aprons.add_aprons(original, binary)
+    for key in ('nodes', 'meshes', 'accessors', 'bufferViews'):
+        assert document[key][:len(original[key])] == original[key]
+    for key in ('materials', 'images', 'textures', 'samplers'):
+        assert document.get(key) == original.get(key)
+    assert added[:len(binary)] == binary
+    out = tmp_path / 'aprons.glb'
+    aprons.write_glb(out, document, added)
+    reloaded, buffer = aprons.read_glb(out)
+
+    def values(index):
+        a = reloaded['accessors'][index]
+        view = reloaded['bufferViews'][a['bufferView']]
+        width = {'VEC3': 3, 'VEC2': 2, 'SCALAR': 1}[a['type']]
+        code = {5126: 'f', 5123: 'H'}[a['componentType']]
+        data = struct.unpack_from('<' + code * a['count'] * width, buffer,
+                                  view.get('byteOffset', 0) + a.get('byteOffset', 0))
+        return [data[i:i + width] for i in range(0, len(data), width)]
+
+    for owner, node in enumerate(reloaded['nodes'][-4:]):
+        marker = next(n for n in original['nodes'] if n.get('name') == f'fx_service_approach_{owner}')
+        assert node['translation'] == [marker['translation'][0], 0, marker['translation'][2] + .5]
+        primitive = reloaded['meshes'][node['mesh']]['primitives'][0]
+        points = values(primitive['attributes']['POSITION'])
+        normals = values(primitive['attributes']['NORMAL'])
+        uv = values(primitive['attributes']['TEXCOORD_0'])
+        indices = [v[0] for v in values(primitive['indices'])]
+        assert len(points) == len(normals) == len(uv) == 24
+        assert len(indices) == 36
+        bottom_area, top_area = 0., 0.
+        edges = {}
+        for i in range(0, len(indices), 3):
+            tri = [points[j] for j in indices[i:i + 3]]
+            a, b, c = tri
+            ab, ac = [b[k] - a[k] for k in range(3)], [c[k] - a[k] for k in range(3)]
+            cross = (ab[1]*ac[2]-ab[2]*ac[1], ab[2]*ac[0]-ab[0]*ac[2], ab[0]*ac[1]-ab[1]*ac[0])
+            normal = normals[indices[i]]
+            assert sum(v*w for v, w in zip(cross, normal)) > 0
+            if all(p[1] == 0 for p in tri):
+                assert cross[1] < 0
+                bottom_area -= cross[1] / 2
+            elif all(abs(p[1] - .02) < 1e-7 for p in tri):
+                assert cross[1] > 0
+                top_area += cross[1] / 2
+            for p, q in zip(tri, tri[1:] + tri[:1]):
+                edge = tuple(sorted((p, q)))
+                edges[edge] = edges.get(edge, 0) + 1
+        assert bottom_area == top_area == 156
+        assert set(edges.values()) == {2}
+        assert reloaded['materials'][primitive['material']]['name'] == 'deck dark steel'
+        assert all(len(p) == 2 and all(abs(v) <= 7 for v in p) for p in uv)
+    before = out.read_bytes()
+    with pytest.raises(FileExistsError):
+        aprons.write_glb(out, document, added)
+    assert out.read_bytes() == before
+
+
+@pytest.mark.parametrize('fault', ['missing', 'duplicate', 'elevated', 'nested', 'uv', 'already',
+                                 'boolean', 'float-overflow'])
+def test_apron_authoring_refuses_incompatible_scene_before_output(tmp_path, fault, monkeypatch):
+    from tools.viewer.spacious_station import aprons
+    source = Path(__file__).parent / 'spacious_station/candidate/assets/mesh/station-rear-pads.glb'
+    document, binary = aprons.read_glb(source)
+    i = next(i for i, n in enumerate(document['nodes']) if n.get('name') == 'fx_service_approach_0')
+    if fault == 'missing':
+        document['nodes'][i]['name'] = 'absent approach'
+    elif fault == 'duplicate':
+        document['nodes'].append(dict(document['nodes'][i]))
+    elif fault == 'elevated':
+        document['nodes'][i]['translation'][1] = 1
+    elif fault == 'nested':
+        document['scenes'][0]['nodes'].remove(i)
+    elif fault == 'uv':
+        material = next(m for m in document['materials'] if m['name'] == 'deck dark steel')
+        material['normalTexture'] = {'index': 0, 'texCoord': 1}
+    elif fault in ('boolean', 'float-overflow'):
+        document['nodes'][i]['translation'][0] = True if fault == 'boolean' else 1e100
+    else:
+        document['nodes'].append({'name': 'service_bay_0_flush_apron'})
+    malformed = tmp_path / 'malformed.glb'
+    out = tmp_path / 'aprons.glb'
+    aprons.write_glb(malformed, document, binary)
+    monkeypatch.setattr('sys.argv', ['aprons.py', '--source', str(malformed), '--out', str(out)])
+    with pytest.raises(ValueError):
+        aprons.main()
+    assert not out.exists()
+
+
+def test_apron_selection_refuses_conflicting_candidate_without_creating_directory(tmp_path):
     from tools.viewer.spacious_station.stage import stage
-    source = stage(tmp_path / 'authored', rear_service_pads=rear_service_pads)
-    filename = 'station-rear-pads.glb' if rear_service_pads else 'station.glb'
+    with pytest.raises(ValueError, match='Select one'):
+        stage(tmp_path / 'output', rear_service_pads=True, stable_aprons=True)
+    assert not (tmp_path / 'output').exists()
+
+
+@pytest.mark.parametrize('rear_service_pads,stable_aprons', [(False, False), (True, False), (False, True)])
+def test_loaded_station_scene_and_physical_audio_share_real_staged_inputs(tmp_path, rear_service_pads,
+                                                                       stable_aprons):
+    from tools.viewer.spacious_station.stage import stage
+    source = stage(tmp_path / 'authored', rear_service_pads=rear_service_pads,
+                   stable_aprons=stable_aprons)
+    filename = ('station-ice-six-console-aprons.glb' if stable_aprons else
+                'station-rear-pads.glb' if rear_service_pads else 'station.glb')
     run = tmp_path / 'run'
     run.mkdir()
     staged = inputs.stage(source, run)
     inputs.verify(staged)
     native = json.loads(staged['native_pack'].read_text())
     browser = json.loads(staged['browser_pack'].read_text())
-    assert native['station_layout'] == browser['station_layout'] == {
-        'scene': f'mesh/{filename}#Scene0', 'scale': 1.0}
+    expected = {'scene': f'mesh/{filename}#Scene0', 'scale': 1.0}
+    if stable_aprons:
+        expected['foundation'] = True
+    assert native['station_layout'] == browser['station_layout'] == expected
     assert len(native['action_sounds']) == 6
     assert native['action_sounds'] == browser['action_sounds']
     assert (staged['mount'] / 'assets/mesh' / filename).read_bytes() == (

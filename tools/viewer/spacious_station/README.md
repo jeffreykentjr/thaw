@@ -74,6 +74,24 @@ without replacing the compact station's original placement path. These are
 headless engineering controls; installed whole-pose, live-camera and art
 acceptance remain open.
 
+An explicit wider-ice derivative adds four closed, two-centimeter floors at
+the original exterior approaches. It retains the rich station's original
+geometry, materials, contact locators and approach transforms. Select it with:
+
+```
+.venv/bin/python tools/viewer/spacious_station/stage.py --stable-aprons --out-dir /tmp/stable-apron-pack
+```
+
+The new floors have actual downward-facing undersides at the station datum;
+the existing foundation sampler grades primary terrain beneath those outlines.
+Loaded horizontal floor triangles within five centimeters of the datum provide
+standing support without becoming route obstacles. Raised or sloping decks
+retain their clearance checks. Selection is optional and cannot be combined
+with `--rear-service-pads`. Native loaded-scene checks and rendered validation
+are pending. Soles, posed hands, tool contact and work-camera acceptance remain
+open. The [authoring record](../../../docs/play/stable_station_aprons.md)
+records the derivative and its limits.
+
 The earlier rendered candidate cropped the equipment housing and left peers
 too close. Those failures remain preserved. The rear-pad continuation passes
 the original recorded root and eye continuity controls, a final root-gap

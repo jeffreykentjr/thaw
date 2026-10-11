@@ -5,3 +5,4 @@ docs/reboot/art_shots/glacier_authored_cliff_trial_2026_09_27/*.patch -whitespac
 docs/reboot/art_shots/scientist_laminate_trial_2026_09_27/*.patch -whitespace
 docs/reboot/art_shots/terrain_attachment_trial_2026_09_27/*.patch -whitespace
 thaw-viewer/assets/LICENSES.md merge=union
+tools/viewer/spacious_station/candidate/assets/mesh/station-ice-six-console-aprons.glb filter=lfs diff=lfs merge=lfs -text

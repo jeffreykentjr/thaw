@@ -368,9 +368,19 @@ mod tests {
     }
 
     fn loaded_app_with(replay: crate::replay::Replay, support: bool) -> App {
-        let mut app = super::super::station_layout::tests::rear_runtime_candidate_app_with_replay(
-            crate::replay::ReplayRes(replay),
-        );
+        loaded_app_with_aprons(replay, support, false)
+    }
+
+    fn loaded_app_with_aprons(replay: crate::replay::Replay, support: bool, aprons: bool) -> App {
+        let mut app = if aprons {
+            super::super::station_layout::tests::stable_apron_runtime_candidate_app_with_replay(
+                crate::replay::ReplayRes(replay),
+            )
+        } else {
+            super::super::station_layout::tests::rear_runtime_candidate_app_with_replay(
+                crate::replay::ReplayRes(replay),
+            )
+        };
         super::super::station_layout::tests::wait(&mut app);
         if support {
             super::super::station_layout::tests::enable_foundation(&mut app);
@@ -395,6 +405,135 @@ mod tests {
             .run_system_once(super::super::iso_world::spawn_world)
             .unwrap();
         app
+    }
+
+    #[test]
+    fn actual_apron_undersides_flatten_primary_and_revoke_with_camp_permission() {
+        let replay = crate::adapter::replay_from_recording(include_bytes!(
+            "../../tests/station_fixtures/ice_station_intervals.thawrec"
+        ))
+        .unwrap();
+        let mut app = loaded_app_with_aprons(replay, true, true);
+        app.world_mut()
+            .run_system_once(super::super::iso_world::update_world)
+            .unwrap();
+        let replay = app.world().resource::<crate::replay::ReplayRes>();
+        let layout = super::super::station_layout::inputs(replay).unwrap();
+        let installed = super::super::installed_terrain::inputs(replay).unwrap();
+        let foundation = installed.foundation.as_ref().unwrap();
+        let datum = foundation.foundation.datum;
+        assert_eq!(foundation.foundation.hulls.len(), 15);
+        let known = super::super::regions::regions(replay);
+        for bay in &layout.bays {
+            for offset in [Vec2::ZERO, Vec2::new(-5.0, -5.0), Vec2::new(5.0, 5.0)] {
+                let point = bay.approach + offset;
+                assert!((foundation.sample(point).unwrap() - datum).abs() < 1e-4);
+                assert!(
+                    (super::super::iso_surface::visible_ground_height(point, &known, replay)
+                        - datum
+                        - 0.02)
+                        .abs()
+                        < 1e-4
+                );
+            }
+        }
+        let old = current_mesh(&app).0;
+        app.world_mut()
+            .resource_mut::<crate::overlay_fog::FogView>()
+            .zones
+            .insert(layout.zone, crate::overlay_fog::FogState::Never);
+        app.world_mut()
+            .resource_mut::<crate::overlay_fog::FogView>()
+            .on = true;
+        app.world_mut()
+            .run_system_once(super::super::station_layout::update_layout)
+            .unwrap();
+        app.world_mut()
+            .run_system_once(super::super::iso_world::update_world)
+            .unwrap();
+        assert_ne!(current_mesh(&app).0.id(), old.id());
+        assert!(
+            super::super::installed_terrain::inputs(
+                app.world().resource::<crate::replay::ReplayRes>()
+            )
+            .unwrap()
+            .foundation
+            .is_none()
+        );
+        let original = neutral_mesh_for(&app);
+        for attribute in [Mesh::ATTRIBUTE_POSITION, Mesh::ATTRIBUTE_NORMAL] {
+            assert_eq!(
+                attribute_bits(current_mesh(&app).1, attribute),
+                attribute_bits(&original, attribute)
+            );
+        }
+    }
+
+    #[test]
+    fn missing_apron_underside_cannot_supply_new_primary_plateau() {
+        let replay = crate::adapter::replay_from_recording(include_bytes!(
+            "../../tests/station_fixtures/ice_station_intervals.thawrec"
+        ))
+        .unwrap();
+        let mut app = loaded_app_with_aprons(replay, false, true);
+        let layout = super::super::station_layout::inputs(
+            app.world().resource::<crate::replay::ReplayRes>(),
+        )
+        .unwrap();
+        let floor = app
+            .world()
+            .get::<GlobalTransform>(layout.root)
+            .unwrap()
+            .translation()
+            .y;
+        let bay = layout.bays[0];
+        let (owner, _) = layout
+            .draw_meshes
+            .iter()
+            .find(|(owner, _)| {
+                app.world()
+                    .get::<Name>(*owner)
+                    .is_some_and(|n| n.as_str().starts_with("service_bay_0_flush_apron"))
+            })
+            .unwrap();
+        let handle = app.world().get::<Mesh3d>(*owner).unwrap().0.clone();
+        {
+            let mut meshes = app.world_mut().resource_mut::<Assets<Mesh>>();
+            let mut mesh = meshes.get_mut(&handle).unwrap();
+            let Some(VertexAttributeValues::Float32x3(positions)) =
+                mesh.attribute(Mesh::ATTRIBUTE_POSITION)
+            else {
+                panic!("actual apron positions missing");
+            };
+            let indices: Vec<_> = mesh
+                .indices()
+                .unwrap()
+                .iter()
+                .collect::<Vec<_>>()
+                .chunks_exact(3)
+                .filter(|tri| !tri.iter().all(|i| positions[*i][1].abs() < 1e-6))
+                .flatten()
+                .map(|i| *i as u32)
+                .collect();
+            mesh.insert_indices(Indices::U32(indices));
+        }
+        for _ in 0..8 {
+            app.update();
+        }
+        super::super::station_layout::tests::wait(&mut app);
+        super::super::station_layout::tests::enable_foundation(&mut app);
+        app.world_mut()
+            .run_system_once(super::super::iso_world::update_world)
+            .unwrap();
+        let installed = super::super::installed_terrain::inputs(
+            app.world().resource::<crate::replay::ReplayRes>(),
+        )
+        .unwrap();
+        let foundation = installed.foundation.as_ref().unwrap();
+        // Original module support remains valid. The decorative top must
+        // not be mistaken for a new flat primary-soil support outline.
+        assert_eq!(foundation.foundation.hulls.len(), 14);
+        assert!((foundation.sample(bay.approach).unwrap() - floor).abs() > 0.01);
     }
 
     fn current_mesh(app: &App) -> (Handle<Mesh>, &Mesh) {
