@@ -204,6 +204,18 @@ viewer binaries. Paths below are relative to the repository root.
 |---|---|---|
 | Static grazer rig input | `tools/viewer/rigs/source/thaw_grazer.glb` | Retained on 2026-10-04 from this repository's accepted grazer, built and restyled as described in the runtime grazer row above. Thaw's repository license. 185,700 bytes; retains the accepted geometry, palette atlas, UVs, and shading. No external mesh or image data. |
 
+## Optional grazer tissue surface preview
+
+`tools/viewer/grazer_surfaces.py` and
+`tools/viewer/materials/grazer_surfaces.json` author original projected growth
+and wear fields on the accepted grazer recorded above. The source and optional
+generated preview are Thaw's own work under the repository license, with no
+external mesh, photograph, generated image service, or donor asset. The preview
+retains the original geometry, rig, clips, shading, palette coordinates and eye
+emission, appending UV1 plus 512-pixel color and metallic/roughness atlases.
+It supplies no normal map and is not bundled or visually accepted. See the
+[authoring instructions](../../tools/viewer/MATERIALS.md#optional-grazer-tissue-finish).
+
 ## Optional physical sound candidate
 
 This candidate is outside the default runtime asset bank. The owner authorized

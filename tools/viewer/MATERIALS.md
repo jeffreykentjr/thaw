@@ -63,6 +63,60 @@ provides ambient shading; do not multiply a second strong AO bake into color.
 Roughness varies within a narrow range for each physical family. Emission
 belongs to specific lamps, seams, and living accents, with small bloom.
 
+## Optional grazer tissue finish
+
+The bundled grazer has an accepted rig and a constant-coordinate palette atlas.
+`grazer_surfaces.py` stages an original color and roughness finish on UV1 while
+preserving the existing geometry, indices, normal and shading data, UV0,
+hierarchy, skin, clips, motion metadata, and amber eye emission. It retains the
+original binary as a byte-identical prefix. The bundled GLB is unchanged.
+
+```sh
+.venv/bin/python tools/viewer/grazer_surfaces.py thaw-viewer/assets/mesh/thaw_grazer.glb target/grazer-surface-preview/assets/mesh/thaw_grazer.glb
+.venv/bin/python -m pytest -q tools/viewer/test_grazer_surfaces.py
+```
+
+Use a fresh output path; the tool refuses existing output and repeated finishing.
+`materials/grazer_surfaces.json` selects the seven original palette tissues,
+component-local projection planes, growth bands, and physical roughness ranges.
+Six shell plates have two broad growth boundaries; hide has two sparse crease
+fields; horns have three age bands and tip polish; hooves have a contact tide
+mark. The pigment contrast is designed for the small plate footprint in a
+gameplay view, with paired roughness separating worn shell from flexible skin.
+No image API,
+external photograph, baked illumination, AO addition, or random noise is used.
+
+Each existing connected component receives a padded tile in two 512-pixel
+atlases. Opposite faces intentionally share projected pigment and roughness.
+These are material projections, not unique anatomical UV charts. Edge-on faces
+can compress detail; front/back-specific paint needs another authoring design.
+The original emissive texture continues to use UV0. Base color and MR declare
+UV1, supported independently by the Bevy glTF material loader.
+
+There is no normal map in this preview. The animal has no tangents, and Bevy's
+automatic tangent generation reads its collapsed UV0. A normal texture with
+`texCoord=1` alone would not establish a correct tangent frame.
+
+For a paired native capture, add
+`--asset-override target/grazer-surface-preview/assets` to the same viewer,
+recording, tick, camera, and look arguments used for the baseline. This also
+replaces custom species that reuse the bundled grazer file. Browser comparison
+must stage a pack whose existing fauna entries retain their names and scales
+and select this candidate, using the existing presentation-input workflow.
+Native overrides do not change browser assets.
+
+Authoring and preservation checks pass after fresh independent review. The
+revised native comparison has eight matched stills and two complete eight-second
+movies, with all 480 frames decoded and matching camera/fauna motion. A fixed-eye
+close view shows the whole foreground animal and visible shell growth rings.
+Skin and silhouette remain simple; the original station partly obscures the
+small movie subjects. All capture and audit process groups are closed.
+See the [matched review record](../../docs/play/grazer_surface_review.md)
+for commands, inputs and local images and movies. The earlier weak-detail comparison and
+failed replacement startup remain preserved separately. Browser frames,
+feeding, whole-rig contact, official camera checks and rendered art acceptance
+remain before default replacement. The candidate stays optional.
+
 ## Atlas coverage and geometry budgets
 
 The default `--uv-margin-pixels 4` requests a four-pixel gap between UV islands.
