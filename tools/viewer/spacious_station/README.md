@@ -92,6 +92,24 @@ are pending. Soles, posed hands, tool contact and work-camera acceptance remain
 open. The [authoring record](../../../docs/play/stable_station_aprons.md)
 records the derivative and its limits.
 
+An explicit higher-console derivative starts from the stable apron station.
+It raises all six connected parts and the owned contact marker in each bay by
+5.05 units, adding closed textured uprights, a header and diagonal braces from
+the real apron to the measured shell underside. Idle approaches stay unchanged:
+
+```
+.venv/bin/python tools/viewer/spacious_station/stage.py --raised-consoles --out-dir /tmp/raised-console-pack
+```
+
+This choice is mutually exclusive with the two earlier station selections.
+The original assets and default remain available. Its
+[authoring record](../../../docs/play/raised_station_consoles.md) describes the
+geometry and refusal controls. All 203 registered tests and 285 independent
+review checks pass. Actual silent Process captures reach the faces in follow
+view, but full-map body growth breaks reach; soles penetrate the aprons and the
+close engineer is cropped. Camera-independent body placement, soles, palms,
+tools, first-person framing and art acceptance remain open.
+
 The earlier rendered candidate cropped the equipment housing and left peers
 too close. Those failures remain preserved. The rear-pad continuation passes
 the original recorded root and eye continuity controls, a final root-gap
