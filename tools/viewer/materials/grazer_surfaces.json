@@ -1,0 +1,17 @@
+{
+  "size": 512,
+  "padding_pixels": 4,
+  "swatches": {"0": "lip", "1": "eye", "2": "horn", "3": "face", "4": "belly", "5": "scute", "6": "hide"},
+  "required_parts": {"scute": 6, "horn": 2, "hoof": 8, "beak": 1},
+  "surfaces": {
+    "scute": {"axes": [0, 2], "roughness": [0.56, 0.86], "growth_bands": 2},
+    "hide": {"axes": [2, 1], "roughness": [0.78, 0.93], "growth_bands": 2},
+    "face": {"axes": [2, 1], "roughness": [0.75, 0.89], "growth_bands": 2},
+    "horn": {"axes": [2, 1], "roughness": [0.48, 0.82], "growth_bands": 3},
+    "hoof": {"axes": [2, 1], "roughness": [0.52, 0.73], "growth_bands": 2},
+    "beak": {"axes": [0, 1], "roughness": [0.52, 0.73], "growth_bands": 2},
+    "lip": {"axes": [0, 2], "roughness": [0.72, 0.80], "growth_bands": 0},
+    "belly": {"axes": [2, 1], "roughness": [0.80, 0.88], "growth_bands": 0},
+    "eye": {"axes": [0, 1], "roughness": [0.76, 0.76], "growth_bands": 0}
+  }
+}
