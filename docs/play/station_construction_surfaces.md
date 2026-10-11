@@ -75,7 +75,7 @@ adds shallow paint application relief and roughness variation, with neutral
 albedo multiplication between 0.985 and 1.0. Doors use the existing recessed
 panel treatment. Original pigments, geometry, normals, ownership and contacts
 remain unchanged; snow, windows and existing structural seams retain their
-original surfaces. This is an engineering candidate awaiting visual review.
+original surfaces.
 
 The small local candidate is
 `$EVIDENCE/station-habitat-material-finish/candidate/pack.json`.
@@ -94,8 +94,87 @@ scenes, indexed positions and normals preserved. Existing finished materials
 and their embedded data remain unchanged. The compact raw six-console kit is
 different geometry and layout; it cannot stand in for this ice source.
 
-All 152 tests in the registered procedural-surface suite pass, including the
+All 152 tests at the material checkpoint in the registered procedural-surface suite pass, including the
 actual raw station's chart areas, tangent frames, unchanged indexed geometry,
 ownership, contacts and excluded surfaces. No Blender, GPU render or browser
-build ran for this checkpoint. It does not resolve habitat faceting, whole
-material appearance, composed native/browser comparison or owner art approval.
+build ran for that checkpoint. Later native comparisons used the original public
+journal, body pack, paused ticks, Free camera controls and unedited client
+captures. Both actual camera poses and viewports matched the original views.
+Mean absolute channel changes were only 0.0215 and 0.0382 out of 255: the finish
+was visually subtle, and the habitat remained blocky with plain equipment.
+`$EVIDENCE/station-habitat-material-render01/review.html` links the
+original images and coordinator receipt. Habitat form, whole material appearance,
+browser comparison and owner art approval remain open.
+
+## Formed habitat panels and equipment
+
+October 11, 2026. An explicit offline NumPy recipe replaces the habitat's coarse
+teal hemisphere with closed curved construction panels. It measures the loaded
+rib chains instead of assuming their layout: this station has twelve meridians,
+sixty sloping rib pieces and forty-eight pieces in two latitude rows. Thirty-six
+plates have smooth interiors, recessed hard edges and a closed crown beneath
+the existing snow and cap. Original ribs, crown fittings, snow and node
+transforms stay unchanged. The panels stay inside the original hemisphere's
+axis bounds; this derivative changes its surface geometry and normals.
+
+Each service cabinet gains a recessed rear maintenance door, side ventilation,
+hinges and a latch. The receiver above it gains a sloped hood and two pressure
+rims with captive closed dust covers. These additions face the original Free
+inspection views, where the equipment's rear and side had been flat. Existing
+cream, teal, charcoal and steel materials are reused without palette changes.
+The cabinet's front, bevels and full underside remain exact; the original
+receiver body, underside and mounting geometry are retained. Console workfaces,
+rails, mounts, support legs, aprons, contacts and approach anchors do not move.
+All other indexed geometry, nodes, scenes, materials and embedded data remain
+unchanged. This does not repair the existing crew pose or station placement.
+
+Generate an optional station from the committed raised-console input:
+
+```
+.venv/bin/python -B tools/viewer/spacious_station/formed.py \
+  --source tools/viewer/spacious_station/candidate/assets/mesh/station-ice-raised-console-aprons.glb \
+  --out /path/to/review/formed-station.glb
+```
+
+The tool accepts an explicit rigid, single-buffer station with the actual part
+ownership, complete finite affine frames, translated target parts, original
+construction materials and measured rib rows. Frame-tube endpoints must fit
+the hemisphere at the builder's quarter-unit offset, and each meridian must
+span the five connected authored height intervals. Maintenance-face corners
+must exactly match the replacement perimeter. It refuses repeated forming,
+rigs, shared meshes, scaled target frames and incompatible parts. It does not select or replace an
+asset by default. Input and output limits are 8 and 16 MiB, and the station must
+stay below 20,000 triangles. This is a small CPU command with no Blender,
+downloads, GPU or renderer changes.
+
+The local textured candidate is
+`$EVIDENCE/station-formed-construction01/candidate/pack.json`.
+It uses the exact earlier optional habitat-paint station as its input, retaining
+the 128-pixel construction maps. Run the same command with `--source` pointing
+to `station-habitat-material-finish/candidate/assets/mesh/station.glb` and
+`--out` pointing to `station-formed-construction01/candidate/assets/mesh/station.glb`
+inside that evidence root. The result is 3,733,272 bytes and 19,832 triangles;
+the committed-input derivative is 3,587,988 bytes at the same triangle count.
+
+All 173 registered procedural-surface tests pass in under three seconds. The
+new controls check exact retained geometry and materials, actual owned
+workfaces, contact clearance, closed welded shells, outward winding for each
+connected shell, smooth interiors and hard joints, nondegenerate UVs, unit
+normals and tangent frames. One initial hood had inverted winding; the
+per-shell control detected it and the source was corrected before generation.
+Fresh review then found three accepted incompatible inputs: a shifted rear-face
+outline could leave an open cabinet, a nonfinite translation could be retained,
+and a complete but detached rib frame could be accepted. The recipe now refuses
+those cases, with registered closed-input perimeter, full-transform and
+radial/height fit controls. The exact valid input still regenerates the original
+candidate byte for byte. Fresh source review and green CI remain required.
+
+The paired native diagnostic completed with both actual camera and actor pixel
+differences zero, unchanged original public observations and matched viewports.
+The coordinator inspected both unedited captures: cabinet couplings and vents
+are clearer and the dome is smoother, but art is not accepted. Original ribs,
+crown, snow, crew poses and equipment placement remain unchanged. The local
+`$EVIDENCE/station-formed-construction-render01/review.html` links
+the complete original before/after PNGs and coordinator receipt. Browser
+comparison, motion, body/tool contact and owner art acceptance remain open;
+the original material-only comparison images stay untouched.

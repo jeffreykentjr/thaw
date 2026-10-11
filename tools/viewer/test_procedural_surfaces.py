@@ -1087,3 +1087,285 @@ def test_station_half_shell_charts_join_across_triangles_and_keep_end_caps():
     area = edges[:, 0, 0]*edges[:, 1, 1]-edges[:, 0, 1]*edges[:, 1, 0]
     assert np.all(np.abs(area)>1e-8), 'The physical end cap needs a planar chart'
     assert np.allclose(uv[0, 2, 1]-uv[0, 0, 1], (hi-lo)*.2/.3, atol=1e-7)
+
+
+@pytest.fixture(scope='module')
+def formed_station():
+    from spacious_station.formed import author
+    source = (ROOT / 'tools/viewer/spacious_station/candidate/assets/mesh/'
+              'station-ice-raised-console-aprons.glb').read_bytes()
+    before, old = unpack_glb(source)
+    output = author(source)
+    after, binary = unpack_glb(output)
+    return source, before, old, after, binary, output
+
+
+def test_formed_station_changes_construction_without_moving_workfaces_or_support(formed_station):
+    from equipment_surfaces import accessor
+    from spacious_station.console_height import PARTS, bounds, closest_triangle, validate_owned_face
+    _, before, old, after, binary, _ = formed_station
+    for key in ('nodes', 'scenes', 'scene', 'materials', 'images', 'textures', 'samplers'):
+        assert after.get(key) == before.get(key)
+    assert binary[:len(old)] == old
+    assert after['accessors'][:len(before['accessors'])] == before['accessors']
+    assert after['bufferViews'][:len(before['bufferViews'])] == before['bufferViews']
+    targets = {'habitat_Sphere'} | {f'service_bay_{i}_{part}' for i in range(4) for part in ('Cube.001', 'Cube.007')}
+    for node in before['nodes']:
+        if 'mesh' not in node:
+            continue
+        if node['name'] not in targets:
+            assert before['meshes'][node['mesh']] == after['meshes'][node['mesh']]
+        elif node['name'].endswith('Cube.007'):
+            # The formed hood and captive covers retain the receiver body,
+            # its complete underside and its original mounting geometry.
+            assert before['meshes'][node['mesh']]['primitives'][0] == after['meshes'][node['mesh']]['primitives'][0]
+        elif node['name'].endswith('Cube.001'):
+            a = before['meshes'][node['mesh']]['primitives'][0]
+            b = after['meshes'][node['mesh']]['primitives'][0]
+            ids = accessor(before, old, a['indices']).ravel().reshape(-1, 3)
+            kept = accessor(after, binary, b['indices']).ravel().reshape(-1, 3)
+            normals = accessor(before, old, a['attributes']['NORMAL'])[ids]
+            removed = np.all(normals[:, :, 2] > .99999, axis=1) | np.all(normals[:, :, 0] < -.99999, axis=1)
+            assert np.array_equal(kept, ids[~removed])
+            assert b['attributes'] == a['attributes']
+    nodes = {n.get('name'): n for n in after['nodes']}
+    for owner in range(4):
+        prefix = f'service_bay_{owner}'
+        parts = [nodes[f'{prefix}_console_{part}'] for part in PARTS]
+        anchor = nodes[f'fx_service_contact_{owner}']['translation']
+        front = bounds(after, binary, parts[0])[0][2]
+        validate_owned_face(after, binary, parts, anchor, front)
+        # Newly formed equipment must not steal the actual owned contact.
+        for suffix in ('Cube.001', 'Cube.007'):
+            node = nodes[f'{prefix}_{suffix}']
+            offset = np.array(node['translation'])
+            for p in after['meshes'][node['mesh']]['primitives']:
+                triangles = accessor(after, binary, p['attributes']['POSITION'])[accessor(after, binary, p['indices']).ravel()].reshape(-1, 3, 3) + offset
+                for a, b, c in triangles:
+                    point = closest_triangle(anchor, a, b, c)
+                    assert np.linalg.norm(np.asarray(point)-anchor) > .45
+
+
+def test_formed_station_has_closed_shells_valid_frames_and_visible_recesses(formed_station):
+    from collections import Counter
+    from equipment_surfaces import accessor
+    from spacious_station.formed import OUTPUT_CAP, TRIANGLE_CAP, dome_dimensions
+    _, before, old, after, binary, output = formed_station
+    sphere = next(n for n in before['nodes'] if n.get('name') == 'habitat_Sphere')
+    radii, angles, rows = dome_dimensions(before, old, sphere)
+    assert len(angles) == 12 and len(rows) == 2
+    assert np.allclose(radii, [16.741731643676758, 19.549999237060547, 16.999998092651367])
+    count = sum(after['accessors'][p['indices']]['count']//3 for m in after['meshes'] for p in m['primitives'])
+    assert count <= TRIANGLE_CAP and len(output) <= OUTPUT_CAP
+    for node in after['nodes']:
+        if 'mesh' not in node:
+            continue
+        mesh = after['meshes'][node['mesh']]
+        if not mesh.get('name', '').startswith('formed '):
+            continue
+        geometry = []
+        for p in mesh['primitives']:
+            ids = accessor(after, binary, p['indices']).ravel()
+            position = accessor(after, binary, p['attributes']['POSITION'])[ids]
+            normal = accessor(after, binary, p['attributes']['NORMAL'])[ids]
+            uv = accessor(after, binary, p['attributes']['TEXCOORD_0'])[ids]
+            tangent = (accessor(after, binary, p['attributes']['TANGENT'])[ids]
+                       if 'TANGENT' in p['attributes'] else None)
+            triangles = position.reshape(-1, 3, 3)
+            geometry.extend(triangles)
+            faces = np.cross(triangles[:, 1]-triangles[:, 0], triangles[:, 2]-triangles[:, 0])
+            assert np.all(np.linalg.norm(faces, axis=1) > 1e-8)
+            assert np.all(np.sum(faces*normal.reshape(-1, 3, 3).sum(axis=1), axis=1) > 0)
+            assert np.allclose(np.linalg.norm(normal, axis=1), 1, atol=1e-5)
+            if node['name'] == 'habitat_Sphere':
+                face_unit = faces / np.linalg.norm(faces, axis=1, keepdims=True)
+                deviation = np.linalg.norm(normal.reshape(-1, 3, 3)-face_unit[:, None], axis=-1)
+                assert np.count_nonzero(deviation > .02) > len(position)//4
+                _, corners = np.unique(position, axis=0, return_inverse=True)
+                hard_joints = 0
+                for corner in np.unique(corners):
+                    n = normal[corners == corner]
+                    hard_joints += np.max(np.linalg.norm(n-n[0], axis=1)) > .2
+                assert hard_joints > 100
+            if tangent is not None:
+                assert np.allclose(np.linalg.norm(tangent[:, :3], axis=1), 1, atol=1e-5)
+                assert np.allclose(np.sum(tangent[:, :3]*normal, axis=1), 0, atol=1e-5)
+                assert np.all(np.abs(tangent[:, 3]) == 1)
+            else:
+                assert p == before['meshes'][node['mesh']]['primitives'][0]
+            assert np.all(np.isfinite(uv))
+            edges = uv.reshape(-1, 3, 2)[:, 1:] - uv.reshape(-1, 3, 2)[:, :1]
+            assert np.all(np.abs(edges[:, 0, 0]*edges[:, 1, 1]-edges[:, 0, 1]*edges[:, 1, 0]) > 1e-12)
+        triangles = np.array(geometry)
+        _, ids = np.unique(triangles.reshape(-1, 3), axis=0, return_inverse=True)
+        faces = ids.reshape(-1, 3)
+        edges = Counter(tuple(sorted(e)) for face in faces for e in ((face[0], face[1]), (face[1], face[2]), (face[2], face[0])))
+        assert set(edges.values()) == {2}, node['name']
+        adjacent = {i: set() for i in set(ids)}
+        for a, b, c in faces:
+            adjacent[a].update((b, c))
+            adjacent[b].update((a, c))
+            adjacent[c].update((a, b))
+        labels = {}
+        components = 0
+        for first in adjacent:
+            if first in labels:
+                continue
+            todo = [first]
+            while todo:
+                vertex = todo.pop()
+                if vertex in labels:
+                    continue
+                labels[vertex] = components
+                todo.extend(adjacent[vertex]-labels.keys())
+            components += 1
+        volume = np.einsum('ij,ij->i', triangles[:, 0], np.cross(triangles[:, 1], triangles[:, 2])) / 6
+        for component in range(components):
+            selected = [i for i, face in enumerate(faces) if labels[face[0]] == component]
+            assert volume[selected].sum() > 0, (node['name'], component)
+        if node['name'] == 'habitat_Sphere':
+            # The construction contains smooth plate interiors and hard walls,
+            # with exactly the source's measured rib angles and two tiers.
+            assert components == len(angles)*(len(rows)+1)+1
+            assert np.all(np.abs(triangles[:, :, [0, 2]]) <= radii[[0, 2]]+1e-5)
+            assert triangles[:, :, 1].min() >= 0 and triangles[:, :, 1].max() <= radii[1]+1e-5
+        elif node['name'].endswith('Cube.001'):
+            assert np.any(np.isclose(triangles[:, :, 2], 2.22))
+            assert np.any(np.isclose(triangles[:, :, 0], -5.1))
+
+
+@pytest.mark.parametrize('defect', ['repeat', 'rig', 'shared', 'missing_rib', 'moved_rib', 'moved_target', 'material', 'receiver_size'])
+def test_formed_station_refuses_inputs_that_break_the_construction_contract(formed_station, defect):
+    import copy
+    from optimize_glb_png import pack_glb
+    from spacious_station.formed import author
+    _, document, binary, _, _, output = formed_station
+    if defect == 'repeat':
+        data = output
+    else:
+        document = copy.deepcopy(document)
+        nodes = {n.get('name'): n for n in document['nodes']}
+        if defect == 'rig':
+            document['skins'] = [{'joints': [0]}]
+        elif defect == 'shared':
+            nodes['service_bay_0_Cube.007']['mesh'] = nodes['service_bay_1_Cube.007']['mesh']
+        elif defect == 'missing_rib':
+            del nodes['habitat_Cylinder.003']['mesh']
+        elif defect == 'moved_rib':
+            nodes['habitat_Cylinder.003']['translation'][0] += 1
+        elif defect == 'moved_target':
+            nodes['habitat_Sphere']['scale'] = [1, 1.1, 1]
+        elif defect == 'material':
+            mesh = document['meshes'][nodes['habitat_Sphere']['mesh']]
+            mesh['primitives'][0]['material'] = next(i for i,m in enumerate(document['materials']) if m['name'] == 'window glow')
+        else:
+            node = nodes['service_bay_0_Cube.007']
+            node['scale'] = [2, 1, 1]
+        data = pack_glb(document, binary)
+    with pytest.raises(ValueError):
+        author(data)
+
+
+@pytest.mark.parametrize('defect', [
+    'nan_translation', 'nan_rotation', 'infinite_scale', 'nan_matrix',
+    'projective_matrix', 'short_matrix', 'matrix_and_trs', 'non_target_translation',
+])
+def test_formed_station_requires_complete_finite_affine_frames(formed_station, defect):
+    import copy
+    from glb_report import local_matrix
+    from optimize_glb_png import pack_glb
+    from spacious_station.formed import author
+    _, before, binary, _, _, _ = formed_station
+    document = copy.deepcopy(before)
+    nodes = {node.get('name'): node for node in document['nodes']}
+    node = nodes['service_bay_0_Cube.007']
+    if defect == 'nan_translation':
+        node['translation'][0] = float('nan')
+    elif defect == 'nan_rotation':
+        node['rotation'] = [0, 0, float('nan'), 1]
+    elif defect == 'infinite_scale':
+        node['scale'] = [1, float('inf'), 1]
+    elif defect == 'non_target_translation':
+        nodes['fx_service_contact_0']['translation'][1] = float('nan')
+    else:
+        matrix = list(local_matrix(node))
+        if defect != 'matrix_and_trs':
+            for field in ('translation', 'rotation', 'scale'):
+                node.pop(field, None)
+        node['matrix'] = matrix
+        if defect == 'nan_matrix':
+            matrix[12] = float('nan')
+        elif defect == 'projective_matrix':
+            matrix[3] = .01
+        elif defect == 'short_matrix':
+            node['matrix'] = matrix[:-1]
+    with pytest.raises(ValueError):
+        author(pack_glb(document, binary))
+
+
+def test_formed_station_refuses_a_closed_shifted_maintenance_perimeter(formed_station):
+    import copy
+    from collections import Counter
+    from equipment_surfaces import accessor
+    from optimize_glb_png import pack_glb
+    from spacious_station.formed import author
+    _, before, old, _, _, _ = formed_station
+    document, binary = copy.deepcopy(before), bytearray(old)
+    node = next(n for n in document['nodes'] if n.get('name') == 'service_bay_0_Cube.001')
+    primitive = document['meshes'][node['mesh']]['primitives'][0]
+    positions = accessor(document, binary, primitive['attributes']['POSITION'])
+    prior = positions.copy()
+    selected = positions[:, 2] > 2
+    positions[selected, 0] += .2*(1-(positions[selected, 0]/5.5)**2)
+    assert np.array_equal(prior.min(axis=0), positions.min(axis=0))
+    assert np.array_equal(prior.max(axis=0), positions.max(axis=0))
+    assert np.all(np.isfinite(positions)) and np.max(np.abs(positions-prior)) > .03
+    indices = accessor(document, binary, primitive['indices']).ravel()
+    triangles = positions[indices].reshape(-1, 3, 3)
+    _, welded = np.unique(triangles.reshape(-1, 3), axis=0, return_inverse=True)
+    edges = Counter(tuple(sorted((a, b))) for face in welded.reshape(-1, 3)
+                    for a, b in zip(face, np.roll(face, -1)))
+    assert set(edges.values()) == {2}
+    assert np.einsum('ij,ij->', triangles[:, 0], np.cross(triangles[:, 1], triangles[:, 2])) > 0
+    normals = accessor(document, binary, primitive['attributes']['NORMAL'])[indices].reshape(-1, 3, 3)
+    face = np.cross(triangles[:, 1]-triangles[:, 0], triangles[:, 2]-triangles[:, 0])
+    assert np.all(np.sum(face*normals.sum(axis=1), axis=1) > 0)
+    item = document['accessors'][primitive['attributes']['POSITION']]
+    view = document['bufferViews'][item['bufferView']]
+    assert view.get('byteStride', 12) == 12
+    start = view.get('byteOffset', 0)+item.get('byteOffset', 0)
+    binary[start:start+positions.nbytes] = positions.tobytes()
+    with pytest.raises(ValueError):
+        author(pack_glb(document, bytes(binary)))
+
+
+@pytest.mark.parametrize('direction', ['radial', 'height'])
+def test_formed_station_refuses_detached_complete_meridian_chains(formed_station, direction):
+    import copy
+    from equipment_surfaces import accessor
+    from optimize_glb_png import pack_glb
+    from spacious_station.formed import author
+    _, before, binary, _, _, _ = formed_station
+    document = copy.deepcopy(before)
+    origin = next(n['translation'] for n in document['nodes'] if n.get('name') == 'habitat_Sphere')
+    shifted = 0
+    for node in document['nodes']:
+        if not node.get('name', '').startswith('habitat_Cylinder') or 'mesh' not in node:
+            continue
+        primitive = document['meshes'][node['mesh']]['primitives'][0]
+        if document['materials'][primitive['material']].get('name') != 'trim steel':
+            continue
+        points = accessor(document, binary, primitive['attributes']['POSITION'])
+        if len(np.unique(points, axis=0)) != 8 or np.ptp(points[:, 1]) < 1:
+            continue
+        if direction == 'height':
+            node['translation'][1] += 1
+        else:
+            radial = np.asarray(node['translation'])[[0, 2]]-np.asarray(origin)[[0, 2]]
+            radial /= np.linalg.norm(radial)
+            node['translation'][0] += radial[0]
+            node['translation'][2] += radial[1]
+        shifted += 1
+    assert shifted == 60, 'All actual sloping ribs retain their names, counts and angles'
+    with pytest.raises(ValueError):
+        author(pack_glb(document, binary))
