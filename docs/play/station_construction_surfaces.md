@@ -178,3 +178,84 @@ crown, snow, crew poses and equipment placement remain unchanged. The local
 the complete original before/after PNGs and coordinator receipt. Browser
 comparison, motion, body/tool contact and owner art acceptance remain open;
 the original material-only comparison images stay untouched.
+
+## Physical field hardware finish
+
+October 11, 2026. A separate offline refinement gives selected habitat and
+service hardware restrained coating variation. It composes the existing maps
+rather than replacing the construction relief. Paint application and shallow
+paint grain vary reflection; existing recessed seats and panel boundaries gain
+small, duller wear fields. Steel fittings and console rails retain their metal
+response with a quieter brushed finish. Color receives only a neutral multiplier.
+There are no albedo speckles, new markings, baked lights or added geometry.
+
+Run it on an already textured optional station with its original named owners:
+
+```
+.venv/bin/python -B tools/viewer/spacious_station/surfaces.py \
+  --source /path/to/formed-station.glb --out /path/to/field-station.glb
+```
+
+The command refuses existing outputs, repeated finishing, missing visible owners,
+shared target mesh ownership anywhere in the retained document, unsupported
+material bindings, invalid tangent frames, collapsed charts, animated geometry
+and external selected images. Existing
+charts repeat at their original construction scale; this is a coating refinement,
+not a new unwrap or a unique weather atlas. Curved cap density limits from the
+original recipe still apply. Paint grain and brushed relief amplitudes are
+20 and 10 micrometers respectively in that recipe's tile convention. The input
+and output caps are 16 and 24 MiB, maps remain 128, 256 or 512 pixels, and selected
+geometry has a 20,000-triangle cap.
+
+The small explicit candidate is
+`thaw-restart-evidence/station-field-material-detail01/candidate/pack.json`.
+It consumes the actual formed station from `station-formed-construction01`,
+not the earlier coarse textured habitat. The local `candidate-result.json`
+records the input and output identities, byte retention and channel changes;
+`verify.py` repeats the checks. The 3,789,308-byte output retains all 19,832
+triangles, 2,033 accessors and 296 nodes. It appends five private materials and
+15 embedded images for 22 selected meshes. All 261 other meshes and every
+original material, image and binary byte remain unchanged. Pigments, UV charts,
+active workfaces, support, approaches and hierarchy remain unchanged. Across
+those five materials, maximum base-color changes are one to three byte levels,
+normal changes are one byte level, and roughness gains varied reflection while
+occlusion and metallic channels remain exact.
+
+Fresh source review rejected selected accessors whose footprints exceeded their
+declared views, vector indices, normalized floating-point UVs and a target mesh
+shared by another scene. The narrow repair checks selected descriptor types,
+counts, byte bounds, alignment and stride before decoding. Indices must be
+unsigned scalars; existing float charts and normalized unsigned byte or short
+UVs remain supported. Selected meshes must have one owner across all retained
+nodes, including inactive scenes and detached nodes. Unrelated meshes may still
+share the original materials and charts.
+
+All 288 tests in the existing registered procedural-surface suite pass, including
+80 additional repair controls. The retained review repros now write no output;
+all 25 actual-input CLI controls pass, including deterministic regeneration and
+no overwrite. The regenerated candidate is byte-identical to the original.
+The rejection and its artifacts remain in
+`thaw-restart-evidence/fresh-station-field-material-review01/`; the author repair
+record is `thaw-restart-evidence/station-field-material-validation-repair01/`.
+Generation and verification each finish
+in under one second, using the original environment on two assigned CPU cores,
+a 2 GiB address-space cap, single numerical threads and a 58-second timeout with
+two-second termination grace. Those author checks used CPU only.
+
+Fresh independent review approves the exact source and held comparison packet
+after 288 registered tests, 66 actual CLI controls, three independent normalized
+UV decoder controls and two byte-identical regenerations. The actual record is
+`thaw-restart-evidence/fresh-station-field-material-review02/REVIEW.md`.
+Its full source hash snapshots were first recorded after the tests; clean Git
+identity was checked before them and all final bindings were checked again.
+
+The paired native comparison completed in 32.24 seconds with two unedited
+1280 by 763 images. Both camera and scientist pixel differences are zero,
+and the original public HUD and observation are exact. The coordinator
+inspected both actual images beside the formed baselines: the coating response
+is restrained, with no broader equipment-art acceptance. All 97 saved process
+identities, the owned cgroup and private runtime are absent. The local
+`thaw-restart-evidence/station-field-material-render02/review.html` links the
+actual before/after images and consumed result. This is optional authoring and
+a matched native diagnostic. Default adoption, browser appearance, new motion,
+first-person framing, contact and owner art acceptance remain open.
