@@ -65,3 +65,37 @@ the joint approach repair. This checkpoint does not prove first-person framing,
 body clearance, normal-speed input flow, browser parity or owner art approval.
 The next work is installed placement and composed camera inspection with the
 repaired runtime, followed by richer authored equipment and crew detail.
+
+## Habitat paint and opaque doors
+
+October 11, 2026. The optional recipe now finishes `hab dome teal` and
+`door charcoal`, which earlier passes left without construction maps. The dome
+keeps its existing physical ribs and continuous authored charts. Its coating
+adds shallow paint application relief and roughness variation, with neutral
+albedo multiplication between 0.985 and 1.0. Doors use the existing recessed
+panel treatment. Original pigments, geometry, normals, ownership and contacts
+remain unchanged; snow, windows and existing structural seams retain their
+original surfaces. This is an engineering candidate awaiting visual review.
+
+The small local candidate is
+`$EVIDENCE/station-habitat-material-finish/candidate/pack.json`.
+Reproduce it with the original repository environment:
+
+```
+.venv/bin/python -B $EVIDENCE/station-habitat-material-finish/build_candidate.py
+```
+
+That retained script finishes the actual untextured ice station from
+`station-layout-variety/generate01/ice.glb` at 128 pixels, then imports only
+the new door and coating dependencies into the current raised-console station.
+It requires exact indexed positions and normals for each transferred part.
+The 3,082,248-byte candidate contains 15,994 triangles, with all original nodes,
+scenes, indexed positions and normals preserved. Existing finished materials
+and their embedded data remain unchanged. The compact raw six-console kit is
+different geometry and layout; it cannot stand in for this ice source.
+
+All 152 tests in the registered procedural-surface suite pass, including the
+actual raw station's chart areas, tangent frames, unchanged indexed geometry,
+ownership, contacts and excluded surfaces. No Blender, GPU render or browser
+build ran for this checkpoint. It does not resolve habitat faceting, whole
+material appearance, composed native/browser comparison or owner art approval.

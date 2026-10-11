@@ -910,6 +910,8 @@ def _station_surface_source(material='hut shell ivory'):
 
 @pytest.mark.parametrize('material, expected_edges', [
     ('hut shell ivory', [[1/3, 0], [0, 1]]),
+    ('hab dome teal', [[1/3, 0], [0, 1]]),
+    ('door charcoal', [[1/3, 0], [0, 1]]),
     ('console_control_face', [[1/3, 0], [0, 1]]),
     ('console_formed_shell', [[1/3, 0], [0, 1]]),
     ('console_cantilever_rail', [[1, 0], [0, 1.5]]),
@@ -973,6 +975,76 @@ def test_station_construction_maps_preserve_orm_and_have_recessed_fittings():
     assert np.array_equal(pixels['base'], pixels['base'][::-1, ::-1])
     normals = pixels['normal'].astype(float)/255*2-1
     assert np.allclose(np.linalg.norm(normals, axis=-1), 1, atol=.015)
+
+
+def test_station_dome_coating_keeps_pigment_and_has_continuous_physical_response():
+    from station_surfaces import maps
+    pixels = maps('coating', .45, .1, size=128)
+    assert np.all(pixels['orm'][..., 0] == 255)
+    assert np.all(pixels['orm'][..., 2] == 26)
+    assert pixels['base'].min() >= 251
+    assert np.array_equal(pixels['base'][..., 0], pixels['base'][..., 2])
+    assert np.ptp(pixels['orm'][..., 1]) >= 12
+    normal = pixels['normal'].astype(float) / 255 * 2 - 1
+    assert np.allclose(np.linalg.norm(normal, axis=-1), 1, atol=.015)
+    assert np.max(np.abs(normal[..., :2])) < .02
+    # Tile boundaries are continuous painted surface, not dark plate seams.
+    for channel in ('base', 'normal', 'orm'):
+        field = pixels[channel].astype(int)
+        assert np.max(np.abs(field[:, 0] - field[:, -1])) <= 2
+        assert np.max(np.abs(field[0] - field[-1])) <= 2
+
+
+def test_actual_station_dome_and_doors_finish_without_changing_owned_geometry():
+    from equipment_surfaces import accessor
+    from station_surfaces import SURFACES, finish
+    source = (ROOT / 'tools/viewer/spacious_station/candidate/assets/mesh/'
+              'station-front-console-six.glb').read_bytes()
+    before, old = unpack_glb(source)
+    after, binary = unpack_glb(finish(source, size=128))
+    for key in ('nodes', 'scenes', 'scene'):
+        assert after.get(key) == before.get(key)
+    assert binary[:len(old)] == old
+    found = set()
+    for old_mesh, new_mesh in zip(before['meshes'], after['meshes'], strict=True):
+        for original, changed in zip(old_mesh['primitives'], new_mesh['primitives'], strict=True):
+            name = before['materials'][original['material']]['name']
+            old_ids = accessor(before, old, original['indices']).ravel()
+            new_ids = accessor(after, binary, changed['indices']).ravel()
+            assert len(old_ids) == len(new_ids)
+            for attribute in ('POSITION', 'NORMAL'):
+                a = accessor(before, old, original['attributes'][attribute])[old_ids]
+                b = accessor(after, binary, changed['attributes'][attribute])[new_ids]
+                assert np.array_equal(a, b), (old_mesh.get('name'), attribute)
+            if name not in SURFACES:
+                assert original == changed
+                continue
+            uv = accessor(after, binary, changed['attributes']['TEXCOORD_0'])[new_ids]
+            triangles = uv.reshape(-1, 3, 2)
+            edges = triangles[:, 1:] - triangles[:, :1]
+            area = edges[:, 0, 0] * edges[:, 1, 1] - edges[:, 0, 1] * edges[:, 1, 0]
+            assert np.all(np.isfinite(uv)) and np.all(np.abs(area) > 1e-12)
+            tangents = accessor(after, binary, changed['attributes']['TANGENT'])[new_ids]
+            normals = accessor(after, binary, changed['attributes']['NORMAL'])[new_ids]
+            assert np.allclose(np.linalg.norm(tangents[:, :3], axis=1), 1, atol=1e-6)
+            assert np.allclose(np.sum(tangents[:, :3] * normals, axis=1), 0, atol=1e-6)
+            assert np.all(np.abs(tangents[:, 3]) == 1)
+            material = after['materials'][changed['material']]
+            pbr = material['pbrMetallicRoughness']
+            assert pbr['baseColorFactor'] == before['materials'][original['material']]['pbrMetallicRoughness']['baseColorFactor']
+            assert 'baseColorTexture' in pbr and 'metallicRoughnessTexture' in pbr
+            assert 'normalTexture' in material and 'occlusionTexture' not in material
+            if name == 'hab dome teal':
+                # The real hemisphere and teal workface boxes retain authored
+                # charts. Shared source corners must keep exactly one UV.
+                authored = accessor(before, old, original['attributes']['TEXCOORD_0'])[old_ids]
+                scale = np.linalg.lstsq(authored, uv, rcond=None)[0]
+                assert np.allclose(uv, authored @ scale, atol=1e-5)
+                assert np.allclose(scale - np.diag(np.diag(scale)), 0, atol=1e-5)
+                found.add(name)
+            elif name == 'door charcoal':
+                found.add(name)
+    assert found == {'hab dome teal', 'door charcoal'}
 
 
 def test_station_half_shell_charts_join_across_triangles_and_keep_end_caps():

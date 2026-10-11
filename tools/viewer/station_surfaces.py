@@ -23,6 +23,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 SURFACES = {
     'hut shell ivory': ('panel', .6, .3),
+    'hab dome teal': ('coating', .6, .3),
+    'door charcoal': ('panel', .6, .3),
     'safety orange': ('panel', .6, .3),
     'tank amber': ('panel', .6, .3),
     'deck dark steel': ('deck', .4, .4),
@@ -66,12 +68,20 @@ def maps(kind, roughness, metallic, size=256):
         height = .0015 * tread - .001 * joint
         base -= .16 * joint
         rough -= .06 * tread
+    elif kind == 'coating':
+        # The dome already has physical ribs. Continuous paint application
+        # lanes add response between them without inventing bolted joints.
+        lane = .5 + .5 * np.cos(2 * np.pi * u)
+        flow = np.sin(2 * np.pi * (20 * u + np.sin(2 * np.pi * v) / 8))
+        height = .000025 * lane + .000008 * flow
+        base -= .015 * lane
+        rough += .045 * lane + .008 * flow
     else:
         # A restrained brushed finish supports the existing physical ribs.
         height = .000015 * np.sin(u * 2 * np.pi * 64)
         rough += .018 * np.sin(u * 2 * np.pi * 64)
     # Physical texel distances differ for the rectangular panel tile.
-    tile = (.6, .3) if kind == 'panel' else (
+    tile = (.6, .3) if kind in ('panel', 'coating') else (
         (.4, .4) if kind == 'deck' else (.2, .2))
     du = (np.roll(height, -1, 1) - np.roll(height, 1, 1)) / \
         (2 * tile[0] / size)
