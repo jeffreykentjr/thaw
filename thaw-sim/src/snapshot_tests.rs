@@ -7906,7 +7906,7 @@ fn every_sim_component_is_in_a_shape() {
     let registered: Vec<String> = world
         .components()
         .iter_registered()
-        .map(|info| info.name().to_string())
+        .map(|(_, info)| info.name().to_string())
         .filter(|name| name.starts_with("thaw_sim::ecs::components::"))
         .collect();
     assert!(
@@ -7975,7 +7975,7 @@ fn every_sim_resource_is_classified() {
     let world = sim.world();
     let names: Vec<String> = world
         .iter_resources()
-        .map(|(info, _)| info.name().to_string())
+        .map(|(_, info, _)| info.name().to_string())
         .filter(|name| name.starts_with("thaw_sim::"))
         .collect();
     assert!(

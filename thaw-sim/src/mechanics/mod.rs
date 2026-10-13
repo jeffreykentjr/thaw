@@ -63,15 +63,16 @@ pub fn validate_system_access<S: System>(
     known_types: &[(TypeId, &'static str)],
 ) -> Result<(), String> {
     let mut world = World::new();
-    let access_set = system.initialize(&mut world);
+    let system_access = system.initialize(&mut world);
+    let access_set = system_access.to_filtered_access_set();
     let access = access_set.combined_access();
     let mut violations = Vec::new();
-    for info in world.components().iter_registered() {
+    for (component_id, info) in world.components().iter_registered() {
         let name = known_types
             .iter()
             .find(|(id, _)| Some(*id) == info.type_id())
             .map(|(_, name)| *name);
-        if access.has_write(info.id()) {
+        if access.has_write(component_id) {
             if name.is_none_or(|name| !declaration.writes.contains(&name)) {
                 violations.push(format!(
                     "undeclared ECS write: {}",
@@ -79,7 +80,7 @@ pub fn validate_system_access<S: System>(
                         .unwrap_or_else(|| format!("unknown type {:?}", info.type_id()))
                 ));
             }
-        } else if access.has_read(info.id())
+        } else if access.has_read(component_id)
             && name.is_none_or(|name| {
                 !declaration.reads.contains(&name) && !declaration.writes.contains(&name)
             })

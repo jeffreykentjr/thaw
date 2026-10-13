@@ -51,14 +51,50 @@ unused `bevy_state`. The only source change was deriving `Resource` on
   workers, three at 16) and `baseline_bevy018.json` three times. So the
   witness no longer retries by default; `--retries`
   remains for older binaries and logs every retry as a warning.
-- **Next.** Repeat for 0.20 when it is released.
+- **Next.** Integrate the separately reviewed 0.20 port below after the viewer.
+
+### Bevy 0.20 simulator compatibility
+
+The headless workspace uses exactly Bevy 0.20.0 for its four direct crates
+and the ECS debug feature used by schedule tests. The access validator
+converts `SystemAccess` to a filtered access set and uses the component IDs
+returned alongside component metadata. Snapshot coverage tests use the new
+component and resource iterator tuples. The FixedUpdate chain, deferred
+application, manual stepping, snapshot archetype and table order, named RNG
+streams, and wire protocol remain unchanged.
+
+The release binary passes all 70 members of all nine existing references
+with zero retries. No reference, action schedule, check field, or tolerance
+was changed. Strict workspace lint checks and all 547 Rust tests pass,
+including the order and snapshot controls. Smoke and full protocol validation
+pass. The current-main closeout repeats these checks and the complete 196-file
+CI Python selection reports 4,218 passes and
+15 explicit skips; the heartbeat-sensitive seat file uses the matching debug
+binary. The original failed release seat run remains a failure, with its timing
+limits documented in the independent review. That fresh review replayed every
+reference and approved the original source after green CI. The current-main
+carry retains the compatibility changes and passes the current test selection.
+It still
+requires current-source review and green CI, and lands after the viewer.
+
+Exact commands, failed attempts, build identities and closed process records
+remain in `$EVIDENCE/bevy020-sim-compatibility/results.json` and
+`$EVIDENCE/fresh-bevy020-simulator-review/REVIEW.md` beside the
+checkout. The current-main commands, actual binary hashes and all nine full
+witness results are in `$EVIDENCE/milestone-closeout-sim01/README.md`.
+Both bounded closeout services and their saved task identities are closed;
+the separate simulator target remains for the integration review. These
+historical builds retain their actual producer identities;
+source equivalence does not relabel a new build. The resolved native workspace
+dependencies declare Rust 1.95 as their highest compiler requirement;
+validation used Rust 1.99, rather than a separate minimum-version build.
 
 ### 1.1 The witness references (2026-09-25)
 
-Seven references are checked on every sim change (updated 2026-09-28: this
-section first listed five, before `p4_corruption.json` was recorded; updated
-2026-10-05 for `pings.json`), and eight reference files are committed with
-`bevy019.json`. Each was recorded with the
+All nine committed references are checked on a simulator compatibility
+change: 70 reference memberships across 38 distinct conditions. They include
+the historical `bevy019.json` record and the five four-scientist members in
+`e5_four_scientist.json`. Each was recorded with the
 release binary; the mechanic phases added theirs without re-recording any
 earlier one.
 
@@ -66,6 +102,8 @@ earlier one.
 |---|---|---|---|
 | `baseline_bevy018.json` | the 16 exhaustive schedules | metrics hash on the untouched Bevy 0.18 binary | section 1 |
 | `bevy019_full.json` | the same 16 | adds the final-score hash and mid and final world-snapshot hashes | section 1 |
+| `bevy019.json` | the same 16 | the historical Bevy 0.19.1 record that matched the 0.18 baseline | section 1 |
+| `e5_four_scientist.json` | `corrm4quiet_1x`, `corrm4quietnull_1x`, `foglev4_1x`, `fogm4_1x`, `levm4_1x` | the four-scientist fauna and corruption members, using the schedules named in the record | the committed reference |
 | `fog_p1.json` | `fog_open_1x`, `fog_r140_1x`, `fog_r100_1x`, `fog_r60_1x` | the P1 fog members | `p1_phaseA.md` |
 | `p2_axes.json` | `deplete_1x`, `scalem3_1x`, `scalem4_1x`, `frontfog_1x` | the P2 members | `p2_wp1/README.md` |
 | `p3_fauna.json` | `levm3_1x`, `stkm2_1x`, `foglev_1x`, `fogm3_1x` | the P3 fauna members, each replaying its fauna-free twin's schedule (`witness.py --replay-schedule-of`; the twins are read from the record) | `p3_calibration.md` section 7 |
@@ -80,11 +118,11 @@ Update 2026-09-28: it was recorded on 2026-09-25 and is in the table above.
 - **Checks.** CI runs the two short conditions against `baseline_bevy018.json`
   and `bevy019_full.json`, `stkm2_1x` against `p3_fauna.json`, and
   `ping_latshort_1x` against `pings.json`. A sim
-  change is accepted when all seven pass on
+  change is accepted when all nine pass on
   every condition with the release binary (`p3_calibration.md` section 7;
   the P4 WP1 acceptance, `p4_design.md` section 11). The commands are in
-  `CONTRIBUTING.md`; the other five take the same form with their file and
-  conditions.
+  `CONTRIBUTING.md`; every reference takes the same `witness.py --check` form with
+  its file. Omit `--conditions` to replay every member of that reference.
 - **The owner's rule** (`STATUS.md`, 2026-09-24; `p3_design.md` decision 14):
   a new reference that only adds conditions may be recorded without asking.
   Re-recording an existing reference still needs the owner. The P4 decay fix
