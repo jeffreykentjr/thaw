@@ -7,10 +7,10 @@ edition = "2024"
 thaw-protocol = { path = "../thaw-protocol" }
 
 # ECS and app framework (headless -- no rendering, no windowing)
-bevy_app = "0.19.1"
-bevy_ecs = "0.19.1"
-bevy_time = "0.19.1"
-bevy_log = "0.19.1"
+bevy_app = "=0.20.0"
+bevy_ecs = "=0.20.0"
+bevy_time = "=0.20.0"
+bevy_log = "=0.20.0"
 
 # ZeroMQ (C bindings, will vendor libzmq via cmake)
 zmq = "0.10"
@@ -33,6 +33,6 @@ clap = { version = "4", features = ["derive"] }
 
 [dev-dependencies]
 # System names in the schedule-order tests.
-bevy_ecs = { version = "0.19.1", features = ["debug"] }
+bevy_ecs = { version = "=0.20.0", features = ["debug"] }
 tempfile = "3"
 cargo-husky = { version = "1", default-features = false, features = ["user-hooks"] }
