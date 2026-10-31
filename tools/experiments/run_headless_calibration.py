@@ -81,12 +81,14 @@ def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def cell_command(cell, seed, directory):
+def cell_command(cell, seed, directory, *, scope="per_agent"):
+    if scope not in ("global", "per_agent"):
+        raise ValueError("command scope must be global or per_agent")
     config, policy, k = cell
     return [sys.executable, str(ROOT / "tools/baselines/heuristic_agent.py"),
         "--config", config, "--seed", str(seed), "--synchronous", "--no-realtime",
         "--max-steps", "40000", "--action-interval-ticks", str(k),
-        "--action-interval-jitter-cv", "0.5", "--action-interval-scope", "per_agent",
+        "--action-interval-jitter-cv", "0.5", "--action-interval-scope", scope,
         "--action-log", str(directory / "actions.jsonl"), *flags(policy)]
 
 
@@ -136,10 +138,10 @@ def check_artifacts(directory, row, result):
                 raise ValueError("action parameters name a different scientist")
         previous_tick = action["tick"]
     gate = result.get("gate") or {}
-    if (row.get("scope") != "per_agent" or result.get("synchronous") is not True
+    if (row.get("scope") not in ("global", "per_agent") or result.get("synchronous") is not True
             or result.get("action_interval_ticks") != k
             or result.get("action_interval_jitter_cv") != .5
-            or gate.get("scope") != "per_agent" or gate.get("nominal_interval_k") != k
+            or gate.get("scope") != row["scope"] or gate.get("nominal_interval_k") != k
             or gate.get("nominal_jitter_cv") != .5 or gate.get("jitter_seed") != seed
             or row.get("realized_mean_gap") != gate.get("realized_mean_gap")):
         raise ValueError("controller metadata differs from declared interface or budget")
@@ -187,19 +189,21 @@ def check_artifacts(directory, row, result):
     return cadence, scientists
 
 
-def run_cell(cell, seed, *, out, binary):
+def run_cell(cell, seed, *, out, binary, scope="per_agent"):
     config, policy, k = cell
     slug = f"{config}_{policy.replace(':', '-')}_k{k}_s{seed}"
+    if scope != "per_agent":
+        slug += "_" + scope
     directory = out / "artifacts" / slug
     directory.mkdir(parents=True, exist_ok=False)
-    command = cell_command(cell, seed, directory)
+    command = cell_command(cell, seed, directory, scope=scope)
     env = dict(os.environ, THAW_SIM_BINARY=str(binary),
                THAW_METRICS_PATH=str(directory / "metrics.bin"),
                THAW_SIM_EXTRA_ARGS=shlex.join([
                    "--fauna-log", str(directory / "fauna.jsonl"),
                    "--corruption-log", str(directory / "corruption.jsonl")]))
     env.pop("THAW_METRICS_DIR", None)
-    row = {"config": config, "controller": policy, "scope": "per_agent",
+    row = {"config": config, "controller": policy, "scope": scope,
            "k": k, "seed": seed, "command": command,
            "artifact_directory": str(directory.relative_to(out)), "cost_usd": 0.0}
     try:
@@ -287,6 +291,8 @@ def check_record(out, binary, *, rebuild=False):
     if len(keys) != len(set(keys)) or set(keys) != {tuple(cell) for cell in declaration["cells"]}:
         raise ValueError("calibration rows do not match the declared cells")
     for row in rows:
+        if row.get("scope") != declaration["scope"]:
+            raise ValueError("calibration scope differs from its declaration")
         if "error" in row and (not rebuild or row.get("returncode") != 0):
             continue
         directory = (out / row["artifact_directory"]).resolve()

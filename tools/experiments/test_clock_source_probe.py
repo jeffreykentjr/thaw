@@ -129,15 +129,17 @@ def test_context_profile_binds_the_plan_and_applies_cost_multiplier_once(tmp_pat
         probe.load_source_plan(tmp_path)
 
 
-def _receipts():
+def _receipts(encrypted=False):
     from copy import deepcopy
     from types import SimpleNamespace
     from tools.baselines.llm_providers import MantleProvider
     calls = []
     def respond(**kwargs):
         calls.append(deepcopy(kwargs))
+        output = ([dict(id=f"reasoning-{len(calls)}", type="reasoning", summary=[], content=[],
+                        encrypted_content=f"opaque-{len(calls)}")] if encrypted else [])
         return SimpleNamespace(id=f"response-{len(calls)}", model="openai.gpt-6-sol",
-            status="completed", output_text="summary", output=[], incomplete_details=None,
+            status="completed", output_text="summary", output=output, incomplete_details=None,
             usage=SimpleNamespace(input_tokens=20, output_tokens=10))
     client = SimpleNamespace(responses=SimpleNamespace(create=respond))
     p = MantleProvider(model="openai.gpt-6-sol", profile="unused", client_factory=lambda: client,
@@ -145,11 +147,15 @@ def _receipts():
         context_budget_tokens=9000, max_output_tokens=100, request_allowance_usd=1,
         settle_request_usage=True, capture_sdk_requests=True)
     first = p.complete([dict(role="user", content="start")], [])
+    normal = p.complete([dict(role="user", content="another")], []) if encrypted else None
     p._compact_next = True
     second = p.complete([dict(role="user", content="next")], [])
     rows = []
-    for meta, prefix, action in ((first.request_meta, "", "observe"),
-            (second.request_meta, "summary_", "compaction"), (second.request_meta, "", "observe")):
+    receipts = [(first.request_meta, "", "observe")]
+    if normal is not None:
+        receipts.append((normal.request_meta, "", "observe"))
+    receipts += [(second.request_meta, "summary_", "compaction"), (second.request_meta, "", "observe")]
+    for meta, prefix, action in receipts:
         row = {key: meta[prefix+key] for key in ("sdk_request", "sdk_response", "sdk_request_issued",
                                                 "sdk_request_timing", "request_allowance")}
         row.update(model_response=True, agent_id=0, provider_response_id=row["sdk_response"]["id"],
@@ -196,3 +202,14 @@ def test_exhausted_receipt_requires_one_unissued_candidate_and_no_later_call(dam
     else:
         with pytest.raises(ValueError):
             probe.validate_sdk_receipts(rows, allowances, "openai.gpt-6-sol", "centralized", 1)
+
+
+
+def test_receipts_bind_encrypted_fields_to_verified_outputs_even_at_same_length():
+    rows, allowances = _receipts(encrypted=True)
+    probe.validate_sdk_receipts(rows, allowances, "openai.gpt-6-sol", "centralized", 1)
+    item = next(x for x in rows[1]["sdk_request"]["input"] if x.get("type") == "reasoning")
+    item["encrypted_content"] = "altered1"
+    assert len(item["encrypted_content"]) == len("opaque-1")
+    with pytest.raises(ValueError, match="encrypted reasoning differs"):
+        probe.validate_sdk_receipts(rows, allowances, "openai.gpt-6-sol", "centralized", 1)

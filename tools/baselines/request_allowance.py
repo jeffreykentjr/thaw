@@ -32,6 +32,7 @@ class RequestAllowance:
         self.attempts = 0
         self.halted = None
         self.known_output_ids = set()
+        self.known_encrypted_reasoning = {}
         self.settle_request_usage = bool(settle_request_usage)
         self.settled = Decimal(0)
         self.outstanding = {}
@@ -64,8 +65,16 @@ class RequestAllowance:
             elif kind == 'reasoning':
                 if item.get('id') not in self.known_output_ids:
                     raise AllowanceExhausted('unknown reasoning reference in request allowance')
-                if item.get('id') in reasoning_ids or item.get('encrypted_content'):
+                if item.get('id') in reasoning_ids:
                     raise AllowanceExhausted('request allowance needs unique by-ID reasoning references')
+                encrypted = item.get('encrypted_content')
+                # Mantle can attach ciphertext even in by-ID mode. Admit only
+                # the unchanged field from that verified output, never an
+                # external or altered encrypted history. Its bytes enter the
+                # serialized bound; prior output also covers opaque replay.
+                if 'encrypted_content' in item and (not isinstance(encrypted, str) or not encrypted
+                        or self.known_encrypted_reasoning.get(item['id']) != encrypted):
+                    raise AllowanceExhausted('encrypted reasoning differs from its verified provider output')
                 reasoning_ids.add(item['id'])
             elif kind == 'function_call_output':
                 if not isinstance(item.get('output'), str):
@@ -101,7 +110,8 @@ class RequestAllowance:
                                committed_upper_usd=float(self.committed))
         return reservation
 
-    def observe(self, reservation, usage, *, served_matches, output_ids=(), completed=True, response_id=None):
+    def observe(self, reservation, usage, *, served_matches, output_ids=(), completed=True, response_id=None,
+                output_items=()):
         if self.settle_request_usage and reservation.get('request_index') not in self.outstanding:
             self.halted = 'request allowance reservation was already settled or is unknown'
         elif self.settle_request_usage and completed is not True:
@@ -141,6 +151,11 @@ class RequestAllowance:
                                        committed_after_response_usd=float(self.committed))
                 self.output_tokens += usage.completion_tokens
                 self.known_output_ids.update(output_ids)
+                for item in output_items:
+                    if item.get('type') == 'reasoning' and item.get('id') in self.known_output_ids:
+                        encrypted = item.get('encrypted_content')
+                        if isinstance(encrypted, str) and encrypted:
+                            self.known_encrypted_reasoning[item['id']] = encrypted
         return self.halted
 
     def failure(self):

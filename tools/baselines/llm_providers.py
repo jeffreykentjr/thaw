@@ -2023,6 +2023,7 @@ class MantleProvider:
                                         and model_ids_match(self.model, _get(response, "model"))),
                         completed=(_get(response, "status") == "completed"),
                         response_id=_get(response, "id"),
+                        output_items=_output_items(response),
                         output_ids=[_get(item, "id") for item in (_get(response, "output") or [])
                                     if _get(item, "id") is not None])
                     if error:

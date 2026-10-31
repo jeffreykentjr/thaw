@@ -230,3 +230,43 @@ incomplete and repeated responses retain their full holds, exhausted runs need
 a recorded unissued candidate, and historical cheap runs cannot lower guarded
 team reservations. These fixes are regression tested. The review report is
 `/tmp/thaw-verified-usage-review-20261031/REPORT.md`.
+
+
+## Provider reasoning compatibility repair
+
+The longer attempt
+stopped after one SDK response. Its known response cost was independently
+reconciled to 0.0006092075 USD, with no unknown usage, and all raw artifacts are
+archived. It remains a failed instrumentation attempt and supplies no frozen
+latency pool. The other three cells were not launched.
+
+Mantle returned an optional encrypted field even in configured by-ID replay.
+The initial free fixtures lacked that shape, and the guard rejected the next
+request before issuing it. The repair admits the field only when it is a
+nonempty string identical to that earlier verified output with the same known
+ID. Unknown, altered, duplicate and falsey substitutions reject. The entire
+serialized body remains in the byte bound and all prior reported output remains
+in the opaque-replay bound. This preserves the existing request payload rather
+than changing model prompts. Real-simulator fixtures cover both controller
+architectures and summaries with the provider-shaped reasoning item.
+
+A new `context-repair` profile retains the previous four settings, uses fresh
+seed 8003 and batch `arxiv-clock-source-context-v3`, and remains source-only.
+Its six 15 USD conversation limits total at most 90 USD. The original grant has
+used 0.7314784235 USD, leaving 99.2685215765 USD; no further grant is implied.
+The fixed cumulative ceiling remains 120.994841685 USD and the old unrelated
+1.50 USD hold remains. All attempted cells, including the failed compatibility
+attempt, remain retained. Further paid launch requires independent repair
+approval and green integration CI. The new allocation record
+contains the exact launch and funding scope.
+
+
+Independent repair and charge review approved the source changes and the failed
+cell's deliberate settlement. Tests cover the actual captured 3550-byte field
+in both controller setups, summaries and exact replay; altered, unknown and
+falsey substitutions reject. The report is
+`/tmp/thaw-reasoning-compat-final-review-20261031/REPORT.md`. The separately
+reviewed free operating-range diagnostic
+retains all 96 episodes and distinguishes budget-consuming Noops from productive
+actions. Its report is `/tmp/thaw-timing-opportunities-review-20261031/REPORT.md`.
+Neither audit admits model confirmation or skips the integration CI gate.
