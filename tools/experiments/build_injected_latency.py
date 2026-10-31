@@ -43,6 +43,7 @@ for _p in (str(_HERE), str(_HERE.parent), str(_HERE.parents[1])):
 
 from episode_metrics import _nearest_rank, _trace_rows, episode_behavior  # noqa: E402
 from tools.baselines.decision_timing import validate_clock_input  # noqa: E402
+from tools.baselines.llm_providers import model_ids_match  # noqa: E402
 
 KIND = "injected_latency_draws"
 SCHEMA_VERSION = 1
@@ -96,15 +97,33 @@ def latencies_from_rows(rows) -> list[float]:
     return out
 
 
-def billed_latencies_from_rows(rows) -> list[float]:
+def billed_latencies_from_rows(rows, expected_model=None) -> list[float]:
     """All actual billed windows, including centralized summary requests."""
     values = []
     for row in rows:
+        if (row.get("action_result") in ("provider_failure", "infrastructure_error",
+                "truncated_output_retry", "truncated_output_failure", "request_allowance_contract_failure")
+                or row.get("summary_failed") or row.get("unbilled_wall_ms", 0)):
+            raise ValueError("source has a failed, incomplete or unaccounted provider request")
+        error = row.get("request_allowance_error")
+        if error and error != "conservative request allowance exhausted before provider call":
+            raise ValueError("source has an unverified request allowance or provider response")
         billed = row.get("clock_billed", False)
         if type(billed) is not bool:
             raise ValueError("source clock_billed must be a boolean")
         if not billed:
             continue
+        counts = [row.get(key) for key in ("tokens_prompt", "tokens_completion", "tokens_cached", "tokens_cache_write")]
+        if (any(type(value) is not int or value < 0 for value in counts)
+                or counts[0] == 0 or counts[2] + counts[3] > counts[0]):
+            raise ValueError("billed source lacks usable token accounting")
+        reasoning = row.get("reasoning_tokens", 0)
+        if type(reasoning) is not int or not 0 <= reasoning <= counts[1]:
+            raise ValueError("billed source has inconsistent reasoning token accounting")
+        served = row.get("served_model")
+        if (not isinstance(served, str) or not served
+                or (expected_model is not None and not model_ids_match(expected_model, served))):
+            raise ValueError("billed source has an absent or different served model")
         recorded_ticks = row.get("latency_advanced_ticks")
         rate = row.get("latency_replay_rate")
         if (type(recorded_ticks) is not int or recorded_ticks < 0
@@ -186,7 +205,7 @@ def build_pool(run_dir: Path, condition: str, seeds: list[int], model=None,
             header_model = header_model or current_model
         elif billed_windows:
             raise ValueError("billed-window source needs an episode header")
-        seed_values = (billed_latencies_from_rows(rows) if billed_windows
+        seed_values = (billed_latencies_from_rows(rows, header_model) if billed_windows
                        else latencies_from_rows(rows))
         if not seed_values:
             raise SystemExit(f"{path}: no latency rows")

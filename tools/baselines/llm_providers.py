@@ -14,6 +14,13 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
+try:
+    from .request_allowance import AllowanceExhausted, RequestAllowance
+    from .llm_pricing import price_for
+except ImportError:  # Direct script imports from tools/baselines.
+    from request_allowance import AllowanceExhausted, RequestAllowance
+    from llm_pricing import price_for
+
 LOG = logging.getLogger(__name__)
 
 MANTLE_BASE_URL = "https://bedrock-mantle.{region}.api.aws/openai/v1"
@@ -103,6 +110,14 @@ class ProviderRequestError(RuntimeError):
 
 class ContextOverflowError(ProviderRequestError):
     """The provider rejected the request because the context was too long."""
+
+
+class ProviderAllowanceExhausted(ProviderRequestError):
+    """No further provider request was issued; retain any completed summary."""
+
+    compaction_usage = None
+    compaction_summary = None
+    compaction_meta = None
 
 
 @dataclass(frozen=True)
@@ -1160,6 +1175,7 @@ class MantleProvider:
         send_prompt_cache_key: bool | None = None,
         summary_max_output_tokens: int = SUMMARY_MAX_OUTPUT_TOKENS,
         usage_free: bool = False,
+        request_allowance_usd: float | None = None,
     ):
         if endpoint not in ENDPOINTS:
             raise ValueError(f"unknown endpoint: {endpoint!r}")
@@ -1240,6 +1256,11 @@ class MantleProvider:
             else bool(send_prompt_cache_key)
         )
         self.model = model
+        if request_allowance_usd is not None and (
+                conversation_mode != "stateless" or reasoning_replay != "by_id"):
+            raise ValueError("request allowance requires stateless history with by-ID reasoning replay")
+        self.request_allowance = (RequestAllowance(request_allowance_usd, price_for(model))
+                                  if request_allowance_usd is not None and not usage_free else None)
         self.profile = profile
         self.region = region
         self.effort = effort
@@ -1519,6 +1540,9 @@ class MantleProvider:
         try:
             response = self._send(kwargs, meta, allow_overflow=False)
         except ProviderRequestError as exc:
+            for key in ("request_allowance", "request_allowance_error"):
+                if key in meta:
+                    meta["summary_" + key] = meta.pop(key)
             meta["summary_error"] = str(exc)[:300]
             meta["summary_status"] = "error"
             meta["compaction_wall_ms"] = round((time.monotonic() - started) * 1000.0, 1)
@@ -1528,6 +1552,9 @@ class MantleProvider:
             )
             return SUMMARY_FALLBACK, None, meta
         meta["compaction_wall_ms"] = round((time.monotonic() - started) * 1000.0, 1)
+        for key in ("request_allowance", "request_allowance_error"):
+            if key in meta:
+                meta["summary_" + key] = meta.pop(key)
         # An incomplete summary (output cap) is used as written but flagged so
         # the preflight can count it as a failure.
         meta["summary_status"] = str(_get(response, "status") or "completed")
@@ -1542,8 +1569,14 @@ class MantleProvider:
                             break
                 if text:
                     break
-        usage = _parse_usage(_get(response, "usage"))
+        try:
+            usage = _parse_usage(_get(response, "usage"))
+        except (TypeError, ValueError, OverflowError):
+            if self.request_allowance is None:
+                raise
+            usage = Usage()
         meta["summary_response_id"] = _get(response, "id")
+        meta["summary_served_model"] = _get(response, "model")
         if not text:
             called = [
                 str(_get(item, "name") or "")
@@ -1554,6 +1587,9 @@ class MantleProvider:
                 "summary returned a tool call instead of text: " + ", ".join(called)
                 if called else "empty summary output"
             )
+            if self.request_allowance is not None:
+                self.request_allowance.halted = meta["summary_error"]
+                meta["summary_request_allowance_error"] = meta["summary_error"]
         return (text or SUMMARY_FALLBACK), usage, meta
 
     @staticmethod
@@ -1754,24 +1790,36 @@ class MantleProvider:
                 meta["input_dump"] = copy.deepcopy(kwargs["input"])
             return meta
 
-        request_meta = make_meta(kwargs, False)
         try:
-            response = self._send(
-                kwargs,
-                request_meta,
-                allow_overflow=tokens_mode and started and not compaction_used,
-            )
-        except ContextOverflowError:
-            # Backstop: the budget should have compacted first. Compact now
-            # and retry exactly once.
-            compaction_used = True
-            reset_used = True
-            self.last_conversation_reset = True
-            turn_items = turn_items_for(True)
-            kwargs, turn_items, store = build_kwargs(turn_items, True)
-            request_meta = make_meta(kwargs, True)
-            response = self._send(kwargs, request_meta, allow_overflow=False)
-
+            request_meta = make_meta(kwargs, False)
+            try:
+                response = self._send(
+                    kwargs,
+                    request_meta,
+                    allow_overflow=tokens_mode and started and not compaction_used,
+                )
+            except ContextOverflowError:
+                # Backstop: the budget should have compacted first. Compact now
+                # and retry exactly once.
+                compaction_used = True
+                reset_used = True
+                self.last_conversation_reset = True
+                turn_items = turn_items_for(True)
+                kwargs, turn_items, store = build_kwargs(turn_items, True)
+                request_meta = make_meta(kwargs, True)
+                response = self._send(kwargs, request_meta, allow_overflow=False)
+        except Exception as error:
+            if self.request_allowance is None:
+                raise
+            exc = (error if isinstance(error, ProviderAllowanceExhausted)
+                   else ProviderAllowanceExhausted(str(error)))
+            exc.compaction_usage = compaction_usage
+            exc.compaction_summary = compaction_summary
+            exc.compaction_meta = dict(compaction_meta, compaction_index=compaction_index,
+                                       compaction_tokens_before=compaction_tokens_before)
+            exc.compaction_meta["request_allowance_error"] = self.request_allowance.halted or str(exc)
+            exc.compaction_meta["request_allowance"] = self.request_allowance.snapshot()
+            raise exc from (error if exc is not error else None)
         calls = [
             ToolCall(
                 id=str(_get(item, "call_id")),
@@ -1783,15 +1831,20 @@ class MantleProvider:
             for item in (_get(response, "output", []) or [])
             if _get(item, "type") == "function_call"
         ]
-        usage = _parse_usage(_get(response, "usage"))
+        try:
+            usage = _parse_usage(_get(response, "usage"))
+        except (TypeError, ValueError, OverflowError):
+            if self.request_allowance is None:
+                raise
+            usage = Usage()
         status = str(_get(response, "status") or "completed")
-        if status not in ("completed", "incomplete"):
+        if status not in ("completed", "incomplete") and self.request_allowance is None:
             # failed, cancelled, queued, in_progress: never a gameplay turn.
             raise ProviderRequestError(
                 f"response status {status!r} (expected completed or incomplete)"
             )
         if (
-            tokens_mode and not self.usage_free
+            tokens_mode and not self.usage_free and self.request_allowance is None
             and status == "completed" and usage.prompt_tokens <= 0
         ):
             # The compaction trigger is usage.input_tokens; a server that
@@ -1903,11 +1956,49 @@ class MantleProvider:
         reminted = False
         throttled = 0
         while True:
+            allowance = getattr(self, "request_allowance", None)
+            if allowance is not None:
+                try:
+                    if not model_ids_match(self.model, kwargs.get("model")):
+                        raise AllowanceExhausted("request model differs from allowance model")
+                    reservation = allowance.reserve(kwargs)
+                except AllowanceExhausted as exc:
+                    allowance.halted = str(exc)
+                    request_meta["request_allowance_error"] = str(exc)
+                    raise ProviderAllowanceExhausted(str(exc)) from exc
+                request_meta["request_allowance"] = reservation
             try:
-                return client.responses.create(**kwargs)
+                response = client.responses.create(**kwargs)
+                if allowance is not None:
+                    raw = _get(response, "usage")
+                    try:
+                        counts = [_get(raw, "input_tokens"), _get(raw, "output_tokens")]
+                        for field, names in (("input_tokens_details", ("cached_tokens", "cache_write_tokens")),
+                                             ("output_tokens_details", ("reasoning_tokens",))):
+                            details = _get(raw, field)
+                            counts.extend(_get(details, name, 0) for name in names)
+                        usage = (_parse_usage(raw) if all(type(value) is int for value in counts)
+                                 else None)
+                    except (TypeError, ValueError, OverflowError):
+                        usage = None
+                    error = allowance.observe(reservation, usage,
+                        served_matches=(_get(response, "model") is not None
+                                        and model_ids_match(self.model, _get(response, "model"))),
+                        output_ids=[_get(item, "id") for item in (_get(response, "output") or [])
+                                    if _get(item, "id") is not None])
+                    if error:
+                        request_meta["request_allowance_error"] = error
+                    elif _get(response, "status") != "completed":
+                        allowance.halted = "provider response was not completed"
+                        request_meta["request_allowance_error"] = allowance.halted
+                return response
             except (TimeoutError, OSError) as exc:
+                if allowance is not None:
+                    allowance.failure()
                 raise ProviderRequestError(str(exc)) from exc
             except Exception as exc:
+                if allowance is not None:
+                    allowance.failure()
                 # A 429 is refused before inference: nothing is billed and no
                 # output exists, so waiting and resending changes nothing but
                 # wall time. Under the paused and fixed-delay clocks wall time

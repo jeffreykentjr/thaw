@@ -95,6 +95,91 @@ def _model_rows(steps):
     return [r for r in steps if r.get("model_response") and r.get("tokens_prompt", 0) > 0]
 
 
+@requires_sim
+@pytest.mark.parametrize("damage", ["before_first", "after_summary", "wrong_model", "unknown_usage", "incomplete",
+                                  "summary_then_transport", "summary_then_missing", "summary_then_malformed",
+                                  "empty_summary", "incomplete_summary", "zero_prompt"])
+def test_request_allowance_rejects_without_losing_completed_usage(tmp_path, monkeypatch, damage):
+    original_provider = llm_agent.MantleProvider
+    calls = []
+
+    def make_provider(**kwargs):
+        provider = original_provider(**kwargs)
+        sdk = kwargs["client_factory"]().responses
+        send = sdk.create
+
+        def create(**body):
+            made = send(**body)
+            calls.append(made)
+            if damage in ("after_summary", "summary_then_transport", "summary_then_missing",
+                          "summary_then_malformed", "empty_summary", "incomplete_summary"):
+                if len(calls) == 1:
+                    provider._compact_next = True
+                elif len(calls) == 2 and damage == "after_summary":
+                    provider.request_allowance.limit = provider.request_allowance.reserved
+                elif len(calls) == 2 and damage == "empty_summary":
+                    made.output_text, made.output = "", []
+                elif len(calls) == 2 and damage == "incomplete_summary":
+                    made.status = "incomplete"
+                elif len(calls) == 3:
+                    if damage == "summary_then_transport":
+                        raise TimeoutError("usage unknown after transport failure")
+                    if damage == "summary_then_missing":
+                        made.usage = None
+                    elif damage == "summary_then_malformed":
+                        made.usage.input_tokens = "bad"
+            elif damage == "wrong_model":
+                made.model = "openai.gpt-6-luna"
+            elif damage == "unknown_usage":
+                made.usage = None
+            elif damage == "zero_prompt":
+                made.usage.input_tokens = 0
+            elif damage == "incomplete":
+                made.status = "incomplete"
+                from types import SimpleNamespace
+                made.incomplete_details = SimpleNamespace(reason="max_output_tokens")
+            return made
+
+        sdk.create = create
+        return provider
+
+    monkeypatch.setattr(llm_agent, "MantleProvider", make_provider)
+    result, header, steps = _run_episode(tmp_path, conversation_mode="stateless",
+        cache_mode="off", replay_rate=8, latency_ms=20, max_steps=4,
+        extra_args=("--model", "openai.gpt-6-sol", "--request-allowance-usd",
+                    "0.000001" if damage == "before_first" else "1",
+                    "--mantle-context-budget", "9000", "--final-snapshot", "on"))
+    assert header["request_allowance_usd"] > 0
+    assert result["clock_diagnostics"]["charges_match"]
+    assert result["clock_diagnostics"]["precise_inputs_match"]
+    assert result["tokens_prompt"] == sum(r.get("tokens_prompt", 0) for r in steps if r.get("model_response"))
+    assert result["tokens_completion"] == sum(r.get("tokens_completion", 0) for r in steps if r.get("model_response"))
+    assert result["output_cap_retries"] == 0
+    allowance = next(iter(result["request_allowance"].values()))
+    assert allowance["request_attempts"] == len(calls)
+    if damage == "before_first":
+        assert not calls and result["tokens_prompt"] == 0
+        assert not any(r.get("clock_billed") for r in steps)
+    elif damage in ("after_summary", "summary_then_transport", "summary_then_missing", "summary_then_malformed",
+                     "empty_summary", "incomplete_summary"):
+        assert len(calls) == (3 if damage.startswith("summary_then_") else 2)
+        assert result["compaction_count"] == 1
+        assert result["tokens_prompt"] == sum(r.usage.input_tokens for r in calls[:2])
+        assert result["tokens_completion"] == sum(r.usage.output_tokens for r in calls[:2])
+        summary = next(r for r in steps if r.get("action_name") == "compaction")
+        assert summary["served_model"] == "openai.gpt-6-sol"
+        assert summary["clock_billed"]
+        if damage != "after_summary":
+            assert result["outcome"] == "infrastructure_error"
+    else:
+        assert len(calls) == 1
+        assert result["outcome"] == "infrastructure_error"
+        if damage != "unknown_usage":
+            assert result["tokens_prompt"] == calls[0].usage.input_tokens
+            assert result["tokens_completion"] == calls[0].usage.output_tokens
+            assert len([r for r in steps if r.get("clock_billed")]) == 1
+
+
 def _assert_common(result, header, steps, *, conversation_mode, cache_mode):
     assert result["provider"] == "fake"
     assert result["conversation_mode"] == conversation_mode
@@ -374,7 +459,7 @@ def test_failed_summary_still_logs_the_compaction(tmp_path):
         tag="_compact_summary_fail",
     )
     comp_rows = [r for r in steps if r.get("action_name") == "compaction"]
-    assert len(comp_rows) >= 2
+    assert len(comp_rows) >= 2, (result.get("outcome"), result.get("infrastructure_error"), result.get("provider_error"))
     assert result["compaction_count"] == len(comp_rows)
     failed = [r for r in comp_rows if r.get("summary_failed")]
     assert len(failed) == 1 and result["compaction_summary_failures"] == 1

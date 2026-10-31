@@ -53,7 +53,10 @@ from llm_providers import (
     JevProvider,
     LmStudioProvider,
     MantleProvider,
+    ProviderAllowanceExhausted,
+    ProviderResponse,
     ProviderRequestError,
+    Usage,
     base_url_host,
     converse_model_profile,
     model_ids_match,
@@ -3560,7 +3563,7 @@ def effective_compaction_mode(args):
 
 def mantle_provider_kwargs(args, prompt_cache_key):
     """Cache/conversation kwargs shared by the mantle and fake branches."""
-    return {
+    kwargs = {
         "effort": args.reasoning_effort,
         "max_output_tokens": args.max_output_tokens,
         "timeout_seconds": args.request_timeout,
@@ -3580,6 +3583,10 @@ def mantle_provider_kwargs(args, prompt_cache_key):
         "send_prompt_cache_key": getattr(args, "mantle_send_prompt_cache_key", None),
         "summary_max_output_tokens": summary_max_output_tokens_of(args),
     }
+    allowance = getattr(args, "request_allowance_usd", None)
+    if allowance is not None:
+        kwargs["request_allowance_usd"] = allowance
+    return kwargs
 
 
 def summary_max_output_tokens_of(args) -> int:
@@ -4179,7 +4186,7 @@ def cache_telemetry(response):
     meta = getattr(response, "request_meta", None) or {}
     usage = getattr(response, "usage", None)
     return {
-        **dict(meta),
+        **{key: value for key, value in meta.items() if key != "summary_served_model"},
         "tokens_cached": int(getattr(usage, "cached_tokens", 0) or 0),
         "tokens_cache_write": int(getattr(usage, "cache_write_tokens", 0) or 0),
     }
@@ -5064,7 +5071,19 @@ class AgentLoop:
                     timeout_seconds=call_timeout,
                     max_output_tokens=output_limit,
                 )
-                if response.output_status == "incomplete":
+                if (response.output_status == "incomplete"
+                        and getattr(args, "request_allowance_usd", None) is not None):
+                    # Source probes stop on truncation. Account the completed
+                    # response and any summary below before rejecting the cell;
+                    # never spend a second request on an automatic output retry.
+                    # ProviderResponse is frozen, but its metadata dictionary
+                    # belongs to this response and is mutable.
+                    if response.request_meta is None:
+                        from dataclasses import replace
+                        response = replace(response, request_meta={})
+                    response.request_meta["request_allowance_error"] = (
+                        "incomplete response in request-allowance probe")
+                elif response.output_status == "incomplete":
                     incomplete = response
                     if (
                         incomplete.incomplete_reason == "max_output_tokens"
@@ -5154,6 +5173,14 @@ class AgentLoop:
                         (time.monotonic() - inference_wall_start) * 1000
                     )
                     break
+            except ProviderAllowanceExhausted as exc:
+                # A completed summary remains a real, separately billed response.
+                response = ProviderResponse(content="", tool_calls=[], usage=Usage(),
+                    output_status="request_allowance_exhausted",
+                    request_meta=exc.compaction_meta or {"request_allowance_error": str(exc)},
+                    compaction_usage=exc.compaction_usage,
+                    compaction_summary=exc.compaction_summary)
+                break
             except ProviderRequestError as e:
                 # The attempt produced no output: its window is excluded
                 # from the billed inference wall (the timer restarts for
@@ -5252,6 +5279,8 @@ class AgentLoop:
         inference_wall_ms = (time.monotonic() - inference_wall_start) * 1000
         comp_usage = getattr(response, "compaction_usage", None)
         comp_meta = getattr(response, "request_meta", None) or {}
+        allowance_stop = response.output_status == "request_allowance_exhausted"
+        allowance_error = comp_meta.get("request_allowance_error")
         if comp_meta.get("compaction_index") is not None:
             # A context compaction ran inside this request: its summary
             # call is billed on its own row (agent_id -1 on the centralized
@@ -5291,6 +5320,7 @@ class AgentLoop:
             self.log_control_event(
                 "compaction",
                 action_name="compaction",
+                served_model=comp_meta.get("summary_served_model"),
                 wall_clock_ms=float(comp_wall or 0.0),
                 provider_response_id=response.provider_response_id,
                 inference_wall_ms=(
@@ -5317,14 +5347,36 @@ class AgentLoop:
                     "tokens_cache_write": _usage_int(comp_usage, "cache_write_tokens"),
                     "reasoning_tokens": _usage_int(comp_usage, "reasoning_tokens"),
                     "unbilled_wall_ms": round(comp_unbilled_ms, 1),
+                    **({"request_allowance": comp_meta.get("summary_request_allowance"),
+                        "request_allowance_error": comp_meta.get("summary_request_allowance_error")}
+                       if getattr(args, "request_allowance_usd", None) is not None else {}),
                 },
             )
-            if ep.finished:
+            if ep.finished and not (allowance_stop or allowance_error):
                 self.account_response_after_terminal(
                     response, inference_wall_ms, request_retries
                 )
                 return Turn("break")
+        if allowance_stop:
+            if allowance_error == "conservative request allowance exhausted before provider call":
+                ep.mark_seat_model_budget_exhausted(self.agent_id)
+            else:
+                ep.record_error("infrastructure_error", allowance_error or "request allowance refused", agent_id=self.agent_id)
+            self.model_budget_exhausted = True
+            self.log_control_event("request_allowance_exhausted", action_name="provider_request",
+                clock_billed=False, provider_extra={"request_allowance_error": allowance_error,
+                                                   "request_allowance": comp_meta.get("request_allowance")})
+            return Turn("break")
         self.apply_latency_replay(inference_wall_ms)
+        if allowance_error:
+            self.account_usage(response)
+            ep.record_error("infrastructure_error", allowance_error, agent_id=self.agent_id)
+            self.log_control_event("request_allowance_contract_failure", action_name="provider_response",
+                served_model=response.served_model, provider_response_id=response.provider_response_id,
+                tokens_prompt=response.usage.prompt_tokens, tokens_completion=response.usage.completion_tokens,
+                model_response=True, provider_extra={"request_allowance_error": allowance_error,
+                                                   **cache_telemetry(response)})
+            return Turn("break")
         if ep.finished:
             self.account_response_after_terminal(
                 response, inference_wall_ms, request_retries
@@ -5343,8 +5395,7 @@ class AgentLoop:
             )
         )
         if served_mismatch:
-            if ep.seat_model_budget_usd is not None:
-                self.account_usage(response)
+            self.account_usage(response)
             ep.record_error(
                 "infrastructure_error",
                 "served model mismatch: "
@@ -5365,8 +5416,7 @@ class AgentLoop:
             )
             return Turn("break")
         if time.monotonic() - wall_start >= wall_budget:
-            if ep.seat_model_budget_usd is not None:
-                self.account_usage(response)
+            self.account_usage(response)
             ep.mark_wall_budget_exhausted()
             self.log_control_event(
                 "response_after_wall_budget",
@@ -7014,9 +7064,11 @@ def run_agent(args):
         # only for a fog, messaging, matched-cadence or scripted-seat run so
         # every other header keeps its keys.
         p1_header = {}
+        if getattr(args, "request_allowance_usd", None) is not None:
+            p1_header["request_allowance_usd"] = args.request_allowance_usd
         if p1_arm:
             info = env.episode_info or {}
-            p1_header = {
+            p1_header.update({
                 "messaging": "on" if messaging else "off",
                 "wake_on_message": "on" if wake_on_message else "off",
                 "bandwidth": info.get("bandwidth_budget"),
@@ -7028,7 +7080,7 @@ def run_agent(args):
                 "scripted_seats": {str(k): v for k, v in sorted(scripted_seats.items())},
                 "division_hint": "on" if division_hint else "off",
                 "strategy_prompt_variant": strategy_variant,
-            }
+            })
             if seat_mistake is not None:
                 p1_header["scripted_seat_mistake"] = dict(seat_mistake)
         # The P3 fields, written only when the episode has fauna on, so every
@@ -7517,6 +7569,12 @@ def run_agent(args):
             # strata. Analysis keys on realized_*, never nominal (#184).
             "gate": gate,
         }
+        if getattr(args, "request_allowance_usd", None) is not None:
+            result_obj["request_allowance"] = {
+                str(-1 if loop.agent_id is None else loop.agent_id):
+                    loop.provider.request_allowance.snapshot()
+                for loop in loops if getattr(loop.provider, "request_allowance", None) is not None
+            }
         if episode.seat_model_budget_usd is not None:
             result_obj["seat_model_budget"] = {
                 "limit_usd": episode.seat_model_budget_usd,
@@ -7722,6 +7780,9 @@ def main():
     )
     parser.add_argument("--seat-model-budget-price-in-per-mtok", type=float, default=None)
     parser.add_argument("--seat-model-budget-price-out-per-mtok", type=float, default=None)
+    parser.add_argument("--request-allowance-usd", type=float, default=None,
+        help="Opt-in conservative list-price allowance per model seat, reserved before each "
+             "text Responses request, including summaries and retries. No refunds; not an invoice cap.")
     parser.add_argument(
         "--model", default="qwen3.5",
         help="LM Studio model name (default: qwen3.5)",
@@ -8276,6 +8337,15 @@ def main():
         help="Canonical experiment run ID recorded in results and traces",
     )
     args = parser.parse_args()
+    allowance = args.request_allowance_usd
+    if allowance is not None:
+        if not math.isfinite(allowance) or allowance <= 0:
+            parser.error("--request-allowance-usd must be positive and finite")
+        if (args.provider not in ("mantle", "fake") or args.mantle_conversation_mode != "stateless"
+                or args.mantle_reasoning_replay != "by_id"):
+            parser.error("request allowance needs stateless Mantle/fake Responses with by-ID reasoning")
+        if args.checkpoint_dir or args.resume_checkpoint:
+            parser.error("request allowance does not support checkpoint or resume")
     budget = args.seat_model_budget_usd
     if budget is None:
         if (args.seat_model_budget_pricing is not None
