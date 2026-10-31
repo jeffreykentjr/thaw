@@ -22,6 +22,7 @@ except ImportError:  # Direct script imports from tools/baselines.
     from llm_pricing import price_for
 
 LOG = logging.getLogger(__name__)
+SDK_CAPTURE_FIELDS = ("sdk_request", "sdk_response", "sdk_request_timing", "sdk_request_issued")
 
 MANTLE_BASE_URL = "https://bedrock-mantle.{region}.api.aws/openai/v1"
 
@@ -312,23 +313,23 @@ def _reasoning_text(response: Any) -> str:
     return "\n".join(parts)
 
 
-def _plain(obj: Any) -> Any:
+def _plain(obj: Any, *, preserve_none: bool = False) -> Any:
     """Convert SDK objects (pydantic models, namespaces) to plain JSON data."""
 
     if isinstance(obj, dict):
-        return {str(key): _plain(value) for key, value in obj.items()}
+        return {str(key): _plain(value, preserve_none=preserve_none) for key, value in obj.items()}
     if isinstance(obj, (list, tuple)):
-        return [_plain(value) for value in obj]
+        return [_plain(value, preserve_none=preserve_none) for value in obj]
     if isinstance(obj, (str, int, float, bool)) or obj is None:
         return obj
     dump = getattr(obj, "model_dump", None)
     if callable(dump):
-        return _plain(dump(exclude_none=True, mode="json"))
+        return _plain(dump(exclude_none=not preserve_none, mode="json"), preserve_none=preserve_none)
     if hasattr(obj, "__dict__"):
         return {
-            str(key): _plain(value)
+            str(key): _plain(value, preserve_none=preserve_none)
             for key, value in vars(obj).items()
-            if value is not None and not str(key).startswith("_")
+            if (preserve_none or value is not None) and not str(key).startswith("_")
         }
     return str(obj)
 
@@ -1176,6 +1177,8 @@ class MantleProvider:
         summary_max_output_tokens: int = SUMMARY_MAX_OUTPUT_TOKENS,
         usage_free: bool = False,
         request_allowance_usd: float | None = None,
+        settle_request_usage: bool = False,
+        capture_sdk_requests: bool = False,
     ):
         if endpoint not in ENDPOINTS:
             raise ValueError(f"unknown endpoint: {endpoint!r}")
@@ -1259,8 +1262,14 @@ class MantleProvider:
         if request_allowance_usd is not None and (
                 conversation_mode != "stateless" or reasoning_replay != "by_id"):
             raise ValueError("request allowance requires stateless history with by-ID reasoning replay")
-        self.request_allowance = (RequestAllowance(request_allowance_usd, price_for(model))
+        if settle_request_usage and request_allowance_usd is None:
+            raise ValueError("settling request usage requires a request allowance")
+        if capture_sdk_requests and request_allowance_usd is None:
+            raise ValueError("SDK capture requires a guarded request allowance")
+        self.request_allowance = (RequestAllowance(request_allowance_usd, price_for(model),
+                                                   settle_request_usage=settle_request_usage)
                                   if request_allowance_usd is not None and not usage_free else None)
+        self.capture_sdk_requests = bool(capture_sdk_requests) and not usage_free
         self.profile = profile
         self.region = region
         self.effort = effort
@@ -1537,22 +1546,31 @@ class MantleProvider:
             "summary_input_sha256": _sha256(_canonical_json(wire_input)),
         }
         started = time.monotonic()
+        started_ns = time.perf_counter_ns() if getattr(self, "capture_sdk_requests", False) else None
+
+        def record_wall():
+            if started_ns is not None:
+                meta["compaction_wall_ns"] = time.perf_counter_ns() - started_ns
+                meta["compaction_wall_ms"] = round(meta["compaction_wall_ns"] / 1e6, 1)
+            else:
+                meta["compaction_wall_ms"] = round((time.monotonic() - started) * 1000.0, 1)
+
         try:
             response = self._send(kwargs, meta, allow_overflow=False)
         except ProviderRequestError as exc:
-            for key in ("request_allowance", "request_allowance_error"):
+            for key in ("request_allowance", "request_allowance_error", *SDK_CAPTURE_FIELDS):
                 if key in meta:
                     meta["summary_" + key] = meta.pop(key)
             meta["summary_error"] = str(exc)[:300]
             meta["summary_status"] = "error"
-            meta["compaction_wall_ms"] = round((time.monotonic() - started) * 1000.0, 1)
+            record_wall()
             LOG.warning(
                 "compaction summary call failed (falling back to %r): %s",
                 SUMMARY_FALLBACK, exc,
             )
             return SUMMARY_FALLBACK, None, meta
-        meta["compaction_wall_ms"] = round((time.monotonic() - started) * 1000.0, 1)
-        for key in ("request_allowance", "request_allowance_error"):
+        record_wall()
+        for key in ("request_allowance", "request_allowance_error", *SDK_CAPTURE_FIELDS):
             if key in meta:
                 meta["summary_" + key] = meta.pop(key)
         # An incomplete summary (output cap) is used as written but flagged so
@@ -1819,6 +1837,8 @@ class MantleProvider:
                                        compaction_tokens_before=compaction_tokens_before)
             exc.compaction_meta["request_allowance_error"] = self.request_allowance.halted or str(exc)
             exc.compaction_meta["request_allowance"] = self.request_allowance.snapshot()
+            if getattr(self, "capture_sdk_requests", False):
+                exc.compaction_meta.update({key: request_meta[key] for key in SDK_CAPTURE_FIELDS if key in request_meta})
             raise exc from (error if exc is not error else None)
         calls = [
             ToolCall(
@@ -1950,6 +1970,12 @@ class MantleProvider:
         as ContextOverflowError so the caller can compact and retry once.
         """
 
+        capture = getattr(self, "capture_sdk_requests", False)
+        if capture:
+            # Only body kwargs are captured. Client credentials and HTTP
+            # authorization headers are not part of this dictionary.
+            request_meta["sdk_request"] = copy.deepcopy(kwargs)
+            request_meta["sdk_request_issued"] = False
         client, created = self._client()
         request_meta["client_created"] = created
         request_meta["token_age_s"] = self._token_age()
@@ -1968,7 +1994,18 @@ class MantleProvider:
                     raise ProviderAllowanceExhausted(str(exc)) from exc
                 request_meta["request_allowance"] = reservation
             try:
-                response = client.responses.create(**kwargs)
+                if capture:
+                    start_ns = time.perf_counter_ns()
+                    request_meta["sdk_request_issued"] = True
+                    try:
+                        response = client.responses.create(**kwargs)
+                    finally:
+                        end_ns = time.perf_counter_ns()
+                        request_meta["sdk_request_timing"] = dict(start_ns=start_ns, end_ns=end_ns,
+                                                                  elapsed_ns=end_ns-start_ns)
+                    request_meta["sdk_response"] = _plain(response, preserve_none=True)
+                else:
+                    response = client.responses.create(**kwargs)
                 if allowance is not None:
                     raw = _get(response, "usage")
                     try:
@@ -1984,6 +2021,8 @@ class MantleProvider:
                     error = allowance.observe(reservation, usage,
                         served_matches=(_get(response, "model") is not None
                                         and model_ids_match(self.model, _get(response, "model"))),
+                        completed=(_get(response, "status") == "completed"),
+                        response_id=_get(response, "id"),
                         output_ids=[_get(item, "id") for item in (_get(response, "output") or [])
                                     if _get(item, "id") is not None])
                     if error:

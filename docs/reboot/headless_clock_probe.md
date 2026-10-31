@@ -3,8 +3,7 @@
 The owner approved up to 100 USD additional modeled spend on October 31, 2026.
 The [authorization record](../../rebuttal/runs/arxiv_clock_source_v1_authorization/README.md)
 preserves the exact approval and scope. The first four-cell pilot retains the
-reviewed 60 USD ledger envelope and 5 USD conversation allowances. The other 40 USD
-is unallocated. Independent repair review and full integration CI passed.
+reviewed 60 USD ledger envelope and 5 USD conversation allowances. The follow-up below allocates the remaining approval to longer source coverage. Independent repair review and full integration CI passed.
 No task is admitted to model confirmation. The probe measures decision times and
 team cost so subsequent scripted operating-range checks can use observed
 latency rather than an assumed provider speed.
@@ -175,3 +174,59 @@ These prefixes cannot establish Sol's command-gap operating range or full-
 episode latency. The original 100 USD approval covers a bounded source follow-up
 after a free review of opt-in reconciliation of verified request usage. Unknown
 usage must retain its full reservation, and all initial sources remain retained.
+
+
+## Longer source follow-up
+
+The first pilot's gross, no-refund bound stopped Sol after only 20 or 38 calls,
+while known modeled spend was much smaller. The `context` source profile uses
+seed 8002 and the same four cells and experimental settings, with opt-in verified
+usage settlement. Each SDK attempt still reserves its complete worst-case bound
+before inference. Only a matching, completed response with valid token and cache
+usage can release the unused portion. Missing or failed usage retains the full
+hold and prevents another call. Gross reservations remain recorded separately
+from settled cost and outstanding holds. This is a modeled usage bound, not
+invoice reconciliation.
+
+Each of the six conversations has a 15 USD limit. The four cells together can
+commit at most 90 USD, including unknown calls, within the original owner's
+100 USD approval less the first pilot's 0.730869216 USD. The fixed cumulative
+shared-ledger ceiling is 120.994841685 USD, the original 20.994841685 USD ledger
+commitment plus 100 USD. This does not release the old unresolved 1.50 USD.
+The scalar matrix reservation floor is 15 USD for both architectures; the
+matrix applies scientist count once, producing team floors of 15 and 30 USD. The matrix also clamps guarded floors
+to the conversation-limit sum, so cheaper prior runs cannot shrink these holds.
+No new approval or additional 100 USD is implied.
+
+The opt-in instrument retains SDK body kwargs, normalized SDK replies and the
+nanosecond SDK span, without client credentials or authorization headers. Summary
+responses have their own IDs and unrounded measured windows. An independent
+reconstruction checks serialized request bytes, prior generated output, each
+reservation, token-priced settlement and final outstanding holds. It also
+checks the refused candidate when the allowance is exhausted. These normalized
+receipts do not separate provider queueing, network and hidden reasoning.
+
+The exact declaration is saved as `source_plan.json` and checked against a
+fixed profile. Launch planning adds `--profile context` and uses a fresh output
+directory, `rebuttal/runs/arxiv_clock_source_context_v2`. Paid execution waits for
+free rehearsal, independent adversarial review and green integration CI. Sources
+remain developmental, with all attempts retained and serial fail-stop gates.
+No mechanic, task or architecture comparison is admitted to model confirmation.
+
+
+The revised free instrument checks pass both architectures, including forced
+summaries with exact receipt reconstruction. The four-cell active rehearsal at
+`target/verified-source-active-4` in the verified-request-usage checkout retains
+eight billed responses and two pending movement commands per cell; all commands,
+metrics and final snapshots replay exactly. These are free fixture results,
+not completed tasks or hosted latency measurements. The exact augmented child
+commands are in its report. The earlier free checker failure is retained at
+`target/verified-source-free-2`; it made no paid request.
+
+Independent review reconstructed each request bound and settlement, repeated
+all four active replays and rejected corrupted bodies, usage, IDs, timing,
+settlements and outstanding holds. Its repair probes additionally verified that
+incomplete and repeated responses retain their full holds, exhausted runs need
+a recorded unissued candidate, and historical cheap runs cannot lower guarded
+team reservations. These fixes are regression tested. The review report is
+`/tmp/thaw-verified-usage-review-20261031/REPORT.md`.

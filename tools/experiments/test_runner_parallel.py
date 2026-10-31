@@ -654,3 +654,13 @@ def test_two_runs_on_one_out_dir_share_batch_and_manifest(tmp_path, monkeypatch)
     assert merged["conditions"] == ["heuristic_L0_k1", "heuristic_L0_k8"]
     assert merged["batch_id"] == (out / "batch_id").read_text().strip()
     assert len(merged["invocations"]) == 2
+
+
+@pytest.mark.parametrize("architecture,seats", [("centralized", 1), ("per-agent", 2)])
+@pytest.mark.parametrize("historical_cost", [.01, 100])
+def test_guarded_floor_cannot_shrink_below_team_allowances(tmp_path, monkeypatch, architecture, seats, historical_cost):
+    args = _args(tmp_path, *PAID_PROBE, "--registration", "none", "--llm-request-allowance-usd", "15")
+    cid = "luna_E133B50_paused"
+    monkeypatch.setattr(rlm, "registered_episode_cost_estimates", lambda _: {cid: historical_cost})
+    cell = dict(condition_id=cid, stratum="llm", architecture=architecture, agent_count=2)
+    assert rlm.episode_cost_floor(args, cid, cell) == max(historical_cost, 15 * seats)

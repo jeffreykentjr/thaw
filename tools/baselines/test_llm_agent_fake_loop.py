@@ -424,8 +424,9 @@ def test_token_budget_compaction_rows_and_totals(tmp_path, replay_rate):
     # carry the summary call's 40 ms on top of its own.
     for comp in comp_rows:
         paired = [r for r in steps if r is not comp and r.get("model_response")
-                  and r.get("provider_response_id") == comp.get("provider_response_id")]
+                  and r.get("summary_response_id") == comp.get("provider_response_id")]
         assert len(paired) == 1, comp.get("provider_response_id")
+        assert paired[0]["provider_response_id"] != comp["provider_response_id"]
         assert comp["inference_wall_ms"] >= 40.0
         assert paired[0]["inference_wall_ms"] < comp["inference_wall_ms"] + 30.0, (paired[0]["inference_wall_ms"], comp["inference_wall_ms"])
         assert comp.get("clock_billed") is bool(replay_rate)
@@ -736,3 +737,38 @@ def test_run_without_step_log_writes_under_temp_not_cwd(tmp_path, monkeypatch):
     assert path.parent == temp_root / "thaw-traces"
     assert path.is_file() and path.stat().st_size > 0
     assert not list(work.glob("llm_steps_*"))
+
+
+@requires_sim
+@pytest.mark.parametrize("architecture", ["centralized", "per-agent"])
+def test_verified_usage_receipts_reconstruct_real_runner_summaries(tmp_path, monkeypatch, architecture):
+    from tools.experiments.clock_source_probe import validate_sdk_receipts
+    original = llm_agent.MantleProvider
+    providers = []
+    def make_provider(**kwargs):
+        p = original(**kwargs)
+        providers.append(p)
+        sdk = kwargs["client_factory"]().responses
+        send = sdk.create
+        calls = 0
+        def create(**body):
+            nonlocal calls
+            calls += 1
+            result = send(**body)
+            if calls == 1:
+                p._compact_next = True
+            return result
+        sdk.create = create
+        return p
+    monkeypatch.setattr(llm_agent, "MantleProvider", make_provider)
+    result, header, rows = _run_episode(tmp_path, conversation_mode="stateless", cache_mode="off",
+        replay_rate=8, latency_ms=20, max_steps=4, extra_args=(
+            "--architecture", architecture, "--model", "openai.gpt-6-sol",
+            "--request-allowance-usd", "15", "--settle-request-usage", "--capture-sdk-requests",
+            "--mantle-context-budget", "9000", "--max-output-tokens", "1024",
+            "--mantle-summary-max-output-tokens", "4000", "--final-snapshot", "on"))
+    assert header["settle_request_usage"] and header["capture_sdk_requests"]
+    assert result["compaction_count"] >= 1
+    assert result["clock_diagnostics"]["precise_inputs_match"]
+    assert all(p.request_allowance.settled > 0 and not p.request_allowance.outstanding for p in providers)
+    validate_sdk_receipts(rows, result["request_allowance"], "openai.gpt-6-sol", architecture, 15)

@@ -33,6 +33,8 @@ class DecisionTiming:
             end = self.clock()
             meta = getattr(response, "request_meta", None) or {}
             compaction = meta.get("compaction_wall_ms")
+            if type(meta.get("compaction_wall_ns")) is int:
+                compaction = meta["compaction_wall_ns"] / 1e6
             if type(compaction) not in (int, float) or not math.isfinite(compaction):
                 compaction = None
             self.requests.append({
