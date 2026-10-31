@@ -1,0 +1,55 @@
+run_group_id,scenario,team_size,model_conversations,model_controlled_scientists,scripted_teammates,controller_architecture,message_channel,clock_structure,charge_rate_hz,model,reasoning_effort,retained_episodes,excluded_seed_zero,excluded_infrastructure,excluded_budget,excluded_prefix,source_batches,source_ledger
+luna_E133B50_paused_low,econ_m133_b50_1x,2,1,2,0,centralized,off,paused clock; controller advances ticks,,GPT-5.6 Luna,low,4,1,0,0,1,seed_t1_luna_econ seed_w1_luna_econ seed_w2_luna_econ,paper/data/ledger/cells.csv
+luna_E133B50_replay_f3_low,econ_m133_b50_1x,2,1,2,0,centralized,off,world advances from measured model latency,8,GPT-5.6 Luna,low,4,1,0,0,2,seed_t1_luna_econ seed_w1_luna_econ seed_w2_luna_econ,paper/data/ledger/cells.csv
+luna_E160S130B50_paused_high,econ_m160_s130_b50_1x,2,1,2,0,centralized,off,paused clock; controller advances ticks,,GPT-5.6 Luna,high,6,0,0,0,0,seed_e_luna_hi,paper/data/ledger/cells.csv
+luna_E160S130B50_paused_low,econ_m160_s130_b50_1x,2,1,2,0,centralized,off,paused clock; controller advances ticks,,GPT-5.6 Luna,low,10,0,0,0,0,seed_e_luna_lo seed_t1_luna_econ,paper/data/ledger/cells.csv
+luna_E160S130B50_replay_f3_low,econ_m160_s130_b50_1x,2,1,2,0,centralized,off,world advances from measured model latency,8,GPT-5.6 Luna,low,2,0,0,0,0,seed_t1_luna_econ,paper/data/ledger/cells.csv
+luna_FLOODR3_paused_low,flood_r3bypass_1x,2,1,2,0,centralized,off,paused clock; controller advances ticks,,GPT-5.6 Luna,low,3,1,0,0,0,seed_t1_luna_env seed_w1_luna_env,paper/data/ledger/cells.csv
+luna_FLOODR3_replay_f3_low,flood_r3bypass_1x,2,1,2,0,centralized,off,world advances from measured model latency,8,GPT-5.6 Luna,low,2,0,0,0,0,seed_t1_luna_env,paper/data/ledger/cells.csv
+luna_LATSTRESS_injected_f2_low,latstress_1x,2,1,2,0,centralized,off,paused clock; delay sampled from latency pool,4,GPT-5.6 Luna,low,5,0,0,0,0,seed_p_luna_inj4,paper/data/ledger/cells.csv
+luna_LATSTRESS_injected_f3_low,latstress_1x,2,1,2,0,centralized,off,paused clock; delay sampled from latency pool,8,GPT-5.6 Luna,low,10,0,0,0,0,seed_p_luna_inj8,paper/data/ledger/cells.csv
+luna_LATSTRESS_injected_f4_low,latstress_1x,2,1,2,0,centralized,off,paused clock; delay sampled from latency pool,16,GPT-5.6 Luna,low,10,0,0,0,0,seed_p_luna_inj16,paper/data/ledger/cells.csv
+luna_LATSTRESS_paused_low,latstress_1x,2,1,2,0,centralized,off,paused clock; controller advances ticks,,GPT-5.6 Luna,low,10,0,0,0,0,seed_tl_luna,paper/data/ledger/cells.csv
+luna_LATSTRESS_replay_f3_low,latstress_1x,2,1,2,0,centralized,off,world advances from measured model latency,8,GPT-5.6 Luna,low,39,0,1,0,0,seed_p_luna_lat seed_tl_luna,paper/data/ledger/cells.csv
+luna_LATSTRESS_replay_f4_low,latstress_1x,2,1,2,0,centralized,off,world advances from measured model latency,16,GPT-5.6 Luna,low,39,0,1,0,0,seed_p_luna_lat seed_tl_luna,paper/data/ledger/cells.csv
+luna_THAW_paused_low,thaw_econ133_1x,2,1,2,0,centralized,off,paused clock; controller advances ticks,,GPT-5.6 Luna,low,4,1,0,0,0,seed_t1_luna_env seed_w1_luna_env seed_w2_luna_env,paper/data/ledger/cells.csv
+luna_THAW_replay_f3_low,thaw_econ133_1x,2,1,2,0,centralized,off,world advances from measured model latency,8,GPT-5.6 Luna,low,4,1,0,0,0,seed_t1_luna_env seed_w1_luna_env seed_w2_luna_env,paper/data/ledger/cells.csv
+nemotron_E133B50_paused_high,econ_m133_b50_1x,2,1,2,0,centralized,off,paused clock; controller advances ticks,,Nemotron 3 Super,high,7,0,2,0,11,nemofix_econ_hi nemofix_econ_hi2,paper/data/ledger/cells.csv
+nemotron_E133B50_paused_low,econ_m133_b50_1x,2,1,2,0,centralized,off,paused clock; controller advances ticks,,Nemotron 3 Super,low,9,0,2,0,10,nemofix_econ_lo nemofix_econ_lo2,paper/data/ledger/cells.csv
+nemotron_E133B50_replay_f3_low,econ_m133_b50_1x,2,1,2,0,centralized,off,world advances from measured model latency,8,Nemotron 3 Super,low,9,0,0,0,8,nemofix_econ_lo nemofix_econ_lo2,paper/data/ledger/cells.csv
+nemotron_E160S130B50_paused_low,econ_m160_s130_b50_1x,2,1,2,0,centralized,off,paused clock; controller advances ticks,,Nemotron 3 Super,low,9,0,1,0,8,nemofix_econ_lo nemofix_econ_lo2,paper/data/ledger/cells.csv
+nemotron_E160S130B50_replay_f3_low,econ_m160_s130_b50_1x,2,1,2,0,centralized,off,world advances from measured model latency,8,Nemotron 3 Super,low,9,0,0,0,7,nemofix_econ_lo nemofix_econ_lo2,paper/data/ledger/cells.csv
+nemotron_FLOODR3_paused_low,flood_r3bypass_1x,2,1,2,0,centralized,off,paused clock; controller advances ticks,,Nemotron 3 Super,low,5,0,1,0,4,nemofix_env,paper/data/ledger/cells.csv
+nemotron_FLOODR3_replay_f3_low,flood_r3bypass_1x,2,1,2,0,centralized,off,world advances from measured model latency,8,Nemotron 3 Super,low,5,0,0,0,3,nemofix_env,paper/data/ledger/cells.csv
+nemotron_LATSTRESS_injected_f1_low,latstress_1x,2,1,2,0,centralized,off,paused clock; delay sampled from latency pool,2,Nemotron 3 Super,low,10,0,0,0,9,nemofill_inj2,paper/data/ledger/cells.csv
+nemotron_LATSTRESS_injected_f2_low,latstress_1x,2,1,2,0,centralized,off,paused clock; delay sampled from latency pool,4,Nemotron 3 Super,low,10,0,0,0,11,nemofill_inj4,paper/data/ledger/cells.csv
+nemotron_LATSTRESS_paused_low,latstress_1x,2,1,2,0,centralized,off,paused clock; controller advances ticks,,Nemotron 3 Super,low,6,0,1,0,12,nemofix_lat nemofix_lat2,paper/data/ledger/cells.csv
+nemotron_LATSTRESS_replay_f3_low,latstress_1x,2,1,2,0,centralized,off,world advances from measured model latency,8,Nemotron 3 Super,low,10,0,0,0,35,nemofill_lat,paper/data/ledger/cells.csv
+nemotron_LATSTRESS_replay_f4_low,latstress_1x,2,1,2,0,centralized,off,world advances from measured model latency,16,Nemotron 3 Super,low,10,0,0,0,35,nemofill_lat,paper/data/ledger/cells.csv
+nemotron_THAW_paused_low,thaw_econ133_1x,2,1,2,0,centralized,off,paused clock; controller advances ticks,,Nemotron 3 Super,low,5,0,0,0,5,nemofix_env,paper/data/ledger/cells.csv
+nemotron_THAW_replay_f3_low,thaw_econ133_1x,2,1,2,0,centralized,off,world advances from measured model latency,8,Nemotron 3 Super,low,5,0,1,0,5,nemofix_env,paper/data/ledger/cells.csv
+terra_E133B50_paused_low,econ_m133_b50_1x,2,1,2,0,centralized,off,paused clock; controller advances ticks,,GPT-5.6 Terra,low,8,0,0,0,1,seed_p_terra_econ,paper/data/ledger/cells.csv
+terra_E160S130B50_paused_low,econ_m160_s130_b50_1x,2,1,2,0,centralized,off,paused clock; controller advances ticks,,GPT-5.6 Terra,low,7,0,0,0,0,seed_p_terra_econ,paper/data/ledger/cells.csv
+terra_FLOODR3_paused_high,flood_r3bypass_1x,2,1,2,0,centralized,off,paused clock; controller advances ticks,,GPT-5.6 Terra,high,4,0,0,0,0,seed_e_terra_hi,paper/data/ledger/cells.csv
+terra_FLOODR3_paused_low,flood_r3bypass_1x,2,1,2,0,centralized,off,paused clock; controller advances ticks,,GPT-5.6 Terra,low,7,1,0,0,0,seed_e_terra_lo seed_w1_terra_fr3,paper/data/ledger/cells.csv
+terra_L0_paused_low,level0_1x,2,1,2,0,centralized,off,paused clock; controller advances ticks,,GPT-5.6 Terra,low,2,0,0,0,0,seed_laf,paper/data/ledger/cells.csv
+terra_L0_replay_f3_low,level0_1x,2,1,2,0,centralized,off,world advances from measured model latency,8,GPT-5.6 Terra,low,2,0,0,0,0,seed_laf,paper/data/ledger/cells.csv
+terra_L0_replay_f4_low,level0_1x,2,1,2,0,centralized,off,world advances from measured model latency,16,GPT-5.6 Terra,low,1,0,0,0,0,seed_laf,paper/data/ledger/cells.csv
+terra_LATSHORT_paused_low,latshort_1x,2,1,2,0,centralized,off,paused clock; controller advances ticks,,GPT-5.6 Terra,low,3,0,0,0,0,seed_p_lshort_p,paper/data/ledger/cells.csv
+terra_LATSHORT_replay_f1_f2_low,latshort_1x,2,1,2,0,centralized,off,world advances from measured model latency,4,GPT-5.6 Terra,low,3,0,0,0,0,seed_p_lshort_r4,paper/data/ledger/cells.csv
+terra_LATSHORT_replay_f1_f3_low,latshort_1x,2,1,2,0,centralized,off,world advances from measured model latency,8,GPT-5.6 Terra,low,5,0,0,0,0,seed_p_lshort_r8,paper/data/ledger/cells.csv
+terra_LATSHORT_replay_f1_f6_low,latshort_1x,2,1,2,0,centralized,off,world advances from measured model latency,6,GPT-5.6 Terra,low,5,0,0,0,0,seed_p_lshort_r6,paper/data/ledger/cells.csv
+terra_LATSHORT_replay_f1_f7.5_low,latshort_1x,2,1,2,0,centralized,off,world advances from measured model latency,7.5,GPT-5.6 Terra,low,5,0,0,0,0,seed_p_lshort_r75,paper/data/ledger/cells.csv
+terra_LATSHORT_replay_f1_f7_low,latshort_1x,2,1,2,0,centralized,off,world advances from measured model latency,7,GPT-5.6 Terra,low,5,0,0,0,0,seed_p_lshort_r7,paper/data/ledger/cells.csv
+terra_LATSTRESS_injected_f1_low,latstress_1x,2,1,2,0,centralized,off,paused clock; delay sampled from latency pool,2,GPT-5.6 Terra,low,2,0,0,0,0,seed_p_terra_inj2,paper/data/ledger/cells.csv
+terra_LATSTRESS_injected_f2_low,latstress_1x,2,1,2,0,centralized,off,paused clock; delay sampled from latency pool,4,GPT-5.6 Terra,low,5,0,0,0,0,seed_p_terra_inj4,paper/data/ledger/cells.csv
+terra_LATSTRESS_injected_f3_low,latstress_1x,2,1,2,0,centralized,off,paused clock; delay sampled from latency pool,8,GPT-5.6 Terra,low,10,0,0,0,0,seed_p_terra_inj8 seed_p_terra_inj8b,paper/data/ledger/cells.csv
+terra_LATSTRESS_injected_f4_low,latstress_1x,2,1,2,0,centralized,off,paused clock; delay sampled from latency pool,16,GPT-5.6 Terra,low,10,0,0,0,0,seed_p_terra_inj16 seed_p_terra_inj16b,paper/data/ledger/cells.csv
+terra_LATSTRESS_paused_low,latstress_1x,2,1,2,0,centralized,off,paused clock; controller advances ticks,,GPT-5.6 Terra,low,5,0,0,0,0,seed_tl_terra_p,paper/data/ledger/cells.csv
+terra_LATSTRESS_replay_f1_f6_low,latstress_1x,2,1,2,0,centralized,off,world advances from measured model latency,6,GPT-5.6 Terra,low,10,0,0,0,0,brkt_terra_short6,paper/data/ledger/cells.csv
+terra_LATSTRESS_replay_f2_low,latstress_1x,2,1,2,0,centralized,off,world advances from measured model latency,4,GPT-5.6 Terra,low,5,0,0,0,0,seed_tl_terra_4,paper/data/ledger/cells.csv
+terra_LATSTRESS_replay_f3_low,latstress_1x,2,1,2,0,centralized,off,world advances from measured model latency,8,GPT-5.6 Terra,low,10,0,0,0,0,seed_tl_terra_8 seed_tl_terra_8b,paper/data/ledger/cells.csv
+terra_LATSTRESS_replay_f4_low,latstress_1x,2,1,2,0,centralized,off,world advances from measured model latency,16,GPT-5.6 Terra,low,10,0,0,0,0,seed_tl_terra_16,paper/data/ledger/cells.csv
+terra_THAW_paused_low,thaw_econ133_1x,2,1,2,0,centralized,off,paused clock; controller advances ticks,,GPT-5.6 Terra,low,7,1,0,0,0,seed_w1_terra_thaw seed_w2_terra_thawP,paper/data/ledger/cells.csv
+terra_THAW_replay_f3_low,thaw_econ133_1x,2,1,2,0,centralized,off,world advances from measured model latency,8,GPT-5.6 Terra,low,9,1,1,0,0,rerun_thaw_f3_budget seed_dose_8b seed_p_thaw_8 seed_w1_terra_thaw seed_w2_terra_thawR,paper/data/ledger/cells.csv
+terra_THAW_replay_f4_low,thaw_econ133_1x,2,1,2,0,centralized,off,world advances from measured model latency,16,GPT-5.6 Terra,low,10,0,0,0,0,seed_dose_16 seed_p_thaw_16,paper/data/ledger/cells.csv
