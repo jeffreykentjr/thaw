@@ -73,6 +73,7 @@ for _path in (ROOT, ROOT / "tools" / "baselines"):
         sys.path.insert(0, str(_path))
 
 MAX_REPORTED = 20
+TERMINAL_OUTCOMES = frozenset({"win", "loss", "partial", "timeout"})
 CHUNK = 1000
 
 
@@ -320,6 +321,18 @@ class Replayer:
         except ObservationWaitTimeout as exc:
             raise NotReplayable(f"observations unavailable at replay tick {tick}: {exc}") from exc
 
+    def control_terminal(self):
+        """Resolve a completed score without relying on lossy PUB delivery."""
+        bridge = self.env.bridge
+        request = getattr(bridge, "request_final_score", None)
+        score = request() if request is not None else None
+        if (not isinstance(score, dict) or score.get("outcome") not in TERMINAL_OUTCOMES
+                or type(score.get("survival_ticks")) is not int or score["survival_ticks"] < 0):
+            return None
+        bridge.terminal_data = score
+        bridge.episode_finished = True
+        return score
+
     def advance_to(self, target):
         """Advance to target; False when the episode ends first."""
         from openreward.server import AdvanceTicksParams
@@ -334,28 +347,48 @@ class Replayer:
             advanced = int(metadata.get("advanced_ticks", 0) or 0)
             self.tick = int(metadata.get("tick_after", self.tick) or self.tick)
             terminal_tick = None
+            score = None
             # The score can reach the bridge before the final seat views, so
             # advance_ticks may report zero even though the terminal tick ran.
             if out.finished or self.env.bridge.episode_finished:
                 outcome = metadata.get("outcome")
-                score = (metadata if isinstance(outcome, str)
-                         and outcome != "infrastructure_error" else None)
+                score = metadata if outcome in TERMINAL_OUTCOMES else None
                 if score is None:
                     candidate = self.env.bridge.terminal_data
                     candidate_outcome = (candidate.get("outcome")
                                          if isinstance(candidate, dict) else None)
-                    if (isinstance(candidate_outcome, str)
-                            and candidate_outcome != "infrastructure_error"):
+                    if candidate_outcome in TERMINAL_OUTCOMES:
                         score = candidate
                 if score is not None:
                     terminal_tick = score.get("survival_ticks")
+            if score is None and self.on_tick is None:
+                # A large control chunk can finish after the scored horizon
+                # before the PUB terminal flag arrives. Its physical end tick
+                # is not a seat observation target or the scored horizon.
+                score = self.control_terminal()
+                if score is not None:
+                    terminal_tick = score["survival_ticks"]
             score_advanced = type(terminal_tick) is int and terminal_tick > tick_before
-            if score_advanced:
+            if type(terminal_tick) is int:
                 self.tick = terminal_tick
             if self.tick > tick_before and (advanced > 0 or score_advanced):
-                self.await_tick(self.tick)
+                # Score/metrics replay has no terminal seat-view reference.
+                # Terminal PUB delivery can omit that final tick even when
+                # the reliable score and complete metrics reached it. View
+                # capture callbacks still require every seat observation.
+                if not score_advanced or self.on_tick is not None:
+                    try:
+                        self.await_tick(self.tick)
+                    except NotReplayable:
+                        # Keep missing nonterminal views fatal. A late score
+                        # may resolve this wait only for score/metrics replay.
+                        score = self.control_terminal() if self.on_tick is None else None
+                        if score is None:
+                            raise
+                        self.tick = score["survival_ticks"]
+                        return False
                 self.record_tick()
-            if out.finished or advanced <= 0:
+            if score is not None or out.finished or advanced <= 0:
                 return not self.finished() and self.tick >= target
         return not self.finished()
 

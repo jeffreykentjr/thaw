@@ -270,3 +270,38 @@ reviewed [free operating-range diagnostic](../../rebuttal/runs/arxiv_timing_oppo
 retains all 96 episodes and distinguishes budget-consuming Noops from productive
 actions. Its report is `/tmp/thaw-timing-opportunities-review-20261031/REPORT.md`.
 Neither audit admits model confirmation or skips the integration CI gate.
+
+
+## Terminal score replay
+
+The repaired source batch completed Luna with one controller and with separate
+controllers. The driver stopped at the second replay gate: its terminal score
+and metrics reached tick 18000, but terminal seat observations did not arrive
+within thirty seconds. The original stopped report and failed log remain
+unchanged, neither Sol cell launched, and no second pool was written. Independent
+replay with the original implementation subsequently matched all 442 commands,
+the score and all 18000 metric records. This is intermittent terminal delivery,
+not a demonstrated world-state mismatch.
+
+A bounded replay repair uses the reliable terminal score when replay compares
+score and metrics without a seat-view reference. View capture callbacks still
+require complete seat observations; so do nonterminal advances. Infrastructure
+errors cannot substitute for a terminal score. All supported simulator outcomes
+(win, loss, partial and timeout) keep their existing score semantics. Exact
+command, score and metric comparisons remain required.
+
+The completed requests cost 0.8548033065 USD centrally and 2.2530815835 USD for
+the separate controllers. Together with the original pilot and failed
+compatibility attempt, the owner's grant has used 3.8393633135 USD, leaving
+96.1606366865 USD. There is no unknown exposure; the old unrelated 1.50 USD hold
+remains. A repaired replay does not rewrite the stopped batch into a successful
+launch. Any accepted revalidation must be a separate record binding the raw
+source, replay revision and rebuilt pool. No task confirmation is admitted.
+
+
+The separately declared [Sol source coverage](../../rebuttal/runs/arxiv_clock_source_sol_coverage_v1_authorization/README.md)
+uses fresh seed 8004 and only the two Sol settings never launched by the stopped
+batch. Three 15 USD conversation limits bound it at 45 USD within the remaining
+96.1606366865 USD. It retains the same cumulative ledger ceiling, guards and
+serial failure exit. A free rehearsal, independent repair/profile review and
+green CI precede paid execution. It does not repeat either Luna source.

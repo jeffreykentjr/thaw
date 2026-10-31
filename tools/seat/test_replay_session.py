@@ -166,6 +166,90 @@ def test_replayer_refuses_a_missing_terminal_seat_view():
         replayer.await_tick(24, timeout=0.01)
 
 
+@pytest.mark.parametrize("outcome", ["win", "loss", "partial", "timeout"])
+@pytest.mark.parametrize("advanced", [0, 1])
+def test_terminal_score_replay_does_not_require_unreferenced_pub_views(outcome, advanced):
+    from types import SimpleNamespace
+    class Environment:
+        def __init__(self):
+            self.bridge = SimpleNamespace(episode_finished=False, terminal_data=None)
+        def _check_finished(self):
+            return self.bridge.episode_finished
+        def advance_ticks(self, _params):
+            self.bridge.episode_finished = True
+            self.bridge.terminal_data = {"outcome":outcome,"survival_ticks":24}
+            return SimpleNamespace(finished=True,metadata={"advanced_ticks":advanced,"tick_after":23+advanced})
+    replayer = rs.Replayer.__new__(rs.Replayer)
+    replayer.env = Environment(); replayer.tick = 23
+    replayer.on_tick = None; replayer.last_recorded_tick = None
+    replayer.await_tick = lambda *_: pytest.fail("terminal score replay does not compare PUB views")
+    assert not replayer.advance_to(24)
+    assert replayer.tick == 24
+
+
+@pytest.mark.parametrize("outcome,on_tick", [("infrastructure_error",None),("win",lambda *_:None)])
+def test_terminal_replay_keeps_required_view_checks(outcome,on_tick):
+    from types import SimpleNamespace
+    class Environment:
+        def __init__(self):
+            self.bridge = SimpleNamespace(episode_finished=False,terminal_data=None)
+        def _check_finished(self):
+            return self.bridge.episode_finished
+        def advance_ticks(self,_params):
+            self.bridge.episode_finished = True
+            self.bridge.terminal_data = {"outcome":outcome,"survival_ticks":24}
+            return SimpleNamespace(finished=True,metadata={"advanced_ticks":1,"tick_after":24})
+    replayer = rs.Replayer.__new__(rs.Replayer)
+    replayer.env = Environment(); replayer.tick = 23
+    replayer.on_tick = on_tick; replayer.last_recorded_tick = None
+    def missing(_tick):
+        raise rs.NotReplayable("required seat views unavailable")
+    replayer.await_tick = missing
+    with pytest.raises(rs.NotReplayable,match="required seat views"):
+        replayer.advance_to(24)
+
+
+@pytest.mark.parametrize("outcome", ["win","loss","partial","timeout"])
+def test_control_score_resolves_terminal_chunk_before_pub_flag(outcome):
+    from types import SimpleNamespace
+    class Environment:
+        def __init__(self):
+            self.bridge = SimpleNamespace(episode_finished=False,terminal_data=None,
+                request_final_score=lambda:{"outcome":outcome,"survival_ticks":24})
+        def _check_finished(self):
+            return self.bridge.episode_finished
+        def advance_ticks(self,_params):
+            return SimpleNamespace(finished=False,metadata={"advanced_ticks":1000,"tick_after":1023})
+    replayer = rs.Replayer.__new__(rs.Replayer)
+    replayer.env = Environment(); replayer.tick = 23
+    replayer.on_tick = None; replayer.last_recorded_tick = None
+    replayer.await_tick = lambda *_:pytest.fail("physical terminal tail is not a PUB target")
+    assert not replayer.advance_to(1023)
+    assert replayer.tick == 24
+    assert replayer.terminal() == {"outcome":outcome,"survival_ticks":24}
+
+
+@pytest.mark.parametrize("score", [None,{"status":"pending"},{"outcome":"infrastructure_error","survival_ticks":24},
+    {"outcome":"win","survival_ticks":True},{"outcome":"win","survival_ticks":-1}])
+def test_missing_views_cannot_be_recovered_with_invalid_control_score(score):
+    from types import SimpleNamespace
+    class Environment:
+        def __init__(self):
+            self.bridge = SimpleNamespace(episode_finished=False,terminal_data=None,request_final_score=lambda:score)
+        def _check_finished(self):
+            return self.bridge.episode_finished
+        def advance_ticks(self,_params):
+            return SimpleNamespace(finished=False,metadata={"advanced_ticks":1,"tick_after":24})
+    replayer = rs.Replayer.__new__(rs.Replayer)
+    replayer.env = Environment(); replayer.tick = 23
+    replayer.on_tick = None; replayer.last_recorded_tick = None
+    def missing(_tick):
+        raise rs.NotReplayable("nonterminal seat views missing")
+    replayer.await_tick = missing
+    with pytest.raises(rs.NotReplayable,match="nonterminal seat views"):
+        replayer.advance_to(24)
+
+
 def test_terminal_seat_projection_ignores_only_transport_republish_count():
     source = {"tick": 24, "resources": {"episode_outcome": {
         "republishes": 1, "published": True, "score": {"outcome": "win"}}},

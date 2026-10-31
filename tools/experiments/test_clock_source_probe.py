@@ -27,7 +27,8 @@ def test_each_command_resolves_one_frozen_cell(tmp_path):
 
 
 @pytest.mark.parametrize("failure", ["runner", "accounting", "interrupt"])
-def test_first_failure_prevents_next_launch_and_keeps_record(tmp_path, failure):
+@pytest.mark.parametrize("profile", [probe.LEGACY,probe.SOL_COVERAGE])
+def test_first_failure_prevents_next_launch_and_keeps_record(tmp_path, failure, profile):
     binary = tmp_path / "sim"
     binary.write_bytes(b"free fixture")
     calls = []
@@ -42,7 +43,7 @@ def test_first_failure_prevents_next_launch_and_keeps_record(tmp_path, failure):
         raise ValueError("source accounting failed")
     out = tmp_path / "probe"
     with pytest.raises(KeyboardInterrupt if failure == "interrupt" else ValueError):
-        probe.execute(out, binary, "fake", run=run, validate=reject)
+        probe.execute(out, binary, "fake", run=run, validate=reject, plan=profile)
     assert len(calls) == 1
     report = json.loads((out / "report.json").read_text())
     assert report["status"] == "stopped"
@@ -50,7 +51,7 @@ def test_first_failure_prevents_next_launch_and_keeps_record(tmp_path, failure):
     assert report["cells"][0]["status"] == "failed"
     assert not report["model_confirmation_admitted"]
     with pytest.raises(FileExistsError):
-        probe.execute(out, binary, "fake", run=run, validate=reject)
+        probe.execute(out, binary, "fake", run=run, validate=reject, plan=profile)
     assert len(calls) == 1
 
 
@@ -80,6 +81,29 @@ def test_default_only_prints_plans(tmp_path, monkeypatch, capsys):
     plan = json.loads(capsys.readouterr().out)
     assert len(plan["commands"]) == 4
     assert all(command[-1] == "--plan-only" for command in plan["commands"])
+
+
+def test_sol_follow_up_plans_only_unlaunched_cells_within_existing_grant(tmp_path, monkeypatch, capsys):
+    binary = tmp_path/"sim"
+    binary.write_text("#!/bin/sh\nexit 0\n")
+    binary.chmod(0o755)
+    monkeypatch.setattr(probe,"execute",lambda *a,**k:pytest.fail("dry run launched provider"))
+    probe.main(["--out-dir",str(tmp_path),"--sim-binary",str(tmp_path/"sim"),
+                "--provider","mantle","--profile","sol-coverage"])
+    commands = json.loads(capsys.readouterr().out)["commands"]
+    assert len(commands) == 2
+    holds = 0
+    for command in commands:
+        parser = matrix.build_arg_parser(); args = parser.parse_args(command[2:])
+        matrix.check_args(parser,args)
+        assert args.llm_controllers == ("solm",)
+        assert args.seeds == "8004"
+        assert args.max_attempts == 1
+        assert args.llm_request_allowance_usd == 15
+        assert args.llm_settle_request_usage and args.llm_capture_sdk_requests
+        assert args.max_spend_usd == float(probe.CONTEXT_REPAIR.ceiling_usd)
+        holds += 15*(2 if args.llm_architectures == ("per-agent",) else 1)
+    assert holds == 45 < 96.1606366865
 
 
 def test_saved_clock_pass_does_not_override_discontinuous_carry_or_false_totals():
