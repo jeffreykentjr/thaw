@@ -1,0 +1,45 @@
+{"key": "phase1-level-matrix-v1:luna_E133B50_paused:seed=1:attempt=1", "reserved_usd": 1.5, "status": "reserved", "timestamp": "2026-09-23T12:16:50.569244+00:00"}
+{"key": "phase1-level-matrix-v1:luna_E133B50_paused_peragent:seed=1:attempt=1", "reserved_usd": 3.0, "status": "reserved", "timestamp": "2026-09-23T12:16:50.569442+00:00"}
+{"actual_usd": 0.0, "key": "phase1-level-matrix-v1:luna_E133B50_paused_peragent:seed=1:attempt=1", "status": "settled", "timestamp": "2026-09-23T12:16:55.841102+00:00"}
+{"key": "phase1-level-matrix-v1:luna_E133B50_paused_peragent:seed=1:attempt=2", "reserved_usd": 3.0, "status": "reserved", "timestamp": "2026-09-23T12:16:55.847178+00:00"}
+{"actual_usd": 0.0, "key": "phase1-level-matrix-v1:luna_E133B50_paused_peragent:seed=1:attempt=2", "status": "settled", "timestamp": "2026-09-23T12:17:00.915522+00:00"}
+{"key": "reboot-p0-fairness-v1:luna_E133B50_paused:seed=1:attempt=1", "reserved_usd": 1.5, "status": "reserved", "timestamp": "2026-09-23T12:22:01.141928+00:00"}
+{"key": "reboot-p0-fairness-v1:luna_E133B50_paused_peragent:seed=1:attempt=1", "reserved_usd": 3.0, "status": "reserved", "timestamp": "2026-09-23T12:22:01.142129+00:00"}
+{"actual_usd": 1.2354793549999998, "key": "reboot-p0-fairness-v1:luna_E133B50_paused:seed=1:attempt=1", "status": "settled", "timestamp": "2026-09-23T12:42:49.274667+00:00"}
+{"actual_usd": 1.2334462030000002, "key": "reboot-p0-fairness-v1:luna_E133B50_paused_peragent:seed=1:attempt=1", "status": "settled", "timestamp": "2026-09-23T12:46:22.819028+00:00"}
+{"key": "reboot-p0-fairness-v1:luna_E133B50_paused:seed=2:attempt=1", "reserved_usd": 1.5, "status": "reserved", "timestamp": "2026-09-23T12:46:22.824229+00:00"}
+{"key": "reboot-p0-fairness-v1:luna_E133B50_paused_peragent:seed=2:attempt=1", "reserved_usd": 3.0, "status": "reserved", "timestamp": "2026-09-23T12:46:22.827317+00:00"}
+{"actual_usd": 1.2165520730000001, "key": "reboot-p0-fairness-v1:luna_E133B50_paused:seed=2:attempt=1", "status": "settled", "timestamp": "2026-09-23T13:07:24.580991+00:00"}
+{"actual_usd": 1.323028344, "key": "reboot-p0-fairness-v1:luna_E133B50_paused_peragent:seed=2:attempt=1", "status": "settled", "timestamp": "2026-09-23T13:09:23.168217+00:00"}
+{"key": "reboot-p0-fairness-v1:luna_E133B50_paused:seed=3:attempt=1", "reserved_usd": 1.5, "status": "reserved", "timestamp": "2026-09-23T13:09:23.174323+00:00"}
+{"key": "reboot-p0-fairness-v1:luna_E133B50_paused_peragent:seed=3:attempt=1", "reserved_usd": 3.0, "status": "reserved", "timestamp": "2026-09-23T13:09:23.182171+00:00"}
+{"actual_usd": 1.229561663, "key": "reboot-p0-fairness-v1:luna_E133B50_paused_peragent:seed=3:attempt=1", "status": "settled", "timestamp": "2026-09-23T13:33:39.218034+00:00"}
+{"actual_usd": 1.208248382, "key": "reboot-p0-fairness-v1:luna_E133B50_paused:seed=3:attempt=1", "status": "settled", "timestamp": "2026-09-23T13:34:11.856440+00:00"}
+{"key": "reboot-p0-fairness-v1:luna_E133B50_paused:seed=4:attempt=1", "reserved_usd": 1.5, "status": "reserved", "timestamp": "2026-09-23T13:34:11.861278+00:00"}
+{"key": "reboot-p0-fairness-v1:luna_E133B50_paused_peragent:seed=4:attempt=1", "reserved_usd": 3.0, "status": "reserved", "timestamp": "2026-09-23T13:34:11.861747+00:00"}
+{"actual_usd": 1.2383180040000001, "key": "reboot-p0-fairness-v1:luna_E133B50_paused:seed=4:attempt=1", "status": "settled", "timestamp": "2026-09-23T14:03:12.160365+00:00"}
+{"actual_usd": 1.287823823, "key": "reboot-p0-fairness-v1:luna_E133B50_paused_peragent:seed=4:attempt=1", "status": "settled", "timestamp": "2026-09-23T14:05:09.430448+00:00"}
+{"key": "reboot-p0-fairness-v1:luna_E133B50_paused:seed=5:attempt=1", "reserved_usd": 1.5, "status": "reserved", "timestamp": "2026-09-23T14:05:09.432232+00:00"}
+{"key": "reboot-p0-fairness-v1:luna_E133B50_paused_peragent:seed=5:attempt=1", "reserved_usd": 3.0, "status": "reserved", "timestamp": "2026-09-23T14:05:09.435893+00:00"}
+{"actual_usd": 1.173562489, "key": "reboot-p0-fairness-v1:luna_E133B50_paused:seed=5:attempt=1", "status": "settled", "timestamp": "2026-09-23T14:36:15.819903+00:00"}
+{"actual_usd": 1.422521298, "key": "reboot-p0-fairness-v1:luna_E133B50_paused_peragent:seed=5:attempt=1", "status": "settled", "timestamp": "2026-09-23T14:44:43.111125+00:00"}
+{"key": "reboot-p0-fairness-v1:luna_E133B50_paused:seed=6:attempt=1", "reserved_usd": 1.5, "status": "reserved", "timestamp": "2026-09-23T14:44:43.112834+00:00"}
+{"key": "reboot-p0-fairness-v1:luna_E133B50_paused_peragent:seed=6:attempt=1", "reserved_usd": 3.0, "status": "reserved", "timestamp": "2026-09-23T14:44:43.115915+00:00"}
+{"actual_usd": 0.93809628, "key": "reboot-p0-fairness-v1:luna_E133B50_paused:seed=6:attempt=1", "status": "settled", "timestamp": "2026-09-23T15:00:24.526618+00:00"}
+{"actual_usd": 1.380142412, "key": "reboot-p0-fairness-v1:luna_E133B50_paused_peragent:seed=6:attempt=1", "status": "settled", "timestamp": "2026-09-23T15:12:44.554281+00:00"}
+{"key": "reboot-p0-fairness-v1:luna_E133B50_paused:seed=7:attempt=1", "reserved_usd": 1.5, "status": "reserved", "timestamp": "2026-09-23T15:12:44.560380+00:00"}
+{"key": "reboot-p0-fairness-v1:luna_E133B50_paused_peragent:seed=7:attempt=1", "reserved_usd": 3.0, "status": "reserved", "timestamp": "2026-09-23T15:12:44.567694+00:00"}
+{"actual_usd": 1.2578716039999998, "key": "reboot-p0-fairness-v1:luna_E133B50_paused:seed=7:attempt=1", "status": "settled", "timestamp": "2026-09-23T15:34:17.796479+00:00"}
+{"actual_usd": 1.240176278, "key": "reboot-p0-fairness-v1:luna_E133B50_paused_peragent:seed=7:attempt=1", "status": "settled", "timestamp": "2026-09-23T15:34:40.442943+00:00"}
+{"key": "reboot-p0-fairness-v1:luna_E133B50_paused:seed=8:attempt=1", "reserved_usd": 1.5, "status": "reserved", "timestamp": "2026-09-23T15:34:40.444960+00:00"}
+{"key": "reboot-p0-fairness-v1:luna_E133B50_paused_peragent:seed=8:attempt=1", "reserved_usd": 3.0, "status": "reserved", "timestamp": "2026-09-23T15:34:40.448715+00:00"}
+{"actual_usd": 0.7932686080000001, "key": "reboot-p0-fairness-v1:luna_E133B50_paused:seed=8:attempt=1", "status": "settled", "timestamp": "2026-09-23T15:46:46.547377+00:00"}
+{"actual_usd": 1.316744869, "key": "reboot-p0-fairness-v1:luna_E133B50_paused_peragent:seed=8:attempt=1", "status": "settled", "timestamp": "2026-09-23T15:56:22.451641+00:00"}
+{"key": "arxiv-clock-source-v1:luna6m_E133B50_replay_f1_nocond:seed=8001:attempt=1", "owner": {"host": "fedora", "pid": 3737873}, "reserved_usd": 10.0, "status": "reserved", "timestamp": "2026-10-31T16:25:23.691156+00:00"}
+{"actual_usd": 0.0826408055, "key": "arxiv-clock-source-v1:luna6m_E133B50_replay_f1_nocond:seed=8001:attempt=1", "status": "settled", "timestamp": "2026-10-31T16:29:33.223478+00:00"}
+{"key": "arxiv-clock-source-v1:luna6m_E133B50_replay_f1_peragentnocond:seed=8001:attempt=1", "owner": {"host": "fedora", "pid": 3748963}, "reserved_usd": 40.0, "status": "reserved", "timestamp": "2026-10-31T16:29:35.410690+00:00"}
+{"actual_usd": 0.2123593505, "key": "arxiv-clock-source-v1:luna6m_E133B50_replay_f1_peragentnocond:seed=8001:attempt=1", "status": "settled", "timestamp": "2026-10-31T16:36:30.116413+00:00"}
+{"key": "arxiv-clock-source-v1:solm_E133B50_replay_f1_nocond:seed=8001:attempt=1", "owner": {"host": "fedora", "pid": 3770502}, "reserved_usd": 10.0, "status": "reserved", "timestamp": "2026-10-31T16:36:32.178562+00:00"}
+{"actual_usd": 0.15170639, "key": "arxiv-clock-source-v1:solm_E133B50_replay_f1_nocond:seed=8001:attempt=1", "status": "settled", "timestamp": "2026-10-31T16:36:56.809158+00:00"}
+{"key": "arxiv-clock-source-v1:solm_E133B50_replay_f1_peragentnocond:seed=8001:attempt=1", "owner": {"host": "fedora", "pid": 3771840}, "reserved_usd": 40.0, "status": "reserved", "timestamp": "2026-10-31T16:36:58.440546+00:00"}
+{"actual_usd": 0.28416267, "key": "arxiv-clock-source-v1:solm_E133B50_replay_f1_peragentnocond:seed=8001:attempt=1", "status": "settled", "timestamp": "2026-10-31T16:37:39.816516+00:00"}

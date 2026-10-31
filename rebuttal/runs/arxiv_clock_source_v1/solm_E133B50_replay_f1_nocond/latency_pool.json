@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "kind": "injected_latency_draws",
+  "model": "openai.gpt-6-sol",
+  "controller": "solm",
+  "level": "E133B50",
+  "source_run": "~/Documents/scratch/thaw/rebuttal/runs/arxiv_clock_source_v1/solm_E133B50_replay_f1_nocond",
+  "source_condition_id": "solm_E133B50_replay_f1_nocond",
+  "source_run_git_sha": "a0dae9a0e0ddfc2c023f64d3218e0acbd38a6af3",
+  "source_traces": [
+    {
+      "seed": 8001,
+      "attempt": 1,
+      "path": "solm_E133B50_replay_f1_nocond/traces/solm_E133B50_replay_f1_nocond_s8001_a1.jsonl",
+      "sha256": "f0689d76f92f35ef5a81d2318301e7b1ae7b004b627aa811f69054039045a6b9",
+      "n": 20
+    }
+  ],
+  "seeds": [
+    8001
+  ],
+  "row_filter": "clock_billed==true; exact measured clock_input, including compaction",
+  "source_architecture": "centralized",
+  "n": 20,
+  "stats": {
+    "p50_ms": 927.3157529532909,
+    "p95_ms": 2237.6077910885215,
+    "mean_ms": 1150.3824783489108,
+    "min_ms": 682.367677334696,
+    "max_ms": 2342.59179700166
+  },
+  "values_ms": [
+    682.367677334696,
+    692.3605157062411,
+    693.5729719698429,
+    700.5847101099789,
+    714.767777826637,
+    731.5617077983916,
+    748.0874718166888,
+    797.5228070281446,
+    798.0794268660247,
+    927.3157529532909,
+    968.5686621814966,
+    1115.296863950789,
+    1144.8427340947092,
+    1273.788281250745,
+    1332.6228568330407,
+    1667.7627409808338,
+    1697.9184201918542,
+    1740.4285999946296,
+    2237.6077910885215,
+    2342.59179700166
+  ],
+  "values_sha256": "3d91c55da1dc1779477294362e17f993dc0e82e91fb0a20f86ab72d8a8643a28",
+  "generated_utc": "2026-10-31T16:36:56.842336+00:00"
+}

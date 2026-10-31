@@ -1,0 +1,13 @@
+{
+  "cap_hit": false,
+  "completed": true,
+  "conditions": {
+    "luna6m_E133B50_replay_f1_nocond": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-10-31T16:29:33.224452+00:00"
+    }
+  },
+  "cumulative_spend_usd": 0.0826408055,
+  "written": "2026-10-31T16:29:33.224452+00:00"
+}

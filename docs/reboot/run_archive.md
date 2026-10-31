@@ -45,6 +45,7 @@ which cells ran where.
 | `mac-thaw-runs-arxiv-supp` | `thaw-runs` (`arxiv/supplementary-runs`) | summary-length test and GPT-6 Luna on every modifier: traces, sim and runner logs, metrics, fauna logs | 1176 | 1.54 |
 | `mac-thaw-4sci-arxiv-supp` | `thaw-4sci` (`arxiv/four-scientist-setup`) | four-scientist GPT-6 Luna runs: traces, logs, metrics, fauna and corruption logs | 1338 | 1.82 |
 | `mac-thaw-fork-arxiv-supp` | `thaw-fork` (`arxiv/fork-resume`) | fork-and-inject alert experiment: source traces, branch traces and logs (checkpoints included) | 754 | 0.71 |
+| `fedora-arxiv-clock-source-v1-20261031` | main checkout, batch-only archive staging | four allowance-censored measured-clock sources: GPT-6 Luna and Sol, central and separate controllers; traces, logs, metrics and replay logs, with all four trace hashes verified after fetch | 20 | 0.00446 |
 
 Uploaded 2026-09-25. The P4 calibration is scripted only; its rows are committed under `docs/reboot/p4_wp2/` and it has nothing to archive.
 
@@ -71,3 +72,10 @@ Uploaded 2026-10-01 with `aws s3 sync` (profile `AdminAccess`); the recursive
 listing reported 85 objects and 605,670,833 bytes, matching the local file
 count. Fetch with
 `aws s3 sync s3://thaw-reboot-runs-ACCOUNT_ID/media/promo-2026-10-01 thaw-promo`.
+
+The October 31 latency-source upload contains 20 objects and 4,459,496 bytes.
+All four source traces were fetched back and matched the hashes in their frozen
+pools. The [batch record](../../rebuttal/runs/arxiv_clock_source_v1/README.md) and
+[verification](../../rebuttal/runs/arxiv_clock_source_v1/archive_verification.json)
+retain the exact keys and version IDs. All sources are allowance-censored and
+remain development timing samples.

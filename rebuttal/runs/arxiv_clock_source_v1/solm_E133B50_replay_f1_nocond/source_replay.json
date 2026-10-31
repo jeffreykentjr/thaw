@@ -1,0 +1,52 @@
+{
+  "architecture": "centralized",
+  "assigned_latency_ticks": null,
+  "checks": {
+    "end_tick": {
+      "match": true,
+      "replay": 187,
+      "session": 187
+    },
+    "metrics": {
+      "match": true,
+      "records": [
+        187,
+        187
+      ],
+      "replay": "152a699ca9dcc958aa6090f97ec383cb3be8f5bf60551421b70ec0d066437f31",
+      "session": "152a699ca9dcc958aa6090f97ec383cb3be8f5bf60551421b70ec0d066437f31"
+    },
+    "snapshot": {
+      "match": true,
+      "replay": "c2ca4895a92646e4200dbb373299895c3e3efd973e9a6782eb91d5109abe7217",
+      "session": "c2ca4895a92646e4200dbb373299895c3e3efd973e9a6782eb91d5109abe7217"
+    }
+  },
+  "clock_mode": "latency_replay",
+  "command_mismatch_count": 0,
+  "command_mismatches": [],
+  "commands": 2,
+  "commands_replayed_s": 0.5,
+  "config": "econ_m133_b50_1x",
+  "end": {
+    "kind": "stopped",
+    "tick": 187
+  },
+  "failed_checks": [],
+  "human_seats": [],
+  "landing_mismatch_count": 0,
+  "landing_mismatches": [],
+  "landing_ticks": 2,
+  "metrics_file": "~/Documents/scratch/thaw/rebuttal/runs/arxiv_clock_source_v1/solm_E133B50_replay_f1_nocond/solm_E133B50_replay_f1_nocond/metrics/solm_E133B50_replay_f1_nocond_s8001_a1.bin",
+  "passed": true,
+  "references": [
+    "snapshot",
+    "metrics"
+  ],
+  "result_file": "~/Documents/scratch/thaw/rebuttal/runs/arxiv_clock_source_v1/solm_E133B50_replay_f1_nocond/solm_E133B50_replay_f1_nocond/logs/solm_E133B50_replay_f1_nocond_s8001_a1.log",
+  "results_compared": true,
+  "seat_commands": 0,
+  "seed": 8001,
+  "trace": "~/Documents/scratch/thaw/rebuttal/runs/arxiv_clock_source_v1/solm_E133B50_replay_f1_nocond/solm_E133B50_replay_f1_nocond/traces/solm_E133B50_replay_f1_nocond_s8001_a1.jsonl",
+  "wall_s": 0.6
+}

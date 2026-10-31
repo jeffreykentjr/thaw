@@ -1,0 +1,13 @@
+{
+  "cap_hit": false,
+  "completed": true,
+  "conditions": {
+    "solm_E133B50_replay_f1_peragentnocond": {
+      "cap_hit": false,
+      "stopped": false,
+      "written": "2026-10-31T16:37:39.817428+00:00"
+    }
+  },
+  "cumulative_spend_usd": 0.28416267,
+  "written": "2026-10-31T16:37:39.817428+00:00"
+}
