@@ -1,9 +1,11 @@
-# Proposed paid latency-source probe
+# Approved latency-source pilot
 
-This is a proposal, not authorization. The source guard is implemented and has
-completed a free serial rehearsal. Independent repair review and the source revision's full CI passed. Hosted
-launch requires recorded owner approval and green CI on the integrated revision. No task is admitted
-to model confirmation. The probe measures current endpoint decision times and
+The owner approved up to 100 USD additional modeled spend on October 31, 2026.
+The authorization record
+preserves the exact approval and scope. The first four-cell pilot retains the
+reviewed 60 USD ledger envelope and 5 USD conversation allowances. The other 40 USD
+is unallocated. Independent repair review and full integration CI passed.
+No task is admitted to model confirmation. The probe measures decision times and
 team cost so subsequent scripted operating-range checks can use observed
 latency rather than an assumed provider speed.
 
@@ -29,13 +31,19 @@ The four exact conditions are:
 The suffix indexes a rate list whose only entry is eight; it does not mean one
 hertz. The driver freezes these settings and launches one condition at a time.
 
-Request at most **60 USD of additional modeled spend**, including failures and
+The initial pilot uses at most **60 USD of additional modeled spend**, within
+the owner's 100 USD approval, including failures and
 responses paid for after termination. The shared ledger is
 `rebuttal/runs/reboot_spend.jsonl`. Its October 31 read-only snapshot commits
 20.994841685 USD, including an old unresolved 1.50 USD reservation, which is
 retained. The fixed cumulative ceiling is **80.994841685 USD**. Do not increase
-it if another campaign consumes headroom. Reservation floors are 10 USD per
-central cell and 20 USD per separate-controller cell, totaling 60 USD.
+it if another campaign consumes headroom. The intended reservation floors were
+10 USD per central cell and 20 USD per separate-controller cell. The actual
+separate-controller command passed scalar 20, which the matrix multiplied by
+the two scientists, reserving 40 USD per such cell. The observed peak global
+commitment was 61.441548231 USD, below the fixed ceiling. The raw manifest and
+ledger retain this discrepancy. Future commands must account for this multiplier
+exactly once.
 
 Each model conversation additionally receives a prepaid conservative modeled
 allowance of 5 USD. Two central conversations and four separate conversations
@@ -155,3 +163,15 @@ changed default trace keys. The repair review additionally found that zero
 prompt usage did not halt requests. Regression tests cover each failure, along
 with ledger retention, interruptions and serial failure stops. All use offline
 responses and the real headless simulator; none is a hosted provider measurement.
+
+## First paid result
+
+The completed pilot
+produced four valid allowance-censored sources, 419 billed windows and a total
+modeled cost of 0.730869216 USD. Every source passed pool reconstruction and
+exact command, metrics and final-snapshot replay. Luna reached compaction;
+Sol stopped below 29000 prompt tokens with only two or three world commands.
+These prefixes cannot establish Sol's command-gap operating range or full-
+episode latency. The original 100 USD approval covers a bounded source follow-up
+after a free review of opt-in reconciliation of verified request usage. Unknown
+usage must retain its full reservation, and all initial sources remain retained.
