@@ -53,6 +53,7 @@ from llm_providers import (
     JevProvider,
     LmStudioProvider,
     MantleProvider,
+    SDK_CAPTURE_FIELDS,
     ProviderAllowanceExhausted,
     ProviderResponse,
     ProviderRequestError,
@@ -3586,6 +3587,9 @@ def mantle_provider_kwargs(args, prompt_cache_key):
     allowance = getattr(args, "request_allowance_usd", None)
     if allowance is not None:
         kwargs["request_allowance_usd"] = allowance
+    for flag in ("settle_request_usage", "capture_sdk_requests"):
+        if getattr(args, flag, False):
+            kwargs[flag] = True
     return kwargs
 
 
@@ -4186,7 +4190,9 @@ def cache_telemetry(response):
     meta = getattr(response, "request_meta", None) or {}
     usage = getattr(response, "usage", None)
     return {
-        **{key: value for key, value in meta.items() if key != "summary_served_model"},
+        **{key: value for key, value in meta.items()
+           if key not in ("summary_served_model", "compaction_wall_ns")
+           and not key.startswith("summary_sdk_")},
         "tokens_cached": int(getattr(usage, "cached_tokens", 0) or 0),
         "tokens_cache_write": int(getattr(usage, "cache_write_tokens", 0) or 0),
     }
@@ -5291,6 +5297,8 @@ class AgentLoop:
             # then None and the tokens are zero) so the compaction count
             # and the failure count stay truthful.
             comp_wall = comp_meta.get("compaction_wall_ms")
+            if getattr(args, "capture_sdk_requests", False) and comp_meta.get("compaction_wall_ns") is not None:
+                comp_wall = comp_meta["compaction_wall_ns"] / 1e6
             snapshot_msg = ctx.snapshot_provider() if ctx.snapshot_provider else None
             self.account_compaction(comp_usage)
             summary_text = getattr(response, "compaction_summary", None)
@@ -5322,7 +5330,7 @@ class AgentLoop:
                 action_name="compaction",
                 served_model=comp_meta.get("summary_served_model"),
                 wall_clock_ms=float(comp_wall or 0.0),
-                provider_response_id=response.provider_response_id,
+                provider_response_id=comp_meta.get("summary_response_id"),
                 inference_wall_ms=(
                     round(float(comp_wall), 1) if comp_wall is not None else None
                 ),
@@ -5350,6 +5358,10 @@ class AgentLoop:
                     **({"request_allowance": comp_meta.get("summary_request_allowance"),
                         "request_allowance_error": comp_meta.get("summary_request_allowance_error")}
                        if getattr(args, "request_allowance_usd", None) is not None else {}),
+                    **({key: comp_meta.get("summary_" + key) for key in SDK_CAPTURE_FIELDS}
+                       if getattr(args, "capture_sdk_requests", False) else {}),
+                    **({"compaction_wall_ns": comp_meta.get("compaction_wall_ns")}
+                       if getattr(args, "capture_sdk_requests", False) else {}),
                 },
             )
             if ep.finished and not (allowance_stop or allowance_error):
@@ -5365,7 +5377,9 @@ class AgentLoop:
             self.model_budget_exhausted = True
             self.log_control_event("request_allowance_exhausted", action_name="provider_request",
                 clock_billed=False, provider_extra={"request_allowance_error": allowance_error,
-                                                   "request_allowance": comp_meta.get("request_allowance")})
+                                                   "request_allowance": comp_meta.get("request_allowance"),
+                    **({key: comp_meta.get(key) for key in SDK_CAPTURE_FIELDS}
+                       if getattr(args, "capture_sdk_requests", False) else {})})
             return Turn("break")
         self.apply_latency_replay(inference_wall_ms)
         if allowance_error:
@@ -7066,6 +7080,9 @@ def run_agent(args):
         p1_header = {}
         if getattr(args, "request_allowance_usd", None) is not None:
             p1_header["request_allowance_usd"] = args.request_allowance_usd
+        for flag in ("settle_request_usage", "capture_sdk_requests"):
+            if getattr(args, flag, False):
+                p1_header[flag] = True
         if p1_arm:
             info = env.episode_info or {}
             p1_header.update({
@@ -7575,6 +7592,9 @@ def run_agent(args):
                     loop.provider.request_allowance.snapshot()
                 for loop in loops if getattr(loop.provider, "request_allowance", None) is not None
             }
+        for flag in ("settle_request_usage", "capture_sdk_requests"):
+            if getattr(args, flag, False):
+                result_obj[flag] = True
         if episode.seat_model_budget_usd is not None:
             result_obj["seat_model_budget"] = {
                 "limit_usd": episode.seat_model_budget_usd,
@@ -7782,7 +7802,11 @@ def main():
     parser.add_argument("--seat-model-budget-price-out-per-mtok", type=float, default=None)
     parser.add_argument("--request-allowance-usd", type=float, default=None,
         help="Opt-in conservative list-price allowance per model seat, reserved before each "
-             "text Responses request, including summaries and retries. No refunds; not an invoice cap.")
+             "text Responses request, including summaries and retries; not an invoice cap.")
+    parser.add_argument("--settle-request-usage", action="store_true",
+        help="Replace each request hold with its verified token cost; unknown usage keeps the full hold")
+    parser.add_argument("--capture-sdk-requests", action="store_true",
+        help="Record guarded Responses body kwargs, normalized replies and nanosecond SDK spans; no auth headers")
     parser.add_argument(
         "--model", default="qwen3.5",
         help="LM Studio model name (default: qwen3.5)",
@@ -8337,6 +8361,9 @@ def main():
         help="Canonical experiment run ID recorded in results and traces",
     )
     args = parser.parse_args()
+    for flag in ("settle_request_usage", "capture_sdk_requests"):
+        if getattr(args, flag, False) and args.request_allowance_usd is None:
+            parser.error(f"--{flag.replace('_', '-')} requires --request-allowance-usd")
     allowance = args.request_allowance_usd
     if allowance is not None:
         if not math.isfinite(allowance) or allowance <= 0:

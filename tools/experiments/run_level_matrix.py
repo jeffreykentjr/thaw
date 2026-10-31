@@ -1697,6 +1697,8 @@ def build_command(
     seat_model_budget_usd: float | None = None,
     seat_model_budget_pricing: PricingSpec | None = None,
     request_allowance_usd: float | None = None,
+    settle_request_usage: bool = False,
+    capture_sdk_requests: bool = False,
 ) -> list[str]:
     controller = cell["controller"]
     if controller in HEURISTIC_CONTROLLERS:
@@ -1970,6 +1972,10 @@ def build_command(
     if request_allowance_usd is not None:
         cmd += ["--request-allowance-usd", str(float(request_allowance_usd)),
                 "--final-snapshot", "on"]
+    if settle_request_usage:
+        cmd += ["--settle-request-usage"]
+    if capture_sdk_requests:
+        cmd += ["--capture-sdk-requests"]
     return cmd
 
 
@@ -2396,16 +2402,23 @@ def episode_cost_floor(args, condition_id: str, cell: dict | None = None) -> flo
     for a per-agent cell (cell given) the fallback is the centralized
     sibling's estimate, or the scalar, times the config's agent count
     (cell_cost_multiplier). A prereg entry naming the per-agent id itself is
-    already a per-agent figure and is used as is."""
+    already a per-agent figure and is used as is. A guarded run additionally
+    reserves at least the sum of its model conversation allowances: historical
+    usage cannot shrink the hold needed for an unknown SDK response."""
     if resolve_pricing(args).basis in ZERO_COST_BASES:
         return 0.0
     estimates = registered_episode_cost_estimates(args)
     if condition_id in estimates:
-        return estimates[condition_id]
-    base = episode_cost_estimate_arg(args)
-    if cell_architecture(cell) == PER_AGENT:
-        base = estimates.get(centralized_condition_id(condition_id), base)
-    return base * cell_cost_multiplier(cell)
+        floor = estimates[condition_id]
+    else:
+        base = episode_cost_estimate_arg(args)
+        if cell_architecture(cell) == PER_AGENT:
+            base = estimates.get(centralized_condition_id(condition_id), base)
+        floor = base * cell_cost_multiplier(cell)
+    allowance = getattr(args, "llm_request_allowance_usd", None)
+    if allowance is not None:
+        floor = max(floor, allowance * cell_cost_multiplier(cell))
+    return floor
 
 
 def unpriced_paid_conditions(args, cells, llm_seed_list) -> list[str]:
@@ -3230,6 +3243,8 @@ def command_for_args(cell: dict, seed: int, paths: dict[str, Path], args) -> lis
         seat_model_budget_usd=getattr(args, "llm_seat_model_budget_usd", None),
         seat_model_budget_pricing=resolve_pricing(args),
         request_allowance_usd=getattr(args, "llm_request_allowance_usd", None),
+        settle_request_usage=bool(getattr(args, "llm_settle_request_usage", False)),
+        capture_sdk_requests=bool(getattr(args, "llm_capture_sdk_requests", False)),
         injected_latency_file=getattr(args, "llm_injected_latency_file", None),
         sample_model_latency_only=bool(getattr(args, "llm_sample_model_latency_only", False)),
         reset_interval=getattr(args, "llm_reset_interval", MANTLE_RESET_INTERVAL),
@@ -3837,6 +3852,8 @@ def _build_manifest(
             "max_output_tokens": resolve_max_output_tokens(args),
             **({"request_allowance_usd": args.llm_request_allowance_usd}
                if getattr(args, "llm_request_allowance_usd", None) is not None else {}),
+            **{flag: True for flag in ("settle_request_usage", "capture_sdk_requests")
+               if getattr(args, "llm_" + flag, False)},
             "summary_max_output_tokens": resolve_summary_max_output_tokens(args),
             "wall_cap_seconds": args.llm_wall_cap_seconds,
             "controller_labels": (
@@ -5652,6 +5669,10 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--llm-request-allowance-usd", type=float, default=None,
         help="Conservative list-price allowance per model seat, reserved before each text Responses request")
+    parser.add_argument("--llm-settle-request-usage", action="store_true",
+        help="Replace a request hold with verified modeled usage; never release unknown usage")
+    parser.add_argument("--llm-capture-sdk-requests", action="store_true",
+        help="Record guarded Responses kwargs, replies and SDK timing spans")
     parser.add_argument(
         "--llm-seat-model-budget-usd", type=float, default=None,
         help="Optional modeled USD cap for each model seat within an episode. "
@@ -5910,6 +5931,9 @@ def check_args(parser: argparse.ArgumentParser, args) -> None:
     """Refuse inconsistent options with parser.error (shared with
     tools/experiments/fork_probe.py, which takes the same options)."""
     allowance = getattr(args, "llm_request_allowance_usd", None)
+    for flag in ("llm_settle_request_usage", "llm_capture_sdk_requests"):
+        if getattr(args, flag, False) and allowance is None:
+            parser.error(f"--{flag.replace('_', '-')} requires --llm-request-allowance-usd")
     if allowance is not None:
         if not math.isfinite(allowance) or allowance <= 0:
             parser.error("--llm-request-allowance-usd must be positive and finite")
