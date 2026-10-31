@@ -1,0 +1,149 @@
+# Headless research and the expanded arXiv paper
+
+Owner direction, October 31, 2026: validate the implemented mechanics with
+meaningful experiments before completing the expanded paper. New cooperative
+experiments use separate scientist controllers, with a small bridge to the
+historical commander study. The ICLR submission remains frozen. This record
+connects runnable features to missing experimental evidence so a working demo
+cannot be mistaken for a completed evaluation.
+
+## Work order
+
+1. Repair arXiv reproduction and reconcile the existing run inventory.
+2. Validate measured and sampled latency on the current headless simulator,
+   including exact recorded command replay and team cost accounting.
+3. Calibrate scripted counterparts for every experimental family below.
+4. Freeze admitted tasks, evaluation seeds, readouts, sample sizes and latency
+   pools. Prepare exact pilot cells and a spend cap for owner approval.
+5. Run authorized model experiments, audit the artifacts and prepare the paper.
+
+Calibration is free simulator work. Paid model calls are not authorized by this
+record. The first pilot proposal must include cells, pool construction, costs,
+hard cap and ledger location. Use the approved GPT-6 roster, initially Luna and
+Sol at medium effort. Pixel-controlled agents, new human studies, model-driven
+deception and unbuilt roadmap extensions are outside this program.
+
+## Experimental coverage
+
+Every row requires competent and naive scripted teams on matched seeds, clock
+policy, action interface, information boundary and command-budget scope. An
+information oracle is an additional policy-specific comparison, not an
+observation-only witness and not a bound on another controller's performance.
+Never inherit the commander's difficulty calibration for concurrent seats.
+
+| Family | Existing starting points | Next experimental evidence |
+| --- | --- | --- |
+| Timing and architecture | [Clock instrument](agents.md), [commander comparison](p0_fairness_gate.md) | Current-instrument commander/separate bridge, full vision and no messaging; practical and controlled-opportunity comparisons with total team tokens, dollars and realized cadence. |
+| Sight and communication | [Fog readouts](p1_readouts.md), [channel calibration](p3_calibration.md), [pings](../play/pings.md) | Source-location intervention; complementary-information task; silent/truthful references; message uptake and resulting work; pings and shared-task tools. Fog-only messaging failed its original scripted benefit gate. |
+| Resources, roles and scale | [Scripted resource and scale sweeps](p2_phaseA.md), [model runs](p2_phaseB.md), [four scientists](four_scientist_setup.md) | Recalibrate depletion, thaw and floods, separated lanes, different abilities and team size. Distinguish aggregate throughput from per-scientist pressure and test allocation and recovery. Separated lanes do not have a one-knob geography-matched twin. |
+| Wildlife | [Fauna calibration](p3_calibration.md), [model behavior](p3_phaseB.md) | Grazing/depletion, stalker response and coordinated repel versus wait/avoid. Count actual repel contributors. Existing survival differences mostly concern a blocked station and do not establish coordinated repelling. |
+| Unreliable teammates | [Calibration](p4_calibration.md), [model detections](p4_phaseB.md), [stage design](p4_design.md) | Lost-work, vanished-delivery and direct-drain controls; detection by stage; false accusations and quarantine benefit; consequential false broadcasts. Existing paid victims were scripted. Ranking stability requires at least two controllers under competent and mistaken teammates. |
+| Economy and research | [Runnable examples](../../episodes/README.md), [recipes](registry_processing_recipes.md), [hidden outcomes](hidden_research.md), [spoilage](cache_shelf_life.md) | Consequential storage/spoilage, recipes/custom goods, construction/repair, prerequisites and irreversible branches, with planning/reactive/omitted-mechanic references. Inference requires an observation-only witness before the decision. |
+| Ecology and environment | [Weather](scheduled_weather_effects.md), [pollution](platform_e4_extraction_pollution.md), [seasons](four_season_ecology.md), [colonies](resource_colony_spread.md), [seed carriers](seed_carrier.md) | Isolated causal effects, followed by coupled supply, cleanup and recovery tasks. Include forager populations and authored species from the episode guide. Passing effect tests is not difficulty calibration. |
+| Platform and generalization | [Platform completion rules](platform_roadmap.md#completion-standard), [task verifier](platform_g3_slice.md), [fork/resume](fork_resume.md), [Lua](platform_k6_slice.md), [datasets](../../tools/pixel/README.md) | Held-out generated maps/rules/tasks, verifier rejection controls, Lua/WebAssembly continuation, exact null forks and targeted interventions, adapter parity and loader checks. Remeasure headless throughput with active policies. Engineering interfaces use behavioral acceptance tests rather than artificial survival contrasts. |
+
+The episode guide is the feature-level index within these families. Every
+implemented mechanic needs an experimental answer or a documented calibration
+failure. A model ranking is not required for a useful negative result.
+
+## Admission and failure exit
+
+Before the first free sweep, state the primary outcome, minimum practical
+effect, uncertainty rule, reference policies, operating range and confirmation
+precision target on the mechanic card. The minimum effect must be justified by
+task consequences and the proposed model sample size, not chosen after seeing
+the sweep. Existing ten-seed conventions are not a power calculation.
+
+Admission needs a completing legal-action trace, competent and naive reference
+results and a passed minimum-effect gate under the declared conditions. An
+initial calibration round and one documented redesign are allowed per mechanic
+this sprint. Redesigns use fresh evaluation seeds. Failed gates end that card's
+model campaign: record the settings, results and reason as **gated out**.
+Past paid runs do not bypass this gate. Retaining an implementation does not
+require calling it a successful benchmark task.
+
+Inference arms additionally need a scripted policy that derives the relevant
+fact from allowed observations before the relevant action or commitment. Cover
+hidden rules, branch properties, hidden outcomes and spoilage. Use deliberately
+ambiguous controls to expose hidden-state access or unjustified assumptions.
+An outcome revealed only after commitment cannot be inferred beforehand unless
+other observations distinguish it. Such a task can instead test decisions under
+stated uncertainty after its own calibration; that is a different question.
+
+## Clock, costs and reproducibility
+
+Primary running-clock results use measured end-to-end decision latency and a
+matched sampled-latency control. Start calibration from the ICLR reference
+charge rate of eight ticks per second of charged latency. Additional operating
+points must be frozen before confirmation. Fixed command delays are targeted
+controls, not measured reasoning costs or equal realized command rates.
+
+Record observed request duration, retries, backoff, compaction and local work,
+plus provider timing only when exposed. Keep queueing, network and hidden
+reasoning unattributed where the service cannot distinguish them. Preserve the
+ICLR billing rule: failed requests without model output are recorded but not
+clock-billed. Use the same billing rule for source pools and measured arms.
+
+Keep the recorded responses and commands, precise timing inputs, fractional
+carry, billed ticks, observation ticks and landing ticks needed to replay the
+same action schedule without a new model call. Sampled arms draw independently
+of the current decision from frozen model/architecture-specific source pools;
+retain both the sampler seed and actual draws. Sampled controls do not separate
+provider queueing from hidden reasoning or equalize models' latency.
+
+Report task outcomes beside median team and per-scientist command gaps,
+command counts, observation frequency and decision costs. Report total team
+tokens and dollars in both architecture comparisons, including compaction,
+retries with usage, failed attempts and decisions paid for but not landed.
+Elapsed runtime is separate from summed seat costs. Use paired evaluation seeds
+and cluster fork continuations within their source episode. Predeclare outcome
+contrasts, precision, exclusions and sample sizes.
+
+## Issues and presentation closeout
+
+The open October research issues fall into four concrete repair groups:
+
+- Timing and costs: issues 810 and 821, fixed delay versus actual cadence and
+  the commander comparison.
+- Admission and information: issues 811, 812, 819, 820 and 822, channel-gate
+  exceptions, policy-specific information value, ranking checks and exploration.
+- Attribution: issues 813, 814, 815, 816 and 823, scripted victims, stage-specific
+  harm/detection, actual fork triggers and participants, and condition-specific
+  model comparisons.
+- Reproduction: issues 817 and 818, evidence included in the rendered PDF,
+  recoverable raw artifacts and a working arXiv reproduction command.
+
+Factual corrections do not complete the missing experiments. Keep a gap open
+until the specified evidence exists. Reproduce historical readouts only after
+their archived inputs are recovered and verified. New results need a portable
+reproduction bundle, a clean-checkout rebuild, inspection of the actual PDF and
+an independent adversarial review before publication.
+
+The presentation closeout is bounded to one working day. The nineteen old
+proposals already have [preservation and retirement records](../play/outstanding_pr_retirement.md).
+The remaining viewer migration requires its current runtime acceptance; the
+crew-composition draft retains failed diagnostics and a failed CI check. They
+are not ready for wholesale merging. Carry only independently ready small
+repairs with their existing gates intact, and retain larger drafts with restart
+instructions. The merged headless port does not depend on finishing them.
+
+## First reproduction repair
+
+`make -C paper/arxiv repro` failed on scenario macros after the ping episode was
+added. Regeneration adds that scenario to the counts and exception comments;
+printed parameter values stay the same. The calibration CSV serializer now
+uses twelve significant digits to avoid Python-version differences in the last
+floating-point bits. Calculations and four-decimal printed results are not
+rounded by that serializer. CI runs the independent arXiv reproduction target,
+which protects against stale generated values missed by the frozen ICLR gate.
+
+The first current-host CI run passed arXiv reproduction but failed both sim
+shards at simulator startup with exit signal 11. The parallel inventory run
+also failed the bridge test executable with the same signal. These jobs ran on
+Ubuntu 26.04 after the moving `ubuntu-latest` label changed; the last successful
+main simulator job used Ubuntu 24.04. The workflow now selects Ubuntu 24.04
+explicitly without removing any check. This selects a known validation host;
+it does not identify the underlying Ubuntu 26.04 incompatibility. The failed
+[reproduction run](https://github.com/jeffreykentjr/thaw/actions/runs/41200400718)
+and [inventory run](https://github.com/jeffreykentjr/thaw/actions/runs/41200487220)
+preserve the original failures.
