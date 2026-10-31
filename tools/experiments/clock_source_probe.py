@@ -49,7 +49,9 @@ CONTEXT = SourcePlan("context", "arxiv-clock-source-context-v2", 8002, 15,
                      "120.994841685", True, True)
 CONTEXT_REPAIR = SourcePlan("context-repair", "arxiv-clock-source-context-v3", 8003, 15,
                             "120.994841685", True, True)
-PLANS = {plan.name: plan for plan in (LEGACY, CONTEXT, CONTEXT_REPAIR)}
+SOL_COVERAGE = SourcePlan("sol-coverage", "arxiv-clock-source-sol-coverage-v1", 8004, 15,
+                         "120.994841685", True, True)
+PLANS = {plan.name: plan for plan in (LEGACY, CONTEXT, CONTEXT_REPAIR, SOL_COVERAGE)}
 
 
 def load_source_plan(directory):
@@ -68,6 +70,12 @@ def cells():
                  condition=f"{controller}_E133B50_replay_f1_{suffix}")
             for controller, model in (("luna6m", "luna"), ("solm", "sol"))
             for architecture, suffix in (("centralized", "nocond"), ("per-agent", "peragentnocond"))]
+
+
+def source_cells(plan=LEGACY):
+    # The stopped batch launched both Luna cells. This separate allocation
+    # covers only the two Sol cells that were never launched there.
+    return [cell for cell in cells() if plan != SOL_COVERAGE or cell["controller"] == "solm"]
 
 
 def matrix_command(cell, out, binary, provider, plan=LEGACY):
@@ -391,7 +399,7 @@ def execute(out, binary, provider, *, approval_record=None, run=checked, validat
                   ledger_ceiling_usd=plan.ceiling_usd, source_plan=asdict(plan), cells=[], status="running")
     env = dict(os.environ, THAW_SIM_BINARY=str(binary))
     try:
-        for cell in cells():
+        for cell in source_cells(plan):
             directory = out / cell["condition"]
             command = matrix_command(cell, directory, binary, provider, plan)
             entry = dict(condition=cell["condition"], command=command, status="running")
@@ -426,7 +434,7 @@ def main(argv=None):
     out, binary = args.out_dir.resolve(), args.sim_binary.resolve()
     if not args.execute:
         print(json.dumps(dict(source_only=True, commands=[matrix_command(cell, out / cell["condition"], binary, args.provider, plan)
-                                                         + ["--plan-only"] for cell in cells()]), indent=2))
+                                                         + ["--plan-only"] for cell in source_cells(plan)]), indent=2))
         return 0
     execute(out, binary, args.provider, approval_record=args.approval_record, plan=plan)
     return 0
