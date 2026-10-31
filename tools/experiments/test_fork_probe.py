@@ -29,6 +29,16 @@ import fork_probe  # noqa: E402
 import fork_readouts as fr  # noqa: E402
 import run_level_matrix as rlm  # noqa: E402
 
+
+def test_fork_equivalence_ignores_observed_wall_spans_but_checks_applied_clock_inputs():
+    row = {"record_type": "step", "tick_before": 10, "tick_after": 11,
+           "action_name": "gather", "clock_input": {"charged_ticks": 3},
+           "decision_timing": {"start_ns": 100, "request_window_ns": 30}}
+    other = {**row, "decision_timing": {"start_ns": 900, "request_window_ns": 40}}
+    assert fr.first_trace_divergence([row], [other])[0] is None
+    other["clock_input"] = {"charged_ticks": 4}
+    assert fr.first_trace_divergence([row], [other])[0] == 0
+
 E1 = [
     "--registration", "none", "--family", "fauna", "--architecture", "per-agent",
     "--messaging", "on", "--llm-controllers", "luna6m",

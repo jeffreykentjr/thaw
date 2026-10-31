@@ -86,7 +86,10 @@ def load_card(path: Path) -> dict:
             raise CertificationError("P2 plague controls changed")
     elif card["adapter"] == "p2_scale":
         scale = SCALE_MEMBERS.get(card["member"])
-        if scale is None or card["id"] != scale[0] or "mechanic_id" in card \
+        four_scientist_port = (card["id"] == "E5 SM4 development"
+                               and card["member"] == "scalem4_1x")
+        expected_legibility = "prepared_not_run" if four_scientist_port else "failed_at_entry"
+        if scale is None or (card["id"] != scale[0] and not four_scientist_port) or "mechanic_id" in card \
                 or "source_commit" in card \
                 or card["twin"] != "econ_m133_b50_1x" \
                 or card["controls"] != {
@@ -97,7 +100,7 @@ def load_card(path: Path) -> dict:
                     "member_median_min": 0.9,
                     "twin_median_min": 0.9,
                     "witness_reference": "docs/reboot/witness/p2_axes.json",
-                    "legibility": "failed_at_entry",
+                    "legibility": expected_legibility,
                     "model_discrimination": "not_run",
                 }:
             raise CertificationError("P2 scale development card identity or controls changed")
@@ -533,7 +536,8 @@ def certify(card: dict, *, root: Path = ROOT, sim_binary: Path | None = None) ->
         legibility_status = "archived_pass"
         model_status = "failed_at_gate_arm"
     elif card["adapter"] == "p2_scale":
-        legibility_status = "archived_luna_fail"
+        legibility_status = ("prepared_not_run" if card["id"] == "E5 SM4 development"
+                             else "archived_luna_fail")
         model_status = "not_run"
     else:
         legibility_status = legibility

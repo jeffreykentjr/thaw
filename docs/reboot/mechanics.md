@@ -1,34 +1,36 @@
 # Mechanic cards
 
-A mechanic enters the rebooted benchmark when it has a card. The card lives in
-`docs/reboot/cards/<mechanic>.md` and is complete only when every field is filled
-from a committed artifact: a test, a config, a run's summary, or a cited log line.
-The manifesto explains why (`docs/reboot/MANIFESTO.md`, section 3). This file holds
-the template, the rules for filling it in, and the draft cards: A1 and A2 (P1),
-B1a, B1b, B2a and B2b (P2), B3a and B3b (P3), and A3a and A3b (P4). Each draft
-names the spec it comes from; the spec governs where the two differ.
+The narrative cards are kept below; machine-readable development cards live in
+`docs/reboot/certification/` and are rechecked by `tools/certify.py`. A working
+implementation, a passed scripted comparison, and an evaluated benchmark task
+are separate milestones. The [headless research program](headless_validation.md)
+governs new admission and model confirmation. Historical runs do not bypass it.
 
-Status by card, 2026-09-26:
+Status reconciled on October 31, 2026 from the linked completed records:
 
-| card | phase | status |
-|---|---|---|
-| A1 messaging | P1, amended by P3 | scripted pass on `foglev_1x` (+0.17 to +0.26); models gain nothing from the channel there (GPT-5.6 Luna -0.005, GPT-6 Luna +0.044; `p3_phaseB.md`) |
-| A2 fog | P1 | fields 1 to 8 filled; model ordering on `fog_r60_1x` |
-| B1a depletion (plague) | P2 | working condition, no model discrimination at the gate arm |
-| B1b thaw front (capstone) | P2 | working condition, no model discrimination at the gate arm; on `frontfog_1x` Terra over Luna +0.173 [+0.052, +0.302], n = 6 (composite, not an axis result) |
-| B2a specialization | P2 | working condition at the gate arm; at `assigned64` no survival ordering, but Terra divides labor unprompted (division 0.73 vs 0.22) |
-| B2b scale | P2 | scripted fields filled; no model run (scale set not legible to Luna with the hint off) |
-| B3b joint action | P3 | model ordering: GPT-6 Luna 1.000, GPT-5.6 Luna 0.795, +0.205 [+0.120, +0.289]; joint-action cost for GPT-5.6 Luna +0.198; neither model repels much (`p3_phaseB.md`) |
-| B3a threat response | P3 | working mechanic, no gate run (`stkm2_1x`) |
-| A3a corruption and quarantine | P4 | member accepted (`corrm3_1x`, K = 16, detector and oracle at the ceiling; evidence latency is the gate readout; K = 24 recommended for models); phase B not run (`p4_calibration.md`) |
-| A3b false broadcasts | P4 | not accepted as built (false messages named the station, costing nothing); amended: they will name a zone away from the station, WP7 (`p4_design.md` section 18) |
+| mechanic | completed evidence | next admission gap |
+| --- | --- | --- |
+| Messaging and shared coordination | The real channel has a scripted benefit with fog and leviathans; model channel effects were unresolved. Fog-only messaging failed its scripted benefit gate. See [channel calibration](p3_calibration.md) and [fog runs](p1_phaseB.md). | A calibrated communication task under the new clock, with uptake and subsequent work. Pings and shared-task tools need their own reference comparisons. |
+| Limited sight | Condition-specific model contrast and a policy-specific full-map comparison on the seven-zone map. See [fog readouts](p1_readouts.md). | The source-location intervention was not run; no causal exploration explanation or completed ranking-stability check. |
+| Depletion and thaw | Scripted tolerance curves and model runs, including a composite fog/front contrast. See [resource calibration](p2_phaseA.md) and [model runs](p2_phaseB.md). | New clock calibration; the old dense-command arms often reached the ceiling. Composite results do not identify one mechanic. |
+| Specialization and different abilities | Separated-lane scripted crossover and sparse-command model behavior. See [role results](p2_phaseB.md). | No geography-matched one-knob twin; calibrate consequential allocation and heterogeneous abilities. |
+| Team size | Two-to-four-scientist scripted curves; early scale legibility failed, but later GPT-6 modifier and four-scientist model runs did run. See [four-scientist setup](four_scientist_setup.md). | Separate aggregate command budget from per-scientist budget. No universal scale tolerance or model ranking is established. |
+| Leviathans and joint action | Scripted rally/wait comparisons and model survival contrasts. See [fauna calibration](p3_calibration.md) and [model behavior](p3_phaseB.md). | The model contrast mainly concerned coping with a held station; coordinated repelling needs a consequential task and actual contributor attribution. |
+| Stalkers and grazers | Working mechanics and effect tests; the stalker reference ladder failed its holding-policy gate. See [fauna calibration](p3_calibration.md). | Gated out of new model confirmation until competent observation-only references and a minimum effect pass. |
+| Harmful teammate and quarantine | Overt and quiet model runs completed with a scripted victim. The quiet detections observed for Sol began after assimilation. See [detection results](p4_phaseB.md). | Covert-stage inference, infection-by-exposure evaluation, false-accuser model tests, scalar tolerance and ranking stability remain unperformed. |
+| False broadcasts | Scripted sender-filter experiments ran, but the minimum-effect admission gate failed. See [misinformation calibration](p4_calibration.md). | Gated out. No paid false-broadcast arm ran. |
+| Economy, research and ecology | Runnable examples and functional tests in the [episode guide](../../episodes/README.md), including construction, repair, storage, custom recipes, branches, hidden outcomes, weather, pollution, seasons and denizens. | Functional coverage does not supply difficulty calibration or model results. Each experimental family needs competent/naive references and its own admission gate. |
+
+No task is newly admitted for primary measured-clock model confirmation merely
+because an older fixed-delay card passed. The seven existing development cards
+can reproduce their archived evidence without granting benchmark admission.
 
 ## Template
 
 ```markdown
 # Card: <mechanic>
 
-Status: draft | certified | retired
+Status: draft | calibrated | evaluated | gated-out | retired
 Owner:
 Last amended: <date> (<reason>)
 
@@ -47,16 +49,21 @@ Issue, fix commit, regression test.
 ## 4. Witness
 Kind: exhaustive schedule | information-oracle | empirical.
 Artifact: schedule file, or scripted controller plus its flag, plus the batch.
-For information-oracle: the blind twin and the measured oracle gap with interval.
+For information-oracle: the blind twin and the policy-specific information gap
+with its interval, policy, scenario and command budget. This is not an inference
+witness or a universal performance ceiling.
 For empirical: seeds, survival distribution, and why no stronger witness exists.
 
 ## 5. Scripted tolerance
 Command-gap sweep of the reactive baseline (and the oracle, where one exists).
-The tolerance by the D8-v3 rule, from tolerances.csv.
+The tolerance by the D8-v3 rule, from tolerances.csv. Name the policy, scenario,
+shared/per-scientist budget and interpolation rule; do not attach a universal
+scalar tolerance to the mechanic.
 
 ## 6. Discrimination
-At least two controllers ordered with non-overlapping intervals at a stated
-command gap. Name the cells in the ledger.
+State the planned model contrast, primary readout and required precision.
+Report the completed contrast and uncertainty, including a valid negative result.
+Do not tune an evaluation task to force a positive model ordering.
 
 ## 7. Legibility probe
 The prompt excerpt that describes the mechanic, the probe questions, and the
@@ -64,9 +71,10 @@ pass rate for each model on the roster. A model that cannot restate the rule is
 not tested on it; it is reported as "rule not legible", which is a finding.
 
 ## 8. Error-survival check
-Paired run: competent scripted teammates vs teammates with seeded mistakes at a
-fixed rate. Report both. If the ranking flips, the axis measures robustness to
-teammates' errors, and the card says so.
+For a mistake-cost result, pair competent teammates with seeded mistaken
+teammates and report both. A ranking-stability result additionally needs at least
+two controllers in both teammate conditions, with matched seeds and uncertainty.
+Do not mark the ranking check complete from one controller's mistake cost.
 
 ## 9. Playtest note
 One paragraph from a person who played it in thaw-viewer: did they understand it
@@ -74,6 +82,21 @@ within one episode, and what confused them.
 
 ## 10. Readouts
 Trace-computed metrics this mechanic adds, with their definitions.
+
+## 11. Admission and failure exit
+Before calibration: primary outcome, practical minimum effect, uncertainty rule,
+competent and naive reference policies, operating range and confirmation precision.
+Allow one initial round and one documented redesign with fresh evaluation seeds.
+A failed minimum-effect or witness gate ends model confirmation for this card;
+record the failure as gated out, including the exact tested settings and results.
+
+## 12. Observation-only inference witness
+For any inference claim, identify the fact and decision deadline. A scripted
+policy must derive it from permitted observations before the decision. Cover
+hidden rules, branch properties, hidden outcomes and spoilage. Include ambiguous
+controls. A privileged oracle cannot satisfy this requirement. If a fact cannot
+be distinguished before commitment, test decisions under stated uncertainty
+instead, with a separately calibrated question.
 ```
 
 ## Rules for filling a card
@@ -85,22 +108,27 @@ Trace-computed metrics this mechanic adds, with their definitions.
    the economy did not move. Never inherit a calibration.
 3. Every number on a card comes from the ledger or a committed summary. No numbers
    are typed by hand.
-4. A card is certified when fields 1 to 8 are complete. Field 9 can follow, but
-   must be filled before the mechanic appears in human play.
+4. Calibrated means the legal completion, reference comparisons, predeclared
+   minimum effect and applicable inference witness pass. Evaluated additionally
+   requires the planned model experiment and reproducible readouts. A human
+   playtest note does not substitute for experimental admission.
 5. When a card changes after certification, add a dated amendment at the bottom
    that names the evidence.
-6. **A pass needs a minimum effect sized for 10-seed model runs.** A card's
-   scripted pass rule exists so that model runs can show whether a model does
-   what the mechanic asks, and the model batches are about 10 seeds a card. An
-   interval above zero is not enough: the rule also names a minimum effect
-   that a 10-seed model comparison could resolve. P3 added one (rally minus
-   wait at least +0.03) after a candidate passed at the ceiling with +0.004
-   (`p3_design.md` section 18, `p3_calibration.md` section 4). P4 sets them
-   from the start: a corruption cost and an oracle headroom of at least +0.10,
-   and a detector gain of at least +0.05. The +0.10 comes from P1's Luna gate
-   cell, whose survival standard deviation of about 0.13 gives a 10-seed
-   paired difference a half-width of about 0.09 (`p4_design.md` section 6.1).
-   A new card's rule states its minimum effect and the reason for its size.
+6. A pass needs a practical minimum effect and a precision target fixed before
+   the calibration sweep. Historical joint-action and harmful-teammate gates
+   used explicit minimum effects; new cards justify their thresholds from the
+   task and sample-size calculation rather than inheriting a ten-seed rule.
+7. Each experimental row uses competent and naive scripted counterparts on the
+   same seeds, clock policy, action interface, information boundary and budget
+   scope. Engineering interfaces use behavioral/verifier tests rather than an
+   artificial survival contrast.
+8. Primary measured-clock model results require a sampled-latency control with
+   frozen source pools, exact recorded charges and full team cost accounting.
+   Stop failed calibration cards; a historical paid arm is not an exception.
+
+The dated draft sections below preserve the original plans and results. Where
+they differ from the new admission rules, the October 31 program above governs
+future experiments; it does not relabel historical runs.
 
 ## Draft card: A1, decentralized control and messaging
 

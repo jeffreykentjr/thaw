@@ -57,6 +57,20 @@ def _loops(ep, n):
     }
 
 
+def test_explicit_compaction_charge_is_not_billed_again_after_terminal():
+    sink = _RowSink()
+    ep = _episode(sink)
+    ep.args.provider = "fake"
+    loop = llm_agent.AgentLoop(ep, provider=None, tools=[], agent_id=0,
+        ctx=SimpleNamespace(get_messages=lambda: [], _total_tokens=lambda: 0))
+    loop.clock_bill_pending = True
+    loop.last_latency_advanced_ticks = 3
+    loop.log_control_event("compaction", clock_billed=True, consume_step=False)
+    loop.log_control_event("response_after_terminal", consume_step=False)
+    assert [row["extra"]["clock_billed"] for row in sink.rows] == [True, False]
+    assert sum(row["extra"]["latency_advanced_ticks"] for row in sink.rows) == 3
+
+
 # ---------------------------------------------------------------------------
 # (b) error flags from model-call threads
 # ---------------------------------------------------------------------------

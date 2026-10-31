@@ -124,3 +124,57 @@ def test_rows_without_record_type_count_as_steps():
             {"record_type": "step", "agent_id": 1, "inference_wall_ms": 700.0, "tokens_prompt": 10},
             {"record_type": "control", "agent_id": 1, "inference_wall_ms": 900.0}]
     assert sorted(bil.latencies_from_rows(rows)) == [500.0, 700.0]
+
+
+def _billed_row(milliseconds, *, agent=0, sampled=False):
+    import math
+    total = milliseconds / 1000 * 8
+    ticks = math.floor(total + 1e-12)
+    return {"record_type": "step", "agent_id": agent, "clock_billed": True,
+            "latency_advanced_ticks": ticks, "latency_replay_rate": 8,
+            "clock_input": {"measured_ms": milliseconds, "applied_ms": milliseconds,
+                "added_delay_ms": 0, "rate_hz": 8, "carry_before": 0,
+                "carry_after": total - ticks, "charged_ticks": ticks, "sampled": sampled}}
+
+
+def test_billed_windows_include_unrounded_centralized_compaction_and_zero_tick_calls():
+    rows = [_billed_row(0.001), _billed_row(125, agent=-1),
+            {"record_type": "step", "agent_id": 0, "clock_billed": False,
+             "inference_wall_ms": 900000}]
+    assert bil.billed_latencies_from_rows(rows) == [0.001, 125]
+
+
+@pytest.mark.parametrize("row", [
+    {"clock_billed": True}, _billed_row(125, sampled=True),
+    {**_billed_row(125), "latency_advanced_ticks": 2},
+    *({**_billed_row(125), "clock_billed": value} for value in ("false", 1, None)),
+    *({**_billed_row(125), "latency_advanced_ticks": value} for value in (True, 1.0, -1)),
+    *({**_billed_row(125), "latency_replay_rate": value}
+      for value in (True, float("nan"), float("inf"), 0)),
+])
+def test_billed_window_pool_refuses_missing_sampled_or_contradictory_input(row):
+    with pytest.raises(ValueError):
+        bil.billed_latencies_from_rows([row])
+
+
+def test_billed_pool_binds_model_and_architecture(tmp_path):
+    trace = tmp_path / "luna_L1_replay_f1/traces/luna_L1_replay_f1_s1_a1.jsonl"
+    trace.parent.mkdir(parents=True)
+    _write_trace(trace, [
+        {"record_type": "episode_header", "api_model": "openai.gpt-6-luna",
+         "architecture": "per-agent"}, _billed_row(125)], gz=False)
+    pool = bil.build_pool(tmp_path, "luna_L1_replay_f1", [1], billed_windows=True)
+    assert pool["source_architecture"] == "per-agent"
+    assert pool["values_ms"] == [125]
+    path = tmp_path / "pool.json"
+    pool.pop("_per_seed")
+    path.write_text(json.dumps(pool))
+    from tools.baselines import llm_agent
+    assert llm_agent.load_injected_latency(path, "openai.gpt-6-luna",
+        expected_architecture="per-agent")["n"] == 1
+    with pytest.raises(ValueError, match="architecture"):
+        llm_agent.load_injected_latency(path, "openai.gpt-6-luna",
+            expected_architecture="centralized")
+    with pytest.raises(ValueError, match="models or architectures"):
+        bil.build_pool(tmp_path, "luna_L1_replay_f1", [1], model="another-model",
+                       billed_windows=True)

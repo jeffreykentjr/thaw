@@ -270,6 +270,11 @@ def check_image(path, *, field=False):
 class UIInput:
     """Select displayed controls; every action still uses real mouse or keys."""
     def checked_screenshot(self, path, *, field=False, timeout=10):
+        requested = path
+        occurrence = 1
+        while path.exists():
+            occurrence += 1
+            path = requested.with_name(f'{requested.stem}-{occurrence}{requested.suffix}')
         self.check_field_panels()
         deadline = time.monotonic() + timeout
         while True:
@@ -298,10 +303,12 @@ class UIInput:
                 check_image(path, field=field)
                 if getattr(self, 'video', None):
                     self.video.witness(path, field)
-                return
+                return path
             except RuntimeError:
                 if time.monotonic() >= deadline:
                     raise
+                incomplete = path.with_name(f'{path.stem}-incomplete-{uuid.uuid4().hex[:8]}{path.suffix}')
+                path.replace(incomplete)
             time.sleep(.25)
 
     @staticmethod
@@ -882,7 +889,9 @@ class Browser(UIInput):
                   deltaX=0, deltaY=delta)
 
     def screenshot(self, path):
-        path.write_bytes(base64.b64decode(self.call('Page.captureScreenshot', format='png')['data']))
+        image = base64.b64decode(self.call('Page.captureScreenshot', format='png')['data'])
+        with path.open('xb') as stream:
+            stream.write(image)
 
     def check_helmet_look(self, capture, out):
         before_tick = self.ui().get('displayed_tick', 0)
@@ -1354,7 +1363,8 @@ class Native(UIInput):
             if data.bits_per_pixel != 32 or data.byte_order != 0:
                 raise RuntimeError('Native screenshot requires 32-bit little-endian X11')
             pixels = C.string_at(data.data, data.bytes_per_line * data.height)
-            Image.frombytes('RGB', (data.width, data.height), pixels, 'raw', 'BGRX', data.bytes_per_line).save(path)
+            with path.open('xb') as stream:
+                Image.frombytes('RGB', (data.width, data.height), pixels, 'raw', 'BGRX', data.bytes_per_line).save(stream, format='PNG')
         finally:
             self.x.XDestroyImage(image)
 

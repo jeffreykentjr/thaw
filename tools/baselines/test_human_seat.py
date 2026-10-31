@@ -126,7 +126,8 @@ def _answer_when_asked(session, sent, tool, arguments, source="click"):
     def run():
         for _ in range(400):
             turns = [m for m in sent if m["type"] == "turn" and not m["reminded"]]
-            if turns and session._open is not None and not session._open.closed:
+            if (turns and session._open is not None and not session._open.closed
+                    and turns[-1]["turn_id"] == session._open.turn_id):
                 _client(session, "command", turn_id=turns[-1]["turn_id"], tool=tool,
                         arguments=arguments, source=source)
                 return
@@ -214,8 +215,44 @@ def test_seat_view_shows_only_its_repair_offer_and_its_required_material():
     assert "HiddenStructure" not in json.dumps(own)
 
 
-def test_a_person_answers_a_turn_and_the_result_follows_at_the_next_turn():
+def test_answer_helper_waits_until_the_new_turn_has_been_asked():
     session, sent = _session()
+    previous = session.open_turn(1, "start", ["move_to"])
+    session.ask(previous)
+    session.close_turn(previous)
+    current = session.open_turn(2, "wait_ended", ["move_to"])
+    examined = threading.Event()
+    allow_next_poll = threading.Event()
+    attempts = []
+    original_client = _client
+
+    def capture(*args, **kwargs):
+        attempts.append(kwargs["turn_id"])
+        examined.set()
+        return original_client(*args, **kwargs)
+
+    def pause(_):
+        examined.set()
+        assert allow_next_poll.wait(2.0)
+
+    with mock.patch.dict(_answer_when_asked.__globals__, {"_client": capture}), \
+            mock.patch.object(time, "sleep", side_effect=pause):
+        thread = _answer_when_asked(session, sent, "move_to", {"target_zone": 2})
+        try:
+            assert examined.wait(2.0)
+            assert attempts == [], "the previous turn must not answer the new open turn"
+            session.ask(current)
+            allow_next_poll.set()
+            thread.join(2.0)
+            assert not thread.is_alive()
+            assert attempts == [current.turn_id]
+        finally:
+            allow_next_poll.set()
+            thread.join(2.0)
+
+
+def test_a_person_answers_a_turn_and_the_result_follows_at_the_next_turn():
+    session, sent = _session(abandon_s=5.0)
     policy = hs.HumanSeatPolicy(session, _Env(), agent_id=0)
     _answer_when_asked(session, sent, "move_to", {"target_zone": 2, "agent_id": 1})
     first = policy(_kwargs(), 0)

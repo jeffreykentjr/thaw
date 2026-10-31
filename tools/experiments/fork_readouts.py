@@ -54,6 +54,7 @@ COMMAND_ACTIONS = frozenset({
 VOLATILE_TRACE_FIELDS = frozenset({
     "run_id", "wall_clock_ms", "inference_wall_ms", "compaction_wall_ms",
     "unbilled_wall_ms", "token_age_s", "client_created", "token_reminted",
+    "decision_timing",
 })
 WALL_FIELDS = frozenset({"decision_latency_us"})
 

@@ -278,6 +278,11 @@ def test_per_agent_replay_charges_each_scientist_its_own_latency(tmp_path):
     assert result["clock_mode"] == "latency_replay"
     assert result["clock_parameters"]["latency_replay_rate_hz"] == 40.0
     assert result["clock_diagnostics"]["charges_match"]
+    assert result["clock_diagnostics"]["precise_inputs_match"]
+    assert result["clock_diagnostics"]["precise_input_rows"] > 0
+    measured_rows = [r for r in steps if r.get("clock_billed")]
+    assert all(r["decision_timing"]["requests"] for r in measured_rows)
+    assert all(r["clock_input"]["measured_ms"] > 0 for r in measured_rows)
     names = {t["function"]["name"] for t in header["tool_schema"]}
     assert not names & {"advance_ticks", "wait_for"}
     billed = [r for r in steps if r.get("clock_billed")]
@@ -319,6 +324,7 @@ def test_per_agent_injected_arm_draws_one_stream_per_scientist(tmp_path):
     )
     _assert_per_agent_common(result, header, steps)
     assert result["clock_mode"] == "injected_latency"
+    assert result["clock_diagnostics"]["precise_inputs_match"]
     assert result["clock_parameters"]["injected_latency_seed"] == 11
     assert result["clock_diagnostics"]["charges_match"]
     assert result["gate"]["mode"] == "injected_latency"
@@ -813,17 +819,20 @@ def _surface_hashes(tmp_path, architecture):
 # its trace, exactly what it did before the fog views, the memory, the inbox
 # and the matched-cadence clock existed. If a later change to the surface is
 # intended, record the new values here with the reason.
+# October 31, 2026: row keys add decision_timing and clock_input for observed
+# request spans and unrounded clock replay. Prompts, tool results and requests
+# retain the original references below.
 PRE_WP4_SURFACE_HASHES = {
     "per-agent": {
         "system": "b869d93bc59a38e9", "tools": "a1aa2cf0f925a4f0",
         "header_keys": "3121249911a461e3", "contents": "b4399fa1c0a25831",
-        "row_keys": "29c666062466e11a", "rows": 161,
+        "row_keys": "bac0eb026ae3b6c7", "rows": 161,
         "requests": "8b0ad43fa9d89a3b", "request_count": 160, "compactions": 40,
     },
     "centralized": {
         "system": "52b028483b7f3b01", "tools": "92a0cba761e36e7b",
         "header_keys": "a3024d046847fb24", "contents": "9b7cbd6dd2a5591e",
-        "row_keys": "29c666062466e11a", "rows": 80,
+        "row_keys": "bac0eb026ae3b6c7", "rows": 80,
         "requests": "8b442299bb2dc1f5", "request_count": 79, "compactions": 19,
     },
 }
@@ -890,6 +899,37 @@ def test_assigned_latency_advances_the_shared_clock_centrally(tmp_path):
     for row in rows:
         assert row["assigned_charge_ticks"] == 16
         assert row["tick_before"] - row["decided_tick"] == 16, row
+
+
+@requires_sim
+@pytest.mark.parametrize("sampled", [False, True])
+def test_model_only_latency_keeps_scripted_seat_timing_out_of_both_arms(tmp_path, sampled):
+    extra = ["--latency-replay-rate", "8", "--sample-model-latency-only",
+             "--scripted-seat", "1:heuristic", "--fake-latency-ms", "5"]
+    if sampled:
+        extra += ["--injected-latency-file", str(_write_pool(tmp_path, [125, 250]))]
+    result, header, steps = _run(tmp_path, tag=f"model-only-{sampled}", max_steps=12,
+                                 extra_args=extra)
+    assert result["clock_parameters"]["sample_model_latency_only"] is True
+    assert result["clock_diagnostics"]["precise_inputs_match"]
+    scripted = [row for row in steps if row.get("agent_id") == 1]
+    assert scripted and not any(row.get("clock_billed") for row in scripted)
+    assert result["per_agent"]["1"]["latency_charged_ticks"] == 0
+    assert any(row.get("clock_billed") for row in steps if row.get("agent_id") == 0)
+
+
+@requires_sim
+def test_uncapped_terminal_response_keeps_tokens_and_clipped_clock_input(tmp_path):
+    result, _header, steps = _run(tmp_path, tag="terminal-cost", config="latstress_1x",
+        architecture="centralized", max_steps=1,
+        extra_args=("--latency-replay-rate", "10000000", "--fake-latency-ms", "1"))
+    responses = [row for row in steps if row.get("model_response")]
+    assert responses and responses[-1]["action_result"] == "response_after_terminal"
+    assert result["tokens_prompt"] == sum(row["tokens_prompt"] for row in responses) > 0
+    assert result["tokens_completion"] == sum(row["tokens_completion"] for row in responses)
+    value = responses[-1]["clock_input"]
+    assert value["terminal_clipped"] and value["requested_ticks"] > value["charged_ticks"]
+    assert result["clock_diagnostics"]["precise_inputs_match"]
 
 
 def test_assigned_latency_needs_the_paused_clock():

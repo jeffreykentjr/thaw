@@ -1679,6 +1679,7 @@ def build_command(
     mechanics_in_system_prompt: bool = DEFAULT_MECHANICS_IN_SYSTEM_PROMPT,
     fake_latency_ms: float = DEFAULT_FAKE_LATENCY_MS,
     injected_latency_file=None,
+    sample_model_latency_only: bool = False,
     reset_interval: int = MANTLE_RESET_INTERVAL,
     reasoning_effort: str = REASONING_EFFORT,
     compaction_mode: str = DEFAULT_COMPACTION_MODE,
@@ -1831,6 +1832,8 @@ def build_command(
         "--provider", "mantle" if local else llm_provider,
         "--seed", str(seed),
     ]
+    if sample_model_latency_only:
+        cmd.append("--sample-model-latency-only")
     if local:
         cmd += [
             "--mantle-endpoint", "openai-compatible",
@@ -3217,6 +3220,7 @@ def command_for_args(cell: dict, seed: int, paths: dict[str, Path], args) -> lis
         seat_model_budget_usd=getattr(args, "llm_seat_model_budget_usd", None),
         seat_model_budget_pricing=resolve_pricing(args),
         injected_latency_file=getattr(args, "llm_injected_latency_file", None),
+        sample_model_latency_only=bool(getattr(args, "llm_sample_model_latency_only", False)),
         reset_interval=getattr(args, "llm_reset_interval", MANTLE_RESET_INTERVAL),
         compaction_mode=getattr(args, "llm_compaction_mode", DEFAULT_COMPACTION_MODE),
         context_budget_tokens=getattr(
@@ -3651,6 +3655,8 @@ def _build_manifest(
                 str(args.llm_injected_latency_file)
                 if getattr(args, "llm_injected_latency_file", None) else None
             ),
+            **({"sample_model_latency_only": True}
+               if getattr(args, "llm_sample_model_latency_only", False) else {}),
             "llm_injected_latency_sha256": (
                 sha256_file(Path(args.llm_injected_latency_file))
                 if getattr(args, "llm_injected_latency_file", None)
@@ -5508,6 +5514,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "'injected' cadence arm per LLM cell that replaces measured latency "
         "with draws from this pool on the first replay rate's clock. Built "
         "by tools/experiments/build_injected_latency.py.",
+    )
+    parser.add_argument(
+        "--llm-sample-model-latency-only", action="store_true",
+        help="Pass --sample-model-latency-only to keep scripted-seat timing "
+             "the same in measured and sampled arms.",
     )
     parser.add_argument(
         "--llm-reset-interval", type=int, default=MANTLE_RESET_INTERVAL,

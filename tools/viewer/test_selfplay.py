@@ -4093,3 +4093,127 @@ def test_crew_demo_complete_window_allows_identical_updates(crew_demo_journal, t
     recorded = fixture.run(tmp_path)
     assert recorded['status'] == 'schedule-complete'
     assert len(recorded['commands']) == len(fixture.events) == 10
+
+
+def test_checked_screenshot_retains_repeated_menu_images_and_completion_clocks(tmp_path, monkeypatch):
+    import base64
+    clock = fake_clock(monkeypatch)
+    witnesses, validations = [], []
+    def validate(path, **kwargs):
+        validations.append(path.name)
+        clock[0] += .15
+    monkeypatch.setattr('tools.viewer.selfplay.check_image', validate)
+    class Video:
+        def witness(self, path, field):
+            witnesses.append((path, clock[0], field))
+    class Driver(Browser):
+        video = Video()
+        payload = b'power-menu'
+        def __init__(self):
+            pass
+        def ui(self):
+            return {'camera': 'scene', 'displayed_tick': 100}
+        def call(self, method, **params):
+            assert method == 'Page.captureScreenshot' and params == {'format': 'png'}
+            return {'data': base64.b64encode(self.payload).decode()}
+    driver = Driver()
+    first = driver.checked_screenshot(tmp_path / 'orders-menu.png')
+    clock[0] = 5
+    driver.payload = b'biofilter-menu'
+    second = driver.checked_screenshot(tmp_path / 'orders-menu.png')
+    assert first == tmp_path / 'orders-menu.png'
+    assert second == tmp_path / 'orders-menu-2.png'
+    assert first.read_bytes() == b'power-menu' and second.read_bytes() == b'biofilter-menu'
+    assert witnesses == [(first, .15, False), (second, 5.15, False)]
+    assert validations == [first.name, second.name]
+
+
+def test_browser_screenshot_rejects_collision_with_retained_image(tmp_path):
+    import base64
+    target = tmp_path / 'orders-menu.png'
+    target.write_bytes(b'accepted-menu')
+    class Driver(Browser):
+        def __init__(self):
+            pass
+        def call(self, method, **params):
+            assert method == 'Page.captureScreenshot'
+            return {'data': base64.b64encode(b'new-menu').decode()}
+    with pytest.raises(FileExistsError):
+        Driver().screenshot(target)
+    assert target.read_bytes() == b'accepted-menu'
+
+
+def test_checked_screenshot_preserves_real_slow_validation_clock(tmp_path, monkeypatch):
+    clock = fake_clock(monkeypatch)
+    witnesses = []
+    def validate(path, **kwargs):
+        clock[0] += .25
+    monkeypatch.setattr('tools.viewer.selfplay.check_image', validate)
+    class Video:
+        def witness(self, path, field):
+            witnesses.append(clock[0])
+    class Driver(UIInput):
+        video = Video()
+        def ui(self):
+            return {'camera': 'scene', 'displayed_tick': 100}
+        def screenshot(self, path):
+            path.write_bytes(b'actual-shot')
+    result = Driver().checked_screenshot(tmp_path / 'ready.png')
+    assert result == tmp_path / 'ready.png' and witnesses == [.25]
+
+
+def test_checked_screenshot_keeps_failed_validation_image_before_retry(tmp_path, monkeypatch):
+    import base64
+    fake_clock(monkeypatch)
+    shots = []
+    def validate(path, **kwargs):
+        if len(shots) == 1:
+            raise RuntimeError('Blank first image')
+    monkeypatch.setattr('tools.viewer.selfplay.check_image', validate)
+    class Driver(Browser):
+        def __init__(self):
+            pass
+        def ui(self):
+            return {'camera': 'scene', 'displayed_tick': 100}
+        def call(self, method, **params):
+            shots.append(len(shots) + 1)
+            return {'data': base64.b64encode(str(shots[-1]).encode()).decode()}
+    target = Driver().checked_screenshot(tmp_path / 'ready.png')
+    assert target.read_bytes() == b'2'
+    assert [p.read_bytes() for p in tmp_path.glob('ready-incomplete-*.png')] == [b'1']
+
+
+@pytest.mark.parametrize('collision', [False, True])
+def test_native_screenshot_destroys_image_after_save_or_collision(tmp_path, collision):
+    import ctypes as C
+    from types import SimpleNamespace
+    from PIL import Image
+    class Header(C.Structure):
+        _fields_ = [('width', C.c_int), ('height', C.c_int), ('xoffset', C.c_int),
+                    ('format', C.c_int), ('data', C.c_void_p), ('byte_order', C.c_int),
+                    ('bitmap_unit', C.c_int), ('bitmap_bit_order', C.c_int),
+                    ('bitmap_pad', C.c_int), ('depth', C.c_int),
+                    ('bytes_per_line', C.c_int), ('bits_per_pixel', C.c_int)]
+    pixels = C.create_string_buffer(bytes([0, 0, 255, 0]))
+    header = Header(width=1, height=1, data=C.cast(pixels, C.c_void_p),
+                    byte_order=0, bytes_per_line=4, bits_per_pixel=32)
+    image = C.pointer(header)
+    destroyed = []
+    def geometry(*args):
+        args[5]._obj.value = args[6]._obj.value = 1
+    driver = Native.__new__(Native)
+    driver.display, driver.window = None, 1
+    driver.x = SimpleNamespace(XGetGeometry=geometry,
+                               XGetImage=lambda *args: image,
+                               XDestroyImage=lambda value: destroyed.append(value))
+    target = tmp_path / 'native.png'
+    if collision:
+        target.write_bytes(b'original')
+        with pytest.raises(FileExistsError):
+            driver.screenshot(target)
+        assert target.read_bytes() == b'original'
+    else:
+        driver.screenshot(target)
+        with Image.open(target) as result:
+            assert result.getpixel((0, 0)) == (255, 0, 0)
+    assert destroyed == [image]
