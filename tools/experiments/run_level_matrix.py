@@ -1696,6 +1696,7 @@ def build_command(
     fake_policy: str | None = None,
     seat_model_budget_usd: float | None = None,
     seat_model_budget_pricing: PricingSpec | None = None,
+    request_allowance_usd: float | None = None,
 ) -> list[str]:
     controller = cell["controller"]
     if controller in HEURISTIC_CONTROLLERS:
@@ -1966,6 +1967,9 @@ def build_command(
                 "--seat-model-budget-price-out-per-mtok",
                 str(budget_pricing.price_out_per_mtok),
             ]
+    if request_allowance_usd is not None:
+        cmd += ["--request-allowance-usd", str(float(request_allowance_usd)),
+                "--final-snapshot", "on"]
     return cmd
 
 
@@ -3071,6 +3075,8 @@ def recover_orphaned_attempt(
     attempt left, and settle its reservation at that cost. The attempt
     number is then used, so the next launch gets a fresh ledger key. Refuses
     (LedgerConflict) while the attempt's controller is still running."""
+    if getattr(args, "llm_request_allowance_usd", None) is not None:
+        raise LedgerConflict("guarded source reservation needs deliberate usage reconciliation; automatic recovery is disabled")
     paths = output_paths(condition_dir, cell, seed, attempt)
     child = orphan_child_alive(paths["metrics"])
     if child is not None:
@@ -3119,6 +3125,10 @@ def settle_orphans_with_rows(ledger_path, cell: dict, seed_rows: list[dict]) -> 
         return
     state = _ledger_state(read_ledger_rows(ledger_path))
     for row in seed_rows:
+        if row.get("request_allowance_accounting_verified") is False:
+            # The trace cannot price a request whose provider usage is unknown.
+            # Keep its original reservation until deliberate reconciliation.
+            continue
         key = spend_ledger_key(cell, row["seed"], row["attempt"])
         entry = state.get(key)
         if entry is None or entry.get("status") == "settled":
@@ -3219,6 +3229,7 @@ def command_for_args(cell: dict, seed: int, paths: dict[str, Path], args) -> lis
         fake_policy=getattr(args, "llm_fake_policy", None),
         seat_model_budget_usd=getattr(args, "llm_seat_model_budget_usd", None),
         seat_model_budget_pricing=resolve_pricing(args),
+        request_allowance_usd=getattr(args, "llm_request_allowance_usd", None),
         injected_latency_file=getattr(args, "llm_injected_latency_file", None),
         sample_model_latency_only=bool(getattr(args, "llm_sample_model_latency_only", False)),
         reset_interval=getattr(args, "llm_reset_interval", MANTLE_RESET_INTERVAL),
@@ -3306,7 +3317,7 @@ def execute_attempt(
         paths["trace"] if paths["trace"].is_file() else None,
         paths["metrics"],
     )
-    return build_summary_row(
+    row = build_summary_row(
         cell=cell, seed=seed, attempt=attempt, result=result,
         parse_error=parse_error, returncode=returncode, timed_out=timed_out,
         interrupted=False, wall_seconds=wall_seconds,
@@ -3315,6 +3326,13 @@ def execute_attempt(
         tokens_cached=totals.cached, tokens_cache_write=totals.cache_write,
         pricing=pricing, episode=episode, seat_usage=seat_usage,
     )
+    if getattr(args, "llm_request_allowance_usd", None) is not None:
+        allowances = (result or {}).get("request_allowance") or {}
+        row["request_allowance_accounting_verified"] = bool(
+            allowances and not row["infra_excluded"]
+            and all(seat.get("halted") in (None, "conservative request allowance exhausted before provider call")
+                    for seat in allowances.values()))
+    return row
 
 
 # --------------------------------------------------------------------------- #
@@ -3817,6 +3835,8 @@ def _build_manifest(
                 if is_jev_provider(args) else None
             ),
             "max_output_tokens": resolve_max_output_tokens(args),
+            **({"request_allowance_usd": args.llm_request_allowance_usd}
+               if getattr(args, "llm_request_allowance_usd", None) is not None else {}),
             "summary_max_output_tokens": resolve_summary_max_output_tokens(args),
             "wall_cap_seconds": args.llm_wall_cap_seconds,
             "controller_labels": (
@@ -4075,10 +4095,11 @@ def run_condition_seed(
             )
             append_summary_row(summary_path, row)
             if cell["stratum"] == "llm":
-                settle_aggregate_spend(
-                    getattr(args, "spend_ledger", None),
-                    key=ledger_key, actual=float(row["cost_usd"]),
-                )
+                if row.get("request_allowance_accounting_verified") is False and ledger_path is not None:
+                    mark_reservation_orphaned(ledger_path, key=ledger_key,
+                        note="guarded source accounting failed; retain full reservation for deliberate reconciliation")
+                else:
+                    settle_aggregate_spend(ledger_path, key=ledger_key, actual=float(row["cost_usd"]))
             print(
                 f"{cell['condition_id']} seed={seed} "
                 f"attempt={next_attempt} outcome={row['outcome']} "
@@ -5629,6 +5650,8 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "price every token at zero; fake is implied by --llm-provider fake, "
         "whose synthetic tokens also give a legacy figure of 0.",
     )
+    parser.add_argument("--llm-request-allowance-usd", type=float, default=None,
+        help="Conservative list-price allowance per model seat, reserved before each text Responses request")
     parser.add_argument(
         "--llm-seat-model-budget-usd", type=float, default=None,
         help="Optional modeled USD cap for each model seat within an episode. "
@@ -5886,6 +5909,13 @@ def main() -> int:
 def check_args(parser: argparse.ArgumentParser, args) -> None:
     """Refuse inconsistent options with parser.error (shared with
     tools/experiments/fork_probe.py, which takes the same options)."""
+    allowance = getattr(args, "llm_request_allowance_usd", None)
+    if allowance is not None:
+        if not math.isfinite(allowance) or allowance <= 0:
+            parser.error("--llm-request-allowance-usd must be positive and finite")
+        if (args.llm_provider not in ("mantle", "fake") or args.llm_conversation_mode != "stateless"
+                or args.llm_reasoning_replay != "by_id"):
+            parser.error("request allowance needs stateless Mantle/fake Responses with by-ID reasoning")
     if (args.llm_seat_model_budget_usd is not None
             and (not math.isfinite(args.llm_seat_model_budget_usd)
                  or args.llm_seat_model_budget_usd < 0)):

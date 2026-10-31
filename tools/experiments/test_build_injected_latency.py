@@ -131,6 +131,8 @@ def _billed_row(milliseconds, *, agent=0, sampled=False):
     total = milliseconds / 1000 * 8
     ticks = math.floor(total + 1e-12)
     return {"record_type": "step", "agent_id": agent, "clock_billed": True,
+            "served_model": "openai.gpt-6-luna",
+            "tokens_prompt": 10, "tokens_completion": 1, "tokens_cached": 0, "tokens_cache_write": 0,
             "latency_advanced_ticks": ticks, "latency_replay_rate": 8,
             "clock_input": {"measured_ms": milliseconds, "applied_ms": milliseconds,
                 "added_delay_ms": 0, "rate_hz": 8, "carry_before": 0,
@@ -178,3 +180,39 @@ def test_billed_pool_binds_model_and_architecture(tmp_path):
     with pytest.raises(ValueError, match="models or architectures"):
         bil.build_pool(tmp_path, "luna_L1_replay_f1", [1], model="another-model",
                        billed_windows=True)
+
+
+@pytest.mark.parametrize("served", [None, "", "openai.gpt-6-sol"])
+def test_billed_pool_rejects_missing_or_wrong_summary_model(served):
+    row = {**_billed_row(125, agent=-1), "action_name": "compaction", "served_model": served}
+    with pytest.raises(ValueError, match="served model"):
+        bil.billed_latencies_from_rows([row], "openai.gpt-6-luna")
+
+
+@pytest.mark.parametrize("failure", [
+    {"action_result": "provider_failure"}, {"action_result": "truncated_output_retry"},
+    {"summary_failed": True}, {"unbilled_wall_ms": 100},
+    {"request_allowance_error": "provider response lacks usable token accounting"},
+])
+def test_rejected_requests_cannot_be_hidden_behind_earlier_good_latency(failure):
+    with pytest.raises(ValueError):
+        bil.billed_latencies_from_rows([_billed_row(125), failure], "openai.gpt-6-luna")
+
+
+@pytest.mark.parametrize("value", [None, True, "10", -1, 1.5])
+@pytest.mark.parametrize("key", ["tokens_prompt", "tokens_completion", "tokens_cached", "tokens_cache_write"])
+def test_billed_pool_rejects_unusable_token_counts(key, value):
+    with pytest.raises(ValueError, match="token accounting"):
+        bil.billed_latencies_from_rows([{**_billed_row(125), key: value}])
+
+
+def test_billed_pool_rejects_absent_or_inconsistent_token_accounting():
+    for damage in ({"tokens_prompt": 0}, {"tokens_cached": 8, "tokens_cache_write": 8}):
+        with pytest.raises(ValueError, match="token accounting"):
+            bil.billed_latencies_from_rows([{**_billed_row(125), **damage}])
+
+
+@pytest.mark.parametrize("value", [-1, "bad", True, 2])
+def test_billed_pool_rejects_inconsistent_reasoning_tokens(value):
+    with pytest.raises(ValueError, match="reasoning token"):
+        bil.billed_latencies_from_rows([{**_billed_row(125), "reasoning_tokens": value}])

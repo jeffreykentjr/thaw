@@ -65,6 +65,44 @@ def test_model_only_latency_option_reaches_the_agent_command(tmp_path):
     assert "--sample-model-latency-only" in command
 
 
+def test_request_allowance_is_opt_in_and_records_a_replay_snapshot(tmp_path):
+    cells = rlm.enumerate_cells(batch_id="latency-control", family="econ", k_grid=[1], rt_rates=[8])
+    cell = next(item for item in cells if item["stratum"] == "llm")
+    paths = {"trace": tmp_path / "trace.jsonl", "log": tmp_path / "run.log"}
+    ordinary = rlm.command_for_args(cell, 1, paths, _args(tmp_path))
+    assert "--request-allowance-usd" not in ordinary
+    assert "--final-snapshot" not in ordinary
+    guarded = rlm.command_for_args(cell, 1, paths, _args(tmp_path, "--llm-request-allowance-usd", "5"))
+    assert guarded[guarded.index("--request-allowance-usd") + 1] == "5.0"
+    assert guarded[guarded.index("--final-snapshot") + 1] == "on"
+
+
+def test_guarded_unknown_usage_keeps_full_ledger_reservation(tmp_path, monkeypatch):
+    ledger = tmp_path / "ledger.jsonl"
+    args = _args(tmp_path, "--llm-request-allowance-usd", "5", "--max-attempts", "1",
+                 "--spend-ledger", str(ledger), "--max-spend-usd", "100",
+                 "--registration", "none", "--episode-cost-estimate-usd", "10")
+    cell = next(c for c in rlm.enumerate_cells(batch_id="unknown-usage", family="econ", k_grid=[1], rt_rates=[8])
+                if c["stratum"] == "llm")
+    row = dict(condition_id=cell["condition_id"], seed=1, attempt=1, outcome="infrastructure_failure",
+               infra_excluded=True, cost_usd=.2, survival_fraction=None, request_allowance_accounting_verified=False)
+    calls = []
+    monkeypatch.setattr(rlm, "execute_attempt", lambda **kw: calls.append(kw) or row)
+    monkeypatch.setattr(rlm, "check_projection", lambda *a: None)
+    out = tmp_path / "out"
+    out.mkdir()
+    summary = out / "summary.jsonl"
+    for _ in range(2):
+        rlm.run_condition_seed(cell=cell, seed=1, out_dir=out, summary_path=summary, simulator=tmp_path / "sim", args=args)
+    assert len(calls) == 1
+    rows = rlm.read_ledger_rows(ledger)
+    assert rlm.ledger_committed_spend_usd(rows) == 10
+    assert rows[-1]["status"] == "orphaned"
+    with pytest.raises(rlm.LedgerConflict, match="deliberate usage reconciliation"):
+        rlm.recover_orphaned_attempt(condition_dir=out, summary_path=summary, cell=cell,
+            seed=1, attempt=1, args=args, ledger_path=ledger, key="unknown-key")
+
+
 def test_sim_binary_flag_exports_env(tmp_path, monkeypatch):
     monkeypatch.delenv("THAW_SIM_BINARY", raising=False)
     binary = _fake_binary(tmp_path / "target" / "release" / "thaw-sim")
