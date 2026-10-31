@@ -1,0 +1,532 @@
+{
+  "status": "diagnostic_complete",
+  "model_confirmation_admitted": false,
+  "model_calls": 0,
+  "tokens": 0,
+  "cost_usd": 0,
+  "groups": [
+    {
+      "scope": "global",
+      "nominal_interval": 8,
+      "n": 6,
+      "survival_mean": 1.0,
+      "survival_median": 1.0,
+      "survival_range": [
+        1.0,
+        1.0
+      ],
+      "wins": 6,
+      "median_of_team_command_gap_medians": 14.5
+    },
+    {
+      "scope": "global",
+      "nominal_interval": 16,
+      "n": 6,
+      "survival_mean": 1.0,
+      "survival_median": 1.0,
+      "survival_range": [
+        1.0,
+        1.0
+      ],
+      "wins": 6,
+      "median_of_team_command_gap_medians": 20.75
+    },
+    {
+      "scope": "global",
+      "nominal_interval": 24,
+      "n": 6,
+      "survival_mean": 0.8598425925925925,
+      "survival_median": 0.8526111111111112,
+      "survival_range": [
+        0.8333333333333334,
+        0.9015
+      ],
+      "wins": 0,
+      "median_of_team_command_gap_medians": 28.0
+    },
+    {
+      "scope": "global",
+      "nominal_interval": 32,
+      "n": 6,
+      "survival_mean": 0.6451759259259259,
+      "survival_median": 0.6588611111111111,
+      "survival_range": [
+        0.5501111111111111,
+        0.6929444444444445
+      ],
+      "wins": 0,
+      "median_of_team_command_gap_medians": 35.0
+    },
+    {
+      "scope": "global",
+      "nominal_interval": 48,
+      "n": 6,
+      "survival_mean": 0.39294444444444443,
+      "survival_median": 0.38725,
+      "survival_range": [
+        0.38022222222222224,
+        0.4157222222222222
+      ],
+      "wins": 0,
+      "median_of_team_command_gap_medians": 52.0
+    },
+    {
+      "scope": "global",
+      "nominal_interval": 64,
+      "n": 6,
+      "survival_mean": 0.38022222222222224,
+      "survival_median": 0.38022222222222224,
+      "survival_range": [
+        0.38022222222222224,
+        0.38022222222222224
+      ],
+      "wins": 0,
+      "median_of_team_command_gap_medians": 68.5
+    },
+    {
+      "scope": "global",
+      "nominal_interval": 96,
+      "n": 6,
+      "survival_mean": 0.22494444444444445,
+      "survival_median": 0.22494444444444445,
+      "survival_range": [
+        0.22494444444444445,
+        0.22494444444444445
+      ],
+      "wins": 0,
+      "median_of_team_command_gap_medians": 100.0
+    },
+    {
+      "scope": "global",
+      "nominal_interval": 128,
+      "n": 6,
+      "survival_mean": 0.22494444444444445,
+      "survival_median": 0.22494444444444445,
+      "survival_range": [
+        0.22494444444444445,
+        0.22494444444444445
+      ],
+      "wins": 0,
+      "median_of_team_command_gap_medians": 129.0
+    },
+    {
+      "scope": "per_agent",
+      "nominal_interval": 8,
+      "n": 6,
+      "survival_mean": 1.0,
+      "survival_median": 1.0,
+      "survival_range": [
+        1.0,
+        1.0
+      ],
+      "wins": 6,
+      "median_of_team_command_gap_medians": 15.5
+    },
+    {
+      "scope": "per_agent",
+      "nominal_interval": 16,
+      "n": 6,
+      "survival_mean": 1.0,
+      "survival_median": 1.0,
+      "survival_range": [
+        1.0,
+        1.0
+      ],
+      "wins": 6,
+      "median_of_team_command_gap_medians": 20.5
+    },
+    {
+      "scope": "per_agent",
+      "nominal_interval": 24,
+      "n": 6,
+      "survival_mean": 0.9923240740740741,
+      "survival_median": 1.0,
+      "survival_range": [
+        0.9633888888888889,
+        1.0
+      ],
+      "wins": 4,
+      "median_of_team_command_gap_medians": 23.5
+    },
+    {
+      "scope": "per_agent",
+      "nominal_interval": 32,
+      "n": 6,
+      "survival_mean": 0.9431203703703703,
+      "survival_median": 0.9715555555555555,
+      "survival_range": [
+        0.8402222222222222,
+        1.0
+      ],
+      "wins": 3,
+      "median_of_team_command_gap_medians": 31.0
+    },
+    {
+      "scope": "per_agent",
+      "nominal_interval": 48,
+      "n": 6,
+      "survival_mean": 0.742462962962963,
+      "survival_median": 0.7375833333333333,
+      "survival_range": [
+        0.7280555555555556,
+        0.7673888888888889
+      ],
+      "wins": 0,
+      "median_of_team_command_gap_medians": 37.0
+    },
+    {
+      "scope": "per_agent",
+      "nominal_interval": 64,
+      "n": 6,
+      "survival_mean": 0.5593518518518519,
+      "survival_median": 0.5501111111111111,
+      "survival_range": [
+        0.5501111111111111,
+        0.5812777777777778
+      ],
+      "wins": 0,
+      "median_of_team_command_gap_medians": 42.25
+    },
+    {
+      "scope": "per_agent",
+      "nominal_interval": 96,
+      "n": 6,
+      "survival_mean": 0.39893518518518517,
+      "survival_median": 0.3840555555555556,
+      "survival_range": [
+        0.38022222222222224,
+        0.4688888888888889
+      ],
+      "wins": 0,
+      "median_of_team_command_gap_medians": 64.0
+    },
+    {
+      "scope": "per_agent",
+      "nominal_interval": 128,
+      "n": 6,
+      "survival_mean": 0.3986203703703704,
+      "survival_median": 0.3875,
+      "survival_range": [
+        0.38022222222222224,
+        0.4687777777777778
+      ],
+      "wins": 0,
+      "median_of_team_command_gap_medians": 75.5
+    }
+  ],
+  "contrasts": [
+    {
+      "kind": "same_nominal_interval",
+      "global_interval": 8,
+      "per_scientist_interval": 8,
+      "paired_seeds": [
+        201,
+        202,
+        203,
+        204,
+        205,
+        206
+      ],
+      "per_scientist_minus_shared_survival": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mean_difference": 0.0
+    },
+    {
+      "kind": "same_nominal_interval",
+      "global_interval": 16,
+      "per_scientist_interval": 16,
+      "paired_seeds": [
+        201,
+        202,
+        203,
+        204,
+        205,
+        206
+      ],
+      "per_scientist_minus_shared_survival": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mean_difference": 0.0
+    },
+    {
+      "kind": "same_nominal_interval",
+      "global_interval": 24,
+      "per_scientist_interval": 24,
+      "paired_seeds": [
+        201,
+        202,
+        203,
+        204,
+        205,
+        206
+      ],
+      "per_scientist_minus_shared_survival": [
+        0.12977777777777777,
+        0.13483333333333325,
+        0.15049999999999997,
+        0.09850000000000003,
+        0.15122222222222226,
+        0.13005555555555548
+      ],
+      "mean_difference": 0.13248148148148145
+    },
+    {
+      "kind": "same_nominal_interval",
+      "global_interval": 32,
+      "per_scientist_interval": 32,
+      "paired_seeds": [
+        201,
+        202,
+        203,
+        204,
+        205,
+        206
+      ],
+      "per_scientist_minus_shared_survival": [
+        0.2890555555555556,
+        0.21172222222222226,
+        0.3211666666666667,
+        0.3070555555555555,
+        0.20877777777777773,
+        0.4498888888888889
+      ],
+      "mean_difference": 0.29794444444444446
+    },
+    {
+      "kind": "same_nominal_interval",
+      "global_interval": 48,
+      "per_scientist_interval": 48,
+      "paired_seeds": [
+        201,
+        202,
+        203,
+        204,
+        205,
+        206
+      ],
+      "per_scientist_minus_shared_survival": [
+        0.3447222222222222,
+        0.38716666666666666,
+        0.3697222222222222,
+        0.32722222222222225,
+        0.3204444444444444,
+        0.3478333333333333
+      ],
+      "mean_difference": 0.3495185185185185
+    },
+    {
+      "kind": "same_nominal_interval",
+      "global_interval": 64,
+      "per_scientist_interval": 64,
+      "paired_seeds": [
+        201,
+        202,
+        203,
+        204,
+        205,
+        206
+      ],
+      "per_scientist_minus_shared_survival": [
+        0.16988888888888887,
+        0.16988888888888887,
+        0.16988888888888887,
+        0.16988888888888887,
+        0.1941666666666666,
+        0.20105555555555554
+      ],
+      "mean_difference": 0.1791296296296296
+    },
+    {
+      "kind": "same_nominal_interval",
+      "global_interval": 96,
+      "per_scientist_interval": 96,
+      "paired_seeds": [
+        201,
+        202,
+        203,
+        204,
+        205,
+        206
+      ],
+      "per_scientist_minus_shared_survival": [
+        0.1558888888888889,
+        0.1552777777777778,
+        0.24394444444444446,
+        0.1557222222222222,
+        0.17077777777777775,
+        0.16233333333333333
+      ],
+      "mean_difference": 0.17399074074074075
+    },
+    {
+      "kind": "same_nominal_interval",
+      "global_interval": 128,
+      "per_scientist_interval": 128,
+      "paired_seeds": [
+        201,
+        202,
+        203,
+        204,
+        205,
+        206
+      ],
+      "per_scientist_minus_shared_survival": [
+        0.1552777777777778,
+        0.16255555555555556,
+        0.16255555555555556,
+        0.24383333333333335,
+        0.1552777777777778,
+        0.16255555555555556
+      ],
+      "mean_difference": 0.17367592592592593
+    },
+    {
+      "kind": "same_nominal_team_opportunities",
+      "global_interval": 8,
+      "per_scientist_interval": 16,
+      "paired_seeds": [
+        201,
+        202,
+        203,
+        204,
+        205,
+        206
+      ],
+      "per_scientist_minus_shared_survival": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mean_difference": 0.0
+    },
+    {
+      "kind": "same_nominal_team_opportunities",
+      "global_interval": 16,
+      "per_scientist_interval": 32,
+      "paired_seeds": [
+        201,
+        202,
+        203,
+        204,
+        205,
+        206
+      ],
+      "per_scientist_minus_shared_survival": [
+        -0.05688888888888888,
+        -0.12461111111111112,
+        0.0,
+        0.0,
+        -0.1597777777777778,
+        0.0
+      ],
+      "mean_difference": -0.056879629629629634
+    },
+    {
+      "kind": "same_nominal_team_opportunities",
+      "global_interval": 24,
+      "per_scientist_interval": 48,
+      "paired_seeds": [
+        201,
+        202,
+        203,
+        204,
+        205,
+        206
+      ],
+      "per_scientist_minus_shared_survival": [
+        -0.13122222222222224,
+        -0.08833333333333337,
+        -0.09955555555555562,
+        -0.16727777777777775,
+        -0.1126111111111111,
+        -0.1052777777777778
+      ],
+      "mean_difference": -0.11737962962962965
+    },
+    {
+      "kind": "same_nominal_team_opportunities",
+      "global_interval": 32,
+      "per_scientist_interval": 64,
+      "paired_seeds": [
+        201,
+        202,
+        203,
+        204,
+        205,
+        206
+      ],
+      "per_scientist_minus_shared_survival": [
+        -0.1039444444444444,
+        -0.11355555555555552,
+        -0.12872222222222218,
+        -0.14283333333333337,
+        -0.05705555555555564,
+        0.031166666666666676
+      ],
+      "mean_difference": -0.08582407407407407
+    },
+    {
+      "kind": "same_nominal_team_opportunities",
+      "global_interval": 48,
+      "per_scientist_interval": 96,
+      "paired_seeds": [
+        201,
+        202,
+        203,
+        204,
+        205,
+        206
+      ],
+      "per_scientist_minus_shared_survival": [
+        -0.013444444444444426,
+        0.0,
+        0.08866666666666667,
+        -0.02633333333333332,
+        -0.020000000000000018,
+        0.007055555555555537
+      ],
+      "mean_difference": 0.005990740740740741
+    },
+    {
+      "kind": "same_nominal_team_opportunities",
+      "global_interval": 64,
+      "per_scientist_interval": 128,
+      "paired_seeds": [
+        201,
+        202,
+        203,
+        204,
+        205,
+        206
+      ],
+      "per_scientist_minus_shared_survival": [
+        0.0,
+        0.007277777777777772,
+        0.007277777777777772,
+        0.08855555555555555,
+        0.0,
+        0.007277777777777772
+      ],
+      "mean_difference": 0.018398148148148146
+    }
+  ],
+  "limits": [
+    "Six development seeds per condition, not a confirmation precision target.",
+    "One scripted decision policy under different budget scopes, not a model architecture comparison.",
+    "Equal nominal opportunities do not guarantee equal realized command gaps."
+  ]
+}

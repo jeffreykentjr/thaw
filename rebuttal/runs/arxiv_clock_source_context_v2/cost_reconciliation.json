@@ -1,0 +1,10 @@
+{
+  "issued_sdk_requests": 1,
+  "unissued_candidates": 1,
+  "unlaunched_cells": 3,
+  "known_modeled_cost_usd": "0.0006092075",
+  "unknown_model_usage": false,
+  "source_admitted": false,
+  "model_confirmation_admitted": false,
+  "ledger_key": "arxiv-clock-source-context-v2:luna6m_E133B50_replay_f1_nocond:seed=8002:attempt=1"
+}

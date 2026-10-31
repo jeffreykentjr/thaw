@@ -245,3 +245,46 @@ def test_analysis_repair_preserves_original_errors_and_never_changes_frozen_gate
     assert check_record(out, binary)["joint_action"]["model_confirmation_admitted"] is False
     with pytest.raises(ValueError, match="already preserved"):
         check_record(out, binary, rebuild=True)
+
+
+
+def test_operating_range_separates_budget_scope_and_never_admits_models():
+    from tools.experiments import run_timing_operating_range as timing
+    rows = [dict(scope=scope, k=k, seed=seed, outcome="win", survival_fraction=1.0,
+                 dispatch_cadence=dict(team=dict(realized_gap_median=k),
+                     all_commands=dict(team=dict(gap_median=k, commands=10, noop_commands=2))))
+            for scope, k, seed in timing.CELLS]
+    result = timing.summarize(rows)
+    assert result["status"] == "diagnostic_complete"
+    assert result["model_confirmation_admitted"] is False
+    assert result["model_calls"] == result["cost_usd"] == 0
+    assert len(result["groups"]) == 16
+    equal = [c for c in result["contrasts"] if c["kind"] == "same_nominal_team_opportunities"]
+    assert equal and all(c["per_scientist_interval"] == 2*c["global_interval"] for c in equal)
+    for broken in (rows[:-1], rows+[rows[0]], [{**rows[0], "survival_fraction": float("nan")}, *rows[1:]],
+                   [{**rows[0], "error": "incomplete reference"}, *rows[1:]]):
+        assert timing.summarize(broken)["status"] == "incomplete"
+
+
+def test_global_reference_budget_is_explicit_and_original_record_cannot_change_scope(tmp_path, monkeypatch):
+    command = calibration.cell_command(("econ_m133_b50_1x", "fauna:v1", 32), 201, tmp_path, scope="global")
+    assert command[command.index("--action-interval-scope")+1] == "global"
+    out, binary, _root, rows = _record(tmp_path, monkeypatch)
+    rows[0]["scope"] = "global"
+    (out/"rows.jsonl").write_text("".join(json.dumps(row)+"\n" for row in rows))
+    with pytest.raises(ValueError, match="scope differs"):
+        calibration.check_record(out, binary)
+
+
+
+def test_operating_range_reports_budget_consuming_noops_separately(tmp_path):
+    from tools.experiments.run_timing_operating_range import dispatches
+    actions = [dict(action_name=name, agent_id=0, tick=tick) for name, tick in
+               (("move_to", 1), ("noop", 2), ("gather", 11))]
+    (tmp_path/"actions.jsonl").write_text("".join(json.dumps(a)+"\n" for a in actions))
+    report = dispatches(tmp_path, dict(survival_ticks=20))
+    assert report["team"]["dispatch_rows"] == 2
+    assert report["team"]["realized_gap_median"] == 10
+    assert report["all_commands"]["team"]["commands"] == 3
+    assert report["all_commands"]["team"]["noop_commands"] == 1
+    assert report["all_commands"]["team"]["gap_median"] == 5

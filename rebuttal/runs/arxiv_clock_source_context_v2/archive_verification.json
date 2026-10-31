@@ -1,0 +1,31 @@
+{
+  "label": "fedora-arxiv-clock-source-context-v2-failed-20261031",
+  "objects": [
+    {
+      "key": "fedora-arxiv-clock-source-context-v2-failed-20261031/rebuttal/runs/arxiv_clock_source_context_v2/luna6m_E133B50_replay_f1_nocond.log",
+      "bytes": 459,
+      "sha256": "b8dacb737616feab7a34d284fc328c709d7d9517efadbef87adbcab1da7d29c2",
+      "version_id": "3.pMwTsFUwGEUE8z3M.i5N3VFoGOSqa2"
+    },
+    {
+      "key": "fedora-arxiv-clock-source-context-v2-failed-20261031/rebuttal/runs/arxiv_clock_source_context_v2/luna6m_E133B50_replay_f1_nocond/luna6m_E133B50_replay_f1_nocond/logs/luna6m_E133B50_replay_f1_nocond_s8002_a1.log",
+      "bytes": 4689,
+      "sha256": "8038388c4a4c61550fd0018dcf87bcdaab7f4c049215d3f32294a3b1af72ca93",
+      "version_id": "MqZI.adlU3OTJccCKimnkDNK_o9wpF28"
+    },
+    {
+      "key": "fedora-arxiv-clock-source-context-v2-failed-20261031/rebuttal/runs/arxiv_clock_source_context_v2/luna6m_E133B50_replay_f1_nocond/luna6m_E133B50_replay_f1_nocond/metrics/luna6m_E133B50_replay_f1_nocond_s8002_a1.bin",
+      "bytes": 1651,
+      "sha256": "7c45160f248061c4596ba69c33cf7f7e718ec28f6bc6096803130a68c8061b44",
+      "version_id": "IN2ZcgYMR2uXUlmtWam9LrZHPVop2NYM"
+    },
+    {
+      "key": "fedora-arxiv-clock-source-context-v2-failed-20261031/rebuttal/runs/arxiv_clock_source_context_v2/luna6m_E133B50_replay_f1_nocond/luna6m_E133B50_replay_f1_nocond/traces/luna6m_E133B50_replay_f1_nocond_s8002_a1.jsonl",
+      "bytes": 92534,
+      "sha256": "fb0c78d9e3be19e9ea132e14167484d857fea258446122d802fb8927ba2f3f31",
+      "version_id": ".BEsrwLaskzxBmTqdka8.vQ5wWcjjNrK"
+    }
+  ],
+  "total_bytes": 99333,
+  "trace_download_verified": true
+}

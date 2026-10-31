@@ -260,3 +260,61 @@ def test_missing_or_repeated_response_identity_retains_the_new_hold(bad_id):
     assert second["request_index"] in budget.outstanding
     with pytest.raises(AllowanceExhausted):
         budget.reserve(request())
+
+
+@pytest.mark.parametrize("damage", [None, "altered", "unknown", "duplicate"])
+def test_known_provider_encrypted_field_is_accepted_only_unchanged(damage):
+    budget = RequestAllowance(1, PRICE, settle_request_usage=True)
+    first = budget.reserve(request())
+    item = dict(type="reasoning", id="reasoning-1", summary=[], content=[], encrypted_content="opaque-provider-output")
+    assert budget.observe(first, Usage(prompt_tokens=20, completion_tokens=29), served_matches=True,
+        response_id="response-1", output_ids=[item["id"]], output_items=[item]) is None
+    body = request()
+    body["input"].append(deepcopy(item))
+    if damage == "altered": body["input"][-1]["encrypted_content"] = "opaque-altered-output"
+    elif damage == "unknown": body["input"][-1]["id"] = "unknown"
+    elif damage == "duplicate": body["input"].append(deepcopy(item))
+    if damage:
+        with pytest.raises(AllowanceExhausted): budget.reserve(body)
+    else:
+        second = budget.reserve(body)
+        import json
+        expected = len(json.dumps(body, ensure_ascii=False, allow_nan=False, sort_keys=True).encode("utf-8")) + 4096 + 29
+        assert second["input_token_upper_bound"] == expected
+
+
+def test_sdk_reasoning_with_known_encrypted_field_survives_real_history_replay():
+    calls = []
+    def respond(**body):
+        calls.append(deepcopy(body))
+        made = response()
+        made.id = f"response-{len(calls)}"
+        made.output = [SimpleNamespace(type="reasoning", id=f"reasoning-{len(calls)}", summary=[],
+                                       content=[], encrypted_content=f"opaque-{len(calls)}")]
+        return made
+    client = SimpleNamespace(responses=SimpleNamespace(create=respond))
+    p = MantleProvider(model=MODEL, profile="unused", client_factory=lambda: client,
+        conversation_mode="stateless", reasoning_replay="by_id", cache_mode="off",
+        context_budget_tokens=9000, max_output_tokens=100, request_allowance_usd=1,
+        settle_request_usage=True, capture_sdk_requests=True)
+    for turn in range(3):
+        p.complete([dict(role="user", content=f"turn {turn}")], [])
+    assert len(calls) == 3
+    previous = next(item for item in calls[1]["input"] if item.get("type") == "reasoning")
+    assert previous["id"] == "reasoning-1"
+    assert previous["encrypted_content"] == "opaque-1"
+    assert p.request_allowance.halted is None
+    assert p.request_allowance.committed == p.request_allowance.settled
+
+
+@pytest.mark.parametrize("encrypted", [None, "", False, 0, [], {}])
+def test_falsey_encrypted_field_cannot_replace_the_verified_provider_blob(encrypted):
+    budget = RequestAllowance(1, PRICE, settle_request_usage=True)
+    reservation = budget.reserve(request())
+    item = dict(type="reasoning", id="r1", encrypted_content="opaque")
+    budget.observe(reservation, Usage(prompt_tokens=20, completion_tokens=10), served_matches=True,
+                   response_id="response-1", output_ids=["r1"], output_items=[item])
+    body = request()
+    body["input"].append(dict(type="reasoning", id="r1", encrypted_content=encrypted))
+    with pytest.raises(AllowanceExhausted, match="encrypted reasoning differs"):
+        budget.reserve(body)

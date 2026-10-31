@@ -79,3 +79,8 @@ pools. The [batch record](../../rebuttal/runs/arxiv_clock_source_v1/README.md) a
 [verification](../../rebuttal/runs/arxiv_clock_source_v1/archive_verification.json)
 retain the exact keys and version IDs. All sources are allowance-censored and
 remain development timing samples.
+
+The failed longer-source raw receipt, logs and metrics are archived as
+`fedora-arxiv-clock-source-context-v2-failed-20261031`: four objects, 99333 bytes.
+The trace download SHA-256 matches the local original; see the verification
+record in `rebuttal/runs/arxiv_clock_source_context_v2/archive_verification.json`.

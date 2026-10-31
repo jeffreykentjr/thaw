@@ -755,6 +755,9 @@ def test_verified_usage_receipts_reconstruct_real_runner_summaries(tmp_path, mon
             nonlocal calls
             calls += 1
             result = send(**body)
+            from types import SimpleNamespace
+            result.output.insert(0, SimpleNamespace(type="reasoning", id=f"reasoning-{result.id}",
+                summary=[], content=[], encrypted_content=f"provider-opaque-{result.id}"))
             if calls == 1:
                 p._compact_next = True
             return result

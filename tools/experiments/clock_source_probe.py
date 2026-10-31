@@ -47,7 +47,9 @@ class SourcePlan:
 LEGACY = SourcePlan()
 CONTEXT = SourcePlan("context", "arxiv-clock-source-context-v2", 8002, 15,
                      "120.994841685", True, True)
-PLANS = {plan.name: plan for plan in (LEGACY, CONTEXT)}
+CONTEXT_REPAIR = SourcePlan("context-repair", "arxiv-clock-source-context-v3", 8003, 15,
+                            "120.994841685", True, True)
+PLANS = {plan.name: plan for plan in (LEGACY, CONTEXT, CONTEXT_REPAIR)}
 
 
 def load_source_plan(directory):
@@ -143,7 +145,7 @@ def validate_sdk_receipts(rows, allowances, model, architecture, limit):
     prices = [Decimal(str(value)) for value in (price.input_per_mtok,
         price.cache_read_per_mtok, price.cache_write_per_mtok, price.output_per_mtok)]
     states = {seat: dict(gross=Decimal(0), settled=Decimal(0), output=0, count=0,
-                         ids=set(), response_ids=set(), refused=0) for seat in allowances}
+                         ids=set(), encrypted={}, response_ids=set(), refused=0) for seat in allowances}
 
     def close(value, expected):
         return type(value) in (int, float) and math.isfinite(value) and math.isclose(
@@ -159,6 +161,11 @@ def validate_sdk_receipts(rows, allowances, model, architecture, limit):
         refs = [item.get("id") for item in body["input"] if item.get("type") == "reasoning"]
         if len(refs) != len(set(refs)) or any(ref not in state["ids"] for ref in refs):
             raise ValueError("source SDK reasoning references are not previously generated unique IDs")
+        for item in body["input"]:
+            if (item.get("type") == "reasoning" and "encrypted_content" in item
+                    and (not isinstance(item["encrypted_content"], str) or not item["encrypted_content"]
+                         or state["encrypted"].get(item.get("id")) != item["encrypted_content"])):
+                raise ValueError("source SDK encrypted reasoning differs from its verified output")
         encoded = json.dumps(body, ensure_ascii=False, allow_nan=False, sort_keys=True).encode("utf-8")
         inputs = len(encoded) + 4096 + state["output"]
         held = (max(prices[:3]) * inputs + prices[3] * body["max_output_tokens"]) / Decimal(1000000)
@@ -232,6 +239,8 @@ def validate_sdk_receipts(rows, allowances, model, architecture, limit):
         state["settled"] += actual
         state["output"] += output
         state["ids"].update(item["id"] for item in receipt.get("output", []) if item.get("id") is not None)
+        state["encrypted"].update({item["id"]: item["encrypted_content"] for item in receipt.get("output", [])
+            if item.get("type") == "reasoning" and item.get("id") is not None and item.get("encrypted_content")})
     for seat, state in states.items():
         saved = allowances[seat]
         if (saved.get("settle_request_usage") is not True
