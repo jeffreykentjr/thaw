@@ -42,6 +42,11 @@ Never inherit the commander's difficulty calibration for concurrent seats.
 | Ecology and environment | [Weather](scheduled_weather_effects.md), [pollution](platform_e4_extraction_pollution.md), [seasons](four_season_ecology.md), [colonies](resource_colony_spread.md), [seed carriers](seed_carrier.md) | Isolated causal effects, followed by coupled supply, cleanup and recovery tasks. Include forager populations and authored species from the episode guide. Passing effect tests is not difficulty calibration. |
 | Platform and generalization | [Platform completion rules](platform_roadmap.md#completion-standard), [task verifier](platform_g3_slice.md), [fork/resume](fork_resume.md), [Lua](platform_k6_slice.md), [datasets](../../tools/pixel/README.md) | Held-out generated maps/rules/tasks, verifier rejection controls, Lua/WebAssembly continuation, exact null forks and targeted interventions, adapter parity and loader checks. Remeasure headless throughput with active policies. Engineering interfaces use behavioral acceptance tests rather than artificial survival contrasts. |
 
+The [resource-loss and coupled-thaw screen](../../rebuttal/runs/arxiv_resource_reference_20261031/README.md)
+retains its initial and one denser-cadence redesign. Both settings are gated out
+and end model work for this sprint. The observed thaw episodes do not block
+routes. Roles, scale and flood navigation retain their separate evidence gaps.
+
 The episode guide is the feature-level index within these families. Every
 implemented mechanic needs an experimental answer or a documented calibration
 failure. A model ranking is not required for a useful negative result.

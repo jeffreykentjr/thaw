@@ -248,6 +248,53 @@ def test_analysis_repair_preserves_original_errors_and_never_changes_frozen_gate
 
 
 
+def _resource_rows(on_expert=1.0, on_naive=.7, off_expert=1.0, off_naive=1.0):
+    from tools.experiments import run_resource_reference as resource
+    return [dict(config=config, controller=policy, k=k, seed=seed,
+                 survival_fraction=(off_expert if policy==resource.EXPERT else off_naive) if config==resource.OFF
+                     else (on_expert if policy==resource.EXPERT else on_naive),
+                 outcome="win" if ((off_expert if policy==resource.EXPERT else off_naive) if config==resource.OFF
+                     else (on_expert if policy==resource.EXPERT else on_naive)) == 1 else "loss")
+            for config,policy,k,seed in resource.CELLS]
+
+
+def test_resource_reference_requires_a_mechanic_specific_interaction():
+    from tools.experiments import run_resource_reference as resource
+    result = resource.evaluate(_resource_rows())
+    assert result["status"] == "reference_screen_complete"
+    assert all(c["status"] == "reference_gate_passed" for c in result["cards"].values())
+    assert not result["model_confirmation_admitted"]
+    # A general policy advantage in both worlds is not a mechanic benefit.
+    result = resource.evaluate(_resource_rows(on_naive=.7, off_naive=.7))
+    assert all(c["status"] == "gated_out" and c["interaction_mean"] == 0 for c in result["cards"].values())
+
+
+@pytest.mark.parametrize("kwargs", [dict(on_naive=.96), dict(on_expert=.8, on_naive=.1),
+                                    dict(on_expert=.95), dict(off_naive=.8)])
+def test_resource_reference_small_effect_nonholding_or_noncompleting_policies_gate_out(kwargs):
+    from tools.experiments import run_resource_reference as resource
+    result = resource.evaluate(_resource_rows(**kwargs))
+    assert all(c["status"] == "gated_out" and not c["model_confirmation_admitted"] for c in result["cards"].values())
+
+
+def test_resource_reference_keeps_missing_and_invalid_cells_incomplete():
+    from tools.experiments import run_resource_reference as resource
+    rows = _resource_rows()
+    for bad in (rows[:-1], rows+[rows[0]], [{**rows[0], "survival_fraction":float("nan")}, *rows[1:]],
+                [{**rows[0], "error":"controller failed"}, *rows[1:]]):
+        assert resource.evaluate(bad)["status"] == "incomplete"
+
+
+def test_resource_twins_differ_only_in_the_declared_mechanic():
+    import tomllib
+    from tools.experiments import run_resource_reference as resource
+    configs = {name:tomllib.loads((resource.ROOT/"episodes"/f"{name}.toml").read_text())
+               for name in (resource.OFF,*resource.CARDS.values())}
+    for card, field in (("resource_loss","disasters"),("thaw_front","thaw")):
+        on, off = configs[resource.CARDS[card]], configs[resource.OFF]
+        assert {k for k in on.keys()|off.keys() if on.get(k)!=off.get(k)} == {field}
+
+
 def test_operating_range_separates_budget_scope_and_never_admits_models():
     from tools.experiments import run_timing_operating_range as timing
     rows = [dict(scope=scope, k=k, seed=seed, outcome="win", survival_fraction=1.0,
@@ -288,3 +335,16 @@ def test_operating_range_reports_budget_consuming_noops_separately(tmp_path):
     assert report["all_commands"]["team"]["commands"] == 3
     assert report["all_commands"]["team"]["noop_commands"] == 1
     assert report["all_commands"]["team"]["gap_median"] == 5
+
+
+
+def test_denser_resource_redesign_uses_fresh_seeds_and_unchanged_gates():
+    from tools.experiments import run_resource_reference as resource
+    initial = _resource_rows()
+    dense = [{**r, "k":24, "seed":r["seed"]+100} for r in initial]
+    assert set(resource.DESIGNS["initial"][1]).isdisjoint(resource.DESIGNS["denser"][1])
+    assert resource.evaluate(initial, design="denser")["status"] == "incomplete"
+    assert resource.evaluate(dense)["status"] == "incomplete"
+    report = resource.evaluate(dense, design="denser")
+    assert report["status"] == "reference_screen_complete"
+    assert all(c["minimum_interaction"] == .05 and not c["model_confirmation_admitted"] for c in report["cards"].values())

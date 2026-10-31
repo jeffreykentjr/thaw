@@ -1,0 +1,108 @@
+{
+  "status": "reference_screen_complete",
+  "model_confirmation_admitted": false,
+  "cards": {
+    "resource_loss": {
+      "status": "gated_out",
+      "interaction_mean": 0.011570370370370371,
+      "interaction_interval_95": [
+        -0.004461111111111115,
+        0.030544444444444444
+      ],
+      "minimum_interaction": 0.05,
+      "medians_on_expert_off_expert_off_naive": [
+        1.0,
+        1.0,
+        1.0
+      ],
+      "completing_traces_on_expert_off_expert_off_naive": [
+        true,
+        true,
+        true
+      ],
+      "paired_seeds": 30,
+      "model_confirmation_admitted": false,
+      "groups": [
+        {
+          "config": "deplete_1x",
+          "policy": "fauna:v2",
+          "n": 30,
+          "mean_survival": 0.9974925925925926,
+          "wins": 28
+        },
+        {
+          "config": "deplete_1x",
+          "policy": "fauna:v1",
+          "n": 30,
+          "mean_survival": 0.9731462962962963,
+          "wins": 16
+        },
+        {
+          "config": "econ_m133_b50_1x",
+          "policy": "fauna:v2",
+          "n": 30,
+          "mean_survival": 0.9992425925925926,
+          "wins": 29
+        },
+        {
+          "config": "econ_m133_b50_1x",
+          "policy": "fauna:v1",
+          "n": 30,
+          "mean_survival": 0.9864666666666667,
+          "wins": 18
+        }
+      ]
+    },
+    "thaw_front": {
+      "status": "gated_out",
+      "interaction_mean": 0.030503703703703696,
+      "interaction_interval_95": [
+        -0.010929629629629655,
+        0.07258703703703703
+      ],
+      "minimum_interaction": 0.05,
+      "medians_on_expert_off_expert_off_naive": [
+        0.8940277777777778,
+        1.0,
+        1.0
+      ],
+      "completing_traces_on_expert_off_expert_off_naive": [
+        false,
+        true,
+        true
+      ],
+      "paired_seeds": 30,
+      "model_confirmation_admitted": false,
+      "groups": [
+        {
+          "config": "thaw_econ133_1x",
+          "policy": "fauna:v2",
+          "n": 30,
+          "mean_survival": 0.8785537037037037,
+          "wins": 0
+        },
+        {
+          "config": "thaw_econ133_1x",
+          "policy": "fauna:v1",
+          "n": 30,
+          "mean_survival": 0.8352740740740741,
+          "wins": 2
+        },
+        {
+          "config": "econ_m133_b50_1x",
+          "policy": "fauna:v2",
+          "n": 30,
+          "mean_survival": 0.9992425925925926,
+          "wins": 29
+        },
+        {
+          "config": "econ_m133_b50_1x",
+          "policy": "fauna:v1",
+          "n": 30,
+          "mean_survival": 0.9864666666666667,
+          "wins": 18
+        }
+      ]
+    }
+  }
+}
