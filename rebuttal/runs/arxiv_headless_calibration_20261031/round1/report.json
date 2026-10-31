@@ -1,0 +1,72 @@
+{
+  "timing": {
+    "status": "reference_gate_passed",
+    "minimum_effect": 0.1,
+    "paired_seeds": 30,
+    "expert_minus_naive_mean": 0.47195,
+    "paired_interval_95": [
+      0.4485925925925926,
+      0.4978388888888889
+    ],
+    "expert_median": 1.0,
+    "legal_completion_observed": true,
+    "model_confirmation_admitted": false,
+    "remaining": "matched-control, identifiability and operating-range checks before model admission"
+  },
+  "joint_action": {
+    "status": "gated_out",
+    "minimum_effect": 0.03,
+    "paired_seeds": 30,
+    "expert_minus_naive_mean": 0.05656851851851851,
+    "paired_interval_95": [
+      0.008116666666666657,
+      0.11841666666666666
+    ],
+    "expert_median": 0.8025277777777777,
+    "legal_completion_observed": true,
+    "model_confirmation_admitted": false,
+    "remaining": "matched-control, identifiability and operating-range checks before model admission"
+  },
+  "communication": {
+    "status": "gated_out",
+    "minimum_effect": 0.03,
+    "paired_seeds": 30,
+    "expert_minus_naive_mean": 0.15032962962962962,
+    "paired_interval_95": [
+      0.08025740740740739,
+      0.21770000000000003
+    ],
+    "expert_median": 0.7691944444444445,
+    "legal_completion_observed": true,
+    "model_confirmation_admitted": false,
+    "remaining": "matched-control, identifiability and operating-range checks before model admission"
+  },
+  "stalkers": {
+    "status": "gated_out",
+    "minimum_effect": 0.03,
+    "paired_seeds": 30,
+    "expert_minus_naive_mean": -0.3774666666666667,
+    "paired_interval_95": [
+      -0.39711296296296295,
+      -0.35708333333333336
+    ],
+    "expert_median": 0.42813888888888885,
+    "legal_completion_observed": false,
+    "model_confirmation_admitted": false,
+    "remaining": "matched-control, identifiability and operating-range checks before model admission"
+  },
+  "unreliable_teammate": {
+    "status": "reference_gate_passed",
+    "minimum_effect": 0.05,
+    "paired_seeds": 30,
+    "expert_minus_naive_mean": 0.3088537037037037,
+    "paired_interval_95": [
+      0.2670944444444444,
+      0.3476296296296297
+    ],
+    "expert_median": 1.0,
+    "legal_completion_observed": true,
+    "model_confirmation_admitted": false,
+    "remaining": "matched-control, identifiability and operating-range checks before model admission"
+  }
+}

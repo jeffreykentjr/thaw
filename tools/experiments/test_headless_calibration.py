@@ -1,0 +1,247 @@
+"""Reference calibration has a finite failure exit and cannot admit model runs."""
+
+from copy import deepcopy
+import json
+import struct
+
+import msgpack
+
+import pytest
+
+from tools.experiments import run_headless_calibration as calibration
+from tools.experiments.run_headless_calibration import SUITES, check_record, evaluate, flags, sha
+
+
+def _rows(suite="joint_action", expert=1.0, naive=.7):
+    spec = SUITES[suite]
+    return [dict(config=config, controller=policy, k=k, seed=seed,
+                 survival_fraction=expert if index == spec["expert"] else naive,
+                 outcome="win" if index == spec["expert"] and expert == 1 else "loss")
+            for index, (config, policy, k) in enumerate(spec["cells"])
+            for seed in (101, 102, 103)]
+
+
+def test_reference_pass_requires_practical_effect_hold_and_legal_completion():
+    report = evaluate("joint_action", _rows(), [101, 102, 103])
+    assert report["status"] == "reference_gate_passed"
+    assert report["paired_interval_95"] is None
+    assert report["model_confirmation_admitted"] is False
+
+
+@pytest.mark.parametrize("expert,naive", [(1.0, .99), (.8, .5), (.95, .7), (.7, 1.0)])
+def test_small_effect_failing_reference_or_missing_completion_gates_out(expert, naive):
+    report = evaluate("joint_action", _rows(expert=expert, naive=naive), [101, 102, 103])
+    assert report["status"] == "gated_out"
+    assert report["model_confirmation_admitted"] is False
+
+
+def test_missing_failed_duplicate_and_nonfinite_rows_are_incomplete_experiments():
+    rows = _rows()
+    original = deepcopy(rows)
+    for damaged in (rows[:-1], rows + [rows[0]],
+                    [{**rows[0], "error": "sim failed"}, *rows[1:]],
+                    [{**rows[0], "survival_fraction": float("nan")}, *rows[1:]]):
+        assert evaluate("joint_action", damaged, [101, 102, 103])["status"] == "incomplete"
+    assert rows == original
+
+
+def test_channel_reference_gate_is_not_a_certificate_for_the_whole_task():
+    report = evaluate("communication", _rows("communication"), [101, 102, 103])
+    assert report["status"] == "reference_gate_passed"
+    assert report["model_confirmation_admitted"] is False
+    assert "matched-control" in report["remaining"]
+
+
+def test_scripted_roles_select_the_existing_public_and_privileged_policies_explicitly():
+    assert flags("fauna:R") == ["--fauna-policy", "rally"]
+    assert flags("corruption:D2") == ["--corruption-policy", "detector2"]
+    assert flags("corruption:O") == ["--corruption-policy", "oracle"]
+
+
+def _record(tmp_path, monkeypatch):
+    root = tmp_path / "repo"
+    (root / "episodes").mkdir(parents=True)
+    configs = {cell[0] for cell in SUITES["joint_action"]["cells"]}
+    for config in configs:
+        (root / "episodes" / f"{config}.toml").write_text("max_ticks = 100\n[agents]\ncount = 1\n")
+    monkeypatch.setattr(calibration, "ROOT", root)
+    binary = root / "sim"
+    binary.write_bytes(b"build identity")
+    out = tmp_path / "record"
+    out.mkdir()
+    seeds = calibration.SEEDS
+    rows = [dict(config=config, controller=policy, k=k, seed=seed, scope="per_agent", returncode=0,
+                 survival_fraction=1.0 if index == 0 else .7, outcome="win" if index == 0 else "loss")
+            for index, (config, policy, k) in enumerate(SUITES["joint_action"]["cells"])
+            for seed in seeds]
+    for index, row in enumerate(rows):
+        row["artifact_directory"] = f"artifacts/{index}"
+        directory = out / row["artifact_directory"]
+        directory.mkdir(parents=True)
+        row["survival_ticks"] = round(100 * row["survival_fraction"])
+        row["command"] = calibration.cell_command((row["config"], row["controller"], row["k"]), row["seed"], directory)
+        row["realized_mean_gap"] = None
+        result = {key: row[key] for key in ("config", "seed", "outcome", "survival_ticks")}
+        result.update(steps=1, synchronous=True, action_interval_ticks=row["k"],
+                      action_interval_jitter_cv=.5, gate=dict(scope="per_agent",
+                      nominal_interval_k=row["k"], nominal_jitter_cv=.5, jitter_seed=row["seed"]))
+        (directory / "runner.log").write_text("RESULT_JSON: " + json.dumps(result) + "\n")
+        action = dict(step=1, agent_id=0, tick=1, action_name="move_to", params={"agent_id": 0, "target_zone": 2},
+                      config=row["config"], seed=row["seed"], synchronous=True,
+                      action_interval_ticks=row["k"], action_interval_jitter_cv=.5)
+        (directory / "actions.jsonl").write_text(json.dumps(action) + "\n")
+        with (directory / "metrics.bin").open("wb") as stream:
+            for tick in range(1, row["survival_ticks"] + 1):
+                record = msgpack.packb(dict(tick=tick, per_agent=[dict(agent_id=0,
+                    action_type="move" if tick % 4 < 2 else "noop")]))
+                stream.write(struct.pack("<I", len(record)) + record)
+        cadence, scientists = calibration.check_artifacts(directory, row, result)
+        row.update(cadence=cadence, cadence_by_scientist=json.loads(json.dumps(scientists)))
+    declaration = {**calibration.SETTINGS, "seeds": seeds, "suites": {"joint_action": SUITES["joint_action"]},
+        "binary_sha256": sha(binary), "configs": {name: sha(root / "episodes" / f"{name}.toml")
+            for name in configs}, "cells": sorted([[row[key] for key in ("config", "controller", "k", "seed")]
+                                          for row in rows])}
+    (out / "declaration.json").write_text(json.dumps(declaration))
+    (out / "rows.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+    report = {"joint_action": evaluate("joint_action", rows, seeds)}
+    (out / "report.json").write_text(json.dumps(report))
+    return out, binary, root, rows
+
+
+def test_recheck_rebuilds_gates_and_refuses_another_binary_or_changed_config(tmp_path, monkeypatch):
+    out, binary, root, rows = _record(tmp_path, monkeypatch)
+    assert check_record(out, binary)["joint_action"]["status"] == "reference_gate_passed"
+    original = binary.read_bytes()
+    binary.write_bytes(b"another build")
+    with pytest.raises(ValueError, match="simulator differs"):
+        check_record(out, binary)
+    binary.write_bytes(original)
+    (root / "episodes" / f"{rows[0]['config']}.toml").write_text("max_ticks = 90\n")
+    with pytest.raises(ValueError, match="config changed"):
+        check_record(out, binary)
+
+
+def test_recheck_refuses_edited_outcomes_and_missing_actions(tmp_path, monkeypatch):
+    out, binary, _root, rows = _record(tmp_path, monkeypatch)
+    rows[0]["survival_fraction"] = .99
+    (out / "rows.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+    with pytest.raises(ValueError, match="recorded controller"):
+        check_record(out, binary)
+    rows[0]["survival_fraction"] = 1.0
+    (out / "rows.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+    (out / rows[0]["artifact_directory"] / "actions.jsonl").unlink()
+    with pytest.raises(ValueError, match="missing calibration artifact"):
+        check_record(out, binary)
+
+
+@pytest.mark.parametrize("damage", ["actions", "metrics", "seeds", "configs", "command", "scope", "cadence"])
+def test_recheck_rejects_broken_evidence_and_truncated_declarations(tmp_path, monkeypatch, damage):
+    out, binary, _root, rows = _record(tmp_path, monkeypatch)
+    declaration_path = out / "declaration.json"
+    declaration = json.loads(declaration_path.read_text())
+    if damage in ("actions", "metrics"):
+        name = "actions.jsonl" if damage == "actions" else "metrics.bin"
+        (out / rows[0]["artifact_directory"] / name).write_bytes(b"{}\n" if damage == "actions" else b"fixture")
+    elif damage == "seeds":
+        declaration["seeds"] = [101]
+        declaration["cells"] = [cell for cell in declaration["cells"] if cell[-1] == 101]
+    elif damage == "configs":
+        declaration["configs"] = {}
+    else:
+        rows[0][damage] = {"command": ["wrong-controller"], "scope": "shared", "cadence": {"bad": -100}}[damage]
+        (out / "rows.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+    declaration_path.write_text(json.dumps(declaration))
+    with pytest.raises(ValueError):
+        check_record(out, binary)
+
+
+@pytest.mark.parametrize("damage", ["unsupported", "missing_params", "returncode", "missing_action", "missing_scientist"])
+def test_recheck_rejects_unusable_dispatches_or_incomplete_tick_metrics(tmp_path, monkeypatch, damage):
+    out, binary, _root, rows = _record(tmp_path, monkeypatch)
+    directory = out / rows[0]["artifact_directory"]
+    if damage in ("unsupported", "missing_params"):
+        path = directory / "actions.jsonl"
+        action = json.loads(path.read_text())
+        if damage == "unsupported":
+            action["action_name"] = "invented_action"
+        else:
+            action["params"] = {}
+        path.write_text(json.dumps(action) + "\n")
+    elif damage == "returncode":
+        rows[0]["returncode"] = 1
+        (out / "rows.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+    else:
+        with (directory / "metrics.bin").open("wb") as stream:
+            for tick in range(1, rows[0]["survival_ticks"] + 1):
+                agents = [dict(agent_id=0)] if damage == "missing_action" else []
+                record = msgpack.packb(dict(tick=tick, per_agent=agents))
+                stream.write(struct.pack("<I", len(record)) + record)
+    with pytest.raises(ValueError):
+        check_record(out, binary)
+
+
+def test_legitimate_noop_can_omit_action_parameters(tmp_path, monkeypatch):
+    out, binary, _root, rows = _record(tmp_path, monkeypatch)
+    path = out / rows[0]["artifact_directory"] / "actions.jsonl"
+    action = json.loads(path.read_text())
+    action["action_name"] = "noop"
+    del action["params"]
+    path.write_text(json.dumps(action) + "\n")
+    assert check_record(out, binary)["joint_action"]["status"] == "reference_gate_passed"
+
+
+def test_complete_post_score_metrics_tail_is_retained_but_not_scored(tmp_path, monkeypatch):
+    out, binary, _root, rows = _record(tmp_path, monkeypatch)
+    path = out / rows[0]["artifact_directory"] / "metrics.bin"
+    original = path.read_bytes()
+    with path.open("ab") as stream:
+        for tick in range(rows[0]["survival_ticks"] + 1, rows[0]["survival_ticks"] + 4):
+            frame = msgpack.packb(dict(tick=tick, per_agent=[dict(agent_id=0, action_type="gather")]))
+            stream.write(struct.pack("<I", len(frame)) + frame)
+    directory = path.parent
+    result_path = directory / "runner.log"
+    result = json.loads(result_path.read_text().removeprefix("RESULT_JSON: "))
+    result["steps"] += 1
+    result_path.write_text("RESULT_JSON: " + json.dumps(result) + "\n")
+    action_path = directory / "actions.jsonl"
+    action = json.loads(action_path.read_text())
+    action.update(step=2, tick=rows[0]["survival_ticks"] + 2)
+    with action_path.open("a") as stream:
+        stream.write(json.dumps(action) + "\n")
+    rows[0]["cadence"].update(post_score_dispatches=1, post_score_metric_ticks=3)
+    (out / "rows.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+    assert check_record(out, binary)["joint_action"]["status"] == "reference_gate_passed"
+    assert path.read_bytes().startswith(original)
+    path.write_bytes(original[:-10])
+    with pytest.raises(ValueError):
+        check_record(out, binary)
+
+
+def test_message_receipts_and_inboxes_are_separate_from_dispatch_steps(tmp_path, monkeypatch):
+    out, binary, _root, rows = _record(tmp_path, monkeypatch)
+    path = out / rows[0]["artifact_directory"] / "actions.jsonl"
+    with path.open("a") as stream:
+        for name, field in (("send_message", "message_receipts"), ("read_inbox", "inbox_rendered")):
+            stream.write(json.dumps(dict(record_type="action", action_name=name, agent_id=0,
+                                         tick=2, **{field: []})) + "\n")
+    rows[0]["cadence"]["auxiliary_message_records"] = 2
+    (out / "rows.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+    assert check_record(out, binary)["joint_action"]["status"] == "reference_gate_passed"
+    with path.open("a") as stream:
+        stream.write(json.dumps(dict(record_type="action", action_name="unknown", agent_id=0, tick=2)) + "\n")
+    with pytest.raises(ValueError, match="unsupported auxiliary"):
+        check_record(out, binary)
+
+
+def test_analysis_repair_preserves_original_errors_and_never_changes_frozen_gates(tmp_path, monkeypatch):
+    out, binary, _root, rows = _record(tmp_path, monkeypatch)
+    rows[0]["error"] = "old checker rejected a valid record"
+    (out / "rows.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+    initial = (out / "rows.jsonl").read_bytes()
+    assert check_record(out, binary, rebuild=True)["joint_action"]["status"] == "reference_gate_passed"
+    assert (out / "rows.initial.jsonl").read_bytes() == initial
+    rebuilt = json.loads((out / "rows.jsonl").read_text().splitlines()[0])
+    assert rebuilt["initial_validation_error"] == rows[0]["error"] and "error" not in rebuilt
+    assert check_record(out, binary)["joint_action"]["model_confirmation_admitted"] is False
+    with pytest.raises(ValueError, match="already preserved"):
+        check_record(out, binary, rebuild=True)

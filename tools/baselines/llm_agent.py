@@ -37,6 +37,8 @@ except ModuleNotFoundError:
     OpenAI = None
 from pydantic import ValidationError
 
+from decision_timing import DecisionTiming, validate_clock_input
+
 from llm_providers import (
     CONVERSE_EFFORT_SEMANTICS,
     CONVERSE_REASONING_REPLAY_LABEL,
@@ -1437,6 +1439,9 @@ def clock_charge_diagnostics(trace_path, loops):
     centralized = len(loops) == 1 and loops[0].agent_id is None
     recorded = {agent_id: 0 for agent_id in reported}
     invalid_rows = 0
+    precise_rows = 0
+    missing_inputs = 0
+    carries = {}
     try:
         with Path(trace_path).open() as rows:
             for line in rows:
@@ -1467,6 +1472,24 @@ def clock_charge_diagnostics(trace_path, loops):
                 charge = 0
                 if billed:
                     charge += ticks
+                    value = row.get("clock_input")
+                    if value is None:
+                        missing_inputs += 1
+                    else:
+                        key = "-1" if centralized else str(row.get("agent_id"))
+                        try:
+                            checked = validate_clock_input(value)
+                            rate = row.get("latency_replay_rate")
+                            if (type(rate) not in (int, float) or not math.isfinite(rate)
+                                    or rate <= 0 or checked != ticks or value["rate_hz"] != rate):
+                                raise ValueError("clock input disagrees with trace")
+                            if key in carries and not math.isclose(
+                                    carries[key], value["carry_before"], rel_tol=0, abs_tol=1e-12):
+                                raise ValueError("clock carry is discontinuous")
+                            carries[key] = value["carry_after"]
+                            precise_rows += 1
+                        except ValueError:
+                            invalid_rows += 1
                 if assigned is not None:
                     charge += assigned
                 if charge:
@@ -1488,6 +1511,9 @@ def clock_charge_diagnostics(trace_path, loops):
         "recorded_ticks_by_agent": recorded,
         "invalid_rows": invalid_rows,
         "charges_match": invalid_rows == 0 and recorded == reported,
+        "precise_input_rows": precise_rows,
+        "missing_clock_inputs": missing_inputs,
+        "precise_inputs_match": invalid_rows == 0 and missing_inputs == 0,
     }
 
 
@@ -1515,7 +1541,7 @@ def injected_values_sha256(values_ms) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def load_injected_latency(path, expected_model: str) -> dict:
+def load_injected_latency(path, expected_model: str, *, expected_architecture=None) -> dict:
     """Load and validate an injected-latency draw file (Amendment 1, B5).
 
     The file is produced by tools/experiments/build_injected_latency.py from
@@ -1560,11 +1586,17 @@ def load_injected_latency(path, expected_model: str) -> dict:
         raise ValueError(
             f"{path}: draw pool is for model {model!r}, episode runs {expected_model!r}"
         )
+    architecture = payload.get("source_architecture")
+    if architecture is not None and expected_architecture is not None \
+            and architecture != expected_architecture:
+        raise ValueError(f"{path}: draw pool architecture {architecture!r} differs "
+                         f"from {expected_architecture!r}")
     return {
         "values_ms": cleaned,
         "n": len(cleaned),
         "sha256": digest,
         "model": model,
+        "source_architecture": architecture,
         "source_run": payload.get("source_run"),
         "source_condition_id": payload.get("source_condition_id"),
         "seeds": payload.get("seeds"),
@@ -4567,6 +4599,8 @@ class AgentLoop:
         self.output_cap_retries_total = 0
         self.last_latency_advanced_ticks = 0
         self.last_injected_latency_ms = None
+        self.last_clock_input = None
+        self.decision_timing = None
         # Set by apply_latency_replay and consumed by the first row logged
         # afterwards, so exactly one trace row per provider call carries
         # clock_billed=True together with the ticks that call advanced.
@@ -4597,6 +4631,13 @@ class AgentLoop:
     # -- rows --
 
     def write_row(self, **record):
+        extra = dict(record.get("extra") or {})
+        timing = getattr(self, "decision_timing", None)
+        if timing is not None:
+            extra.setdefault("decision_timing", timing.snapshot())
+        if extra.get("clock_billed") and getattr(self, "last_clock_input", None) is not None:
+            extra.setdefault("clock_input", dict(self.last_clock_input))
+        record["extra"] = extra
         tracker = getattr(self.ep.env, "fog_tracker", None)
         if (tracker is not None and tracker.fogged
                 and (self.agent_id is not None or not tracker.per_agent)):
@@ -4750,8 +4791,8 @@ class AgentLoop:
         )
 
     def account_response_after_terminal(self, response, inference_wall_ms, request_retries):
-        # The optional cap must record even a response whose replay window
-        # ended the sim. Leave the uncapped trace and totals unchanged.
+        # A completed response still incurred tokens when its latency window
+        # ended the simulation. Record it even when no seat cost cap was set.
         self.account_usage(response)
         self.log_control_event(
             "response_after_terminal",
@@ -4787,11 +4828,14 @@ class AgentLoop:
         args = ep.args
         self.last_latency_advanced_ticks = 0
         self.last_injected_latency_ms = None
+        self.last_clock_input = None
         if ep.latency_replay_rate is None:
             return 0
         self.clock_bill_pending = True
         if getattr(self, "scripted_seat", False) and self.injected_sampler is None:
             # Measured wall time only; an injected draw is seeded and stays.
+            if getattr(args, "sample_model_latency_only", False):
+                self.clock_bill_pending = False
             return 0
         if self.injected_sampler is not None:
             self.last_injected_latency_ms = float(self.injected_sampler())
@@ -4799,11 +4843,22 @@ class AgentLoop:
         else:
             elapsed_seconds = max(0.0, float(inference_wall_ms) / 1000.0)
         elapsed_seconds += max(0.0, float(args.injected_delay))
+        carry_before = self.latency_tick_carry
         ticks, self.latency_tick_carry = latency_replay_ticks(
             elapsed_seconds,
             float(ep.latency_replay_rate),
             self.latency_tick_carry,
         )
+        self.last_clock_input = {
+            "measured_ms": float(inference_wall_ms),
+            "applied_ms": (self.last_injected_latency_ms if self.injected_sampler is not None
+                           else float(inference_wall_ms)),
+            "added_delay_ms": max(0.0, float(args.injected_delay)) * 1000,
+            "rate_hz": float(ep.latency_replay_rate),
+            "carry_before": carry_before, "carry_after": self.latency_tick_carry,
+            "charged_ticks": ticks, "requested_ticks": ticks,
+            "terminal_clipped": False, "sampled": self.injected_sampler is not None,
+        }
         if self.per_agent:
             self.pending_charge += ticks
             self.last_latency_advanced_ticks = ticks
@@ -4826,6 +4881,8 @@ class AgentLoop:
             if advanced <= 0:
                 break
             remaining -= advanced
+        self.last_clock_input["charged_ticks"] = self.last_latency_advanced_ticks
+        self.last_clock_input["terminal_clipped"] = bool(ep.finished and remaining > 0)
         return self.last_latency_advanced_ticks
 
     def log_control_event(
@@ -4852,6 +4909,8 @@ class AgentLoop:
         ep = self.ep
         args = ep.args
         billed = self.take_clock_billed() if clock_billed is None else bool(clock_billed)
+        if clock_billed is not None and billed:
+            self.take_clock_billed()
         final_tick = ep.last_tick if tick_after is None else int(tick_after)
         self.write_row(
             step=self.step,
@@ -4938,6 +4997,7 @@ class AgentLoop:
         ctx = self.ctx
         model_provider = self.provider
         self.pending_charge = 0
+        self.decision_timing = DecisionTiming()
         wall_start = ep.wall_start
         wall_budget = ep.wall_budget
         if (
@@ -4998,7 +5058,7 @@ class AgentLoop:
                 break
             try:
                 request_issued = True
-                response = model_provider.complete(
+                response = self.decision_timing.call(model_provider.complete,
                     api_messages,
                     self.tools,
                     timeout_seconds=call_timeout,
@@ -5117,7 +5177,7 @@ class AgentLoop:
                         f"{request_retries}/{args.request_retries} "
                         f"({failed_wall_ms:.0f} ms not clock-billed)"
                     )
-                    time.sleep(delay)
+                    self.decision_timing.sleep(delay, sleeper=time.sleep)
                     inference_wall_start = time.monotonic()
                     continue
                 if time.monotonic() - wall_start >= wall_budget:
@@ -5260,17 +5320,15 @@ class AgentLoop:
                 },
             )
             if ep.finished:
-                if ep.seat_model_budget_usd is not None:
-                    self.account_response_after_terminal(
-                        response, inference_wall_ms, request_retries
-                    )
-                return Turn("break")
-        self.apply_latency_replay(inference_wall_ms)
-        if ep.finished:
-            if ep.seat_model_budget_usd is not None:
                 self.account_response_after_terminal(
                     response, inference_wall_ms, request_retries
                 )
+                return Turn("break")
+        self.apply_latency_replay(inference_wall_ms)
+        if ep.finished:
+            self.account_response_after_terminal(
+                response, inference_wall_ms, request_retries
+            )
             return Turn("break")
         served_model = response.served_model
         api_model = ep.api_model
@@ -5336,6 +5394,8 @@ class AgentLoop:
             return Turn("break")
         provider_extra = {
             "provider": args.provider,
+            "decision_timing": self.decision_timing.snapshot(),
+            "clock_input": self.last_clock_input,
             "provider_response_id": response.provider_response_id,
             "served_model": served_model,
             "inference_wall_ms": round(inference_wall_ms, 1),
@@ -6547,7 +6607,8 @@ def run_agent(args):
     injected_latency_seed = None
     injected_file = getattr(args, "injected_latency_file", None)
     if injected_file:
-        injected_latency = load_injected_latency(injected_file, args.model)
+        injected_latency = load_injected_latency(injected_file, args.model,
+                                                 expected_architecture=architecture)
         injected_latency_seed = getattr(args, "injected_latency_seed", None)
         if injected_latency_seed is None:
             injected_latency_seed = args.seed if args.seed is not None else 0
@@ -6746,6 +6807,8 @@ def run_agent(args):
             "injected_latency_seed": injected_latency_seed,
             "injected_delay_ms": injected_delay_ms,
         }
+        if getattr(args, "sample_model_latency_only", False):
+            clock_parameters["sample_model_latency_only"] = True
         step_logger = StepLogger(
             step_log_path,
             source=provider_source_label(args),
@@ -6850,7 +6913,8 @@ def run_agent(args):
                         injected_latency["values_ms"], injected_latency_seed,
                         stream=agent_id,
                     )
-                    if injected_latency else None
+                    if injected_latency and not (agent_id in scripted_seats
+                        and getattr(args, "sample_model_latency_only", False)) else None
                 )
                 loops.append(AgentLoop(
                     episode, provider=agent_provider, ctx=agent_ctx,
@@ -7918,6 +7982,12 @@ def main():
         type=int,
         default=None,
         help="RNG seed for the injected-latency draws (default: --seed).",
+    )
+    parser.add_argument(
+        "--sample-model-latency-only", action="store_true",
+        help="Keep scripted seats free of measured and sampled inference delays; "
+             "use on both arms of a mixed-team clock comparison. Default keeps "
+             "historical sampled delays on scripted seats.",
     )
     parser.add_argument(
         "--no-realtime",

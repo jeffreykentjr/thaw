@@ -79,6 +79,15 @@ def test_four_scientist_scale_rechecks_oracle_and_archived_hold():
     assert not report["benchmark_admitted"]
 
 
+def test_four_scientist_port_rechecks_scale_without_inheriting_failed_legibility():
+    card = load_card(ROOT / "docs/reboot/certification/e5_sm4_dev.json")
+    report = certify(card)
+    assert report["gates"]["oracle_schedule"] == "pass"
+    assert report["gates"]["oracle_verified_min"] == 32.85
+    assert report["legibility"]["status"] == "prepared_not_run"
+    assert not report["benchmark_admitted"]
+
+
 def test_four_scientist_scale_rejects_bad_schedule_and_changed_threshold(monkeypatch, tmp_path):
     card = load_card(SCALE_FOUR_CARD)
     changed = deepcopy(card)

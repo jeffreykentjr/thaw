@@ -30,6 +30,7 @@ import argparse
 import datetime as dt
 import hashlib
 import json
+import math
 import statistics
 import subprocess
 import sys
@@ -41,6 +42,7 @@ for _p in (str(_HERE), str(_HERE.parent), str(_HERE.parents[1])):
         sys.path.insert(0, _p)
 
 from episode_metrics import _nearest_rank, _trace_rows, episode_behavior  # noqa: E402
+from tools.baselines.decision_timing import validate_clock_input  # noqa: E402
 
 KIND = "injected_latency_draws"
 SCHEMA_VERSION = 1
@@ -48,6 +50,7 @@ ROW_FILTER = (
     "record_type==step and agent_id>=0 and inference_wall_ms is numeric; "
     "latest attempt per seed"
 )
+BILLED_ROW_FILTER = "clock_billed==true; exact measured clock_input, including compaction"
 
 
 def values_sha256(values_ms) -> str:
@@ -93,6 +96,31 @@ def latencies_from_rows(rows) -> list[float]:
     return out
 
 
+def billed_latencies_from_rows(rows) -> list[float]:
+    """All actual billed windows, including centralized summary requests."""
+    values = []
+    for row in rows:
+        billed = row.get("clock_billed", False)
+        if type(billed) is not bool:
+            raise ValueError("source clock_billed must be a boolean")
+        if not billed:
+            continue
+        recorded_ticks = row.get("latency_advanced_ticks")
+        rate = row.get("latency_replay_rate")
+        if (type(recorded_ticks) is not int or recorded_ticks < 0
+                or type(rate) not in (int, float) or not math.isfinite(rate) or rate <= 0):
+            raise ValueError("source ticks and rate must be valid numeric charges")
+        value = row.get("clock_input")
+        try:
+            ticks = validate_clock_input(value)
+        except ValueError as exc:
+            raise ValueError("billed source window lacks valid precise clock input") from exc
+        if (value["sampled"] or ticks != recorded_ticks or value["rate_hz"] != rate):
+            raise ValueError("source must be measured latency with matching recorded charges")
+        values.append(value["measured_ms"])
+    return values
+
+
 def latest_attempt_traces(condition_dir: Path) -> dict[int, Path]:
     """seed -> highest-attempt trace (.jsonl or .jsonl.gz) under a condition
     dir. Both suffixes are stripped before the slug is parsed, so gzipped
@@ -128,7 +156,8 @@ def git_head(run_dir: Path):
         return None
 
 
-def build_pool(run_dir: Path, condition: str, seeds: list[int], model=None) -> dict:
+def build_pool(run_dir: Path, condition: str, seeds: list[int], model=None,
+               *, billed_windows=False) -> dict:
     condition_dir = run_dir / condition
     if not condition_dir.is_dir():
         raise SystemExit(f"no condition directory {condition_dir}")
@@ -136,6 +165,7 @@ def build_pool(run_dir: Path, condition: str, seeds: list[int], model=None) -> d
     values: list[float] = []
     source_traces = []
     header_model = None
+    source_architecture = None
     per_seed = []
     for seed in seeds:
         path = traces.get(seed)
@@ -143,8 +173,21 @@ def build_pool(run_dir: Path, condition: str, seeds: list[int], model=None) -> d
             raise SystemExit(f"{condition}: no trace for seed {seed}")
         rows = _trace_rows(path)
         if rows and rows[0].get("record_type") == "episode_header":
-            header_model = header_model or rows[0].get("api_model") or rows[0].get("model")
-        seed_values = latencies_from_rows(rows)
+            current_model = rows[0].get("api_model") or rows[0].get("model")
+            current_architecture = rows[0].get("architecture")
+            if billed_windows:
+                if (not current_model or current_architecture not in ("centralized", "per-agent")
+                        or (header_model is not None and header_model != current_model)
+                        or (model is not None and model != current_model)
+                        or (source_architecture is not None
+                            and source_architecture != current_architecture)):
+                    raise ValueError("billed-window source models or architectures differ")
+                source_architecture = current_architecture
+            header_model = header_model or current_model
+        elif billed_windows:
+            raise ValueError("billed-window source needs an episode header")
+        seed_values = (billed_latencies_from_rows(rows) if billed_windows
+                       else latencies_from_rows(rows))
         if not seed_values:
             raise SystemExit(f"{path}: no latency rows")
         attempt = int(path.name.split("_a", 1)[1].split(".")[0])
@@ -178,7 +221,8 @@ def build_pool(run_dir: Path, condition: str, seeds: list[int], model=None) -> d
         "source_run_git_sha": git_head(run_dir),
         "source_traces": source_traces,
         "seeds": seeds,
-        "row_filter": ROW_FILTER,
+        "row_filter": BILLED_ROW_FILTER if billed_windows else ROW_FILTER,
+        **({"source_architecture": source_architecture} if billed_windows else {}),
         "n": len(values),
         "stats": {
             "p50_ms": _nearest_rank(values, 0.5),
@@ -202,8 +246,11 @@ def main(argv=None) -> int:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--model", default=None,
                         help="override the model recorded in the trace header")
+    parser.add_argument("--billed-windows", action="store_true",
+                        help="require precise measured inputs and include all charged summary windows")
     args = parser.parse_args(argv)
-    pool = build_pool(args.run_dir, args.condition, parse_seeds(args.seeds), args.model)
+    pool = build_pool(args.run_dir, args.condition, parse_seeds(args.seeds), args.model,
+                      billed_windows=args.billed_windows)
     per_seed = pool.pop("_per_seed")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(pool, indent=1) + "\n")

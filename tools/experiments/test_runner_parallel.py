@@ -55,6 +55,16 @@ def test_build_profile_from_cargo_layout(tmp_path):
     assert rlm.simulator_build_profile(tmp_path / "bin" / "thaw-sim") == "unknown"
 
 
+def test_model_only_latency_option_reaches_the_agent_command(tmp_path):
+    args = _args(tmp_path, "--llm-sample-model-latency-only")
+    cells = rlm.enumerate_cells(batch_id="latency-control", family="econ",
+                                k_grid=[1], rt_rates=[8])
+    cell = next(item for item in cells if item["stratum"] == "llm")
+    paths = {"trace": tmp_path / "trace.jsonl", "log": tmp_path / "run.log"}
+    command = rlm.command_for_args(cell, 1, paths, args)
+    assert "--sample-model-latency-only" in command
+
+
 def test_sim_binary_flag_exports_env(tmp_path, monkeypatch):
     monkeypatch.delenv("THAW_SIM_BINARY", raising=False)
     binary = _fake_binary(tmp_path / "target" / "release" / "thaw-sim")

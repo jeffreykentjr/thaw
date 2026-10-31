@@ -1,0 +1,1395 @@
+{
+  "benchmark_admitted": false,
+  "cost_units": "environment steps, submitted actions, simulator energy and generation-plus-episode wall seconds; no paid model calls",
+  "failures": [],
+  "generator_config": "generator_configs/tech_heldout_v1.json",
+  "goal_budget_tick": 3000,
+  "goal_tick_resolution": "first observed tick; policy samples every 10 ticks",
+  "heldout_evaluation": false,
+  "horizon_tick": 3000,
+  "rows": [
+    {
+      "passive": {
+        "actions": [],
+        "batches": [],
+        "control": "passive",
+        "deposit_plan": [],
+        "episode_sha256": "78735d705464ad9986809fc546d65bf4604e3f641e5bed777239d672fa2a0832",
+        "goal_mode": "all",
+        "goal_node_count": 9,
+        "goal_nodes": [
+          "r1_0",
+          "r1_1",
+          "r1_2",
+          "r2_0",
+          "r2_1",
+          "r2_2",
+          "r3_0",
+          "r3_1",
+          "r3_2"
+        ],
+        "goal_tick": null,
+        "goal_tick_window": null,
+        "outcome": "partial",
+        "research": {
+          "criterion": "CompleteResearch { node_ids: [\"r1_0\", \"r1_1\", \"r1_2\", \"r2_0\", \"r2_1\", \"r2_2\", \"r3_0\", \"r3_1\", \"r3_2\"] }",
+          "detail": "committed 0 of 9 required research nodes",
+          "met": false
+        },
+        "seed": 0,
+        "steps": 15,
+        "tick": 3000,
+        "total_energy_spent": 0.0,
+        "tree_sha256": "b1c0f0304d65b0452d2b61798f75f8185626b3ac548ad0d25c8e70603cbaf1bb",
+        "unlocked": [
+          "survey"
+        ],
+        "wall_seconds": 0.313
+      },
+      "reference": {
+        "actions": [
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": -80.0,
+                "y": 0.0
+              }
+            },
+            "tick": 1
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 9
+            },
+            "tick": 161
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 9
+            },
+            "tick": 181
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 9
+            },
+            "tick": 201
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            "tick": 221
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 0,
+              "station": 0
+            },
+            "tick": 381
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 1,
+              "station": 0
+            },
+            "tick": 421
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 2,
+              "station": 0
+            },
+            "tick": 461
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 0,
+              "target": 0
+            },
+            "tick": 501
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 90.0,
+                "y": 30.0
+              }
+            },
+            "tick": 511
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 10
+            },
+            "tick": 701
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 10
+            },
+            "tick": 721
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            "tick": 741
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 0,
+              "station": 0
+            },
+            "tick": 931
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 2,
+              "station": 0
+            },
+            "tick": 971
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 0,
+              "target": 0
+            },
+            "tick": 1011
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 1,
+              "target": 0
+            },
+            "tick": 1021
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 3,
+              "target": 0
+            },
+            "tick": 1031
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 2,
+              "target": 0
+            },
+            "tick": 1041
+          }
+        ],
+        "batches": [
+          {
+            "count": 3,
+            "item": "heat_cell",
+            "tick": 1
+          },
+          {
+            "count": 2,
+            "item": "fuel_rod",
+            "tick": 511
+          }
+        ],
+        "control": "policy",
+        "deposit_plan": [
+          "heat_cell",
+          "fuel_rod",
+          "heat_cell",
+          "heat_cell",
+          "fuel_rod"
+        ],
+        "episode_sha256": "78735d705464ad9986809fc546d65bf4604e3f641e5bed777239d672fa2a0832",
+        "goal_mode": "all",
+        "goal_node_count": 9,
+        "goal_nodes": [
+          "r1_0",
+          "r1_1",
+          "r1_2",
+          "r2_0",
+          "r2_1",
+          "r2_2",
+          "r3_0",
+          "r3_1",
+          "r3_2"
+        ],
+        "goal_tick": 1051,
+        "goal_tick_window": [
+          1042,
+          1051
+        ],
+        "outcome": "win",
+        "research": {
+          "criterion": "CompleteResearch { node_ids: [\"r1_0\", \"r1_1\", \"r1_2\", \"r2_0\", \"r2_1\", \"r2_2\", \"r3_0\", \"r3_1\", \"r3_2\"] }",
+          "detail": "committed 9 of 9 required research nodes",
+          "met": true
+        },
+        "seed": 0,
+        "steps": 300,
+        "tick": 3000,
+        "total_energy_spent": 50.711525,
+        "tree_sha256": "b1c0f0304d65b0452d2b61798f75f8185626b3ac548ad0d25c8e70603cbaf1bb",
+        "unlocked": [
+          "r1_0",
+          "r1_1",
+          "r1_2",
+          "r2_0",
+          "r2_1",
+          "r2_2",
+          "r3_0",
+          "r3_1",
+          "r3_2",
+          "survey"
+        ],
+        "wall_seconds": 0.524
+      },
+      "seed": 0
+    },
+    {
+      "passive": {
+        "actions": [],
+        "batches": [],
+        "control": "passive",
+        "deposit_plan": [],
+        "episode_sha256": "c8f49b32dfc730b4461940600d44a73dc81063780a200d4b3fec108e104fc1f6",
+        "goal_mode": "all",
+        "goal_node_count": 9,
+        "goal_nodes": [
+          "r1_0",
+          "r1_1",
+          "r1_2",
+          "r2_0",
+          "r2_1",
+          "r2_2",
+          "r3_0",
+          "r3_1",
+          "r3_2"
+        ],
+        "goal_tick": null,
+        "goal_tick_window": null,
+        "outcome": "partial",
+        "research": {
+          "criterion": "CompleteResearch { node_ids: [\"r1_0\", \"r1_1\", \"r1_2\", \"r2_0\", \"r2_1\", \"r2_2\", \"r3_0\", \"r3_1\", \"r3_2\"] }",
+          "detail": "committed 0 of 9 required research nodes",
+          "met": false
+        },
+        "seed": 1,
+        "steps": 15,
+        "tick": 3000,
+        "total_energy_spent": 0.0,
+        "tree_sha256": "5fc08bc058b0a4de447fbb9e1a753b2cb7f72c348cb953f6d7cf38da495f129d",
+        "unlocked": [
+          "survey"
+        ],
+        "wall_seconds": 0.327
+      },
+      "reference": {
+        "actions": [
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": -80.0,
+                "y": 0.0
+              }
+            },
+            "tick": 1
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 9
+            },
+            "tick": 161
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 9
+            },
+            "tick": 181
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 9
+            },
+            "tick": 201
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            "tick": 221
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 0,
+              "station": 0
+            },
+            "tick": 381
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 1,
+              "station": 0
+            },
+            "tick": 421
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 2,
+              "station": 0
+            },
+            "tick": 461
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 0,
+              "target": 0
+            },
+            "tick": 501
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 90.0,
+                "y": 30.0
+              }
+            },
+            "tick": 511
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 10
+            },
+            "tick": 701
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 10
+            },
+            "tick": 721
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            "tick": 741
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 0,
+              "station": 0
+            },
+            "tick": 931
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 2,
+              "station": 0
+            },
+            "tick": 971
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 0,
+              "target": 0
+            },
+            "tick": 1011
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 1,
+              "target": 0
+            },
+            "tick": 1021
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 2,
+              "target": 0
+            },
+            "tick": 1031
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 3,
+              "target": 0
+            },
+            "tick": 1041
+          }
+        ],
+        "batches": [
+          {
+            "count": 3,
+            "item": "heat_cell",
+            "tick": 1
+          },
+          {
+            "count": 2,
+            "item": "fuel_rod",
+            "tick": 511
+          }
+        ],
+        "control": "policy",
+        "deposit_plan": [
+          "heat_cell",
+          "fuel_rod",
+          "heat_cell",
+          "fuel_rod",
+          "heat_cell"
+        ],
+        "episode_sha256": "c8f49b32dfc730b4461940600d44a73dc81063780a200d4b3fec108e104fc1f6",
+        "goal_mode": "all",
+        "goal_node_count": 9,
+        "goal_nodes": [
+          "r1_0",
+          "r1_1",
+          "r1_2",
+          "r2_0",
+          "r2_1",
+          "r2_2",
+          "r3_0",
+          "r3_1",
+          "r3_2"
+        ],
+        "goal_tick": 1051,
+        "goal_tick_window": [
+          1042,
+          1051
+        ],
+        "outcome": "win",
+        "research": {
+          "criterion": "CompleteResearch { node_ids: [\"r1_0\", \"r1_1\", \"r1_2\", \"r2_0\", \"r2_1\", \"r2_2\", \"r3_0\", \"r3_1\", \"r3_2\"] }",
+          "detail": "committed 9 of 9 required research nodes",
+          "met": true
+        },
+        "seed": 1,
+        "steps": 300,
+        "tick": 3000,
+        "total_energy_spent": 50.711525,
+        "tree_sha256": "5fc08bc058b0a4de447fbb9e1a753b2cb7f72c348cb953f6d7cf38da495f129d",
+        "unlocked": [
+          "r1_0",
+          "r1_1",
+          "r1_2",
+          "r2_0",
+          "r2_1",
+          "r2_2",
+          "r3_0",
+          "r3_1",
+          "r3_2",
+          "survey"
+        ],
+        "wall_seconds": 0.522
+      },
+      "seed": 1
+    },
+    {
+      "passive": {
+        "actions": [],
+        "batches": [],
+        "control": "passive",
+        "deposit_plan": [],
+        "episode_sha256": "dcf90f4182d9e1c2a9edaef21238ae276067fa74a1b4a08dd46b30d46247842a",
+        "goal_mode": "all",
+        "goal_node_count": 9,
+        "goal_nodes": [
+          "r1_0",
+          "r1_1",
+          "r1_2",
+          "r2_0",
+          "r2_1",
+          "r2_2",
+          "r3_0",
+          "r3_1",
+          "r3_2"
+        ],
+        "goal_tick": null,
+        "goal_tick_window": null,
+        "outcome": "partial",
+        "research": {
+          "criterion": "CompleteResearch { node_ids: [\"r1_0\", \"r1_1\", \"r1_2\", \"r2_0\", \"r2_1\", \"r2_2\", \"r3_0\", \"r3_1\", \"r3_2\"] }",
+          "detail": "committed 0 of 9 required research nodes",
+          "met": false
+        },
+        "seed": 7,
+        "steps": 15,
+        "tick": 3000,
+        "total_energy_spent": 0.0,
+        "tree_sha256": "7813811782b063e7310e4628139878cb3cef0bde6c8df1d99ba019a033b308c5",
+        "unlocked": [
+          "survey"
+        ],
+        "wall_seconds": 0.319
+      },
+      "reference": {
+        "actions": [
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": -80.0,
+                "y": 0.0
+              }
+            },
+            "tick": 1
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 9
+            },
+            "tick": 161
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 9
+            },
+            "tick": 181
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            "tick": 201
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 0,
+              "station": 0
+            },
+            "tick": 361
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 1,
+              "station": 0
+            },
+            "tick": 401
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 0,
+              "target": 0
+            },
+            "tick": 441
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 90.0,
+                "y": 30.0
+              }
+            },
+            "tick": 451
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 10
+            },
+            "tick": 641
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 10
+            },
+            "tick": 661
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 10
+            },
+            "tick": 681
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            "tick": 701
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 0,
+              "station": 0
+            },
+            "tick": 891
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 1,
+              "station": 0
+            },
+            "tick": 931
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 3,
+              "station": 0
+            },
+            "tick": 971
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 0,
+              "target": 0
+            },
+            "tick": 1011
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 2,
+              "target": 0
+            },
+            "tick": 1021
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 1,
+              "target": 0
+            },
+            "tick": 1031
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 3,
+              "target": 0
+            },
+            "tick": 1041
+          }
+        ],
+        "batches": [
+          {
+            "count": 2,
+            "item": "heat_cell",
+            "tick": 1
+          },
+          {
+            "count": 3,
+            "item": "fuel_rod",
+            "tick": 451
+          }
+        ],
+        "control": "policy",
+        "deposit_plan": [
+          "heat_cell",
+          "fuel_rod",
+          "heat_cell",
+          "fuel_rod",
+          "fuel_rod"
+        ],
+        "episode_sha256": "dcf90f4182d9e1c2a9edaef21238ae276067fa74a1b4a08dd46b30d46247842a",
+        "goal_mode": "all",
+        "goal_node_count": 9,
+        "goal_nodes": [
+          "r1_0",
+          "r1_1",
+          "r1_2",
+          "r2_0",
+          "r2_1",
+          "r2_2",
+          "r3_0",
+          "r3_1",
+          "r3_2"
+        ],
+        "goal_tick": 1051,
+        "goal_tick_window": [
+          1042,
+          1051
+        ],
+        "outcome": "win",
+        "research": {
+          "criterion": "CompleteResearch { node_ids: [\"r1_0\", \"r1_1\", \"r1_2\", \"r2_0\", \"r2_1\", \"r2_2\", \"r3_0\", \"r3_1\", \"r3_2\"] }",
+          "detail": "committed 9 of 9 required research nodes",
+          "met": true
+        },
+        "seed": 7,
+        "steps": 300,
+        "tick": 3000,
+        "total_energy_spent": 50.711525,
+        "tree_sha256": "7813811782b063e7310e4628139878cb3cef0bde6c8df1d99ba019a033b308c5",
+        "unlocked": [
+          "r1_0",
+          "r1_1",
+          "r1_2",
+          "r2_0",
+          "r2_1",
+          "r2_2",
+          "r3_0",
+          "r3_1",
+          "r3_2",
+          "survey"
+        ],
+        "wall_seconds": 0.518
+      },
+      "seed": 7
+    },
+    {
+      "passive": {
+        "actions": [],
+        "batches": [],
+        "control": "passive",
+        "deposit_plan": [],
+        "episode_sha256": "54a887a0d33fe04751a3b7b6b1250bbfb5332ea66ca0dd96b3913340de36bcf2",
+        "goal_mode": "all",
+        "goal_node_count": 9,
+        "goal_nodes": [
+          "r1_0",
+          "r1_1",
+          "r1_2",
+          "r2_0",
+          "r2_1",
+          "r2_2",
+          "r3_0",
+          "r3_1",
+          "r3_2"
+        ],
+        "goal_tick": null,
+        "goal_tick_window": null,
+        "outcome": "partial",
+        "research": {
+          "criterion": "CompleteResearch { node_ids: [\"r1_0\", \"r1_1\", \"r1_2\", \"r2_0\", \"r2_1\", \"r2_2\", \"r3_0\", \"r3_1\", \"r3_2\"] }",
+          "detail": "committed 0 of 9 required research nodes",
+          "met": false
+        },
+        "seed": 42,
+        "steps": 15,
+        "tick": 3000,
+        "total_energy_spent": 0.0,
+        "tree_sha256": "9747dda2ce36945cf46c4470025db318d92f9f031d774501a6eeefeb540c2129",
+        "unlocked": [
+          "survey"
+        ],
+        "wall_seconds": 0.32
+      },
+      "reference": {
+        "actions": [
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": -80.0,
+                "y": 0.0
+              }
+            },
+            "tick": 1
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 9
+            },
+            "tick": 161
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 9
+            },
+            "tick": 181
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 9
+            },
+            "tick": 201
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            "tick": 221
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 0,
+              "station": 0
+            },
+            "tick": 381
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 1,
+              "station": 0
+            },
+            "tick": 421
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 2,
+              "station": 0
+            },
+            "tick": 461
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 0,
+              "target": 0
+            },
+            "tick": 501
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 90.0,
+                "y": 30.0
+              }
+            },
+            "tick": 511
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 10
+            },
+            "tick": 701
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 10
+            },
+            "tick": 721
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            "tick": 741
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 0,
+              "station": 0
+            },
+            "tick": 931
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 2,
+              "station": 0
+            },
+            "tick": 971
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 0,
+              "target": 0
+            },
+            "tick": 1011
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 1,
+              "target": 0
+            },
+            "tick": 1021
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 2,
+              "target": 0
+            },
+            "tick": 1031
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 3,
+              "target": 0
+            },
+            "tick": 1041
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 90.0,
+                "y": 30.0
+              }
+            },
+            "tick": 1051
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 10
+            },
+            "tick": 1241
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            "tick": 1261
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 0,
+              "station": 0
+            },
+            "tick": 1451
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 1,
+              "target": 0
+            },
+            "tick": 1491
+          }
+        ],
+        "batches": [
+          {
+            "count": 3,
+            "item": "heat_cell",
+            "tick": 1
+          },
+          {
+            "count": 2,
+            "item": "fuel_rod",
+            "tick": 511
+          },
+          {
+            "count": 1,
+            "item": "fuel_rod",
+            "tick": 1051
+          }
+        ],
+        "control": "policy",
+        "deposit_plan": [
+          "heat_cell",
+          "fuel_rod",
+          "heat_cell",
+          "fuel_rod",
+          "heat_cell",
+          "fuel_rod"
+        ],
+        "episode_sha256": "54a887a0d33fe04751a3b7b6b1250bbfb5332ea66ca0dd96b3913340de36bcf2",
+        "goal_mode": "all",
+        "goal_node_count": 9,
+        "goal_nodes": [
+          "r1_0",
+          "r1_1",
+          "r1_2",
+          "r2_0",
+          "r2_1",
+          "r2_2",
+          "r3_0",
+          "r3_1",
+          "r3_2"
+        ],
+        "goal_tick": 1501,
+        "goal_tick_window": [
+          1492,
+          1501
+        ],
+        "outcome": "win",
+        "research": {
+          "criterion": "CompleteResearch { node_ids: [\"r1_0\", \"r1_1\", \"r1_2\", \"r2_0\", \"r2_1\", \"r2_2\", \"r3_0\", \"r3_1\", \"r3_2\"] }",
+          "detail": "committed 9 of 9 required research nodes",
+          "met": true
+        },
+        "seed": 42,
+        "steps": 300,
+        "tick": 3000,
+        "total_energy_spent": 78.22348,
+        "tree_sha256": "9747dda2ce36945cf46c4470025db318d92f9f031d774501a6eeefeb540c2129",
+        "unlocked": [
+          "r1_0",
+          "r1_1",
+          "r1_2",
+          "r2_0",
+          "r2_1",
+          "r2_2",
+          "r3_0",
+          "r3_1",
+          "r3_2",
+          "survey"
+        ],
+        "wall_seconds": 0.52
+      },
+      "seed": 42
+    },
+    {
+      "passive": {
+        "actions": [],
+        "batches": [],
+        "control": "passive",
+        "deposit_plan": [],
+        "episode_sha256": "820ffd3b171b0276357e5729fb17a3f06dc93c31b2575e167ce8d4ce3195287d",
+        "goal_mode": "all",
+        "goal_node_count": 9,
+        "goal_nodes": [
+          "r1_0",
+          "r1_1",
+          "r1_2",
+          "r2_0",
+          "r2_1",
+          "r2_2",
+          "r3_0",
+          "r3_1",
+          "r3_2"
+        ],
+        "goal_tick": null,
+        "goal_tick_window": null,
+        "outcome": "partial",
+        "research": {
+          "criterion": "CompleteResearch { node_ids: [\"r1_0\", \"r1_1\", \"r1_2\", \"r2_0\", \"r2_1\", \"r2_2\", \"r3_0\", \"r3_1\", \"r3_2\"] }",
+          "detail": "committed 0 of 9 required research nodes",
+          "met": false
+        },
+        "seed": 9223372036854775807,
+        "steps": 15,
+        "tick": 3000,
+        "total_energy_spent": 0.0,
+        "tree_sha256": "01bb14464ed755f42617f26cad435b8d54cd98c0f2a4203f59e819efa541ed28",
+        "unlocked": [
+          "survey"
+        ],
+        "wall_seconds": 0.319
+      },
+      "reference": {
+        "actions": [
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": -80.0,
+                "y": 0.0
+              }
+            },
+            "tick": 1
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 9
+            },
+            "tick": 161
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            "tick": 181
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 0,
+              "station": 0
+            },
+            "tick": 341
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 90.0,
+                "y": 30.0
+              }
+            },
+            "tick": 381
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 10
+            },
+            "tick": 571
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 10
+            },
+            "tick": 591
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 10
+            },
+            "tick": 611
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            "tick": 631
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 0,
+              "station": 0
+            },
+            "tick": 821
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 2,
+              "station": 0
+            },
+            "tick": 861
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 3,
+              "station": 0
+            },
+            "tick": 901
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 0,
+              "target": 0
+            },
+            "tick": 941
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 2,
+              "target": 0
+            },
+            "tick": 951
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 1,
+              "target": 0
+            },
+            "tick": 961
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 3,
+              "target": 0
+            },
+            "tick": 971
+          }
+        ],
+        "batches": [],
+        "control": "policy",
+        "deposit_plan": [
+          "fuel_rod",
+          "fuel_rod",
+          "heat_cell",
+          "fuel_rod"
+        ],
+        "episode_sha256": "820ffd3b171b0276357e5729fb17a3f06dc93c31b2575e167ce8d4ce3195287d",
+        "goal_mode": "all",
+        "goal_node_count": 9,
+        "goal_nodes": [
+          "r1_0",
+          "r1_1",
+          "r1_2",
+          "r2_0",
+          "r2_1",
+          "r2_2",
+          "r3_0",
+          "r3_1",
+          "r3_2"
+        ],
+        "goal_tick": 981,
+        "goal_tick_window": [
+          972,
+          981
+        ],
+        "outcome": "win",
+        "research": {
+          "criterion": "CompleteResearch { node_ids: [\"r1_0\", \"r1_1\", \"r1_2\", \"r2_0\", \"r2_1\", \"r2_2\", \"r3_0\", \"r3_1\", \"r3_2\"] }",
+          "detail": "committed 9 of 9 required research nodes",
+          "met": true
+        },
+        "seed": 9223372036854775807,
+        "steps": 300,
+        "tick": 3000,
+        "total_energy_spent": 50.711525,
+        "tree_sha256": "01bb14464ed755f42617f26cad435b8d54cd98c0f2a4203f59e819efa541ed28",
+        "unlocked": [
+          "r1_0",
+          "r1_1",
+          "r1_2",
+          "r2_0",
+          "r2_1",
+          "r2_2",
+          "r3_0",
+          "r3_1",
+          "r3_2",
+          "survey"
+        ],
+        "wall_seconds": 0.531
+      },
+      "seed": 9223372036854775807
+    }
+  ],
+  "schema_version": 1,
+  "scope": "public_heldout_smoke_development_only",
+  "sim_binary": "~/Documents/scratch/thaw/target/headless-research/release/thaw-sim",
+  "status": "passed",
+  "summary": {
+    "deposit_plan_lengths": {
+      "4": 1,
+      "5": 3,
+      "6": 1
+    },
+    "deposit_plan_patterns": {
+      "fuel_rod,fuel_rod,heat_cell,fuel_rod": 1,
+      "heat_cell,fuel_rod,heat_cell,fuel_rod,fuel_rod": 1,
+      "heat_cell,fuel_rod,heat_cell,fuel_rod,heat_cell": 1,
+      "heat_cell,fuel_rod,heat_cell,fuel_rod,heat_cell,fuel_rod": 1,
+      "heat_cell,fuel_rod,heat_cell,heat_cell,fuel_rod": 1
+    },
+    "pairs": 5,
+    "passive_environment_steps_total": 75,
+    "passive_goal_observed": 0,
+    "passive_sim_energy_total": 0.0,
+    "passive_wall_seconds_total": 1.598,
+    "reference_actions": {
+      "Deposit": 25,
+      "Gather": 25,
+      "Move": 22,
+      "Process": 25
+    },
+    "reference_environment_steps_total": 1500,
+    "reference_goal_observed": 5,
+    "reference_goal_tick_by_deposits": {
+      "4": {
+        "max": 981,
+        "median": 981,
+        "min": 981,
+        "runs": 1
+      },
+      "5": {
+        "max": 1051,
+        "median": 1051,
+        "min": 1051,
+        "runs": 3
+      },
+      "6": {
+        "max": 1501,
+        "median": 1501,
+        "min": 1501,
+        "runs": 1
+      }
+    },
+    "reference_goal_tick_observed": {
+      "max": 1501,
+      "median": 1051,
+      "min": 981
+    },
+    "reference_sim_energy_total": 281.07,
+    "reference_wall_seconds_total": 2.615,
+    "unique_graphs": 5
+  }
+}
