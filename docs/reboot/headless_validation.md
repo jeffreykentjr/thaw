@@ -47,6 +47,16 @@ retains its initial and one denser-cadence redesign. Both settings are gated out
 and end model work for this sprint. The observed thaw episodes do not block
 routes. Roles, scale and flood navigation retain their separate evidence gaps.
 
+The observed-delay reference diagnostic
+now has a complete, independently audited 72-episode repeat. Its two earlier
+instrument attempts remain excluded. The one script does not hold consistently
+across the four source/scheduler conditions even at the historical eight-tick
+charge rate; both higher rates lose every reference episode. The next free
+calibration must establish baseline holding with matched competent and naive
+scripts under these observed delays before selecting primary operating points.
+This diagnostic supplies no modifier contrast, model ranking or architecture
+effect, and does not reopen the failed resource/thaw cards.
+
 The episode guide is the feature-level index within these families. Every
 implemented mechanic needs an experimental answer or a documented calibration
 failure. A model ranking is not required for a useful negative result.

@@ -324,4 +324,8 @@ The original 100 USD additional grant has used 44.0127158735 USD, leaving
 instrument attempt remains in its source record. Both raw archives, including
 the exact simulator binary, passed versioned download, size and SHA-256 checks.
 No further paid campaign is authorized by this completion record. The separately
-declared free operating-range diagnostic does not admit model confirmation.
+declared free operating-range diagnostic
+completed its 72-episode repeat with full fresh replay and independent artifact
+acceptance. Its two failed instrument attempts remain excluded and unaltered.
+Baseline holding and matched policy calibration remain open; no rate or model
+confirmation is selected by those descriptive results.
