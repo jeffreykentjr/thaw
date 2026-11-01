@@ -4805,6 +4805,15 @@ def prereg_check(args, llm_seed_list=(), cells=None) -> list:
     if getattr(args, "llm_world_details", False) and (
             cells is None or any(c.get("stratum") == "llm" for c in cells)):
         divs.append(module.Divergence("args.world_details", False, True, "resolved args"))
+    if cells is None or any(c.get("stratum") == "llm" for c in cells):
+        from tools.baselines import llm_agent
+
+        # Numeric registration constants alone do not identify the model's
+        # instructions. Refuse to label the corrected surface as the old
+        # campaign before its paid launcher can dispatch a request.
+        divs.append(module.Divergence(
+            "instrument.controller_instructions", "historical shared instructions",
+            llm_agent.strategy_prompt_variant_id(), "tools/baselines/llm_agent.py"))
     return divs
 
 

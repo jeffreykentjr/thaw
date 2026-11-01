@@ -109,6 +109,8 @@ def _assert_per_agent_common(result, header, steps, *, agent_count=2):
     assert len({e["system_prompt_sha256"] for e in header["per_agent"]}) == agent_count
     assert "agent_id" not in json.dumps(header["tool_schema"])
     assert header["system_prompt"].startswith("ARCHITECTURE: per-agent. You control scientist 0")
+    assert "You control scientist 0 only. Your teammates choose their own actions." in header["system_prompt"]
+    assert "You control all" not in header["system_prompt"]
     # Every row but the team's final row carries a real scientist id.
     assert steps[-1]["action_name"] in ("terminal_state", "final_state")
     assert steps[-1]["agent_id"] == -1
@@ -138,6 +140,92 @@ def _assert_per_agent_common(result, header, steps, *, agent_count=2):
         gate["per_agent"][str(a)]["realized_dispatch_count"] for a in range(agent_count)
     )
     assert gate["realized_dispatch_count"] == team_dispatches
+
+
+@requires_sim
+@pytest.mark.parametrize("config", ["level1_1x", "fog_r60_1x"])
+def test_actual_model_requests_start_from_the_controlled_scientist(tmp_path, config):
+    calls = []
+    base = llm_agent.FakeResponsesClient
+
+    class Recording(base):
+        def _create(self, **kwargs):
+            parts = [kwargs.get("instructions") or ""]
+            for item in kwargs.get("input") or []:
+                if item.get("role") in ("developer", "system"):
+                    content = item.get("content") or []
+                    parts.extend([content] if isinstance(content, str) else
+                                 [block.get("text", "") for block in content])
+            calls.append("\n".join(parts))
+            return super()._create(**kwargs)
+
+    with mock.patch.object(llm_agent, "FakeResponsesClient", Recording):
+        _run(tmp_path, tag="scoped", config=config, policy="surface-feedback", max_steps=2,
+             extra_args=("--mantle-conversation-mode", "stateless", "--mechanics-in-system-prompt"))
+    assert calls
+    seen = set()
+    for text in calls:
+        seat = 0 if "ARCHITECTURE: per-agent. You control scientist 0 only." in text else 1
+        seen.add(seat)
+        assert text.lstrip().startswith(f"ARCHITECTURE: per-agent. You control scientist {seat} only.")
+        assert f"You control scientist {seat} only. Your teammates choose their own actions." in text
+        assert "You control all" not in text
+        assert f"AGENT {seat} (you commanded this agent)" in text
+        assert f"AGENT {1-seat} (you commanded this agent)" not in text
+        assert "fill the four slots" not in text
+    assert seen == {0, 1}
+
+
+@requires_sim
+@pytest.mark.parametrize("fogged", [False, True])
+def test_actual_requests_bind_all_constant_mechanics_and_tools_to_own_roles(tmp_path, fogged):
+    import math
+    import tomllib
+    import toml
+
+    root = Path(__file__).resolve().parents[2]
+    with (root / "episodes/level1_1x.toml").open("rb") as stream:
+        config = tomllib.load(stream)
+    config["agents"].update(inventory_slots_by_agent=[1, 3],
+        movement_speed_multipliers=[1.0, 2.0], gather_speed_multipliers=[1.0, 2.0],
+        process_speed_multipliers=[1.0, 2.0], perception_ranges=[20.0, 20.0] if fogged else [10000.0, 10000.0])
+    path = tmp_path / "own_roles.toml"
+    path.write_text(toml.dumps(config))
+    calls = []
+    base = llm_agent.FakeResponsesClient
+
+    class Recording(base):
+        def _create(self, **kwargs):
+            parts = [kwargs.get("instructions") or ""]
+            for item in kwargs.get("input") or []:
+                if item.get("role") in ("developer", "system"):
+                    content = item.get("content") or []
+                    parts.extend([content] if isinstance(content, str) else
+                                 [block.get("text", "") for block in content])
+            calls.append(("\n".join(parts), kwargs["tools"]))
+            return super()._create(**kwargs)
+
+    with mock.patch.object(llm_agent, "FakeResponsesClient", Recording):
+        _run(tmp_path, tag="own_roles", config=str(path), max_steps=2,
+             extra_args=("--mantle-conversation-mode", "stateless", "--mechanics-in-system-prompt"))
+    seen = set()
+    for text, tools in calls:
+        seat = 0 if "ARCHITECTURE: per-agent. You control scientist 0 only." in text else 1
+        seen.add(seat)
+        mechanics = json.loads(text.split(llm_agent.MECHANICS_BLOCK_HEADER + "\n", 1)[1])
+        multiplier = [1, 2][seat]
+        gather = math.ceil(config["params"]["gather_duration"] / multiplier)
+        process = math.ceil(config["params"]["process_duration"] / multiplier)
+        assert mechanics["inventory_slots"] == [1, 3][seat]
+        assert mechanics["movement_speed_units_per_tick"] == config["params"]["movement_speed"] * multiplier
+        assert mechanics["gather_duration_ticks"] == gather
+        assert mechanics["process_duration_ticks"] == process
+        assert mechanics["process_duration_ticks_power_offline"] == 2 * process
+        assert f"~{2*process} ticks instead of {process}" in text
+        descriptions = {t["name"]:t["description"] for t in tools}
+        assert f"Takes {gather} ticks" in descriptions["gather"]
+        assert f"Takes {process} ticks" in descriptions["process"]
+    assert seen == {0, 1}
 
 
 def _command_rows(steps, agent_id):
@@ -778,7 +866,7 @@ def test_centralized_long_run_id_sends_a_bounded_key(tmp_path):
     assert sent == {expected}
 
 
-# -- P1 WP4: full-vision surfaces unchanged, the matched-cadence clock --
+# -- Historical and current prompt surfaces, and the matched-cadence clock --
 
 
 def _surface_hashes(tmp_path, architecture):
@@ -842,7 +930,7 @@ def _surface_hashes(tmp_path, architecture):
 # October 31, 2026: row keys add decision_timing and clock_input for observed
 # request spans and unrounded clock replay. Prompts, tool results and requests
 # retain the original references below.
-PRE_WP4_SURFACE_HASHES = {
+HISTORICAL_SURFACE_HASHES = {
     "per-agent": {
         "system": "b869d93bc59a38e9", "tools": "a1aa2cf0f925a4f0",
         "header_keys": "3121249911a461e3", "contents": "b4399fa1c0a25831",
@@ -858,10 +946,33 @@ PRE_WP4_SURFACE_HASHES = {
 }
 
 
+# November 1: scientist-specific initial views/control scope, corrected movement
+# energy units and observed carrying capacities intentionally change instructions.
+# Historical values above remain a record; the archived pre-repair producer
+# reproduces the older surface. These current values freeze the changed inputs.
+SCOPED_SURFACE_HASHES = {'per-agent': {'system': '631e49083f75e4b7',
+               'tools': 'fe3cc37c8a5063d7',
+               'header_keys': '3121249911a461e3',
+               'contents': 'b4399fa1c0a25831',
+               'row_keys': 'bac0eb026ae3b6c7',
+               'rows': 161,
+               'requests': '51a913df68ebd10b',
+               'request_count': 160,
+               'compactions': 40},
+ 'centralized': {'system': '0b012b3aaaf89f74',
+                 'tools': '9f648e8d8d2ce557',
+                 'header_keys': 'a3024d046847fb24',
+                 'contents': 'f436d7ca65c9c866',
+                 'row_keys': 'bac0eb026ae3b6c7',
+                 'rows': 80,
+                 'requests': '75b57fd92b023045',
+                 'request_count': 79,
+                 'compactions': 19}}
+
 @requires_sim
 @pytest.mark.parametrize("architecture", ["per-agent", "centralized"])
-def test_full_vision_surfaces_are_unchanged_byte_for_byte(tmp_path, architecture):
-    assert _surface_hashes(tmp_path, architecture) == PRE_WP4_SURFACE_HASHES[architecture]
+def test_scoped_full_vision_surfaces_match_declared_instruction_revision(tmp_path, architecture):
+    assert _surface_hashes(tmp_path, architecture) == SCOPED_SURFACE_HASHES[architecture]
 
 
 def _assigned_rows(steps, agent_id=None):
@@ -981,7 +1092,7 @@ def test_a_scripted_seat_plays_beside_a_model_seat_at_no_token_cost(tmp_path):
                for r in steps)
 
 
-# -- P2 WP3: the division-hint flag, the pinned P1 prompts, gather_node_id --
+# -- Division-hint flag, historical and current prompt pins, gather_node_id --
 
 
 def _strategy_kwargs(**extra):
@@ -1023,9 +1134,9 @@ def test_the_division_hint_is_dropped_with_messaging_and_four_scientists():
 
 
 def test_the_strategy_variant_ids():
-    assert llm_agent.strategy_prompt_variant_id() == "p1"
-    assert llm_agent.strategy_prompt_variant_id(True) == "p1"
-    assert llm_agent.strategy_prompt_variant_id(False) == "p2-nodivhint"
+    assert llm_agent.strategy_prompt_variant_id() == "p3-scoped"
+    assert llm_agent.strategy_prompt_variant_id(True) == "p3-scoped"
+    assert llm_agent.strategy_prompt_variant_id(False) == "p3-scoped-nodivhint"
     assert llm_agent.division_hint_enabled(argparse_namespace())
     assert not llm_agent.division_hint_enabled(argparse_namespace(division_hint="off"))
 
@@ -1039,10 +1150,9 @@ def argparse_namespace(**kwargs):
 # The system prompts of recorded paid P1 arms (Luna, seed 1), from the
 # summary rows in rebuttal/runs/: the B1 full-vision arm
 # (reboot_p1_B1_open_a), the B1 fogged arm (reboot_p1_B1_r60_a) and the B3
-# silent arm (reboot_p1_B3_silent_a). The default prompt, and an explicit
-# --division-hint on, must rebuild each byte for byte. If an intended change
-# to the P1 surface ever breaks this, the P1 prompts are no longer
-# reproducible: record the reason and pin the new variant beside these.
+# silent arm (reboot_p1_B3_silent_a). These are historical references,
+# reproduced by the archived source before the November 1 instruction repair.
+# Current inputs have a separate declared variant and pins below.
 P1_RECORDED_PROMPT_SHA256 = {
     "luna_FOGOPEN_assigned16_peragentmsg": (
         "fog_open_1x", "on",
@@ -1058,6 +1168,12 @@ P1_RECORDED_PROMPT_SHA256 = {
     ),
 }
 
+
+# Current instructions on the same configurations; historical paid prompt hashes
+# above belong to their archived source and are not relabeled as current.
+SCOPED_PROMPT_SHA256 = {'luna_FOGOPEN_assigned16_peragentmsg': '9139d2857348eb39c51bb817d080637432423bf135eaf73d59d30c5219284f59',
+ 'luna_FOGR60_assigned16_peragentmsg': '5df1e9b3d11706202d07d50df9e154876bfad24f5f41169cecbd1c63806a66b8',
+ 'luna_FOGR60_assigned16_peragent': '191690543ddcbf0f3d43b97442c21f423c033e9f76db6b85c3bdf7fafa6308f4'}
 
 def _p1_gate_arm(tmp_path, condition_id, *, extra_args=()):
     config, messaging, _ = P1_RECORDED_PROMPT_SHA256[condition_id]
@@ -1085,12 +1201,12 @@ def _episodes_present(*names):
 @pytest.mark.skipif(not _episodes_present("fog_open_1x", "fog_r60_1x"),
                     reason="needs the P1 fog configs")
 @pytest.mark.parametrize("condition_id", sorted(P1_RECORDED_PROMPT_SHA256))
-def test_the_p1_gate_prompts_rebuild_byte_for_byte(tmp_path, condition_id):
-    expected = P1_RECORDED_PROMPT_SHA256[condition_id][2]
+def test_scoped_instructions_rebuild_on_the_historical_gate_configs(tmp_path, condition_id):
+    expected = SCOPED_PROMPT_SHA256[condition_id]
     result, header, _ = _p1_gate_arm(tmp_path, condition_id)
     assert header["system_prompt_sha256"] == expected
     assert header["division_hint"] == "on"
-    assert header["strategy_prompt_variant"] == result["strategy_prompt_variant"] == "p1"
+    assert header["strategy_prompt_variant"] == result["strategy_prompt_variant"] == "p3-scoped"
     _, explicit, _ = _p1_gate_arm(tmp_path, condition_id,
                                   extra_args=("--division-hint", "on"))
     assert explicit["system_prompt_sha256"] == expected
@@ -1107,7 +1223,7 @@ def test_the_hint_off_prompt_differs_from_p1_by_the_one_sentence(tmp_path):
         llm_agent.DIVISION_HINT_PER_AGENT_LINE, "")
     assert off["system_prompt_sha256"] != on["system_prompt_sha256"]
     assert off["division_hint"] == result["division_hint"] == "off"
-    assert off["strategy_prompt_variant"] == result["strategy_prompt_variant"] == "p2-nodivhint"
+    assert off["strategy_prompt_variant"] == result["strategy_prompt_variant"] == "p3-scoped-nodivhint"
     before = {e["agent_id"]: e["system_prompt_sha256"] for e in on["per_agent"]}
     for entry in off["per_agent"]:
         assert entry["system_prompt_sha256"] != before[entry["agent_id"]]
@@ -1174,7 +1290,7 @@ def test_the_p2_gate_arm_runs_on_each_member(tmp_path, config):
         extra_args=("--assigned-latency-ticks", "16", "--division-hint", "off"),
     )
     _assert_per_agent_common(result, header, steps, agent_count=agents)
-    assert header["strategy_prompt_variant"] == "p2-nodivhint"
+    assert header["strategy_prompt_variant"] == "p3-scoped-nodivhint"
     assert "nobody is covering" not in header["system_prompt"]
     for agent_id in range(agents):
         assert _command_rows(steps, agent_id), agent_id
