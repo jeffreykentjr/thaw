@@ -52,11 +52,11 @@ def planned_cells():
 
 def command(cell, directory, pool):
     return [sys.executable, str(ROOT/"tools/baselines/llm_agent.py"),
-        "--provider", "fake", "--model", cell["model"], "--config", CONFIG,
+        "--provider", "fake", "--model", cell["model"], "--config", cell.get("config", CONFIG),
         "--seed", str(cell["seed"]), "--synchronous", "--no-realtime",
         "--sync-tool-mode", "nonblocking", "--architecture", cell["architecture"],
-        "--fake-policy", POLICY, "--fake-latency-ms", "0", "--condition-header", "off",
-        "--max-steps", str(MAX_STEPS), "--max-steps-scope", "team",
+        "--fake-policy", cell.get("policy", POLICY), "--fake-latency-ms", "0", "--condition-header", "off",
+        "--max-steps", str(cell.get("max_steps", MAX_STEPS)), "--max-steps-scope", "team",
         "--mantle-conversation-mode", "stateless", "--mantle-cache-mode", "explicit",
         "--mantle-context-budget", "120000", "--mantle-summary-max-output-tokens", "4000",
         "--max-output-tokens", "1024", "--reasoning-effort", "medium",
@@ -68,12 +68,12 @@ def command(cell, directory, pool):
 
 def validate_draws(records, cell, pool):
     header = records[0]
-    expected = dict(context_budget_tokens=120000,dispatch_mode="nonblocking",max_steps=MAX_STEPS,
+    expected = dict(context_budget_tokens=120000,dispatch_mode="nonblocking",max_steps=cell.get("max_steps", MAX_STEPS),
         max_steps_scope="team",clock_mode="injected_latency",cache_mode="explicit",
         conversation_mode="stateless",summary_max_output_tokens=4000,max_output_tokens=1024,
         injected_latency_n=pool["n"],latency_replay_rate=cell["rate"])
     if (header.get("architecture") != cell["architecture"] or header.get("seed") != cell["seed"]
-            or header.get("config") != CONFIG or header.get("provider", "fake") != "fake"
+            or header.get("config") != cell.get("config", CONFIG) or header.get("provider", "fake") != "fake"
             or header.get("api_model") != cell["model"]
             or header.get("injected_latency_seed") != cell["sampler_seed"]
             or header.get("injected_latency_sha256") != pool["values_sha256"]
@@ -137,9 +137,10 @@ def inspect_cell(directory, cell, pool_path):
     result = results[0]
     records = [json.loads(l) for l in (directory/"trace.jsonl").read_text().splitlines()]
     draws = validate_draws(records,cell,read(pool_path))
-    with (ROOT/"episodes"/(CONFIG+".toml")).open("rb") as handle:
+    config = cell.get("config", CONFIG)
+    with (ROOT/"episodes"/(config+".toml")).open("rb") as handle:
         horizon = tomllib.load(handle)["max_ticks"]
-    if (result["config"] != CONFIG or result["seed"] != cell["seed"]
+    if (result["config"] != config or result["seed"] != cell["seed"]
             or result.get("architecture") != cell["architecture"]
             or result.get("max_steps_scope") != "team" or result.get("clock_mode") != "injected_latency"
             or type(result.get("survival_ticks")) is not int or not 0 <= result["survival_ticks"] <= horizon

@@ -3654,7 +3654,9 @@ def converse_reasoning_replay_label(args):
     return CONVERSE_REASONING_REPLAY_LABEL
 
 
-FAKE_POLICY_NAMES = ("roundrobin", "heuristic", "heuristic-mem", "heuristic-comms")
+SURFACE_SUPPLY_POLICIES = ("surface-feedback", "surface-rotation")
+FAKE_POLICY_NAMES = ("roundrobin", "heuristic", "heuristic-mem", "heuristic-comms",
+                     *SURFACE_SUPPLY_POLICIES)
 # The fog policies (per agent only). heuristic-mem is heuristic_mem and
 # heuristic-comms is heuristic_comms (docs/reboot/p1_design.md section 5)
 # played through the LLM tool surface; a -mis suffix makes the seat the
@@ -4076,6 +4078,11 @@ def build_fake_policy(spec, agent_count, *, env=None, agent_id=None, seed=None,
         )
     if spec == "roundrobin":
         return RoundRobinPolicy(agent_count)
+    if spec in SURFACE_SUPPLY_POLICIES:
+        if agent_count != 2 or agent_id is None:
+            raise ValueError("surface supply needs two separate scientist controllers")
+        from surface_supply_policy import SurfaceSupplyPolicy
+        return SurfaceSupplyPolicy(agent_id, feedback=spec == "surface-feedback")
     if spec in CORRUPTION_FAKE_POLICIES:
         if env is None:
             raise ValueError(f"--fake-policy {spec} needs the environment")
@@ -4815,9 +4822,15 @@ class AgentLoop:
         # A completed response still incurred tokens when its latency window
         # ended the simulation. Record it even when no seat cost cap was set.
         self.account_usage(response)
+        # Supply-screen auditors reconstruct even an undelivered decision from
+        # its public inputs. Keep the actual tool and cap in this profile only.
+        surface = (self.ep.args.provider == "fake"
+                   and self.ep.args.fake_policy in SURFACE_SUPPLY_POLICIES)
+        call = response.tool_calls[0] if surface and len(response.tool_calls) == 1 else None
         self.log_control_event(
             "response_after_terminal",
-            action_name="provider_response",
+            action_name=call.function.name if call else "provider_response",
+            tool_call_json=call.function.arguments if call else None,
             wall_clock_ms=inference_wall_ms,
             inference_wall_ms=round(inference_wall_ms, 1),
             provider_response_id=response.provider_response_id,
@@ -4827,7 +4840,10 @@ class AgentLoop:
             request_retries=request_retries,
             model_response=True,
             consume_step=False,
-            provider_extra=cache_telemetry(response),
+            provider_extra={
+                **cache_telemetry(response),
+                **({"max_output_tokens": response.max_output_tokens} if surface else {}),
+            },
         )
 
     def take_clock_billed(self):
@@ -7063,6 +7079,8 @@ def run_agent(args):
                         "system_prompt_sha256": _sha256_text(
                             loop.ctx.system_msg["content"]
                         ),
+                        **({"system_prompt": loop.ctx.system_msg["content"]}
+                           if args.provider == "fake" and args.fake_policy in SURFACE_SUPPLY_POLICIES else {}),
                         "tool_schema_sha256": _sha256_text(json.dumps(
                             loop.tools, sort_keys=True, separators=(",", ":")
                         )),
@@ -7088,6 +7106,8 @@ def run_agent(args):
         # only for a fog, messaging, matched-cadence or scripted-seat run so
         # every other header keeps its keys.
         p1_header = {}
+        if args.provider == "fake" and args.fake_policy in SURFACE_SUPPLY_POLICIES:
+            p1_header["reference_policy"] = args.fake_policy
         if getattr(args, "request_allowance_usd", None) is not None:
             p1_header["request_allowance_usd"] = args.request_allowance_usd
         for flag in ("settle_request_usage", "capture_sdk_requests"):
@@ -8307,7 +8327,8 @@ def main():
             "heuristic-detector, heuristic-detector2, heuristic-paranoid, "
             "heuristic-sweep and heuristic-sweep-self (all but blind need "
             "tools/baselines/corruption_policy.py), "
-            "or scripted:<path to a JSON list of scripted responses>"
+            "surface-feedback and surface-rotation (two separate scientists, "
+            "rendered tool JSON only), or scripted:<path to a JSON list of scripted responses>"
         ),
     )
     parser.add_argument(
@@ -8482,7 +8503,8 @@ def main():
         parser.error("--mantle-summary-max-output-tokens must be positive")
     if not fake_policy_spec_valid(args.fake_policy):
         parser.error(
-            "--fake-policy must be roundrobin, heuristic, heuristic-mem, "
+            "--fake-policy must be roundrobin, heuristic, surface-feedback, "
+            "surface-rotation, heuristic-mem, "
             "heuristic-comms (optionally with -mis, or with -fresh<N>) or "
             "scripted:<path>"
         )

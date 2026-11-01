@@ -1,0 +1,64 @@
+{
+  "status": "reference_screen_complete",
+  "design": "initial",
+  "episodes": 120,
+  "failed": 0,
+  "model_calls": 0,
+  "cost_usd": 0,
+  "model_confirmation_admitted": false,
+  "all_reference_gates_passed": false,
+  "groups": [
+    {
+      "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+      "paired_seeds": 30,
+      "status": "gated_out",
+      "baseline_holding": true,
+      "complete_uncensored": true,
+      "paired_mean": 0.0,
+      "paired_interval_95": null,
+      "competent_median": 1.0,
+      "policy_groups": [
+        {
+          "policy": "surface-feedback",
+          "n": 30,
+          "wins": 30,
+          "censored": 0,
+          "mean_survival_lower_bound": 1.0
+        },
+        {
+          "policy": "surface-rotation",
+          "n": 30,
+          "wins": 30,
+          "censored": 0,
+          "mean_survival_lower_bound": 1.0
+        }
+      ]
+    },
+    {
+      "condition": "solm_E133B50_replay_f1_peragentnocond",
+      "paired_seeds": 30,
+      "status": "gated_out",
+      "baseline_holding": true,
+      "complete_uncensored": true,
+      "paired_mean": 0.0,
+      "paired_interval_95": null,
+      "competent_median": 1.0,
+      "policy_groups": [
+        {
+          "policy": "surface-feedback",
+          "n": 30,
+          "wins": 30,
+          "censored": 0,
+          "mean_survival_lower_bound": 1.0
+        },
+        {
+          "policy": "surface-rotation",
+          "n": 30,
+          "wins": 30,
+          "censored": 0,
+          "mean_survival_lower_bound": 1.0
+        }
+      ]
+    }
+  ]
+}

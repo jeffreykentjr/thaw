@@ -49,6 +49,7 @@ which cells ran where.
 | `fedora-arxiv-clock-source-context-v3-stopped-20261031` | main checkout, batch-only archive staging | original stopped Luna batch, both raw sources, original failed replay log, new revalidation replay logs and pinned simulator; all objects verified by versioned download | 13 | 1.28371 |
 | `fedora-arxiv-clock-source-sol-coverage-v1-20261031` | main checkout, batch-only archive staging | two allowance-censored Sol sources, traces, logs, metrics, replay logs and pinned simulator; all objects verified by versioned download | 11 | 0.63168 |
 | `fedora-arxiv-observed-latency-reference-20261101` | observed-delay diagnostic checkout, batch-only archive staging | final 72 free reference episodes, two excluded 72-cell instrument attempts and pinned simulator; all objects verified by versioned download | 1081 | 2.23269 |
+| `fedora-arxiv-observation-holding-20261101` | main checkout, batch-only archive staging | 120 free observation-only supply episodes, three excluded four-cell rehearsals and pinned simulator; all objects verified by versioned download | 661 | 3.42604 |
 
 Uploaded 2026-09-25. The P4 calibration is scripted only; its rows are committed under `docs/reboot/p4_wp2/` and it has nothing to archive.
 

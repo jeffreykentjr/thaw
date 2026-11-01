@@ -131,3 +131,145 @@ def test_observed_reference_records_draws_and_replays_active_commands(tmp_path, 
     billed["clock_input"]["applied_ms"] += .001
     with pytest.raises(ValueError):
         observed.validate_draws(records,cell,pool)
+
+
+def _holding_rows():
+    from tools.experiments import run_observation_holding as holding
+    return [dict(**c,model_calls=0,cost_usd=0,tokens_are_synthetic=True,replay_passed=True,
+                 censored=False,outcome='win' if c['policy']=='surface-feedback' else 'loss',
+                 survival_fraction=1. if c['policy']=='surface-feedback' else .7)
+            for c in holding.planned_cells()]
+
+
+def test_observation_holding_freezes_matched_fresh_seeds_and_never_admits_models():
+    from tools.experiments import run_observation_holding as holding
+    cells=holding.planned_cells()
+    assert len(cells)==120 and {c['architecture'] for c in cells}=={'per-agent'}
+    assert {c['seed'] for c in cells}==set(range(701,731))
+    assert {c['sampler_seed'] for c in cells}==set(range(2701,2731))
+    for cell in cells:
+        command=observed.command(cell,Path('/unused'),Path('/unused/pool.json'))
+        assert command[command.index('--provider')+1]=='fake'
+        assert command[command.index('--fake-policy')+1]==cell['policy']
+        assert command[command.index('--max-steps')+1]=='20000'
+    report=holding.summarize(_holding_rows())
+    assert report['all_reference_gates_passed']
+    assert report['model_confirmation_admitted'] is False
+    assert all(g['paired_interval_95'] is None for g in report['groups'])
+    redesign=holding.planned_cells('easier')
+    assert len(redesign)==120 and {c['config'] for c in redesign}=={'level0_1x'}
+    assert {c['seed'] for c in redesign}.isdisjoint(c['seed'] for c in cells)
+
+
+@pytest.mark.parametrize('field,value',[('config','level0_1x'),('rate',16),('sampler_seed',1),
+    ('max_steps',1),('model_calls',True),('cost_usd',1),('replay_passed',False),('survival_fraction',float('nan'))])
+def test_observation_holding_rejects_mismatched_or_unverified_cells(field,value):
+    from tools.experiments import run_observation_holding as holding
+    rows=_holding_rows();rows[0][field]=value
+    with pytest.raises(ValueError):holding.summarize(rows)
+
+
+def test_observation_holding_retains_failures_and_gates_small_effect_or_censoring():
+    from tools.experiments import run_observation_holding as holding
+    rows=_holding_rows()
+    for corrupted in (rows[:-1],rows+[rows[0]]):
+        with pytest.raises(ValueError):holding.summarize(corrupted)
+    rows[0]['error']='tool failure'
+    incomplete=holding.summarize(rows)
+    assert incomplete['status']=='incomplete' and incomplete['groups']==[]
+    rows=_holding_rows()
+    for row in rows:
+        if row['policy']=='surface-rotation':row['survival_fraction']=.99
+    assert not holding.summarize(rows)['all_reference_gates_passed']
+    rows=_holding_rows();rows[0].update(censored=True,outcome='action_budget_exhausted',survival_fraction=.9)
+    report=holding.summarize(rows)
+    assert not report['all_reference_gates_passed'] and report['model_confirmation_admitted'] is False
+
+
+def test_observation_holding_rehearsal_cannot_pass_a_reference_gate():
+    from tools.experiments import run_observation_holding as holding
+    rows=[dict(**c,model_calls=0,cost_usd=0,tokens_are_synthetic=True,replay_passed=True,
+               censored=True,outcome='max_steps_reached',survival_fraction=.01)
+          for c in holding.planned_cells(rehearsal=True)]
+    report=holding.summarize(rows,rehearsal=True)
+    assert report['status']=='rehearsal_complete' and not report['all_reference_gates_passed']
+    assert all(g['status']=='rehearsal_only' for g in report['groups'])
+
+
+@pytest.mark.parametrize('policy',['surface-feedback','surface-rotation'])
+def test_observation_holding_short_real_cell_preserves_snapshot_replay(tmp_path,policy):
+    from tools.experiments import run_observation_holding as holding
+    try:binary=Path(sim_manager._find_thaw_sim_binary())
+    except FileNotFoundError:pytest.skip('build matching simulator first')
+    cell=next(c for c in holding.planned_cells(rehearsal=True) if c['policy']==policy)
+    cell['max_steps']=36  # Small active-command fixture, not a declared rehearsal.
+    sources=tmp_path/'sources';sources.mkdir()
+    values=[2000.,5000.]
+    pool=dict(kind='injected_latency_draws',model=cell['model'],source_architecture='per-agent',
+              n=2,values_ms=values,values_sha256=hashlib.sha256(json.dumps(values,separators=(',',':')).encode()).hexdigest())
+    path=sources/(cell['condition']+'.json');path.write_text(json.dumps(pool))
+    row=holding.run_cell(cell,tmp_path,binary)
+    assert 'error' not in row,row
+    assert row['replay_passed'] and row['censored'] and row['cadence']['team']['commands']>2
+    directory=tmp_path/row['artifact_directory']
+    trace=directory/'trace.jsonl';raw=trace.read_text();records=[json.loads(l) for l in raw.splitlines()]
+    records[0]['reference_policy']='roundrobin'
+    trace.write_text(''.join(json.dumps(r)+'\n' for r in records))
+    with pytest.raises(ValueError,match='policy'):holding.inspect(directory,cell,path)
+    trace.write_text(raw)
+    for field,value in (('reasoning_effort','low'),('observation_char_limit',1),('tool_schema',[]),
+                        ('system_prompt','altered prompt'),('mechanics_in_system_prompt',False)):
+        changed=copy.deepcopy(records);changed[0]['reference_policy']=cell['policy'];changed[0][field]=value
+        with pytest.raises(ValueError):holding.validate_visible_decisions(changed,cell)
+    changed=copy.deepcopy(records);changed[0]['reference_policy']=cell['policy']
+    decision=next(r for r in changed[1:] if r.get('tool_result_content'))
+    decision['tool_result_content']='not JSON'
+    with pytest.raises(ValueError):holding.validate_visible_decisions(changed,cell)
+    changed=copy.deepcopy(records);changed[0]['reference_policy']=cell['policy']
+    decision=next(r for r in changed[1:] if r.get('tool_result_content'))
+    decision['action_valid']=False
+    with pytest.raises(ValueError):holding.validate_visible_decisions(changed,cell)
+    for mutation in ('hidden_decision','seat_prompt_hash','missing_seat_prompt'):
+        changed=copy.deepcopy(records);changed[0]['reference_policy']=cell['policy']
+        if mutation=='hidden_decision':
+            decision=next(r for r in changed[1:] if r.get('tool_result_content'))
+            decision.update(model_response=False,tool_result_content='not JSON',action_valid=False)
+        elif mutation=='seat_prompt_hash':changed[0]['per_agent'][1]['system_prompt_sha256']='0'*64
+        else:changed[0]['per_agent'][1].pop('system_prompt')
+        with pytest.raises(ValueError):holding.validate_visible_decisions(changed,cell)
+    for failed_field,failed_value in (('summary_failed',True),('summary_status','error'),('summary_error','failed')):
+        changed=copy.deepcopy(records);changed[0]['reference_policy']=cell['policy']
+        summary=dict(model_response=True,clock_billed=True,agent_id=0,reasoning_effort='medium',
+                     action_name='compaction',action_result='compaction',dispatched=False,
+                     summary_failed=False,summary_status='completed',summary_error=None,summary_text='supply plan')
+        summary[failed_field]=failed_value;changed.insert(1,summary)
+        with pytest.raises(ValueError):holding.validate_visible_decisions(changed,cell)
+    # Billed decisions still select a legal public-input action when the world
+    # ends before delivery. Replay alone cannot check an undispatched action.
+    for aid in (0,1):
+        for result in ('decision_not_landed','response_after_terminal'):
+            for compacted in (False,True):
+                prefix=[copy.deepcopy(records[0])];prefix[0]['reference_policy']=cell['policy']
+                ordinary=copy.deepcopy(next(r for r in records[1:] if r.get('agent_id')==aid
+                                            and r.get('tool_result_content')))
+                if compacted:
+                    prefix.append(dict(model_response=True,clock_billed=True,agent_id=aid,reasoning_effort='medium',
+                        action_name='compaction',action_result='compaction',dispatched=False,
+                        summary_failed=False,summary_status='completed',summary_error=None,summary_text='supply plan'))
+                ordinary.update(action_name='observe',tool_args_json='{}',action_result=result,
+                                action_valid=False,dispatched=False,tool_metadata=None,tool_result_content=None)
+                prefix.append(ordinary)
+                holding.validate_visible_decisions(prefix,cell)
+                for field,value in (('action_name','not_a_tool'),('tool_args_json','malformed JSON'),
+                                    ('tool_args_json','{"target_zone":999}'),('max_output_tokens',1),
+                                    ('action_valid',True),('dispatched',True),('tool_metadata',{}),
+                                    ('tool_result_content','{}')):
+                    changed=copy.deepcopy(prefix);changed[-1][field]=value
+                    with pytest.raises(ValueError):holding.validate_visible_decisions(changed,cell)
+
+
+def test_observation_holding_rejects_unavailable_producer_identity():
+    from tools.experiments import run_observation_holding as holding
+    for commit in ('not-a-commit','0'*40,'a'*39):
+        with pytest.raises(ValueError,match='producer'):
+            holding.validate_source_commit(commit)

@@ -57,6 +57,15 @@ scripts under these observed delays before selecting primary operating points.
 This diagnostic supplies no modifier contrast, model ranking or architecture
 effect, and does not reopen the failed resource/thaw cards.
 
+The next [observation-only supply screen](../../rebuttal/runs/arxiv_observation_holding_20261101/RESULTS.md)
+completed 120 free episodes. Both feedback and fixed rotation hold and win all
+thirty seeds under each separate-controller timing pool. Baseline feasibility
+is established for those scripts and conditions, but the survival contrast is
+zero. The feedback card is gated out; holding passes, so its easier repeat is
+prohibited. This supplies no mechanic interaction or model admission. Later
+advanced-feature tasks still need their own matched controls and identifying
+observations.
+
 The episode guide is the feature-level index within these families. Every
 implemented mechanic needs an experimental answer or a documented calibration
 failure. A model ranking is not required for a useful negative result.

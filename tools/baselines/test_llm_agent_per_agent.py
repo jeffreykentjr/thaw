@@ -1180,3 +1180,124 @@ def test_the_p2_gate_arm_runs_on_each_member(tmp_path, config):
         assert _command_rows(steps, agent_id), agent_id
     for row in _gather_rows(steps):
         assert isinstance(row["tool_metadata"]["gather_node_id"], int)
+
+
+def _surface_request(*, tick=1001, zone=0):
+    prompt = ('Outpost is in Zone 0.\n'
+              'move_speed=0.500 units/tick | gather=15 ticks | process=30 ticks\n'
+              'Subsystem drain: thermal=0.0050/tick | power=0.0082/tick | biofilter=0.0023/tick\n'
+              'Routes: R0: Z0<->Z1 len=10.0 | R1: Z0<->Z2 len=20.0')
+    obs = dict(tick=tick, agent=dict(id=0,zone=zone,energy=100,max_energy=100,
+        location=dict(kind='in_zone'),inventory=[dict(slot=i,item=None,quantity=0) for i in range(4)],
+        last_action_outcome=dict(result='success')),
+        base=dict(subsystems=dict(thermal=dict(buffer=1),biofilter=dict(buffer=40))),
+        available_actions=dict(can_move=True),visible_routes=[],world=[
+            dict(zone_id=1,resources=[dict(type='GeothermalOre',quantity=80,quality=.7,accessible=True)]),
+            dict(zone_id=2,resources=[dict(type='XenofloraSample',quantity=80,quality=.7,accessible=True)])])
+    return dict(instructions=prompt,input=[dict(type='function_call_output',output=json.dumps(obs))]),obs
+
+
+def test_surface_supply_uses_only_rendered_request_and_shared_legal_offers():
+    from surface_supply_policy import SurfaceSupplyPolicy
+    request,obs = _surface_request()
+    feedback,rotation = SurfaceSupplyPolicy(0),SurfaceSupplyPolicy(0,feedback=False)
+    assert feedback.decide(request) == ('move_to',dict(target_zone=1))
+    assert rotation.decide(request) == ('move_to',dict(target_zone=2))
+    # A teammate/private-state decoy and previous observations are not inputs.
+    request['private_sim_snapshot'] = {'thermal':0,'nearest_node':999}
+    request['input'].insert(0,dict(type='function_call_output',output=json.dumps({'agent':{'id':1}})))
+    assert feedback.decide(request) == ('move_to',dict(target_zone=1))
+    request['input'][-1]['output'] = json.dumps({**obs,'visible_routes':[dict(route_id=0,traversable=False)]})
+    assert feedback.decide(request) == ('observe',{})
+
+
+def test_surface_supply_build_never_accesses_an_environment():
+    class Forbidden:
+        def __getattribute__(self,name):
+            raise AssertionError('environment access: '+name)
+    policy=llm_agent.build_fake_policy('surface-feedback',2,env=Forbidden(),agent_id=0)
+    request,_=_surface_request()
+    assert policy.decide(request) == ('move_to',dict(target_zone=1))
+    with pytest.raises(ValueError,match='separate scientist'):
+        llm_agent.build_fake_policy('surface-feedback',2,env=Forbidden())
+
+
+@pytest.mark.parametrize('policy',['surface-feedback','surface-rotation','heuristic'])
+def test_terminal_response_keeps_surface_selection_for_independent_reconstruction(policy):
+    loop=object.__new__(llm_agent.AgentLoop)
+    loop.ep=SimpleNamespace(args=SimpleNamespace(provider='fake',fake_policy=policy))
+    accounted=[];logged=[]
+    loop.account_usage=accounted.append
+    loop.log_control_event=lambda *a,**kw:logged.append((a,kw))
+    response=SimpleNamespace(tool_calls=[SimpleNamespace(function=SimpleNamespace(name='observe',arguments='{}'))],
+        provider_response_id='r',served_model='fake',usage=SimpleNamespace(prompt_tokens=10,completion_tokens=4),
+        max_output_tokens=1024)
+    loop.account_response_after_terminal(response,50.,0)
+    assert accounted==[response]
+    args,row=logged[0]
+    assert args==('response_after_terminal',) and row['model_response'] is True
+    if policy.startswith('surface-'):
+        assert row['action_name']=='observe' and row['tool_call_json']=='{}'
+        assert row['provider_extra']['max_output_tokens']==1024
+    else:
+        assert row['action_name']=='provider_response' and row['tool_call_json'] is None
+        assert 'max_output_tokens' not in row['provider_extra']
+
+
+@pytest.mark.parametrize('kind',['process','deposit','pending','route','energy','gather'])
+def test_surface_supply_preserves_inventory_action_and_energy_guards(kind):
+    from surface_supply_policy import SurfaceSupplyPolicy
+    request,obs=_surface_request()
+    agent=obs['agent'];aa=obs['available_actions']
+    if kind=='process':
+        agent['inventory'][2].update(item='GeothermalOre',quantity=5)
+        aa['can_process']=[dict(station_id=4,processable_inventory_slots=[2])]
+        expected=('process',dict(station=4,input_slot=2))
+    elif kind=='deposit':
+        agent['inventory'][2].update(item='HeatCell',quantity=3)
+        aa['can_deposit']=[dict(target_id=4,target_type='outpost',accepts=['HeatCell'],depositable_inventory_slots=[2])]
+        expected=('deposit',dict(target=4,slot=2))
+    elif kind=='gather':
+        obs['tick']=0;agent['zone']=1
+        aa['can_gather']=[dict(node_id=17,resource_type='GeothermalOre',estimated_quantity=20,estimated_quality=.7)]
+        expected=('gather',dict(resource_node=17))
+    elif kind=='pending':
+        agent['last_action_outcome']['result']='pending';expected=('observe',{})
+    elif kind=='route':
+        agent['location']['kind']='on_route';expected=('observe',{})
+    else:
+        agent['energy']=10;agent['zone']=1;expected=('move_to',dict(target_zone=0))
+    request['input'][-1]['output']=json.dumps(obs)
+    assert SurfaceSupplyPolicy(0).decide(request)==expected
+
+
+def test_surface_supply_handles_stateless_public_prompt_and_rejects_private_fallbacks():
+    from surface_supply_policy import SurfaceSupplyPolicy
+    request,obs=_surface_request()
+    prompt=request.pop('instructions')
+    request['input'].insert(0,dict(role='developer',content=[dict(type='input_text',text=prompt)]))
+    policy=SurfaceSupplyPolicy(0)
+    assert policy.decide(request)==('move_to',dict(target_zone=1))
+    request['input'].pop(0)
+    with pytest.raises(ValueError,match='published baseline'):
+        policy.decide(request)
+    assert policy.decide({'input':[]})==('observe',{})
+    request['instructions']=prompt;obs['agent']['id']=1
+    request['input'][-1]['output']=json.dumps(obs)
+    with pytest.raises(ValueError,match="another scientist"):
+        policy.decide(request)
+
+
+@requires_sim
+@pytest.mark.parametrize('policy',['surface-feedback','surface-rotation'])
+def test_surface_supply_runs_through_actual_json_tools(tmp_path,policy):
+    pool=_write_pool(tmp_path,[2000.,5000.])
+    result,header,steps=_run(tmp_path,tag=policy,policy=policy,config='econ_m133_b50_1x',max_steps=60,
+        extra_args=('--max-steps-scope','team','--injected-latency-file',str(pool),
+                    '--injected-latency-seed','9001','--latency-replay-rate','8','--sample-model-latency-only',
+                    '--mantle-conversation-mode','stateless','--mantle-cache-mode','explicit'))
+    assert header['reference_policy']==policy
+    assert all(s.get('system_prompt') for s in header['per_agent'])
+    assert result['outcome']=='max_steps_reached'
+    assert any(r.get('action_name')=='gather' and r.get('dispatched') for r in steps)
+    assert not any(r.get('action_result') in ('tool_error','model_error') for r in steps)
