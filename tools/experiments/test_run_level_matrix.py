@@ -1232,6 +1232,28 @@ def test_actual_scoped_registration_mismatch_stops_before_aws_or_sim(tmp_path, m
     assert "instrument.controller_instructions" in capsys.readouterr().err
 
 
+def test_model_infrastructure_tools_require_visible_offers_and_are_declared(tmp_path,capsys):
+    paths=rlm.output_paths(tmp_path,llm_cell(),2,1)
+    command=rlm.build_command(llm_cell(),2,paths,llm_wall_cap=360)
+    assert "--infrastructure-tools" not in command
+    with pytest.raises(ValueError,match="require world details"):
+        rlm.build_command(llm_cell(),2,paths,llm_wall_cap=360,infrastructure_tools=True)
+    command=rlm.build_command(llm_cell(),2,paths,llm_wall_cap=360,
+                              infrastructure_tools=True,world_details=True)
+    assert command.count("--infrastructure-tools")==command.count("--world-details")==1
+    args=_args_for(tmp_path,llm_infrastructure_tools=True,llm_world_details=True)
+    simulator=tmp_path/"sim";simulator.write_bytes(b"fixture")
+    manifest=rlm.build_manifest(args=args,cells=[llm_cell()],scripted_seed_list=[],
+        llm_seed_list=[1],git={"head":"fixture"},simulator=simulator,created="now")
+    assert manifest["llm_instrument"]["infrastructure_tools"] is True
+    assert any(d.field=="args.infrastructure_tools" for d in rlm.prereg_check(args,[1],[llm_cell()]))
+    rlm.print_plan([llm_cell()],[],[1],args)
+    assert "infrastructure_tools=True" in capsys.readouterr().out
+    parser=rlm.build_arg_parser()
+    missing=parser.parse_args(["--out-dir",str(tmp_path),"--llm-infrastructure-tools"])
+    with pytest.raises(SystemExit):rlm.check_args(parser,missing)
+
+
 def test_world_details_is_visible_in_prelaunch_plan_only_when_enabled(tmp_path,capsys):
     rlm.print_plan([llm_cell()],[],[1],_args_for(tmp_path))
     assert "world_details=True" not in capsys.readouterr().out

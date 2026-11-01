@@ -790,12 +790,12 @@ def build_tools(
         process = next(t["function"] for t in tools if t["function"]["name"] == "process")
         process["parameters"]["properties"]["building_material"] = {
             "type": "boolean",
-            "description": "Convert ore into BuildingMaterial instead of HeatCell",
+            "description": "Produce BuildingMaterial from a raw slot instead of its usual processed good",
         }
     for name, model, description in (
         ("build", BuildParams, "Construct an affordable unlocked can_build structure at your own offered position. Placement can fail if too close to another structure."),
         ("repair", RepairParams, "Repair a target in your current can_repair list, consuming its required material."),
-        ("maintain", MaintainParams, "Maintain a subsystem in your current can_maintain list."),
+        ("maintain", MaintainParams, "Maintain an offered outpost subsystem. Use its lowercase name: thermal, power or biofilter."),
     ):
         schema = model.model_json_schema()
         if infrastructure:
@@ -6689,6 +6689,9 @@ def current_sim_tick(env):
 
 def run_agent(args):
     """Run the LLM baseline agent."""
+    infrastructure_tools = bool(getattr(args, "infrastructure_tools", False))
+    if infrastructure_tools and not getattr(args, "world_details", False):
+        raise ValueError("--infrastructure-tools requires --world-details for visible action offers")
     architecture = getattr(args, "architecture", CENTRALIZED) or CENTRALIZED
     if architecture not in ARCHITECTURES:
         raise ValueError(f"unknown architecture {architecture!r}")
@@ -6865,7 +6868,7 @@ def run_agent(args):
     process_duration = int(episode_params.get("process_duration", 30) or 30)
     tick_compression = float(episode_params.get("tick_compression", 1.0) or 1.0)
     tool_kwargs = dict(
-        infrastructure=human_seat is not None,
+        infrastructure=human_seat is not None or infrastructure_tools,
         synchronous=args.synchronous,
         sync_tool_mode=sync_tool_mode,
         latency_replay=latency_replay_rate is not None,
@@ -6932,6 +6935,17 @@ def run_agent(args):
                 agent_id: env.get_prompt(agent_id)[0].text
                 for agent_id in range(agent_count)
             }
+
+        if infrastructure_tools:
+            guidance = (
+                "\n\nINFRASTRUCTURE TOOLS:\n"
+                "Set building_material=true on process to produce BuildingMaterial from a raw slot. "
+                "Use the current available_actions build, repair and maintenance offers for targets "
+                "and material requirements. Build uses your offered position. "
+                "Follow observed scenario goal progress and let an ongoing action finish before replacing it."
+            )
+            initial_prompt += guidance
+            per_agent_prompts = {aid: prompt + guidance for aid, prompt in per_agent_prompts.items()}
 
         system_kwargs = dict(
             process_duration=process_duration,
@@ -7123,6 +7137,8 @@ def run_agent(args):
         p1_header = {}
         if getattr(args, "world_details", False):
             p1_header["world_details"] = True
+        if infrastructure_tools:
+            p1_header["infrastructure_tools"] = True
         if args.provider == "fake" and args.fake_policy in SURFACE_SUPPLY_POLICIES:
             p1_header["reference_policy"] = args.fake_policy
         if getattr(args, "request_allowance_usd", None) is not None:
@@ -8364,6 +8380,11 @@ def main():
         help="Legacy surface: repeat the mechanics block in every observation",
     )
     parser.add_argument(
+        "--infrastructure-tools", action="store_true", default=argparse.SUPPRESS,
+        help="Offer build, repair, maintain and BuildingMaterial processing to model controllers. "
+             "Requires --world-details; freeze both before new mechanic experiments.",
+    )
+    parser.add_argument(
         "--world-details", action="store_true", default=argparse.SUPPRESS,
         help=("Include the acting scientist's visible structures, build/repair offers, "
               "scenario delivery/structure progress, local weather/pollution and route "
@@ -8415,6 +8436,8 @@ def main():
         help="Canonical experiment run ID recorded in results and traces",
     )
     args = parser.parse_args()
+    if getattr(args, "infrastructure_tools", False) and not getattr(args, "world_details", False):
+        parser.error("--infrastructure-tools requires --world-details for visible action offers")
     for flag in ("settle_request_usage", "capture_sdk_requests"):
         if getattr(args, flag, False) and args.request_allowance_usd is None:
             parser.error(f"--{flag.replace('_', '-')} requires --request-allowance-usd")

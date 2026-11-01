@@ -3,8 +3,9 @@
 New free mechanic experiments can pass `--world-details` to `llm_agent.py`, or
 `--llm-world-details` to `run_level_matrix.py`. This is an opt-in observation
 surface. Declare it before calibration and keep it fixed across matched teams
-and model conditions. Historical runs and the observation-only supply screen
-use the default surface.
+and model conditions. Construction, repair and maintenance actions are enabled
+separately with `--infrastructure-tools`; see the [model-control guide](model_infrastructure_tools.md).
+Historical runs and the observation-only supply screen use the default surface.
 
 The model runner ordinarily renders the legacy JSON surface. That omits fields
 which the human interface already uses: visible structures, build and repair

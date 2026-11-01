@@ -210,6 +210,8 @@ understanding evidence and design decisions, but are not required to run Thaw.
   seat implementation.
 - [Running experiments](reboot/running.md): local runs, concurrent sims, and
   paid campaign procedure.
+- [Model construction controls](reboot/model_infrastructure_tools.md): optional
+  construction, repair and maintenance actions for headless research.
 - [Model roster and pricing](reboot/model_roster.md): research model and cost
   assumptions.
 - [Pixel research plan](reboot/pixel_dataset_roadmap.md): recorded-image data
