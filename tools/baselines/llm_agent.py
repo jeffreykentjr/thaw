@@ -727,6 +727,7 @@ def build_tools(
     gather_duration=15,
     process_duration=30,
     controlled_agent_id=None,
+    own_observation=None,
     fauna=None,
     corruption=None,
     team_markers=None,
@@ -755,6 +756,11 @@ def build_tools(
     end; with None the schema is unchanged (P4 section 7.5).
     """
     if controlled_agent_id is not None:
+        own = own_observation or {}
+        if own.get("own_gather_duration_ticks") is not None:
+            gather_duration = int(own["own_gather_duration_ticks"])
+        if own.get("own_process_duration_ticks") is not None:
+            process_duration = int(own["own_process_duration_ticks"])
         tools = per_agent_tools(
             build_tools(
                 agent_count,
@@ -859,7 +865,7 @@ def build_tools(
         "one tick. While ON a route, gather/deposit return FailedPrecondition. "
         "The current route edge is committed: retargeting changes the final "
         "destination only after the agent reaches the next endpoint. "
-        "Per-tick energy on a route scales with route terrain. "
+        "Movement energy scales with distance actually traveled, route base cost and terrain. "
         f"{long_action_note}"
     )
     tool_by_name["gather"]["function"]["description"] = (
@@ -1018,8 +1024,8 @@ def per_agent_tools(
             "endpoint). Same-zone Move = no-op success in one tick. While ON a "
             "route, gather/deposit return FailedPrecondition. The current route "
             "edge is committed: retargeting changes the final destination only "
-            "after reaching the next endpoint. Per-tick energy on a route "
-            f"scales with route terrain. {clock_note}"
+            "after reaching the next endpoint. Movement energy scales with "
+            f"distance actually traveled, route base cost and terrain. {clock_note}"
         ),
         "gather": (
             f"Command scientist {agent_id} to gather from a resource node. "
@@ -3064,14 +3070,14 @@ def require_lm_studio_instance(
 MECHANICS_BLOCK_HEADER = "MECHANICS (constant for this episode, JSON):"
 
 
-def mechanics_block_text(episode_info):
+def mechanics_block_text(episode_info, own_observation=None):
     """Render the config-derived mechanics reference block once for the system
-    prompt. The dict is exactly openreward.observation._mechanics_json, the
-    same object the JSON observation used to repeat on every turn, serialized
-    with sorted keys so the text is deterministic for a given config."""
+    prompt. The same numeric renderer as the per-turn JSON applies the
+    controlled scientist's observed capacity, speed and skill durations.
+    Sorted keys keep the text deterministic for those config/view inputs."""
     return (
         "\n\n" + MECHANICS_BLOCK_HEADER + "\n"
-        + json.dumps(_mechanics_json(episode_info), sort_keys=True)
+        + json.dumps(_mechanics_json(episode_info, own_observation), sort_keys=True)
     )
 
 
@@ -3246,14 +3252,16 @@ DIVISION_HINT_PER_AGENT_LINE = (
     "your observation and take a lane that nobody is covering.\n"
 )
 DIVISION_HINT_CHOICES = ("on", "off")
-STRATEGY_VARIANT_P1 = "p1"
-STRATEGY_VARIANT_NO_DIVISION_HINT = "p2-nodivhint"
+STRATEGY_VARIANT_SCOPED = "p3-scoped"
+STRATEGY_VARIANT_NO_DIVISION_HINT = "p3-scoped-nodivhint"
 
 
 def strategy_prompt_variant_id(division_hint=True):
-    """The strategy text's variant id: "p1" with the division hint (the
-    default and every prompt before P2), "p2-nodivhint" without it."""
-    return STRATEGY_VARIANT_P1 if division_hint else STRATEGY_VARIANT_NO_DIVISION_HINT
+    """Current scientist-scoped instructions, with optional division hint.
+
+    Historical p1/p2 prompts require their archived producer source.
+    """
+    return STRATEGY_VARIANT_SCOPED if division_hint else STRATEGY_VARIANT_NO_DIVISION_HINT
 
 
 def division_hint_enabled(args) -> bool:
@@ -3271,6 +3279,7 @@ def build_system_message(
     compaction_mode="turns",
     clock_mode="realtime",
     controlled_agent_id=None,
+    own_observation=None,
     agent_count=None,
     fogged=False,
     messaging=False,
@@ -3285,8 +3294,7 @@ def build_system_message(
     controlled_agent_id selects the per-agent variant: a preamble tells the
     model it controls that one scientist and that its teammates are
     controlled independently, and the two team-level hints are reworded for
-    one scientist. None is the centralized message, byte-identical to the
-    single-controller runner.
+    one scientist. None selects centralized control over the team.
 
     process_duration and tick_compression come from episode_info["params"]
     (threaded by the caller after env.setup(), #187) so the strategy hints
@@ -3303,12 +3311,13 @@ def build_system_message(
     hint. messaging (the per-agent messaging arm) replaces the line that
     says communication tools are not part of the evaluation.
     assigned_latency_ticks states the matched-cadence charge. With all
-    three off the message is byte-identical to before.
+    three off, none of those affordances are added.
 
     division_hint=False (the P2 gate arms) drops the line that tells the
     team to divide labor, and so also its per-agent replacement
     (DIVISION_HINT_LINE, DIVISION_HINT_PER_AGENT_LINE). The default keeps
-    the P1 text byte for byte (prompt variant "p1").
+    the division-hint strategy line (strategy variant "p3-scoped").
+    This labels strategy text, not the complete versioned initial instructions.
 
     fauna (openreward.fauna_text.FaunaSettings) replaces the fauna and focus
     strategy lines with ones for the kinds that are on; None (fauna off, every
@@ -3318,6 +3327,9 @@ def build_system_message(
     to the focus line and, with messaging, the suspect kind to the messaging
     line; None (every config without a corruption schedule) changes nothing.
     """
+    if (controlled_agent_id is not None and own_observation
+            and own_observation.get("own_process_duration_ticks") is not None):
+        process_duration = int(own_observation["own_process_duration_ticks"])
     integrity_base = 0.05 * float(tick_compression or 1.0)
     if clock_mode == "paused":
         observe_hint = (
@@ -3360,7 +3372,7 @@ def build_system_message(
         "- Movement is graph-constrained: each agent is either IN a zone or ON a route. While ON a route, gather/deposit will fail. Once Move is dispatched it auto-continues; do not reissue it. The current edge is committed: retargeting changes commanded_target_zone, but the agent reaches heading_to_zone before rerouting. Any non-Move action replaces movement.\n"
         "- Assign agents to different resource types for parallelism.\n"
         "- Each gather fills one empty slot with up to 5 raw units. Normally "
-        "gather repeatedly to fill the four slots before returning because "
+        "gather repeatedly to fill the available slots before returning because "
         "travel is expensive; return early only when a subsystem's runway is "
         "shorter than the extra gather plus return/process/deposit time.\n"
         "- Process and deposit one slot per call. Yields are ore->HeatCell 0.8, "
@@ -3468,7 +3480,7 @@ def build_system_message(
     if compaction_mode == "tokens":
         message += COMPACTION_PROMPT_PARAGRAPH
     if mechanics_in_system_prompt:
-        message += mechanics_block_text(episode_info or {})
+        message += mechanics_block_text(episode_info or {}, own_observation)
     return message
 
 
@@ -6910,12 +6922,12 @@ def run_agent(args):
             injected_delay_ms=injected_delay_ms,
         )
         print(f"Step log: {step_log_path}")
-        # Get initial prompt. Under fog each scientist of the per-agent arms
-        # gets its own, with its own first observation and no teammate's.
+        # Each separate controller starts from its own scientist's observation
+        # and control scope in either vision mode.
         prompt_blocks = env.get_prompt()
         initial_prompt = prompt_blocks[0].text
         per_agent_prompts = {}
-        if per_agent and fogged:
+        if per_agent:
             per_agent_prompts = {
                 agent_id: env.get_prompt(agent_id)[0].text
                 for agent_id in range(agent_count)
@@ -6971,12 +6983,13 @@ def run_agent(args):
                 agent_system = build_system_message(
                     per_agent_prompts.get(agent_id, initial_prompt),
                     controlled_agent_id=agent_id,
+                    own_observation=own_obs,
                     agent_count=agent_count,
                     messaging=messaging,
                     **agent_system_kwargs,
                 )
                 agent_tools = build_tools(
-                    agent_count, controlled_agent_id=agent_id, **tool_kwargs
+                    agent_count, controlled_agent_id=agent_id, own_observation=own_obs, **tool_kwargs
                 )
                 if messaging:
                     agent_tools = agent_tools + [copy.deepcopy(message_tool)]
@@ -7911,10 +7924,9 @@ def main():
         default="on",
         help=(
             "on (default): the strategy text keeps the line that tells the "
-            "team to divide labor (per agent: take a lane nobody covers), the "
-            "P1 prompt byte for byte, strategy variant \"p1\". off: that line is "
-            "dropped, the P2 gate arms (docs/reboot/p2_design.md section 4.3), "
-            "strategy variant \"p2-nodivhint\". The header and RESULT_JSON of an "
+            "team to divide labor (per agent: take a lane nobody covers), "
+            "strategy variant \"p3-scoped\". off: that line is dropped, "
+            "strategy variant \"p3-scoped-nodivhint\". The header and RESULT_JSON of an "
             "off run carry division_hint and strategy_prompt_variant."
         ),
     )

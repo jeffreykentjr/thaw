@@ -138,14 +138,21 @@ def test_the_gate_arm_prompt_is_built_by_the_runner():
 
 
 # The context the paid P1 B0 probe showed Luna and Terra
-# (rebuttal/runs/reboot_p1_B0_legibility_v1, context_sha256). The P1 set must
-# keep building it byte for byte.
+# (rebuttal/runs/reboot_p1_B0_legibility_v1, context_sha256). This historical
+# context is reproduced by the archived source before the instruction repair.
 P1_B0_CONTEXT_SHA256 = "310f875d07c1406803c73928932eb093b62f7f237ffac09a9173b6029270bc6c"
 
 
+SCOPED_CONTEXT_SHA256 = "ae2b198a7eb16495d978d5526ede1980c33ac6676babab3b9f6d4033fbd93a6a"
+
+
 @pytest.mark.skipif(not _sim_ready(), reason="needs the thaw-sim binary and the fog configs")
-def test_the_p1_context_is_the_one_the_paid_b0_probe_used():
-    assert probe.context_sha256(probe.build_context("fog_r60_1x")) == P1_B0_CONTEXT_SHA256
+def test_scoped_context_is_separate_from_the_historical_paid_probe():
+    context = probe.build_context("fog_r60_1x")
+    assert probe.context_sha256(context) == SCOPED_CONTEXT_SHA256
+    assert SCOPED_CONTEXT_SHA256 != P1_B0_CONTEXT_SHA256
+    assert "You control scientist 0 only." in context["system"]
+    assert "You control all" not in context["system"]
 
 
 # -- P2 sets (docs/reboot/p2_design.md section 4; A5) --
@@ -365,7 +372,7 @@ def test_the_p2_gate_arm_prompt_is_built_by_the_runner(set_name):
     assert "nobody is covering" not in system and "different resource types" not in system
     assert "NODE DIRECTORY" in system
     assert "send_message" not in {t["function"]["name"] for t in context["tools"]}
-    assert context["strategy_prompt_variant"] == "p2-nodivhint"
+    assert context["strategy_prompt_variant"] == "p3-scoped-nodivhint"
     obs = json.loads(context["observation"])
     assert "inbox" not in obs and "known_nodes" not in obs
     for mode, passed in (("correct", True), ("wrong", False)):
@@ -602,7 +609,7 @@ def test_the_p3_gate_arm_prompt_is_built_by_the_runner(set_name, perception):
     assert "lands 16 ticks" in system
     assert "3 different scientists each complete a 30-tick repel" in system
     assert "needs 3 agents" not in system
-    assert context["strategy_prompt_variant"] == "p2-nodivhint"
+    assert context["strategy_prompt_variant"] == "p3-scoped-nodivhint"
     tools = {t["function"]["name"]: t for t in context["tools"]}
     if set_name == "channel":
         assert context["fogged"] and context["messaging"]

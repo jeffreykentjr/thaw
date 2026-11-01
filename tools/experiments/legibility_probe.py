@@ -466,7 +466,7 @@ def build_context(config: str, seed: int = 1, agent_id: int = 0) -> dict:
         tracker.attach(env.bridge)
         tracker.sync(llm_agent.current_sim_tick(env))
         env.configure_fog_views(per_agent=True, tracker=tracker)
-        prompt = env.get_prompt(agent_id if fogged else None)[0].text
+        prompt = env.get_prompt(agent_id)[0].text
         params = info.get("params") or {}
         system = llm_agent.build_system_message(
             prompt,
@@ -476,6 +476,7 @@ def build_context(config: str, seed: int = 1, agent_id: int = 0) -> dict:
             mechanics_in_system_prompt=True,
             compaction_mode="tokens",
             clock_mode="paused",
+            own_observation=env.bridge.get_latest_observation(agent_id),
             controlled_agent_id=agent_id,
             agent_count=agent_count,
             fogged=fogged,
@@ -487,6 +488,7 @@ def build_context(config: str, seed: int = 1, agent_id: int = 0) -> dict:
             agent_count, synchronous=True, sync_tool_mode="nonblocking",
             gather_duration=int(params.get("gather_duration", 15) or 15),
             process_duration=int(params.get("process_duration", 30) or 30),
+            own_observation=env.bridge.get_latest_observation(agent_id),
             controlled_agent_id=agent_id, fauna=env.fauna,
         ) + [llm_agent.send_message_tool(info, fauna=env.fauna)]
         # One message from the teammate, as the inbox would carry it.
@@ -547,7 +549,7 @@ def build_context_p3(set_name: str, config: str, seed: int = 1,
             tracker.attach(env.bridge)
             tracker.sync(llm_agent.current_sim_tick(env))
         env.configure_fog_views(per_agent=True, tracker=tracker)
-        prompt = env.get_prompt(agent_id if fogged else None)[0].text
+        prompt = env.get_prompt(agent_id)[0].text
         params = info.get("params") or {}
         system = llm_agent.build_system_message(
             prompt,
@@ -557,6 +559,7 @@ def build_context_p3(set_name: str, config: str, seed: int = 1,
             mechanics_in_system_prompt=True,
             compaction_mode="tokens",
             clock_mode="paused",
+            own_observation=env.bridge.get_latest_observation(agent_id),
             controlled_agent_id=agent_id,
             agent_count=agent_count,
             fogged=fogged,
@@ -572,6 +575,7 @@ def build_context_p3(set_name: str, config: str, seed: int = 1,
             agent_count, synchronous=True, sync_tool_mode="nonblocking",
             gather_duration=int(params.get("gather_duration", 15) or 15),
             process_duration=int(params.get("process_duration", 30) or 30),
+            own_observation=env.bridge.get_latest_observation(agent_id),
             controlled_agent_id=agent_id, fauna=env.fauna,
         )
         if messaging:
@@ -619,7 +623,7 @@ def build_context_p4(set_name: str, config: str, seed: int = 1,
         info = env.episode_info or {}
         agent_count = env._agent_count
         env.configure_fog_views(per_agent=True, tracker=None)
-        prompt = env.get_prompt(None)[0].text
+        prompt = env.get_prompt(agent_id)[0].text
         params = info.get("params") or {}
         system = llm_agent.build_system_message(
             prompt,
@@ -629,6 +633,7 @@ def build_context_p4(set_name: str, config: str, seed: int = 1,
             mechanics_in_system_prompt=True,
             compaction_mode="tokens",
             clock_mode="paused",
+            own_observation=env.bridge.get_latest_observation(agent_id),
             controlled_agent_id=agent_id,
             agent_count=agent_count,
             fogged=bool(env.fogged),
@@ -645,6 +650,7 @@ def build_context_p4(set_name: str, config: str, seed: int = 1,
             agent_count, synchronous=True, sync_tool_mode="nonblocking",
             gather_duration=int(params.get("gather_duration", 15) or 15),
             process_duration=int(params.get("process_duration", 30) or 30),
+            own_observation=env.bridge.get_latest_observation(agent_id),
             controlled_agent_id=agent_id, fauna=env.fauna, corruption=env.corruption,
         )
         observation = llm_agent._observation_json_content(
@@ -694,7 +700,7 @@ def build_context_p2(set_name: str, config: str, seed: int = 1, agent_id: int = 
         if fogged:
             raise ValueError(f"{config} is fogged; the P2 gate arm is full vision")
         env.configure_fog_views(per_agent=True, tracker=None)
-        prompt = env.get_prompt(None)[0].text
+        prompt = env.get_prompt(agent_id)[0].text
         params = info.get("params") or {}
         system = llm_agent.build_system_message(
             prompt,
@@ -704,6 +710,7 @@ def build_context_p2(set_name: str, config: str, seed: int = 1, agent_id: int = 
             mechanics_in_system_prompt=True,
             compaction_mode="tokens",
             clock_mode="paused",
+            own_observation=env.bridge.get_latest_observation(agent_id),
             controlled_agent_id=agent_id,
             agent_count=agent_count,
             fogged=False,
@@ -719,6 +726,7 @@ def build_context_p2(set_name: str, config: str, seed: int = 1, agent_id: int = 
             agent_count, synchronous=True, sync_tool_mode="nonblocking",
             gather_duration=int(params.get("gather_duration", 15) or 15),
             process_duration=int(params.get("process_duration", 30) or 30),
+            own_observation=env.bridge.get_latest_observation(agent_id),
             controlled_agent_id=agent_id, fauna=env.fauna,
         )
         observation = llm_agent._observation_json_content(

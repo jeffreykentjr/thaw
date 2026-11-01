@@ -1391,13 +1391,13 @@ class ThawEnvironment(Environment):
 
         Under fog the NODE DIRECTORY and the sentence that points at it are
         left out, since they would give away the hidden map. With agent_id
-        under fog (the per-agent arms) the INITIAL OBSERVATIONS block is that
-        scientist's own first observation and nothing of its teammates'.
+        in either vision mode, the prompt controls that scientist and starts
+        from its own first observation.
         """
         all_obs = self.bridge.get_all_latest()
         self.prev_all_obs = all_obs
         own_view = None
-        if agent_id is not None and self.fogged:
+        if agent_id is not None:
             own_view = fog_view(self, agent_id, all_obs)
         # parsed_resources comes from SimManager's already-loaded TOML; the
         # NODE DIRECTORY block needs requires_thaw_level / degrade_at_thaw_level

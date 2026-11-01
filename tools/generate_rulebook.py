@@ -47,7 +47,7 @@ MOVEMENT_LINES = [
     "- Move accepts target_zone (auto-pathfinds across the graph) or target_route (travels along that specific route to its other endpoint).",
     "- A route edge is committed once entered. Retargeting changes the final destination, but the agent finishes the current edge before rerouting at its endpoint.",
     "- While ON a route, gather/deposit return FailedPrecondition. The agent must reach the destination zone first.",
-    "- Per-tick energy on a route = base_traversal_cost * route_terrain_multiplier. Flooded routes are impassable.",
+    "- Movement energy per tick = base_move_cost * distance actually traveled that tick * route base_traversal_cost * route_terrain_multiplier. Flooded routes are impassable.",
     "- Watch the LOCATION line in each observation: kind=in_zone vs kind=on_route tells you which actions are valid.",
 ]
 
@@ -78,7 +78,7 @@ def _integrity_lines(process_duration: int, tick_compression: float = 1.0) -> li
         f"    n_offline=3 -> {base * 9:.2f}/tick ({_ticks_per_point(base * 9)}; terminal fast)",
         "- Those rates are a floor: cold damage (thermal offline) and contamination (biofilter offline) add further integrity drain on top.",
         "- Thermal offline throttles outpost energy regen to 25% of nominal.",
-        f"- Power offline doubles processing duration (a {process_duration}-tick Process becomes {process_duration * 2} ticks).",
+        f"- Power offline doubles processing duration (shared base example: a {process_duration}-tick Process becomes {process_duration * 2} ticks). Scientist-specific skill timings are shown in observations.",
         "- Priority: compare buffer / drain_rate and serve the subsystem with the shortest runway. Once two subsystems go offline at once the cascade is fast.",
     ]
 
@@ -146,7 +146,7 @@ def build_rulebook_text(raw: dict, config_label: str) -> str:
         f"- XenofloraSample -> FilterCompound: {YIELD_FACTORS['XenofloraSample']}",
         "- Output = round(input quantity * quality * yield factor), minimum 1. Quality is applied exactly once here; gathering quantity is unaffected.",
         "- Rust rounds non-negative yields to the nearest integer with half values rounded upward.",
-        "- Each Gather fills one empty inventory slot with up to 5 raw units. Normally fill the four slots before returning unless subsystem runway demands an early delivery.",
+        "- Each Gather fills one empty inventory slot with up to 5 raw units. Normally fill the available slots before returning unless subsystem runway demands an early delivery.",
         "- Process and Deposit each operate on one inventory slot per call. A full raw inventory remains processable: output replaces the input slot when no spare exists. Each deposited good unit adds one point to its matching subsystem buffer, capped at buffer_max.",
         "",
         "Movement (graph topology):",

@@ -1,31 +1,11 @@
-"""D10 byte identity (docs/reboot/p3_design.md section 4, review R3).
+"""Historical and current prompt contracts across controller conditions.
 
-P3 renders the fauna text of the prompt from the episode config, but only on
-conditions with fauna on. Every P1 and P2 condition has fauna off, and its
-prompt must stay what it is today byte for byte: the system prompt (with its
-FAUNA paragraph and "needs 3 agents"), the tool schemas, and the observation
-the scientist reads. Section 8 reuses P2 model results on a twin only when
-the prompt hash matches, so this is what keeps those results reusable.
-
-Each case runs the gate arm of its phase for two turns per scientist with
-the fake provider (USD 0) and compares, per scientist, the sha256 of the
-system prompt, of the tool schema, and of the first two tool results (the
-JSON observation), against the values pinned below. The pins were taken on
-reboot/manifesto at 0f023423, before any P3 text change.
-
-P4 (docs/reboot/p4_design.md section 7.5) extends the same rule to every P3
-member: the P3 cases were pinned before any P4 change, and P4 changes the
-prompt only on configs with a corruption schedule, none of which is here.
-The committed P4 members are pinned at the K = 24 gate arm beside those
-historical cases, with the condition header off.
-test_legacy_renders_keep_the_phase_lines pins the text and JSON renders of
-one legacy observation, whose self and team blocks carry the phase lines.
-
-If an intended change breaks a pin, the P1 or P2 prompt is no longer the one
-the recorded runs saw. Do not re-pin to make the test pass: record why in
-docs/reboot/p3_wp45_notes.md, and pin the new variant beside the old one.
-
-To print the table for new cases: THAW_PRINT_PROMPT_PINS=1 and -s.
+The PINS dictionary retains the historical shared-instruction references for
+internal reproduction at the pre-November-1 producer. SCOPED_PINS records the
+intentional scientist-specific scope, movement and carrying-capacity repair.
+Every original initial observation pin remains an assertion in the current
+suite. These changed prompt/tool inputs cannot reuse historical admission or
+model comparisons; each record retains its exact producer and prompt hash.
 """
 
 from __future__ import annotations
@@ -289,6 +269,116 @@ PINS = {
 }
 
 
+# November 1, 2026: explicit scoped instruction revision. Keep PINS above as
+# the historical contract, reproduced at the archived pre-repair source.
+# Every initial tool-result pin is unchanged; prompt/tool wording and the
+# scientist's initial view intentionally change under the new contract.
+SCOPED_PINS = {'central_econ_m133_b50_1x': {'system': ['65b1510b100051f3'],
+                              'tools': ['fa81f27bff8d6385'],
+                              'obs': ['91bfaf2479d11f21']},
+ 'p1_fog_open_1x_msgoff': {'system': ['66ccdb70f66252d6', '05ef1e92d98280f6'],
+                           'tools': ['a3b947555f99eb51', '8261011abcdb439f'],
+                           'obs': ['d9fb0e572e0b34ca', '7c3fabea7c8ac644']},
+ 'p1_fog_open_1x_msgon': {'system': ['2630742c11b1202b', 'c0e1655e35feefed'],
+                          'tools': ['127e93f4c6fe62f5', '7d32343d20cf13fb'],
+                          'obs': ['a5439b3c117e5f0c', '35c31904e53c7147']},
+ 'p1_fog_r100_1x_msgoff': {'system': ['cf28cc3438ec50b6', '6eb9f14a352fcf71'],
+                           'tools': ['a3b947555f99eb51', '8261011abcdb439f'],
+                           'obs': ['09c30d9c8352015d', '5366600fd02ea1d1']},
+ 'p1_fog_r100_1x_msgon': {'system': ['f42ee9dfcb3e0c53', '84c111ea8ea2c93b'],
+                          'tools': ['127e93f4c6fe62f5', '7d32343d20cf13fb'],
+                          'obs': ['dc405ca726800ca9', '65b5f42f76a54744']},
+ 'p1_fog_r140_1x_msgoff': {'system': ['ca84c4ff794245bb', '845c609d6a2f5ce9'],
+                           'tools': ['a3b947555f99eb51', '8261011abcdb439f'],
+                           'obs': ['6d7a47ef31d425d2', '19c8e9aa967673e4']},
+ 'p1_fog_r140_1x_msgon': {'system': ['0bc1fb393177184a', '25d3156002cf973e'],
+                          'tools': ['127e93f4c6fe62f5', '7d32343d20cf13fb'],
+                          'obs': ['0f35c8bfcd1af1cb', '726eea2cddf92320']},
+ 'p1_fog_r60_1x_msgoff': {'system': ['4c100658c804a725', '0fa966afc1a1b57c'],
+                          'tools': ['a3b947555f99eb51', '8261011abcdb439f'],
+                          'obs': ['c4e027c373ddc682', '3b6a590e6cc58ef6']},
+ 'p1_fog_r60_1x_msgon': {'system': ['1b121aec5456fae9', '957c98c7f098f192'],
+                         'tools': ['127e93f4c6fe62f5', '7d32343d20cf13fb'],
+                         'obs': ['3af5a93e94411a28', 'da114d6ade12baa9']},
+ 'p2_deplete_1x': {'system': ['4c72e720cb52fe1c', '38ffbdb127fe8193'],
+                   'tools': ['a3b947555f99eb51', '8261011abcdb439f'],
+                   'obs': ['d9fb0e572e0b34ca', '7c3fabea7c8ac644']},
+ 'p2_econ_m133_b50_1x': {'system': ['c731f456a6a2afc7', '93bf43121bd20cfa'],
+                         'tools': ['a3b947555f99eb51', '8261011abcdb439f'],
+                         'obs': ['d9fb0e572e0b34ca', '7c3fabea7c8ac644']},
+ 'p2_frontfog_1x': {'system': ['f2c0d5c4bb02c241', '674d81f9175fb386'],
+                    'tools': ['a3b947555f99eb51', '8261011abcdb439f'],
+                    'obs': ['78fcdf71f59dc50d', 'cf44bba210189e61']},
+ 'p2_level0_1x': {'system': ['2f52b1488d63edb1', '10adf8404898b6b5'],
+                  'tools': ['a3b947555f99eb51', '8261011abcdb439f'],
+                  'obs': ['f2406e8ef85888e6', 'ae53ce625edf8a9c']},
+ 'p2_nonstat_1x': {'system': ['2f52b1488d63edb1', '10adf8404898b6b5'],
+                   'tools': ['a3b947555f99eb51', '8261011abcdb439f'],
+                   'obs': ['6c7ddb23105747f2', '2aaf85bfabc775c2']},
+ 'p2_scale4_1x': {'system': ['03246a22229fc249',
+                             '831a99a57cd7446f',
+                             '96240835160746de',
+                             '860074a60e4b42ab'],
+                  'tools': ['a3b947555f99eb51',
+                            '8261011abcdb439f',
+                            '930db48b9eccc085',
+                            '5e09cb30ea0bc9fb'],
+                  'obs': ['8504068341ac0d0d',
+                          '407ac2a4ae399376',
+                          'cef3fb0fc51db156',
+                          '0ee8b9be039d0766']},
+ 'p2_scalem3_1x': {'system': ['8ef14e155ac4e2b7', '0833c642761f8c38', '9af672808cb10fdb'],
+                   'tools': ['a3b947555f99eb51', '8261011abcdb439f', '930db48b9eccc085'],
+                   'obs': ['4c24c1053b4d1d6c', 'f62f10ab5db8082d', '1b6c5b4ddf4fe657']},
+ 'p2_scalem4_1x': {'system': ['cb256fdc3320d834',
+                              'a983fa9e02496599',
+                              '81d52a77b3d8d963',
+                              '37b8bb2627f0f332'],
+                   'tools': ['a3b947555f99eb51',
+                             '8261011abcdb439f',
+                             '930db48b9eccc085',
+                             '5e09cb30ea0bc9fb'],
+                   'obs': ['0896381fd7121ba6',
+                           'b1122243092ed634',
+                           '44db131cd2435938',
+                           '714d94b755ac2b49']},
+ 'p2_spec_1x': {'system': ['6384a3287be05311', '8c7a01f88b940603'],
+                'tools': ['a3b947555f99eb51', '8261011abcdb439f'],
+                'obs': ['f7c29035dc0ce017', '8d8d561852a86893']},
+ 'p2_thaw_econ133_1x': {'system': ['c731f456a6a2afc7', '93bf43121bd20cfa'],
+                        'tools': ['a3b947555f99eb51', '8261011abcdb439f'],
+                        'obs': ['aec3a14e6d8771a1', 'aa3ef00f6747d02b']},
+ 'p3_foglev_1x_msgoff': {'system': ['ee1cc07e455854b4', '328893202bb9c505', '624043b7f83bc7e8'],
+                         'tools': ['0576426bf4490fea', '1adefa22a4eec965', 'cc148a3df6950cf6'],
+                         'obs': ['97cdcf4e99be665f', '2ba84d05910af7bc', 'a947c72d9000b955']},
+ 'p3_foglev_1x_msgon': {'system': ['f7628553d07e90a6', '0f5ecd1d563b6025', 'ff8139282ca45962'],
+                        'tools': ['86b7182748989f22', 'fb6938ae9327a602', '0da6db1223553347'],
+                        'obs': ['05778fece2bd8a23', '309b948faa75d6a1', '6255973077a3ddd5']},
+ 'p3_fogm3_1x_msgoff': {'system': ['ee5787304ab8defc', '89db9615a4302b38', 'c5a1219a4456b386'],
+                        'tools': ['a3b947555f99eb51', '8261011abcdb439f', '930db48b9eccc085'],
+                        'obs': ['97cdcf4e99be665f', '2ba84d05910af7bc', 'a947c72d9000b955']},
+ 'p3_fogm3_1x_msgon': {'system': ['672caba1d0e49dda', 'b7e0d7291f9a1ee9', '3741e875ddd8df4c'],
+                       'tools': ['eab9e5bbad919c7a', '3f456d941f1a1bbd', '08914cb8585e5cdd'],
+                       'obs': ['05778fece2bd8a23', '309b948faa75d6a1', '6255973077a3ddd5']},
+ 'p3_levm3_1x_msgoff': {'system': ['06fa40fe62debc15', '198268e3535985e5', 'e81cd979ad3c7915'],
+                        'tools': ['0576426bf4490fea', '1adefa22a4eec965', 'cc148a3df6950cf6'],
+                        'obs': ['4c24c1053b4d1d6c', 'f62f10ab5db8082d', '1b6c5b4ddf4fe657']},
+ 'p3_stkm2_1x_msgoff': {'system': ['5a75ec45b298c2bd', '3cd233ea35d705ce'],
+                        'tools': ['0576426bf4490fea', '1adefa22a4eec965'],
+                        'obs': ['f2f947d0839fccf0', 'b2230996b9def9f6']},
+ 'p4_corrm3_1x': {'system': ['7dd0b225f2cbf2e8', 'af1f3846f441d80a', '5c8fae864800821e'],
+                  'tools': ['090b81decb2efa32', 'dbec96590c1a2f8b', 'e6368ce8289d097c'],
+                  'obs': ['aaae963a67732b3a', 'd83b410a8e4f00fe', '2ce2e79c2ccf07a7']},
+ 'p4_corrm3null_1x': {'system': ['7dd0b225f2cbf2e8', 'af1f3846f441d80a', '5c8fae864800821e'],
+                      'tools': ['090b81decb2efa32', 'dbec96590c1a2f8b', 'e6368ce8289d097c'],
+                      'obs': ['aaae963a67732b3a', 'd83b410a8e4f00fe', '2ce2e79c2ccf07a7']},
+ 'p4_corrm3quiet_1x': {'system': ['e666a63c62e281b1', '6ca3d893ab18cc02', '3116341ad764a675'],
+                       'tools': ['090b81decb2efa32', 'dbec96590c1a2f8b', 'e6368ce8289d097c'],
+                       'obs': ['aaae963a67732b3a', 'd83b410a8e4f00fe', '2ce2e79c2ccf07a7']},
+ 'p4_corrm3quietnull_1x': {'system': ['e666a63c62e281b1', '6ca3d893ab18cc02', '3116341ad764a675'],
+                           'tools': ['090b81decb2efa32', 'dbec96590c1a2f8b', 'e6368ce8289d097c'],
+                           'obs': ['aaae963a67732b3a', 'd83b410a8e4f00fe', '2ce2e79c2ccf07a7']}}
+
 # P2 Amendment 2 (docs/reboot/p2_design.md; p3_wp45_notes.md) added two rule
 # lines to the system prompt on configs no model had run on: node regrowth on
 # deplete_1x, and the processing-slot rule on teams of more than two
@@ -353,19 +443,20 @@ def _episode_present(config) -> bool:
 
 @requires_sim
 @pytest.mark.parametrize("case_id", sorted(CASES))
-def test_fauna_off_prompts_are_byte_identical(tmp_path, case_id):
+def test_current_prompts_match_scoped_instruction_revision(tmp_path, case_id):
     config = CASES[case_id][0]
     if not _episode_present(config):
         pytest.skip(f"episodes/{config}.toml is absent")
     got = run_case(tmp_path, case_id)
     if os.environ.get("THAW_PRINT_PROMPT_PINS"):
         print(f"PIN {case_id!r}: {json.dumps(got)},")
-    assert case_id in PINS, f"no pin for {case_id}: {json.dumps(got)}"
-    assert got == PINS[case_id]
+    assert got["obs"] == PINS[case_id]["obs"]
+    assert case_id in SCOPED_PINS, f"no scoped pin for {case_id}: {json.dumps(got)}"
+    assert got == SCOPED_PINS[case_id]
 
 
 def test_every_p1_and_p2_condition_is_pinned():
-    assert set(PINS) == set(CASES)
+    assert set(PINS) == set(SCOPED_PINS) == set(CASES)
 
 
 def _system_prompts(tmp_path, tag, extra):

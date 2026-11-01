@@ -5,6 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import toml
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools" / "baselines"))
 from human_seat import HumanSeatRun, build_seat_episode
@@ -116,6 +117,10 @@ def test_runner_prompt_hides_node_directory_from_limited_seat(tmp_path):
 
 def test_full_sight_per_seat_config_preserves_full_vision_prompt_rule(tmp_path):
     config = _episode(tmp_path, [10000.0, 10000.0])
+    roles = toml.load(config)
+    roles["agents"]["inventory_slots_by_agent"] = [1, 3]
+    roles["agents"]["movement_speed_multipliers"] = [1.0, 2.0]
+    Path(config).write_text(toml.dumps(roles))
     with ThawMultiSeat() as env:
         turn = env.reset(config, seed=7)
         assert env.episode_info["fogged_seat_present"] is False
@@ -127,9 +132,47 @@ def test_full_sight_per_seat_config_preserves_full_vision_prompt_rule(tmp_path):
     try:
         runner.setup()
         assert not runner.fogged
-        assert "NODE DIRECTORY (initial nodes per zone" in runner.get_prompt()[0].text
+        central = runner.get_prompt()[0].text
+        assert "NODE DIRECTORY (initial nodes per zone" in central
+        assert "You control all 2 agents." in central
+        for seat_id, slots in ((0, 1), (1, 3)):
+            prompt = runner.get_prompt(seat_id)[0].text
+            own = runner.bridge.get_latest_observation(seat_id)
+            assert f"You control scientist {seat_id} only." in prompt
+            assert "You control all" not in prompt
+            assert f"AGENT {seat_id} (you commanded this agent)" in prompt
+            assert f"AGENT {1-seat_id} (you commanded this agent)" not in prompt
+            assert "NODE DIRECTORY (initial nodes per zone" in prompt
+            assert f"Movement speed: {own['own_movement_speed']:.3f} units/tick" in prompt
+            inventory_line = next(line for line in prompt.splitlines() if line.startswith("  Inventory:"))
+            assert inventory_line.count("empty") == slots
+            assert "four slots" not in prompt and "4 inventory slots" not in prompt
     finally:
         runner.teardown()
+
+
+def test_movement_energy_follows_actual_distance_for_separate_speeds(tmp_path):
+    config = toml.load(_episode(tmp_path, [10000.0, 10000.0]))
+    config["params"]["movement_speed"] = 2.0
+    config["params"]["base_move_cost"] = 0.5
+    config["agents"]["movement_speed_multipliers"] = [1.0, 2.0]
+    config["map"]["routes"][0]["base_traversal_cost"] = 2.0
+    config["weather"] = {"events": [dict(start_tick=1, end_tick=5, route_ids=[0],
+                                        travel_speed_multiplier=0.5)]}
+    path = tmp_path / "movement_energy.toml"
+    path.write_text(toml.dumps(config))
+    with ThawMultiSeat() as env:
+        before = env.reset(str(path), seed=9001)
+        target = next(z["position"] for z in config["map"]["zones"] if z["zone_id"] == 1)
+        after = env.step({i: {"Move": {"target": target}} for i in (0, 1)})
+        for seat_id, distance in ((0, 1.0), (1, 2.0)):
+            start = before.observations[seat_id]["self_state"]
+            end = after.observations[seat_id]["self_state"]
+            traveled = ((end["position"]["x"] - start["position"]["x"])**2
+                        + (end["position"]["y"] - start["position"]["y"])**2)**0.5
+            assert traveled == pytest.approx(distance)
+            assert end["location"]["kind"] == "on_route"
+            assert start["energy"] - end["energy"] == pytest.approx(0.5 * traveled * 2.0, abs=1e-5)
 
 
 def test_sight_and_carrying_roles_coexist_without_cross_seat_fields(tmp_path):

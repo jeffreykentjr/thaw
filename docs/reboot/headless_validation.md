@@ -23,6 +23,12 @@ hard cap and ledger location. Use the approved GPT-6 roster, initially Luna and
 Sol at medium effort. Pixel-controlled agents, new human studies, model-driven
 deception and unbuilt roadmap extensions are outside this program.
 
+The [corrected controller instructions](controller_instructions.md) are a new
+input contract. Future confirmation must validate and calibrate their actual
+scientist-specific prompts, tools and summary schedule. Older holding/effect
+screens retain their exact archived producer; do not transfer their admission
+or measured context/cost behavior to the revised instructions.
+
 ## Experimental coverage
 
 Every row requires competent and naive scripted teams on matched seeds, clock

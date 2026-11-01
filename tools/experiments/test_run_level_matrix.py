@@ -1211,6 +1211,27 @@ def test_world_details_is_explicit_in_manifest_and_historical_registration(tmp_p
     assert any(d.field=="args.world_details" for d in divergences)
 
 
+def test_scoped_instructions_diverge_from_the_historical_paid_registration(tmp_path):
+    args = _args_for(tmp_path)
+    divergence = next(d for d in rlm.prereg_check(args, [1], [llm_cell()])
+                      if d.field == "instrument.controller_instructions")
+    assert divergence.expected == "historical shared instructions"
+    assert divergence.actual == "p3-scoped"
+    assert all(d.field != "instrument.controller_instructions"
+               for d in rlm.prereg_check(args, [], [make_cell()]))
+
+
+def test_actual_scoped_registration_mismatch_stops_before_aws_or_sim(tmp_path, monkeypatch, capsys):
+    reached = []
+    monkeypatch.setattr(rlm, "require_clean_head", lambda **k: {"commit": "fixture"})
+    monkeypatch.setattr(rlm, "preflight_aws", lambda *a, **k: reached.append("aws"))
+    monkeypatch.setattr(rlm, "resolve_simulator", lambda: reached.append("sim"))
+    args = _args_for(tmp_path, conditions="terra_L1_paused", seeds="1", max_spend_usd=100.0)
+    assert rlm.run(args) == 2
+    assert reached == []
+    assert "instrument.controller_instructions" in capsys.readouterr().err
+
+
 def test_world_details_is_visible_in_prelaunch_plan_only_when_enabled(tmp_path,capsys):
     rlm.print_plan([llm_cell()],[],[1],_args_for(tmp_path))
     assert "world_details=True" not in capsys.readouterr().out
@@ -1659,6 +1680,8 @@ def test_preflight_aws_rejects_missing_credentials():
 
 def test_run_exits_2_when_preflight_fails(tmp_path, monkeypatch, capsys):
     launched = []
+    # Isolate credential preflight after registration admission.
+    monkeypatch.setattr(rlm, "prereg_check", lambda *a, **k: [])
     monkeypatch.setattr(rlm, "AWS_PROFILE", None)
     monkeypatch.setattr(rlm, "resolve_simulator", lambda: launched.append("sim"))
     monkeypatch.setattr(rlm, "require_clean_head", lambda **k: {"commit": "x"})
@@ -1693,6 +1716,8 @@ def test_run_skips_preflight_for_fake_provider_and_scripted(tmp_path, monkeypatc
 
 def test_run_calls_preflight_for_mantle_llm_cells(tmp_path, monkeypatch):
     calls = []
+    # The current-input rejection is exercised separately below.
+    monkeypatch.setattr(rlm, "prereg_check", lambda *a, **k: [])
     monkeypatch.setattr(rlm, "AWS_PROFILE", "profile-x")
     monkeypatch.setattr(rlm, "preflight_aws", lambda profile, **k: calls.append(profile))
     monkeypatch.setattr(rlm, "resolve_simulator", lambda: tmp_path / "sim")

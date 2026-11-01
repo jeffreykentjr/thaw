@@ -2901,6 +2901,9 @@ def test_integrity_rate_consistent_across_surfaces_with_tick_compression():
     assert "floor" in rulebook, rulebook
     assert "Output = round(input quantity * quality * yield factor)" in rulebook
     assert "Quality is applied exactly once" in rulebook
+    assert "base_move_cost * distance actually traveled that tick * route base_traversal_cost" in rulebook
+    assert "fill the available slots" in rulebook
+    assert "fill the four slots" not in rulebook
     print("PASS")
     return True
 
@@ -3547,7 +3550,8 @@ def test_observation_json_filters_route_only_affordances_and_surfaces_target():
 
 def test_initial_prompt_clock_language_matches_execution_mode():
     episode_info, _ = _minimal_episode_info_from_toml("route_phased_6x")
-    episode_info.update({"mode": "survival", "agent_count": 1, "zones": []})
+    episode_info.update({"mode": "survival", "agent_count": 1, "zones": [],
+                         "routes": [dict(route_id=0, zone_a=0, zone_b=1, length=10.0)]})
     obs = _minimal_obs()
 
     paused = format_initial_prompt(
@@ -3561,6 +3565,10 @@ def test_initial_prompt_clock_language_matches_execution_mode():
     assert "full raw inventory can still be processed" in paused
     assert "each deposited good unit adds one point" in paused
     assert "cannot reverse midway along an edge" in paused
+    assert "base_move_cost * distance actually traveled that tick * route base_traversal_cost" in paused
+    assert "energy per distance unit" in paused
+    assert "/distance unit" in paused
+    assert "energy/tick" not in paused
 
     replay = format_initial_prompt(
         {0: obs}, episode_info,
