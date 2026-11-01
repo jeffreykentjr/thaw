@@ -428,7 +428,16 @@ class Replayer:
                 env.abort_dispatch_batch()
         if queued:
             self.tick += 1
-            self.await_tick(self.tick)
+            score = self.control_terminal() if self.on_tick is None else None
+            if score is None:
+                try:
+                    self.await_tick(self.tick)
+                except NotReplayable:
+                    score = self.control_terminal() if self.on_tick is None else None
+                    if score is None:
+                        raise
+            if score is not None and score["survival_ticks"] != self.tick:
+                raise NotReplayable("terminal command batch ended at a different scored tick")
             self.record_tick()
         for command, output in zip(queued, outputs):
             results.append((command, output, None))
@@ -450,6 +459,36 @@ class Replayer:
 def _check(session_value, replay_value):
     return {"session": session_value, "replay": replay_value,
             "match": session_value == replay_value}
+
+
+def tool_result_reference(output):
+    """Use the terminal score when the ending reply omits action fields."""
+    metadata = output.metadata or {}
+    result, after = metadata.get("action_result"), metadata.get("tick_after")
+    scored_tick = metadata.get("survival_ticks")
+    if (output.finished and metadata.get("outcome") in TERMINAL_OUTCOMES
+            and type(scored_tick) is int and scored_tick >= 0):
+        if result is None:
+            result = "finished"
+        if after is None:
+            after = scored_tick
+    return result, after
+
+
+def terminal_pending_move_reply(command, output, score, end_tick):
+    """Recognize a pending move view delivered before its terminal wrapper."""
+    metadata = output.metadata or {}
+    return bool(
+        command.name == "move_to" and command.action_result == "finished"
+        and not output.finished and metadata.get("action_result") == "pending"
+        and metadata.get("action_type") == "move"
+        and type(metadata.get("tick_before")) is int and metadata["tick_before"] == command.tick
+        and type(metadata.get("tick_after")) is int
+        and isinstance(score, dict) and score.get("outcome") in TERMINAL_OUTCOMES
+        and type(score.get("survival_ticks")) is int
+        and score["survival_ticks"] == end_tick == command.tick_after
+        == metadata["tick_after"] == command.tick + 1
+    )
 
 
 def replay_session(session, *, sim_binary=None, log=print, on_tick=None,
@@ -492,6 +531,7 @@ def replay_session(session, *, sim_binary=None, log=print, on_tick=None,
         "results_compared": compare_results,
         "command_mismatches": [],
         "command_mismatch_count": 0,
+        "terminal_reply_projections": [],
         "end": {"kind": "terminal" if terminal_session else "stopped", "tick": end_tick},
         "checks": {},
     }
@@ -529,9 +569,15 @@ def replay_session(session, *, sim_binary=None, log=print, on_tick=None,
                 if refused is not None:
                     mismatch(command, f"refused before the sim on replay: {refused[:200]}")
                     continue
-                metadata = output.metadata or {}
-                got_result = metadata.get("action_result")
-                got_after = metadata.get("tick_after")
+                got_result, got_after = tool_result_reference(output)
+                if (compare_results and terminal_session and got_result == "pending"
+                        and command.action_result == "finished" and terminal_pending_move_reply(
+                        command, output, replayer.terminal(), end_tick)):
+                    report["terminal_reply_projections"].append({
+                        "step": command.step, "tick": command.tick,
+                        "tick_after": got_after, "recorded": "finished", "replay": "pending",
+                    })
+                    got_result = "finished"
                 if compare_results and got_result != command.action_result:
                     mismatch(command, f"action_result {got_result!r}, the run had "
                                       f"{command.action_result!r}")

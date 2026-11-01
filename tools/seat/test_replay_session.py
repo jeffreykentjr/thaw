@@ -250,6 +250,78 @@ def test_missing_views_cannot_be_recovered_with_invalid_control_score(score):
         replayer.advance_to(24)
 
 
+@pytest.mark.parametrize("late,capture",[(False,False),(True,False),(False,True)])
+def test_final_command_batch_keeps_terminal_score_and_view_references(late,capture,monkeypatch):
+    from types import SimpleNamespace
+    scores=iter([None,{"outcome":"loss","survival_ticks":24}] if late else [{"outcome":"loss","survival_ticks":24}])
+    def request():
+        assert not capture
+        return next(scores)
+    env=SimpleNamespace(bridge=SimpleNamespace(request_final_score=request),_dispatch_batch=None)
+    def begin():env._dispatch_batch=[]
+    def commit():
+        env._dispatch_batch=None
+        return [SimpleNamespace(metadata={"outcome":"loss","survival_ticks":24},finished=True)]
+    env.begin_dispatch_batch=begin;env.commit_dispatch_batch=commit
+    env.abort_dispatch_batch=lambda:None
+    monkeypatch.setattr(llm_agent,"dispatch_tool_call",lambda *a:(SimpleNamespace(metadata={"deferred_dispatch":True}),None))
+    replayer=rs.Replayer.__new__(rs.Replayer);replayer.env=env;replayer.tick=23
+    replayer.on_tick=(lambda *_:None) if capture else None
+    seen=[]
+    def await_tick(tick):
+        seen.append(tick)
+        if late:raise rs.NotReplayable("terminal PUB delayed")
+    replayer.await_tick=await_tick;replayer.record_tick=lambda:None
+    command=rs.Command(23,0,0,"move_to",{"agent_id":0,"target_zone":1},"finished",24,1)
+    [(_command,output,refused)]=replayer.land([command])
+    assert replayer.tick == 24 and output.finished and refused is None
+    assert seen == ([24] if late or capture else [])
+
+
+@pytest.mark.parametrize("outcome", ["win", "loss", "partial", "timeout"])
+def test_terminal_tool_result_binds_missing_action_tick_to_scored_tick(outcome):
+    from types import SimpleNamespace
+    output = SimpleNamespace(finished=True, metadata={"outcome": outcome, "survival_ticks": 24})
+    assert rs.tool_result_reference(output) == ("finished", 24)
+    output.metadata.update(action_result="accepted", tick_after=25)
+    assert rs.tool_result_reference(output) == ("accepted", 25)
+
+
+@pytest.mark.parametrize("finished,outcome,tick", [
+    (False, "win", 24), (True, "infrastructure_error", 24),
+    (True, "win", True), (True, "win", -1), (True, "win", None),
+])
+def test_tool_result_does_not_invent_a_terminal_reference(finished, outcome, tick):
+    from types import SimpleNamespace
+    output = SimpleNamespace(finished=finished, metadata={"outcome": outcome, "survival_ticks": tick})
+    assert rs.tool_result_reference(output) == (None, None)
+
+
+@pytest.mark.parametrize("change", [None, "result", "tool", "type", "before", "after",
+                                  "score_tick", "score_outcome", "end", "expected_tick",
+                                  "expected_result", "finished"])
+def test_terminal_pending_move_projection_requires_exact_final_command(change):
+    from dataclasses import replace
+    from types import SimpleNamespace
+    command = rs.Command(23, 0, 0, "move_to", {"agent_id": 0, "target_zone": 1}, "finished", 24, 1)
+    output = SimpleNamespace(finished=False, metadata={"action_result": "pending", "action_type": "move",
+                             "tick_before": 23, "tick_after": 24})
+    score = {"outcome": "loss", "survival_ticks": 24}
+    end_tick = 24
+    if change == "result": output.metadata["action_result"] = "failed_precondition"
+    if change == "tool": command = replace(command, name="gather")
+    if change == "type": output.metadata["action_type"] = "gather"
+    if change == "before": output.metadata["tick_before"] = 22
+    if change == "after": output.metadata["tick_after"] = 25
+    if change == "score_tick": score["survival_ticks"] = 25
+    if change == "score_outcome": score["outcome"] = "infrastructure_error"
+    if change == "end": end_tick = 25
+    if change == "expected_tick": command = replace(command, tick_after=25)
+    if change == "expected_result": command = replace(command, action_result="success")
+    if change == "finished": output.finished = True
+    assert rs.terminal_pending_move_reply(command, output, score, end_tick) is (change is None)
+
+
 def test_terminal_seat_projection_ignores_only_transport_republish_count():
     source = {"tick": 24, "resources": {"episode_outcome": {
         "republishes": 1, "published": True, "score": {"outcome": "win"}}},

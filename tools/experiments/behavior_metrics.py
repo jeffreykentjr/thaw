@@ -921,6 +921,7 @@ def _is_dispatch_row(step: dict) -> bool:
     return (
         isinstance(aid, int) and aid >= 0
         and step.get("action_name") in DISPATCH_ACTIONS
+        and step.get("dispatched", True) is not False
         and step.get("record_type", "step") == "step"
     )
 

@@ -3536,6 +3536,14 @@ def semantic_action_valid(action_result):
     }
 
 
+def terminal_reply_without_dispatch(metadata, tick_before, tick_after, action_result):
+    """A terminal acknowledgement cannot submit work after its scored end."""
+    survival = metadata.get("survival_ticks")
+    return (action_result == "finished" and metadata.get("outcome") in {"win","loss","partial","timeout"}
+            and type(survival) is int and type(tick_before) is int and type(tick_after) is int
+            and survival <= tick_before and tick_after == tick_before)
+
+
 # Providers that speak the Mantle Responses shape (the real Bedrock endpoint
 # and the offline fake that plugs into the same MantleProvider via
 # client_factory). Every Mantle-only knob applies to both.
@@ -5869,6 +5877,7 @@ class AgentLoop:
         # scientist's observation can trail another's by a tick while the
         # bridge drains, so a row's tick never moves the clock.
         action_result = metadata.get("action_result") or ("finished" if ep.finished else "ok")
+        dispatched = not terminal_reply_without_dispatch(metadata,tick_before,tick,action_result)
         trace_metadata = {
             **metadata,
             "tick_before": tick_before,
@@ -5888,6 +5897,7 @@ class AgentLoop:
         # mirroring LatencyGate.on_dispatch(cur_tick).
         if (
             name in COMMAND_TOOLS
+            and dispatched
             and metadata.get("tick_after") is not None
         ):
             self.dispatch_ticks.append(tick_before)
@@ -5976,7 +5986,7 @@ class AgentLoop:
             extra={
                 **fog_fields,
                 **turn.provider_extra,
-                "dispatched": True,
+                "dispatched": dispatched,
                 "tool_metadata": trace_metadata,
                 "action_elapsed_ticks": metadata.get("action_elapsed_ticks"),
                 "tool_result_content": content,
