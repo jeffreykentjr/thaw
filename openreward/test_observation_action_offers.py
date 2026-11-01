@@ -42,6 +42,10 @@ def test_human_world_detail_is_opt_in_and_uses_only_the_acting_view():
     })
     own["self_state"]["location"] = {"kind": "zone", "id": 1}
     own["visible_structures"] = [{"id": 812}]
+    own["visible_zones"] = [{"zone_id": 1, "terrain": "thawed", "extraction_pollution": 0.4,
+                             "weather_active": True, "weather_energy_drain_per_tick": 0.5}]
+    own["visible_routes"] = [{"route_id": 3, "traversable": True, "terrain": "thawed",
+                              "movement_speed_multiplier": 0.5, "slowdown_ends_at_tick": 6}]
     own["scenario_item_progress"] = [{"item": "FuelRod", "delivered": 1, "required": 2}]
     hidden = _seat({"x": 99.0, "y": 99.0}, {})
     hidden["visible_structures"] = [{"id": 999}]
@@ -49,12 +53,22 @@ def test_human_world_detail_is_opt_in_and_uses_only_the_acting_view():
     assert "position" not in legacy["agent"]
     assert "can_build" not in legacy["available_actions"]
     assert "visible_structures" not in legacy
+    assert "weather_active" not in legacy["world"][0]
+    assert "extraction_pollution" not in legacy["world"][0]
+    assert "movement_speed_multiplier" not in legacy["visible_routes"][0]
     rich = render_observation_json(0, own, {0: own, 1: hidden}, {}, world_details=True)
     assert rich["agent"]["position"] == own["self_state"]["position"]
     assert rich["available_actions"]["can_build"]["position"] == own["self_state"]["position"]
     assert rich["visible_structures"] == [{"id": 812}]
     assert rich["scenario_item_progress"] == own["scenario_item_progress"]
+    assert rich["world"][0]["weather_active"] is True
+    assert rich["world"][0]["extraction_pollution"] == 0.4
+    assert rich["world"][0]["weather_energy_drain_per_tick"] == 0.5
+    assert rich["visible_routes"][0]["movement_speed_multiplier"] == 0.5
+    assert rich["visible_routes"][0]["slowdown_ends_at_tick"] == 6
     hidden["visible_structures"] = [{"id": 777}]
+    hidden["visible_zones"] = [{"zone_id": 99, "weather_active": True, "extraction_pollution": 1.0}]
+    hidden["visible_routes"] = [{"route_id": 999, "movement_speed_multiplier": 0.1}]
     assert rich == render_observation_json(0, own, {0: own, 1: hidden}, {}, world_details=True)
 
 

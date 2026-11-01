@@ -1677,6 +1677,7 @@ def build_command(
     cache_mode: str = DEFAULT_CACHE_MODE,
     reasoning_replay: str = DEFAULT_REASONING_REPLAY,
     mechanics_in_system_prompt: bool = DEFAULT_MECHANICS_IN_SYSTEM_PROMPT,
+    world_details: bool = False,
     fake_latency_ms: float = DEFAULT_FAKE_LATENCY_MS,
     injected_latency_file=None,
     sample_model_latency_only: bool = False,
@@ -1908,6 +1909,8 @@ def build_command(
     if cell.get("wake_on_threat", WAKE_ON_THREAT_DEFAULT) != WAKE_ON_THREAT_DEFAULT:
         cmd += ["--wake-on-threat", str(cell["wake_on_threat"])]
     assigned = assigned_arm_ticks(cell["cadence_arm"])
+    if world_details:
+        cmd += ["--world-details"]
     if assigned is not None:
         cmd += ["--assigned-latency-ticks", str(assigned)]
     if cell["cadence_arm"].startswith("replay_"):
@@ -3238,6 +3241,7 @@ def command_for_args(cell: dict, seed: int, paths: dict[str, Path], args) -> lis
             args, "llm_reasoning_replay", DEFAULT_REASONING_REPLAY
         ),
         mechanics_in_system_prompt=mechanics_flag(args),
+        world_details=bool(getattr(args, "llm_world_details", False)),
         fake_latency_ms=getattr(args, "fake_latency_ms", DEFAULT_FAKE_LATENCY_MS),
         fake_policy=getattr(args, "llm_fake_policy", None),
         seat_model_budget_usd=getattr(args, "llm_seat_model_budget_usd", None),
@@ -3824,6 +3828,7 @@ def _build_manifest(
                 else getattr(args, "llm_reasoning_replay", DEFAULT_REASONING_REPLAY)
             ),
             "mechanics_in_system_prompt": mechanics_flag(args),
+            **({"world_details": True} if getattr(args, "llm_world_details", False) else {}),
             "fake_latency_ms": args.fake_latency_ms,
             "compaction_mode": getattr(args, "llm_compaction_mode", DEFAULT_COMPACTION_MODE),
             "context_budget_tokens": getattr(
@@ -4692,6 +4697,7 @@ def print_plan(
         f"reasoning_replay={args.llm_reasoning_replay} "
         f"reasoning_effort={getattr(args, 'llm_reasoning_effort', REASONING_EFFORT)} "
         f"mechanics_in_system_prompt={mechanics_flag(args)} "
+        f"{'world_details=True ' if getattr(args, 'llm_world_details', False) else ''}"
         f"compaction={getattr(args, 'llm_compaction_mode', DEFAULT_COMPACTION_MODE)}"
         f"/{getattr(args, 'llm_context_budget', DEFAULT_CONTEXT_BUDGET_TOKENS)} "
         f"max_output_tokens={resolve_max_output_tokens(args)} "
@@ -4796,6 +4802,9 @@ def prereg_check(args, llm_seed_list=(), cells=None) -> list:
     divs += list(module.check_args_match_prereg(prereg, args, llm_seed_list))
     divs += output_cap_divergences(module, prereg, args)
     divs += architecture_divergences(module, args, cells)
+    if getattr(args, "llm_world_details", False) and (
+            cells is None or any(c.get("stratum") == "llm" for c in cells)):
+        divs.append(module.Divergence("args.world_details", False, True, "resolved args"))
     return divs
 
 
@@ -5837,6 +5846,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "legacy surface that repeats it in every observation. Recorded in the "
         "manifest and every summary row; differs from the preregistered "
         "instrument, see the LLM instrument comment near the top of this file.",
+    )
+    parser.add_argument(
+        "--llm-world-details", action="store_true", default=argparse.SUPPRESS,
+        help="Opt in to acting-seat world details in model tool JSON. Recorded "
+             "in the manifest and divergent from the historical paper instrument.",
     )
     parser.add_argument(
         "--fake-latency-ms", type=float, default=DEFAULT_FAKE_LATENCY_MS,

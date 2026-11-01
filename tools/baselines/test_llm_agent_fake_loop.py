@@ -775,3 +775,38 @@ def test_verified_usage_receipts_reconstruct_real_runner_summaries(tmp_path, mon
     assert result["clock_diagnostics"]["precise_inputs_match"]
     assert all(p.request_allowance.settled > 0 and not p.request_allowance.outstanding for p in providers)
     validate_sdk_receipts(rows, result["request_allowance"], "openai.gpt-6-sol", architecture, 15)
+
+
+@requires_sim
+@pytest.mark.parametrize("rich", [False, True])
+def test_world_details_reaches_actual_tool_results_only_when_requested(tmp_path, rich):
+    path = _scripted(tmp_path, [
+        ("advance_ticks", {"agent_id": 0, "ticks": 3}),
+        ("observe", {"agent_id": 0}),
+    ])
+    flags = ("--world-details",) if rich else ()
+    _, header, steps = _run_episode(
+        tmp_path, conversation_mode="stateless", cache_mode="explicit", max_steps=2,
+        extra_args=("--config", "cold_snap_dev", "--fake-policy", f"scripted:{path}", *flags),
+    )
+    assert header.get("world_details", False) is rich
+    if not rich:
+        assert "world_details" not in header
+    row = next(r for r in steps if r.get("action_name") == "advance_ticks")
+    payload = json.loads(row["tool_result_content"])
+    zone = next(z for z in payload["world"] if z["zone_id"] == 1)
+    route = next(r for r in payload["visible_routes"] if r["route_id"] == 0)
+    if rich:
+        assert zone["weather_active"] is True
+        assert zone["weather_energy_drain_per_tick"] == 0.5
+        assert route["movement_speed_multiplier"] == 0.5
+        assert route["slowdown_ends_at_tick"] == 6
+        assert payload["agent"]["position"] == {"x": 0.0, "y": 0.0}
+    else:
+        assert "weather_active" not in zone
+        assert "weather_energy_drain_per_tick" not in zone
+        assert "movement_speed_multiplier" not in route
+        assert "slowdown_ends_at_tick" not in route
+        assert "position" not in payload["agent"]
+    assert row["tool_result_chars"] <= row["json_char_limit"]
+    assert not row["observation_truncated"]

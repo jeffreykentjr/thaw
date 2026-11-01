@@ -1162,6 +1162,9 @@ def test_llm_command_threads_provider_and_cache_flags(tmp_path):
     assert mantle[mantle.index("--provider") + 1] == "mantle"
     assert mantle[mantle.index("--mantle-cache-mode") + 1] == "implicit"
     assert "--fake-latency-ms" not in mantle
+    assert "--world-details" not in mantle
+    rich = rlm.build_command(llm_cell(), 2, paths, llm_wall_cap=360, world_details=True)
+    assert rich.count("--world-details") == 1
     # Defaults reproduce the agent's default surface explicitly.
     assert mantle[mantle.index("--mantle-reasoning-replay") + 1] == "by_id"
     assert "--mechanics-in-system-prompt" in mantle
@@ -1194,6 +1197,25 @@ def test_runner_threads_reasoning_replay_and_mechanics_flags(tmp_path):
     assert instrument["conversation_mode"] == "stateless"
     assert manifest["prereg"]["name"] == "reset8_2hz_amendment1"
     assert manifest["prereg_divergences"] == []
+
+
+def test_world_details_is_explicit_in_manifest_and_historical_registration(tmp_path):
+    simulator=tmp_path/"thaw-sim";simulator.write_bytes(b"fixture binary")
+    def manifest(**flags):
+        return rlm.build_manifest(args=_args_for(tmp_path,**flags), cells=[llm_cell()],
+            scripted_seed_list=[],llm_seed_list=[1],git={"head":"x"},simulator=simulator,created="now")
+    assert "world_details" not in manifest()["llm_instrument"]
+    rich=manifest(llm_world_details=True)
+    assert rich["llm_instrument"]["world_details"] is True
+    divergences=rlm.prereg_check(_args_for(tmp_path,llm_world_details=True), [1], [llm_cell()])
+    assert any(d.field=="args.world_details" for d in divergences)
+
+
+def test_world_details_is_visible_in_prelaunch_plan_only_when_enabled(tmp_path,capsys):
+    rlm.print_plan([llm_cell()],[],[1],_args_for(tmp_path))
+    assert "world_details=True" not in capsys.readouterr().out
+    rlm.print_plan([llm_cell()],[],[1],_args_for(tmp_path,llm_world_details=True))
+    assert "world_details=True" in capsys.readouterr().out
 
 
 def test_cli_rejects_explicit_cache_without_stateless(tmp_path, monkeypatch):

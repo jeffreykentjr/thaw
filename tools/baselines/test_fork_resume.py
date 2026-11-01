@@ -161,6 +161,14 @@ def test_branch_options_must_match_the_source_instrument():
         "mantle_context_budget": {"source": 40000, "branch": 30000}}
 
 
+def test_world_details_cannot_change_across_a_fork():
+    assert fk.args_mismatch({"seed":3},SimpleNamespace(seed=3)) == {}
+    assert fk.args_mismatch({"seed":3},SimpleNamespace(seed=3,world_details=True)) == {
+        "world_details":{"source":None,"branch":True}}
+    assert fk.args_mismatch({"seed":3,"world_details":True},SimpleNamespace(seed=3)) == {
+        "world_details":{"source":True,"branch":None}}
+
+
 # --------------------------------------------------------------------------- #
 # Saving the runner state
 # --------------------------------------------------------------------------- #
