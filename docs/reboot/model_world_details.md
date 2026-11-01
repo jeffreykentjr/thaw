@@ -1,0 +1,45 @@
+# Visible world details for model tools
+
+New free mechanic experiments can pass `--world-details` to `llm_agent.py`, or
+`--llm-world-details` to `run_level_matrix.py`. This is an opt-in observation
+surface. Declare it before calibration and keep it fixed across matched teams
+and model conditions. Historical runs and the observation-only supply screen
+use the default surface.
+
+The model runner ordinarily renders the legacy JSON surface. That omits fields
+which the human interface already uses: visible structures, build and repair
+offers, delivery and structure-goal progress, local weather and pollution.
+Successful UI use therefore does not show that a model experiment received the
+same information. The option uses the existing acting-seat world-detail
+renderer, with visible route speed effects added to that surface.
+
+When present in the acting scientist's filtered wire observation, tool results
+can include:
+
+- Own position, visible structures, affordable/unlocked construction choices
+  and repair targets with their required materials.
+- Visible delivery, structure and structure-health goal progress.
+- Local terrain, pollution, active weather and weather energy drain.
+- A visible route's current movement-speed multiplier and active slowdown's
+  exclusive end tick. These come from the observation, not a future schedule.
+
+The option does not combine another scientist's view or read unseen zones from
+the episode configuration. The same character budget and structural truncation
+apply; traces retain the sections that were dropped. A task still needs a
+witness that its required observations actually reach the controller before the
+relevant decision. Enabling the option does not establish mechanic difficulty,
+information sufficiency or a completing reference policy.
+
+An enabled trace header records `world_details: true`; an enabled batch records
+it in `llm_instrument`. The historical paper registration treats the option as
+an instrument divergence. Fork/resume compares the option as part of the
+saved arguments and rejects changing it across a continuation. Default argument
+and header shapes stay unchanged.
+
+The live fake-provider check in `tools/baselines/test_llm_agent_fake_loop.py`
+advances the existing cold-snap episode into active weather and verifies the
+actual rendered response with the option off and on. The acting-view tests in
+`openreward/test_observation_action_offers.py` cover pollution, construction and
+hidden-teammate decoys. These are free interface checks, not task calibration
+or model results. Weather, pollution, construction and repair retain their
+experimental admission gaps in [the research program](headless_validation.md).

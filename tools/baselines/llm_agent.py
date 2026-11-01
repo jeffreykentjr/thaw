@@ -1190,7 +1190,7 @@ COMMAND_TOOLS = _DISPATCH_ACTION_TOOLS | {
 
 def _observation_json_content(
     env, agent_id, metadata, char_limit, *, drop_mechanics=False,
-    outcome_currency=False, render_info=None,
+    outcome_currency=False, render_info=None, world_details=False,
 ):
     """Build the JSON tool-result content for an observation-returning tool.
 
@@ -1223,6 +1223,7 @@ def _observation_json_content(
         last_action_metadata=(metadata or None),
         commanded_targets=view.commanded_targets,
         outcome_currency=outcome_currency,
+        world_details=world_details,
     )
     if drop_mechanics:
         obs_json = dict(obs_json)
@@ -5932,6 +5933,7 @@ class AgentLoop:
                 drop_mechanics=ep.mechanics_in_system_prompt,
                 outcome_currency=ep.outcome_currency,
                 render_info=render_info,
+                world_details=getattr(ep.args, "world_details", False),
             )
             parsed_content = json.loads(content)
             dropped_sections = parsed_content.get("_truncated") or []
@@ -7106,6 +7108,8 @@ def run_agent(args):
         # only for a fog, messaging, matched-cadence or scripted-seat run so
         # every other header keeps its keys.
         p1_header = {}
+        if getattr(args, "world_details", False):
+            p1_header["world_details"] = True
         if args.provider == "fake" and args.fake_policy in SURFACE_SUPPLY_POLICIES:
             p1_header["reference_policy"] = args.fake_policy
         if getattr(args, "request_allowance_usd", None) is not None:
@@ -8346,6 +8350,13 @@ def main():
         dest="mechanics_in_system_prompt",
         action="store_false",
         help="Legacy surface: repeat the mechanics block in every observation",
+    )
+    parser.add_argument(
+        "--world-details", action="store_true", default=argparse.SUPPRESS,
+        help=("Include the acting scientist's visible structures, build/repair offers, "
+              "scenario delivery/structure progress, local weather/pollution and route "
+              "speed effects in tool JSON. Off by default; freeze this input surface "
+              "before a new experiment."),
     )
     parser.add_argument(
         "--flood-rules",

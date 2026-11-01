@@ -1610,6 +1610,8 @@ def render_observation_json(
                 "route_id": r.get("route_id"),
                 "traversable": bool(r.get("traversable", True)),
                 "terrain": r.get("terrain"),
+                **{key: r[key] for key in ("movement_speed_multiplier", "slowdown_ends_at_tick")
+                   if world_details and key in r},
             }
             for r in sorted(visible_routes, key=lambda r: r.get("route_id", 0))
         ]
