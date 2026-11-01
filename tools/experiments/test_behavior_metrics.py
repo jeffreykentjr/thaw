@@ -357,6 +357,16 @@ def test_dispatch_features_trace(geom):
     assert out["share_advance_gt_gather_duration"] == pytest.approx(6 / 11)
 
 
+def test_unlanded_tool_reply_does_not_change_command_gap(geom):
+    steps=trace_steps();expected,scientists=bm.dispatch_features_trace(steps,geom)
+    steps.append(dict(record_type="step",action_name="move_to",agent_id=0,
+                      tick_before=1000,tick_after=1000,dispatched=False,action_result="finished"))
+    actual,per_agent=bm.dispatch_features_trace(steps,geom)
+    assert actual["dispatch_rows"] == expected["dispatch_rows"]
+    assert actual["realized_gap_median"] == expected["realized_gap_median"]
+    assert per_agent == scientists
+
+
 def test_decision_quality_trace(geom):
     out = bm.decision_quality_trace(trace_steps(), geom)
     assert out["failed_precondition_count"] == 1

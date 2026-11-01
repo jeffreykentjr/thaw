@@ -645,6 +645,26 @@ def _act_turn(name, tokens_prompt, tokens_completion):
     )
 
 
+@pytest.mark.parametrize("ending_tick,after,expected",[(16,17,False),(17,17,False),(18,18,True)])
+def test_terminal_tool_acknowledgement_is_not_a_world_dispatch(ending_tick,after,expected,monkeypatch):
+    sink=_RowSink();ep=_stub_episode(sink);ep.total_reward=0.0
+    ep.mechanics_in_system_prompt=False;ep.outcome_currency=None
+    monkeypatch.setattr(llm_agent,"_observation_json_content",lambda *a,**k:"{}")
+    ctx=SimpleNamespace(_total_tokens=lambda:0,add_message=lambda _:None,
+        available_budget_for_content=lambda:1000,summary=SimpleNamespace(update=lambda *a:None))
+    loop=llm_agent.AgentLoop(ep,provider=SimpleNamespace(record_tool_output=lambda *a:None),ctx=ctx,tools=[],agent_id=0)
+    turn=_act_turn("move_to",100,7)
+    result=SimpleNamespace(reward=1.0,finished=True,metadata=dict(outcome="loss",survival_ticks=ending_tick,
+        tick_before=17,tick_after=after,action_result="finished"))
+    loop.record_tool_result(turn,turn.assistant_msg.tool_calls[0],"move_to",{"agent_id":0},result,"Episode ended")
+    [row]=sink.rows
+    assert row["extra"]["dispatched"] is expected
+    assert loop.dispatch_ticks == ([17] if expected else [])
+    assert row["tokens_prompt"] == 100 and row["tokens_completion"] == 7
+    assert row["extra"]["clock_billed"] is True
+    assert ep.total_reward == 1.0
+
+
 def test_decisions_discarded_by_a_halt_are_flushed_with_their_tokens():
     """One scientist's call fails (halt) while the other's succeeded: the
     succeeding decision never lands, and flush_undelivered writes its row
