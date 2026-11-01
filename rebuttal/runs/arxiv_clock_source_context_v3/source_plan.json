@@ -1,0 +1,9 @@
+{
+  "name": "context-repair",
+  "batch_id": "arxiv-clock-source-context-v3",
+  "seed": 8003,
+  "allowance_usd": 15,
+  "ceiling_usd": "120.994841685",
+  "settle_request_usage": true,
+  "capture_sdk_requests": true
+}

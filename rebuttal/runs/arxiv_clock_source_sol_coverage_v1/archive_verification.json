@@ -1,0 +1,77 @@
+{
+  "label": "fedora-arxiv-clock-source-sol-coverage-v1-20261031",
+  "bucket": "thaw-reboot-runs-ACCOUNT_ID",
+  "region": "us-east-2",
+  "objects": [
+    {
+      "key": "fedora-arxiv-clock-source-sol-coverage-v1-20261031/rebuttal/runs/arxiv_clock_source_sol_coverage_v1/solm_E133B50_replay_f1_nocond.log",
+      "bytes": 466,
+      "sha256": "7ae3a1c497a2167193bf25772bd8629649cbb108940ab0315a5791a4e0f89766",
+      "version_id": "Gdj2mFm7GqBGTEZbMqN5hOJtggh2uob7"
+    },
+    {
+      "key": "fedora-arxiv-clock-source-sol-coverage-v1-20261031/rebuttal/runs/arxiv_clock_source_sol_coverage_v1/solm_E133B50_replay_f1_peragentnocond.log",
+      "bytes": 460,
+      "sha256": "a5a028c25985c78c5ea5632a7c67229e70a69aeb1314dbf366ec1462c38f706b",
+      "version_id": "NB9zzW1ANnpGHLcQ1mocdlwBfmCuDfFg"
+    },
+    {
+      "key": "fedora-arxiv-clock-source-sol-coverage-v1-20261031/rebuttal/runs/arxiv_clock_source_sol_coverage_v1/solm_E133B50_replay_f1_nocond/source_replay.log",
+      "bytes": 970,
+      "sha256": "63875b93a426e54a06b3ac3142bc310a9fc9e8c1d426df0a54e4424716addafb",
+      "version_id": "zjVtjO70b9P3Wj.XfHxfNXaKvm5rQot."
+    },
+    {
+      "key": "fedora-arxiv-clock-source-sol-coverage-v1-20261031/rebuttal/runs/arxiv_clock_source_sol_coverage_v1/solm_E133B50_replay_f1_peragentnocond/source_replay.log",
+      "bytes": 992,
+      "sha256": "7c7f15a623a8af827839ec4a9fc1e37a1af68e936663fea5a7b7ed0352317873",
+      "version_id": "O1k2y6kvZ1ONKV5swIvLFEyvNQl9CKtD"
+    },
+    {
+      "key": "fedora-arxiv-clock-source-sol-coverage-v1-20261031/rebuttal/runs/arxiv_clock_source_sol_coverage_v1/solm_E133B50_replay_f1_peragentnocond/solm_E133B50_replay_f1_peragentnocond/logs/solm_E133B50_replay_f1_peragentnocond_s8004_a1.log",
+      "bytes": 180242,
+      "sha256": "98314703976f7d5d697c50647376bdfae2ed57bf84fa493a303153d4d2b8b7a5",
+      "version_id": "aqPH0BVJVhZHwaY8tEYvpaoo1ONUwsky"
+    },
+    {
+      "key": "fedora-arxiv-clock-source-sol-coverage-v1-20261031/rebuttal/runs/arxiv_clock_source_sol_coverage_v1/solm_E133B50_replay_f1_peragentnocond/solm_E133B50_replay_f1_peragentnocond/traces/solm_E133B50_replay_f1_peragentnocond_s8004_a1.jsonl",
+      "bytes": 389094950,
+      "sha256": "b91976aab63d0d682e9d9a95a13ff75967dab39ffcfe200b98d156bb1bf2f191",
+      "version_id": "l6ZK0Qe2zUA4FEkAMM8q.fWXURlPoT_5"
+    },
+    {
+      "key": "fedora-arxiv-clock-source-sol-coverage-v1-20261031/rebuttal/runs/arxiv_clock_source_sol_coverage_v1/solm_E133B50_replay_f1_peragentnocond/solm_E133B50_replay_f1_peragentnocond/metrics/solm_E133B50_replay_f1_peragentnocond_s8004_a1.bin",
+      "bytes": 943542,
+      "sha256": "92e1a4cced2f05d30beacc970dbc8af396231c31b4079e2b54f92a6e1e6ce43c",
+      "version_id": "F7hPeAMvm20csiZ08FcoOkqm3xS9OBpU"
+    },
+    {
+      "key": "fedora-arxiv-clock-source-sol-coverage-v1-20261031/rebuttal/runs/arxiv_clock_source_sol_coverage_v1/solm_E133B50_replay_f1_nocond/solm_E133B50_replay_f1_nocond/logs/solm_E133B50_replay_f1_nocond_s8004_a1.log",
+      "bytes": 92957,
+      "sha256": "c2bbd42591942c92f38fd389ebf269b653d1463f249734e22e7aaf7d46c22fa4",
+      "version_id": "Mr2hGOscUwWyvJyYW_GkIB9UYi06NnGm"
+    },
+    {
+      "key": "fedora-arxiv-clock-source-sol-coverage-v1-20261031/rebuttal/runs/arxiv_clock_source_sol_coverage_v1/solm_E133B50_replay_f1_nocond/solm_E133B50_replay_f1_nocond/traces/solm_E133B50_replay_f1_nocond_s8004_a1.jsonl",
+      "bytes": 215802769,
+      "sha256": "6cb14e33ef330575df1463337f16f83e9826935f421b9225ecab0bcefb2127f6",
+      "version_id": "stGQdZpLChXcjhWa03_Y5wvkUZLOllSG"
+    },
+    {
+      "key": "fedora-arxiv-clock-source-sol-coverage-v1-20261031/rebuttal/runs/arxiv_clock_source_sol_coverage_v1/solm_E133B50_replay_f1_nocond/solm_E133B50_replay_f1_nocond/metrics/solm_E133B50_replay_f1_nocond_s8004_a1.bin",
+      "bytes": 1051087,
+      "sha256": "0728276e1ee78ebdf417d8378ae2acd82ddaca4c68667ec8c8adfde92c1daae1",
+      "version_id": ".OkEwvylFUM7nz02IZ3x4QYAVlj2h7vP"
+    },
+    {
+      "key": "fedora-arxiv-clock-source-sol-coverage-v1-20261031/rebuttal/runs/arxiv_clock_source_sol_coverage_v1/runtime/thaw-sim",
+      "bytes": 24507632,
+      "sha256": "cd5668be9d986a52e5c4df89d30370bfd5d6a8242c5dde6ad43b17599a080657",
+      "version_id": "8zXHEJtLPN9sLpeKrB3zK6m0E4zBKxqI"
+    }
+  ],
+  "total_bytes": 631676067,
+  "all_objects_download_verified": true,
+  "original_source_batch_passed": true,
+  "pinned_simulator_download_verified": true
+}

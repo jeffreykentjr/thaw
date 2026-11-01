@@ -1,0 +1,67 @@
+Decision: APPROVE the closed Sol latency-source batch for bounded source-pool and modeled-cost use. Both declared sources are valid allowance-censored prefixes. This decision admits no task confirmation, model ranking, architecture effect or episode-wide latency claim. No blocking finding remains.
+
+The review was performed directly by a fresh built-in reviewer under a local review checklist, without another reviewer or paid model calls. The separate source was not read until its closure notification. The batch report and ledger were audited only after whole-batch closure. The active contract was the repository's `CONTRIBUTING.md`, `docs/reboot/STATUS.md`, `docs/reboot/headless_clock_probe.md`, the saved source plan and owner allocation record.
+
+The exact target is `~/Documents/scratch/thaw/rebuttal/runs/arxiv_clock_source_sol_coverage_v1`, executed at commit `b13670cafa28f67563f1e1ee50998ecd6c24264e`. Current HEAD matches that commit. Its tree and reviewed `147819` both resolve to `01fc4660eed42b67e8cab9b6a5352b9f743bf29d`. The simulator is `target/headless-research/release/thaw-sim`, SHA-256 `cd5668be9d986a52e5c4df89d30370bfd5d6a8242c5dde6ad43b17599a080657`. No CI result was independently fetched; the supplied green integration run is context, while target identity and executable bytes were checked directly.
+
+All material source claims passed independent reconstruction:
+
+| Controllers | Completed SDK responses | Summaries | World commands | Stopped tick | Net modeled USD |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Central | 751 | 8 | 264 | 8504 | 13.69739536 |
+| Separate scientists | 1477 | 16 | 228 | 7632 | 26.47595720 |
+
+The source denominator is two declared, launched and passed sources, one attempt each. Both outcomes are `seat_model_budget_exhausted`, with allowance censoring preserved. Neither source reached the 18000-tick task horizon. The initial pilot, failed reasoning-compatibility attempt and stopped Luna launch remain retained separately. There are nine paid source attempts across the grant's retained history, including the failed attempt. The older stopped Luna report still has two Luna entries, with its second entry failed at the replay gate; it has no Sol launch. This audit recomputed prior token costs but did not repeat the older Luna replays or their separate revalidation review.
+
+Every Sol SDK body and normalized reply was examined. Decimal arithmetic reconstructed the UTF-8 serialized request byte bound, 4096-token framing allowance, all prior generated output tokens, explicit output cap, maximum input/cache rate and per-response token-priced settlement. Requested and served model IDs, unique response IDs, reasoning-reference provenance and encrypted-content identity, prompt/cache/output/reasoning usage, completion status, SDK nanosecond spans, request sequence and final allowances reconcile. All 2204 ordinary decision receipts have one function call whose name and arguments match the trace. All 24 summary receipts have nonempty completed text, their own timing, cost and billed clock window. Their text and current-state snapshot appear in the next compacted request. The 120000-token setting acts as a compaction trigger; the largest supplied summary prompt is 122794 tokens, rather than a claimed hard context ceiling.
+
+The central conversation settled 13.69739536 USD. Its final unissued candidate required 1.31116150 USD and would have committed 15.00855686 USD, exceeding its 15 USD limit. Separate scientist 0 settled 13.75280346 USD; its refused candidate required 1.27055775 USD and would have committed 15.02336121 USD. Scientist 1 settled 12.72315374 USD and retained unused allowance when the team stopped. There are no unknown Sol calls or outstanding request holds. The separate source includes one completed, undispatched observation response in its cost, tokens and latency pool. Neither refusal is represented as a paid response. Gross reservation throughput is 598.51183425 USD centrally and 1068.95543700 USD for the separate scientists; these are reservation sums across repeated release and reuse, not spend or simultaneous exposure.
+
+Independent clock arithmetic reproduces every measured duration, integer charge and fractional carry. The central conversation totals 8239 charged ticks. The separate conversations total 7512 and 7509 charged ticks, with independent carries. Those per-controller sums do not represent elapsed world time because requests can overlap and a completed tail response can remain undispatched. Every summary and the undispatched paid response remains in the pool. There are no zero-tick windows or terminal-clipped windows in these particular two sources. Both frozen pools exactly match all precise measured inputs, counts, model, architecture, seed, source trace hashes, sorted values, canonical values digests and statistics. Repository pool reconstruction matches every retained field except generation timestamp.
+
+Independent simulator execution replays every landed command, command result and landing tick. Central replay matches all 8504 metrics and full final snapshot `554c868e64fb2d14f95fa6a7786a62453d33fa440e98e6866459c0e67aeea5ed`; separate replay matches all 7632 metrics and snapshot `c1b75530b69997152acfa5236c1e8017a86daba23192871400a72436cff59998`. Strict independent length-prefix/MessagePack decoding consumes every metrics byte and every tick, reproducing all deposit readouts: 67 centrally and 63 separately. Independent cadence and SDK/billed-remainder statistics match the retained analysis. The analysis's own `--check` also passes. Simulator startup emits an mtime warning because sources are newer on disk than the pinned executable; its exact requested SHA was verified, and all required replay references match.
+
+The frozen global ledger has 56 entries and SHA-256 `b5a4171a1156bff299fbccba1424f8f10e4942769a9945c7a375a860674915bc`; it equals the live ledger bytes at audit time. Independent raw token summation for all nine historical source attempts gives prior grant usage 3.8393633135 USD, current Sol usage 40.17335256 USD, total grant usage 44.0127158735 USD and remaining authorization 55.9872841265 USD. Current Sol cost stays inside the three 15 USD conversation limits and 45 USD allocation. Cell ledger floors are 15 and 30 USD exactly once. Append-order replay of every global ledger state finds peak commitment 68.5316003585 USD, below the fixed 120.994841685 USD ceiling. Final global commitment is 65.0075575585 USD, including the original unrelated 1.50 USD reservation. That old reservation remains the only open ledger hold and has not been released or assigned to this grant. Tiny stored float roundoff in earlier ledger entries is retained rather than rewritten.
+
+Adversarial execution rejected 21 corruptions or false bindings: response ID, duplicate ID, usage, served summary model, SDK span, request body, settlement, falsely issued refusal, clock charge, truthy billing flag, discontinuous carry, unaccounted summary, pool values, pool model, pool architecture, pool count, submitted world command, snapshot reference, per-scientist receipt reassignment, per-scientist clock reassignment, and a forged self-consistent pool. The normal pool loader accepts the self-consistent forged pool because it checks internal consistency; independent comparison with the raw frozen source rejects it. This makes source binding explicit instead of claiming the loader authenticates source history. The changed-command replay produces 12 command mismatches plus snapshot and metrics differences. The altered-snapshot replay fails only its snapshot reference while retaining matching metrics, confirming full snapshot comparison is active.
+
+All 24 original closed-source files retain their initial SHA-256 values. All 16 entries in their supplied `SHA256SUMS` files verify. `central_initial_hashes.json`, `separate_initial_hashes.json` and `final_bindings.json` record the full bindings, including every source file, frozen ledger, report, analysis, archive verification and pinned executable. The central trace SHA is `6cb14e33ef330575df1463337f16f83e9826935f421b9225ecab0bcefb2127f6`; the separate trace SHA is `b91976aab63d0d682e9d9a95a13ff75967dab39ffcfe200b98d156bb1bf2f191`. The respective pool file SHAs are `8344a10604bf0a824ef36ce6e2fa2fdf5dfa3e18d27b9833668b150d78d88a6c` and `269eddde53f71da6079ed1139c6dc5cf083792f6aa3fb1f9d94762b9633170e8`.
+
+The completed archive record lists 11 versioned objects totaling 631676067 bytes, including both raw traces, logs, metrics and the pinned executable. Each recorded archive size and SHA was independently matched to the reviewed local original. I inspected the completed download-verification script and its 11-object success log. This reviewer did not independently repeat the remote S3 downloads, query object versions or verify an external invoice. Archive transfer assertions therefore remain supported by the retained operator verification rather than a second remote transfer.
+
+The executed checks are reproducible from the repository root, using the repository virtual environment. `S` below expands only to this review's scratch directory:
+
+```bash
+S=/tmp/thaw-sol-source-batch-review-20261031
+PYTHONDONTWRITEBYTECODE=1 .venv/bin/python "$S/audit_raw.py" solm_E133B50_replay_f1_nocond
+PYTHONDONTWRITEBYTECODE=1 .venv/bin/python "$S/audit_raw.py" solm_E133B50_replay_f1_peragentnocond
+PYTHONDONTWRITEBYTECODE=1 .venv/bin/python "$S/audit_metrics.py" solm_E133B50_replay_f1_nocond
+PYTHONDONTWRITEBYTECODE=1 .venv/bin/python "$S/audit_metrics.py" solm_E133B50_replay_f1_peragentnocond
+PYTHONDONTWRITEBYTECODE=1 .venv/bin/python "$S/audit_ledger.py"
+PYTHONDONTWRITEBYTECODE=1 .venv/bin/python "$S/negative_probes.py"
+PYTHONDONTWRITEBYTECODE=1 .venv/bin/python "$S/extra_negatives.py"
+PYTHONDONTWRITEBYTECODE=1 .venv/bin/python "$S/audit_readouts.py"
+PYTHONDONTWRITEBYTECODE=1 .venv/bin/python rebuttal/runs/arxiv_clock_source_sol_coverage_v1/analyze.py --check
+```
+
+The exact positive replay and pool commands, expressed with fixed path variables for readability, were:
+
+```bash
+B=~/Documents/scratch/thaw/rebuttal/runs/arxiv_clock_source_sol_coverage_v1
+C=solm_E133B50_replay_f1_nocond
+P=solm_E133B50_replay_f1_peragentnocond
+PYTHONDONTWRITEBYTECODE=1 .venv/bin/python tools/seat/replay_session.py "$B/$C/$C/traces/${C}_s8004_a1.jsonl" --sim-binary target/headless-research/release/thaw-sim --out "$S/central_replay.json"
+PYTHONDONTWRITEBYTECODE=1 .venv/bin/python tools/seat/replay_session.py "$B/$P/$P/traces/${P}_s8004_a1.jsonl" --sim-binary target/headless-research/release/thaw-sim --out "$S/separate_replay.json"
+PYTHONDONTWRITEBYTECODE=1 .venv/bin/python tools/experiments/build_injected_latency.py "$B/$C" --condition "$C" --seeds 8004 --model openai.gpt-6-sol --billed-windows --out "$S/central_rebuilt_pool.json"
+PYTHONDONTWRITEBYTECODE=1 .venv/bin/python tools/experiments/build_injected_latency.py "$B/$P" --condition "$P" --seeds 8004 --model openai.gpt-6-sol --billed-windows --out "$S/separate_rebuilt_pool.json"
+PYTHONDONTWRITEBYTECODE=1 .venv/bin/python tools/seat/replay_session.py "$S/world_command.jsonl" --result "$B/$C/$C/logs/${C}_s8004_a1.log" --metrics "$B/$C/$C/metrics/${C}_s8004_a1.bin" --sim-binary target/headless-research/release/thaw-sim --out "$S/world_command_replay.json"
+PYTHONDONTWRITEBYTECODE=1 .venv/bin/python tools/seat/replay_session.py "$S/snapshot.jsonl" --result "$B/$C/$C/logs/${C}_s8004_a1.log" --metrics "$B/$C/$C/metrics/${C}_s8004_a1.bin" --sim-binary target/headless-research/release/thaw-sim --out "$S/snapshot_replay.json"
+```
+
+Positive reports retain their input paths and references. Both negative replays exited 1 as expected. Output was captured in corresponding scratch `.log` files. The initial central positive replay omitted the bytecode environment flag; all later Python calls set it explicitly.
+
+Inspection also ran `git rev-parse HEAD 'HEAD^{tree}' '147819^{tree}'`, read the active contracts and targeted scripts, and directly checked initial/final SHA bindings. Early scratch-helper attempts needed import-path, metrics-field-count and Luna-price corrections; the final saved checks above pass. No source or reference was adjusted to accommodate a failure.
+
+Detailed evidence is retained in the two `*.raw_audit.json` files, both `*.metrics_audit.json` files, `ledger_audit.json`, the two positive replay reports, both negative replay reports, `negative_probes.json`, `extra_negative_probes.json`, `readout_and_archive_bindings.json` and their logs. This audit wrote only under `/tmp/thaw-sol-source-batch-review-20261031` plus replay-created temporary scratch files. It made no source, ledger, pool, original replay, repository documentation, commit or push changes.
+
+Remaining limits are substantive: these are one-seed, context-conditional, censored hosted latency sources; normalized receipts are not independent provider attestations; byte/framing bounds rely on their stated tokenizer and provider output contract; SDK timing does not identify queueing, network or hidden reasoning; and this is not a source-code review of the separate free operating-range instrument or a new audit of every historical replay. Within that bounded contract, the two Sol sources, cost/readout denominator and preservation gates pass. They may be used as the model/architecture-specific Sol inputs to the separately approved free diagnostic, while preserving distinct Luna seed and context provenance.

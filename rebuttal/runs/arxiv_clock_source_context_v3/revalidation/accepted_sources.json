@@ -1,0 +1,54 @@
+{
+  "purpose": "Separate latency-source revalidation; original launch history remains stopped",
+  "original_batch_status": "stopped",
+  "original_report_sha256": "4a308f646a9f93c0590f246789449a5f9bcb0fd9bb0be82805f222dc31cd826a",
+  "validator_commit": "147819b62489f8b29a11362c294c16ca709755d4",
+  "simulator_sha256": "cd5668be9d986a52e5c4df89d30370bfd5d6a8242c5dde6ad43b17599a080657",
+  "spend_snapshot_sha256": "ce79a871c831774fd2304e616fdb5ac8aa7420abe2610d19014bfd765c60f172",
+  "source_only": true,
+  "model_confirmation_admitted": false,
+  "sources": [
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "centralized",
+      "condition": "luna6m_E133B50_replay_f1_nocond",
+      "original_attempt_status": "passed",
+      "accepted_for_latency_sampling": true,
+      "source_only": true,
+      "model_confirmation_admitted": false,
+      "trace": "luna6m_E133B50_replay_f1_nocond/luna6m_E133B50_replay_f1_nocond/traces/luna6m_E133B50_replay_f1_nocond_s8003_a1.jsonl",
+      "pool": "revalidation/luna6m_E133B50_replay_f1_nocond.pool.json",
+      "replay": "revalidation/luna6m_E133B50_replay_f1_nocond.replay.json",
+      "artifact_sha256": {
+        "luna6m_E133B50_replay_f1_nocond/luna6m_E133B50_replay_f1_nocond/traces/luna6m_E133B50_replay_f1_nocond_s8003_a1.jsonl": "200c3e1bb746624916999fb20c850e05699f6115a0bc7a9bbff7176cefb61334",
+        "luna6m_E133B50_replay_f1_nocond/luna6m_E133B50_replay_f1_nocond/logs/luna6m_E133B50_replay_f1_nocond_s8003_a1.log": "fff7201742dc061907ebef83c870e3d0c9eb2e7d4f1cf2a0e0780ec6091fd08a",
+        "luna6m_E133B50_replay_f1_nocond/summary.jsonl": "780c9d442a295c25c056819ba1226bad085190eb745763875b5e36f7f5a9893d",
+        "luna6m_E133B50_replay_f1_nocond/manifest.json": "22172b52b89b790b897955ce9a8f0251ea40ebe7c9c4f3549d4b5c67a8e1a4f8",
+        "revalidation/luna6m_E133B50_replay_f1_nocond.pool.json": "a60d3a6ef508eec12440edf32fe0017f406101ee3ace9528f48eb8cbecd69365",
+        "revalidation/luna6m_E133B50_replay_f1_nocond.replay.json": "fd7fab29bf1a476f00519650731378d5ae57195e8d6ed7f5d64e39a5b7eef5df"
+      }
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "per-agent",
+      "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+      "original_attempt_status": "failed",
+      "accepted_for_latency_sampling": true,
+      "source_only": true,
+      "model_confirmation_admitted": false,
+      "trace": "luna6m_E133B50_replay_f1_peragentnocond/luna6m_E133B50_replay_f1_peragentnocond/traces/luna6m_E133B50_replay_f1_peragentnocond_s8003_a1.jsonl",
+      "pool": "revalidation/luna6m_E133B50_replay_f1_peragentnocond.pool.json",
+      "replay": "revalidation/luna6m_E133B50_replay_f1_peragentnocond.replay.json",
+      "artifact_sha256": {
+        "luna6m_E133B50_replay_f1_peragentnocond/luna6m_E133B50_replay_f1_peragentnocond/traces/luna6m_E133B50_replay_f1_peragentnocond_s8003_a1.jsonl": "3131da256560c39e0be72a68e511a13cbf98520537960f3eae139dc5f73baa94",
+        "luna6m_E133B50_replay_f1_peragentnocond/luna6m_E133B50_replay_f1_peragentnocond/logs/luna6m_E133B50_replay_f1_peragentnocond_s8003_a1.log": "84a9c29fe6ebe454c15650a1f72e44fd4f76a18052cc40b5d53b6b1480f6124d",
+        "luna6m_E133B50_replay_f1_peragentnocond/summary.jsonl": "8fd5a1cfee7c781b00615a05bd26fd8860ebbff57fba7c9bfd1222cc12342f70",
+        "luna6m_E133B50_replay_f1_peragentnocond/manifest.json": "6e44a026c6544443fd80264e917424dddeab01caf17b22eae4a1ba54ba294107",
+        "revalidation/luna6m_E133B50_replay_f1_peragentnocond.pool.json": "738a9f05b0c19c62457302a73195b2ece1c529dab707617d591a3d6fc2750ad2",
+        "revalidation/luna6m_E133B50_replay_f1_peragentnocond.replay.json": "545d81234ec1e89674a0deadf2af93099fa9a0ea0f57607023b7cb42c0a94712"
+      }
+    }
+  ]
+}

@@ -46,6 +46,8 @@ which cells ran where.
 | `mac-thaw-4sci-arxiv-supp` | `thaw-4sci` (`arxiv/four-scientist-setup`) | four-scientist GPT-6 Luna runs: traces, logs, metrics, fauna and corruption logs | 1338 | 1.82 |
 | `mac-thaw-fork-arxiv-supp` | `thaw-fork` (`arxiv/fork-resume`) | fork-and-inject alert experiment: source traces, branch traces and logs (checkpoints included) | 754 | 0.71 |
 | `fedora-arxiv-clock-source-v1-20261031` | main checkout, batch-only archive staging | four allowance-censored measured-clock sources: GPT-6 Luna and Sol, central and separate controllers; traces, logs, metrics and replay logs, with all four trace hashes verified after fetch | 20 | 0.00446 |
+| `fedora-arxiv-clock-source-context-v3-stopped-20261031` | main checkout, batch-only archive staging | original stopped Luna batch, both raw sources, original failed replay log, new revalidation replay logs and pinned simulator; all objects verified by versioned download | 13 | 1.28371 |
+| `fedora-arxiv-clock-source-sol-coverage-v1-20261031` | main checkout, batch-only archive staging | two allowance-censored Sol sources, traces, logs, metrics, replay logs and pinned simulator; all objects verified by versioned download | 11 | 0.63168 |
 
 Uploaded 2026-09-25. The P4 calibration is scripted only; its rows are committed under `docs/reboot/p4_wp2/` and it has nothing to archive.
 
@@ -84,3 +86,11 @@ The failed longer-source raw receipt, logs and metrics are archived as
 `fedora-arxiv-clock-source-context-v2-failed-20261031`: four objects, 99333 bytes.
 The trace download SHA-256 matches the local original; see the verification
 record in `rebuttal/runs/arxiv_clock_source_context_v2/archive_verification.json`.
+
+The October 31 longer clock sources preserve the stopped launch history and
+its separate Luna revalidation. The Sol coverage batch launches only the two
+settings that never ran in that stopped batch. Every raw archive object,
+including both copies of the pinned simulator, was downloaded at its recorded
+S3 version and matched by full SHA-256 and size. The batch records retain
+`archive_verification.json` and independent source/cost reviews. These are
+latency-source records, not new model-performance or architecture results.

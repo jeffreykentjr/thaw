@@ -305,3 +305,23 @@ batch. Three 15 USD conversation limits bound it at 45 USD within the remaining
 96.1606366865 USD. It retains the same cumulative ledger ceiling, guards and
 serial failure exit. A free rehearsal, independent repair/profile review and
 green CI precede paid execution. It does not repeat either Luna source.
+
+
+## Completed source allocation
+
+The longer [Luna revalidation](../../rebuttal/runs/arxiv_clock_source_context_v3/revalidation/README.md)
+and [Sol coverage](../../rebuttal/runs/arxiv_clock_source_sol_coverage_v1/RESULTS.md)
+are independently approved as bounded latency sources. Luna has 911 central
+and 2463 separate-controller billed windows through the scored horizon. Sol
+has 751 and 1477 windows through allowance-censored prefixes at ticks 8504 and
+7632. Each condition has one episode; these windows are not independent task
+replicates or a full-episode latency distribution. Source seeds remain 8003
+for Luna and 8004 for Sol, with no pooling across unlike contexts.
+
+The original 100 USD additional grant has used 44.0127158735 USD, leaving
+55.9872841265 USD unused. No new unknown model usage remains; the unrelated
+1.50 USD historical ledger hold remains. Every attempted cell and failed
+instrument attempt remains in its source record. Both raw archives, including
+the exact simulator binary, passed versioned download, size and SHA-256 checks.
+No further paid campaign is authorized by this completion record. The separately
+declared free operating-range diagnostic does not admit model confirmation.

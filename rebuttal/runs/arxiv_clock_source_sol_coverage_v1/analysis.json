@@ -1,0 +1,327 @@
+{
+  "exact_modeled_cost_usd": "40.17335256",
+  "grant_used_including_earlier_sources_and_unresolved_usd": "44.0127158735",
+  "grant_remaining_usd": "55.9872841265",
+  "purpose": "Previously unlaunched Sol source coverage, not task confirmation",
+  "status": "passed",
+  "requested_cells": 2,
+  "launched_cells": 2,
+  "passed_sources": 2,
+  "failed_sources": 0,
+  "not_launched": 0,
+  "known_modeled_cost_usd": 40.17335256,
+  "settled_model_cost_usd": 40.17335256,
+  "unresolved_reserved_usd": 0,
+  "batch_committed_usd": 40.17335256,
+  "ledger_committed_usd": 65.0075575585,
+  "peak_ledger_committed_usd": 68.5316003585,
+  "approved_additional_usd": 100,
+  "conversation_allowance_usd": 15,
+  "fixed_ledger_ceiling_usd": "120.994841685",
+  "seed": 8004,
+  "model_confirmation_admitted": false,
+  "cells": [
+    {
+      "model": "openai.gpt-6-sol",
+      "architecture": "centralized",
+      "condition": "solm_E133B50_replay_f1_nocond",
+      "status": "passed",
+      "outcome": "seat_model_budget_exhausted",
+      "right_censored": true,
+      "accounting_verified": true,
+      "source_only": true,
+      "model_confirmation_admitted": false,
+      "stopped_at_tick": 8504,
+      "horizon_ticks": 18000,
+      "responses": 751,
+      "billed_windows": 751,
+      "summary_responses": 8,
+      "observation_responses": 479,
+      "paid_undispatched_responses": 0,
+      "first_to_last_sdk_span_ms": 1033015.779408,
+      "tokens": {
+        "tokens_prompt": 48833317,
+        "tokens_completion": 24660,
+        "tokens_cached": 47772593,
+        "tokens_cache_write": 1059222
+      },
+      "known_modeled_cost_usd": 13.69739536,
+      "exact_modeled_cost_usd": "13.69739536",
+      "per_controller": {
+        "-1": {
+          "tokens_prompt": 48833317,
+          "tokens_completion": 24660,
+          "tokens_cached": 47772593,
+          "tokens_cache_write": 1059222,
+          "modeled_cost_usd": 13.69739536,
+          "exact_modeled_cost_usd": "13.69739536"
+        }
+      },
+      "command_cadence": {
+        "team": {
+          "commands": 264,
+          "noop_commands": 0,
+          "median_gap": 20
+        },
+        "scientists": {
+          "0": {
+            "commands": 131,
+            "noop_commands": 0,
+            "median_gap": 30.5
+          },
+          "1": {
+            "commands": 133,
+            "noop_commands": 0,
+            "median_gap": 32.0
+          }
+        }
+      },
+      "observed_decomposition": {
+        "sdk_ms": {
+          "n": 751,
+          "minimum": 635.953106,
+          "p50": 1084.75518,
+          "p95": 2794.95873,
+          "maximum": 16955.712767,
+          "sum": 1027806.9500140001
+        },
+        "billed_minus_sdk_ms": {
+          "n": 751,
+          "minimum": 0.8158887797021634,
+          "p50": 2.5382779532174027,
+          "p95": 4.546567088313395,
+          "maximum": 105.28221497022491,
+          "sum": 2114.6162786435443
+        },
+        "provider_queue_ms": null,
+        "network_ms": null,
+        "hidden_reasoning_ms": null,
+        "note": "SDK spans include unknown provider/network/reasoning components; the remainder is not a provider decomposition."
+      },
+      "latency_ms": {
+        "all_p50": 1089.2932610586286,
+        "all_p95": 2797.9401941411197,
+        "regular_p50": 1084.1662921011448,
+        "regular_p95": 2594.14081601426,
+        "summaries": [
+          12044.570514,
+          5905.605707,
+          6580.347985,
+          4940.940585,
+          4894.159144,
+          5923.231553,
+          5069.406303,
+          5333.924938
+        ]
+      },
+      "productive_dispatches": 264,
+      "median_productive_action_gap": 20.0,
+      "per_scientist_cadence": {
+        "0": {
+          "dispatches": 131,
+          "gap_mean": 64.7,
+          "gap_median": 30.5,
+          "gap_cv": 1.400839504896402
+        },
+        "1": {
+          "dispatches": 133,
+          "gap_mean": 63.99242424242424,
+          "gap_median": 32.0,
+          "gap_cv": 1.343244714538828
+        }
+      },
+      "prompt_tokens_min": 4315,
+      "prompt_tokens_max": 122706,
+      "request_allowances": {
+        "-1": {
+          "allowance_usd": 15.0,
+          "cumulative_reserved_upper_usd": 598.51183425,
+          "request_attempts": 751,
+          "halted": "conservative request allowance exhausted before provider call",
+          "settle_request_usage": true,
+          "settled_cost_usd": 13.69739536,
+          "outstanding_reserved_upper_usd": 0.0,
+          "committed_upper_usd": 13.69739536,
+          "prior_output_tokens": 24660
+        }
+      },
+      "gross_reserved_upper_usd": 598.51183425,
+      "peak_committed_by_controller": {
+        "-1": 14.96539264
+      },
+      "runner_commit": "b13670cafa28f67563f1e1ee50998ecd6c24264e",
+      "simulator_sha256": "cd5668be9d986a52e5c4df89d30370bfd5d6a8242c5dde6ad43b17599a080657",
+      "frozen_pool": true,
+      "frozen_pool_values_sha256": "7ef26d5b4f63cd4d658f2cf4e987d0e5962826b5bf58d9ffc8f1dae328516206"
+    },
+    {
+      "model": "openai.gpt-6-sol",
+      "architecture": "per-agent",
+      "condition": "solm_E133B50_replay_f1_peragentnocond",
+      "status": "passed",
+      "outcome": "seat_model_budget_exhausted",
+      "right_censored": true,
+      "accounting_verified": true,
+      "source_only": true,
+      "model_confirmation_admitted": false,
+      "stopped_at_tick": 7632,
+      "horizon_ticks": 18000,
+      "responses": 1477,
+      "billed_windows": 1477,
+      "summary_responses": 16,
+      "observation_responses": 1233,
+      "paid_undispatched_responses": 1,
+      "first_to_last_sdk_span_ms": 1824840.988728,
+      "tokens": {
+        "tokens_prompt": 95037767,
+        "tokens_completion": 32711,
+        "tokens_cached": 92978695,
+        "tokens_cache_write": 2056118
+      },
+      "known_modeled_cost_usd": 26.4759572,
+      "exact_modeled_cost_usd": "26.4759572",
+      "per_controller": {
+        "0": {
+          "tokens_prompt": 49486419,
+          "tokens_completion": 16783,
+          "tokens_cached": 48426333,
+          "tokens_cache_write": 1058560,
+          "modeled_cost_usd": 13.75280346,
+          "exact_modeled_cost_usd": "13.75280346"
+        },
+        "1": {
+          "tokens_prompt": 45551348,
+          "tokens_completion": 15928,
+          "tokens_cached": 44552362,
+          "tokens_cache_write": 997558,
+          "modeled_cost_usd": 12.723153739999999,
+          "exact_modeled_cost_usd": "12.72315374"
+        }
+      },
+      "command_cadence": {
+        "team": {
+          "commands": 228,
+          "noop_commands": 0,
+          "median_gap": 21
+        },
+        "scientists": {
+          "0": {
+            "commands": 110,
+            "noop_commands": 0,
+            "median_gap": 37
+          },
+          "1": {
+            "commands": 118,
+            "noop_commands": 0,
+            "median_gap": 32
+          }
+        }
+      },
+      "observed_decomposition": {
+        "sdk_ms": {
+          "n": 1477,
+          "minimum": 527.828941,
+          "p50": 1122.435244,
+          "p95": 2265.82113,
+          "maximum": 8782.080767,
+          "sum": 1873327.629673
+        },
+        "billed_minus_sdk_ms": {
+          "n": 1477,
+          "minimum": 0.7478209232840527,
+          "p50": 2.4819122247383802,
+          "p95": 5.111593135686235,
+          "maximum": 126.12992514421194,
+          "sum": 4444.477142129516
+        },
+        "provider_queue_ms": null,
+        "network_ms": null,
+        "hidden_reasoning_ms": null,
+        "note": "SDK spans include unknown provider/network/reasoning components; the remainder is not a provider decomposition."
+      },
+      "latency_ms": {
+        "all_p50": 1126.5063039027154,
+        "all_p95": 2267.053173854947,
+        "regular_p50": 1121.4054208248854,
+        "regular_p95": 2097.2676053643227,
+        "summaries": [
+          5753.328733,
+          6029.015997,
+          5670.977915,
+          4840.848124,
+          5222.586175,
+          4698.575326,
+          5073.742893,
+          4530.106191,
+          6009.321775,
+          5504.472103,
+          5169.869239,
+          5671.247704,
+          5760.540588,
+          5258.659525,
+          4509.958427,
+          5274.557088
+        ]
+      },
+      "productive_dispatches": 228,
+      "median_productive_action_gap": 21.0,
+      "per_scientist_cadence": {
+        "0": {
+          "dispatches": 110,
+          "gap_mean": 69.26605504587155,
+          "gap_median": 37.0,
+          "gap_cv": 1.3671609151916677
+        },
+        "1": {
+          "dispatches": 118,
+          "gap_mean": 63.88034188034188,
+          "gap_median": 32.0,
+          "gap_cv": 1.2801111704962562
+        }
+      },
+      "prompt_tokens_min": 4307,
+      "prompt_tokens_max": 122794,
+      "request_allowances": {
+        "0": {
+          "allowance_usd": 15.0,
+          "cumulative_reserved_upper_usd": 558.5561355,
+          "request_attempts": 763,
+          "halted": "conservative request allowance exhausted before provider call",
+          "settle_request_usage": true,
+          "settled_cost_usd": 13.75280346,
+          "outstanding_reserved_upper_usd": 0.0,
+          "committed_upper_usd": 13.75280346,
+          "prior_output_tokens": 16783
+        },
+        "1": {
+          "allowance_usd": 15.0,
+          "cumulative_reserved_upper_usd": 510.3993015,
+          "request_attempts": 714,
+          "halted": null,
+          "settle_request_usage": true,
+          "settled_cost_usd": 12.72315374,
+          "outstanding_reserved_upper_usd": 0.0,
+          "committed_upper_usd": 12.72315374,
+          "prior_output_tokens": 15928
+        }
+      },
+      "gross_reserved_upper_usd": 1068.955437,
+      "peak_committed_by_controller": {
+        "0": 14.98111604,
+        "1": 13.6637842
+      },
+      "runner_commit": "b13670cafa28f67563f1e1ee50998ecd6c24264e",
+      "simulator_sha256": "cd5668be9d986a52e5c4df89d30370bfd5d6a8242c5dde6ad43b17599a080657",
+      "frozen_pool": true,
+      "frozen_pool_values_sha256": "3e03048f9b670a77db38e6377242556a7c66c8dff12e5dc58e12452273ef3bcc"
+    }
+  ],
+  "limits": [
+    "One seed per model and architecture; sources may be allowance-censored.",
+    "No estimate of task performance, architecture advantage or episode-wide latency distribution.",
+    "Hosted queueing, network and hidden reasoning durations remain unattributed.",
+    "Terminal score/metrics can end before the physical control-step tail; terminal PUB is not an authoritative full snapshot.",
+    "Raw decision timing may include an enclosing compaction request and must not be summed across summary and decision rows.",
+    "Captured SDK bodies and normalized replies are not transport captures or invoice reconciliation."
+  ]
+}
