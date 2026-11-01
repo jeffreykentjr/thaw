@@ -169,6 +169,13 @@ def test_world_details_cannot_change_across_a_fork():
         "world_details":{"source":True,"branch":None}}
 
 
+def test_model_infrastructure_tools_cannot_change_across_a_fork():
+    assert fk.args_mismatch({"seed":3},SimpleNamespace(seed=3,infrastructure_tools=True)) == {
+        "infrastructure_tools":{"source":None,"branch":True}}
+    assert fk.args_mismatch({"seed":3,"infrastructure_tools":True},SimpleNamespace(seed=3)) == {
+        "infrastructure_tools":{"source":True,"branch":None}}
+
+
 # --------------------------------------------------------------------------- #
 # Saving the runner state
 # --------------------------------------------------------------------------- #

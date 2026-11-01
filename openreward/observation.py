@@ -1783,6 +1783,7 @@ def _build_game_summary(
     node_directory=True,
     fauna=None,
     corruption=None,
+    scenario=False,
 ):
     """Build the GAME SUMMARY block with config-derived numerics.
 
@@ -1871,10 +1872,12 @@ def _build_game_summary(
         "per resource so you can plan which lanes unlock when."
         if node_directory else ""
     )
+    victory = ("Complete the listed scenario criteria within the episode horizon."
+               if scenario else f"Win by surviving {duration} ticks.")
     return f"""GAME SUMMARY:
 You are controlling agents in Thaw, a survival benchmark on an alien ice world.{clock} {pressure}
 
-OBJECTIVE: Keep the outpost alive by maintaining its three subsystems (thermal, power, biofilter). Each subsystem has a buffer (drains every tick, refilled by depositing the matching processed good) and a health value. A subsystem goes OFFLINE the moment its buffer hits 0 (its offline effect applies even while health is still above 0 -- e.g. power offline does not stop processing, it doubles the process duration); once offline, its health decays each tick until you refill the buffer. The outpost itself has integrity 100 which drains whenever one or more subsystems are offline -- that is, whenever a subsystem buffer is empty (the failure cascade), not only when health has reached 0. Win by surviving {duration} ticks. Lose if integrity reaches 0.{tc_note}
+OBJECTIVE: Keep the outpost alive by maintaining its three subsystems (thermal, power, biofilter). Each subsystem has a buffer (drains every tick, refilled by depositing the matching processed good) and a health value. A subsystem goes OFFLINE the moment its buffer hits 0 (its offline effect applies even while health is still above 0 -- e.g. power offline does not stop processing, it doubles the process duration); once offline, its health decays each tick until you refill the buffer. The outpost itself has integrity 100 which drains whenever one or more subsystems are offline -- that is, whenever a subsystem buffer is empty (the failure cascade), not only when health has reached 0. {victory} Lose if integrity reaches 0.{tc_note}
 
 RESOURCE CHAIN: Gather raw resources (GeothermalOre, CryoCrystal, XenofloraSample) from nodes in zones. Each successful Gather automatically uses one empty inventory slot and takes up to 5 raw units. An agent may Gather repeatedly before returning, up to its observed inventory capacity. Process one raw slot per call at the outpost into goods (GeothermalOre -> HeatCell at 0.8 yield; CryoCrystal -> FuelRod at 0.6; XenofloraSample -> FilterCompound at 0.7). A full raw inventory can still be processed: if no spare slot exists, the output replaces its input slot. Output quantity is round(raw quantity * quality * yield), minimum 1; quality is applied exactly once during processing and does not alter gather quantity or deposit value. Deposit one processed slot per call; each deposited good unit adds one point to its matching subsystem buffer, capped at buffer_max. Processing takes {process_duration} ticks (doubles to {process_offline} if power is offline). Gathering takes {gather_duration} ticks.
 
@@ -2016,6 +2019,7 @@ def format_initial_prompt(
             node_directory=not fogged,
             fauna=fauna,
             corruption=corruption,
+            scenario=str(mode).lower() == "scenario",
         ),
         "",
     ]
