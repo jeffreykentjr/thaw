@@ -1,0 +1,5 @@
+run/artifacts/
+run_repaired/artifacts/
+run_verified/artifacts/
+runtime/
+*.log

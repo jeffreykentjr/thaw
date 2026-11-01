@@ -65,3 +65,19 @@ batch repeats these source checks and binds its complete header/result clock
 settings. Terminal references require score and metrics; capped references
 require matching full snapshots and achieved ticks. Original failed replay
 flags cannot be silently promoted by a later successful check.
+
+
+## Completed diagnostic and retained failures
+
+[RESULTS.md](RESULTS.md) reports the 72-episode final repeat and its limits.
+The two earlier complete 72-cell instrument attempts retain their failed
+replays and empty aggregates. They are excluded and never pooled with the
+final repeat. [Execution notes](run_notes.md) bind source revisions, the full
+fresh check and archive mapping. [The comparison](attempt_comparison.json)
+checks scored worlds and command sequences while retaining terminal-charge
+and token differences. It does not claim whole-trace equality.
+
+The original instrument review, terminal-dispatch repair review, follow-up
+projection review and rebase identity addendum are retained separately from
+the independent final-corpus review. The raw archive restores cell payloads;
+Git holds the small declarations, rows, reports and frozen source pools.

@@ -1,0 +1,715 @@
+{
+  "config": "econ_m133_b50_1x",
+  "policy": "heuristic",
+  "cells": [
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "centralized",
+      "condition": "luna6m_E133B50_replay_f1_nocond",
+      "rate": 8,
+      "seed": 501,
+      "sampler_seed": 1501
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "centralized",
+      "condition": "luna6m_E133B50_replay_f1_nocond",
+      "rate": 8,
+      "seed": 502,
+      "sampler_seed": 1502
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "centralized",
+      "condition": "luna6m_E133B50_replay_f1_nocond",
+      "rate": 8,
+      "seed": 503,
+      "sampler_seed": 1503
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "centralized",
+      "condition": "luna6m_E133B50_replay_f1_nocond",
+      "rate": 8,
+      "seed": 504,
+      "sampler_seed": 1504
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "centralized",
+      "condition": "luna6m_E133B50_replay_f1_nocond",
+      "rate": 8,
+      "seed": 505,
+      "sampler_seed": 1505
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "centralized",
+      "condition": "luna6m_E133B50_replay_f1_nocond",
+      "rate": 8,
+      "seed": 506,
+      "sampler_seed": 1506
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "centralized",
+      "condition": "luna6m_E133B50_replay_f1_nocond",
+      "rate": 16,
+      "seed": 501,
+      "sampler_seed": 1501
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "centralized",
+      "condition": "luna6m_E133B50_replay_f1_nocond",
+      "rate": 16,
+      "seed": 502,
+      "sampler_seed": 1502
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "centralized",
+      "condition": "luna6m_E133B50_replay_f1_nocond",
+      "rate": 16,
+      "seed": 503,
+      "sampler_seed": 1503
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "centralized",
+      "condition": "luna6m_E133B50_replay_f1_nocond",
+      "rate": 16,
+      "seed": 504,
+      "sampler_seed": 1504
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "centralized",
+      "condition": "luna6m_E133B50_replay_f1_nocond",
+      "rate": 16,
+      "seed": 505,
+      "sampler_seed": 1505
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "centralized",
+      "condition": "luna6m_E133B50_replay_f1_nocond",
+      "rate": 16,
+      "seed": 506,
+      "sampler_seed": 1506
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "centralized",
+      "condition": "luna6m_E133B50_replay_f1_nocond",
+      "rate": 32,
+      "seed": 501,
+      "sampler_seed": 1501
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "centralized",
+      "condition": "luna6m_E133B50_replay_f1_nocond",
+      "rate": 32,
+      "seed": 502,
+      "sampler_seed": 1502
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "centralized",
+      "condition": "luna6m_E133B50_replay_f1_nocond",
+      "rate": 32,
+      "seed": 503,
+      "sampler_seed": 1503
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "centralized",
+      "condition": "luna6m_E133B50_replay_f1_nocond",
+      "rate": 32,
+      "seed": 504,
+      "sampler_seed": 1504
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "centralized",
+      "condition": "luna6m_E133B50_replay_f1_nocond",
+      "rate": 32,
+      "seed": 505,
+      "sampler_seed": 1505
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "centralized",
+      "condition": "luna6m_E133B50_replay_f1_nocond",
+      "rate": 32,
+      "seed": 506,
+      "sampler_seed": 1506
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "per-agent",
+      "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+      "rate": 8,
+      "seed": 501,
+      "sampler_seed": 1501
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "per-agent",
+      "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+      "rate": 8,
+      "seed": 502,
+      "sampler_seed": 1502
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "per-agent",
+      "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+      "rate": 8,
+      "seed": 503,
+      "sampler_seed": 1503
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "per-agent",
+      "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+      "rate": 8,
+      "seed": 504,
+      "sampler_seed": 1504
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "per-agent",
+      "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+      "rate": 8,
+      "seed": 505,
+      "sampler_seed": 1505
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "per-agent",
+      "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+      "rate": 8,
+      "seed": 506,
+      "sampler_seed": 1506
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "per-agent",
+      "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+      "rate": 16,
+      "seed": 501,
+      "sampler_seed": 1501
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "per-agent",
+      "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+      "rate": 16,
+      "seed": 502,
+      "sampler_seed": 1502
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "per-agent",
+      "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+      "rate": 16,
+      "seed": 503,
+      "sampler_seed": 1503
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "per-agent",
+      "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+      "rate": 16,
+      "seed": 504,
+      "sampler_seed": 1504
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "per-agent",
+      "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+      "rate": 16,
+      "seed": 505,
+      "sampler_seed": 1505
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "per-agent",
+      "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+      "rate": 16,
+      "seed": 506,
+      "sampler_seed": 1506
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "per-agent",
+      "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+      "rate": 32,
+      "seed": 501,
+      "sampler_seed": 1501
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "per-agent",
+      "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+      "rate": 32,
+      "seed": 502,
+      "sampler_seed": 1502
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "per-agent",
+      "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+      "rate": 32,
+      "seed": 503,
+      "sampler_seed": 1503
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "per-agent",
+      "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+      "rate": 32,
+      "seed": 504,
+      "sampler_seed": 1504
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "per-agent",
+      "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+      "rate": 32,
+      "seed": 505,
+      "sampler_seed": 1505
+    },
+    {
+      "controller": "luna6m",
+      "model": "openai.gpt-6-luna",
+      "architecture": "per-agent",
+      "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+      "rate": 32,
+      "seed": 506,
+      "sampler_seed": 1506
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "centralized",
+      "condition": "solm_E133B50_replay_f1_nocond",
+      "rate": 8,
+      "seed": 501,
+      "sampler_seed": 1501
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "centralized",
+      "condition": "solm_E133B50_replay_f1_nocond",
+      "rate": 8,
+      "seed": 502,
+      "sampler_seed": 1502
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "centralized",
+      "condition": "solm_E133B50_replay_f1_nocond",
+      "rate": 8,
+      "seed": 503,
+      "sampler_seed": 1503
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "centralized",
+      "condition": "solm_E133B50_replay_f1_nocond",
+      "rate": 8,
+      "seed": 504,
+      "sampler_seed": 1504
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "centralized",
+      "condition": "solm_E133B50_replay_f1_nocond",
+      "rate": 8,
+      "seed": 505,
+      "sampler_seed": 1505
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "centralized",
+      "condition": "solm_E133B50_replay_f1_nocond",
+      "rate": 8,
+      "seed": 506,
+      "sampler_seed": 1506
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "centralized",
+      "condition": "solm_E133B50_replay_f1_nocond",
+      "rate": 16,
+      "seed": 501,
+      "sampler_seed": 1501
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "centralized",
+      "condition": "solm_E133B50_replay_f1_nocond",
+      "rate": 16,
+      "seed": 502,
+      "sampler_seed": 1502
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "centralized",
+      "condition": "solm_E133B50_replay_f1_nocond",
+      "rate": 16,
+      "seed": 503,
+      "sampler_seed": 1503
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "centralized",
+      "condition": "solm_E133B50_replay_f1_nocond",
+      "rate": 16,
+      "seed": 504,
+      "sampler_seed": 1504
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "centralized",
+      "condition": "solm_E133B50_replay_f1_nocond",
+      "rate": 16,
+      "seed": 505,
+      "sampler_seed": 1505
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "centralized",
+      "condition": "solm_E133B50_replay_f1_nocond",
+      "rate": 16,
+      "seed": 506,
+      "sampler_seed": 1506
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "centralized",
+      "condition": "solm_E133B50_replay_f1_nocond",
+      "rate": 32,
+      "seed": 501,
+      "sampler_seed": 1501
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "centralized",
+      "condition": "solm_E133B50_replay_f1_nocond",
+      "rate": 32,
+      "seed": 502,
+      "sampler_seed": 1502
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "centralized",
+      "condition": "solm_E133B50_replay_f1_nocond",
+      "rate": 32,
+      "seed": 503,
+      "sampler_seed": 1503
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "centralized",
+      "condition": "solm_E133B50_replay_f1_nocond",
+      "rate": 32,
+      "seed": 504,
+      "sampler_seed": 1504
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "centralized",
+      "condition": "solm_E133B50_replay_f1_nocond",
+      "rate": 32,
+      "seed": 505,
+      "sampler_seed": 1505
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "centralized",
+      "condition": "solm_E133B50_replay_f1_nocond",
+      "rate": 32,
+      "seed": 506,
+      "sampler_seed": 1506
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "per-agent",
+      "condition": "solm_E133B50_replay_f1_peragentnocond",
+      "rate": 8,
+      "seed": 501,
+      "sampler_seed": 1501
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "per-agent",
+      "condition": "solm_E133B50_replay_f1_peragentnocond",
+      "rate": 8,
+      "seed": 502,
+      "sampler_seed": 1502
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "per-agent",
+      "condition": "solm_E133B50_replay_f1_peragentnocond",
+      "rate": 8,
+      "seed": 503,
+      "sampler_seed": 1503
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "per-agent",
+      "condition": "solm_E133B50_replay_f1_peragentnocond",
+      "rate": 8,
+      "seed": 504,
+      "sampler_seed": 1504
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "per-agent",
+      "condition": "solm_E133B50_replay_f1_peragentnocond",
+      "rate": 8,
+      "seed": 505,
+      "sampler_seed": 1505
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "per-agent",
+      "condition": "solm_E133B50_replay_f1_peragentnocond",
+      "rate": 8,
+      "seed": 506,
+      "sampler_seed": 1506
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "per-agent",
+      "condition": "solm_E133B50_replay_f1_peragentnocond",
+      "rate": 16,
+      "seed": 501,
+      "sampler_seed": 1501
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "per-agent",
+      "condition": "solm_E133B50_replay_f1_peragentnocond",
+      "rate": 16,
+      "seed": 502,
+      "sampler_seed": 1502
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "per-agent",
+      "condition": "solm_E133B50_replay_f1_peragentnocond",
+      "rate": 16,
+      "seed": 503,
+      "sampler_seed": 1503
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "per-agent",
+      "condition": "solm_E133B50_replay_f1_peragentnocond",
+      "rate": 16,
+      "seed": 504,
+      "sampler_seed": 1504
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "per-agent",
+      "condition": "solm_E133B50_replay_f1_peragentnocond",
+      "rate": 16,
+      "seed": 505,
+      "sampler_seed": 1505
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "per-agent",
+      "condition": "solm_E133B50_replay_f1_peragentnocond",
+      "rate": 16,
+      "seed": 506,
+      "sampler_seed": 1506
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "per-agent",
+      "condition": "solm_E133B50_replay_f1_peragentnocond",
+      "rate": 32,
+      "seed": 501,
+      "sampler_seed": 1501
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "per-agent",
+      "condition": "solm_E133B50_replay_f1_peragentnocond",
+      "rate": 32,
+      "seed": 502,
+      "sampler_seed": 1502
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "per-agent",
+      "condition": "solm_E133B50_replay_f1_peragentnocond",
+      "rate": 32,
+      "seed": 503,
+      "sampler_seed": 1503
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "per-agent",
+      "condition": "solm_E133B50_replay_f1_peragentnocond",
+      "rate": 32,
+      "seed": 504,
+      "sampler_seed": 1504
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "per-agent",
+      "condition": "solm_E133B50_replay_f1_peragentnocond",
+      "rate": 32,
+      "seed": 505,
+      "sampler_seed": 1505
+    },
+    {
+      "controller": "solm",
+      "model": "openai.gpt-6-sol",
+      "architecture": "per-agent",
+      "condition": "solm_E133B50_replay_f1_peragentnocond",
+      "rate": 32,
+      "seed": 506,
+      "sampler_seed": 1506
+    }
+  ],
+  "source_pools": {
+    "luna6m_E133B50_replay_f1_nocond": {
+      "pool_sha256": "a60d3a6ef508eec12440edf32fe0017f406101ee3ace9528f48eb8cbecd69365",
+      "source_batch": "~/Documents/scratch/thaw/rebuttal/runs/arxiv_clock_source_context_v3",
+      "source_runner_commit": "89e83c78ef49eaec96e8145b7a60434d0c91bb01",
+      "source_seed": 8003,
+      "source_team_cost_usd": 0.8548033064999999,
+      "original_batch_status": "stopped",
+      "source_censored": false,
+      "source_outcome": "win",
+      "source_survival_ticks": 18000,
+      "source_billed_windows": 911
+    },
+    "luna6m_E133B50_replay_f1_peragentnocond": {
+      "pool_sha256": "738a9f05b0c19c62457302a73195b2ece1c529dab707617d591a3d6fc2750ad2",
+      "source_batch": "~/Documents/scratch/thaw/rebuttal/runs/arxiv_clock_source_context_v3",
+      "source_runner_commit": "89e83c78ef49eaec96e8145b7a60434d0c91bb01",
+      "source_seed": 8003,
+      "source_team_cost_usd": 2.2530815834999998,
+      "original_batch_status": "stopped",
+      "source_censored": false,
+      "source_outcome": "win",
+      "source_survival_ticks": 18000,
+      "source_billed_windows": 2463
+    },
+    "solm_E133B50_replay_f1_nocond": {
+      "pool_sha256": "8344a10604bf0a824ef36ce6e2fa2fdf5dfa3e18d27b9833668b150d78d88a6c",
+      "source_batch": "~/Documents/scratch/thaw/rebuttal/runs/arxiv_clock_source_sol_coverage_v1",
+      "source_runner_commit": "b13670cafa28f67563f1e1ee50998ecd6c24264e",
+      "source_seed": 8004,
+      "source_team_cost_usd": 13.69739536,
+      "original_batch_status": "passed",
+      "source_censored": true,
+      "source_outcome": "seat_model_budget_exhausted",
+      "source_survival_ticks": 8504,
+      "source_billed_windows": 751
+    },
+    "solm_E133B50_replay_f1_peragentnocond": {
+      "pool_sha256": "269eddde53f71da6079ed1139c6dc5cf083792f6aa3fb1f9d94762b9633170e8",
+      "source_batch": "~/Documents/scratch/thaw/rebuttal/runs/arxiv_clock_source_sol_coverage_v1",
+      "source_runner_commit": "b13670cafa28f67563f1e1ee50998ecd6c24264e",
+      "source_seed": 8004,
+      "source_team_cost_usd": 26.4759572,
+      "original_batch_status": "passed",
+      "source_censored": true,
+      "source_outcome": "seat_model_budget_exhausted",
+      "source_survival_ticks": 7632,
+      "source_billed_windows": 1477
+    }
+  },
+  "binary_sha256": "cd5668be9d986a52e5c4df89d30370bfd5d6a8242c5dde6ad43b17599a080657",
+  "config_sha256": "4ce3d8ac15f757c3e00e1395b8aa276184d515bd2281e67f3ab17eaabfe5e451",
+  "runner_commit": "5df700cfb011a281947aac6fafb3ec5057245444",
+  "model_calls": 0,
+  "cost_usd": 0,
+  "model_confirmation_admitted": false,
+  "limits": [
+    "Six development seeds, one oracle-fed scripted reference on a full-vision world.",
+    "Independent draws from single source episodes, not chronological context or queue replay.",
+    "Different controller scheduling, not a model architecture comparison or task admission."
+  ]
+}

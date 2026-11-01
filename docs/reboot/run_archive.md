@@ -48,6 +48,7 @@ which cells ran where.
 | `fedora-arxiv-clock-source-v1-20261031` | main checkout, batch-only archive staging | four allowance-censored measured-clock sources: GPT-6 Luna and Sol, central and separate controllers; traces, logs, metrics and replay logs, with all four trace hashes verified after fetch | 20 | 0.00446 |
 | `fedora-arxiv-clock-source-context-v3-stopped-20261031` | main checkout, batch-only archive staging | original stopped Luna batch, both raw sources, original failed replay log, new revalidation replay logs and pinned simulator; all objects verified by versioned download | 13 | 1.28371 |
 | `fedora-arxiv-clock-source-sol-coverage-v1-20261031` | main checkout, batch-only archive staging | two allowance-censored Sol sources, traces, logs, metrics, replay logs and pinned simulator; all objects verified by versioned download | 11 | 0.63168 |
+| `fedora-arxiv-observed-latency-reference-20261101` | observed-delay diagnostic checkout, batch-only archive staging | final 72 free reference episodes, two excluded 72-cell instrument attempts and pinned simulator; all objects verified by versioned download | 1081 | 2.23269 |
 
 Uploaded 2026-09-25. The P4 calibration is scripted only; its rows are committed under `docs/reboot/p4_wp2/` and it has nothing to archive.
 
@@ -94,3 +95,14 @@ including both copies of the pinned simulator, was downloaded at its recorded
 S3 version and matched by full SHA-256 and size. The batch records retain
 `archive_verification.json` and independent source/cost reviews. These are
 latency-source records, not new model-performance or architecture results.
+
+
+The observed-delay reference archive holds 1080 cell payloads and the pinned
+executable, totaling 2232693530 bytes. Its twenty-one small declaration, row,
+report and frozen-pool files are committed in Git. Every payload was downloaded
+at its recorded object version and matched its original byte count and SHA-256;
+[the verification record](../../rebuttal/runs/arxiv_observed_latency_reference_20261031/archive_verification.json)
+contains the restore identities. The accepted diagnostic denominator is 72,
+with 144 retained excluded instrument attempts, not 216 independent episodes.
+The [result and limits](../../rebuttal/runs/arxiv_observed_latency_reference_20261031/RESULTS.md)
+retain zero model calls and the private archive and absolute-path recovery limits.

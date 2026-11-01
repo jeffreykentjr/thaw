@@ -1,0 +1,9 @@
+{
+  "status": "incomplete",
+  "episodes": 72,
+  "failed": 5,
+  "model_calls": 0,
+  "cost_usd": 0,
+  "model_confirmation_admitted": false,
+  "groups": []
+}

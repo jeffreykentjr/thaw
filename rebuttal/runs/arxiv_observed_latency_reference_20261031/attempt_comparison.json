@@ -1,0 +1,5003 @@
+{
+  "accepted_episodes": 72,
+  "excluded_instrument_episodes": 144,
+  "model_calls": 0,
+  "cost_usd": 0,
+  "model_confirmation_admitted": false,
+  "attempts": [
+    {
+      "episodes": 72,
+      "excluded_instrument_episodes": 72,
+      "excluded_attempt": "run",
+      "original_replay_failures": 5,
+      "original_files_unchanged": 367,
+      "all_scored_worlds_identical": true,
+      "all_scored_command_sequences_identical": true,
+      "all_common_sampled_delay_request_carry_prefixes_identical": true,
+      "terminal_charge_differences": [
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 502,
+          "seat": -1,
+          "draw": 814,
+          "original": {
+            "applied_ms": 1627.4370159953833,
+            "added_delay_ms": 0.0,
+            "rate_hz": 8.0,
+            "carry_before": 0.3777708015698167,
+            "carry_after": 0.3972669295328828,
+            "charged_ticks": 13,
+            "requested_ticks": 13,
+            "terminal_clipped": false,
+            "sampled": true
+          },
+          "repaired": {
+            "applied_ms": 1627.4370159953833,
+            "added_delay_ms": 0.0,
+            "rate_hz": 8.0,
+            "carry_before": 0.3777708015698167,
+            "carry_after": 0.3972669295328828,
+            "charged_ticks": 1,
+            "requested_ticks": 13,
+            "terminal_clipped": true,
+            "sampled": true
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 504,
+          "seat": -1,
+          "draw": 794,
+          "original": {
+            "applied_ms": 2797.3859230987728,
+            "added_delay_ms": 0.0,
+            "rate_hz": 8.0,
+            "carry_before": 0.5205520538807775,
+            "carry_after": 0.8996394386709596,
+            "charged_ticks": 22,
+            "requested_ticks": 22,
+            "terminal_clipped": false,
+            "sampled": true
+          },
+          "repaired": {
+            "applied_ms": 2797.3859230987728,
+            "added_delay_ms": 0.0,
+            "rate_hz": 8.0,
+            "carry_before": 0.5205520538807775,
+            "carry_after": 0.8996394386709596,
+            "charged_ticks": 2,
+            "requested_ticks": 22,
+            "terminal_clipped": true,
+            "sampled": true
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 506,
+          "seat": -1,
+          "draw": 725,
+          "original": {
+            "applied_ms": 3701.0651626624167,
+            "added_delay_ms": 0.0,
+            "rate_hz": 8.0,
+            "carry_before": 0.948525142624554,
+            "carry_after": 0.5570464439238876,
+            "charged_ticks": 30,
+            "requested_ticks": 30,
+            "terminal_clipped": false,
+            "sampled": true
+          },
+          "repaired": {
+            "applied_ms": 3701.0651626624167,
+            "added_delay_ms": 0.0,
+            "rate_hz": 8.0,
+            "carry_before": 0.948525142624554,
+            "carry_after": 0.5570464439238876,
+            "charged_ticks": 0,
+            "requested_ticks": 30,
+            "terminal_clipped": true,
+            "sampled": true
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 505,
+          "seat": -1,
+          "draw": 239,
+          "original": {
+            "applied_ms": 1376.3846247456968,
+            "added_delay_ms": 0.0,
+            "rate_hz": 16.0,
+            "carry_before": 0.5407917821770809,
+            "carry_after": 0.5629457781082294,
+            "charged_ticks": 6,
+            "requested_ticks": 22,
+            "terminal_clipped": true,
+            "sampled": true
+          },
+          "repaired": {
+            "applied_ms": 1376.3846247456968,
+            "added_delay_ms": 0.0,
+            "rate_hz": 16.0,
+            "carry_before": 0.5407917821770809,
+            "carry_after": 0.5629457781082294,
+            "charged_ticks": 2,
+            "requested_ticks": 22,
+            "terminal_clipped": true,
+            "sampled": true
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 501,
+          "seat": -1,
+          "draw": 52,
+          "original": {
+            "applied_ms": 1376.6634850762784,
+            "added_delay_ms": 0.0,
+            "rate_hz": 32.0,
+            "carry_before": 0.7051824106308402,
+            "carry_after": 0.7584139330717505,
+            "charged_ticks": 1,
+            "requested_ticks": 44,
+            "terminal_clipped": true,
+            "sampled": true
+          },
+          "repaired": {
+            "applied_ms": 1376.6634850762784,
+            "added_delay_ms": 0.0,
+            "rate_hz": 32.0,
+            "carry_before": 0.7051824106308402,
+            "carry_after": 0.7584139330717505,
+            "charged_ticks": 44,
+            "requested_ticks": 44,
+            "terminal_clipped": false,
+            "sampled": true
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 504,
+          "seat": -1,
+          "draw": 1552,
+          "original": {
+            "applied_ms": 1100.7608473300934,
+            "added_delay_ms": 0.0,
+            "rate_hz": 8.0,
+            "carry_before": 0.014179952125196849,
+            "carry_after": 0.8202667307659439,
+            "charged_ticks": 8,
+            "requested_ticks": 8,
+            "terminal_clipped": false,
+            "sampled": true
+          },
+          "repaired": {
+            "applied_ms": 1100.7608473300934,
+            "added_delay_ms": 0.0,
+            "rate_hz": 8.0,
+            "carry_before": 0.014179952125196849,
+            "carry_after": 0.8202667307659439,
+            "charged_ticks": 1,
+            "requested_ticks": 8,
+            "terminal_clipped": true,
+            "sampled": true
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 501,
+          "seat": -1,
+          "draw": 635,
+          "original": {
+            "applied_ms": 662.0983011089265,
+            "added_delay_ms": 0.0,
+            "rate_hz": 16.0,
+            "carry_before": 0.9895776391321647,
+            "carry_after": 0.5831504568749892,
+            "charged_ticks": 11,
+            "requested_ticks": 11,
+            "terminal_clipped": false,
+            "sampled": true
+          },
+          "repaired": {
+            "applied_ms": 662.0983011089265,
+            "added_delay_ms": 0.0,
+            "rate_hz": 16.0,
+            "carry_before": 0.9895776391321647,
+            "carry_after": 0.5831504568749892,
+            "charged_ticks": 7,
+            "requested_ticks": 11,
+            "terminal_clipped": true,
+            "sampled": true
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 505,
+          "seat": -1,
+          "draw": 546,
+          "original": {
+            "applied_ms": 6226.593230385333,
+            "added_delay_ms": 0.0,
+            "rate_hz": 16.0,
+            "carry_before": 0.49151254019508883,
+            "carry_after": 0.11700422636042163,
+            "charged_ticks": 100,
+            "requested_ticks": 100,
+            "terminal_clipped": false,
+            "sampled": true
+          },
+          "repaired": {
+            "applied_ms": 6226.593230385333,
+            "added_delay_ms": 0.0,
+            "rate_hz": 16.0,
+            "carry_before": 0.49151254019508883,
+            "carry_after": 0.11700422636042163,
+            "charged_ticks": 0,
+            "requested_ticks": 100,
+            "terminal_clipped": true,
+            "sampled": true
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 501,
+          "seat": -1,
+          "draw": 187,
+          "original": {
+            "applied_ms": 2270.169214345515,
+            "added_delay_ms": 0.0,
+            "rate_hz": 32.0,
+            "carry_before": 0.04201918840408325,
+            "carry_after": 0.687434047460556,
+            "charged_ticks": 72,
+            "requested_ticks": 72,
+            "terminal_clipped": false,
+            "sampled": true
+          },
+          "repaired": {
+            "applied_ms": 2270.169214345515,
+            "added_delay_ms": 0.0,
+            "rate_hz": 32.0,
+            "carry_before": 0.04201918840408325,
+            "carry_after": 0.687434047460556,
+            "charged_ticks": 22,
+            "requested_ticks": 72,
+            "terminal_clipped": true,
+            "sampled": true
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 502,
+          "seat": -1,
+          "draw": 148,
+          "original": {
+            "applied_ms": 3468.829343095422,
+            "added_delay_ms": 0.0,
+            "rate_hz": 32.0,
+            "carry_before": 0.5343760549716876,
+            "carry_after": 0.5369150340251849,
+            "charged_ticks": 0,
+            "requested_ticks": 111,
+            "terminal_clipped": true,
+            "sampled": true
+          },
+          "repaired": {
+            "applied_ms": 3468.829343095422,
+            "added_delay_ms": 0.0,
+            "rate_hz": 32.0,
+            "carry_before": 0.5343760549716876,
+            "carry_after": 0.5369150340251849,
+            "charged_ticks": 111,
+            "requested_ticks": 111,
+            "terminal_clipped": false,
+            "sampled": true
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 503,
+          "seat": -1,
+          "draw": 153,
+          "original": {
+            "applied_ms": 1620.3751270659268,
+            "added_delay_ms": 0.0,
+            "rate_hz": 32.0,
+            "carry_before": 0.10739393728917435,
+            "carry_after": 0.9593980033988316,
+            "charged_ticks": 51,
+            "requested_ticks": 51,
+            "terminal_clipped": false,
+            "sampled": true
+          },
+          "repaired": {
+            "applied_ms": 1620.3751270659268,
+            "added_delay_ms": 0.0,
+            "rate_hz": 32.0,
+            "carry_before": 0.10739393728917435,
+            "carry_after": 0.9593980033988316,
+            "charged_ticks": 11,
+            "requested_ticks": 51,
+            "terminal_clipped": true,
+            "sampled": true
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 506,
+          "seat": -1,
+          "draw": 190,
+          "original": {
+            "applied_ms": 1145.0512930750847,
+            "added_delay_ms": 0.0,
+            "rate_hz": 32.0,
+            "carry_before": 0.5943005237281511,
+            "carry_after": 0.23594190213086108,
+            "charged_ticks": 11,
+            "requested_ticks": 37,
+            "terminal_clipped": true,
+            "sampled": true
+          },
+          "repaired": {
+            "applied_ms": 1145.0512930750847,
+            "added_delay_ms": 0.0,
+            "rate_hz": 32.0,
+            "carry_before": 0.5943005237281511,
+            "carry_after": 0.23594190213086108,
+            "charged_ticks": 37,
+            "requested_ticks": 37,
+            "terminal_clipped": false,
+            "sampled": true
+          }
+        }
+      ],
+      "whole_trace_counter_equality_claimed": false,
+      "model_calls": 0,
+      "cost_usd": 0,
+      "model_confirmation_admitted": false,
+      "cells": [
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 501,
+          "outcome": "loss",
+          "scored_tick": 14093,
+          "score_sha256": "e1aa051e602d606d083adf678f12fdf6e13718c2a5889ba3491a774eab9bfb4d",
+          "metrics_sha256": "0423c30a1275ab67efcea037ebc0936bf427aeab50aead022b4643f54afd93d6",
+          "metric_records": 14093,
+          "scored_commands": 307,
+          "original_billed_windows": {
+            "-1": 727
+          },
+          "repaired_billed_windows": {
+            "-1": 727
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 46440116,
+            "tokens_completion": 46479,
+            "tokens_cached": 45512113,
+            "tokens_cache_write": 928003
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 46440116,
+            "tokens_completion": 46479,
+            "tokens_cached": 45512113,
+            "tokens_cache_write": 928003
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 502,
+          "outcome": "loss",
+          "scored_tick": 16122,
+          "score_sha256": "2840f2f0aafb9bb9f22efa276bff45fe77cf5730bdba55e3901e93d06064ae0d",
+          "metrics_sha256": "f2656b01032056fc5e9012fe076c5d7a74e4837601c647e7ecfc2bb71a84fbd0",
+          "metric_records": 16122,
+          "scored_commands": 364,
+          "original_billed_windows": {
+            "-1": 815
+          },
+          "repaired_billed_windows": {
+            "-1": 815
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 52061043,
+            "tokens_completion": 52356,
+            "tokens_cached": 51018007,
+            "tokens_cache_write": 1043036
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 52061043,
+            "tokens_completion": 52356,
+            "tokens_cached": 51018007,
+            "tokens_cache_write": 1043036
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 503,
+          "outcome": "loss",
+          "scored_tick": 14649,
+          "score_sha256": "8bc66ba3a3bbf47879f3cf100738b11dcd4f6b0da3805c111986f4513df7f2b0",
+          "metrics_sha256": "b52655f44d8cacb8fa3865d21b0aa42926d2a1f14d08c74699f773d081c9cfd6",
+          "metric_records": 14649,
+          "scored_commands": 340,
+          "original_billed_windows": {
+            "-1": 749
+          },
+          "repaired_billed_windows": {
+            "-1": 749
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 47978150,
+            "tokens_completion": 48150,
+            "tokens_cached": 47017538,
+            "tokens_cache_write": 960612
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 47978150,
+            "tokens_completion": 48150,
+            "tokens_cached": 47017538,
+            "tokens_cache_write": 960612
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 504,
+          "outcome": "loss",
+          "scored_tick": 15391,
+          "score_sha256": "699d572d820ec17f40bd3c561ea60666ba78b6acfcdf3484140baffa3cffdc85",
+          "metrics_sha256": "4f2484f650c5d75a6cf0f86748d592532bf4b628a9f15093d2ffbb832065308e",
+          "metric_records": 15391,
+          "scored_commands": 349,
+          "original_billed_windows": {
+            "-1": 795
+          },
+          "repaired_billed_windows": {
+            "-1": 795
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 50210364,
+            "tokens_completion": 50993,
+            "tokens_cached": 49194522,
+            "tokens_cache_write": 1015842
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 50210364,
+            "tokens_completion": 50993,
+            "tokens_cached": 49194522,
+            "tokens_cache_write": 1015842
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 505,
+          "outcome": "loss",
+          "scored_tick": 15370,
+          "score_sha256": "2a34359a776df3858e35f9bd6402b58cfaf6ccda579f4637fd92ef9533736ced",
+          "metrics_sha256": "304136ae9915996f5b1a65c6270d62d454708cd8a9667cd06fca6ee432bb2b86",
+          "metric_records": 15370,
+          "scored_commands": 338,
+          "original_billed_windows": {
+            "-1": 789
+          },
+          "repaired_billed_windows": {
+            "-1": 789
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 49729905,
+            "tokens_completion": 50483,
+            "tokens_cached": 48720912,
+            "tokens_cache_write": 1008993
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 49729905,
+            "tokens_completion": 50483,
+            "tokens_cached": 48720912,
+            "tokens_cache_write": 1008993
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 506,
+          "outcome": "loss",
+          "scored_tick": 14391,
+          "score_sha256": "efe5e8b17ee49f80078ea2cdeb6b51dd746f54d7e6b784cf884c2aa3cf7a7e16",
+          "metrics_sha256": "7276d045edad0225eaccf26cab6842d262996fd0879df5b5f1f10e1937c26e45",
+          "metric_records": 14391,
+          "scored_commands": 315,
+          "original_billed_windows": {
+            "-1": 726
+          },
+          "repaired_billed_windows": {
+            "-1": 726
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 46327612,
+            "tokens_completion": 46500,
+            "tokens_cached": 45400454,
+            "tokens_cache_write": 927158
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 46327612,
+            "tokens_completion": 46500,
+            "tokens_cached": 45400454,
+            "tokens_cache_write": 927158
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 501,
+          "outcome": "loss",
+          "scored_tick": 7952,
+          "score_sha256": "3d0ff8f2e78f2298d496c118d5882e93640ebee30c9fb61fb61a4148424ee8a7",
+          "metrics_sha256": "f61831f031ae52fb9cb4ac61d8529dbd0323dd31e8fd1454d91cdfe69fa9d622",
+          "metric_records": 7952,
+          "scored_commands": 126,
+          "original_billed_windows": {
+            "-1": 206
+          },
+          "repaired_billed_windows": {
+            "-1": 206
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 12257368,
+            "tokens_completion": 13621,
+            "tokens_cached": 11989952,
+            "tokens_cache_write": 267416
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 12257368,
+            "tokens_completion": 13621,
+            "tokens_cached": 11989952,
+            "tokens_cache_write": 267416
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 502,
+          "outcome": "loss",
+          "scored_tick": 7445,
+          "score_sha256": "cfc69a3b98cbc09d2f7def7517b90f7c670ac5f36e46b9c34380ca4900d0588e",
+          "metrics_sha256": "853b65ba9ca430145b8afdbf120ef1d0557f635e3b7a64ee8f345b3086638aa6",
+          "metric_records": 7445,
+          "scored_commands": 117,
+          "original_billed_windows": {
+            "-1": 178
+          },
+          "repaired_billed_windows": {
+            "-1": 178
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 11011160,
+            "tokens_completion": 11918,
+            "tokens_cached": 10780868,
+            "tokens_cache_write": 230292
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 11011160,
+            "tokens_completion": 11918,
+            "tokens_cached": 10780868,
+            "tokens_cache_write": 230292
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 503,
+          "outcome": "loss",
+          "scored_tick": 7685,
+          "score_sha256": "bdcbee9b06e6581d390ab6957a8c978c22366d7df909e6de68c89088733d4ebd",
+          "metrics_sha256": "cbcba80af8d00577d5adb7d08335e2d66971421adf456b4093bb9d561788f2d3",
+          "metric_records": 7685,
+          "scored_commands": 122,
+          "original_billed_windows": {
+            "-1": 188
+          },
+          "repaired_billed_windows": {
+            "-1": 188
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 11890199,
+            "tokens_completion": 12525,
+            "tokens_cached": 11645031,
+            "tokens_cache_write": 245168
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 11890199,
+            "tokens_completion": 12525,
+            "tokens_cached": 11645031,
+            "tokens_cache_write": 245168
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 504,
+          "outcome": "loss",
+          "scored_tick": 7554,
+          "score_sha256": "759356520afc8a14af40168a0902d03014bc463fcea109df06ebad12c33f4f08",
+          "metrics_sha256": "303fc2814e77146877d88ccf0a0916cee1d09fbe445921904ea6712ecdfb10e5",
+          "metric_records": 7554,
+          "scored_commands": 124,
+          "original_billed_windows": {
+            "-1": 194
+          },
+          "repaired_billed_windows": {
+            "-1": 194
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 11957071,
+            "tokens_completion": 12888,
+            "tokens_cached": 11704771,
+            "tokens_cache_write": 252300
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 11957071,
+            "tokens_completion": 12888,
+            "tokens_cached": 11704771,
+            "tokens_cache_write": 252300
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 505,
+          "outcome": "loss",
+          "scored_tick": 9089,
+          "score_sha256": "525e067897a85a227322367f652420cf0d39ff76145d5521b181c1bda9cb8bac",
+          "metrics_sha256": "c1fea546f3debd516ecf364a1f7e3748dd0d42f37088185341f051e6448adcf8",
+          "metric_records": 9089,
+          "scored_commands": 152,
+          "original_billed_windows": {
+            "-1": 240
+          },
+          "repaired_billed_windows": {
+            "-1": 240
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 14157462,
+            "tokens_completion": 15971,
+            "tokens_cached": 13846755,
+            "tokens_cache_write": 310707
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 14157462,
+            "tokens_completion": 15971,
+            "tokens_cached": 13846755,
+            "tokens_cache_write": 310707
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 506,
+          "outcome": "loss",
+          "scored_tick": 7952,
+          "score_sha256": "b780463acccd6fbaf24038c9d359b68f295f0480bb53a9af733da257287de046",
+          "metrics_sha256": "374750bfedfc89891dec2aaab15033ad603c9a7c7d50b69c650d94317e5851ab",
+          "metric_records": 7952,
+          "scored_commands": 132,
+          "original_billed_windows": {
+            "-1": 205
+          },
+          "repaired_billed_windows": {
+            "-1": 205
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 12235666,
+            "tokens_completion": 13638,
+            "tokens_cached": 11969003,
+            "tokens_cache_write": 266663
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 12235666,
+            "tokens_completion": 13638,
+            "tokens_cached": 11969003,
+            "tokens_cache_write": 266663
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 501,
+          "outcome": "loss",
+          "scored_tick": 4049,
+          "score_sha256": "27376114a742073522502eb573b012132f6971c4bd9531c4919a0233ef26be5b",
+          "metrics_sha256": "1db068eebedf07ff7de6e6e88eb38045a698b83b3d5474259dd761934010969d",
+          "metric_records": 4049,
+          "scored_commands": 41,
+          "original_billed_windows": {
+            "-1": 53
+          },
+          "repaired_billed_windows": {
+            "-1": 53
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 1990065,
+            "tokens_completion": 3597,
+            "tokens_cached": 1919600,
+            "tokens_cache_write": 70465
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 1990065,
+            "tokens_completion": 3597,
+            "tokens_cached": 1919600,
+            "tokens_cache_write": 70465
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 502,
+          "outcome": "loss",
+          "scored_tick": 4049,
+          "score_sha256": "a2c3385f5032d08035b32109e92c07c235deb1979117dbfeae946574406109d5",
+          "metrics_sha256": "107fcfe183c525c39c725697f250422f70bfdec478e9b501fd80c8aae3cb1410",
+          "metric_records": 4049,
+          "scored_commands": 41,
+          "original_billed_windows": {
+            "-1": 52
+          },
+          "repaired_billed_windows": {
+            "-1": 52
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 1922415,
+            "tokens_completion": 3538,
+            "tokens_cached": 1853207,
+            "tokens_cache_write": 69208
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 1922415,
+            "tokens_completion": 3538,
+            "tokens_cached": 1853207,
+            "tokens_cache_write": 69208
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 503,
+          "outcome": "loss",
+          "scored_tick": 4049,
+          "score_sha256": "22cc0de9debb121655286b04733726ed567edc80d9a020e7b53031c4616c5d2e",
+          "metrics_sha256": "2d1affec8cd1faa4bfe79976c3f7f5a39b940bb6b12d1b9236e28ce891697817",
+          "metric_records": 4049,
+          "scored_commands": 40,
+          "original_billed_windows": {
+            "-1": 49
+          },
+          "repaired_billed_windows": {
+            "-1": 49
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 1714942,
+            "tokens_completion": 3354,
+            "tokens_cached": 1649532,
+            "tokens_cache_write": 65410
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 1714942,
+            "tokens_completion": 3354,
+            "tokens_cached": 1649532,
+            "tokens_cache_write": 65410
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 504,
+          "outcome": "loss",
+          "scored_tick": 4049,
+          "score_sha256": "5c94c255477e60dacf779f25dd7407a366604043f26d60c46bdb90ee5fc79a1d",
+          "metrics_sha256": "38040edf35f1499e9f485a76d9d5434403ff3f254cc73843bc83d7970e5ddf7d",
+          "metric_records": 4049,
+          "scored_commands": 42,
+          "original_billed_windows": {
+            "-1": 55
+          },
+          "repaired_billed_windows": {
+            "-1": 55
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 2139526,
+            "tokens_completion": 3731,
+            "tokens_cached": 2066520,
+            "tokens_cache_write": 73006
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 2139526,
+            "tokens_completion": 3731,
+            "tokens_cached": 2066520,
+            "tokens_cache_write": 73006
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 505,
+          "outcome": "loss",
+          "scored_tick": 6844,
+          "score_sha256": "d047a42aec6ad41dabaa9fe88a629fd3c2ba5fdae4fb6eae42600c900aa7cf7f",
+          "metrics_sha256": "1330e2cb4bca2bca71a5c3083b972eb3a068292754196415f2a24e6515203a39",
+          "metric_records": 6844,
+          "scored_commands": 69,
+          "original_billed_windows": {
+            "-1": 91
+          },
+          "repaired_billed_windows": {
+            "-1": 91
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 5610771,
+            "tokens_completion": 6200,
+            "tokens_cached": 5491942,
+            "tokens_cache_write": 118829
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 5610771,
+            "tokens_completion": 6200,
+            "tokens_cached": 5491942,
+            "tokens_cache_write": 118829
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 506,
+          "outcome": "loss",
+          "scored_tick": 4049,
+          "score_sha256": "7c792a5d8f67d1f6cc21370ad3ee1dae19f1bb6fddc93c88cf04c18b732380d2",
+          "metrics_sha256": "f0b2435c75e577155dcbb8a5cd65cdbf6f67924d3dcdad6e0a047803b3d5ac19",
+          "metric_records": 4049,
+          "scored_commands": 38,
+          "original_billed_windows": {
+            "-1": 47
+          },
+          "repaired_billed_windows": {
+            "-1": 47
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 1586154,
+            "tokens_completion": 3218,
+            "tokens_cached": 1523254,
+            "tokens_cache_write": 62900
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 1586154,
+            "tokens_completion": 3218,
+            "tokens_cached": 1523254,
+            "tokens_cache_write": 62900
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 8,
+          "seed": 501,
+          "outcome": "win",
+          "scored_tick": 18000,
+          "score_sha256": "110b27fb0cddd2fc8e5f6230d419ab910019f48434f4e4ad3bbdd1b042896b6f",
+          "metrics_sha256": "41995b51e8fc367a86e2d2fde27fbbd99883a0f8879265a4c54ab6c7a549cce1",
+          "metric_records": 18000,
+          "scored_commands": 465,
+          "original_billed_windows": {
+            "1": 1196,
+            "0": 1221
+          },
+          "repaired_billed_windows": {
+            "1": 1196,
+            "0": 1221
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 155279225,
+            "tokens_completion": 132805,
+            "tokens_cached": 152234521,
+            "tokens_cache_write": 3044704
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 155279225,
+            "tokens_completion": 132805,
+            "tokens_cached": 152234521,
+            "tokens_cache_write": 3044704
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 8,
+          "seed": 502,
+          "outcome": "loss",
+          "scored_tick": 16610,
+          "score_sha256": "c7c898efdae74aefc61c232bb2e6b2fe54929c775c22b7601e275aa8e82256a0",
+          "metrics_sha256": "66cc40a37a87c544e9c7bf00b5b1eec029ccbc84c0c9f88c465cbdee1da0d684",
+          "metric_records": 16610,
+          "scored_commands": 406,
+          "original_billed_windows": {
+            "0": 1105,
+            "1": 1135
+          },
+          "repaired_billed_windows": {
+            "0": 1105,
+            "1": 1135
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 143634601,
+            "tokens_completion": 122641,
+            "tokens_cached": 140813427,
+            "tokens_cache_write": 2821174
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 143634601,
+            "tokens_completion": 122641,
+            "tokens_cached": 140813427,
+            "tokens_cache_write": 2821174
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 8,
+          "seed": 503,
+          "outcome": "win",
+          "scored_tick": 18000,
+          "score_sha256": "41d17ce4ed4783456ec37574996a5f3fd2f3ceaac63014e78983c99ef7d841f7",
+          "metrics_sha256": "1c35d5ae192f7635c65c590e6d2596aac9f50699414cc5a9a977eb2e1be1e5a1",
+          "metric_records": 18000,
+          "scored_commands": 462,
+          "original_billed_windows": {
+            "0": 1195,
+            "1": 1215
+          },
+          "repaired_billed_windows": {
+            "0": 1196,
+            "1": 1215
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 154896777,
+            "tokens_completion": 132355,
+            "tokens_cached": 151861942,
+            "tokens_cache_write": 3034835
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 154994672,
+            "tokens_completion": 132421,
+            "tokens_cached": 151958550,
+            "tokens_cache_write": 3036122
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 8,
+          "seed": 504,
+          "outcome": "win",
+          "scored_tick": 18000,
+          "score_sha256": "90f697b2bfd07fbb985cf41562503df15dc01c28a5fbb0c30eb1b08df21f1f5f",
+          "metrics_sha256": "19fe0a825dff3d6091f6c0670d93ae6a12d4416062cb015157031db4a3166d46",
+          "metric_records": 18000,
+          "scored_commands": 452,
+          "original_billed_windows": {
+            "1": 1201,
+            "0": 1247
+          },
+          "repaired_billed_windows": {
+            "1": 1201,
+            "0": 1247
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 156634597,
+            "tokens_completion": 134276,
+            "tokens_cached": 153553485,
+            "tokens_cache_write": 3081112
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 156634597,
+            "tokens_completion": 134276,
+            "tokens_cached": 153553485,
+            "tokens_cache_write": 3081112
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 8,
+          "seed": 505,
+          "outcome": "loss",
+          "scored_tick": 16123,
+          "score_sha256": "e2cd0893d1ca41e549ee900d0a5dd2f12a92d066712073f0dfc308fa88222ff2",
+          "metrics_sha256": "d0ea7c53fca678d0b3c7e8b4da72ecf6b8b48fe90d73624e1ebc29018745bef9",
+          "metric_records": 16123,
+          "scored_commands": 395,
+          "original_billed_windows": {
+            "0": 1094,
+            "1": 1097
+          },
+          "repaired_billed_windows": {
+            "0": 1094,
+            "1": 1097
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 139358149,
+            "tokens_completion": 119875,
+            "tokens_cached": 136603109,
+            "tokens_cache_write": 2755040
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 139358149,
+            "tokens_completion": 119875,
+            "tokens_cached": 136603109,
+            "tokens_cache_write": 2755040
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 8,
+          "seed": 506,
+          "outcome": "win",
+          "scored_tick": 18000,
+          "score_sha256": "98a93a40d1925ce7441c6630663cd763a73bc5537cec6da0f897761947f0d7b8",
+          "metrics_sha256": "7aa15ee4956b641dd30d5fb5ad8448787d27adde680e8fd8dcbe0b53e437094e",
+          "metric_records": 18000,
+          "scored_commands": 456,
+          "original_billed_windows": {
+            "0": 1227,
+            "1": 1225
+          },
+          "repaired_billed_windows": {
+            "0": 1227,
+            "1": 1225
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 157354249,
+            "tokens_completion": 134498,
+            "tokens_cached": 154264382,
+            "tokens_cache_write": 3089867
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 157354249,
+            "tokens_completion": 134498,
+            "tokens_cached": 154264382,
+            "tokens_cache_write": 3089867
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 16,
+          "seed": 501,
+          "outcome": "loss",
+          "scored_tick": 12408,
+          "score_sha256": "eb96d47f9f620ac6d8599c1c0a3af877bb392d03280978eefc38bdb096951449",
+          "metrics_sha256": "f3057fecca0c7623a4a01e5752a3b87ca2c6e4f88156e9748ea0cd8102ae4a60",
+          "metric_records": 12408,
+          "scored_commands": 267,
+          "original_billed_windows": {
+            "1": 424,
+            "0": 434
+          },
+          "repaired_billed_windows": {
+            "1": 424,
+            "0": 434
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 52793649,
+            "tokens_completion": 48123,
+            "tokens_cached": 51702763,
+            "tokens_cache_write": 1090886
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 52793649,
+            "tokens_completion": 48123,
+            "tokens_cached": 51702763,
+            "tokens_cache_write": 1090886
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 16,
+          "seed": 502,
+          "outcome": "loss",
+          "scored_tick": 13560,
+          "score_sha256": "55586202a7e5b091f054b39bff1d05ae97440ff6a80fc50781f0aa047257ac53",
+          "metrics_sha256": "9e64e801c26670c708bbae65a69658d812091a75ca9f95aa14a46f9cdfe0aa49",
+          "metric_records": 13560,
+          "scored_commands": 277,
+          "original_billed_windows": {
+            "0": 454,
+            "1": 458
+          },
+          "repaired_billed_windows": {
+            "0": 454,
+            "1": 458
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 57779970,
+            "tokens_completion": 51128,
+            "tokens_cached": 56622936,
+            "tokens_cache_write": 1157034
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 57779970,
+            "tokens_completion": 51128,
+            "tokens_cached": 56622936,
+            "tokens_cache_write": 1157034
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 16,
+          "seed": 503,
+          "outcome": "loss",
+          "scored_tick": 12341,
+          "score_sha256": "adcf3301f9d6b19148c645e7ad10b2a604c16d84f4f4b2e92ed9a0a55ae82f4d",
+          "metrics_sha256": "f14561340525f5a1310c638e69041e7592d551ef2904cf5bc33ecae99e84a393",
+          "metric_records": 12341,
+          "scored_commands": 255,
+          "original_billed_windows": {
+            "0": 395,
+            "1": 428
+          },
+          "repaired_billed_windows": {
+            "0": 395,
+            "1": 428
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 50919537,
+            "tokens_completion": 46119,
+            "tokens_cached": 49872784,
+            "tokens_cache_write": 1046753
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 50919537,
+            "tokens_completion": 46119,
+            "tokens_cached": 49872784,
+            "tokens_cache_write": 1046753
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 16,
+          "seed": 504,
+          "outcome": "loss",
+          "scored_tick": 9415,
+          "score_sha256": "d0976916bee5fc7ad3ebe441217b150c6f524b17c453ca24c8fa1881e1d1015c",
+          "metrics_sha256": "40fcca89983cc4748f6ddc48f68743ed963cc255892c86eb67115729702c5d4e",
+          "metric_records": 9415,
+          "scored_commands": 181,
+          "original_billed_windows": {
+            "1": 321,
+            "0": 322
+          },
+          "repaired_billed_windows": {
+            "1": 321,
+            "0": 322
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 38847313,
+            "tokens_completion": 35789,
+            "tokens_cached": 38030420,
+            "tokens_cache_write": 816893
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 38847313,
+            "tokens_completion": 35789,
+            "tokens_cached": 38030420,
+            "tokens_cache_write": 816893
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 16,
+          "seed": 505,
+          "outcome": "loss",
+          "scored_tick": 9902,
+          "score_sha256": "48a7e48b311c499ca8aedc860055f0cf46b2c64ea88d8df0dd92c03faa0431a7",
+          "metrics_sha256": "ad41849396fff011aee3775b3cd8e57a8b7ca093ce7db48a2278815b983d1518",
+          "metric_records": 9902,
+          "scored_commands": 206,
+          "original_billed_windows": {
+            "0": 356,
+            "1": 329
+          },
+          "repaired_billed_windows": {
+            "0": 356,
+            "1": 329
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 41943230,
+            "tokens_completion": 38293,
+            "tokens_cached": 41073478,
+            "tokens_cache_write": 869752
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 41943230,
+            "tokens_completion": 38293,
+            "tokens_cached": 41073478,
+            "tokens_cache_write": 869752
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 16,
+          "seed": 506,
+          "outcome": "loss",
+          "scored_tick": 10878,
+          "score_sha256": "cf57b6583116f5edb0feed1d3018383a089759475fa966aff06eba9148661875",
+          "metrics_sha256": "3b81939c2f113ae419fea66d0ad962b98ccbd588720355228a52f9e1c0b12ac4",
+          "metric_records": 10878,
+          "scored_commands": 214,
+          "original_billed_windows": {
+            "0": 369,
+            "1": 364
+          },
+          "repaired_billed_windows": {
+            "0": 369,
+            "1": 363
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 46493255,
+            "tokens_completion": 40940,
+            "tokens_cached": 45563795,
+            "tokens_cache_write": 929460
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 46385013,
+            "tokens_completion": 40887,
+            "tokens_cached": 45456792,
+            "tokens_cache_write": 928221
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 32,
+          "seed": 501,
+          "outcome": "loss",
+          "scored_tick": 6844,
+          "score_sha256": "6e90a31331191a5adda69bcb0a1bb893f390e09539c1e6a20d9b2cba0f84ca4d",
+          "metrics_sha256": "03c2aef188fed1735c4cb11bebf4c9aa853a989c110a35ccb62e935be984585c",
+          "metric_records": 6844,
+          "scored_commands": 92,
+          "original_billed_windows": {
+            "1": 110,
+            "0": 116
+          },
+          "repaired_billed_windows": {
+            "1": 110,
+            "0": 116
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 12696773,
+            "tokens_completion": 12791,
+            "tokens_cached": 12403422,
+            "tokens_cache_write": 293351
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 12696773,
+            "tokens_completion": 12791,
+            "tokens_cached": 12403422,
+            "tokens_cache_write": 293351
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 32,
+          "seed": 502,
+          "outcome": "loss",
+          "scored_tick": 8213,
+          "score_sha256": "768095ca1c8ca06b40e00e12864938dcd8d821e447e353847736834c99c849ba",
+          "metrics_sha256": "9fe507f0520bd6417b7bd16e3c89b60d1a22141eea857367f79aadbe644ed0a1",
+          "metric_records": 8213,
+          "scored_commands": 119,
+          "original_billed_windows": {
+            "1": 144,
+            "0": 137
+          },
+          "repaired_billed_windows": {
+            "1": 144,
+            "0": 137
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 15281462,
+            "tokens_completion": 16022,
+            "tokens_cached": 14919158,
+            "tokens_cache_write": 362304
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 15281462,
+            "tokens_completion": 16022,
+            "tokens_cached": 14919158,
+            "tokens_cache_write": 362304
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 32,
+          "seed": 503,
+          "outcome": "loss",
+          "scored_tick": 6844,
+          "score_sha256": "bfc145d5b6bd7f28aa17a248c61bb8f6d341ded045c3f3d7e56ca2519206d78c",
+          "metrics_sha256": "311f25cae93258d533e5cd93423d9ba50dd8bc77ca0881e3e3783b2cbc7b0718",
+          "metric_records": 6844,
+          "scored_commands": 96,
+          "original_billed_windows": {
+            "0": 116,
+            "1": 117
+          },
+          "repaired_billed_windows": {
+            "0": 116,
+            "1": 116
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 12903579,
+            "tokens_completion": 13191,
+            "tokens_cached": 12601506,
+            "tokens_cache_write": 302073
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 12869621,
+            "tokens_completion": 13138,
+            "tokens_cached": 12568765,
+            "tokens_cache_write": 300856
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 32,
+          "seed": 504,
+          "outcome": "loss",
+          "scored_tick": 6844,
+          "score_sha256": "9722dc663194a7938565c83756717c13553da566c42c48f78ff9c80b215240ef",
+          "metrics_sha256": "10e7a3a6e55e2e03dd8d9da1499d0d5cc4e90ff4f95f2fa6ebbc4b4425bd7af9",
+          "metric_records": 6844,
+          "scored_commands": 96,
+          "original_billed_windows": {
+            "1": 119,
+            "0": 119
+          },
+          "repaired_billed_windows": {
+            "1": 119,
+            "0": 119
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 13078759,
+            "tokens_completion": 13456,
+            "tokens_cached": 12770453,
+            "tokens_cache_write": 308306
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 13078759,
+            "tokens_completion": 13456,
+            "tokens_cached": 12770453,
+            "tokens_cache_write": 308306
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 32,
+          "seed": 505,
+          "outcome": "loss",
+          "scored_tick": 6844,
+          "score_sha256": "b860f12837f8d64782a2710e16ffb9c374572318bc5405cc1953c727e72dc970",
+          "metrics_sha256": "d29f8c2e387ae4e366da3fbe35b447fd01fbdc91accdc9271a8824b55c606f06",
+          "metric_records": 6844,
+          "scored_commands": 90,
+          "original_billed_windows": {
+            "0": 125,
+            "1": 112
+          },
+          "repaired_billed_windows": {
+            "0": 125,
+            "1": 112
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 13090446,
+            "tokens_completion": 13353,
+            "tokens_cached": 12783734,
+            "tokens_cache_write": 306712
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 13090446,
+            "tokens_completion": 13353,
+            "tokens_cached": 12783734,
+            "tokens_cache_write": 306712
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 32,
+          "seed": 506,
+          "outcome": "loss",
+          "scored_tick": 6844,
+          "score_sha256": "c33aec585acb27742e0a7cf8245068008102a32fe0aa90cd12b121481b765674",
+          "metrics_sha256": "e4cb919c43c246c5e3389c7279cd299b0bb202addc9bcde60751b0a0e110543e",
+          "metric_records": 6844,
+          "scored_commands": 94,
+          "original_billed_windows": {
+            "0": 116,
+            "1": 108
+          },
+          "repaired_billed_windows": {
+            "0": 116,
+            "1": 108
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 12649892,
+            "tokens_completion": 12695,
+            "tokens_cached": 12358793,
+            "tokens_cache_write": 291099
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 12649892,
+            "tokens_completion": 12695,
+            "tokens_cached": 12358793,
+            "tokens_cache_write": 291099
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 501,
+          "outcome": "win",
+          "scored_tick": 18000,
+          "score_sha256": "2d62a7eb4081a938196bb92121f92cb85225eb948ea37fbbc6b1f13c9c6c039e",
+          "metrics_sha256": "9fcc323af33af8b6d7ad8f1274b0d2b020aa19573cc7eee407a588ca893f70fd",
+          "metric_records": 18000,
+          "scored_commands": 485,
+          "original_billed_windows": {
+            "-1": 1624
+          },
+          "repaired_billed_windows": {
+            "-1": 1625
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 103833090,
+            "tokens_completion": 101835,
+            "tokens_cached": 101771867,
+            "tokens_cache_write": 2061223
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 103901846,
+            "tokens_completion": 101895,
+            "tokens_cached": 101839376,
+            "tokens_cache_write": 2062470
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 502,
+          "outcome": "win",
+          "scored_tick": 18000,
+          "score_sha256": "1bed41b976e759000b39f0c903a7fdf8ff77171ce33e0a84fb667235e5c16f5f",
+          "metrics_sha256": "4a49798828be10f0001ed7d8cf234f8d88171e3cd93d16c8c49eaf971d4934e9",
+          "metric_records": 18000,
+          "scored_commands": 483,
+          "original_billed_windows": {
+            "-1": 1598
+          },
+          "repaired_billed_windows": {
+            "-1": 1598
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 102591652,
+            "tokens_completion": 100237,
+            "tokens_cached": 100562961,
+            "tokens_cache_write": 2028691
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 102591652,
+            "tokens_completion": 100237,
+            "tokens_cached": 100562961,
+            "tokens_cache_write": 2028691
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 503,
+          "outcome": "win",
+          "scored_tick": 18000,
+          "score_sha256": "e2c556ad6985db4a42fddb248441c366b51ec34cee8006c49d82a323ce8bb6c8",
+          "metrics_sha256": "62b0bf73021918208fac84617c5f2f612b5a5b3b17699c5eda5226b47ff0b6da",
+          "metric_records": 18000,
+          "scored_commands": 441,
+          "original_billed_windows": {
+            "-1": 1609
+          },
+          "repaired_billed_windows": {
+            "-1": 1609
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 102903001,
+            "tokens_completion": 100336,
+            "tokens_cached": 100863213,
+            "tokens_cache_write": 2039788
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 102903001,
+            "tokens_completion": 100336,
+            "tokens_cached": 100863213,
+            "tokens_cache_write": 2039788
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 504,
+          "outcome": "win",
+          "scored_tick": 18000,
+          "score_sha256": "0a0a11bf51697c8491c14e093be09dd68af8d8c6bfd6a9596f248c36145e1b12",
+          "metrics_sha256": "b34acaca4e21e0498b35f2109205bc5121ff1cee45ea24af35acf46ca9a77a19",
+          "metric_records": 18000,
+          "scored_commands": 480,
+          "original_billed_windows": {
+            "-1": 1553
+          },
+          "repaired_billed_windows": {
+            "-1": 1553
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 99678633,
+            "tokens_completion": 97590,
+            "tokens_cached": 97705316,
+            "tokens_cache_write": 1973317
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 99678633,
+            "tokens_completion": 97590,
+            "tokens_cached": 97705316,
+            "tokens_cache_write": 1973317
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 505,
+          "outcome": "win",
+          "scored_tick": 18000,
+          "score_sha256": "1b76814f6dbc48ae8559130ea38fa0be6ab4a8728d2a957238edae79942a6f10",
+          "metrics_sha256": "d6af89d04b0f06c10be02a7d4a3864945d1d78ca5e7de6fbe56346d68e61bab6",
+          "metric_records": 18000,
+          "scored_commands": 457,
+          "original_billed_windows": {
+            "-1": 1630
+          },
+          "repaired_billed_windows": {
+            "-1": 1630
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 104087632,
+            "tokens_completion": 101809,
+            "tokens_cached": 102019395,
+            "tokens_cache_write": 2068237
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 104087632,
+            "tokens_completion": 101809,
+            "tokens_cached": 102019395,
+            "tokens_cache_write": 2068237
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 506,
+          "outcome": "win",
+          "scored_tick": 18000,
+          "score_sha256": "684f2204c494d903ecc80af8cf2803c412626d6d60da004553327e74a70d1216",
+          "metrics_sha256": "9331b1fcf2047b17128bc62f8479a55e941791474ef8a20842efbba19e95dc9b",
+          "metric_records": 18000,
+          "scored_commands": 492,
+          "original_billed_windows": {
+            "-1": 1601
+          },
+          "repaired_billed_windows": {
+            "-1": 1601
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 102673328,
+            "tokens_completion": 100591,
+            "tokens_cached": 100640865,
+            "tokens_cache_write": 2032463
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 102673328,
+            "tokens_completion": 100591,
+            "tokens_cached": 100640865,
+            "tokens_cache_write": 2032463
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 501,
+          "outcome": "loss",
+          "scored_tick": 14042,
+          "score_sha256": "38c542a3b19686100d2db66abc98b745f3bc9ba5f19420740128942f8d0b3db1",
+          "metrics_sha256": "34e30a4ffaa2a8bcbac2cf942d2a8841688f467c4d12604f9067c010ef5b8ba4",
+          "metric_records": 14042,
+          "scored_commands": 299,
+          "original_billed_windows": {
+            "-1": 636
+          },
+          "repaired_billed_windows": {
+            "-1": 636
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 40607837,
+            "tokens_completion": 41029,
+            "tokens_cached": 39793851,
+            "tokens_cache_write": 813986
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 40607837,
+            "tokens_completion": 41029,
+            "tokens_cached": 39793851,
+            "tokens_cache_write": 813986
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 502,
+          "outcome": "loss",
+          "scored_tick": 15185,
+          "score_sha256": "c045699f4cdc4ccb0f7a143ba1a2ab2c48de71fe88cdebcf9c949e9719d05feb",
+          "metrics_sha256": "3b8f8d0da998db052c2babe8db48ac7b634c02182609ebd32fbaf28ad9f3db97",
+          "metric_records": 15185,
+          "scored_commands": 336,
+          "original_billed_windows": {
+            "-1": 702
+          },
+          "repaired_billed_windows": {
+            "-1": 702
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 44171955,
+            "tokens_completion": 45340,
+            "tokens_cached": 43272859,
+            "tokens_cache_write": 899096
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 44171955,
+            "tokens_completion": 45340,
+            "tokens_cached": 43272859,
+            "tokens_cache_write": 899096
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 503,
+          "outcome": "loss",
+          "scored_tick": 13155,
+          "score_sha256": "3cdd1e0d9eedb132b386a09ce156a8714b9c3020e767e75b84936b90be31b462",
+          "metrics_sha256": "0aa65c20589b8ba9a45d6b49e3c10c8f9ea5a6703d50b41fc43c9b34631e149b",
+          "metric_records": 13155,
+          "scored_commands": 288,
+          "original_billed_windows": {
+            "-1": 568
+          },
+          "repaired_billed_windows": {
+            "-1": 568
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 36089496,
+            "tokens_completion": 36935,
+            "tokens_cached": 35359963,
+            "tokens_cache_write": 729533
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 36089496,
+            "tokens_completion": 36935,
+            "tokens_cached": 35359963,
+            "tokens_cache_write": 729533
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 504,
+          "outcome": "loss",
+          "scored_tick": 14902,
+          "score_sha256": "f92840a754c4ee4b18c24c898417c1c9b15b425ab82607d65cf9fd292ab1a666",
+          "metrics_sha256": "7d758f9ed7fea0936d81147d5c004cb3d8b2a72134c2c9da945d0944a81ca9a7",
+          "metric_records": 14902,
+          "scored_commands": 316,
+          "original_billed_windows": {
+            "-1": 645
+          },
+          "repaired_billed_windows": {
+            "-1": 644
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 41748411,
+            "tokens_completion": 41797,
+            "tokens_cached": 40922154,
+            "tokens_cache_write": 826257
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 41628868,
+            "tokens_completion": 41725,
+            "tokens_cached": 40803910,
+            "tokens_cache_write": 824958
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 505,
+          "outcome": "loss",
+          "scored_tick": 12220,
+          "score_sha256": "79e88d01b298991941f846005d5689d1a6fcde963cabb1c2f39fc52e1c6663a2",
+          "metrics_sha256": "0a62b3e5b7fee4fa0d189a43a06b6b1b5f4acf1f22c76949de81dd8e18fe0727",
+          "metric_records": 12220,
+          "scored_commands": 251,
+          "original_billed_windows": {
+            "-1": 548
+          },
+          "repaired_billed_windows": {
+            "-1": 547
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 35074026,
+            "tokens_completion": 35292,
+            "tokens_cached": 34372946,
+            "tokens_cache_write": 701080
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 34959327,
+            "tokens_completion": 35220,
+            "tokens_cached": 34259540,
+            "tokens_cache_write": 699787
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 506,
+          "outcome": "loss",
+          "scored_tick": 12342,
+          "score_sha256": "bcf400cde7713fca2f80589fc11186e914030f48589d86489aefd747d785a66d",
+          "metrics_sha256": "02e08db039e3cb6eca174fae2d3815ef6e54278f6a2ae7691a76ed8350743a94",
+          "metric_records": 12342,
+          "scored_commands": 257,
+          "original_billed_windows": {
+            "-1": 532
+          },
+          "repaired_billed_windows": {
+            "-1": 532
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 33441041,
+            "tokens_completion": 34444,
+            "tokens_cached": 32758701,
+            "tokens_cache_write": 682340
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 33441041,
+            "tokens_completion": 34444,
+            "tokens_cached": 32758701,
+            "tokens_cache_write": 682340
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 501,
+          "outcome": "loss",
+          "scored_tick": 7782,
+          "score_sha256": "a74779cc186f1596799fa6b0fdc47ca15340e2c2ee7f960aa2d8e7473a7760a6",
+          "metrics_sha256": "c25c0b7b5603feff765ed1ae9b2691c73af2c960bd68368f04adf92115d64cb6",
+          "metric_records": 7782,
+          "scored_commands": 125,
+          "original_billed_windows": {
+            "-1": 189
+          },
+          "repaired_billed_windows": {
+            "-1": 188
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 11887590,
+            "tokens_completion": 12623,
+            "tokens_cached": 11641149,
+            "tokens_cache_write": 246441
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 11875893,
+            "tokens_completion": 12551,
+            "tokens_cached": 11630698,
+            "tokens_cache_write": 245195
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 502,
+          "outcome": "loss",
+          "scored_tick": 6844,
+          "score_sha256": "ecd8f7471d81ce8b50796109a1344741948eac333be4ce3f925efb81bd4b8206",
+          "metrics_sha256": "fbce1067353d0dff706b131a24b0b77b76f631e882817a7f1ac3c187596e2b69",
+          "metric_records": 6844,
+          "scored_commands": 99,
+          "original_billed_windows": {
+            "-1": 149
+          },
+          "repaired_billed_windows": {
+            "-1": 149
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 8261929,
+            "tokens_completion": 9964,
+            "tokens_cached": 8068349,
+            "tokens_cache_write": 193580
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 8261929,
+            "tokens_completion": 9964,
+            "tokens_cached": 8068349,
+            "tokens_cache_write": 193580
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 503,
+          "outcome": "loss",
+          "scored_tick": 7007,
+          "score_sha256": "1487b6523c3c316c6f3e9b6b43e53f5041a3a262f170e55aa672c434431692ba",
+          "metrics_sha256": "c867971d3233f81f9a525d11b9335ddd277419248c6fe4ed1db1d25c7c099a82",
+          "metric_records": 7007,
+          "scored_commands": 105,
+          "original_billed_windows": {
+            "-1": 154
+          },
+          "repaired_billed_windows": {
+            "-1": 154
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 8653241,
+            "tokens_completion": 10366,
+            "tokens_cached": 8453120,
+            "tokens_cache_write": 200121
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 8653241,
+            "tokens_completion": 10366,
+            "tokens_cached": 8453120,
+            "tokens_cache_write": 200121
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 504,
+          "outcome": "loss",
+          "scored_tick": 7838,
+          "score_sha256": "bbe6491561909a928b4bec2b329def82cd5b997a6de849c04ed8b5de95f1cc5c",
+          "metrics_sha256": "00bae3e72b2607b52e888a9b8a97a8bde28b43e6b05e152fd6bfdca99e9ad932",
+          "metric_records": 7838,
+          "scored_commands": 104,
+          "original_billed_windows": {
+            "-1": 155
+          },
+          "repaired_billed_windows": {
+            "-1": 156
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 8737335,
+            "tokens_completion": 10376,
+            "tokens_cached": 8536427,
+            "tokens_cache_write": 200908
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 8821981,
+            "tokens_completion": 10446,
+            "tokens_cached": 8619856,
+            "tokens_cache_write": 202125
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 505,
+          "outcome": "loss",
+          "scored_tick": 7563,
+          "score_sha256": "b94793a221c02cdc44357aa580fa55aa42f169b2f7474eb5897257fb4507c55c",
+          "metrics_sha256": "556e42566ae981927d62ee14cf789ca669060b7e51c3c7a78fcf580d4bb8d587",
+          "metric_records": 7563,
+          "scored_commands": 120,
+          "original_billed_windows": {
+            "-1": 183
+          },
+          "repaired_billed_windows": {
+            "-1": 183
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 11606110,
+            "tokens_completion": 12254,
+            "tokens_cached": 11369683,
+            "tokens_cache_write": 236427
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 11606110,
+            "tokens_completion": 12254,
+            "tokens_cached": 11369683,
+            "tokens_cache_write": 236427
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 506,
+          "outcome": "loss",
+          "scored_tick": 8915,
+          "score_sha256": "dd0eddaa16927d804a0fd26e34914a1068177853dd8d98ef8271280cb2882a01",
+          "metrics_sha256": "cffc7f52e509949d00c5840591fb106229ef5664fbdcfc2ef984c2233d369787",
+          "metric_records": 8915,
+          "scored_commands": 128,
+          "original_billed_windows": {
+            "-1": 191
+          },
+          "repaired_billed_windows": {
+            "-1": 191
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 11928384,
+            "tokens_completion": 12759,
+            "tokens_cached": 11679252,
+            "tokens_cache_write": 249132
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 11928384,
+            "tokens_completion": 12759,
+            "tokens_cached": 11679252,
+            "tokens_cache_write": 249132
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 8,
+          "seed": 501,
+          "outcome": "loss",
+          "scored_tick": 15756,
+          "score_sha256": "e49cdee3e677dc99c6a084d53f2b009b0fcbc92513cda9085c0ce37269f1d9ea",
+          "metrics_sha256": "e38c76d836b5596a2bea6de28d3b39d317c4fae518d38424e5355171c842f4d1",
+          "metric_records": 15756,
+          "scored_commands": 375,
+          "original_billed_windows": {
+            "1": 1541,
+            "0": 1502
+          },
+          "repaired_billed_windows": {
+            "1": 1541,
+            "0": 1503
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 195462121,
+            "tokens_completion": 165159,
+            "tokens_cached": 191644414,
+            "tokens_cache_write": 3817707
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 195472482,
+            "tokens_completion": 165213,
+            "tokens_cached": 191653529,
+            "tokens_cache_write": 3818953
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 8,
+          "seed": 502,
+          "outcome": "win",
+          "scored_tick": 18000,
+          "score_sha256": "40f112c347b2da27cfb801ddda1037376cfc932c1f35659f8d83a12240e36af5",
+          "metrics_sha256": "69e407261c44f1ad8773e64ff016d9a857c605d136f2ed5d2a91adc42d4de80f",
+          "metric_records": 18000,
+          "scored_commands": 485,
+          "original_billed_windows": {
+            "0": 1727,
+            "1": 1773
+          },
+          "repaired_billed_windows": {
+            "0": 1727,
+            "1": 1773
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 224859062,
+            "tokens_completion": 190929,
+            "tokens_cached": 220464451,
+            "tokens_cache_write": 4394611
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 224859062,
+            "tokens_completion": 190929,
+            "tokens_cached": 220464451,
+            "tokens_cache_write": 4394611
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 8,
+          "seed": 503,
+          "outcome": "win",
+          "scored_tick": 18000,
+          "score_sha256": "ba4f3da6ad5af4b8d4a0ddf47d7b2b98614acb213dc43be2602a7fd65b324a0b",
+          "metrics_sha256": "298e003196cec997d4df43ab028f4a6710c440bb1b7af2e6ef6907ee74f53795",
+          "metric_records": 18000,
+          "scored_commands": 476,
+          "original_billed_windows": {
+            "0": 1719,
+            "1": 1748
+          },
+          "repaired_billed_windows": {
+            "0": 1719,
+            "1": 1749
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 222020859,
+            "tokens_completion": 189106,
+            "tokens_cached": 217670212,
+            "tokens_cache_write": 4350647
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 222103825,
+            "tokens_completion": 189169,
+            "tokens_cached": 217751921,
+            "tokens_cache_write": 4351904
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 8,
+          "seed": 504,
+          "outcome": "loss",
+          "scored_tick": 17217,
+          "score_sha256": "a4e9bc123a2077cbd385cbceba214eac246318b96ea9756864e7312fadabaa99",
+          "metrics_sha256": "32de07903e7859a02bdf6029c7ddf0db565ed2037e905b28e1e9cd2c85157490",
+          "metric_records": 17217,
+          "scored_commands": 462,
+          "original_billed_windows": {
+            "1": 1695,
+            "0": 1671
+          },
+          "repaired_billed_windows": {
+            "1": 1695,
+            "0": 1671
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 216518825,
+            "tokens_completion": 183468,
+            "tokens_cached": 212293899,
+            "tokens_cache_write": 4224926
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 216518825,
+            "tokens_completion": 183468,
+            "tokens_cached": 212293899,
+            "tokens_cache_write": 4224926
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 8,
+          "seed": 505,
+          "outcome": "win",
+          "scored_tick": 18000,
+          "score_sha256": "8bea6ecb54b512d67392661a302a29d4898d879c3b060e97b88c46d62df6de39",
+          "metrics_sha256": "e7191938a446c4b936861e6ae5031124e179c6219e508339e8706bf3adda4401",
+          "metric_records": 18000,
+          "scored_commands": 495,
+          "original_billed_windows": {
+            "0": 1755,
+            "1": 1770
+          },
+          "repaired_billed_windows": {
+            "0": 1755,
+            "1": 1770
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 226751954,
+            "tokens_completion": 192470,
+            "tokens_cached": 222326113,
+            "tokens_cache_write": 4425841
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 226751954,
+            "tokens_completion": 192470,
+            "tokens_cached": 222326113,
+            "tokens_cache_write": 4425841
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 8,
+          "seed": 506,
+          "outcome": "loss",
+          "scored_tick": 15634,
+          "score_sha256": "48e2dd03bb48477d976bed40ba61aa92be85169dcb4ff560bb23447ea57f9c54",
+          "metrics_sha256": "6cd8dbb3286cd6fcc17aa8bc7ee1268d0276a29da6e9ccdb58fead0690b5084b",
+          "metric_records": 15634,
+          "scored_commands": 368,
+          "original_billed_windows": {
+            "0": 1555,
+            "1": 1514
+          },
+          "repaired_billed_windows": {
+            "0": 1555,
+            "1": 1514
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 196641008,
+            "tokens_completion": 166448,
+            "tokens_cached": 192796983,
+            "tokens_cache_write": 3844025
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 196641008,
+            "tokens_completion": 166448,
+            "tokens_cached": 192796983,
+            "tokens_cache_write": 3844025
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 16,
+          "seed": 501,
+          "outcome": "loss",
+          "scored_tick": 13344,
+          "score_sha256": "6de30b833178932f2041e984d54ab1486409e01c9d7110c73039d24a0d9a3938",
+          "metrics_sha256": "ed78901ca85d81fcd5a30358405460954764ecb0453fe78b5051afe0aa6e9703",
+          "metric_records": 13344,
+          "scored_commands": 310,
+          "original_billed_windows": {
+            "1": 646,
+            "0": 628
+          },
+          "repaired_billed_windows": {
+            "1": 646,
+            "0": 628
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 80776648,
+            "tokens_completion": 70507,
+            "tokens_cached": 79167054,
+            "tokens_cache_write": 1609594
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 80776648,
+            "tokens_completion": 70507,
+            "tokens_cached": 79167054,
+            "tokens_cache_write": 1609594
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 16,
+          "seed": 502,
+          "outcome": "loss",
+          "scored_tick": 14074,
+          "score_sha256": "ddc6b4f9d2622fb44279e7885d9cca88c02e8d37b45a81fe45a880933d12f3cd",
+          "metrics_sha256": "845c48760daf8cb09e928644bd89eb021716608d88cc387a07c8223e1b588769",
+          "metric_records": 14074,
+          "scored_commands": 335,
+          "original_billed_windows": {
+            "0": 656,
+            "1": 681
+          },
+          "repaired_billed_windows": {
+            "0": 656,
+            "1": 681
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 85253053,
+            "tokens_completion": 74081,
+            "tokens_cached": 83561089,
+            "tokens_cache_write": 1691964
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 85253053,
+            "tokens_completion": 74081,
+            "tokens_cached": 83561089,
+            "tokens_cache_write": 1691964
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 16,
+          "seed": 503,
+          "outcome": "loss",
+          "scored_tick": 16544,
+          "score_sha256": "4520f611ea06b83572b1ef53705d5264908d38febb6a478c4ba94d745c2fbd31",
+          "metrics_sha256": "31ea36812bbfc2d6155cd849d5f2103e182cf5168a235152ae364c7e96f2adaf",
+          "metric_records": 16544,
+          "scored_commands": 361,
+          "original_billed_windows": {
+            "0": 779,
+            "1": 799
+          },
+          "repaired_billed_windows": {
+            "0": 779,
+            "1": 799
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 99340501,
+            "tokens_completion": 87088,
+            "tokens_cached": 97347868,
+            "tokens_cache_write": 1992633
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 99340501,
+            "tokens_completion": 87088,
+            "tokens_cached": 97347868,
+            "tokens_cache_write": 1992633
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 16,
+          "seed": 504,
+          "outcome": "loss",
+          "scored_tick": 14293,
+          "score_sha256": "092f7050cb265a5f45742e304425937d22635ada9e95483099cbc4f9ed3c5999",
+          "metrics_sha256": "81716740b8f8eeca8a7f1668e6aa77df79da10af50ea9bfa908c7f0a3fddbe22",
+          "metric_records": 14293,
+          "scored_commands": 323,
+          "original_billed_windows": {
+            "1": 720,
+            "0": 676
+          },
+          "repaired_billed_windows": {
+            "1": 720,
+            "0": 676
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 88090817,
+            "tokens_completion": 77050,
+            "tokens_cached": 86326170,
+            "tokens_cache_write": 1764647
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 88090817,
+            "tokens_completion": 77050,
+            "tokens_cached": 86326170,
+            "tokens_cache_write": 1764647
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 16,
+          "seed": 505,
+          "outcome": "loss",
+          "scored_tick": 13318,
+          "score_sha256": "06b732bb04b2c7b0859df7c90c13b0cf84d721ea15443e7e88ec8c3cf5b2af61",
+          "metrics_sha256": "eca0bab68e84b0784d60be4bf20f67faed49db3c2f2672eaeb397b0c3ae4aaae",
+          "metric_records": 13318,
+          "scored_commands": 318,
+          "original_billed_windows": {
+            "0": 669,
+            "1": 649
+          },
+          "repaired_billed_windows": {
+            "0": 669,
+            "1": 649
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 84107654,
+            "tokens_completion": 72896,
+            "tokens_cached": 82442775,
+            "tokens_cache_write": 1664879
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 84107654,
+            "tokens_completion": 72896,
+            "tokens_cached": 82442775,
+            "tokens_cache_write": 1664879
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 16,
+          "seed": 506,
+          "outcome": "loss",
+          "scored_tick": 16121,
+          "score_sha256": "87c93c55c09c37b73919541ea4d94ed555655a6622d71639d16581fb52456aae",
+          "metrics_sha256": "55c461eb324bd77f899cc66d667664af118825a903449fc3c85d0eeefe5c8fdb",
+          "metric_records": 16121,
+          "scored_commands": 381,
+          "original_billed_windows": {
+            "0": 804,
+            "1": 770
+          },
+          "repaired_billed_windows": {
+            "0": 804,
+            "1": 770
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 99374164,
+            "tokens_completion": 87091,
+            "tokens_cached": 97385590,
+            "tokens_cache_write": 1988574
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 99374164,
+            "tokens_completion": 87091,
+            "tokens_cached": 97385590,
+            "tokens_cache_write": 1988574
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 32,
+          "seed": 501,
+          "outcome": "loss",
+          "scored_tick": 9061,
+          "score_sha256": "07245de9485cdf779302a234f17614946b87fe5b5dc4a2b6c29a0ba8f84afd18",
+          "metrics_sha256": "6edb8967005fe431eb5f2541f5256dd61e8975a754b0503d183f6cd00d6af1a5",
+          "metric_records": 9061,
+          "scored_commands": 154,
+          "original_billed_windows": {
+            "1": 218,
+            "0": 224
+          },
+          "repaired_billed_windows": {
+            "1": 218,
+            "0": 224
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 25873375,
+            "tokens_completion": 24882,
+            "tokens_cached": 25308132,
+            "tokens_cache_write": 565243
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 25873375,
+            "tokens_completion": 24882,
+            "tokens_cached": 25308132,
+            "tokens_cache_write": 565243
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 32,
+          "seed": 502,
+          "outcome": "loss",
+          "scored_tick": 8966,
+          "score_sha256": "a7ff9abeff014e704e7e6cbd65bef31cdcaecbdda607b1e8ae6c297b305d7987",
+          "metrics_sha256": "dbc529ffe2b90fc1f745ad1da8b01de33a9fd61030a660e8bc2627308970ce9b",
+          "metric_records": 8966,
+          "scored_commands": 152,
+          "original_billed_windows": {
+            "0": 210,
+            "1": 209
+          },
+          "repaired_billed_windows": {
+            "0": 210,
+            "1": 209
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 24844738,
+            "tokens_completion": 23645,
+            "tokens_cached": 24307285,
+            "tokens_cache_write": 537453
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 24844738,
+            "tokens_completion": 23645,
+            "tokens_cached": 24307285,
+            "tokens_cache_write": 537453
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 32,
+          "seed": 503,
+          "outcome": "loss",
+          "scored_tick": 7533,
+          "score_sha256": "2cdeb9e9d0a2131cc1c9c3393925afe0156e83eb4123b5711b4ff371e84b8a82",
+          "metrics_sha256": "235790706863bca480035b69b8877b17bfea848792e9437820c346ea4d68c429",
+          "metric_records": 7533,
+          "scored_commands": 125,
+          "original_billed_windows": {
+            "0": 189,
+            "1": 177
+          },
+          "repaired_billed_windows": {
+            "0": 189,
+            "1": 177
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 22795401,
+            "tokens_completion": 20543,
+            "tokens_cached": 22327434,
+            "tokens_cache_write": 467967
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 22795401,
+            "tokens_completion": 20543,
+            "tokens_cached": 22327434,
+            "tokens_cache_write": 467967
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 32,
+          "seed": 504,
+          "outcome": "loss",
+          "scored_tick": 8976,
+          "score_sha256": "9e508d9ee121c178696a4cebe8a4013561ab615e8bdbc6b8c00a676f6edcb4dc",
+          "metrics_sha256": "fbc22e86ec2b2ac05a3c0f126a3dc0d635ac008932590a238d7e1a5158324e3f",
+          "metric_records": 8976,
+          "scored_commands": 153,
+          "original_billed_windows": {
+            "1": 221,
+            "0": 221
+          },
+          "repaired_billed_windows": {
+            "1": 221,
+            "0": 221
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 25937335,
+            "tokens_completion": 24873,
+            "tokens_cached": 25371710,
+            "tokens_cache_write": 565625
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 25937335,
+            "tokens_completion": 24873,
+            "tokens_cached": 25371710,
+            "tokens_cache_write": 565625
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 32,
+          "seed": 505,
+          "outcome": "loss",
+          "scored_tick": 10291,
+          "score_sha256": "0c3b4f57c541f39546cd1655468a57effc8ae0e2b880dd3ba8ccda2848f3f209",
+          "metrics_sha256": "c9ae20041ca83bbb194f602bb77f2e425fbeb6faceeb457a9ab2cf1a240b993e",
+          "metric_records": 10291,
+          "scored_commands": 180,
+          "original_billed_windows": {
+            "0": 255,
+            "1": 252
+          },
+          "repaired_billed_windows": {
+            "0": 255,
+            "1": 252
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 30355675,
+            "tokens_completion": 28653,
+            "tokens_cached": 29708397,
+            "tokens_cache_write": 647278
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 30355675,
+            "tokens_completion": 28653,
+            "tokens_cached": 29708397,
+            "tokens_cache_write": 647278
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 32,
+          "seed": 506,
+          "outcome": "loss",
+          "scored_tick": 9903,
+          "score_sha256": "99a16423e967673914d7a06afdc4f3a709bcde1f6f665a3f08f72aa00bf5df46",
+          "metrics_sha256": "25974972e87cba53eb25b6283b141e6789464ad3309bd2e300cd8ebdbc7066ec",
+          "metric_records": 9903,
+          "scored_commands": 179,
+          "original_billed_windows": {
+            "0": 240,
+            "1": 243
+          },
+          "repaired_billed_windows": {
+            "0": 240,
+            "1": 244
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 28381259,
+            "tokens_completion": 27360,
+            "tokens_cached": 27764195,
+            "tokens_cache_write": 617064
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 28458747,
+            "tokens_completion": 27413,
+            "tokens_cached": 27840450,
+            "tokens_cache_write": 618297
+          }
+        }
+      ]
+    },
+    {
+      "episodes": 72,
+      "excluded_instrument_episodes": 72,
+      "excluded_attempt": "run_repaired",
+      "original_replay_failures": 1,
+      "original_files_unchanged": 367,
+      "all_scored_worlds_identical": true,
+      "all_scored_command_sequences_identical": true,
+      "all_common_sampled_delay_request_carry_prefixes_identical": true,
+      "terminal_charge_differences": [
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 503,
+          "seat": -1,
+          "draw": 748,
+          "original": {
+            "applied_ms": 5849.941967986524,
+            "added_delay_ms": 0.0,
+            "rate_hz": 8.0,
+            "carry_before": 0.619376636703322,
+            "carry_after": 0.41891238059551483,
+            "charged_ticks": 0,
+            "requested_ticks": 47,
+            "terminal_clipped": true,
+            "sampled": true
+          },
+          "repaired": {
+            "applied_ms": 5849.941967986524,
+            "added_delay_ms": 0.0,
+            "rate_hz": 8.0,
+            "carry_before": 0.619376636703322,
+            "carry_after": 0.41891238059551483,
+            "charged_ticks": 47,
+            "requested_ticks": 47,
+            "terminal_clipped": false,
+            "sampled": true
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 504,
+          "seat": -1,
+          "draw": 794,
+          "original": {
+            "applied_ms": 2797.3859230987728,
+            "added_delay_ms": 0.0,
+            "rate_hz": 8.0,
+            "carry_before": 0.5205520538807775,
+            "carry_after": 0.8996394386709596,
+            "charged_ticks": 22,
+            "requested_ticks": 22,
+            "terminal_clipped": false,
+            "sampled": true
+          },
+          "repaired": {
+            "applied_ms": 2797.3859230987728,
+            "added_delay_ms": 0.0,
+            "rate_hz": 8.0,
+            "carry_before": 0.5205520538807775,
+            "carry_after": 0.8996394386709596,
+            "charged_ticks": 2,
+            "requested_ticks": 22,
+            "terminal_clipped": true,
+            "sampled": true
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 506,
+          "seat": -1,
+          "draw": 725,
+          "original": {
+            "applied_ms": 3701.0651626624167,
+            "added_delay_ms": 0.0,
+            "rate_hz": 8.0,
+            "carry_before": 0.948525142624554,
+            "carry_after": 0.5570464439238876,
+            "charged_ticks": 30,
+            "requested_ticks": 30,
+            "terminal_clipped": false,
+            "sampled": true
+          },
+          "repaired": {
+            "applied_ms": 3701.0651626624167,
+            "added_delay_ms": 0.0,
+            "rate_hz": 8.0,
+            "carry_before": 0.948525142624554,
+            "carry_after": 0.5570464439238876,
+            "charged_ticks": 0,
+            "requested_ticks": 30,
+            "terminal_clipped": true,
+            "sampled": true
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 505,
+          "seat": -1,
+          "draw": 239,
+          "original": {
+            "applied_ms": 1376.3846247456968,
+            "added_delay_ms": 0.0,
+            "rate_hz": 16.0,
+            "carry_before": 0.5407917821770809,
+            "carry_after": 0.5629457781082294,
+            "charged_ticks": 22,
+            "requested_ticks": 22,
+            "terminal_clipped": false,
+            "sampled": true
+          },
+          "repaired": {
+            "applied_ms": 1376.3846247456968,
+            "added_delay_ms": 0.0,
+            "rate_hz": 16.0,
+            "carry_before": 0.5407917821770809,
+            "carry_after": 0.5629457781082294,
+            "charged_ticks": 2,
+            "requested_ticks": 22,
+            "terminal_clipped": true,
+            "sampled": true
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 504,
+          "seat": -1,
+          "draw": 1552,
+          "original": {
+            "applied_ms": 1100.7608473300934,
+            "added_delay_ms": 0.0,
+            "rate_hz": 8.0,
+            "carry_before": 0.014179952125196849,
+            "carry_after": 0.8202667307659439,
+            "charged_ticks": 8,
+            "requested_ticks": 8,
+            "terminal_clipped": false,
+            "sampled": true
+          },
+          "repaired": {
+            "applied_ms": 1100.7608473300934,
+            "added_delay_ms": 0.0,
+            "rate_hz": 8.0,
+            "carry_before": 0.014179952125196849,
+            "carry_after": 0.8202667307659439,
+            "charged_ticks": 1,
+            "requested_ticks": 8,
+            "terminal_clipped": true,
+            "sampled": true
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 501,
+          "seat": -1,
+          "draw": 635,
+          "original": {
+            "applied_ms": 662.0983011089265,
+            "added_delay_ms": 0.0,
+            "rate_hz": 16.0,
+            "carry_before": 0.9895776391321647,
+            "carry_after": 0.5831504568749892,
+            "charged_ticks": 11,
+            "requested_ticks": 11,
+            "terminal_clipped": false,
+            "sampled": true
+          },
+          "repaired": {
+            "applied_ms": 662.0983011089265,
+            "added_delay_ms": 0.0,
+            "rate_hz": 16.0,
+            "carry_before": 0.9895776391321647,
+            "carry_after": 0.5831504568749892,
+            "charged_ticks": 7,
+            "requested_ticks": 11,
+            "terminal_clipped": true,
+            "sampled": true
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 505,
+          "seat": -1,
+          "draw": 546,
+          "original": {
+            "applied_ms": 6226.593230385333,
+            "added_delay_ms": 0.0,
+            "rate_hz": 16.0,
+            "carry_before": 0.49151254019508883,
+            "carry_after": 0.11700422636042163,
+            "charged_ticks": 100,
+            "requested_ticks": 100,
+            "terminal_clipped": false,
+            "sampled": true
+          },
+          "repaired": {
+            "applied_ms": 6226.593230385333,
+            "added_delay_ms": 0.0,
+            "rate_hz": 16.0,
+            "carry_before": 0.49151254019508883,
+            "carry_after": 0.11700422636042163,
+            "charged_ticks": 0,
+            "requested_ticks": 100,
+            "terminal_clipped": true,
+            "sampled": true
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 506,
+          "seat": -1,
+          "draw": 531,
+          "original": {
+            "applied_ms": 1252.5216857902706,
+            "added_delay_ms": 0.0,
+            "rate_hz": 16.0,
+            "carry_before": 0.989564362927581,
+            "carry_after": 0.029911335571910058,
+            "charged_ticks": 1,
+            "requested_ticks": 21,
+            "terminal_clipped": true,
+            "sampled": true
+          },
+          "repaired": {
+            "applied_ms": 1252.5216857902706,
+            "added_delay_ms": 0.0,
+            "rate_hz": 16.0,
+            "carry_before": 0.989564362927581,
+            "carry_after": 0.029911335571910058,
+            "charged_ticks": 21,
+            "requested_ticks": 21,
+            "terminal_clipped": false,
+            "sampled": true
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 501,
+          "seat": -1,
+          "draw": 187,
+          "original": {
+            "applied_ms": 2270.169214345515,
+            "added_delay_ms": 0.0,
+            "rate_hz": 32.0,
+            "carry_before": 0.04201918840408325,
+            "carry_after": 0.687434047460556,
+            "charged_ticks": 72,
+            "requested_ticks": 72,
+            "terminal_clipped": false,
+            "sampled": true
+          },
+          "repaired": {
+            "applied_ms": 2270.169214345515,
+            "added_delay_ms": 0.0,
+            "rate_hz": 32.0,
+            "carry_before": 0.04201918840408325,
+            "carry_after": 0.687434047460556,
+            "charged_ticks": 22,
+            "requested_ticks": 72,
+            "terminal_clipped": true,
+            "sampled": true
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 503,
+          "seat": -1,
+          "draw": 153,
+          "original": {
+            "applied_ms": 1620.3751270659268,
+            "added_delay_ms": 0.0,
+            "rate_hz": 32.0,
+            "carry_before": 0.10739393728917435,
+            "carry_after": 0.9593980033988316,
+            "charged_ticks": 51,
+            "requested_ticks": 51,
+            "terminal_clipped": false,
+            "sampled": true
+          },
+          "repaired": {
+            "applied_ms": 1620.3751270659268,
+            "added_delay_ms": 0.0,
+            "rate_hz": 32.0,
+            "carry_before": 0.10739393728917435,
+            "carry_after": 0.9593980033988316,
+            "charged_ticks": 11,
+            "requested_ticks": 51,
+            "terminal_clipped": true,
+            "sampled": true
+          }
+        }
+      ],
+      "whole_trace_counter_equality_claimed": false,
+      "model_calls": 0,
+      "cost_usd": 0,
+      "model_confirmation_admitted": false,
+      "cells": [
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 501,
+          "outcome": "loss",
+          "scored_tick": 14093,
+          "score_sha256": "e1aa051e602d606d083adf678f12fdf6e13718c2a5889ba3491a774eab9bfb4d",
+          "metrics_sha256": "0423c30a1275ab67efcea037ebc0936bf427aeab50aead022b4643f54afd93d6",
+          "metric_records": 14093,
+          "scored_commands": 307,
+          "original_billed_windows": {
+            "-1": 726
+          },
+          "repaired_billed_windows": {
+            "-1": 727
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 46333157,
+            "tokens_completion": 46403,
+            "tokens_cached": 45406405,
+            "tokens_cache_write": 926752
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 46440116,
+            "tokens_completion": 46479,
+            "tokens_cached": 45512113,
+            "tokens_cache_write": 928003
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 502,
+          "outcome": "loss",
+          "scored_tick": 16122,
+          "score_sha256": "2840f2f0aafb9bb9f22efa276bff45fe77cf5730bdba55e3901e93d06064ae0d",
+          "metrics_sha256": "f2656b01032056fc5e9012fe076c5d7a74e4837601c647e7ecfc2bb71a84fbd0",
+          "metric_records": 16122,
+          "scored_commands": 364,
+          "original_billed_windows": {
+            "-1": 815
+          },
+          "repaired_billed_windows": {
+            "-1": 815
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 52061043,
+            "tokens_completion": 52356,
+            "tokens_cached": 51018007,
+            "tokens_cache_write": 1043036
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 52061043,
+            "tokens_completion": 52356,
+            "tokens_cached": 51018007,
+            "tokens_cache_write": 1043036
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 503,
+          "outcome": "loss",
+          "scored_tick": 14649,
+          "score_sha256": "8bc66ba3a3bbf47879f3cf100738b11dcd4f6b0da3805c111986f4513df7f2b0",
+          "metrics_sha256": "b52655f44d8cacb8fa3865d21b0aa42926d2a1f14d08c74699f773d081c9cfd6",
+          "metric_records": 14649,
+          "scored_commands": 340,
+          "original_billed_windows": {
+            "-1": 749
+          },
+          "repaired_billed_windows": {
+            "-1": 749
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 47978150,
+            "tokens_completion": 48150,
+            "tokens_cached": 47017538,
+            "tokens_cache_write": 960612
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 47978150,
+            "tokens_completion": 48150,
+            "tokens_cached": 47017538,
+            "tokens_cache_write": 960612
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 504,
+          "outcome": "loss",
+          "scored_tick": 15391,
+          "score_sha256": "699d572d820ec17f40bd3c561ea60666ba78b6acfcdf3484140baffa3cffdc85",
+          "metrics_sha256": "4f2484f650c5d75a6cf0f86748d592532bf4b628a9f15093d2ffbb832065308e",
+          "metric_records": 15391,
+          "scored_commands": 349,
+          "original_billed_windows": {
+            "-1": 795
+          },
+          "repaired_billed_windows": {
+            "-1": 795
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 50210364,
+            "tokens_completion": 50993,
+            "tokens_cached": 49194522,
+            "tokens_cache_write": 1015842
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 50210364,
+            "tokens_completion": 50993,
+            "tokens_cached": 49194522,
+            "tokens_cache_write": 1015842
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 505,
+          "outcome": "loss",
+          "scored_tick": 15370,
+          "score_sha256": "2a34359a776df3858e35f9bd6402b58cfaf6ccda579f4637fd92ef9533736ced",
+          "metrics_sha256": "304136ae9915996f5b1a65c6270d62d454708cd8a9667cd06fca6ee432bb2b86",
+          "metric_records": 15370,
+          "scored_commands": 338,
+          "original_billed_windows": {
+            "-1": 789
+          },
+          "repaired_billed_windows": {
+            "-1": 789
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 49729905,
+            "tokens_completion": 50483,
+            "tokens_cached": 48720912,
+            "tokens_cache_write": 1008993
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 49729905,
+            "tokens_completion": 50483,
+            "tokens_cached": 48720912,
+            "tokens_cache_write": 1008993
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 506,
+          "outcome": "loss",
+          "scored_tick": 14391,
+          "score_sha256": "efe5e8b17ee49f80078ea2cdeb6b51dd746f54d7e6b784cf884c2aa3cf7a7e16",
+          "metrics_sha256": "7276d045edad0225eaccf26cab6842d262996fd0879df5b5f1f10e1937c26e45",
+          "metric_records": 14391,
+          "scored_commands": 315,
+          "original_billed_windows": {
+            "-1": 726
+          },
+          "repaired_billed_windows": {
+            "-1": 726
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 46327612,
+            "tokens_completion": 46500,
+            "tokens_cached": 45400454,
+            "tokens_cache_write": 927158
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 46327612,
+            "tokens_completion": 46500,
+            "tokens_cached": 45400454,
+            "tokens_cache_write": 927158
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 501,
+          "outcome": "loss",
+          "scored_tick": 7952,
+          "score_sha256": "3d0ff8f2e78f2298d496c118d5882e93640ebee30c9fb61fb61a4148424ee8a7",
+          "metrics_sha256": "f61831f031ae52fb9cb4ac61d8529dbd0323dd31e8fd1454d91cdfe69fa9d622",
+          "metric_records": 7952,
+          "scored_commands": 126,
+          "original_billed_windows": {
+            "-1": 206
+          },
+          "repaired_billed_windows": {
+            "-1": 206
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 12257368,
+            "tokens_completion": 13621,
+            "tokens_cached": 11989952,
+            "tokens_cache_write": 267416
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 12257368,
+            "tokens_completion": 13621,
+            "tokens_cached": 11989952,
+            "tokens_cache_write": 267416
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 502,
+          "outcome": "loss",
+          "scored_tick": 7445,
+          "score_sha256": "cfc69a3b98cbc09d2f7def7517b90f7c670ac5f36e46b9c34380ca4900d0588e",
+          "metrics_sha256": "853b65ba9ca430145b8afdbf120ef1d0557f635e3b7a64ee8f345b3086638aa6",
+          "metric_records": 7445,
+          "scored_commands": 117,
+          "original_billed_windows": {
+            "-1": 179
+          },
+          "repaired_billed_windows": {
+            "-1": 178
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 11125175,
+            "tokens_completion": 11987,
+            "tokens_cached": 10893666,
+            "tokens_cache_write": 231509
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 11011160,
+            "tokens_completion": 11918,
+            "tokens_cached": 10780868,
+            "tokens_cache_write": 230292
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 503,
+          "outcome": "loss",
+          "scored_tick": 7685,
+          "score_sha256": "bdcbee9b06e6581d390ab6957a8c978c22366d7df909e6de68c89088733d4ebd",
+          "metrics_sha256": "cbcba80af8d00577d5adb7d08335e2d66971421adf456b4093bb9d561788f2d3",
+          "metric_records": 7685,
+          "scored_commands": 122,
+          "original_billed_windows": {
+            "-1": 188
+          },
+          "repaired_billed_windows": {
+            "-1": 188
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 11890199,
+            "tokens_completion": 12525,
+            "tokens_cached": 11645031,
+            "tokens_cache_write": 245168
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 11890199,
+            "tokens_completion": 12525,
+            "tokens_cached": 11645031,
+            "tokens_cache_write": 245168
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 504,
+          "outcome": "loss",
+          "scored_tick": 7554,
+          "score_sha256": "759356520afc8a14af40168a0902d03014bc463fcea109df06ebad12c33f4f08",
+          "metrics_sha256": "303fc2814e77146877d88ccf0a0916cee1d09fbe445921904ea6712ecdfb10e5",
+          "metric_records": 7554,
+          "scored_commands": 124,
+          "original_billed_windows": {
+            "-1": 193
+          },
+          "repaired_billed_windows": {
+            "-1": 194
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 11939162,
+            "tokens_completion": 12829,
+            "tokens_cached": 11688107,
+            "tokens_cache_write": 251055
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 11957071,
+            "tokens_completion": 12888,
+            "tokens_cached": 11704771,
+            "tokens_cache_write": 252300
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 505,
+          "outcome": "loss",
+          "scored_tick": 9089,
+          "score_sha256": "525e067897a85a227322367f652420cf0d39ff76145d5521b181c1bda9cb8bac",
+          "metrics_sha256": "c1fea546f3debd516ecf364a1f7e3748dd0d42f37088185341f051e6448adcf8",
+          "metric_records": 9089,
+          "scored_commands": 152,
+          "original_billed_windows": {
+            "-1": 240
+          },
+          "repaired_billed_windows": {
+            "-1": 240
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 14157462,
+            "tokens_completion": 15971,
+            "tokens_cached": 13846755,
+            "tokens_cache_write": 310707
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 14157462,
+            "tokens_completion": 15971,
+            "tokens_cached": 13846755,
+            "tokens_cache_write": 310707
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 506,
+          "outcome": "loss",
+          "scored_tick": 7952,
+          "score_sha256": "b780463acccd6fbaf24038c9d359b68f295f0480bb53a9af733da257287de046",
+          "metrics_sha256": "374750bfedfc89891dec2aaab15033ad603c9a7c7d50b69c650d94317e5851ab",
+          "metric_records": 7952,
+          "scored_commands": 132,
+          "original_billed_windows": {
+            "-1": 206
+          },
+          "repaired_billed_windows": {
+            "-1": 205
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 12268868,
+            "tokens_completion": 13710,
+            "tokens_cached": 12000921,
+            "tokens_cache_write": 267947
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 12235666,
+            "tokens_completion": 13638,
+            "tokens_cached": 11969003,
+            "tokens_cache_write": 266663
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 501,
+          "outcome": "loss",
+          "scored_tick": 4049,
+          "score_sha256": "27376114a742073522502eb573b012132f6971c4bd9531c4919a0233ef26be5b",
+          "metrics_sha256": "1db068eebedf07ff7de6e6e88eb38045a698b83b3d5474259dd761934010969d",
+          "metric_records": 4049,
+          "scored_commands": 41,
+          "original_billed_windows": {
+            "-1": 54
+          },
+          "repaired_billed_windows": {
+            "-1": 53
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 2061772,
+            "tokens_completion": 3656,
+            "tokens_cached": 1990065,
+            "tokens_cache_write": 71707
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 1990065,
+            "tokens_completion": 3597,
+            "tokens_cached": 1919600,
+            "tokens_cache_write": 70465
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 502,
+          "outcome": "loss",
+          "scored_tick": 4049,
+          "score_sha256": "a2c3385f5032d08035b32109e92c07c235deb1979117dbfeae946574406109d5",
+          "metrics_sha256": "107fcfe183c525c39c725697f250422f70bfdec478e9b501fd80c8aae3cb1410",
+          "metric_records": 4049,
+          "scored_commands": 41,
+          "original_billed_windows": {
+            "-1": 52
+          },
+          "repaired_billed_windows": {
+            "-1": 52
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 1922415,
+            "tokens_completion": 3538,
+            "tokens_cached": 1853207,
+            "tokens_cache_write": 69208
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 1922415,
+            "tokens_completion": 3538,
+            "tokens_cached": 1853207,
+            "tokens_cache_write": 69208
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 503,
+          "outcome": "loss",
+          "scored_tick": 4049,
+          "score_sha256": "22cc0de9debb121655286b04733726ed567edc80d9a020e7b53031c4616c5d2e",
+          "metrics_sha256": "2d1affec8cd1faa4bfe79976c3f7f5a39b940bb6b12d1b9236e28ce891697817",
+          "metric_records": 4049,
+          "scored_commands": 40,
+          "original_billed_windows": {
+            "-1": 49
+          },
+          "repaired_billed_windows": {
+            "-1": 49
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 1714942,
+            "tokens_completion": 3354,
+            "tokens_cached": 1649532,
+            "tokens_cache_write": 65410
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 1714942,
+            "tokens_completion": 3354,
+            "tokens_cached": 1649532,
+            "tokens_cache_write": 65410
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 504,
+          "outcome": "loss",
+          "scored_tick": 4049,
+          "score_sha256": "5c94c255477e60dacf779f25dd7407a366604043f26d60c46bdb90ee5fc79a1d",
+          "metrics_sha256": "38040edf35f1499e9f485a76d9d5434403ff3f254cc73843bc83d7970e5ddf7d",
+          "metric_records": 4049,
+          "scored_commands": 42,
+          "original_billed_windows": {
+            "-1": 56
+          },
+          "repaired_billed_windows": {
+            "-1": 55
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 2213821,
+            "tokens_completion": 3803,
+            "tokens_cached": 2139526,
+            "tokens_cache_write": 74295
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 2139526,
+            "tokens_completion": 3731,
+            "tokens_cached": 2066520,
+            "tokens_cache_write": 73006
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 505,
+          "outcome": "loss",
+          "scored_tick": 6844,
+          "score_sha256": "d047a42aec6ad41dabaa9fe88a629fd3c2ba5fdae4fb6eae42600c900aa7cf7f",
+          "metrics_sha256": "1330e2cb4bca2bca71a5c3083b972eb3a068292754196415f2a24e6515203a39",
+          "metric_records": 6844,
+          "scored_commands": 69,
+          "original_billed_windows": {
+            "-1": 91
+          },
+          "repaired_billed_windows": {
+            "-1": 91
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 5610771,
+            "tokens_completion": 6200,
+            "tokens_cached": 5491942,
+            "tokens_cache_write": 118829
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 5610771,
+            "tokens_completion": 6200,
+            "tokens_cached": 5491942,
+            "tokens_cache_write": 118829
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 506,
+          "outcome": "loss",
+          "scored_tick": 4049,
+          "score_sha256": "7c792a5d8f67d1f6cc21370ad3ee1dae19f1bb6fddc93c88cf04c18b732380d2",
+          "metrics_sha256": "f0b2435c75e577155dcbb8a5cd65cdbf6f67924d3dcdad6e0a047803b3d5ac19",
+          "metric_records": 4049,
+          "scored_commands": 38,
+          "original_billed_windows": {
+            "-1": 47
+          },
+          "repaired_billed_windows": {
+            "-1": 47
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 1586154,
+            "tokens_completion": 3218,
+            "tokens_cached": 1523254,
+            "tokens_cache_write": 62900
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 1586154,
+            "tokens_completion": 3218,
+            "tokens_cached": 1523254,
+            "tokens_cache_write": 62900
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 8,
+          "seed": 501,
+          "outcome": "win",
+          "scored_tick": 18000,
+          "score_sha256": "110b27fb0cddd2fc8e5f6230d419ab910019f48434f4e4ad3bbdd1b042896b6f",
+          "metrics_sha256": "41995b51e8fc367a86e2d2fde27fbbd99883a0f8879265a4c54ab6c7a549cce1",
+          "metric_records": 18000,
+          "scored_commands": 465,
+          "original_billed_windows": {
+            "1": 1197,
+            "0": 1221
+          },
+          "repaired_billed_windows": {
+            "1": 1196,
+            "0": 1221
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 155381124,
+            "tokens_completion": 132859,
+            "tokens_cached": 152335209,
+            "tokens_cache_write": 3045915
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 155279225,
+            "tokens_completion": 132805,
+            "tokens_cached": 152234521,
+            "tokens_cache_write": 3044704
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 8,
+          "seed": 502,
+          "outcome": "loss",
+          "scored_tick": 16610,
+          "score_sha256": "c7c898efdae74aefc61c232bb2e6b2fe54929c775c22b7601e275aa8e82256a0",
+          "metrics_sha256": "66cc40a37a87c544e9c7bf00b5b1eec029ccbc84c0c9f88c465cbdee1da0d684",
+          "metric_records": 16610,
+          "scored_commands": 406,
+          "original_billed_windows": {
+            "0": 1105,
+            "1": 1135
+          },
+          "repaired_billed_windows": {
+            "0": 1105,
+            "1": 1135
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 143634601,
+            "tokens_completion": 122641,
+            "tokens_cached": 140813427,
+            "tokens_cache_write": 2821174
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 143634601,
+            "tokens_completion": 122641,
+            "tokens_cached": 140813427,
+            "tokens_cache_write": 2821174
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 8,
+          "seed": 503,
+          "outcome": "win",
+          "scored_tick": 18000,
+          "score_sha256": "41d17ce4ed4783456ec37574996a5f3fd2f3ceaac63014e78983c99ef7d841f7",
+          "metrics_sha256": "1c35d5ae192f7635c65c590e6d2596aac9f50699414cc5a9a977eb2e1be1e5a1",
+          "metric_records": 18000,
+          "scored_commands": 462,
+          "original_billed_windows": {
+            "0": 1195,
+            "1": 1215
+          },
+          "repaired_billed_windows": {
+            "0": 1196,
+            "1": 1215
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 154896777,
+            "tokens_completion": 132355,
+            "tokens_cached": 151861942,
+            "tokens_cache_write": 3034835
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 154994672,
+            "tokens_completion": 132421,
+            "tokens_cached": 151958550,
+            "tokens_cache_write": 3036122
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 8,
+          "seed": 504,
+          "outcome": "win",
+          "scored_tick": 18000,
+          "score_sha256": "90f697b2bfd07fbb985cf41562503df15dc01c28a5fbb0c30eb1b08df21f1f5f",
+          "metrics_sha256": "19fe0a825dff3d6091f6c0670d93ae6a12d4416062cb015157031db4a3166d46",
+          "metric_records": 18000,
+          "scored_commands": 452,
+          "original_billed_windows": {
+            "1": 1201,
+            "0": 1247
+          },
+          "repaired_billed_windows": {
+            "1": 1201,
+            "0": 1247
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 156634597,
+            "tokens_completion": 134276,
+            "tokens_cached": 153553485,
+            "tokens_cache_write": 3081112
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 156634597,
+            "tokens_completion": 134276,
+            "tokens_cached": 153553485,
+            "tokens_cache_write": 3081112
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 8,
+          "seed": 505,
+          "outcome": "loss",
+          "scored_tick": 16123,
+          "score_sha256": "e2cd0893d1ca41e549ee900d0a5dd2f12a92d066712073f0dfc308fa88222ff2",
+          "metrics_sha256": "d0ea7c53fca678d0b3c7e8b4da72ecf6b8b48fe90d73624e1ebc29018745bef9",
+          "metric_records": 16123,
+          "scored_commands": 395,
+          "original_billed_windows": {
+            "0": 1094,
+            "1": 1097
+          },
+          "repaired_billed_windows": {
+            "0": 1094,
+            "1": 1097
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 139358149,
+            "tokens_completion": 119875,
+            "tokens_cached": 136603109,
+            "tokens_cache_write": 2755040
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 139358149,
+            "tokens_completion": 119875,
+            "tokens_cached": 136603109,
+            "tokens_cache_write": 2755040
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 8,
+          "seed": 506,
+          "outcome": "win",
+          "scored_tick": 18000,
+          "score_sha256": "98a93a40d1925ce7441c6630663cd763a73bc5537cec6da0f897761947f0d7b8",
+          "metrics_sha256": "7aa15ee4956b641dd30d5fb5ad8448787d27adde680e8fd8dcbe0b53e437094e",
+          "metric_records": 18000,
+          "scored_commands": 456,
+          "original_billed_windows": {
+            "0": 1227,
+            "1": 1224
+          },
+          "repaired_billed_windows": {
+            "0": 1227,
+            "1": 1225
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 157335009,
+            "tokens_completion": 134432,
+            "tokens_cached": 154246427,
+            "tokens_cache_write": 3088582
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 157354249,
+            "tokens_completion": 134498,
+            "tokens_cached": 154264382,
+            "tokens_cache_write": 3089867
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 16,
+          "seed": 501,
+          "outcome": "loss",
+          "scored_tick": 12408,
+          "score_sha256": "eb96d47f9f620ac6d8599c1c0a3af877bb392d03280978eefc38bdb096951449",
+          "metrics_sha256": "f3057fecca0c7623a4a01e5752a3b87ca2c6e4f88156e9748ea0cd8102ae4a60",
+          "metric_records": 12408,
+          "scored_commands": 267,
+          "original_billed_windows": {
+            "1": 424,
+            "0": 434
+          },
+          "repaired_billed_windows": {
+            "1": 424,
+            "0": 434
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 52793649,
+            "tokens_completion": 48123,
+            "tokens_cached": 51702763,
+            "tokens_cache_write": 1090886
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 52793649,
+            "tokens_completion": 48123,
+            "tokens_cached": 51702763,
+            "tokens_cache_write": 1090886
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 16,
+          "seed": 502,
+          "outcome": "loss",
+          "scored_tick": 13560,
+          "score_sha256": "55586202a7e5b091f054b39bff1d05ae97440ff6a80fc50781f0aa047257ac53",
+          "metrics_sha256": "9e64e801c26670c708bbae65a69658d812091a75ca9f95aa14a46f9cdfe0aa49",
+          "metric_records": 13560,
+          "scored_commands": 277,
+          "original_billed_windows": {
+            "0": 454,
+            "1": 458
+          },
+          "repaired_billed_windows": {
+            "0": 454,
+            "1": 458
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 57779970,
+            "tokens_completion": 51128,
+            "tokens_cached": 56622936,
+            "tokens_cache_write": 1157034
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 57779970,
+            "tokens_completion": 51128,
+            "tokens_cached": 56622936,
+            "tokens_cache_write": 1157034
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 16,
+          "seed": 503,
+          "outcome": "loss",
+          "scored_tick": 12341,
+          "score_sha256": "adcf3301f9d6b19148c645e7ad10b2a604c16d84f4f4b2e92ed9a0a55ae82f4d",
+          "metrics_sha256": "f14561340525f5a1310c638e69041e7592d551ef2904cf5bc33ecae99e84a393",
+          "metric_records": 12341,
+          "scored_commands": 255,
+          "original_billed_windows": {
+            "0": 395,
+            "1": 428
+          },
+          "repaired_billed_windows": {
+            "0": 395,
+            "1": 428
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 50919537,
+            "tokens_completion": 46119,
+            "tokens_cached": 49872784,
+            "tokens_cache_write": 1046753
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 50919537,
+            "tokens_completion": 46119,
+            "tokens_cached": 49872784,
+            "tokens_cache_write": 1046753
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 16,
+          "seed": 504,
+          "outcome": "loss",
+          "scored_tick": 9415,
+          "score_sha256": "d0976916bee5fc7ad3ebe441217b150c6f524b17c453ca24c8fa1881e1d1015c",
+          "metrics_sha256": "40fcca89983cc4748f6ddc48f68743ed963cc255892c86eb67115729702c5d4e",
+          "metric_records": 9415,
+          "scored_commands": 181,
+          "original_billed_windows": {
+            "1": 321,
+            "0": 322
+          },
+          "repaired_billed_windows": {
+            "1": 321,
+            "0": 322
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 38847313,
+            "tokens_completion": 35789,
+            "tokens_cached": 38030420,
+            "tokens_cache_write": 816893
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 38847313,
+            "tokens_completion": 35789,
+            "tokens_cached": 38030420,
+            "tokens_cache_write": 816893
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 16,
+          "seed": 505,
+          "outcome": "loss",
+          "scored_tick": 9902,
+          "score_sha256": "48a7e48b311c499ca8aedc860055f0cf46b2c64ea88d8df0dd92c03faa0431a7",
+          "metrics_sha256": "ad41849396fff011aee3775b3cd8e57a8b7ca093ce7db48a2278815b983d1518",
+          "metric_records": 9902,
+          "scored_commands": 206,
+          "original_billed_windows": {
+            "0": 356,
+            "1": 329
+          },
+          "repaired_billed_windows": {
+            "0": 356,
+            "1": 329
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 41943230,
+            "tokens_completion": 38293,
+            "tokens_cached": 41073478,
+            "tokens_cache_write": 869752
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 41943230,
+            "tokens_completion": 38293,
+            "tokens_cached": 41073478,
+            "tokens_cache_write": 869752
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 16,
+          "seed": 506,
+          "outcome": "loss",
+          "scored_tick": 10878,
+          "score_sha256": "cf57b6583116f5edb0feed1d3018383a089759475fa966aff06eba9148661875",
+          "metrics_sha256": "3b81939c2f113ae419fea66d0ad962b98ccbd588720355228a52f9e1c0b12ac4",
+          "metric_records": 10878,
+          "scored_commands": 214,
+          "original_billed_windows": {
+            "0": 369,
+            "1": 363
+          },
+          "repaired_billed_windows": {
+            "0": 369,
+            "1": 363
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 46385013,
+            "tokens_completion": 40887,
+            "tokens_cached": 45456792,
+            "tokens_cache_write": 928221
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 46385013,
+            "tokens_completion": 40887,
+            "tokens_cached": 45456792,
+            "tokens_cache_write": 928221
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 32,
+          "seed": 501,
+          "outcome": "loss",
+          "scored_tick": 6844,
+          "score_sha256": "6e90a31331191a5adda69bcb0a1bb893f390e09539c1e6a20d9b2cba0f84ca4d",
+          "metrics_sha256": "03c2aef188fed1735c4cb11bebf4c9aa853a989c110a35ccb62e935be984585c",
+          "metric_records": 6844,
+          "scored_commands": 92,
+          "original_billed_windows": {
+            "1": 110,
+            "0": 117
+          },
+          "repaired_billed_windows": {
+            "1": 110,
+            "0": 116
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 12730886,
+            "tokens_completion": 12853,
+            "tokens_cached": 12436326,
+            "tokens_cache_write": 294560
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 12696773,
+            "tokens_completion": 12791,
+            "tokens_cached": 12403422,
+            "tokens_cache_write": 293351
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 32,
+          "seed": 502,
+          "outcome": "loss",
+          "scored_tick": 8213,
+          "score_sha256": "768095ca1c8ca06b40e00e12864938dcd8d821e447e353847736834c99c849ba",
+          "metrics_sha256": "9fe507f0520bd6417b7bd16e3c89b60d1a22141eea857367f79aadbe644ed0a1",
+          "metric_records": 8213,
+          "scored_commands": 119,
+          "original_billed_windows": {
+            "1": 144,
+            "0": 137
+          },
+          "repaired_billed_windows": {
+            "1": 144,
+            "0": 137
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 15281462,
+            "tokens_completion": 16022,
+            "tokens_cached": 14919158,
+            "tokens_cache_write": 362304
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 15281462,
+            "tokens_completion": 16022,
+            "tokens_cached": 14919158,
+            "tokens_cache_write": 362304
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 32,
+          "seed": 503,
+          "outcome": "loss",
+          "scored_tick": 6844,
+          "score_sha256": "bfc145d5b6bd7f28aa17a248c61bb8f6d341ded045c3f3d7e56ca2519206d78c",
+          "metrics_sha256": "311f25cae93258d533e5cd93423d9ba50dd8bc77ca0881e3e3783b2cbc7b0718",
+          "metric_records": 6844,
+          "scored_commands": 96,
+          "original_billed_windows": {
+            "0": 116,
+            "1": 117
+          },
+          "repaired_billed_windows": {
+            "0": 116,
+            "1": 116
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 12903579,
+            "tokens_completion": 13191,
+            "tokens_cached": 12601506,
+            "tokens_cache_write": 302073
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 12869621,
+            "tokens_completion": 13138,
+            "tokens_cached": 12568765,
+            "tokens_cache_write": 300856
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 32,
+          "seed": 504,
+          "outcome": "loss",
+          "scored_tick": 6844,
+          "score_sha256": "9722dc663194a7938565c83756717c13553da566c42c48f78ff9c80b215240ef",
+          "metrics_sha256": "10e7a3a6e55e2e03dd8d9da1499d0d5cc4e90ff4f95f2fa6ebbc4b4425bd7af9",
+          "metric_records": 6844,
+          "scored_commands": 96,
+          "original_billed_windows": {
+            "1": 119,
+            "0": 119
+          },
+          "repaired_billed_windows": {
+            "1": 119,
+            "0": 119
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 13078759,
+            "tokens_completion": 13456,
+            "tokens_cached": 12770453,
+            "tokens_cache_write": 308306
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 13078759,
+            "tokens_completion": 13456,
+            "tokens_cached": 12770453,
+            "tokens_cache_write": 308306
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 32,
+          "seed": 505,
+          "outcome": "loss",
+          "scored_tick": 6844,
+          "score_sha256": "b860f12837f8d64782a2710e16ffb9c374572318bc5405cc1953c727e72dc970",
+          "metrics_sha256": "d29f8c2e387ae4e366da3fbe35b447fd01fbdc91accdc9271a8824b55c606f06",
+          "metric_records": 6844,
+          "scored_commands": 90,
+          "original_billed_windows": {
+            "0": 125,
+            "1": 112
+          },
+          "repaired_billed_windows": {
+            "0": 125,
+            "1": 112
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 13090446,
+            "tokens_completion": 13353,
+            "tokens_cached": 12783734,
+            "tokens_cache_write": 306712
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 13090446,
+            "tokens_completion": 13353,
+            "tokens_cached": 12783734,
+            "tokens_cache_write": 306712
+          }
+        },
+        {
+          "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+          "rate": 32,
+          "seed": 506,
+          "outcome": "loss",
+          "scored_tick": 6844,
+          "score_sha256": "c33aec585acb27742e0a7cf8245068008102a32fe0aa90cd12b121481b765674",
+          "metrics_sha256": "e4cb919c43c246c5e3389c7279cd299b0bb202addc9bcde60751b0a0e110543e",
+          "metric_records": 6844,
+          "scored_commands": 94,
+          "original_billed_windows": {
+            "0": 116,
+            "1": 109
+          },
+          "repaired_billed_windows": {
+            "0": 116,
+            "1": 108
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 12673820,
+            "tokens_completion": 12758,
+            "tokens_cached": 12381487,
+            "tokens_cache_write": 292333
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 12649892,
+            "tokens_completion": 12695,
+            "tokens_cached": 12358793,
+            "tokens_cache_write": 291099
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 501,
+          "outcome": "win",
+          "scored_tick": 18000,
+          "score_sha256": "2d62a7eb4081a938196bb92121f92cb85225eb948ea37fbbc6b1f13c9c6c039e",
+          "metrics_sha256": "9fcc323af33af8b6d7ad8f1274b0d2b020aa19573cc7eee407a588ca893f70fd",
+          "metric_records": 18000,
+          "scored_commands": 485,
+          "original_billed_windows": {
+            "-1": 1624
+          },
+          "repaired_billed_windows": {
+            "-1": 1625
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 103833090,
+            "tokens_completion": 101835,
+            "tokens_cached": 101771867,
+            "tokens_cache_write": 2061223
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 103901846,
+            "tokens_completion": 101895,
+            "tokens_cached": 101839376,
+            "tokens_cache_write": 2062470
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 502,
+          "outcome": "win",
+          "scored_tick": 18000,
+          "score_sha256": "1bed41b976e759000b39f0c903a7fdf8ff77171ce33e0a84fb667235e5c16f5f",
+          "metrics_sha256": "4a49798828be10f0001ed7d8cf234f8d88171e3cd93d16c8c49eaf971d4934e9",
+          "metric_records": 18000,
+          "scored_commands": 483,
+          "original_billed_windows": {
+            "-1": 1598
+          },
+          "repaired_billed_windows": {
+            "-1": 1598
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 102591652,
+            "tokens_completion": 100237,
+            "tokens_cached": 100562961,
+            "tokens_cache_write": 2028691
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 102591652,
+            "tokens_completion": 100237,
+            "tokens_cached": 100562961,
+            "tokens_cache_write": 2028691
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 503,
+          "outcome": "win",
+          "scored_tick": 18000,
+          "score_sha256": "e2c556ad6985db4a42fddb248441c366b51ec34cee8006c49d82a323ce8bb6c8",
+          "metrics_sha256": "62b0bf73021918208fac84617c5f2f612b5a5b3b17699c5eda5226b47ff0b6da",
+          "metric_records": 18000,
+          "scored_commands": 441,
+          "original_billed_windows": {
+            "-1": 1610
+          },
+          "repaired_billed_windows": {
+            "-1": 1609
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 102951178,
+            "tokens_completion": 100406,
+            "tokens_cached": 100910173,
+            "tokens_cache_write": 2041005
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 102903001,
+            "tokens_completion": 100336,
+            "tokens_cached": 100863213,
+            "tokens_cache_write": 2039788
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 504,
+          "outcome": "win",
+          "scored_tick": 18000,
+          "score_sha256": "0a0a11bf51697c8491c14e093be09dd68af8d8c6bfd6a9596f248c36145e1b12",
+          "metrics_sha256": "b34acaca4e21e0498b35f2109205bc5121ff1cee45ea24af35acf46ca9a77a19",
+          "metric_records": 18000,
+          "scored_commands": 480,
+          "original_billed_windows": {
+            "-1": 1553
+          },
+          "repaired_billed_windows": {
+            "-1": 1553
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 99678633,
+            "tokens_completion": 97590,
+            "tokens_cached": 97705316,
+            "tokens_cache_write": 1973317
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 99678633,
+            "tokens_completion": 97590,
+            "tokens_cached": 97705316,
+            "tokens_cache_write": 1973317
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 505,
+          "outcome": "win",
+          "scored_tick": 18000,
+          "score_sha256": "1b76814f6dbc48ae8559130ea38fa0be6ab4a8728d2a957238edae79942a6f10",
+          "metrics_sha256": "d6af89d04b0f06c10be02a7d4a3864945d1d78ca5e7de6fbe56346d68e61bab6",
+          "metric_records": 18000,
+          "scored_commands": 457,
+          "original_billed_windows": {
+            "-1": 1630
+          },
+          "repaired_billed_windows": {
+            "-1": 1630
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 104087632,
+            "tokens_completion": 101809,
+            "tokens_cached": 102019395,
+            "tokens_cache_write": 2068237
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 104087632,
+            "tokens_completion": 101809,
+            "tokens_cached": 102019395,
+            "tokens_cache_write": 2068237
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 8,
+          "seed": 506,
+          "outcome": "win",
+          "scored_tick": 18000,
+          "score_sha256": "684f2204c494d903ecc80af8cf2803c412626d6d60da004553327e74a70d1216",
+          "metrics_sha256": "9331b1fcf2047b17128bc62f8479a55e941791474ef8a20842efbba19e95dc9b",
+          "metric_records": 18000,
+          "scored_commands": 492,
+          "original_billed_windows": {
+            "-1": 1600
+          },
+          "repaired_billed_windows": {
+            "-1": 1601
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 102634660,
+            "tokens_completion": 100520,
+            "tokens_cached": 100603416,
+            "tokens_cache_write": 2031244
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 102673328,
+            "tokens_completion": 100591,
+            "tokens_cached": 100640865,
+            "tokens_cache_write": 2032463
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 501,
+          "outcome": "loss",
+          "scored_tick": 14042,
+          "score_sha256": "38c542a3b19686100d2db66abc98b745f3bc9ba5f19420740128942f8d0b3db1",
+          "metrics_sha256": "34e30a4ffaa2a8bcbac2cf942d2a8841688f467c4d12604f9067c010ef5b8ba4",
+          "metric_records": 14042,
+          "scored_commands": 299,
+          "original_billed_windows": {
+            "-1": 636
+          },
+          "repaired_billed_windows": {
+            "-1": 636
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 40607837,
+            "tokens_completion": 41029,
+            "tokens_cached": 39793851,
+            "tokens_cache_write": 813986
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 40607837,
+            "tokens_completion": 41029,
+            "tokens_cached": 39793851,
+            "tokens_cache_write": 813986
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 502,
+          "outcome": "loss",
+          "scored_tick": 15185,
+          "score_sha256": "c045699f4cdc4ccb0f7a143ba1a2ab2c48de71fe88cdebcf9c949e9719d05feb",
+          "metrics_sha256": "3b8f8d0da998db052c2babe8db48ac7b634c02182609ebd32fbaf28ad9f3db97",
+          "metric_records": 15185,
+          "scored_commands": 336,
+          "original_billed_windows": {
+            "-1": 702
+          },
+          "repaired_billed_windows": {
+            "-1": 702
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 44171955,
+            "tokens_completion": 45340,
+            "tokens_cached": 43272859,
+            "tokens_cache_write": 899096
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 44171955,
+            "tokens_completion": 45340,
+            "tokens_cached": 43272859,
+            "tokens_cache_write": 899096
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 503,
+          "outcome": "loss",
+          "scored_tick": 13155,
+          "score_sha256": "3cdd1e0d9eedb132b386a09ce156a8714b9c3020e767e75b84936b90be31b462",
+          "metrics_sha256": "0aa65c20589b8ba9a45d6b49e3c10c8f9ea5a6703d50b41fc43c9b34631e149b",
+          "metric_records": 13155,
+          "scored_commands": 288,
+          "original_billed_windows": {
+            "-1": 568
+          },
+          "repaired_billed_windows": {
+            "-1": 568
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 36089496,
+            "tokens_completion": 36935,
+            "tokens_cached": 35359963,
+            "tokens_cache_write": 729533
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 36089496,
+            "tokens_completion": 36935,
+            "tokens_cached": 35359963,
+            "tokens_cache_write": 729533
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 504,
+          "outcome": "loss",
+          "scored_tick": 14902,
+          "score_sha256": "f92840a754c4ee4b18c24c898417c1c9b15b425ab82607d65cf9fd292ab1a666",
+          "metrics_sha256": "7d758f9ed7fea0936d81147d5c004cb3d8b2a72134c2c9da945d0944a81ca9a7",
+          "metric_records": 14902,
+          "scored_commands": 316,
+          "original_billed_windows": {
+            "-1": 644
+          },
+          "repaired_billed_windows": {
+            "-1": 644
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 41628868,
+            "tokens_completion": 41725,
+            "tokens_cached": 40803910,
+            "tokens_cache_write": 824958
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 41628868,
+            "tokens_completion": 41725,
+            "tokens_cached": 40803910,
+            "tokens_cache_write": 824958
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 505,
+          "outcome": "loss",
+          "scored_tick": 12220,
+          "score_sha256": "79e88d01b298991941f846005d5689d1a6fcde963cabb1c2f39fc52e1c6663a2",
+          "metrics_sha256": "0a62b3e5b7fee4fa0d189a43a06b6b1b5f4acf1f22c76949de81dd8e18fe0727",
+          "metric_records": 12220,
+          "scored_commands": 251,
+          "original_billed_windows": {
+            "-1": 547
+          },
+          "repaired_billed_windows": {
+            "-1": 547
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 34959327,
+            "tokens_completion": 35220,
+            "tokens_cached": 34259540,
+            "tokens_cache_write": 699787
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 34959327,
+            "tokens_completion": 35220,
+            "tokens_cached": 34259540,
+            "tokens_cache_write": 699787
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 16,
+          "seed": 506,
+          "outcome": "loss",
+          "scored_tick": 12342,
+          "score_sha256": "bcf400cde7713fca2f80589fc11186e914030f48589d86489aefd747d785a66d",
+          "metrics_sha256": "02e08db039e3cb6eca174fae2d3815ef6e54278f6a2ae7691a76ed8350743a94",
+          "metric_records": 12342,
+          "scored_commands": 257,
+          "original_billed_windows": {
+            "-1": 532
+          },
+          "repaired_billed_windows": {
+            "-1": 532
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 33441041,
+            "tokens_completion": 34444,
+            "tokens_cached": 32758701,
+            "tokens_cache_write": 682340
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 33441041,
+            "tokens_completion": 34444,
+            "tokens_cached": 32758701,
+            "tokens_cache_write": 682340
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 501,
+          "outcome": "loss",
+          "scored_tick": 7782,
+          "score_sha256": "a74779cc186f1596799fa6b0fdc47ca15340e2c2ee7f960aa2d8e7473a7760a6",
+          "metrics_sha256": "c25c0b7b5603feff765ed1ae9b2691c73af2c960bd68368f04adf92115d64cb6",
+          "metric_records": 7782,
+          "scored_commands": 125,
+          "original_billed_windows": {
+            "-1": 188
+          },
+          "repaired_billed_windows": {
+            "-1": 188
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 11875893,
+            "tokens_completion": 12551,
+            "tokens_cached": 11630698,
+            "tokens_cache_write": 245195
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 11875893,
+            "tokens_completion": 12551,
+            "tokens_cached": 11630698,
+            "tokens_cache_write": 245195
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 502,
+          "outcome": "loss",
+          "scored_tick": 6844,
+          "score_sha256": "ecd8f7471d81ce8b50796109a1344741948eac333be4ce3f925efb81bd4b8206",
+          "metrics_sha256": "fbce1067353d0dff706b131a24b0b77b76f631e882817a7f1ac3c187596e2b69",
+          "metric_records": 6844,
+          "scored_commands": 99,
+          "original_billed_windows": {
+            "-1": 149
+          },
+          "repaired_billed_windows": {
+            "-1": 149
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 8261929,
+            "tokens_completion": 9964,
+            "tokens_cached": 8068349,
+            "tokens_cache_write": 193580
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 8261929,
+            "tokens_completion": 9964,
+            "tokens_cached": 8068349,
+            "tokens_cache_write": 193580
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 503,
+          "outcome": "loss",
+          "scored_tick": 7007,
+          "score_sha256": "1487b6523c3c316c6f3e9b6b43e53f5041a3a262f170e55aa672c434431692ba",
+          "metrics_sha256": "c867971d3233f81f9a525d11b9335ddd277419248c6fe4ed1db1d25c7c099a82",
+          "metric_records": 7007,
+          "scored_commands": 105,
+          "original_billed_windows": {
+            "-1": 154
+          },
+          "repaired_billed_windows": {
+            "-1": 154
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 8653241,
+            "tokens_completion": 10366,
+            "tokens_cached": 8453120,
+            "tokens_cache_write": 200121
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 8653241,
+            "tokens_completion": 10366,
+            "tokens_cached": 8453120,
+            "tokens_cache_write": 200121
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 504,
+          "outcome": "loss",
+          "scored_tick": 7838,
+          "score_sha256": "bbe6491561909a928b4bec2b329def82cd5b997a6de849c04ed8b5de95f1cc5c",
+          "metrics_sha256": "00bae3e72b2607b52e888a9b8a97a8bde28b43e6b05e152fd6bfdca99e9ad932",
+          "metric_records": 7838,
+          "scored_commands": 104,
+          "original_billed_windows": {
+            "-1": 155
+          },
+          "repaired_billed_windows": {
+            "-1": 156
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 8737335,
+            "tokens_completion": 10376,
+            "tokens_cached": 8536427,
+            "tokens_cache_write": 200908
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 8821981,
+            "tokens_completion": 10446,
+            "tokens_cached": 8619856,
+            "tokens_cache_write": 202125
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 505,
+          "outcome": "loss",
+          "scored_tick": 7563,
+          "score_sha256": "b94793a221c02cdc44357aa580fa55aa42f169b2f7474eb5897257fb4507c55c",
+          "metrics_sha256": "556e42566ae981927d62ee14cf789ca669060b7e51c3c7a78fcf580d4bb8d587",
+          "metric_records": 7563,
+          "scored_commands": 120,
+          "original_billed_windows": {
+            "-1": 183
+          },
+          "repaired_billed_windows": {
+            "-1": 183
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 11606110,
+            "tokens_completion": 12254,
+            "tokens_cached": 11369683,
+            "tokens_cache_write": 236427
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 11606110,
+            "tokens_completion": 12254,
+            "tokens_cached": 11369683,
+            "tokens_cache_write": 236427
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_nocond",
+          "rate": 32,
+          "seed": 506,
+          "outcome": "loss",
+          "scored_tick": 8915,
+          "score_sha256": "dd0eddaa16927d804a0fd26e34914a1068177853dd8d98ef8271280cb2882a01",
+          "metrics_sha256": "cffc7f52e509949d00c5840591fb106229ef5664fbdcfc2ef984c2233d369787",
+          "metric_records": 8915,
+          "scored_commands": 128,
+          "original_billed_windows": {
+            "-1": 192
+          },
+          "repaired_billed_windows": {
+            "-1": 191
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 11943866,
+            "tokens_completion": 12818,
+            "tokens_cached": 11693486,
+            "tokens_cache_write": 250380
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 11928384,
+            "tokens_completion": 12759,
+            "tokens_cached": 11679252,
+            "tokens_cache_write": 249132
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 8,
+          "seed": 501,
+          "outcome": "loss",
+          "scored_tick": 15756,
+          "score_sha256": "e49cdee3e677dc99c6a084d53f2b009b0fcbc92513cda9085c0ce37269f1d9ea",
+          "metrics_sha256": "e38c76d836b5596a2bea6de28d3b39d317c4fae518d38424e5355171c842f4d1",
+          "metric_records": 15756,
+          "scored_commands": 375,
+          "original_billed_windows": {
+            "1": 1541,
+            "0": 1502
+          },
+          "repaired_billed_windows": {
+            "1": 1541,
+            "0": 1503
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 195462121,
+            "tokens_completion": 165159,
+            "tokens_cached": 191644414,
+            "tokens_cache_write": 3817707
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 195472482,
+            "tokens_completion": 165213,
+            "tokens_cached": 191653529,
+            "tokens_cache_write": 3818953
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 8,
+          "seed": 502,
+          "outcome": "win",
+          "scored_tick": 18000,
+          "score_sha256": "40f112c347b2da27cfb801ddda1037376cfc932c1f35659f8d83a12240e36af5",
+          "metrics_sha256": "69e407261c44f1ad8773e64ff016d9a857c605d136f2ed5d2a91adc42d4de80f",
+          "metric_records": 18000,
+          "scored_commands": 485,
+          "original_billed_windows": {
+            "0": 1727,
+            "1": 1773
+          },
+          "repaired_billed_windows": {
+            "0": 1727,
+            "1": 1773
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 224859062,
+            "tokens_completion": 190929,
+            "tokens_cached": 220464451,
+            "tokens_cache_write": 4394611
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 224859062,
+            "tokens_completion": 190929,
+            "tokens_cached": 220464451,
+            "tokens_cache_write": 4394611
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 8,
+          "seed": 503,
+          "outcome": "win",
+          "scored_tick": 18000,
+          "score_sha256": "ba4f3da6ad5af4b8d4a0ddf47d7b2b98614acb213dc43be2602a7fd65b324a0b",
+          "metrics_sha256": "298e003196cec997d4df43ab028f4a6710c440bb1b7af2e6ef6907ee74f53795",
+          "metric_records": 18000,
+          "scored_commands": 476,
+          "original_billed_windows": {
+            "0": 1719,
+            "1": 1748
+          },
+          "repaired_billed_windows": {
+            "0": 1719,
+            "1": 1749
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 222020859,
+            "tokens_completion": 189106,
+            "tokens_cached": 217670212,
+            "tokens_cache_write": 4350647
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 222103825,
+            "tokens_completion": 189169,
+            "tokens_cached": 217751921,
+            "tokens_cache_write": 4351904
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 8,
+          "seed": 504,
+          "outcome": "loss",
+          "scored_tick": 17217,
+          "score_sha256": "a4e9bc123a2077cbd385cbceba214eac246318b96ea9756864e7312fadabaa99",
+          "metrics_sha256": "32de07903e7859a02bdf6029c7ddf0db565ed2037e905b28e1e9cd2c85157490",
+          "metric_records": 17217,
+          "scored_commands": 462,
+          "original_billed_windows": {
+            "1": 1695,
+            "0": 1671
+          },
+          "repaired_billed_windows": {
+            "1": 1695,
+            "0": 1671
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 216518825,
+            "tokens_completion": 183468,
+            "tokens_cached": 212293899,
+            "tokens_cache_write": 4224926
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 216518825,
+            "tokens_completion": 183468,
+            "tokens_cached": 212293899,
+            "tokens_cache_write": 4224926
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 8,
+          "seed": 505,
+          "outcome": "win",
+          "scored_tick": 18000,
+          "score_sha256": "8bea6ecb54b512d67392661a302a29d4898d879c3b060e97b88c46d62df6de39",
+          "metrics_sha256": "e7191938a446c4b936861e6ae5031124e179c6219e508339e8706bf3adda4401",
+          "metric_records": 18000,
+          "scored_commands": 495,
+          "original_billed_windows": {
+            "0": 1755,
+            "1": 1770
+          },
+          "repaired_billed_windows": {
+            "0": 1755,
+            "1": 1770
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 226751954,
+            "tokens_completion": 192470,
+            "tokens_cached": 222326113,
+            "tokens_cache_write": 4425841
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 226751954,
+            "tokens_completion": 192470,
+            "tokens_cached": 222326113,
+            "tokens_cache_write": 4425841
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 8,
+          "seed": 506,
+          "outcome": "loss",
+          "scored_tick": 15634,
+          "score_sha256": "48e2dd03bb48477d976bed40ba61aa92be85169dcb4ff560bb23447ea57f9c54",
+          "metrics_sha256": "6cd8dbb3286cd6fcc17aa8bc7ee1268d0276a29da6e9ccdb58fead0690b5084b",
+          "metric_records": 15634,
+          "scored_commands": 368,
+          "original_billed_windows": {
+            "0": 1555,
+            "1": 1514
+          },
+          "repaired_billed_windows": {
+            "0": 1555,
+            "1": 1514
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 196641008,
+            "tokens_completion": 166448,
+            "tokens_cached": 192796983,
+            "tokens_cache_write": 3844025
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 196641008,
+            "tokens_completion": 166448,
+            "tokens_cached": 192796983,
+            "tokens_cache_write": 3844025
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 16,
+          "seed": 501,
+          "outcome": "loss",
+          "scored_tick": 13344,
+          "score_sha256": "6de30b833178932f2041e984d54ab1486409e01c9d7110c73039d24a0d9a3938",
+          "metrics_sha256": "ed78901ca85d81fcd5a30358405460954764ecb0453fe78b5051afe0aa6e9703",
+          "metric_records": 13344,
+          "scored_commands": 310,
+          "original_billed_windows": {
+            "1": 646,
+            "0": 628
+          },
+          "repaired_billed_windows": {
+            "1": 646,
+            "0": 628
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 80776648,
+            "tokens_completion": 70507,
+            "tokens_cached": 79167054,
+            "tokens_cache_write": 1609594
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 80776648,
+            "tokens_completion": 70507,
+            "tokens_cached": 79167054,
+            "tokens_cache_write": 1609594
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 16,
+          "seed": 502,
+          "outcome": "loss",
+          "scored_tick": 14074,
+          "score_sha256": "ddc6b4f9d2622fb44279e7885d9cca88c02e8d37b45a81fe45a880933d12f3cd",
+          "metrics_sha256": "845c48760daf8cb09e928644bd89eb021716608d88cc387a07c8223e1b588769",
+          "metric_records": 14074,
+          "scored_commands": 335,
+          "original_billed_windows": {
+            "0": 656,
+            "1": 681
+          },
+          "repaired_billed_windows": {
+            "0": 656,
+            "1": 681
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 85253053,
+            "tokens_completion": 74081,
+            "tokens_cached": 83561089,
+            "tokens_cache_write": 1691964
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 85253053,
+            "tokens_completion": 74081,
+            "tokens_cached": 83561089,
+            "tokens_cache_write": 1691964
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 16,
+          "seed": 503,
+          "outcome": "loss",
+          "scored_tick": 16544,
+          "score_sha256": "4520f611ea06b83572b1ef53705d5264908d38febb6a478c4ba94d745c2fbd31",
+          "metrics_sha256": "31ea36812bbfc2d6155cd849d5f2103e182cf5168a235152ae364c7e96f2adaf",
+          "metric_records": 16544,
+          "scored_commands": 361,
+          "original_billed_windows": {
+            "0": 779,
+            "1": 799
+          },
+          "repaired_billed_windows": {
+            "0": 779,
+            "1": 799
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 99340501,
+            "tokens_completion": 87088,
+            "tokens_cached": 97347868,
+            "tokens_cache_write": 1992633
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 99340501,
+            "tokens_completion": 87088,
+            "tokens_cached": 97347868,
+            "tokens_cache_write": 1992633
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 16,
+          "seed": 504,
+          "outcome": "loss",
+          "scored_tick": 14293,
+          "score_sha256": "092f7050cb265a5f45742e304425937d22635ada9e95483099cbc4f9ed3c5999",
+          "metrics_sha256": "81716740b8f8eeca8a7f1668e6aa77df79da10af50ea9bfa908c7f0a3fddbe22",
+          "metric_records": 14293,
+          "scored_commands": 323,
+          "original_billed_windows": {
+            "1": 720,
+            "0": 676
+          },
+          "repaired_billed_windows": {
+            "1": 720,
+            "0": 676
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 88090817,
+            "tokens_completion": 77050,
+            "tokens_cached": 86326170,
+            "tokens_cache_write": 1764647
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 88090817,
+            "tokens_completion": 77050,
+            "tokens_cached": 86326170,
+            "tokens_cache_write": 1764647
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 16,
+          "seed": 505,
+          "outcome": "loss",
+          "scored_tick": 13318,
+          "score_sha256": "06b732bb04b2c7b0859df7c90c13b0cf84d721ea15443e7e88ec8c3cf5b2af61",
+          "metrics_sha256": "eca0bab68e84b0784d60be4bf20f67faed49db3c2f2672eaeb397b0c3ae4aaae",
+          "metric_records": 13318,
+          "scored_commands": 318,
+          "original_billed_windows": {
+            "0": 669,
+            "1": 649
+          },
+          "repaired_billed_windows": {
+            "0": 669,
+            "1": 649
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 84107654,
+            "tokens_completion": 72896,
+            "tokens_cached": 82442775,
+            "tokens_cache_write": 1664879
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 84107654,
+            "tokens_completion": 72896,
+            "tokens_cached": 82442775,
+            "tokens_cache_write": 1664879
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 16,
+          "seed": 506,
+          "outcome": "loss",
+          "scored_tick": 16121,
+          "score_sha256": "87c93c55c09c37b73919541ea4d94ed555655a6622d71639d16581fb52456aae",
+          "metrics_sha256": "55c461eb324bd77f899cc66d667664af118825a903449fc3c85d0eeefe5c8fdb",
+          "metric_records": 16121,
+          "scored_commands": 381,
+          "original_billed_windows": {
+            "0": 804,
+            "1": 770
+          },
+          "repaired_billed_windows": {
+            "0": 804,
+            "1": 770
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 99374164,
+            "tokens_completion": 87091,
+            "tokens_cached": 97385590,
+            "tokens_cache_write": 1988574
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 99374164,
+            "tokens_completion": 87091,
+            "tokens_cached": 97385590,
+            "tokens_cache_write": 1988574
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 32,
+          "seed": 501,
+          "outcome": "loss",
+          "scored_tick": 9061,
+          "score_sha256": "07245de9485cdf779302a234f17614946b87fe5b5dc4a2b6c29a0ba8f84afd18",
+          "metrics_sha256": "6edb8967005fe431eb5f2541f5256dd61e8975a754b0503d183f6cd00d6af1a5",
+          "metric_records": 9061,
+          "scored_commands": 154,
+          "original_billed_windows": {
+            "1": 218,
+            "0": 224
+          },
+          "repaired_billed_windows": {
+            "1": 218,
+            "0": 224
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 25873375,
+            "tokens_completion": 24882,
+            "tokens_cached": 25308132,
+            "tokens_cache_write": 565243
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 25873375,
+            "tokens_completion": 24882,
+            "tokens_cached": 25308132,
+            "tokens_cache_write": 565243
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 32,
+          "seed": 502,
+          "outcome": "loss",
+          "scored_tick": 8966,
+          "score_sha256": "a7ff9abeff014e704e7e6cbd65bef31cdcaecbdda607b1e8ae6c297b305d7987",
+          "metrics_sha256": "dbc529ffe2b90fc1f745ad1da8b01de33a9fd61030a660e8bc2627308970ce9b",
+          "metric_records": 8966,
+          "scored_commands": 152,
+          "original_billed_windows": {
+            "0": 210,
+            "1": 209
+          },
+          "repaired_billed_windows": {
+            "0": 210,
+            "1": 209
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 24844738,
+            "tokens_completion": 23645,
+            "tokens_cached": 24307285,
+            "tokens_cache_write": 537453
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 24844738,
+            "tokens_completion": 23645,
+            "tokens_cached": 24307285,
+            "tokens_cache_write": 537453
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 32,
+          "seed": 503,
+          "outcome": "loss",
+          "scored_tick": 7533,
+          "score_sha256": "2cdeb9e9d0a2131cc1c9c3393925afe0156e83eb4123b5711b4ff371e84b8a82",
+          "metrics_sha256": "235790706863bca480035b69b8877b17bfea848792e9437820c346ea4d68c429",
+          "metric_records": 7533,
+          "scored_commands": 125,
+          "original_billed_windows": {
+            "0": 189,
+            "1": 177
+          },
+          "repaired_billed_windows": {
+            "0": 189,
+            "1": 177
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 22795401,
+            "tokens_completion": 20543,
+            "tokens_cached": 22327434,
+            "tokens_cache_write": 467967
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 22795401,
+            "tokens_completion": 20543,
+            "tokens_cached": 22327434,
+            "tokens_cache_write": 467967
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 32,
+          "seed": 504,
+          "outcome": "loss",
+          "scored_tick": 8976,
+          "score_sha256": "9e508d9ee121c178696a4cebe8a4013561ab615e8bdbc6b8c00a676f6edcb4dc",
+          "metrics_sha256": "fbc22e86ec2b2ac05a3c0f126a3dc0d635ac008932590a238d7e1a5158324e3f",
+          "metric_records": 8976,
+          "scored_commands": 153,
+          "original_billed_windows": {
+            "1": 221,
+            "0": 221
+          },
+          "repaired_billed_windows": {
+            "1": 221,
+            "0": 221
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 25937335,
+            "tokens_completion": 24873,
+            "tokens_cached": 25371710,
+            "tokens_cache_write": 565625
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 25937335,
+            "tokens_completion": 24873,
+            "tokens_cached": 25371710,
+            "tokens_cache_write": 565625
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 32,
+          "seed": 505,
+          "outcome": "loss",
+          "scored_tick": 10291,
+          "score_sha256": "0c3b4f57c541f39546cd1655468a57effc8ae0e2b880dd3ba8ccda2848f3f209",
+          "metrics_sha256": "c9ae20041ca83bbb194f602bb77f2e425fbeb6faceeb457a9ab2cf1a240b993e",
+          "metric_records": 10291,
+          "scored_commands": 180,
+          "original_billed_windows": {
+            "0": 255,
+            "1": 252
+          },
+          "repaired_billed_windows": {
+            "0": 255,
+            "1": 252
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 30355675,
+            "tokens_completion": 28653,
+            "tokens_cached": 29708397,
+            "tokens_cache_write": 647278
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 30355675,
+            "tokens_completion": 28653,
+            "tokens_cached": 29708397,
+            "tokens_cache_write": 647278
+          }
+        },
+        {
+          "condition": "solm_E133B50_replay_f1_peragentnocond",
+          "rate": 32,
+          "seed": 506,
+          "outcome": "loss",
+          "scored_tick": 9903,
+          "score_sha256": "99a16423e967673914d7a06afdc4f3a709bcde1f6f665a3f08f72aa00bf5df46",
+          "metrics_sha256": "25974972e87cba53eb25b6283b141e6789464ad3309bd2e300cd8ebdbc7066ec",
+          "metric_records": 9903,
+          "scored_commands": 179,
+          "original_billed_windows": {
+            "0": 240,
+            "1": 244
+          },
+          "repaired_billed_windows": {
+            "0": 240,
+            "1": 244
+          },
+          "original_synthetic_tokens": {
+            "tokens_prompt": 28458747,
+            "tokens_completion": 27413,
+            "tokens_cached": 27840450,
+            "tokens_cache_write": 618297
+          },
+          "repaired_synthetic_tokens": {
+            "tokens_prompt": 28458747,
+            "tokens_completion": 27413,
+            "tokens_cached": 27840450,
+            "tokens_cache_write": 618297
+          }
+        }
+      ]
+    }
+  ]
+}

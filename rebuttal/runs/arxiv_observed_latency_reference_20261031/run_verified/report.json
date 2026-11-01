@@ -1,0 +1,142 @@
+{
+  "status": "complete",
+  "episodes": 72,
+  "failed": 0,
+  "model_calls": 0,
+  "cost_usd": 0,
+  "model_confirmation_admitted": false,
+  "groups": [
+    {
+      "condition": "luna6m_E133B50_replay_f1_nocond",
+      "rate": 8,
+      "n": 6,
+      "median_survival": 0.8338611111111112,
+      "mean_survival_lower_bound": 0.8334814814814815,
+      "wins": 0,
+      "censored": 0,
+      "median_team_command_gap": 26.5,
+      "commands": 2013
+    },
+    {
+      "condition": "luna6m_E133B50_replay_f1_nocond",
+      "rate": 16,
+      "n": 6,
+      "median_survival": 0.4343611111111111,
+      "mean_survival_lower_bound": 0.4414537037037037,
+      "wins": 0,
+      "censored": 0,
+      "median_team_command_gap": 43.5,
+      "commands": 773
+    },
+    {
+      "condition": "luna6m_E133B50_replay_f1_nocond",
+      "rate": 32,
+      "n": 6,
+      "median_survival": 0.22494444444444445,
+      "mean_survival_lower_bound": 0.2508240740740741,
+      "wins": 0,
+      "censored": 0,
+      "median_team_command_gap": 79.5,
+      "commands": 271
+    },
+    {
+      "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+      "rate": 8,
+      "n": 6,
+      "median_survival": 1.0,
+      "mean_survival_lower_bound": 0.96975,
+      "wins": 4,
+      "censored": 0,
+      "median_team_command_gap": 26.75,
+      "commands": 2636
+    },
+    {
+      "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+      "rate": 16,
+      "n": 6,
+      "median_survival": 0.6449722222222222,
+      "mean_survival_lower_bound": 0.6342962962962962,
+      "wins": 0,
+      "censored": 0,
+      "median_team_command_gap": 34.5,
+      "commands": 1400
+    },
+    {
+      "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+      "rate": 32,
+      "n": 6,
+      "median_survival": 0.38022222222222224,
+      "mean_survival_lower_bound": 0.39289814814814816,
+      "wins": 0,
+      "censored": 0,
+      "median_team_command_gap": 54.75,
+      "commands": 587
+    },
+    {
+      "condition": "solm_E133B50_replay_f1_nocond",
+      "rate": 8,
+      "n": 6,
+      "median_survival": 1.0,
+      "mean_survival_lower_bound": 1.0,
+      "wins": 6,
+      "censored": 0,
+      "median_team_command_gap": 23.0,
+      "commands": 2838
+    },
+    {
+      "condition": "solm_E133B50_replay_f1_nocond",
+      "rate": 16,
+      "n": 6,
+      "median_survival": 0.7554722222222222,
+      "mean_survival_lower_bound": 0.7578333333333334,
+      "wins": 0,
+      "censored": 0,
+      "median_team_command_gap": 30.5,
+      "commands": 1747
+    },
+    {
+      "condition": "solm_E133B50_replay_f1_nocond",
+      "rate": 32,
+      "n": 6,
+      "median_survival": 0.42625,
+      "mean_survival_lower_bound": 0.4254537037037037,
+      "wins": 0,
+      "censored": 0,
+      "median_team_command_gap": 43.75,
+      "commands": 681
+    },
+    {
+      "condition": "solm_E133B50_replay_f1_peragentnocond",
+      "rate": 8,
+      "n": 6,
+      "median_survival": 0.9782500000000001,
+      "mean_survival_lower_bound": 0.9500648148148148,
+      "wins": 3,
+      "censored": 0,
+      "median_team_command_gap": 25.75,
+      "commands": 2661
+    },
+    {
+      "condition": "solm_E133B50_replay_f1_peragentnocond",
+      "rate": 16,
+      "n": 6,
+      "median_survival": 0.7879722222222222,
+      "mean_survival_lower_bound": 0.8119814814814814,
+      "wins": 0,
+      "censored": 0,
+      "median_team_command_gap": 30.0,
+      "commands": 2028
+    },
+    {
+      "condition": "solm_E133B50_replay_f1_peragentnocond",
+      "rate": 32,
+      "n": 6,
+      "median_survival": 0.5010277777777777,
+      "mean_survival_lower_bound": 0.5067592592592592,
+      "wins": 0,
+      "censored": 0,
+      "median_team_command_gap": 38.75,
+      "commands": 943
+    }
+  ]
+}
