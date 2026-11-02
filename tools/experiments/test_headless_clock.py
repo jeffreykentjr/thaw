@@ -273,3 +273,33 @@ def test_observation_holding_rejects_unavailable_producer_identity():
     for commit in ('not-a-commit','0'*40,'a'*39):
         with pytest.raises(ValueError,match='producer'):
             holding.validate_source_commit(commit)
+
+
+def test_research_choice_gate_requires_effect_and_identifying_deposits(tmp_path):
+    from tools.experiments import run_research_choice as choice
+
+    cells = choice.planned_cells(tmp_path)
+    rows = []
+    for cell in cells:
+        aware = cell['policy'] == choice.POLICIES[0]
+        thermal = cell['world'] == 'thermal'
+        rows.append(dict(**cell, model_calls=0, cost_usd=0, tokens_are_synthetic=True,
+                         replay_passed=True, censored=False,
+                         outcome='win' if aware or thermal else 'partial',
+                         first_deposit={'item': 'HeatCell' if thermal or not aware else 'FuelRod',
+                                        'research_unlocked': ['thermal_focus' if thermal or not aware else 'power_focus']}))
+    report = choice.summarize(rows, cells)
+    assert all(group['status'] == 'reference_gate_passed' for group in report['groups'])
+    assert report['model_confirmation_admitted'] is False
+    altered = copy.deepcopy(rows)
+    altered[0]['first_deposit']['item'] = 'wrong'
+    assert any(group['status'] == 'gated_out' for group in choice.summarize(altered, cells)['groups'])
+    wrong_branch = copy.deepcopy(rows)
+    wrong_branch[0]['first_deposit']['research_unlocked'] = []
+    assert any(group['status'] == 'gated_out' for group in choice.summarize(wrong_branch, cells)['groups'])
+    no_effect = copy.deepcopy(rows)
+    for row in no_effect:
+        row['outcome'] = 'win'
+    assert all(group['status'] == 'gated_out' for group in choice.summarize(no_effect, cells)['groups'])
+    with pytest.raises(ValueError, match='missing, duplicate'):
+        choice.summarize(rows[:-1], cells)
