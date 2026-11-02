@@ -1585,6 +1585,12 @@ class ThawEnvironment(Environment):
 
         return False
 
+    def _check_finished_at_barrier(self):
+        """Resolve terminal state after a synchronous observation barrier."""
+        return (self._check_finished() or
+                (self.bridge is not None and self.bridge._episode_ended()
+                 and self._check_finished()))
+
     def _fetch_authoritative_terminal(self, attempts=12):
         """Poll the control socket for the authoritative terminal EpisodeScore.
 
@@ -1782,6 +1788,14 @@ class ThawEnvironment(Environment):
             finished=True,
         )
 
+    def _terminal_dispatched_output(self, agent_id, tick_before):
+        """Return a terminal reply with the ticks of an action already sent."""
+        output = self._make_terminal_output(agent_id)
+        terminal_tick = (output.metadata or {}).get("survival_ticks")
+        if type(terminal_tick) is int and terminal_tick >= tick_before:
+            output.metadata.update(tick_before=tick_before, tick_after=terminal_tick)
+        return output
+
     def _validate_agent_id(self, agent_id):
         """Raise ValueError if agent_id is out of range."""
         if agent_id < 0 or agent_id >= self._agent_count:
@@ -1856,7 +1870,8 @@ class ThawEnvironment(Environment):
         Serialized via _action_lock to prevent concurrent tool calls from
         racing on prev_all_obs and last_command_tick.
         """
-        if self._check_finished():
+        if (self._check_finished_at_barrier() if self._synchronous
+                else self._check_finished()):
             return self._make_terminal_output(agent_id)
 
         # agent_id validation is now performed by each calling tool method
@@ -1881,6 +1896,9 @@ class ThawEnvironment(Environment):
             )
 
         with self._action_lock:
+            if (self._check_finished_at_barrier() if self._synchronous
+                    else self._check_finished()):
+                return self._make_terminal_output(agent_id)
             prev_obs = self.bridge.get_latest_observation(agent_id)
             tick_before = prev_obs.get("tick", 0) if prev_obs else 0
             prev_tick = tick_before
@@ -1933,11 +1951,12 @@ class ThawEnvironment(Environment):
                             prev_tick = curr_obs.get("tick", 0)
                             break
                         if self._check_finished():
-                            return self._make_terminal_output(agent_id)
+                            return self._terminal_dispatched_output(agent_id, tick_before)
                         time.sleep(0.01)
 
-                if self._check_finished():
-                    return self._make_terminal_output(agent_id)
+                if (self._check_finished_at_barrier() if self._synchronous
+                        else self._check_finished()):
+                    return self._terminal_dispatched_output(agent_id, tick_before)
 
                 if not block_until_complete:
                     break
@@ -1957,7 +1976,7 @@ class ThawEnvironment(Environment):
             all_obs = self.bridge.get_all_latest()
 
             if self._check_finished():
-                return self._make_terminal_output(agent_id)
+                return self._terminal_dispatched_output(agent_id, tick_before)
 
             if requested_action == "set_team_marker":
                 return self._resolve_marker_locked(
@@ -2189,9 +2208,11 @@ class ThawEnvironment(Environment):
         self._dispatch_batch = None
         if not batch:
             return []
-        if self._check_finished():
+        if self._check_finished_at_barrier():
             return [self._make_terminal_output(agent_id) for agent_id, _ in batch]
         with self._action_lock:
+            if self._check_finished_at_barrier():
+                return [self._make_terminal_output(agent_id) for agent_id, _ in batch]
             prev_all_obs = self.prev_all_obs
             sent = []
             for agent_id, action in batch:
@@ -2210,8 +2231,12 @@ class ThawEnvironment(Environment):
             if resp.get("status") != "ok":
                 raise RuntimeError(f"advance_ticks failed: {resp}")
             self.bridge.wait_for_requested_tick()
-            if self._check_finished():
-                return [self._make_terminal_output(agent_id) for agent_id, _ in batch]
+            # The terminal score and the last observation travel on different
+            # sockets. The observation can arrive first, so resolve the score
+            # on the control socket before choosing an action or terminal reply.
+            if self._check_finished_at_barrier():
+                return [self._terminal_dispatched_output(agent_id, tick_before)
+                        for agent_id, _, tick_before in sent]
             all_obs = self.bridge.get_all_latest()
             actions_only = [
                 entry for entry in sent
@@ -2467,9 +2492,12 @@ class ThawEnvironment(Environment):
         clock_control: str,
         wait_status: str | None = None,
     ) -> ToolOutput:
-        if self._check_finished():
+        if self._check_finished_at_barrier():
             terminal = self._make_terminal_output(agent_id)
             metadata = dict(terminal.metadata or {})
+            scored_tick = metadata.get("survival_ticks")
+            if type(scored_tick) is int and scored_tick >= tick_before:
+                advanced_ticks = scored_tick - tick_before
             metadata.update({
                 "tick_before": tick_before,
                 "tick_after": tick_before + advanced_ticks,
@@ -2569,7 +2597,7 @@ class ThawEnvironment(Environment):
         if unavailable is not None:
             return unavailable
         with self._action_lock:
-            if self._check_finished():
+            if self._check_finished_at_barrier():
                 return self._make_terminal_output(params.agent_id)
             previous = self.bridge.get_latest_observation(params.agent_id) or {}
             tick_before = int(previous.get("tick", 0))
@@ -2594,7 +2622,7 @@ class ThawEnvironment(Environment):
         if unavailable is not None:
             return unavailable
         with self._action_lock:
-            if self._check_finished():
+            if self._check_finished_at_barrier():
                 return self._make_terminal_output(params.agent_id)
             previous = self.bridge.get_latest_observation(params.agent_id) or {}
             tick_before = int(previous.get("tick", 0))
@@ -2616,7 +2644,7 @@ class ThawEnvironment(Environment):
             wait_status = "max_ticks_reached"
             for _ in range(params.max_ticks):
                 advanced += self._request_clock_advance_locked(1, params.agent_id)
-                if self.bridge.episode_finished:
+                if self._check_finished_at_barrier():
                     wait_status = "episode_finished"
                     break
                 current = self.bridge.get_latest_observation(params.agent_id) or {}

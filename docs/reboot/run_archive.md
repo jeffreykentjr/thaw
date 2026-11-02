@@ -33,6 +33,10 @@ which cells ran where.
 | label | checkout | what it holds | objects | GB |
 |---|---|---|---:|---:|
 | `mac1-thaw-alt` | the coordinator's checkout | paper-era runs (guided, frontier, compaction and cost-floor probes, jev), P0 fairness, P1 phase A (A6, A7), P2 phase A step A4 | 1045 | 2.15 |
+| `fedora-arxiv-research-choice-incomplete-20261102` | research-choice checkout | first incomplete 240-cell attempt, raw evidence and simulator | 1211 | 1.22626 |
+| `fedora-arxiv-research-choice-incomplete-v3-20261102` | research-choice checkout | second incomplete 240-cell attempt, raw evidence and simulator | 1211 | 1.22669 |
+| `fedora-arxiv-research-choice-stopped-v4-20261102` | research-choice checkout | stopped 24-cell attempt, raw evidence and simulator | 138 | 0.14060 |
+| `fedora-arxiv-research-choice-barrier-20261102` | research-choice checkout | accepted 240-cell scripted screen, raw evidence, SHA-256 list and simulator; sampled download matches | 1211 | 1.22641 |
 | `mac1-thaw-integrate` | the integration checkout | P1 and P2 phase A scripted runs (logs), the DEP batches | 3812 | 0.92 |
 | `mac1-p1-armcheck` | P1 arm-check agent | `reboot_p1_armcheck_v1` (Luna and fake runs behind `p1_arm_check.md`) | 1273 | 6.03 |
 | `mac1-p1-phaseA` | P1 phase A agent | `reboot_p1_phaseA_*_v2` logs | 4086 | 0.52 |

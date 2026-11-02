@@ -797,6 +797,44 @@ def test_public_research_graph_keeps_prerequisites_and_redacts_hidden_effects():
     assert llm_agent.public_research_graph_text({}) == ''
 
 
+@pytest.mark.parametrize('goal,aware_zone,naive_zone', [
+    ('thermal_focus', 1, 1), ('power_focus', 3, 1),
+])
+def test_research_reference_uses_public_goal_before_committing(goal, aware_zone, naive_zone):
+    from surface_research_policy import SurfaceResearchPolicy
+
+    tree = {'nodes': [
+        {'id': 'survey', 'trigger': {'type': 'start'}},
+        {'id': 'thermal_focus', 'prerequisites': ['survey'], 'choice_group': 'focus',
+         'trigger': {'type': 'station_deposit', 'item': 'heat_cell'}},
+        {'id': 'power_focus', 'prerequisites': ['survey'], 'choice_group': 'focus',
+         'trigger': {'type': 'station_deposit', 'item': 'fuel_rod'}},
+    ]}
+    obs = {'agent': {'id': 0, 'zone': 0, 'location': {'kind': 'in_zone'},
+                     'inventory': [{'item': None, 'quantity': 0}]},
+           'research_unlocked': ['survey'],
+           'available_actions': {'can_gather': [], 'can_move': True},
+           'world': [{'zone_id': 1, 'resources': [{'type': 'GeothermalOre', 'accessible': True}]},
+                     {'zone_id': 3, 'resources': [{'type': 'CryoCrystal', 'accessible': True}]}]}
+    instructions = ('Outpost is in Zone 0.\nmove_speed=0.5 units/tick\n'
+                    'gather=15 ticks process=30 ticks\nR0: Z0<->Z1 len=70\n'
+                    'thermal=0.1/tick power=0.1/tick biofilter=0.1/tick\n'
+                    f"Scenario criteria: {{'type': 'complete_research', 'node_ids': ['{goal}']}}\n"
+                    'PUBLIC RESEARCH GRAPH: ' + json.dumps(tree))
+    request = {'instructions': instructions, 'input': [
+        {'type': 'function_call_output', 'output': json.dumps(obs)}]}
+    assert SurfaceResearchPolicy(0).decide(request) == ('move_to', {'target_zone': aware_zone})
+    assert SurfaceResearchPolicy(0, thermal_first=True).decide(request) == ('move_to', {'target_zone': naive_zone})
+    assert SurfaceResearchPolicy(1).decide({'instructions': instructions, 'input': []}) == ('observe', {})
+    request['instructions'] = instructions.replace('PUBLIC RESEARCH GRAPH: ', 'UNDISCLOSED GRAPH: ')
+    with pytest.raises(ValueError, match='public graph and goal'):
+        SurfaceResearchPolicy(0).decide(request)
+    tree['nodes'][2]['trigger']['item'] = 'heat_cell'
+    request['instructions'] = instructions.split('PUBLIC RESEARCH GRAPH: ', 1)[0] + 'PUBLIC RESEARCH GRAPH: ' + json.dumps(tree)
+    with pytest.raises(ValueError, match='distinct public deposit triggers'):
+        SurfaceResearchPolicy(0).decide(request)
+
+
 @requires_sim
 def test_generated_episode_path_is_bound_to_actual_config_for_replay(tmp_path):
     from openreward.sim_manager import _find_thaw_sim_binary

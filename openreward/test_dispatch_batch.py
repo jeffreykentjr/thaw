@@ -74,6 +74,9 @@ class _Bridge:
     def wait_for_requested_tick(self, timeout=None):
         return None
 
+    def _episode_ended(self):
+        return False
+
     def recent_observations(self, agent_id):
         return [self.current[agent_id]]
 
@@ -208,3 +211,166 @@ def test_batch_deposit_events_helper_apportions_by_quantity():
     for agent_id in (0, 1):
         [event] = events[agent_id]
         assert event["value"] == pytest.approx(DEPOSIT_REWARD * 10 / 15)
+
+
+def test_terminal_batch_reports_scored_tick_only_after_sending():
+    from types import SimpleNamespace
+
+    before = {0: _obs(0, 10, thermal=50.0, slot=_heat(5))}
+    after = {0: _obs(0, 11, thermal=50.0, slot=_heat(5))}
+    env = _env(before, after)
+    env._dispatch_batch = [(0, {"Deposit": {"target": 0, "slot": 0}})]
+    env._check_finished = lambda: bool(env.bridge.sent)
+    env._make_terminal_output = lambda _: SimpleNamespace(
+        metadata={"outcome": "win", "survival_ticks": 11}, finished=True)
+    [output] = env.commit_dispatch_batch()
+    assert env.bridge.sent
+    assert (output.metadata["tick_before"], output.metadata["tick_after"]) == (10, 11)
+
+    env = _env(before, after)
+    env._dispatch_batch = [(0, {"Deposit": {"target": 0, "slot": 0}})]
+    env._check_finished = lambda: True
+    env._make_terminal_output = lambda _: SimpleNamespace(
+        metadata={"outcome": "win", "survival_ticks": 11}, finished=True)
+    [output] = env.commit_dispatch_batch()
+    assert not env.bridge.sent
+    assert "tick_before" not in output.metadata and "tick_after" not in output.metadata
+
+
+def test_batch_uses_control_score_when_terminal_publish_is_delayed():
+    from types import SimpleNamespace
+
+    before = {0: _obs(0, 10, thermal=50.0, slot=_heat(5))}
+    after = {0: _obs(0, 11, thermal=50.0, slot=_heat(5), result="success", action="deposit")}
+    env = _env(before, after)
+    env._dispatch_batch = [(0, {"Deposit": {"target": 0, "slot": 0}})]
+    env._check_finished = lambda: env.bridge.episode_finished
+    def score_arrives():
+        if not env.bridge.sent:
+            return False
+        env.bridge.episode_finished = True
+        return True
+    env.bridge._episode_ended = score_arrives
+    env._make_terminal_output = lambda _: SimpleNamespace(
+        metadata={"outcome": "win", "survival_ticks": 11}, finished=True)
+    [output] = env.commit_dispatch_batch()
+    assert output.finished
+    assert (output.metadata["tick_before"], output.metadata["tick_after"]) == (10, 11)
+
+
+def test_single_dispatch_uses_control_score_when_terminal_publish_is_delayed():
+    from types import SimpleNamespace
+
+    before = {0: _obs(0, 10, thermal=50.0, slot=_heat(5))}
+    after = {0: _obs(0, 11, thermal=50.0, slot=_heat(5), result="success", action="deposit")}
+    env = _env(before, after)
+    env._check_finished = lambda: env.bridge.episode_finished
+    def score_arrives():
+        if not env.bridge.sent:
+            return False
+        env.bridge.episode_finished = True
+        return True
+    env.bridge._episode_ended = score_arrives
+    env._make_terminal_output = lambda _: SimpleNamespace(
+        metadata={"outcome": "win", "survival_ticks": 11}, finished=True)
+    output = env._execute_action_sync(0, {"Deposit": {"target": 0, "slot": 0}})
+    assert env.bridge.sent and output.finished
+    assert (output.metadata["tick_before"], output.metadata["tick_after"]) == (10, 11)
+
+
+@pytest.mark.parametrize("batch", [False, True])
+def test_already_ended_control_score_prevents_dispatch(batch):
+    from types import SimpleNamespace
+
+    before = {0: _obs(0, 11, thermal=50.0, slot=_heat(5))}
+    env = _env(before, before)
+    env._check_finished = lambda: env.bridge.episode_finished
+    def score_arrives():
+        env.bridge.episode_finished = True
+        return True
+    env.bridge._episode_ended = score_arrives
+    env._make_terminal_output = lambda _: SimpleNamespace(
+        metadata={"outcome": "win", "survival_ticks": 11}, finished=True)
+    action = {"Deposit": {"target": 0, "slot": 0}}
+    if batch:
+        env._dispatch_batch = [(0, action)]
+        [output] = env.commit_dispatch_batch()
+    else:
+        output = env._execute_action_sync(0, action)
+    assert output.finished and not env.bridge.sent
+    assert "tick_before" not in output.metadata
+
+
+def test_clock_reply_checks_control_score_before_returning():
+    from types import SimpleNamespace
+
+    before = {0: _obs(0, 10, thermal=50.0, slot=_heat(5))}
+    after = {0: _obs(0, 11, thermal=50.0, slot=_heat(5))}
+    env = _env(before, after)
+    env._check_finished = lambda: env.bridge.episode_finished
+    def score_arrives():
+        env.bridge.episode_finished = True
+        return True
+    env.bridge._episode_ended = score_arrives
+    env._make_terminal_output = lambda _: SimpleNamespace(
+        metadata={"outcome": "win", "survival_ticks": 11}, finished=True)
+    output = env._clock_observation_output(0, 10, 1, clock_control="advance_ticks")
+    assert output.finished and output.metadata["tick_after"] == 11
+
+
+@pytest.mark.parametrize("batch", [False, True])
+def test_termination_while_waiting_for_lock_prevents_dispatch(batch):
+    from types import SimpleNamespace
+
+    before = {0: _obs(0, 10, thermal=50.0, slot=_heat(5))}
+    env = _env(before, before)
+    env._check_finished = lambda: env.bridge.episode_finished
+    env.bridge._episode_ended = lambda: env.bridge.episode_finished
+    env._make_terminal_output = lambda _: SimpleNamespace(
+        metadata={"outcome": "win", "survival_ticks": 10}, finished=True)
+    class FinishBeforeLock:
+        def __enter__(self):
+            env.bridge.episode_finished = True
+        def __exit__(self, *args):
+            return False
+    env._action_lock = FinishBeforeLock()
+    action = {"Deposit": {"target": 0, "slot": 0}}
+    if batch:
+        env._dispatch_batch = [(0, action)]
+        [output] = env.commit_dispatch_batch()
+    else:
+        output = env._execute_action_sync(0, action)
+    assert output.finished and not env.bridge.sent
+
+
+def test_wait_stops_on_control_score_without_terminal_publication():
+    from types import SimpleNamespace
+    from openreward.server import WaitForParams
+
+    before = {0: _obs(0, 10, thermal=50.0, slot=_heat(5), result="pending", action="gather")}
+    after = {0: _obs(0, 11, thermal=50.0, slot=_heat(5), result="pending", action="gather")}
+    env = _env(before, after)
+    env._check_finished = lambda: env.bridge.episode_finished
+    def score_arrives():
+        if env.bridge.current is before:
+            return False
+        env.bridge.episode_finished = True
+        return True
+    env.bridge._episode_ended = score_arrives
+    env._make_terminal_output = lambda _: SimpleNamespace(
+        metadata={"outcome": "win", "survival_ticks": 11}, finished=True)
+    output = env.wait_for(WaitForParams(agent_id=0, max_ticks=3))
+    assert output.finished and output.metadata["wait_status"] == "episode_finished"
+    assert output.metadata["tick_after"] == 11 and output.metadata["advanced_ticks"] == 1
+
+
+def test_clock_terminal_reply_uses_scored_tick_when_observation_is_stale():
+    from types import SimpleNamespace
+
+    before = {0: _obs(0, 10, thermal=50.0, slot=_heat(5))}
+    env = _env(before, before)
+    env._check_finished = lambda: True
+    env._make_terminal_output = lambda _: SimpleNamespace(
+        metadata={"outcome": "win", "survival_ticks": 11}, finished=True)
+    output = env._clock_observation_output(0, 10, 0, clock_control="advance_ticks")
+    assert output.metadata["tick_after"] == 11 and output.metadata["advanced_ticks"] == 1

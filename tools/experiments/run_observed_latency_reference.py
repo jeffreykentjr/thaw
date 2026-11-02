@@ -140,13 +140,21 @@ def inspect_cell(directory, cell, pool_path):
     records = [json.loads(l) for l in (directory/"trace.jsonl").read_text().splitlines()]
     draws = validate_draws(records,cell,read(pool_path))
     config = cell.get("config", CONFIG)
-    with (ROOT/"episodes"/(config+".toml")).open("rb") as handle:
+    from openreward.sim_manager import episode_config_candidates
+    config_path = next((Path(p) for p in episode_config_candidates(config, ROOT) if Path(p).is_file()), None)
+    if config_path is None:
+        raise ValueError("reference episode config is missing")
+    with config_path.open("rb") as handle:
         horizon = tomllib.load(handle)["max_ticks"]
+    scenario = cell.get("scenario", False)
+    if type(scenario) is not bool:
+        raise ValueError("reference scenario flag must be boolean")
+    terminal_outcomes = ("win", "loss", "partial") if scenario else ("win", "loss")
     if (result["config"] != config or result["seed"] != cell["seed"]
             or result.get("architecture") != cell["architecture"]
             or result.get("max_steps_scope") != "team" or result.get("clock_mode") != "injected_latency"
             or type(result.get("survival_ticks")) is not int or not 0 <= result["survival_ticks"] <= horizon
-            or result.get("outcome") not in ("win","loss","max_steps_reached","action_budget_exhausted","wall_budget_exhausted")
+            or result.get("outcome") not in (*terminal_outcomes,"max_steps_reached","action_budget_exhausted","wall_budget_exhausted")
             or (result["outcome"] == "win" and result["survival_ticks"] != horizon)
             or result["clock_diagnostics"]["charges_match"] is not True
             or result["clock_diagnostics"]["precise_inputs_match"] is not True
@@ -155,14 +163,14 @@ def inspect_cell(directory, cell, pool_path):
             or result["clock_diagnostics"].get("precise_input_rows") != draws):
         raise ValueError("reference result or clock accounting differs")
     last = records[-1]
-    censored = result["outcome"] not in ("win","loss")
+    censored = result["outcome"] not in terminal_outcomes
     if censored:
         snapshot = result.get("final_snapshot")
         if (not isinstance(snapshot,dict) or snapshot != last.get("final_snapshot")
                 or snapshot.get("tick") != result["survival_ticks"]
                 or last.get("action_name") != "final_state" or last.get("tick_after") != result["survival_ticks"]):
             raise ValueError("capped reference lacks consistent final snapshot and achieved tick")
-    elif (result.get("mode") != "endurance" or last.get("action_name") != "terminal_state"
+    elif (result.get("mode") != ("scenario" if scenario else "endurance") or last.get("action_name") != "terminal_state"
             or last.get("tick_after") != result["survival_ticks"]
             or last.get("action_result") != "terminal_"+result["outcome"]):
         raise ValueError("terminal reference lacks its complete score reference")

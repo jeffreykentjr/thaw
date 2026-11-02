@@ -3723,8 +3723,10 @@ def converse_reasoning_replay_label(args):
 
 
 SURFACE_SUPPLY_POLICIES = ("surface-feedback", "surface-rotation", "surface-weather", "surface-static")
+SURFACE_RESEARCH_POLICIES = ("surface-research-aware", "surface-research-thermal-first")
+PUBLIC_INPUT_POLICIES = SURFACE_SUPPLY_POLICIES + SURFACE_RESEARCH_POLICIES
 FAKE_POLICY_NAMES = ("roundrobin", "heuristic", "heuristic-mem", "heuristic-comms",
-                     *SURFACE_SUPPLY_POLICIES)
+                     *PUBLIC_INPUT_POLICIES)
 # The fog policies (per agent only). heuristic-mem is heuristic_mem and
 # heuristic-comms is heuristic_comms (docs/reboot/p1_design.md section 5)
 # played through the LLM tool surface; a -mis suffix makes the seat the
@@ -4146,6 +4148,11 @@ def build_fake_policy(spec, agent_count, *, env=None, agent_id=None, seed=None,
         )
     if spec == "roundrobin":
         return RoundRobinPolicy(agent_count)
+    if spec in SURFACE_RESEARCH_POLICIES:
+        if agent_count != 2 or agent_id is None:
+            raise ValueError("surface research needs two separate scientist controllers")
+        from surface_research_policy import SurfaceResearchPolicy
+        return SurfaceResearchPolicy(agent_id, thermal_first=spec == "surface-research-thermal-first")
     if spec in SURFACE_SUPPLY_POLICIES:
         if agent_count != 2 or agent_id is None:
             raise ValueError("surface supply needs two separate scientist controllers")
@@ -4894,7 +4901,7 @@ class AgentLoop:
         # Supply-screen auditors reconstruct even an undelivered decision from
         # its public inputs. Keep the actual tool and cap in this profile only.
         surface = (self.ep.args.provider == "fake"
-                   and self.ep.args.fake_policy in SURFACE_SUPPLY_POLICIES)
+                   and self.ep.args.fake_policy in PUBLIC_INPUT_POLICIES)
         call = response.tool_calls[0] if surface and len(response.tool_calls) == 1 else None
         self.log_control_event(
             "response_after_terminal",
@@ -7203,7 +7210,7 @@ def run_agent(args):
                             loop.ctx.system_msg["content"]
                         ),
                         **({"system_prompt": loop.ctx.system_msg["content"]}
-                           if args.provider == "fake" and args.fake_policy in SURFACE_SUPPLY_POLICIES else {}),
+                           if args.provider == "fake" and args.fake_policy in PUBLIC_INPUT_POLICIES else {}),
                         "tool_schema_sha256": _sha256_text(json.dumps(
                             loop.tools, sort_keys=True, separators=(",", ":")
                         )),
@@ -7239,7 +7246,7 @@ def run_agent(args):
             p1_header["infrastructure_tools"] = True
         if economy_tools:
             p1_header["economy_tools"] = True
-        if args.provider == "fake" and args.fake_policy in SURFACE_SUPPLY_POLICIES:
+        if args.provider == "fake" and args.fake_policy in PUBLIC_INPUT_POLICIES:
             p1_header["reference_policy"] = args.fake_policy
         if getattr(args, "request_allowance_usd", None) is not None:
             p1_header["request_allowance_usd"] = args.request_allowance_usd
@@ -8460,7 +8467,8 @@ def main():
             "heuristic-sweep and heuristic-sweep-self (all but blind need "
             "tools/baselines/corruption_policy.py), "
             "surface-feedback, surface-rotation, surface-weather and surface-static "
-            "(two separate scientists, rendered tool JSON only), or "
+            "(two separate scientists, rendered tool JSON only), "
+            "surface-research-aware and surface-research-thermal-first, or "
             "scripted:<path to a JSON list of scripted responses>"
         ),
     )
@@ -8656,7 +8664,8 @@ def main():
     if not fake_policy_spec_valid(args.fake_policy):
         parser.error(
             "--fake-policy must be roundrobin, heuristic, surface-feedback, "
-            "surface-rotation, surface-weather, surface-static, heuristic-mem, "
+            "surface-rotation, surface-weather, surface-static, surface-research-aware, "
+            "surface-research-thermal-first, heuristic-mem, "
             "heuristic-comms (optionally with -mis, or with -fresh<N>) or "
             "scripted:<path>"
         )

@@ -58,7 +58,8 @@ def validate_visible_decisions(records,cell):
     unsigned raw observations.
     """
     header=records[0]
-    with (ROOT/'episodes'/(cell['config']+'.toml')).open('rb') as stream:
+    config_path=llm_agent.config_path_of(cell['config'])
+    with config_path.open('rb') as stream:
         config=tomllib.load(stream)
     params=config.get('params',{})
     tools=llm_agent.build_tools(2,synchronous=True,sync_tool_mode='nonblocking',latency_replay=True,
@@ -74,7 +75,7 @@ def validate_visible_decisions(records,cell):
             or header.get('observation_instrument_version')!=llm_agent.OBSERVATION_INSTRUMENT_VERSION
             or header.get('world_details',False) is not cell.get('world_details',False)
             or header.get('tool_schema')!=tools or header.get('tool_schema_sha256')!=tool_sha
-            or header.get('config_sha256')!=reference.sha(ROOT/'episodes'/(cell['config']+'.toml'))
+            or header.get('config_sha256')!=reference.sha(config_path)
             or not isinstance(header.get('system_prompt'),str)
             or header.get('system_prompt_sha256')!=digest(header['system_prompt'])):
         raise ValueError('holding frozen model interface differs')
