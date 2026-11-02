@@ -5,6 +5,7 @@ import contextlib
 import io
 import json
 import os
+import shlex
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -111,6 +112,106 @@ class PublicEconomyPolicy:
             args['agent_id'] = 0
         self.calls += 1
         return PolicyResult(output=[function_call_item(f'economy-{self.calls}', name, args)])
+
+
+class CustomRecipePolicy:
+    """Make the goal's custom good using only the latest offered recipe."""
+    def __init__(self):
+        self.calls = 0
+
+    def __call__(self, kwargs, call_index):
+        if is_summary_request(kwargs):
+            return summary_result()
+        obs = last_function_call_output(kwargs)
+        name, args = 'observe', {}
+        if isinstance(obs, dict) and isinstance(obs.get('agent'), dict):
+            agent = obs['agent']
+            pending = (agent.get('last_action_outcome') or {}).get('result') in ('started', 'pending')
+            if agent['id'] == 0 and not pending:
+                offers = obs['available_actions']
+                item = obs['scenario_item_progress'][0]['item']
+                recipe = next(((s, r) for s in offers['can_process'] for r in s['recipes']
+                               if r['output_item'].casefold() == item.casefold()), None)
+                if recipe:
+                    station, row = recipe
+                    name, args = 'process', dict(station=station['station_id'],
+                        input_slot=row['input_slot'], recipe_id=row['recipe_id'])
+                elif offers['can_gather']:
+                    name, args = 'gather', dict(resource_node=offers['can_gather'][0]['node_id'])
+        tools = {t['name']: t for t in kwargs['tools']}
+        if 'agent_id' in tools[name]['parameters']['properties']:
+            args['agent_id'] = 0
+        self.calls += 1
+        return PolicyResult(output=[function_call_item(f'custom-{self.calls}', name, args)])
+
+
+@pytest.mark.parametrize('architecture', ['centralized', 'per-agent'])
+@pytest.mark.parametrize('with_lua', [False, True])
+def test_custom_recipe_recording_replays_without_original_registry(tmp_path, architecture, with_lua, monkeypatch):
+    try:
+        binary = sim_manager._find_thaw_sim_binary()
+    except FileNotFoundError:
+        pytest.skip('build a matching simulator first')
+    registry = tmp_path / 'custom rules.toml'
+    text = (ROOT / 'thaw-sim/content/registry_custom_materials.toml').read_text()
+    text = text.replace('yield_factor = 0.6', 'yield_factor = 0.8')
+    registry.write_text(text)
+    flag = (f'--content-registry={shlex.quote(str(registry))}' if architecture == 'per-agent'
+            else f'--content-registry {shlex.quote(str(registry))}')
+    lua = tmp_path / 'local mechanic.lua'
+    if with_lua:
+        lua.write_text('function tick(tick, nodes, state) return {}, state or {} end\n')
+        flag += f' --lua-mod {shlex.quote(str(lua))}'
+    monkeypatch.setenv('THAW_SIM_EXTRA_ARGS', flag)
+    pool = tmp_path / 'pool.json'
+    values = [125.0]
+    pool.write_text(json.dumps(dict(schema_version=1, kind=llm_agent.INJECTED_LATENCY_KIND,
+        model='openai.gpt-5.6-fake', source_run='synthetic short interface fixture',
+        source_condition_id='synthetic', n=1, values_ms=values,
+        values_sha256=llm_agent.injected_values_sha256(values))))
+    trace, metrics, log = [tmp_path / n for n in ('trace.jsonl', 'metrics.bin', 'runner.log')]
+    base = llm_agent.FakeResponsesClient
+
+    class Client(base):
+        def __init__(self, policy, *args, **kwargs):
+            super().__init__(CustomRecipePolicy(), *args, **kwargs)
+
+    argv = ['llm_agent.py', '--provider', 'fake', '--model', 'openai.gpt-5.6-fake',
+        '--config', 'custom_material_research_dev', '--seed', '42', '--architecture', architecture,
+        '--synchronous', '--no-realtime', '--sync-tool-mode', 'nonblocking',
+        '--economy-tools', '--world-details', '--latency-replay-rate', '8',
+        '--injected-latency-file', str(pool), '--max-steps', '6' if architecture == 'centralized' else '12',
+        '--max-steps-scope', 'team', '--final-snapshot', 'on', '--step-log', str(trace)]
+    output = io.StringIO()
+    with mock.patch.object(llm_agent, 'FakeResponsesClient', Client), \
+            mock.patch.object(sys, 'argv', argv), \
+            mock.patch.dict(os.environ, THAW_METRICS_PATH=str(metrics)), \
+            contextlib.redirect_stdout(output):
+        llm_agent.main()
+    log.write_text(output.getvalue())
+    rows = [json.loads(line) for line in trace.read_text().splitlines()]
+    assert rows[0]['content_registry'] == text
+    assert ('lua_mod' in rows[0]) is with_lua
+    assert replay_session.read_result(log)['outcome'] == 'max_steps_reached'
+    assert any(slot['item'] == 'ceramic' and slot['quantity'] == 4
+               for row in rows if row.get('tool_result_content')
+               for slot in json.loads(row['tool_result_content']).get('agent', {}).get('inventory', []))
+    assert all(row['action_valid'] for row in rows if row.get('dispatched'))
+    registry.unlink()
+    if with_lua:
+        assert rows[0]['lua_mod'] == lua.read_text()
+        lua.unlink()
+    monkeypatch.setenv('THAW_SIM_EXTRA_ARGS',
+                      '--content-registry=/does/not/exist.toml --lua-mod=/also/missing.lua')
+    report = replay_session.replay_session(
+        replay_session.load_session(trace, result=log, metrics=metrics), sim_binary=binary)
+    assert report['passed'], report
+    assert {'snapshot', 'metrics'} <= set(report['references'])
+    assert report['end']['tick'] < 20
+    session = replay_session.load_session(trace, result=log, metrics=metrics)
+    session.header['content_registry'] = text.replace('yield_factor = 0.8', 'yield_factor = 0.6')
+    changed = replay_session.replay_session(session, sim_binary=binary)
+    assert not changed['passed'] and 'snapshot' in changed['failed_checks'], changed
 
 
 @pytest.mark.parametrize('architecture', ['centralized', 'per-agent'])

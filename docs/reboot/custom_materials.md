@@ -5,6 +5,13 @@ without adding a Rust enum variant or a per-material action handler. Episode
 data places the raw good in the world; the registry declares its name and a
 recipe; the normal Gather and Process actions carry out the supply chain.
 
+Custom registries support metrics, wildlife and corruption logs, and spectator
+output. For model controllers, pass the registry through `THAW_SIM_EXTRA_ARGS`
+and enable `--economy-tools` to select its recipes. Add `--world-details` for
+mission and research progress, and `--infrastructure-tools` for construction.
+The runner saves the loaded registry and Lua script text in its trace. Command
+replay uses those saved rules even if the original files change or disappear.
+
 Run the short Obsidian-to-Ceramic example from the repository root:
 
 ```sh
@@ -142,6 +149,9 @@ maximum health. If omitted, repairs keep using BuildingMaterial. The
 `can_repair` offer appears only when the structure is damaged, nearby, and the
 scientist carries the required item; the offer names that item in
 `material_item`.
+Observed structures identify a custom repair material in `repair_material_item`
+before the scientist carries it, so the team can plan the supply run. This field
+is omitted for the default BuildingMaterial requirement.
 
 In the [repair mission](../../episodes/custom_material_repair_dev.toml), Ceramic
 builds the CommRelay, a scheduled quake damages it, and Glass repairs it. Both

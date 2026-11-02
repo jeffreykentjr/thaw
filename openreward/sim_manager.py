@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from pathlib import Path
 
 import toml
 
@@ -307,6 +308,8 @@ class SimManager:
         # (None for a sim too old to announce them).
         self.endpoints = None
         self._parsed_config = None
+        self.content_registry_text = None
+        self.lua_mod_text = None
         # Set by start(): the port of the spectator stream when it was
         # assigned per sim ({spectate_port} in THAW_SIM_EXTRA_ARGS, or
         # --zmq-spectate auto; None otherwise) and the endpoint the stream
@@ -393,6 +396,24 @@ class SimManager:
         if _extra_args_need_spectate_port():
             spectate_port = AUTO_PORT if announces else _find_free_port()
         extra_args = _extra_sim_args(spectate_port)
+        # Keep the selected rules with the run, even if their source file is
+        # edited or removed while the controller is running.
+        for flag, attribute, filename in (
+            ("--content-registry", "content_registry_text", "content-registry.toml"),
+            ("--lua-mod", "lua_mod_text", "mechanic.lua"),
+        ):
+            for index, arg in enumerate(extra_args):
+                if arg == flag or arg.startswith(flag + "="):
+                    inline = arg.startswith(flag + "=")
+                    source = arg.split("=", 1)[1] if inline else extra_args[index + 1]
+                    text = Path(source).read_text(encoding="utf-8")
+                    setattr(self, attribute, text)
+                    frozen = Path(self._tmp_dir) / filename
+                    frozen.write_text(text, encoding="utf-8")
+                    if inline:
+                        extra_args[index] = f"{flag}={frozen}"
+                    else:
+                        extra_args[index + 1] = str(frozen)
         self.spectate_endpoint = _spectate_endpoint_of(extra_args)
         cmd.extend(extra_args)
 

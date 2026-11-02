@@ -7207,6 +7207,10 @@ def run_agent(args):
         # only for a fog, messaging, matched-cadence or scripted-seat run so
         # every other header keeps its keys.
         p1_header = {}
+        if getattr(env.sim, "content_registry_text", None) is not None:
+            p1_header["content_registry"] = env.sim.content_registry_text
+        if getattr(env.sim, "lua_mod_text", None) is not None:
+            p1_header["lua_mod"] = env.sim.lua_mod_text
         if getattr(args, "world_details", False):
             p1_header["world_details"] = True
         if infrastructure_tools:

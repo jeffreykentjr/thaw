@@ -138,24 +138,4 @@ fn registry_cli_checks_candidate_data_without_starting_a_sim() {
         .unwrap();
     assert!(!failed.status.success());
     assert!(String::from_utf8_lossy(&failed.stderr).contains("unknown field `bonus`"));
-
-    for recorded_output in [
-        ["--metrics-path", "/tmp/unused-metrics"],
-        ["--zmq-spectate", "auto"],
-        ["--fauna-log", "/tmp/unused-fauna"],
-        ["--corruption-log", "/tmp/unused-corruption"],
-    ] {
-        let refused = Command::new(env!("CARGO_BIN_EXE_thaw-sim"))
-            .args([
-                "--content-registry",
-                path,
-                recorded_output[0],
-                recorded_output[1],
-            ])
-            .output()
-            .unwrap();
-        assert!(!refused.status.success());
-        let error = String::from_utf8_lossy(&refused.stderr);
-        assert!(error.contains("cannot be used with"), "{error}");
-    }
 }

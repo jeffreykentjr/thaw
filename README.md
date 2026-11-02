@@ -241,6 +241,17 @@ The direct scripted baseline is a useful end-to-end example:
     --config latstress_1x --seed 42 --synchronous --no-realtime
 ```
 
+For model controllers, `tools/baselines/llm_agent.py` supports centralized or
+separate scientist control. Enable `--world-details` for mission goals, weather,
+structures and research feedback; add `--economy-tools` for shared storage and
+recipe choices, or `--infrastructure-tools` for construction and repair.
+Custom registries and Lua rules passed through `THAW_SIM_EXTRA_ARGS` are saved
+with the trace and restored by command replay. Start with the
+[storage and recipe guide](docs/reboot/model_economy_tools.md),
+[construction guide](docs/reboot/model_infrastructure_tools.md), and
+[custom-material examples](docs/reboot/custom_materials.md). Select the
+[clock policy](docs/reboot/agents.md) before calibrating an experiment.
+
 ### Watch or replay an episode
 
 The quick start above records an episode and prints replay instructions. For a
@@ -271,7 +282,7 @@ scenario. For a new built-in mechanic, action, or resource type, use the
 
 ## Build and test
 
-Requirements are Rust stable 1.94 or later, CMake, and Python 3.11 or later.
+Requirements are Rust stable 1.95 or later, CMake, and Python 3.11 or later.
 Create the repository virtual environment for Python tools:
 
 ```sh

@@ -782,6 +782,11 @@ pub fn publish_spectator_frame(
                 0.0
             },
             operational: s.operational,
+            repair_material_item: crate::content_registry::builtin()
+                .expect("validated content registry")
+                .repair_material_item_id(s.structure_type)
+                .filter(|item| *item != "building_material")
+                .map(str::to_owned),
         })
         .collect();
     structure_list.sort_by_key(|s| s.structure_id);

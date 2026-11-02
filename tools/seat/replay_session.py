@@ -59,6 +59,7 @@ import gzip
 import hashlib
 import json
 import os
+import shlex
 import sys
 import tempfile
 import time
@@ -701,8 +702,28 @@ def replay_session(session, *, sim_binary=None, log=print, on_tick=None,
     if sim_binary:
         env_vars["THAW_SIM_BINARY"] = str(sim_binary)
     started = time.monotonic()
-    with _env_vars(**env_vars):
-        replayer = Replayer(header, on_tick=on_tick)
+    with tempfile.TemporaryDirectory(prefix="thaw_replay_content_") as content_dir:
+        if "content_registry" in header or "lua_mod" in header:
+            # Recorded rules take precedence over the caller's current files.
+            extra = iter(shlex.split(os.environ.get("THAW_SIM_EXTRA_ARGS", "")))
+            kept = []
+            for arg in extra:
+                if arg in ("--content-registry", "--lua-mod"):
+                    next(extra, None)
+                elif not arg.startswith(("--content-registry=", "--lua-mod=")):
+                    kept.append(arg)
+            for key, filename in (("content_registry", "registry.toml"), ("lua_mod", "mechanic.lua")):
+                if key not in header:
+                    continue
+                text = header[key]
+                if not isinstance(text, str) or not text.strip():
+                    raise NotReplayable(f"the recorded {key} is empty or invalid")
+                path = Path(content_dir) / filename
+                path.write_text(text, encoding="utf-8")
+                kept.extend(["--" + key.replace("_", "-"), str(path)])
+            env_vars["THAW_SIM_EXTRA_ARGS"] = shlex.join(kept)
+        with _env_vars(**env_vars):
+            replayer = Replayer(header, on_tick=on_tick)
     try:
         if on_ready is not None:
             on_ready(replayer)
