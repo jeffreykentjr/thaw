@@ -77,7 +77,7 @@ except ModuleNotFoundError:
     PrefixCache = None
     RoundRobinPolicy = None
     ScriptedPolicy = None
-from openreward import corruption_text, fauna_text
+from openreward import corruption_text, fauna_text, sim_manager
 from openreward.observation import (
     OBSERVATION_INSTRUMENT_VERSION,
     _mechanics_json,
@@ -2572,7 +2572,9 @@ class CorruptionConditionError(ValueError):
 
 
 def config_path_of(config_name) -> Path:
-    return Path(_project_root) / "episodes" / f"{config_name}.toml"
+    candidates = sim_manager.episode_config_candidates(config_name, _project_root)
+    return next((Path(p) for p in candidates if Path(p).is_file()),
+                Path(candidates[0]) if candidates else Path(config_name))
 
 
 def config_has_corruption_schedule(config_name) -> bool:
@@ -3108,6 +3110,19 @@ def require_lm_studio_instance(
 
 
 MECHANICS_BLOCK_HEADER = "MECHANICS (constant for this episode, JSON):"
+
+
+def public_research_graph_text(episode_info):
+    """Show the scientist registration graph without hidden research effects."""
+    tree = (episode_info or {}).get("tech_tree")
+    if not tree:
+        return ""
+    tree = copy.deepcopy(tree)
+    for node in tree.get("nodes", []):
+        if node.get("hide_effect_until_commit"):
+            node.pop("effect", None)
+            node.pop("effects", None)
+    return "\n\nPUBLIC RESEARCH GRAPH: " + json.dumps(tree, sort_keys=True)
 
 
 def mechanics_block_text(episode_info, own_observation=None):
@@ -6996,6 +7011,11 @@ def run_agent(args):
                 for agent_id in range(agent_count)
             }
 
+        if getattr(args, "world_details", False):
+            graph = public_research_graph_text(env.episode_info)
+            initial_prompt += graph
+            per_agent_prompts = {aid: prompt + graph for aid, prompt in per_agent_prompts.items()}
+
         if economy_tools:
             guidance = (
                 "\n\nSTORAGE AND RECIPE TOOLS:\n"
@@ -7169,8 +7189,10 @@ def run_agent(args):
                 injected_sampler=injected_sampler,
             ))
         tool_schema_text = json.dumps(active_tools, sort_keys=True, separators=(",", ":"))
-        config_file = Path(_project_root) / "episodes" / f"{args.config}.toml"
-        config_text = config_file.read_text() if config_file.exists() else ""
+        config_file = config_path_of(args.config)
+        config_text = getattr(env.sim, "config_source_text", None)
+        if config_text is None:
+            config_text = config_file.read_text() if config_file.exists() else ""
         header_provider = model_provider if not per_agent else per_agent_providers[0]
         per_agent_header = (
             {

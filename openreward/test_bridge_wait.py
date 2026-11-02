@@ -6,11 +6,30 @@ from __future__ import annotations
 
 import threading
 import time
+import subprocess
+import sys
 
 import pytest
 
 from openreward import zmq_bridge
 from openreward.zmq_bridge import ObservationWaitTimeout, ZmqBridge
+
+
+def test_close_does_not_hang_with_an_undeliverable_action():
+    code = '''
+import socket
+import zmq
+from openreward.zmq_bridge import ZmqBridge
+s = socket.socket()
+s.bind(("127.0.0.1", 0))
+p = s.getsockname()[1]
+bridge = ZmqBridge({"obs": p, "act": p, "ctrl": p, "state": p})
+bridge._act.send(b"undelivered", flags=zmq.NOBLOCK)
+bridge.close()
+bridge.close()
+'''
+    result = subprocess.run([sys.executable, '-c', code], capture_output=True, text=True, timeout=10)
+    assert result.returncode == 0, result.stderr
 
 
 def _bridge(ticks, requested, final_score=None):

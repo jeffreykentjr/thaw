@@ -7,6 +7,11 @@ and model conditions. Construction, repair and maintenance actions are enabled
 separately with `--infrastructure-tools`; see the [model-control guide](model_infrastructure_tools.md).
 Historical runs and the observation-only supply screen use the default surface.
 
+With research enabled, the model's initial instructions include the scientist
+registration's public research graph: prerequisites, deposit triggers, choice
+groups and visible effects. Effects marked hidden remain absent until the
+team commits and receives the existing discovery observation.
+
 The model runner ordinarily renders the legacy JSON surface. That omits fields
 which the human interface already uses: visible structures, build and repair
 offers, delivery and structure-goal progress, local weather and pollution.

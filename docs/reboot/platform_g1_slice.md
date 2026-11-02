@@ -23,6 +23,11 @@ set. Reports mark these seeds with `seed_exclusion_reason: public_smoke_fixture`
 Every report sets `heldout_evaluation_eligible` to false until held-out
 governance is defined.
 
+The model runner accepts the generated episode's absolute TOML path. Its trace
+records the actual loaded episode hash, and command replay rejects a changed or
+missing file. Enable `--world-details` to expose the public research graph and
+observed research progress to the controller.
+
 From the repository root, this one free command generates and verifies a
 train sample:
 
