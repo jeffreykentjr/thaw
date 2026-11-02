@@ -491,6 +491,160 @@ def terminal_pending_move_reply(command, output, score, end_tick):
     )
 
 
+def _terminal_receipt(command, output, score, end_tick, row, snapshot,
+                      *, action, result, target):
+    """Bind a generic ending reply to the same final action receipt.
+
+    The terminal PUB message can wrap the final dispatch before or after its
+    ordinary reply is built. Only a current public receipt matching the
+    reliable control snapshot permits this projection, in either direction.
+    Explicit failures and other actions retain ordinary result comparison.
+    """
+    got, after = tool_result_reference(output)
+    metadata = output.metadata or {}
+    recorded = row.get("tool_metadata") or {}
+    if not (
+        command.name == action and {command.action_result, got} == {result, "finished"}
+        and isinstance(score, dict) and score.get("outcome") in TERMINAL_OUTCOMES
+        and type(score.get("survival_ticks")) is int
+        and type(command.tick) is int and type(command.tick_after) is int
+        and score["survival_ticks"] == end_tick == after == command.tick_after == command.tick + 1
+        and row.get("dispatched") is True and row.get("action_name") == command.name
+        and row.get("action_result") == command.action_result
+        and row.get("agent_id") == command.agent_id
+        and recorded.get("action_result") == command.action_result
+        and recorded.get("action_type") == action
+        and recorded.get("acting_agent_id") == command.agent_id
+        and type(recorded.get("tick_before")) is int and recorded["tick_before"] == command.tick
+        and type(recorded.get("tick_after")) is int and recorded["tick_after"] == end_tick
+    ):
+        return None
+    terminal_metadata = metadata if got == "finished" else recorded
+    if (terminal_metadata.get("outcome") != score["outcome"]
+            or type(terminal_metadata.get("survival_ticks")) is not int
+            or terminal_metadata["survival_ticks"] != end_tick
+            or (got == "finished" and not output.finished)):
+        return None
+    if got == "finished" and any(
+        key in metadata and metadata[key] != value for key, value in (
+            ("action_type", action), ("acting_agent_id", command.agent_id),
+            ("tick_before", command.tick), ("tick_after", end_tick))
+    ):
+        return None
+    if got == result and (
+        output.finished or metadata.get("action_type") != action
+        or metadata.get("acting_agent_id") != command.agent_id
+        or type(metadata.get("tick_before")) is not int or metadata["tick_before"] != command.tick
+        or type(metadata.get("tick_after")) is not int or metadata["tick_after"] != end_tick
+    ):
+        return None
+    try:
+        import msgpack
+
+        args = json.loads(row["tool_args_json"])
+        args["agent_id"] = command.agent_id
+        if args != command.args:
+            return None
+        public = json.loads(row["tool_result_content"])
+        own = public["agent"]
+        receipt = own["last_action_outcome"]
+        summary = {"action_type": action, "target": target}
+        if (type(public["tick"]) is not int or public["tick"] != end_tick
+                or own["id"] != command.agent_id or receipt["result"] != result
+                or type(receipt["outcome_tick"]) is not int or receipt["outcome_tick"] != end_tick
+                or receipt["action_submitted"] != summary or receipt["action_executed"] != summary):
+            return None
+        if snapshot.get("status") != "ok" or type(snapshot.get("tick")) is not int or snapshot["tick"] != end_tick:
+            return None
+        world = msgpack.unpackb(snapshot["snapshot"], raw=False, strict_map_key=False)
+        if type(world["tick"]) is not int or world["tick"] != end_tick:
+            return None
+        agents = [saved["components"] for saved in world["entities"]["agents"]]
+        agents += [saved["components"][0] for saved in world["entities"]["acting_agents"]]
+        matches = [agent for agent in agents if agent["agent_id"] == command.agent_id]
+        if len(matches) != 1:
+            return None
+        agent = matches[0]
+        actual = dict(agent["action_outcome"])
+        if actual.get("result") != result.capitalize():
+            return None
+        actual["result"] = result
+        if actual != receipt or agent["action_timestamp"] != end_tick:
+            return None
+    except (KeyError, TypeError, ValueError, IndexError):
+        return None
+    proof = {"basis": f"terminal_{action}_receipt", "step": command.step,
+             "agent_id": command.agent_id, "tick": command.tick, "tick_after": end_tick,
+             "recorded": command.action_result, "replay": got, "receipt": receipt}
+    return args, own, agent, world, proof
+
+
+def terminal_deposit_reply(command, output, score, end_tick, row, snapshot):
+    """Require a current successful deposit receipt and an empty deposited slot."""
+    target = command.args.get("target")
+    slot = command.args.get("slot")
+    if type(slot) is not int or slot < 0 or type(target) is not int or target < 0:
+        return None
+    checked = _terminal_receipt(command, output, score, end_tick, row, snapshot,
+                                action="deposit", result="success", target=target)
+    if checked is None:
+        return None
+    _, own, agent, _, proof = checked
+    try:
+        public_slots = [s for s in own["inventory"] if s["slot"] == slot]
+        if (agent["location"] != {"InZone": target}
+                or agent["inventory"]["slots"][slot] is not None
+                or len(public_slots) != 1 or public_slots[0]["item"] is not None
+                or public_slots[0]["quantity"] != 0):
+            return None
+    except (KeyError, TypeError, ValueError, IndexError):
+        return None
+    return proof
+
+
+def terminal_process_reply(command, output, score, end_tick, row, snapshot):
+    """Require the exact processing action to have started on the terminal tick."""
+    args = command.args
+    slot, station = args.get("input_slot"), args.get("station")
+    material, recipe = args.get("building_material", False), args.get("recipe_id")
+    if (type(slot) is not int or slot < 0 or type(station) is not int or station < 0
+            or type(material) is not bool or (recipe is not None and not isinstance(recipe, str))
+            or set(args) - {"agent_id", "input_slot", "station", "building_material", "recipe_id"}):
+        return None
+    checked = _terminal_receipt(command, output, score, end_tick, row, snapshot,
+                                action="process", result="started", target=station)
+    if checked is None:
+        return None
+    _, own, agent, world, proof = checked
+    process = {"input_slot": slot, "station": station, "building_material": material}
+    if recipe is not None:
+        process["recipe_id"] = recipe
+    expected = {"Process": process}
+    try:
+        acting = [saved["components"][1] for saved in world["entities"]["acting_agents"]
+                  if saved["components"][0]["agent_id"] == command.agent_id]
+        if len(acting) != 1:
+            return None
+        ongoing = acting[0]
+        remaining = ongoing["ticks_remaining"]
+        public_slots = [s for s in own["inventory"] if s["slot"] == slot]
+        actual_slot = agent["inventory"]["slots"][slot]
+        if (agent["action_buffer"] != expected or ongoing["action"] != expected
+                or type(ongoing["started_tick"]) is not int or ongoing["started_tick"] != end_tick
+                or type(remaining) is not int or remaining <= 0
+                or proof["receipt"]["detail"] != f"started, ticks_remaining={remaining}"
+                or len(public_slots) != 1 or actual_slot is None
+                or public_slots[0]["item"] != actual_slot["item_type"]
+                or public_slots[0]["quantity"] != actual_slot["quantity"]
+                or type(actual_slot["quantity"]) is not int or actual_slot["quantity"] <= 0):
+            return None
+    except (KeyError, TypeError, ValueError, IndexError):
+        return None
+    proof["process"] = process
+    proof["ticks_remaining"] = remaining
+    return proof
+
+
 def replay_session(session, *, sim_binary=None, log=print, on_tick=None,
                    on_ready=None):
     """Replay a loaded session and return the report (see the module
@@ -570,6 +724,22 @@ def replay_session(session, *, sim_binary=None, log=print, on_tick=None,
                     mismatch(command, f"refused before the sim on replay: {refused[:200]}")
                     continue
                 got_result, got_after = tool_result_reference(output)
+                if (compare_results and terminal_session and command.name == "deposit"
+                        and {command.action_result, got_result} == {"success", "finished"}):
+                    proof = terminal_deposit_reply(
+                        command, output, replayer.terminal(), end_tick,
+                        session.steps[command.order], replayer.env.bridge.request_snapshot())
+                    if proof is not None:
+                        report["terminal_reply_projections"].append(proof)
+                        got_result = command.action_result
+                if (compare_results and terminal_session and command.name == "process"
+                        and {command.action_result, got_result} == {"started", "finished"}):
+                    proof = terminal_process_reply(
+                        command, output, replayer.terminal(), end_tick,
+                        session.steps[command.order], replayer.env.bridge.request_snapshot())
+                    if proof is not None:
+                        report["terminal_reply_projections"].append(proof)
+                        got_result = command.action_result
                 if (compare_results and terminal_session and got_result == "pending"
                         and command.action_result == "finished" and terminal_pending_move_reply(
                         command, output, replayer.terminal(), end_tick)):

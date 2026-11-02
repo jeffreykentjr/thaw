@@ -50,6 +50,8 @@ which cells ran where.
 | `fedora-arxiv-clock-source-sol-coverage-v1-20261031` | main checkout, batch-only archive staging | two allowance-censored Sol sources, traces, logs, metrics, replay logs and pinned simulator; all objects verified by versioned download | 11 | 0.63168 |
 | `fedora-arxiv-observed-latency-reference-20261101` | observed-delay diagnostic checkout, batch-only archive staging | final 72 free reference episodes, two excluded 72-cell instrument attempts and pinned simulator; all objects verified by versioned download | 1081 | 2.23269 |
 | `fedora-arxiv-observation-holding-20261101` | main checkout, batch-only archive staging | 120 free observation-only supply episodes, three excluded four-cell rehearsals and pinned simulator; all objects verified by versioned download | 661 | 3.42604 |
+| `fedora-arxiv-weather-supply-initial-20261101` | weather supply checkout, batch-only archive staging | accepted 240-cell initial weather screen, excluded 240-cell instrument attempt, eight rehearsal and eight failed-test development episodes with exact sources, diagnostic evidence and both pinned simulators; all objects verified by versioned download | 2602 | 10.41285 |
+| `fedora-arxiv-weather-supply-easier-20261101` | frozen weather checkout, batch-only archive staging | accepted 240-cell preset, excluded 240-cell instrument attempt, receipt diagnostics, independent raw audit and fresh replay reports, exact commands and both pinned simulators; all objects verified by versioned download | 2768 | 12.03235 |
 
 Uploaded 2026-09-25. The P4 calibration is scripted only; its rows are committed under `docs/reboot/p4_wp2/` and it has nothing to archive.
 

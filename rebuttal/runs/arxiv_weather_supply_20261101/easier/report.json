@@ -1,0 +1,11 @@
+{
+  "status": "incomplete",
+  "design": "easier",
+  "episodes": 240,
+  "failed": 1,
+  "model_calls": 0,
+  "cost_usd": 0,
+  "model_confirmation_admitted": false,
+  "all_reference_gates_passed": false,
+  "groups": []
+}

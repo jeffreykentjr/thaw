@@ -1,0 +1,5 @@
+*/artifacts/
+runtime/
+development_winnability_failed/
+development_winnability_repaired/
+*.log

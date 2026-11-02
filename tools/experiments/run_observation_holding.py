@@ -26,7 +26,6 @@ sys.path.insert(0,str(ROOT))
 sys.path.insert(0,str(ROOT/'tools/baselines'))
 
 import llm_agent
-from surface_supply_policy import SurfaceSupplyPolicy
 from tools.experiments import run_observed_latency_reference as reference
 from tools.experiments.analyze_level_matrix import bootstrap_mean_ci
 
@@ -73,6 +72,7 @@ def validate_visible_decisions(records,cell):
             or header.get('reasoning_replay')!='by_id' or header.get('tick_rate')!=2
             or header.get('observation_char_limit')!=llm_agent.PRIMARY_OBSERVATION_CHAR_LIMIT
             or header.get('observation_instrument_version')!=llm_agent.OBSERVATION_INSTRUMENT_VERSION
+            or header.get('world_details',False) is not cell.get('world_details',False)
             or header.get('tool_schema')!=tools or header.get('tool_schema_sha256')!=tool_sha
             or header.get('config_sha256')!=reference.sha(ROOT/'episodes'/(cell['config']+'.toml'))
             or not isinstance(header.get('system_prompt'),str)
@@ -114,7 +114,7 @@ def validate_visible_decisions(records,cell):
         if aid in stopped or row.get('max_output_tokens')!=1024:
             raise ValueError('holding decision follows a stopped seat or changes its output cap')
         inputs=[] if latest[aid] is None else [dict(type='function_call_output',output=latest[aid])]
-        expected=SurfaceSupplyPolicy(aid,feedback=cell['policy']=='surface-feedback').decide(
+        expected=llm_agent.build_fake_policy(cell['policy'],2,agent_id=aid).decide(
             dict(instructions=seats[aid]['system_prompt'],input=inputs))
         try:args=json.loads(row.get('tool_args_json') or '{}')
         except (TypeError,ValueError) as exc:raise ValueError('invalid holding tool arguments') from exc
@@ -243,7 +243,8 @@ def inspect(directory,cell,pool):
 
 
 def run_cell(cell,out,binary):
-    name=f"{cell['condition']}_{cell['policy']}_s{cell['seed']}"
+    world='_'+cell['world'] if 'world' in cell else ''
+    name=f"{cell['condition']}_{cell['policy']}{world}_s{cell['seed']}"
     directory=out/'artifacts'/name;directory.mkdir(parents=True,exist_ok=False)
     pool=out/'sources'/(cell['condition']+'.json')
     env=dict(os.environ,THAW_SIM_BINARY=str(binary),THAW_METRICS_PATH=str(directory/'metrics.bin'))

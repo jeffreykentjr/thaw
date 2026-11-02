@@ -1,0 +1,121 @@
+{
+  "status": "reference_screen_complete",
+  "design": "initial",
+  "episodes": 240,
+  "failed": 0,
+  "model_calls": 0,
+  "cost_usd": 0,
+  "model_confirmation_admitted": false,
+  "all_reference_gates_passed": false,
+  "groups": [
+    {
+      "condition": "luna6m_E133B50_replay_f1_peragentnocond",
+      "paired_seeds": 30,
+      "status": "gated_out",
+      "holding": {
+        "competent_on": false,
+        "competent_off": true,
+        "naive_off": true
+      },
+      "required_holding": false,
+      "complete_uncensored": true,
+      "paired_mean_ticks": 4877.666666666667,
+      "paired_mean": 0.2709814814814815,
+      "paired_interval_95": [
+        0.25743518518518516,
+        0.28452777777777777
+      ],
+      "policy_groups": [
+        {
+          "policy": "surface-weather",
+          "world": "off",
+          "n": 30,
+          "wins": 30,
+          "censored": 0,
+          "median_survival_lower_bound": 1.0,
+          "mean_survival_lower_bound": 1.0
+        },
+        {
+          "policy": "surface-weather",
+          "world": "on",
+          "n": 30,
+          "wins": 0,
+          "censored": 0,
+          "median_survival_lower_bound": 0.4688333333333333,
+          "mean_survival_lower_bound": 0.4959259259259259
+        },
+        {
+          "policy": "surface-static",
+          "world": "off",
+          "n": 30,
+          "wins": 30,
+          "censored": 0,
+          "median_survival_lower_bound": 1.0,
+          "mean_survival_lower_bound": 1.0
+        },
+        {
+          "policy": "surface-static",
+          "world": "on",
+          "n": 30,
+          "wins": 0,
+          "censored": 0,
+          "median_survival_lower_bound": 0.22494444444444445,
+          "mean_survival_lower_bound": 0.22494444444444445
+        }
+      ]
+    },
+    {
+      "condition": "solm_E133B50_replay_f1_peragentnocond",
+      "paired_seeds": 30,
+      "status": "gated_out",
+      "holding": {
+        "competent_on": false,
+        "competent_off": true,
+        "naive_off": true
+      },
+      "required_holding": false,
+      "complete_uncensored": true,
+      "paired_mean_ticks": 5854,
+      "paired_mean": 0.32522222222222225,
+      "paired_interval_95": null,
+      "policy_groups": [
+        {
+          "policy": "surface-weather",
+          "world": "off",
+          "n": 30,
+          "wins": 30,
+          "censored": 0,
+          "median_survival_lower_bound": 1.0,
+          "mean_survival_lower_bound": 1.0
+        },
+        {
+          "policy": "surface-weather",
+          "world": "on",
+          "n": 30,
+          "wins": 0,
+          "censored": 0,
+          "median_survival_lower_bound": 0.5501666666666667,
+          "mean_survival_lower_bound": 0.5501666666666667
+        },
+        {
+          "policy": "surface-static",
+          "world": "off",
+          "n": 30,
+          "wins": 30,
+          "censored": 0,
+          "median_survival_lower_bound": 1.0,
+          "mean_survival_lower_bound": 1.0
+        },
+        {
+          "policy": "surface-static",
+          "world": "on",
+          "n": 30,
+          "wins": 0,
+          "censored": 0,
+          "median_survival_lower_bound": 0.22494444444444445,
+          "mean_survival_lower_bound": 0.22494444444444445
+        }
+      ]
+    }
+  ]
+}
