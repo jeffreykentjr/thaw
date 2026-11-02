@@ -517,6 +517,7 @@ def test_per_agent_trace_tokens_match_result_when_the_episode_ends_mid_decision(
 # ---------------------------------------------------------------------------
 
 @requires_sim
+@pytest.mark.local_validation
 def test_heuristic_policy_outlives_roundrobin_on_latstress_in_both_architectures(tmp_path):
     """On the stopped clock, with no step cap, RoundRobinPolicy sends
     malformed arguments and deposits nothing: per agent the clock still moves

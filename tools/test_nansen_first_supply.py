@@ -11,6 +11,8 @@ from unittest import mock
 
 import pytest
 
+pytestmark = [pytest.mark.local_validation]
+
 ROOT = Path(__file__).resolve().parents[1]
 for path in (ROOT, ROOT / "tools/baselines"):
     if str(path) not in sys.path:

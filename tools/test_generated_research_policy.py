@@ -30,6 +30,7 @@ def test_plan_uses_pre_deposit_prerequisites_for_unseen_train_seeds():
 
 
 @pytest.mark.parametrize("seed", (1, 2, 3))
+@pytest.mark.local_validation
 def test_filtered_seat_policy_wins_full_episode_against_passive_team(seed):
     try:
         _find_thaw_sim_binary()
@@ -57,6 +58,7 @@ def test_filtered_seat_policy_wins_full_episode_against_passive_team(seed):
                                         evaluation.GOAL_BUDGET_TICK))
 
 
+@pytest.mark.local_validation
 def test_filtered_seat_policy_can_choose_and_finish_a_generated_branch():
     try:
         _find_thaw_sim_binary()

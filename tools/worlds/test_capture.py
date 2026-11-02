@@ -4,6 +4,8 @@ import json
 
 import pytest
 
+pytestmark = [pytest.mark.local_validation]
+
 from openreward import sim_manager
 from openreward.live_record import replay
 from tools.worlds.capture import capture

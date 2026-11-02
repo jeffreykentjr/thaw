@@ -57,6 +57,7 @@ def test_unsupported_capacity_and_invalid_ids_are_rejected():
         generate(42, zones=3, zone_ids=[1, 1, 3])
 
 
+@pytest.mark.local_validation
 def test_research_fieldwork_requires_research_and_control_before_a_legal_win(tmp_path, monkeypatch):
     from openreward.live_record import replay
     from openreward.live_session import LiveSession

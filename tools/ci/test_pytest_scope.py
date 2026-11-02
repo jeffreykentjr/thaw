@@ -51,12 +51,35 @@ def test_default_pytest_selection_excludes_local_proofs(tmp_path):
     assert '1 deselected' in result.stdout
 
 
-@pytest.mark.parametrize('relative', [
-    'tools/experiments/test_weather_supply_winnability.py',
-    'tools/baselines/test_survival_witnesses.py',
-    'tools/test_g3_full_supply_episode.py',
+@pytest.mark.parametrize('relative,function', [
+    ('tools/experiments/test_weather_supply_winnability.py', None),
+    ('tools/baselines/test_survival_witnesses.py', None),
+    ('tools/test_g3_full_supply_episode.py', None),
+    ('tools/test_nansen_first_supply.py', None),
+    ('tools/test_generated_research_heldout.py',
+     'test_public_smoke_graphs_have_live_goal_and_passive_separation'),
+    ('tools/test_generated_research_heldout.py',
+     'test_policy_uses_acting_seat_capacity_override'),
+    ('tools/test_generated_research_policy.py',
+     'test_filtered_seat_policy_wins_full_episode_against_passive_team'),
+    ('tools/test_generated_research_policy.py',
+     'test_filtered_seat_policy_can_choose_and_finish_a_generated_branch'),
+    ('tools/worlds/test_fauna_mission.py',
+     'test_one_scientist_wins_beside_two_feeding_species_and_replays'),
+    ('tools/worlds/test_generate.py',
+     'test_research_fieldwork_requires_research_and_control_before_a_legal_win'),
+    ('tools/worlds/test_capture.py', None),
+    ('tools/test_generate_tech_graph.py',
+     'test_public_generated_research_goal_has_legal_action_path'),
+    ('tools/test_verify_generated_research.py',
+     'test_playability_check_requires_repeatable_win_and_passive_control'),
+    ('tools/test_r7_reference.py', 'test_classic_live_ci_sentinel'),
+    ('tools/baselines/test_llm_agent_per_agent.py',
+     'test_heuristic_policy_outlives_roundrobin_on_latstress_in_both_architectures'),
+    ('tools/baselines/test_corruption_policy.py',
+     'test_the_detector_files_nothing_on_a_long_null_twin_at_the_sensitive_rung'),
 ])
-def test_full_horizon_proof_keeps_its_local_only_marker(relative):
+def test_full_horizon_proof_keeps_its_local_only_marker(relative, function):
     path = ROOT / relative
     if not path.exists():
         pytest.skip('local proof is not present in this revision')
@@ -64,5 +87,6 @@ def test_full_horizon_proof_keeps_its_local_only_marker(relative):
     spec = importlib.util.spec_from_file_location('weather_local_validation_scope', path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    assert any(mark.name == 'local_validation' for mark in module.pytestmark), (
+    target = getattr(module, function) if function else module
+    assert any(mark.name == 'local_validation' for mark in target.pytestmark), (
         'Full-horizon proofs must remain local-only')

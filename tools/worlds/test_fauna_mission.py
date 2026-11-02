@@ -12,6 +12,7 @@ from tools.worlds.policy import decide
 ROOT = Path(__file__).resolve().parents[2]
 
 
+@pytest.mark.local_validation
 def test_one_scientist_wins_beside_two_feeding_species_and_replays(tmp_path):
     try:
         sim_manager._find_thaw_sim_binary()
