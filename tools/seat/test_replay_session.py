@@ -322,6 +322,169 @@ def test_terminal_pending_move_projection_requires_exact_final_command(change):
     assert rs.terminal_pending_move_reply(command, output, score, end_tick) is (change is None)
 
 
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("change", [None, "failed", "not_terminal", "tool", "after", "before",
+    "score_tick", "score_outcome", "source_score", "source_dispatch", "source_metadata",
+    "source_args", "source_tick", "source_seat", "source_receipt_tick", "source_target",
+    "source_detail", "source_slot", "snapshot_status", "snapshot_tick", "world_tick",
+    "snapshot_seat", "duplicate_seat", "snapshot_result", "snapshot_target", "snapshot_detail",
+    "snapshot_timestamp", "snapshot_location", "snapshot_slot", "missing_snapshot",
+    "wrapper_type", "wrapper_before", "wrapper_seat"])
+def test_terminal_deposit_projection_requires_matching_current_receipts(reverse, change):
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    receipt = dict(action_submitted=dict(action_type="deposit", target=0),
+                   action_executed=dict(action_type="deposit", target=0),
+                   result="success", detail="deposited 2 FilterCompound", outcome_tick=24)
+    normal = dict(action_result="success", action_type="deposit", acting_agent_id=0,
+                  tick_before=23, tick_after=24)
+    terminal = dict(outcome="win", survival_ticks=24, action_result="finished")
+    recorded = dict(normal, **{k: v for k, v in terminal.items()}) if reverse else dict(normal)
+    command = rs.Command(23, 0, 0, "deposit", dict(agent_id=0, slot=0, target=0),
+                         "finished" if reverse else "success", 24, 1)
+    output = SimpleNamespace(finished=not reverse, metadata=dict(normal) if reverse else dict(terminal))
+    public = dict(tick=24, agent=dict(id=0, last_action_outcome=copy.deepcopy(receipt),
+                  inventory=[dict(slot=0, item=None, quantity=0)]))
+    row = dict(dispatched=True, action_name="deposit", action_result=command.action_result,
+               agent_id=0, tool_metadata=recorded, tool_args_json='{"slot":0,"target":0}')
+    actor = dict(agent_id=0, action_outcome=dict(receipt, result="Success"),
+                 action_timestamp=24, location={"InZone":0}, inventory=dict(slots=[None]))
+    world = dict(tick=24, entities=dict(agents=[dict(components=actor)], acting_agents=[]))
+    score = dict(outcome="win", survival_ticks=24)
+    snapshot = dict(status="ok", tick=24)
+    if change == "failed": output.metadata["action_result"] = "failed_precondition"
+    if change == "not_terminal": output.finished = reverse
+    if change == "tool": command = replace(command, name="gather")
+    if change == "after": command = replace(command, tick_after=25)
+    if change == "before": command = replace(command, tick=22)
+    if change == "score_tick": score["survival_ticks"] = 25
+    if change == "score_outcome": score["outcome"] = "infrastructure_error"
+    if change == "source_score":
+        (recorded if reverse else output.metadata)["survival_ticks"] = 25
+    if change == "wrapper_type": output.metadata["action_type"] = "gather"
+    if change == "wrapper_before": output.metadata["tick_before"] = 22
+    if change == "wrapper_seat": output.metadata["acting_agent_id"] = 1
+    if change == "source_dispatch": row["dispatched"] = False
+    if change == "source_metadata": recorded["action_result"] = "failed_precondition"
+    if change == "source_args": row["tool_args_json"] = '{"slot":1,"target":0}'
+    if change == "source_tick": public["tick"] = 23
+    if change == "source_seat": public["agent"]["id"] = 1
+    if change == "source_receipt_tick": public["agent"]["last_action_outcome"]["outcome_tick"] = 23
+    if change == "source_target": public["agent"]["last_action_outcome"]["action_submitted"]["target"] = 1
+    if change == "source_detail": public["agent"]["last_action_outcome"]["detail"] = "deposited 3 HeatCell"
+    if change == "source_slot": public["agent"]["inventory"][0]["item"] = "FilterCompound"
+    if change == "snapshot_status": snapshot["status"] = "error"
+    if change == "snapshot_tick": snapshot["tick"] = 23
+    if change == "world_tick": world["tick"] = 23
+    if change == "snapshot_seat": actor["agent_id"] = 1
+    if change == "duplicate_seat": world["entities"]["agents"].append(dict(components=copy.deepcopy(actor)))
+    if change == "snapshot_result": actor["action_outcome"]["result"] = "FailedPrecondition"
+    if change == "snapshot_target": actor["action_outcome"]["action_executed"] = dict(action_type="deposit",target=1)
+    if change == "snapshot_detail": actor["action_outcome"]["detail"] = "deposited 3 HeatCell"
+    if change == "snapshot_timestamp": actor["action_timestamp"] = 23
+    if change == "snapshot_location": actor["location"] = {"InZone":1}
+    if change == "snapshot_slot": actor["inventory"]["slots"][0] = {"item_type":"FilterCompound"}
+    row["tool_result_content"] = json.dumps(public)
+    snapshot["snapshot"] = msgpack.packb(world, use_bin_type=True)
+    if change == "missing_snapshot": snapshot.pop("snapshot")
+    proof = rs.terminal_deposit_reply(command, output, score, 24, row, snapshot)
+    assert bool(proof) is (change is None)
+    if proof:
+        assert proof["receipt"] == receipt and proof["basis"] == "terminal_deposit_receipt"
+
+@pytest.mark.parametrize("reverse", [False, True])
+@pytest.mark.parametrize("change", [None, "failed", "not_terminal", "tool", "after", "before",
+    "score_tick", "score_outcome", "source_score", "source_dispatch", "source_metadata",
+    "source_args", "source_tick", "source_seat", "source_receipt_tick", "source_target",
+    "source_detail", "source_slot", "source_quantity", "snapshot_status", "snapshot_tick", "world_tick",
+    "snapshot_seat", "duplicate_seat", "snapshot_result", "snapshot_target", "snapshot_detail",
+    "snapshot_timestamp", "snapshot_slot", "missing_snapshot", "wrapper_type", "wrapper_before",
+    "wrapper_seat", "no_ongoing", "ongoing_action", "ongoing_started", "ongoing_remaining",
+    "ongoing_remaining_bool", "buffer_slot", "buffer_station", "buffer_material", "buffer_recipe",
+    "ongoing_material", "ongoing_recipe", "unknown_arg", "bool_slot", "negative_station"])
+def test_terminal_process_projection_requires_exact_started_action(reverse, change):
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    summary = dict(action_type="process", target=0)
+    receipt = dict(action_submitted=copy.deepcopy(summary), action_executed=copy.deepcopy(summary),
+                   result="started", detail="started, ticks_remaining=30", outcome_tick=24)
+    normal = dict(action_result="started", action_type="process", acting_agent_id=0,
+                  tick_before=23, tick_after=24)
+    terminal = dict(outcome="win", survival_ticks=24, action_result="finished")
+    recorded = dict(normal, **terminal) if reverse else dict(normal)
+    command = rs.Command(23, 0, 0, "process", dict(agent_id=0, input_slot=0, station=0),
+                         "finished" if reverse else "started", 24, 1)
+    output = SimpleNamespace(finished=not reverse, metadata=dict(normal) if reverse else dict(terminal))
+    public = dict(tick=24, agent=dict(id=0, last_action_outcome=copy.deepcopy(receipt),
+                  inventory=[dict(slot=0, item="CryoCrystal", quantity=5)]))
+    row = dict(dispatched=True, action_name="process", action_result=command.action_result,
+               agent_id=0, tool_metadata=recorded, tool_args_json='{"input_slot":0,"station":0}')
+    process = dict(input_slot=0, station=0, building_material=False)
+    actor = dict(agent_id=0, action_outcome=dict(receipt, result="Started"), action_timestamp=24,
+                 action_buffer=dict(Process=copy.deepcopy(process)),
+                 inventory=dict(slots=[dict(item_type="CryoCrystal",quantity=5)]))
+    ongoing = dict(action=dict(Process=copy.deepcopy(process)), started_tick=24, ticks_remaining=30)
+    world = dict(tick=24, entities=dict(agents=[], acting_agents=[dict(components=[actor,ongoing])]))
+    score = dict(outcome="win", survival_ticks=24)
+    snapshot = dict(status="ok", tick=24)
+    if change == "failed": output.metadata["action_result"] = "failed_precondition"
+    if change == "not_terminal": output.finished = reverse
+    if change == "tool": command = replace(command, name="gather")
+    if change == "after": command = replace(command, tick_after=25)
+    if change == "before": command = replace(command, tick=22)
+    if change == "score_tick": score["survival_ticks"] = 25
+    if change == "score_outcome": score["outcome"] = "infrastructure_error"
+    if change == "source_score": (recorded if reverse else output.metadata)["survival_ticks"] = 25
+    if change == "wrapper_type": output.metadata["action_type"] = "gather"
+    if change == "wrapper_before": output.metadata["tick_before"] = 22
+    if change == "wrapper_seat": output.metadata["acting_agent_id"] = 1
+    if change == "source_dispatch": row["dispatched"] = False
+    if change == "source_metadata": recorded["action_result"] = "failed_precondition"
+    if change == "source_args": row["tool_args_json"] = '{"input_slot":1,"station":0}'
+    if change == "source_tick": public["tick"] = 23
+    if change == "source_seat": public["agent"]["id"] = 1
+    if change == "source_receipt_tick": public["agent"]["last_action_outcome"]["outcome_tick"] = 23
+    if change == "source_target": public["agent"]["last_action_outcome"]["action_submitted"]["target"] = 1
+    if change == "source_detail": public["agent"]["last_action_outcome"]["detail"] = "started, ticks_remaining=29"
+    if change == "source_slot": public["agent"]["inventory"][0]["item"] = "Ore"
+    if change == "source_quantity": public["agent"]["inventory"][0]["quantity"] = 4
+    if change == "snapshot_status": snapshot["status"] = "error"
+    if change == "snapshot_tick": snapshot["tick"] = 23
+    if change == "world_tick": world["tick"] = 23
+    if change == "snapshot_seat": actor["agent_id"] = 1
+    if change == "duplicate_seat": world["entities"]["agents"].append(dict(components=copy.deepcopy(actor)))
+    if change == "snapshot_result": actor["action_outcome"]["result"] = "FailedPrecondition"
+    if change == "snapshot_target": actor["action_outcome"]["action_executed"] = dict(action_type="process",target=1)
+    if change == "snapshot_detail": actor["action_outcome"]["detail"] = "started, ticks_remaining=29"
+    if change == "snapshot_timestamp": actor["action_timestamp"] = 23
+    if change == "snapshot_slot": actor["inventory"]["slots"][0] = None
+    if change == "no_ongoing": world["entities"]["agents"] = [dict(components=actor)]; world["entities"]["acting_agents"] = []
+    if change == "ongoing_action": ongoing["action"] = {"Gather": {"resource_node": 1}}
+    if change == "ongoing_started": ongoing["started_tick"] = 23
+    if change == "ongoing_remaining": ongoing["ticks_remaining"] = 0
+    if change == "ongoing_remaining_bool": ongoing["ticks_remaining"] = True
+    if change == "buffer_slot": actor["action_buffer"]["Process"]["input_slot"] = 1
+    if change == "buffer_station": actor["action_buffer"]["Process"]["station"] = 1
+    if change == "buffer_material": actor["action_buffer"]["Process"]["building_material"] = True
+    if change == "buffer_recipe": actor["action_buffer"]["Process"]["recipe_id"] = "other_recipe"
+    if change == "ongoing_material": ongoing["action"]["Process"]["building_material"] = True
+    if change == "ongoing_recipe": ongoing["action"]["Process"]["recipe_id"] = "other_recipe"
+    if change == "unknown_arg": command.args["unknown"] = 1; row["tool_args_json"] = json.dumps(command.args)
+    if change == "bool_slot": command.args["input_slot"] = False; row["tool_args_json"] = json.dumps(command.args)
+    if change == "negative_station": command.args["station"] = -1; row["tool_args_json"] = json.dumps(command.args)
+    row["tool_result_content"] = json.dumps(public)
+    snapshot["snapshot"] = msgpack.packb(world, use_bin_type=True)
+    if change == "missing_snapshot": snapshot.pop("snapshot")
+    proof = rs.terminal_process_reply(command, output, score, 24, row, snapshot)
+    assert bool(proof) is (change is None)
+    if proof:
+        assert proof["receipt"] == receipt and proof["basis"] == "terminal_process_receipt"
+        assert proof["process"] == process and proof["ticks_remaining"] == 30
+
+
 def test_terminal_seat_projection_ignores_only_transport_republish_count():
     source = {"tick": 24, "resources": {"episode_outcome": {
         "republishes": 1, "published": True, "score": {"outcome": "win"}}},

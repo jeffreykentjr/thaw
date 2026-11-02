@@ -3667,7 +3667,7 @@ def converse_reasoning_replay_label(args):
     return CONVERSE_REASONING_REPLAY_LABEL
 
 
-SURFACE_SUPPLY_POLICIES = ("surface-feedback", "surface-rotation")
+SURFACE_SUPPLY_POLICIES = ("surface-feedback", "surface-rotation", "surface-weather", "surface-static")
 FAKE_POLICY_NAMES = ("roundrobin", "heuristic", "heuristic-mem", "heuristic-comms",
                      *SURFACE_SUPPLY_POLICIES)
 # The fog policies (per agent only). heuristic-mem is heuristic_mem and
@@ -4095,7 +4095,8 @@ def build_fake_policy(spec, agent_count, *, env=None, agent_id=None, seed=None,
         if agent_count != 2 or agent_id is None:
             raise ValueError("surface supply needs two separate scientist controllers")
         from surface_supply_policy import SurfaceSupplyPolicy
-        return SurfaceSupplyPolicy(agent_id, feedback=spec == "surface-feedback")
+        return SurfaceSupplyPolicy(agent_id, feedback=spec != "surface-rotation",
+            route_mode={"surface-weather":"weather","surface-static":"static"}.get(spec,"direct"))
     if spec in CORRUPTION_FAKE_POLICIES:
         if env is None:
             raise ValueError(f"--fake-policy {spec} needs the environment")
@@ -8359,8 +8360,9 @@ def main():
             "heuristic-detector, heuristic-detector2, heuristic-paranoid, "
             "heuristic-sweep and heuristic-sweep-self (all but blind need "
             "tools/baselines/corruption_policy.py), "
-            "surface-feedback and surface-rotation (two separate scientists, "
-            "rendered tool JSON only), or scripted:<path to a JSON list of scripted responses>"
+            "surface-feedback, surface-rotation, surface-weather and surface-static "
+            "(two separate scientists, rendered tool JSON only), or "
+            "scripted:<path to a JSON list of scripted responses>"
         ),
     )
     parser.add_argument(
@@ -8550,7 +8552,7 @@ def main():
     if not fake_policy_spec_valid(args.fake_policy):
         parser.error(
             "--fake-policy must be roundrobin, heuristic, surface-feedback, "
-            "surface-rotation, heuristic-mem, "
+            "surface-rotation, surface-weather, surface-static, heuristic-mem, "
             "heuristic-comms (optionally with -mis, or with -fresh<N>) or "
             "scripted:<path>"
         )

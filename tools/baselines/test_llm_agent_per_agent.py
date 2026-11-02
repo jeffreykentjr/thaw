@@ -1327,6 +1327,44 @@ def test_surface_supply_uses_only_rendered_request_and_shared_legal_offers():
     assert feedback.decide(request) == ('observe',{})
 
 
+@pytest.mark.parametrize('multiplier,hop',[(None,3),(.5,3),(.03,4),(0.,4)])
+def test_route_supply_uses_observed_speed_before_choosing_an_explicit_hop(multiplier,hop):
+    request,obs=_surface_request(tick=42)
+    request['instructions']=request['instructions'].split('Routes:')[0]+(
+        'Routes: R3: Z0<->Z3 len=94.8683 | R4: Z3<->Z4 len=90.0 | R7: Z0<->Z4 len=182.483')
+    obs['agent']['id']=1
+    obs['visible_routes']=[dict(route_id=i,traversable=True) for i in (3,4,7)]
+    if multiplier is not None:
+        obs['visible_routes'][0].update(movement_speed_multiplier=multiplier,slowdown_ends_at_tick=12000)
+    obs['world']=[dict(zone_id=z,resources=[dict(type='CryoCrystal',quantity=80,quality=q,accessible=True)])
+                  for z,q in ((3,.9),(4,.8))]
+    request['input'][-1]['output']=json.dumps(obs)
+    class Forbidden:
+        def __getattribute__(self,name):raise AssertionError('environment access: '+name)
+    aware=llm_agent.build_fake_policy('surface-weather',2,env=Forbidden(),agent_id=1)
+    static=llm_agent.build_fake_policy('surface-static',2,env=Forbidden(),agent_id=1)
+    assert static.decide(request)==('move_to',dict(target_zone=3))
+    assert aware.decide(request)==('move_to',dict(target_zone=hop))
+    request['private_future_weather']={'route':7,'speed':0}
+    request['private_other_scientist']={'weather':'different'}
+    assert aware.decide(request)==('move_to',dict(target_zone=hop))
+    # Reaching an intermediate site must not silently abandon the resource
+    # destination whose round-trip cost selected the first hop.
+    obs['agent']['zone']=4
+    obs['available_actions']['can_gather']=[dict(node_id=14,resource_type='CryoCrystal',
+                                               estimated_quantity=80,estimated_quality=.8)]
+    request['input'][-1]['output']=json.dumps(obs)
+    assert aware.decide(request)==static.decide(request)==('move_to',dict(target_zone=3))
+    obs['agent']['inventory'][0].update(item='CryoCrystal',quantity=5)
+    request['input'][-1]['output']=json.dumps(obs)
+    assert aware.decide(request)==('gather',dict(resource_node=14))
+    obs['visible_routes'].pop()
+    request['input'][-1]['output']=json.dumps(obs)
+    with pytest.raises(ValueError,match='every public route'):
+        aware.decide(request)
+    assert aware.decide(dict(instructions=request['instructions'],input=[]))==('observe',{})
+
+
 def test_surface_supply_build_never_accesses_an_environment():
     class Forbidden:
         def __getattribute__(self,name):

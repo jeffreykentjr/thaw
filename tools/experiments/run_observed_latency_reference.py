@@ -63,7 +63,8 @@ def command(cell, directory, pool):
         "--latency-replay-rate", str(cell["rate"]), "--sample-model-latency-only",
         "--injected-latency-file", str(pool), "--injected-latency-seed", str(cell["sampler_seed"]),
         "--final-snapshot", "on", "--step-log", str(directory/"trace.jsonl"),
-        "--condition-id", directory.name, "--run-id", "free-observed-delay/"+directory.name]
+        "--condition-id", directory.name, "--run-id", "free-observed-delay/"+directory.name] + (
+            ["--world-details"] if cell.get("world_details",False) else [])
 
 
 def validate_draws(records, cell, pool):
