@@ -8,8 +8,13 @@ more efficient.
 ## How the example works
 
 Run `episodes/processing_yield_research_dev.toml`. It is a mechanic demo with no
-mission victory objective. Depositing a HeatCell commits
-the `thermal_focus` research choice. That choice keeps its existing thermal
+mission victory objective. The required raw materials are available at the station,
+and the 3000-tick episode leaves room to try the recipes. With fresh crystal
+of quality 1, the filter recipe produces two units before research and three
+afterward.
+
+Depositing a HeatCell commits the `thermal_focus` research choice. That choice
+keeps its existing thermal
 drain reduction and also increases the output yield of
 `cryo_crystal_to_filter_compound` by 50 percent. The bonus does not change the
 FuelRod recipe or apply before the choice is committed.

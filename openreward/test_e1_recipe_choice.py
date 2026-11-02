@@ -227,6 +227,53 @@ def test_cryo_recipe_candidate_changes_live_yield_and_filtered_offer(tmp_path, m
     assert default_fuel > changed_fuel
 
 
+def test_shipped_recipe_demo_supports_research_and_blending_from_normal_start(monkeypatch):
+    root = Path(__file__).parents[1]
+    monkeypatch.setenv('THAW_SIM_EXTRA_ARGS',
+                       f'--content-registry {root / "thaw-sim/content/registry_recipe_options.toml"}')
+    with ThawMultiSeat() as env:
+        state = env.reset(str(root / 'episodes/processing_yield_research_dev.toml'), seed=42)
+
+        def gather(material):
+            nonlocal state
+            node = next(n for n in state.observations[0]['available_actions']['can_gather']
+                        if n['resource_type'] == material)
+            state = _until(env, {'Gather': {'resource_node': node['node_id']}})
+            return next(s['slot_index'] for s in state.observations[0]['self_state']['inventory']
+                        if s['item_type'] == material)
+
+        def process(slot, recipe=None):
+            nonlocal state
+            args = {'input_slot': slot, 'station': 0}
+            if recipe:
+                args['recipe_id'] = recipe
+            state = _until(env, {'Process': args})
+            return next(s for s in state.observations[0]['self_state']['inventory']
+                        if s['item_type'] in {'HeatCell', 'FilterCompound'})
+
+        def deposit(product):
+            nonlocal state
+            state = _until(env, {'Deposit': {'target': 0, 'slot': product['slot_index']}})
+
+        before = process(gather('CryoCrystal'), 'cryo_crystal_to_filter_compound')
+        assert before['quantity'] == 2
+        deposit(before)
+        heat = process(gather('GeothermalOre'))
+        deposit(heat)
+        assert 'thermal_focus' in state.observations[0]['research_unlocked']
+        after = process(gather('CryoCrystal'), 'cryo_crystal_to_filter_compound')
+        assert after['quantity'] == 3
+        deposit(after)
+        primary = gather('CryoCrystal')
+        gather('XenofloraSample')
+        blended = process(primary, 'cryo_xenoflora_to_filter_compound')
+        assert blended['quantity'] == 2  # The bonus targets the other recipe only.
+        inventory = state.observations[0]['self_state']['inventory']
+        assert not any(s['quantity'] > 0 and s['item_type'] in {'CryoCrystal', 'XenofloraSample'}
+                       for s in inventory)
+        assert state.tick < 80 and not state.terminated
+
+
 def test_cryo_choice_can_restore_biofilter_when_xenoflora_is_unavailable(tmp_path):
     config = toml.load(Path(__file__).parents[1] / "episodes/level0_1x.toml")
     config["params"].update(gather_duration=2, process_duration=2,

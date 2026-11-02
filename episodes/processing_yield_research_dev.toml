@@ -1,13 +1,13 @@
-# Opt-in E2 research choice, derived from level0_1x. Legacy config stays unchanged.
-# Level 0: canonical base-tick physics (no temporal compression), thaw zeroed.
+# Try processing choices and their research bonus with materials at the station.
+# Based on Level 0 with canonical base-tick physics and no thaw.
 
 seed = 42
 tick_rate = 60
 realtime_lock = false
 mode = "endurance"
-max_ticks = 80
+max_ticks = 3000
 [[resources]]
-zone_id = 1
+zone_id = 0
 resource_type = "geothermal_ore"
 quantity_max = 80.0
 quality = 0.7
@@ -16,7 +16,7 @@ requires_thaw_level = 0.0
 harvest_noise = 2.0
 
 [[resources]]
-zone_id = 1
+zone_id = 0
 resource_type = "xenoflora_sample"
 quantity_max = 80.0
 quality = 0.7
@@ -34,10 +34,10 @@ requires_thaw_level = 0.0
 harvest_noise = 2.5
 
 [[resources]]
-zone_id = 3
+zone_id = 0
 resource_type = "cryo_crystal"
 quantity_max = 80.0
-quality = 0.9
+quality = 1.0
 regen_rate = 0.0036
 requires_thaw_level = 0.0
 harvest_noise = 1.0

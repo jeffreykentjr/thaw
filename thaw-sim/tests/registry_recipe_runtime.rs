@@ -69,29 +69,15 @@ fn custom_recipe_is_offered_and_processes_into_its_declared_output() {
         "/content/registry_recipe_options.toml"
     );
     let endpoints_path = temp.path().join("endpoints.json");
-    let episode_path = temp.path().join("nearby_cryo.toml");
-
-    let mut episode: toml::Value = toml::from_str(include_str!(
-        "../../episodes/processing_yield_research_dev.toml"
-    ))
-    .unwrap();
-    let resources = episode["resources"].as_array_mut().unwrap();
-    let cryo = resources
-        .iter_mut()
-        .find(|resource| resource["resource_type"].as_str() == Some("cryo_crystal"))
-        .unwrap();
-    cryo["zone_id"] = toml::Value::Integer(0);
-    let xenoflora = resources
-        .iter_mut()
-        .find(|resource| resource["resource_type"].as_str() == Some("xenoflora_sample"))
-        .unwrap();
-    xenoflora["zone_id"] = toml::Value::Integer(0);
-    std::fs::write(&episode_path, toml::to_string(&episode).unwrap()).unwrap();
+    let episode_path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../episodes/processing_yield_research_dev.toml"
+    );
 
     let child = Command::new(env!("CARGO_BIN_EXE_thaw-sim"))
         .args([
             "--config",
-            episode_path.to_str().unwrap(),
+            episode_path,
             "--content-registry",
             registry,
             "--json-mode",
