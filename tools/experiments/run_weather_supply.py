@@ -23,7 +23,8 @@ from tools.experiments.analyze_level_matrix import bootstrap_mean_ci
 POLICIES = ('surface-weather','surface-static')
 WORLDS = ('off','on')
 DESIGNS = {'initial':('econ',tuple(range(1001,1031))),
-           'easier':('level0',tuple(range(1101,1131)))}
+           'easier':('level0',tuple(range(1101,1131))),
+           'current':('level0',tuple(range(1201,1231)))}
 HORIZON = 18000
 SETTINGS = dict(rate=8,minimum_effect_ticks=1800,holding_min_ticks=16200,
                 bootstrap_seed=10301,bootstrap_repeats=2000,
@@ -175,8 +176,11 @@ def validate_initial(record,binary,source_pools=None):
         raise ValueError('weather repeat is allowed only when required holding fails')
 
 
-def check(out,binary):
+def check(out,binary,source_binary=None):
     declared=reference.read(out/'declaration.json')
+    source_binary = source_binary or binary
+    if declared.get('source_binary_sha256',declared['binary_sha256']) != reference.sha(source_binary):
+        raise ValueError('weather timing-source simulator differs')
     holding.validate_source_commit(declared.get('runner_commit'))
     design,rehearsal=declared['design'],declared['rehearsal']
     cells=planned_cells(design,rehearsal)
@@ -187,7 +191,7 @@ def check(out,binary):
         raise ValueError('weather declaration, interface, build or configurations differ')
     with tempfile.TemporaryDirectory(prefix='thaw-weather-sources-') as tmp:
         batches=sorted({Path(i['source_batch']) for i in declared['source_pools'].values()})
-        if reference.prepare_sources(batches,Path(tmp),binary)!=declared['source_pools']:
+        if reference.prepare_sources(batches,Path(tmp),source_binary)!=declared['source_pools']:
             raise ValueError('weather timing source identities differ')
     for condition,identity in declared['source_pools'].items():
         if reference.sha(out/'sources'/(condition+'.json'))!=identity['pool_sha256']:
@@ -221,6 +225,8 @@ def main(argv=None):
     parser.add_argument('--source-batch',type=Path,action='append',required=True)
     parser.add_argument('--out-dir',type=Path,required=True)
     parser.add_argument('--sim-binary',type=Path,required=True)
+    parser.add_argument('--source-sim-binary',type=Path,
+                        help='simulator used to verify historical timing sources (defaults to --sim-binary)')
     parser.add_argument('--design',choices=DESIGNS,default='initial')
     parser.add_argument('--initial-dir',type=Path)
     parser.add_argument('--rehearsal',action='store_true')
@@ -230,7 +236,10 @@ def main(argv=None):
     args=parser.parse_args(argv)
     if args.plan_only:print(json.dumps(planned_cells(args.design,args.rehearsal),indent=2));return 0
     out,binary=args.out_dir.resolve(),args.sim_binary.resolve()
-    if args.check:print(json.dumps(check(out,binary),indent=2));return 0
+    source_binary = (args.source_sim_binary or binary).resolve()
+    if args.check:print(json.dumps(check(out,binary,source_binary),indent=2));return 0
+    if args.design != 'current' and source_binary != binary:
+        raise ValueError('separate timing-source simulator is supported for the current-interface screen')
     if out.exists():raise FileExistsError(out)
     initial_record=None
     if args.design=='easier' and not args.rehearsal:
@@ -238,7 +247,7 @@ def main(argv=None):
         initial_record=dict(directory=str(args.initial_dir.resolve()),report_sha256=reference.sha(args.initial_dir/'report.json'))
         validate_initial(initial_record,binary)
     with tempfile.TemporaryDirectory(prefix='thaw-weather-prepare-') as tmp:
-        identities=reference.prepare_sources([p.resolve() for p in args.source_batch],Path(tmp),binary)
+        identities=reference.prepare_sources([p.resolve() for p in args.source_batch],Path(tmp),source_binary)
         if initial_record is not None and reference.read(Path(initial_record['directory'])/'declaration.json')['source_pools']!=identities:
             raise ValueError('weather repeat cannot replace timing sources')
         out.mkdir(parents=True,exist_ok=False);shutil.copytree(Path(tmp)/'sources',out/'sources')
@@ -247,6 +256,8 @@ def main(argv=None):
         binary_sha256=reference.sha(binary),configs=config_hashes(cells),
         runner_commit=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip(),
         initial_record=initial_record,model_calls=0,cost_usd=0,model_confirmation_admitted=False)
+    if source_binary != binary:
+        declared['source_binary_sha256'] = reference.sha(source_binary)
     holding.validate_source_commit(declared['runner_commit'])
     (out/'declaration.json').write_text(json.dumps(declared,indent=2)+'\n')
     rows=[]
