@@ -1679,6 +1679,7 @@ def build_command(
     mechanics_in_system_prompt: bool = DEFAULT_MECHANICS_IN_SYSTEM_PROMPT,
     world_details: bool = False,
     infrastructure_tools: bool = False,
+    economy_tools: bool = False,
     fake_latency_ms: float = DEFAULT_FAKE_LATENCY_MS,
     injected_latency_file=None,
     sample_model_latency_only: bool = False,
@@ -1912,6 +1913,8 @@ def build_command(
     assigned = assigned_arm_ticks(cell["cadence_arm"])
     if world_details:
         cmd += ["--world-details"]
+    if economy_tools:
+        cmd += ["--economy-tools"]
     if infrastructure_tools:
         if not world_details:
             raise ValueError("infrastructure tools require world details for visible offers")
@@ -3248,6 +3251,7 @@ def command_for_args(cell: dict, seed: int, paths: dict[str, Path], args) -> lis
         mechanics_in_system_prompt=mechanics_flag(args),
         world_details=bool(getattr(args, "llm_world_details", False)),
         infrastructure_tools=bool(getattr(args, "llm_infrastructure_tools", False)),
+        economy_tools=bool(getattr(args, "llm_economy_tools", False)),
         fake_latency_ms=getattr(args, "fake_latency_ms", DEFAULT_FAKE_LATENCY_MS),
         fake_policy=getattr(args, "llm_fake_policy", None),
         seat_model_budget_usd=getattr(args, "llm_seat_model_budget_usd", None),
@@ -3836,6 +3840,7 @@ def _build_manifest(
             "mechanics_in_system_prompt": mechanics_flag(args),
             **({"world_details": True} if getattr(args, "llm_world_details", False) else {}),
             **({"infrastructure_tools": True} if getattr(args, "llm_infrastructure_tools", False) else {}),
+            **({"economy_tools": True} if getattr(args, "llm_economy_tools", False) else {}),
             "fake_latency_ms": args.fake_latency_ms,
             "compaction_mode": getattr(args, "llm_compaction_mode", DEFAULT_COMPACTION_MODE),
             "context_budget_tokens": getattr(
@@ -4706,6 +4711,7 @@ def print_plan(
         f"mechanics_in_system_prompt={mechanics_flag(args)} "
         f"{'world_details=True ' if getattr(args, 'llm_world_details', False) else ''}"
         f"{'infrastructure_tools=True ' if getattr(args, 'llm_infrastructure_tools', False) else ''}"
+        f"{'economy_tools=True ' if getattr(args, 'llm_economy_tools', False) else ''}"
         f"compaction={getattr(args, 'llm_compaction_mode', DEFAULT_COMPACTION_MODE)}"
         f"/{getattr(args, 'llm_context_budget', DEFAULT_CONTEXT_BUDGET_TOKENS)} "
         f"max_output_tokens={resolve_max_output_tokens(args)} "
@@ -4825,6 +4831,9 @@ def prereg_check(args, llm_seed_list=(), cells=None) -> list:
     if getattr(args, "llm_infrastructure_tools", False) and (
             cells is None or any(c.get("stratum") == "llm" for c in cells)):
         divs.append(module.Divergence("args.infrastructure_tools", False, True, "resolved args"))
+    if getattr(args, "llm_economy_tools", False) and (
+            cells is None or any(c.get("stratum") == "llm" for c in cells)):
+        divs.append(module.Divergence("args.economy_tools", False, True, "resolved args"))
     return divs
 
 
@@ -5866,6 +5875,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "legacy surface that repeats it in every observation. Recorded in the "
         "manifest and every summary row; differs from the preregistered "
         "instrument, see the LLM instrument comment near the top of this file.",
+    )
+    parser.add_argument(
+        "--llm-economy-tools", action="store_true", default=argparse.SUPPRESS,
+        help="Offer shared raw storage and explicit processing recipe choices to model controllers. "
+             "Changes the experimental tool surface; does not enable episode mechanics.",
     )
     parser.add_argument(
         "--llm-infrastructure-tools", action="store_true", default=argparse.SUPPRESS,
