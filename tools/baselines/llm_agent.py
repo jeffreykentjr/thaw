@@ -3724,7 +3724,8 @@ def converse_reasoning_replay_label(args):
 
 SURFACE_SUPPLY_POLICIES = ("surface-feedback", "surface-rotation", "surface-weather", "surface-static")
 SURFACE_RESEARCH_POLICIES = ("surface-research-aware", "surface-research-thermal-first")
-PUBLIC_INPUT_POLICIES = SURFACE_SUPPLY_POLICIES + SURFACE_RESEARCH_POLICIES
+SURFACE_COMMANDER_POLICIES = ("surface-commander", "surface-commander-rotation")
+PUBLIC_INPUT_POLICIES = SURFACE_SUPPLY_POLICIES + SURFACE_RESEARCH_POLICIES + SURFACE_COMMANDER_POLICIES
 FAKE_POLICY_NAMES = ("roundrobin", "heuristic", "heuristic-mem", "heuristic-comms",
                      *PUBLIC_INPUT_POLICIES)
 # The fog policies (per agent only). heuristic-mem is heuristic_mem and
@@ -4148,6 +4149,11 @@ def build_fake_policy(spec, agent_count, *, env=None, agent_id=None, seed=None,
         )
     if spec == "roundrobin":
         return RoundRobinPolicy(agent_count)
+    if spec in SURFACE_COMMANDER_POLICIES:
+        if agent_count != 2 or agent_id is not None:
+            raise ValueError("surface commander needs one controller and two scientists")
+        from surface_commander_policy import SurfaceCommanderPolicy
+        return SurfaceCommanderPolicy(feedback=spec == "surface-commander")
     if spec in SURFACE_RESEARCH_POLICIES:
         if agent_count != 2 or agent_id is None:
             raise ValueError("surface research needs two separate scientist controllers")

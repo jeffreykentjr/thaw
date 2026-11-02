@@ -339,3 +339,19 @@ def test_injected_summary_failures_fall_back_and_are_flagged():
     assert first[0]["compaction_index"] == 1
     for meta, summary, usage in later:
         assert meta["summary_status"] == "completed" and usage is not None and summary != SUMMARY_FALLBACK
+
+
+def test_chained_policy_sees_effective_history_without_changing_wire_request():
+    from fake_responses_client import PolicyResult
+
+    seen = []
+    def policy(request, _):
+        seen.append(request['input'])
+        return PolicyResult(output=[], output_text='ok')
+    fake = FakeResponsesClient(policy, cache_simulation=False)
+    first = {'role': 'user', 'content': 'first'}
+    second = {'role': 'user', 'content': 'second'}
+    response = fake.responses.create(model='m', input=[first], tools=[])
+    fake.responses.create(model='m', input=[second], tools=[], previous_response_id=response.id)
+    assert seen == [[first], [first, second]]
+    assert fake.calls[1]['input'] == [second]

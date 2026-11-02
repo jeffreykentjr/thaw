@@ -961,3 +961,77 @@ def test_world_details_reaches_actual_tool_results_only_when_requested(tmp_path,
         assert "position" not in payload["agent"]
     assert row["tool_result_chars"] <= row["json_char_limit"]
     assert not row["observation_truncated"]
+
+
+def test_commander_reference_uses_only_visible_seat_history():
+    from surface_commander_policy import SurfaceCommanderPolicy
+
+    rules = ('Outpost is in Zone 0.\nmove_speed=0.5 units/tick\n'
+             'gather=15 ticks process=30 ticks\nR0: Z0<->Z1 len=70\n'
+             'thermal=0.1/tick power=0.1/tick biofilter=0.1/tick\n')
+    def view(aid, tick):
+        return {'tick': tick, 'agent': {'id': aid, 'zone': 0, 'energy': 100,
+                'max_energy': 100, 'location': {'kind': 'in_zone'},
+                'inventory': [{'item': None, 'quantity': 0}]},
+                'base': {'subsystems': {'thermal': {'buffer': 10},
+                         'power': {'buffer': 20}, 'biofilter': {'buffer': 30}}},
+                'available_actions': {'can_gather': [], 'can_move': True},
+                'world': [{'zone_id': 1, 'resources': [
+                    {'type': 'GeothermalOre', 'accessible': True, 'quantity': 20, 'quality': 1.0}]}]}
+    def result(obs):
+        return {'type': 'function_call_output', 'output': json.dumps(obs)}
+    policy = SurfaceCommanderPolicy()
+    request = {'instructions': rules, 'input': []}
+    assert policy.decide(request) == ('observe', {'agent_id': 0})
+    request['input'] = [result(view(0, 5))]
+    assert policy.decide(request) == ('observe', {'agent_id': 1})
+    request['input'].append(result(view(1, 8)))
+    assert policy.decide(request) == ('move_to', {'agent_id': 0, 'target_zone': 1})
+    # Removing one scientist's public history, as compaction can, requires a
+    # fresh observation rather than reading an unavailable teammate view.
+    request['input'] = [result(view(1, 8))]
+    assert policy.decide(request) == ('observe', {'agent_id': 0})
+    obs0 = view(0, 5)
+    obs0['base']['subsystems']['thermal']['buffer'] = 100
+    obs0['base']['subsystems']['biofilter']['buffer'] = 10
+    obs0['world'].append({'zone_id': 2, 'resources': [
+        {'type': 'XenofloraSample', 'accessible': True, 'quantity': 20, 'quality': 1.0}]})
+    request['instructions'] += 'R1: Z0<->Z2 len=70\n'
+    request['input'] = [result(obs0), result(view(1, 8))]
+    assert policy.decide(request) == ('move_to', {'agent_id': 0, 'target_zone': 2})
+    assert SurfaceCommanderPolicy(feedback=False).decide(request) == (
+        'move_to', {'agent_id': 0, 'target_zone': 1})
+    # Equal-tick views are served in arrival order, avoiding starvation when
+    # observations do not advance the simulation clock.
+    request['input'] = [result(view(1, 5)), result(view(0, 5))]
+    name, args = policy.decide(request)
+    assert args['agent_id'] == 1
+
+
+@requires_sim
+@pytest.mark.parametrize('conversation_mode,cache_mode', [('stateless', 'explicit'), ('chained', 'off')])
+def test_commander_reference_reaches_real_two_scientist_tools(tmp_path, conversation_mode, cache_mode):
+    result, header, rows = _run_episode(
+        tmp_path, conversation_mode=conversation_mode, cache_mode=cache_mode, max_steps=6,
+        extra_args=('--config', 'level0_1x', '--architecture', 'centralized',
+                    '--fake-policy', 'surface-commander', '--world-details'))
+    assert result['architecture'] == 'centralized'
+    assert header['reference_policy'] == 'surface-commander'
+    decisions = [row for row in rows if row.get('model_response') is True
+                 and row.get('action_name') != 'compaction']
+    assert [(row['action_name'], row['agent_id']) for row in decisions[:2]] == [
+        ('observe', 0), ('observe', 1)]
+    assert {row['agent_id'] for row in decisions if row.get('dispatched')} == {0, 1}
+    assert all(row.get('action_result') not in ('tool_error', 'model_error') for row in decisions)
+    from surface_commander_policy import SurfaceCommanderPolicy
+    history = []
+    for row in rows:
+        if row.get('model_response') is not True:
+            continue
+        if row.get('action_name') == 'compaction':
+            history = []
+            continue
+        assert SurfaceCommanderPolicy().decide({'instructions': header['system_prompt'], 'input': history}) == (
+            row['action_name'], json.loads(row.get('tool_args_json') or '{}'))
+        if row.get('tool_result_content'):
+            history.append({'type': 'function_call_output', 'output': row['tool_result_content']})
