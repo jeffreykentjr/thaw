@@ -779,6 +779,38 @@ def test_verified_usage_receipts_reconstruct_real_runner_summaries(tmp_path, mon
 
 @requires_sim
 @pytest.mark.parametrize("rich", [False, True])
+def test_actual_research_choice_reaches_model_only_after_commit(tmp_path, rich):
+    path = _scripted(tmp_path, [
+        ('observe', {'agent_id': 0}),
+        ('move_to', {'agent_id': 0, 'target_zone': 1}),
+        ('wait_for', {'agent_id': 0, 'max_ticks': 1000}),
+        ('gather', {'agent_id': 0, 'resource_type': 'GeothermalOre'}),
+        ('wait_for', {'agent_id': 0, 'max_ticks': 30}),
+        ('move_to', {'agent_id': 0, 'target_zone': 0}),
+        ('wait_for', {'agent_id': 0, 'max_ticks': 1000}),
+        ('process', {'agent_id': 0, 'input_slot': 0, 'station': 0}),
+        ('wait_for', {'agent_id': 0, 'max_ticks': 60}),
+        ('deposit', {'agent_id': 0, 'target': 0, 'slot': 1}),
+        ('observe', {'agent_id': 0}),
+    ])
+    flags = ('--world-details',) if rich else ()
+    _, _, steps = _run_episode(tmp_path, conversation_mode='stateless', cache_mode='explicit',
+        max_steps=11, tag='_research', extra_args=(
+            '--config', 'hidden_research_dev', '--fake-policy', f'scripted:{path}', *flags))
+    observed = [r for r in steps if r.get('action_name') == 'observe']
+    before, after = [json.loads(r['tool_result_content']) for r in (observed[0], observed[-1])]
+    if rich:
+        assert before['research_unlocked'] == ['survey']
+        assert before['research_revealed_effects'] == []
+        assert after['research_unlocked'] == ['survey', 'thermal_focus']
+        assert after['research_revealed_effects'] == [{'node_id': 'thermal_focus', 'effects': [
+            {'type': 'drain_multiplier', 'subsystem': 'thermal', 'multiplier': 0.5}]}]
+    else:
+        assert 'research_unlocked' not in after and 'research_revealed_effects' not in after
+
+
+@requires_sim
+@pytest.mark.parametrize("rich", [False, True])
 def test_world_details_reaches_actual_tool_results_only_when_requested(tmp_path, rich):
     path = _scripted(tmp_path, [
         ("advance_ticks", {"agent_id": 0, "ticks": 3}),

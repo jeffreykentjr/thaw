@@ -20,6 +20,8 @@ can include:
 - Own position, visible structures, affordable/unlocked construction choices
   and repair targets with their required materials.
 - Visible delivery, structure and structure-health goal progress.
+- Committed research nodes and effects the team has actually revealed after
+  commitment. Uncommitted hidden effects stay hidden.
 - Local terrain, pollution, active weather and weather energy drain.
 - A visible route's current movement-speed multiplier and active slowdown's
   exclusive end tick. These come from the observation, not a future schedule.
@@ -39,7 +41,10 @@ and header shapes stay unchanged.
 
 The live fake-provider check in `tools/baselines/test_llm_agent_fake_loop.py`
 advances the existing cold-snap episode into active weather and verifies the
-actual rendered response with the option off and on. The acting-view tests in
+actual rendered response with the option off and on. The same suite runs the
+hidden research example through ordinary movement,
+gathering, processing and deposit calls. Its outcome reaches the model after
+commitment, with no effect revealed beforehand. Acting-view checks in
 `openreward/test_observation_action_offers.py` cover pollution, construction and
 hidden-teammate decoys. These are free interface checks, not task calibration
 or model results. Weather, pollution, construction and repair retain their

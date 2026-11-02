@@ -72,6 +72,33 @@ def test_human_world_detail_is_opt_in_and_uses_only_the_acting_view():
     assert rich == render_observation_json(0, own, {0: own, 1: hidden}, {}, world_details=True)
 
 
+def test_research_feedback_uses_observed_commitments_and_reveals_only():
+    own = _seat({"x": 0.0, "y": 0.0}, {})
+    empty = render_observation_json(0, own, {0: own}, {}, world_details=True)
+    assert 'research_unlocked' not in empty and 'research_revealed_effects' not in empty
+    own['research_unlocked'] = ['survey', 'thermal_focus']
+    own['research_revealed_effects'] = [{
+        'node_id': 'thermal_focus', 'effects': [
+            {'type': 'drain_multiplier', 'subsystem': 'thermal', 'multiplier': 0.5}]}]
+    hidden = _seat({"x": 9.0, "y": 9.0}, {})
+    hidden['research_unlocked'] = ['teammate_decoy']
+    hidden['research_revealed_effects'] = [{'node_id': 'teammate_decoy'}]
+    info = {'tech_tree': {'nodes': [{'id': 'uncommitted_decoy',
+                                   'effect': {'private_outcome': True}}]}}
+    baseline = render_observation_json(0, own, {0: own, 1: hidden}, info)
+    assert 'research_unlocked' not in baseline and 'research_revealed_effects' not in baseline
+    rich = render_observation_json(0, own, {0: own, 1: hidden}, info, world_details=True)
+    assert rich['research_unlocked'] == own['research_unlocked']
+    assert rich['research_revealed_effects'] == own['research_revealed_effects']
+    assert 'teammate_decoy' not in json.dumps(rich)
+    assert 'uncommitted_decoy' not in json.dumps(rich)
+    rich['research_revealed_effects'][0]['effects'][0]['multiplier'] = 99
+    assert own['research_revealed_effects'][0]['effects'][0]['multiplier'] == 0.5
+    own['research_revealed_effects'] = []
+    before = render_observation_json(0, own, {0: own, 1: hidden}, info, world_details=True)
+    assert before['research_revealed_effects'] == []
+
+
 def test_deposit_repair_and_build_text_keeps_wire_parameters_seat_filtered():
     own = _seat({"x": 17.5, "y": -3.0}, {
         "can_deposit": [{"target_id": 731, "target_type": "outpost",
