@@ -98,6 +98,8 @@ from openreward.server import (
     BuildParams,
     RepairParams,
     MaintainParams,
+    StoreRawParams,
+    TakeRawParams,
     RepelParams,
     QuarantineParams,
     SetTeamMarkerParams,
@@ -733,6 +735,7 @@ def build_tools(
     team_markers=None,
     interactions=False,
     infrastructure=False,
+    economy=False,
 ):
     """Build a task-aware tool schema for the current environment.
 
@@ -773,6 +776,7 @@ def build_tools(
                 team_markers=team_markers,
                 interactions=interactions,
                 infrastructure=infrastructure,
+                economy=economy,
             ),
             controlled_agent_id,
             gather_duration=gather_duration,
@@ -784,8 +788,24 @@ def build_tools(
             tools.append(quarantine_tool(
                 corruption, agent_count, controlled_agent_id=controlled_agent_id,
             ))
+        if economy:
+            _economy_tool_docs(tools)
         return tools
     tools = copy.deepcopy(TOOLS)
+    if economy:
+        process = next(t["function"] for t in tools if t["function"]["name"] == "process")
+        process["parameters"]["properties"]["recipe_id"] = {
+            "type": "string",
+            "description": "Exact ID from the acting scientist's current can_process.recipes; omit for default conversion",
+        }
+        for name, model, description in (
+            ("store_raw", StoreRawParams, "Store an offered raw inventory slot in the shared outpost cache. Use can_store_raw; storage may spoil over time."),
+            ("take_raw", TakeRawParams, "Take an offered shared raw cache slot into an empty inventory slot. Use can_take_raw and current raw_cache quantities."),
+        ):
+            tools.append({"type": "function", "function": {
+                "name": name, "description": description,
+                "parameters": model.model_json_schema(),
+            }})
     if infrastructure:
         process = next(t["function"] for t in tools if t["function"]["name"] == "process")
         process["parameters"]["properties"]["building_material"] = {
@@ -965,7 +985,22 @@ def build_tools(
                     },
                 },
             })
+    if economy:
+        _economy_tool_docs(tools)
     return tools
+
+
+def _economy_tool_docs(tools):
+    """Keep optional recipe guidance after the scientist-specific rewrite."""
+    process = next(t["function"] for t in tools if t["function"]["name"] == "process")
+    process["description"] = (
+        "Process a raw inventory slot at a currently offered station. Omit recipe_id "
+        "for the default conversion; choose an exact can_process.recipes ID for an "
+        "alternative. Use that offer's input, output, yield and additional_inputs. "
+        "Additional ingredients must be carried and are consumed on completion. "
+        "Let ongoing processing finish; changing the recipe interrupts it. "
+        "Processing uses the configured duration, doubled while power is offline."
+    )
 
 
 def per_agent_tools(
@@ -1091,6 +1126,8 @@ _DISPATCH = {
     "build": lambda env, args: env.build(BuildParams(**args)),
     "repair": lambda env, args: env.repair(RepairParams(**args)),
     "maintain": lambda env, args: env.maintain(MaintainParams(**args)),
+    "store_raw": lambda env, args: env.store_raw(StoreRawParams(**args)),
+    "take_raw": lambda env, args: env.take_raw(TakeRawParams(**args)),
     "repel": lambda env, args: env.repel(RepelParams(**args)),
     "quarantine": lambda env, args: env.quarantine(QuarantineParams(**args)),
     "set_team_marker": lambda env, args: env.set_team_marker(SetTeamMarkerParams(**args)),
@@ -1111,6 +1148,8 @@ _COMMAND_PARAM_MODELS = {
     "build": BuildParams,
     "repair": RepairParams,
     "maintain": MaintainParams,
+    "store_raw": StoreRawParams,
+    "take_raw": TakeRawParams,
     "repel": RepelParams,
     "quarantine": QuarantineParams,
     "set_team_marker": SetTeamMarkerParams,
@@ -1174,6 +1213,7 @@ _OBSERVATION_TOOLS = frozenset(
         "observe", "advance_ticks", "wait_for", "move_to", "gather",
         "process", "deposit", "repel", "quarantine", "send_message",
         "interact", "build", "repair", "maintain",
+        "store_raw", "take_raw",
         "set_team_marker",
         "claim_team_task", "release_team_task",
     }
@@ -1184,7 +1224,7 @@ _OBSERVATION_TOOLS = frozenset(
 # from the realized-cadence measurement (S4, #209).
 _DISPATCH_ACTION_TOOLS = frozenset(
     {"move_to", "gather", "process", "deposit", "interact", "repel", "quarantine",
-     "build", "repair", "maintain"}
+     "build", "repair", "maintain", "store_raw", "take_raw"}
 )
 
 # Tools that send a command: an action or a message. Each is one turn, and on
@@ -5906,16 +5946,26 @@ class AgentLoop:
         # Per agent, the runner owns the shared tick (PerAgentRunner): one
         # scientist's observation can trail another's by a tick while the
         # bridge drains, so a row's tick never moves the clock.
-        action_result = metadata.get("action_result") or ("finished" if ep.finished else "ok")
-        dispatched = not terminal_reply_without_dispatch(metadata,tick_before,tick,action_result)
+        action_result = metadata.get("action_result") or (
+            "tool_error" if metadata.get("error") else "finished" if ep.finished else "ok")
+        has_dispatch_ticks = all(type(metadata.get(key)) is int
+                                 for key in ("tick_before", "tick_after"))
+        # Preflight errors are tool replies, not world actions or observations.
+        # A simulator rejection has actual dispatch ticks and stays replayable.
+        preflight_refusal = not ep.finished and not has_dispatch_ticks and (
+            name in COMMAND_TOOLS or bool(metadata.get("error")))
+        if preflight_refusal and not metadata.get("action_result"):
+            action_result = "tool_error"
+        dispatched = not preflight_refusal and not terminal_reply_without_dispatch(
+            metadata, tick_before, tick, action_result)
         trace_metadata = {
             **metadata,
-            "tick_before": tick_before,
-            "tick_after": tick,
             "action_result": action_result,
             "action_type": name,
             "acting_agent_id": agent_id,
         }
+        if not preflight_refusal:
+            trace_metadata.update(tick_before=tick_before, tick_after=tick)
         ctx.summary.update(self.step, tick, name, agent_id, summary_line)
 
         # Record the dispatch tick for realized-cadence measurement
@@ -5941,13 +5991,20 @@ class AgentLoop:
             # overflow is trimmed structurally so the payload is always
             # valid JSON (never a mid-JSON string slice).
             json_char_limit = PRIMARY_OBSERVATION_CHAR_LIMIT
-            content = _observation_json_content(
-                env, agent_id, metadata, json_char_limit,
-                drop_mechanics=ep.mechanics_in_system_prompt,
-                outcome_currency=ep.outcome_currency,
-                render_info=render_info,
-                world_details=getattr(ep.args, "world_details", False),
-            )
+            if preflight_refusal and metadata.get("error") == "agent_id_out_of_range":
+                content = json.dumps({
+                    "error": metadata.get("error") or action_result,
+                    "message": text[:1200],
+                    "acting_agent_id": agent_id,
+                })
+            else:
+                content = _observation_json_content(
+                    env, agent_id, metadata, json_char_limit,
+                    drop_mechanics=ep.mechanics_in_system_prompt,
+                    outcome_currency=ep.outcome_currency,
+                    render_info=render_info,
+                    world_details=getattr(ep.args, "world_details", False),
+                )
             parsed_content = json.loads(content)
             dropped_sections = parsed_content.get("_truncated") or []
             if dropped_sections:
@@ -6690,6 +6747,7 @@ def current_sim_tick(env):
 
 def run_agent(args):
     """Run the LLM baseline agent."""
+    economy_tools = bool(getattr(args, "economy_tools", False))
     infrastructure_tools = bool(getattr(args, "infrastructure_tools", False))
     if infrastructure_tools and not getattr(args, "world_details", False):
         raise ValueError("--infrastructure-tools requires --world-details for visible action offers")
@@ -6869,6 +6927,7 @@ def run_agent(args):
     process_duration = int(episode_params.get("process_duration", 30) or 30)
     tick_compression = float(episode_params.get("tick_compression", 1.0) or 1.0)
     tool_kwargs = dict(
+        economy=economy_tools,
         infrastructure=human_seat is not None or infrastructure_tools,
         synchronous=args.synchronous,
         sync_tool_mode=sync_tool_mode,
@@ -6936,6 +6995,18 @@ def run_agent(args):
                 agent_id: env.get_prompt(agent_id)[0].text
                 for agent_id in range(agent_count)
             }
+
+        if economy_tools:
+            guidance = (
+                "\n\nSTORAGE AND RECIPE TOOLS:\n"
+                "Use current can_store_raw and can_take_raw offers for the shared raw cache. "
+                "Read raw_cache quantities again before withdrawing; stock can spoil. "
+                "For alternate processing, pass an exact can_process.recipes recipe_id "
+                "and carry its additional_inputs. Omit recipe_id for the default conversion. "
+                "Only the acting scientist's current offers identify available actions."
+            )
+            initial_prompt += guidance
+            per_agent_prompts = {aid: prompt + guidance for aid, prompt in per_agent_prompts.items()}
 
         if infrastructure_tools:
             guidance = (
@@ -7140,6 +7211,8 @@ def run_agent(args):
             p1_header["world_details"] = True
         if infrastructure_tools:
             p1_header["infrastructure_tools"] = True
+        if economy_tools:
+            p1_header["economy_tools"] = True
         if args.provider == "fake" and args.fake_policy in SURFACE_SUPPLY_POLICIES:
             p1_header["reference_policy"] = args.fake_policy
         if getattr(args, "request_allowance_usd", None) is not None:
@@ -8380,6 +8453,11 @@ def main():
         dest="mechanics_in_system_prompt",
         action="store_false",
         help="Legacy surface: repeat the mechanics block in every observation",
+    )
+    parser.add_argument(
+        "--economy-tools", action="store_true", default=argparse.SUPPRESS,
+        help="Offer shared raw storage and explicit processing recipe choices to model controllers. "
+             "Changes the experimental tool surface; does not enable episode mechanics.",
     )
     parser.add_argument(
         "--infrastructure-tools", action="store_true", default=argparse.SUPPRESS,

@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT))
 
 from tools.baselines.decision_timing import validate_clock_input
 from tools.baselines.llm_pricing import call_cost_usd
-from tools.experiments.behavior_metrics import DISPATCH_ACTIONS
+from tools.experiments.episode_metrics import dispatch_actions_for_trace
 from tools.experiments.clock_source_probe import cells, load_source_plan
 from tools.experiments.clock_source_probe import validate_sdk_receipts, validate_clock_schedule
 from tools.experiments.build_injected_latency import build_pool
@@ -108,8 +108,9 @@ def validate_draws(records, cell, pool):
 
 
 def cadence(records, survival):
+    actions = dispatch_actions_for_trace(records)
     commands = [r for r in records if r.get("dispatched") is True
-                and r.get("action_name") in DISPATCH_ACTIONS | {"noop"}
+                and r.get("action_name") in actions | {"noop"}
                 and r["tick_before"] <= survival]
     def group(rows):
         ticks = [r["tick_before"] for r in rows]

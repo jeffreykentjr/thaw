@@ -224,7 +224,19 @@ SEAT_CONTROL_EVENTS = frozenset({
 })
 
 
-def episode_behavior(trace_path) -> dict:
+def dispatch_actions_for_trace(rows, header=None):
+    """Extend the published action set only for explicitly enabled tools."""
+    if header is None:
+        header = next((r for r in rows if r.get('record_type') == 'episode_header'), {})
+    actions = DISPATCH_ACTIONS
+    if header.get('economy_tools') is True:
+        actions |= {'store_raw', 'take_raw'}
+    if header.get('infrastructure_tools') is True:
+        actions |= {'build', 'repair', 'maintain'}
+    return actions
+
+
+def episode_behavior(trace_path, *, header=None) -> dict:
     """Turn accounting over the trace's step rows with agent_id >= 0.
 
     Control-event rows (agent_id == -1) and the episode header are excluded
@@ -242,6 +254,7 @@ def episode_behavior(trace_path) -> dict:
     empty = {key: None for key in BEHAVIOR_KEYS}
     if rows is None:
         return empty
+    dispatch_actions = dispatch_actions_for_trace(rows, header)
     decision = dispatch = clock = observe = other = 0
     resets = retries = calls = compactions = 0
     latencies = []
@@ -270,7 +283,8 @@ def episode_behavior(trace_path) -> dict:
             latencies.append(float(wall))
         name = row.get("action_name")
         decision += 1
-        if name in DISPATCH_ACTIONS and row.get("action_valid") is not False:
+        if (name in dispatch_actions and row.get("action_valid") is not False
+                and (dispatch_actions == DISPATCH_ACTIONS or row.get('dispatched', True) is not False)):
             dispatch += 1
         elif name in CLOCK_ACTIONS:
             clock += 1

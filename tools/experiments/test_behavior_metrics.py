@@ -202,6 +202,22 @@ def test_cadence_features_from_onsets(scenario_bin):
     assert out["dispatch_alternation_rate"] == 0.0
 
 
+def test_opted_in_storage_counts_in_cadence_without_changing_legacy_definition():
+    rows = [dict(record_type='step', agent_id=i // 2, action_name=name,
+                 tick_before=1 + 4*i, tick_after=2 + 4*i, dispatched=True,
+                 action_valid=i != 3)
+            for i, name in enumerate(('gather', 'store_raw', 'take_raw', 'take_raw'))]
+    rows.append(dict(record_type='step', agent_id=999, action_name='store_raw',
+                     tick_before=17, tick_after=17, dispatched=False, action_valid=False))
+    legacy, _ = bm.dispatch_features_trace(rows, None)
+    assert legacy['dispatch_rows'] == 1
+    assert legacy['realized_gap_median'] is None
+    enabled, per_agent = bm.dispatch_features_trace(rows, None, header={'economy_tools': True})
+    assert enabled['dispatch_rows'] == 4  # Includes the real simulator rejection.
+    assert enabled['realized_gap_median'] == 4
+    assert per_agent[0]['dispatches'] == per_agent[1]['dispatches'] == 2
+
+
 def test_onsets_split_back_to_back_actions():
     row = np.array([0, 2, 2, 3, 3, 2, 0, 0, 1], dtype=np.int8)
     assert list(bm._onsets(row, (1, 2, 3))) == [1, 3, 5, 8]

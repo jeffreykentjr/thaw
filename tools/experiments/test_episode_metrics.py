@@ -104,6 +104,22 @@ def test_deposits_from_trace_counts_successful_deposits_only(tmp_path):
     assert out == {15: 1, 45: 2, 60: 3, "final": 3}
 
 
+@pytest.mark.parametrize('header,expected', [
+    ({}, 1), ({'economy_tools': True}, 3),
+    ({'infrastructure_tools': True}, 4),
+    ({'economy_tools': True, 'infrastructure_tools': True}, 6),
+])
+def test_declared_advanced_tools_extend_valid_dispatch_turns_only(header, expected):
+    rows = [dict(record_type='episode_header', **header)]
+    for i, name in enumerate(('gather', 'store_raw', 'take_raw', 'build', 'repair', 'maintain')):
+        rows.append(dict(step(i, i + 1, name), dispatched=True))
+    rows.append(dict(step(6, 7, 'take_raw', valid=False), dispatched=True))
+    rows.append(dict(step(7, 8, 'store_raw'), dispatched=False))
+    result = em.episode_behavior(rows)
+    assert result['dispatch_turns'] == expected
+    assert result['decision_turns'] == 8
+
+
 def test_episode_behavior_accounting(tmp_path):
     rows = [
         step(0, 1, "observe", wall=100.0),

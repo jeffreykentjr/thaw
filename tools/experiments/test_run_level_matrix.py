@@ -1254,6 +1254,25 @@ def test_model_infrastructure_tools_require_visible_offers_and_are_declared(tmp_
     with pytest.raises(SystemExit):rlm.check_args(parser,missing)
 
 
+def test_model_economy_tools_are_explicit_in_command_manifest_plan_and_registration(tmp_path, capsys):
+    paths = rlm.output_paths(tmp_path, llm_cell(), 2, 1)
+    assert '--economy-tools' not in rlm.build_command(llm_cell(), 2, paths, llm_wall_cap=360)
+    command = rlm.build_command(llm_cell(), 2, paths, llm_wall_cap=360, economy_tools=True)
+    assert command.count('--economy-tools') == 1
+    args = _args_for(tmp_path, llm_economy_tools=True)
+    simulator = tmp_path / 'sim'
+    simulator.write_bytes(b'fixture')
+    manifest = rlm.build_manifest(args=args, cells=[llm_cell()], scripted_seed_list=[],
+        llm_seed_list=[1], git={'head': 'fixture'}, simulator=simulator, created='now')
+    assert manifest['llm_instrument']['economy_tools'] is True
+    assert any(d.field == 'args.economy_tools' for d in rlm.prereg_check(args, [1], [llm_cell()]))
+    assert not any(d.field == 'args.economy_tools' for d in rlm.prereg_check(args, [], [make_cell()]))
+    rlm.print_plan([llm_cell()], [], [1], args)
+    assert 'economy_tools=True' in capsys.readouterr().out
+    parsed = rlm.build_arg_parser().parse_args(['--out-dir', str(tmp_path), '--llm-economy-tools'])
+    assert parsed.llm_economy_tools is True
+
+
 def test_world_details_is_visible_in_prelaunch_plan_only_when_enabled(tmp_path,capsys):
     rlm.print_plan([llm_cell()],[],[1],_args_for(tmp_path))
     assert "world_details=True" not in capsys.readouterr().out

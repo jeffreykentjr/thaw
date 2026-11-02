@@ -54,6 +54,7 @@ from decode_metrics import read_records  # noqa: E402
 from episode_metrics import (  # noqa: E402
     CLOCK_ACTIONS, DISPATCH_ACTIONS, OBSERVE_ACTIONS, _trace_rows,
     deposits_by_tick_from_trace, episode_behavior, open_text, resolve_trace,
+    dispatch_actions_for_trace,
 )
 from behavioral_readouts import (  # noqa: E402
     ACCEPTED_GATHER_RESULTS, CONTROL_ACTION_NAMES, _gather_lane,
@@ -916,11 +917,11 @@ def bin_features(b: dict, geom: Geometry | None) -> tuple[dict, dict]:
 # --------------------------------------------------------------------------- #
 # Trace feature groups
 # --------------------------------------------------------------------------- #
-def _is_dispatch_row(step: dict) -> bool:
+def _is_dispatch_row(step: dict, dispatch_actions=DISPATCH_ACTIONS) -> bool:
     aid = step.get("agent_id")
     return (
         isinstance(aid, int) and aid >= 0
-        and step.get("action_name") in DISPATCH_ACTIONS
+        and step.get("action_name") in dispatch_actions
         and step.get("dispatched", True) is not False
         and step.get("record_type", "step") == "step"
     )
@@ -942,13 +943,14 @@ def _tick(step: dict, key: str):
     return int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else None
 
 
-def dispatch_features_trace(steps: list[dict], geom: Geometry | None) -> tuple[dict, dict]:
+def dispatch_features_trace(steps: list[dict], geom: Geometry | None, *, header=None) -> tuple[dict, dict]:
     """Realized dispatch cadence (deltas of tick_before over dispatch rows,
     the runner's definition), per-agent gaps, balance, alternation, and
     latency-advance statistics."""
     out: dict = {}
     per_agent: dict = {}
-    disp = [s for s in steps if _is_dispatch_row(s)]
+    actions = dispatch_actions_for_trace(steps, header)
+    disp = [s for s in steps if _is_dispatch_row(s, actions)]
     tb = [_tick(s, "tick_before") for s in disp]
     tb = [t for t in tb if t is not None]
     gaps = np.diff(np.array(tb, dtype=float)) if len(tb) > 1 else np.array([])
@@ -1662,7 +1664,7 @@ def trace_features(header: dict | None, steps: list[dict], geom: Geometry | None
         return flat, nested
     if paused is None:
         paused = (header or {}).get("clock_mode") in (None, "paused")
-    behavior = episode_behavior(steps)
+    behavior = episode_behavior(steps, header=header)
     for key in ("decision_turns", "dispatch_turns", "clock_turns", "observe_turns", "other_turns",
                 "decision_efficiency", "resets", "output_cap_retries", "latency_p50_ms",
                 "latency_p95_ms", "calls", "compactions"):
@@ -1681,7 +1683,7 @@ def trace_features(header: dict | None, steps: list[dict], geom: Geometry | None
     flat["deposits_trace_total"] = deposits_by_tick_from_trace(steps)["final"]
     flat["terminal_tick"] = readout.get("terminal_tick")
     flat["reached_terminal"] = any(bool(s.get("terminal")) for s in steps)
-    disp, per_agent = dispatch_features_trace(steps, geom)
+    disp, per_agent = dispatch_features_trace(steps, geom, header=header)
     flat.update(disp)
     for aid, d in per_agent.items():
         nested["per_agent"].setdefault(aid, {}).update(d)
@@ -2043,7 +2045,7 @@ def verify_episode(ref: EpisodeRef, b: dict | None, header, steps, log: dict | N
     out["summary_decision_turns"] = row.get("decision_turns")
     out["summary_latency_p50_ms"] = row.get("latency_p50_ms")
     if steps:
-        beh = episode_behavior(steps)
+        beh = episode_behavior(steps, header=header)
         out["trace_decision_turns"] = beh["decision_turns"]
         out["trace_latency_p50_ms"] = beh["latency_p50_ms"]
     else:
