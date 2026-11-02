@@ -17,6 +17,7 @@ from tools import evaluate_generated_research as evaluation  # noqa: E402
 from tools import generated_research_policy as policy  # noqa: E402
 
 
+@pytest.mark.local_validation
 def test_public_smoke_graphs_have_live_goal_and_passive_separation():
     try:
         binary = Path(_find_thaw_sim_binary())
@@ -52,6 +53,7 @@ def test_public_smoke_profile_refuses_unreleased_seed():
         evaluation.evaluate((), Path("/bin/true"), profile="public-heldout-dev")
 
 
+@pytest.mark.local_validation
 def test_policy_uses_acting_seat_capacity_override(monkeypatch):
     try:
         _find_thaw_sim_binary()

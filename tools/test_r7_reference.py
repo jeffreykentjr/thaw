@@ -70,6 +70,7 @@ def test_pinned_reference_tracks_sources_and_all_provisional_tiers():
     reference.compare_reference(altered, pinned)
 
 
+@pytest.mark.local_validation
 def test_classic_live_ci_sentinel(tmp_path):
     try:
         binary = Path(_find_thaw_sim_binary())

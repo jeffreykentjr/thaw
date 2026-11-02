@@ -15,6 +15,7 @@ from tools import verify_generated_research as verification  # noqa: E402
 
 @pytest.mark.parametrize(
     ("profile", "seed"), [("train", 1), ("public-heldout-dev", 42)])
+@pytest.mark.local_validation
 def test_playability_check_requires_repeatable_win_and_passive_control(profile, seed):
     try:
         binary = _find_thaw_sim_binary()

@@ -564,6 +564,7 @@ def test_d2_files_on_the_quiet_member_and_never_on_its_null_twin(tmp_path):
 
 
 @requires_sim
+@pytest.mark.local_validation
 def test_the_detector_files_nothing_on_a_long_null_twin_at_the_sensitive_rung(tmp_path):
     """Review R12: the drain cue must not fire on clean scientists that rest
     at the station, at the ladder's lowest threshold (drain factor 0.5)."""

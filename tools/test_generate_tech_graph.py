@@ -248,6 +248,7 @@ def test_generated_choice_episode_exposes_nested_branch_goal(tmp_path):
     (TRAIN, 0), (TRAIN, 7), (TRAIN, 42), (TRAIN, 2**63 - 1),
     (BRANCHES, 7),
 ])
+@pytest.mark.local_validation
 def test_public_generated_research_goal_has_legal_action_path(tmp_path,
                                                                config_path, seed):
     """Generated research missions win from legal resource actions."""
