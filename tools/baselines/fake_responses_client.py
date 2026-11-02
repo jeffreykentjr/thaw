@@ -431,7 +431,10 @@ class FakeResponsesClient:
             # ProviderRequestError path in MantleProvider._send.
             raise TimeoutError("Request timed out.")
 
-        result = self.policy(kwargs, index)
+        # A chained request sends only new items, but the model sees the
+        # server-side conversation as well. Policies must receive that same
+        # effective input without changing the recorded wire request.
+        result = self.policy({**kwargs, "input": effective_items}, index)
         output_items = [dict(item) for item in result.output]
 
         key = str(kwargs.get("prompt_cache_key") or "")
