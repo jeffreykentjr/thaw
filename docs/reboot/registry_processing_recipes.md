@@ -13,7 +13,13 @@ cargo run -p thaw-sim -- \
   --content-registry thaw-sim/content/registry_recipe_options.toml
 ```
 
-The episode enables recipe choices. A client can send the recipe ID
+The episode enables recipe choices and has GeothermalOre, CryoCrystal and
+Xenoflora at the station. Its 3000-tick duration leaves time to try the choices
+and their research bonus. Crystal with quality 1 produces two FilterCompound
+units through the normal filter recipe. After funding the thermal research
+with a HeatCell deposit, it produces three.
+
+A client can send the recipe ID
 `cryo_crystal_to_heat_cell` in its Process action to choose the single-input
 route. To make the blend, carry one XenofloraSample for every CryoCrystal in
 the selected slot and send `cryo_xenoflora_to_filter_compound`. Extra ingredients
