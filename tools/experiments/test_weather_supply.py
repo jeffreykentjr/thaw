@@ -26,6 +26,8 @@ def test_frozen_weather_design_and_only_weather_differs_between_worlds():
     assert {r['seed'] for r in cells}==set(range(1001,1031))
     assert all(r['sampler_seed']==r['seed']+4000 and r['world_details'] is True and r['rate']==8 for r in cells)
     assert {r['seed'] for r in weather.planned_cells('easier')}==set(range(1101,1131))
+    assert {r['seed'] for r in weather.planned_cells('current')}==set(range(1201,1231))
+    assert all(r['config'].startswith('weather_supply_level0_') for r in weather.planned_cells('current'))
     assert len(weather.planned_cells(rehearsal=True))==8
     for profile,base in [('econ','econ_m133_b50_1x'),('level0','level0_1x')]:
         read=lambda name:tomllib.loads((weather.ROOT/'episodes'/(name+'.toml')).read_text())
@@ -38,6 +40,17 @@ def test_frozen_weather_design_and_only_weather_differs_between_worlds():
         assert off==read(base)
     command=weather.reference.command(cells[0],Path('/tmp/development-cell'),Path('/tmp/pool.json'))
     assert command[command.index('--provider')+1]=='fake' and command.count('--world-details')==1
+
+
+def test_current_screen_rejects_the_wrong_timing_source_simulator(tmp_path):
+    current=tmp_path/'current';current.write_bytes(b'current simulator')
+    historical=tmp_path/'historical';historical.write_bytes(b'historical simulator')
+    out=tmp_path/'run';out.mkdir()
+    (out/'declaration.json').write_text(json.dumps(dict(
+        binary_sha256=weather.reference.sha(current),
+        source_binary_sha256=weather.reference.sha(historical))))
+    with pytest.raises(ValueError,match='timing-source simulator differs'):
+        weather.check(out,current)
 
 
 def test_tick_contrast_passes_at_exact_minimum_and_does_not_admit_models():
