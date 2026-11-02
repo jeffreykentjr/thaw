@@ -5,6 +5,7 @@ Converts raw JSON observations into structured text for LLM consumption.
 
 import json
 import math
+import copy
 
 try:
     from . import corruption_text, fauna_text
@@ -1602,6 +1603,9 @@ def render_observation_json(
     # the acting scientist's visible zones. Forward only those filtered rows;
     # do not reconstruct goal locations from the public scenario config.
     if world_details:
+        for key in ("research_unlocked", "research_revealed_effects"):
+            if obs.get(key) is not None:
+                result[key] = copy.deepcopy(obs[key])
         for key in ("scenario_item_progress", "scenario_structure_progress",
                     "scenario_structure_health_progress"):
             if obs.get(key) is not None:
