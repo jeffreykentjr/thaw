@@ -174,7 +174,7 @@ class Connection:
 
 class PublicLogs:
     """Keep every successful run's public row without blocking the CDP reader."""
-    def __init__(self, streams, capacity=256):
+    def __init__(self, streams, capacity=1024):
         self.streams = streams
         self.rows = queue.Queue(capacity)
         self.error = None
