@@ -11,6 +11,8 @@ import sys
 
 import pytest
 
+pytestmark = [pytest.mark.local_validation]
+
 _ROOT = Path(__file__).resolve().parents[2]
 
 

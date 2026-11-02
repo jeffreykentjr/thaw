@@ -12,6 +12,9 @@
 # interleaves; a one-line result per file is printed as it completes. List the
 # slowest files first so they start first. Exits 1 when any file exits
 # nonzero, including pytest's 5 for a file that collected no tests.
+# Full-horizon playthroughs and research proofs carry local_validation. They
+# cannot execute here, even if a local-only file is accidentally listed; a file
+# with no remaining tests fails rather than silently satisfying the CI job.
 set -uo pipefail
 
 if [ "$#" -eq 0 ]; then
@@ -30,7 +33,7 @@ run_one() {
   key="$(printf '%s' "$f" | tr '/' '_')"
   local start end rc
   start="$(date +%s)"
-  "$RUN_PYTEST_PYTHON" -m pytest "$f" -q > "$RUN_PYTEST_LOGDIR/$key.log" 2>&1
+  "$RUN_PYTEST_PYTHON" -m pytest "$f" -q -m "not local_validation" > "$RUN_PYTEST_LOGDIR/$key.log" 2>&1
   rc=$?
   end="$(date +%s)"
   printf '%s %s\n' "$rc" "$((end - start))" > "$RUN_PYTEST_LOGDIR/$key.status"
