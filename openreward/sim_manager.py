@@ -33,6 +33,15 @@ def _find_free_port():
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+def episode_config_candidates(config_name, project_root=PROJECT_ROOT):
+    """Match the episode paths the simulator manager accepts."""
+    name = os.fspath(config_name)
+    if os.path.isabs(name):
+        return [name] if name.endswith(".toml") else []
+    return [os.path.join(project_root, "episodes", f"{name}.toml"),
+            os.path.join(project_root, "episodes", "demand", f"{name}.toml")]
+
+
 def select_thaw_sim_binary(project_root: str = PROJECT_ROOT) -> tuple[str, str]:
     """The thaw-sim binary to run and how it was chosen, as (path, source).
 
@@ -320,21 +329,14 @@ class SimManager:
         project_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         # A materialized scenario has an absolute path. Existing named
         # configs still search episodes/ then episodes/demand/ as before.
-        config_name = os.fspath(config_name)
-        if os.path.isabs(config_name):
-            candidate_paths = [config_name] if config_name.endswith(".toml") else []
-        else:
-            candidate_paths = [
-                os.path.join(project_root, "episodes", f"{config_name}.toml"),
-                os.path.join(project_root, "episodes", "demand", f"{config_name}.toml"),
-            ]
+        candidate_paths = episode_config_candidates(config_name, project_root)
         base_path = next((p for p in candidate_paths if os.path.isfile(p)), None)
         if base_path is None:
             raise FileNotFoundError(
                 f"Episode config not found: tried {candidate_paths}"
             )
-        with open(base_path, "r") as f:
-            self._parsed_config = toml.load(f)
+        self.config_source_text = Path(base_path).read_text()
+        self._parsed_config = toml.loads(self.config_source_text)
 
     def start(self):
         """Write the temp config, launch thaw-sim and learn its endpoints.

@@ -503,12 +503,14 @@ class ZmqBridge:
         if self._drain_thread is not None:
             self._drain_thread.join(timeout=3)
             self._drain_thread = None
+        # At teardown a disconnected simulator cannot receive queued messages.
+        # Do not let ZeroMQ's default infinite linger block context termination.
         for sock in self._obs_sockets.values():
-            sock.close()
+            sock.close(linger=0)
         self._obs_sockets.clear()
-        self._act.close()
-        self._ctrl.close()
-        self._state.close()
+        self._act.close(linger=0)
+        self._ctrl.close(linger=0)
+        self._state.close(linger=0)
         self._ctx.term()
         self._ctx = None
 

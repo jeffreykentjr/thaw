@@ -50,6 +50,8 @@ class SimulatorBinarySelectionTest(unittest.TestCase):
             config.write_text("seed = 73\n")
             manager = SimManager(config)
             self.assertEqual(manager._parsed_config["seed"], 73)
+            config.write_text("seed = 74\n")
+            self.assertEqual(manager.config_source_text, "seed = 73\n")
 
 
     def test_extra_sim_args_are_shell_split(self):

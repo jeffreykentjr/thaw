@@ -234,8 +234,10 @@ def recorded_snapshot(session):
 # -- replaying -------------------------------------------------------------------
 
 def _config_sha256(config):
-    path = ROOT / "episodes" / f"{config}.toml"
-    return hashlib.sha256(path.read_text().encode()).hexdigest() if path.exists() else None
+    from openreward.sim_manager import episode_config_candidates
+
+    path = next((Path(p) for p in episode_config_candidates(config, ROOT) if Path(p).is_file()), None)
+    return hashlib.sha256(path.read_text().encode()).hexdigest() if path else None
 
 
 def check_replayable(header):
@@ -246,9 +248,11 @@ def check_replayable(header):
         raise NotReplayable("the header names no config")
     recorded = header.get("config_sha256")
     current = _config_sha256(config)
+    if recorded and current is None and Path(config).is_absolute():
+        raise NotReplayable(f"episode config is unavailable: {config}")
     if recorded and current and recorded != current:
         raise NotReplayable(
-            f"episodes/{config}.toml changed since the run "
+            f"episode config {config} changed since the run "
             f"({current[:12]} now, {recorded[:12]} then)")
 
 

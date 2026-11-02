@@ -15,6 +15,7 @@ except sys.argv and stdout.
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
 import sys
@@ -777,6 +778,78 @@ def test_verified_usage_receipts_reconstruct_real_runner_summaries(tmp_path, mon
     validate_sdk_receipts(rows, result["request_allowance"], "openai.gpt-6-sol", architecture, 15)
 
 
+def test_public_research_graph_keeps_prerequisites_and_redacts_hidden_effects():
+    tree = {'schema_version': 1, 'nodes': [
+        {'id': 'root', 'prerequisites': [], 'trigger': {'type': 'start'},
+         'effect': {'type': 'visible'}},
+        {'id': 'choice', 'prerequisites': ['root'], 'choice_group': 'focus',
+         'trigger': {'type': 'station_deposit', 'item': 'heat_cell'},
+         'hide_effect_until_commit': True,
+         'effect': {'secret': 'hidden-one'}, 'effects': [{'secret': 'hidden-two'}]},
+    ]}
+    text = llm_agent.public_research_graph_text({'tech_tree': tree})
+    assert 'hidden-one' not in text and 'hidden-two' not in text
+    graph = json.loads(text.split('PUBLIC RESEARCH GRAPH: ', 1)[1])
+    assert graph['nodes'][0]['effect'] == {'type': 'visible'}
+    assert graph['nodes'][1]['prerequisites'] == ['root']
+    assert graph['nodes'][1]['choice_group'] == 'focus'
+    assert tree['nodes'][1]['effect'] == {'secret': 'hidden-one'}
+    assert llm_agent.public_research_graph_text({}) == ''
+
+
+@requires_sim
+def test_generated_episode_path_is_bound_to_actual_config_for_replay(tmp_path):
+    from openreward.sim_manager import _find_thaw_sim_binary
+    from tools.seat import replay_session
+
+    original = _HERE.parents[1] / 'episodes' / 'tech_choice_dev.toml'
+    episode = tmp_path / 'generated episode.toml'
+    episode.write_text(original.read_text())
+    _, header, _ = _run_episode(tmp_path, conversation_mode='stateless', cache_mode='explicit',
+        max_steps=1, tag='_generated_path', extra_args=(
+            '--config', str(episode), '--final-snapshot', 'on'))
+    assert header['config_sha256'] == hashlib.sha256(episode.read_text().encode()).hexdigest()
+    trace = tmp_path / 'trace_stateless_explicit_None_generated_path.jsonl'
+    session = replay_session.load_session(trace)
+    replay = replay_session.replay_session(session, sim_binary=_find_thaw_sim_binary())
+    assert replay['passed'] and 'snapshot' in replay['references']
+    episode.write_text(episode.read_text() + '\n# changed after the run\n')
+    with pytest.raises(replay_session.NotReplayable, match='changed'):
+        replay_session.replay_session(session, sim_binary=_find_thaw_sim_binary())
+    episode.unlink()
+    with pytest.raises(replay_session.NotReplayable, match='unavailable'):
+        replay_session.check_replayable(header)
+
+
+def test_generated_corruption_episode_keeps_condition_header_guard(tmp_path):
+    from types import SimpleNamespace
+
+    original = _HERE.parents[1] / 'episodes' / 'corrm3_1x.toml'
+    episode = tmp_path / 'generated corruption.toml'
+    episode.write_text(original.read_text())
+    assert llm_agent.config_has_corruption_schedule(str(episode))
+    args = SimpleNamespace(config=str(episode), condition_id='revealing-id',
+                           condition_header='on', human_seat=None)
+    with pytest.raises(llm_agent.CorruptionConditionError, match='condition id'):
+        llm_agent.check_corruption_run_options(args)
+
+
+@requires_sim
+def test_public_research_graph_reaches_each_separate_controller(tmp_path):
+    _, header, _ = _run_episode(tmp_path, conversation_mode='stateless', cache_mode='explicit',
+        max_steps=1, tag='_research_separate', extra_args=(
+            '--config', 'hidden_research_dev', '--architecture', 'per-agent', '--world-details',
+            '--fake-policy', 'surface-weather'))
+    assert len(header['per_agent']) == 2
+    for seat in header['per_agent']:
+        line = next(line for line in seat['system_prompt'].splitlines()
+                    if line.startswith('PUBLIC RESEARCH GRAPH: '))
+        graph = json.loads(line.removeprefix('PUBLIC RESEARCH GRAPH: '))
+        for node in graph['nodes']:
+            if node.get('hide_effect_until_commit'):
+                assert 'effect' not in node and 'effects' not in node
+
+
 @requires_sim
 @pytest.mark.parametrize("rich", [False, True])
 def test_actual_research_choice_reaches_model_only_after_commit(tmp_path, rich):
@@ -794,18 +867,26 @@ def test_actual_research_choice_reaches_model_only_after_commit(tmp_path, rich):
         ('observe', {'agent_id': 0}),
     ])
     flags = ('--world-details',) if rich else ()
-    _, _, steps = _run_episode(tmp_path, conversation_mode='stateless', cache_mode='explicit',
+    _, header, steps = _run_episode(tmp_path, conversation_mode='stateless', cache_mode='explicit',
         max_steps=11, tag='_research', extra_args=(
             '--config', 'hidden_research_dev', '--fake-policy', f'scripted:{path}', *flags))
     observed = [r for r in steps if r.get('action_name') == 'observe']
     before, after = [json.loads(r['tool_result_content']) for r in (observed[0], observed[-1])]
     if rich:
+        line = next(line for line in header['system_prompt'].splitlines()
+                    if line.startswith('PUBLIC RESEARCH GRAPH: '))
+        graph = json.loads(line.removeprefix('PUBLIC RESEARCH GRAPH: '))
+        node = next(n for n in graph['nodes'] if n['id'] == 'thermal_focus')
+        assert node['trigger'] == {'type': 'station_deposit', 'item': 'heat_cell'}
+        assert node['hide_effect_until_commit'] is True
+        assert 'effect' not in node and 'effects' not in node
         assert before['research_unlocked'] == ['survey']
         assert before['research_revealed_effects'] == []
         assert after['research_unlocked'] == ['survey', 'thermal_focus']
         assert after['research_revealed_effects'] == [{'node_id': 'thermal_focus', 'effects': [
             {'type': 'drain_multiplier', 'subsystem': 'thermal', 'multiplier': 0.5}]}]
     else:
+        assert 'PUBLIC RESEARCH GRAPH:' not in header['system_prompt']
         assert 'research_unlocked' not in after and 'research_revealed_effects' not in after
 
 
