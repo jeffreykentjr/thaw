@@ -1540,6 +1540,11 @@ pub fn export_observations(
                     .to_string(),
                     health_fraction: *health_frac,
                     operational: *operational,
+                    repair_material_item: crate::content_registry::builtin()
+                        .expect("validated content registry")
+                        .repair_material_item_id(*stype)
+                        .filter(|item| *item != "building_material")
+                        .map(str::to_owned),
                 },
             )
             .collect();

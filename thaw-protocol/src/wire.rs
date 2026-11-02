@@ -998,6 +998,10 @@ pub struct VisibleStructure {
     pub structure_type: String,
     pub health_fraction: f32,
     pub operational: bool,
+    /// Custom repair material, visible before the scientist can afford a repair.
+    /// Omitted for the default BuildingMaterial requirement.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repair_material_item: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1459,9 +1463,29 @@ pub struct GlobalState {
 #[cfg(test)]
 mod tests {
     use super::{
-        BuildableInfo, Position2D, ProcessRecipeChoice, RepairTarget, VisibleResource, VisibleZone,
+        BuildableInfo, Position2D, ProcessRecipeChoice, RepairTarget, VisibleResource,
+        VisibleStructure, VisibleZone,
     };
     use serde::Serialize;
+
+    #[test]
+    fn visible_repair_material_preserves_legacy_structures() {
+        let legacy = serde_json::json!({
+            "structure_id": 17,
+            "structure_type": "CommRelay",
+            "position": { "x": 1.0, "y": 2.0 },
+            "health_fraction": 0.5,
+            "operational": true
+        });
+        let bytes = rmp_serde::to_vec_named(&legacy).unwrap();
+        let mut decoded: VisibleStructure = rmp_serde::from_slice(&bytes).unwrap();
+        assert!(decoded.repair_material_item.is_none());
+        assert_eq!(serde_json::to_value(&decoded).unwrap(), legacy);
+        decoded.repair_material_item = Some("glass".to_string());
+        let bytes = rmp_serde::to_vec_named(&decoded).unwrap();
+        let custom: VisibleStructure = rmp_serde::from_slice(&bytes).unwrap();
+        assert_eq!(custom.repair_material_item.as_deref(), Some("glass"));
+    }
 
     #[test]
     fn buildable_unlock_field_preserves_legacy_shape() {

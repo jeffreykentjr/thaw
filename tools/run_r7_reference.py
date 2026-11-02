@@ -53,6 +53,7 @@ PARSER_SOURCE = "tools/experiments/run_level_matrix.py::result_parser"
 # exercised separately by scenario manifest tests.
 UNPINNED_REFERENCE_SOURCES = (
     "openreward/server.py",
+    "openreward/sim_manager.py",
     "openreward/zmq_bridge.py",
     "openreward/observation.py",
     "tools/certify.py",

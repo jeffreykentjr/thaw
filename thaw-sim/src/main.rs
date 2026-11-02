@@ -36,15 +36,8 @@ struct Cli {
     #[arg(long, value_name = "PATH", conflicts_with = "lua_mod")]
     check_content_registry: Option<PathBuf>,
 
-    /// Run a local unrecorded episode with a validated content registry file
-    #[arg(
-        long,
-        value_name = "PATH",
-        conflicts_with_all = [
-            "check_content_registry", "metrics_path", "zmq_spectate",
-            "fauna_log", "corruption_log"
-        ]
-    )]
+    /// Run an episode with a validated content registry file
+    #[arg(long, value_name = "PATH", conflicts_with = "check_content_registry")]
     content_registry: Option<PathBuf>,
 
     /// Run a local, unrecorded WASM mod with one outpost-buffer tick capability
@@ -975,6 +968,31 @@ mod corruption_program_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn content_registry_accepts_recording_outputs_but_not_validation_only_mode() {
+        for (flag, value) in [
+            ("--metrics-path", "metrics.bin"),
+            ("--zmq-spectate", "auto"),
+            ("--fauna-log", "fauna.jsonl"),
+            ("--corruption-log", "corruption.jsonl"),
+        ] {
+            assert!(
+                Cli::try_parse_from(["thaw", "--content-registry", "registry.toml", flag, value,])
+                    .is_ok()
+            );
+        }
+        assert!(
+            Cli::try_parse_from([
+                "thaw",
+                "--content-registry",
+                "registry.toml",
+                "--check-content-registry",
+                "other.toml",
+            ])
+            .is_err()
+        );
+    }
 
     #[test]
     fn wasm_mod_lane_requires_a_module_and_accepts_only_known_lanes() {

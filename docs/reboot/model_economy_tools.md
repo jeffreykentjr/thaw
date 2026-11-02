@@ -53,8 +53,11 @@ decision cap stops the fixture; its recorded commands, metrics and explicitly
 captured final snapshot replay exactly. The tests require both references.
 There is no terminal score comparison for these capped fixtures. This is not a completed
 survival study, measured inference or a full-horizon scientific validation.
-The ten schema, accounting and execution tests finish in about seven seconds on
-the pinned debug simulator. No hosted requests or model spending occurs.
+Four additional short checks use a custom recipe and retain its registry and
+optional Lua source. Replay succeeds after both original files are removed,
+overrides different files in the caller's environment, and rejects changed
+recipe yields. The fourteen tests finish in about fourteen seconds on the
+debug simulator. No hosted requests or model spending occurs.
 
 The [initial independent review](model_economy_tools_review_initial.md) rejected
 incorrect recording of preflight actor errors and missing snapshot evidence.
@@ -71,8 +74,7 @@ the refusal and snapshot fixes. The accounting follow-up
 accepted the current readers, actual command counts and unchanged historical
 outputs. The full arXiv/paper test suite and arXiv source reproduction also pass.
 
-The checks cover storage and one offered alternate recipe. They do not test
-arbitrary registries, multi-ingredient planning, consequential spoilage,
-hidden-rule inference or held-out research tasks. Those retain their matched
-calibration, identifying-observation and finite-failure requirements. Interface
-availability grants no task or model admission.
+The checks cover storage, alternate processing and a custom material chain.
+Consequential spoilage, multi-ingredient planning, hidden-rule inference and
+held-out research tasks still need their matched calibration and
+identifying-observation requirements.

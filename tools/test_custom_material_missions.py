@@ -369,6 +369,48 @@ def test_custom_research_mission_unlocks_and_uses_its_recipe(
         assert {"Gather", "Process", "Deposit"} <= actions_used
 
 
+def test_custom_repair_material_is_visible_before_it_is_carried(monkeypatch):
+    _available_sim()
+    monkeypatch.setenv("THAW_SIM_EXTRA_ARGS", f"--content-registry {REGISTRY}")
+    from openreward.observation import render_observation_json
+
+    with ThawMultiSeat() as env:
+        state = env.reset(str(ROOT / "episodes/custom_material_repair_dev.toml"), seed=42)
+        for _ in range(70):
+            observation = state.observations[0]
+            relay = next((s for s in observation["visible_structures"]
+                          if s["structure_type"] == "CommRelay"), None)
+            if relay:
+                assert relay["repair_material_item"] == "glass"
+                assert _slot_for(observation, "glass") is None
+                assert not observation["available_actions"]["can_repair"]
+                model = render_observation_json(0, observation, {0: observation},
+                    env.episode_layout, world_details=True)
+                assert model["visible_structures"][0]["repair_material_item"] == "glass"
+                assert state.tick < 80 and not state.terminated
+                return
+            if _is_running_action(observation):
+                state = env.step()
+                continue
+            goal = observation["scenario_structure_progress"][0]
+            if _slot_for(observation, "ceramic") is not None:
+                if observation["self_state"]["current_zone"] != goal["zone_id"]:
+                    position = next(z["position"] for z in env.episode_layout["zones"]
+                                    if z["zone_id"] == goal["zone_id"])
+                    action = {"Move": {"target": position}}
+                else:
+                    action = {"Build": {"structure_type": goal["structure"],
+                                        "position": observation["self_state"]["position"]}}
+            else:
+                action = _process_action(observation, "ceramic")
+                if not action:
+                    node = next(n for n in observation["available_actions"]["can_gather"]
+                                if n["resource_type"] == "obsidian")
+                    action = {"Gather": {"resource_node": node["node_id"]}}
+            state = env.step({0: action})
+        pytest.fail("the legal construction path did not expose its relay")
+
+
 def test_custom_repair_mission_wins_after_the_scheduled_quake(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

@@ -1314,6 +1314,7 @@ pub mod tests {
             structure_type: "CommRelay".into(),
             health_fraction: 0.5,
             operational: false,
+            repair_material_item: None,
         }];
         f.routes = vec![VisibleRoute {
             route_id: 0,

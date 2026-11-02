@@ -70,10 +70,12 @@ These are interface and example-playthrough checks, not difficulty calibration,
 model performance, an architecture comparison or new model admission. New task
 cards still need matched competent/naive teams, identifying observations,
 minimum effects, holding and their finite failure exit. Required offers and
-goals must survive the character budget in the actual chosen task. No claim is
-made about custom recipe choices, registry materials, arbitrary construction
-missions or held-out research tasks. There are zero hosted model requests and
-zero new model dollars.
+goals must survive the character budget in the actual chosen task. The
+[custom-material examples](custom_materials.md) also complete construction and
+quake repair through model-facing calls in both controller setups. These local
+playthroughs use the offered custom recipes and observed repair materials.
+Held-out research and broader task calibration remain experimental work.
+There are zero hosted model requests and zero new model dollars.
 
 The [independent interface review](model_infrastructure_tools_review.md)
 accepted the exact producer, independently replayed all five free sessions,

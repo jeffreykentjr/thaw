@@ -39,6 +39,9 @@ today from proposed continuous commander and hosted play.
   synchronous experiments, snapshots, Gymnasium, PettingZoo, Inspect, and
   verifiers interfaces.
 - [ZMQ protocol reference](api.md): connect a client directly to the simulator.
+- [Model storage and recipes](reboot/model_economy_tools.md) and
+  [construction controls](reboot/model_infrastructure_tools.md): run advanced
+  episodes through model-facing tools, including custom materials and replay.
 - [Feasibility tools](feasibility_tools_overview.md): inspect whether resource
   and timing requirements can be met in an episode.
 - [Research motivation](research-motivation.md): the coordination questions
