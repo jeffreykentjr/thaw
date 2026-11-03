@@ -169,6 +169,13 @@ def test_world_details_cannot_change_across_a_fork():
         "world_details":{"source":True,"branch":None}}
 
 
+def test_world_geometry_cannot_change_across_a_fork():
+    assert fk.args_mismatch({"seed": 3}, SimpleNamespace(seed=3, world_geometry=True)) == {
+        "world_geometry": {"source": None, "branch": True}}
+    assert fk.args_mismatch({"seed": 3, "world_geometry": True}, SimpleNamespace(seed=3)) == {
+        "world_geometry": {"source": True, "branch": None}}
+
+
 def test_model_economy_tools_cannot_change_across_a_fork():
     assert fk.args_mismatch({'seed': 3}, SimpleNamespace(seed=3, economy_tools=True)) == {
         'economy_tools': {'source': None, 'branch': True}}

@@ -1236,7 +1236,7 @@ COMMAND_TOOLS = _DISPATCH_ACTION_TOOLS | {
 
 def _observation_json_content(
     env, agent_id, metadata, char_limit, *, drop_mechanics=False,
-    outcome_currency=False, render_info=None, world_details=False,
+    outcome_currency=False, render_info=None, world_details=False, world_geometry=False,
 ):
     """Build the JSON tool-result content for an observation-returning tool.
 
@@ -1270,6 +1270,7 @@ def _observation_json_content(
         commanded_targets=view.commanded_targets,
         outcome_currency=outcome_currency,
         world_details=world_details,
+        world_geometry=world_geometry,
     )
     if drop_mechanics:
         obs_json = dict(obs_json)
@@ -6088,6 +6089,7 @@ class AgentLoop:
                     outcome_currency=ep.outcome_currency,
                     render_info=render_info,
                     world_details=getattr(ep.args, "world_details", False),
+                    world_geometry=getattr(ep.args, "world_geometry", False),
                 )
             parsed_content = json.loads(content)
             dropped_sections = parsed_content.get("_truncated") or []
@@ -6851,6 +6853,8 @@ def run_agent(args):
     brief_block = task_brief_block(getattr(args, "task_brief", None))
     economy_tools = bool(getattr(args, "economy_tools", False))
     infrastructure_tools = bool(getattr(args, "infrastructure_tools", False))
+    if getattr(args, "world_geometry", False) and not getattr(args, "world_details", False):
+        raise ValueError("--world-geometry requires --world-details")
     if infrastructure_tools and not getattr(args, "world_details", False):
         raise ValueError("--infrastructure-tools requires --world-details for visible action offers")
     architecture = getattr(args, "architecture", CENTRALIZED) or CENTRALIZED
@@ -7328,6 +7332,8 @@ def run_agent(args):
             p1_header["lua_mod"] = env.sim.lua_mod_text
         if getattr(args, "world_details", False):
             p1_header["world_details"] = True
+        if getattr(args, "world_geometry", False):
+            p1_header["world_geometry"] = True
         if infrastructure_tools:
             p1_header["infrastructure_tools"] = True
         if economy_tools:
@@ -8598,6 +8604,11 @@ def main():
               "before a new experiment."),
     )
     parser.add_argument(
+        "--world-geometry", action="store_true", default=argparse.SUPPRESS,
+        help="Include positions of visible resources and fauna and visible route endpoints and thaw. "
+             "Requires --world-details and changes the experimental input surface.",
+    )
+    parser.add_argument(
         "--flood-rules",
         choices=("on", "off"),
         default="off",
@@ -8646,6 +8657,8 @@ def main():
         parser.error("--task-brief must contain non-whitespace text")
     if getattr(args, "infrastructure_tools", False) and not getattr(args, "world_details", False):
         parser.error("--infrastructure-tools requires --world-details for visible action offers")
+    if getattr(args, "world_geometry", False) and not getattr(args, "world_details", False):
+        parser.error("--world-geometry requires --world-details")
     for flag in ("settle_request_usage", "capture_sdk_requests"):
         if getattr(args, flag, False) and args.request_allowance_usd is None:
             parser.error(f"--{flag.replace('_', '-')} requires --request-allowance-usd")

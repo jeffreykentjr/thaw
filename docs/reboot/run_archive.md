@@ -37,6 +37,7 @@ which cells ran where.
 | `role-handoff-dev-20261103` | main checkout | 16 matched role-handoff development episodes, the unmatched pre-start sample and failed config-path rehearsal, with commands and traces; sampled rows restore matches | 188 | 0.03190 |
 | `role-handoff-screen-20261103` | main checkout | 240 matched scripted role episodes, inputs, checksums and fresh replay; sampled rows and trace restore match | 1213 | 0.25681 |
 | `season-supply-dev-20261103` | main checkout | 24 seasonal supply development episodes, generated configs, scripts and replays; sampled rows restore matches | 144 | 0.01088 |
+| `geometry-compat-20261103` | main checkout | eight matched role episodes before and after the geometry option, inputs and comparison; sampled rows restore matches | 97 | 0.01777 |
 | `mac1-thaw-alt` | the coordinator's checkout | paper-era runs (guided, frontier, compaction and cost-floor probes, jev), P0 fairness, P1 phase A (A6, A7), P2 phase A step A4 | 1045 | 2.15 |
 | `fedora-arxiv-research-choice-incomplete-20261102` | research-choice checkout | first incomplete 240-cell attempt, raw evidence and simulator | 1211 | 1.22626 |
 | `fedora-arxiv-research-choice-incomplete-v3-20261102` | research-choice checkout | second incomplete 240-cell attempt, raw evidence and simulator | 1211 | 1.22669 |

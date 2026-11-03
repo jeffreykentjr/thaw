@@ -929,13 +929,15 @@ def test_actual_research_choice_reaches_model_only_after_commit(tmp_path, rich):
 
 
 @requires_sim
-@pytest.mark.parametrize("rich", [False, True])
-def test_world_details_reaches_actual_tool_results_only_when_requested(tmp_path, rich):
+@pytest.mark.parametrize("mode", ["legacy", "details", "geometry"])
+def test_world_details_reaches_actual_tool_results_only_when_requested(tmp_path, mode):
     path = _scripted(tmp_path, [
         ("advance_ticks", {"agent_id": 0, "ticks": 3}),
         ("observe", {"agent_id": 0}),
     ])
-    flags = ("--world-details",) if rich else ()
+    rich = mode != "legacy"
+    geometry = mode == "geometry"
+    flags = ("--world-details", "--world-geometry") if geometry else ("--world-details",) if rich else ()
     _, header, steps = _run_episode(
         tmp_path, conversation_mode="stateless", cache_mode="explicit", max_steps=2,
         extra_args=("--config", "cold_snap_dev", "--fake-policy", f"scripted:{path}", *flags),
@@ -947,6 +949,7 @@ def test_world_details_reaches_actual_tool_results_only_when_requested(tmp_path,
     payload = json.loads(row["tool_result_content"])
     zone = next(z for z in payload["world"] if z["zone_id"] == 1)
     route = next(r for r in payload["visible_routes"] if r["route_id"] == 0)
+    resource = next(r for r in zone["resources"] if r["type"] == "XenofloraSample")
     if rich:
         assert zone["weather_active"] is True
         assert zone["weather_energy_drain_per_tick"] == 0.5
@@ -959,7 +962,37 @@ def test_world_details_reaches_actual_tool_results_only_when_requested(tmp_path,
         assert "movement_speed_multiplier" not in route
         assert "slowdown_ends_at_tick" not in route
         assert "position" not in payload["agent"]
+    if geometry:
+        assert (route["zone_a"], route["zone_b"]) == (0, 1)
+        assert route["thaw_level"] >= 0.0
+        assert resource["position"] == {"x": 70.0, "y": 0.0}
+        assert header["world_geometry"] is True
+    else:
+        assert "zone_a" not in route and "zone_b" not in route and "thaw_level" not in route
+        assert "position" not in resource
+        assert "world_geometry" not in header
     assert row["tool_result_chars"] <= row["json_char_limit"]
+    assert not row["observation_truncated"]
+
+
+@requires_sim
+@pytest.mark.parametrize("rich", [False, True])
+def test_visible_fauna_position_reaches_actual_tool_results_only_with_geometry(tmp_path, rich):
+    path = _scripted(tmp_path, [("advance_ticks", {"agent_id": 0, "ticks": 3})])
+    flags = ("--world-details", "--world-geometry") if rich else ("--world-details",)
+    _, _, steps = _run_episode(
+        tmp_path, conversation_mode="stateless", cache_mode="explicit", max_steps=1,
+        extra_args=("--config", "stkm2_1x", "--fake-policy", f"scripted:{path}", *flags),
+    )
+    row = next(r for r in steps if r.get("action_name") == "advance_ticks")
+    payload = json.loads(row["tool_result_content"])
+    stalkers = [f for f in payload.get("visible_fauna", []) if f["fauna_type"] == "stalker"]
+    assert stalkers
+    for stalker in stalkers:
+        if rich:
+            assert set(stalker["position"]) == {"x", "y"}
+        else:
+            assert "position" not in stalker
     assert not row["observation_truncated"]
 
 
