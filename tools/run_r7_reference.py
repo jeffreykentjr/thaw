@@ -47,7 +47,7 @@ POLICY_SOURCES = (
     "tools/run_r7_reference.py",
 )
 PARSER_SOURCE = "tools/experiments/run_level_matrix.py::result_parser"
-# Wrapper and bridge changes are checked by the live Classic sentinel. Keep
+# Wrapper, bridge and model-prompt changes are checked separately. Keep
 # their historical hashes in the provisional reference record, but compare
 # policy and scenario sources with the archived rows. The admission guard is
 # exercised separately by scenario manifest tests.
@@ -56,6 +56,7 @@ UNPINNED_REFERENCE_SOURCES = (
     "openreward/sim_manager.py",
     "openreward/zmq_bridge.py",
     "openreward/observation.py",
+    "openreward/fauna_text.py",
     "tools/certify.py",
     "tools/run_r7_reference.py",
 )

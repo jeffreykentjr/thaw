@@ -139,6 +139,10 @@ def test_a_threshold_two_config_renders_two_everywhere():
     assert "2 different scientists each complete a 30-tick repel" in system
     assert "2 different agents" in repel["central"]["function"]["description"]
     assert "2 different scientists" in repel["mine"]["function"]["description"]
+    assert "A repel order repeats while it can continue" in system
+    for tool in (repel["central"], repel["mine"]):
+        assert "order repeats after each completion" in tool["function"]["description"]
+        assert "Observe and messages do not" in tool["function"]["description"]
     assert "repel, and get_rules" in system
     assert fauna_text.LEGACY_FAUNA_PARAGRAPH not in system
 

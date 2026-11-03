@@ -194,11 +194,12 @@ def repel_action_text(settings: FaunaSettings | None) -> str:
     if settings is None:
         return LEGACY_REPEL_ACTION
     n = settings.repel_threshold
+    repeat = " and repeats until the order is replaced or cannot continue" if settings.has("leviathan") else ""
     return (
         f"Repel (cooperative leviathan defense: {n} different "
         f"{_plural(n, 'scientist', 'scientists')} must each complete a repel in "
         f"the leviathan's zone, first to last fewer than {settings.repel_window} "
-        f"ticks apart; takes {settings.repel_duration} ticks)"
+        f"ticks apart; takes {settings.repel_duration} ticks{repeat})"
     )
 
 
@@ -213,12 +214,16 @@ def repel_requirement_text(settings: FaunaSettings | None, *, per_agent: bool) -
         return "Requires 3 agents contributing within a time window to succeed."
     n = settings.repel_threshold
     who = "scientists" if per_agent else "agents"
+    repeat = ("The order repeats after each completion while it can continue; "
+              "another work or movement action replaces it; Observe and messages do not. "
+              if settings.has("leviathan") else "")
     text = (
         f"Takes {settings.repel_duration} ticks and counts when it completes. "
         f"The leviathan leaves when {n} different {who} have each completed a "
         f"repel in its zone, first to last fewer than {settings.repel_window} "
         "ticks apart; a newer completion replaces the same scientist's older "
-        f"one. Costs {settings.repel_cost_per_tick:g} energy per tick on top of "
+        f"one. {repeat}"
+        f"Costs {settings.repel_cost_per_tick:g} energy per tick on top of "
         "the leviathan's damage; an exhausted scientist cannot start one."
     )
     if per_agent:
@@ -246,7 +251,8 @@ def fauna_paragraph(settings: FaunaSettings | None) -> str:
             "apart. A repel counts when it completes, costs "
             f"{settings.repel_cost_per_tick:g} energy per tick on top of the "
             "leviathan's damage, and a newer completion replaces the same "
-            "scientist's older one. A visible leviathan shows repel_points "
+            "scientist's older one. A repel order repeats while it can continue. "
+            "A visible leviathan shows repel_points "
             "(completions inside the window) and repel_window_remaining."
         )
     if settings.has("stalker"):

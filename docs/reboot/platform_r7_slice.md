@@ -3,7 +3,7 @@
 Status: first R7 slice, 2026-09-27. This pins one free scripted reference
 result at seed 42 for each of B1's three provisional tiers. The tiers share
 the scenario resolver and controller settings already measured in B1. This
-slice adds a portable result comparison and a short live CI sentinel; it does
+slice adds a portable result comparison and a live local sentinel; it does
 not certify the tiers or claim oracle solvability.
 
 From the repository root, build the simulator and run all three tiers with one
@@ -27,7 +27,9 @@ The reference records the outcome, survival ticks, decision steps and total
 reward with each tier's resolved config and scenario hashes. A SHA-256 over
 those canonical fields is the portable result fingerprint. The controller's
 imported local helpers, measurement tool, runner and result parser also have
-source hashes. The controller and result parser hashes are pinned; the resolver
+source hashes. The controller and result parser hashes are pinned; the model
+prompt text is recorded but not pinned because the scripted controller does not
+consume it. Prompt behavior is tested separately. The resolver
 and certification adapter hashes are recorded while the effective config,
 scenario and live tier results are compared. This allows unrelated adapter
 extensions without rewriting the historical fixture. The run report records
@@ -44,7 +46,7 @@ fixture; a different binary can pass if its result and source hashes agree.
 | Intermediate route | win | 18,000 / 18,000 | 753 | 96.6285 |
 | Full flagship route | win | 36,000 / 36,000 | 2,964 | 309.1 |
 
-The cheap CI sentinel runs only Classic candidate:
+The local sentinel runs only Classic candidate:
 
 ```
 .venv/bin/python tools/run_r7_reference.py \
@@ -54,7 +56,7 @@ The cheap CI sentinel runs only Classic candidate:
 
 It checks the same pinned source and result fields. The local debug run took
 about seven seconds; the full three-tier debug run took about three minutes.
-CI also checks the two longer tier fixture rows and source hashes without
+CI checks the fixture rows and pinned source hashes without
 replaying them. A source or outcome change requires a reviewed new reference;
 the `--no-reference-check` switch is for diagnostics, not an automatic update.
 

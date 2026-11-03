@@ -65,7 +65,8 @@ def test_pinned_reference_tracks_sources_and_all_provisional_tiers():
     altered["source_sha256"]["tools/baselines/fog_memory.py"] = "0" * 64
     with pytest.raises(LadderError, match="fog_memory.py"):
         reference.compare_reference(altered, pinned)
-    for path in ("openreward/zmq_bridge.py", "openreward/sim_manager.py"):
+    for path in ("openreward/zmq_bridge.py", "openreward/sim_manager.py",
+                 "openreward/fauna_text.py"):
         altered = json.loads(json.dumps(pinned))
         altered["source_sha256"][path] = "0" * 64
         reference.compare_reference(altered, pinned)
