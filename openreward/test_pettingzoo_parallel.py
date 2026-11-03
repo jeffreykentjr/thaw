@@ -688,6 +688,7 @@ def test_fogged_wire_projection_stays_seat_filtered():
             assert not observation["visible_resource_features"].any()
 
 
+@pytest.mark.local_validation
 @requires_sim
 def test_short_free_episode_ends_with_authoritative_team_score():
     with ThawParallelEnv("level0_12x") as env:

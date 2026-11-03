@@ -24,8 +24,23 @@ def _binary():
         return None
 
 
+@pytest.fixture
+def short_episode():
+    import toml
+    from uuid import uuid4
+
+    config = toml.load(ROOT / "episodes/level0_12x.toml")
+    config["max_ticks"] = 3
+    path = ROOT / "episodes" / f"zz_test_mcp_short_{uuid4().hex}.toml"
+    path.write_text(toml.dumps(config))
+    try:
+        yield path.stem
+    finally:
+        path.unlink(missing_ok=True)
+
+
 @pytest.mark.skipif(_binary() is None, reason="thaw-sim binary not built")
-def test_stdio_tools_play_episode_with_filtered_exact_tick_views():
+def test_stdio_tools_play_episode_with_filtered_exact_tick_views(short_episode):
     async def run():
         params = StdioServerParameters(
             command=sys.executable,
@@ -123,7 +138,7 @@ def test_stdio_tools_play_episode_with_filtered_exact_tick_views():
             full = await client.call_tool("save_episode", {})
             assert full.is_error
 
-            turn = await call("reset_episode", {"config": "level0_12x", "seed": 9})
+            turn = await call("reset_episode", {"config": str(short_episode), "seed": 9})
             stale = await client.call_tool("restore_episode", {"handle": handle})
             assert stale.is_error
             terminal_handle = (await call("save_episode"))["handle"]
@@ -132,10 +147,12 @@ def test_stdio_tools_play_episode_with_filtered_exact_tick_views():
             first_after_save_views = [await call("observe_seat", {"seat": seat})
                                       for seat in turn["seats"]]
             turn = first_after_save
-            while not turn["terminated"]:
+            for _ in range(3):
+                if turn["terminated"]:
+                    break
                 turn = await call("step_episode", {"commands": {
                     str(seat): "Noop" for seat in turn["seats"]}})
-            assert turn["tick"] == turn["result"]["survival_ticks"]
+            assert turn["terminated"] and turn["tick"] == turn["result"]["survival_ticks"]
             assert turn["result"]["outcome"] in {"win", "loss"}
             for seat in turn["seats"]:
                 view = await call("observe_seat", {"seat": seat})
@@ -161,7 +178,7 @@ def test_stdio_tools_play_episode_with_filtered_exact_tick_views():
 
 
 @pytest.mark.skipif(_binary() is None, reason="thaw-sim binary not built")
-def test_stdio_client_plays_only_filtered_offered_actions():
+def test_stdio_client_plays_only_filtered_offered_actions(short_episode):
     async def run():
         params = StdioServerParameters(
             command=sys.executable,
@@ -253,15 +270,17 @@ def test_stdio_client_plays_only_filtered_offered_actions():
             assert [await call("observe_seat", {"seat": seat})
                     for seat in (0, 1)] == advanced_views
 
-            turn = await call("reset_episode", {"config": "level0_12x", "seed": 9})
-            while not turn["terminated"]:
+            turn = await call("reset_episode", {"config": str(short_episode), "seed": 9})
+            for _ in range(3):
+                if turn["terminated"]:
+                    break
                 offers = [await call("list_offered_actions", {"seat": seat})
                           for seat in turn["seats"]]
                 turn = await call("step_offered_actions", {
                     "choices": {str(offer["seat"]): choose(offer, "Noop")["choice_id"]
                                 for offer in offers},
                 })
-            assert turn["tick"] == turn["result"]["survival_ticks"]
+            assert turn["terminated"] and turn["tick"] == turn["result"]["survival_ticks"]
             assert turn["result"]["outcome"] in {"win", "loss"}
             for seat in turn["seats"]:
                 assert (await call("observe_seat", {"seat": seat}))["tick"] == turn["tick"]

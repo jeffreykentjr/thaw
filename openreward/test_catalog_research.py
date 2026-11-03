@@ -28,6 +28,7 @@ def _rows(view, kind, *, item=None, recipe=None, target=None):
     return list(rows)
 
 
+@pytest.mark.local_validation
 def test_generated_research_goal_from_numeric_catalog(tmp_path):
     try:
         _find_thaw_sim_binary()

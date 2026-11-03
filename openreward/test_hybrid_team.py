@@ -40,6 +40,7 @@ def _movement_trace(*, switch: bool):
         return calls, trace, state.result
 
 
+@pytest.mark.local_validation
 @requires_sim
 def test_slow_goal_change_redirects_real_team_and_replays():
     changed_calls, changed, changed_result = _movement_trace(switch=True)

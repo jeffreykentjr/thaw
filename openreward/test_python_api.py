@@ -32,6 +32,7 @@ requires_sim = pytest.mark.skipif(
 )
 
 
+@pytest.mark.local_validation
 @requires_sim
 def test_few_line_episode_reaches_authoritative_terminal():
     with ThawMultiSeat() as env:
@@ -296,6 +297,7 @@ def _run_two_granted_scientists_through_the_research_mission(monkeypatch):
         return frames["commander"].tick, frames["commander"].result
 
 
+@pytest.mark.local_validation
 @requires_sim
 def test_two_granted_scientists_win_the_custom_research_mission_deterministically(
         monkeypatch):
@@ -667,6 +669,7 @@ def test_multi_tick_step_publishes_only_the_last_tick():
             assert ticks == [1, 5, 9]
 
 
+@pytest.mark.local_validation
 @requires_sim
 def test_multi_tick_step_stops_at_the_terminal_tick():
     with ThawMultiSeat(ticks_per_step=512) as env:
@@ -746,3 +749,24 @@ def test_terminal_state_missing_exact_tick_fails_instead_of_using_stale(
     with pytest.raises(zmq_bridge.ObservationWaitTimeout,
                        match="tick 9 missing for scientists \\[1\\]"):
         env._transition()
+
+
+@requires_sim
+@pytest.mark.parametrize("ticks_per_step", [1, 512])
+def test_short_episode_reports_terminal_and_stops_at_terminal_tick(tmp_path, ticks_per_step):
+    config = toml.load("episodes/level0_12x.toml")
+    config["max_ticks"] = 3
+    episode = tmp_path / "api_short_terminal.toml"
+    episode.write_text(toml.dumps(config))
+    with ThawMultiSeat(ticks_per_step=ticks_per_step) as env:
+        turn = env.reset(str(episode), seed=9)
+        for _ in range(4):
+            before = turn.tick
+            turn = env.step({seat: "Noop" for seat in env.agent_ids})
+            assert turn.tick <= before + ticks_per_step
+            if turn.terminated:
+                break
+        assert turn.terminated and turn.tick == turn.result["survival_ticks"] == 3
+        assert {view["tick"] for view in turn.observations.values()} == {turn.tick}
+        with pytest.raises(RuntimeError, match="episode has ended"):
+            env.step()
