@@ -10,6 +10,14 @@ SCRIPT = Path(__file__).with_name('run_pytest_files.sh')
 ROOT = SCRIPT.parents[2]
 
 
+def test_exhaustive_rng_sweep_stays_out_of_automatic_rust_tests():
+    import re
+    source = (ROOT / 'thaw-sim/src/main.rs').read_text()
+    assert re.search(r'#\[ignore\s*=\s*"[^"]+"\]\s*fn switched_off_mechanics_full_horizon\s*\(', source)
+    short = re.search(r'fn switched_off_mechanics_draw_nothing\s*\(\)\s*\{\s*check_switched_off_mechanics\((\d+)\)', source)
+    assert short and int(short.group(1)) <= 128
+
+
 @pytest.mark.parametrize('mixed', [False, True])
 def test_ci_runner_excludes_local_validation_even_when_explicitly_requested(tmp_path, mixed):
     proof = tmp_path / 'proof-ran'
@@ -67,9 +75,16 @@ def test_default_pytest_selection_excludes_local_proofs(tmp_path):
     ('tools/test_g3_full_supply_episode.py', None),
     ('tools/test_nansen_first_supply.py', None),
     ('tools/experiments/test_fog_sighting_winnability.py', None),
+    ('tools/experiments/test_quake_repair_winnability.py', None),
     ('tools/experiments/test_repel_coordination_winnability.py', None),
     ('tools/baselines/test_model_infrastructure_tools.py',
      'test_model_only_public_build_and_repair_completes_and_replays'),
+    ('tools/seat/test_scripted_crew.py',
+     'test_companions_work_and_send_delivered_radio_without_gaining_player_control'),
+    ('tools/seat/test_scripted_crew.py', 'test_companion_actions_replay_exactly'),
+    ('tools/test_g3_sample_supply.py', 'test_targeted_reference_changes_raw_choice_without_changing_verifier'),
+    ('tools/test_g3_sample_supply.py', 'test_gated_spawn_ore_task_delivers_and_passive_control_fails'),
+    ('tools/test_g3_sample_supply.py', 'test_visible_spawn_ore_shortens_trip_and_verifier_accepts'),
     ('tools/test_generated_research_heldout.py',
      'test_public_smoke_graphs_have_live_goal_and_passive_separation'),
     ('tools/test_generated_research_heldout.py',

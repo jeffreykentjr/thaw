@@ -78,6 +78,7 @@ def test_task_admission_uses_optimistic_source_trip():
             assert admitted == original
 
 
+@pytest.mark.local_validation
 def test_targeted_reference_changes_raw_choice_without_changing_verifier(tmp_path):
     binary = binary_path()
     claim, attempt = supply.record_reference_attempt("supply-train-02", binary,
@@ -104,6 +105,7 @@ def test_targeted_reference_changes_raw_choice_without_changing_verifier(tmp_pat
 
 
 
+@pytest.mark.local_validation
 def test_gated_spawn_ore_task_delivers_and_passive_control_fails(tmp_path):
     binary = binary_path()
     claim, attempt = supply.record_reference_attempt(
@@ -127,6 +129,7 @@ def test_gated_spawn_ore_task_delivers_and_passive_control_fails(tmp_path):
     assert control["reason"] == "authoritative_non_delivery"
 
 
+@pytest.mark.local_validation
 def test_visible_spawn_ore_shortens_trip_and_verifier_accepts(tmp_path):
     binary = binary_path()
     claim, attempt = supply.record_reference_attempt(

@@ -9586,6 +9586,7 @@ pub fn apply_build(
                 detail: Some(format!("built {:?} (id={})", structure_type, sid)),
                 outcome_tick: clock.tick,
             };
+            action_buffer.0 = Action::Noop;
             continue;
         }
 
@@ -10201,10 +10202,8 @@ pub fn apply_repair(
             // Energy cost
             energy.current = (energy.current - base_repair_cost).max(0.0);
 
-            if !repaired {
-                // Structure vanished mid-repair; consume the dead command.
-                action_buffer.0 = Action::Noop;
-            }
+            // A completed repair, successful or not, consumes its command.
+            action_buffer.0 = Action::Noop;
             *outcome = ActionOutcome {
                 action_submitted: ActionSummary {
                     action_type: "repair".to_string(),

@@ -156,6 +156,16 @@ stream.
   draws. Snapshots carry the stream; a snapshot saved before it existed
   restores with a fresh `message_noise` stream.
 
+The automatic stream check exercises every witness condition for 64 ticks and
+tests the telemetry reservoir boundary directly. The original 6,000-tick
+sweep remains available locally:
+
+```
+cargo test -p thaw-sim --bin thaw-sim switched_off_mechanics_full_horizon -- --ignored
+```
+
+The committed replay witnesses remain separate checks.
+
 ### 2.1 The fauna and corruption streams (P3 and P4)
 
 - **`fauna`** (P3, built). The direct trigger adds one draw site:

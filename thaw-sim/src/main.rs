@@ -1488,11 +1488,8 @@ mod tests {
     }
 
     /// Every condition with an exhaustive schedule has fauna, corruption and
-    /// disasters switched off. Only the perception stream (observation
-    /// noise) advances, plus telemetry once staleness sampling passes its
-    /// 10,000-sample reservoir.
-    #[test]
-    fn switched_off_mechanics_draw_nothing() {
+    /// disasters switched off. Perception and telemetry draw separately.
+    fn check_switched_off_mechanics(ticks: u64) {
         let schedules =
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../episodes/schedules");
         let mut conditions: Vec<String> = std::fs::read_dir(schedules)
@@ -1510,7 +1507,7 @@ mod tests {
         // P1 also switch these mechanics off).
         assert!(conditions.len() >= 16, "{conditions:?}");
         for condition in &conditions {
-            let (rngs, samples) = run_unattended(condition, 6000);
+            let (rngs, samples) = run_unattended(condition, ticks);
             for stream in [
                 RngStream::Fauna,
                 RngStream::Corruption,
@@ -1551,6 +1548,34 @@ mod tests {
                 "{condition}: telemetry after {samples} staleness samples"
             );
         }
+    }
+
+    #[test]
+    fn switched_off_mechanics_draw_nothing() {
+        check_switched_off_mechanics(64);
+    }
+
+    #[test]
+    #[ignore = "full-horizon validation is run locally"]
+    fn switched_off_mechanics_full_horizon() {
+        check_switched_off_mechanics(6000);
+    }
+
+    #[test]
+    fn staleness_reservoir_draws_telemetry_after_it_fills() {
+        let config = load_named("latstress_1x");
+        let mut primed = false;
+        let (rngs, _) = run_config_unattended("telemetry_boundary", config, 2, |world| {
+            if !primed {
+                world.resource_mut::<LifetimeCounters>().staleness_samples = vec![0.0; 10_000];
+                primed = true;
+            }
+        });
+        assert!(primed);
+        assert!(rngs.words_drawn(RngStream::Telemetry) > 0);
+        assert_eq!(rngs.words_drawn(RngStream::Fauna), 0);
+        assert_eq!(rngs.words_drawn(RngStream::Corruption), 0);
+        assert_eq!(rngs.words_drawn(RngStream::Disasters), 0);
     }
 
     /// C7 (`p4_design.md` section 2.8): with `base_rate = 0` no exposure
