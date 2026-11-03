@@ -3724,7 +3724,8 @@ def converse_reasoning_replay_label(args):
 
 SURFACE_SUPPLY_POLICIES = ("surface-feedback", "surface-rotation", "surface-weather", "surface-static")
 SURFACE_RESEARCH_POLICIES = ("surface-research-aware", "surface-research-thermal-first")
-SURFACE_COMMANDER_POLICIES = ("surface-commander", "surface-commander-rotation")
+SURFACE_COMMANDER_POLICIES = ("surface-commander", "surface-commander-rotation",
+                              "surface-commander-weather", "surface-commander-static")
 FOG_SIGHTING_POLICIES = ("fog-sighting-truthful", "fog-sighting-silent")
 STORAGE_HANDOFF_POLICIES = ("storage-handoff-watch", "storage-handoff-delay",
                             "storage-handoff-infer", "storage-handoff-collector")
@@ -4164,7 +4165,11 @@ def build_fake_policy(spec, agent_count, *, env=None, agent_id=None, seed=None,
         if agent_count != 2 or agent_id is not None:
             raise ValueError("surface commander needs one controller and two scientists")
         from surface_commander_policy import SurfaceCommanderPolicy
-        return SurfaceCommanderPolicy(feedback=spec == "surface-commander")
+        return SurfaceCommanderPolicy(
+            feedback=spec != "surface-commander-rotation",
+            route_mode={"surface-commander-weather": "weather",
+                        "surface-commander-static": "static"}.get(spec, "direct"),
+            prefer_ready=spec in ("surface-commander-weather", "surface-commander-static"))
     if spec in STORAGE_HANDOFF_POLICIES:
         if agent_count != 2 or agent_id is None:
             raise ValueError("storage handoff needs two separate scientist controllers")

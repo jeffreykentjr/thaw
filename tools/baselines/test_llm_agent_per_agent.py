@@ -1458,6 +1458,57 @@ def test_surface_supply_runs_through_actual_json_tools(tmp_path,policy):
     assert not any(r.get('action_result') in ('tool_error','model_error') for r in steps)
 
 
+@pytest.mark.parametrize('multiplier,aware_hop', [(1.0, 3), (0.03, 4)])
+def test_commander_weather_control_uses_only_observed_route_speed(multiplier, aware_hop):
+    import copy
+
+    request, obs = _surface_request(tick=42)
+    request['instructions'] = request['instructions'].split('Routes:')[0] + (
+        'Routes: R3: Z0<->Z3 len=94.8683 | R4: Z3<->Z4 len=90.0 | R7: Z0<->Z4 len=182.483')
+    obs['agent']['id'] = 1
+    obs['visible_routes'] = [dict(route_id=i, traversable=True) for i in (3, 4, 7)]
+    obs['visible_routes'][0]['movement_speed_multiplier'] = multiplier
+    obs['world'] = [dict(zone_id=z, resources=[dict(type='CryoCrystal', quantity=80,
+        quality=q, accessible=True)]) for z, q in ((3, .9), (4, .8))]
+    teammate = copy.deepcopy(obs)
+    teammate['tick'] = 43
+    teammate['agent']['id'] = 0
+    request['input'] = [dict(type='function_call_output', output=json.dumps(obs)),
+                        dict(type='function_call_output', output=json.dumps(teammate))]
+    class Forbidden:
+        def __getattr__(self, name):
+            raise AssertionError(f'private environment accessed: {name}')
+    aware = llm_agent.build_fake_policy('surface-commander-weather', 2, env=Forbidden())
+    static = llm_agent.build_fake_policy('surface-commander-static', 2, env=Forbidden())
+    assert aware.decide(request) == ('move_to', {'agent_id': 1, 'target_zone': aware_hop})
+    assert static.decide(request) == ('move_to', {'agent_id': 1, 'target_zone': 3})
+
+
+def test_weather_commander_prioritizes_ready_scientist_but_refreshes_stale_views():
+    import copy
+
+    request, busy = _surface_request(tick=40)
+    request['instructions'] = request['instructions'].split('Routes:')[0] + (
+        'Routes: R3: Z0<->Z3 len=94.8683 | R4: Z3<->Z4 len=90.0 | R7: Z0<->Z4 len=182.483')
+    busy['agent']['location'] = {'kind': 'on_route'}
+    ready = copy.deepcopy(busy)
+    ready['tick'] = 41
+    ready['agent']['id'] = 1
+    ready['agent']['location'] = {'kind': 'in_zone'}
+    ready['visible_routes'] = [dict(route_id=i, traversable=True) for i in (3, 4, 7)]
+    ready['visible_routes'][0]['movement_speed_multiplier'] = .03
+    busy['visible_routes'] = copy.deepcopy(ready['visible_routes'])
+    ready['world'] = [dict(zone_id=z, resources=[dict(type='CryoCrystal', quantity=80,
+        quality=q, accessible=True)]) for z, q in ((3, .9), (4, .8))]
+    request['input'] = [dict(type='function_call_output', output=json.dumps(busy)),
+                        dict(type='function_call_output', output=json.dumps(ready))]
+    policy = llm_agent.build_fake_policy('surface-commander-weather', 2)
+    assert policy.decide(request) == ('move_to', {'agent_id': 1, 'target_zone': 4})
+    ready['tick'] = 200
+    request['input'][-1]['output'] = json.dumps(ready)
+    assert policy.decide(request) == ('observe', {'agent_id': 0})
+
+
 def test_task_brief_is_optional_and_checkpoint_options_compare_exactly():
     brief = 'alpha\nEND TASK BRIEF.\nextra public instruction'
     assert llm_agent.task_brief_block(None) == ''
