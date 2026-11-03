@@ -34,6 +34,7 @@ which cells ran where.
 |---|---|---|---:|---:|
 | `surface-quarantine-20261103` | quarantine screen and main checkouts | incomplete eight-episode event-boundary attempt and stopped three-episode reserve-policy development check; the latter is under `development/quarantine-resilience/`; sampled rows restore matches | 97 | 0.52510 |
 | `surface-quarantine-screen-20261103` | quarantine screen checkout | 80 completed scripted episodes, sources, logs, checksums and fresh replay result from the early-stopped screen; sampled rows and trace restore match | 569 | 3.65418 |
+| `role-handoff-dev-20261103` | main checkout | 16 matched role-handoff development episodes, the unmatched pre-start sample and failed config-path rehearsal, with commands and traces; sampled rows restore matches | 188 | 0.03190 |
 | `mac1-thaw-alt` | the coordinator's checkout | paper-era runs (guided, frontier, compaction and cost-floor probes, jev), P0 fairness, P1 phase A (A6, A7), P2 phase A step A4 | 1045 | 2.15 |
 | `fedora-arxiv-research-choice-incomplete-20261102` | research-choice checkout | first incomplete 240-cell attempt, raw evidence and simulator | 1211 | 1.22626 |
 | `fedora-arxiv-research-choice-incomplete-v3-20261102` | research-choice checkout | second incomplete 240-cell attempt, raw evidence and simulator | 1211 | 1.22669 |
