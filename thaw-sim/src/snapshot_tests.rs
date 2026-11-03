@@ -1598,6 +1598,130 @@ fn scheduled_weather_adds_pollution_on_active_ticks() {
 }
 
 #[test]
+fn build_and_repair_commands_complete_once_until_redispatched() {
+    let mut config = load_config("build_relay_dev");
+    config.game_mode = GameMode::Endurance;
+    config.max_ticks = Some(30);
+    config.params.build_duration_comm_relay = 2;
+    config.params.repair_duration = 2;
+    let site = Position2D { x: 70.0, y: 0.0 };
+    let mut sim = Sim::new(config);
+    {
+        let world = sim.world();
+        let mut agents = world.query::<(
+            &AgentId,
+            &mut Position,
+            &mut CurrentZone,
+            &mut AgentLocation,
+            &mut Inventory,
+        )>();
+        let (_, mut position, mut zone, mut location, mut inventory) =
+            agents.iter_mut(world).find(|(id, ..)| id.0 == 0).unwrap();
+        position.0 = site;
+        zone.0 = ZoneId(1);
+        *location = AgentLocation::InZone(ZoneId(1));
+        inventory.slots[0] = Some(InventorySlot {
+            item_type: ItemType::BuildingMaterial,
+            quantity: 4,
+            quality: 1.0,
+        });
+    }
+    sim.tick(&[(
+        0,
+        Action::Build {
+            structure_type: StructureType::CommRelay,
+            position: site,
+        },
+    )]);
+    let until = sim.tick_now() + 6;
+    sim.run(&Script::new(), until);
+    let relay_id = {
+        let world = sim.world();
+        let mut structures = world.query::<(&StructureId, &mut Structure)>();
+        let mut relays = structures
+            .iter_mut(world)
+            .filter(|(_, structure)| structure.structure_type == StructureType::CommRelay);
+        let (id, mut relay) = relays.next().expect("build creates a relay");
+        let id = id.0;
+        relay.health = relay.max_health * 0.25;
+        assert!(
+            relays.next().is_none(),
+            "one command built more than one relay"
+        );
+        id
+    };
+    {
+        let world = sim.world();
+        let mut agents = world.query::<(&AgentId, &ActionBuffer, &Inventory, &ActionOutcome)>();
+        let (_, action, inventory, outcome) =
+            agents.iter(world).find(|(id, ..)| id.0 == 0).unwrap();
+        assert!(matches!(action.0, Action::Noop), "completed build re-fired");
+        assert!(
+            matches!(outcome.result, ActionResult::Success),
+            "build success was overwritten"
+        );
+        assert_eq!(outcome.action_executed.action_type, "build");
+        assert_eq!(inventory.slots[0].as_ref().unwrap().quantity, 3);
+    }
+    sim.tick(&[(
+        0,
+        Action::Repair {
+            target: u64::from(relay_id),
+        },
+    )]);
+    let until = sim.tick_now() + 8;
+    sim.run(&Script::new(), until);
+    {
+        let world = sim.world();
+        let mut structures = world.query::<(&StructureId, &Structure)>();
+        let (_, relay) = structures
+            .iter(world)
+            .find(|(id, _)| id.0 == relay_id)
+            .unwrap();
+        assert!(
+            (relay.health / relay.max_health - 0.5).abs() < 0.001,
+            "one repair command must restore 25% exactly once: {}/{}",
+            relay.health,
+            relay.max_health
+        );
+        let mut agents = world.query::<(&AgentId, &ActionBuffer, &Inventory, &ActionOutcome)>();
+        let (_, action, inventory, outcome) =
+            agents.iter(world).find(|(id, ..)| id.0 == 0).unwrap();
+        assert!(
+            matches!(action.0, Action::Noop),
+            "completed repair re-fired"
+        );
+        assert_eq!(inventory.slots[0].as_ref().unwrap().quantity, 2);
+        assert!(
+            matches!(outcome.result, ActionResult::Success),
+            "repair success was overwritten"
+        );
+        assert_eq!(outcome.action_executed.action_type, "repair");
+    }
+    sim.tick(&[(
+        0,
+        Action::Repair {
+            target: u64::from(relay_id),
+        },
+    )]);
+    let until = sim.tick_now() + 5;
+    sim.run(&Script::new(), until);
+    let world = sim.world();
+    let mut structures = world.query::<(&StructureId, &Structure)>();
+    let (_, relay) = structures
+        .iter(world)
+        .find(|(id, _)| id.0 == relay_id)
+        .unwrap();
+    assert!(
+        (relay.health / relay.max_health - 0.75).abs() < 0.001,
+        "a new repair command must still start another repair"
+    );
+    let mut agents = world.query::<(&AgentId, &Inventory)>();
+    let (_, inventory) = agents.iter(world).find(|(id, _)| id.0 == 0).unwrap();
+    assert_eq!(inventory.slots[0].as_ref().unwrap().quantity, 1);
+}
+
+#[test]
 fn building_a_required_structure_updates_progress_and_restores() {
     fn observations(messages: Vec<Vec<u8>>) -> BTreeMap<u32, Observation> {
         messages
@@ -7213,6 +7337,34 @@ fn scheduled_leviathan_config() -> EpisodeConfig {
         departure_ticks: Some(300),
     });
     config
+}
+
+#[test]
+fn repel_order_keeps_contributing_without_a_new_command() {
+    let mut config = scheduled_leviathan_config();
+    config.fauna.schedule_draw = None;
+    config.fauna.repel_threshold = 3;
+    config.params.repel_duration = 3;
+    config.max_ticks = Some(50);
+    let mut sim = Sim::new(config);
+    let mut script = Script::new();
+    script.insert(10, vec![(0, Action::Repel { zone: 0 })]);
+    sim.run(&script, 25);
+    let world = sim.world();
+    let mut fauna = world.query::<(&CurrentZone, &RepelAccumulator)>();
+    let (_, accumulator) = fauna
+        .iter(world)
+        .find(|(zone, _)| zone.0 == ZoneId(0))
+        .expect("leviathan remains without three contributors");
+    let (_, tick) = accumulator
+        .contributors
+        .iter()
+        .find(|(id, _)| id.0 == 0)
+        .expect("scientist contributed");
+    assert!(
+        *tick > 14,
+        "the original order did not repeat after its first completion"
+    );
 }
 
 /// Both scientists repel the outpost leviathan from tick 10 (back to back,

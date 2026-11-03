@@ -3729,10 +3729,12 @@ SURFACE_COMMANDER_POLICIES = ("surface-commander", "surface-commander-rotation",
 FOG_SIGHTING_POLICIES = ("fog-sighting-truthful", "fog-sighting-silent")
 STORAGE_HANDOFF_POLICIES = ("storage-handoff-watch", "storage-handoff-delay",
                             "storage-handoff-infer", "storage-handoff-collector")
+QUAKE_REPAIR_POLICIES = ("quake-repair-aware", "quake-repair-ignore")
 POLLUTION_CLEANUP_POLICIES = ("pollution-cleanup-aware", "pollution-cleanup-idle")
 REPEL_COORDINATION_POLICIES = ("repel-coordinated", "repel-solo")
 PUBLIC_INPUT_POLICIES = (SURFACE_SUPPLY_POLICIES + SURFACE_RESEARCH_POLICIES + SURFACE_COMMANDER_POLICIES
-                         + FOG_SIGHTING_POLICIES + STORAGE_HANDOFF_POLICIES + POLLUTION_CLEANUP_POLICIES
+                         + FOG_SIGHTING_POLICIES + STORAGE_HANDOFF_POLICIES + QUAKE_REPAIR_POLICIES
+                         + POLLUTION_CLEANUP_POLICIES
                          + REPEL_COORDINATION_POLICIES)
 FAKE_POLICY_NAMES = ("roundrobin", "heuristic", "heuristic-mem", "heuristic-comms",
                      *PUBLIC_INPUT_POLICIES)
@@ -4159,6 +4161,11 @@ def build_fake_policy(spec, agent_count, *, env=None, agent_id=None, seed=None,
         )
     if spec == "roundrobin":
         return RoundRobinPolicy(agent_count)
+    if spec in QUAKE_REPAIR_POLICIES:
+        if agent_count != 2 or agent_id is None:
+            raise ValueError("quake repair needs two separate scientists")
+        from quake_repair_policy import QuakeRepairPolicy
+        return QuakeRepairPolicy(agent_id, repair=spec == "quake-repair-aware")
     if spec in POLLUTION_CLEANUP_POLICIES:
         if agent_count != 2 or agent_id is None:
             raise ValueError("pollution cleanup needs two separate scientists")
@@ -8740,12 +8747,17 @@ def main():
             "surface-rotation, surface-weather, surface-static, surface-research-aware, "
             "fog-sighting-truthful, fog-sighting-silent, "
             "surface-research-thermal-first, storage-handoff-watch, storage-handoff-delay, storage-handoff-infer, "
-            "pollution-cleanup-aware, pollution-cleanup-idle, heuristic-mem, "
+            "pollution-cleanup-aware, pollution-cleanup-idle, repel-coordinated, repel-solo, "
+            "quake-repair-aware, quake-repair-ignore, heuristic-mem, "
             "heuristic-comms (optionally with -mis, or with -fresh<N>) or "
             "scripted:<path>"
         )
     if args.fake_policy == "storage-handoff-collector":
         parser.error("storage-handoff-collector is available only as scripted scientist 0")
+    if args.fake_policy in QUAKE_REPAIR_POLICIES:
+        if (args.architecture != PER_AGENT or not getattr(args, "infrastructure_tools", False)
+                or not getattr(args, "world_details", False)):
+            parser.error("quake repair policies require per-agent architecture, --infrastructure-tools and --world-details")
     if args.fake_policy in POLLUTION_CLEANUP_POLICIES:
         if args.architecture != PER_AGENT or not getattr(args, "world_details", False):
             parser.error("pollution cleanup policies require per-agent architecture and --world-details")

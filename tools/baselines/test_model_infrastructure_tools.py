@@ -42,6 +42,47 @@ def test_missing_world_details_rejects_before_provider_or_sim(monkeypatch):
     assert error.value.code==2
 
 
+def test_quake_repair_policy_uses_visible_health_and_assigns_one_builder():
+    from quake_repair_policy import QuakeRepairPolicy
+
+    def request(seat, health):
+        view = dict(agent=dict(id=seat, zone=1, inventory=[]),
+                    available_actions=dict(can_repair=[dict(structure_id=4)]),
+                    scenario_structure_progress=[dict(built=True)],
+                    scenario_structure_health_progress=[dict(health_fraction=health, required_fraction=.8)])
+        return dict(input=[dict(type='function_call_output', output=json.dumps(view))])
+
+    aware = QuakeRepairPolicy(0, repair=True)
+    assert aware.decide(request(0, .65)) == ('repair', {'target': 4})
+    assert aware.decide(request(0, .9)) == ('observe', {})
+    assert QuakeRepairPolicy(0, repair=False).decide(request(0, .65)) == ('observe', {})
+    assert QuakeRepairPolicy(1, repair=True).decide(request(1, .65)) == ('observe', {})
+    with pytest.raises(ValueError, match='another scientist'):
+        aware.decide(request(1, .65))
+
+
+def test_quake_repair_worlds_differ_only_in_the_scheduled_quake():
+    import tomllib
+    with (ROOT / 'episodes/quake_repair_screen_on_dev.toml').open('rb') as source:
+        quake = tomllib.load(source)
+    with (ROOT / 'episodes/quake_repair_screen_off_dev.toml').open('rb') as source:
+        quiet = tomllib.load(source)
+    disaster = quake.pop('disasters')
+    assert len(disaster) == 1 and disaster[0]['trigger']['tick'] == 570
+    assert quake == quiet
+
+
+@pytest.mark.parametrize('flags', [[], ['--infrastructure-tools'], ['--world-details']])
+def test_quake_repair_reference_requires_the_public_tool_surface(flags):
+    argv = ['llm_agent.py', '--provider', 'fake', '--architecture', 'per-agent',
+            '--fake-policy', 'quake-repair-aware', *flags]
+    with mock.patch.object(sys, 'argv', argv), \
+            mock.patch.object(llm_agent, 'run_agent', side_effect=AssertionError('run started')):
+        with pytest.raises(SystemExit) as error:
+            llm_agent.main()
+    assert error.value.code == 2
+
+
 class PublicBuilder:
     """Development witness with no simulator handle or persistent world state."""
     def __init__(self):self.turns=0

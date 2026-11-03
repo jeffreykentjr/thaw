@@ -105,6 +105,7 @@ def contribution(tmp_path_factory):
         game.close()
 
 
+@pytest.mark.local_validation
 def test_companions_work_and_send_delivered_radio_without_gaining_player_control(contribution):
     game, crew, before, after, _ = contribution
     assert set(after["observations"]) == {0}
@@ -117,6 +118,7 @@ def test_companions_work_and_send_delivered_radio_without_gaining_player_control
         game.submit("player", 1, "cancel_order", {}, "cannot-take-over")
 
 
+@pytest.mark.local_validation
 def test_companion_actions_replay_exactly(contribution):
     game, _, _, _, path = contribution
     assert replay(path)["replay"] == "passed"
@@ -125,17 +127,27 @@ def test_companion_actions_replay_exactly(contribution):
     assert any("SendMessage" in action for row in rows[1:] for action in row.get("actions", {}).values())
 
 
-def test_ready_screen_identifies_scripted_companions_and_retains_single_grant(contribution):
-    game, crew, _, _, _ = contribution
-    seat = ControllerSeat(game, companions=crew)
-    messages = []
-    seat.server.send = lambda route, text: messages.append(json.loads(text))
+def test_ready_screen_identifies_scripted_companions_and_retains_single_grant():
     try:
-        seat.hello()
-        hello = messages[-1]
-        assert hello["controller"]["scientists"] == [0]
-        assert hello["teammates"][0]["kind"] == "human"
-        assert all(t["kind"] == "scripted" for t in hello["teammates"][1:])
-        assert "You handle thermal supplies" in hello["system_prompt"]
+        sim_manager._find_thaw_sim_binary()
+    except FileNotFoundError:
+        pytest.skip("build thaw-sim first")
+    grants = {"player": [0], **{controller(s): [s] for s in assignments(4, 0)}}
+    game = LiveSession(grants, pace_tps=60)
+    try:
+        game.reset(str(ROOT / "episodes/play/first_supply.toml"), 42, now=0.)
+        crew = ScriptedCrew(game, 0)
+        seat = ControllerSeat(game, companions=crew)
+        messages = []
+        seat.server.send = lambda route, text: messages.append(json.loads(text))
+        try:
+            seat.hello()
+            hello = messages[-1]
+            assert hello["controller"]["scientists"] == [0]
+            assert hello["teammates"][0]["kind"] == "human"
+            assert all(t["kind"] == "scripted" for t in hello["teammates"][1:])
+            assert "You handle thermal supplies" in hello["system_prompt"]
+        finally:
+            seat.close()
     finally:
-        seat.close()
+        game.close()
