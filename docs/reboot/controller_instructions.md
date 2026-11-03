@@ -133,6 +133,8 @@ is used, while calibration providers follow their existing divergence rules.
 A resumed checkpoint must retain the same task brief as its source.
 
 For the timed cache-handoff candidate, the [shared brief](storage_handoff_task_brief.txt)
-states the two possible spoilage rules without selecting one. The team still
-has to observe the cache to distinguish them. This is an input contract for a
+states the two possible spoilage rules without selecting one and describes a
+scripted collector that does not change the cache after storing the stack.
+Use this brief only when the experiment actually fixes that teammate behavior.
+The receiver still has to observe the cache to distinguish the rules. This is an input contract for a
 future calibration, not evidence that either models or the task have passed.
