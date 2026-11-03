@@ -3729,9 +3729,11 @@ SURFACE_COMMANDER_POLICIES = ("surface-commander", "surface-commander-rotation",
 FOG_SIGHTING_POLICIES = ("fog-sighting-truthful", "fog-sighting-silent")
 STORAGE_HANDOFF_POLICIES = ("storage-handoff-watch", "storage-handoff-delay",
                             "storage-handoff-infer", "storage-handoff-collector")
+POLLUTION_CLEANUP_POLICIES = ("pollution-cleanup-aware", "pollution-cleanup-idle")
 REPEL_COORDINATION_POLICIES = ("repel-coordinated", "repel-solo")
 PUBLIC_INPUT_POLICIES = (SURFACE_SUPPLY_POLICIES + SURFACE_RESEARCH_POLICIES + SURFACE_COMMANDER_POLICIES
-                         + FOG_SIGHTING_POLICIES + STORAGE_HANDOFF_POLICIES + REPEL_COORDINATION_POLICIES)
+                         + FOG_SIGHTING_POLICIES + STORAGE_HANDOFF_POLICIES + POLLUTION_CLEANUP_POLICIES
+                         + REPEL_COORDINATION_POLICIES)
 FAKE_POLICY_NAMES = ("roundrobin", "heuristic", "heuristic-mem", "heuristic-comms",
                      *PUBLIC_INPUT_POLICIES)
 # The fog policies (per agent only). heuristic-mem is heuristic_mem and
@@ -4157,6 +4159,11 @@ def build_fake_policy(spec, agent_count, *, env=None, agent_id=None, seed=None,
         )
     if spec == "roundrobin":
         return RoundRobinPolicy(agent_count)
+    if spec in POLLUTION_CLEANUP_POLICIES:
+        if agent_count != 2 or agent_id is None:
+            raise ValueError("pollution cleanup needs two separate scientists")
+        from pollution_cleanup_policy import PollutionCleanupPolicy
+        return PollutionCleanupPolicy(agent_id, clean=spec == "pollution-cleanup-aware")
     if spec in REPEL_COORDINATION_POLICIES:
         if agent_count != 3 or agent_id is None:
             raise ValueError("repel coordination needs three separate scientists")
@@ -8732,12 +8739,16 @@ def main():
             "--fake-policy must be roundrobin, heuristic, surface-feedback, "
             "surface-rotation, surface-weather, surface-static, surface-research-aware, "
             "fog-sighting-truthful, fog-sighting-silent, "
-            "surface-research-thermal-first, storage-handoff-watch, storage-handoff-delay, storage-handoff-infer, heuristic-mem, "
+            "surface-research-thermal-first, storage-handoff-watch, storage-handoff-delay, storage-handoff-infer, "
+            "pollution-cleanup-aware, pollution-cleanup-idle, heuristic-mem, "
             "heuristic-comms (optionally with -mis, or with -fresh<N>) or "
             "scripted:<path>"
         )
     if args.fake_policy == "storage-handoff-collector":
         parser.error("storage-handoff-collector is available only as scripted scientist 0")
+    if args.fake_policy in POLLUTION_CLEANUP_POLICIES:
+        if args.architecture != PER_AGENT or not getattr(args, "world_details", False):
+            parser.error("pollution cleanup policies require per-agent architecture and --world-details")
     if args.fake_policy in STORAGE_HANDOFF_POLICIES:
         if args.architecture != PER_AGENT or not getattr(args, "economy_tools", False):
             parser.error("storage handoff policies require per-agent architecture and --economy-tools")

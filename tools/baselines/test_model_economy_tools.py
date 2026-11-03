@@ -684,3 +684,179 @@ def test_storage_inference_witness_rejects_prestore_and_intervening_takes():
     assert not inference_witness([header, samples[0], store, samples[1], take])['unconfounded_before_take']
     other = dict(action_name='take_raw', action_result='success', dispatched=True, agent_id=0)
     assert not inference_witness([header, store, samples[0], other, samples[1], take])['unconfounded_before_take']
+
+
+def test_pollution_cleanup_references_use_only_visible_pollution_and_offers():
+    from pollution_cleanup_policy import PollutionCleanupPolicy
+
+    def request(seat, pollution, offers, tick=10):
+        observation = dict(tick=tick, agent=dict(id=seat, zone=1, inventory=[]),
+            world=[dict(zone_id=1, extraction_pollution=pollution)], available_actions=offers)
+        return dict(input=[dict(type='function_call_output', output=json.dumps(observation))],
+                    private_sim_snapshot={'pollution': 1.0})
+    offers = dict(can_gather=[dict(node_id=8, resource_type='XenofloraSample')])
+    aware = PollutionCleanupPolicy(1, clean=True)
+    idle = PollutionCleanupPolicy(1, clean=False)
+    assert aware.decide(request(1, 0.0, offers)) == ('observe', {})
+    assert aware.decide(request(1, 0.25, offers)) == ('gather', {'resource_node': 8})
+    assert idle.decide(request(1, 0.25, offers)) == ('observe', {})
+    assert aware.decide(request(1, 0.25, {'can_gather': []})) == ('observe', {})
+    with pytest.raises(ValueError, match='another scientist'):
+        aware.decide(request(0, 0.25, offers))
+    worker = PollutionCleanupPolicy(0, clean=True)
+    geo = dict(can_gather=[dict(node_id=7, resource_type='GeothermalOre')], can_process=[], can_deposit=[])
+    assert worker.decide(request(0, 0, geo)) == ('observe', {})
+    assert worker.decide(request(0, 0, geo, tick=200)) == ('gather', {'resource_node': 7})
+    # A failed gather leaves no resource in view, so it can be retried.
+    assert worker.decide(request(0, 0, geo, tick=200)) == ('gather', {'resource_node': 7})
+
+
+def test_pollution_candidate_worlds_differ_only_in_spill_magnitude():
+    import tomllib
+    with (ROOT / 'episodes/pollution_cleanup_off_dev.toml').open('rb') as stream:
+        low = tomllib.load(stream)
+    with (ROOT / 'episodes/pollution_cleanup_on_dev.toml').open('rb') as stream:
+        high = tomllib.load(stream)
+    assert low['params'].pop('extraction_pollution_per_gather') == .000001
+    assert high['params'].pop('extraction_pollution_per_gather') == .25
+    assert low == high
+
+
+def test_pollution_cleanup_witness_requires_visible_spill_and_successful_offered_gather():
+    from tools.experiments.pollution_cleanup_witness import cleanup_witness
+
+    def view(tick, level, *, success=False, target=8):
+        outcome = dict(result='success' if success else 'idle', outcome_tick=12,
+            action_executed=dict(action_type='gather', target=target))
+        payload = dict(tick=tick, agent=dict(id=1, last_action_outcome=outcome),
+            world=[dict(zone_id=1, extraction_pollution=level, resources=[
+                dict(node_id=7, type='GeothermalOre'), dict(node_id=8, type='XenofloraSample'),
+                dict(node_id=9, type='XenofloraSample')])],
+            available_actions=dict(can_gather=[dict(node_id=8, resource_type='XenofloraSample')]))
+        return dict(agent_id=1, tick_before=tick, tick_after=tick, tool_result_content=json.dumps(payload))
+    before, after = view(8, .25), view(14, 0, success=True)
+    gather = dict(agent_id=1, action_name='gather', dispatched=True, action_valid=True,
+                  tick_before=10, tick_after=11, tool_args_json=json.dumps(dict(resource_node=8)))
+    assert cleanup_witness([{}, before, gather, after])['observed_cleanup']
+    assert not cleanup_witness([{}, gather, before, after])['observed_cleanup']
+    assert not cleanup_witness([{}, before, after, gather])['observed_cleanup']
+    with pytest.raises(ValueError, match='tick order'):
+        cleanup_witness([{}, view(20, .25), gather, after])
+    assert not cleanup_witness([{}, before, dict(gather, action_valid=False), after])['observed_cleanup']
+    assert not cleanup_witness([{}, before, gather, view(14, 0, success=True, target=7)])['observed_cleanup']
+    assert not cleanup_witness([{}, before, gather, view(14, .25, success=True)])['observed_cleanup']
+    assert not cleanup_witness([{}, before, view(9, 0), gather, after])['observed_cleanup']
+    assert not cleanup_witness([{}, before, gather, view(12, 0), after])['observed_cleanup']
+    other = dict(gather, agent_id=0, tick_before=9, tick_after=10)
+    assert not cleanup_witness([{}, other, before, gather, after])['observed_cleanup']
+    different = dict(other, tool_args_json=json.dumps(dict(resource_node=9)))
+    assert not cleanup_witness([{}, different, before, gather, after])['observed_cleanup']
+    assert not cleanup_witness([{}, dict(other, tool_args_json='{'), before, gather, after])['observed_cleanup']
+    production = dict(other, tool_args_json=json.dumps(dict(resource_node=7)))
+    assert cleanup_witness([{}, production, before, gather, after])['observed_cleanup']
+    with pytest.raises(ValueError, match='tick order'):
+        cleanup_witness([{}, view(20, .25), before])
+
+
+def test_initial_prompt_uses_configured_outpost_integrity():
+    from openreward.observation import format_initial_prompt
+
+    episode = dict(agent_count=2, outpost=dict(initial_integrity=10.0), zones=[], params={})
+    prompt = format_initial_prompt({}, episode)
+    assert 'outpost itself has integrity 10 which' in prompt
+    assert 'outpost itself has integrity 100 which' not in prompt
+    episode['outpost']['initial_integrity'] = 100.0
+    standard = format_initial_prompt({}, episode)
+    assert 'outpost itself has integrity 100 which' in standard
+    episode['outpost']['initial_integrity'] = 12.3456789
+    assert 'outpost itself has integrity 12.3456789 which' in format_initial_prompt({}, episode)
+
+
+def test_pollution_reference_rejects_missing_visible_world_details():
+    argv = ['llm_agent.py', '--provider', 'fake', '--architecture', 'per-agent',
+            '--fake-policy', 'pollution-cleanup-aware']
+    with mock.patch.object(sys, 'argv', argv), pytest.raises(SystemExit):
+        llm_agent.main()
+
+
+def test_pollution_screen_gates_delivery_cleanup_and_survival(monkeypatch):
+    from tools.experiments import pollution_cleanup_screen as screen
+
+    rows = []
+    for cell in screen.planned_cells():
+        naive_spill = cell['policy'] == 'pollution-cleanup-idle' and cell['world'] == 'on'
+        ticks = 500 if naive_spill else 1000
+        rows.append(dict(**cell, model_calls=0, cost_usd=0, tokens_are_synthetic=True,
+            replay_passed=True, outcome='loss' if naive_spill else 'win', censored=False,
+            survival_ticks=ticks, survival_fraction=ticks / 1000, production_delivered=True,
+            observed_spill=cell['world'] == 'on',
+            observed_cleanup=cell['world'] == 'on' and not naive_spill,
+            last_pollution=.25 if naive_spill else 0.0, prompt_hashes=['a', 'b'],
+            initial_views=[{'agent': 0}, {'agent': 1}], cadence={'team': {'commands': 5}}))
+    report = screen.summarize(rows)
+    assert report['all_reference_gates_passed'] and not report['model_confirmation_admitted']
+    assert all(group['paired_interval_95_ticks'] == [500, 500] for group in report['groups'])
+    missing = [dict(row) for row in rows]
+    missing[0]['production_delivered'] = False
+    assert any(group['status'] == 'gated_out' for group in screen.summarize(missing)['groups'])
+    leaked = [dict(row) for row in rows]
+    leaked[0]['initial_views'] = [{'pollution': 1}, {'agent': 1}]
+    with pytest.raises(ValueError, match='initial prompts or views'):
+        screen.summarize(leaked)
+    failed = [dict(row) for row in rows]
+    failed[0]['error'] = 'invalid episode'
+    assert screen.summarize(failed)['status'] == 'incomplete'
+    with pytest.raises(ValueError, match='missing, duplicate'):
+        screen.summarize(rows[:-1])
+    varying = [dict(row) for row in rows]
+    target = next(row for row in varying if row['policy'] == 'pollution-cleanup-idle' and row['world'] == 'on')
+    target.update(survival_ticks=510, survival_fraction=.51)
+    monkeypatch.setattr(screen, 'bootstrap_mean_ci', lambda *args, **kwargs: None)
+    with pytest.raises(ValueError, match='bootstrap interval is missing'):
+        screen.summarize(varying)
+
+
+def test_pollution_delivery_witness_needs_prior_matching_inventory():
+    from tools.experiments.pollution_cleanup_screen import production_witness
+
+    def view(tick, item):
+        return dict(agent_id=0, tick_before=tick, tick_after=tick, tool_result_content=json.dumps(
+            dict(tick=tick, agent=dict(id=0, inventory=[dict(slot=1, item=item)]))))
+    deposit = dict(agent_id=0, tick_before=10, action_name='deposit', dispatched=True,
+                   action_valid=True, action_result='success', tool_args_json=json.dumps(dict(slot=1, target=0)))
+    assert production_witness([{}, view(8, 'HeatCell'), deposit])
+    assert not production_witness([{}, deposit, view(8, 'HeatCell')])
+    assert not production_witness([{}, view(8, 'HeatCell'), view(9, None), deposit])
+    assert not production_witness([{}, view(8, 'HeatCell'), dict(deposit, action_valid=False)])
+    assert not production_witness([{}, view(12, 'HeatCell'), deposit])
+    with pytest.raises(ValueError, match='tick order'):
+        production_witness([{}, view(9, None), view(8, 'HeatCell'), deposit])
+
+
+def test_pollution_screen_short_public_trace_and_replay(tmp_path):
+    import copy
+    import hashlib
+    from tools.experiments import pollution_cleanup_screen as screen
+
+    try:
+        binary = Path(sim_manager._find_thaw_sim_binary()).resolve()
+    except FileNotFoundError:
+        pytest.skip('build matching simulator first')
+    cell = next(c for c in screen.planned_cells(rehearsal=True)
+                if c['policy'] == 'pollution-cleanup-aware' and c['world'] == 'on')
+    cell['max_steps'] = 8
+    values = [1500.0]
+    source = tmp_path / 'sources'
+    source.mkdir()
+    (source / (cell['condition'] + '.json')).write_text(json.dumps(dict(
+        kind='injected_latency_draws', model=cell['model'], n=1, values_ms=values,
+        values_sha256=hashlib.sha256(json.dumps(values, separators=(',', ':')).encode()).hexdigest())))
+    row = screen.run_cell(cell, tmp_path, binary)
+    assert 'error' not in row, row
+    assert row['censored'] and row['replay_passed']
+    records = [json.loads(line) for line in (tmp_path / row['artifact_directory'] / 'trace.jsonl').read_text().splitlines()]
+    altered = copy.deepcopy(records)
+    first = next(r for r in altered if r.get('model_response') is True and r.get('action_name') == 'observe')
+    first['tool_args_json'] = json.dumps({'bad_argument': 1})
+    with pytest.raises(ValueError, match='visible inputs'):
+        screen.validate_decisions(altered, cell)
