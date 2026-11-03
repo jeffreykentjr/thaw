@@ -736,6 +736,7 @@ def build_tools(
     interactions=False,
     infrastructure=False,
     economy=False,
+    custom_content=False,
 ):
     """Build a task-aware tool schema for the current environment.
 
@@ -777,6 +778,7 @@ def build_tools(
                 interactions=interactions,
                 infrastructure=infrastructure,
                 economy=economy,
+                custom_content=custom_content,
             ),
             controlled_agent_id,
             gather_duration=gather_duration,
@@ -790,6 +792,8 @@ def build_tools(
             ))
         if economy:
             _economy_tool_docs(tools)
+        if custom_content:
+            _custom_content_tool_docs(tools)
         return tools
     tools = copy.deepcopy(TOOLS)
     if economy:
@@ -987,7 +991,34 @@ def build_tools(
             })
     if economy:
         _economy_tool_docs(tools)
+    if custom_content:
+        _custom_content_tool_docs(tools)
     return tools
+
+
+def _custom_content_tool_docs(tools):
+    """Do not apply built-in recipe and deposit assumptions to registry goods."""
+    functions = {t["function"]["name"]: t["function"] for t in tools}
+    functions["gather"]["description"] = functions["gather"]["description"].replace(
+        "resource_type (GeothermalOre/CryoCrystal/XenofloraSample, resolves",
+        "resource_type (a currently visible resource type, resolves",
+    )
+    functions["gather"]["parameters"]["properties"]["resource_type"]["description"] = (
+        "Resource type from the acting scientist's current gather offers. "
+        "Resolves to a matching node in the current zone."
+    )
+    functions["deposit"]["description"] = (
+        "Deposit one processed inventory slot at the outpost. Built-in supply "
+        "goods refill one matching buffer point per unit. Custom goods can refill "
+        "a configured amount or be mission deliveries without a buffer effect; "
+        "see custom_deposit_effects for goods you carry."
+    )
+    if "recipe_id" not in functions["process"]["parameters"]["properties"]:
+        functions["process"]["description"] = (
+            "Process an offered raw inventory slot at a station using its default "
+            "conversion. Processing takes the configured duration, doubled while "
+            "power is offline. Configured recipes can differ from built-in defaults."
+        )
 
 
 def _economy_tool_docs(tools):
@@ -1271,6 +1302,8 @@ def _observation_json_content(
         outcome_currency=outcome_currency,
         world_details=world_details,
         world_geometry=world_geometry,
+        custom_content=getattr(getattr(env, "sim", None), "content_registry_text", None) is not None,
+        content_registry=getattr(getattr(env, "sim", None), "content_registry_text", None),
     )
     if drop_mechanics:
         obs_json = dict(obs_json)
@@ -3126,14 +3159,14 @@ def public_research_graph_text(episode_info):
     return "\n\nPUBLIC RESEARCH GRAPH: " + json.dumps(tree, sort_keys=True)
 
 
-def mechanics_block_text(episode_info, own_observation=None):
+def mechanics_block_text(episode_info, own_observation=None, *, custom_content=False):
     """Render the config-derived mechanics reference block once for the system
     prompt. The same numeric renderer as the per-turn JSON applies the
     controlled scientist's observed capacity, speed and skill durations.
     Sorted keys keep the text deterministic for those config/view inputs."""
     return (
         "\n\n" + MECHANICS_BLOCK_HEADER + "\n"
-        + json.dumps(_mechanics_json(episode_info, own_observation), sort_keys=True)
+        + json.dumps(_mechanics_json(episode_info, own_observation, custom_content=custom_content), sort_keys=True)
     )
 
 
@@ -3344,6 +3377,7 @@ def build_system_message(
     fauna=None,
     corruption=None,
     extra_rule_lines=(),
+    custom_content=False,
 ):
     """Build the system message from the initial prompt.
 
@@ -3472,6 +3506,11 @@ def build_system_message(
         if anchor not in strategy:
             raise AssertionError("the process-and-deposit hint is missing from the strategy text")
         strategy = strategy.replace(anchor, anchor + "".join(extra_rule_lines))
+    if custom_content:
+        strategy = strategy.replace(
+            "Yields are ore->HeatCell 0.8, crystal->FuelRod 0.6, xenoflora->FilterCompound 0.7, multiplied by raw quantity and quality then rounded (minimum 1). Each deposited good adds one buffer point; quality is applied only during processing.",
+            "Use current recipe offers for configured inputs, outputs and yields. Built-in supply goods add one buffer point per unit. Custom goods can refill a configured amount or count as mission deliveries without a buffer effect; quality applies during processing.",
+        )
     if flood_rules:
         strategy += (
             "\n- Routes can FLOOD mid-episode and become TEMPORARILY impassable: "
@@ -3536,7 +3575,7 @@ def build_system_message(
     if compaction_mode == "tokens":
         message += COMPACTION_PROMPT_PARAGRAPH
     if mechanics_in_system_prompt:
-        message += mechanics_block_text(episode_info or {}, own_observation)
+        message += mechanics_block_text(episode_info or {}, own_observation, custom_content=custom_content)
     return message
 
 
@@ -7047,6 +7086,7 @@ def run_agent(args):
         interactions="interact" in (
             (env.episode_info or {}).get("required_actions") or []
         ),
+        custom_content=getattr(getattr(env, "sim", None), "content_registry_text", None) is not None,
     )
     active_tools = build_tools(agent_count, **tool_kwargs)
     if messaging:
@@ -7147,6 +7187,7 @@ def run_agent(args):
             division_hint=division_hint,
             fauna=getattr(env, "fauna", None),
             corruption=corruption,
+            custom_content=getattr(getattr(env, "sim", None), "content_registry_text", None) is not None,
             extra_rule_lines=amendment2_rule_lines(
                 getattr(getattr(env, "sim", None), "_parsed_config", None),
                 env.episode_info,

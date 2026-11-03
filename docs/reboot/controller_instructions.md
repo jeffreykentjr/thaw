@@ -9,11 +9,21 @@ the edge-of-sight error as if both ranges were 60. Being in the same zone does
 not by itself mean that the scientist and node occupy the same position.
 
 The corrected mechanics text is present in both the system reference and the
-per-turn JSON, and the observation instrument is now `reboot-5`. It changes
+per-turn JSON, and the observation instrument changed to `reboot-5`. It changes
 model prompts and can change when conversations are summarized. Existing
 screens and model traces retain their recorded producer and input contract;
 they do not establish confirmation under the corrected text. A free live
 fake-provider check exercises both the ordinary and fog-specific instructions.
+
+Registry episodes now use custom-content guidance instead of assuming every
+processed good refills one buffer point. A scientist's JSON reports the buffer
+and amount for custom processed goods that scientist carries, including goods
+with no buffer effect. It does not enumerate unseen registry items. The game
+summary, strategy, tool descriptions and generated rulebook distinguish
+configured recipes and delivery effects from built-in defaults. The observation
+instrument is `reboot-6`; ordinary episodes keep the same model-facing text
+and observations as `reboot-5`. Registry runs have changed inputs and require
+their own calibration.
 
 Separate controllers now receive consistent scientist-specific initial
 instructions in both full vision and fog. The runner calls `get_prompt` with

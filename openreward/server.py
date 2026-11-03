@@ -149,6 +149,25 @@ def _load_rulebook_text() -> str:
     return _RULEBOOK_PATH.read_text().strip()
 
 
+def _custom_content_rulebook(text: str) -> str:
+    """Keep a registry episode's rulebook from asserting default recipes."""
+    lines = []
+    for line in text.splitlines():
+        if line.startswith(("- GeothermalOre -> HeatCell:", "- CryoCrystal -> FuelRod:",
+                            "- XenofloraSample -> FilterCompound:")):
+            continue
+        if line == "Processing yield factors:":
+            line = "Configured recipes may differ from built-in defaults; use current recipe offers."
+        elif line == "Supply chains:":
+            line = "Built-in supply chains (configured recipes may differ):"
+        line = line.replace(
+            "Each deposited good unit adds one point to its matching subsystem buffer, capped at buffer_max.",
+            "Built-in supply goods add one point per unit to the matching buffer. Custom goods may refill a configured amount or be mission deliveries without a buffer effect; see custom_deposit_effects for goods you carry.",
+        )
+        lines.append(line)
+    return "\n".join(lines)
+
+
 def _generate_rulebook_text(config_name: str) -> str | None:
     """Build the SOP rulebook for the named episode config in-process (#187).
 
@@ -1364,6 +1383,8 @@ class ThawEnvironment(Environment):
         self._rulebook_text = (
             _generate_rulebook_text(config_name) or _load_rulebook_text()
         )
+        if self._rulebook_text and getattr(self.sim, "content_registry_text", None) is not None:
+            self._rulebook_text = _custom_content_rulebook(self._rulebook_text)
 
         # Wait for the first observations. In synchronous mode the sim has
         # run exactly one tick, so wait for every agent's observation of it:
@@ -1423,6 +1444,7 @@ class ThawEnvironment(Environment):
             ),
             fauna=self.fauna,
             corruption=self.corruption,
+            custom_content=getattr(self.sim, "content_registry_text", None) is not None,
         )
         header_lines = []
         if self._condition_id and self._condition_header:

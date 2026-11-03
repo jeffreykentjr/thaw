@@ -6,6 +6,8 @@ Converts raw JSON observations into structured text for LLM consumption.
 import json
 import math
 import copy
+from functools import lru_cache
+import tomllib
 
 try:
     from . import corruption_text, fauna_text
@@ -52,7 +54,9 @@ _STRUCTURE_MIN_SPACING = 20.0  # STRUCTURE_MIN_SPACING in simulation.rs apply_bu
 #     observed structures, terrain, weather, pollution and structure health goals.
 #   reboot-5 (2026-11-03): resource-estimate guidance distinguishes sight
 #     range from the configured noise scale and uses actual distance.
-OBSERVATION_INSTRUMENT_VERSION = "reboot-5"
+#   reboot-6 (2026-11-03): registry episodes describe custom deposit effects
+#     only for processed goods the acting scientist carries.
+OBSERVATION_INSTRUMENT_VERSION = "reboot-6"
 
 # What resource quality does, derived from thaw-sim/src/systems/simulation.rs:
 #   apply_gather: take = min(GATHER_AMOUNT = 5.0, node remaining), stored as
@@ -95,6 +99,21 @@ _PROCESSING_RECIPES = {
     "CryoCrystal": {"output": "FuelRod", "yield_factor": 0.6},
     "XenofloraSample": {"output": "FilterCompound", "yield_factor": 0.7},
 }
+
+
+@lru_cache(maxsize=16)
+def _custom_deposit_effects(registry_text):
+    """Registry effects keyed by custom item ID, never by unseen world state."""
+    builtin = {"heat_cell", "fuel_rod", "filter_compound", "building_material"}
+    items = tomllib.loads(registry_text).get("items", [])
+    return {
+        item["id"].casefold(): {
+            "buffer": item.get("outpost_buffer"),
+            "buffer_per_unit": item.get("outpost_buffer_amount"),
+        }
+        for item in items
+        if item.get("kind") == "processed" and item.get("id") not in builtin
+    }
 
 
 def _subsystem_status_str(buffer, buffer_max):
@@ -1132,7 +1151,7 @@ def _subsystem_json(name, sub):
     }
 
 
-def _mechanics_json(episode_info, own_observation=None):
+def _mechanics_json(episode_info, own_observation=None, *, custom_content=False):
     """Config-derived numeric reference block for the JSON observation.
 
     Every value starts from episode_info (params or top-level) and is scaled
@@ -1192,6 +1211,20 @@ def _mechanics_json(episode_info, own_observation=None):
             float(energy_regen_rate) if energy_regen_rate is not None else None
         ),
     }
+    if custom_content:
+        # A content registry can replace recipes and define goods whose deposit
+        # effects differ from the built-in one-point buffer refill.
+        mechanics.pop("processing_recipes")
+        mechanics.pop("deposit_buffer_units_per_item")
+        mechanics["resource_quality_effect"] = (
+            "quality affects processing yield, not gather quantity or deposit value; "
+            "use current recipe offers for the configured inputs, output and yield"
+        )
+        mechanics["deposit_effects"] = (
+            "built-in supply goods refill one matching buffer point per unit; "
+            "custom goods can refill a configured amount or be mission deliveries "
+            "without a buffer effect; see custom_deposit_effects for goods you carry"
+        )
     own_observation = own_observation or {}
     inventory = (own_observation.get("self_state") or {}).get("inventory")
     if inventory:
@@ -1374,6 +1407,8 @@ def render_observation_json(
     outcome_currency=False,
     world_details=False,
     world_geometry=False,
+    custom_content=False,
+    content_registry=None,
 ):
     """Render a structured JSON-serializable observation for the LLM path.
 
@@ -1556,6 +1591,17 @@ def render_observation_json(
         result["shared_routes"] = [dict(entry) for entry in obs["shared_routes"]]
     if obs.get("raw_cache") is not None:
         result["raw_cache"] = {"slots": [dict(slot) for slot in obs["raw_cache"].get("slots") or []]}
+    if custom_content and content_registry:
+        effects = _custom_deposit_effects(content_registry)
+        carried = [
+            {"slot": slot.get("slot_index"), "item": slot.get("item_type"),
+             **effects[str(slot.get("item_type")).casefold()]}
+            for slot in ss.get("inventory", []) or []
+            if slot.get("item_type") is not None
+            and str(slot["item_type"]).casefold() in effects
+        ]
+        if carried:
+            result["custom_deposit_effects"] = carried
 
     # The simulator already applies perception_range before emitting these
     # fields.  Surface that same map-wide state to the LLM so it is not given
@@ -1696,7 +1742,7 @@ def render_observation_json(
     # campaign budget is large enough that this invariant block does not force
     # dynamic team/world state out; if truncation is ever required it is the
     # first substantive section removed by the LLM adapter.
-    result["mechanics"] = _mechanics_json(episode_info, obs)
+    result["mechanics"] = _mechanics_json(episode_info, obs, custom_content=custom_content)
     return result
 
 
@@ -1810,6 +1856,7 @@ def _build_game_summary(
     corruption=None,
     scenario=False,
     subsystem_drain_can_be_zero=False,
+    custom_content=False,
 ):
     """Build the GAME SUMMARY block with config-derived numerics.
 
@@ -1902,7 +1949,7 @@ def _build_game_summary(
                if scenario else f"Win by surviving {duration} ticks.")
     buffer_drain = ("can drain each tick, depending on the configured rates and world conditions"
                     if subsystem_drain_can_be_zero else "drains every tick")
-    return f"""GAME SUMMARY:
+    summary = f"""GAME SUMMARY:
 You are controlling agents in Thaw, a survival benchmark on an alien ice world.{clock} {pressure}
 
 OBJECTIVE: Keep the outpost alive by maintaining its three subsystems (thermal, power, biofilter). Each subsystem has a buffer ({buffer_drain}, refilled by depositing the matching processed good) and a health value. A subsystem goes OFFLINE the moment its buffer hits 0 (its offline effect applies even while health is still above 0 -- e.g. power offline does not stop processing, it doubles the process duration); once offline, its health decays each tick until you refill the buffer. The outpost itself has integrity {initial_integrity:.9g} which drains whenever one or more subsystems are offline -- that is, whenever a subsystem buffer is empty (the failure cascade), not only when health has reached 0. {victory} Lose if integrity reaches 0.{tc_note}
@@ -1922,6 +1969,19 @@ SUBSYSTEMS: Thermal (refilled by HeatCell; offline throttles outpost energy rege
 {corruption_paragraph}
 
 {fauna_paragraph}"""
+    if custom_content:
+        summary = summary.replace(
+            "Gather raw resources (GeothermalOre, CryoCrystal, XenofloraSample) from nodes in zones.",
+            "Gather raw resources from visible nodes in zones; available types depend on the content registry.",
+        ).replace(
+            "Process one raw slot per call at the outpost into goods (GeothermalOre -> HeatCell at 0.8 yield; CryoCrystal -> FuelRod at 0.6; XenofloraSample -> FilterCompound at 0.7).",
+            "Process one raw slot per call at the outpost; use current recipe offers for configured inputs, outputs and yields.",
+        ).replace(
+            "Deposit one processed slot per call; each deposited good unit adds one point to its matching subsystem buffer, capped at buffer_max.",
+            "Deposit one processed slot per call. Built-in supply goods add one point per unit to their matching buffer, capped at buffer_max. Custom goods can refill a configured amount or count as mission deliveries without refilling a buffer.",
+        ).replace("Deposit (instant, refill buffers, in_zone only)",
+                  "Deposit (instant, in_zone only; effects depend on the good)")
+    return summary
 
 
 # Today's CORRUPTION paragraph, kept byte for byte on every config without a
@@ -1994,6 +2054,7 @@ def format_initial_prompt(
     own_view=None,
     fauna=None,
     corruption=None,
+    custom_content=False,
 ):
     """Format the initial prompt including game summary and first observations.
 
@@ -2058,6 +2119,7 @@ def format_initial_prompt(
             corruption=corruption,
             scenario=str(mode).lower() == "scenario",
             subsystem_drain_can_be_zero=subsystem_drain_can_be_zero,
+            custom_content=custom_content,
         ),
         "",
     ]

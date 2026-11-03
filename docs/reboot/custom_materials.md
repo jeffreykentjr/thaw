@@ -211,6 +211,15 @@ one buffer point per item. An item without `outpost_buffer` can still be
 deposited when it is a mission delivery good, but that delivery does not change
 a subsystem buffer.
 
+Model observations include `custom_deposit_effects` for custom processed goods
+the acting scientist carries. Each row identifies its inventory slot, buffer
+and amount per unit; a null buffer and amount indicate no buffer refill. The
+model is not given registry entries for goods it does not carry. Recipe choices
+continue to come from the scientist's current processing offers.
+The custom research mission checks the reported Ceramic and Glass effects
+against the actual buffer changes in both controller setups, then replays the
+terminal score and metrics.
+
 ## Current boundary
 
 Custom raw goods can be listed in the episode or added later by a Lua rule,

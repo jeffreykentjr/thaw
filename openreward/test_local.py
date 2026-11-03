@@ -3595,7 +3595,57 @@ def test_mechanics_state_what_quality_does_and_estimate_noise():
     fog_noise = _mechanics_json({**episode_info, "perception_noise_range": 10000.0})["node_estimate_noise"]
     assert "configured noise range of 10000 units" in fog_noise
     assert "edge of perception" not in fog_noise
-    assert OBSERVATION_INSTRUMENT_VERSION == "reboot-5"
+    assert OBSERVATION_INSTRUMENT_VERSION == "reboot-6"
+
+
+def test_registry_deposit_effects_only_describe_carried_custom_goods():
+    from observation import render_observation_json
+
+    info, _ = _minimal_episode_info_from_toml("route_phased")
+    own = _minimal_obs()
+    other = _minimal_obs()
+    own["self_state"]["inventory"] = [
+        {"slot_index": 0, "item_type": "ceramic", "quantity": 2, "quality": 1.0},
+        {"slot_index": 1, "item_type": "glass", "quantity": 1, "quality": 1.0},
+        {"slot_index": 2, "item_type": None, "quantity": 0, "quality": 0.0},
+    ]
+    other["self_state"]["inventory"] = [
+        {"slot_index": 0, "item_type": "secret", "quantity": 1, "quality": 1.0}
+    ]
+    registry = '''schema_version = 1
+[[items]]
+id = "ceramic"
+kind = "processed"
+outpost_buffer = "thermal"
+outpost_buffer_amount = 10.0
+[[items]]
+id = "glass"
+kind = "processed"
+[[items]]
+id = "secret"
+kind = "processed"
+outpost_buffer = "power"
+outpost_buffer_amount = 99.0
+'''
+    result = render_observation_json(0, own, {0: own, 1: other}, info,
+                                     custom_content=True, content_registry=registry)
+    assert result["custom_deposit_effects"] == [
+        {"slot": 0, "item": "ceramic", "buffer": "thermal", "buffer_per_unit": 10.0},
+        {"slot": 1, "item": "glass", "buffer": None, "buffer_per_unit": None},
+    ]
+    assert "secret" not in json.dumps(result)
+    assert "deposit_buffer_units_per_item" not in result["mechanics"]
+    assert "processing_recipes" not in result["mechanics"]
+
+
+def test_registry_rulebook_does_not_assert_default_yields_or_deposit_effects():
+    from openreward.server import _custom_content_rulebook, _load_rulebook_text
+
+    rulebook = _custom_content_rulebook(_load_rulebook_text())
+    assert "Configured recipes may differ" in rulebook
+    assert "Custom goods may refill a configured amount" in rulebook
+    assert "- GeothermalOre -> HeatCell: 0.8" not in rulebook
+    assert "Each deposited good unit adds one point" not in rulebook
 
 
 def test_observation_json_filters_route_only_affordances_and_surfaces_target():
