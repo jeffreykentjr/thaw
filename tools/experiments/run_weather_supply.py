@@ -118,12 +118,17 @@ def route_readouts(directory):
     latest={0:None,1:None};hops={'0':{},'1':{}};slow={'0':0,'1':0}
     first_power=None;deposits=0
     with (directory/'trace.jsonl').open() as stream:
-        next(stream)
+        header=json.loads(next(stream))
         for line in stream:
             row=json.loads(line)
             if row.get('model_response') is not True:continue
             aid=row['agent_id'];name=row.get('action_name')
-            if name=='compaction':latest[aid]=None;continue
+            if name=='compaction':
+                if header.get('architecture')=='centralized':latest={0:None,1:None}
+                else:latest[aid]=None
+                continue
+            if row.get('action_result') in ('decision_not_landed','response_after_terminal'):
+                continue
             before=latest[aid]
             if row.get('dispatched') is True and before is not None:
                 args=json.loads(row.get('tool_args_json') or '{}')
