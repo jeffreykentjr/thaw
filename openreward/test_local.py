@@ -2801,6 +2801,22 @@ def test_compute_episode_reward_is_shaping_plus_terminal():
     return True
 
 
+def test_initial_prompt_describes_zero_subsystem_drain():
+    from copy import deepcopy
+    from observation import format_initial_prompt
+
+    episode = {'mode': 'scenario', 'agent_count': 1, 'max_ticks': 100, 'zones': [],
+               'outpost': {name: {'drain_rate': 1.0} for name in ('thermal', 'power', 'biofilter')}}
+    baseline = format_initial_prompt({}, episode)
+    assert 'buffer (drains every tick, refilled' in baseline
+    for name in ('thermal', 'power', 'biofilter'):
+        changed = deepcopy(episode)
+        changed['outpost'][name]['drain_rate'] = 0.0
+        prompt = format_initial_prompt({}, changed)
+        assert 'buffer (can drain each tick, depending on the configured rates and world conditions, refilled' in prompt
+        assert 'buffer (drains every tick' not in prompt
+
+
 def test_game_summary_integrity_is_buffer_gated_and_config_derived():
     """A5 (#186/#187): the GAME SUMMARY must describe the real buffer-gated
     integrity-drain trigger and reflect the config's action durations."""
