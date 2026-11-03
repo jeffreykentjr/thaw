@@ -8,6 +8,13 @@ controller acts for that scientist only. Centralized control still receives
 the team command scope. Full vision retains its public node directory; fog
 continues to omit it and to filter teammate state.
 
+When an episode explicitly sets any subsystem's base drain to zero, the game
+summary says buffers can drain depending on the configured rates and world
+conditions. For example, pollution can still add biofilter drain when its base
+rate is zero. Existing positive-drain prompts retain their wording. This
+changes the prompt for zero-drain configurations; reproduce older traces with
+their original producer.
+
 The former full-vision runner gave every scientist the initial observation of
 scientist 0. Both vision modes could combine a one-scientist architecture
 preamble with a body saying it controlled all scientists. This repair changes
