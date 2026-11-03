@@ -38,5 +38,7 @@ matching simulator binaries and timing-source batches. The independent audit
 script stores its original source path; update that path and set
 `QUAKE_AUDIT_ROOT` when using a restored archive.
 
-The full checksummed bundle is currently at `target/quake-repair-archive/data/`
-in the main checkout. Private archival is pending a refreshed AWS SSO session.
+The checksummed bundle is archived in the private run bucket under
+`fedora-arxiv-quake-repair-20261103/rebuttal/runs/arxiv_quake_repair_20261103/data/`.
+The remote object count and total bytes match, and a downloaded checksum list
+and one trace match their local originals.

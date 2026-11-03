@@ -61,6 +61,10 @@ which cells ran where.
 | `fedora-arxiv-storage-inference-20261103` | storage inference checkout | 240 free scripted inference episodes, exact replay audit, checksum list and simulator; sampled restore matches | 1211 | 0.267 |
 | `fedora-arxiv-fog-sighting-20261103` | fog sighting checkout | 240 free scripted communication episodes, independent raw and replay audits, checksum list and simulator; sampled restore matches | 1213 | 0.355 |
 | `fedora-arxiv-weather-current-20261102` | current-interface weather checkout | 240 free scripted episodes, raw evidence, SHA-256 list and current simulator; sampled download matches | 1209 | 5.86169 |
+| `fedora-arxiv-pollution-cleanup-failed-20261103` | pollution calibration staging | rejected 240-episode attempt, inputs, logs, checksums and simulator; sampled download matches | 1214 | 0.40181 |
+| `fedora-arxiv-pollution-cleanup-redesign-20261103` | pollution calibration staging | accepted 240-episode screen, independent audit, replay, checksums and simulator; sampled download matches | 1216 | 0.42246 |
+| `fedora-arxiv-repel-coordination-20261103` | wildlife calibration staging | 240-episode screen, independent audit, replay, checksums and simulator; sampled download matches | 1454 | 0.48406 |
+| `fedora-arxiv-quake-repair-20261103` | repair calibration staging | 240-episode screen, independent audit, replay, checksums and simulator; sampled download matches | 1218 | 0.59090 |
 
 Uploaded 2026-09-25. The P4 calibration is scripted only; its rows are committed under `docs/reboot/p4_wp2/` and it has nothing to archive.
 

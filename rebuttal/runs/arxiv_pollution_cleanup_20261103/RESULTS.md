@@ -46,7 +46,9 @@ at `archive/pollution-cleanup-source-20261103`. Reproduce the full replay using
 matching simulator binaries and timing-source batches. The independent audit
 script stores its original local paths; update them when restoring the data.
 
-The complete checksummed bundles for the redesigned screen and rejected first
-attempt are currently at `target/pollution-cleanup-redesign-archive/data/` and
-`target/pollution-cleanup-failed-archive/data/` in the main checkout. Private
-archival is pending a refreshed AWS SSO session.
+The checksummed redesigned screen and rejected first attempt are archived in
+the private run bucket under `fedora-arxiv-pollution-cleanup-redesign-20261103`
+and `fedora-arxiv-pollution-cleanup-failed-20261103`, respectively, at
+`rebuttal/runs/arxiv_pollution_cleanup_20261103/data/`. For each bundle the
+remote object count and total bytes match, and a downloaded checksum list and
+one trace match their local originals.

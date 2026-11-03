@@ -49,5 +49,7 @@ run `tools/experiments/repel_coordination_screen.py --check` from that source
 with the retained output, matching simulator binaries and timing-source batches.
 The independent audit accepts the restored data directory as its argument.
 
-The full checksummed bundle is currently at `target/repel-coordination-archive/data/`
-in the main checkout. Private archival is pending a refreshed AWS SSO session.
+The checksummed bundle is archived in the private run bucket under
+`fedora-arxiv-repel-coordination-20261103/rebuttal/runs/arxiv_repel_coordination_20261103/data/`.
+The remote object count and total bytes match, and a downloaded checksum list
+and one trace match their local originals.
