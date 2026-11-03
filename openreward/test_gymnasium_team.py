@@ -275,6 +275,7 @@ def test_official_gymnasium_contract_and_filtered_team_step():
         assert (reward, terminated, truncated, info["tick"]) == (0.0, False, False, 2)
 
 
+@pytest.mark.local_validation
 @requires_sim
 def test_full_episode_has_one_authoritative_team_result():
     with ThawTeamEnv("level0_12x", numeric_resources=True) as env:
@@ -295,6 +296,37 @@ def test_full_episode_has_one_authoritative_team_result():
         }
         with pytest.raises(RuntimeError, match="episode has ended"):
             env.step({agent: _noop() for agent in env.possible_agents})
+
+
+def _short_terminal_config(tmp_path):
+    import toml
+    config = toml.load("episodes/level0_12x.toml")
+    config["max_ticks"] = 3
+    path = tmp_path / "team_terminal_short.toml"
+    path.write_text(toml.dumps(config))
+    return str(path)
+
+
+@requires_sim
+@pytest.mark.parametrize("single", [False, True])
+def test_short_terminal_result_and_closed_episode(tmp_path, single):
+    config = _short_terminal_config(tmp_path)
+    env = ThawSingleSeatEnv(config) if single else ThawTeamEnv(config)
+    with env:
+        observation, _ = env.reset(seed=9)
+        for _ in range(4):
+            action = _noop() if single else {agent: _noop() for agent in env.possible_agents}
+            observation, reward, terminated, truncated, info = env.step(action)
+            if terminated or truncated:
+                break
+        assert terminated != truncated
+        assert reward == TEAM_REWARD[info["team_result"]["outcome"]]
+        if single:
+            assert int(observation["tick"]) == info["team_result"]["survival_ticks"]
+        else:
+            assert {int(row["tick"]) for row in observation.values()} == {info["team_result"]["survival_ticks"]}
+        with pytest.raises(RuntimeError, match="episode has ended"):
+            env.step(action)
 
 
 @requires_sim
@@ -394,6 +426,23 @@ def test_single_seat_checker_and_scripted_partner_episode():
         assert partner_wire["last_action_outcome"]["action_submitted"]["action_type"] == "move"
         assert env._team._parallel._binding._bridge.actions_sent == 2
         assert (reward, terminated, truncated) == (0.0, False, False)
+
+
+@pytest.mark.local_validation
+@requires_sim
+def test_full_single_seat_episode_result():
+    calls = []
+
+    def partner(_seat, observation):
+        calls.append(int(observation["tick"]))
+        if len(calls) == 1:
+            return {"verb": 1, "target_xy": np.array([-120.0, 60.0], dtype=np.float32),
+                    "entity_id": 0, "slot": 0}
+        return _noop()
+
+    with ThawSingleSeatEnv("level0_12x", seat="scientist_1", partner_policy=partner) as env:
+        observation, info = env.reset(seed=9)
+        terminated = truncated = False
         while not (terminated or truncated):
             observation, reward, terminated, truncated, info = env.step(_noop())
         assert reward == TEAM_REWARD[info["team_result"]["outcome"]]
