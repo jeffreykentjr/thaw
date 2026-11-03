@@ -9,6 +9,20 @@ default-members = ["thaw-sim", "thaw-protocol"]
 exclude = ["thaw-viewer"]
 resolver = "2"
 
+# Line tables only for local dev and test builds keeps agent worktree targets
+# small; set CARGO_PROFILE_DEV_DEBUG=2 for a debugger session.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.test]
+debug = "line-tables-only"
+
+[profile.test.package."*"]
+debug = false
+
 [profile.release]
 opt-level = 3
 lto = "thin"

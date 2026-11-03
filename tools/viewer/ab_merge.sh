@@ -20,20 +20,26 @@
 # Environment:
 #   THAW_LOOK_BASE    integration ref (default origin/main)
 #   THAW_LOOK_SHARED  shared output folder (binaries, ab/LABEL/{A,B}, logs)
-#   THAW_AB_ROOT      where the A/B worktrees go (default: beside the repo)
-#   THAW_AB_TARGETS   where their cargo target dirs go (default: beside the repo)
+#   THAW_AB_ROOT      where the A/B worktrees go (default: .worktrees
+#                     in the main checkout, even when run from a worktree)
+#   THAW_AB_TARGETS   where their cargo target dirs go (default: each A/B
+#                     worktree's own thaw-viewer/target)
 #   AB_BEFORE, AB_TARGET  optional --compare directories for shotset
 #   PKG_CONFIG_PATH   passed through (needed on machines without wayland-devel)
 set -euo pipefail
-[[ $# -eq 2 ]] || { sed -n '2,26p' "$0"; exit 2; }
+[[ $# -eq 2 ]] || { sed -n '2,28p' "$0"; exit 2; }
 BR=$1; LABEL=$2
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
+# The main checkout, also when this runs from a linked worktree.
+main="$(dirname "$(git -C "$repo" rev-parse --path-format=absolute --git-common-dir)")"
 BASE="${THAW_LOOK_BASE:-origin/main}"
-S="${THAW_LOOK_SHARED:-$repo/../thaw-look-shared}"
+S="${THAW_LOOK_SHARED:-$main/../thaw-look-shared}"
 TRACK=${BR##*/}
-W="${THAW_AB_ROOT:-$repo/..}/thaw-ab-$TRACK"
-export CARGO_TARGET_DIR="${THAW_AB_TARGETS:-$repo/../thaw-ab-targets}/$TRACK"
-mkdir -p "$S/ab" "$CARGO_TARGET_DIR"
+W="${THAW_AB_ROOT:-$main/.worktrees}/thaw-ab-$TRACK"
+# Never inherit the caller's target: A and B must build in this worktree's own.
+export CARGO_TARGET_DIR="${THAW_AB_TARGETS:+$THAW_AB_TARGETS/$TRACK}"
+CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$W/thaw-viewer/target}"
+mkdir -p "$S/ab" "$(dirname "$W")"
 # Everything below also goes to $S/ab/LABEL.summary, the file to quote from.
 exec > >(tee "$S/ab/$LABEL.summary") 2>&1
 [ -d "$W" ] || git -C "$repo" worktree add -q --detach "$W" "$BASE"

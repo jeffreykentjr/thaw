@@ -59,7 +59,10 @@ override=()
 clip=1
 hud=1
 jobs=8
-shared="${THAW_LOOK_SHARED:-$root/../thaw-look-shared}"
+# Default beside the main checkout, also when run from a linked worktree.
+common="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
+main="${common:+$(dirname "$common")}"; main="${main:-$root}"
+shared="${THAW_LOOK_SHARED:-$main/../thaw-look-shared}"
 framing_ref=""
 web_dist=""
 before="$shared/captures"
