@@ -3729,12 +3729,13 @@ SURFACE_COMMANDER_POLICIES = ("surface-commander", "surface-commander-rotation",
 FOG_SIGHTING_POLICIES = ("fog-sighting-truthful", "fog-sighting-silent")
 STORAGE_HANDOFF_POLICIES = ("storage-handoff-watch", "storage-handoff-delay",
                             "storage-handoff-infer", "storage-handoff-collector")
+ROLE_HANDOFF_POLICIES = ("role-handoff-aware", "role-handoff-fixed")
 QUAKE_REPAIR_POLICIES = ("quake-repair-aware", "quake-repair-ignore")
 POLLUTION_CLEANUP_POLICIES = ("pollution-cleanup-aware", "pollution-cleanup-idle")
 REPEL_COORDINATION_POLICIES = ("repel-coordinated", "repel-solo")
 SURFACE_QUARANTINE_POLICIES = ("surface-quarantine-detect", "surface-quarantine-blind")
 PUBLIC_INPUT_POLICIES = (SURFACE_SUPPLY_POLICIES + SURFACE_RESEARCH_POLICIES + SURFACE_COMMANDER_POLICIES
-                         + FOG_SIGHTING_POLICIES + STORAGE_HANDOFF_POLICIES + QUAKE_REPAIR_POLICIES
+                         + FOG_SIGHTING_POLICIES + STORAGE_HANDOFF_POLICIES + ROLE_HANDOFF_POLICIES + QUAKE_REPAIR_POLICIES
                          + POLLUTION_CLEANUP_POLICIES
                          + REPEL_COORDINATION_POLICIES + SURFACE_QUARANTINE_POLICIES)
 FAKE_POLICY_NAMES = ("roundrobin", "heuristic", "heuristic-mem", "heuristic-comms",
@@ -4182,6 +4183,11 @@ def build_fake_policy(spec, agent_count, *, env=None, agent_id=None, seed=None,
             raise ValueError("fog sighting needs two separate scientists")
         from fog_sighting_policy import FogSightingPolicy
         return FogSightingPolicy(agent_id, communicate=spec == "fog-sighting-truthful")
+    if spec in ROLE_HANDOFF_POLICIES:
+        if agent_count != 2 or agent_id is None:
+            raise ValueError("role handoff needs two separate scientists")
+        from role_handoff_policy import RoleHandoffPolicy
+        return RoleHandoffPolicy(agent_id, aware=spec == "role-handoff-aware")
     if spec in SURFACE_COMMANDER_POLICIES:
         if agent_count != 2 or agent_id is not None:
             raise ValueError("surface commander needs one controller and two scientists")
@@ -8755,6 +8761,7 @@ def main():
             "surface-rotation, surface-weather, surface-static, surface-research-aware, "
             "fog-sighting-truthful, fog-sighting-silent, "
             "surface-research-thermal-first, storage-handoff-watch, storage-handoff-delay, storage-handoff-infer, "
+            "role-handoff-aware, role-handoff-fixed, "
             "pollution-cleanup-aware, pollution-cleanup-idle, repel-coordinated, repel-solo, "
             "surface-quarantine-detect, surface-quarantine-blind, "
             "quake-repair-aware, quake-repair-ignore, heuristic-mem, "
@@ -8770,9 +8777,12 @@ def main():
     if args.fake_policy in POLLUTION_CLEANUP_POLICIES:
         if args.architecture != PER_AGENT or not getattr(args, "world_details", False):
             parser.error("pollution cleanup policies require per-agent architecture and --world-details")
-    if args.fake_policy in STORAGE_HANDOFF_POLICIES:
+    if args.fake_policy in STORAGE_HANDOFF_POLICIES + ROLE_HANDOFF_POLICIES:
         if args.architecture != PER_AGENT or not getattr(args, "economy_tools", False):
             parser.error("storage handoff policies require per-agent architecture and --economy-tools")
+        if (args.fake_policy == "role-handoff-aware"
+                and not getattr(args, "mechanics_in_system_prompt", True)):
+            parser.error("role-handoff-aware requires own mechanics in the system prompt")
         if args.fake_policy == "storage-handoff-infer":
             from storage_handoff_policy import public_spoilage_period
             try:

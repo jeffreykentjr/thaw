@@ -382,6 +382,42 @@ def test_storage_handoff_uses_visible_cache_history_and_offered_actions():
     assert llm_agent.fake_policy_spec_valid('storage-handoff-delay')
 
 
+def test_role_handoff_uses_only_own_visible_skills_and_legal_offers():
+    from role_handoff_policy import RoleHandoffPolicy
+
+    def request(seat, gather, process, *, cache=False):
+        mechanics = {'gather_duration_ticks': gather, 'process_duration_ticks': process}
+        obs = {'tick': 150, 'agent': {'id': seat, 'inventory': []},
+               'raw_cache': {'slots': [{'slot_index': 0, 'item_type': 'GeothermalOre'}] if cache else []},
+               'available_actions': {'can_gather': [{'node_id': 7, 'resource_type': 'GeothermalOre'}],
+                                     'can_take_raw': [0] if cache else []}}
+        return {'instructions': 'MECHANICS (constant for this episode, JSON):\n' + json.dumps(mechanics),
+                'input': [{'type': 'function_call_output', 'output': json.dumps(obs)}]}
+
+    for seat in (0, 1):
+        aware = RoleHandoffPolicy(seat, aware=True)
+        assert aware.decide(request(seat, 120, 240)) == ('gather', {'resource_node': 7})
+        assert aware.decide(request(seat, 240, 120, cache=True)) == ('take_raw', {'cache_slot': 0})
+        with pytest.raises(ValueError, match='distinct positive'):
+            aware.decide(request(seat, 120, 120))
+        with pytest.raises(ValueError, match='another scientist'):
+            aware.decide(request(1 - seat, 120, 240))
+    fixed = RoleHandoffPolicy(0, aware=False)
+    assert fixed.decide(request(0, 240, 120)) == ('gather', {'resource_node': 7})
+    decoy = request(0, 240, 120, cache=True)
+    visible = json.loads(decoy['input'][0]['output'])
+    visible['raw_cache']['slots'][0]['item_type'] = 'CryoCrystal'
+    decoy['input'][0]['output'] = json.dumps(visible)
+    assert RoleHandoffPolicy(0, aware=True).decide(decoy) == ('observe', {})
+    early = request(0, 120, 240)
+    visible = json.loads(early['input'][0]['output'])
+    visible['tick'] = 99
+    early['input'][0]['output'] = json.dumps(visible)
+    assert RoleHandoffPolicy(0, aware=True).decide(early) == ('observe', {})
+    assert llm_agent.fake_policy_spec_valid('role-handoff-aware')
+    assert llm_agent.fake_policy_spec_valid('role-handoff-fixed')
+
+
 def test_storage_calibration_gates_require_holding_and_public_loss(tmp_path, monkeypatch):
     from tools.experiments import storage_handoff_screen as screen
 

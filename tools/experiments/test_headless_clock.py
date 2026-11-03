@@ -358,3 +358,36 @@ def test_quarantine_replay_events_stop_at_scored_terminal(tmp_path):
     replay.write_bytes(b'{"event":"onset","tick":"10"}\n')
     with pytest.raises(ValueError, match='invalid tick'):
         screen.episode_events(replay, 100)
+
+
+def test_role_handoff_gate_requires_matched_inputs_holding_and_effect():
+    from tools.experiments import role_handoff_screen as screen
+
+    cells = screen.plan(screen.ROOT / 'target/role-test-plan', screen.SEEDS)
+    rows = []
+    for cell in cells:
+        failed = cell['world'] == 'reversed' and cell['policy'] == screen.POLICIES[1]
+        rows.append(dict(**cell, outcome='partial' if failed else 'win', model_calls=0, cost_usd=0,
+                         replay_passed=True, censored=False,
+                         initial_views=[{}, {}], prompt_hashes=['a', 'b'], tool_hashes=['c', 'd']))
+    report = screen.summarize(rows, screen.SEEDS)
+    assert all(group['status'] == 'reference_gate_passed' for group in report['groups'])
+    assert report['model_confirmation_admitted'] is False
+    assert screen.impossible(rows) is None
+    missing_replay = copy.deepcopy(rows)
+    missing_replay[0]['replay_passed'] = False
+    with pytest.raises(ValueError, match='incomplete'):
+        screen.summarize(missing_replay, screen.SEEDS)
+    changed = copy.deepcopy(rows)
+    changed[0]['initial_views'][0]['tick'] = 1
+    with pytest.raises(ValueError, match='initial inputs differ'):
+        screen.summarize(changed, screen.SEEDS)
+    changed = copy.deepcopy(rows)
+    for row in [r for r in changed if r['controller'] == 'luna6m'
+                and r['world'] == 'normal' and r['policy'] == screen.POLICIES[0]][:4]:
+        row['outcome'] = 'partial'
+    assert 'holding' in screen.impossible(changed)
+    changed = copy.deepcopy(rows)
+    for row in changed:
+        row['outcome'] = 'win'
+    assert all(group['status'] == 'gated_out' for group in screen.summarize(changed, screen.SEEDS)['groups'])
