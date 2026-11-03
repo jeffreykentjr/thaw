@@ -354,3 +354,215 @@ def test_storage_refusals_keep_errors_distinct_from_simulator_rejections(
     analyzed, _ = behavior_metrics.dispatch_features_trace(steps, None, header=header)
     assert analyzed['dispatch_rows'] == (0 if preflight else 1)
     assert run_observed_latency_reference.cadence(rows, 40)['team']['commands'] == (0 if preflight else 1)
+
+
+def test_storage_handoff_uses_visible_cache_history_and_offered_actions():
+    from storage_handoff_policy import StorageHandoffPolicy
+
+    def observation(tick, quantity, *, seat=1):
+        return {'tick': tick, 'agent': {'id': seat, 'inventory': []},
+                'raw_cache': {'slots': [{'item_type': 'GeothermalOre', 'quantity': quantity}]},
+                'available_actions': {'can_take_raw': [0], 'can_process': [], 'can_deposit': []}}
+
+    def inputs(*obs):
+        return {'input': [{'type': 'function_call_output', 'output': json.dumps(o)} for o in obs]}
+
+    watch = StorageHandoffPolicy(1)
+    delay = StorageHandoffPolicy(1, delayed=True)
+    first = observation(51, 5)
+    assert watch.decide(inputs(first)) == ('observe', {})
+    assert watch.decide(inputs(first, observation(63, 4))) == ('take_raw', {'cache_slot': 0})
+    assert watch.decide(inputs(first, observation(63, 5))) == ('observe', {})
+    assert watch.decide(inputs(first, observation(103, 5))) == ('take_raw', {'cache_slot': 0})
+    assert delay.decide(inputs(first, observation(103, 4))) == ('observe', {})
+    assert delay.decide(inputs(first, observation(301, 1))) == ('take_raw', {'cache_slot': 0})
+    with pytest.raises(ValueError, match='another scientist'):
+        watch.decide(inputs(observation(51, 5, seat=0)))
+    assert llm_agent.fake_policy_spec_valid('storage-handoff-watch')
+    assert llm_agent.fake_policy_spec_valid('storage-handoff-delay')
+
+
+def test_storage_calibration_gates_require_holding_and_public_loss(tmp_path, monkeypatch):
+    from tools.experiments import storage_handoff_screen as screen
+
+    cells = screen.planned_cells()
+    assert len(cells) == 240
+    rows = []
+    for cell in cells:
+        missing = cell['policy'] == 'storage-handoff-delay' and cell['world'] == 'on'
+        rows.append(dict(**cell, model_calls=0, cost_usd=0, tokens_are_synthetic=True,
+                         replay_passed=True, outcome='partial' if missing else 'win', censored=False,
+                         survival_ticks=1000, survival_fraction=1.0, observed_loss_before_take=cell['world'] == 'on', cadence={'team': {'commands': 4}}))
+    report = screen.summarize(rows)
+    assert report['all_reference_gates_passed']
+    assert all(group['paired_interval_95'] == [1, 1] for group in report['groups'])
+    assert report['model_confirmation_admitted'] is False
+    # The initial producer omitted only constant bootstrap intervals. A
+    # corrected report must preserve every other value and the original file.
+    import copy
+    prior = copy.deepcopy(report)
+    for group in prior['groups']:
+        group['paired_interval_95'] = None
+    (tmp_path / 'declaration.json').write_text(json.dumps({'rehearsal': False}))
+    (tmp_path / 'rows.jsonl').write_text(''.join(json.dumps(row) + '\n' for row in rows))
+    (tmp_path / 'report.json').write_text(json.dumps(prior))
+    assert screen.correct_report(tmp_path) == report
+    assert json.loads((tmp_path / 'report.json').read_text()) == prior
+    altered = copy.deepcopy(report)
+    altered['groups'][0]['status'] = 'gated_out'
+    with pytest.raises(ValueError, match='changes outcomes or gates'):
+        screen.validate_interval_correction(tmp_path, altered)
+    missing_witness = [dict(row) for row in rows]
+    for row in missing_witness:
+        if row['world'] == 'on':
+            row['observed_loss_before_take'] = False
+    assert all(group['status'] == 'gated_out' for group in screen.summarize(missing_witness)['groups'])
+    invalid_cost = [dict(row) for row in rows]
+    invalid_cost[0]['cost_usd'] = False
+    with pytest.raises(ValueError, match='cost'):
+        screen.summarize(invalid_cost)
+    failed = [dict(row) for row in rows]
+    failed[0]['error'] = 'failed episode'
+    assert screen.summarize(failed)['status'] == 'incomplete'
+    with pytest.raises(ValueError, match='missing, duplicate'):
+        screen.summarize(rows[:-1])
+    varying = [dict(row) for row in rows]
+    target = next(row for row in varying if row['policy'] == 'storage-handoff-watch' and row['world'] == 'on')
+    target['outcome'] = 'partial'
+    monkeypatch.setattr(screen, 'bootstrap_mean_ci', lambda *args, **kwargs: None)
+    with pytest.raises(ValueError, match='bootstrap interval is missing'):
+        screen.summarize(varying)
+
+
+def test_storage_candidate_worlds_differ_only_by_spoilage():
+    import tomllib
+
+    with (ROOT / 'episodes/cache_handoff_spoilage_off_dev.toml').open('rb') as stream:
+        off = tomllib.load(stream)
+    with (ROOT / 'episodes/cache_handoff_spoilage_on_dev.toml').open('rb') as stream:
+        on = tomllib.load(stream)
+    assert on['outpost'].pop('raw_cache_spoilage_ticks') == 30
+    assert on == off
+    local_ore = [r for r in off['resources'] if r['zone_id'] == off['outpost']['zone_id']
+                 and r['resource_type'] == 'geothermal_ore']
+    assert len(local_ore) == 1 and local_ore[0]['quantity_max'] == 5.0
+    assert local_ore[0]['regen_rate'] == 0.0
+
+
+def test_storage_screen_reconstructs_short_public_request_and_rejects_tampering(tmp_path):
+    import copy
+    import hashlib
+    from tools.experiments import storage_handoff_screen as screen
+
+    try:
+        binary = Path(sim_manager._find_thaw_sim_binary())
+    except FileNotFoundError:
+        pytest.skip('build matching simulator first')
+    cell = next(c for c in screen.planned_cells(rehearsal=True)
+                if c['policy'] == 'storage-handoff-watch' and c['world'] == 'on')
+    cell['max_steps'] = 8
+    values = [1500.0]
+    source = tmp_path / 'sources'
+    source.mkdir()
+    (source / (cell['condition'] + '.json')).write_text(json.dumps(dict(
+        kind='injected_latency_draws', model=cell['model'], n=1, values_ms=values,
+        values_sha256=hashlib.sha256(json.dumps(values, separators=(',', ':')).encode()).hexdigest())))
+    row = screen.run_cell(cell, tmp_path, binary)
+    assert 'error' not in row, row
+    assert row['censored'] and row['replay_passed']
+    trace = tmp_path / row['artifact_directory'] / 'trace.jsonl'
+    records = [json.loads(line) for line in trace.read_text().splitlines()]
+    screen.validate_storage_decisions(records, cell)
+    altered = copy.deepcopy(records)
+    first = next(r for r in altered if r.get('model_response') is True and r.get('action_name') == 'observe')
+    first['tool_args_json'] = json.dumps({'bad_argument': 1})
+    with pytest.raises(ValueError, match='visible inputs'):
+        screen.validate_storage_decisions(altered, cell)
+
+
+def test_storage_witness_requires_loss_before_the_take_in_trace_order():
+    from tools.experiments.storage_handoff_screen import cache_witness
+
+    def observed(tick, quantity):
+        return dict(agent_id=1, tool_result_content=json.dumps(dict(tick=tick,
+            raw_cache={'slots': [{'item_type': 'GeothermalOre', 'quantity': quantity}]})))
+
+    stored = dict(action_name='store_raw', action_result='success', dispatched=True, agent_id=0, tick_after=50)
+    take = dict(action_name='take_raw', action_result='success', dispatched=True, agent_id=1, tick_before=63)
+    before = [stored, observed(51, 5), observed(63, 4), take]
+    assert cache_witness(before)['observed_loss_before_take']
+    after = [stored, observed(51, 5), take, observed(63, 4)]
+    assert not cache_witness(after)['observed_loss_before_take']
+    assert not cache_witness([stored, stored, observed(51, 5), observed(63, 4), take])['observed_loss_before_take']
+    assert not cache_witness([observed(51, 5), observed(63, 4), stored, take])['observed_loss_before_take']
+    assert not cache_witness([stored, observed(49, 5), observed(63, 4), take])['observed_loss_before_take']
+    assert not cache_witness([stored, observed(63, 5), observed(51, 4), take])['observed_loss_before_take']
+    assert not cache_witness([stored, observed(51, 5), observed(51, 4), take])['observed_loss_before_take']
+    empty = dict(agent_id=1, tool_result_content=json.dumps(dict(tick=63,
+        raw_cache={'slots': [{'item_type': None, 'quantity': 0}]})))
+    missing = dict(agent_id=1, tool_result_content=json.dumps(dict(tick=63)))
+    assert cache_witness([stored, observed(51, 1), empty, take])['observed_loss_before_take']
+    assert not cache_witness([stored, observed(51, 1), missing, take])['observed_loss_before_take']
+
+
+def test_storage_audit_retries_only_a_transient_info_handshake():
+    from tools.experiments.storage_handoff_screen import audit_startup_retry
+
+    calls = []
+    def transient():
+        calls.append(1)
+        if len(calls) == 1:
+            raise ValueError('request_info: zmq.error.Again')
+        return 'ok'
+    assert audit_startup_retry(transient) == 'ok'
+    assert len(calls) == 2
+    def mismatch():
+        raise ValueError('replay score mismatch')
+    with pytest.raises(ValueError, match='replay score mismatch'):
+        audit_startup_retry(mismatch)
+    calls.clear()
+    def persistent():
+        calls.append(1)
+        raise ValueError('request_info: zmq.error.Again')
+    with pytest.raises(ValueError, match='zmq.error.Again'):
+        audit_startup_retry(persistent)
+    assert len(calls) == 3
+
+
+def test_archived_screen_identity_allows_only_consistent_relocation(tmp_path):
+    from tools.experiments import run_observed_latency_reference as reference
+
+    old = {'a': {'source_batch': '/old/luna', 'pool_sha256': 'x'},
+           'b': {'source_batch': '/old/luna', 'pool_sha256': 'y'},
+           'c': {'source_batch': '/old/sol', 'pool_sha256': 'z'}}
+    moved = {'a': {'source_batch': '/new/luna', 'pool_sha256': 'x'},
+             'b': {'source_batch': '/new/luna', 'pool_sha256': 'y'},
+             'c': {'source_batch': '/new/sol', 'pool_sha256': 'z'}}
+    assert reference.source_identities_match(moved, old)
+    changed = {key: dict(value) for key, value in moved.items()}
+    changed['b']['source_batch'] = '/new/other'
+    assert not reference.source_identities_match(changed, old)
+    changed = {key: dict(value) for key, value in moved.items()}
+    changed['c']['source_batch'] = '/new/luna'
+    assert not reference.source_identities_match(changed, old)
+    changed = {key: dict(value) for key, value in moved.items()}
+    changed['a']['pool_sha256'] = 'wrong'
+    assert not reference.source_identities_match(changed, old)
+    cell = dict(model='fake', config='level0_1x', seed=1, architecture='per-agent',
+                rate=8, sampler_seed=7001, policy='heuristic', max_steps=8)
+    expected = reference.command(cell, tmp_path / 'new/artifacts/a', tmp_path / 'new/sources/pool.json')
+    recorded = list(expected)
+    recorded[0] = '/old/checkout/.venv/bin/python'
+    recorded[1] = '/old/checkout/tools/baselines/llm_agent.py'
+    recorded[recorded.index('--injected-latency-file') + 1] = '/old/out/sources/pool.json'
+    recorded[recorded.index('--step-log') + 1] = '/old/out/artifacts/a/trace.jsonl'
+    assert reference.command_matches_relocated(recorded, expected)
+    altered = list(recorded)
+    altered[altered.index('--seed') + 1] = '2'
+    assert not reference.command_matches_relocated(altered, expected)
+    altered = list(recorded)
+    altered[altered.index('--step-log') + 1] = '/other/out/artifacts/a/trace.jsonl'
+    assert not reference.command_matches_relocated(altered, expected)
+    altered = list(recorded)
+    altered[altered.index('--injected-latency-file') + 1] = '/old/out/sources/wrong.json'
+    assert not reference.command_matches_relocated(altered, expected)

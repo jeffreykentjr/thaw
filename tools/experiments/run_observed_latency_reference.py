@@ -127,8 +127,53 @@ def checked(cmd, env, log):
     result = subprocess.run(cmd,cwd=ROOT,env=env,text=True,capture_output=True,timeout=300)
     log.write_text(result.stdout+result.stderr)
     if result.returncode:
-        raise ValueError(f"free reference command failed: {result.returncode}")
+        raise ValueError(f"free reference command failed: {result.returncode}; "
+                         f"command={cmd!r}; output={(result.stdout + result.stderr)[-3000:]}")
     return result.stdout
+
+
+
+def source_identities_match(actual, recorded):
+    """Compare validated sources and a bijective mapping of their roots."""
+    if set(actual) != set(recorded):
+        return False
+    forward, reverse = {}, {}
+    for key in actual:
+        old, new = recorded[key], actual[key]
+        if ({k: v for k, v in new.items() if k != 'source_batch'} !=
+                {k: v for k, v in old.items() if k != 'source_batch'}):
+            return False
+        old_root, new_root = old.get('source_batch'), new.get('source_batch')
+        if not isinstance(old_root, str) or not isinstance(new_root, str):
+            return False
+        if ((old_root in forward and forward[old_root] != new_root)
+                or (new_root in reverse and reverse[new_root] != old_root)):
+            return False
+        forward[old_root], reverse[new_root] = new_root, old_root
+    return True
+
+
+def command_matches_relocated(recorded, expected):
+    """Compare the original command while permitting only its local roots to move."""
+    if (not isinstance(recorded, list) or len(recorded) != len(expected) or len(recorded) < 2
+            or not all(isinstance(item, str) for item in recorded)
+            or not Path(recorded[0]).is_absolute() or not Path(recorded[0]).name.startswith('python')
+            or not Path(recorded[1]).is_absolute()
+            or Path(recorded[1]).parts[-3:] != ('tools', 'baselines', 'llm_agent.py')):
+        return False
+    relocatable = {'--injected-latency-file': 2, '--step-log': 3}
+    roots = {}
+    for index in range(2, len(expected)):
+        previous = expected[index - 1]
+        if previous in relocatable:
+            count = relocatable[previous]
+            path = Path(recorded[index])
+            if not path.is_absolute() or path.parts[-count:] != Path(expected[index]).parts[-count:]:
+                return False
+            roots[previous] = path.parents[count - 1]
+        elif recorded[index] != expected[index]:
+            return False
+    return set(roots) == set(relocatable) and len(set(roots.values())) == 1
 
 
 def inspect_cell(directory, cell, pool_path):

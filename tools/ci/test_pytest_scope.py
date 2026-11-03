@@ -53,6 +53,7 @@ def test_default_pytest_selection_excludes_local_proofs(tmp_path):
 
 @pytest.mark.parametrize('relative,function', [
     ('tools/experiments/test_weather_supply_winnability.py', None),
+    ('tools/experiments/test_storage_handoff_winnability.py', None),
     ('tools/baselines/test_survival_witnesses.py', None),
     ('tools/test_g3_full_supply_episode.py', None),
     ('tools/test_nansen_first_supply.py', None),

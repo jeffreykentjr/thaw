@@ -213,12 +213,12 @@ def summarize(rows,design='initial',rehearsal=False):
         groups=groups)
 
 
-def inspect(directory,cell,pool):
+def inspect(directory,cell,pool,decision_validator=validate_visible_decisions):
     records=[json.loads(l) for l in (directory/'trace.jsonl').read_text().splitlines()]
     header=records[0]
     if header.get('reference_policy')!=cell['policy'] or header.get('agent_count')!=2:
         raise ValueError('holding reference policy or scientist count differs')
-    validate_visible_decisions(records,cell)
+    decision_validator(records,cell)
     # The provider factory is frozen code; every decision is a pure function of
     # model-visible inputs. Reject any raw row indicating a hosted SDK request.
     if any(r.get('sdk_request_issued') is True or r.get('provider') not in (None,'fake') for r in records[1:]):
