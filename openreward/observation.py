@@ -50,7 +50,9 @@ _STRUCTURE_MIN_SPACING = 20.0  # STRUCTURE_MIN_SPACING in simulation.rs apply_bu
 #   affordable Build and Repair wire parameters from the acting seat.
 #   reboot-4 (2026-10-03): JSON includes the acting scientist's position,
 #     observed structures, terrain, weather, pollution and structure health goals.
-OBSERVATION_INSTRUMENT_VERSION = "reboot-4"
+#   reboot-5 (2026-11-03): resource-estimate guidance distinguishes sight
+#     range from the configured noise scale and uses actual distance.
+OBSERVATION_INSTRUMENT_VERSION = "reboot-5"
 
 # What resource quality does, derived from thaw-sim/src/systems/simulation.rs:
 #   apply_gather: take = min(GATHER_AMOUNT = 5.0, node remaining), stored as
@@ -69,18 +71,25 @@ _RESOURCE_QUALITY_EFFECT = (
     "processed unit). Example: 5 CryoCrystal at quality 0.9 -> round(2.7) = 3 "
     "FuelRod; at quality 0.8 -> round(2.4) = 2 FuelRod"
 )
-# Perception noise on visible nodes, from thaw-sim/src/systems/output.rs
-# (visible_resources): noise_factor = 0.3 * distance / perception_range,
-# offset drawn uniformly in [-noise_factor, noise_factor]; estimated_quantity
-# = quantity * (1 + offset), estimated_quality = quality * (1 + offset / 2).
-# An agent in a node's zone stands on it (nodes sit at zone centers), so the
-# estimate is exact there; inventory slot quality is always exact.
-_NODE_ESTIMATE_NOISE = (
-    "node quantity and quality in world and available_actions are "
-    "perception estimates: exact at distance 0 (an agent in the node's zone), "
-    "noisier with distance, up to +/-30% on quantity and +/-15% on quality at "
-    "the edge of perception range. Inventory slot quality is exact"
-)
+
+
+def _node_estimate_noise(episode_info):
+    """Describe the sim's distance noise without equating sight and noise ranges."""
+    noise_range = (episode_info or {}).get("perception_noise_range")
+    scale = (f"the configured noise range of {float(noise_range):g} units"
+             if noise_range is not None else "the scientist's sight range")
+    return (
+        "node quantity and quality in world and available_actions are "
+        "perception estimates, exact at distance 0. For a positive noise "
+        "range, the relative quantity offset is uniformly drawn from +/- "
+        "(0.3 * distance / effective noise range), and the relative quality "
+        "offset is half that draw. Quantity is floored at zero and quality is "
+        "clamped to [0, 1]. The effective noise range is " + scale +
+        ", multiplied by 0.75 when power is offline. "
+        "A zero noise range gives no noise. Inventory slot quality is exact"
+    )
+
+
 _PROCESSING_RECIPES = {
     "GeothermalOre": {"output": "HeatCell", "yield_factor": 0.8},
     "CryoCrystal": {"output": "FuelRod", "yield_factor": 0.6},
@@ -1172,7 +1181,7 @@ def _mechanics_json(episode_info, own_observation=None):
             "round(raw_quantity * quality * yield_factor), minimum 1"
         ),
         "resource_quality_effect": _RESOURCE_QUALITY_EFFECT,
-        "node_estimate_noise": _NODE_ESTIMATE_NOISE,
+        "node_estimate_noise": _node_estimate_noise(episode_info),
         "processing_full_inventory_supported": True,
         "deposit_buffer_units_per_item": _DEPOSIT_BUFFER_UNITS_PER_ITEM,
         "subsystem_base_drain_per_tick": subsystem_base_drain,

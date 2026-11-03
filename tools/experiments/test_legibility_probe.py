@@ -149,7 +149,7 @@ SCOPED_CONTEXT_SHA256 = "ae2b198a7eb16495d978d5526ede1980c33ac6676babab3b9f6d403
 @pytest.mark.skipif(not _sim_ready(), reason="needs the thaw-sim binary and the fog configs")
 def test_scoped_context_is_separate_from_the_historical_paid_probe():
     context = probe.build_context("fog_r60_1x")
-    assert probe.context_sha256(context) == SCOPED_CONTEXT_SHA256
+    assert probe.context_sha256(context) == "ce13bd2eb8141476ce4e236b1f427dbaffa17140fc62111f0f00b388258e745a"
     assert SCOPED_CONTEXT_SHA256 != P1_B0_CONTEXT_SHA256
     assert "You control scientist 0 only." in context["system"]
     assert "You control all" not in context["system"]

@@ -1,5 +1,20 @@
 # Scientist-specific controller instructions
 
+Resource-estimate instructions now distinguish sight range from the separate
+noise range configured by an episode. The simulator uses actual distance to
+the resource, scales the noise range by 0.75 when power is offline, and clamps
+the resulting estimates. For example, the fog reference episodes use a sight
+range of 60 and a noise range of 10,000; the former text incorrectly described
+the edge-of-sight error as if both ranges were 60. Being in the same zone does
+not by itself mean that the scientist and node occupy the same position.
+
+The corrected mechanics text is present in both the system reference and the
+per-turn JSON, and the observation instrument is now `reboot-5`. It changes
+model prompts and can change when conversations are summarized. Existing
+screens and model traces retain their recorded producer and input contract;
+they do not establish confirmation under the corrected text. A free live
+fake-provider check exercises both the ordinary and fog-specific instructions.
+
 Separate controllers now receive consistent scientist-specific initial
 instructions in both full vision and fog. The runner calls `get_prompt` with
 the controlled scientist ID, so scientist 1 starts from scientist 1's own
