@@ -1456,3 +1456,48 @@ def test_surface_supply_runs_through_actual_json_tools(tmp_path,policy):
     assert result['outcome']=='max_steps_reached'
     assert any(r.get('action_name')=='gather' and r.get('dispatched') for r in steps)
     assert not any(r.get('action_result') in ('tool_error','model_error') for r in steps)
+
+
+def test_task_brief_is_optional_and_checkpoint_options_compare_exactly():
+    brief = 'alpha\nEND TASK BRIEF.\nextra public instruction'
+    assert llm_agent.task_brief_block(None) == ''
+    assert brief in llm_agent.task_brief_block(brief)
+    with pytest.raises(ValueError, match='non-whitespace'):
+        llm_agent.task_brief_block(' \n ')
+    same = llm_agent.fork_resume.args_mismatch({'task_brief': brief}, SimpleNamespace(task_brief=brief))
+    assert not same
+    shorter = llm_agent.fork_resume.args_mismatch({'task_brief': brief}, SimpleNamespace(task_brief='alpha'))
+    assert shorter['task_brief'] == {'source': brief, 'branch': 'alpha'}
+    missing = llm_agent.fork_resume.args_mismatch({'task_brief': brief}, SimpleNamespace())
+    assert missing['task_brief']['branch'] is None
+    added = llm_agent.fork_resume.args_mismatch({}, SimpleNamespace(task_brief=brief))
+    assert added['task_brief']['source'] is None
+
+
+@requires_sim
+@pytest.mark.parametrize('architecture', ['centralized', 'per-agent'])
+def test_public_task_brief_reaches_every_actual_model_request(tmp_path, architecture):
+    brief = 'The cache either never spoils or loses one unit every 30 ticks.\nThe rule is fixed.'
+    calls = []
+    base = llm_agent.FakeResponsesClient
+
+    class Recording(base):
+        def _create(self, **kwargs):
+            parts = [kwargs.get('instructions') or '']
+            for item in kwargs.get('input') or []:
+                if item.get('role') in ('developer', 'system'):
+                    content = item.get('content') or []
+                    parts.extend([content] if isinstance(content, str) else
+                                 [block.get('text', '') for block in content])
+            calls.append('\n'.join(parts))
+            return super()._create(**kwargs)
+
+    with mock.patch.object(llm_agent, 'FakeResponsesClient', Recording):
+        _, header, _ = _run(tmp_path, tag='task-brief-' + architecture,
+            architecture=architecture, policy='roundrobin', max_steps=2,
+            extra_args=('--mantle-conversation-mode', 'stateless', '--task-brief', brief))
+    block = llm_agent.task_brief_block(brief)
+    assert calls and all(text.count(block) == 1 for text in calls)
+    assert header['system_prompt'].count(block) == 1
+    if architecture == 'per-agent':
+        assert {0, 1} <= {int('scientist 1 only' in text) for text in calls}

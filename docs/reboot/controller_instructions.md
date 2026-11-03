@@ -118,3 +118,21 @@ old and new prompt cases and the matrix's actual stop/probe paths. That exact
 producer passed every applicable CI job. The final-record tag
 `archive/controller-instructions-final-20261101` preserves the reviewed source,
 the original rejected source and all three review records across squash merge.
+
+## Shared task briefs
+
+A new experiment can give every controller the same explicit public task
+instructions with `--task-brief TEXT` on `llm_agent.py`, or
+`--llm-task-brief TEXT` on the matrix runner. The text is included verbatim in
+each controller's system instructions. It is also recorded in the matrix
+manifest and in the rendered system prompt in the trace. Without the option,
+the existing prompts are unchanged. The plan-only output shows the exact
+brief. The matrix marks it as a divergence from historical registration;
+Mantle paper launches enforce that check unless an explicit divergence override
+is used, while calibration providers follow their existing divergence rules.
+A resumed checkpoint must retain the same task brief as its source.
+
+For the timed cache-handoff candidate, the [shared brief](storage_handoff_task_brief.txt)
+states the two possible spoilage rules without selecting one. The team still
+has to observe the cache to distinguish them. This is an input contract for a
+future calibration, not evidence that either models or the task have passed.

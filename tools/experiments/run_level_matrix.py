@@ -1680,6 +1680,7 @@ def build_command(
     world_details: bool = False,
     infrastructure_tools: bool = False,
     economy_tools: bool = False,
+    task_brief: str | None = None,
     fake_latency_ms: float = DEFAULT_FAKE_LATENCY_MS,
     injected_latency_file=None,
     sample_model_latency_only: bool = False,
@@ -1915,6 +1916,8 @@ def build_command(
         cmd += ["--world-details"]
     if economy_tools:
         cmd += ["--economy-tools"]
+    if task_brief is not None:
+        cmd += ["--task-brief", task_brief]
     if infrastructure_tools:
         if not world_details:
             raise ValueError("infrastructure tools require world details for visible offers")
@@ -3252,6 +3255,7 @@ def command_for_args(cell: dict, seed: int, paths: dict[str, Path], args) -> lis
         world_details=bool(getattr(args, "llm_world_details", False)),
         infrastructure_tools=bool(getattr(args, "llm_infrastructure_tools", False)),
         economy_tools=bool(getattr(args, "llm_economy_tools", False)),
+        task_brief=getattr(args, "llm_task_brief", None),
         fake_latency_ms=getattr(args, "fake_latency_ms", DEFAULT_FAKE_LATENCY_MS),
         fake_policy=getattr(args, "llm_fake_policy", None),
         seat_model_budget_usd=getattr(args, "llm_seat_model_budget_usd", None),
@@ -3841,6 +3845,7 @@ def _build_manifest(
             **({"world_details": True} if getattr(args, "llm_world_details", False) else {}),
             **({"infrastructure_tools": True} if getattr(args, "llm_infrastructure_tools", False) else {}),
             **({"economy_tools": True} if getattr(args, "llm_economy_tools", False) else {}),
+            **({"task_brief": args.llm_task_brief} if getattr(args, "llm_task_brief", None) is not None else {}),
             "fake_latency_ms": args.fake_latency_ms,
             "compaction_mode": getattr(args, "llm_compaction_mode", DEFAULT_COMPACTION_MODE),
             "context_budget_tokens": getattr(
@@ -4718,6 +4723,8 @@ def print_plan(
         f"summary_max_output_tokens={resolve_summary_max_output_tokens(args)} "
         f"wall_cap={args.llm_wall_cap_seconds}s"
     )
+    if getattr(args, "llm_task_brief", None) is not None:
+        print("public task brief:\n" + args.llm_task_brief)
     scripted = [c for c in cells if c["stratum"] == "scripted"]
     llm = [c for c in cells if c["stratum"] == "llm"]
     print(f"cells: {len(cells)} ({len(scripted)} scripted, {len(llm)} llm)")
@@ -4834,6 +4841,9 @@ def prereg_check(args, llm_seed_list=(), cells=None) -> list:
     if getattr(args, "llm_economy_tools", False) and (
             cells is None or any(c.get("stratum") == "llm" for c in cells)):
         divs.append(module.Divergence("args.economy_tools", False, True, "resolved args"))
+    if getattr(args, "llm_task_brief", None) is not None and (
+            cells is None or any(c.get("stratum") == "llm" for c in cells)):
+        divs.append(module.Divergence("args.task_brief", None, args.llm_task_brief, "resolved args"))
     return divs
 
 
@@ -5877,6 +5887,10 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "instrument, see the LLM instrument comment near the top of this file.",
     )
     parser.add_argument(
+        "--llm-task-brief", default=argparse.SUPPRESS,
+        help="Shared public task instructions passed verbatim to every model controller and recorded in the manifest.",
+    )
+    parser.add_argument(
         "--llm-economy-tools", action="store_true", default=argparse.SUPPRESS,
         help="Offer shared raw storage and explicit processing recipe choices to model controllers. "
              "Changes the experimental tool surface; does not enable episode mechanics.",
@@ -5983,6 +5997,8 @@ def main() -> int:
 def check_args(parser: argparse.ArgumentParser, args) -> None:
     """Refuse inconsistent options with parser.error (shared with
     tools/experiments/fork_probe.py, which takes the same options)."""
+    if getattr(args, "llm_task_brief", None) is not None and not args.llm_task_brief.strip():
+        parser.error("--llm-task-brief must contain non-whitespace text")
     if getattr(args, "llm_infrastructure_tools", False) and not getattr(args, "llm_world_details", False):
         parser.error("--llm-infrastructure-tools requires --llm-world-details for visible offers")
     allowance = getattr(args, "llm_request_allowance_usd", None)
