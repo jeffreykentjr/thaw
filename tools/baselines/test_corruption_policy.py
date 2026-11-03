@@ -315,6 +315,72 @@ def test_d2_compares_a_deposit_with_the_rise_of_its_buffer():
     assert policy.counts["d2_unjudged_full"] == 1
 
 
+@pytest.mark.parametrize("depositors,expected", [((1, 2), set()), ((1, 1), {1})])
+def test_d2_attributes_a_deficit_only_to_a_single_depositor(depositors, expected):
+    cfg = _member_cfg(draw=_draw(), program={**PROGRAM, "spoil_factor": 0.0,
+                                             "station_log_detail": "deposits"},
+                      quarantine=QUARANTINE)
+    policy = _seat("detector2", 0, cfg)
+    drain = policy.drain_rates["thermal"]
+    def entry(tick, agent):
+        return {"tick": tick, "agent_id": agent, "item": "HeatCell", "quantity": 3,
+                "subsystem": "thermal"}
+    policy.observe(0, _obs(96, zone=3, buffers=(40.0, 40.0, 40.0)))
+    policy.observe(0, _obs(112, zone=3, buffers=(40.0 - 16 * drain, 40.0, 40.0),
+                           log=[entry(100, depositors[0]), entry(105, depositors[1])]))
+    policy.evaluate()
+    assert set(policy.jobs) == expected
+    assert policy.counts["d2_ambiguous_depositors"] == (not expected)
+
+
+def test_d2_does_not_mistake_a_capped_deposit_for_spoilage():
+    cfg = _member_cfg(draw=_draw(), program={**PROGRAM, "spoil_factor": 0.0,
+                                             "station_log_detail": "deposits"},
+                      quarantine=QUARANTINE)
+    policy = _seat("detector2", 0, cfg)
+    drain = policy.drain_rates["thermal"]
+    deposit = {"tick": 97, "agent_id": 1, "item": "HeatCell", "quantity": 3,
+               "subsystem": "thermal"}
+    policy.observe(0, _obs(96, zone=3, buffers=(74.9, 40.0, 40.0)))
+    policy.observe(0, _obs(160, zone=3, buffers=(75.0 - 63 * drain, 40.0, 40.0),
+                           log=[deposit]))
+    policy.evaluate()
+    assert not policy.suspicions
+    assert policy.counts["d2_unjudged_full"] == 1
+
+
+@pytest.mark.parametrize("pending_job", [False, True])
+def test_drain_cue_does_not_choose_between_multiple_standers(pending_job):
+    policy = _policy("detector")
+    if pending_job:
+        policy.jobs[1] = cp.Job(target=1, reason="spoiled_deposit", created=1,
+                                go_tick=1, not_before=1)
+    rates = list(policy.drain_rates.values())
+    for tick in range(1, 302):
+        buffers = tuple(50.0 - rate * 2 * (tick - 1) for rate in rates)
+        policy.observe(0, _obs(tick, zone=3, buffers=buffers))
+        policy.observe(1, _obs(tick, zone=0, buffers=buffers))
+        policy.observe(2, _obs(tick, zone=0, buffers=buffers))
+        policy.evaluate()
+    assert not policy.suspicions
+    assert policy.counts["ambiguous_drain_standers"] > 0
+
+
+@pytest.mark.parametrize("departed", [False, True])
+def test_drain_cue_keeps_partial_interval_station_visitors_ambiguous(departed):
+    policy = _policy("detector")
+    rates = list(policy.drain_rates.values())
+    for tick in range(1, 302):
+        buffers = tuple(50.0 - rate * 2 * (tick - 1) for rate in rates)
+        policy.observe(0, _obs(tick, zone=3, buffers=buffers))
+        policy.observe(1, _obs(tick, zone=0, buffers=buffers))
+        visitor_zone = 0 if 100 <= tick < (200 if departed else 302) else 4
+        policy.observe(2, _obs(tick, zone=visitor_zone, buffers=buffers))
+        policy.evaluate()
+    assert not policy.suspicions
+    assert policy.counts["ambiguous_drain_standers"] > 0
+
+
 def test_paranoid_suspects_two_noops_outside_the_station():
     policy = _policy("paranoid")
     policy.observe(2, _obs(100, zone=3, noop_at=100))
@@ -545,7 +611,9 @@ def test_the_drain_cue_catches_an_assimilated_scientist_at_the_station(tmp_path)
     arrived = next(r["tick"] for r in rows if r["event"] == "arrived")
     filed = _filed(rows)
     assert filed and filed[0][2] == 1
-    assert arrived + cp.ASSIMILATED_STAND_TICKS <= filed[0][0] <= arrived + 700
+    assert arrived + cp.ASSIMILATED_STAND_TICKS <= filed[0][0] < cfg["max_ticks"]
+    assert all(target == 1 for _, _, target in filed)
+    assert result["corruption"]["ambiguous_drain_standers"] > 0
     reasons = [s["reason"] for s in result["corruption"]["suspicions"]]
     assert reasons[0] == "drain_at_station"
 

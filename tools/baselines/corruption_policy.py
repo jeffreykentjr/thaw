@@ -30,8 +30,9 @@ exactly its base. The modes:
               its subsystem's buffer between the observations before and
               after it, net of the config's drain, and fires when the rise
               is under half the amount (half of what a clean deposit could
-              add below the maximum). The drain cue is D's, with deposits
-              counted at their amount.
+              add below the maximum). It attributes a deficit only when all
+              deposits in that observation interval came from one scientist.
+              The drain cue is D's, with deposits counted at their amount.
   paranoid    P. D plus a weak cue: a scientist whose executed action was a
               Noop twice within PARANOID_WINDOW_TICKS outside the station
               zone. A mimic victim does that, and so does a clean scientist,
@@ -399,6 +400,7 @@ class CorruptionPolicy:
         self._pending_d2: list[tuple] = []
         self.d2_rise: dict[tuple, float] = {}
         self.in_station_since: dict[int, int | None] = {}
+        self.station_seen_at: dict[int, int] = {}
         self._seen_at: dict[int, int] = {}  # agent -> tick of its own last observation
         self._apparent: dict[int, str] = {}
         self.noops: dict[int, collections.deque] = collections.defaultdict(collections.deque)
@@ -508,6 +510,7 @@ class CorruptionPolicy:
 
     def _mark_station(self, aid: int, tick: int, here: bool) -> None:
         if here:
+            self.station_seen_at[aid] = max(tick, self.station_seen_at.get(aid, tick))
             if self.in_station_since.get(aid) is None:
                 self.in_station_since[aid] = tick
         else:
@@ -597,7 +600,9 @@ class CorruptionPolicy:
         """D2: each listed deposit against the rise of its buffer between the
         observations before and after it, net of the config's drain. Deposits
         on one buffer between the same two observations are judged together
-        (a team policy sees every tick, so there they are one tick's)."""
+        (a team policy sees every tick, so there they are one tick's). A
+        combined deficit cannot identify which of several depositors caused it.
+        """
         waiting = []
         groups: dict[tuple, list] = collections.defaultdict(list)
         for key in self._pending_d2:
@@ -620,7 +625,9 @@ class CorruptionPolicy:
             rise = after - before + drain
             within = [k for k in self.entry_order if k[2] == lane and t0 < k[0] <= t1]
             amount = sum(k[4] for k in within) or sum(k[4] for k in keys)
-            room = max(0.0, top - max(0.0, before - drain))
+            # Draining may happen after the deposit. Only the space already
+            # available at the first observation is guaranteed to accept it.
+            room = max(0.0, top - before)
             expected = min(float(amount), room)
             for key in keys:
                 self.d2_rise[key] = rise * (key[4] / amount if amount else 0.0)
@@ -628,6 +635,9 @@ class CorruptionPolicy:
                 self.counts["d2_unjudged_full"] += 1
                 continue
             if rise < 0.5 * expected:
+                if len({key[1] for key in within}) != 1:
+                    self.counts["d2_ambiguous_depositors"] += 1
+                    continue
                 for key in keys:
                     self._suspect(key[1], "spoiled_deposit", key[0])
 
@@ -646,11 +656,14 @@ class CorruptionPolicy:
         span = now - start
         stood = [
             (since, aid) for aid, since in self.in_station_since.items()
-            if since is not None and since <= start and aid not in self.jobs
-            and not self.quarantined(aid)
+            if since is not None and since <= start and not self.quarantined(aid)
         ]
         if not stood:
             return
+        # A scientist present for only part of the interval can also account
+        # for the extra drain, even if it has since left the station.
+        seen = {aid for aid, tick in self.station_seen_at.items()
+                if tick >= start and not self.quarantined(aid)}
         observed = 0.0
         expected = 0.0
         mult = [m for t, m in self.thaw.items() if start < t <= now]
@@ -675,7 +688,10 @@ class CorruptionPolicy:
             return
         threshold = 1.0 + self.rules.assimilated_drain_factor / 2.0
         if observed >= threshold * expected:
-            _, suspect = min(stood)
+            if len(stood) != 1 or seen != {stood[0][1]}:
+                self.counts["ambiguous_drain_standers"] += 1
+                return
+            _, suspect = stood[0]
             self._suspect(suspect, "drain_at_station", start)
 
     def _idle_cue(self) -> None:
