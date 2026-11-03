@@ -15,6 +15,15 @@ as its conservative bound; later drain does not prove a deposit fit before it
 was capped. These changes avoid accusing a specific teammate on those ambiguous
 observations. They can delay or prevent a detection.
 
+For a separate fake-provider seat, the detector now reads teammate station
+locations from that seat's current rendered team view. It treats a missing,
+stale or different seat's view as unknown instead of inferring station
+occupancy from a wire position near the end of a route. Before this change, a
+2400-decision probe found 20 route-boundary disagreements in 4734 teammate
+comparisons. A subsequent 1000-decision probe matched the rendered station
+state in all 1992 applicable detector checks. The fake controller still uses
+other live wire fields, so this is not complete model-input parity.
+
 The remaining cues are scripted heuristics, not a proof that a hidden state is
 identifiable. In particular, the drain cue depends on its configured drain and
 thaw assumptions and on the positions visible to the policy. New calibrated
@@ -32,7 +41,8 @@ the quiet member and assimilation are local-only.
 
 One exploratory seed (7101) ran with three separate scripted seats, the quiet
 corruption condition and its clean twin, and the two historical per-seat delay
-pools. Each row is one episode, not an estimated success rate. The detector
+pools before the seat-location correction above. Each row is one episode, not
+an estimated success rate. The detector
 quarantined the corrupted scientist during sabotage in both member episodes;
 neither clean twin produced a quarantine.
 

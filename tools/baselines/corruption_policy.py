@@ -520,6 +520,30 @@ class CorruptionPolicy:
         """Teammates' positions and shown actions from the full-vision block,
         for a scientist whose own observations this policy does not get (a
         seat policy's teammates)."""
+        if "_surface_team" in obs:
+            # A fake seat can supply the team locations actually rendered to
+            # the controller. A route near the station is not the station.
+            visible = set()
+            for other in obs["_surface_team"]:
+                if not isinstance(other, dict):
+                    continue
+                oid = other.get("agent_id")
+                if type(oid) is not int or oid == aid or other.get("in_view") is False:
+                    continue
+                if self._seen_at.get(oid, -1) >= tick or "zone" not in other:
+                    continue
+                visible.add(oid)
+                here = (type(other["zone"]) is int and other["zone"] == self.station
+                        and other.get("route_id") is None)
+                self._mark_station(oid, tick, here)
+                shown = str(other.get("action", ""))
+                if shown == "idle" and self._apparent.get(oid) != "idle" and not here:
+                    self.noops[oid].append(tick)
+                self._apparent[oid] = shown
+            for oid in list(self.in_station_since):
+                if oid != aid and oid not in visible and self._seen_at.get(oid, -1) < tick:
+                    self.in_station_since[oid] = None
+            return
         centre = self.graph.zones.get(self.station)
         for other in obs.get("visible_agents") or []:
             oid = other.get("agent_id")

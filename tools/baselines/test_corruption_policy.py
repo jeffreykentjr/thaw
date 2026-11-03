@@ -752,6 +752,84 @@ def test_a_seat_reads_teammates_at_the_station_from_the_full_vision_block():
     assert seat.suspicions[0]["reason"] == "drain_at_station"
 
 
+def test_seat_uses_rendered_team_location_instead_of_route_proximity():
+    seat = _seat("detector", 0)
+    obs = _obs(100, zone=3)
+    obs["visible_agents"] = _teammates({1: (0, "moving")})
+    obs["_surface_team"] = [{"agent_id": 1, "zone": None, "route_id": 0,
+                             "action": "move"}]
+    seat.observe(0, obs)
+    assert seat.in_station_since.get(1) is None
+    assert 1 not in seat.station_seen_at
+    obs = _obs(101, zone=3)
+    obs["_surface_team"] = [{"agent_id": 1, "zone": 0, "route_id": None,
+                             "action": "noop"}]
+    seat.observe(0, obs)
+    assert seat.in_station_since[1] == 101
+    obs = _obs(102, zone=3)
+    obs["_surface_team"] = []
+    seat.observe(0, obs)
+    assert seat.in_station_since[1] is None
+    assert seat.station_seen_at[1] == 101
+
+
+@pytest.mark.parametrize("view,expected", [
+    ({"tick": 100, "agent": {"id": 0}, "team": [{"agent_id": 1, "zone": 0}]},
+     [{"agent_id": 1, "zone": 0}]),
+    ({"tick": 99, "agent": {"id": 0}, "team": [{"agent_id": 1, "zone": 0}]}, []),
+    ({"tick": 100, "agent": {"id": 2}, "team": [{"agent_id": 1, "zone": 0}]}, []),
+    ({"tick": 100, "agent": [], "team": [{"agent_id": 1, "zone": 0}]}, []),
+    (None, []),
+])
+def test_fake_seat_passes_only_its_current_rendered_team_to_detector(monkeypatch, view, expected):
+    from types import SimpleNamespace
+    import heuristic_fake_policy as fake
+
+    policy = fake.HeuristicToolPolicy.__new__(fake.HeuristicToolPolicy)
+    policy.agent_id = 0
+    policy.corruption = SimpleNamespace(pick_action=lambda *args: None)
+    policy.fauna = None
+    policy.fog = None
+    policy.mistakes = None
+    policy.outpost_zone_id = 0
+    policy.zones_by_id = ZONES
+    policy._obs = lambda aid: {"tick": 100, "self_state": {"current_zone": 0}}
+    policy._target = lambda aid: None
+    captured = []
+    def intent(obs, *args, **kwargs):
+        captured.append(obs["_surface_team"])
+        return "observe", {}
+    monkeypatch.setattr(fake, "heuristic_intent", intent)
+    inputs = [] if view is None else [{"type": "function_call_output", "output": json.dumps(view)}]
+    assert policy.decide(set(), {"input": inputs}) == ("observe", {})
+    assert captured == [expected]
+
+
+def test_fog_fake_seat_also_passes_the_rendered_team_to_detector():
+    from types import SimpleNamespace
+    import heuristic_fake_policy as fake
+
+    policy = fake.HeuristicToolPolicy.__new__(fake.HeuristicToolPolicy)
+    policy.agent_id = 0
+    policy.corruption = SimpleNamespace()
+    policy.fog_mode = "private"
+    policy._anchor_duration = None
+    policy.action_ticks = {}
+    policy._read_tool_output = lambda kwargs: None
+    policy._obs = lambda aid: {"tick": 100}
+    policy._in_flight = lambda aid: None
+    captured = []
+    def intent(obs):
+        captured.append(obs["_surface_team"])
+        return "gather", {"agent_id": 0}, None, False
+    policy._fog_intent = intent
+    team = [{"agent_id": 1, "zone": None, "action": "moving", "in_view": True}]
+    view = {"tick": 100, "agent": {"id": 0}, "team": team}
+    kwargs = {"input": [{"type": "function_call_output", "output": json.dumps(view)}]}
+    assert policy._decide_fog_now(set(), kwargs) == ("gather", {})
+    assert captured == [team]
+
+
 def test_a_seat_d2_judges_deposits_between_sparse_observations():
     cfg = _member_cfg(draw=_draw(), program={**PROGRAM, "spoil_factor": 0.0,
                                              "station_log_detail": "deposits"},
