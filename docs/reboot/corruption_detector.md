@@ -32,6 +32,39 @@ controller observation cadence. The earlier fixed-cadence detector screen and
 its historical source are unchanged; its result does not validate this revised
 policy or admit model confirmation.
 
+## Observation-only reference candidate
+
+`surface-quarantine-detect` and `surface-quarantine-blind` are three-seat
+scripted references that read only rendered tool results and instructions, not
+the environment or its wire feed. Each seat supplies its assigned subsystem;
+one backup can assist a threatened subsystem when its own buffer is safe. The
+detector files a quarantine only after a station-log record identifies a
+specific deposit that lowered or failed to raise a non-full buffer. The blind
+reference uses the same supply policy and does not file. This detector requires
+the full station log; a deposits-only log does not identify the effect.
+
+An eight-episode development sample used seed 7302, sampler seed 17302, the
+`corrm3_1x` and `corrm3null_1x` worlds, and the two historical separate-seat
+delay pools. On each pool the clean detector and blind teams and the corrupted
+detector team reached 18000 ticks. The corrupted blind team lost at tick 10002
+with the Luna pool and tick 11629 with the Sol pool. In both detector runs the
+quarantine followed a visible spoiled deposit and targeted the corrupted
+scientist during sabotage; the clean controls had no quarantines. Prompts and
+initial views matched within each four-arm pool, sampled clock checks passed, and
+all eight recorded schedules reproduced their terminal scores. A separate process
+reconstructed all 31680 scripted decisions with the same policy from the saved
+instructions and tool outputs. No model calls were made. This one-seed sample
+is not a calibration gate or model result, and
+the Sol timing source is allowance-censored. The controller retains memory of
+observations across compaction; model-memory parity and additional seeds remain
+to be tested.
+
+The local sample is at `target/surface-quarantine-fresh-20261103/` in the main
+checkout, including the probe command and replay logs. Its runner uses the same
+command and pools shown below, with seed 7302, sampler seed 17302,
+`--world-details`, the full-log member or null twin, and the two surface policy
+names above.
+
 The focused tests in `tools/baselines/test_corruption_policy.py` cover ambiguous
 depositors, a capped clean deposit, multiple station occupants and a pending
 quarantine, alongside the unambiguous detection cases. Full simulator tests for
