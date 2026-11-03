@@ -1,0 +1,8 @@
+{
+  "status": "gated_out_early",
+  "episodes": 80,
+  "reason": "luna6m: corrm3_1x surface-quarantine-detect cannot meet the holding requirement",
+  "remaining_cells": 160,
+  "model_calls": 0,
+  "model_confirmation_admitted": false
+}
