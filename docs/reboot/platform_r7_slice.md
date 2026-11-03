@@ -40,6 +40,12 @@ fingerprint because they describe the host or build, not the terminal result.
 The pinned binary hash documents the development build used to establish the
 fixture; a different binary can pass if its result and source hashes agree.
 
+On 2026-11-03 the reference was measured again after the scripted corruption
+detector changed. All three portable result rows matched the previous reference;
+the fixture now records the sources and simulator used for the new measurement.
+The previous record remains in Git history. This ladder uses the blind heuristic,
+not the revised detector; no corruption calibration is implied.
+
 | Provisional tier | Seed 42 outcome | Survival ticks | Steps | Total reward |
 |---|---|---:|---:|---:|
 | Classic candidate | win | 3,000 / 3,000 | 127 | 22.0755 |
