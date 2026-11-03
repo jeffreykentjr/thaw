@@ -36,6 +36,56 @@ SCALEM3 = "scalem3_1x"
 LEV_ZONE = 3
 
 
+def test_repel_coordination_uses_only_the_acting_seats_offer():
+    from repel_coordination_policy import RepelCoordinationPolicy
+
+    def request(seat, offer, outcome=None):
+        view = {'agent': {'id': seat, 'last_action_outcome': outcome},
+                'available_actions': {'can_repel': offer}}
+        return {'input': [{'type': 'function_call_output', 'output': json.dumps(view)}],
+                'private_sim_snapshot': {'leviathan_zone': 7}}
+
+    team = RepelCoordinationPolicy(1, coordinated=True)
+    solo = RepelCoordinationPolicy(1, coordinated=False)
+    offer = {'in_leviathan_zone': True, 'leviathan_zone': 0}
+    assert team.decide(request(1, None)) == ('observe', {})
+    assert team.decide(request(1, offer)) == ('repel', {'zone': 0})
+    assert team.decide(request(1, offer, {'result': 'pending'})) == ('observe', {})
+    assert solo.decide(request(1, offer)) == ('observe', {})
+    assert RepelCoordinationPolicy(0, coordinated=False).decide(request(0, offer)) == ('repel', {'zone': 0})
+    with pytest.raises(ValueError, match='another scientist'):
+        team.decide(request(0, offer))
+
+
+def test_repel_coordination_worlds_differ_only_in_required_contributors():
+    low = toml.load(_ROOT / 'episodes/repel_coordination_1_dev.toml')
+    high = toml.load(_ROOT / 'episodes/repel_coordination_3_dev.toml')
+    assert low['fauna'].pop('repel_threshold') == 1
+    assert high['fauna'].pop('repel_threshold') == 3
+    assert low == high
+
+
+def test_repel_screen_rejects_a_command_without_a_visible_offer():
+    from tools.experiments.repel_coordination_screen import observe_actions
+
+    seats = []
+    for i in range(3):
+        prompt = f'ARCHITECTURE: per-agent. You control scientist {i} only.'
+        seats.append({'agent_id': i, 'system_prompt': prompt,
+                      'system_prompt_sha256': hashlib.sha256(prompt.encode()).hexdigest()})
+    view = lambda i: json.dumps({'tick': 10, 'agent': {'id': i}, 'available_actions': {'can_repel': None}})
+    records = [{'per_agent': seats}] + [dict(agent_id=i, model_response=True, action_name='observe',
+        action_result='ok', dispatched=True, clock_billed=True, tool_args_json='{}', tick_after=10, tool_result_content=view(i))
+        for i in range(3)]
+    cell = {'policy': 'repel-coordinated'}
+    assert len(observe_actions(records, cell)[0]) == 3
+    records.append(dict(agent_id=1, model_response=True, action_name='repel', action_result='pending',
+                        dispatched=True, clock_billed=True, action_valid=True, tool_args_json='{"zone": 0}', tick_before=11,
+                        tick_after=11, tool_result_content=view(1)))
+    with pytest.raises(ValueError, match='public observation'):
+        observe_actions(records, cell)
+
+
 def _sim_binary():
     try:
         from openreward import sim_manager
@@ -471,6 +521,8 @@ def _write_config(base, name, fauna_update=None, max_ticks=None, top=None):
 
 @contextlib.contextmanager
 def _config(base, fauna_update=None, max_ticks=None):
+    if type(max_ticks) is not int or not 0 < max_ticks <= 1100:
+        raise ValueError("fauna CI fixtures need a bounded short horizon")
     name = f"zz_test_p3wp3_{uuid.uuid4().hex[:8]}"
     path = _write_config(base, name, fauna_update, max_ticks)
     try:
@@ -478,6 +530,12 @@ def _config(base, fauna_update=None, max_ticks=None):
     finally:
         with contextlib.suppress(FileNotFoundError):
             os.remove(path)
+
+
+def test_fauna_ci_fixture_rejects_long_playthroughs():
+    with pytest.raises(ValueError, match='bounded short horizon'):
+        with _config(SCALEM3, max_ticks=3000):
+            pass
 
 
 def _run(tmp_path, config, tag, *extra, k=8, scope="per_agent", max_steps=40000):
@@ -517,7 +575,7 @@ def _run_all(tmp_path, config, runs):
 def test_every_policy_plays_the_stock_heuristic_without_fauna(tmp_path):
     """econ_m133_b50_1x has no fauna: blind, avoid, rally and threat all
     dispatch exactly what v1 (or v2 for threat) does."""
-    with _config("econ_m133_b50_1x", max_ticks=3000) as config:
+    with _config("econ_m133_b50_1x", max_ticks=600) as config:
         runs = _run_all(tmp_path, config, [
             ("v1",),
             ("blind", "--fauna-policy", "blind"),
@@ -543,7 +601,7 @@ FIXED_LEVIATHAN = {
 
 @requires_sim
 def test_rally_repels_with_three_completions_inside_the_window(tmp_path):
-    with _config(SCALEM3, FIXED_LEVIATHAN, max_ticks=2400) as config:
+    with _config(SCALEM3, FIXED_LEVIATHAN, max_ticks=1100) as config:
         result, _, rows = _run(tmp_path, config, "rally", "--fauna-policy", "rally")
     assert result["fauna"]["mode"] == "rally"
     repelled = [r for r in rows if r["event"] == "leviathan_repelled"]
@@ -562,7 +620,7 @@ def test_rally_repels_with_three_completions_inside_the_window(tmp_path):
 
 @requires_sim
 def test_avoid_never_repels(tmp_path):
-    with _config(SCALEM3, FIXED_LEVIATHAN, max_ticks=2400) as config:
+    with _config(SCALEM3, FIXED_LEVIATHAN, max_ticks=1100) as config:
         result, actions, rows = _run(tmp_path, config, "avoid", "--fauna-policy", "avoid")
     assert not [r for r in rows if r["event"].startswith("repel")]
     assert not [r for r in rows if r["event"] == "leviathan_repelled"]
@@ -576,13 +634,14 @@ def test_the_oracle_reads_the_schedule_the_sim_spawns(tmp_path):
     draw = {
         "natural_spawns": False,
         "schedule_draw": {"kind": "leviathan", "zones": [LEV_ZONE], "count": 2,
-                          "first_tick": 700, "last_tick": 2600, "min_gap": 200,
-                          "departure_ticks": 600},
+                          "first_tick": 300, "last_tick": 850, "min_gap": 100,
+                          "departure_ticks": 120},
     }
-    with _config(SCALEM3, draw, max_ticks=3000) as config:
+    with _config(SCALEM3, draw, max_ticks=1100) as config:
         schedule = fp.print_fauna_schedule(config, 1, _sim_binary())
         result, _, rows = _run(tmp_path, config, "oracle", "--fauna-policy", "rally-oracle")
     spawns = [(r["tick"], r["zone"]) for r in rows if r["event"] == "spawn"]
+    assert len(schedule) == 2
     assert spawns == [(s["at_tick"], s["zone"]) for s in schedule]
     assert result["fauna"]["schedule"] == schedule
     # the oracle is in the zone at the spawn: each repel comes soon after it

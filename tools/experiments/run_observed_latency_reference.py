@@ -73,14 +73,17 @@ def validate_draws(records, cell, pool):
         max_steps_scope="team",clock_mode="injected_latency",cache_mode="explicit",
         conversation_mode="stateless",summary_max_output_tokens=4000,max_output_tokens=1024,
         injected_latency_n=pool["n"],latency_replay_rate=cell["rate"])
-    if (header.get("architecture") != cell["architecture"] or header.get("seed") != cell["seed"]
+    agent_count = cell.get("agent_count", 2)
+    if (type(agent_count) is not int or agent_count < 1
+            or header.get("agent_count", 2) != agent_count
+            or header.get("architecture") != cell["architecture"] or header.get("seed") != cell["seed"]
             or header.get("config") != cell.get("config", CONFIG) or header.get("provider", "fake") != "fake"
             or header.get("api_model") != cell["model"]
             or header.get("injected_latency_seed") != cell["sampler_seed"]
             or header.get("injected_latency_sha256") != pool["values_sha256"]
             or any(header.get(k) != v for k,v in expected.items())):
         raise ValueError("sampled reference instrument differs")
-    seats = [-1] if cell["architecture"] == "centralized" else [0, 1]
+    seats = [-1] if cell["architecture"] == "centralized" else list(range(agent_count))
     samplers = {seat:random.Random(cell["sampler_seed"] if seat == -1
                 else f"{cell['sampler_seed']}:{seat}") for seat in seats}
     carries = dict.fromkeys(seats,0.0)
@@ -107,7 +110,7 @@ def validate_draws(records, cell, pool):
     return count
 
 
-def cadence(records, survival):
+def cadence(records, survival, agent_count=2):
     actions = dispatch_actions_for_trace(records)
     commands = [r for r in records if r.get("dispatched") is True
                 and r.get("action_name") in actions | {"noop"}
@@ -120,7 +123,7 @@ def cadence(records, survival):
         return dict(commands=len(rows), noop_commands=sum(r["action_name"] == "noop" for r in rows),
                     command_gap_median=statistics.median(gaps) if gaps else None)
     return dict(team=group(commands), scientists={str(a):group([r for r in commands if r["agent_id"] == a])
-                                                for a in (0,1)})
+                                                for a in range(agent_count)})
 
 
 def checked(cmd, env, log):
@@ -222,7 +225,7 @@ def inspect_cell(directory, cell, pool_path):
     return dict(outcome=result["outcome"],survival_ticks=result["survival_ticks"],
                 survival_fraction=result["survival_ticks"]/horizon,
                 censored=censored,
-                billed_windows=draws,cadence=cadence(records,result["survival_ticks"]))
+                billed_windows=draws,cadence=cadence(records,result["survival_ticks"], cell.get("agent_count", 2)))
 
 
 def replay_command(directory, binary, output):

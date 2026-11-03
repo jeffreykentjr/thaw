@@ -122,6 +122,7 @@ def _run(tmp_path,architecture,config,*,max_steps=700):
     return result,rows,report
 
 
+@pytest.mark.local_validation
 @pytest.mark.parametrize('architecture',['centralized','per-agent'])
 @pytest.mark.parametrize('config',['build_relay_dev','quake_repair_dev'])
 def test_model_only_public_build_and_repair_completes_and_replays(tmp_path,architecture,config):

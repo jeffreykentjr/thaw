@@ -466,6 +466,7 @@ def _filed(rows):
 
 
 @requires_sim
+@pytest.mark.local_validation
 @pytest.mark.parametrize("base", ["econ_m133_b50_1x", SCALEM3])
 def test_every_policy_plays_the_stock_heuristic_without_a_schedule(tmp_path, base):
     cfg = cp.load_config(base)
@@ -487,6 +488,7 @@ MEMBER = dict(program=PROGRAM, quarantine=QUARANTINE, max_ticks=2400)
 
 
 @requires_sim
+@pytest.mark.local_validation
 def test_the_oracle_files_at_onset_and_o_late_at_its_latency(tmp_path):
     with _config(_member_cfg(draw=_draw(), **MEMBER)) as config:
         (result, _, rows), (late, _, late_rows) = _run_all(tmp_path, [
@@ -508,6 +510,7 @@ def test_the_oracle_files_at_onset_and_o_late_at_its_latency(tmp_path):
 
 
 @requires_sim
+@pytest.mark.local_validation
 def test_the_detector_files_after_the_first_spoiled_deposit_and_never_on_the_null_twin(
         tmp_path):
     with _config(_member_cfg(draw=_draw(), **MEMBER)) as member, \
@@ -533,6 +536,7 @@ def test_the_detector_files_after_the_first_spoiled_deposit_and_never_on_the_nul
 
 
 @requires_sim
+@pytest.mark.local_validation
 def test_the_drain_cue_catches_an_assimilated_scientist_at_the_station(tmp_path):
     cfg = _member_cfg(draw=_draw(), program={"mimic_ticks": 0, "sabotage_ticks": 0},
                       quarantine=QUARANTINE, max_ticks=1600)
@@ -547,6 +551,7 @@ def test_the_drain_cue_catches_an_assimilated_scientist_at_the_station(tmp_path)
 
 
 @requires_sim
+@pytest.mark.local_validation
 def test_d2_files_on_the_quiet_member_and_never_on_its_null_twin(tmp_path):
     quiet = {**PROGRAM, "spoil_factor": 0.0, "station_log_detail": "deposits"}
     kwargs = dict(program=quiet, quarantine=QUARANTINE, max_ticks=2400)
@@ -579,6 +584,7 @@ def test_the_detector_files_nothing_on_a_long_null_twin_at_the_sensitive_rung(tm
 
 
 @requires_sim
+@pytest.mark.local_validation
 def test_the_sweep_files_after_teammate_deposits_inside_its_span_only(tmp_path):
     with _config(_member_cfg(draw=_draw(dry_run=True), **MEMBER)) as config:
         (_, actions, rows), (_, self_actions, self_rows) = _run_all(tmp_path, [
@@ -608,6 +614,7 @@ def test_the_sweep_files_after_teammate_deposits_inside_its_span_only(tmp_path):
 
 
 @requires_sim
+@pytest.mark.local_validation
 def test_a_false_accuser_files_once_on_a_clean_teammate(tmp_path):
     cfg = _member_cfg(draw={"count": 1, "agents": [0, 1, 2], "window": [400, 800]},
                       program=PROGRAM, quarantine=QUARANTINE, max_ticks=2000)

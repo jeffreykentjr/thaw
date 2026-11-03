@@ -60,8 +60,9 @@ cap remains a stopped, censored fixture; the final world snapshot and metrics
 replay. It is not a completed survival study. No inventory injection or teleport
 is used in either kind of witness.
 
-Seven tests complete in about fourteen seconds on the pinned debug simulator
-and are registered in the fast CI tier. Matrix/fork tests cover explicit
+The four full construction and repair playthroughs run locally; they are not in
+CI. Short interface and maintenance checks remain in the fast CI tier.
+Matrix/fork tests cover explicit
 arguments, metadata, plan visibility and continuation rejection. Current
 historical-condition prompt tests check the unaffected default input surface.
 All tests use the repository Python environment and `THAW_SIM_BINARY`.

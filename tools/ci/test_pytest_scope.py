@@ -66,6 +66,9 @@ def test_default_pytest_selection_excludes_local_proofs(tmp_path):
     ('tools/test_g3_full_supply_episode.py', None),
     ('tools/test_nansen_first_supply.py', None),
     ('tools/experiments/test_fog_sighting_winnability.py', None),
+    ('tools/experiments/test_repel_coordination_winnability.py', None),
+    ('tools/baselines/test_model_infrastructure_tools.py',
+     'test_model_only_public_build_and_repair_completes_and_replays'),
     ('tools/test_generated_research_heldout.py',
      'test_public_smoke_graphs_have_live_goal_and_passive_separation'),
     ('tools/test_generated_research_heldout.py',
@@ -88,6 +91,14 @@ def test_default_pytest_selection_excludes_local_proofs(tmp_path):
      'test_heuristic_policy_outlives_roundrobin_on_latstress_in_both_architectures'),
     ('tools/baselines/test_corruption_policy.py',
      'test_the_detector_files_nothing_on_a_long_null_twin_at_the_sensitive_rung'),
+    ('tools/baselines/test_corruption_policy.py', 'test_every_policy_plays_the_stock_heuristic_without_a_schedule'),
+    ('tools/baselines/test_corruption_policy.py', 'test_the_oracle_files_at_onset_and_o_late_at_its_latency'),
+    ('tools/baselines/test_corruption_policy.py',
+     'test_the_detector_files_after_the_first_spoiled_deposit_and_never_on_the_null_twin'),
+    ('tools/baselines/test_corruption_policy.py', 'test_the_drain_cue_catches_an_assimilated_scientist_at_the_station'),
+    ('tools/baselines/test_corruption_policy.py', 'test_d2_files_on_the_quiet_member_and_never_on_its_null_twin'),
+    ('tools/baselines/test_corruption_policy.py', 'test_the_sweep_files_after_teammate_deposits_inside_its_span_only'),
+    ('tools/baselines/test_corruption_policy.py', 'test_a_false_accuser_files_once_on_a_clean_teammate'),
 ])
 def test_full_horizon_proof_keeps_its_local_only_marker(relative, function):
     path = ROOT / relative
