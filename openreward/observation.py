@@ -1568,6 +1568,10 @@ def render_observation_json(
                 "regen_rate": resource.get("regen_rate"),
                 "accessible": bool(resource.get("accessible", False)),
                 "gathered_by": resource.get("being_gathered_by"),
+                **{key: resource[key] for key in (
+                    "recovery_interval_ticks", "recovery_amount", "season_period_ticks",
+                    "season_multipliers", "season_cycle_multipliers", "current_season")
+                   if world_details and resource.get(key) is not None},
             })
         result["world"] = [
             {

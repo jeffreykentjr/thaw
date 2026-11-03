@@ -30,6 +30,16 @@ can include:
 - Local terrain, pollution, active weather and weather energy drain.
 - A visible route's current movement-speed multiplier and active slowdown's
   exclusive end tick. These come from the observation, not a future schedule.
+- Visible resource recovery pulses, local seasonal periods and multipliers,
+  full longer cycles and the current named season when supplied by the wire.
+  The existing `regen_rate` remains the current effective continuous rate.
+
+The recovery and season fields are forwarded only from the acting scientist's
+visible resource rows. They appear only with `--world-details`; the default
+surface and nodes without those fields keep their existing shape. This changes
+the detailed input contract for episodes that expose these fields. Reproduce
+earlier traces with their recorded producer and calibrate new comparisons on
+the inputs they will actually use.
 
 The option does not combine another scientist's view or read unseen zones from
 the episode configuration. The same character budget and structural truncation
@@ -54,3 +64,5 @@ commitment, with no effect revealed beforehand. Acting-view checks in
 hidden-teammate decoys. These are free interface checks, not task calibration
 or model results. Weather, pollution, construction and repair retain their
 experimental admission gaps in [the research program](headless_validation.md).
+The fake-provider suite also checks a named season transition and a generated
+recovery pulse through actual tool results, with the option both off and on.
