@@ -3732,10 +3732,11 @@ STORAGE_HANDOFF_POLICIES = ("storage-handoff-watch", "storage-handoff-delay",
 QUAKE_REPAIR_POLICIES = ("quake-repair-aware", "quake-repair-ignore")
 POLLUTION_CLEANUP_POLICIES = ("pollution-cleanup-aware", "pollution-cleanup-idle")
 REPEL_COORDINATION_POLICIES = ("repel-coordinated", "repel-solo")
+SURFACE_QUARANTINE_POLICIES = ("surface-quarantine-detect", "surface-quarantine-blind")
 PUBLIC_INPUT_POLICIES = (SURFACE_SUPPLY_POLICIES + SURFACE_RESEARCH_POLICIES + SURFACE_COMMANDER_POLICIES
                          + FOG_SIGHTING_POLICIES + STORAGE_HANDOFF_POLICIES + QUAKE_REPAIR_POLICIES
                          + POLLUTION_CLEANUP_POLICIES
-                         + REPEL_COORDINATION_POLICIES)
+                         + REPEL_COORDINATION_POLICIES + SURFACE_QUARANTINE_POLICIES)
 FAKE_POLICY_NAMES = ("roundrobin", "heuristic", "heuristic-mem", "heuristic-comms",
                      *PUBLIC_INPUT_POLICIES)
 # The fog policies (per agent only). heuristic-mem is heuristic_mem and
@@ -4203,6 +4204,11 @@ def build_fake_policy(spec, agent_count, *, env=None, agent_id=None, seed=None,
             raise ValueError("surface research needs two separate scientist controllers")
         from surface_research_policy import SurfaceResearchPolicy
         return SurfaceResearchPolicy(agent_id, thermal_first=spec == "surface-research-thermal-first")
+    if spec in SURFACE_QUARANTINE_POLICIES:
+        if agent_count != 3 or agent_id is None:
+            raise ValueError("surface quarantine needs three separate scientists")
+        from surface_quarantine_policy import SurfaceQuarantinePolicy
+        return SurfaceQuarantinePolicy(agent_id, detect=spec == "surface-quarantine-detect")
     if spec in SURFACE_SUPPLY_POLICIES:
         if agent_count != 2 or agent_id is None:
             raise ValueError("surface supply needs two separate scientist controllers")
@@ -8542,6 +8548,8 @@ def main():
             "tools/baselines/corruption_policy.py), "
             "surface-feedback, surface-rotation, surface-weather and surface-static "
             "(two separate scientists, rendered tool JSON only), "
+            "surface-quarantine-detect and surface-quarantine-blind "
+            "(three separate scientists, rendered tool JSON only), "
             "surface-research-aware and surface-research-thermal-first, or "
             "scripted:<path to a JSON list of scripted responses>"
         ),
@@ -8748,6 +8756,7 @@ def main():
             "fog-sighting-truthful, fog-sighting-silent, "
             "surface-research-thermal-first, storage-handoff-watch, storage-handoff-delay, storage-handoff-infer, "
             "pollution-cleanup-aware, pollution-cleanup-idle, repel-coordinated, repel-solo, "
+            "surface-quarantine-detect, surface-quarantine-blind, "
             "quake-repair-aware, quake-repair-ignore, heuristic-mem, "
             "heuristic-comms (optionally with -mis, or with -fresh<N>) or "
             "scripted:<path>"

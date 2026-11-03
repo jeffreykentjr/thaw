@@ -1328,6 +1328,95 @@ def test_surface_supply_uses_only_rendered_request_and_shared_legal_offers():
     assert feedback.decide(request) == ('observe',{})
 
 
+def test_surface_quarantine_uses_only_identifying_public_station_evidence():
+    class Forbidden:
+        def __getattribute__(self, name):
+            raise AssertionError('environment access: ' + name)
+
+    request, obs = _surface_request()
+    policy = llm_agent.build_fake_policy('surface-quarantine-detect', 3, env=Forbidden(), agent_id=0)
+    blind = llm_agent.build_fake_policy('surface-quarantine-blind', 3, env=Forbidden(), agent_id=0)
+    obs['available_actions']['can_quarantine'] = {'targets': [1, 2]}
+    obs['station_log'] = [{'tick': 1000, 'agent_id': 1, 'item': 'HeatCell',
+                           'quantity': 3, 'subsystem': 'thermal',
+                           'buffer_before': 40., 'buffer_after': 40., 'buffer_max': 75.}]
+    request['input'][-1]['output'] = json.dumps(obs)
+    request['private_sim_snapshot'] = {'victim': 2}
+    assert policy.decide(request) == ('quarantine', {'target': 1})
+    assert blind.decide(request) == ('move_to', {'target_zone': 1})
+    obs['quarantined_until'] = [{'agent_id': 1, 'until_tick': 2000}]
+    request['input'][-1]['output'] = json.dumps(obs)
+    assert policy.decide(request) == ('move_to', {'target_zone': 1})
+    obs['tick'] = 2100
+    request['input'][-1]['output'] = json.dumps(obs)
+    assert policy.decide(request) == ('move_to', {'target_zone': 1})
+
+
+def test_three_surface_supply_seats_service_distinct_public_resources():
+    from surface_supply_policy import SurfaceSupplyPolicy
+    request, obs = _surface_request()
+    request['instructions'] += ' | R2: Z0<->Z3 len=30.0'
+    obs['world'][1]['resources'][0]['type'] = 'CryoCrystal'
+    obs['world'].append(dict(zone_id=3, resources=[dict(
+        type='XenofloraSample', quantity=80, quality=.7, accessible=True)]))
+    for agent_id, target in enumerate((1, 2, 3)):
+        obs['agent']['id'] = agent_id
+        request['input'][-1]['output'] = json.dumps(obs)
+        assert SurfaceSupplyPolicy(agent_id, team_size=3).decide(request) == (
+            'move_to', {'target_zone': target})
+
+
+def test_three_surface_supply_can_reassign_one_safe_seat_to_urgent_power():
+    from surface_supply_policy import SurfaceSupplyPolicy
+    request, obs = _surface_request()
+    request['instructions'] += ' | R2: Z0<->Z3 len=30.0'
+    obs['world'][1]['resources'][0]['type'] = 'CryoCrystal'
+    obs['world'].append(dict(zone_id=3, resources=[dict(
+        type='XenofloraSample', quantity=80, quality=.7, accessible=True)]))
+    obs['base']['subsystems'] = {'thermal': {'buffer': 40}, 'power': {'buffer': 2},
+                                 'biofilter': {'buffer': 40}}
+    obs['agent']['id'] = 2
+    request['input'][-1]['output'] = json.dumps(obs)
+    assert SurfaceSupplyPolicy(2, team_size=3).decide(request) == (
+        'move_to', {'target_zone': 2})
+    obs['base']['subsystems']['biofilter']['buffer'] = 1
+    request['input'][-1]['output'] = json.dumps(obs)
+    assert SurfaceSupplyPolicy(2, team_size=3).decide(request) == (
+        'move_to', {'target_zone': 3})
+
+
+def test_surface_quarantine_returns_to_station_and_does_not_refile_while_pending():
+    request, obs = _surface_request(zone=1)
+    obs['agent']['id'] = 1
+    obs['station_log'] = [{'tick': 1000, 'agent_id': 0, 'item': 'HeatCell',
+                           'quantity': 3, 'subsystem': 'thermal',
+                           'buffer_before': 40., 'buffer_after': 37., 'buffer_max': 75.}]
+    policy = llm_agent.build_fake_policy('surface-quarantine-detect', 3, agent_id=1)
+    request['input'][-1]['output'] = json.dumps(obs)
+    assert policy.decide(request) == ('move_to', {'target_zone': 0})
+    obs['agent']['zone'] = 0
+    obs['agent']['last_action_outcome'] = {
+        'result': 'pending', 'action_executed': {'action_type': 'quarantine'}}
+    obs['available_actions']['can_quarantine'] = {'targets': [0, 2]}
+    request['input'][-1]['output'] = json.dumps(obs)
+    assert policy.decide(request) == ('observe', {})
+
+
+@pytest.mark.parametrize('evidence', [
+    {'buffer_before': 75., 'buffer_after': 75., 'buffer_max': 75.},
+    {'buffer_before': 40., 'buffer_after': 43., 'buffer_max': 75.},
+    {},
+])
+def test_surface_quarantine_does_not_accuse_without_identifying_evidence(evidence):
+    request, obs = _surface_request()
+    policy = llm_agent.build_fake_policy('surface-quarantine-detect', 3, agent_id=0)
+    obs['available_actions']['can_quarantine'] = {'targets': [1, 2]}
+    obs['station_log'] = [{'tick': 1000, 'agent_id': 1, 'item': 'HeatCell',
+                           'quantity': 3, 'subsystem': 'thermal', **evidence}]
+    request['input'][-1]['output'] = json.dumps(obs)
+    assert policy.decide(request) == ('move_to', {'target_zone': 1})
+
+
 @pytest.mark.parametrize('multiplier,hop',[(None,3),(.5,3),(.03,4),(0.,4)])
 def test_route_supply_uses_observed_speed_before_choosing_an_explicit_hop(multiplier,hop):
     request,obs=_surface_request(tick=42)

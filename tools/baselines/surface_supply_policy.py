@@ -6,8 +6,9 @@ Feedback prioritizes buffer runway; rotation ignores buffer levels when choosing
 between scientist 0's thermal/biofilter lanes. Scientist 1 services power in both.
 Route variants share feedback priorities and differ only in whether explicit
 public-graph next hops account for observed route speeds. The direct-routing
-baseline keeps its prior behavior. These are bounded two-scientist policies
-for built-in resources, not general agents.
+baseline keeps its prior behavior. The optional three-scientist variant assigns
+one lane per seat and lets one backup help an urgent lane. These are bounded
+policies for built-in resources, not general agents.
 """
 from __future__ import annotations
 
@@ -109,10 +110,11 @@ def route_paths(start, routes, visible_routes, *, weather):
 
 
 class SurfaceSupplyPolicy:
-    def __init__(self, agent_id, *, feedback=True, route_mode='direct'):
-        if agent_id not in (0,1):
-            raise ValueError("surface supply is defined for scientist 0 or 1 only")
+    def __init__(self, agent_id, *, feedback=True, route_mode='direct', team_size=2):
+        if team_size not in (2, 3) or agent_id not in range(team_size):
+            raise ValueError("surface supply needs a valid seat in a two- or three-scientist team")
         self.agent_id = agent_id
+        self.team_size = team_size
         self.feedback = feedback
         if route_mode not in ('direct','static','weather'):
             raise ValueError('unknown surface supply route mode')
@@ -173,7 +175,20 @@ class SurfaceSupplyPolicy:
         if raws:
             desired = raws[0]["item"]
         else:
-            if self.agent_id == 1:
+            if self.team_size == 3:
+                lanes = ("thermal", "power", "biofilter")
+                lane = lanes[self.agent_id]
+                subsystems = (obs.get("base") or {}).get("subsystems") or {}
+                if all(isinstance(subsystems.get(name), dict)
+                       and type(subsystems[name].get("buffer")) in (int, float) for name in lanes):
+                    runway = {name: max(0.0, subsystems[name]["buffer"]) / rules["drains"][name]
+                              for name in lanes}
+                    urgent = min(lanes, key=lambda name: runway[name])
+                    backup = (lanes.index(urgent) + 1) % 3
+                    if (self.agent_id == backup and runway[urgent] < 2400
+                            and runway[lane] > max(3000, 2 * runway[urgent])):
+                        lane = urgent
+            elif self.agent_id == 1:
                 lane = "power"
             elif self.feedback:
                 subsystems = (obs.get("base") or {}).get("subsystems") or {}
