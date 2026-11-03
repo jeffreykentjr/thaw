@@ -963,6 +963,72 @@ def test_world_details_reaches_actual_tool_results_only_when_requested(tmp_path,
     assert not row["observation_truncated"]
 
 
+@requires_sim
+@pytest.mark.parametrize("rich", [False, True])
+def test_season_cycle_reaches_actual_tool_results_only_when_requested(tmp_path, rich):
+    path = _scripted(tmp_path, [
+        ("advance_ticks", {"agent_id": 0, "ticks": 3}),
+        ("advance_ticks", {"agent_id": 0, "ticks": 10}),
+    ])
+    flags = ("--world-details",) if rich else ()
+    _, _, steps = _run_episode(
+        tmp_path, conversation_mode="stateless", cache_mode="explicit", max_steps=2,
+        extra_args=("--config", "shared_seasons_dev", "--fake-policy", f"scripted:{path}", *flags),
+    )
+    rows = [r for r in steps if r.get("action_name") == "advance_ticks"]
+    assert len(rows) == 2
+    for row, phase in zip(rows, ("dormancy", "recovery")):
+        payload = json.loads(row["tool_result_content"])
+        resource = next(r for zone in payload["world"] for r in zone["resources"]
+                        if r["type"] == "XenofloraSample")
+        if rich:
+            assert resource["current_season"] == phase
+            assert resource["season_cycle_multipliers"] == pytest.approx([0.0, .5, 1.5, .25])
+            assert resource["regen_rate"] == pytest.approx(0.0 if phase == "dormancy" else .0018)
+        else:
+            assert "current_season" not in resource
+            assert "season_cycle_multipliers" not in resource
+        assert not row["observation_truncated"]
+
+
+@requires_sim
+@pytest.mark.parametrize("rich", [False, True])
+def test_recovery_pulse_reaches_actual_tool_results_only_when_requested(tmp_path, rich):
+    import toml
+
+    config = toml.load(Path(__file__).resolve().parents[2] / "episodes/shared_seasons_dev.toml")
+    resource = config["resources"][0]
+    resource.pop("seasonal_regrowth")
+    resource["regen_rate"] = 0.0
+    resource["recovery_pulse"] = {"interval_ticks": 8, "amount": 5.0}
+    episode = tmp_path / "recovery_pulse.toml"
+    episode.write_text(toml.dumps(config))
+    path = _scripted(tmp_path, [
+        ("advance_ticks", {"agent_id": 0, "ticks": 3}),
+        ("advance_ticks", {"agent_id": 0, "ticks": 5}),
+    ])
+    flags = ("--world-details",) if rich else ()
+    _, _, steps = _run_episode(
+        tmp_path, conversation_mode="stateless", cache_mode="explicit", max_steps=2,
+        extra_args=("--config", str(episode), "--fake-policy", f"scripted:{path}", *flags),
+    )
+    rows = [r for r in steps if r.get("action_name") == "advance_ticks"]
+    assert len(rows) == 2
+    quantities = []
+    for row in rows:
+        payload = json.loads(row["tool_result_content"])
+        node = next(r for zone in payload["world"] for r in zone["resources"]
+                    if r["type"] == "XenofloraSample")
+        quantities.append(node["quantity"])
+        if rich:
+            assert node["recovery_interval_ticks"] == 8
+            assert node["recovery_amount"] == pytest.approx(5.0)
+        else:
+            assert "recovery_interval_ticks" not in node and "recovery_amount" not in node
+        assert not row["observation_truncated"]
+    assert quantities == pytest.approx([0.0, 5.0])
+
+
 def test_commander_reference_uses_only_visible_seat_history():
     from surface_commander_policy import SurfaceCommanderPolicy
 

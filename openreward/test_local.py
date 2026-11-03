@@ -3450,6 +3450,37 @@ def test_observation_json_surfaces_visible_world_state():
     assert rendered["world"][1]["resources"][0]["regen_rate"] == 0.003
 
 
+def test_world_details_include_only_the_acting_seats_visible_recovery_schedule():
+    episode_info, _ = _minimal_episode_info_from_toml("route_phased_6x")
+    obs = _minimal_obs()
+    obs["visible_zones"] = [{"zone_id": 3, "thaw_level": 0.0}]
+    resource = {"zone_id": 3, "node_id": 17, "resource_type": "XenofloraSample",
+                "estimated_quantity": 7, "estimated_quality": .8, "accessible": True,
+                "regen_rate": 0.0, "season_period_ticks": 15,
+                "season_multipliers": [0.0, .5],
+                "season_cycle_multipliers": [0.0, .5, 1.5, .25], "current_season": "dormancy",
+                "recovery_interval_ticks": 30, "recovery_amount": 2.0}
+    obs["visible_resources"] = [resource]
+    other = _minimal_obs()
+    other["visible_resources"] = [dict(resource, node_id=99, current_season="secret")]
+    legacy = render_observation_json(0, obs, {0: obs, 1: other}, episode_info)
+    detailed = render_observation_json(0, obs, {0: obs, 1: other}, episode_info, world_details=True)
+    before = legacy["world"][0]["resources"][0]
+    after = detailed["world"][0]["resources"][0]
+    fields = ("recovery_interval_ticks", "recovery_amount", "season_period_ticks", "season_multipliers",
+              "season_cycle_multipliers", "current_season")
+    assert all(key not in before for key in fields)
+    assert {key: after[key] for key in fields} == {key: resource[key] for key in fields}
+    assert after["regen_rate"] == 0.0
+    assert [node["node_id"] for zone in detailed["world"] for node in zone["resources"]] == [17]
+    assert "secret" not in json.dumps(detailed)
+    resource["current_season"] = None
+    resource.pop("season_cycle_multipliers")
+    sparse = render_observation_json(0, obs, {0: obs}, episode_info, world_details=True)
+    node = sparse["world"][0]["resources"][0]
+    assert "current_season" not in node and "season_cycle_multipliers" not in node
+
+
 def test_raw_cache_is_public_in_both_agent_surfaces():
     episode_info, _ = _minimal_episode_info_from_toml("route_phased_6x")
     obs = _minimal_obs()
