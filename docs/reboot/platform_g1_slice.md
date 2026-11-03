@@ -12,6 +12,13 @@ levels with two nodes per level; the held-out profile has three levels with
 three nodes per level and two prerequisites per node where possible. The
 branch profile has two levels with two nodes per level. Its first level is an
 exclusive choice, and each later node needs exactly one first-level branch.
+The evaluator labels this profile as training development, not held-out
+smoke, and defaults to the public training seeds.
+Generated choice nodes now share a prerequisite and use distinct deposit
+triggers, including FilterCompound for a three-way choice. This lets a team
+select each branch instead of the first matching node consuming a shared
+trigger. The change alters generated choice graphs; earlier samples retain
+their original generator source and results.
 The `branching` parameter is nodes per level, not a promised outdegree. The
 profiles declare their seed-independent parameters. No held-out generated
 sample is committed, and the generator refuses to write held-out samples

@@ -73,6 +73,13 @@ The [additional generated research training samples](../../rebuttal/runs/arxiv_g
 completed with the legal-action reference while matched passive controls did
 not. A second execution matched their non-wall results. These are training
 development samples, not a held-out generalization result.
+The [branching training samples](../../rebuttal/runs/arxiv_generated_branches_20261103/RESULTS.md)
+also passed with matched passive controls and repeated action schedules. The
+reference chose the same branch in all ten. Eight graphs gave both choices the
+same trigger, making the second branch unreachable under ordered commitment.
+The [repaired generator](../../rebuttal/runs/arxiv_generated_branches_fixed_20261103/RESULTS.md)
+gives choices distinct triggers. Local physical checks cover both options on
+all ten affected seeds and each option of a three-way choice on one seed.
 
 The [observed-delay reference diagnostic](../../rebuttal/runs/arxiv_observed_latency_reference_20261031/RESULTS.md)
 now has a complete, independently audited 72-episode repeat. Its two earlier

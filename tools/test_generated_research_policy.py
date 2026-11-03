@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import sys
+import json
 
 import pytest
 
@@ -76,7 +77,53 @@ def test_filtered_seat_policy_can_choose_and_finish_a_generated_branch():
                                    evaluation.GOAL_BUDGET_TICK) == []
 
 
+@pytest.mark.parametrize(('branching', 'choice'), [(2, 0), (2, 1), (3, 0), (3, 1), (3, 2)])
+@pytest.mark.local_validation
+def test_each_generated_choice_can_finish_in_the_simulator(tmp_path, branching, choice):
+    try:
+        _find_thaw_sim_binary()
+    except FileNotFoundError:
+        pytest.skip("no thaw-sim binary; run cargo build")
+    config = json.loads(BRANCHES.read_text())
+    config['branching'] = branching
+    path = tmp_path / 'branches.json'
+    path.write_text(json.dumps(config))
+    goal = f'r2_{choice}'
+    played = play(201, config=path, goal_node=goal)
+    assert played['outcome'] == 'win' and played['research']['met'] is True
+    assert goal in played['unlocked'] and played['goal_nodes'] == [goal]
+    assert {n for n in played['unlocked'] if n.startswith('r1_')} == {f'r1_{choice}'}
+
+
 @pytest.mark.parametrize("value", ("", "1,1", "-1", str(2**63), "1,x"))
 def test_evaluation_rejects_invalid_seed_lists(value):
     with pytest.raises(evaluation.EvaluationError):
         evaluation.parse_seeds(value)
+
+
+@pytest.mark.parametrize(('profile', 'scope'), [
+    ('train', 'public_train_development_only'),
+    ('branches', 'public_branch_train_development_only'),
+    ('public-heldout-dev', 'public_heldout_smoke_development_only'),
+])
+def test_evaluation_reports_the_selected_profile_scope(monkeypatch, profile, scope):
+    monkeypatch.setenv('THAW_SIM_BINARY', '/bin/true')
+    monkeypatch.setattr(evaluation, 'play', lambda seed, **kwargs: {'seed': seed})
+    monkeypatch.setattr(evaluation, 'validate_pair', lambda *args: [])
+    monkeypatch.setattr(evaluation, 'summarize', lambda rows: {})
+    report = evaluation.evaluate((0,), Path('/bin/true'), profile=profile)
+    assert report['scope'] == scope
+    assert report['heldout_evaluation'] is False and report['benchmark_admitted'] is False
+
+
+def test_branch_cli_defaults_to_public_training_seeds(tmp_path, monkeypatch):
+    captured = {}
+
+    def evaluate(seeds, binary, budget, profile):
+        captured.update(seeds=seeds, profile=profile)
+        return {'status': 'passed', 'summary': {}, 'failures': []}
+
+    monkeypatch.setattr(evaluation, 'evaluate', evaluate)
+    assert evaluation.main(['--sim-binary', '/bin/true', '--out', str(tmp_path / 'report.json'),
+                            '--profile', 'branches']) == 0
+    assert captured == {'seeds': evaluation.PUBLIC_TRAIN_SEEDS, 'profile': 'branches'}

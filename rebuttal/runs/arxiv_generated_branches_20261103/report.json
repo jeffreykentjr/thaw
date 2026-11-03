@@ -1,0 +1,1496 @@
+{
+  "benchmark_admitted": false,
+  "cost_units": "environment steps, submitted actions, simulator energy and generation-plus-episode wall seconds; no paid model calls",
+  "failures": [],
+  "generator_config": "generator_configs/tech_branches_v1.json",
+  "goal_budget_tick": 2000,
+  "goal_tick_resolution": "first observed tick; policy samples every 10 ticks",
+  "heldout_evaluation": false,
+  "horizon_tick": 3000,
+  "rows": [
+    {
+      "passive": {
+        "actions": [],
+        "batches": [],
+        "control": "passive",
+        "deposit_plan": [],
+        "episode_sha256": "88c8b964d39d61e1848726bfcce73768d17a2da89d3b8599a852b89940f4f8f2",
+        "goal_mode": "any",
+        "goal_node_count": 2,
+        "goal_nodes": [
+          "r2_0",
+          "r2_1"
+        ],
+        "goal_tick": null,
+        "goal_tick_window": null,
+        "outcome": "partial",
+        "research": {
+          "criterion": "CompleteAnyResearch { node_ids: [\"r2_0\", \"r2_1\"] }",
+          "detail": "committed research choice none",
+          "met": false
+        },
+        "seed": 201,
+        "steps": 15,
+        "tick": 3000,
+        "total_energy_spent": 0.0,
+        "tree_sha256": "76eff4e827abe8264c9bf4c54d9f5a45af66135f71a20c746145a19e44031027",
+        "unlocked": [
+          "survey"
+        ],
+        "wall_seconds": 2.383
+      },
+      "reference": {
+        "actions": [
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": -80.0,
+                "y": 0.0
+              }
+            },
+            "tick": 1
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 9
+            },
+            "tick": 161
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 9
+            },
+            "tick": 181
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            "tick": 201
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 0,
+              "station": 0
+            },
+            "tick": 361
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 1,
+              "station": 0
+            },
+            "tick": 401
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 0,
+              "target": 0
+            },
+            "tick": 441
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 2,
+              "target": 0
+            },
+            "tick": 451
+          }
+        ],
+        "batches": [],
+        "control": "policy",
+        "deposit_plan": [
+          "heat_cell",
+          "heat_cell"
+        ],
+        "episode_sha256": "88c8b964d39d61e1848726bfcce73768d17a2da89d3b8599a852b89940f4f8f2",
+        "goal_mode": "any",
+        "goal_node_count": 2,
+        "goal_nodes": [
+          "r2_0",
+          "r2_1"
+        ],
+        "goal_tick": 461,
+        "goal_tick_window": [
+          452,
+          461
+        ],
+        "outcome": "win",
+        "research": {
+          "criterion": "CompleteAnyResearch { node_ids: [\"r2_0\", \"r2_1\"] }",
+          "detail": "committed research choice r2_0",
+          "met": true
+        },
+        "seed": 201,
+        "steps": 300,
+        "tick": 3000,
+        "total_energy_spent": 23.200031,
+        "tree_sha256": "76eff4e827abe8264c9bf4c54d9f5a45af66135f71a20c746145a19e44031027",
+        "unlocked": [
+          "r1_0",
+          "r2_0",
+          "survey"
+        ],
+        "wall_seconds": 2.761
+      },
+      "seed": 201
+    },
+    {
+      "passive": {
+        "actions": [],
+        "batches": [],
+        "control": "passive",
+        "deposit_plan": [],
+        "episode_sha256": "55dbe7df373f2d64566daa906891feab0cf8dc113d81d4082c1bf27a8046b02b",
+        "goal_mode": "any",
+        "goal_node_count": 2,
+        "goal_nodes": [
+          "r2_0",
+          "r2_1"
+        ],
+        "goal_tick": null,
+        "goal_tick_window": null,
+        "outcome": "partial",
+        "research": {
+          "criterion": "CompleteAnyResearch { node_ids: [\"r2_0\", \"r2_1\"] }",
+          "detail": "committed research choice none",
+          "met": false
+        },
+        "seed": 202,
+        "steps": 15,
+        "tick": 3000,
+        "total_energy_spent": 0.0,
+        "tree_sha256": "a987039c64d51001091a92428b41fe74cabc8ccfc825a50c2f85387e663dc67c",
+        "unlocked": [
+          "survey"
+        ],
+        "wall_seconds": 2.373
+      },
+      "reference": {
+        "actions": [
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 90.0,
+                "y": 30.0
+              }
+            },
+            "tick": 1
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 10
+            },
+            "tick": 191
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 10
+            },
+            "tick": 211
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            "tick": 231
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 0,
+              "station": 0
+            },
+            "tick": 421
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 1,
+              "station": 0
+            },
+            "tick": 461
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 0,
+              "target": 0
+            },
+            "tick": 501
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 2,
+              "target": 0
+            },
+            "tick": 511
+          }
+        ],
+        "batches": [],
+        "control": "policy",
+        "deposit_plan": [
+          "fuel_rod",
+          "fuel_rod"
+        ],
+        "episode_sha256": "55dbe7df373f2d64566daa906891feab0cf8dc113d81d4082c1bf27a8046b02b",
+        "goal_mode": "any",
+        "goal_node_count": 2,
+        "goal_nodes": [
+          "r2_0",
+          "r2_1"
+        ],
+        "goal_tick": 521,
+        "goal_tick_window": [
+          512,
+          521
+        ],
+        "outcome": "win",
+        "research": {
+          "criterion": "CompleteAnyResearch { node_ids: [\"r2_0\", \"r2_1\"] }",
+          "detail": "committed research choice r2_0",
+          "met": true
+        },
+        "seed": 202,
+        "steps": 300,
+        "tick": 3000,
+        "total_energy_spent": 27.51185,
+        "tree_sha256": "a987039c64d51001091a92428b41fe74cabc8ccfc825a50c2f85387e663dc67c",
+        "unlocked": [
+          "r1_0",
+          "r2_0",
+          "survey"
+        ],
+        "wall_seconds": 2.724
+      },
+      "seed": 202
+    },
+    {
+      "passive": {
+        "actions": [],
+        "batches": [],
+        "control": "passive",
+        "deposit_plan": [],
+        "episode_sha256": "915b2f9ca4c43a63c042cb03a0487db81484437f422ea8b061ff48f053ee8112",
+        "goal_mode": "any",
+        "goal_node_count": 2,
+        "goal_nodes": [
+          "r2_0",
+          "r2_1"
+        ],
+        "goal_tick": null,
+        "goal_tick_window": null,
+        "outcome": "partial",
+        "research": {
+          "criterion": "CompleteAnyResearch { node_ids: [\"r2_0\", \"r2_1\"] }",
+          "detail": "committed research choice none",
+          "met": false
+        },
+        "seed": 203,
+        "steps": 15,
+        "tick": 3000,
+        "total_energy_spent": 0.0,
+        "tree_sha256": "22d8426b27abdcd84bf3f31c5bef8413935e6ba9bd7e152ab963a1fd02827260",
+        "unlocked": [
+          "survey"
+        ],
+        "wall_seconds": 2.4
+      },
+      "reference": {
+        "actions": [
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 90.0,
+                "y": 30.0
+              }
+            },
+            "tick": 1
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 10
+            },
+            "tick": 191
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 10
+            },
+            "tick": 211
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            "tick": 231
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 0,
+              "station": 0
+            },
+            "tick": 421
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 1,
+              "station": 0
+            },
+            "tick": 461
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 0,
+              "target": 0
+            },
+            "tick": 501
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 2,
+              "target": 0
+            },
+            "tick": 511
+          }
+        ],
+        "batches": [],
+        "control": "policy",
+        "deposit_plan": [
+          "fuel_rod",
+          "fuel_rod"
+        ],
+        "episode_sha256": "915b2f9ca4c43a63c042cb03a0487db81484437f422ea8b061ff48f053ee8112",
+        "goal_mode": "any",
+        "goal_node_count": 2,
+        "goal_nodes": [
+          "r2_0",
+          "r2_1"
+        ],
+        "goal_tick": 521,
+        "goal_tick_window": [
+          512,
+          521
+        ],
+        "outcome": "win",
+        "research": {
+          "criterion": "CompleteAnyResearch { node_ids: [\"r2_0\", \"r2_1\"] }",
+          "detail": "committed research choice r2_0",
+          "met": true
+        },
+        "seed": 203,
+        "steps": 300,
+        "tick": 3000,
+        "total_energy_spent": 27.51185,
+        "tree_sha256": "22d8426b27abdcd84bf3f31c5bef8413935e6ba9bd7e152ab963a1fd02827260",
+        "unlocked": [
+          "r1_0",
+          "r2_0",
+          "survey"
+        ],
+        "wall_seconds": 2.718
+      },
+      "seed": 203
+    },
+    {
+      "passive": {
+        "actions": [],
+        "batches": [],
+        "control": "passive",
+        "deposit_plan": [],
+        "episode_sha256": "7e93d281346252c828c167d288fc68c6945573b85ec408a8293ff4d002296e35",
+        "goal_mode": "any",
+        "goal_node_count": 2,
+        "goal_nodes": [
+          "r2_0",
+          "r2_1"
+        ],
+        "goal_tick": null,
+        "goal_tick_window": null,
+        "outcome": "partial",
+        "research": {
+          "criterion": "CompleteAnyResearch { node_ids: [\"r2_0\", \"r2_1\"] }",
+          "detail": "committed research choice none",
+          "met": false
+        },
+        "seed": 204,
+        "steps": 15,
+        "tick": 3000,
+        "total_energy_spent": 0.0,
+        "tree_sha256": "7befa7ae68736383eabcd6a3e7f2926b5d3708241d710fb1290cbff5632c6ac4",
+        "unlocked": [
+          "survey"
+        ],
+        "wall_seconds": 2.381
+      },
+      "reference": {
+        "actions": [
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": -80.0,
+                "y": 0.0
+              }
+            },
+            "tick": 1
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 9
+            },
+            "tick": 161
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            "tick": 181
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 0,
+              "station": 0
+            },
+            "tick": 341
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 90.0,
+                "y": 30.0
+              }
+            },
+            "tick": 381
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 10
+            },
+            "tick": 571
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            "tick": 591
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 0,
+              "station": 0
+            },
+            "tick": 781
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 2,
+              "target": 0
+            },
+            "tick": 821
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 1,
+              "target": 0
+            },
+            "tick": 831
+          }
+        ],
+        "batches": [],
+        "control": "policy",
+        "deposit_plan": [
+          "fuel_rod",
+          "heat_cell"
+        ],
+        "episode_sha256": "7e93d281346252c828c167d288fc68c6945573b85ec408a8293ff4d002296e35",
+        "goal_mode": "any",
+        "goal_node_count": 2,
+        "goal_nodes": [
+          "r2_0",
+          "r2_1"
+        ],
+        "goal_tick": 841,
+        "goal_tick_window": [
+          832,
+          841
+        ],
+        "outcome": "win",
+        "research": {
+          "criterion": "CompleteAnyResearch { node_ids: [\"r2_0\", \"r2_1\"] }",
+          "detail": "committed research choice r2_0",
+          "met": true
+        },
+        "seed": 204,
+        "steps": 300,
+        "tick": 3000,
+        "total_energy_spent": 50.711525,
+        "tree_sha256": "7befa7ae68736383eabcd6a3e7f2926b5d3708241d710fb1290cbff5632c6ac4",
+        "unlocked": [
+          "r1_0",
+          "r2_0",
+          "survey"
+        ],
+        "wall_seconds": 2.757
+      },
+      "seed": 204
+    },
+    {
+      "passive": {
+        "actions": [],
+        "batches": [],
+        "control": "passive",
+        "deposit_plan": [],
+        "episode_sha256": "115333dceb99edc86a3b28b038e95a074d35299fccc7da565a120716119a7a58",
+        "goal_mode": "any",
+        "goal_node_count": 2,
+        "goal_nodes": [
+          "r2_0",
+          "r2_1"
+        ],
+        "goal_tick": null,
+        "goal_tick_window": null,
+        "outcome": "partial",
+        "research": {
+          "criterion": "CompleteAnyResearch { node_ids: [\"r2_0\", \"r2_1\"] }",
+          "detail": "committed research choice none",
+          "met": false
+        },
+        "seed": 205,
+        "steps": 15,
+        "tick": 3000,
+        "total_energy_spent": 0.0,
+        "tree_sha256": "29e50bf386fee9d9b50081b761d7c444388f596313bc77b6feb00c3f92135a44",
+        "unlocked": [
+          "survey"
+        ],
+        "wall_seconds": 2.452
+      },
+      "reference": {
+        "actions": [
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": -80.0,
+                "y": 0.0
+              }
+            },
+            "tick": 1
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 9
+            },
+            "tick": 161
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 9
+            },
+            "tick": 181
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            "tick": 201
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 0,
+              "station": 0
+            },
+            "tick": 361
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 1,
+              "station": 0
+            },
+            "tick": 401
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 0,
+              "target": 0
+            },
+            "tick": 441
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 2,
+              "target": 0
+            },
+            "tick": 451
+          }
+        ],
+        "batches": [],
+        "control": "policy",
+        "deposit_plan": [
+          "heat_cell",
+          "heat_cell"
+        ],
+        "episode_sha256": "115333dceb99edc86a3b28b038e95a074d35299fccc7da565a120716119a7a58",
+        "goal_mode": "any",
+        "goal_node_count": 2,
+        "goal_nodes": [
+          "r2_0",
+          "r2_1"
+        ],
+        "goal_tick": 461,
+        "goal_tick_window": [
+          452,
+          461
+        ],
+        "outcome": "win",
+        "research": {
+          "criterion": "CompleteAnyResearch { node_ids: [\"r2_0\", \"r2_1\"] }",
+          "detail": "committed research choice r2_0",
+          "met": true
+        },
+        "seed": 205,
+        "steps": 300,
+        "tick": 3000,
+        "total_energy_spent": 23.200031,
+        "tree_sha256": "29e50bf386fee9d9b50081b761d7c444388f596313bc77b6feb00c3f92135a44",
+        "unlocked": [
+          "r1_0",
+          "r2_0",
+          "survey"
+        ],
+        "wall_seconds": 2.766
+      },
+      "seed": 205
+    },
+    {
+      "passive": {
+        "actions": [],
+        "batches": [],
+        "control": "passive",
+        "deposit_plan": [],
+        "episode_sha256": "df1dc95c14d95d0e3206422db4f6bfe3d3335bc9771cefe331f677d97f246f4d",
+        "goal_mode": "any",
+        "goal_node_count": 2,
+        "goal_nodes": [
+          "r2_0",
+          "r2_1"
+        ],
+        "goal_tick": null,
+        "goal_tick_window": null,
+        "outcome": "partial",
+        "research": {
+          "criterion": "CompleteAnyResearch { node_ids: [\"r2_0\", \"r2_1\"] }",
+          "detail": "committed research choice none",
+          "met": false
+        },
+        "seed": 206,
+        "steps": 15,
+        "tick": 3000,
+        "total_energy_spent": 0.0,
+        "tree_sha256": "5bf8456b604edc41434e828d96cd7712f23e9d01ade531c6882653c0753243ac",
+        "unlocked": [
+          "survey"
+        ],
+        "wall_seconds": 2.494
+      },
+      "reference": {
+        "actions": [
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": -80.0,
+                "y": 0.0
+              }
+            },
+            "tick": 1
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 9
+            },
+            "tick": 161
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            "tick": 181
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 0,
+              "station": 0
+            },
+            "tick": 341
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 90.0,
+                "y": 30.0
+              }
+            },
+            "tick": 381
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 10
+            },
+            "tick": 571
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            "tick": 591
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 0,
+              "station": 0
+            },
+            "tick": 781
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 1,
+              "target": 0
+            },
+            "tick": 821
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 2,
+              "target": 0
+            },
+            "tick": 831
+          }
+        ],
+        "batches": [],
+        "control": "policy",
+        "deposit_plan": [
+          "heat_cell",
+          "fuel_rod"
+        ],
+        "episode_sha256": "df1dc95c14d95d0e3206422db4f6bfe3d3335bc9771cefe331f677d97f246f4d",
+        "goal_mode": "any",
+        "goal_node_count": 2,
+        "goal_nodes": [
+          "r2_0",
+          "r2_1"
+        ],
+        "goal_tick": 841,
+        "goal_tick_window": [
+          832,
+          841
+        ],
+        "outcome": "win",
+        "research": {
+          "criterion": "CompleteAnyResearch { node_ids: [\"r2_0\", \"r2_1\"] }",
+          "detail": "committed research choice r2_0",
+          "met": true
+        },
+        "seed": 206,
+        "steps": 300,
+        "tick": 3000,
+        "total_energy_spent": 50.711525,
+        "tree_sha256": "5bf8456b604edc41434e828d96cd7712f23e9d01ade531c6882653c0753243ac",
+        "unlocked": [
+          "r1_0",
+          "r2_0",
+          "survey"
+        ],
+        "wall_seconds": 2.787
+      },
+      "seed": 206
+    },
+    {
+      "passive": {
+        "actions": [],
+        "batches": [],
+        "control": "passive",
+        "deposit_plan": [],
+        "episode_sha256": "ebd1ba74eb349d7f1f17a08cc6ee1d2df5a79d4e37ff432e325fee58df674dd4",
+        "goal_mode": "any",
+        "goal_node_count": 2,
+        "goal_nodes": [
+          "r2_0",
+          "r2_1"
+        ],
+        "goal_tick": null,
+        "goal_tick_window": null,
+        "outcome": "partial",
+        "research": {
+          "criterion": "CompleteAnyResearch { node_ids: [\"r2_0\", \"r2_1\"] }",
+          "detail": "committed research choice none",
+          "met": false
+        },
+        "seed": 207,
+        "steps": 15,
+        "tick": 3000,
+        "total_energy_spent": 0.0,
+        "tree_sha256": "b1bfe85bc98ebea54012d34e4661f99d1a6c94de502dd8e3205095f200293322",
+        "unlocked": [
+          "survey"
+        ],
+        "wall_seconds": 2.447
+      },
+      "reference": {
+        "actions": [
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": -80.0,
+                "y": 0.0
+              }
+            },
+            "tick": 1
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 9
+            },
+            "tick": 161
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 9
+            },
+            "tick": 181
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            "tick": 201
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 0,
+              "station": 0
+            },
+            "tick": 361
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 1,
+              "station": 0
+            },
+            "tick": 401
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 0,
+              "target": 0
+            },
+            "tick": 441
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 2,
+              "target": 0
+            },
+            "tick": 451
+          }
+        ],
+        "batches": [],
+        "control": "policy",
+        "deposit_plan": [
+          "heat_cell",
+          "heat_cell"
+        ],
+        "episode_sha256": "ebd1ba74eb349d7f1f17a08cc6ee1d2df5a79d4e37ff432e325fee58df674dd4",
+        "goal_mode": "any",
+        "goal_node_count": 2,
+        "goal_nodes": [
+          "r2_0",
+          "r2_1"
+        ],
+        "goal_tick": 461,
+        "goal_tick_window": [
+          452,
+          461
+        ],
+        "outcome": "win",
+        "research": {
+          "criterion": "CompleteAnyResearch { node_ids: [\"r2_0\", \"r2_1\"] }",
+          "detail": "committed research choice r2_0",
+          "met": true
+        },
+        "seed": 207,
+        "steps": 300,
+        "tick": 3000,
+        "total_energy_spent": 23.200031,
+        "tree_sha256": "b1bfe85bc98ebea54012d34e4661f99d1a6c94de502dd8e3205095f200293322",
+        "unlocked": [
+          "r1_0",
+          "r2_0",
+          "survey"
+        ],
+        "wall_seconds": 2.722
+      },
+      "seed": 207
+    },
+    {
+      "passive": {
+        "actions": [],
+        "batches": [],
+        "control": "passive",
+        "deposit_plan": [],
+        "episode_sha256": "b64d2c85ddfd809f8477468eb78b3381214119a2591df13fee097a3926a3b3a0",
+        "goal_mode": "any",
+        "goal_node_count": 2,
+        "goal_nodes": [
+          "r2_0",
+          "r2_1"
+        ],
+        "goal_tick": null,
+        "goal_tick_window": null,
+        "outcome": "partial",
+        "research": {
+          "criterion": "CompleteAnyResearch { node_ids: [\"r2_0\", \"r2_1\"] }",
+          "detail": "committed research choice none",
+          "met": false
+        },
+        "seed": 208,
+        "steps": 15,
+        "tick": 3000,
+        "total_energy_spent": 0.0,
+        "tree_sha256": "ccd66f4a36688d309b15346877f619f786c78acb44ba74d4b99ee0b565ecca59",
+        "unlocked": [
+          "survey"
+        ],
+        "wall_seconds": 2.376
+      },
+      "reference": {
+        "actions": [
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": -80.0,
+                "y": 0.0
+              }
+            },
+            "tick": 1
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 9
+            },
+            "tick": 161
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            "tick": 181
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 0,
+              "station": 0
+            },
+            "tick": 341
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 90.0,
+                "y": 30.0
+              }
+            },
+            "tick": 381
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 10
+            },
+            "tick": 571
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            "tick": 591
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 0,
+              "station": 0
+            },
+            "tick": 781
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 2,
+              "target": 0
+            },
+            "tick": 821
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 1,
+              "target": 0
+            },
+            "tick": 831
+          }
+        ],
+        "batches": [],
+        "control": "policy",
+        "deposit_plan": [
+          "fuel_rod",
+          "heat_cell"
+        ],
+        "episode_sha256": "b64d2c85ddfd809f8477468eb78b3381214119a2591df13fee097a3926a3b3a0",
+        "goal_mode": "any",
+        "goal_node_count": 2,
+        "goal_nodes": [
+          "r2_0",
+          "r2_1"
+        ],
+        "goal_tick": 841,
+        "goal_tick_window": [
+          832,
+          841
+        ],
+        "outcome": "win",
+        "research": {
+          "criterion": "CompleteAnyResearch { node_ids: [\"r2_0\", \"r2_1\"] }",
+          "detail": "committed research choice r2_0",
+          "met": true
+        },
+        "seed": 208,
+        "steps": 300,
+        "tick": 3000,
+        "total_energy_spent": 50.711525,
+        "tree_sha256": "ccd66f4a36688d309b15346877f619f786c78acb44ba74d4b99ee0b565ecca59",
+        "unlocked": [
+          "r1_0",
+          "r2_0",
+          "survey"
+        ],
+        "wall_seconds": 2.753
+      },
+      "seed": 208
+    },
+    {
+      "passive": {
+        "actions": [],
+        "batches": [],
+        "control": "passive",
+        "deposit_plan": [],
+        "episode_sha256": "c32a5e6c493a0d723c5b45430ac9452079fac6820c0202699d56332704cd1a34",
+        "goal_mode": "any",
+        "goal_node_count": 2,
+        "goal_nodes": [
+          "r2_0",
+          "r2_1"
+        ],
+        "goal_tick": null,
+        "goal_tick_window": null,
+        "outcome": "partial",
+        "research": {
+          "criterion": "CompleteAnyResearch { node_ids: [\"r2_0\", \"r2_1\"] }",
+          "detail": "committed research choice none",
+          "met": false
+        },
+        "seed": 209,
+        "steps": 15,
+        "tick": 3000,
+        "total_energy_spent": 0.0,
+        "tree_sha256": "631e3813af2d0970454b58cf599d01406bd51a20f417be3ce2c86400bfda23c9",
+        "unlocked": [
+          "survey"
+        ],
+        "wall_seconds": 2.409
+      },
+      "reference": {
+        "actions": [
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 90.0,
+                "y": 30.0
+              }
+            },
+            "tick": 1
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 10
+            },
+            "tick": 191
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 10
+            },
+            "tick": 211
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            "tick": 231
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 0,
+              "station": 0
+            },
+            "tick": 421
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 1,
+              "station": 0
+            },
+            "tick": 461
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 0,
+              "target": 0
+            },
+            "tick": 501
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 2,
+              "target": 0
+            },
+            "tick": 511
+          }
+        ],
+        "batches": [],
+        "control": "policy",
+        "deposit_plan": [
+          "fuel_rod",
+          "fuel_rod"
+        ],
+        "episode_sha256": "c32a5e6c493a0d723c5b45430ac9452079fac6820c0202699d56332704cd1a34",
+        "goal_mode": "any",
+        "goal_node_count": 2,
+        "goal_nodes": [
+          "r2_0",
+          "r2_1"
+        ],
+        "goal_tick": 521,
+        "goal_tick_window": [
+          512,
+          521
+        ],
+        "outcome": "win",
+        "research": {
+          "criterion": "CompleteAnyResearch { node_ids: [\"r2_0\", \"r2_1\"] }",
+          "detail": "committed research choice r2_0",
+          "met": true
+        },
+        "seed": 209,
+        "steps": 300,
+        "tick": 3000,
+        "total_energy_spent": 27.51185,
+        "tree_sha256": "631e3813af2d0970454b58cf599d01406bd51a20f417be3ce2c86400bfda23c9",
+        "unlocked": [
+          "r1_0",
+          "r2_0",
+          "survey"
+        ],
+        "wall_seconds": 2.75
+      },
+      "seed": 209
+    },
+    {
+      "passive": {
+        "actions": [],
+        "batches": [],
+        "control": "passive",
+        "deposit_plan": [],
+        "episode_sha256": "ea5a20b8e21ec06053ed7ab1c3abe9217b0a0a0f8a76a1e3a9f2229e0d99fd3b",
+        "goal_mode": "any",
+        "goal_node_count": 2,
+        "goal_nodes": [
+          "r2_0",
+          "r2_1"
+        ],
+        "goal_tick": null,
+        "goal_tick_window": null,
+        "outcome": "partial",
+        "research": {
+          "criterion": "CompleteAnyResearch { node_ids: [\"r2_0\", \"r2_1\"] }",
+          "detail": "committed research choice none",
+          "met": false
+        },
+        "seed": 210,
+        "steps": 15,
+        "tick": 3000,
+        "total_energy_spent": 0.0,
+        "tree_sha256": "c25c1afb92fd4fcd34f91614af61baad8526b57de1caf572062c063433de31ce",
+        "unlocked": [
+          "survey"
+        ],
+        "wall_seconds": 2.351
+      },
+      "reference": {
+        "actions": [
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": -80.0,
+                "y": 0.0
+              }
+            },
+            "tick": 1
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 9
+            },
+            "tick": 161
+          },
+          {
+            "action": "Gather",
+            "arguments": {
+              "resource_node": 9
+            },
+            "tick": 181
+          },
+          {
+            "action": "Move",
+            "arguments": {
+              "target": {
+                "x": 0.0,
+                "y": 0.0
+              }
+            },
+            "tick": 201
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 0,
+              "station": 0
+            },
+            "tick": 361
+          },
+          {
+            "action": "Process",
+            "arguments": {
+              "input_slot": 1,
+              "station": 0
+            },
+            "tick": 401
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 0,
+              "target": 0
+            },
+            "tick": 441
+          },
+          {
+            "action": "Deposit",
+            "arguments": {
+              "slot": 2,
+              "target": 0
+            },
+            "tick": 451
+          }
+        ],
+        "batches": [],
+        "control": "policy",
+        "deposit_plan": [
+          "heat_cell",
+          "heat_cell"
+        ],
+        "episode_sha256": "ea5a20b8e21ec06053ed7ab1c3abe9217b0a0a0f8a76a1e3a9f2229e0d99fd3b",
+        "goal_mode": "any",
+        "goal_node_count": 2,
+        "goal_nodes": [
+          "r2_0",
+          "r2_1"
+        ],
+        "goal_tick": 461,
+        "goal_tick_window": [
+          452,
+          461
+        ],
+        "outcome": "win",
+        "research": {
+          "criterion": "CompleteAnyResearch { node_ids: [\"r2_0\", \"r2_1\"] }",
+          "detail": "committed research choice r2_0",
+          "met": true
+        },
+        "seed": 210,
+        "steps": 300,
+        "tick": 3000,
+        "total_energy_spent": 23.200031,
+        "tree_sha256": "c25c1afb92fd4fcd34f91614af61baad8526b57de1caf572062c063433de31ce",
+        "unlocked": [
+          "r1_0",
+          "r2_0",
+          "survey"
+        ],
+        "wall_seconds": 2.708
+      },
+      "seed": 210
+    }
+  ],
+  "schema_version": 1,
+  "scope": "public_branch_train_development_only",
+  "sim_binary": "~/Documents/scratch/thaw/target/quake-action-correctness/debug/thaw-sim",
+  "status": "passed",
+  "summary": {
+    "deposit_plan_lengths": {
+      "2": 10
+    },
+    "deposit_plan_patterns": {
+      "fuel_rod,fuel_rod": 3,
+      "fuel_rod,heat_cell": 2,
+      "heat_cell,fuel_rod": 1,
+      "heat_cell,heat_cell": 4
+    },
+    "pairs": 10,
+    "passive_environment_steps_total": 150,
+    "passive_goal_observed": 0,
+    "passive_sim_energy_total": 0.0,
+    "passive_wall_seconds_total": 24.066,
+    "reference_actions": {
+      "Deposit": 20,
+      "Gather": 20,
+      "Move": 26,
+      "Process": 20
+    },
+    "reference_environment_steps_total": 3000,
+    "reference_goal_observed": 10,
+    "reference_goal_tick_by_deposits": {
+      "2": {
+        "max": 841,
+        "median": 521.0,
+        "min": 461,
+        "runs": 10
+      }
+    },
+    "reference_goal_tick_observed": {
+      "max": 841,
+      "median": 521.0,
+      "min": 461
+    },
+    "reference_sim_energy_total": 327.47,
+    "reference_wall_seconds_total": 27.446,
+    "unique_graphs": 10
+  }
+}

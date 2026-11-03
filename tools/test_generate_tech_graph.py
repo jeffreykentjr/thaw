@@ -62,6 +62,25 @@ def test_seeded_dags_are_bounded_deterministic_and_witnessed(config_path, seed):
         assert witness["goal_unlocked"] == sorted(goal_nodes)
 
 
+@pytest.mark.parametrize("branching", [2, 3])
+@pytest.mark.parametrize("choice_level", [1, 2])
+def test_every_generated_branch_has_a_selectable_goal(branching, choice_level):
+    config = g1.load_config(BRANCHES)
+    config.update(branching=branching, depth=choice_level + 1, choice_level=choice_level)
+    for seed in (0, 7, 42, 201, 202, 206, 210):
+        tree = g1.generate_tree(config, seed)
+        choices = [n for n in tree["nodes"] if n.get("choice_group")]
+        assert len({n["trigger"]["item"] for n in choices}) == branching
+        assert len({tuple(n["prerequisites"]) for n in choices}) == 1
+        for index in range(branching):
+            goal = f"r{config['depth']}_{index}"
+            witness = g1.make_witness(tree, [goal], "any")
+            g1.verify_witness(tree, witness, [goal], "any")
+            unlocked_choices = {node for step in witness["deposits"]
+                                for node in step["committed"] if node in {n["id"] for n in choices}}
+            assert unlocked_choices == {f"r{choice_level}_{index}"}
+
+
 def test_all_exposed_heldout_seeds_are_policy_excluded():
     heldout = g1.load_config(HELD_OUT)
     train = g1.load_config(TRAIN)

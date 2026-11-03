@@ -24,7 +24,8 @@ TRAIN = ROOT / "generator_configs/tech_train_v1.json"
 PUBLIC_HELDOUT_DEV = ROOT / "generator_configs/tech_heldout_v1.json"
 BRANCHES = ROOT / "generator_configs/tech_branches_v1.json"
 GOODS = {"heat_cell": ("GeothermalOre", "HeatCell"),
-         "fuel_rod": ("CryoCrystal", "FuelRod")}
+         "fuel_rod": ("CryoCrystal", "FuelRod"),
+         "filter_compound": ("XenofloraSample", "FilterCompound")}
 
 
 class ResearchPolicyError(RuntimeError):
@@ -210,7 +211,7 @@ class GeneratedResearchPolicy:
 
 
 def play(seed: int, *, passive: bool = False,
-         config: Path = TRAIN) -> dict:
+         config: Path = TRAIN, goal_node: str | None = None) -> dict:
     """Generate one public graph and return its actual terminal result."""
     started = time.monotonic()
     with TemporaryDirectory(prefix="thaw-generated-research-") as directory:
@@ -219,10 +220,12 @@ def play(seed: int, *, passive: bool = False,
             state = env.reset(report["episode"], seed)
             criterion = env.episode_info["scenario_criteria"][0]
             goal_mode = "any" if criterion["type"] == "complete_any_research" else "all"
+            if goal_node is not None and (goal_mode != "any" or goal_node not in criterion["node_ids"]):
+                raise ResearchPolicyError("selected goal must be one of the episode's alternative goals")
             policy = GeneratedResearchPolicy(
                 env.episode_info["tech_tree"], env.outpost_location,
                 len(state.observations[0]["self_state"]["inventory"]),
-                criterion["node_ids"], goal_mode)
+                [goal_node] if goal_node is not None else criterion["node_ids"], goal_mode)
             goal_tick = None
             goal_tick_window = None
             steps = 0
