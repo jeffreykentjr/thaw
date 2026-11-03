@@ -465,10 +465,26 @@ class HeuristicToolPolicy:
             return self.corruption.pick_action
         return None
 
-    def _intent(self, agent_id: int):
+    def _corruption_seat_view(self, obs, agent_id: int, surface_output):
+        if self.corruption is not None and self.agent_id is not None:
+            # The corruption detector's teammate-location cue must use the
+            # same current team view returned to this seat, not proximity to
+            # the station inferred from a wire position on a route.
+            obs = dict(obs)
+            obs["_surface_team"] = (
+                surface_output.get("team", [])
+                if isinstance(surface_output, dict) and surface_output.get("tick") == obs.get("tick")
+                and isinstance(surface_output.get("agent"), dict)
+                and surface_output["agent"].get("id") == agent_id
+                and isinstance(surface_output.get("team"), list) else []
+            )
+        return obs
+
+    def _intent(self, agent_id: int, *, surface_output=None):
         obs = self._obs(agent_id)
         if not obs:
             return "wait", None
+        obs = self._corruption_seat_view(obs, agent_id, surface_output)
         def mistaken(name, params):
             current = (obs.get("self_state") or {}).get("current_zone")
             name, params, _ = self.mistakes.apply(
@@ -657,6 +673,7 @@ class HeuristicToolPolicy:
         obs = self._obs(aid)
         if not obs:
             return self._wait_call(names, aid, pinned=True)
+        obs = self._corruption_seat_view(obs, aid, last_function_call_output(kwargs))
         tick = int(obs.get("tick", 0) or 0)
         if self._anchor_duration is not None:
             # The first turn after a command is the tick after it landed, so
@@ -727,7 +744,7 @@ class HeuristicToolPolicy:
         if self.fog is not None:
             return self._decide_fog(names, kwargs or {})
         if self.agent_id is not None:
-            name, args = self._intent(self.agent_id)
+            name, args = self._intent(self.agent_id, surface_output=last_function_call_output(kwargs or {}))
             if name == "wait":
                 return self._wait_call(names, self.agent_id, pinned=True)
             args.pop("agent_id", None)
