@@ -18,6 +18,13 @@ team transfers the ore by tick 16 but is still processing at tick 20. An idle
 control completes none of the steps. These are free simulator examples, not
 model results.
 
+This 20-tick deadline is not calibrated for the running-clock model interface.
+At eight ticks per charged second it is 2.5 seconds: 365 of 2463 Luna timing
+source draws and 57 of 1477 Sol source draws each exceed that entire deadline.
+Those historical pools are single-source development samples, and the Sol
+source is allowance-censored. They show why the fixed-schedule example cannot
+stand in for a running-clock role comparison; they do not measure task success.
+
 Run the three examples with a matching simulator binary:
 
 ```sh
