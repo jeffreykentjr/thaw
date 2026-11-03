@@ -69,6 +69,11 @@ The [seasonal supply development probes](../../rebuttal/runs/arxiv_season_supply
 did not produce a stable fresh-seed advantage for waiting to harvest. They are
 not an admitted ecology benchmark; a more consequential task remains open.
 
+The [additional generated research training samples](../../rebuttal/runs/arxiv_generated_train_20261103/RESULTS.md)
+completed with the legal-action reference while matched passive controls did
+not. A second execution matched their non-wall results. These are training
+development samples, not a held-out generalization result.
+
 The [observed-delay reference diagnostic](../../rebuttal/runs/arxiv_observed_latency_reference_20261031/RESULTS.md)
 now has a complete, independently audited 72-episode repeat. Its two earlier
 instrument attempts remain excluded. The one script does not hold consistently
