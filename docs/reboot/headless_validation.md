@@ -61,6 +61,9 @@ passed its matched thirty-seed scripted gate and fresh replay under both timing
 pools. It tests allocation from each scientist's visible skills in a stated
 complementary task. It does not establish general role reasoning, team-size
 effects or model performance; those remain separate work.
+The current-instruction repeat
+also passed both gates and fresh replay. It uses the same seeds and is not an
+independent held-out evaluation.
 
 The seasonal supply development probes
 did not produce a stable fresh-seed advantage for waiting to harvest. They are
