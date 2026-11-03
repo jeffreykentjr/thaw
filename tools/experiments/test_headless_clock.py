@@ -303,3 +303,58 @@ def test_research_choice_gate_requires_effect_and_identifying_deposits(tmp_path)
     assert all(group['status'] == 'gated_out' for group in choice.summarize(no_effect, cells)['groups'])
     with pytest.raises(ValueError, match='missing, duplicate'):
         choice.summarize(rows[:-1], cells)
+
+
+def test_quarantine_screen_requires_complete_matched_replayed_controls():
+    from tools.experiments import surface_quarantine_screen as screen
+    seeds = screen.SEEDS
+    rows = []
+    for cell in screen.plan(seeds):
+        blind_member = cell['config'] == screen.WORLDS[0] and cell['policy'] == screen.POLICIES[1]
+        detected_member = cell['config'] == screen.WORLDS[0] and cell['policy'] == screen.POLICIES[0]
+        rows.append(dict(**cell, model_calls=0, cost_usd=0, replay_passed=True, censored=False,
+                         outcome='loss' if blind_member else 'win', survival_fraction=.5 if blind_member else 1.,
+                         true_quarantines=int(detected_member), false_quarantines=0,
+                         prompt_hashes=['a', 'b', 'c'], tool_hashes=['d', 'e', 'f'], initial_views=[{}, {}, {}],
+                         schedule_onsets=[{'agent': 1, 'tick': 5000}]))
+    report = screen.summarize(rows, seeds, False)
+    assert all(group['status'] == 'reference_gate_passed' for group in report['groups'])
+    assert report['model_confirmation_admitted'] is False
+    with pytest.raises(ValueError, match='screen seeds'):
+        screen.summarize(rows[:8], (7401,), False)
+    missing = copy.deepcopy(rows)
+    missing[0]['replay_passed'] = False
+    assert screen.summarize(missing, seeds, False)['status'] == 'incomplete'
+    altered = copy.deepcopy(rows)
+    altered[0]['initial_views'][0]['tick'] = 7
+    with pytest.raises(ValueError, match='initial prompts, views or corruption schedules'):
+        screen.summarize(altered, seeds, False)
+    altered = copy.deepcopy(rows)
+    altered[0]['schedule_onsets'][0]['agent'] = 2
+    with pytest.raises(ValueError, match='corruption schedules'):
+        screen.summarize(altered, seeds, False)
+    false = copy.deepcopy(rows)
+    false[0]['false_quarantines'] = 1
+    assert any(group['status'] == 'gated_out' for group in screen.summarize(false, seeds, False)['groups'])
+
+
+def test_quarantine_screen_stops_only_when_the_declared_gate_is_impossible():
+    from tools.experiments import surface_quarantine_screen as screen
+    rows = [dict(controller='luna6m', config=screen.WORLDS[1], policy=screen.POLICIES[0],
+                 outcome='loss', false_quarantines=0) for _ in range(4)]
+    assert screen.impossible_gate(rows[:3], 30) is None
+    assert 'holding' in screen.impossible_gate(rows, 30)
+
+
+def test_quarantine_replay_events_stop_at_scored_terminal(tmp_path):
+    from tools.experiments import surface_quarantine_screen as screen
+    original = tmp_path / 'original.jsonl'
+    replay = tmp_path / 'replay.jsonl'
+    original.write_bytes(b'{"event":"onset","tick":10}\n')
+    replay.write_bytes(original.read_bytes() + b'{"event":"extra_drain","tick":101}\n')
+    assert screen.episode_events(original, 100) == screen.episode_events(replay, 100)
+    replay.write_bytes(b'{"event":"onset","tick":11}\n')
+    assert screen.episode_events(original, 100) != screen.episode_events(replay, 100)
+    replay.write_bytes(b'{"event":"onset","tick":"10"}\n')
+    with pytest.raises(ValueError, match='invalid tick'):
+        screen.episode_events(replay, 100)
