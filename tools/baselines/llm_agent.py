@@ -3725,7 +3725,8 @@ def converse_reasoning_replay_label(args):
 SURFACE_SUPPLY_POLICIES = ("surface-feedback", "surface-rotation", "surface-weather", "surface-static")
 SURFACE_RESEARCH_POLICIES = ("surface-research-aware", "surface-research-thermal-first")
 SURFACE_COMMANDER_POLICIES = ("surface-commander", "surface-commander-rotation")
-PUBLIC_INPUT_POLICIES = SURFACE_SUPPLY_POLICIES + SURFACE_RESEARCH_POLICIES + SURFACE_COMMANDER_POLICIES
+STORAGE_HANDOFF_POLICIES = ("storage-handoff-watch", "storage-handoff-delay")
+PUBLIC_INPUT_POLICIES = SURFACE_SUPPLY_POLICIES + SURFACE_RESEARCH_POLICIES + SURFACE_COMMANDER_POLICIES + STORAGE_HANDOFF_POLICIES
 FAKE_POLICY_NAMES = ("roundrobin", "heuristic", "heuristic-mem", "heuristic-comms",
                      *PUBLIC_INPUT_POLICIES)
 # The fog policies (per agent only). heuristic-mem is heuristic_mem and
@@ -4154,6 +4155,11 @@ def build_fake_policy(spec, agent_count, *, env=None, agent_id=None, seed=None,
             raise ValueError("surface commander needs one controller and two scientists")
         from surface_commander_policy import SurfaceCommanderPolicy
         return SurfaceCommanderPolicy(feedback=spec == "surface-commander")
+    if spec in STORAGE_HANDOFF_POLICIES:
+        if agent_count != 2 or agent_id is None:
+            raise ValueError("storage handoff needs two separate scientist controllers")
+        from storage_handoff_policy import StorageHandoffPolicy
+        return StorageHandoffPolicy(agent_id, delayed=spec == "storage-handoff-delay")
     if spec in SURFACE_RESEARCH_POLICIES:
         if agent_count != 2 or agent_id is None:
             raise ValueError("surface research needs two separate scientist controllers")
@@ -8691,10 +8697,13 @@ def main():
         parser.error(
             "--fake-policy must be roundrobin, heuristic, surface-feedback, "
             "surface-rotation, surface-weather, surface-static, surface-research-aware, "
-            "surface-research-thermal-first, heuristic-mem, "
+            "surface-research-thermal-first, storage-handoff-watch, storage-handoff-delay, heuristic-mem, "
             "heuristic-comms (optionally with -mis, or with -fresh<N>) or "
             "scripted:<path>"
         )
+    if args.fake_policy in STORAGE_HANDOFF_POLICIES:
+        if args.architecture != PER_AGENT or not getattr(args, "economy_tools", False):
+            parser.error("storage handoff policies require per-agent architecture and --economy-tools")
     if args.messaging == "on" and args.architecture != PER_AGENT:
         parser.error(
             "--messaging on requires --architecture per-agent (one controller "

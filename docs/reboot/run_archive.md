@@ -56,6 +56,7 @@ which cells ran where.
 | `fedora-arxiv-observation-holding-20261101` | main checkout, batch-only archive staging | 120 free observation-only supply episodes, three excluded four-cell rehearsals and pinned simulator; all objects verified by versioned download | 661 | 3.42604 |
 | `fedora-arxiv-weather-supply-initial-20261101` | weather supply checkout, batch-only archive staging | accepted 240-cell initial weather screen, excluded 240-cell instrument attempt, eight rehearsal and eight failed-test development episodes with exact sources, diagnostic evidence and both pinned simulators; all objects verified by versioned download | 2602 | 10.41285 |
 | `fedora-arxiv-weather-supply-easier-20261101` | frozen weather checkout, batch-only archive staging | accepted 240-cell preset, excluded 240-cell instrument attempt, receipt diagnostics, independent raw audit and fresh replay reports, exact commands and both pinned simulators; all objects verified by versioned download | 2768 | 12.03235 |
+| `fedora-arxiv-storage-handoff-20261103` | storage calibration checkout | 240 free cache-handoff episodes, original and corrected reports, full replay audit, checksum list and simulator; sampled download matches | 1212 | 0.441 |
 | `fedora-arxiv-weather-current-20261102` | current-interface weather checkout | 240 free scripted episodes, raw evidence, SHA-256 list and current simulator; sampled download matches | 1209 | 5.86169 |
 
 Uploaded 2026-09-25. The P4 calibration is scripted only; its rows are committed under `docs/reboot/p4_wp2/` and it has nothing to archive.
