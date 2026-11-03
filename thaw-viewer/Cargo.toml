@@ -121,11 +121,15 @@ web-sys = { version = "0.3", features = [
     "Window",
 ] }
 
+# Line tables only for dev builds keeps agent worktree targets small; set
+# CARGO_PROFILE_DEV_DEBUG=2 for a debugger session.
 [profile.dev]
 opt-level = 1
+debug = "line-tables-only"
 
 [profile.dev.package."*"]
 opt-level = 3
+debug = false
 
 # The Bevy viewer test binary is large. Keep CI and local test artifacts lean;
 # the default profile hit a linker SIGBUS on the hosted runner.

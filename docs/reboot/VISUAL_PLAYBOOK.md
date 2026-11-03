@@ -108,9 +108,10 @@ Ranked by how much each moved the frame.
 - **Shared folder:** `$THAW_LOOK_SHARED`, where A/B binaries, A/B captures and
   checkpoints go. On the owner's workstation it is
   `~/Documents/scratch/thaw-look-shared` (both scripts default to
-  `thaw-look-shared` beside the repository checkout). It holds `targets/` (the
+  `thaw-look-shared` beside the main checkout, also when run from a worktree). It holds `targets/` (the
   approved frames as PNG), `captures/` (the pre-sprint base set),
-  `checkpoints/` and `ab/`. On another machine, create it:
+  `checkpoints/` and `ab/`. It is evidence, not build cache; worktree cleanup
+leaves it alone. On another machine, create it:
 
   ```
   mkdir -p "$THAW_LOOK_SHARED"/{targets,captures,checkpoints,ab}
@@ -186,8 +187,9 @@ change, report the conflict with numbers, and let the owner decide.
 
 ```
 git fetch origin
-git worktree add ../thaw-<track> -b wip/look-<track> origin/main
-cd ../thaw-<track>
+git worktree add .worktrees/<track> -b wip/look-<track> origin/main
+cd .worktrees/<track>
+unset CARGO_TARGET_DIR
 git config core.hooksPath .cargo-husky/hooks
 ls tools/viewer/check_viewer.sh tools/viewer/ab_merge.sh
 ```
@@ -195,16 +197,21 @@ ls tools/viewer/check_viewer.sh tools/viewer/ab_merge.sh
 If either script is missing, your base predates this playbook; stop and ask
 which branch to base on.
 
-One worktree and one cargo target dir per agent. Never share a target dir
-between agents: two builds in one target fight over its lock and can leave
-half-written artifacts that a later build silently reuses.
+One worktree and one cargo target dir per agent: each worktree builds into its
+own `target/` (the viewer into `thaw-viewer/target/`). Never set
+`CARGO_TARGET_DIR` to a shared or out-of-tree path: two builds in one target
+fight over its lock and can leave half-written artifacts that a later build
+silently reuses, and an out-of-tree target survives worktree cleanup. When the
+track merges or is abandoned, follow the cleanup in `CONTRIBUTING.md` (`cargo clean`
+in the worktree and in `thaw-viewer/`, `git worktree remove`, `git worktree
+prune`) for your worktree and for its A/B worktree from step 5.
 
 Coding agents usually do not keep `export` or `cd` between commands. Write
 your environment to a file once and source it at the start of every command:
 
 ```
 cat > .thaw-env <<EOF
-export CARGO_TARGET_DIR=$PWD/../thaw-targets/<track>
+unset CARGO_TARGET_DIR
 export THAW_LOOK_SHARED=~/Documents/scratch/thaw-look-shared
 export PKG_CONFIG_PATH=~/thaw-art-pkgconfig/pkgconfig   # owner's workstation only
 EOF
@@ -215,8 +222,8 @@ source .thaw-env && <command>
 
 ```
 source .thaw-env && (cd thaw-viewer && cargo build --release)
-source .thaw-env && ls -l $CARGO_TARGET_DIR/release/thaw-viewer
-source .thaw-env && tools/viewer/shotset.sh $CARGO_TARGET_DIR/release/thaw-viewer $SCRATCH/base_$(date +%s) --no-clip --no-hud
+source .thaw-env && ls -l thaw-viewer/target/release/thaw-viewer
+source .thaw-env && tools/viewer/shotset.sh thaw-viewer/target/release/thaw-viewer $SCRATCH/base_$(date +%s) --no-clip --no-hud
 ```
 
 Use a fresh output directory each run (here under your scratch folder), never
@@ -283,8 +290,9 @@ tools/viewer/ab_merge.sh wip/look-<track> <track>_$(git rev-parse --short HEAD) 
 
 Pass the branch without `origin/`. Use a new label for every run (the commit
 hash in the label does that). The script pins both revisions at the start,
-builds A and then B in one A/B worktree and target dir per branch
-(`../thaw-ab-<suffix>`, `../thaw-ab-targets/<suffix>`), stops with
+builds A and then B in one A/B worktree per branch
+(`.worktrees/thaw-ab-<suffix>` in the main checkout, building into its
+own `thaw-viewer/target/`), stops with
 `BUILD FAILED` or `MERGE CONFLICT` instead of measuring a stale binary,
 captures both sides, prints hits per camera, and runs the framing guard. Do
 not run two A/Bs of the same branch at once.
@@ -379,7 +387,9 @@ executable files; always name the interpreter.
 - `tools/viewer/check_viewer.sh`: the gate in step 4.
 - `tools/viewer/ab_merge.sh BRANCH LABEL`: the A/B in step 5. Environment:
   `THAW_LOOK_BASE` (default `origin/main`), `THAW_LOOK_SHARED`,
-  `THAW_AB_ROOT`, `THAW_AB_TARGETS`, and optional `AB_BEFORE`/`AB_TARGET`
+  `THAW_AB_ROOT` (default `.worktrees` in the main checkout),
+  `THAW_AB_TARGETS` (default: the A/B worktree's own `thaw-viewer/target/`;
+  if you set it, clean `$THAW_AB_TARGETS/<suffix>` yourself), and optional `AB_BEFORE`/`AB_TARGET`
   compare directories.
 
 ### Viewer flags
