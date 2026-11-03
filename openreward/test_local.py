@@ -3588,9 +3588,14 @@ def test_mechanics_state_what_quality_does_and_estimate_noise():
         "round(raw_quantity * quality * yield_factor), minimum 1"
     )
     noise = mech["node_estimate_noise"]
-    assert "+/-30% on quantity" in noise and "+/-15% on quality" in noise
+    assert "0.3 * distance / effective noise range" in noise
+    assert "scientist's sight range" in noise
+    assert "relative quality offset is half" in noise
     assert "Inventory slot quality is exact" in noise
-    assert OBSERVATION_INSTRUMENT_VERSION == "reboot-4"
+    fog_noise = _mechanics_json({**episode_info, "perception_noise_range": 10000.0})["node_estimate_noise"]
+    assert "configured noise range of 10000 units" in fog_noise
+    assert "edge of perception" not in fog_noise
+    assert OBSERVATION_INSTRUMENT_VERSION == "reboot-5"
 
 
 def test_observation_json_filters_route_only_affordances_and_surfaces_target():

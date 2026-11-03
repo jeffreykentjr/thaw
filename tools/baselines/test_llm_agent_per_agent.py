@@ -970,10 +970,30 @@ SCOPED_SURFACE_HASHES = {'per-agent': {'system': '631e49083f75e4b7',
                  'request_count': 79,
                  'compactions': 19}}
 
+# Noise guidance changes prompt length and can shift summary boundaries.
+NOISE_SURFACE_HASHES = {'centralized': {'compactions': 20,
+                 'contents': '6e4ae701b8dd5038',
+                 'header_keys': 'a3024d046847fb24',
+                 'request_count': 80,
+                 'requests': 'ab8308f6690cea81',
+                 'row_keys': 'bac0eb026ae3b6c7',
+                 'rows': 81,
+                 'system': '4d9a4fa8c905bf1d',
+                 'tools': '9f648e8d8d2ce557'},
+ 'per-agent': {'compactions': 42,
+               'contents': '7e6f3a7cc5227101',
+               'header_keys': '3121249911a461e3',
+               'request_count': 162,
+               'requests': 'a3bbee0fb4f217d3',
+               'row_keys': 'bac0eb026ae3b6c7',
+               'rows': 163,
+               'system': 'f15bbb978e507086',
+               'tools': 'fe3cc37c8a5063d7'}}
+
 @requires_sim
 @pytest.mark.parametrize("architecture", ["per-agent", "centralized"])
 def test_scoped_full_vision_surfaces_match_declared_instruction_revision(tmp_path, architecture):
-    assert _surface_hashes(tmp_path, architecture) == SCOPED_SURFACE_HASHES[architecture]
+    assert _surface_hashes(tmp_path, architecture) == NOISE_SURFACE_HASHES[architecture]
 
 
 def _assigned_rows(steps, agent_id=None):
@@ -1176,6 +1196,10 @@ SCOPED_PROMPT_SHA256 = {'luna_FOGOPEN_assigned16_peragentmsg': '9139d2857348eb39
  'luna_FOGR60_assigned16_peragentmsg': '5df1e9b3d11706202d07d50df9e154876bfad24f5f41169cecbd1c63806a66b8',
  'luna_FOGR60_assigned16_peragent': '191690543ddcbf0f3d43b97442c21f423c033e9f76db6b85c3bdf7fafa6308f4'}
 
+NOISE_PROMPT_SHA256 = {'luna_FOGOPEN_assigned16_peragentmsg': 'd2a621525a67de1e2b30362f34b5a32ac45a74cc76f00d967f3780d1000518ee',
+ 'luna_FOGR60_assigned16_peragent': 'a6a9a634489a35d588d0f946418ed74f9aa40e9c035fe25e153f8ca4a714a590',
+ 'luna_FOGR60_assigned16_peragentmsg': '75486d6c7a10340368d9242bd4701e2f4e8bbadbd6b8554b672f56b530d553d5'}
+
 def _p1_gate_arm(tmp_path, condition_id, *, extra_args=()):
     config, messaging, _ = P1_RECORDED_PROMPT_SHA256[condition_id]
     return _run(
@@ -1201,9 +1225,25 @@ def _episodes_present(*names):
 @requires_sim
 @pytest.mark.skipif(not _episodes_present("fog_open_1x", "fog_r60_1x"),
                     reason="needs the P1 fog configs")
+def test_resource_estimate_noise_guidance_reaches_real_requests(tmp_path):
+    for condition, expected in (
+        ("luna_FOGOPEN_assigned16_peragentmsg", "scientist's sight range"),
+        ("luna_FOGR60_assigned16_peragentmsg", "configured noise range of 10000 units"),
+    ):
+        _, header, _ = _p1_gate_arm(tmp_path, condition)
+        prompt = header["system_prompt"]
+        assert expected in prompt
+        assert "0.3 * distance / effective noise range" in prompt
+        assert "multiplied by 0.75 when power is offline" in prompt
+        assert "an agent in the node's zone" not in prompt
+
+
+@requires_sim
+@pytest.mark.skipif(not _episodes_present("fog_open_1x", "fog_r60_1x"),
+                    reason="needs the P1 fog configs")
 @pytest.mark.parametrize("condition_id", sorted(P1_RECORDED_PROMPT_SHA256))
 def test_scoped_instructions_rebuild_on_the_historical_gate_configs(tmp_path, condition_id):
-    expected = SCOPED_PROMPT_SHA256[condition_id]
+    expected = NOISE_PROMPT_SHA256[condition_id]
     result, header, _ = _p1_gate_arm(tmp_path, condition_id)
     assert header["system_prompt_sha256"] == expected
     assert header["division_hint"] == "on"

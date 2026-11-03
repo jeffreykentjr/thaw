@@ -380,6 +380,37 @@ SCOPED_PINS = {'central_econ_m133_b50_1x': {'system': ['65b1510b100051f3'],
                            'tools': ['090b81decb2efa32', 'dbec96590c1a2f8b', 'e6368ce8289d097c'],
                            'obs': ['aaae963a67732b3a', 'd83b410a8e4f00fe', '2ce2e79c2ccf07a7']}}
 
+# Current prompt hashes after correcting the resource-estimate noise description.
+NOISE_SYSTEM_PINS = {'central_econ_m133_b50_1x': ['307fb1b41a293282'],
+ 'p1_fog_open_1x_msgoff': ['3b5ef2d12952a48a', '757da8d6902a76dd'],
+ 'p1_fog_open_1x_msgon': ['899805aa61f8e36b', '3236f4c59f17770e'],
+ 'p1_fog_r100_1x_msgoff': ['d527e8185ae73ce0', 'dc9e2c9f1952c342'],
+ 'p1_fog_r100_1x_msgon': ['fcd9e5672387ff97', 'c879144ad14d9eaf'],
+ 'p1_fog_r140_1x_msgoff': ['5630bea9f0a642e5', 'e024201c8068f24f'],
+ 'p1_fog_r140_1x_msgon': ['296b9a705d0c2ca1', '4f985344776e2351'],
+ 'p1_fog_r60_1x_msgoff': ['67e04b8c4eac0bf4', 'bf31b09458d6f795'],
+ 'p1_fog_r60_1x_msgon': ['6dd1ad7fce3ba827', '248739e2212ee764'],
+ 'p2_deplete_1x': ['fec767ab877325b5', 'c4185f12a244762b'],
+ 'p2_econ_m133_b50_1x': ['06cba5d62af84fc1', '2c5c0974524452de'],
+ 'p2_frontfog_1x': ['7c3a26e6b6c3b90f', '67997ab77b72dcff'],
+ 'p2_level0_1x': ['c337b62363dc1a2f', '1061b6fb622dc578'],
+ 'p2_nonstat_1x': ['c337b62363dc1a2f', '1061b6fb622dc578'],
+ 'p2_scale4_1x': ['dbe3e1f5265b7185', '175629ccf851a739', '3618fa224fe0db31', 'a842dfd2968e3012'],
+ 'p2_scalem3_1x': ['c88fe5447ddeb310', '234d0cc2de76133c', 'f4a6a94b1e314997'],
+ 'p2_scalem4_1x': ['d8fb5f37d4ee4ff3', '86ef0f98e61ec2dd', '0070def58f015641', 'ca6069fc9ab6b151'],
+ 'p2_spec_1x': ['e8121d64dc0a0755', '1276cbd9653514e9'],
+ 'p2_thaw_econ133_1x': ['06cba5d62af84fc1', '2c5c0974524452de'],
+ 'p3_foglev_1x_msgoff': ['498d277b9655e72b', '3cadcd045a20701e', '6f01142d29f05c1f'],
+ 'p3_foglev_1x_msgon': ['e8599bf88a659566', 'e43121303b8958d9', 'e6a6c49caa29273e'],
+ 'p3_fogm3_1x_msgoff': ['3327d2df611abbb0', '76a8623666ea0183', 'e9f7353aa004b9e0'],
+ 'p3_fogm3_1x_msgon': ['6ed1eb18628915f3', '52c115490ba2e5ee', '32f7980561a2480b'],
+ 'p3_levm3_1x_msgoff': ['ec4ac200d6015f79', '14fa7975bca4c481', 'e6341d6c0686ef05'],
+ 'p3_stkm2_1x_msgoff': ['51be16da960a593d', '4f28eefcb63b2957'],
+ 'p4_corrm3_1x': ['73a7532cd1d6b37a', '3ef1aade1627db11', '702bf37afe178917'],
+ 'p4_corrm3null_1x': ['73a7532cd1d6b37a', '3ef1aade1627db11', '702bf37afe178917'],
+ 'p4_corrm3quiet_1x': ['68201637049f4497', '52677d2695b56b62', 'a56fcfb8fdbe487f'],
+ 'p4_corrm3quietnull_1x': ['68201637049f4497', '52677d2695b56b62', 'a56fcfb8fdbe487f']}
+
 # P2 Amendment 2 (docs/reboot/p2_design.md; p3_wp45_notes.md) added two rule
 # lines to the system prompt on configs no model had run on: node regrowth on
 # deplete_1x, and the processing-slot rule on teams of more than two
@@ -453,11 +484,12 @@ def test_current_prompts_match_scoped_instruction_revision(tmp_path, case_id):
         print(f"PIN {case_id!r}: {json.dumps(got)},")
     assert got["obs"] == PINS[case_id]["obs"]
     assert case_id in SCOPED_PINS, f"no scoped pin for {case_id}: {json.dumps(got)}"
-    assert got == SCOPED_PINS[case_id]
+    assert got["tools"] == SCOPED_PINS[case_id]["tools"]
+    assert got["system"] == NOISE_SYSTEM_PINS[case_id]
 
 
 def test_every_p1_and_p2_condition_is_pinned():
-    assert set(PINS) == set(SCOPED_PINS) == set(CASES)
+    assert set(PINS) == set(SCOPED_PINS) == set(NOISE_SYSTEM_PINS) == set(CASES)
 
 
 def _system_prompts(tmp_path, tag, extra):
@@ -572,4 +604,5 @@ def test_legacy_renders_keep_the_phase_lines():
     got = {"text": _short(text), "json": _short(as_json)}
     if os.environ.get("THAW_PRINT_PROMPT_PINS"):
         print(f"LEGACY_RENDER_PINS = {json.dumps(got)}")
-    assert got == LEGACY_RENDER_PINS
+    assert got["text"] == LEGACY_RENDER_PINS["text"]
+    assert got["json"] == "c951e72ff5223420"

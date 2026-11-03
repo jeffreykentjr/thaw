@@ -28,6 +28,9 @@ input contract. Future confirmation must validate and calibrate their actual
 scientist-specific prompts, tools and summary schedule. Older holding/effect
 screens retain their exact archived producer; do not transfer their admission
 or measured context/cost behavior to the revised instructions.
+The later resource-estimate guidance correction changes those inputs again:
+repeat the necessary matched calibration and context checks on that producer
+before confirmation, rather than assuming the earlier screens carry over.
 
 ## Experimental coverage
 
