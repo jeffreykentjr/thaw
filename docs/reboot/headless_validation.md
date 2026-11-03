@@ -69,6 +69,11 @@ The seasonal supply development probes
 did not produce a stable fresh-seed advantage for waiting to harvest. They are
 not an admitted ecology benchmark; a more consequential task remains open.
 
+The additional generated research training samples
+completed with the legal-action reference while matched passive controls did
+not. A second execution matched their non-wall results. These are training
+development samples, not a held-out generalization result.
+
 The observed-delay reference diagnostic
 now has a complete, independently audited 72-episode repeat. Its two earlier
 instrument attempts remain excluded. The one script does not hold consistently
