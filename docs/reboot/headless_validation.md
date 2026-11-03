@@ -53,6 +53,16 @@ retains its initial and one denser-cadence redesign. Both settings are gated out
 and end model work for this sprint. The observed thaw episodes do not block
 routes. Roles, scale and flood navigation retain their separate evidence gaps.
 
+The role-aware cache handoff
+passed its matched thirty-seed scripted gate and fresh replay under both timing
+pools. It tests allocation from each scientist's visible skills in a stated
+complementary task. It does not establish general role reasoning, team-size
+effects or model performance; those remain separate work.
+
+The seasonal supply development probes
+did not produce a stable fresh-seed advantage for waiting to harvest. They are
+not an admitted ecology benchmark; a more consequential task remains open.
+
 The observed-delay reference diagnostic
 now has a complete, independently audited 72-episode repeat. Its two earlier
 instrument attempts remain excluded. The one script does not hold consistently
