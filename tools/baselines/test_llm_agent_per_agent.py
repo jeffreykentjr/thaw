@@ -1501,3 +1501,162 @@ def test_public_task_brief_reaches_every_actual_model_request(tmp_path, architec
     assert header['system_prompt'].count(block) == 1
     if architecture == 'per-agent':
         assert {0, 1} <= {int('scientist 1 only' in text) for text in calls}
+
+
+def test_fog_sighting_uses_seen_and_told_information_only():
+    import copy
+    from fog_sighting_policy import FogSightingPolicy
+
+    request, obs = _surface_request(tick=40)
+    obs['world'] = []
+    obs['known_nodes'] = []
+    obs['available_actions']['can_send_message'] = {'agents_in_comm_range': [1]}
+    request['input'][-1]['output'] = json.dumps(obs)
+    scout = FogSightingPolicy(0, communicate=True)
+    request['private_sim_snapshot'] = {'resource_zone': 2}
+    assert scout.decide(request) == ('move_to', {'target_zone': 1})
+    obs['agent']['zone'] = 1
+    obs['known_nodes'] = [dict(type='GeothermalOre', zone=1, quantity=5, source='seen')]
+    request['input'][-1]['output'] = json.dumps(obs)
+    name, args = scout.decide(request)
+    assert name == 'send_message' and args['zone'] == 1
+    receiver_obs = copy.deepcopy(obs)
+    receiver_obs['agent']['id'] = 1
+    receiver_obs['agent']['zone'] = 0
+    receiver_obs['known_nodes'] = []
+    request['input'][-1]['output'] = json.dumps(receiver_obs)
+    receiver = FogSightingPolicy(1, communicate=True)
+    assert receiver.decide(request) == ('observe', {})
+    receiver_obs['known_nodes'] = [dict(type='GeothermalOre', zone=2, source='told by 0 at tick 40')]
+    request['input'][-1]['output'] = json.dumps(receiver_obs)
+    assert receiver.decide(request) == ('move_to', {'target_zone': 2})
+    silent = FogSightingPolicy(1, communicate=False)
+    assert silent.decide(request) == ('observe', {})
+
+
+def test_fog_sighting_candidates_differ_only_in_the_site_location():
+    import tomllib
+    with (_HERE.parents[1] / 'episodes/fog_sighting_zone1_dev.toml').open('rb') as stream:
+        one = tomllib.load(stream)
+    with (_HERE.parents[1] / 'episodes/fog_sighting_zone2_dev.toml').open('rb') as stream:
+        two = tomllib.load(stream)
+    assert len(one['resources']) == len(two['resources']) == 1
+    assert one['resources'][0].pop('zone_id') == 1
+    assert two['resources'][0].pop('zone_id') == 2
+    assert one == two
+
+
+@requires_sim
+def test_fog_sighting_layout_does_not_leak_in_initial_prompts_or_views(tmp_path):
+    initial = []
+    for zone in (1, 2):
+        _, header, steps = _run(tmp_path, tag=f'fog-source-{zone}', config=f'fog_sighting_zone{zone}_dev',
+            policy='roundrobin', max_steps=2, extra_args=('--messaging', 'on'))
+        views = []
+        for agent_id in (0, 1):
+            first = next(row for row in steps if row.get('agent_id') == agent_id and row.get('tool_result_content'))
+            view = json.loads(first['tool_result_content'])
+            assert not view.get('known_nodes')
+            assert {1, 2} <= set(view['unseen_zones'])
+            views.append(view)
+        initial.append(([seat['system_prompt_sha256'] for seat in header['per_agent']], views))
+    assert initial[0] == initial[1]
+
+
+def test_fog_sighting_witness_requires_prior_seen_delivery_and_uptake():
+    from tools.experiments.fog_sighting_witness import sighting_witness
+
+    def observation(seat, source, tick, known_tick=None):
+        node = dict(type='GeothermalOre', zone=2, source=source, known_at_tick=known_tick or tick)
+        return dict(agent_id=seat, tick_before=tick, tick_after=tick,
+                    tool_result_content=json.dumps(dict(tick=tick, agent={'id': seat}, known_nodes=[node])))
+    seen = observation(0, 'seen', 20)
+    heard = observation(1, 'told by 0 at tick 31', 32, 31)
+    receipt = dict(tick=31, status='delivered', kind='ResourceSighting', target={'Agent': 1}, delivered_to=[1])
+    send = dict(agent_id=0, action_name='send_message', action_result='delivered', action_valid=True, dispatched=True,
+                tick_before=30, tick_after=31, tool_metadata=dict(message_receipts=[receipt]),
+                tool_args_json=json.dumps(dict(to='1', kind='sighting', resource_type='GeothermalOre', zone=2)))
+    move = dict(agent_id=1, action_name='move_to', action_valid=True, dispatched=True, tick_before=33, tick_after=34,
+                tool_args_json=json.dumps(dict(target_zone=2)))
+    witness = sighting_witness([{}, seen, send, heard, move])
+    assert witness == dict(sends=1, seen_and_reported=[2], received_and_used=[2])
+    assert not sighting_witness([{}, send, seen, heard, move])['received_and_used']
+    assert not sighting_witness([{}, seen, send, move, heard])['received_and_used']
+    assert not sighting_witness([{}, seen, heard, send, move])['received_and_used']
+    same_turn = dict(send, tool_result_content=seen['tool_result_content'])
+    assert not sighting_witness([{}, same_turn, heard, move])['received_and_used']
+    undelivered = dict(send, action_result='out_of_range')
+    assert not sighting_witness([{}, seen, undelivered, heard, move])['received_and_used']
+    stale = observation(1, 'told by 0 at tick 5', 32, 5)
+    earlier_receipt = dict(receipt, tick=5)
+    earlier_send = dict(send, tick_before=4, tick_after=5, tool_metadata=dict(message_receipts=[earlier_receipt]))
+    assert not sighting_witness([{}, earlier_send, seen, send, stale, move])['received_and_used']
+    late_seen = observation(0, 'seen', 100)
+    assert not sighting_witness([{}, late_seen, send, heard, move])['received_and_used']
+    late_heard = observation(1, 'told by 0 at tick 31', 120, 31)
+    assert not sighting_witness([{}, seen, send, late_heard, move])['received_and_used']
+    assert not sighting_witness([{}, seen, send, heard, dict(move, action_valid=False)])['received_and_used']
+
+
+def test_fog_sighting_screen_gates_message_uptake_and_hidden_layout(monkeypatch):
+    from tools.experiments import fog_sighting_screen as screen
+
+    rows = []
+    for cell in screen.planned_cells():
+        truthful = cell['policy'] == 'fog-sighting-truthful'
+        failure = not truthful and cell['zone'] == 2
+        rows.append(dict(**cell, model_calls=0, cost_usd=0, tokens_are_synthetic=True,
+            replay_passed=True, outcome='partial' if failure else 'win', censored=False,
+            survival_ticks=1000, survival_fraction=1.0, sends=int(truthful),
+            seen_and_reported=[cell['zone']] if truthful else [],
+            received_and_used=[cell['zone']] if truthful else [], prompt_hashes=['a', 'b'],
+            initial_views=[{'agent': 0}, {'agent': 1}], cadence={'team': {'commands': 5}}))
+    report = screen.summarize(rows)
+    assert report['all_reference_gates_passed'] and not report['model_confirmation_admitted']
+    assert all(group['paired_interval_95'] == [1, 1] for group in report['groups'])
+    missing_uptake = [dict(row) for row in rows]
+    missing_uptake[0]['received_and_used'] = []
+    assert any(group['status'] == 'gated_out' for group in screen.summarize(missing_uptake)['groups'])
+    leaked = [dict(row) for row in rows]
+    leaked[0]['initial_views'] = [{'site': 1}, {'agent': 1}]
+    with pytest.raises(ValueError, match='leak the source'):
+        screen.summarize(leaked)
+    failed = [dict(row) for row in rows]
+    failed[0]['error'] = 'invalid episode'
+    assert screen.summarize(failed)['status'] == 'incomplete'
+    with pytest.raises(ValueError, match='missing, duplicate'):
+        screen.summarize(rows[:-1])
+    varying = [dict(row) for row in rows]
+    target = next(row for row in varying if row['policy'] == 'fog-sighting-truthful' and row['zone'] == 2)
+    target['outcome'] = 'partial'
+    monkeypatch.setattr(screen, 'bootstrap_mean_ci', lambda *args, **kwargs: None)
+    with pytest.raises(ValueError, match='bootstrap interval is missing'):
+        screen.summarize(varying)
+
+
+@requires_sim
+def test_fog_screen_reconstructs_short_public_trace_and_rejects_tampering(tmp_path):
+    import copy
+    import hashlib
+    from openreward import sim_manager
+    from tools.experiments import fog_sighting_screen as screen
+
+    binary = Path(sim_manager._find_thaw_sim_binary()).resolve()
+    cell = next(c for c in screen.planned_cells(rehearsal=True)
+                if c['policy'] == 'fog-sighting-truthful' and c['zone'] == 1)
+    cell['max_steps'] = 8
+    values = [1500.0]
+    source = tmp_path / 'sources'
+    source.mkdir()
+    (source / (cell['condition'] + '.json')).write_text(json.dumps(dict(
+        kind='injected_latency_draws', model=cell['model'], n=1, values_ms=values,
+        values_sha256=hashlib.sha256(json.dumps(values, separators=(',', ':')).encode()).hexdigest())))
+    row = screen.run_cell(cell, tmp_path, binary)
+    assert 'error' not in row, row
+    assert row['censored'] and row['replay_passed']
+    records = [json.loads(line) for line in (tmp_path / row['artifact_directory'] / 'trace.jsonl').read_text().splitlines()]
+    altered = copy.deepcopy(records)
+    first = next(r for r in altered if r.get('model_response') is True and r.get('action_name') == 'observe')
+    first['tool_args_json'] = json.dumps({'bad_argument': 1})
+    with pytest.raises(ValueError, match='visible inputs'):
+        screen.validate_decisions(altered, cell)

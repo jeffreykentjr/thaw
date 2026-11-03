@@ -65,6 +65,7 @@ def test_default_pytest_selection_excludes_local_proofs(tmp_path):
     ('tools/baselines/test_survival_witnesses.py', None),
     ('tools/test_g3_full_supply_episode.py', None),
     ('tools/test_nansen_first_supply.py', None),
+    ('tools/experiments/test_fog_sighting_winnability.py', None),
     ('tools/test_generated_research_heldout.py',
      'test_public_smoke_graphs_have_live_goal_and_passive_separation'),
     ('tools/test_generated_research_heldout.py',
