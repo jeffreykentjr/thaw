@@ -56,8 +56,18 @@ survival study, measured inference or a full-horizon scientific validation.
 Four additional short checks use a custom recipe and retain its registry and
 optional Lua source. Replay succeeds after both original files are removed,
 overrides different files in the caller's environment, and rejects changed
-recipe yields. The fourteen tests finish in about fourteen seconds on the
-debug simulator. No hosted requests or model spending occurs.
+recipe yields. Two further bounded checks complete the unmodified
+`custom_material_research_dev` mission through fake-provider tool requests,
+once with a commander and once with separate scientists. The scripted policy
+uses visible Gather, Process and Deposit offers to make and deliver Ceramic,
+then makes and delivers Glass after its research unlock. Glass is not offered
+before the unlock. Both terminal scores and metrics replay exactly. These
+use a paused clock with zero assigned latency and demonstrate interface and
+mission behavior, not a model or timing comparison. The same controller setups
+also complete the unmodified single-scientist Lua custom-material mission: a
+visible control creates a resource, which is gathered, processed and delivered. Its terminal
+score and metrics replay with the recorded registry and Lua source. No hosted
+requests or model spending occurs.
 
 The [initial independent review](model_economy_tools_review_initial.md) rejected
 incorrect recording of preflight actor errors and missing snapshot evidence.

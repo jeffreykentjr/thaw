@@ -36,6 +36,8 @@ which cells ran where.
 | `surface-quarantine-screen-20261103` | quarantine screen checkout | 80 completed scripted episodes, sources, logs, checksums and fresh replay result from the early-stopped screen; sampled rows and trace restore match | 569 | 3.65418 |
 | `role-handoff-dev-20261103` | main checkout | 16 matched role-handoff development episodes, the unmatched pre-start sample and failed config-path rehearsal, with commands and traces; sampled rows restore matches | 188 | 0.03190 |
 | `role-handoff-screen-20261103` | main checkout | 240 matched scripted role episodes, inputs, checksums and fresh replay; sampled rows and trace restore match | 1213 | 0.25681 |
+| `role-noise-screen-20261103` | main checkout | excluded repeat using an older simulator binary; 240 episodes, inputs and checksums; sampled rows and trace restore match | 1208 | 0.25692 |
+| `role-noise-current-20261103` | main checkout | 240 matched scripted role episodes with corrected instructions and current simulator, inputs, checksums, fresh replay and tool-schema check; sampled rows and trace restore match | 1210 | 0.25695 |
 | `season-supply-dev-20261103` | main checkout | 24 seasonal supply development episodes, generated configs, scripts and replays; sampled rows restore matches | 144 | 0.01088 |
 | `geometry-compat-20261103` | main checkout | eight matched role episodes before and after the geometry option, inputs and comparison; sampled rows restore matches | 97 | 0.01777 |
 | `mac1-thaw-alt` | the coordinator's checkout | paper-era runs (guided, frontier, compaction and cost-floor probes, jev), P0 fairness, P1 phase A (A6, A7), P2 phase A step A4 | 1045 | 2.15 |
