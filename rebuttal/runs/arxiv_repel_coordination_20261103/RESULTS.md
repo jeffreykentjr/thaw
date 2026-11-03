@@ -40,9 +40,14 @@ identified.
 The frozen producer predates the correction that describes zero base drain as
 conditional in the controller prompt. The scripted policies use observations
 rather than that prose; future model studies must assess the corrected prompt.
+It also predates the explicit description of the repeating Repel order; the
+simulator already used that behavior during the screen.
 
 The producer and replay verifier are frozen at
 `archive/repel-coordination-source-20261103`. To reproduce the simulator check,
 run `tools/experiments/repel_coordination_screen.py --check` from that source
 with the retained output, matching simulator binaries and timing-source batches.
 The independent audit accepts the restored data directory as its argument.
+
+The full checksummed bundle is currently at `target/repel-coordination-archive/data/`
+in the main checkout. Private archival is pending a refreshed AWS SSO session.

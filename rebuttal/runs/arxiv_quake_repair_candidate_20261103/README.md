@@ -27,9 +27,7 @@ the prepared per-agent Luna and Sol pools. Its traces and replay outputs are
 under `target/quake-fixed-sampled-probe/` in the main checkout. The script and
 sample are local development artifacts, not a released dataset.
 
-This is a candidate, not a calibrated benchmark or a model result. A future
-reference screen needs fresh matched seeds, a declared minimum effect and
-holding gate, actual visible damage followed by a completed repair, a naive
-control, sampled-clock accounting, independent raw audit and full replay. No
-model confirmation follows from these examples. The Sol delay source is an
+The subsequent [reference screen](../arxiv_quake_repair_20261103/RESULTS.md)
+passed its fresh-seed scripted gate, independent raw audit and full replay.
+That result is not model confirmation. The Sol delay source is an
 allowance-censored prefix, not a full-episode latency distribution.

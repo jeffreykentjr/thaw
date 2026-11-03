@@ -45,3 +45,8 @@ at `archive/pollution-cleanup-source-20261103`. Reproduce the full replay using
 `tools/experiments/pollution_cleanup_screen.py --check`, the retained output,
 matching simulator binaries and timing-source batches. The independent audit
 script stores its original local paths; update them when restoring the data.
+
+The complete checksummed bundles for the redesigned screen and rejected first
+attempt are currently at `target/pollution-cleanup-redesign-archive/data/` and
+`target/pollution-cleanup-failed-archive/data/` in the main checkout. Private
+archival is pending a refreshed AWS SSO session.

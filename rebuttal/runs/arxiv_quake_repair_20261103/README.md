@@ -1,5 +1,7 @@
 # Quake repair reference screen
 
+The completed reference screen is summarized in [RESULTS.md](RESULTS.md).
+
 Two scientists share a mission to build a relay and keep it above 80% health
 through tick 800. Scientist 0 builds from the initial resources; scientist 1
 observes. In one world a quake at tick 570 damages the relay by 35%; its

@@ -2,7 +2,8 @@
 
 The PINS dictionary retains the historical shared-instruction references for
 internal reproduction at the pre-November-1 producer. SCOPED_PINS records the
-intentional scientist-specific scope, movement and carrying-capacity repair.
+intentional scientist-specific scope, movement and carrying-capacity repair,
+and the explicit description of repeating Repel orders.
 Every original initial observation pin remains an assertion in the current
 suite. These changed prompt/tool inputs cannot reuse historical admission or
 model comparisons; each record retains its exact producer and prompt hash.
@@ -348,11 +349,11 @@ SCOPED_PINS = {'central_econ_m133_b50_1x': {'system': ['65b1510b100051f3'],
  'p2_thaw_econ133_1x': {'system': ['c731f456a6a2afc7', '93bf43121bd20cfa'],
                         'tools': ['a3b947555f99eb51', '8261011abcdb439f'],
                         'obs': ['aec3a14e6d8771a1', 'aa3ef00f6747d02b']},
- 'p3_foglev_1x_msgoff': {'system': ['ee1cc07e455854b4', '328893202bb9c505', '624043b7f83bc7e8'],
-                         'tools': ['0576426bf4490fea', '1adefa22a4eec965', 'cc148a3df6950cf6'],
+ 'p3_foglev_1x_msgoff': {'system': ['38026b3ebb01b5f6', 'ef242838999d5858', '73b78c098bddd07d'],
+                         'tools': ['a73a554a0fe4d358', '8326c867f6c87daa', 'b6ee8ff9ca8d85bd'],
                          'obs': ['97cdcf4e99be665f', '2ba84d05910af7bc', 'a947c72d9000b955']},
- 'p3_foglev_1x_msgon': {'system': ['f7628553d07e90a6', '0f5ecd1d563b6025', 'ff8139282ca45962'],
-                        'tools': ['86b7182748989f22', 'fb6938ae9327a602', '0da6db1223553347'],
+ 'p3_foglev_1x_msgon': {'system': ['4e6fadfdbdb02447', 'b1ab439cb240fe82', '03103e0b14575c4e'],
+                        'tools': ['d471a31a46b3253d', '280f011af6f2de8a', '553ebb8a4495bb5b'],
                         'obs': ['05778fece2bd8a23', '309b948faa75d6a1', '6255973077a3ddd5']},
  'p3_fogm3_1x_msgoff': {'system': ['ee5787304ab8defc', '89db9615a4302b38', 'c5a1219a4456b386'],
                         'tools': ['a3b947555f99eb51', '8261011abcdb439f', '930db48b9eccc085'],
@@ -360,8 +361,8 @@ SCOPED_PINS = {'central_econ_m133_b50_1x': {'system': ['65b1510b100051f3'],
  'p3_fogm3_1x_msgon': {'system': ['672caba1d0e49dda', 'b7e0d7291f9a1ee9', '3741e875ddd8df4c'],
                        'tools': ['eab9e5bbad919c7a', '3f456d941f1a1bbd', '08914cb8585e5cdd'],
                        'obs': ['05778fece2bd8a23', '309b948faa75d6a1', '6255973077a3ddd5']},
- 'p3_levm3_1x_msgoff': {'system': ['06fa40fe62debc15', '198268e3535985e5', 'e81cd979ad3c7915'],
-                        'tools': ['0576426bf4490fea', '1adefa22a4eec965', 'cc148a3df6950cf6'],
+ 'p3_levm3_1x_msgoff': {'system': ['db37e4340c420f1e', 'c801bf30014c473d', 'ac750a51c22d4a13'],
+                        'tools': ['a73a554a0fe4d358', '8326c867f6c87daa', 'b6ee8ff9ca8d85bd'],
                         'obs': ['4c24c1053b4d1d6c', 'f62f10ab5db8082d', '1b6c5b4ddf4fe657']},
  'p3_stkm2_1x_msgoff': {'system': ['5a75ec45b298c2bd', '3cd233ea35d705ce'],
                         'tools': ['0576426bf4490fea', '1adefa22a4eec965'],

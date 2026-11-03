@@ -15,6 +15,12 @@ rate is zero. Existing positive-drain prompts retain their wording. This
 changes the prompt for zero-drain configurations; reproduce older traces with
 their original producer.
 
+When leviathans are enabled, the action summary, fauna description and Repel
+tool state that a Repel order repeats after completing while it can continue.
+Observe and messages do not replace the order. This corrects the model-facing
+description of existing simulator behavior; prior runs retain their original
+prompts and source.
+
 The former full-vision runner gave every scientist the initial observation of
 scientist 0. Both vision modes could combine a one-scientist architecture
 preamble with a body saying it controlled all scientists. This repair changes
