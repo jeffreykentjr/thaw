@@ -5126,3 +5126,29 @@ def test_the_corruption_family_refuses_the_condition_header(tmp_path, capsys):
     scripted = base + ["--conditions", "heuristic_S3_per_agent_k16"]
     assert rlm.run(parser.parse_args(scripted)) == 0
     assert rlm.corruption_header_refusal("fauna", [{"stratum": "llm"}]) is None
+
+
+def test_public_task_brief_is_threaded_into_command_manifest_and_prereg(tmp_path, capsys):
+    brief = 'Either no cache spoilage, or one unit every 30 ticks.\nThe rule is fixed.'
+    paths = rlm.output_paths(tmp_path, llm_cell(), 2, 1)
+    assert '--task-brief' not in rlm.build_command(llm_cell(), 2, paths, llm_wall_cap=360)
+    command = rlm.build_command(llm_cell(), 2, paths, llm_wall_cap=360, task_brief=brief)
+    assert command[command.index('--task-brief') + 1] == brief
+    scripted = rlm.build_command(make_cell(interval_k=8), 2, paths, llm_wall_cap=360, task_brief=brief)
+    assert '--task-brief' not in scripted
+    args = _args_for(tmp_path, llm_task_brief=brief)
+    launched = rlm.command_for_args(llm_cell(), 2, paths, args)
+    assert launched[launched.index('--task-brief') + 1] == brief
+    simulator = tmp_path / 'sim'
+    simulator.write_bytes(b'fixture')
+    manifest = rlm.build_manifest(args=args, cells=[llm_cell()], scripted_seed_list=[],
+        llm_seed_list=[1], git={'head': 'fixture'}, simulator=simulator, created='now')
+    assert manifest['llm_instrument']['task_brief'] == brief
+    assert any(d.field == 'args.task_brief' for d in rlm.prereg_check(args, [1], [llm_cell()]))
+    assert not any(d.field == 'args.task_brief' for d in rlm.prereg_check(args, [], [make_cell()]))
+    rlm.print_plan([llm_cell()], [], [1], args)
+    assert brief in capsys.readouterr().out
+    parser = rlm.build_arg_parser()
+    parsed = parser.parse_args(['--out-dir', str(tmp_path), '--llm-task-brief', '  '])
+    with pytest.raises(SystemExit):
+        rlm.check_args(parser, parsed)

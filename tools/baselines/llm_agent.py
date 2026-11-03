@@ -6773,8 +6773,18 @@ def current_sim_tick(env):
     return max((int(obs.get("tick", 0) or 0) for obs in all_obs.values()), default=0)
 
 
+def task_brief_block(value):
+    """Return the caller's shared, public task instructions."""
+    if value is None:
+        return ''
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError('task brief must contain non-whitespace text')
+    return '\n\nTASK BRIEF:\n' + value + '\nEND TASK BRIEF.\n'
+
+
 def run_agent(args):
     """Run the LLM baseline agent."""
+    brief_block = task_brief_block(getattr(args, "task_brief", None))
     economy_tools = bool(getattr(args, "economy_tools", False))
     infrastructure_tools = bool(getattr(args, "infrastructure_tools", False))
     if infrastructure_tools and not getattr(args, "world_details", False):
@@ -7023,6 +7033,10 @@ def run_agent(args):
                 agent_id: env.get_prompt(agent_id)[0].text
                 for agent_id in range(agent_count)
             }
+
+        if brief_block:
+            initial_prompt += brief_block
+            per_agent_prompts = {aid: prompt + brief_block for aid, prompt in per_agent_prompts.items()}
 
         if getattr(args, "world_details", False):
             graph = public_research_graph_text(env.episode_info)
@@ -8495,6 +8509,10 @@ def main():
         help="Legacy surface: repeat the mechanics block in every observation",
     )
     parser.add_argument(
+        "--task-brief", default=argparse.SUPPRESS,
+        help="Shared public task instructions supplied verbatim to every model controller.",
+    )
+    parser.add_argument(
         "--economy-tools", action="store_true", default=argparse.SUPPRESS,
         help="Offer shared raw storage and explicit processing recipe choices to model controllers. "
              "Changes the experimental tool surface; does not enable episode mechanics.",
@@ -8556,6 +8574,8 @@ def main():
         help="Canonical experiment run ID recorded in results and traces",
     )
     args = parser.parse_args()
+    if getattr(args, "task_brief", None) is not None and not args.task_brief.strip():
+        parser.error("--task-brief must contain non-whitespace text")
     if getattr(args, "infrastructure_tools", False) and not getattr(args, "world_details", False):
         parser.error("--infrastructure-tools requires --world-details for visible action offers")
     for flag in ("settle_request_usage", "capture_sdk_requests"):

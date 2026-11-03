@@ -1,0 +1,5 @@
+The team must deliver a HeatCell to the outpost. The shared raw cache follows
+one fixed rule for GeothermalOre during this episode: either its stored amount
+never decreases on its own, or it loses one unit at each global tick divisible
+by 30. You are not told which rule applies. Scientists can inspect the cache
+and use the available storage, processing and deposit actions.
