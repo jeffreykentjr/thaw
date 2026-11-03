@@ -328,6 +328,24 @@ def test_model_tools_complete_custom_research_mission(tmp_path, architecture, mo
     assert processes == ['obsidian_to_ceramic', 'silica_to_glass']
     deposits = [r for r in rows if r.get('action_name') == 'deposit' and r.get('dispatched')]
     assert len(deposits) == 2 and all(r['action_result'] == 'success' for r in deposits)
+    for item, deposit in zip(('ceramic', 'glass'), deposits):
+        index = rows.index(deposit)
+        before = next(json.loads(r['tool_result_content']) for r in reversed(rows[:index])
+                      if r.get('agent_id') == deposit['agent_id'] and r.get('tool_result_content'))
+        after = json.loads(deposit['tool_result_content'])
+        effect = next(e for e in before['custom_deposit_effects'] if e['item'] == item)
+        previous_buffers = before['base']['subsystems']
+        current_buffers = after['base']['subsystems']
+        if item == 'ceramic':
+            assert effect['buffer'] == 'thermal' and effect['buffer_per_unit'] == 10.0
+            quantity = next(slot['quantity'] for slot in before['agent']['inventory']
+                            if slot['slot'] == effect['slot'])
+            increase = current_buffers['thermal']['buffer'] - previous_buffers['thermal']['buffer']
+            assert increase == pytest.approx(10 * quantity, abs=0.1)
+        else:
+            assert effect['buffer'] is None and effect['buffer_per_unit'] is None
+            assert all(current_buffers[name]['buffer'] <= previous_buffers[name]['buffer']
+                       for name in ('thermal', 'power', 'biofilter'))
     views = [json.loads(r['tool_result_content']) for r in rows if r.get('tool_result_content')]
     glass_offers = [(view, recipe) for view in views
                     for station in view.get('available_actions', {}).get('can_process', [])
@@ -379,6 +397,10 @@ def test_custom_recipe_recording_replays_without_original_registry(tmp_path, arc
         '--economy-tools', '--world-details', '--latency-replay-rate', '8',
         '--injected-latency-file', str(pool), '--max-steps', '6' if architecture == 'centralized' else '12',
         '--max-steps-scope', 'team', '--final-snapshot', 'on', '--step-log', str(trace)]
+    if with_lua:
+        argv += ['--prompt-variant', 'sop']
+    if architecture == 'per-agent':
+        argv += ['--no-mechanics-in-system-prompt']
     output = io.StringIO()
     with mock.patch.object(llm_agent, 'FakeResponsesClient', Client), \
             mock.patch.object(sys, 'argv', argv), \
@@ -388,6 +410,26 @@ def test_custom_recipe_recording_replays_without_original_registry(tmp_path, arc
     log.write_text(output.getvalue())
     rows = [json.loads(line) for line in trace.read_text().splitlines()]
     assert rows[0]['content_registry'] == text
+    prompt = rows[0]['system_prompt']
+    assert 'Custom goods can refill a configured amount' in prompt
+    assert 'each deposited good unit adds one point' not in prompt
+    assert 'Each deposited good adds one buffer point' not in prompt
+    assert 'deposit_buffer_units_per_item' not in prompt
+    if with_lua:
+        assert 'SOP RULEBOOK' in prompt and 'Configured recipes may differ' in prompt
+        assert '- GeothermalOre -> HeatCell: 0.8' not in prompt
+    deposit = next(t['function'] for t in rows[0]['tool_schema']
+                   if t['function']['name'] == 'deposit')
+    assert 'custom_deposit_effects' in deposit['description']
+    views = [json.loads(r['tool_result_content']) for r in rows if r.get('tool_result_content')]
+    if architecture == 'per-agent':
+        assert any('deposit_effects' in view.get('mechanics', {})
+                   and 'deposit_buffer_units_per_item' not in view['mechanics'] for view in views)
+    else:
+        assert 'deposit_effects' in prompt
+    assert any(effect['item'] == 'ceramic' and effect['buffer'] == 'thermal'
+               and effect['buffer_per_unit'] == 10.0 for view in views
+               for effect in view.get('custom_deposit_effects', []))
     assert ('lua_mod' in rows[0]) is with_lua
     assert replay_session.read_result(log)['outcome'] == 'max_steps_reached'
     assert any(slot['item'] == 'ceramic' and slot['quantity'] == 4
