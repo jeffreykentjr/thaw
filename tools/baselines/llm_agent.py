@@ -3725,9 +3725,11 @@ def converse_reasoning_replay_label(args):
 SURFACE_SUPPLY_POLICIES = ("surface-feedback", "surface-rotation", "surface-weather", "surface-static")
 SURFACE_RESEARCH_POLICIES = ("surface-research-aware", "surface-research-thermal-first")
 SURFACE_COMMANDER_POLICIES = ("surface-commander", "surface-commander-rotation")
+FOG_SIGHTING_POLICIES = ("fog-sighting-truthful", "fog-sighting-silent")
 STORAGE_HANDOFF_POLICIES = ("storage-handoff-watch", "storage-handoff-delay",
                             "storage-handoff-infer", "storage-handoff-collector")
-PUBLIC_INPUT_POLICIES = SURFACE_SUPPLY_POLICIES + SURFACE_RESEARCH_POLICIES + SURFACE_COMMANDER_POLICIES + STORAGE_HANDOFF_POLICIES
+PUBLIC_INPUT_POLICIES = (SURFACE_SUPPLY_POLICIES + SURFACE_RESEARCH_POLICIES + SURFACE_COMMANDER_POLICIES
+                         + FOG_SIGHTING_POLICIES + STORAGE_HANDOFF_POLICIES)
 FAKE_POLICY_NAMES = ("roundrobin", "heuristic", "heuristic-mem", "heuristic-comms",
                      *PUBLIC_INPUT_POLICIES)
 # The fog policies (per agent only). heuristic-mem is heuristic_mem and
@@ -4153,6 +4155,11 @@ def build_fake_policy(spec, agent_count, *, env=None, agent_id=None, seed=None,
         )
     if spec == "roundrobin":
         return RoundRobinPolicy(agent_count)
+    if spec in FOG_SIGHTING_POLICIES:
+        if agent_count != 2 or agent_id is None:
+            raise ValueError("fog sighting needs two separate scientists")
+        from fog_sighting_policy import FogSightingPolicy
+        return FogSightingPolicy(agent_id, communicate=spec == "fog-sighting-truthful")
     if spec in SURFACE_COMMANDER_POLICIES:
         if agent_count != 2 or agent_id is not None:
             raise ValueError("surface commander needs one controller and two scientists")
@@ -8713,6 +8720,7 @@ def main():
         parser.error(
             "--fake-policy must be roundrobin, heuristic, surface-feedback, "
             "surface-rotation, surface-weather, surface-static, surface-research-aware, "
+            "fog-sighting-truthful, fog-sighting-silent, "
             "surface-research-thermal-first, storage-handoff-watch, storage-handoff-delay, storage-handoff-infer, heuristic-mem, "
             "heuristic-comms (optionally with -mis, or with -fresh<N>) or "
             "scripted:<path>"
