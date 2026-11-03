@@ -5152,3 +5152,9 @@ def test_public_task_brief_is_threaded_into_command_manifest_and_prereg(tmp_path
     parsed = parser.parse_args(['--out-dir', str(tmp_path), '--llm-task-brief', '  '])
     with pytest.raises(SystemExit):
         rlm.check_args(parser, parsed)
+
+
+def test_storage_collector_is_available_only_for_scientist_zero():
+    assert rlm.scripted_seat_suffix('0:storage-handoff-collector') == '_seat0storagehandoffcollector'
+    with pytest.raises(ValueError, match='scientist 0'):
+        rlm.scripted_seat_suffix('1:storage-handoff-collector')

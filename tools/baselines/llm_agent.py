@@ -3725,7 +3725,8 @@ def converse_reasoning_replay_label(args):
 SURFACE_SUPPLY_POLICIES = ("surface-feedback", "surface-rotation", "surface-weather", "surface-static")
 SURFACE_RESEARCH_POLICIES = ("surface-research-aware", "surface-research-thermal-first")
 SURFACE_COMMANDER_POLICIES = ("surface-commander", "surface-commander-rotation")
-STORAGE_HANDOFF_POLICIES = ("storage-handoff-watch", "storage-handoff-delay")
+STORAGE_HANDOFF_POLICIES = ("storage-handoff-watch", "storage-handoff-delay",
+                            "storage-handoff-infer", "storage-handoff-collector")
 PUBLIC_INPUT_POLICIES = SURFACE_SUPPLY_POLICIES + SURFACE_RESEARCH_POLICIES + SURFACE_COMMANDER_POLICIES + STORAGE_HANDOFF_POLICIES
 FAKE_POLICY_NAMES = ("roundrobin", "heuristic", "heuristic-mem", "heuristic-comms",
                      *PUBLIC_INPUT_POLICIES)
@@ -3738,7 +3739,7 @@ MISTAKE_SUFFIX = "-mis"
 MISTAKE_RATE = 0.1
 # --scripted-seat policies: a seat played by a scripted policy through the
 # fake provider, with zero token usage, beside model seats.
-SCRIPTED_SEAT_POLICIES = ("heuristic", "heuristic-mem", "heuristic-comms")
+SCRIPTED_SEAT_POLICIES = ("heuristic", "heuristic-mem", "heuristic-comms", "storage-handoff-collector")
 
 # The P3 fauna policies (docs/reboot/p3_design.md section 7) as fake
 # policies and scripted seats: the scripted controllers of
@@ -3869,6 +3870,8 @@ def parse_scripted_seats(values, agent_count=None):
                 "heuristic-rally-oracle, heuristic-threat, "
                 "heuristic-threat-oracle, each optionally with -mem or -comms)"
             )
+        if policy == "storage-handoff-collector" and seat != 0:
+            raise ValueError("storage-handoff-collector requires scientist 0")
         if seat in seats:
             raise ValueError(f"--scripted-seat names seat {seat} twice")
         if seat != VICTIM_SEAT and (
@@ -4158,8 +4161,11 @@ def build_fake_policy(spec, agent_count, *, env=None, agent_id=None, seed=None,
     if spec in STORAGE_HANDOFF_POLICIES:
         if agent_count != 2 or agent_id is None:
             raise ValueError("storage handoff needs two separate scientist controllers")
+        if spec == "storage-handoff-collector" and agent_id != 0:
+            raise ValueError("storage-handoff-collector requires scientist 0")
         from storage_handoff_policy import StorageHandoffPolicy
-        return StorageHandoffPolicy(agent_id, delayed=spec == "storage-handoff-delay")
+        return StorageHandoffPolicy(agent_id, delayed=spec == "storage-handoff-delay",
+                                    infer=spec == "storage-handoff-infer")
     if spec in SURFACE_RESEARCH_POLICIES:
         if agent_count != 2 or agent_id is None:
             raise ValueError("surface research needs two separate scientist controllers")
@@ -6312,6 +6318,9 @@ class AgentLoop:
         text = result.blocks[0].text if result.blocks else "(no output)"
         outcome = self.record_tool_result(turn, tc, name, tool_args, result, text)
         self._continue_prompt()
+        if (outcome != "break" and getattr(self, "scripted_policy_spec", None) == "storage-handoff-collector"
+                and name == "store_raw" and (result.metadata or {}).get("action_result") == "success"):
+            self.scripted_collector_done = True
         return outcome
 
     def wake(self):
@@ -6598,19 +6607,24 @@ class PerAgentRunner:
 
     def decide(self, agent_ids, tick):
         ep = self.ep
-        decisions = {}
+        all_agent_ids = agent_ids
+        decisions = {agent_id: Decision(retire=True) for agent_id in agent_ids
+                     if getattr(self.loops[agent_id], "scripted_collector_done", False)}
+        agent_ids = [agent_id for agent_id in agent_ids if agent_id not in decisions]
+        if not agent_ids:
+            return decisions
         # Deferred observe / clock answers first, in agent-id order, with the
         # observation of the tick the agent decides on.
         for agent_id in agent_ids:
             if self.loops[agent_id].wake() == "break":
-                return {a: Decision(halt=True) for a in agent_ids}
+                return {a: Decision(halt=True) for a in all_agent_ids}
         self.absorb_threats(agent_ids)
         if self.seat_pacer is not None:
             self.seat_pacer.before_decide(agent_ids, tick)
         if ep.wall_budget and ep.wall_elapsed() >= ep.wall_budget:
             print(f"\n  Wall-clock budget reached ({ep.wall_budget}s)")
             ep.mark_wall_budget_exhausted()
-            return {a: Decision(halt=True) for a in agent_ids}
+            return {a: Decision(halt=True) for a in all_agent_ids}
         deciding = []
         # Team scope: the steps the scientists may still take between them,
         # granted in agent-id order. Steps only grow, so a scientist refused
@@ -7170,6 +7184,8 @@ def run_agent(args):
                 # time, so a run does not depend on how loaded the machine
                 # is (injected-latency draws are seeded and still apply).
                 loops[-1].scripted_seat = agent_id in scripted_seats
+                if scripted_seats.get(agent_id) == "storage-handoff-collector":
+                    loops[-1].scripted_policy_spec = "storage-handoff-collector"
                 if human is not None and agent_id == human.seat:
                     human.attach_loop(loops[-1])
             if checkpoint is not None:
@@ -8697,13 +8713,21 @@ def main():
         parser.error(
             "--fake-policy must be roundrobin, heuristic, surface-feedback, "
             "surface-rotation, surface-weather, surface-static, surface-research-aware, "
-            "surface-research-thermal-first, storage-handoff-watch, storage-handoff-delay, heuristic-mem, "
+            "surface-research-thermal-first, storage-handoff-watch, storage-handoff-delay, storage-handoff-infer, heuristic-mem, "
             "heuristic-comms (optionally with -mis, or with -fresh<N>) or "
             "scripted:<path>"
         )
+    if args.fake_policy == "storage-handoff-collector":
+        parser.error("storage-handoff-collector is available only as scripted scientist 0")
     if args.fake_policy in STORAGE_HANDOFF_POLICIES:
         if args.architecture != PER_AGENT or not getattr(args, "economy_tools", False):
             parser.error("storage handoff policies require per-agent architecture and --economy-tools")
+        if args.fake_policy == "storage-handoff-infer":
+            from storage_handoff_policy import public_spoilage_period
+            try:
+                public_spoilage_period(getattr(args, "task_brief", None))
+            except ValueError as exc:
+                parser.error(str(exc))
     if args.messaging == "on" and args.architecture != PER_AGENT:
         parser.error(
             "--messaging on requires --architecture per-agent (one controller "
@@ -8727,9 +8751,11 @@ def main():
         if args.architecture != PER_AGENT:
             parser.error("--scripted-seat requires --architecture per-agent")
         try:
-            parse_scripted_seats(args.scripted_seat)
+            parsed_scripted = parse_scripted_seats(args.scripted_seat)
         except ValueError as exc:
             parser.error(str(exc))
+        if 'storage-handoff-collector' in parsed_scripted.values() and not getattr(args, 'economy_tools', False):
+            parser.error('storage-handoff-collector requires --economy-tools')
     mistake_error = check_scripted_seat_mistake(args)
     if mistake_error:
         parser.error(mistake_error)

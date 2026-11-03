@@ -785,7 +785,7 @@ NODE_REGROWTH_RULE_DEFAULT = "auto"
 NODE_REGROWTH_RULE_SUFFIX = "regrow"
 SCRIPTED_SEAT_POLICIES = (
     "heuristic", "heuristic-mem", "heuristic-comms",
-    "heuristic-mem-mis", "heuristic-comms-mis",
+    "heuristic-mem-mis", "heuristic-comms-mis", "storage-handoff-collector",
 )
 # The seat policies a --llm-scripted-seat-mistake-rate applies to: the fog
 # policies without a -mis suffix (which fixes its own rate).
@@ -1288,6 +1288,8 @@ def scripted_seat_suffix(seat_spec: str | None, mistake: dict | None = None) -> 
             f"scripted seat must be SEAT:POLICY with POLICY one of "
             f"{list(SCRIPTED_SEAT_POLICIES)}, got {seat_spec!r}"
         )
+    if policy == "storage-handoff-collector" and int(seat) != 0:
+        raise ValueError("storage-handoff-collector requires scientist 0")
     if mistake is not None and policy not in SCRIPTED_SEAT_MISTAKE_POLICIES:
         raise ValueError(
             f"a scripted-seat mistake rate needs a seat policy from "

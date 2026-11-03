@@ -566,3 +566,121 @@ def test_archived_screen_identity_allows_only_consistent_relocation(tmp_path):
     altered = list(recorded)
     altered[altered.index('--injected-latency-file') + 1] = '/old/out/sources/wrong.json'
     assert not reference.command_matches_relocated(altered, expected)
+
+
+def test_storage_rule_inference_requires_public_hypotheses_and_distinguishing_observations():
+    from storage_handoff_policy import StorageHandoffPolicy, consistent_cache_rules, public_spoilage_period
+
+    brief = (ROOT / 'docs/reboot/storage_handoff_task_brief.txt').read_text()
+    assert public_spoilage_period(brief) == 30
+    with pytest.raises(ValueError, match='no-spoilage'):
+        public_spoilage_period('The cache has an unknown rule.')
+    assert consistent_cache_rules([], 30) == {'stable', 'periodic'}
+    assert consistent_cache_rules([(51, 5), (59, 5)], 30) == {'stable', 'periodic'}
+    assert consistent_cache_rules([(51, 5), (63, 4)], 30) == {'periodic'}
+    assert consistent_cache_rules([(51, 5), (63, 5)], 30) == {'stable'}
+    assert consistent_cache_rules([(51, 5), (63, 3)], 30) == set()
+    with pytest.raises(ValueError, match='tick order'):
+        consistent_cache_rules([(63, 4), (51, 5)], 30)
+    def obs(tick, quantity):
+        return {'tick': tick, 'agent': {'id': 1, 'inventory': []},
+                'raw_cache': {'slots': [{'item_type': 'GeothermalOre', 'quantity': quantity}]},
+                'available_actions': {'can_take_raw': [0], 'can_process': [], 'can_deposit': []}}
+    def request(*observations, instructions=brief):
+        return {'instructions': instructions, 'input': [
+            {'type': 'function_call_output', 'output': json.dumps(value)} for value in observations]}
+    policy = StorageHandoffPolicy(1, infer=True)
+    assert policy.decide(request(obs(51, 5), obs(59, 5))) == ('observe', {})
+    assert policy.decide(request(obs(51, 5), obs(63, 4))) == ('take_raw', {'cache_slot': 0})
+    assert policy.decide(request(obs(51, 5), obs(63, 5))) == ('take_raw', {'cache_slot': 0})
+    with pytest.raises(ValueError, match='no-spoilage'):
+        policy.decide(request(obs(51, 5), obs(63, 4), instructions=''))
+    with pytest.raises(ValueError, match='no stated cache rule'):
+        policy.decide(request(obs(51, 5), obs(63, 3)))
+
+
+def test_zero_latency_scripted_collector_retires_after_one_successful_store(tmp_path):
+    import hashlib
+    from tools.experiments import run_observed_latency_reference as reference
+
+    try:
+        binary = Path(sim_manager._find_thaw_sim_binary())
+    except FileNotFoundError:
+        pytest.skip('build matching simulator first')
+    brief = (ROOT / 'docs/reboot/storage_handoff_task_brief.txt').read_text()
+    values = [1500.0]
+    pool = tmp_path / 'pool.json'
+    pool.write_text(json.dumps(dict(kind='injected_latency_draws', model='openai.gpt-5.6-fake',
+        n=1, values_ms=values,
+        values_sha256=hashlib.sha256(json.dumps(values, separators=(',', ':')).encode()).hexdigest())))
+    cell = dict(model='openai.gpt-5.6-fake', config='cache_handoff_spoilage_on_dev', seed=9017,
+        architecture='per-agent', policy='storage-handoff-infer', rate=8,
+        sampler_seed=16017, max_steps=30, world_details=True, scenario=True)
+    cmd = reference.command(cell, tmp_path, pool) + [
+        '--economy-tools', '--task-brief', brief,
+        '--scripted-seat', '0:storage-handoff-collector']
+    env = dict(os.environ, THAW_SIM_BINARY=str(binary), THAW_METRICS_PATH=str(tmp_path / 'metrics.bin'))
+    env.pop('THAW_SIM_EXTRA_ARGS', None)
+    reference.checked(cmd, env, tmp_path / 'runner.log')
+    rows = [json.loads(line) for line in (tmp_path / 'trace.jsonl').read_text().splitlines()]
+    assert rows[0]['per_agent'][0]['scripted_seat'] == 'storage-handoff-collector'
+    seat0 = [row for row in rows if row.get('agent_id') == 0 and row.get('model_response') is True]
+    stores = [index for index, row in enumerate(seat0)
+              if row.get('action_name') == 'store_raw' and row.get('action_result') == 'success']
+    assert len(stores) == 1 and stores[0] == len(seat0) - 1
+    assert all(row.get('clock_billed') is False and row.get('tokens_prompt') == 0
+               and row.get('tokens_completion') == 0 for row in seat0)
+    seat1 = [row for row in rows if row.get('agent_id') == 1 and row.get('model_response') is True]
+    assert any(row.get('action_name') == 'take_raw' and row.get('dispatched') for row in seat1)
+    assert any(row.get('clock_billed') is True for row in seat1)
+    result = reference.inspect_cell(tmp_path, cell, pool)
+    assert result['survival_ticks'] > 100
+    replay = tmp_path / 'replay.json'
+    reference.checked(reference.replay_command(tmp_path, binary, replay), env, tmp_path / 'replay.log')
+    reference.validate_replay(reference.read(replay), result)
+
+
+def test_storage_inference_screen_gates_rule_identification_and_matching_prompts():
+    from tools.experiments import storage_inference_screen as screen
+
+    rows = []
+    for cell in screen.planned_cells():
+        delayed_on = cell['policy'] == 'storage-handoff-delay' and cell['world'] == 'on'
+        rows.append(dict(**cell, model_calls=0, cost_usd=0, tokens_are_synthetic=True,
+                         replay_passed=True, outcome='partial' if delayed_on else 'win',
+                         censored=False, survival_ticks=1000, survival_fraction=1.0,
+                         observed_loss_before_take=cell['world'] == 'on',
+                         rules_before_take=['stable' if cell['world'] == 'off' else 'periodic'],
+                         unconfounded_before_take=True, prompt_hashes=['seat0', 'seat1'],
+                         cadence={'team': {'commands': 4}}))
+    result = screen.summarize(rows)
+    assert result['all_reference_gates_passed']
+    assert not result['model_confirmation_admitted']
+    assert all(group['paired_interval_95'] == [1, 1] for group in result['groups'])
+    bad_witness = [dict(row) for row in rows]
+    bad_witness[0]['unconfounded_before_take'] = False
+    assert any(group['status'] == 'gated_out' for group in screen.summarize(bad_witness)['groups'])
+    leaked_prompt = [dict(row) for row in rows]
+    leaked_prompt[0]['prompt_hashes'] = ['seat0', 'other']
+    with pytest.raises(ValueError, match='different system prompts'):
+        screen.summarize(leaked_prompt)
+    failed = [dict(row) for row in rows]
+    failed[0]['error'] = 'failed episode'
+    assert screen.summarize(failed)['status'] == 'incomplete'
+
+
+def test_storage_inference_witness_rejects_prestore_and_intervening_takes():
+    from tools.experiments.storage_inference_screen import inference_witness
+
+    header = {'per_agent': [{}, {'system_prompt': (ROOT / 'docs/reboot/storage_handoff_task_brief.txt').read_text()}]}
+    store = dict(action_name='store_raw', action_result='success', dispatched=True, agent_id=0, tick_after=10)
+    def observed(tick, quantity):
+        return dict(agent_id=1, model_response=True, action_name='observe', tool_result_content=json.dumps(
+            dict(tick=tick, agent={'id': 1}, raw_cache={'slots': [{'item_type': 'GeothermalOre', 'quantity': quantity}]})))
+    take = dict(action_name='take_raw', dispatched=True, agent_id=1, model_response=True, tick_before=35)
+    samples = [observed(10, 5), observed(31, 4)]
+    witness = inference_witness([header, store, *samples, take])
+    assert witness['unconfounded_before_take'] and witness['rules_before_take'] == ['periodic']
+    assert not inference_witness([header, samples[0], store, samples[1], take])['unconfounded_before_take']
+    other = dict(action_name='take_raw', action_result='success', dispatched=True, agent_id=0)
+    assert not inference_witness([header, store, samples[0], other, samples[1], take])['unconfounded_before_take']

@@ -62,12 +62,15 @@ def validate_storage_decisions(records,cell):
             or header.get('system_prompt_sha256')!=digest(header['system_prompt'])):
         raise ValueError('storage frozen model interface differs')
     seats=header.get('per_agent')
+    scripted = cell.get('scripted_collector', False) is True
     seat_tool_shas=[digest(json.dumps(llm_agent.build_tools(2,synchronous=True,sync_tool_mode='nonblocking',
         latency_replay=True,controlled_agent_id=aid,gather_duration=params.get('gather_duration',15),
         process_duration=params.get('process_duration',30),economy=True),sort_keys=True,separators=(',',':'))) for aid in (0,1)]
     if (not isinstance(seats,list) or [s.get('agent_id') for s in seats]!=[0,1]
             or seats[0].get('system_prompt_sha256')!=header['system_prompt_sha256']
-            or any(s.get('tool_schema_sha256')!=seat_tool_shas[i] or 'scripted_seat' in s or 'human_seat' in s
+            or any(s.get('tool_schema_sha256')!=seat_tool_shas[i]
+                   or s.get('scripted_seat') != ('storage-handoff-collector' if scripted and i == 0 else None)
+                   or 'human_seat' in s
                    or not isinstance(s.get('system_prompt'),str)
                    or s.get('system_prompt_sha256')!=digest(s['system_prompt'])
                    or not s['system_prompt'].startswith(f'ARCHITECTURE: per-agent. You control scientist {i} only.')
@@ -86,7 +89,14 @@ def validate_storage_decisions(records,cell):
             and previous.get('tick_after') == row.get('tick_before') == row.get('tick_after')
             and final.get('action_name') == 'terminal_state'
             and final.get('tick_after') == row.get('tick_after'))
-        if not clipped_response and ((row.get('clock_billed') is True)!=(row.get('model_response') is True)):
+        scripted_response = (scripted and row.get('agent_id') == 0 and row.get('model_response') is True
+            and row.get('clock_billed') is False and row.get('clock_input') is None
+            and row.get('latency_advanced_ticks') == 0 and row.get('provider') == 'fake'
+            and row.get('tokens_prompt') == 0 and row.get('tokens_completion') == 0
+            and (row.get('tokens_cached') or 0) == 0 and (row.get('tokens_cache_write') or 0) == 0)
+        if scripted and row.get('agent_id') == 0 and row.get('model_response') is True and not scripted_response:
+            raise ValueError('scripted collector carries a model charge or usage')
+        if not clipped_response and not scripted_response and ((row.get('clock_billed') is True)!=(row.get('model_response') is True)):
             raise ValueError('storage billed windows and model responses disagree')
         if row.get('model_response') is not True:
             if row.get('dispatched') is True or row.get('tool_result_content') is not None:
@@ -108,7 +118,8 @@ def validate_storage_decisions(records,cell):
         if aid in stopped or row.get('max_output_tokens')!=1024:
             raise ValueError('storage decision follows a stopped seat or changes its output cap')
         inputs=history[aid]
-        expected=llm_agent.build_fake_policy(cell['policy'],2,agent_id=aid).decide(
+        policy = 'storage-handoff-collector' if scripted and aid == 0 else cell['policy']
+        expected=llm_agent.build_fake_policy(policy,2,agent_id=aid).decide(
             dict(instructions=seats[aid]['system_prompt'],input=inputs))
         try:args=json.loads(row.get('tool_args_json') or '{}')
         except (TypeError,ValueError) as exc:raise ValueError('invalid storage tool arguments') from exc
