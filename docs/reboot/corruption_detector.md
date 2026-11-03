@@ -140,3 +140,18 @@ THAW_SIM_EXTRA_ARGS="--corruption-log $out/corruption.jsonl" \
 The blind arm uses `heuristic-blind`; the clean arm uses
 `corrm3quietnull_1x`. The Sol cells replace the model with `openai.gpt-6-sol`
 and the pool with `rebuttal/runs/arxiv_clock_source_sol_coverage_v1/solm_E133B50_replay_f1_peragentnocond/latency_pool.json`.
+
+## Earlier-reserve development check
+
+A local observation-only variant let a safe backup help an urgent lane sooner.
+Using the Luna timing sample, it reached 18000 ticks on both the corrupted and
+clean worlds for seed 7501, where the earlier detector team lost at tick 16000.
+On corrupted seed 7505 it instead lost at tick 10685 without identifying the
+corrupted scientist, compared with detection and loss at tick 16731 before the
+change. In that variant the scientist reached assimilation without a spoiled
+deposit appearing as a public cue. The check was stopped after these three
+episodes, so its clean 7505 and both 7506 episodes are incomplete or unrun.
+This is a failed development variant, not a calibrated comparison, and the
+change was discarded. It made no model calls. Its command, source change,
+input hashes, traces and replays are retained in the private run archive under
+`surface-quarantine-20261103/development/quarantine-resilience/`.
