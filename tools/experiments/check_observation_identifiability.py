@@ -35,11 +35,11 @@ def consistent_intervals(readings, candidates=(2, 5)):
         raise ValueError('spoilage inference requires positive integer ticks and nonnegative quantities')
     remaining = set(candidates)
     for before, after in zip(readings, readings[1:]):
-        if after['tick'] != before['tick'] + 1:
-            raise ValueError('spoilage inference requires consecutive integer observations')
+        if after['tick'] <= before['tick']:
+            raise ValueError('spoilage inference requires strictly increasing observation ticks')
         remaining = {period for period in remaining
-                     if after['quantity'] == before['quantity']
-                     - int(before['quantity'] > 0 and after['tick'] % period == 0)}
+                     if after['quantity'] == max(0, before['quantity']
+                        - (after['tick'] // period - before['tick'] // period))}
     return sorted(remaining)
 
 
@@ -48,8 +48,10 @@ def quantity(obs):
                if slot.get('item_type') == 'GeothermalOre')
 
 
-def play(config, *, research):
+def play(config, *, research, observation_stride=1, candidates=tuple(range(1, 11))):
     """A fixed probe policy uses only offered actions and its own observations."""
+    if type(observation_stride) is not int or observation_stride < 1:
+        raise ValueError('observation stride must be a positive integer')
     trace, actions = [], []
     with ThawMultiSeat() as env:
         turn = env.reset(str(config), seed=101)
@@ -104,16 +106,21 @@ def play(config, *, research):
                                 precommit_observations=precommit, revealed=obs['research_revealed_effects'])
             elif phase == 'observe_cache':
                 readings.append(dict(tick=obs['tick'], quantity=quantity(obs)))
-                candidates = consistent_intervals(readings, tuple(range(1, 11)))
-                if not candidates:
+                remaining = consistent_intervals(readings, candidates)
+                if not remaining:
                     raise ValueError('no candidate spoilage rule explains observations')
-                if len(candidates) == 1:
+                if len(remaining) == 1:
                     return dict(episode_info=info, observations=trace, actions=actions,
-                                readings=readings, inferred_interval=candidates[0],
+                                readings=readings, inferred_interval=remaining[0],
                                 inference_tick=obs['tick'], stock_taken=False)
             if command is not None:
                 actions.append(dict(tick=obs['tick'], command=command))
             turn = env.step({0: command} if command is not None else {})
+            if phase == 'observe_cache' and command is None:
+                for _ in range(observation_stride - 1):
+                    if turn.terminated:
+                        break
+                    turn = env.step({})
             if turn.terminated:
                 break
     raise ValueError(f'observation probe stalled in {phase}')
