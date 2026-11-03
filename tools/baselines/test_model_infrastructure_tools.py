@@ -42,6 +42,14 @@ def test_missing_world_details_rejects_before_provider_or_sim(monkeypatch):
     assert error.value.code==2
 
 
+def test_world_geometry_requires_world_details_before_provider_or_sim():
+    with mock.patch.object(sys, 'argv', ['llm_agent.py', '--provider', 'fake', '--world-geometry']), \
+            mock.patch.object(llm_agent, 'run_agent', side_effect=AssertionError('run started')):
+        with pytest.raises(SystemExit) as error:
+            llm_agent.main()
+    assert error.value.code == 2
+
+
 def test_quake_repair_policy_uses_visible_health_and_assigns_one_builder():
     from quake_repair_policy import QuakeRepairPolicy
 

@@ -28,18 +28,27 @@ can include:
 - Committed research nodes and effects the team has actually revealed after
   commitment. Uncommitted hidden effects stay hidden.
 - Local terrain, pollution, active weather and weather energy drain.
-- A visible route's current movement-speed multiplier and active slowdown's
-  exclusive end tick. These come from the observation, not a future schedule.
+- A visible route's movement-speed multiplier and active slowdown's exclusive
+  end tick. These come from the observation, not a future schedule.
 - Visible resource recovery pulses, local seasonal periods and multipliers,
   full longer cycles and the current named season when supplied by the wire.
   The existing `regen_rate` remains the current effective continuous rate.
 
-The recovery and season fields are forwarded only from the acting scientist's
+Recovery and season fields are forwarded only from the acting scientist's
 visible resource rows. They appear only with `--world-details`; the default
 surface and nodes without those fields keep their existing shape. This changes
 the detailed input contract for episodes that expose these fields. Reproduce
 earlier traces with their recorded producer and calibrate new comparisons on
 the inputs they will actually use.
+
+For experiments that need finer navigation or wildlife geometry, add
+`--world-geometry` alongside `--world-details`, or use the corresponding
+`--llm-world-geometry` matrix option. It forwards visible resource and fauna
+positions and each visible route's endpoints and current thaw level. The flag
+is recorded in traces and manifests, treated as a historical-registration
+divergence and fixed across fork continuation. Without it, the detailed surface
+retains its prior geometry shape. These are acting-seat wire observations,
+not spectator truth or another scientist's view.
 
 The option does not combine another scientist's view or read unseen zones from
 the episode configuration. The same character budget and structural truncation
@@ -66,3 +75,12 @@ or model results. Weather, pollution, construction and repair retain their
 experimental admission gaps in [the research program](headless_validation.md).
 The fake-provider suite also checks a named season transition and a generated
 recovery pulse through actual tool results, with the option both off and on.
+Short live checks cover route and resource geometry and stalker position with
+the geometry option off and on, alongside a hidden-teammate decoy in the
+renderer test.
+
+An eight-episode role-handoff rehearsal, repeated with the geometry flag off,
+retained identical prompts, views, action schedules, tool outputs and outcomes
+under both timing pools. Its traces and comparison are in the private
+run archive under `geometry-compat-20261103`. This is a
+focused compatibility check, not a new role calibration.

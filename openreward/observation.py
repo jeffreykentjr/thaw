@@ -1364,6 +1364,7 @@ def render_observation_json(
     commanded_targets=None,
     outcome_currency=False,
     world_details=False,
+    world_geometry=False,
 ):
     """Render a structured JSON-serializable observation for the LLM path.
 
@@ -1572,6 +1573,8 @@ def render_observation_json(
                     "recovery_interval_ticks", "recovery_amount", "season_period_ticks",
                     "season_multipliers", "season_cycle_multipliers", "current_season")
                    if world_details and resource.get(key) is not None},
+                **({"position": resource["position"]}
+                   if world_geometry and resource.get("position") is not None else {}),
             })
         result["world"] = [
             {
@@ -1632,6 +1635,8 @@ def render_observation_json(
                 "route_id": r.get("route_id"),
                 "traversable": bool(r.get("traversable", True)),
                 "terrain": r.get("terrain"),
+                **{key: r[key] for key in ("zone_a", "zone_b", "thaw_level")
+                   if world_geometry and r.get(key) is not None},
                 **{key: r[key] for key in ("movement_speed_multiplier", "slowdown_ends_at_tick")
                    if world_details and key in r},
             }
@@ -1643,7 +1648,7 @@ def render_observation_json(
         repel_threshold = ((episode_info or {}).get("params") or {}).get(
             "repel_threshold")
         result["visible_fauna"] = [
-            _fauna_json(f, repel_threshold) for f in fauna
+            _fauna_json(f, repel_threshold, world_geometry=world_geometry) for f in fauna
         ]
 
     messages = obs.get("messages", []) or []
@@ -1694,7 +1699,7 @@ FAUNA_WIRE_FIELDS = (
 )
 
 
-def _fauna_json(fauna, repel_threshold=None):
+def _fauna_json(fauna, repel_threshold=None, *, world_geometry=False):
     """One visible fauna for the JSON observation (P3 D11): id and zone
     kept, the 0.8.0 fields when present, and for a leviathan the repel
     threshold beside its points."""
@@ -1705,6 +1710,8 @@ def _fauna_json(fauna, repel_threshold=None):
         "behavior_state": fauna.get("behavior_state"),
         "apparent_target": fauna.get("apparent_target"),
     }
+    if world_geometry and fauna.get("position") is not None:
+        entry["position"] = fauna["position"]
     for key in FAUNA_WIRE_FIELDS:
         if fauna.get(key) is not None:
             entry[key] = fauna.get(key)

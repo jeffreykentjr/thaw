@@ -1211,6 +1211,28 @@ def test_world_details_is_explicit_in_manifest_and_historical_registration(tmp_p
     assert any(d.field=="args.world_details" for d in divergences)
 
 
+def test_world_geometry_is_explicit_and_requires_world_details(tmp_path):
+    paths = rlm.output_paths(tmp_path, llm_cell(), 2, 1)
+    command = rlm.build_command(llm_cell(), 2, paths, llm_wall_cap=360)
+    assert '--world-geometry' not in command
+    with pytest.raises(ValueError, match='requires world details'):
+        rlm.build_command(llm_cell(), 2, paths, llm_wall_cap=360, world_geometry=True)
+    command = rlm.build_command(llm_cell(), 2, paths, llm_wall_cap=360,
+                                world_details=True, world_geometry=True)
+    assert command.count('--world-details') == command.count('--world-geometry') == 1
+    args = _args_for(tmp_path, llm_world_details=True, llm_world_geometry=True)
+    simulator = tmp_path / 'sim'
+    simulator.write_bytes(b'fixture')
+    manifest = rlm.build_manifest(args=args, cells=[llm_cell()], scripted_seed_list=[],
+                                  llm_seed_list=[1], git={'head': 'fixture'}, simulator=simulator, created='now')
+    assert manifest['llm_instrument']['world_geometry'] is True
+    assert any(d.field == 'args.world_geometry' for d in rlm.prereg_check(args, [1], [llm_cell()]))
+    parser = rlm.build_arg_parser()
+    missing = parser.parse_args(['--out-dir', str(tmp_path), '--llm-world-geometry'])
+    with pytest.raises(SystemExit):
+        rlm.check_args(parser, missing)
+
+
 def test_scoped_instructions_diverge_from_the_historical_paid_registration(tmp_path):
     args = _args_for(tmp_path)
     divergence = next(d for d in rlm.prereg_check(args, [1], [llm_cell()])

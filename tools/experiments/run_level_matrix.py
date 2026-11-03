@@ -1680,6 +1680,7 @@ def build_command(
     reasoning_replay: str = DEFAULT_REASONING_REPLAY,
     mechanics_in_system_prompt: bool = DEFAULT_MECHANICS_IN_SYSTEM_PROMPT,
     world_details: bool = False,
+    world_geometry: bool = False,
     infrastructure_tools: bool = False,
     economy_tools: bool = False,
     task_brief: str | None = None,
@@ -1916,6 +1917,10 @@ def build_command(
     assigned = assigned_arm_ticks(cell["cadence_arm"])
     if world_details:
         cmd += ["--world-details"]
+    if world_geometry:
+        if not world_details:
+            raise ValueError("world geometry requires world details")
+        cmd += ["--world-geometry"]
     if economy_tools:
         cmd += ["--economy-tools"]
     if task_brief is not None:
@@ -3255,6 +3260,7 @@ def command_for_args(cell: dict, seed: int, paths: dict[str, Path], args) -> lis
         ),
         mechanics_in_system_prompt=mechanics_flag(args),
         world_details=bool(getattr(args, "llm_world_details", False)),
+        world_geometry=bool(getattr(args, "llm_world_geometry", False)),
         infrastructure_tools=bool(getattr(args, "llm_infrastructure_tools", False)),
         economy_tools=bool(getattr(args, "llm_economy_tools", False)),
         task_brief=getattr(args, "llm_task_brief", None),
@@ -3845,6 +3851,7 @@ def _build_manifest(
             ),
             "mechanics_in_system_prompt": mechanics_flag(args),
             **({"world_details": True} if getattr(args, "llm_world_details", False) else {}),
+            **({"world_geometry": True} if getattr(args, "llm_world_geometry", False) else {}),
             **({"infrastructure_tools": True} if getattr(args, "llm_infrastructure_tools", False) else {}),
             **({"economy_tools": True} if getattr(args, "llm_economy_tools", False) else {}),
             **({"task_brief": args.llm_task_brief} if getattr(args, "llm_task_brief", None) is not None else {}),
@@ -4717,6 +4724,7 @@ def print_plan(
         f"reasoning_effort={getattr(args, 'llm_reasoning_effort', REASONING_EFFORT)} "
         f"mechanics_in_system_prompt={mechanics_flag(args)} "
         f"{'world_details=True ' if getattr(args, 'llm_world_details', False) else ''}"
+        f"{'world_geometry=True ' if getattr(args, 'llm_world_geometry', False) else ''}"
         f"{'infrastructure_tools=True ' if getattr(args, 'llm_infrastructure_tools', False) else ''}"
         f"{'economy_tools=True ' if getattr(args, 'llm_economy_tools', False) else ''}"
         f"compaction={getattr(args, 'llm_compaction_mode', DEFAULT_COMPACTION_MODE)}"
@@ -4828,6 +4836,9 @@ def prereg_check(args, llm_seed_list=(), cells=None) -> list:
     if getattr(args, "llm_world_details", False) and (
             cells is None or any(c.get("stratum") == "llm" for c in cells)):
         divs.append(module.Divergence("args.world_details", False, True, "resolved args"))
+    if getattr(args, "llm_world_geometry", False) and (
+            cells is None or any(c.get("stratum") == "llm" for c in cells)):
+        divs.append(module.Divergence("args.world_geometry", False, True, "resolved args"))
     if cells is None or any(c.get("stratum") == "llm" for c in cells):
         from tools.baselines import llm_agent
 
@@ -5908,6 +5919,10 @@ def build_arg_parser() -> argparse.ArgumentParser:
              "in the manifest and divergent from the historical paper instrument.",
     )
     parser.add_argument(
+        "--llm-world-geometry", action="store_true", default=argparse.SUPPRESS,
+        help="Include acting-seat visible geometry; requires --llm-world-details and is recorded in the manifest.",
+    )
+    parser.add_argument(
         "--fake-latency-ms", type=float, default=DEFAULT_FAKE_LATENCY_MS,
         help="Synthetic per-call latency for --llm-provider fake so replay "
         "arms advance the clock.",
@@ -6003,6 +6018,8 @@ def check_args(parser: argparse.ArgumentParser, args) -> None:
         parser.error("--llm-task-brief must contain non-whitespace text")
     if getattr(args, "llm_infrastructure_tools", False) and not getattr(args, "llm_world_details", False):
         parser.error("--llm-infrastructure-tools requires --llm-world-details for visible offers")
+    if getattr(args, "llm_world_geometry", False) and not getattr(args, "llm_world_details", False):
+        parser.error("--llm-world-geometry requires --llm-world-details")
     allowance = getattr(args, "llm_request_allowance_usd", None)
     for flag in ("llm_settle_request_usage", "llm_capture_sdk_requests"):
         if getattr(args, flag, False) and allowance is None:

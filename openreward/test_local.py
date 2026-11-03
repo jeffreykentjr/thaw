@@ -3481,6 +3481,35 @@ def test_world_details_include_only_the_acting_seats_visible_recovery_schedule()
     assert "current_season" not in node and "season_cycle_multipliers" not in node
 
 
+def test_world_details_include_only_visible_route_and_entity_geometry():
+    episode_info, _ = _minimal_episode_info_from_toml("route_phased_6x")
+    obs = _minimal_obs()
+    obs["visible_zones"] = [{"zone_id": 3, "thaw_level": .4}]
+    obs["visible_resources"] = [{"zone_id": 3, "node_id": 17, "resource_type": "GeothermalOre",
+                                 "estimated_quantity": 7, "estimated_quality": .8,
+                                 "position": {"x": 4.0, "y": 5.0}, "accessible": True}]
+    obs["visible_routes"] = [{"route_id": 2, "zone_a": 3, "zone_b": 4, "thaw_level": 0.0,
+                              "traversable": True, "terrain": "frozen"}]
+    obs["visible_fauna"] = [{"fauna_id": 7, "current_zone": 3, "fauna_type": "stalker",
+                             "behavior_state": "idle", "position": {"x": 6.0, "y": 7.0}}]
+    other = _minimal_obs()
+    other["visible_fauna"] = [dict(obs["visible_fauna"][0], fauna_id=99, position={"x": 999.0, "y": 999.0})]
+    legacy = render_observation_json(0, obs, {0: obs, 1: other}, episode_info)
+    old_details = render_observation_json(0, obs, {0: obs, 1: other}, episode_info, world_details=True)
+    detailed = render_observation_json(0, obs, {0: obs, 1: other}, episode_info,
+                                       world_details=True, world_geometry=True)
+    assert "position" not in legacy["world"][0]["resources"][0]
+    assert "position" not in legacy["visible_fauna"][0]
+    assert "position" not in old_details["visible_fauna"][0]
+    assert "position" not in old_details["world"][0]["resources"][0]
+    assert all(key not in legacy["visible_routes"][0] for key in ("zone_a", "zone_b", "thaw_level"))
+    assert detailed["world"][0]["resources"][0]["position"] == {"x": 4.0, "y": 5.0}
+    assert detailed["visible_fauna"][0]["position"] == {"x": 6.0, "y": 7.0}
+    assert {key: detailed["visible_routes"][0][key] for key in ("zone_a", "zone_b", "thaw_level")} == {
+        "zone_a": 3, "zone_b": 4, "thaw_level": 0.0}
+    assert "999.0" not in json.dumps(detailed)
+
+
 def test_raw_cache_is_public_in_both_agent_surfaces():
     episode_info, _ = _minimal_episode_info_from_toml("route_phased_6x")
     obs = _minimal_obs()
