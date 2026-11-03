@@ -31,7 +31,7 @@ SETTINGS = dict(rate=8, minimum_effect=.20, minimum_holding=.90,
                 bootstrap_seed=14001, bootstrap_repeats=2000,
                 model_confirmation_admitted=False)
 
-def validate_storage_decisions(records,cell):
+def validate_storage_decisions(records,cell, *, economy=True, persistent=False, task_brief=None):
     """Reconstruct every decision from the preceding rendered result.
 
     Provider compaction removes the old tool history: its first following
@@ -46,10 +46,10 @@ def validate_storage_decisions(records,cell):
     params=config.get('params',{})
     tools=llm_agent.build_tools(2,synchronous=True,sync_tool_mode='nonblocking',latency_replay=True,
         controlled_agent_id=0,gather_duration=params.get('gather_duration',15),
-        process_duration=params.get('process_duration',30),economy=True)
+        process_duration=params.get('process_duration',30),economy=economy)
     digest=lambda value:hashlib.sha256(value.encode()).hexdigest()
     tool_sha=digest(json.dumps(tools,sort_keys=True,separators=(',',':')))
-    if (header.get('economy_tools') is not True or header.get('reasoning_effort')!='medium'
+    if (header.get('economy_tools', False) is not economy or header.get('reasoning_effort')!='medium'
             or header.get('mechanics_in_system_prompt') is not True
             or header.get('compaction_mode')!='tokens' or header.get('store') is not True
             or header.get('reasoning_replay')!='by_id' or header.get('tick_rate')!=2
@@ -63,9 +63,11 @@ def validate_storage_decisions(records,cell):
         raise ValueError('storage frozen model interface differs')
     seats=header.get('per_agent')
     scripted = cell.get('scripted_collector', False) is True
+    if persistent and scripted:
+        raise ValueError('persistent reference validation does not support a scripted collector')
     seat_tool_shas=[digest(json.dumps(llm_agent.build_tools(2,synchronous=True,sync_tool_mode='nonblocking',
         latency_replay=True,controlled_agent_id=aid,gather_duration=params.get('gather_duration',15),
-        process_duration=params.get('process_duration',30),economy=True),sort_keys=True,separators=(',',':'))) for aid in (0,1)]
+        process_duration=params.get('process_duration',30),economy=economy),sort_keys=True,separators=(',',':'))) for aid in (0,1)]
     if (not isinstance(seats,list) or [s.get('agent_id') for s in seats]!=[0,1]
             or seats[0].get('system_prompt_sha256')!=header['system_prompt_sha256']
             or any(s.get('tool_schema_sha256')!=seat_tool_shas[i]
@@ -76,6 +78,12 @@ def validate_storage_decisions(records,cell):
                    or not s['system_prompt'].startswith(f'ARCHITECTURE: per-agent. You control scientist {i} only.')
                    for i,s in enumerate(seats))):
         raise ValueError('storage per-scientist interfaces differ')
+    if task_brief is not None:
+        block = llm_agent.task_brief_block(task_brief)
+        if any(seat['system_prompt'].count(block) != 1 for seat in seats):
+            raise ValueError('reference shared task brief differs')
+    policies = ({aid: llm_agent.build_fake_policy(cell['policy'], 2, agent_id=aid) for aid in (0, 1)}
+                if persistent else {})
     history={0:[],1:[]};stopped=set();decisions=0
     for index, row in enumerate(records[1:], start=1):
         previous = records[index - 1]
@@ -119,7 +127,8 @@ def validate_storage_decisions(records,cell):
             raise ValueError('storage decision follows a stopped seat or changes its output cap')
         inputs=history[aid]
         policy = 'storage-handoff-collector' if scripted and aid == 0 else cell['policy']
-        expected=llm_agent.build_fake_policy(policy,2,agent_id=aid).decide(
+        actor = policies[aid] if persistent else llm_agent.build_fake_policy(policy,2,agent_id=aid)
+        expected=actor.decide(
             dict(instructions=seats[aid]['system_prompt'],input=inputs))
         try:args=json.loads(row.get('tool_args_json') or '{}')
         except (TypeError,ValueError) as exc:raise ValueError('invalid storage tool arguments') from exc

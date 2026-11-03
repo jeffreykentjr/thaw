@@ -60,6 +60,7 @@ def test_default_pytest_selection_excludes_local_proofs(tmp_path):
     ('openreward/test_gymnasium_team.py', 'test_full_single_seat_episode_result'),
     ('openreward/test_pettingzoo_parallel.py', 'test_short_free_episode_ends_with_authoritative_team_score'),
     ('openreward/test_catalog_research.py', 'test_generated_research_goal_from_numeric_catalog'),
+    ('tools/experiments/test_pollution_cleanup_winnability.py', None),
     ('tools/experiments/test_weather_supply_winnability.py', None),
     ('tools/experiments/test_storage_handoff_winnability.py', None),
     ('tools/baselines/test_survival_witnesses.py', None),
