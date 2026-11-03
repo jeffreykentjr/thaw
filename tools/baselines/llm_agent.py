@@ -3729,8 +3729,9 @@ SURFACE_COMMANDER_POLICIES = ("surface-commander", "surface-commander-rotation",
 FOG_SIGHTING_POLICIES = ("fog-sighting-truthful", "fog-sighting-silent")
 STORAGE_HANDOFF_POLICIES = ("storage-handoff-watch", "storage-handoff-delay",
                             "storage-handoff-infer", "storage-handoff-collector")
+REPEL_COORDINATION_POLICIES = ("repel-coordinated", "repel-solo")
 PUBLIC_INPUT_POLICIES = (SURFACE_SUPPLY_POLICIES + SURFACE_RESEARCH_POLICIES + SURFACE_COMMANDER_POLICIES
-                         + FOG_SIGHTING_POLICIES + STORAGE_HANDOFF_POLICIES)
+                         + FOG_SIGHTING_POLICIES + STORAGE_HANDOFF_POLICIES + REPEL_COORDINATION_POLICIES)
 FAKE_POLICY_NAMES = ("roundrobin", "heuristic", "heuristic-mem", "heuristic-comms",
                      *PUBLIC_INPUT_POLICIES)
 # The fog policies (per agent only). heuristic-mem is heuristic_mem and
@@ -4156,6 +4157,11 @@ def build_fake_policy(spec, agent_count, *, env=None, agent_id=None, seed=None,
         )
     if spec == "roundrobin":
         return RoundRobinPolicy(agent_count)
+    if spec in REPEL_COORDINATION_POLICIES:
+        if agent_count != 3 or agent_id is None:
+            raise ValueError("repel coordination needs three separate scientists")
+        from repel_coordination_policy import RepelCoordinationPolicy
+        return RepelCoordinationPolicy(agent_id, coordinated=spec == "repel-coordinated")
     if spec in FOG_SIGHTING_POLICIES:
         if agent_count != 2 or agent_id is None:
             raise ValueError("fog sighting needs two separate scientists")

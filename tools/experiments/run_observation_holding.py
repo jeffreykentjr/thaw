@@ -216,7 +216,7 @@ def summarize(rows,design='initial',rehearsal=False):
 def inspect(directory,cell,pool,decision_validator=validate_visible_decisions):
     records=[json.loads(l) for l in (directory/'trace.jsonl').read_text().splitlines()]
     header=records[0]
-    if header.get('reference_policy')!=cell['policy'] or header.get('agent_count')!=2:
+    if header.get('reference_policy')!=cell['policy'] or header.get('agent_count')!=cell.get('agent_count', 2):
         raise ValueError('holding reference policy or scientist count differs')
     decision_validator(records,cell)
     # The provider factory is frozen code; every decision is a pure function of
