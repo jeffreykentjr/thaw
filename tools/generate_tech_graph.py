@@ -15,6 +15,7 @@ import toml
 
 ROOT = Path(__file__).resolve().parents[1]
 ITEMS = ("heat_cell", "fuel_rod")
+CHOICE_ITEMS = (*ITEMS, "filter_compound")
 SUBSYSTEMS = ("thermal", "power", "biofilter")
 CONFIG_FIELDS = {"schema_version", "id", "split", "source_episode", "depth",
                  "branching", "prerequisites_per_node", "drain_multiplier",
@@ -106,12 +107,21 @@ def generate_tree(config: dict, seed: int) -> dict:
                 # Carry every exclusive route forward instead of allowing the
                 # seeded parent draw to strand one choice without a goal.
                 prerequisites = [previous[index % len(previous)]]
+            elif level == config["choice_level"]:
+                # Give every exclusive option the same reachable prerequisite.
+                # A deposit that completes it cannot also commit a choice:
+                # the simulator reads prerequisites from before the deposit.
+                prerequisites = [previous[0]]
             else:
                 ranked = sorted(previous, key=lambda parent: _rank(
                     seed, config["id"], node_id, "prerequisite", parent))
                 prerequisites = ranked[:min(config["prerequisites_per_node"], len(previous))]
             item = ITEMS[int.from_bytes(_rank(seed, config["id"], node_id,
                                                "item", "")[:8], "big") % len(ITEMS)]
+            if level == config["choice_level"]:
+                candidates = ITEMS if config["branching"] == 2 else CHOICE_ITEMS
+                item = sorted(candidates, key=lambda value: _rank(
+                    seed, config["id"], f"r{level}_choice", "choice_item", value))[index]
             subsystem = SUBSYSTEMS[int.from_bytes(_rank(seed, config["id"], node_id,
                                                         "effect", "")[:8], "big")
                                        % len(SUBSYSTEMS)]
@@ -153,7 +163,7 @@ def validate_tree(tree: dict) -> None:
             raise GeneratorError(f"tech node {name} has missing, duplicate or forward prerequisite")
         trigger = node["trigger"]
         if not isinstance(trigger, dict) or trigger.get("type") != "station_deposit" \
-                or trigger.get("item") not in ITEMS \
+                or trigger.get("item") not in CHOICE_ITEMS \
                 or set(trigger) != {"type", "item"}:
             raise GeneratorError(f"tech node {name} has unsupported trigger")
         effect = node["effect"]
@@ -216,7 +226,7 @@ def make_witness(tree: dict, goal_nodes: list[str] | None = None,
         if ((target <= current) if goal_mode == "all" else bool(target & current)):
             solution = (current, plan)
             break
-        for item in ITEMS:
+        for item in CHOICE_ITEMS:
             next_unlocked = set(current)
             next_choices = dict(selected)
             committed = _deposit(tree, next_unlocked, item, next_choices)
@@ -254,7 +264,7 @@ def verify_witness(tree: dict, witness: dict,
     choices: dict[str, str] = {}
     for step, deposit in enumerate(witness["deposits"]):
         if (not isinstance(deposit, dict) or set(deposit) != {"item", "committed"}
-                or deposit["item"] not in ITEMS):
+                or deposit["item"] not in CHOICE_ITEMS):
             raise GeneratorError(f"tech witness deposit {step} is invalid")
         committed = _deposit(tree, unlocked, deposit["item"], choices)
         if not committed or committed != deposit["committed"]:

@@ -73,6 +73,13 @@ The additional generated research training samples
 completed with the legal-action reference while matched passive controls did
 not. A second execution matched their non-wall results. These are training
 development samples, not a held-out generalization result.
+The branching training samples
+also passed with matched passive controls and repeated action schedules. The
+reference chose the same branch in all ten. Eight graphs gave both choices the
+same trigger, making the second branch unreachable under ordered commitment.
+The repaired generator
+gives choices distinct triggers. Local physical checks cover both options on
+all ten affected seeds and each option of a three-way choice on one seed.
 
 The observed-delay reference diagnostic
 now has a complete, independently audited 72-episode repeat. Its two earlier

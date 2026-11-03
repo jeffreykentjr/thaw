@@ -155,8 +155,9 @@ def evaluate(seeds: tuple[int, ...], binary: Path,
     return {
         "schema_version": 1,
         "status": "passed" if not failures else "failed",
-        "scope": ("public_train_development_only" if profile == "train"
-                  else "public_heldout_smoke_development_only"),
+        "scope": {"train": "public_train_development_only",
+                  "branches": "public_branch_train_development_only",
+                  "public-heldout-dev": "public_heldout_smoke_development_only"}[profile],
         "benchmark_admitted": False,
         "heldout_evaluation": False,
         "generator_config": str(config.relative_to(ROOT)),
@@ -179,11 +180,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--profile", choices=tuple(PROFILES), default="train")
     parser.add_argument("--seeds", help="comma-separated seeds; defaults to the profile's public set")
     parser.add_argument("--goal-budget-tick", type=int,
-                        help="defaults to 2000 for train or the 3000-tick scenario horizon")
+                        help="defaults to 2000 for the train profile or the 3000-tick scenario horizon")
     args = parser.parse_args(argv)
     try:
-        default_seeds = (PUBLIC_TRAIN_SEEDS if args.profile == "train" else
-                         tuple(load_config(PUBLIC_HELDOUT_DEV)["public_smoke_seeds"]))
+        default_seeds = (tuple(load_config(PUBLIC_HELDOUT_DEV)["public_smoke_seeds"])
+                         if args.profile == "public-heldout-dev" else PUBLIC_TRAIN_SEEDS)
         seeds = (parse_seeds(args.seeds) if args.seeds is not None else default_seeds)
         report = evaluate(seeds, args.sim_binary, args.goal_budget_tick,
                           args.profile)
