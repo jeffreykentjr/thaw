@@ -52,6 +52,14 @@ feeding and dispersal continues the same behavior. It uses no random draws.
 Scientists see the new stock and the dispersal event only when both patches
 and the carrier are within their normal perception.
 
+A short fake-provider check exercises the model observation path with the
+example's normal sight and with limited sight. The normal view receives the
+carrier, its visible position, the replenished patch and the dispersal event;
+the limited view receives neither the hidden patch nor that event. This checks
+the interface and visibility boundary, not a calibrated ecology task or model
+performance. The full simulator test also checks the no-carrier control and
+snapshot continuation of stored cargo.
+
 Seed carriers are a compiled built-in denizen, with behavior tuned by episode
 data. This does not yet let an episode define an arbitrary species or provide
 one shared behavior, perception, memory, and needs contract for wildlife,

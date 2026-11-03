@@ -47,3 +47,9 @@ original Xenoflora forager.
 This example demonstrates a mechanic and has no mission victory objective.
 The species use the ordinary deterministic foraging loop and need no random
 draws. Species identity survives snapshots and restore.
+
+A short fake-provider check exercises the model observation path. It sees both
+species, their different resource consumption and a birth when they are in
+sight. With limited sight, neither the animals nor their feeding and birth
+events reach the controller. This checks the interface and visibility boundary,
+not a calibrated wildlife task or model performance.

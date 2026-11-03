@@ -997,6 +997,86 @@ def test_visible_fauna_position_reaches_actual_tool_results_only_with_geometry(t
 
 
 @requires_sim
+def test_authored_forager_species_and_birth_follow_model_sight(tmp_path):
+    import toml
+
+    config = toml.load(Path(__file__).resolve().parents[2] / "episodes/authored_forager_species_dev.toml")
+    script = _scripted(tmp_path, [
+        ("advance_ticks", {"agent_id": 0, "ticks": 1}),
+        ("advance_ticks", {"agent_id": 0, "ticks": 3}),
+    ])
+    observations = {}
+    for name, sight in (("visible", 100.0), ("limited", 1.0)):
+        config["agents"]["perception_range"] = sight
+        episode = tmp_path / f"forager_{name}.toml"
+        episode.write_text(toml.dumps(config))
+        _, _, steps = _run_episode(
+            tmp_path, conversation_mode="stateless", cache_mode="explicit", max_steps=2,
+            tag=name,
+            extra_args=("--config", str(episode), "--fake-policy", f"scripted:{script}",
+                        "--world-details", "--world-geometry"),
+        )
+        rows = [r for r in steps if r.get("action_name") == "advance_ticks"]
+        assert len(rows) == 2 and all(not r["observation_truncated"] for r in rows)
+        observations[name] = [json.loads(r["tool_result_content"]) for r in rows]
+
+    feeding, birth = observations["visible"]
+    assert {f["fauna_type"] for f in feeding["visible_fauna"]} == {"patch_grazer", "ore_mite"}
+    resources = {r["type"]: r["quantity"] for z in feeding["world"]
+                 if z["zone_id"] == 0 for r in z["resources"]}
+    assert resources["XenofloraSample"] == pytest.approx(19.5)
+    assert resources["GeothermalOre"] == pytest.approx(19.25)
+    assert sum(f["fauna_type"] == "patch_grazer" for f in birth["visible_fauna"]) == 2
+    assert any("forager_born" in event for event in birth.get("events", []))
+    for view in observations["limited"]:
+        assert not view.get("visible_fauna")
+        assert all("forager_fed" not in event and "forager_born" not in event
+                   and "fauna_spawned" not in event
+                   for event in view.get("events", []))
+        assert "patch_grazer" not in json.dumps(view) and "ore_mite" not in json.dumps(view)
+
+
+@requires_sim
+def test_seed_carrier_effect_reaches_only_a_sufficiently_visible_model(tmp_path):
+    import toml
+
+    config = toml.load(Path(__file__).resolve().parents[2] / "episodes/seed_carrier_dev.toml")
+    script = _scripted(tmp_path, [
+        ("advance_ticks", {"agent_id": 0, "ticks": 1}),
+        ("advance_ticks", {"agent_id": 0, "ticks": 1}),
+    ])
+    observations = {}
+    for name, sight in (("visible", 100.0), ("limited", 2.0)):
+        config["agents"]["perception_range"] = sight
+        episode = tmp_path / f"carrier_{name}.toml"
+        episode.write_text(toml.dumps(config))
+        _, header, steps = _run_episode(
+            tmp_path, conversation_mode="stateless", cache_mode="explicit", max_steps=2,
+            tag=name,
+            extra_args=("--config", str(episode), "--fake-policy", f"scripted:{script}",
+                        "--world-details", "--world-geometry"),
+        )
+        rows = [r for r in steps if r.get("action_name") == "advance_ticks"]
+        assert len(rows) == 2 and all(not r["observation_truncated"] for r in rows)
+        if name == "limited":
+            assert "NODE DIRECTORY" not in header["system_prompt"]
+        observations[name] = [json.loads(r["tool_result_content"]) for r in rows]
+
+    before, after = observations["visible"]
+    carrier = next(f for f in after["visible_fauna"] if f["fauna_type"] == "seed_carrier")
+    assert carrier["position"] == {"x": 2.0, "y": 0.0}
+    target_before = next(z for z in before["world"] if z["zone_id"] == 1)["resources"][0]
+    target_after = next(z for z in after["world"] if z["zone_id"] == 1)["resources"][0]
+    assert target_before["quantity"] == 0.0
+    assert target_after["quantity"] == pytest.approx(4.0, abs=0.11)
+    assert any("seed_carrier_dispersed" in event for event in after.get("events", []))
+    for view in observations["limited"]:
+        assert all(zone.get("zone_id") != 1 for zone in view.get("world", []))
+        assert all(node["node_id"] != target_after["node_id"] for node in view.get("known_nodes", []))
+        assert all("seed_carrier_dispersed" not in event for event in view.get("events", []))
+
+
+@requires_sim
 @pytest.mark.parametrize("rich", [False, True])
 def test_season_cycle_reaches_actual_tool_results_only_when_requested(tmp_path, rich):
     path = _scripted(tmp_path, [
