@@ -1,0 +1,70 @@
+{
+  "status": "complete",
+  "episodes": 240,
+  "model_calls": 0,
+  "model_confirmation_admitted": false,
+  "groups": [
+    {
+      "controller": "luna6m",
+      "status": "reference_gate_passed",
+      "wins": [
+        {
+          "world": "normal",
+          "policy": "role-handoff-aware",
+          "wins": 30
+        },
+        {
+          "world": "normal",
+          "policy": "role-handoff-fixed",
+          "wins": 30
+        },
+        {
+          "world": "reversed",
+          "policy": "role-handoff-aware",
+          "wins": 30
+        },
+        {
+          "world": "reversed",
+          "policy": "role-handoff-fixed",
+          "wins": 0
+        }
+      ],
+      "paired_effect": 1,
+      "paired_interval_95": [
+        1,
+        1
+      ]
+    },
+    {
+      "controller": "solm",
+      "status": "reference_gate_passed",
+      "wins": [
+        {
+          "world": "normal",
+          "policy": "role-handoff-aware",
+          "wins": 30
+        },
+        {
+          "world": "normal",
+          "policy": "role-handoff-fixed",
+          "wins": 30
+        },
+        {
+          "world": "reversed",
+          "policy": "role-handoff-aware",
+          "wins": 30
+        },
+        {
+          "world": "reversed",
+          "policy": "role-handoff-fixed",
+          "wins": 0
+        }
+      ],
+      "paired_effect": 1,
+      "paired_interval_95": [
+        1,
+        1
+      ]
+    }
+  ]
+}
