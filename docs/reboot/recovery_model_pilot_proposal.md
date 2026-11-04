@@ -52,9 +52,9 @@ Recompute it immediately before any launch; this snapshot is not an
 allocation. Plan-only checks using a 1 USD per-episode reservation floor and
 `--llm-request-allowance-usd 1 --llm-settle-request-usage
 --llm-capture-sdk-requests` enumerated exactly twenty episodes per regional
-model, with no paused cells and no provider requests. The paid binary must be
-a validated release build. The scripted references used the recorded debug
-build, so release-build equivalence must be checked before choosing a binary.
+model, with no paused cells and no provider requests. The paid binary must be a validated release build. The
+[release-build compatibility repeat](../../rebuttal/runs/arxiv_recovery_pilot_controls_20261104/RELEASE.md)
+passed on the same control seeds; the exact release binary must be preserved.
 
 The matrix launcher now exposes both exact episode configs as the
 `flood_recovery` family and requires matched prompt settings. Before

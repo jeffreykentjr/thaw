@@ -60,3 +60,6 @@ chmod +x /path/to/restored/data/thaw-sim
 .venv/bin/python /path/to/restored/data/source/replay_restored.py \
     --data /path/to/restored/data --sim-binary /path/to/restored/data/thaw-sim --workers 6
 ```
+
+A separate [release-build compatibility repeat](RELEASE.md) passed on the
+same seeds; it is not independent generalization evidence.

@@ -32,6 +32,7 @@ which cells ran where.
 
 | label | checkout | what it holds | objects | GB |
 |---|---|---|---:|---:|
+| `recovery-pilot-controls-release-20261104` | main checkout | Release-build repeat of pilot controls, simulator, traces, audits and relocated replay; restored sample hashes and 24 replays pass | 451 | 0.1731 |
 | `recovery-pilot-controls-20261104` | main checkout | Pilot-seed sampled and synthetic measured recovery controls, simulator, traces, audits and relocated replay; restored sample hashes and 24 replays pass | 450 | 0.4653 |
 | `weather-current-20261104` | main checkout | Current-instruction weather repeat, both simulators, raw traces and full replay verification; downloaded manifest and trace match | 1211 | 6.1787 |
 | `flood-recovery-screen-20261104` | main checkout | Fresh-seed flood recovery screen, source pools, simulator, traces, raw audit and relocated replay; restored sample hashes and 12 replays pass | 1157 | 0.4565 |
