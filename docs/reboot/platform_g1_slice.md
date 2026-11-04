@@ -305,3 +305,18 @@ control. The policy reads only the Gymnasium numeric catalog arrays, and the
 other scientist idles. Public seeds 0 and 1 win through both choices at tick
 20; the no-action control is partial. The sample is a development baseline,
 not a learned policy or a held-out evaluation.
+
+For the configurable research graph, a local simulator regression also plays
+all three choices in three-level trees with the exclusive choice at level one
+or two, and in five-level trees with the choice at level three. On development
+seeds 201 and 202, all eighteen playthroughs reached the requested final node
+by tick 1591, with exactly the requested exclusive branch committed. Run the
+full playthroughs locally with:
+
+```
+THAW_SIM_BINARY=target/debug/thaw-sim .venv/bin/python -m pytest -q \
+    -m local_validation tools/test_generated_research_policy.py -k deeper
+```
+
+This checks authored choice placement and legal play, not difficulty,
+unseen-seed generalization, or model performance.
