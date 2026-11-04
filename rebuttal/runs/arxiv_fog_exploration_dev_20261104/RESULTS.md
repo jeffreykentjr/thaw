@@ -22,4 +22,6 @@ The simulator SHA-256 was
 `be4a2e6a4df01d098e351a6b9b259da2a7c6733cff8483bc9d2e65482d08a6e6`.
 A separately declared fresh-seed diagnostic is described in the
 [design](../../../docs/reboot/fog_exploration_control.md). Raw development
-outputs still need private archiving.
+outputs are in the private `fog-exploration-control-20261104`
+[archive](../../../docs/reboot/run_archive.md); all downloaded files match their
+recorded hashes.

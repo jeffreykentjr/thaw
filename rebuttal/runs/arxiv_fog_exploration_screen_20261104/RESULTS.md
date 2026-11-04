@@ -23,9 +23,10 @@ used the [predeclared design](../../../docs/reboot/fog_exploration_control.md).
 
 The exact producer is `archive/fog-exploration-control-20261104`; simulator
 SHA-256 was `be4a2e6a4df01d098e351a6b9b259da2a7c6733cff8483bc9d2e65482d08a6e6`.
-The raw bundle is staged locally at `target/fog-exploration-fresh-20261104`;
-private archiving awaits valid AWS credentials. With a checkout of the source
-tag, matching simulator and restored raw bundle, run:
+The raw bundle and development probes are in the private
+`fog-exploration-control-20261104` [archive](../../../docs/reboot/run_archive.md).
+All downloaded screen and development files match their recorded hashes. With a
+checkout of the source tag, matching simulator and restored raw bundle, run:
 
 ```sh
 .venv/bin/python rebuttal/runs/arxiv_fog_exploration_screen_20261104/audit.py \
