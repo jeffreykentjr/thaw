@@ -802,3 +802,163 @@ def test_per_agent_rows_are_their_own_cells(tmp_path):
     split = _cell(analysis, "terra_peragent", "E133B50", "paused")
     assert central["n"] == 3 and split["n"] == 3
     assert central["median_s"] > split["median_s"]
+
+
+def test_endurance_analysis_rejects_scenario_rows(tmp_path):
+    from tools.experiments.analyze_level_matrix import classify
+
+    row = _row('luna6m', 'RECOVERYON', 'replay_f1', 42, 'partial', 600,
+               stratum='llm')
+    row['mode'] = 'scenario'
+    with pytest.raises(ValueError, match='not endurance survival data'):
+        classify(row)
+    path = tmp_path / 'scenario.jsonl'
+    path.write_text(json.dumps(row) + '\n')
+    with pytest.raises(ValueError, match='not endurance survival data'):
+        build_analysis([path], base_seed=1, repeats=20)
+    later = dict(row, attempt=2, mode='endurance', outcome='win')
+    path.write_text(json.dumps(row) + '\n' + json.dumps(later) + '\n')
+    with pytest.raises(ValueError, match='not endurance survival data'):
+        build_analysis([path], base_seed=1, repeats=20)
+
+
+@pytest.mark.parametrize('change', [
+    {'mode': None, 'outcome': 'partial'},
+    {'mode': None, 'outcome': 'timeout'},
+    {'mode': None, 'scenario_results': [{'met': True}]},
+    {'mode': None, 'config': 'flood_recovery_supply_dev', 'outcome': 'action_budget_exhausted'},
+])
+def test_endurance_analysis_rejects_scenario_rows_without_mode(change):
+    from tools.experiments.analyze_level_matrix import classify
+
+    row = _row('luna6m', 'RECOVERYON', 'replay_f1', 42, 'win', 600, stratum='llm')
+    row.update(change)
+    with pytest.raises(ValueError, match='not endurance survival data'):
+        classify(row)
+
+
+def _recovery_rows(seeds=(42,)):
+    from tools.experiments import analyze_recovery_pilot as recovery
+
+    rows = []
+    for model in recovery.MODELS:
+        for world, (level, config, digest) in recovery.WORLDS.items():
+            for clock, (arm, clock_mode) in recovery.CLOCKS.items():
+                for seed in seeds:
+                    rows.append({
+                        'condition_id': recovery.expected_id(model, world, clock),
+                        'controller': model, 'stratum': 'llm', 'seed': seed, 'attempt': 1,
+                        'config': config, 'config_sha256': digest, 'level': level,
+                        'architecture': 'per-agent', 'clock_mode': clock_mode,
+                        'served_model': recovery.SERVED_MODELS[model],
+                        'latency_replay_rate': 8.0, 'mode': 'scenario', 'outcome': 'partial',
+                        'scenario_results': [{'criterion': recovery.CRITERION, 'met': False}],
+                        'infra_excluded': False,
+                        'censored': False, 'censor_reason': None,
+                        'injected_latency_sha256': recovery.POOL_DIGESTS[model] if clock == 'sampled' else None,
+                        'injected_latency_n': recovery.POOL_SIZES[model] if clock == 'sampled' else None,
+                        'injected_latency_seed': seed if clock == 'sampled' else None,
+                        'system_prompt_sha256': recovery.PROMPT_SHA, 'tool_schema_sha256': recovery.TOOLS_SHA,
+                        'clock_diagnostics': {'charges_match': True, 'precise_inputs_match': True,
+                                              'invalid_rows': 0, 'missing_clock_inputs': 0,
+                                              'precise_input_rows': 1},
+                        'tokens_prompt': 100, 'tokens_completion': 20, 'tokens_cached': 30,
+                        'tokens_cache_write': 10, 'cost_usd': 0.0, 'pricing_basis': 'fake',
+                    })
+    return rows
+
+
+def test_recovery_analysis_keeps_mission_nonwins_distinct_from_death():
+    from tools.experiments import analyze_recovery_pilot as recovery
+
+    rows = _recovery_rows()
+    report = recovery.analyze(rows, [42])
+    assert report['status'] == 'rehearsal_complete' and report['pricing_basis'] == 'fake'
+    assert all(cell['nonwin'] == 1 and cell['success_bounds'] == [0, 0] for cell in report['cells'])
+    assert all(item['paired_difference_bounds'] == [0, 0] for item in report['contrasts'])
+    assert all(cost['modeled_cost_usd'] == 0 for cost in report['team_costs'].values())
+
+
+def test_recovery_analysis_preserves_uncertainty_and_rejects_false_matches():
+    from tools.experiments import analyze_recovery_pilot as recovery
+
+    rows = _recovery_rows()
+    rows[0].update(outcome='seat_model_budget_exhausted', censored=True, censor_reason='seat_model_budget')
+    rows[1]['system_prompt_sha256'] = 'wrong'
+    rows[3]['injected_latency_seed'] = 99
+    report = recovery.analyze(rows[:-1], [42])
+    assert report['status'] == 'incomplete'
+    assert sum(cell['censored'] for cell in report['cells']) == 1
+    assert sum(cell['invalid'] for cell in report['cells']) == 2
+    assert sum(cell['missing'] for cell in report['cells']) == 1
+    assert all(cell['success_bounds'] in ([0, 0], [0, 1]) for cell in report['cells'])
+    assert any(item['paired_difference_bounds'] != [0, 0] for item in report['contrasts'])
+    with pytest.raises(ValueError, match='duplicate attempt'):
+        recovery.analyze(rows + [dict(rows[0])], [42])
+
+
+def test_recovery_analysis_counts_failed_attempt_cost_and_detects_unverified_usage():
+    from tools.experiments import analyze_recovery_pilot as recovery
+
+    rows = _recovery_rows()
+    reconciled = {'cost_reconciles': True, 'token_totals_match': True,
+                  'cache_subclasses_within_prompt': True}
+    failed = dict(rows[0], outcome='infrastructure_failure', infra_excluded=True,
+                  cost_usd=0.25, pricing_basis='bedrock_list', attempt=1,
+                  request_allowance_accounting_verified=True, seat_usage_reconciliation=reconciled)
+    for row in rows:
+        row.update(pricing_basis='bedrock_list', request_allowance_accounting_verified=True,
+                   seat_usage_reconciliation=reconciled)
+    rows[0]['attempt'] = 2
+    report = recovery.analyze([failed] + rows, [42])
+    assert report['status'] == 'complete'
+    assert report['team_costs']['luna6m']['modeled_cost_usd'] == 0.25
+    assert report['team_costs']['luna6m']['attempts'] == 5
+    failed['request_allowance_accounting_verified'] = False
+    report = recovery.analyze([failed] + rows, [42])
+    assert report['status'] == 'incomplete'
+    assert report['team_costs']['luna6m']['modeled_cost_usd'] is None
+    failed['request_allowance_accounting_verified'] = True
+    failed['seat_usage_reconciliation'] = None
+    report = recovery.analyze([failed] + rows, [42])
+    assert report['status'] == 'incomplete'
+    assert report['team_costs']['luna6m']['modeled_cost_usd'] is None
+    duplicate = dict(rows[0], attempt=3)
+    with pytest.raises(ValueError, match='multiple valid attempts'):
+        recovery.analyze(rows + [duplicate], [42])
+
+
+@pytest.mark.parametrize('field,value', [
+    ('served_model', 'global.openai.gpt-6-luna'),
+    ('config_sha256', 'wrong'),
+    ('tool_schema_sha256', 'wrong'),
+    ('clock_diagnostics', {'charges_match': False, 'precise_inputs_match': True}),
+    ('clock_diagnostics', {'charges_match': True, 'precise_inputs_match': True,
+                           'invalid_rows': 0, 'missing_clock_inputs': 1, 'precise_input_rows': 1}),
+    ('scenario_results', [{'met': True}]),
+    ('scenario_results', [{'criterion': 'unrelated criterion', 'met': False}]),
+    ('censored', True),
+    ('injected_latency_sha256', 'wrong'),
+    ('injected_latency_n', 1),
+])
+def test_recovery_analysis_rejects_unmatched_or_contradictory_evidence(field, value):
+    from tools.experiments import analyze_recovery_pilot as recovery
+
+    rows = _recovery_rows()
+    # The second row is the sampled Luna flood cell.
+    rows[1][field] = value
+    report = recovery.analyze(rows, [42])
+    assert report['status'] == 'incomplete'
+    assert sum(cell['invalid'] for cell in report['cells']) == 1
+    cell = next(c for c in report['cells'] if c['model'] == 'luna6m'
+                and c['world'] == 'flood' and c['clock'] == 'sampled')
+    assert cell['success_bounds'] == [0, 1]
+
+
+def test_recovery_analysis_rejects_mixed_fake_and_paid_bases():
+    from tools.experiments import analyze_recovery_pilot as recovery
+
+    rows = _recovery_rows()
+    rows[0]['pricing_basis'] = 'bedrock_list'
+    with pytest.raises(ValueError, match='different pricing or instrument bases'):
+        recovery.analyze(rows, [42])

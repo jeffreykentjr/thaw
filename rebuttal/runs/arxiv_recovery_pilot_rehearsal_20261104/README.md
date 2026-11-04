@@ -58,3 +58,17 @@ prompt and tool schema hashes, conversation and cache modes, reasoning replay,
 architecture, and agent count for both regional models. The screen used
 sampled timing; this input comparison does not establish a measured-clock
 scripted gate or a model result.
+
+An additional seed-42 fake rehearsal enabled the proposed 1 USD per-seat
+request allowance, usage settlement and SDK request capture for all eight
+cells. The four Luna-labeled cells reached tick 600 with `partial`; all four
+Sol-labeled cells were censored by the allowance, at tick 210 in both measured
+cells and ticks 497 and 507 in the sampled cells. The recovery analyzer reports
+the latter as unknown outcomes, with success bounds of zero to one, rather
+than losses. The inputs and fake token usage are synthetic, so this is neither
+a model result nor a forecast of real cost. It does show that this guard can
+prevent the proposed design from reaching its horizon. The local outputs are
+under `target/flood-runner-lunaguarded` and `target/flood-runner-solguarded`;
+the analysis is `target/recovery-guard-analysis-fake.json`. Replay reproduced
+the four terminal scores and metrics and the four stopped snapshots and metrics
+using the same debug simulator. No hosted calls were made.
