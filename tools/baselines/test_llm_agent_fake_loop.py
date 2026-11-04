@@ -1329,3 +1329,61 @@ def test_flood_route_supply_completes_through_model_tools(tmp_path):
     replayed = replay_session.replay_session(
         replay_session.load_session(trace, result=result_log), log=lambda *_: None)
     assert replayed['passed'] and 'score' in replayed['references'], replayed
+
+
+@requires_sim
+def test_flood_recovery_failure_and_alternate_route_reach_model_tools(tmp_path):
+    calls = [
+        ('observe', {'agent_id': 0}),
+        ('move_to', {'agent_id': 0, 'target_zone': 4}),
+        ('advance_ticks', {'agent_id': 0, 'ticks': 140}),
+        ('move_to', {'agent_id': 0, 'target_zone': 1}),
+        ('observe', {'agent_id': 0}),
+        ('move_to', {'agent_id': 0, 'target_zone': 3}),
+        ('advance_ticks', {'agent_id': 0, 'ticks': 30}),
+        ('observe', {'agent_id': 0}),
+    ]
+    script = _scripted(tmp_path, calls, name='flood-recovery-tools.json')
+    _, _, rows = _run_episode(
+        tmp_path, conversation_mode='stateless', cache_mode='explicit', max_steps=len(calls),
+        tag='_flood_recovery_tools',
+        extra_args=('--config', 'flood_recovery_supply_dev', '--fake-policy', f'scripted:{script}',
+                    '--world-details', '--world-geometry'),
+    )
+    moves = [row for row in rows if row.get('action_name') == 'move_to']
+    assert [row['action_result'] for row in moves] == ['pending', 'failed_precondition', 'pending']
+    views = [json.loads(row['tool_result_content']) for row in rows
+             if row.get('action_name') == 'observe']
+    assert views[1]['agent']['last_action_outcome']['result'] == 'failed_precondition'
+    assert views[-1]['agent']['zone'] == 3
+    routes = {route['route_id']: route['traversable'] for route in views[1]['visible_routes']}
+    assert routes[1] is False and routes[2] is False
+    assert routes[3] is True and routes[4] is True
+
+
+@requires_sim
+@pytest.mark.parametrize('hint', ('on', 'off'))
+def test_flood_and_control_prompts_match_with_explicit_common_hint(tmp_path, hint):
+    import toml
+
+    episode = Path(__file__).resolve().parents[2] / 'episodes/flood_recovery_supply_dev.toml'
+    config = toml.load(episode)
+    config['disasters'] = []
+    control = tmp_path / 'no_flood.toml'
+    control.write_text(toml.dumps(config))
+    script = _scripted(tmp_path, [('observe', {'agent_id': 0})], name='flood-prompt.json')
+    prompts, views = [], []
+    for name, path in (('flood', episode), ('control', control)):
+        _, header, steps = _run_episode(
+            tmp_path, conversation_mode='stateless', cache_mode='explicit', max_steps=1,
+            tag=f'_flood_prompt_{hint}_{name}',
+            extra_args=('--config', str(path), '--fake-policy', f'scripted:{script}',
+                        '--condition-header', 'off', '--flood-rules', hint,
+                        '--world-details', '--world-geometry'),
+        )
+        prompts.append(header['system_prompt'])
+        views.append(json.loads(next(row['tool_result_content'] for row in steps
+                                     if row.get('action_name') == 'observe')))
+    assert prompts[0] == prompts[1]
+    assert views[0] == views[1]
+    assert ('Routes can FLOOD mid-episode' in prompts[0]) is (hint == 'on')

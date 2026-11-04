@@ -176,3 +176,17 @@ scripted collector that does not change the cache after storing the stack.
 Use this brief only when the experiment actually fixes that teammate behavior.
 The receiver still has to observe the cache to distinguish the rules. This is an input contract for a
 future calibration, not evidence that either models or the task have passed.
+
+## Matching flood instructions
+
+By default, the matrix runner chooses the flood hint separately from each
+config. That preserves historical inputs but makes a flood and no-flood pair
+carry different system instructions. For a matched comparison, pass
+`--llm-flood-rules off` for both worlds to match the recent scripted flood
+screens, or `--llm-flood-rules on` for both when a shared flood explanation is
+part of the experiment. Also set `--llm-condition-header off` when the
+condition names reveal the intervention. Explicit flood-hint settings appear
+in condition IDs and the manifest; they do not reuse the automatic setting's
+run identity. Both hint settings have been checked through actual fake-provider
+model requests on the matched recovery configs. A new model task still needs
+its own calibration and authorization.

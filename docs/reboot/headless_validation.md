@@ -59,6 +59,22 @@ routes. Roles and scale retain their separate evidence gaps. A
 passing fresh-seed scripted screen
 under both timing pools. It does not establish model reasoning or recovery.
 
+The flooded-waypoint recovery screen
+passed with fixed and passive controls under both sampled timing pools. It
+tests recovery after a refusal, while the simulator finds the alternate route.
+It does not establish model behavior or escape from a flooded occupied route.
+A separate local probe placed the flood on the route occupied by the
+scientist at tick 5. A return command failed while the route was closed; the
+scientist remained on it until reopening. This is the documented route
+commitment rule; a retreat mechanic would require a separate design and
+validation.
+The matrix runner normally selects flood instructions from each config, which
+would give flood and no-flood controls different prompts. Its explicit common
+hint setting permits matched inputs; the scripted screens used the hint off.
+A [model pilot proposal](recovery_model_pilot_proposal.md) remains conditional
+on a model-facing calibration, admission and separate spending authorization;
+the launcher has passed a full fake-provider action and replay rehearsal.
+
 The role-aware cache handoff
 passed its matched thirty-seed scripted gate and fresh replay under both timing
 pools. It tests allocation from each scientist's visible skills in a stated
