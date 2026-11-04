@@ -32,6 +32,7 @@ which cells ran where.
 
 | label | checkout | what it holds | objects | GB |
 |---|---|---|---:|---:|
+| `forager-carrier-screen-20261104` | main checkout | Fresh-seed forager supply-window screen, source pools, simulator, traces, raw audit and relocated replay; downloaded sample checksums and eight replays pass | 798 | 0.4037 |
 | `repel-current-20261104` | main checkout | Current-instruction coordinated-repel repeat, simulator, fauna logs, verification log and checksums; downloaded manifest and fauna log match | 1450 | 0.7768 |
 | `fog-current-20261104` | main checkout | Current-instruction fog source-reporting repeat, simulator, verification log and checksums; downloaded manifest and trace match | 1210 | 0.6478 |
 | `pollution-current-20261104` | main checkout | Current-instruction pollution cleanup repeat, simulator, verification log and checksums; downloaded manifest and trace match | 1210 | 0.7150 |

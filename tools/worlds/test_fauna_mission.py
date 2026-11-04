@@ -177,3 +177,29 @@ def test_seed_carrier_supply_shows_replenishment_in_the_reachable_patch(tmp_path
             assert bool(offers) is expected
             if expected:
                 assert offers[0]['position'] == {'x': 18.0, 'y': 0.0}
+
+
+def test_forager_consumes_carrier_stock_in_the_reachable_patch(tmp_path):
+    import toml
+    from openreward.python_api import ThawMultiSeat
+
+    try:
+        sim_manager._find_thaw_sim_binary()
+    except FileNotFoundError:
+        pytest.skip('build a matching thaw-sim binary first')
+    mission = ROOT / 'episodes/forager_carrier_supply_dev.toml'
+    control = toml.load(mission)
+    control['fauna']['schedule'] = [entry for entry in control['fauna']['schedule']
+                                   if entry['kind'] != 'forager']
+    control_path = tmp_path / 'no_forager.toml'
+    control_path.write_text(toml.dumps(control))
+    quantities = []
+    for path in (mission, control_path):
+        with ThawMultiSeat() as env:
+            state = env.reset(str(path), seed=42)
+            while state.tick < 140:
+                state = env.step()
+            obs = state.observations[0]
+            patch = next(row for row in obs['visible_resources'] if row['zone_id'] == 1)
+            quantities.append(patch['estimated_quantity'])
+    assert quantities[0] < quantities[1] - 0.05
