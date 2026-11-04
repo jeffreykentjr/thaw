@@ -32,6 +32,7 @@ which cells ran where.
 
 | label | checkout | what it holds | objects | GB |
 |---|---|---|---:|---:|
+| `repel-current-20261104` | main checkout | Current-instruction coordinated-repel repeat, simulator, fauna logs, verification log and checksums; downloaded manifest and fauna log match | 1450 | 0.7768 |
 | `fog-current-20261104` | main checkout | Current-instruction fog source-reporting repeat, simulator, verification log and checksums; downloaded manifest and trace match | 1210 | 0.6478 |
 | `pollution-current-20261104` | main checkout | Current-instruction pollution cleanup repeat, simulator, verification log and checksums; downloaded manifest and trace match | 1210 | 0.7150 |
 | `quake-current-20261103` | main checkout | Current-instruction quake repair repeat, simulator, verification log and checksums; downloaded manifest and trace match | 1210 | 0.5912 |
