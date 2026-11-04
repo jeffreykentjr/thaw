@@ -29,8 +29,10 @@ run records named here.
 
 The intervals are percentile bootstrap over seeds.
 
-Fog costs Luna about 0.15 of the horizon at matched cadence. The losses cluster
-between 0.69 and 0.81; the other seeds reach the horizon.
+The fogged Luna arm averaged about 0.15 of the horizon less survival than the
+full-vision arm under the same assigned per-command charge. Their realized team
+gaps also differed. The losses cluster between 0.69 and 0.81; the other seeds
+reach the horizon.
 
 Luna's fogged mean is below the 0.95 ceiling and above the 0.3 floor, so B2 (Terra)
 runs under the sequential rule.
@@ -57,21 +59,22 @@ team command gaps were 38 to 40 ticks. Neither stop rule applies:
 
 - **The gate passes.** The fogged intervals do not overlap: Terra is above Luna
   on the fogged condition.
-- **The ordering is attributed to fog.** The lower model, Luna, has a
-  full-vision mean of 1.000, at or above 0.95, so the full-vision controls show
-  no gap between the models at this cadence.
-- **Conclusion.** Under fog of war at matched cadence, the stronger model holds
-  the station and the weaker one loses about 0.15 of the horizon. With full
-  vision both hold. Fog orders the models, and the order comes from the fog.
+- **The full-vision criterion passes.** Luna has a full-vision mean of 1.000,
+  at or above 0.95, and both models reached the horizon in their full-vision
+  samples. Those small controls do not by themselves establish why the fogged
+  outcomes differ.
+- **Conclusion.** Terra reached the horizon in all nine fogged episodes, while
+  Luna reached it in nine of twenty. This is a comparison on this scenario and
+  assigned charge, not a general model ranking or a causal explanation.
 
 Scope:
 - one condition (the fogged Tight economy at R = 60);
 - one arm (assigned 16 ticks per command, per-agent, messaging on);
 - two models at reasoning effort low.
 
-Terra sits at the ceiling on both conditions, so this shows fog opens a gap
-below Terra. It does not measure Terra's fog cost. Seed pairing is nominal: the
-world has no seed-dependent randomness, so seeds vary only model sampling.
+Terra sits at the ceiling on both conditions, so this sample does not measure
+Terra's fog cost. Seed pairing is nominal: the world has no seed-dependent
+randomness, so seeds vary only model sampling.
 
 P1 paid spend to this point: 201.04 USD metered, plus about 0.35 USD
 unmetered for the legibility probe.
@@ -94,21 +97,21 @@ rule. Intervals are percentile bootstrap over seeds.
 | per-agent, messaging, wake off | 8 | 0.930 | [0.856, 1.000] | 45.2 |
 | Luna seat 0 with scripted `heuristic_comms` seat 1 | 6 | 0.901 | [0.858, 0.944] | 42.0 |
 | the same, seat 1 mistaken at rate 0.03 (tick schedule) | 6 | 0.885 | [0.834, 0.940] | 42.5 |
-| centralized, 8 ticks per command (same team rate) | 8 | 0.706 | [0.619, 0.790] | 58.4 |
+| centralized, 8 ticks per command (nominal team-rate target) | 8 | 0.706 | [0.619, 0.790] | 58.4 |
 
 Reading:
 
-- **Messaging.** Messaging does not help Luna under fog at this cadence. The silent
-  arm and the wake-off arm are both at or above the gate arm, though every
-  interval overlaps. Wake on message may cost something: 0.854 with it against
-  0.930 without. That is suggestive, not established.
-- **Teammates.** A competent scripted teammate and one making mistakes at rate
-  0.03 give Luna similar survival. The error-survival check shows no dependence
-  on teammate reliability at this rate.
-- **Architecture.** Centralized control at the same team command rate is clearly
-  worse under fog: 0.706 against 0.854 to 0.930 for the per-agent arms. Its
-  realized command gap is also larger (58 against about 45), so the difference mixes
-  architecture and cadence.
+- **Messaging.** The silent and wake-off arms have higher observed means than
+  the gate arm, but their intervals overlap. These samples do not establish a
+  messaging or wake-on-message effect.
+- **Teammates.** The competent scripted teammate and one making mistakes at
+  rate 0.03 have similar observed means. The small samples do not establish
+  independence from teammate reliability.
+- **Architecture.** The centralized arm had lower observed survival under fog:
+  0.706 against 0.854 to 0.930 for the per-agent arms. Its realized command
+  gap was also larger (58 against about 45), despite the nominal rate target.
+  This descriptive comparison mixes architecture and realized cadence; it does
+  not establish an architecture-only effect.
 
 **Gap labeling (corrected 2026-09-24).** The "team gap" columns come from the
 runner's `realized_mean_gap`. It is measured over the team's combined command

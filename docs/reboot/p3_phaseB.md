@@ -51,20 +51,20 @@ cap.
   GPT-5.6 Luna is the weak model, the only one off the ceiling. GPT-6 Luna
   medium is the strong one: it was level with Sol on this card at 6 percent
   of Sol's cost.
-- **B3b, joint action: a model ordering attributed to the axis.**
+- **B3b, held-station scenario: a condition-specific model contrast.**
   - GPT-6 Luna holds `levm3_1x` at 1.000 (10 of 10); GPT-5.6 Luna is at
     0.795 [0.711, 0.880] (2 of 10). Paired difference: +0.205
     [+0.120, +0.289].
   - Both hold the twin `scalem3_1x`: GPT-5.6 Luna 0.993 (n = 10), GPT-6
     Luna 1.000 (n = 3).
-  - Joint-action cost (twin minus member): GPT-5.6 Luna +0.198 [+0.111,
+  - Member cost (twin minus member): GPT-5.6 Luna +0.198 [+0.111,
     +0.284], GPT-6 Luna 0.000.
 - **Neither model wins through joint action.** Both mostly wait the
   leviathan out: GPT-6 Luna repelled 2 of 20 leviathans, GPT-5.6 Luna none
   of 20. What separates them is how they work around a held station.
   GPT-5.6 Luna's team spends 6,204 scientist-ticks exhausted per episode;
   GPT-6 Luna's spends 2,110.
-- **A1, the channel under threat: no channel effect for either model.**
+- **A1, the channel under threat: channel effects unresolved.**
   - Messaging minus silent on `foglev_1x`, paired: GPT-5.6 Luna -0.005
     [-0.073, +0.050]; GPT-6 Luna +0.044 [-0.061, +0.140].
   - With the channel on, both models repel more (GPT-6 Luna 7 of 20
@@ -155,15 +155,16 @@ model's control, then its member to 5 seeds, then an interim look.
 
 ### B3b, joint action (`levm3_1x`)
 
-- **Joint-action cost (field 6), paired by seed:** GPT-5.6 Luna +0.198
+- **Member cost (field 6), paired by seed:** GPT-5.6 Luna +0.198
   [+0.111, +0.284] (n = 10); GPT-6 Luna 0.000 (n = 3 control seeds, all at
   1.000).
 - **Ordering:** GPT-6 Luna minus GPT-5.6 Luna on the member, +0.205
   [+0.120, +0.289], paired, n = 10. The two models' intervals do not
   overlap: 1.000 against [0.711, 0.880].
-- **Attribution:** the lower model's control mean is 0.993, at least 0.95.
-  Under section 10's rule the ordering is attributed to the axis: at this
-  arm the leviathan separates the models and the economy does not.
+- **Scope:** the lower model's control mean is 0.993, at least 0.95, so the
+  comparison met the original section 10 rule. It identifies a contrast in
+  this leviathan scenario, not a causal joint-action ability: both models
+  mostly wait out the creature and cope with a held station.
 
 What the readouts say (team-level, means per episode over 10 episodes;
 `readouts_by_arm.json`):
@@ -376,10 +377,10 @@ excluded; tokens are each model's own):
 ## Where this leaves P3
 
 Section 10's closing clause asks for five things; each stands as follows:
-- B3b has fields 1 to 8, with a model ordering attributed to its axis at
-  n = 10 (with the joint-action caveat above).
+- B3b has a condition-specific model contrast at n = 10, without an
+  established joint-action attribution.
 - B3a has its fallback.
-- The A1 amendment is recorded: no channel effect for either model.
+- The A1 amendment is recorded: the estimated channel effects are unresolved.
 - The empirical witness holds from phase A.
 - Two models passed a legibility set.
 

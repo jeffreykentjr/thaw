@@ -11,6 +11,9 @@ RNG seed 0); differences are paired by seed. "Holds" is median survival at
 least 0.9. Teams are section 6.1's: B (v1, blind), O (oracle), D (detector),
 D2 (detector for the quiet member), P (paranoid), S (sweep), S-self; all run
 through `tools/baselines/corruption_policy.py` as heuristic_agent teams.
+The historical label "oracle headroom" means the O-minus-B difference for
+these scripted policies and settings. It measures the value of supplied
+information here, not inference ability or a general performance bound.
 
 **In short.**
 
