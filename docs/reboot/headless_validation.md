@@ -54,7 +54,10 @@ Never inherit the commander's difficulty calibration for concurrent seats.
 The resource-loss and coupled-thaw screen
 retains its initial and one denser-cadence redesign. Both settings are gated out
 and end model work for this sprint. The observed thaw episodes do not block
-routes. Roles, scale and flood navigation retain their separate evidence gaps.
+routes. Roles and scale retain their separate evidence gaps. A
+[flooded-route source-selection candidate](flood_route_calibration.md) has a
+passing fresh-seed scripted screen
+under both timing pools. It does not establish model reasoning or recovery.
 
 The role-aware cache handoff
 passed its matched thirty-seed scripted gate and fresh replay under both timing

@@ -1257,3 +1257,75 @@ def test_seed_carrier_supply_completes_through_model_tools(tmp_path, charged):
         replay_session.load_session(trace, result=result_log), log=lambda *_: None)
     assert replayed['passed'], replayed
     assert 'score' in replayed['references']
+
+
+@requires_sim
+def test_flood_route_state_reaches_model_tools_with_matched_initial_views(tmp_path):
+    import toml
+
+    episode = Path(__file__).resolve().parents[2] / 'episodes/flood_route_supply_dev.toml'
+    config = toml.load(episode)
+    config['disasters'] = []
+    control = tmp_path / 'no_flood.toml'
+    control.write_text(toml.dumps(config))
+    script = _scripted(tmp_path, [
+        ('observe', {'agent_id': 0}),
+        ('advance_ticks', {'agent_id': 0, 'ticks': 120}),
+        ('observe', {'agent_id': 0}),
+    ], name='flood-route-observe.json')
+    worlds = {}
+    for name, path in (('flood', episode), ('control', control)):
+        _, header, steps = _run_episode(
+            tmp_path, conversation_mode='stateless', cache_mode='explicit', max_steps=3,
+            tag=f'_flood_route_{name}',
+            extra_args=('--config', str(path), '--fake-policy', f'scripted:{script}',
+                        '--world-details', '--world-geometry'),
+        )
+        views = [json.loads(row['tool_result_content']) for row in steps
+                 if row.get('action_name') == 'observe']
+        assert len(views) == 2
+        worlds[name] = (header, views)
+    assert worlds['flood'][0]['system_prompt'] == worlds['control'][0]['system_prompt']
+    assert worlds['flood'][1][0] == worlds['control'][1][0]
+    for name, expected in (('flood', False), ('control', True)):
+        routes = {row['route_id']: row for row in worlds[name][1][1]['visible_routes']}
+        assert routes[0]['traversable'] is expected
+        assert routes[1]['traversable'] is True
+        if not expected:
+            assert routes[0]['terrain'] == 'flooded'
+
+
+@requires_sim
+@pytest.mark.local_validation
+def test_flood_route_supply_completes_through_model_tools(tmp_path):
+    script = _scripted(tmp_path, [
+        ('advance_ticks', {'agent_id': 0, 'ticks': 140}),
+        ('move_to', {'agent_id': 0, 'target_zone': 2}),
+        ('advance_ticks', {'agent_id': 0, 'ticks': 15}),
+        ('gather', {'agent_id': 0, 'resource_node': 4}),
+        ('advance_ticks', {'agent_id': 0, 'ticks': 3}),
+        ('move_to', {'agent_id': 0, 'target_zone': 0}),
+        ('advance_ticks', {'agent_id': 0, 'ticks': 15}),
+        ('process', {'agent_id': 0, 'input_slot': 0, 'station': 0}),
+        ('advance_ticks', {'agent_id': 0, 'ticks': 3}),
+        ('deposit', {'agent_id': 0, 'slot': 0, 'target': 0}),
+        ('advance_ticks', {'agent_id': 0, 'ticks': 500}),
+    ], name='flood-route-supply.json')
+    result, _, steps = _run_episode(
+        tmp_path, conversation_mode='stateless', cache_mode='explicit', max_steps=12,
+        tag='_flood_route_supply',
+        extra_args=('--config', 'flood_route_supply_dev', '--fake-policy', f'scripted:{script}',
+                    '--world-details', '--world-geometry'),
+    )
+    assert result['outcome'] == 'win' and result['scenario_results'][0]['met'] is True
+    actions = [row for row in steps if row.get('action_name') in ('move_to', 'gather', 'process', 'deposit')]
+    assert [row['action_name'] for row in actions] == ['move_to', 'gather', 'move_to', 'process', 'deposit']
+    assert all(row['action_valid'] for row in actions)
+    from tools.seat import replay_session
+
+    trace = tmp_path / 'trace_stateless_explicit_None_flood_route_supply.jsonl'
+    result_log = tmp_path / 'flood-route-supply.log'
+    result_log.write_text('RESULT_JSON: ' + json.dumps(result) + '\n')
+    replayed = replay_session.replay_session(
+        replay_session.load_session(trace, result=result_log), log=lambda *_: None)
+    assert replayed['passed'] and 'score' in replayed['references'], replayed
