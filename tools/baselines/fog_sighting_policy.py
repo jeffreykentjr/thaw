@@ -3,9 +3,10 @@ from fake_responses_client import PolicyResult, function_call_item, is_summary_r
 
 
 class FogSightingPolicy:
-    def __init__(self, agent_id, *, communicate):
+    def __init__(self, agent_id, *, communicate, explore=False):
         self.agent_id = agent_id
         self.communicate = communicate
+        self.explore = explore
         self.visited_first = False
         self.sent = False
         self.delivered = False
@@ -60,7 +61,14 @@ class FogSightingPolicy:
                 return 'gather', {'resource_node': node['node_id']}
         told = [node for node in obs.get('known_nodes', []) if node.get('type') == 'GeothermalOre'
                 and str(node.get('source', '')).startswith('told by 0') and node.get('zone') in (1, 2)]
-        target = told[0]['zone'] if self.communicate and told else (1 if obs['tick'] >= 500 else None)
+        if self.explore:
+            if zone == 1:
+                self.visited_first = True
+            seen = [node for node in obs.get('known_nodes', []) if node.get('type') == 'GeothermalOre'
+                    and node.get('zone') in (1, 2) and node.get('source') == 'seen']
+            target = seen[0]['zone'] if seen else (2 if self.visited_first else 1)
+        else:
+            target = told[0]['zone'] if self.communicate and told else (1 if obs['tick'] >= 500 else None)
         if target is not None and target != zone and actions.get('can_move'):
             return 'move_to', {'target_zone': target if zone == 0 else 0}
         return 'observe', {}

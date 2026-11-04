@@ -104,6 +104,10 @@ It reuses the earlier development seeds and does not establish model performance
 The fogged source-reporting repeat
 also passed its scripted contrast and fresh replay under the current
 instructions, using the earlier development seeds.
+Against a direct exploration control
+on fresh seeds, both scripted teams completed every mission and exploration
+delivered earlier in the paired median. The strategies start at different
+times, so this does not isolate a message effect or explain model behavior.
 
 The coordinated-repel repeat
 passed its contributor and replay checks under the current instructions on

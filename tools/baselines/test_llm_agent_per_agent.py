@@ -1714,6 +1714,75 @@ def test_fog_sighting_uses_seen_and_told_information_only():
     assert silent.decide(request) == ('observe', {})
 
 
+def test_fog_explorer_visits_both_sites_without_private_or_told_information():
+    request, obs = _surface_request(tick=40)
+    obs['agent']['id'] = 1
+    obs['known_nodes'] = [dict(type='GeothermalOre', zone=2, source='told by 0 at tick 1')]
+    request['private_sim_snapshot'] = {'resource_zone': 2}
+    request['input'][-1]['output'] = json.dumps(obs)
+    explorer = llm_agent.build_fake_policy('fog-sighting-explore', 2, agent_id=1)
+    assert explorer.decide(request) == ('move_to', {'target_zone': 1})
+    obs['agent']['zone'] = 1
+    obs['known_nodes'] = []
+    request['input'][-1]['output'] = json.dumps(obs)
+    assert explorer.decide(request) == ('move_to', {'target_zone': 0})
+    obs['agent']['zone'] = 0
+    request['input'][-1]['output'] = json.dumps(obs)
+    assert explorer.decide(request) == ('move_to', {'target_zone': 2})
+    obs['agent']['zone'] = 2
+    obs['available_actions']['can_gather'] = [dict(resource_type='GeothermalOre', node_id=7)]
+    request['input'][-1]['output'] = json.dumps(obs)
+    assert explorer.decide(request) == ('gather', {'resource_node': 7})
+
+
+def test_fog_explorer_witness_requires_an_earlier_own_sighting(tmp_path):
+    from tools.experiments.fog_exploration_control import examine
+
+    row = dict(policy='fog-sighting-explore', outcome='win', censored=False,
+               replay_passed=True, sends=0, artifact_directory='episode',
+               model_calls=0, cost_usd=0, tokens_are_synthetic=True)
+    directory = tmp_path / 'episode'
+    directory.mkdir()
+    seen = dict(agent_id=1, tick_after=1, tool_result_content=json.dumps(dict(
+        tick=1, known_nodes=[dict(node_id=7, type='GeothermalOre', source='seen', known_at_tick=1)])))
+    gather = dict(agent_id=1, tick_after=2, dispatched=True, action_valid=True,
+                  action_name='gather', tool_args_json=json.dumps(dict(resource_node=7)))
+    deposit = dict(agent_id=1, tick_after=3, dispatched=True, action_valid=True,
+                   action_name='deposit', action_result='success')
+    trace = directory / 'trace.jsonl'
+    trace.write_text(''.join(json.dumps(step) + '\n' for step in (seen, gather, deposit)))
+    assert examine(row, tmp_path) == 3
+    trace.write_text(''.join(json.dumps(step) + '\n' for step in (gather, seen, deposit)))
+    with pytest.raises(ValueError, match='earlier own sighting'):
+        examine(row, tmp_path)
+
+
+def test_fog_exploration_refuses_uncommitted_producer(tmp_path, monkeypatch):
+    from tools.experiments import fog_exploration_control as control
+
+    monkeypatch.setattr(control, 'PRODUCER', ('untracked-fog-producer.py',))
+    monkeypatch.setattr(sys, 'argv', ['fog-exploration', '--out-dir', str(tmp_path / 'output'),
+                                    '--sim-binary', '/bin/true'])
+    with pytest.raises(ValueError, match='producer is not committed'):
+        control.main()
+    assert not (tmp_path / 'output').exists()
+
+
+def test_fog_exploration_rejects_missing_or_mismatched_cells(tmp_path, monkeypatch):
+    from tools.experiments import fog_exploration_control as control
+
+    monkeypatch.setattr(control, 'SEEDS', (42,))
+    original = control.fog.SEEDS, control.fog.POLICIES
+    plan = control.cells()
+    assert (control.fog.SEEDS, control.fog.POLICIES) == original
+    rows = [dict(cell) for cell in plan]
+    with pytest.raises(ValueError, match='missing, duplicate or unexpected'):
+        control.analyze(rows[:-1], plan, tmp_path)
+    rows[0]['condition'] = 'wrong'
+    with pytest.raises(ValueError, match='metadata differs'):
+        control.analyze(rows, plan, tmp_path)
+
+
 def test_fog_sighting_candidates_differ_only_in_the_site_location():
     import tomllib
     with (_HERE.parents[1] / 'episodes/fog_sighting_zone1_dev.toml').open('rb') as stream:
