@@ -3,6 +3,8 @@
 from copy import deepcopy
 import json
 import struct
+import tomllib
+from pathlib import Path
 
 import msgpack
 
@@ -10,6 +12,22 @@ import pytest
 
 from tools.experiments import run_headless_calibration as calibration
 from tools.experiments.run_headless_calibration import SUITES, check_record, evaluate, flags, sha
+
+
+@pytest.mark.parametrize(('original', 'candidate'), [
+    ('corrm3_1x', 'corr_quarantine_power_dev'),
+    ('corrm3null_1x', 'corr_quarantine_power_null_dev'),
+])
+def test_quarantine_power_candidate_changes_only_matched_power_drain(original, candidate):
+    episodes = Path(__file__).resolve().parents[2] / 'episodes'
+    with (episodes / f'{original}.toml').open('rb') as source:
+        baseline = tomllib.load(source)
+    with (episodes / f'{candidate}.toml').open('rb') as source:
+        adjusted = tomllib.load(source)
+    assert baseline['outpost']['power']['drain_rate'] == pytest.approx(.0123)
+    assert adjusted['outpost']['power']['drain_rate'] == pytest.approx(.0105)
+    baseline['outpost']['power']['drain_rate'] = adjusted['outpost']['power']['drain_rate']
+    assert adjusted == baseline
 
 
 def _rows(suite="joint_action", expert=1.0, naive=.7):
