@@ -68,6 +68,11 @@ independent held-out evaluation.
 The seasonal supply development probes
 did not produce a stable fresh-seed advantage for waiting to harvest. They are
 not an admitted ecology benchmark; a more consequential task remains open.
+The [seed-carrier supply mission](seed_carrier.md#a-consequential-supply-mission)
+has a completing filtered-observation policy and matched no-carrier and passive
+controls, plus a give-up policy in the carrier world, on two development seeds.
+It needs stronger alternatives and timing calibration before experimental
+admission.
 
 The pollution cleanup repeat
 passed its scripted contrast and fresh replay under the current instructions.

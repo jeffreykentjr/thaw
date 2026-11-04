@@ -60,6 +60,42 @@ the interface and visibility boundary, not a calibrated ecology task or model
 performance. The full simulator test also checks the no-carrier control and
 snapshot continuation of stored cargo.
 
+## A consequential supply mission
+
+`episodes/seed_carrier_supply_dev.toml` puts one scientist and the outpost
+beside an empty patch. A blocked route separates them from a stocked patch;
+the carrier arrives at tick 120 and can still disperse to the empty patch
+because dispersal does not use routes. Gather the replenished Xenoflora,
+process it and deliver a FilterCompound before tick 600.
+
+On development seeds 42 and 43, a filtered-observation policy completed the
+mission and repeated its action schedule and outcome. In a matched world with
+the carrier removed, the same policy could not gather and finished partial; a
+passive team and a team that gave up after its blocked move also finished
+partial in the carrier world. The blocked move to the stocked source was
+refused in both worlds. Separate fake-provider playthroughs completed the
+mission through model tools with a stopped clock and a fixed 250 ms decision
+delay charged at eight ticks per second. Both recorded command schedules and
+terminal scores, excluding timing-derived score fields, passed fresh replay.
+This fixed delay is a control, not a measured model latency. Run the full local
+checks with:
+
+```sh
+THAW_SIM_BINARY=target/debug/thaw-sim .venv/bin/python -m pytest -q \
+    -m local_validation tools/worlds/test_fauna_mission.py -k seed_carrier
+THAW_SIM_BINARY=target/debug/thaw-sim .venv/bin/python -m pytest -q \
+    -m local_validation tools/baselines/test_llm_agent_fake_loop.py -k seed_carrier_supply
+```
+
+An eight-case-per-seed sampled-delay probe
+also completed and replayed the mission and controls under historical
+Luna-derived and Sol-derived timing pools on two development seeds.
+
+These are small development checks of a consequential mechanic, not a
+calibrated benchmark or a model result. The no-carrier contrast tests whether
+the mechanic can enable this delivery. The give-up control is deliberately
+simple; it does not establish difficulty against a capable alternative policy.
+
 Seed carriers are a compiled built-in denizen, with behavior tuned by episode
 data. This does not yet let an episode define an arbitrary species or provide
 one shared behavior, perception, memory, and needs contract for wildlife,

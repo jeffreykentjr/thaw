@@ -1214,3 +1214,46 @@ def test_commander_reference_reaches_real_two_scientist_tools(tmp_path, conversa
             row['action_name'], json.loads(row.get('tool_args_json') or '{}'))
         if row.get('tool_result_content'):
             history.append({'type': 'function_call_output', 'output': row['tool_result_content']})
+
+
+@requires_sim
+@pytest.mark.local_validation
+@pytest.mark.parametrize('charged', (False, True))
+def test_seed_carrier_supply_completes_through_model_tools(tmp_path, charged):
+    observe = ('observe', {'agent_id': 0})
+    gather = ('gather', {'agent_id': 0, 'resource_node': 3})
+    process = ('process', {'agent_id': 0, 'input_slot': 0, 'station': 0})
+    deposit = ('deposit', {'agent_id': 0, 'slot': 0, 'target': 0})
+    if charged:
+        calls = [observe] * 61 + [gather] + [observe] * 2 + [process] + [observe] * 2 + [deposit] + [observe] * 260
+    else:
+        calls = [
+            ('advance_ticks', {'agent_id': 0, 'ticks': 121}), gather,
+            ('advance_ticks', {'agent_id': 0, 'ticks': 3}), process,
+            ('advance_ticks', {'agent_id': 0, 'ticks': 3}), deposit,
+            ('advance_ticks', {'agent_id': 0, 'ticks': 500}),
+        ]
+    script = _scripted(tmp_path, calls, name='seed-carrier-supply.json')
+    result, _, steps = _run_episode(
+        tmp_path, conversation_mode='stateless', cache_mode='explicit', max_steps=len(calls),
+        replay_rate=8 if charged else None, latency_ms=250 if charged else 0,
+        tag=f'_seed_carrier_supply_{charged}',
+        extra_args=('--config', 'seed_carrier_supply_dev', '--fake-policy', f'scripted:{script}',
+                    '--world-details', '--world-geometry'),
+    )
+    assert result['outcome'] == 'win'
+    assert result['scenario_results'][0]['met'] is True
+    actions = [row for row in steps if row.get('action_name') in ('gather', 'process', 'deposit')]
+    assert [row['action_name'] for row in actions] == ['gather', 'process', 'deposit']
+    assert all(row['action_valid'] for row in actions)
+    if charged:
+        assert all(row['latency_advanced_ticks'] == 2 for row in actions)
+    from tools.seat import replay_session
+
+    trace = tmp_path / f"trace_stateless_explicit_{8 if charged else None}_seed_carrier_supply_{charged}.jsonl"
+    result_log = tmp_path / f'seed-carrier-{charged}.log'
+    result_log.write_text('RESULT_JSON: ' + json.dumps(result) + '\n')
+    replayed = replay_session.replay_session(
+        replay_session.load_session(trace, result=result_log), log=lambda *_: None)
+    assert replayed['passed'], replayed
+    assert 'score' in replayed['references']
