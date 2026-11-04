@@ -95,6 +95,28 @@ def test_each_generated_choice_can_finish_in_the_simulator(tmp_path, branching, 
     assert {n for n in played['unlocked'] if n.startswith('r1_')} == {f'r1_{choice}'}
 
 
+@pytest.mark.parametrize('seed', (201, 202))
+@pytest.mark.parametrize(('depth', 'choice_level'), ((3, 1), (3, 2), (5, 3)))
+@pytest.mark.parametrize('choice', (0, 1, 2))
+@pytest.mark.local_validation
+def test_deeper_generated_choices_finish_in_the_simulator(tmp_path, seed, depth, choice_level, choice):
+    try:
+        _find_thaw_sim_binary()
+    except FileNotFoundError:
+        pytest.skip('no thaw-sim binary; run cargo build')
+    config = json.loads(BRANCHES.read_text())
+    config.update(depth=depth, branching=3, choice_level=choice_level)
+    path = tmp_path / 'deeper-branches.json'
+    path.write_text(json.dumps(config))
+    goal = f'r{depth}_{choice}'
+    played = play(seed, config=path, goal_node=goal)
+    assert played['outcome'] == 'win' and played['research']['met'] is True
+    assert played['goal_nodes'] == [goal] and goal in played['unlocked']
+    assert played['goal_tick'] <= evaluation.GOAL_BUDGET_TICK
+    assert {n for n in played['unlocked'] if n.startswith(f'r{choice_level}_')} == {
+        f'r{choice_level}_{choice}'}
+
+
 @pytest.mark.parametrize("value", ("", "1,1", "-1", str(2**63), "1,x"))
 def test_evaluation_rejects_invalid_seed_lists(value):
     with pytest.raises(evaluation.EvaluationError):

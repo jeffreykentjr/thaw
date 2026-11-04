@@ -126,6 +126,8 @@ def test_default_pytest_selection_excludes_local_proofs(tmp_path):
      'test_filtered_seat_policy_wins_full_episode_against_passive_team'),
     ('tools/test_generated_research_policy.py',
      'test_filtered_seat_policy_can_choose_and_finish_a_generated_branch'),
+    ('tools/test_generated_research_policy.py',
+     'test_deeper_generated_choices_finish_in_the_simulator'),
     ('tools/worlds/test_fauna_mission.py',
      'test_one_scientist_wins_beside_two_feeding_species_and_replays'),
     ('tools/worlds/test_generate.py',
