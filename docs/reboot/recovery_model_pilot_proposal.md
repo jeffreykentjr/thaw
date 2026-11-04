@@ -33,14 +33,28 @@ appropriate, not silently counted as a win, loss or replacement episode.
 ## Cost and launch prerequisites
 
 A possible launch envelope is 40 USD of additional spend, with a 1 USD
-per-seat conversation guard and the existing shared ledger; the cumulative
-ledger cap must include all already settled charges and outstanding holds.
+per-seat conservative request allowance and the existing shared ledger. The
+allowance reserves for each request before sending and retains unknown usage;
+it is modeled accounting, not an invoice cap. The separate seat-cost guard
+can be crossed by one completed request and is not the hard allowance. The
+cumulative ledger cap must include all settled charges and outstanding holds.
 This is a proposed hard ceiling, not a forecast or existing authorization. The
 historical Sol separate-controller source cost 26.48 USD for a censored
 7,632-tick prefix, and Luna's comparable source cost 2.25 USD for a full
 18,000-tick episode. Neither is a reliable cost estimate for this shorter task.
-A 1 USD guard can censor episodes, so if it prevents meaningful coverage the
+A 1 USD allowance can censor episodes, so if it prevents meaningful coverage the
 pilot stops and reports that result; raising it needs a revised cost proposal.
+
+On November 4, the shared ledger's committed amount including the unrelated
+1.50 USD open hold was 65.0075575585 USD. If unchanged, a 40 USD incremental
+envelope would mean a cumulative `--max-spend-usd 105.0075575585`, not 40.
+Recompute it immediately before any launch; this snapshot is not an
+allocation. Plan-only checks using a 1 USD per-episode reservation floor and
+`--llm-request-allowance-usd 1 --llm-settle-request-usage
+--llm-capture-sdk-requests` enumerated exactly twenty episodes per regional
+model, with no paused cells and no provider requests. The paid binary must be
+a validated release build. The scripted references used the recorded debug
+build, so release-build equivalence must be checked before choosing a binary.
 
 The matrix launcher now exposes both exact episode configs as the
 `flood_recovery` family and requires matched prompt settings. Before
@@ -55,8 +69,10 @@ invocations. Pass `--llm-flood-rules off` and `--llm-condition-header off`
 for both worlds, matching the scripted calibration. The previous automatic
 flood hint selects different prompts for flood and no-flood configs. A plan-only check and an eight-cell full fake-provider rehearsal now pass
 the launcher and replay path. Its prompt and tool-schema hashes match the
-scripted screen for both models. Repeat the scripted gate under the actual
-model-facing task brief before any model pilot. Freeze per-cell request
+scripted screen for both models. The [pilot-seed scripted controls](../../rebuttal/runs/arxiv_recovery_pilot_controls_20261104/RESULTS.md)
+passed under both sampled pools and a synthetic measured clock; their prompt
+and tool hashes match the launcher rehearsal. A change to the task brief or
+other input contract requires a new matched calibration before a model pilot. Freeze per-cell request
 allowances and conservative reservation floors from measured evidence, resolve
 any ledger holds, and specify the batch ID, source identities, launch commands,
 archive location and stop rules. Keep the 40 USD envelope independent of the
