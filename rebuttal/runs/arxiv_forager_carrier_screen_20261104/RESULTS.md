@@ -65,6 +65,7 @@ at the producer tag. The audit and replay helpers are in the archive because
 they were written after the screen:
 
 ```sh
+chmod +x /path/to/restored/data/thaw-sim
 .venv/bin/python /path/to/restored/data/source/audit.py \
     --out-dir /path/to/restored/data --sources /path/to/restored/data/sources
 .venv/bin/python /path/to/restored/data/source/replay_restored.py \
