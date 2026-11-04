@@ -37,6 +37,7 @@ cargo run --bin thaw-sim -- --config episodes/route_phased.toml
 | `spec_1x`, `nonstat_1x`, `scale4_1x` | Specialist roles, resource depletion, and a larger scientist team. |
 | `role_handoff_{normal,reversed}_dev.toml` | Matched cache-handoff tasks with swapped gather and process specialties; see the [role screen](../docs/reboot/role_handoff_screen.md). |
 | `levm3_1x`, `stkm2_1x` | Fauna encounters in controlled development and evaluation conditions. |
+| `stkm2_witness_1x_dev` | A 657-tick fauna determinism fixture using the first round of the historical schedule. |
 | `corrm3_1x`, `corrm3quiet_1x` | Hidden corruption and quarantine conditions. These are research conditions with matched controls. |
 | `processing_yield_research_dev.toml` with `registry_recipe_options.toml` | Try recipes at the station, fund the research yield bonus, and blend CryoCrystal with Xenoflora. See the [processing recipe guide](../docs/reboot/registry_processing_recipes.md). |
 | `custom_material_economy_dev.toml` with `registry_custom_materials.toml` | Gather creator-defined Obsidian and process it into Ceramic without a per-material Rust variant. This free-play demo has no mission objective; see the [custom materials guide](../docs/reboot/custom_materials.md) for its current limits. |

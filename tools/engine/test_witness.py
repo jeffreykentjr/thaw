@@ -41,13 +41,20 @@ def test_discover_conditions_reads_exhaustive_schedules(tmp_path):
 
 def test_repo_has_the_exhaustive_conditions():
     # The 16 conditions of the Bevy 0.18 baseline, the four P1 fog members,
-    # the four P2 axis members and the ping condition.
+    # the four P2 axis members, the ping condition and the short fauna fixture.
     conditions = witness.discover_conditions()
-    assert len(conditions) == 25
+    assert len(conditions) == 26
     assert "ping_latshort_1x" in conditions
+    assert "stkm2_witness_1x_dev" in conditions
     assert "latstress_1x" in conditions and "scale4_1x" in conditions
     assert {"fog_open_1x", "fog_r140_1x", "fog_r100_1x", "fog_r60_1x"} <= set(conditions)
     assert {"deplete_1x", "scalem3_1x", "scalem4_1x", "frontfog_1x"} <= set(conditions)
+
+
+def test_development_witness_uses_the_base_tick_schedule_and_tolerance():
+    condition = "stkm2_witness_1x_dev"
+    assert witness.rlm.schedule_path(condition).name == f"schedule_{condition}_exhaustive.json"
+    assert witness.rlm.overrun_tolerance_ticks(condition) == 0
 
 
 def test_the_ping_condition_is_latshort_with_scripted_pings():

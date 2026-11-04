@@ -1120,7 +1120,7 @@ def config_has_flood(config_name: str) -> bool:
 def schedule_path(config_name: str) -> Path:
     mode = (
         "exhaustive"
-        if config_name.endswith("_1x")
+        if config_name.endswith(("_1x", "_1x_dev"))
         else "first_feasible"
     )
     return (
@@ -1132,7 +1132,7 @@ def schedule_path(config_name: str) -> Path:
 def overrun_tolerance_ticks(config_name: str) -> int:
     if config_name in SCALE_OVERRUN_CONFIGS:
         return SCALE4_OVERRUN_TOLERANCE_TICKS
-    if config_name.endswith("_1x"):
+    if config_name.endswith(("_1x", "_1x_dev")):
         return PRIMARY_OVERRUN_TOLERANCE_TICKS
     return LEGACY_OVERRUN_TOLERANCE_TICKS
 

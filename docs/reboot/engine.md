@@ -91,12 +91,12 @@ validation used Rust 1.99, rather than a separate minimum-version build.
 
 ### 1.1 The witness references (2026-09-25)
 
-All nine committed references are checked on a simulator compatibility
-change: 70 reference memberships across 38 distinct conditions. They include
+All ten committed references are checked on a simulator compatibility
+change: 71 reference memberships across 39 distinct conditions. They include
 the historical `bevy019.json` record and the five four-scientist members in
 `e5_four_scientist.json`. Each was recorded with the
-release binary; the mechanic phases added theirs without re-recording any
-earlier one.
+release binary except for the short fauna fixture, recorded on debug; the
+mechanic phases added theirs without re-recording any earlier one.
 
 | reference | conditions | what it pins | source |
 |---|---|---|---|
@@ -107,6 +107,7 @@ earlier one.
 | `fog_p1.json` | `fog_open_1x`, `fog_r140_1x`, `fog_r100_1x`, `fog_r60_1x` | the P1 fog members | `p1_phaseA.md` |
 | `p2_axes.json` | `deplete_1x`, `scalem3_1x`, `scalem4_1x`, `frontfog_1x` | the P2 members | `p2_wp1/README.md` |
 | `p3_fauna.json` | `levm3_1x`, `stkm2_1x`, `foglev_1x`, `fogm3_1x` | the P3 fauna members, each replaying its fauna-free twin's schedule (`witness.py --replay-schedule-of`; the twins are read from the record) | `p3_calibration.md` section 7 |
+| `fauna_short.json` | `stkm2_witness_1x_dev` | 657 ticks of the stalker condition and the first historical schedule round, with fauna in both snapshots | the committed reference |
 | `p4_corruption.json` | `corrm3_1x`, `corrm3null_1x`, `corrm3quiet_1x`, `corrm3quietnull_1x` | the P4 corruption members and their dry-run matched controls | `p4_design.md` section 13; recorded in P4 WP2 (`0fab1b1f`) |
 | `pings.json` | `ping_latshort_1x` | the ping path (protocol 0.11.0): latshort_1x's schedule plus seven scripted pings, two refused, with `ping_cost = 2`; the metrics, score and snapshot hashes | `../play/pings.md` |
 
@@ -116,9 +117,9 @@ conditions (section 1); it is kept as that record. P4 plans
 Update 2026-09-28: it was recorded on 2026-09-25 and is in the table above.
 
 - **Checks.** CI runs the two short conditions against `baseline_bevy018.json`
-  and `bevy019_full.json`, `stkm2_1x` against `p3_fauna.json`, and
+  and `bevy019_full.json`, `stkm2_witness_1x_dev` against `fauna_short.json`, and
   `ping_latshort_1x` against `pings.json`. A sim
-  change is accepted when all nine pass on
+  change is accepted when all ten pass on
   every condition with the release binary (`p3_calibration.md` section 7;
   the P4 WP1 acceptance, `p4_design.md` section 11). The commands are in
   `CONTRIBUTING.md`; every reference takes the same `witness.py --check` form with
