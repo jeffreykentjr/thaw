@@ -73,6 +73,10 @@ has a completing filtered-observation policy and matched no-carrier and passive
 controls, plus a give-up policy in the carrier world, on two development seeds.
 It needs stronger alternatives and timing calibration before experimental
 admission.
+The related [forager supply-window candidate](forager_carrier_calibration.md)
+passed its fresh-seed scripted screen
+under both timing pools. The delayed control is a simple fixed-timing policy;
+the screen does not establish model reasoning about the forager.
 
 The pollution cleanup repeat
 passed its scripted contrast and fresh replay under the current instructions.

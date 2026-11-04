@@ -53,3 +53,8 @@ species, their different resource consumption and a birth when they are in
 sight. With limited sight, neither the animals nor their feeding and birth
 events reach the controller. This checks the interface and visibility boundary,
 not a calibrated wildlife task or model performance.
+
+The [carrier-restored supply candidate](forager_carrier_calibration.md) adds
+an authored forager to a delivery mission. Its development probe checks a
+prompt gathering policy against a delayed policy with and without the forager.
+That sample is not a calibrated benchmark or a model result.
