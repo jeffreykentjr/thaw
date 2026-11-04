@@ -77,6 +77,10 @@ The fogged source-reporting repeat
 also passed its scripted contrast and fresh replay under the current
 instructions, using the earlier development seeds.
 
+The coordinated-repel repeat
+passed its contributor and replay checks under the current instructions on
+the earlier development seeds. It is a narrow scripted task, not a model result.
+
 The additional generated research training samples
 completed with the legal-action reference while matched passive controls did
 not. A second execution matched their non-wall results. These are training
