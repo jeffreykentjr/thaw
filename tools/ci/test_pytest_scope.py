@@ -1,13 +1,46 @@
 """Automatic CI must never execute a local research validation by accident."""
 import os
+import json
 from pathlib import Path
+import shlex
 import subprocess
 import sys
+import tomllib
 
 import pytest
 
 SCRIPT = Path(__file__).with_name('run_pytest_files.sh')
 ROOT = SCRIPT.parents[2]
+
+
+def witness_horizons(command, root):
+    """Resolve the actual episode horizons selected by a witness check."""
+    args = shlex.split(command)
+    reference = json.loads((root / args[args.index('--check') + 1]).read_text())
+    conditions = reference['conditions']
+    selected = (args[args.index('--conditions') + 1].split(',')
+                if '--conditions' in args else conditions)
+    return {name: tomllib.loads((root / 'episodes' / f'{name}.toml').read_text())['max_ticks']
+            for name in selected}
+
+
+def test_ci_witnesses_have_bounded_horizons():
+    import yaml
+    workflow = yaml.safe_load((ROOT / '.github/workflows/ci.yml').read_text())
+    commands = [step['run'] for job in workflow['jobs'].values()
+                for step in job.get('steps', [])
+                if 'tools/engine/witness.py' in step.get('run', '')]
+    assert commands, 'The determinism checks must remain in CI'
+    for command in commands:
+        horizons = witness_horizons(command, ROOT)
+        assert horizons and max(horizons.values()) <= 3500, horizons
+
+
+def test_witness_horizon_guard_handles_implicit_condition_selection(tmp_path):
+    (tmp_path / 'episodes').mkdir()
+    (tmp_path / 'episodes' / 'long.toml').write_text('max_ticks = 18000\n')
+    (tmp_path / 'reference.json').write_text(json.dumps({'conditions': {'long': {}}}))
+    assert witness_horizons('python tools/engine/witness.py --check reference.json', tmp_path) == {'long': 18000}
 
 
 def test_exhaustive_rng_sweep_stays_out_of_automatic_rust_tests():

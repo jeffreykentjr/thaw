@@ -270,6 +270,17 @@ Then check the build matches: every reference in `docs/reboot/witness/` should
 pass with the release binary (`CONTRIBUTING.md`, "Determinism"). Model traces and
 logs that git does not hold are fetched from S3 as `run_archive.md` describes.
 
+The full fauna reference includes 18,000-tick episodes and is a local check:
+
+```
+.venv/bin/python tools/engine/witness.py --check docs/reboot/witness/p3_fauna.json \
+    --conditions stkm2_1x --sim-binary target/release/thaw-sim
+```
+
+CI instead checks a 657-tick stalker episode with its own recorded metrics,
+score, and two fauna-containing snapshots. It does not replace the full
+episode's local evidence.
+
 ## Offline process recovery checks
 
 Run the frontier runner's offline suite with the repository environment:
