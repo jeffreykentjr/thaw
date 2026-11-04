@@ -81,8 +81,9 @@ def test_only_configs_with_a_schedule_have_corruption_settings():
             continue  # uncommitted probe and test configs
         if corruption_text.corruption_settings(tomllib.loads(path.read_text())) is not None:
             on.append(path.stem)
-    # the smoke fixture and the P4 members the calibration accepted (WP2)
-    assert on == sorted(["test_corruption_quarantine", *p4_corruption_configs.members()])
+    # The smoke fixture, P4 members and the matched development pair.
+    assert on == sorted(["test_corruption_quarantine", *p4_corruption_configs.members(),
+                         "corr_quarantine_power_dev", "corr_quarantine_power_null_dev"])
 
 
 def test_member_and_null_twin_render_the_same_text():
