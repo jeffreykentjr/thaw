@@ -86,7 +86,8 @@ independent held-out evaluation.
 
 The seasonal supply development probes
 did not produce a stable fresh-seed advantage for waiting to harvest. They are
-not an admitted ecology benchmark; a more consequential task remains open.
+not an admitted ecology benchmark; two further development schedules
+also showed no stable waiting advantage. A more consequential task remains open.
 The [seed-carrier supply mission](seed_carrier.md#a-consequential-supply-mission)
 has a completing filtered-observation policy and matched no-carrier and passive
 controls, plus a give-up policy in the carrier world, on two development seeds.
