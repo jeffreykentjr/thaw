@@ -32,6 +32,7 @@ which cells ran where.
 
 | label | checkout | what it holds | objects | GB |
 |---|---|---|---:|---:|
+| `quarantine-power-screen-20261104` | quarantine development checkout | 240-episode quarantine screen and development probes, source pools, traces, event logs and replay audit; both downloaded manifests and sampled files match | 1961 | 12.8151 |
 | `fog-exploration-control-20261104` | fog exploration checkout | 240-episode fog exploration screen and development probes, inputs, traces and replay audit; all downloaded files match their recorded checksums | 1292 | 0.3494 |
 | `recovery-pilot-controls-release-20261104` | main checkout | Release-build repeat of pilot controls, simulator, traces, audits and relocated replay; restored sample hashes and 24 replays pass | 451 | 0.1731 |
 | `recovery-pilot-controls-20261104` | main checkout | Pilot-seed sampled and synthetic measured recovery controls, simulator, traces, audits and relocated replay; restored sample hashes and 24 replays pass | 450 | 0.4653 |

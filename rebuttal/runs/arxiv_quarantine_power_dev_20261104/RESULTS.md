@@ -34,6 +34,8 @@ candidate files only in their inherited first-line comment; their hashes match
 all 24 trace headers. The
 release simulator used for the episodes and replay has SHA-256
 `be4a2e6a4df01d098e351a6b9b259da2a7c6733cff8483bc9d2e65482d08a6e6`.
-The raw development bundles still need archiving; the expired archive SSO did
-not affect these local free runs. A separately declared fresh-seed screen is
-required to test this candidate.
+The raw development bundles are in the private
+`quarantine-power-screen-20261104` [archive](../../../docs/reboot/run_archive.md);
+the downloaded manifest and sampled files match their recorded hashes. The
+separately declared [fresh-seed screen](../arxiv_quarantine_power_screen_20261104/RESULTS.md)
+tested this candidate.

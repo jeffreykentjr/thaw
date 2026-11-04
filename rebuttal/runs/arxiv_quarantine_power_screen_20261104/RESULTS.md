@@ -31,9 +31,10 @@ and the simulator SHA-256 is
 The run used the source tag's original development config names. The merged
 configs have new development names to avoid the frozen paper's released
 scenario inventory; their bytes are identical, and short actual tool runs
-matched all three prompt hashes, schemas and initial views. The complete raw
-bundle is currently local at `target/quarantine-power-fresh-screen-20261104`;
-archiving awaits valid private-archive credentials.
+matched all three prompt hashes, schemas and initial views. The raw screen and
+development bundles are in the private `quarantine-power-screen-20261104`
+[archive](../../../docs/reboot/run_archive.md). Both downloaded manifests and
+sampled traces, event logs and source files match their recorded hashes.
 
 With the tagged producer, its timing pools and the matching simulator, replay
 the recorded schedules and rerun the evidence audit locally:
