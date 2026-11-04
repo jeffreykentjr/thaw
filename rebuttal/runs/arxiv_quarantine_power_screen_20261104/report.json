@@ -1,0 +1,84 @@
+{
+  "status": "complete",
+  "episodes": 240,
+  "model_calls": 0,
+  "model_confirmation_admitted": false,
+  "groups": [
+    {
+      "source": "luna6m",
+      "status": "reference_gate_passed",
+      "holding": true,
+      "detections": 30,
+      "false_quarantines": 0,
+      "paired_effect": 0.3510685185185185,
+      "paired_interval_95": [
+        0.30668703703703704,
+        0.3979648148148148
+      ],
+      "arms": [
+        {
+          "world": "corrq_powerdev_1x",
+          "policy": "surface-quarantine-detect",
+          "wins": 30,
+          "mean_survival": 1.0
+        },
+        {
+          "world": "corrq_powerdev_1x",
+          "policy": "surface-quarantine-blind",
+          "wins": 0,
+          "mean_survival": 0.6489314814814815
+        },
+        {
+          "world": "corrq_powerdev_null_1x",
+          "policy": "surface-quarantine-detect",
+          "wins": 30,
+          "mean_survival": 1.0
+        },
+        {
+          "world": "corrq_powerdev_null_1x",
+          "policy": "surface-quarantine-blind",
+          "wins": 30,
+          "mean_survival": 1.0
+        }
+      ]
+    },
+    {
+      "source": "solm",
+      "status": "reference_gate_passed",
+      "holding": true,
+      "detections": 30,
+      "false_quarantines": 0,
+      "paired_effect": 0.32598518518518516,
+      "paired_interval_95": [
+        0.28205555555555556,
+        0.3748833333333333
+      ],
+      "arms": [
+        {
+          "world": "corrq_powerdev_1x",
+          "policy": "surface-quarantine-detect",
+          "wins": 30,
+          "mean_survival": 1.0
+        },
+        {
+          "world": "corrq_powerdev_1x",
+          "policy": "surface-quarantine-blind",
+          "wins": 0,
+          "mean_survival": 0.6740148148148148
+        },
+        {
+          "world": "corrq_powerdev_null_1x",
+          "policy": "surface-quarantine-detect",
+          "wins": 30,
+          "mean_survival": 1.0
+        },
+        {
+          "world": "corrq_powerdev_null_1x",
+          "policy": "surface-quarantine-blind",
+          "wins": 30,
+          "mean_survival": 1.0
+        }
+      ]
+    }
+  ]
+}

@@ -109,6 +109,13 @@ The [coordinated-repel repeat](../../rebuttal/runs/arxiv_repel_current_20261104/
 passed its contributor and replay checks under the current instructions on
 the earlier development seeds. It is a narrow scripted task, not a model result.
 
+The original observation-only quarantine reference missed its survival gate.
+A [matched lower-power-drain redesign](../../rebuttal/runs/arxiv_quarantine_power_screen_20261104/RESULTS.md)
+passed on fresh seeds under both sampled timing pools, with full replay and an
+independent evidence audit. All 60 correct quarantines started in sabotage;
+this does not establish quiet-log or pre-sabotage detection. The private raw
+archive is pending, and model confirmation remains closed.
+
 The [additional generated research training samples](../../rebuttal/runs/arxiv_generated_train_20261103/RESULTS.md)
 completed with the legal-action reference while matched passive controls did
 not. A second execution matched their non-wall results. These are training

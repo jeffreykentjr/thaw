@@ -16,6 +16,10 @@ checks and early failure exit as the
 censored timing prefix. A passed scripted reference does not admit model runs.
 Report stopped, incomplete or negative results without replacement seeds.
 
+The [completed fresh-seed screen](../../rebuttal/runs/arxiv_quarantine_power_screen_20261104/RESULTS.md)
+passed both gates and an independent full replay and audit. Its private raw
+archive is pending.
+
 Run locally from a committed producer and matching simulator:
 
 ```sh

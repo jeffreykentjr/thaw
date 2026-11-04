@@ -1,0 +1,11 @@
+{
+  "complete": true,
+  "counts": {
+    "episodes": 240,
+    "filings": 66,
+    "outcome:loss": 60,
+    "outcome:win": 180,
+    "stages:sabotage": 60
+  },
+  "distinct_cells": 240
+}
