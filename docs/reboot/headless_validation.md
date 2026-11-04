@@ -69,6 +69,14 @@ The [seasonal supply development probes](../../rebuttal/runs/arxiv_season_supply
 did not produce a stable fresh-seed advantage for waiting to harvest. They are
 not an admitted ecology benchmark; a more consequential task remains open.
 
+The [pollution cleanup repeat](../../rebuttal/runs/arxiv_pollution_current_20261104/RESULTS.md)
+passed its scripted contrast and fresh replay under the current instructions.
+It reuses the earlier development seeds and does not establish model performance.
+
+The [fogged source-reporting repeat](../../rebuttal/runs/arxiv_fog_current_20261104/RESULTS.md)
+also passed its scripted contrast and fresh replay under the current
+instructions, using the earlier development seeds.
+
 The [additional generated research training samples](../../rebuttal/runs/arxiv_generated_train_20261103/RESULTS.md)
 completed with the legal-action reference while matched passive controls did
 not. A second execution matched their non-wall results. These are training

@@ -32,6 +32,8 @@ which cells ran where.
 
 | label | checkout | what it holds | objects | GB |
 |---|---|---|---:|---:|
+| `fog-current-20261104` | main checkout | Current-instruction fog source-reporting repeat, simulator, verification log and checksums; downloaded manifest and trace match | 1210 | 0.6478 |
+| `pollution-current-20261104` | main checkout | Current-instruction pollution cleanup repeat, simulator, verification log and checksums; downloaded manifest and trace match | 1210 | 0.7150 |
 | `quake-current-20261103` | main checkout | Current-instruction quake repair repeat, simulator, verification log and checksums; downloaded manifest and trace match | 1210 | 0.5912 |
 | `surface-quarantine-20261103` | quarantine screen and main checkouts | incomplete eight-episode event-boundary attempt and stopped three-episode reserve-policy development check; the latter is under `development/quarantine-resilience/`; sampled rows restore matches | 97 | 0.52510 |
 | `surface-quarantine-screen-20261103` | quarantine screen checkout | 80 completed scripted episodes, sources, logs, checksums and fresh replay result from the early-stopped screen; sampled rows and trace restore match | 569 | 3.65418 |
