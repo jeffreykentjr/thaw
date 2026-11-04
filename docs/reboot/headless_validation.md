@@ -109,6 +109,13 @@ The coordinated-repel repeat
 passed its contributor and replay checks under the current instructions on
 the earlier development seeds. It is a narrow scripted task, not a model result.
 
+The original observation-only quarantine reference missed its survival gate.
+A matched lower-power-drain redesign
+passed on fresh seeds under both sampled timing pools, with full replay and an
+independent evidence audit. All 60 correct quarantines started in sabotage;
+this does not establish quiet-log or pre-sabotage detection. The private raw
+archive is pending, and model confirmation remains closed.
+
 The additional generated research training samples
 completed with the legal-action reference while matched passive controls did
 not. A second execution matched their non-wall results. These are training
