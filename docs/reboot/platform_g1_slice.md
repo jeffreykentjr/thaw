@@ -159,13 +159,13 @@ solvability, calibrated verifier pass rates, held-out governance, difficulty
 trends, optional rule shifts and contamination resistance remain open. The
 samples carry no benchmark admission or empirical difficulty claim.
 
-The real-simulator CI checks also play the nested choice graph from the
+Local real-simulator checks also play the nested choice graph from the
 branching profile at seed 7, including its exclusive first-level choice and
-dependent final-level goal. Another simulator check plays all five public
-smoke seeds of the deeper held-out profile, with a matched no-action run for
-each. Both checks use the same source world and only prove the listed profiles
-and seeds; they do not establish that any arbitrary seed or profile can be
-completed.
+dependent final-level goal. Another local check plays all five public smoke
+seeds of the deeper held-out profile, with a matched no-action run for each.
+These full-horizon checks are excluded from CI. Both use the same source world
+and only prove the listed profiles and seeds; they do not establish that any
+arbitrary seed or profile can be completed.
 
 A reusable public train controller now derives the next deposits from the
 registered graph's prerequisite and trigger fields. It gathers and processes
