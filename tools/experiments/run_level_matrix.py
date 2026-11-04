@@ -328,10 +328,17 @@ AXIS_FAMILY_LEVELS = {
         ("CORRQ4", "corrm4quiet_1x"),
         ("CORRQ4NULL", "corrm4quietnull_1x"),
     ],
+    # The fixed and passive scripted references are run by the recovery
+    # calibration, not by the generic heuristic or DP schedule runner.
+    "flood_recovery": [
+        ("RECOVERYON", "flood_recovery_supply_dev"),
+        ("RECOVERYOFF", "flood_recovery_supply_control_dev"),
+    ],
 }
 ALL_FAMILIES = (
     "1x", "6x", "12x", "6x_fast", "spec", "nonstat", "scale", "econ", "env",
     "latency", "fog", "deplete", "thawfront", "scalem", "fauna", "corruption",
+    "flood_recovery",
 )
 # Levels a family enumerates only while their config exists, each printed
 # as skipped by run() when absent. These are the WP1 members: deplete_1x is
@@ -633,6 +640,8 @@ def scripted_controllers_for(family: str) -> tuple[str, ...]:
     family's base cells are the non-fog ones; level_extra_controllers adds
     its per-level controllers. The fauna family's base is the stock
     heuristic alone (no member has a DP schedule of its own)."""
+    if family == "flood_recovery":
+        return ()
     if family in FOG_FAMILIES:
         return SCRIPTED_CONTROLLERS
     if family in FAUNA_FAMILIES or family in CORRUPTION_FAMILIES:
@@ -780,6 +789,8 @@ DIVISION_HINT_OFF_SUFFIX = "nohint"
 CONDITION_HEADERS = ("on", "off")
 CONDITION_HEADER_DEFAULT = "on"
 CONDITION_HEADER_OFF_SUFFIX = "nocond"
+FLOOD_RULE_MODES = ("auto", "on", "off")
+FLOOD_RULE_DEFAULT = "auto"
 NODE_REGROWTH_RULES = ("auto", "on")
 NODE_REGROWTH_RULE_DEFAULT = "auto"
 NODE_REGROWTH_RULE_SUFFIX = "regrow"
@@ -1309,6 +1320,7 @@ def llm_condition_id(
     node_regrowth_rule: str = NODE_REGROWTH_RULE_DEFAULT,
     condition_header: str = CONDITION_HEADER_DEFAULT,
     wake_on_threat: str = WAKE_ON_THREAT_DEFAULT,
+    flood_rules: str = FLOOD_RULE_DEFAULT,
 ) -> str:
     """Condition id of an LLM cell. Centralized keeps the historical
     controller_level_arm id; per-agent appends PER_AGENT_SUFFIX, with the
@@ -1332,6 +1344,10 @@ def llm_condition_id(
         raise ValueError(f"unknown wake on threat mode {wake_on_threat!r}")
     if wake_on_threat == "off":
         hint += WAKE_ON_THREAT_OFF_SUFFIX
+    if flood_rules not in FLOOD_RULE_MODES:
+        raise ValueError(f"unknown flood rule mode {flood_rules!r}")
+    if flood_rules != FLOOD_RULE_DEFAULT:
+        hint += "floodhint" if flood_rules == "on" else "nofloodhint"
     if architecture == CENTRALIZED:
         if messaging != MESSAGING_OFF or scripted_seat:
             raise ValueError(
@@ -1412,6 +1428,7 @@ def llm_cells(
     controllers=LLM_CONTROLLERS, node_regrowth_rule=NODE_REGROWTH_RULE_DEFAULT,
     condition_header=CONDITION_HEADER_DEFAULT,
     wake_on_threat=WAKE_ON_THREAT_DEFAULT,
+    flood_rules=FLOOD_RULE_DEFAULT,
 ) -> list[dict]:
     """LLM cells for one level: paused, one replay arm per rate, and, only
     when a draw file is supplied, the injected-latency arm (Amendment 1, B5)
@@ -1504,6 +1521,7 @@ def llm_cells(
                             node_regrowth_rule=node_regrowth_rule,
                             condition_header=condition_header,
                             wake_on_threat=wake_on_threat,
+                            flood_rules=flood_rules,
                         ),
                         "controller": controller,
                         "stratum": "llm",
@@ -1527,6 +1545,8 @@ def llm_cells(
                         cell["condition_header"] = condition_header
                     if wake_on_threat != WAKE_ON_THREAT_DEFAULT:
                         cell["wake_on_threat"] = wake_on_threat
+                    if flood_rules != FLOOD_RULE_DEFAULT:
+                        cell["flood_rules"] = flood_rules
                     if seat:
                         cell["scripted_seat"] = seat
                         if scripted_seat_mistake is not None:
@@ -1549,6 +1569,7 @@ def enumerate_cells(
     controllers=LLM_CONTROLLERS, node_regrowth_rule=NODE_REGROWTH_RULE_DEFAULT,
     condition_header=CONDITION_HEADER_DEFAULT,
     wake_on_threat=WAKE_ON_THREAT_DEFAULT,
+    flood_rules=FLOOD_RULE_DEFAULT,
 ) -> list[dict]:
     """Full 24-cell matrix (12 scripted, 12 llm) for one compression family.
 
@@ -1591,6 +1612,7 @@ def enumerate_cells(
                 node_regrowth_rule=node_regrowth_rule,
                 condition_header=condition_header,
                 wake_on_threat=wake_on_threat,
+                flood_rules=flood_rules,
             )
         )
     return cells
@@ -1958,7 +1980,10 @@ def build_command(
             "--mechanics-in-system-prompt" if mechanics_in_system_prompt
             else "--no-mechanics-in-system-prompt"
         ),
-        "--flood-rules", "on" if config_has_flood(cell["config"]) else "off",
+        "--flood-rules", (
+            cell["flood_rules"] if cell.get("flood_rules", FLOOD_RULE_DEFAULT) != FLOOD_RULE_DEFAULT
+            else "on" if config_has_flood(cell["config"]) else "off"
+        ),
         "--request-timeout", str(int(request_timeout)),
     ]
     if AWS_PROFILE and not local:
@@ -2020,7 +2045,7 @@ def parse_result(output: str):
 
 def normalize_outcome(
     *, controller: str, result, parse_error, returncode: int,
-    timed_out: bool, interrupted: bool,
+    timed_out: bool, interrupted: bool, allow_scenario: bool = False,
 ) -> str:
     """Normalize an attempt to the contract outcome vocabulary.
 
@@ -2041,6 +2066,8 @@ def normalize_outcome(
         return "infrastructure_failure"
     if raw is None:
         return "incomplete"
+    if allow_scenario and raw in ("partial", "timeout"):
+        return raw
     if raw not in _OUTCOME_MAP:
         raise ValueError(
             f"unmodeled terminal outcome {raw!r} from {controller}; the "
@@ -2740,7 +2767,16 @@ def build_summary_row(
     outcome = normalize_outcome(
         controller=cell["controller"], result=result, parse_error=parse_error,
         returncode=returncode, timed_out=timed_out, interrupted=interrupted,
+        allow_scenario=cell.get("family") == "flood_recovery",
     )
+    recovery = cell.get("family") == "flood_recovery"
+    if recovery and outcome in ("win", "loss", "partial", "timeout"):
+        criteria = result.get("scenario_results") if isinstance(result, dict) else None
+        if (result.get("mode") != "scenario" or not isinstance(criteria, list)
+                or len(criteria) != 1 or not isinstance(criteria[0], dict)
+                or type(criteria[0].get("met")) is not bool
+                or criteria[0]["met"] != (outcome == "win")):
+            outcome = "infrastructure_failure"
     survival_ticks = survival_ticks_of(result)
     max_ticks = cell["max_ticks"]
     survival_fraction = (
@@ -2827,6 +2863,8 @@ def build_summary_row(
         "seed": seed,
         "attempt": attempt,
         "outcome": outcome,
+        **({"mode": result_field("mode"), "scenario_results": result_field("scenario_results")}
+           if recovery else {}),
         "termination_class": termination_class,
         "censored": censored,
         "censor_reason": censor_reason,
@@ -4463,12 +4501,13 @@ def apply_local_labels(cells: list[dict], args) -> list[dict]:
         label = labels.get(role)
         if not label:
             continue
-        cell["role_condition_id"] = cell["condition_id"]
+        role_id = cell.get("role_condition_id") or cell["condition_id"]
         cell["controller"] = label
-        cell["condition_id"] = llm_condition_id(
-            label, cell["level"], cell["cadence_arm"],
-            cell_architecture(cell) or CENTRALIZED,
-        )
+        prefix = f"{role}_"
+        if not role_id.startswith(prefix):
+            raise ValueError("LLM condition id does not match its controller role")
+        cell["role_condition_id"] = role_id
+        cell["condition_id"] = label + role_id[len(role):]
     return cells
 
 
@@ -4586,6 +4625,28 @@ def llm_wake_on_threat_of(args) -> str:
     return getattr(args, "llm_wake_on_threat", None) or WAKE_ON_THREAT_DEFAULT
 
 
+def llm_flood_rules_of(args) -> str:
+    return getattr(args, "llm_flood_rules", None) or FLOOD_RULE_DEFAULT
+
+
+def validate_recovery_latency_pool(cells, path) -> None:
+    """Reject a mismatched or malformed pool before any recovery cell runs."""
+    injected = [c for c in cells if c.get("stratum") == "llm"
+                and c.get("cadence_arm") == INJECTED_ARM]
+    if not injected:
+        return
+    if path is None:
+        raise ValueError("sampled recovery cells require a timing pool")
+    if str(BASELINES) not in sys.path:
+        sys.path.insert(0, str(BASELINES))
+    from llm_agent import load_injected_latency
+
+    for model, architecture in {(c["model"], cell_architecture(c)) for c in injected}:
+        pool = load_injected_latency(path, model, expected_architecture=architecture)
+        if pool.get("source_architecture") != architecture:
+            raise ValueError("recovery timing pool must declare its source architecture")
+
+
 def llm_assigned_ticks_of(args) -> tuple[int, ...]:
     return tuple(getattr(args, "llm_assigned_latency_ticks", None) or ())
 
@@ -4619,6 +4680,8 @@ def p1_llm_manifest(args) -> dict:
         out["llm_condition_header"] = llm_condition_header_of(args)
     if llm_wake_on_threat_of(args) != WAKE_ON_THREAT_DEFAULT:
         out["llm_wake_on_threat"] = llm_wake_on_threat_of(args)
+    if llm_flood_rules_of(args) != FLOOD_RULE_DEFAULT:
+        out["llm_flood_rules"] = llm_flood_rules_of(args)
     if llm_assigned_ticks_of(args):
         out["llm_assigned_latency_ticks"] = list(llm_assigned_ticks_of(args))
     if llm_scripted_seats_of(args):
@@ -5038,6 +5101,7 @@ def run(args) -> int:
         node_regrowth_rule=llm_node_regrowth_rule_of(args),
         condition_header=llm_condition_header_of(args),
         wake_on_threat=llm_wake_on_threat_of(args),
+        flood_rules=llm_flood_rules_of(args),
     )
     for level, config in skipped_levels(args.family):
         print(
@@ -5053,6 +5117,11 @@ def run(args) -> int:
     if refusal:
         print(refusal, file=sys.stderr)
         return 2
+    if args.family == "flood_recovery" and any(c.get("stratum") == "llm" for c in cells):
+        if llm_condition_header_of(args) != "off" or llm_flood_rules_of(args) != "off":
+            print("flood recovery requires --llm-condition-header off and "
+                  "--llm-flood-rules off to match its scripted calibration", file=sys.stderr)
+            return 2
     for note in apply_local_provider_defaults(args):
         print(note, flush=True)
     apply_local_models(cells, args)
@@ -5078,6 +5147,13 @@ def run(args) -> int:
             print("R10: every member and null twin LLM cell pair builds the same "
                   "task spec apart from the config")
         return 0
+
+    if args.family == "flood_recovery":
+        try:
+            validate_recovery_latency_pool(cells, getattr(args, "llm_injected_latency_file", None))
+        except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+            print(f"recovery timing pool preflight failed: {exc}", file=sys.stderr)
+            return 2
 
     cap_error = spend_cap_error(args, cells, llm_seed_list)
     if cap_error:
@@ -5542,6 +5618,11 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "where the episode has fauna). off: every LLM cell passes llm_agent "
         "--wake-on-threat off and takes the suffix nothreatwake (P3 B3). "
         "Scripted cells are unaffected.",
+    )
+    parser.add_argument(
+        "--llm-flood-rules", choices=FLOOD_RULE_MODES, default=FLOOD_RULE_DEFAULT,
+        help="auto (default) selects the flood hint from each config; on or off "
+        "uses the same hint setting for all LLM cells, including matched controls.",
     )
     parser.add_argument(
         "--llm-fork-trigger", dest="llm_fork_trigger",

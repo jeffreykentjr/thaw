@@ -5180,3 +5180,143 @@ def test_storage_collector_is_available_only_for_scientist_zero():
     assert rlm.scripted_seat_suffix('0:storage-handoff-collector') == '_seat0storagehandoffcollector'
     with pytest.raises(ValueError, match='scientist 0'):
         rlm.scripted_seat_suffix('1:storage-handoff-collector')
+
+
+def test_flood_hint_override_keeps_matched_worlds_and_run_ids_distinct(tmp_path, monkeypatch):
+    flood = tmp_path / 'flood.toml'
+    control = tmp_path / 'control.toml'
+    flood.write_text('[[disasters]]\n[disasters.effect]\ntype = "flood"\n')
+    control.write_text('disasters = []\n')
+    monkeypatch.setattr(rlm, 'config_path', lambda name: {'flood': flood, 'control': control}[name])
+    paths = {'trace': tmp_path / 'trace.jsonl', 'log': tmp_path / 'run.log'}
+
+    def flag(config, mode):
+        cell = llm_cell(config=config)
+        if mode != 'auto':
+            cell['flood_rules'] = mode
+        cmd = rlm.build_command(cell, 1, paths, llm_wall_cap=360)
+        return cmd[cmd.index('--flood-rules') + 1]
+
+    assert (flag('flood', 'auto'), flag('control', 'auto')) == ('on', 'off')
+    for mode in ('on', 'off'):
+        assert (flag('flood', mode), flag('control', mode)) == (mode, mode)
+    ids = {mode: rlm.llm_condition_id('luna6', 'FLOOD', 'replay_f1',
+                                       rlm.PER_AGENT, flood_rules=mode)
+           for mode in ('auto', 'on', 'off')}
+    assert len(set(ids.values())) == 3
+    assert ids['on'].endswith('floodhint') and ids['off'].endswith('nofloodhint')
+    with pytest.raises(ValueError, match='flood rule'):
+        rlm.llm_condition_id('luna6', 'FLOOD', 'replay_f1', flood_rules='invalid')
+
+    parser = rlm.build_arg_parser()
+    args = parser.parse_args(['--out-dir', str(tmp_path), '--llm-flood-rules', 'off'])
+    assert rlm.p1_llm_manifest(args)['llm_flood_rules'] == 'off'
+    cells = rlm.llm_cells(batch_id='test', family='6x', level='FLOOD', config_name='flood',
+                          max_ticks=600, rt_rates=(8,), controllers=('luna6',), flood_rules='off')
+    assert all(cell['flood_rules'] == 'off' and cell['condition_id'].endswith('nofloodhint')
+               for cell in cells)
+
+
+def test_local_relabel_preserves_flood_and_other_input_suffixes(tmp_path):
+    args = _converse_args(tmp_path)
+    cells = rlm.llm_cells(batch_id='test', family='6x', level='FLOOD', config_name='flood',
+                          max_ticks=600, rt_rates=(8,), controllers=('terra',),
+                          condition_header='off', flood_rules='off')
+    original = [cell['condition_id'] for cell in cells]
+    rlm.apply_local_labels(cells, args)
+    assert [cell['condition_id'] for cell in cells] == [
+        'nemotron' + name[len('terra'):] for name in original]
+    rlm.apply_local_labels(cells, args)
+    assert [cell['role_condition_id'] for cell in cells] == original
+    assert all('nocond' in cell['condition_id'] and 'nofloodhint' in cell['condition_id']
+               for cell in cells)
+
+
+def test_flood_recovery_family_uses_matched_worlds_and_requires_matched_prompt(tmp_path, capsys):
+    import tomllib
+
+    on = tomllib.loads((rlm.ROOT / 'episodes/flood_recovery_supply_dev.toml').read_text())
+    off = tomllib.loads((rlm.ROOT / 'episodes/flood_recovery_supply_control_dev.toml').read_text())
+    assert on['disasters'] and off['disasters'] == []
+    on['disasters'] = []
+    assert on == off
+    parser = rlm.build_arg_parser()
+    base = ['--out-dir', str(tmp_path), '--family', 'flood_recovery', '--llm-controllers', 'luna6',
+            '--architecture', 'per-agent', '--llm-replay-rates', '8', '--seeds', '42', '--plan-only']
+    assert rlm.run(parser.parse_args(base)) == 2
+    assert '--llm-condition-header off' in capsys.readouterr().err
+    assert rlm.run(parser.parse_args(base + ['--llm-condition-header', 'off'])) == 2
+    assert '--llm-flood-rules off' in capsys.readouterr().err
+    args = parser.parse_args(base + ['--llm-condition-header', 'off', '--llm-flood-rules', 'off'])
+    assert rlm.run(args) == 0
+    output = capsys.readouterr().out
+    assert 'config=flood_recovery_supply_dev' in output
+    assert 'config=flood_recovery_supply_control_dev' in output
+    assert 'heuristic_' not in output and 'dp_replay_' not in output
+
+
+def test_recovery_rejects_wrong_model_or_architecture_pool_before_launch(tmp_path, capsys):
+    import hashlib
+
+    values = [100, 200]
+    digest = hashlib.sha256(json.dumps(values, separators=(',', ':')).encode()).hexdigest()
+    pool = tmp_path / 'pool.json'
+    payload = {'kind': 'injected_latency_draws', 'values_ms': values, 'n': len(values),
+               'values_sha256': digest, 'model': 'openai.gpt-6-luna',
+               'source_architecture': 'per-agent'}
+    pool.write_text(json.dumps(payload))
+    regional = llm_cell(model='openai.gpt-6-luna', architecture='per-agent',
+                        cadence_arm=rlm.INJECTED_ARM)
+    rlm.validate_recovery_latency_pool([regional], pool)
+    with pytest.raises(ValueError, match='draw pool is for model'):
+        rlm.validate_recovery_latency_pool([{**regional, 'model': 'global.openai.gpt-6-luna'}], pool)
+    with pytest.raises(ValueError, match='architecture'):
+        rlm.validate_recovery_latency_pool([{**regional, 'architecture': 'centralized'}], pool)
+    del payload['source_architecture']
+    pool.write_text(json.dumps(payload))
+    with pytest.raises(ValueError, match='declare its source architecture'):
+        rlm.validate_recovery_latency_pool([regional], pool)
+    payload['source_architecture'] = 'per-agent'
+    payload['values_sha256'] = 'bad'
+    pool.write_text(json.dumps(payload))
+    with pytest.raises(ValueError, match='values_sha256'):
+        rlm.validate_recovery_latency_pool([regional], pool)
+    payload['values_sha256'] = digest
+    pool.write_text(json.dumps(payload))
+
+    parser = rlm.build_arg_parser()
+    out = tmp_path / 'run'
+    args = parser.parse_args([
+        '--out-dir', str(out), '--batch-id', 'mismatch', '--family', 'flood_recovery',
+        '--llm-controllers', 'luna6', '--llm-provider', 'fake', '--architecture', 'per-agent',
+        '--llm-replay-rates', '8', '--llm-injected-latency-file', str(pool),
+        '--llm-condition-header', 'off', '--llm-flood-rules', 'off', '--seeds', '42',
+        '--conditions', 'luna6_RECOVERYON_injected_peragentnocondnofloodhint',
+        '--registration', 'none',
+    ])
+    assert rlm.run(args) == 2
+    assert 'recovery timing pool preflight failed' in capsys.readouterr().err
+    assert not out.exists()
+
+
+@pytest.mark.parametrize('outcome,met', [('win', True), ('partial', False), ('loss', False), ('timeout', False)])
+def test_recovery_scenario_terminal_outcomes_are_preserved(outcome, met):
+    cell = llm_cell(family='flood_recovery')
+    result = {'outcome': outcome, 'mode': 'scenario',
+              'scenario_results': [{'criterion': 'deliver HeatCell', 'met': met, 'detail': 'example'}]}
+    row = build_row(cell, result)
+    assert row['outcome'] == outcome
+    assert row['termination_class'] == 'terminal' and not row['infra_excluded']
+    assert row['mode'] == 'scenario' and row['scenario_results'] == result['scenario_results']
+
+
+@pytest.mark.parametrize('result', [
+    {'outcome': 'partial', 'mode': 'endurance', 'scenario_results': [{'met': False}]},
+    {'outcome': 'partial', 'mode': 'scenario', 'scenario_results': None},
+    {'outcome': 'win', 'mode': 'scenario', 'scenario_results': [{'met': False}]},
+    {'outcome': 'partial', 'mode': 'scenario', 'scenario_results': [{'met': 'false'}]},
+])
+def test_recovery_invalid_terminal_evidence_is_infrastructure_failure(result):
+    row = build_row(llm_cell(family='flood_recovery'), result)
+    assert row['outcome'] == 'infrastructure_failure'
+    assert row['termination_class'] == 'infrastructure_failure' and row['infra_excluded']

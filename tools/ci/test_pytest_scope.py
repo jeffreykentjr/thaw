@@ -108,6 +108,7 @@ def test_default_pytest_selection_excludes_local_proofs(tmp_path):
     ('tools/test_g3_full_supply_episode.py', None),
     ('tools/test_nansen_first_supply.py', None),
     ('tools/experiments/test_fog_sighting_winnability.py', None),
+    ('tools/experiments/test_flood_recovery.py', 'test_recovery_completes_original_supply_mission'),
     ('tools/experiments/test_flood_navigation.py',
      'test_route_aware_supply_beats_a_fixed_route_only_during_flood'),
     ('tools/experiments/test_quake_repair_winnability.py', None),

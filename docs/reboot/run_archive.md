@@ -32,6 +32,8 @@ which cells ran where.
 
 | label | checkout | what it holds | objects | GB |
 |---|---|---|---:|---:|
+| `weather-current-20261104` | main checkout | Current-instruction weather repeat, both simulators, raw traces and full replay verification; downloaded manifest and trace match | 1211 | 6.1787 |
+| `flood-recovery-screen-20261104` | main checkout | Fresh-seed flood recovery screen, source pools, simulator, traces, raw audit and relocated replay; restored sample hashes and 12 replays pass | 1157 | 0.4565 |
 | `flood-route-screen-20261104` | main checkout | Fresh-seed flood route-choice screen, source pools, simulator, traces, raw audit and relocated replay | 797 | 0.4044 |
 | `forager-carrier-screen-20261104` | main checkout | Fresh-seed forager supply-window screen, source pools, simulator, traces, raw audit and relocated replay; downloaded sample checksums and eight replays pass | 798 | 0.4037 |
 | `repel-current-20261104` | main checkout | Current-instruction coordinated-repel repeat, simulator, fauna logs, verification log and checksums; downloaded manifest and fauna log match | 1450 | 0.7768 |

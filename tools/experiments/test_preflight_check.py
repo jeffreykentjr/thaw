@@ -557,3 +557,11 @@ def test_context_budget_fails_on_zero_prompt_turn_rows(tmp_path):
     _write_trace(tmp_path, row, steps)
     pred = _by_name(pc.run_preflight(tmp_path, AMENDMENT1), "context_budget_respected")
     assert pred["status"] == "FAIL" and "zero prompt tokens" in pred["detail"], pred
+
+
+def test_scenario_partial_and_timeout_are_disclosed_terminal_outcomes():
+    for outcome in ('partial', 'timeout'):
+        row = _row('luna_RECOVERY_replay_f1', 42, outcome=outcome)
+        assert pc.check_terminal_or_disclosed_cap([row])['status'] == 'FAIL'
+        row['mode'] = 'scenario'
+        assert pc.check_terminal_or_disclosed_cap([row])['status'] == 'PASS'

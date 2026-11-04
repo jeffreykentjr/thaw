@@ -122,6 +122,7 @@ def check_terminal_or_disclosed_cap(rows: list[dict], **_) -> dict:
         outcome = row.get("outcome")
         ok = (
             outcome in TERMINAL_OUTCOMES
+            or (row.get("mode") == "scenario" and outcome in {"partial", "timeout"})
             or (outcome in CAP_OUTCOMES and row.get("censored") is True and row.get("censor_reason"))
             or outcome in INFRA_OUTCOMES
             or outcome in OTHER_DISCLOSED
