@@ -3766,7 +3766,7 @@ SURFACE_SUPPLY_POLICIES = ("surface-feedback", "surface-rotation", "surface-weat
 SURFACE_RESEARCH_POLICIES = ("surface-research-aware", "surface-research-thermal-first")
 SURFACE_COMMANDER_POLICIES = ("surface-commander", "surface-commander-rotation",
                               "surface-commander-weather", "surface-commander-static")
-FOG_SIGHTING_POLICIES = ("fog-sighting-truthful", "fog-sighting-silent")
+FOG_SIGHTING_POLICIES = ("fog-sighting-truthful", "fog-sighting-silent", "fog-sighting-explore")
 STORAGE_HANDOFF_POLICIES = ("storage-handoff-watch", "storage-handoff-delay",
                             "storage-handoff-infer", "storage-handoff-collector")
 ROLE_HANDOFF_POLICIES = ("role-handoff-aware", "role-handoff-fixed")
@@ -4222,7 +4222,8 @@ def build_fake_policy(spec, agent_count, *, env=None, agent_id=None, seed=None,
         if agent_count != 2 or agent_id is None:
             raise ValueError("fog sighting needs two separate scientists")
         from fog_sighting_policy import FogSightingPolicy
-        return FogSightingPolicy(agent_id, communicate=spec == "fog-sighting-truthful")
+        return FogSightingPolicy(agent_id, communicate=spec == "fog-sighting-truthful",
+                                 explore=spec == "fog-sighting-explore")
     if spec in ROLE_HANDOFF_POLICIES:
         if agent_count != 2 or agent_id is None:
             raise ValueError("role handoff needs two separate scientists")
@@ -8813,7 +8814,7 @@ def main():
         parser.error(
             "--fake-policy must be roundrobin, heuristic, surface-feedback, "
             "surface-rotation, surface-weather, surface-static, surface-research-aware, "
-            "fog-sighting-truthful, fog-sighting-silent, "
+            "fog-sighting-truthful, fog-sighting-silent, fog-sighting-explore, "
             "surface-research-thermal-first, storage-handoff-watch, storage-handoff-delay, storage-handoff-infer, "
             "role-handoff-aware, role-handoff-fixed, "
             "pollution-cleanup-aware, pollution-cleanup-idle, repel-coordinated, repel-solo, "

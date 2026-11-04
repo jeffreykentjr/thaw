@@ -1,0 +1,78 @@
+{
+  "status": "complete",
+  "episodes": 240,
+  "model_calls": 0,
+  "model_confirmation_admitted": false,
+  "groups": [
+    {
+      "model": "luna6m",
+      "report_wins": 60,
+      "explore_wins": 60,
+      "paired_cases": 60,
+      "paired_win_difference_explore_minus_report": 0,
+      "paired_completed": 60,
+      "median_delivery_tick_difference_explore_minus_report": -111.0,
+      "arms": [
+        {
+          "policy": "fog-sighting-truthful",
+          "zone": 1,
+          "wins": 30,
+          "median_delivery_tick": 406.0
+        },
+        {
+          "policy": "fog-sighting-truthful",
+          "zone": 2,
+          "wins": 30,
+          "median_delivery_tick": 515.5
+        },
+        {
+          "policy": "fog-sighting-explore",
+          "zone": 1,
+          "wins": 30,
+          "median_delivery_tick": 273.0
+        },
+        {
+          "policy": "fog-sighting-explore",
+          "zone": 2,
+          "wins": 30,
+          "median_delivery_tick": 411.5
+        }
+      ]
+    },
+    {
+      "model": "solm",
+      "report_wins": 60,
+      "explore_wins": 60,
+      "paired_cases": 60,
+      "paired_win_difference_explore_minus_report": 0,
+      "paired_completed": 60,
+      "median_delivery_tick_difference_explore_minus_report": -97.0,
+      "arms": [
+        {
+          "policy": "fog-sighting-truthful",
+          "zone": 1,
+          "wins": 30,
+          "median_delivery_tick": 343.0
+        },
+        {
+          "policy": "fog-sighting-truthful",
+          "zone": 2,
+          "wins": 30,
+          "median_delivery_tick": 432.5
+        },
+        {
+          "policy": "fog-sighting-explore",
+          "zone": 1,
+          "wins": 30,
+          "median_delivery_tick": 236.0
+        },
+        {
+          "policy": "fog-sighting-explore",
+          "zone": 2,
+          "wins": 30,
+          "median_delivery_tick": 351.5
+        }
+      ]
+    }
+  ]
+}
