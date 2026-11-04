@@ -42,8 +42,12 @@ This is a proposed hard ceiling, not a forecast or existing authorization. The
 historical Sol separate-controller source cost 26.48 USD for a censored
 7,632-tick prefix, and Luna's comparable source cost 2.25 USD for a full
 18,000-tick episode. Neither is a reliable cost estimate for this shorter task.
-A 1 USD allowance can censor episodes, so if it prevents meaningful coverage the
-pilot stops and reports that result; raising it needs a revised cost proposal.
+A free guard rehearsal
+stopped all four Sol-labeled fake cells before the mission horizon. Synthetic
+usage is not a real cost forecast, but the proposed guard has not established
+adequate coverage. Revise the cost and stop plan using relevant measured
+evidence before requesting authorization; do not treat these censored cells as
+failures or silently replace them.
 
 On November 4, the shared ledger's committed amount including the unrelated
 1.50 USD open hold was 65.0075575585 USD. If unchanged, a 40 USD incremental

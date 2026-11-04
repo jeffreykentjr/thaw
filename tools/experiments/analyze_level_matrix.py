@@ -203,10 +203,21 @@ def latest_attempts(rows: list[dict]) -> list[dict]:
     return list(latest.values())
 
 
+def is_scenario_result(row: dict) -> bool:
+    """Recognize scenario rows even when a censored row has no terminal mode."""
+    return (row.get("mode") == "scenario" or row.get("scenario_results") is not None
+            or row.get("outcome") in ("partial", "timeout")
+            or row.get("config") in ("flood_recovery_supply_dev",
+                                     "flood_recovery_supply_control_dev"))
+
+
 def classify(row: dict) -> str:
     """Partition a row for exclusion accounting. Priority order matters: smoke
     first (seed 0 never enters any denominator), then infra, then dp_replay
     plan_divergence, then missing survival, else included."""
+    if is_scenario_result(row):
+        raise ValueError("scenario results are not endurance survival data; "
+                         "use analyze_recovery_pilot.py for the recovery mission")
     if row.get("seed") == 0:
         return "smoke"
     if row.get("infra_excluded") is True or row.get("outcome") in INFRA_OUTCOMES:
@@ -1500,6 +1511,9 @@ def build_analysis(
     raw_rows = [
         row for path in summary_paths for row in read_jsonl(path)
     ]
+    if any(is_scenario_result(row) for row in raw_rows):
+        raise ValueError("scenario results are not endurance survival data; "
+                         "use analyze_recovery_pilot.py for the recovery mission")
     rows = latest_attempts(raw_rows)
     cells = build_cells(rows, base_seed, repeats, all_attempt_rows=raw_rows)
     lc = latency_cost_and_contrasts(cells, base_seed, repeats)
