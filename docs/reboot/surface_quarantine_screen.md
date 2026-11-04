@@ -59,6 +59,23 @@ the event comparison incorrectly included an event after the terminal tick.
 Its eight episodes and the failed comparison are retained separately. The
 corrected screen uses fresh seeds and the same declared experimental gates.
 
+## Supply failure in the stopped screen
+
+Inspection of the four Luna-timing detector losses found that all four had
+correctly quarantined and cured the harmful scientist, but ended with power
+empty and integrity at zero. The first rendered observation of empty power was
+at ticks 8996, 13785, 15085 and 13705 for seeds 7501, 7505, 7506 and 7510,
+respectively. In the latter three it occurred thousands of ticks after the
+cure. Their paired clean detector runs all survived; only seed 7506 showed
+empty power in a rendered observation, at tick 17765, shortly before the
+horizon. These observation ticks are upper bounds on the first physical empty
+tick, not simulator-event timestamps. The four failed traces, corruption logs
+and paired clean traces were restored from the archived screen and checked
+against its committed SHA-256 list. This is a diagnosis of selected failures,
+not a new gate or an estimate of the effect. A revised reference needs to
+sustain supply after quarantine as well as retain observation-only detection;
+changing the team or task requires a fresh, separately declared screen.
+
 ## Running locally
 
 Build a matching simulator first. These commands do not invoke a model:
