@@ -100,6 +100,15 @@ stays, because the team is often at the outpost together when a leviathan
 arrives, so the top-up seeds 21 to 30 use the partial rule. Its fork points
 are reported alongside the sole-sighting ones and as a separate subset.
 
+The pooled alert report
+contains 22 fork points, of which seven are in the
+sole-sighting subset.
+True alerts changed recipient uptake by +0.023 with a 95% interval from
+-0.015 to +0.061, so movement uptake was not resolved. The pooled repel
+contrast was +0.121 [0.030, 0.227]; the reported subgroup comparison does
+not establish which scientist caused those extra repels. The survival
+contrast was also unresolved.
+
 ## How a branch resumes
 
 `--resume-checkpoint DIR` starts a fresh sim with the same config, seed and

@@ -14,7 +14,7 @@ Status reconciled on October 31, 2026 from the linked completed records:
 | Limited sight | Condition-specific model contrast and a policy-specific full-map comparison on the seven-zone map. See [fog readouts](p1_readouts.md). | The source-location intervention was not run; no causal exploration explanation or completed ranking-stability check. |
 | Depletion and thaw | Scripted tolerance curves and model runs, including a composite fog/front contrast. See [resource calibration](p2_phaseA.md) and [model runs](p2_phaseB.md). | New clock calibration; the old dense-command arms often reached the ceiling. Composite results do not identify one mechanic. |
 | Specialization and different abilities | Separated-lane scripted crossover and sparse-command model behavior. See [role results](p2_phaseB.md). | No geography-matched one-knob twin; calibrate consequential allocation and heterogeneous abilities. |
-| Team size | Two-to-four-scientist scripted curves; early scale legibility failed, but later GPT-6 modifier and four-scientist model runs did run. See [four-scientist setup](four_scientist_setup.md). | Separate aggregate command budget from per-scientist budget. No universal scale tolerance or model ranking is established. |
+| Team size | Two-to-four-scientist scripted curves; early scale legibility failed, but later GPT-6 modifier and four-scientist model runs did run. See the model-run inventory. | Separate aggregate command budget from per-scientist budget. No universal scale tolerance or model ranking is established. |
 | Leviathans and joint action | Scripted rally/wait comparisons and model survival contrasts. See [fauna calibration](p3_calibration.md) and [model behavior](p3_phaseB.md). | The model contrast mainly concerned coping with a held station; coordinated repelling needs a consequential task and actual contributor attribution. |
 | Stalkers and grazers | Working mechanics and effect tests; the stalker reference ladder failed its holding-policy gate. See [fauna calibration](p3_calibration.md). | Gated out of new model confirmation until competent observation-only references and a minimum effect pass. |
 | Harmful teammate and quarantine | Overt and quiet model runs completed with a scripted victim. The quiet detections observed for Sol began after assimilation. See [detection results](p4_phaseB.md). | Covert-stage inference, infection-by-exposure evaluation, false-accuser model tests, scalar tolerance and ranking stability remain unperformed. |
@@ -235,8 +235,8 @@ vision the channel adds nothing, on every seed.
 The error-survival pairing at a mistake rate of 0.03 shows no difference under
 either mistake schedule.
 
-**First run:** Luna per agent with messaging on `fog_r60_1x` at the matched
-command gap (32 ticks per command per scientist, team cadence 16), 20 seeds,
+**First run:** Luna per agent with messaging on `fog_r60_1x` at the nominally
+matched charge (32 ticks per command per scientist, team target 16), 20 seeds,
 with the same arm on `fog_open_1x` as the full-vision control, then the
 descriptive arms at the same cadence: per-agent silent, messaging with wake off,
 and one scripted seat, competent and mistaken (spec section 9, B1 and B3). The
@@ -278,8 +278,9 @@ that fails is not run on the gate (spec section 9).
   | messaging, wake off | 0.930 |
 
   The intervals overlap.
-- **Error survival.** A scripted teammate at mistake rate 0.03 changes nothing
-  (0.901 against 0.885).
+- **Error survival.** With a scripted teammate at mistake rate 0.03, the
+  observed means were 0.901 and 0.885. This small sample does not establish
+  that mistakes have no effect or that controller rankings are stable.
 - **What A1 still needs.**
   - A condition where the channel carries information a teammate cannot get
     otherwise. Candidates are a longer command gap, a map where scientists rarely
@@ -335,12 +336,14 @@ every zone from zone 0.
   shared-memory ceiling (0.738). At global K = 16 the rule passes too, but the
   channel is worth +0.164 on `fogm3_1x` alone there, so per-scientist K = 16 is
   the cadence that isolates the leviathan.
-- **Model run (P3 phase B, not yet run).** Luna per agent on `foglev_1x`,
+- **Model run (P3 phase B).** Luna per agent on `foglev_1x`,
   messaging with wake on against silent, 10 seeds each on the same seeds,
   paired (the world differs by seed here), header off. The readout that
   matters is rally uptake: the share of `Rally` or `FaunaAlert` receipts
   after which the recipient moves toward the named zone within 120 ticks,
-  beside a placebo rate.
+  beside a placebo rate. The [completed results](p3_phaseB.md) are specific
+  to this held-station task; the forked alert analysis in
+  [the trigger record](fork_resume.md#the-trigger) gives the attribution limits.
 - **Legibility** (checker `tools/experiments/legibility_sets_p3.py`, answers
   computed from the config): whether a scientist in zone 1 sees a leviathan in
   zone 0, whether a message from zone 0 reaches zone 1, what `FaunaAlert` and
@@ -727,7 +730,11 @@ K = 32).
 **Readouts.** Effective agents and busy fraction, processing contention,
 duplicate trips, division score over pairs, and lane coverage.
 
-**Status.** Scripted fields filled; no model result.
+**Status.** The original scale gate had no Luna model run after its legibility
+failure. Later modifier and four-scientist model runs are separate results;
+see [the four-scientist setup](four_scientist_setup.md) and the
+model-run inventory. They do not establish a
+general team-size ranking.
 
 ## Draft card: B3b, joint action (the leviathan)
 
@@ -796,11 +803,12 @@ K = 16 had passed the original rule's letter at +0.004 and was not accepted.
 `p3_design.md` section 6.1; the joint-action value against K is the card's
 curve.
 
-**Discrimination (P3 phase B, not yet run).** Luna on the member at the gate
+**Discrimination (P3 phase B).** Luna on the member at the gate
 arm against its twin, paired by seed (the world differs by seed here), header
 off, 40k (`STATUS.md` "Next"). The joint-action cost for a model is twin minus
-member. A stronger model runs only by the fixed order of `p3_design.md`
-section 10.
+member. The [completed model results](p3_phaseB.md) compare performance on
+this held-station scenario; they do not establish that the models performed
+coordinated repels.
 
 **Legibility** (`tools/experiments/legibility_sets_p3.py`, answers from the
 config): how many scientists and within how many ticks; how long a repel
@@ -818,7 +826,10 @@ blocked ticks; per arrival, first sighting, first move toward the zone, first
 repel and rally latency; arrival spread and energy lost while waiting; wasted
 repels; dry trips; power-lane share around each block.
 
-**Status.** Member accepted, scripted witness holds; model runs pending.
+**Status.** The scripted witness and model runs completed for this setting.
+Coordinated model repelling remains unestablished. A later
+scripted coordination screen
+tests actual contributors but does not establish model performance.
 
 ## Draft card: B3a, threat response (stalkers)
 
@@ -990,9 +1001,11 @@ competing event, quarantine precision, harm in buffer units, false
 quarantines and the clean work they cost, and the first `suspect` message
 where messaging is on.
 
-**Status.** Designed, reviewed and decided; WP1 (wire, config, trigger, then
-the program and quarantine) is being implemented on `wip/p4-wp1`. Its
-witness reference will be `witness/p4_corruption.json`.
+**Status.** The mechanic and overt and quiet model runs are complete for a
+simulator-imposed scripted victim. See [the model results](p4_phaseB.md) and
+current scripted quarantine screen.
+Covert-stage inference, model-driven deception and ranking stability remain
+untested.
 
 ## Draft card: A3b, false broadcasts (second priority)
 

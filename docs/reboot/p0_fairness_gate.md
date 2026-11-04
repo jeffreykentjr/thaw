@@ -42,8 +42,9 @@ The centralized arm is consistent with the paper's Luna cell on this condition
 
 ## Reading
 
-The gate passes. The per-agent runner reproduces the centralized result and does
-not fall below it on any seed.
+The historical gate passed its stated criterion: the per-agent arm did not fall
+below the centralized arm on any of these eight seeds. This small sample does
+not establish that the architectures are equivalent.
 
 The per-agent arm commanded slightly more often (a mean gap of 42 ticks against
 48). On the stopped clock both scientists decide in the same round, while the
@@ -57,7 +58,10 @@ is shorter and caches well.
 
 ## Consequence
 
-The per-agent runner is cleared for P1, where fog and messaging need one
-controller per scientist. P1 compares architectures only at a matched cadence
-(`docs/reboot/p1_design.md`, section 9), which removes the cadence difference seen
-here.
+The per-agent runner was cleared for P1, where fog and messaging need one
+controller per scientist. P1 assigned different per-command delays to target
+the same nominal team rate, but the realized command gaps and counts differed.
+Its descriptive comparison therefore does not isolate an architecture-only
+effect. A future controlled comparison needs matched realized opportunities
+and total team cost alongside the practical measured-clock comparison; see
+the [current research program](headless_validation.md).

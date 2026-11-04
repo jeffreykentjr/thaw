@@ -51,6 +51,12 @@ is the primary comparison.
 
 ## Quiet-pair comparison
 
+Before assimilation, mimic can turn commands into no-ops and quiet sabotage
+can make a delivery vanish. Those stages lose potential work and forego a
+buffer refill relative to the clean twin; they do not directly subtract stock
+and are not necessarily worse than an idle scientist. Assimilation adds direct
+extra drain. See the [stage rules](p4_design.md) for the configured behavior.
+
 All ten Luna quiet-member and matched null seeds completed without infra
 exclusions. The quiet member had mean survival 0.713472 [0.661487,
 0.763505], 0/10 horizon wins, and 0/10 true victim detections. The null
