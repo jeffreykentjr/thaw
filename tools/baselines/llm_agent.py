@@ -3286,20 +3286,20 @@ def fog_strategy_hint(episode_info, *, per_agent):
 # byte for byte, and the header and result of every P1 or P2 arm name it.
 DIVISION_HINT_LINE = "- Assign agents to different resource types for parallelism.\n"
 
-# P2 Amendment 2 (docs/reboot/p2_design.md): two rules the prompt did not
-# state, found by the P2 legibility sets. Each is rendered only on the
-# configs it is about, so every prompt a model has already been run on stays
-# byte-identical (tools/baselines/test_prompt_identity_p3.py):
+# P2 Amendment 2 (docs/reboot/p2_design.md): two rules found by the P2
+# legibility sets. The selection remains scoped to the relevant configs;
+# the corrected regrowth text changes the prompts that receive that line.
+# Historical prompt references stay in test_prompt_identity_p3.py.
 # - node regrowth, on configs with a plague disaster (deplete_1x). The line is
 #   generic: it names no disaster, zone or tick, so nothing forecasts the
-#   collapse; it says what regen_rate 0 means once the node shows it;
+#   collapse. The displayed rate can change and does not include pulses;
 # - the outpost's processing slots, on teams of more than two scientists
 #   (the scale ladder, scale4_1x, and the P3 three-scientist members), where
 #   the slots can all be busy.
 NODE_REGROWTH_RULE_LINE = (
-    "- A resource node regrows by its regen_rate each tick, up to its "
-    "quantity_max. A node that shows regen_rate 0 does not regrow: once it is "
-    "empty it stays empty for the rest of the episode.\n"
+    "- A resource node's regen_rate is its current continuous growth per tick, "
+    "up to quantity_max. The rate can change. Recovery pulses, when present, "
+    "can add stock separately even when regen_rate is zero.\n"
 )
 
 
@@ -3314,9 +3314,12 @@ def processing_slots_rule_line(slots):
 
 def amendment2_rule_lines(parsed_config, episode_info=None, agent_count=None,
                           node_regrowth_rule="auto"):
-    """The Amendment 2 strategy lines for one config (empty for every config
-    whose prompt a model has already seen). node_regrowth_rule "on" renders
-    the regrowth line on any config (the B1a twin variant)."""
+    """Render the regrowth and processing-slot instructions for this setup.
+
+    The corrected regrowth text changes earlier plague/forced prompts; archived
+    experiments retain their original producer. The "on" option also provides
+    the same generic text to a matched control without a plague.
+    """
     lines = []
     cfg = parsed_config or {}
     if node_regrowth_rule == "on":

@@ -1,5 +1,14 @@
 # Scientist-specific controller instructions
 
+The optional resource-regrowth rule now describes `regen_rate` as the current
+continuous rate, which can change, and says recovery pulses can add stock
+separately. Previously it incorrectly said a node showing zero could never
+recover. The rule still appears automatically for plague configs or when
+`--node-regrowth-rule on` is selected. Use the explicit setting for both a
+treatment and its matched control. This corrects the inputs for those runs;
+historical results retain their original prompts and source, and new model
+comparisons need calibration on the corrected inputs.
+
 Resource-estimate instructions now distinguish sight range from the separate
 noise range configured by an episode. The simulator uses actual distance to
 the resource, scales the noise range by 0.75 when power is offline, and clamps

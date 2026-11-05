@@ -380,7 +380,9 @@ SCOPED_PINS = {'central_econ_m133_b50_1x': {'system': ['65b1510b100051f3'],
                            'tools': ['090b81decb2efa32', 'dbec96590c1a2f8b', 'e6368ce8289d097c'],
                            'obs': ['aaae963a67732b3a', 'd83b410a8e4f00fe', '2ce2e79c2ccf07a7']}}
 
-# Current prompt hashes after correcting the resource-estimate noise description.
+# Current prompt hashes after correcting resource-estimate noise and dynamic
+# regrowth guidance. The prior depletion prompt hashes were fec767ab877325b5
+# and c4185f12a244762b; its original producer retains those inputs.
 NOISE_SYSTEM_PINS = {'central_econ_m133_b50_1x': ['307fb1b41a293282'],
  'p1_fog_open_1x_msgoff': ['3b5ef2d12952a48a', '757da8d6902a76dd'],
  'p1_fog_open_1x_msgon': ['899805aa61f8e36b', '3236f4c59f17770e'],
@@ -390,7 +392,7 @@ NOISE_SYSTEM_PINS = {'central_econ_m133_b50_1x': ['307fb1b41a293282'],
  'p1_fog_r140_1x_msgon': ['296b9a705d0c2ca1', '4f985344776e2351'],
  'p1_fog_r60_1x_msgoff': ['67e04b8c4eac0bf4', 'bf31b09458d6f795'],
  'p1_fog_r60_1x_msgon': ['6dd1ad7fce3ba827', '248739e2212ee764'],
- 'p2_deplete_1x': ['fec767ab877325b5', 'c4185f12a244762b'],
+ 'p2_deplete_1x': ['60d927183c63338c', '8b7ee99a7954abba'],
  'p2_econ_m133_b50_1x': ['06cba5d62af84fc1', '2c5c0974524452de'],
  'p2_frontfog_1x': ['7c3a26e6b6c3b90f', '67997ab77b72dcff'],
  'p2_level0_1x': ['c337b62363dc1a2f', '1061b6fb622dc578'],
