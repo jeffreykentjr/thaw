@@ -32,7 +32,9 @@ can include:
   end tick. These come from the observation, not a future schedule.
 - Visible resource recovery pulses, local seasonal periods and multipliers,
   full longer cycles and the current named season when supplied by the wire.
-  The existing `regen_rate` remains the current effective continuous rate.
+  The existing `regen_rate` remains the current effective continuous rate. A
+  zero rate is not proof that future continuous growth or a pulse is absent;
+  the observation does not expose the underlying base rate during dormancy.
 
 Recovery and season fields are forwarded only from the acting scientist's
 visible resource rows. They appear only with `--world-details`; the default

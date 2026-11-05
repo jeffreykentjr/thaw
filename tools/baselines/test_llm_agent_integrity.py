@@ -1251,6 +1251,18 @@ def test_amendment2_rule_lines():
     assert la.amendment2_rule_lines(plague, two, node_regrowth_rule="on") == (
         la.NODE_REGROWTH_RULE_LINE,
     )
+    # The rule must be generic across a treated world and its forced control:
+    # a zero current rate does not rule out later seasons or recovery pulses.
+    dynamic = {"resources": [{"seasonal_regrowth": {"period_ticks": 4,
+                                                       "multipliers": [0, 1]}}]}
+    pulse = {"resources": [{"recovery_pulse": {"interval_ticks": 4, "amount": 1}}]}
+    for config in (dynamic, pulse):
+        assert la.amendment2_rule_lines(config, two, node_regrowth_rule="on") == (
+            la.NODE_REGROWTH_RULE_LINE,
+        )
+    assert "rate can change" in la.NODE_REGROWTH_RULE_LINE
+    assert "Recovery pulses" in la.NODE_REGROWTH_RULE_LINE
+    assert "stays empty for the rest of the episode" not in la.NODE_REGROWTH_RULE_LINE
     lines = la.amendment2_rule_lines({}, four)
     assert lines == (la.processing_slots_rule_line(4),)
     assert "4 processing slots" in lines[0]

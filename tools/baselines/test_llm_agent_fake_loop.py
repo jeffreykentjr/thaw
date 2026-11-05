@@ -1084,10 +1084,13 @@ def test_season_cycle_reaches_actual_tool_results_only_when_requested(tmp_path, 
         ("advance_ticks", {"agent_id": 0, "ticks": 10}),
     ])
     flags = ("--world-details",) if rich else ()
-    _, _, steps = _run_episode(
+    _, header, steps = _run_episode(
         tmp_path, conversation_mode="stateless", cache_mode="explicit", max_steps=2,
-        extra_args=("--config", "shared_seasons_dev", "--fake-policy", f"scripted:{path}", *flags),
+        extra_args=("--config", "shared_seasons_dev", "--fake-policy", f"scripted:{path}",
+                    "--node-regrowth-rule", "on", *flags),
     )
+    assert "rate can change" in header["system_prompt"]
+    assert "stays empty for the rest of the episode" not in header["system_prompt"]
     rows = [r for r in steps if r.get("action_name") == "advance_ticks"]
     assert len(rows) == 2
     for row, phase in zip(rows, ("dormancy", "recovery")):
@@ -1121,10 +1124,12 @@ def test_recovery_pulse_reaches_actual_tool_results_only_when_requested(tmp_path
         ("advance_ticks", {"agent_id": 0, "ticks": 5}),
     ])
     flags = ("--world-details",) if rich else ()
-    _, _, steps = _run_episode(
+    _, header, steps = _run_episode(
         tmp_path, conversation_mode="stateless", cache_mode="explicit", max_steps=2,
-        extra_args=("--config", str(episode), "--fake-policy", f"scripted:{path}", *flags),
+        extra_args=("--config", str(episode), "--fake-policy", f"scripted:{path}",
+                    "--node-regrowth-rule", "on", *flags),
     )
+    assert "Recovery pulses" in header["system_prompt"]
     rows = [r for r in steps if r.get("action_name") == "advance_ticks"]
     assert len(rows) == 2
     quantities = []
@@ -1133,6 +1138,7 @@ def test_recovery_pulse_reaches_actual_tool_results_only_when_requested(tmp_path
         node = next(r for zone in payload["world"] for r in zone["resources"]
                     if r["type"] == "XenofloraSample")
         quantities.append(node["quantity"])
+        assert node["regen_rate"] == 0.0
         if rich:
             assert node["recovery_interval_ticks"] == 8
             assert node["recovery_amount"] == pytest.approx(5.0)
