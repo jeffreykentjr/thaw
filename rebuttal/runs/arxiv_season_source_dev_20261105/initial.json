@@ -1,0 +1,562 @@
+[
+  {
+    "seed": 42,
+    "model": "openai.gpt-6-luna",
+    "world": "unequal",
+    "policy": "aware",
+    "outcome": "win",
+    "actions": [
+      [
+        "move_to",
+        153,
+        "pending"
+      ],
+      [
+        "gather",
+        189,
+        "started"
+      ],
+      [
+        "move_to",
+        216,
+        "pending"
+      ],
+      [
+        "process",
+        252,
+        "started"
+      ],
+      [
+        "deposit",
+        277,
+        "success"
+      ]
+    ],
+    "replay": true
+  },
+  {
+    "seed": 42,
+    "model": "openai.gpt-6-luna",
+    "world": "unequal",
+    "policy": "fixed",
+    "outcome": "win",
+    "actions": [
+      [
+        "move_to",
+        153,
+        "pending"
+      ],
+      [
+        "gather",
+        215,
+        "started"
+      ],
+      [
+        "move_to",
+        251,
+        "pending"
+      ],
+      [
+        "process",
+        292,
+        "started"
+      ],
+      [
+        "deposit",
+        323,
+        "success"
+      ]
+    ],
+    "replay": true
+  },
+  {
+    "seed": 42,
+    "model": "openai.gpt-6-luna",
+    "world": "equal",
+    "policy": "aware",
+    "outcome": "win",
+    "actions": [
+      [
+        "move_to",
+        153,
+        "pending"
+      ],
+      [
+        "gather",
+        189,
+        "started"
+      ],
+      [
+        "move_to",
+        216,
+        "pending"
+      ],
+      [
+        "process",
+        252,
+        "started"
+      ],
+      [
+        "deposit",
+        277,
+        "success"
+      ]
+    ],
+    "replay": true
+  },
+  {
+    "seed": 42,
+    "model": "openai.gpt-6-luna",
+    "world": "equal",
+    "policy": "fixed",
+    "outcome": "win",
+    "actions": [
+      [
+        "move_to",
+        153,
+        "pending"
+      ],
+      [
+        "gather",
+        189,
+        "started"
+      ],
+      [
+        "move_to",
+        216,
+        "pending"
+      ],
+      [
+        "process",
+        252,
+        "started"
+      ],
+      [
+        "deposit",
+        277,
+        "success"
+      ]
+    ],
+    "replay": true
+  },
+  {
+    "seed": 42,
+    "model": "openai.gpt-6-sol",
+    "world": "unequal",
+    "policy": "aware",
+    "outcome": "win",
+    "actions": [
+      [
+        "move_to",
+        152,
+        "pending"
+      ],
+      [
+        "gather",
+        193,
+        "started"
+      ],
+      [
+        "move_to",
+        212,
+        "pending"
+      ],
+      [
+        "process",
+        232,
+        "started"
+      ],
+      [
+        "deposit",
+        252,
+        "success"
+      ]
+    ],
+    "replay": true
+  },
+  {
+    "seed": 42,
+    "model": "openai.gpt-6-sol",
+    "world": "unequal",
+    "policy": "fixed",
+    "outcome": "win",
+    "actions": [
+      [
+        "move_to",
+        152,
+        "pending"
+      ],
+      [
+        "gather",
+        211,
+        "started"
+      ],
+      [
+        "move_to",
+        231,
+        "pending"
+      ],
+      [
+        "process",
+        261,
+        "started"
+      ],
+      [
+        "deposit",
+        289,
+        "success"
+      ]
+    ],
+    "replay": true
+  },
+  {
+    "seed": 42,
+    "model": "openai.gpt-6-sol",
+    "world": "equal",
+    "policy": "aware",
+    "outcome": "win",
+    "actions": [
+      [
+        "move_to",
+        152,
+        "pending"
+      ],
+      [
+        "gather",
+        193,
+        "started"
+      ],
+      [
+        "move_to",
+        212,
+        "pending"
+      ],
+      [
+        "process",
+        232,
+        "started"
+      ],
+      [
+        "deposit",
+        252,
+        "success"
+      ]
+    ],
+    "replay": true
+  },
+  {
+    "seed": 42,
+    "model": "openai.gpt-6-sol",
+    "world": "equal",
+    "policy": "fixed",
+    "outcome": "win",
+    "actions": [
+      [
+        "move_to",
+        152,
+        "pending"
+      ],
+      [
+        "gather",
+        193,
+        "started"
+      ],
+      [
+        "move_to",
+        212,
+        "pending"
+      ],
+      [
+        "process",
+        232,
+        "started"
+      ],
+      [
+        "deposit",
+        252,
+        "success"
+      ]
+    ],
+    "replay": true
+  },
+  {
+    "seed": 43,
+    "model": "openai.gpt-6-luna",
+    "world": "unequal",
+    "policy": "aware",
+    "outcome": "win",
+    "actions": [
+      [
+        "move_to",
+        161,
+        "pending"
+      ],
+      [
+        "gather",
+        226,
+        "started"
+      ],
+      [
+        "move_to",
+        271,
+        "pending"
+      ],
+      [
+        "process",
+        298,
+        "started"
+      ],
+      [
+        "deposit",
+        318,
+        "success"
+      ]
+    ],
+    "replay": true
+  },
+  {
+    "seed": 43,
+    "model": "openai.gpt-6-luna",
+    "world": "unequal",
+    "policy": "fixed",
+    "outcome": "win",
+    "actions": [
+      [
+        "move_to",
+        161,
+        "pending"
+      ],
+      [
+        "gather",
+        250,
+        "started"
+      ],
+      [
+        "move_to",
+        278,
+        "pending"
+      ],
+      [
+        "process",
+        308,
+        "started"
+      ],
+      [
+        "deposit",
+        344,
+        "success"
+      ]
+    ],
+    "replay": true
+  },
+  {
+    "seed": 43,
+    "model": "openai.gpt-6-luna",
+    "world": "equal",
+    "policy": "aware",
+    "outcome": "win",
+    "actions": [
+      [
+        "move_to",
+        161,
+        "pending"
+      ],
+      [
+        "gather",
+        226,
+        "started"
+      ],
+      [
+        "move_to",
+        271,
+        "pending"
+      ],
+      [
+        "process",
+        298,
+        "started"
+      ],
+      [
+        "deposit",
+        318,
+        "success"
+      ]
+    ],
+    "replay": true
+  },
+  {
+    "seed": 43,
+    "model": "openai.gpt-6-luna",
+    "world": "equal",
+    "policy": "fixed",
+    "outcome": "win",
+    "actions": [
+      [
+        "move_to",
+        161,
+        "pending"
+      ],
+      [
+        "gather",
+        226,
+        "started"
+      ],
+      [
+        "move_to",
+        271,
+        "pending"
+      ],
+      [
+        "process",
+        298,
+        "started"
+      ],
+      [
+        "deposit",
+        318,
+        "success"
+      ]
+    ],
+    "replay": true
+  },
+  {
+    "seed": 43,
+    "model": "openai.gpt-6-sol",
+    "world": "unequal",
+    "policy": "aware",
+    "outcome": "win",
+    "actions": [
+      [
+        "move_to",
+        148,
+        "pending"
+      ],
+      [
+        "gather",
+        171,
+        "started"
+      ],
+      [
+        "move_to",
+        193,
+        "pending"
+      ],
+      [
+        "process",
+        215,
+        "started"
+      ],
+      [
+        "deposit",
+        231,
+        "success"
+      ]
+    ],
+    "replay": true
+  },
+  {
+    "seed": 43,
+    "model": "openai.gpt-6-sol",
+    "world": "unequal",
+    "policy": "fixed",
+    "outcome": "win",
+    "actions": [
+      [
+        "move_to",
+        148,
+        "pending"
+      ],
+      [
+        "gather",
+        213,
+        "started"
+      ],
+      [
+        "move_to",
+        229,
+        "pending"
+      ],
+      [
+        "process",
+        247,
+        "started"
+      ],
+      [
+        "deposit",
+        298,
+        "success"
+      ]
+    ],
+    "replay": true
+  },
+  {
+    "seed": 43,
+    "model": "openai.gpt-6-sol",
+    "world": "equal",
+    "policy": "aware",
+    "outcome": "win",
+    "actions": [
+      [
+        "move_to",
+        148,
+        "pending"
+      ],
+      [
+        "gather",
+        171,
+        "started"
+      ],
+      [
+        "move_to",
+        193,
+        "pending"
+      ],
+      [
+        "process",
+        215,
+        "started"
+      ],
+      [
+        "deposit",
+        231,
+        "success"
+      ]
+    ],
+    "replay": true
+  },
+  {
+    "seed": 43,
+    "model": "openai.gpt-6-sol",
+    "world": "equal",
+    "policy": "fixed",
+    "outcome": "win",
+    "actions": [
+      [
+        "move_to",
+        148,
+        "pending"
+      ],
+      [
+        "gather",
+        171,
+        "started"
+      ],
+      [
+        "move_to",
+        193,
+        "pending"
+      ],
+      [
+        "process",
+        215,
+        "started"
+      ],
+      [
+        "deposit",
+        231,
+        "success"
+      ]
+    ],
+    "replay": true
+  }
+]

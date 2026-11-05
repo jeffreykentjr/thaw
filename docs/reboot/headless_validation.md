@@ -88,6 +88,11 @@ The [seasonal supply development probes](../../rebuttal/runs/arxiv_season_supply
 did not produce a stable fresh-seed advantage for waiting to harvest. They are
 not an admitted ecology benchmark; two [further development schedules](../../rebuttal/runs/arxiv_season_supply_dev_20261104/RESULTS.md)
 also showed no stable waiting advantage. A more consequential task remains open.
+In a [source-selection development probe](../../rebuttal/runs/arxiv_season_source_dev_20261105/RESULTS.md),
+looking at current stock beat a fixed wrong choice, but a controller that
+switched after finding an empty source also completed the short-travel missions
+and a later longer-travel Sol sample. That comparison does not establish a stable
+effect across timing pools or a need to predict seasonal growth.
 The [seed-carrier supply mission](seed_carrier.md#a-consequential-supply-mission)
 has a completing filtered-observation policy and matched no-carrier and passive
 controls, plus a give-up policy in the carrier world, on two development seeds.
