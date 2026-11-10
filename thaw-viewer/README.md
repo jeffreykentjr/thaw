@@ -73,7 +73,7 @@ cargo run --features dev-assets -- --frames tests/art_fixtures/art_fauna.thawrec
     --at-tick 2000 --follow 0 --zoom 2.3 --paused --live-shot /tmp/live.png
 ```
 
-Nothing in `assets/` or the WGSL shaders is compiled in; the viewer reads
+Nothing in `assets/` or the WESL shaders is compiled in; the viewer reads
 them from `thaw-viewer/` at startup and hot reloads a GLB, texture or shader
 (including the terrain `ExtendedMaterial` shader) about half a second after
 it is saved, with no rebuild. `--live-shot PATH` rewrites PATH (offscreen)
@@ -106,9 +106,8 @@ the episode config, carried in the spectator header; zones without one are
 shown as "Zone N" (the outpost zone as "Outpost"). Only the fixture names
 its zones: the certified configs stay byte-identical.
 
-It is a separate Cargo workspace (Bevy 0.19 with only the 2D, text and UI
-parts it uses). The root
-workspace excludes it, so `cargo build` and `cargo test --workspace` at the
+It is a separate Cargo workspace using Bevy 0.20. The root workspace
+excludes it, so `cargo build` and `cargo test --workspace` at the
 repo root do not build it. It depends on `../thaw-protocol` for the spectator
 stream types.
 
@@ -972,3 +971,45 @@ Screenshots of both themes on the committed fixtures
 `--frame-stats SECONDS` plays at 480 ticks a second, offscreen, and prints
 the mean, 99th percentile and worst frame time, the load time and the
 resident memory, then exits.
+
+## Bevy 0.20 compatibility
+
+The viewer now pins Bevy 0.20.0 and requires Rust 1.97.1 or newer. The
+simulator remains independently versioned. This port follows the official
+[0.19 to 0.20 migration guide](https://bevy.org/learn/migration-guides/0-19-to-0-20/)
+and [release source](https://github.com/bevyengine/bevy/blob/v0.20.0/Cargo.toml).
+
+The ground, terrain material and HUD shape shaders use `.wesl` files. Older
+art records name their former `.wgsl` paths. Native development hot reload
+reads WESL into the same fixed shader handles as the embedded build.
+`dev-brp` uses `bevy_brp_extras` 0.23.0-rc.1, whose dependency range admits
+stable Bevy 0.20.0. The browser audio cursor patch and Kira version are kept.
+
+The HUD uses Bevy's headless buttons and flat pointer events. Its shared
+control state derives from `Hovered` and `Pressed` and preserves the existing
+press-on-down action behavior. Atmosphere cleanup runs after extracted
+commands apply and retires the per-camera buffer along with stale settings.
+Queued, creating and failed pipelines remain unfinished, including the new
+mesh pipeline descriptor kind.
+
+Compatibility checks are in progress. The frozen Bevy 0.19 inspection bundle
+is still the human review reference. This migration does not approve art or
+change the presentation acceptance bands.
+
+All HUD font constructors retain explicit sizes. The overlay camera uses
+`Tonemapping::Linear` to preserve the former `None` behavior. The geometry
+coverage diagnostic keeps the new passthrough `None` with dither disabled
+and default grading, so the diagnostic colors remain direct.
+
+The prior compiled migration passed native tests, strict lint, both strict
+browser renderer checks, the combined `dev-assets,dev-brp` check and the
+original native motion, repeatability, void and exact camera-return gates.
+The original failures remain preserved. Eight canonical actual-input outcomes
+pass on that executable. A later mission exposed terminal following that held
+an interpolation delay after the public episode end. The current repair uses
+the actual last frame after completion and preserves unfinished live following
+and paused analysis. New compiled native/browser gates, final-build actual
+play and fresh review are still required. All three custom shader handles use
+the same WESL registration path for embedded assets and native hot reload.
+The development watcher dependency is native-only; requesting `dev-assets`
+on WASM preserves its normal HTTP assets and compiled startup images/font.

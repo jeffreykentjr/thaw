@@ -1,4 +1,4 @@
-//! Where the authored art (GLB meshes, textures, WGSL shaders) comes from.
+//! Where the authored art (GLB meshes, textures, WESL shaders) comes from.
 //! This module is the one switch between the two sources:
 //!
 //! - Default native (release, CI): every file is compiled in with
@@ -45,13 +45,13 @@ macro_rules! embed {
 }
 
 /// [`embed!`] for the few files the web build compiles in as well.
-#[cfg(not(feature = "dev-assets"))]
+#[cfg(not(all(feature = "dev-assets", not(target_arch = "wasm32"))))]
 macro_rules! embed_startup {
     ($source:literal) => {
         include_bytes!(concat!(env!("CARGO_MANIFEST_DIR"), "/", $source)).as_slice()
     };
 }
-#[cfg(feature = "dev-assets")]
+#[cfg(all(feature = "dev-assets", not(target_arch = "wasm32")))]
 macro_rules! embed_startup {
     ($source:literal) => {
         embed!($source)
@@ -384,8 +384,8 @@ fn read_source(source: &str) -> Vec<u8> {
     std::fs::read(&full).unwrap_or_else(|e| panic!("cannot read {}: {e}", full.display()))
 }
 
-/// Register a WGSL shader under a fixed handle, as material code expects.
-/// `source` is its path under `thaw-viewer/` and `wgsl` its text from
+/// Register a WESL shader under a fixed handle, as material code expects.
+/// `source` is its path under `thaw-viewer/` and `wesl` its text from
 /// [`embed_str!`]. Under `dev-assets` the text is read from disk, and the
 /// file is also watched as plain text: every save is compiled into the
 /// fixed handle, which makes the pipeline cache rebuild the materials that
@@ -395,12 +395,12 @@ pub fn internal_shader(
     app: &mut App,
     handle: Handle<Shader>,
     source: &'static str,
-    wgsl: &'static str,
+    wesl: &'static str,
 ) {
     let name = source.strip_prefix("src/").unwrap_or(source);
     #[cfg(all(feature = "dev-assets", not(target_arch = "wasm32")))]
-    let wgsl: std::borrow::Cow<'static, str> = {
-        let _ = wgsl;
+    let wesl: std::borrow::Cow<'static, str> = {
+        let _ = wesl;
         let text = String::from_utf8(read_source(source))
             .unwrap_or_else(|e| panic!("{source} is not UTF-8: {e}"));
         dev::watch_shader(app, handle.clone(), source, name, text.clone());
@@ -409,7 +409,7 @@ pub fn internal_shader(
     let _ = app
         .world_mut()
         .resource_mut::<Assets<Shader>>()
-        .insert(handle.id(), Shader::from_wgsl(wgsl, name));
+        .insert(handle.id(), Shader::from_wesl(wesl, name));
 }
 
 #[cfg(all(feature = "dev-assets", not(target_arch = "wasm32")))]
@@ -422,13 +422,13 @@ mod dev {
 
     /// A shader file's text, watched on disk.
     #[derive(Asset, TypePath)]
-    struct WgslText(String);
+    struct WeslText(String);
 
     #[derive(Default, TypePath)]
-    struct WgslTextLoader;
+    struct WeslTextLoader;
 
-    impl AssetLoader for WgslTextLoader {
-        type Asset = WgslText;
+    impl AssetLoader for WeslTextLoader {
+        type Asset = WeslText;
         type Settings = ();
         type Error = std::io::Error;
 
@@ -437,11 +437,11 @@ mod dev {
             reader: &mut dyn Reader,
             _settings: &(),
             _context: &mut LoadContext<'_>,
-        ) -> Result<WgslText, std::io::Error> {
+        ) -> Result<WeslText, std::io::Error> {
             let mut bytes = Vec::new();
             reader.read_to_end(&mut bytes).await?;
             String::from_utf8(bytes)
-                .map(WgslText)
+                .map(WeslText)
                 .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))
         }
     }
@@ -449,7 +449,7 @@ mod dev {
     /// Each watched file, the fixed handle it feeds, and the shader's name
     /// as the compiled-in build gives it.
     #[derive(Resource, Default)]
-    struct WatchedShaders(Vec<(Handle<WgslText>, Handle<Shader>, &'static str)>);
+    struct WatchedShaders(Vec<(Handle<WeslText>, Handle<Shader>, &'static str)>);
 
     pub fn watch_shader(
         app: &mut App,
@@ -459,8 +459,8 @@ mod dev {
         text: String,
     ) {
         if !app.world().contains_resource::<WatchedShaders>() {
-            app.init_asset::<WgslText>()
-                .register_asset_loader(WgslTextLoader)
+            app.init_asset::<WeslText>()
+                .register_asset_loader(WeslTextLoader)
                 .init_resource::<WatchedShaders>()
                 .add_systems(PreUpdate, compile_saved_shaders);
         }
@@ -475,7 +475,7 @@ mod dev {
         let text = app
             .world()
             .resource::<AssetServer>()
-            .load::<WgslText>(format!("embedded://{path}"));
+            .load::<WeslText>(format!("embedded://{path}"));
         app.world_mut()
             .resource_mut::<WatchedShaders>()
             .0
@@ -485,9 +485,9 @@ mod dev {
     /// The fixed handle already holds the startup text, so only a change
     /// on disk (a `Modified` event) is compiled in.
     fn compile_saved_shaders(
-        mut events: MessageReader<AssetEvent<WgslText>>,
+        mut events: MessageReader<AssetEvent<WeslText>>,
         watched: Res<WatchedShaders>,
-        texts: Res<Assets<WgslText>>,
+        texts: Res<Assets<WeslText>>,
         mut shaders: ResMut<Assets<Shader>>,
     ) {
         for event in events.read() {
@@ -498,11 +498,11 @@ mod dev {
                 if text.id() != *id {
                     continue;
                 }
-                let Some(WgslText(source)) = texts.get(text) else {
+                let Some(WeslText(source)) = texts.get(text) else {
                     continue;
                 };
                 info!("dev-assets: reloaded shader {name}");
-                let _ = shaders.insert(fixed.id(), Shader::from_wgsl(source.clone(), *name));
+                let _ = shaders.insert(fixed.id(), Shader::from_wesl(source.clone(), *name));
             }
         }
     }
@@ -732,7 +732,8 @@ mod web {
         if (!load.complete() || !all_fetched())
             && matches!(
                 *next,
-                NextState::Pending(ViewState::Ready) | NextState::PendingIfNeq(ViewState::Ready)
+                NextState::Pending(ViewState::Ready)
+                    | NextState::PendingIfDifferent(ViewState::Ready)
             )
         {
             next.reset();

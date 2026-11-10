@@ -9,6 +9,7 @@
 //! rejected. With the message layer on and sends recorded (frames or
 //! sidecar), the log lists the sends with their status.
 
+use crate::ui::interaction::ControlButton;
 use bevy::prelude::*;
 
 use crate::adapter;
@@ -473,7 +474,7 @@ fn spawn_hud(
                     },
                     BackgroundColor(Color::NONE),
                     BorderColor::all(Color::NONE),
-                    Button,
+                    ControlButton,
                     FocusButton(i),
                     HudFocusRow(i),
                 ))
@@ -871,7 +872,7 @@ fn spawn_glass_panels(
                     },
                     BackgroundColor(Color::NONE),
                     BorderColor::all(Color::NONE),
-                    Button,
+                    ControlButton,
                     FocusButton(i),
                     HudFocusRow(i),
                 ))

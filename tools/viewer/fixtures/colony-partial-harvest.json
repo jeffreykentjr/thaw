@@ -1,0 +1,417 @@
+[
+  {
+    "tick": 1289,
+    "agent": {
+      "id": 0,
+      "zone": 100,
+      "inventory": [
+        {
+          "slot": 0,
+          "item": "XenofloraSample",
+          "quantity": 2,
+          "quality": 1.0
+        },
+        {
+          "slot": 1,
+          "item": "GeothermalOre",
+          "quantity": 5,
+          "quality": 1.0
+        },
+        {
+          "slot": 2,
+          "item": null,
+          "quantity": 0,
+          "quality": 0.0
+        },
+        {
+          "slot": 3,
+          "item": null,
+          "quantity": 0,
+          "quality": 0.0
+        }
+      ]
+    },
+    "available_actions": {
+      "can_gather": [],
+      "can_process": [
+        {
+          "station_id": 0,
+          "position": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "open_slots": 4,
+          "processable_inventory_slots": [
+            0,
+            1
+          ]
+        }
+      ],
+      "can_deposit": []
+    },
+    "scenario_item_progress": [
+      {
+        "item": "HeatCell",
+        "delivered": 0,
+        "required": 1
+      },
+      {
+        "item": "FilterCompound",
+        "delivered": 0,
+        "required": 2
+      }
+    ],
+    "known_nodes": [
+      {
+        "node_id": 179,
+        "zone": 135,
+        "type": "GeothermalOre",
+        "quantity": 31.840378,
+        "quantity_max": 30.0,
+        "regen_rate": 0.1,
+        "accessible": true,
+        "known_at_tick": 1289,
+        "source": "seen"
+      },
+      {
+        "node_id": 184,
+        "zone": 107,
+        "type": "GeothermalOre",
+        "quantity": 28.79141,
+        "quantity_max": 30.0,
+        "regen_rate": 0.1,
+        "accessible": true,
+        "known_at_tick": 1289,
+        "source": "seen"
+      },
+      {
+        "node_id": 185,
+        "zone": 114,
+        "type": "XenofloraSample",
+        "quantity": 0.0,
+        "quantity_max": 18.0,
+        "regen_rate": 0.0,
+        "accessible": true,
+        "known_at_tick": 1289,
+        "source": "seen"
+      },
+      {
+        "node_id": 181,
+        "zone": 156,
+        "type": "GeothermalOre",
+        "quantity": 37.73674,
+        "quantity_max": 30.0,
+        "regen_rate": 0.1,
+        "accessible": true,
+        "known_at_tick": 1090,
+        "source": "seen"
+      }
+    ]
+  },
+  {
+    "tick": 1606,
+    "agent": {
+      "id": 0,
+      "zone": 100,
+      "inventory": [
+        {
+          "slot": 0,
+          "item": null,
+          "quantity": 0,
+          "quality": 0.0
+        },
+        {
+          "slot": 1,
+          "item": "FilterCompound",
+          "quantity": 1,
+          "quality": 1.0
+        },
+        {
+          "slot": 2,
+          "item": "HeatCell",
+          "quantity": 4,
+          "quality": 1.0
+        },
+        {
+          "slot": 3,
+          "item": null,
+          "quantity": 0,
+          "quality": 0.0
+        }
+      ]
+    },
+    "available_actions": {
+      "can_gather": [],
+      "can_process": [],
+      "can_deposit": [
+        {
+          "target_id": 0,
+          "target_type": "outpost",
+          "position": {
+            "x": 0.0,
+            "y": 0.0
+          },
+          "accepts": [
+            "HeatCell",
+            "FuelRod",
+            "FilterCompound"
+          ],
+          "depositable_inventory_slots": [
+            1,
+            2
+          ]
+        }
+      ]
+    },
+    "scenario_item_progress": [
+      {
+        "item": "HeatCell",
+        "delivered": 0,
+        "required": 1
+      },
+      {
+        "item": "FilterCompound",
+        "delivered": 0,
+        "required": 2
+      }
+    ],
+    "known_nodes": [
+      {
+        "node_id": 179,
+        "zone": 135,
+        "type": "GeothermalOre",
+        "quantity": 29.512547,
+        "quantity_max": 30.0,
+        "regen_rate": 0.1,
+        "accessible": true,
+        "known_at_tick": 1606,
+        "source": "seen"
+      },
+      {
+        "node_id": 184,
+        "zone": 107,
+        "type": "GeothermalOre",
+        "quantity": 24.759338,
+        "quantity_max": 30.0,
+        "regen_rate": 0.1,
+        "accessible": true,
+        "known_at_tick": 1606,
+        "source": "seen"
+      },
+      {
+        "node_id": 185,
+        "zone": 114,
+        "type": "XenofloraSample",
+        "quantity": 0.0,
+        "quantity_max": 18.0,
+        "regen_rate": 0.0,
+        "accessible": true,
+        "known_at_tick": 1606,
+        "source": "seen"
+      },
+      {
+        "node_id": 181,
+        "zone": 156,
+        "type": "GeothermalOre",
+        "quantity": 37.73674,
+        "quantity_max": 30.0,
+        "regen_rate": 0.1,
+        "accessible": true,
+        "known_at_tick": 1090,
+        "source": "seen"
+      }
+    ]
+  },
+  {
+    "tick": 1922,
+    "agent": {
+      "id": 0,
+      "zone": 100,
+      "inventory": [
+        {
+          "slot": 0,
+          "item": null,
+          "quantity": 0,
+          "quality": 0.0
+        },
+        {
+          "slot": 1,
+          "item": null,
+          "quantity": 0,
+          "quality": 0.0
+        },
+        {
+          "slot": 2,
+          "item": null,
+          "quantity": 0,
+          "quality": 0.0
+        },
+        {
+          "slot": 3,
+          "item": null,
+          "quantity": 0,
+          "quality": 0.0
+        }
+      ]
+    },
+    "available_actions": {
+      "can_gather": [],
+      "can_process": [],
+      "can_deposit": []
+    },
+    "scenario_item_progress": [
+      {
+        "item": "HeatCell",
+        "delivered": 4,
+        "required": 1
+      },
+      {
+        "item": "FilterCompound",
+        "delivered": 1,
+        "required": 2
+      }
+    ],
+    "known_nodes": [
+      {
+        "node_id": 179,
+        "zone": 135,
+        "type": "GeothermalOre",
+        "quantity": 34.15501,
+        "quantity_max": 30.0,
+        "regen_rate": 0.1,
+        "accessible": true,
+        "known_at_tick": 1922,
+        "source": "seen"
+      },
+      {
+        "node_id": 184,
+        "zone": 107,
+        "type": "GeothermalOre",
+        "quantity": 29.548044,
+        "quantity_max": 30.0,
+        "regen_rate": 0.1,
+        "accessible": true,
+        "known_at_tick": 1922,
+        "source": "seen"
+      },
+      {
+        "node_id": 185,
+        "zone": 114,
+        "type": "XenofloraSample",
+        "quantity": 0.0,
+        "quantity_max": 18.0,
+        "regen_rate": 0.0,
+        "accessible": true,
+        "known_at_tick": 1922,
+        "source": "seen"
+      },
+      {
+        "node_id": 181,
+        "zone": 156,
+        "type": "GeothermalOre",
+        "quantity": 37.73674,
+        "quantity_max": 30.0,
+        "regen_rate": 0.1,
+        "accessible": true,
+        "known_at_tick": 1090,
+        "source": "seen"
+      }
+    ]
+  },
+  {
+    "tick": 2400,
+    "agent": {
+      "id": 0,
+      "zone": 100,
+      "inventory": [
+        {
+          "slot": 0,
+          "item": null,
+          "quantity": 0,
+          "quality": 0.0
+        },
+        {
+          "slot": 1,
+          "item": null,
+          "quantity": 0,
+          "quality": 0.0
+        },
+        {
+          "slot": 2,
+          "item": null,
+          "quantity": 0,
+          "quality": 0.0
+        },
+        {
+          "slot": 3,
+          "item": null,
+          "quantity": 0,
+          "quality": 0.0
+        }
+      ]
+    },
+    "available_actions": {
+      "can_gather": [],
+      "can_process": [],
+      "can_deposit": []
+    },
+    "scenario_item_progress": [
+      {
+        "item": "HeatCell",
+        "delivered": 4,
+        "required": 1
+      },
+      {
+        "item": "FilterCompound",
+        "delivered": 1,
+        "required": 2
+      }
+    ],
+    "known_nodes": [
+      {
+        "node_id": 179,
+        "zone": 135,
+        "type": "GeothermalOre",
+        "quantity": 34.41571,
+        "quantity_max": 30.0,
+        "regen_rate": 0.1,
+        "accessible": true,
+        "known_at_tick": 2400,
+        "source": "seen"
+      },
+      {
+        "node_id": 184,
+        "zone": 107,
+        "type": "GeothermalOre",
+        "quantity": 30.900385,
+        "quantity_max": 30.0,
+        "regen_rate": 0.1,
+        "accessible": true,
+        "known_at_tick": 2400,
+        "source": "seen"
+      },
+      {
+        "node_id": 185,
+        "zone": 114,
+        "type": "XenofloraSample",
+        "quantity": 0.0,
+        "quantity_max": 18.0,
+        "regen_rate": 0.0,
+        "accessible": true,
+        "known_at_tick": 2400,
+        "source": "seen"
+      },
+      {
+        "node_id": 181,
+        "zone": 156,
+        "type": "GeothermalOre",
+        "quantity": 37.73674,
+        "quantity_max": 30.0,
+        "regen_rate": 0.1,
+        "accessible": true,
+        "known_at_tick": 1090,
+        "source": "seen"
+      }
+    ]
+  }
+]

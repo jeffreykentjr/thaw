@@ -36,14 +36,16 @@ use bevy::core_pipeline::Skybox;
 use bevy::core_pipeline::prepass::{DepthPrepass, NormalPrepass};
 use bevy::light::atmosphere::{Falloff, PhaseFunction, ScatteringMedium, ScatteringTerm};
 use bevy::light::{Atmosphere, SunDisk};
-use bevy::pbr::resources::{AtmosphereTextures, AtmosphereTransformsOffset, GpuAtmosphere};
+use bevy::pbr::resources::{
+    AtmosphereBuffer, AtmosphereTextures, AtmosphereTransformsOffset, GpuAtmosphere,
+};
 use bevy::pbr::{
     AtmosphereSettings, ContactShadows, ExtractedAtmosphere, GpuAtmosphereSettings,
     ScreenSpaceAmbientOcclusion, ScreenSpaceAmbientOcclusionQualityLevel,
 };
 use bevy::prelude::*;
 use bevy::render::uniform::DynamicUniformIndex;
-use bevy::render::{ExtractSchedule, RenderApp};
+use bevy::render::{Render, RenderApp, RenderSystems};
 use serde::Deserialize;
 
 use crate::camera::{CameraRig, IsoCamera};
@@ -292,8 +294,10 @@ impl Plugin for RenderTierPlugin {
         app.add_systems(PostUpdate, apply_light_tier);
         if let Some(render_app) = app.get_sub_app_mut(RenderApp) {
             render_app.add_systems(
-                ExtractSchedule,
-                drop_stale_atmosphere.after(bevy::pbr::extract_atmosphere),
+                Render,
+                drop_stale_atmosphere
+                    .after(RenderSystems::ExtractCommands)
+                    .before(RenderSystems::PrepareResources),
             );
         }
     }
@@ -332,13 +336,10 @@ impl RenderTierPlugin {
     }
 }
 
-/// Bevy 0.19 never takes the atmosphere's render state off a camera that
-/// loses `AtmosphereSettings`: the extracted atmosphere (the pipeline key
-/// that dims every directional light by the air), its uniforms' indices
-/// and its LUTs stay, and the sky pass keeps drawing over the frame. The
-/// art camera is the same entity in every mode, so leaving first person
-/// would leave all of it on the map, follow and seat cameras. Drop it from
-/// every view without the settings.
+/// The engine removes stale atmosphere state during extraction in 0.20.
+/// Run after those commands apply and also retire each view's atmosphere
+/// buffer, which is now a camera component. Never touch another camera's
+/// buffer or an atmosphere shared by active views.
 #[allow(clippy::type_complexity)]
 fn drop_stale_atmosphere(
     mut commands: Commands,
@@ -350,6 +351,7 @@ fn drop_stale_atmosphere(
                 With<ExtractedAtmosphere>,
                 With<DynamicUniformIndex<GpuAtmosphereSettings>>,
                 With<AtmosphereTextures>,
+                With<AtmosphereBuffer>,
             )>,
         ),
     >,
@@ -362,6 +364,7 @@ fn drop_stale_atmosphere(
             DynamicUniformIndex<GpuAtmosphereSettings>,
             AtmosphereTextures,
             AtmosphereTransformsOffset,
+            AtmosphereBuffer,
         )>();
     }
 }
@@ -440,6 +443,7 @@ pub fn apply_render_tier(
             e.insert(ScreenSpaceAmbientOcclusion {
                 quality_level: ssao_quality(&t.ssao.quality),
                 constant_object_thickness: t.ssao.thickness,
+                ..default()
             });
         } else {
             e.remove::<ScreenSpaceAmbientOcclusion>();
@@ -708,6 +712,93 @@ mod tests {
         );
         assert_eq!(fog_color(&full, AirSupport(false)), None);
         assert!(fog_color(&full, AirSupport(true)).is_some());
+    }
+
+    #[test]
+    fn atmosphere_extraction_selects_and_cleans_each_camera_independently() {
+        use bevy::ecs::system::RunSystemOnce;
+        use bevy::render::{MainWorld, sync_world::RenderEntity};
+        let mut render = World::new();
+        let first = render.spawn_empty().id();
+        let second = render.spawn_empty().id();
+        let mut main = MainWorld::default();
+        let atmosphere = || AtmosphereLook::default().atmosphere(Handle::default());
+        // Atmosphere's on-add hook places an identity transform below the
+        // origin. An explicit nonidentity center isolates nearest selection.
+        main.spawn((atmosphere(), GlobalTransform::from_translation(Vec3::Y)));
+        main.spawn((
+            atmosphere(),
+            GlobalTransform::from_translation(Vec3::X * 100.0),
+        ));
+        let first_camera = main
+            .spawn((
+                Camera3d::default(),
+                AtmosphereSettings::default(),
+                GlobalTransform::default(),
+                RenderEntity::from(first),
+            ))
+            .id();
+        let second_camera = main
+            .spawn((
+                Camera3d::default(),
+                AtmosphereSettings::default(),
+                GlobalTransform::from_translation(Vec3::X * 100.0),
+                RenderEntity::from(second),
+            ))
+            .id();
+        assert_eq!(
+            main.get::<GlobalTransform>(first_camera)
+                .unwrap()
+                .translation(),
+            Vec3::ZERO
+        );
+        assert_eq!(
+            main.get::<GlobalTransform>(second_camera)
+                .unwrap()
+                .translation(),
+            Vec3::X * 100.0
+        );
+        assert_eq!(main.get::<RenderEntity>(first_camera).unwrap().id(), first);
+        assert_eq!(
+            main.get::<RenderEntity>(second_camera).unwrap().id(),
+            second
+        );
+        render.insert_resource(main);
+        render
+            .run_system_once(bevy::pbr::extract_atmosphere)
+            .unwrap();
+        assert_eq!(
+            render
+                .get::<ExtractedAtmosphere>(first)
+                .unwrap()
+                .world_to_atmosphere,
+            Mat4::from_translation(-Vec3::Y)
+        );
+        assert_eq!(
+            render
+                .get::<ExtractedAtmosphere>(second)
+                .unwrap()
+                .world_to_atmosphere,
+            Mat4::from_translation(Vec3::X * -100.0)
+        );
+        render
+            .resource_mut::<MainWorld>()
+            .entity_mut(first_camera)
+            .remove::<AtmosphereSettings>();
+        render
+            .run_system_once(bevy::pbr::extract_atmosphere)
+            .unwrap();
+        render.run_system_once(drop_stale_atmosphere).unwrap();
+        assert!(!render.entity(first).contains::<ExtractedAtmosphere>());
+        assert!(render.entity(second).contains::<ExtractedAtmosphere>());
+        render
+            .resource_mut::<MainWorld>()
+            .entity_mut(second_camera)
+            .remove::<AtmosphereSettings>();
+        render
+            .run_system_once(bevy::pbr::extract_atmosphere)
+            .unwrap();
+        assert!(!render.entity(second).contains::<ExtractedAtmosphere>());
     }
 
     #[test]

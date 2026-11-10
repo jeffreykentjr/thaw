@@ -21,6 +21,37 @@ use super::{FxClock, steam_color};
 /// The window material's name in the kit.
 const WINDOWS: &str = "station_windows";
 
+/// Separate the kit's bright window edges from the adjacent station shell
+/// by one depth-bias unit. Their near-coincident MSAA samples can otherwise
+/// alternate between shell and window depth and amplify through bloom.
+/// Asset ownership matters: a presentation pack may reuse the material name.
+pub(super) fn prepare_window_depth(
+    server: Res<AssetServer>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    named: Query<(&GltfMaterialName, &MeshMaterial3d<StandardMaterial>)>,
+) {
+    for (name, handle) in &named {
+        if name.0 != WINDOWS {
+            continue;
+        }
+        let Some(path) = server.get_path(handle.0.id()) else {
+            continue;
+        };
+        if path.source().as_str() != Some("embedded")
+            || path.path() != std::path::Path::new("mesh/thaw_station.glb")
+        {
+            continue;
+        }
+        if materials
+            .get(&handle.0)
+            .is_some_and(|material| material.depth_bias != 1.0)
+            && let Some(mut material) = materials.get_mut(&handle.0)
+        {
+            material.depth_bias = 1.0;
+        }
+    }
+}
+
 /// World positions of the kit's effect anchors, refreshed every frame.
 #[derive(Resource, Default, Clone)]
 pub struct StationAnchors {
@@ -832,6 +863,186 @@ mod hit_tests {
         assert_eq!(recent_hits(&replay, 200.0, 180.0), (Some(180), Some(180)));
         assert_eq!(recent_hits(&replay, 250.0, 180.0), (Some(240), Some(180)));
         assert_eq!(recent_hits(&replay, 100.0, 180.0), (None, None));
+    }
+}
+
+#[cfg(test)]
+mod depth_tests {
+    use super::*;
+    use bevy::asset::io::embedded::EmbeddedAssetRegistry;
+    use bevy::gltf::Gltf;
+
+    #[test]
+    fn loaded_station_windows_get_stable_depth_without_changing_other_materials_or_glow() {
+        let mut app = App::new();
+        app.register_asset_source(
+            "pack",
+            bevy::asset::io::AssetSourceBuilder::platform_default(
+                &format!("{}/assets", env!("CARGO_MANIFEST_DIR")),
+                None,
+            ),
+        );
+        // Keep the real PBR glTF conversion and asset dependencies, with
+        // rendering and window creation disabled for this CPU fixture.
+        app.add_plugins(AssetPlugin::default())
+            .init_asset::<bevy::shader::Shader>()
+            .init_asset_loader::<bevy::shader::ShaderLoader>()
+            .insert_resource(bevy::image::CompressedImageFormatSupport(
+                bevy::image::CompressedImageFormats::empty(),
+            ))
+            .add_plugins(
+                DefaultPlugins
+                    .build()
+                    .disable::<bevy::render::RenderPlugin>()
+                    .disable::<bevy::winit::WinitPlugin>()
+                    .disable::<AssetPlugin>()
+                    .set(WindowPlugin {
+                        primary_window: None,
+                        exit_condition: bevy::window::ExitCondition::DontExit,
+                        ..default()
+                    }),
+            )
+            .add_systems(Update, prepare_window_depth);
+        app.world()
+            .resource::<EmbeddedAssetRegistry>()
+            .insert_asset(
+                std::path::PathBuf::from("assets/mesh/thaw_station.glb"),
+                std::path::Path::new("mesh/thaw_station.glb"),
+                include_bytes!("../../assets/mesh/thaw_station.glb").as_slice(),
+            );
+        app.finish();
+        app.cleanup();
+        let server = app.world().resource::<AssetServer>();
+        let canonical: Handle<Gltf> = server.load("embedded://mesh/thaw_station.glb");
+        let foreign: Handle<Gltf> = server.load("pack://mesh/thaw_station.glb");
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while ![&canonical, &foreign].iter().all(|handle| {
+            app.world()
+                .resource::<AssetServer>()
+                .is_loaded_with_dependencies(handle.id())
+        }) {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "station GLBs must load"
+            );
+            app.update();
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let gltfs = app.world().resource::<Assets<Gltf>>();
+        let kit = gltfs.get(&canonical).unwrap();
+        let server = app.world().resource::<AssetServer>();
+        let standard = |handle: &Handle<bevy::gltf::GltfMaterial>| {
+            let path = server.get_path(handle.id()).unwrap().clone_owned();
+            let label = format!("{}/std", path.label().unwrap());
+            server
+                .get_handle::<StandardMaterial>(path.with_label(label))
+                .unwrap()
+        };
+        let window = standard(&kit.named_materials[WINDOWS]);
+        let (body_name, body) = kit
+            .named_materials
+            .iter()
+            .find(|(name, _)| name.as_ref() != WINDOWS)
+            .map(|(name, handle)| (name.to_string(), standard(handle)))
+            .unwrap();
+        let foreign_window = standard(&gltfs.get(&foreign).unwrap().named_materials[WINDOWS]);
+        let originals: Vec<_> = [&window, &body, &foreign_window]
+            .into_iter()
+            .map(|handle| {
+                app.world()
+                    .resource::<Assets<StandardMaterial>>()
+                    .get(handle)
+                    .unwrap()
+                    .clone()
+            })
+            .collect();
+        // A foreign pack can use the same kit and material name. Neither
+        // that alias, the solid body, nor an incorrectly named entity owns
+        // the canonical window correction.
+        app.world_mut().spawn((
+            GltfMaterialName(WINDOWS.into()),
+            MeshMaterial3d(foreign_window.clone()),
+        ));
+        app.world_mut()
+            .spawn((GltfMaterialName(body_name), MeshMaterial3d(body.clone())));
+        app.world_mut().spawn((
+            GltfMaterialName("other_window".into()),
+            MeshMaterial3d(window.clone()),
+        ));
+        app.update();
+        for (handle, original) in [&window, &body, &foreign_window]
+            .into_iter()
+            .zip(&originals)
+        {
+            assert_eq!(
+                format!(
+                    "{:?}",
+                    app.world()
+                        .resource::<Assets<StandardMaterial>>()
+                        .get(handle)
+                        .unwrap()
+                ),
+                format!("{original:?}")
+            );
+        }
+        app.world_mut().spawn((
+            GltfMaterialName(WINDOWS.into()),
+            MeshMaterial3d(window.clone()),
+        ));
+        app.update();
+        let materials = app.world().resource::<Assets<StandardMaterial>>();
+        let mut expected_window = originals[0].clone();
+        expected_window.depth_bias = 1.0;
+        assert_eq!(
+            format!("{:?}", materials.get(&window).unwrap()),
+            format!("{expected_window:?}")
+        );
+        for (handle, original) in [&body, &foreign_window].into_iter().zip(&originals[1..]) {
+            assert_eq!(
+                format!("{:?}", materials.get(handle).unwrap()),
+                format!("{original:?}")
+            );
+        }
+        // Process glow and power still use the authored emissive, rather
+        // than treating the depth preparation as a new lighting base.
+        app.insert_resource(ReplayRes(
+            crate::replay::Replay::from_json(crate::replay::SAMPLE_REPLAY).unwrap(),
+        ))
+        .insert_resource(WindowMaterial {
+            handle: Some(window.clone()),
+            ..default()
+        })
+        .insert_resource(WindowBoost(2.0, 0.0, 0.15))
+        .add_systems(Update, boost_windows.after(prepare_window_depth));
+        app.update();
+        let base = originals[0].emissive;
+        expected_window.emissive = LinearRgba::new(
+            base.red * 2.0 * 0.15,
+            base.green * 1.5 * 0.15,
+            base.blue * 0.15,
+            base.alpha,
+        );
+        assert_eq!(
+            format!(
+                "{:?}",
+                app.world()
+                    .resource::<Assets<StandardMaterial>>()
+                    .get(&window)
+                    .unwrap()
+            ),
+            format!("{expected_window:?}")
+        );
+        app.world_mut()
+            .resource_mut::<Messages<AssetEvent<StandardMaterial>>>()
+            .clear();
+        app.update();
+        assert!(
+            !app.world_mut()
+                .resource_mut::<Messages<AssetEvent<StandardMaterial>>>()
+                .drain()
+                .any(|event| matches!(event, AssetEvent::Modified { id } if id == window.id())),
+            "settled window preparation must not keep invalidating the material pipeline"
+        );
     }
 }
 

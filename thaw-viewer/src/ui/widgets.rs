@@ -5,6 +5,7 @@
 //! tooltips. Each reads its look from `tokens`, so callers name what they
 //! show, never how it looks.
 
+use crate::ui::interaction::{ControlButton, UiInteraction};
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use bevy::text::LetterSpacing;
@@ -161,7 +162,7 @@ pub fn decorate_glass(
 ) {
     for (entity, decor, node) in &panels {
         let kind = decor.0;
-        let px = |v: Val| match v {
+        let px = |v: CornerRadius| match if v.x == Val::Auto { v.y } else { v.x } {
             Val::Px(p) => p,
             _ => 0.0,
         };
@@ -351,7 +352,7 @@ pub fn hex_key(
     extra: impl Bundle,
 ) -> (Entity, Entity) {
     let mut key = p.spawn((
-        Button,
+        ControlButton,
         UiButton::default(),
         Node {
             width: Val::Px(78.0),
@@ -434,8 +435,8 @@ pub fn hex_key(
 #[allow(clippy::type_complexity)]
 pub fn hex_key_visuals(
     keys: Query<
-        (&HexKey, &Interaction, &UiButton),
-        Or<(Changed<Interaction>, Changed<UiButton>, Added<HexKey>)>,
+        (&HexKey, &UiInteraction, &UiButton),
+        Or<(Changed<UiInteraction>, Changed<UiButton>, Added<HexKey>)>,
     >,
     mut images: Query<&mut ImageNode>,
     mut labels: Query<&mut TextColor>,
@@ -485,7 +486,7 @@ pub fn text_button(
     extra: impl Bundle,
 ) -> Entity {
     let mut button = p.spawn((
-        Button,
+        ControlButton,
         UiButton::default(),
         Node {
             min_width: Val::Px(220.0),
@@ -533,15 +534,15 @@ pub enum ButtonLook {
     Disabled,
 }
 
-pub fn button_look(interaction: Interaction, button: UiButton) -> ButtonLook {
+pub fn button_look(interaction: UiInteraction, button: UiButton) -> ButtonLook {
     if button.disabled {
         ButtonLook::Disabled
     } else {
         match interaction {
-            Interaction::Pressed => ButtonLook::Pressed,
-            Interaction::Hovered => ButtonLook::Hover,
-            Interaction::None if button.active => ButtonLook::Hover,
-            Interaction::None => ButtonLook::Idle,
+            UiInteraction::Pressed => ButtonLook::Pressed,
+            UiInteraction::Hovered => ButtonLook::Hover,
+            UiInteraction::None if button.active => ButtonLook::Hover,
+            UiInteraction::None => ButtonLook::Idle,
         }
     }
 }
@@ -553,27 +554,27 @@ pub fn button_visuals(
     mut sound: MessageWriter<crate::audio::UiSound>,
     mut buttons: Query<
         (
-            Ref<Interaction>,
+            Ref<UiInteraction>,
             &UiButton,
             Option<&mut BackgroundColor>,
             Option<&mut BorderColor>,
             Option<&mut UiTransform>,
             Has<HexKey>,
         ),
-        Or<(Changed<Interaction>, Changed<UiButton>, Added<UiButton>)>,
+        Or<(Changed<UiInteraction>, Changed<UiButton>, Added<UiButton>)>,
     >,
 ) {
     for (interaction, button, bg, border, transform, hex) in &mut buttons {
         let look = button_look(*interaction, *button);
         if interaction.is_changed() {
             match (*interaction, button.disabled) {
-                (Interaction::Pressed, false) => {
+                (UiInteraction::Pressed, false) => {
                     sound.write(crate::audio::UiSound::Click);
                 }
-                (Interaction::Pressed, true) => {
+                (UiInteraction::Pressed, true) => {
                     sound.write(crate::audio::UiSound::Error);
                 }
-                (Interaction::Hovered, false) => {
+                (UiInteraction::Hovered, false) => {
                     sound.write(crate::audio::UiSound::Hover);
                 }
                 _ => {}
@@ -1071,7 +1072,7 @@ pub fn stat_chip(
 }
 
 /// Hover help: a title and a body shown in the shared tooltip card after a
-/// short hover. Put it on a node with `Interaction` (a `Button` has one).
+/// short hover. Put it on a node with `UiInteraction` (a `ControlButton` has one).
 #[derive(Component, Clone, Debug, Default)]
 pub struct Tooltip {
     pub title: String,
@@ -1148,7 +1149,7 @@ pub fn run_tooltip(
     scale: Res<UiScale>,
     sources: Query<(
         Entity,
-        &Interaction,
+        &UiInteraction,
         &Tooltip,
         &ComputedNode,
         &UiGlobalTransform,
@@ -1164,7 +1165,7 @@ pub fn run_tooltip(
     mut hover: Local<Option<(Entity, f32)>>,
 ) {
     let hovered = sources.iter().find(|(_, i, tip, _, _)| {
-        !tip.title.is_empty() && matches!(i, Interaction::Hovered | Interaction::Pressed)
+        !tip.title.is_empty() && matches!(i, UiInteraction::Hovered | UiInteraction::Pressed)
     });
     let Ok((mut node, mut vis)) = card.single_mut() else {
         return;
@@ -1261,19 +1262,25 @@ mod tests {
     #[test]
     fn button_looks_follow_state() {
         let idle = UiButton::default();
-        assert_eq!(button_look(Interaction::None, idle), ButtonLook::Idle);
-        assert_eq!(button_look(Interaction::Hovered, idle), ButtonLook::Hover);
-        assert_eq!(button_look(Interaction::Pressed, idle), ButtonLook::Pressed);
+        assert_eq!(button_look(UiInteraction::None, idle), ButtonLook::Idle);
+        assert_eq!(button_look(UiInteraction::Hovered, idle), ButtonLook::Hover);
+        assert_eq!(
+            button_look(UiInteraction::Pressed, idle),
+            ButtonLook::Pressed
+        );
         let off = UiButton {
             disabled: true,
             active: true,
         };
-        assert_eq!(button_look(Interaction::Pressed, off), ButtonLook::Disabled);
+        assert_eq!(
+            button_look(UiInteraction::Pressed, off),
+            ButtonLook::Disabled
+        );
         let on = UiButton {
             disabled: false,
             active: true,
         };
-        assert_eq!(button_look(Interaction::None, on), ButtonLook::Hover);
+        assert_eq!(button_look(UiInteraction::None, on), ButtonLook::Hover);
     }
 
     #[test]

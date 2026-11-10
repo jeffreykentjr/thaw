@@ -880,12 +880,13 @@ mod tests {
     /// shows them.
     #[test]
     fn world_only_hides_the_rings_and_captions() {
+        type WorldOnlyMarks = Or<(With<PingRings>, With<PingCaption>)>;
         let mut app = App::new();
         app.add_plugins(MinimalPlugins)
             .add_plugins(crate::devtools::WorldOnlyPlugin)
             .add_systems(
                 PostUpdate,
-                (|mut q: Query<&mut Visibility, Or<(With<PingRings>, With<PingCaption>)>>| {
+                (|mut q: Query<&mut Visibility, WorldOnlyMarks>| {
                     for mut v in &mut q {
                         *v = Visibility::Inherited;
                     }

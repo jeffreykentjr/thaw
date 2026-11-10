@@ -510,8 +510,10 @@ mod tests {
         pushes.insert(30, at(58, 400.0, 0.0));
         pushes.push(at(150, 5.0, 5.0));
         pushes.push(at(152, 7.0, 5.0));
-        let mut r = Replay::default();
-        r.episode = source.episode.clone();
+        let mut r = Replay {
+            episode: source.episode.clone(),
+            ..default()
+        };
         let mut stale = 0;
         for f in pushes {
             let before: Vec<_> = (0..200)

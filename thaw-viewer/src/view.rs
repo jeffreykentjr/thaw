@@ -14,9 +14,9 @@
 
 use bevy::camera::visibility::RenderLayers;
 use bevy::camera::{CameraOutputMode, ShadowLodOrigin};
-use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::prelude::*;
 use bevy::render::render_resource::BlendState;
+use bevy::render::view::Tonemapping;
 use bevy::window::PrimaryWindow;
 
 use crate::camera::{self, CameraRig, Grow, Grows};
@@ -191,7 +191,7 @@ fn spawn_camera(mut commands: Commands, rig: Res<CameraRig>) {
             IsDefaultUiCamera,
             RenderLayers::layer(0),
             Msaa::Sample4,
-            Tonemapping::None,
+            Tonemapping::Linear,
             transform,
         ));
         // The render stack (HDR, tonemapping, bloom, grade, haze, sky

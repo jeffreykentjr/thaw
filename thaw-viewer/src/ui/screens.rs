@@ -8,6 +8,7 @@
 //! seat the world keeps running behind the menu; in a replay the playhead
 //! stops and resumes where it was.
 
+use crate::ui::interaction::{ControlButton, UiInteraction};
 use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
 
@@ -142,7 +143,7 @@ fn modal_root(screen: Screen) -> impl Bundle {
         },
         BackgroundColor(color::SCRIM),
         GlobalZIndex(50),
-        Interaction::default(),
+        UiInteraction::default(),
         Visibility::Hidden,
     )
 }
@@ -374,7 +375,7 @@ fn slider(p: &mut ChildSpawnerCommands, kit: &UiKit, group: usize, name: &str) {
         ));
         r.spawn((
             MixSlider(group),
-            Button,
+            ControlButton,
             Node {
                 flex_grow: 1.0,
                 height: Val::Px(14.0),
@@ -545,8 +546,8 @@ pub fn screen_keys(
 
 #[allow(clippy::too_many_arguments)]
 fn menu_clicks(
-    buttons: Query<(&Interaction, &MenuAction, &UiButton), Changed<Interaction>>,
-    menu: Query<&Interaction, (Changed<Interaction>, With<MenuButton>)>,
+    buttons: Query<(&UiInteraction, &MenuAction, &UiButton), Changed<UiInteraction>>,
+    menu: Query<&UiInteraction, (Changed<UiInteraction>, With<MenuButton>)>,
     mut screen: ResMut<Screen>,
     mut playback: Option<ResMut<Playback>>,
     mut resume: ResMut<ResumePlaying>,
@@ -555,7 +556,7 @@ fn menu_clicks(
     mut exit: MessageWriter<AppExit>,
     mut from_title: Local<bool>,
 ) {
-    if menu.iter().any(|i| *i == Interaction::Pressed) && *screen == Screen::Play {
+    if menu.iter().any(|i| *i == UiInteraction::Pressed) && *screen == Screen::Play {
         *screen = Screen::Paused;
         if let Some(pb) = playback.as_mut() {
             resume.0 = pb.playing;
@@ -563,7 +564,7 @@ fn menu_clicks(
         }
     }
     for (interaction, action, button) in &buttons {
-        if *interaction != Interaction::Pressed || button.disabled {
+        if *interaction != UiInteraction::Pressed || button.disabled {
             continue;
         }
         match action {
@@ -613,14 +614,14 @@ fn menu_clicks(
 /// gesture start, so the click that turns sound on also starts the audio
 /// context (Safari needs that inside the gesture itself).
 fn arm_sound_toggle(
-    buttons: Query<(&Interaction, &MenuAction)>,
+    buttons: Query<(&UiInteraction, &MenuAction)>,
     mix: Option<Res<AudioMix>>,
     mut armed: Local<bool>,
 ) {
     let want = mix.is_some_and(|m| !m.enabled)
         && buttons
             .iter()
-            .any(|(i, a)| *a == MenuAction::SoundToggle && *i != Interaction::None);
+            .any(|(i, a)| *a == MenuAction::SoundToggle && *i != UiInteraction::None);
     if want != *armed {
         *armed = want;
         crate::audio::arm_gesture_start(want);
@@ -643,7 +644,12 @@ fn gain(mix: &mut AudioMix, group: usize) -> &mut f32 {
 #[allow(clippy::type_complexity)]
 fn run_sliders(
     window: Single<&Window, With<PrimaryWindow>>,
-    sliders: Query<(&MixSlider, &Interaction, &ComputedNode, &UiGlobalTransform)>,
+    sliders: Query<(
+        &MixSlider,
+        &UiInteraction,
+        &ComputedNode,
+        &UiGlobalTransform,
+    )>,
     mut audio: Option<ResMut<AudioMix>>,
     mut fills: Query<(&MixFill, &mut Node)>,
     mut values: Query<(&MixValue, &mut Text)>,
@@ -654,7 +660,7 @@ fn run_sliders(
     };
     if let Some(cursor) = window.cursor_position() {
         for (slider, interaction, computed, transform) in &sliders {
-            if *interaction != Interaction::Pressed {
+            if *interaction != UiInteraction::Pressed {
                 continue;
             }
             let scale = computed.inverse_scale_factor();
@@ -876,7 +882,11 @@ mod tests {
             .id();
         let button = app
             .world_mut()
-            .spawn((MenuAction::Begin, UiButton::default(), Interaction::Pressed))
+            .spawn((
+                MenuAction::Begin,
+                UiButton::default(),
+                UiInteraction::Pressed,
+            ))
             .id();
         app.world_mut()
             .resource_mut::<ButtonInput<KeyCode>>()

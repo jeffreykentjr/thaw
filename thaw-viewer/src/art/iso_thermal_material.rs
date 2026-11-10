@@ -325,8 +325,8 @@ pub fn register(app: &mut App) {
     crate::asset_source::internal_shader(
         app,
         TERRAIN_SHADER,
-        "src/art/iso_thermal_material.wgsl",
-        crate::asset_source::embed_str!("src/art/iso_thermal_material.wgsl"),
+        "src/art/iso_thermal_material.wesl",
+        crate::asset_source::embed_str!("src/art/iso_thermal_material.wesl"),
     );
 }
 

@@ -2,6 +2,7 @@
 //!
 //! Radio claims remain in the team channel. This drawer reads only public
 //! deposits and confinement deadlines. It never classifies a scientist.
+use crate::ui::interaction::{ControlButton, UiInteraction};
 use bevy::prelude::*;
 use bevy::ui::FocusPolicy;
 use bevy::window::PrimaryWindow;
@@ -111,7 +112,7 @@ fn gestures(
     screen: Option<Res<crate::ui::screens::Screen>>,
     keys: Res<ButtonInput<KeyCode>>,
     mut drawer: ResMut<Drawer>,
-    buttons: Query<(&EvidenceButton, &Interaction, &InheritedVisibility), Changed<Interaction>>,
+    buttons: Query<(&EvidenceButton, &UiInteraction, &InheritedVisibility), Changed<UiInteraction>>,
 ) {
     if !allowed(&seat, &desk, screen.as_deref()) {
         return;
@@ -120,7 +121,7 @@ fn gestures(
         press(&mut drawer, EvidenceButton::Toggle, receipt_count(&seat));
     }
     for (button, interaction, visible) in &buttons {
-        if *interaction == Interaction::Pressed && visible.get() {
+        if *interaction == UiInteraction::Pressed && visible.get() {
             press(&mut drawer, *button, receipt_count(&seat));
         }
     }
@@ -148,7 +149,7 @@ fn spawn(mut commands: Commands, kit: UiKit) {
             let button = |parent: &mut ChildSpawnerCommands, kind: EvidenceButton, label: &str| {
                 parent
                     .spawn((
-                        Button,
+                        ControlButton,
                         Blocks,
                         kind,
                         Node {
@@ -171,7 +172,7 @@ fn spawn(mut commands: Commands, kit: UiKit) {
             root.spawn((
                 EvidenceCard,
                 Blocks,
-                Interaction::default(),
+                UiInteraction::default(),
                 kit.panel(Node {
                     display: Display::None,
                     flex_direction: FlexDirection::Column,
@@ -601,7 +602,7 @@ mod tests {
             .0;
         app.world_mut()
             .entity_mut(button)
-            .insert((Interaction::Pressed, InheritedVisibility::VISIBLE));
+            .insert((UiInteraction::Pressed, InheritedVisibility::VISIBLE));
         app.update();
         assert_eq!(app.world().resource::<Drawer>().receipt, Some(0));
         let text = app

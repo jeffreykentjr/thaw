@@ -104,6 +104,7 @@ fn pipeline_status<'a>(
                 let label = match &pipeline.descriptor {
                     PipelineDescriptor::RenderPipelineDescriptor(p) => &p.label,
                     PipelineDescriptor::ComputePipelineDescriptor(p) => &p.label,
+                    PipelineDescriptor::MeshPipelineDescriptor(p) => &p.label,
                 };
                 pending = Some(format!("label={label:?} state={state}"));
                 false
@@ -380,6 +381,31 @@ mod tests {
         assert!(!complete);
         assert!(pending.unwrap().contains("ShaderNotLoaded"));
         assert_eq!(disabled, 0);
+    }
+
+    #[test]
+    fn mesh_pipeline_work_never_counts_as_a_disabled_sparse_placeholder() {
+        for state in [
+            CachedPipelineState::Queued,
+            CachedPipelineState::Err(bevy::shader::ShaderCacheError::ShaderNotLoaded(
+                Handle::<Shader>::default().id(),
+            )),
+        ] {
+            let pipeline = CachedPipeline {
+                descriptor: PipelineDescriptor::MeshPipelineDescriptor(Box::new(
+                    bevy::material::descriptor::MeshPipelineDescriptor {
+                        label: Some("sparse buffer update pipeline".into()),
+                        ..default()
+                    },
+                )),
+                state,
+            };
+            let (complete, pending, disabled) =
+                pipeline_status([&pipeline].into_iter(), 0, Some(true));
+            assert!(!complete);
+            assert_eq!(disabled, 0);
+            assert!(pending.unwrap().contains("sparse buffer update pipeline"));
+        }
     }
 
     #[test]

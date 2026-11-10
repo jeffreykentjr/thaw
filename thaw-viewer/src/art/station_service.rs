@@ -820,7 +820,7 @@ mod tests {
                         (0..positions["count"].as_u64().unwrap() as usize).collect()
                     };
                     triangles.extend(
-                        indices.chunks_exact(3).map(|i| {
+                        indices.as_chunks::<3>().0.iter().map(|i| {
                             std::array::from_fn(|k| transform.transform_point3(point(i[k])))
                         }),
                     );

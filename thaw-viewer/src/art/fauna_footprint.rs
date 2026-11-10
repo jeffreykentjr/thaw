@@ -35,7 +35,7 @@ impl Footprints {
 }
 
 fn mesh_radius(mesh: &Mesh, transform: Mat4) -> Option<f32> {
-    let bound = mesh.compute_aabb()?;
+    let bound = mesh.get_aabb()?;
     let center = Vec3::from(bound.center);
     let half = Vec3::from(bound.half_extents);
     let mut radius: f32 = 0.0;

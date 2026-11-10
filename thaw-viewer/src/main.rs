@@ -94,6 +94,7 @@ mod render_tier;
 mod replay;
 mod seat;
 mod sidecar;
+mod startup_timing;
 mod timeline;
 mod ui;
 mod view;
@@ -147,6 +148,8 @@ struct Args {
     frame_stats: Option<f32>,
     frame_stats_speed: Option<f32>,
     frame_stats_window: bool,
+    /// Browser-only, finite initialization measurements; off by default.
+    startup_timing: bool,
     /// The classic theme (`--classic`, `?classic=1`): the analysis look
     /// every screenshot before the art pass used. The art theme
     /// (`art/mod.rs`, docs/reboot/art_design.md) is the default (D9).
@@ -435,6 +438,7 @@ fn parse_web_args(mut query: impl FnMut(&str) -> Option<String>) -> Args {
         fauna_close: query("fauna").and_then(|v| v.parse().ok()),
         token: query("token"),
         seat_ui_probe: query("ui_probe").is_some_and(|v| v == "1"),
+        startup_timing: query("startup_timing").is_some_and(|v| v == "1"),
         watch: query("watch").is_some_and(|v| v != "0"),
         ..default()
     };
@@ -619,6 +623,31 @@ mod web_args_tests {
         assert_eq!(args.zoom, Some(1.7));
         assert_eq!(args.wait_frames, 30);
         assert_eq!(args.frame_stats, None, "frame stats remains native-only");
+        assert!(!args.paused);
+    }
+
+    #[test]
+    fn browser_startup_timing_is_exact_opt_in_without_changing_player_options() {
+        for value in ["", "0", "true", "01", "2"] {
+            assert!(!query(&[("startup_timing", value)]).startup_timing);
+        }
+        assert!(!query(&[]).startup_timing);
+        let args = query(&[
+            ("startup_timing", "1"),
+            ("seat", "ws://localhost/seat/0"),
+            ("token", "public-test-token"),
+            ("ui_probe", "1"),
+            ("camera", "ego"),
+            ("follow", "3"),
+        ]);
+        assert!(args.startup_timing && args.seat_ui_probe);
+        assert_eq!(args.seat.as_deref(), Some("ws://localhost/seat/0"));
+        assert_eq!(args.token.as_deref(), Some("public-test-token"));
+        assert_eq!(args.camera, camera::CameraMode::Ego);
+        assert_eq!(args.focus, Some(3));
+        assert_eq!(args.wait_frames, 30);
+        assert_eq!(args.at_tick, None);
+        assert_eq!(args.frame_stats, None);
         assert!(!args.paused);
     }
 
@@ -951,6 +980,10 @@ fn main() {
         .insert_resource(camera_rig)
         .add_plugins(
             DefaultPlugins
+                .build()
+                // HUD actions fire on primary press, including drag tracks.
+                // The shared pointer adapter owns Pressed for these controls.
+                .disable::<bevy::ui_widgets::ButtonPlugin>()
                 .set(WindowPlugin {
                     primary_window: Some(Window {
                         title,
@@ -1173,6 +1206,8 @@ fn main() {
             web_sys::console::info_1(&"thaw: paused capture shader frame 0".into());
         }
     }
+
+    startup_timing::install(&mut app, args.startup_timing);
 
     // A capture check that fails (the UI gallery's) exits nonzero.
     if app.run().is_error() {
@@ -1520,7 +1555,7 @@ mod stats {
             }
             if let Some(shadow) = &self.shadow {
                 for view in shadow.values() {
-                    for (owner, (id, _)) in view.iter() {
+                    for (owner, (id, _, _)) in view.iter() {
                         if id.id() == index {
                             owners.push((owner.id(), "shadow"));
                         }

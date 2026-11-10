@@ -25,6 +25,7 @@
 //! previous and next marker in it. A jump to a marker with a span focuses
 //! the scientist it is about (the team when it is about several).
 
+use crate::ui::interaction::UiInteraction;
 use std::any::Any;
 
 use bevy::prelude::*;
@@ -927,8 +928,8 @@ fn pending_jump(
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
 fn click_markers(
     track: Query<
-        (&Interaction, &RelativeCursorPosition, &ComputedNode),
-        (Changed<Interaction>, With<crate::timeline::ScrubTrack>),
+        (&UiInteraction, &RelativeCursorPosition, &ComputedNode),
+        (Changed<UiInteraction>, With<crate::timeline::ScrubTrack>),
     >,
     mouse: Res<ButtonInput<MouseButton>>,
     layers: Res<Layers>,
@@ -947,7 +948,7 @@ fn click_markers(
         return;
     }
     for (interaction, cursor, node) in &track {
-        if *interaction != Interaction::Pressed {
+        if *interaction != UiInteraction::Pressed {
             continue;
         }
         let Some((x, y)) = track_point(cursor, node) else {

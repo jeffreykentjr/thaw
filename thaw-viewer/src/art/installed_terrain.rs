@@ -699,7 +699,9 @@ mod thermal_camera_regression {
             unreachable!()
         };
         let installed = indices
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .find_map(|tri| {
                 let v = [tri[0], tri[1], tri[2]].map(|i| Vec3::from_array(positions[i as usize]));
                 let a = Vec2::new(v[0].x, v[0].z);

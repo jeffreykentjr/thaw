@@ -249,6 +249,42 @@ pub(crate) struct Geometry {
     jobs: Vec<(JobKey, Work)>,
 }
 
+impl Geometry {
+    fn update_keys(
+        &mut self,
+        replay: &ReplayRes,
+        layout: LayoutKey,
+        ground: &GroundKey,
+        zones: &[ZoneKey],
+    ) {
+        let session = (
+            replay.episode.run_id.clone(),
+            replay.episode.config.clone(),
+            replay.episode.seed,
+        );
+        let reset =
+            self.session.as_ref() != Some(&session) || self.layout.as_ref() != Some(&layout);
+        if self.generation != replay.generation || reset {
+            // Public discovery changes the replay generation. Reinstall into
+            // the new epoch, retaining only construction with identical inputs.
+            self.epoch = self.epoch.wrapping_add(1);
+            self.generation = replay.generation;
+            if reset {
+                self.ground = None;
+                self.zones.clear();
+            }
+            self.session = Some(session);
+            self.layout = Some(layout);
+        }
+        if self.ground.as_ref().is_some_and(|(key, _)| key != ground) {
+            self.ground = None;
+        }
+        self.zones.retain(|_, (key, _)| zones.contains(key));
+        // Running workers retain their bounded slots. Polling accepts only
+        // results whose construction inputs still match the current keys.
+    }
+}
+
 #[derive(Component)]
 struct InstalledGround(GroundKey, u64);
 #[derive(Component)]
@@ -502,28 +538,7 @@ fn prepare(
     mut images: ResMut<Assets<Image>>,
 ) {
     let (layout, ground, zones) = current_keys(&replay);
-    let session = (
-        replay.episode.run_id.clone(),
-        replay.episode.config.clone(),
-        replay.episode.seed,
-    );
-    if cache.generation != replay.generation
-        || cache.session.as_ref() != Some(&session)
-        || cache.layout.as_ref() != Some(&layout)
-    {
-        cache.epoch = cache.epoch.wrapping_add(1);
-        cache.generation = replay.generation;
-        cache.ground = None;
-        cache.zones.clear();
-        cache.session = Some(session);
-        cache.layout = Some(layout);
-        // Running workers finish in their bounded slots. Their old keys fail
-        // below; retaining the slots prevents rapid resets spawning more work.
-    }
-    if cache.ground.as_ref().is_some_and(|(key, _)| key != &ground) {
-        cache.ground = None;
-    }
-    cache.zones.retain(|_, (key, _)| zones.contains(key));
+    cache.update_keys(&replay, layout, &ground, &zones);
     let mut index = 0;
     while index < cache.jobs.len() {
         let ready = poll(&mut cache.jobs[index].1);
@@ -1946,6 +1961,210 @@ pub(crate) mod tests {
         let mut patch = layout.clone();
         patch.patches.push(usize::MAX);
         assert_ne!(layout, patch);
+    }
+
+    fn cached_sample(replay: &ReplayRes) -> Geometry {
+        let (layout, ground, zones) = current_keys(replay);
+        Geometry {
+            generation: replay.generation,
+            session: Some((
+                replay.episode.run_id.clone(),
+                replay.episode.config.clone(),
+                replay.episode.seed,
+            )),
+            layout: Some(layout),
+            epoch: 7,
+            ground: Some((
+                ground,
+                GroundHandles {
+                    forms: None,
+                    ice: None,
+                },
+            )),
+            zones: zones
+                .into_iter()
+                .map(|key| (key.zone, (key, ZoneHandles(std::array::from_fn(|_| None)))))
+                .collect(),
+            ..default()
+        }
+    }
+
+    #[test]
+    fn discovery_retains_only_identical_constructor_inputs() {
+        let mut replay = sample();
+        let index = replay
+            .map
+            .resources
+            .iter()
+            .position(|n| n.zone_id == 3)
+            .unwrap();
+        let node = replay.map.resources.remove(index);
+        let before = super::super::iso_eye_ground::eye_ground_mesh(&replay);
+        let mut cache = cached_sample(&replay);
+        let old_epoch = cache.epoch;
+        replay.map.resources.push(node);
+        replay.generation += 1;
+        let (layout, ground, zones) = current_keys(&replay);
+        cache.update_keys(&replay, layout, &ground, &zones);
+        assert_eq!(cache.epoch, old_epoch + 1);
+        assert!(
+            cache.ground.is_some(),
+            "node discovery did not change ground inputs"
+        );
+        assert!(
+            !cache.zones.contains_key(&3),
+            "the newly known biome needs new detail"
+        );
+        assert_eq!(cache.zones.len(), zones.len() - 1);
+        let after = super::super::iso_eye_ground::eye_ground_mesh(&replay);
+        assert_eq!(
+            before.forms.as_ref().map(mesh_bytes),
+            after.forms.as_ref().map(mesh_bytes)
+        );
+        assert_eq!(
+            before.ice.as_ref().map(mesh_bytes),
+            after.ice.as_ref().map(mesh_bytes)
+        );
+
+        // Warm biomes influence stone color in other zones as well. Their
+        // discovery must invalidate every dependent zone, while reusing ground.
+        let index = replay
+            .map
+            .resources
+            .iter()
+            .position(|n| n.zone_id == 6)
+            .unwrap();
+        let node = replay.map.resources.remove(index);
+        let mut cache = cached_sample(&replay);
+        replay.map.resources.push(node);
+        replay.generation += 1;
+        let (layout, ground, zones) = current_keys(&replay);
+        cache.update_keys(&replay, layout, &ground, &zones);
+        assert!(cache.ground.is_some());
+        assert!(
+            cache.zones.is_empty(),
+            "warm membership changed every zone key"
+        );
+    }
+
+    #[test]
+    fn changed_positions_prune_ground_and_identity_changes_clear_all_detail() {
+        let mut replay = sample();
+        let mut cache = cached_sample(&replay);
+        let count = cache.zones.len();
+        replay.map.resources[0].x = Some(13.0);
+        replay.map.resources[0].y = Some(17.0);
+        replay.generation += 1;
+        let (layout, ground, zones) = current_keys(&replay);
+        cache.update_keys(&replay, layout, &ground, &zones);
+        assert!(cache.ground.is_none());
+        assert_eq!(
+            cache.zones.len(),
+            count,
+            "zone constructors ignore node positions"
+        );
+
+        for change in 0..4 {
+            let mut replay = sample();
+            let mut cache = cached_sample(&replay);
+            match change {
+                0 => replay.episode.run_id = Some("another run".into()),
+                1 => replay.episode.config.push_str("-other"),
+                2 => replay.episode.seed = Some(777),
+                _ => replay.map.zones[0].x += 1.0,
+            }
+            let (layout, ground, zones) = current_keys(&replay);
+            cache.update_keys(&replay, layout, &ground, &zones);
+            assert!(cache.ground.is_none());
+            assert!(cache.zones.is_empty());
+            assert_eq!(
+                cache.epoch, 8,
+                "identity changes invalidate installed epochs"
+            );
+        }
+    }
+
+    #[test]
+    fn reused_handles_require_new_epoch_installation_and_render_readiness() {
+        let mut app = lifecycle_app();
+        app.update();
+        settle(&mut app);
+        assert!(app.world().resource::<GeometryReadiness>().ready());
+        let old_root = app
+            .world_mut()
+            .query_filtered::<Entity, With<InstalledGround>>()
+            .single(app.world())
+            .unwrap();
+        let old_mesh = app
+            .world()
+            .resource::<Geometry>()
+            .ground
+            .as_ref()
+            .unwrap()
+            .1
+            .forms
+            .clone()
+            .unwrap();
+        let mut replay = sample();
+        app.world_mut().resource_mut::<Geometry>().session = Some((
+            replay.episode.run_id.clone(),
+            replay.episode.config.clone(),
+            replay.episode.seed,
+        ));
+        replay.generation += 1;
+        app.world_mut().resource_mut::<ReplayRes>().generation = replay.generation;
+        let (layout, ground, zones) = current_keys(&replay);
+        app.world_mut()
+            .resource_mut::<Geometry>()
+            .update_keys(&replay, layout, &ground, &zones);
+        app.update();
+        assert!(!app.world().resource::<GeometryReadiness>().ready());
+        assert!(app.world().get_entity(old_root).is_err());
+        let epoch = app.world().resource::<Geometry>().epoch;
+        let installed = app
+            .world_mut()
+            .query::<&InstalledGround>()
+            .single(app.world())
+            .unwrap();
+        assert_eq!(installed.1, epoch);
+        assert_eq!(
+            app.world()
+                .resource::<Geometry>()
+                .ground
+                .as_ref()
+                .unwrap()
+                .1
+                .forms
+                .as_ref()
+                .unwrap(),
+            &old_mesh
+        );
+        settle(&mut app);
+        assert!(app.world().resource::<GeometryReadiness>().ready());
+        let root = app
+            .world_mut()
+            .query_filtered::<Entity, With<InstalledGround>>()
+            .single(app.world())
+            .unwrap();
+        app.world_mut().entity_mut(root).insert(Visibility::Hidden);
+        app.update();
+        assert!(
+            !app.world().resource::<GeometryReadiness>().ready(),
+            "reused construction must actually be visible"
+        );
+        app.world_mut()
+            .entity_mut(root)
+            .insert(Visibility::Inherited);
+        settle(&mut app);
+        assert!(app.world().resource::<GeometryReadiness>().ready());
+        app.world_mut()
+            .resource_mut::<Assets<Mesh>>()
+            .remove(old_mesh.id());
+        app.update();
+        assert!(
+            !app.world().resource::<GeometryReadiness>().ready(),
+            "reused handles do not authorize a removed owned mesh"
+        );
     }
 
     pub(crate) fn lifecycle_app() -> App {

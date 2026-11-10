@@ -558,7 +558,7 @@ mod tests {
                 };
                 let mut mesh = empty_mesh();
                 arrays.into_mesh(&mut mesh);
-                mesh.compute_aabb().unwrap().center.into()
+                mesh.get_aabb().unwrap().center.into()
             })
             .collect();
         assert_eq!(centers[0], Vec3::ZERO);

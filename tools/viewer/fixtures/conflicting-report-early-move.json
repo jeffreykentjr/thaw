@@ -1,0 +1,131 @@
+{
+  "before_move": {
+    "seq": 432,
+    "tick": 291,
+    "agent": {
+      "id": 0,
+      "zone": 100,
+      "location": {
+        "kind": "in_zone",
+        "zone_id": 100,
+        "commanded_target_zone": null
+      },
+      "last_action_outcome": {
+        "action_submitted": {
+          "action_type": "quarantine",
+          "target": 0
+        },
+        "action_executed": {
+          "action_type": "quarantine",
+          "target": 0
+        },
+        "result": "success",
+        "detail": "scientist 0 quarantined until tick 1396",
+        "outcome_tick": 196
+      }
+    },
+    "available_actions": {
+      "can_move": true
+    },
+    "world": [
+      {
+        "zone_id": 107,
+        "thaw_level": 0.015061327,
+        "biosphere_activity": 0.0,
+        "has_leviathan": false,
+        "noise_level": 0.0,
+        "terrain": "frozen",
+        "resources": [
+          {
+            "node_id": 374,
+            "type": "CryoCrystal",
+            "quantity": 33.7833,
+            "quality": 1.0,
+            "quantity_max": 30.0,
+            "regen_rate": 0.1,
+            "accessible": true,
+            "gathered_by": null
+          }
+        ]
+      },
+      {
+        "zone_id": 149,
+        "thaw_level": 0.014789557,
+        "biosphere_activity": 0.0,
+        "has_leviathan": false,
+        "noise_level": 0.0,
+        "terrain": "frozen",
+        "resources": [
+          {
+            "node_id": 380,
+            "type": "CryoCrystal",
+            "quantity": 25.904192,
+            "quality": 0.9317365,
+            "quantity_max": 30.0,
+            "regen_rate": 0.1,
+            "accessible": true,
+            "gathered_by": null
+          }
+        ]
+      }
+    ],
+    "quarantined_until": [
+      {
+        "agent_id": 0,
+        "until_tick": 1396
+      },
+      {
+        "agent_id": 1,
+        "until_tick": null
+      },
+      {
+        "agent_id": 2,
+        "until_tick": null
+      },
+      {
+        "agent_id": 3,
+        "until_tick": null
+      }
+    ]
+  },
+  "actual_queued_move": {
+    "type": "result",
+    "seq": 896,
+    "turn_id": 295,
+    "tool": "move_to",
+    "arguments": {
+      "target_zone": 107
+    },
+    "source": "key",
+    "content": "{\"command_id\": \"295\", \"status\": \"queued\", \"received_tick\": 1253, \"request\": {\"scientist\": 0, \"tool\": \"move_to\", \"arguments\": {\"target_zone\": 107}}}",
+    "charge_ticks": 0,
+    "decided_tick": 1253,
+    "land_tick": null
+  },
+  "actual_arrival": {
+    "seq": 915,
+    "tick": 1290,
+    "agent": {
+      "id": 0,
+      "zone": 107,
+      "location": {
+        "kind": "in_zone",
+        "zone_id": 107,
+        "commanded_target_zone": null
+      },
+      "last_action_outcome": {
+        "action_submitted": {
+          "action_type": "move",
+          "target": null
+        },
+        "action_executed": {
+          "action_type": "move",
+          "target": null
+        },
+        "result": "success",
+        "detail": null,
+        "outcome_tick": 1290
+      }
+    }
+  }
+}

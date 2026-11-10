@@ -8,7 +8,7 @@
 //!   resources. A zone with several kinds takes the kind it has most of.
 //! - The region is a noisy disc round the zone's center, its radius a
 //!   share of the distance to the nearest zone. The ground shader
-//!   (`ground.wgsl`) paints it from the uniform block (`zone_look`): biome,
+//!   (`ground.wesl`) paints it from the uniform block (`zone_look`): biome,
 //!   radius, depletion and plague, and the fog memory in `zone_state.w`.
 //! - Each node gets satellites: smaller copies of its prop scattered in
 //!   the region that thin out as the node is drawn down (depletion), take

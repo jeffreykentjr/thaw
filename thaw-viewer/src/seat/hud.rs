@@ -11,6 +11,7 @@
 //! once and stay up while the map's views are rebuilt for a growing node
 //! table. The look comes from `crate::ui`; the words from `crate::ui::words`.
 
+use crate::ui::interaction::{ControlButton, UiInteraction};
 use bevy::input::mouse::{MouseScrollUnit, MouseWheel};
 use bevy::prelude::*;
 use bevy::sprite::Anchor;
@@ -568,13 +569,13 @@ fn minimap_size(compact: bool, ego: bool) -> f32 {
 }
 
 fn toggle_details(
-    buttons: Query<(&Interaction, &Children), With<SeatDetailsButton>>,
-    changed: Query<&Interaction, (Changed<Interaction>, With<SeatDetailsButton>)>,
+    buttons: Query<(&UiInteraction, &Children), With<SeatDetailsButton>>,
+    changed: Query<&UiInteraction, (Changed<UiInteraction>, With<SeatDetailsButton>)>,
     mut open: ResMut<SeatDetailsOpen>,
     mut panes: Query<&mut Node, With<SeatDetailsPane>>,
     mut texts: Query<&mut Text>,
 ) {
-    if changed.iter().any(|i| *i == Interaction::Pressed) {
+    if changed.iter().any(|i| *i == UiInteraction::Pressed) {
         open.0 = !open.0;
     }
     if !open.is_changed() {
@@ -683,7 +684,7 @@ fn spawn_hud(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<Shape
             Slot::Who,
             ScientistCard,
             super::controls::Blocks,
-            Interaction::default(),
+            UiInteraction::default(),
             enter(0.0),
             kit.panel(Node {
                 width: Val::Px(WHO_WIDTH),
@@ -770,7 +771,7 @@ fn spawn_hud(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<Shape
         .with_children(|band| {
             band.spawn((
                 super::controls::Blocks,
-                Interaction::default(),
+                UiInteraction::default(),
                 enter(0.05),
                 TurnCapsule,
                 kit.panel(Node {
@@ -894,7 +895,7 @@ fn spawn_hud(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<Shape
             SeatSidebar,
             Slot::Reserves,
             super::controls::Blocks,
-            Interaction::default(),
+            UiInteraction::default(),
             enter(0.1),
             kit.panel(Node {
                 width: Val::Px(RESERVES_WIDTH),
@@ -1028,7 +1029,7 @@ fn spawn_hud(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<Shape
             // A small glass chip in the kit: frost, edge and highlight,
             // the caption in tracked caps and its key in mono.
             m.spawn((
-                Button,
+                ControlButton,
                 widgets::UiButton::default(),
                 crate::ui::screens::MenuButton,
                 super::controls::Blocks,
@@ -1059,7 +1060,7 @@ fn spawn_hud(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<Shape
             CommsPanel,
             Slot::Comms,
             super::controls::Blocks,
-            Interaction::default(),
+            UiInteraction::default(),
             enter(0.15),
             kit.panel(Node {
                 width: Val::Px(COMMS_WIDTH),
@@ -1078,7 +1079,7 @@ fn spawn_hud(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<Shape
                     TextLayout::default().with_linebreak(LineBreak::NoWrap),
                 ));
                 r.spawn((
-                    Button,
+                    ControlButton,
                     SeatDetailsButton,
                     widgets::Tooltip::new(
                         "Log and details",
@@ -1141,7 +1142,7 @@ fn spawn_hud(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<Shape
             });
             for i in 0..3 {
                 p.spawn((
-                    Button,
+                    ControlButton,
                     widgets::UiButton {
                         disabled: true,
                         ..default()
@@ -1231,7 +1232,7 @@ fn spawn_hud(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<Shape
             SeatPanel,
             Slot::Minimap,
             super::controls::Blocks,
-            Interaction::default(),
+            UiInteraction::default(),
             enter(0.2),
             Visibility::Hidden,
         ),
@@ -3730,7 +3731,7 @@ mod tests {
         hello.teammates = (0..4)
             .map(|agent_id| SeatTeammate {
                 agent_id,
-                name: words::scientist_name(agent_id as usize).into(),
+                name: words::scientist_name(agent_id as usize),
                 kind: Some("human".into()),
             })
             .collect();

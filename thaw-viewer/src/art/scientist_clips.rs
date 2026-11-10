@@ -766,7 +766,7 @@ mod tests {
         let frames = [(0.0, ClipState::Walk), (10.0, ClipState::Idle)];
         assert_eq!(weight(&at(&frames, 10.0 + 2.0 * RATE), Clip::Idle), 1.0);
         let look = at(&frames, 10.0 + (IDLE_LOOK_AFTER + 1.0) * RATE);
-        assert!(IDLE_LOOK_AFTER + IDLE_LOOK_BLEND + 0.85 + REST_GRACE < LOOKBACK);
+        const { assert!(IDLE_LOOK_AFTER + IDLE_LOOK_BLEND + 0.85 + REST_GRACE < LOOKBACK) };
         assert_eq!(weight(&look, Clip::IdleLook), 1.0);
         // Past the lookback the rest counts as long settled.
         let settled = at(&frames, 10.0 + (LOOKBACK + 3.0) * RATE);

@@ -26,6 +26,7 @@ pub mod clock;
 pub mod cull;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod gallery;
+pub mod interaction;
 pub mod minimap;
 pub mod screens;
 pub mod shapes;
@@ -65,6 +66,7 @@ impl Plugin for UiPlugin {
             assets::replace_default_font(app.world_mut());
         }
         shapes::register(app);
+        app.add_plugins(interaction::InteractionPlugin);
         app.insert_resource(self.motion)
             .init_resource::<UiFonts>()
             .init_resource::<UiArt>()

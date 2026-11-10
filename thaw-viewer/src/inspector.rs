@@ -14,6 +14,7 @@
 //! the sidecar does not carry is left out. Reasoning appears here only,
 //! never on the map (decision 7).
 
+use crate::ui::interaction::{ControlButton, UiInteraction};
 use bevy::prelude::*;
 use serde_json::Value;
 
@@ -501,7 +502,7 @@ fn update_inspector(
                         },
                     ));
                     if let Some(t) = line.jump {
-                        row.insert((Button, InspectorJump(t)));
+                        row.insert((ControlButton, InspectorJump(t)));
                     }
                 }
             }
@@ -511,12 +512,12 @@ fn update_inspector(
 }
 
 fn inspector_clicks(
-    rows: Query<(&Interaction, &InspectorJump), Changed<Interaction>>,
+    rows: Query<(&UiInteraction, &InspectorJump), Changed<UiInteraction>>,
     replay: Res<ReplayRes>,
     mut pb: ResMut<Playback>,
 ) {
     for (interaction, jump) in &rows {
-        if *interaction == Interaction::Pressed {
+        if *interaction == UiInteraction::Pressed {
             pb.tick = (jump.0 as f32).clamp(replay.first_tick(), replay.last_tick());
             pb.playing = false;
             pb.following = false;
