@@ -1,0 +1,116 @@
+{
+ "_comment": "Paint recipe for the fungus family (tools/viewer/paint_surfaces.py). The builder's lathe charts drive the gill lines and the rim-to-throat gradients; its vertex color carries the modeled ribs and veins. Colors are sRGB albedo after the art bible's fungus tokens: a pale rim, a gold-ochre cup, a dark red throat, darker and redder stalks.",
+ "size": 1024,
+ "orm_size": 512,
+ "source_uv": true,
+ "ao_distance": 2.5,
+ "ao_samples": 16,
+ "noise_scale": 2.2,
+ "edge_radius": 0.12,
+ "sharp_angle": 60.0,
+ "double_sided": true,
+ "cull_hidden": false,
+ "tri_budget": 16000,
+ "occlusion_floor": 0.45,
+ "defaults": {
+  "cavity": 0.42,
+  "cavity_color": "#2A140C",
+  "mottle": 0.08,
+  "mottle_scale": 0.25,
+  "rough_var": 0.08
+ },
+ "materials": {
+  "fungus cap": {
+   "color": "#E2B25E",
+   "rough": 0.62,
+   "gradient": 1.0,
+   "gradient_color": "#B9691A",
+   "gradient_span": [
+    0.0,
+    0.12
+   ],
+   "gradient2": 0.95,
+   "gradient2_color": "#8A421C",
+   "gradient2_span": [
+    0.5,
+    0.98
+   ],
+   "gills": 0.5,
+   "gills_count": 26,
+   "gills_color": "#7A3A12",
+   "pigment": 0.45,
+   "patina": 0.3,
+   "patina_color": "#A85A14",
+   "patina_scale": 0.5,
+   "emission": 0.0,
+   "cavity": 0.5
+  },
+  "fungus rim": {
+   "color": "#E8BC6C",
+   "rough": 0.58,
+   "pigment": 0.3,
+   "patina": 0.3,
+   "patina_color": "#D9A860",
+   "patina_scale": 0.8
+  },
+  "fungus cap underside": {
+   "color": "#9A441A",
+   "rough": 0.8,
+   "gradient": 0.9,
+   "gradient_color": "#CC7426",
+   "gradient_span": [
+    0.7,
+    1.0
+   ],
+   "gills": 0.7,
+   "gills_count": 26,
+   "gills_color": "#5A2810",
+   "pigment": 0.4
+  },
+  "fungus stalk": {
+   "color": "#7E4428",
+   "rough": 0.85,
+   "gradient": 0.6,
+   "gradient_color": "#553020",
+   "gradient_span": [
+    0.0,
+    0.5
+   ],
+   "streak": 0.5,
+   "streak_color": "#5A3020",
+   "streak_scale": 1.6,
+   "pigment": 0.2
+  },
+  "fungus root": {
+   "color": "#5E3C28",
+   "rough": 0.9,
+   "mottle": 0.12
+  },
+  "fungus seed pod": {
+   "color": "#B4622E",
+   "rough": 0.7,
+   "patina": 0.4,
+   "patina_color": "#C98848",
+   "patina_scale": 0.9
+  },
+  "fungus pod pore": {
+   "color": "#4A2A18",
+   "rough": 0.9
+  },
+  "fungus nodule": {
+   "color": "#8C9A34",
+   "rough": 0.5,
+   "patina": 0.4,
+   "patina_color": "#B7B84E",
+   "patina_scale": 1.2
+  },
+  "fungus gill": {
+   "color": "#6A3520",
+   "rough": 0.85
+  },
+  "fungus gill edge": {
+   "color": "#8E4A26",
+   "rough": 0.78
+  }
+ }
+}

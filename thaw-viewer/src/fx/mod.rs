@@ -13,6 +13,8 @@
 //!   telegraphs.
 //! - `readability`: actor scale by zoom.
 //! - `station`: the kit's stack steam, window glow and door anchors.
+//! - `world`: storms over zones and routes, and pollution's stain, source,
+//!   spread and cleanup.
 //! - `shake`: camera shake and screen flash for big events.
 //!
 //! Every effect is a function of the replay tick (`FxClock`), so pausing,
@@ -32,6 +34,7 @@ pub mod physics;
 pub mod readability;
 pub mod shake;
 pub mod station;
+pub mod world;
 
 use bevy::prelude::*;
 
@@ -135,6 +138,13 @@ impl FxSettings {
 /// strike marks stay. Off by default, so the game is unchanged.
 #[derive(Resource, Default, Clone, Copy, Debug)]
 pub struct HideIdleRings(pub bool);
+
+/// The frame is a `--world-only` capture (training data): readout emitters
+/// (corruption blight, the quarantine cordon, noise and leviathan zone
+/// rings) draw nothing, as the HUD and the intent and ping marks hide.
+/// `devtools::WorldOnlyPlugin` sets it. Off by default.
+#[derive(Resource, Default, Clone, Copy, Debug)]
+pub struct WorldOnlyFrame(pub bool);
 
 /// Emitters run in this set, between clearing and building the buffer.
 #[derive(SystemSet, Debug, Clone, PartialEq, Eq, Hash)]
@@ -261,6 +271,18 @@ impl Plugin for FxPlugin {
         if !app.world().contains_resource::<FxSettings>() {
             app.init_resource::<FxSettings>();
         }
+        crate::art::water::register(app);
+        app.add_systems(
+            Update,
+            (
+                crate::art::water::update_water,
+                crate::art::presentation::update_scaffolds,
+            )
+                .after(FxEmit)
+                .after(FogCompute)
+                .run_if(in_state(ViewState::Ready))
+                .run_if(resource_exists::<Playback>),
+        );
         app.add_systems(
             OnEnter(ViewState::Ready),
             (
@@ -274,7 +296,13 @@ impl Plugin for FxPlugin {
         .add_systems(
             Update,
             (
-                (particles::clear_buffer, tick_clock, station::find_anchors).before(FxEmit),
+                (
+                    particles::clear_buffer,
+                    tick_clock,
+                    station::find_anchors,
+                    crate::worldstate::register_history,
+                )
+                    .before(FxEmit),
                 (
                     station::isolate_windows,
                     station::prepare_window_depth,
@@ -283,6 +311,7 @@ impl Plugin for FxPlugin {
                     .chain()
                     .after(crate::art::station_layout::update_layout)
                     .after(FxEmit),
+                beasts::leviathan_shadows.after(iso_world::update_world),
                 decals::hide_flat_cues
                     .after(beasts::update_beasts)
                     .after(beasts::update_effects)
@@ -304,6 +333,9 @@ impl Plugin for FxPlugin {
                         station::process_puffs,
                         station::station_threat,
                         ambient::flood_foam,
+                        world::pollution,
+                        world::storms,
+                        world::structures,
                         ambient::footsteps,
                         ambient::fauna_dust,
                         ambient::departures,
@@ -315,6 +347,15 @@ impl Plugin for FxPlugin {
                         .chain()
                         .after(readability::scale_actors),
                     shake::trigger,
+                    // After the chain's last emitter, so their marks keep
+                    // one place in the draw order.
+                    (
+                        beats::work_beats,
+                        world::scientist_status,
+                        world::zone_noise,
+                    )
+                        .chain()
+                        .after(decals::move_markers),
                 )
                     .in_set(FxEmit)
                     .after(FogCompute)

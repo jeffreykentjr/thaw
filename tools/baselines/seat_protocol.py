@@ -151,6 +151,10 @@ OBSERVATION = {
         "can_take_raw": [LEAF],
         "can_maintain": [LEAF],
         "can_publish_route": [LEAF],
+        "can_give_raw": [{
+            "agent_id": LEAF, "position": {"x": LEAF, "y": LEAF},
+            "raw_inventory_slots": [LEAF],
+        }],
         "can_interact": [{
             "interaction_id": LEAF, "name": LEAF, "description": LEAF,
             "zone_id": LEAF, "cost_item": LEAF,

@@ -60,6 +60,11 @@ pub struct Replay {
     /// Eased body positions already worked out (`motion_plan::PathMemo`).
     #[serde(skip)]
     pub path_memo: crate::art::motion_plan::PathMemo,
+    /// Spectator state beyond the model frames (weather, pollution,
+    /// corruption stages), for the world rendering. Empty for a source that
+    /// does not carry it.
+    #[serde(skip)]
+    pub world: crate::worldstate::WorldTrack,
 }
 
 /// What `Replay::memo_vec2` keys a value by: what it is, the scientist,

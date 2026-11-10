@@ -13,7 +13,8 @@
 #   PYTHON    Python with pyzmq and msgpack (default: .venv/bin/python)
 #   SIM       thaw-sim binary (default: target/release/thaw-sim, built here)
 #   ONLY      record only this fixture: fauna, thaw, fog, repel, pacing,
-#             pacing3, quake, deplete, scalem4
+#             pacing3, quake, worldstate, pollution, floodroute, corruption,
+#             seatweather, deplete, scalem4
 #
 # Outputs (committed, each under 3 MB):
 #   art_fauna.thawrec     test_viewer_fauna, ticks 0..3096 every 4: thaw,
@@ -31,6 +32,29 @@
 #   art_quake.thawrec     quake_repair_dev to tick 900 with scientist 0 walked
 #                         into the quake's zone (tools/viewer/quake_demo.py):
 #                         the quake at tick 570, for the rubble
+#   art_worldstate.thawrec  route_storm_dev with scheduled events and three
+#                         scripted scientists (tools/viewer/worldstate_demo.py),
+#                         ticks 1..1200 every 2: a route storm, a cold snap,
+#                         pollution from a vent that spreads and is cleaned,
+#                         a flood that rises and recedes, a relay built,
+#                         damaged by a quake and repaired, a corrupted and
+#                         quarantined scientist, and the station's heat failing
+#   art_pollution_cleanup.thawrec  pollution_cleanup_event_dev, all 30 ticks:
+#                         a vent gather raises pollution in the outpost zone
+#                         and the scheduled cleanup event at tick 8 lowers it
+#                         (the level also falls with no event at ticks 11
+#                         and 25, which must draw no cleanup beat)
+#   art_flood_route.thawrec  flood_route_supply_dev, ticks 1..600 every 2:
+#                         the flood closes route 0 at tick 120 while the
+#                         scientist hauls ore around it
+#   art_corruption.thawrec  corr_quarantine_power_dev, ticks 4200..7200 every
+#                         8: scientist 1 goes from mimic to sabotage (4278)
+#                         to assimilated (6678), spoiled deposits, and the
+#                         station's power failing at 7126
+#   ../seat_fixtures/session_weather.jsonl  a human-seat session (the seat
+#                         bot beside a scripted teammate) on route_storm_dev
+#                         with a cold snap over the station from tick 60 and
+#                         over zone 2 from tick 200: weather in a seat view
 # Also recorded for screenshots (not committed; large):
 #   deplete_1x (plague and depletion), scalem4_1x (four scientists).
 
@@ -119,6 +143,63 @@ fi
 if want quake; then
     (cd "$ROOT" && THAW_SIM_BINARY="$SIM" "$PYTHON" tools/viewer/quake_demo.py \
         --out "$OUT/art_quake.thawrec")
+fi
+if want worldstate; then
+    (cd "$ROOT" && THAW_SIM_BINARY="$SIM" "$PYTHON" tools/viewer/worldstate_demo.py \
+        --out "$WORK/worldstate.thawrec")
+    "$PYTHON" "$ROOT/tools/viewer/trim_recording.py" "$WORK/worldstate.thawrec" \
+        "$OUT/art_worldstate.thawrec" --to 1200 --every 2
+fi
+if want pollution; then
+    record pollution_cleanup_event_dev pollution
+    cp "$WORK/pollution.thawrec" "$OUT/art_pollution_cleanup.thawrec"
+fi
+if want floodroute; then
+    record flood_route_supply_dev floodroute
+    "$PYTHON" "$ROOT/tools/viewer/trim_recording.py" "$WORK/floodroute.thawrec" \
+        "$OUT/art_flood_route.thawrec" --every 2
+fi
+if want corruption; then
+    record corr_quarantine_power_dev corruption
+    "$PYTHON" "$ROOT/tools/viewer/trim_recording.py" "$WORK/corruption.thawrec" \
+        "$OUT/art_corruption.thawrec" --from 4200 --to 7200 --every 8
+fi
+if want seatweather; then
+    # A seat session, not a spectator recording: the seat view draws weather
+    # from the seat's own observations. The config is route_storm_dev plus
+    # two cold snaps, written under a unique name and removed afterwards.
+    config="zz_test_seatweather_$$"
+    trap 'rm -f "$ROOT/episodes/$config.toml"' EXIT
+    cp "$ROOT/episodes/route_storm_dev.toml" "$ROOT/episodes/$config.toml"
+    cat >>"$ROOT/episodes/$config.toml" <<'TOML'
+
+[weather]
+[[weather.events]]
+start_tick = 60
+end_tick = 1100
+zone_id = 0
+energy_drain_per_tick = 0.02
+comm_range_multiplier = 0.5
+
+[[weather.events]]
+start_tick = 200
+end_tick = 900
+zone_id = 2
+energy_drain_per_tick = 0.02
+comm_range_multiplier = 0.5
+TOML
+    (cd "$ROOT" && THAW_SIM_BINARY="$SIM" "$PYTHON" tools/baselines/llm_agent.py \
+        --provider fake --model openai.gpt-5.6-fake --config "$config" --seed 1 \
+        --synchronous --no-realtime --sync-tool-mode nonblocking \
+        --architecture per-agent --fake-policy heuristic-mem --max-steps 120 \
+        --per-agent-serial --messaging on --scripted-seat 1:heuristic-comms \
+        --human-seat 0 --seat-bot heuristic-comms --seat-pace-tps 0 \
+        --assigned-latency-ticks 16 --step-log "$WORK/seatweather.jsonl" >/dev/null)
+    rm -f "$ROOT/episodes/$config.toml"
+    trap - EXIT
+    "$PYTHON" "$ROOT/tools/viewer/seat_session_fixture.py" \
+        "$WORK/seatweather.jsonl.seat_io.jsonl" \
+        "$ROOT/thaw-viewer/tests/seat_fixtures/session_weather.jsonl"
 fi
 if want deplete; then
     record deplete_1x deplete

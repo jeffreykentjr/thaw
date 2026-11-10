@@ -410,7 +410,10 @@ def _blender_main(job: dict) -> None:
                     return found
         return None
 
-    materials = {s.material for o in meshes for s in o.material_slots if s.material}
+    # Slot order, not a set: the atlas cells follow it, so a rebuild lays
+    # the palette out the same way every time.
+    materials = list(dict.fromkeys(
+        s.material for o in meshes for s in o.material_slots if s.material))
     for mat in materials:
         if family.get("backface_culling") is not None:
             mat.use_backface_culling = family["backface_culling"]

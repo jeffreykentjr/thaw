@@ -248,7 +248,10 @@ class SeatBot:
         self.send(sp.client_message("resume", last_seq=self.last_seq))
         if self.auto_wait is not None:
             self.send(sp.client_message("settings", auto_wait=bool(self.auto_wait)))
-        last_ping = time.monotonic()
+        # Ping once on connect, then every PING_S. A short episode can end
+        # inside the first PING_S, and a client that waited would never see
+        # a pong.
+        last_ping = time.monotonic() - PING_S
         nonce = 0
         while not self._stop.is_set() and not self.ended.is_set():
             if self.send_ping and time.monotonic() - last_ping >= PING_S:

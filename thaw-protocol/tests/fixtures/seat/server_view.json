@@ -69,6 +69,18 @@
           "resource_type": "GeothermalOre"
         }
       ],
+      "can_give_raw": [
+        {
+          "agent_id": 1,
+          "position": {
+            "x": 12.0,
+            "y": 8.0
+          },
+          "raw_inventory_slots": [
+            0
+          ]
+        }
+      ],
       "can_interact": [
         {
           "available": false,

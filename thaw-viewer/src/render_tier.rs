@@ -225,7 +225,25 @@ impl AtmosphereLook {
         }
         Vec3::new((-depth.x).exp(), (-depth.y).exp(), (-depth.z).exp())
     }
+
+    /// The gain that carries the hand drawn sky's features through this
+    /// air, at evenly spaced sines of elevation from the horizon to the
+    /// zenith: one over the transmittance, held to `FEATURE_LIFT_MAX` so
+    /// the thick air at the horizon does not turn faint haze into glare.
+    pub fn feature_lift(&self) -> Vec<Vec3> {
+        const STEPS: usize = 24;
+        (0..=STEPS)
+            .map(|i| {
+                let elevation = (i as f32 / STEPS as f32).asin().to_degrees();
+                let t = self.transmittance(elevation).max(Vec3::splat(1e-3));
+                (Vec3::ONE / t).min(Vec3::splat(FEATURE_LIFT_MAX))
+            })
+            .collect()
+    }
 }
+
+/// The most the sky's features are raised to show through the air.
+const FEATURE_LIFT_MAX: f32 = 5.0;
 
 /// Native only: Bevy does not run SSAO on WebGPU.
 fn ssao_supported() -> bool {
@@ -256,8 +274,16 @@ pub fn atmosphere(q: &Quality, air: AirSupport, ego: bool) -> bool {
     q.atmosphere && air.0 && ego
 }
 
+/// The most a light is raised to pass through the air. The stock sun at 35
+/// degrees needs about 2.4; a sun near the horizon would need twenty times
+/// and more in the blue, which blew lit snow out to white and turned
+/// materials that skip the air's dimming violet. Past the cap the low sun
+/// simply arrives dimmer and redder, as a low sun does.
+pub const THROUGH_AIR_MAX: f32 = 3.0;
+
 /// A directional light's color, raised by the air's transmittance toward
-/// it, so it lights the ground as it does without the atmosphere.
+/// it, so it lights the ground as it does without the atmosphere (up to
+/// `THROUGH_AIR_MAX`, the color balance kept).
 pub fn through_air(
     look: &LookConfig,
     air: AirSupport,
@@ -274,8 +300,10 @@ pub fn through_air(
         .atmosphere
         .transmittance(elevation_deg)
         .max(Vec3::splat(1e-3));
+    let gain = Vec3::ONE / t;
+    let gain = gain * (THROUGH_AIR_MAX / gain.max_element()).min(1.0);
     let c = color.to_linear();
-    Color::linear_rgb(c.red / t.x, c.green / t.y, c.blue / t.z)
+    Color::linear_rgb(c.red * gain.x, c.green * gain.y, c.blue * gain.z)
 }
 
 /// The first-person fog color under the atmosphere, if it has its own.
@@ -430,11 +458,17 @@ pub fn apply_render_tier(
     }
     let features = atmosphere.then(|| {
         let l = &look.look;
+        let lift = t.atmosphere.feature_lift();
         images.add(crate::look::ego_sky_features_cubemap(
             l,
             &l.camera.ego(),
             crate::look::EGO_SKY_SIZE,
             t.atmosphere.disk_gain,
+            |sin| {
+                let at = sin.clamp(0.0, 1.0) * (lift.len() - 1) as f32;
+                let i = (at as usize).min(lift.len() - 2);
+                lift[i].lerp(lift[i + 1], at - i as f32)
+            },
         ))
     });
     for (camera, skybox) in &cameras {
@@ -547,6 +581,10 @@ mod tests {
         let raised = through_air(&look, on, true, white, 35.0).to_linear();
         let t = look.look.tier.atmosphere.transmittance(35.0);
         assert!((raised.blue * t.z - 1.0).abs() < 1e-4);
+        // A sun at the horizon is not raised without bound.
+        let low = through_air(&look, on, true, white, 3.0).to_linear();
+        let most = low.red.max(low.green).max(low.blue);
+        assert!((most - THROUGH_AIR_MAX).abs() < 1e-3, "{most}");
         // A renderer without the atmosphere lights the ground as before.
         assert_eq!(through_air(&look, off, true, white, 35.0), white);
         look.quality.atmosphere = false;

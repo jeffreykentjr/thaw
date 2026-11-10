@@ -124,7 +124,7 @@ impl QueueError {
 }
 
 /// The tools a queue may hold (the runner's `COMMAND_TOOLS`).
-pub const COMMAND_TOOLS: [&str; 14] = [
+pub const COMMAND_TOOLS: [&str; 21] = [
     "move_to",
     "gather",
     "process",
@@ -136,6 +136,13 @@ pub const COMMAND_TOOLS: [&str; 14] = [
     "repair",
     "maintain",
     "quarantine",
+    "store_raw",
+    "take_raw",
+    "give_raw",
+    "set_team_marker",
+    "claim_team_task",
+    "release_team_task",
+    "publish_route",
     "select_scientist",
     "standing_order",
     "cancel_order",
@@ -274,6 +281,102 @@ impl SeatState {
         crate::ui::words::scientist_name(agent as usize)
     }
 
+    /// What changed on the team boards between the last view and this one,
+    /// as team log lines: a note written or rewritten, a note claimed, a
+    /// route shared. A person reads the boards here, as the model reads
+    /// them in its observation; everything comes from the seat's own view.
+    fn board_lines(&self, obs: &thaw_protocol::seat::SeatObservation) -> Vec<LogLine> {
+        let Some(hello) = self.hello.as_ref() else {
+            return Vec::new();
+        };
+        let ep = &hello.episode;
+        let zone = |id: u32| {
+            let name = ep
+                .zones
+                .iter()
+                .find(|z| z.zone_id == id)
+                .and_then(|z| z.name.as_deref());
+            crate::ui::words::zone_name(name, id, ep.outpost.zone_id)
+        };
+        let before = self.latest.as_ref().map(|v| &v.obs);
+        let me = obs.agent.id;
+        let mut out = Vec::new();
+        for note in &obs.team_markers {
+            let old = before.and_then(|o| o.team_markers.iter().find(|m| m.owner == note.owner));
+            let own = note.owner == me;
+            if old.is_none_or(|m| m.updated_tick != note.updated_tick) {
+                out.push(LogLine {
+                    tick: note.updated_tick,
+                    from: (!own).then_some(note.owner),
+                    text: format!(
+                        "{} at {}: \"{}\"",
+                        if own {
+                            "Your team note".to_string()
+                        } else {
+                            format!("{} left a note", self.name(note.owner))
+                        },
+                        zone(note.zone_id),
+                        note.text
+                    ),
+                    warn: false,
+                });
+            }
+            let was = old
+                .filter(|m| m.updated_tick == note.updated_tick)
+                .and_then(|m| m.claimed_by);
+            if let Some(by) = note.claimed_by
+                && was != Some(by)
+            {
+                out.push(LogLine {
+                    tick: obs.tick,
+                    from: (by != me).then_some(by),
+                    text: format!(
+                        "{} claimed the note \"{}\"",
+                        if by == me {
+                            "You".to_string()
+                        } else {
+                            self.name(by)
+                        },
+                        note.text
+                    ),
+                    warn: false,
+                });
+            }
+        }
+        for entry in &obs.shared_routes {
+            let known = before.is_some_and(|o| {
+                o.shared_routes.iter().any(|r| {
+                    r.route.route_id == entry.route.route_id && r.updated_tick == entry.updated_tick
+                })
+            });
+            if known {
+                continue;
+            }
+            let own = entry.owner == me;
+            out.push(LogLine {
+                tick: entry.updated_tick,
+                from: (!own).then_some(entry.owner),
+                text: format!(
+                    "{} shared the route {} to {}: {}",
+                    if own {
+                        "You".to_string()
+                    } else {
+                        self.name(entry.owner)
+                    },
+                    zone(entry.route.zone_a),
+                    zone(entry.route.zone_b),
+                    if entry.route.traversable {
+                        "open"
+                    } else {
+                        "blocked"
+                    }
+                ),
+                warn: false,
+            });
+        }
+        out
+    }
+
     /// Take one message from the runner.
     pub fn apply(&mut self, msg: SeatServerMessage) -> Change {
         self.last_seq = self.last_seq.max(msg.seq());
@@ -335,6 +438,11 @@ impl SeatState {
                         from: radio.sender,
                         content: serde_json::json!({ "payload": radio.payload }),
                     });
+                }
+                for line in self.board_lines(&v.obs) {
+                    if !self.log.contains(&line) {
+                        self.log.push(line);
+                    }
                 }
                 let excess = self.log.len().saturating_sub(LOG_KEEP);
                 self.log.drain(..excess);
@@ -949,6 +1057,77 @@ pub fn log_lines_with(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The team boards reach a person through the team log: one line when a
+    /// note is written, when it is claimed and when a route is shared, each
+    /// once however often the view repeats it.
+    #[test]
+    fn board_changes_in_the_seats_view_reach_the_team_log_once() {
+        let mut s = SeatState::new(false);
+        for m in crate::seat::fixtures::session() {
+            s.apply(m);
+            if s.latest.is_some() {
+                break;
+            }
+        }
+        let before = s.log.len();
+        let mut view = (**s.latest.as_ref().unwrap()).clone();
+        let me = view.obs.agent.id;
+        let route = s.hello.as_ref().unwrap().episode.routes[0].clone();
+        view.tick += 1;
+        view.obs.tick += 1;
+        view.obs.team_markers = vec![thaw_protocol::wire::TeamMarkerWire {
+            owner: 1,
+            zone_id: route.zone_a,
+            text: "ore at the ridge".into(),
+            updated_tick: view.obs.tick,
+            age_ticks: 0,
+            ticks_remaining: 600,
+            claimed_by: None,
+        }];
+        view.obs.shared_routes = vec![thaw_protocol::wire::SharedRouteWire {
+            owner: me,
+            route: thaw_protocol::wire::VisibleRoute {
+                route_id: route.route_id,
+                zone_a: route.zone_a,
+                zone_b: route.zone_b,
+                traversable: false,
+                terrain: "ice".into(),
+                thaw_level: 0.0,
+                movement_speed_multiplier: None,
+                slowdown_ends_at_tick: None,
+            },
+            updated_tick: view.obs.tick,
+            age_ticks: 0,
+            ticks_remaining: 600,
+        }];
+        s.apply(SeatServerMessage::View(view.clone()));
+        let texts = |s: &SeatState| -> Vec<String> {
+            s.log[before..].iter().map(|l| l.text.clone()).collect()
+        };
+        let lines = texts(&s);
+        assert_eq!(lines.len(), 2, "{lines:?}");
+        assert!(lines[0].starts_with("Kepler left a note at "), "{lines:?}");
+        assert!(lines[0].ends_with(": \"ore at the ridge\""), "{lines:?}");
+        assert!(lines[1].starts_with("You shared the route "), "{lines:?}");
+        assert!(lines[1].ends_with(": blocked"), "{lines:?}");
+        assert_eq!(s.log[before].from, Some(1));
+        assert_eq!(s.log[before + 1].from, None);
+        // The same boards in the next view add nothing; a claim adds a line.
+        view.tick += 1;
+        view.obs.tick += 1;
+        view.obs.team_markers[0].age_ticks = 1;
+        s.apply(SeatServerMessage::View(view.clone()));
+        assert_eq!(texts(&s).len(), 2);
+        view.tick += 1;
+        view.obs.tick += 1;
+        view.obs.team_markers[0].claimed_by = Some(me);
+        s.apply(SeatServerMessage::View(view));
+        assert_eq!(
+            texts(&s).last().map(String::as_str),
+            Some("You claimed the note \"ore at the ridge\"")
+        );
+    }
 
     #[test]
     fn delayed_same_target_ping_keeps_its_exact_send_binding() {

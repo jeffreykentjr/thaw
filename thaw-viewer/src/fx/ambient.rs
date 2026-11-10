@@ -42,7 +42,7 @@ const SNOW_MAX: f32 = 1200.0;
 const SNOW_TOP: f32 = 70.0;
 const SNOW_BOTTOM: f32 = -12.0;
 /// Wind across the map, world units a second.
-const WIND: Vec2 = Vec2::new(7.0, 3.0);
+pub(super) const WIND: Vec2 = Vec2::new(7.0, 3.0);
 
 pub(super) fn known_regions(replay: &ReplayRes, fog: &FogView) -> Vec<Region> {
     regions::regions(replay)
@@ -300,7 +300,7 @@ pub(super) fn flood_foam(
                 Particle::new(
                     shore + Vec3::Y * (0.3 + 0.3 * bob),
                     3.5 + 3.0 * hash3(seed, i, 3),
-                    LinearRgba::rgb(0.9, 0.97, 1.0).with_alpha(0.75 * bob),
+                    LinearRgba::rgb(0.9, 0.97, 1.0).with_alpha(0.4 * bob),
                     atlas::foam(age),
                 )
                 .spin(angle),
@@ -364,7 +364,7 @@ fn flooded_routes(replay: &ReplayRes, tick: f32, fog: &FogView, t: f32, buffer: 
                 Particle::new(
                     Vec3::new(p.x, ground + 0.6, p.y),
                     2.5 + 2.5 * hash3(seed, i, 3),
-                    LinearRgba::rgb(0.9, 0.97, 1.0).with_alpha(0.6 * bob),
+                    LinearRgba::rgb(0.9, 0.97, 1.0).with_alpha(0.3 * bob),
                     atlas::foam(age),
                 )
                 .spin(hash3(seed, i, 4) * 6.0),

@@ -1385,7 +1385,14 @@ fn emit(buffer: &mut FxBuffer, beat: &Beat, agent: usize, u: f32, hand: Vec3, ta
     }
 }
 
-fn ring(buffer: &mut FxBuffer, since: f32, at: Vec3, color: LinearRgba, from: f32, to: f32) {
+pub(super) fn ring(
+    buffer: &mut FxBuffer,
+    since: f32,
+    at: Vec3,
+    color: LinearRgba,
+    from: f32,
+    to: f32,
+) {
     const LIFE: f32 = 0.45;
     if !(0.0..LIFE).contains(&since) {
         return;
@@ -1405,7 +1412,7 @@ fn ring(buffer: &mut FxBuffer, since: f32, at: Vec3, color: LinearRgba, from: f3
 }
 
 /// Hot sparks that streak outward and fade.
-fn sparks(
+pub(super) fn sparks(
     buffer: &mut FxBuffer,
     seed: u32,
     since: f32,
@@ -1635,7 +1642,15 @@ pub(super) fn play_beats(
                 // at the eye's scale.
                 let since = (u - IMPACT) * beat.kind.seconds();
                 let seed = beat.event_tick as u32 ^ (k as u32).wrapping_mul(0x51ed_270b);
-                gather_burst_at(&mut buffer, seed, since, target, 1.0, EGO_GATHER_SU);
+                gather_burst_at(
+                    &mut buffer,
+                    seed,
+                    since,
+                    target,
+                    1.0,
+                    EGO_GATHER_SU,
+                    Struck::of(beat.lane),
+                );
             }
             // A scientist already walking on keeps its stride: the pose
             // only plays while it stands at the work.
@@ -2324,13 +2339,78 @@ mod capture_determinism {
 /// upward arc with an ease-out velocity, each a short streak along its
 /// flight, living 300 ms and fading over the last 150 ms, and one soft
 /// ochre dust puff at the node.
+#[cfg(test)]
 pub fn gather_burst(buffer: &mut FxBuffer, seed: u32, since: f32, node: Vec3, fade: f32) {
-    gather_burst_at(buffer, seed, since, node, fade, 18.6);
+    gather_burst_at(buffer, seed, since, node, fade, 18.6, Struck::Ore);
+}
+
+/// What a gather strikes, for its burst: ore throws hot sparks and rock
+/// chips, crystal throws pale shards and glints, and flora gives up a
+/// soft puff of spores with no spark at all.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Struck {
+    Ore,
+    Crystal,
+    Flora,
+}
+
+impl Struck {
+    /// From a resource type or a cargo lane.
+    pub fn of(kind: &str) -> Self {
+        match kind {
+            "cryo_crystal" | "power" => Struck::Crystal,
+            "xenoflora_sample" | "biofilter" => Struck::Flora,
+            _ => Struck::Ore,
+        }
+    }
+}
+
+/// Lit crystal (#AECDCD) and the fungus cap (#CB8840), lifted for the
+/// tonemapper like the dust tokens.
+const SHARD: LinearRgba = LinearRgba::rgb(0.55, 0.82, 0.86);
+const SPORE: LinearRgba = LinearRgba::rgb(0.78, 0.33, 0.07);
+const ROCK_CHIP: LinearRgba = LinearRgba::rgb(0.30, 0.26, 0.21);
+
+/// Chips thrown from a strike: a few tumbling pieces on short arcs.
+#[allow(clippy::too_many_arguments)]
+fn chips(
+    buffer: &mut FxBuffer,
+    seed: u32,
+    flight: f32,
+    alpha: f32,
+    base: Vec3,
+    su: f32,
+    color: LinearRgba,
+    count: u32,
+) {
+    for i in 0..count {
+        let angle = hash3(seed, i, 61) * std::f32::consts::TAU;
+        let reach = (0.25 + 0.3 * hash3(seed, i, 62)) * su;
+        let out = ease_out(flight) * reach;
+        let lift = (0.3 + 0.25 * hash3(seed, i, 63)) * su * (flight * std::f32::consts::PI).sin();
+        buffer.particles.push(
+            Particle::new(
+                base + Vec3::new(angle.cos() * out, lift, angle.sin() * out),
+                (0.07 + 0.05 * hash3(seed, i, 64)) * su,
+                color.with_alpha(alpha),
+                atlas::chip(seed.wrapping_add(i)),
+            )
+            .spin(flight * (4.0 + 6.0 * hash3(seed, i, 65))),
+        );
+    }
 }
 
 /// `gather_burst` with its sizes and reach in units of `su` (18.6, the
 /// scientist's height, in the isometric cameras).
-fn gather_burst_at(buffer: &mut FxBuffer, seed: u32, since: f32, node: Vec3, fade: f32, su: f32) {
+fn gather_burst_at(
+    buffer: &mut FxBuffer,
+    seed: u32,
+    since: f32,
+    node: Vec3,
+    fade: f32,
+    su: f32,
+    struck: Struck,
+) {
     const LIFE: f32 = 0.3;
     const FADE: f32 = 0.15;
     if !(0.0..LIFE).contains(&since) {
@@ -2340,6 +2420,62 @@ fn gather_burst_at(buffer: &mut FxBuffer, seed: u32, since: f32, node: Vec3, fad
     let flight = since / LIFE;
     let alpha = (1.0 - ((since - (LIFE - FADE)) / FADE).clamp(0.0, 1.0)) * fade;
     let base = node + Vec3::Y * 0.3 * su;
+    match struck {
+        Struck::Ore => chips(buffer, seed, flight, alpha, base, su, ROCK_CHIP, 4),
+        Struck::Crystal => {
+            // Pale shards and a few glints off the facets; snow, not dust.
+            chips(buffer, seed, flight, alpha, base, su, SHARD * 1.3, 7);
+            for i in 0..5 {
+                let angle = hash3(seed, i, 71) * std::f32::consts::TAU;
+                let out = ease_out(flight) * (0.2 + 0.3 * hash3(seed, i, 72)) * su;
+                let p = base + Vec3::new(angle.cos() * out, 0.2 * su * flight, angle.sin() * out);
+                buffer.particles.push(
+                    Particle::new(p, 0.16 * su, (ICE * 3.0).with_alpha(alpha), atlas::GLINT)
+                        .glow(1.0),
+                );
+            }
+            for i in 0..4 {
+                let angle = hash3(seed, i, 73) * std::f32::consts::TAU;
+                let p = node
+                    + Vec3::new(angle.cos(), 0.0, angle.sin()) * (0.1 + 0.25 * flight) * su
+                    + Vec3::Y * (0.15 + 0.2 * flight) * su;
+                buffer.particles.push(
+                    Particle::new(
+                        p,
+                        0.45 * su * (0.8 + 0.4 * flight),
+                        SNOW_DUST.with_alpha(0.4 * (1.0 - flight) * fade),
+                        atlas::dust(flight),
+                    )
+                    .spin(angle),
+                );
+            }
+            return;
+        }
+        Struck::Flora => {
+            // A soft orange puff of spores that lifts and drifts.
+            for i in 0..9 {
+                let angle = hash3(seed, i, 81) * std::f32::consts::TAU;
+                let out = ease_out(flight) * (0.15 + 0.3 * hash3(seed, i, 82)) * su;
+                let p = base
+                    + Vec3::new(
+                        angle.cos() * out,
+                        (0.1 + 0.5 * flight) * su,
+                        angle.sin() * out,
+                    );
+                buffer.particles.push(
+                    Particle::new(
+                        p,
+                        (0.22 + 0.25 * flight) * su * (0.6 + 0.6 * hash3(seed, i, 83)),
+                        SPORE.with_alpha(0.7 * alpha * (1.0 - 0.5 * flight)),
+                        atlas::dust(flight),
+                    )
+                    .spin(angle),
+                );
+            }
+            chips(buffer, seed, flight, alpha, base, su, SPORE * 1.2, 4);
+            return;
+        }
+    }
     for i in 0..count {
         let angle = (i as f32 + hash3(seed, i, 1) * 0.8) / count as f32 * std::f32::consts::TAU;
         let reach = (0.4 + 0.2 * hash3(seed, i, 2)) * su;
@@ -2480,6 +2616,7 @@ pub(super) fn gather_bursts(
                 target,
                 1.0,
                 if eye.is_some() { EGO_GATHER_SU } else { 18.6 },
+                Struck::of(contact.beat.lane),
             );
         }
     }
@@ -2520,7 +2657,131 @@ pub(super) fn gather_bursts(
             continue;
         }
         let seed = tick as u32 ^ (k as u32).wrapping_mul(0x51ed_270b);
-        gather_burst(&mut buffer, seed, since, node, fade);
+        gather_burst_at(
+            &mut buffer,
+            seed,
+            since,
+            node,
+            fade,
+            18.6,
+            Struck::of(&resource.resource_type),
+        );
+    }
+}
+
+/// Seconds between the strikes of a build or a repair.
+pub const WORK_PERIOD: f32 = 0.7;
+/// The strike lands this long into each period: the anticipation.
+const WORK_WINDUP: f32 = 0.12;
+
+/// Where a scientist's build or repair lands in this view: the action's
+/// recorded target in an open replay, else the structure a repair names
+/// when the view shows it, else a step in front of the worker.
+pub(crate) fn work_site(
+    replay: &ReplayRes,
+    view: &crate::worldstate::View,
+    fog: &FogView,
+    k: usize,
+    agent: &AgentFrame,
+    here: Vec2,
+    tick: f32,
+) -> Vec2 {
+    let recorded = view
+        .open(tick)
+        .and_then(|extras| extras.agents.get(k))
+        .and_then(|extra| extra.target);
+    let named = agent
+        .target
+        .as_deref()
+        .and_then(|target| target.strip_prefix("structure "))
+        .and_then(|id| id.parse::<u32>().ok())
+        .and_then(|id| {
+            replay
+                .try_frame(tick)?
+                .structures
+                .iter()
+                .find(|s| s.id == id)
+                .map(|s| Vec2::new(s.x, s.y))
+        })
+        .filter(|at| crate::art::presentation::structure_shown(replay, fog, *at));
+    recorded.or(named).unwrap_or(here + Vec2::new(6.0, 4.0))
+}
+
+/// The work beat of Build and Repair: while the action runs, one strike
+/// every `WORK_PERIOD`, each a short windup, then sparks at the work with
+/// a kick of dust (build, amber) or a ring on the ground (repair, ice).
+/// The rhythm is the replay clock's, so pause and seek land on the same
+/// strike.
+pub(super) fn work_beats(
+    replay: Res<ReplayRes>,
+    pb: Res<Playback>,
+    fog: Res<FogView>,
+    seat: Option<Res<SeatRes>>,
+    seat_frames: Option<Res<crate::seat::SeatFrames>>,
+    clock: Res<FxClock>,
+    mut buffer: ResMut<FxBuffer>,
+) {
+    if clock.fast {
+        return;
+    }
+    let Some(frame) = replay.try_frame(pb.tick) else {
+        return;
+    };
+    let seat = seat.as_ref().and_then(|s| s.seat()).map(|s| s as usize);
+    let view = crate::worldstate::View::new(&replay, seat_frames.as_deref(), &fog);
+    let mut known: Option<Vec<Region>> = None;
+    for (k, agent) in frame.agents.iter().enumerate() {
+        let work = verb(&agent.action);
+        if work != "build" && work != "repair" {
+            continue;
+        }
+        let here = replay.agent_position(k, pb.tick);
+        if !agent_visible(k, seat, &fog, here) {
+            continue;
+        }
+        let Some(here) = here else {
+            continue;
+        };
+        let known = known.get_or_insert_with(|| {
+            regions::regions(&replay)
+                .into_iter()
+                .filter(|r| regions::region_known(&fog, r.zone))
+                .collect()
+        });
+        let at = work_site(&replay, &view, &fog, k, agent, here, pb.tick);
+        let ground = Vec3::new(at.x, visible_ground_height(at, known, &replay), at.y);
+        let strike = (clock.t / WORK_PERIOD).floor();
+        let since = clock.t - strike * WORK_PERIOD - WORK_WINDUP;
+        let seed = (strike as u32).wrapping_mul(0x2545_f491) ^ (k as u32).wrapping_mul(0x51ed_270b);
+        // The strike wanders over the work, so it reads as fitting parts.
+        let reach = Vec3::new(
+            (hash3(seed, 0, 1) - 0.5) * 3.0,
+            (0.25 + 0.5 * hash3(seed, 0, 2)) * 18.6 * 0.5,
+            (hash3(seed, 0, 3) - 0.5) * 3.0,
+        );
+        if work == "build" {
+            sparks(
+                &mut buffer,
+                seed,
+                since,
+                ground + reach,
+                AMBER * 4.0,
+                9,
+                0.8,
+            );
+            dust_ring(
+                &mut buffer,
+                seed,
+                since,
+                ground,
+                7,
+                0.9,
+                OCHRE_DUST.with_alpha(0.45),
+            );
+        } else {
+            sparks(&mut buffer, seed, since, ground + reach, ICE * 3.5, 7, 0.7);
+            ring(&mut buffer, since, ground, ICE, 2.0, 9.0);
+        }
     }
 }
 

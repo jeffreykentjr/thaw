@@ -10,6 +10,103 @@ This pipeline needs Blender, NumPy, and Pillow. It uses no image-generation
 service or account. The existing optional generated textures are still usable;
 new levels do not require new paid textures.
 
+## Painted kit, props, flora and crystals (shipped)
+
+The station kit, the field equipment, the fungus family and the cryo
+crystal site ship painted by `paint_surfaces.py`. It takes a builder's raw,
+flat-colored GLB and a recipe that describes each named material, and bakes
+one base-color atlas and one occlusion-roughness-metallic atlas with Cycles
+on the CPU. Everything comes from the geometry: value per facet and per
+part, cavity dirt from ambient occlusion, grime rising from the ground,
+run-off streaks, oxide and tarnish blotches, worn edges, snow settled on
+upward faces and caught in creases, and gill lines and rim-to-throat
+gradients from the fungus builder's lathe charts. It uses no image source.
+Faces nothing can see are dropped before charting. The viewer builds the
+mip chains when a mesh texture loads (`src/art/mesh_mips.rs`).
+
+```sh
+B=~/.local/opt/blender-5.2.1-linux-x64/blender   # or THAW_BLENDER
+P=.venv/bin/python
+M=thaw-viewer/assets/mesh
+
+$B -b --python tools/viewer/build_station_kit.py
+$P tools/viewer/paint_surfaces.py target/art/thaw_station_kit_raw.glb $M/thaw_station.glb \
+    --recipe tools/viewer/materials/station_paint.json
+
+$B -b --python tools/viewer/build_transect_family.py -- --output $PWD/target/art/raw_transect
+$B -b --python tools/viewer/build_traced_crawler.py
+for n in crawler hub pylon sampler; do
+  $P tools/viewer/paint_surfaces.py target/art/raw_transect/thaw_transect_$n.glb $M/thaw_transect_$n.glb \
+      --recipe tools/viewer/materials/props_paint.json --match-height $M/thaw_transect_$n.glb
+done
+
+$B -b --python tools/viewer/build_fungus_family.py
+# adult -> thaw_trellis_moss_adult (the recipe's 16,000 triangles); juvenile,
+# spent and colony (thaw_moss_colony) add --tri-budget 10000.
+$P tools/viewer/paint_surfaces.py target/art/thaw_fungus_adult_raw.glb $M/thaw_trellis_moss_adult.glb \
+    --recipe tools/viewer/materials/fungus_paint.json --match-height $M/thaw_trellis_moss_adult.glb
+
+$B -b --python tools/viewer/build_crystal_growth.py
+$P tools/viewer/paint_surfaces.py target/art/thaw_crystal_growth_raw.glb $M/thaw_cryo_outcrop.glb \
+    --recipe tools/viewer/materials/crystal_paint.json --match-height $M/thaw_cryo_outcrop.glb
+```
+
+The crystal-field dressing cluster (`thaw_crystal_cluster.glb`) keeps its
+reviewed `bake_materials.py` bake with a tangent-space normal map, which
+`test_procedural_surfaces.py` holds it to.
+
+`--match-height` keeps the scale chart: it sizes the output to the height of
+the GLB it replaces. The station is authored at its final size. A recipe
+entry with `"keep": true` stays its own material for the viewer to drive
+(`station_windows`), with a small glow texture that gives each window a hot
+core and a dimmer rim. The look's emissive rule multiplies that texture by its own amber, so the
+texture stays near white. Snow albedo is a cool white (`snow_color`): the warm
+key renders a neutral albedo cream, and the follow camera's cool-light check
+leaves little room for a stronger blue. Check a repaint at the game cameras with
+`--asset-override`, never from the atlas alone. The 2k station bake takes
+about three minutes.
+
+The three scientist suits are painted in place by `paint_suits.py` (NumPy
+and Pillow, no Blender). It needs the vertex-colored suits as input, which
+are the files at commit 82b1ca773:
+
+```sh
+git show 82b1ca773:thaw-viewer/assets/mesh/thaw_scientist_surveyor.glb > target/art/suits_src/thaw_scientist_surveyor.glb
+.venv/bin/python tools/viewer/paint_suits.py target/art/suits_src/thaw_scientist_surveyor.glb \
+    thaw-viewer/assets/mesh/thaw_scientist_surveyor.glb --preview /tmp/suit.png
+```
+
+It paints the base color, the roughness and metalness and the role-glow
+mask in the suit's own UV atlas from each texel's bind-pose position, and
+leaves the geometry, skin, clips, attached parts and vertex layout alone
+(the vertex color turns white). Panel edges sit where the suit's surface is steep: an edge at shoulder
+height, or a pack mask near the back of the torso, crosses near-level or
+uneven cloth and draws ragged fragments in first person. It first moves the atlas's charts apart:
+the source packs about two thousand charts edge to edge, and without
+gutters the bilinear filter drew a neighbor's color along every chart
+border. Only the UV values change.
+
+The surveyor's and biologist's attached equipment is painted next, in
+place, by `paint_gear.py` (same inputs, no Blender):
+
+```sh
+.venv/bin/python tools/viewer/paint_gear.py thaw-viewer/assets/mesh/thaw_scientist_surveyor.glb \
+    thaw-viewer/assets/mesh/thaw_scientist_surveyor.glb --sheet /tmp/gear.png
+```
+
+Each part keeps its geometry, skin, node and mesh, which
+`test_scientist_equipment.py` holds. Its UV chart moves into one tile of a
+shared atlas and the tile is painted from the texel's position on the part:
+panel lines, bolts, slats, ribs, glass readouts and worn bevels. It refuses
+a file it has already painted, so run it once, after `paint_suits.py`.
+
+The carried cargo (`thaw_cargo_vessel.glb`, `thaw_cargo_pannier.glb`) goes
+through `paint_surfaces.py` with `materials/cargo_paint.json`, without
+`--match-height`: the builder's parts sit under node transforms, so the
+accessor bounds that option reads are not the mesh's height. The source is
+the flat-colored export of `build_scientist_cargo.py`. The older sections below describe the
+earlier bakes and optional previews.
+
 ## Static authored assets
 
 Start from an untextured authored GLB, before palette-collapse restyling. Several

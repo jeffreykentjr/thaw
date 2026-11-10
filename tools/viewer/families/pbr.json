@@ -692,10 +692,10 @@
     },
     {
       "name": "thaw_grazer",
-      "source": "git:f0f9717f:thaw-viewer/assets/mesh/thaw_grazer.glb",
+      "source": "target/art/thaw_grazer.glb",
       "family": "fauna",
       "game_scale": 1.2,
-      "tri_budget": 6000,
+      "tri_budget": 12000,
       "chart": "grazer"
     },
     {
@@ -706,15 +706,6 @@
       "tri_budget": 10000,
       "texture_size": 256,
       "chart": "stalker"
-    },
-    {
-      "name": "thaw_leviathan",
-      "source": "git:f0f9717f:thaw-viewer/assets/mesh/thaw_leviathan.glb",
-      "family": "fauna",
-      "game_scale": 0.49,
-      "flying": true,
-      "tri_budget": 12000,
-      "chart": "leviathan"
     },
     {
       "name": "thaw_crystal_cluster",

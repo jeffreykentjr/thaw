@@ -165,6 +165,7 @@ pub fn replay_from_header(h: &SpectatorHeader) -> Replay {
         height_memo: Default::default(),
         ground_memo: Default::default(),
         path_memo: Default::default(),
+        world: Default::default(),
     }
 }
 
@@ -544,7 +545,11 @@ pub fn apply(replay: &mut Replay, msg: SpectatorMessage) -> Applied {
             // snapshot (or an old sim without run ids started the same
             // episode again): the timeline was cut back to the new tick, and
             // any outcome belongs to the lost future.
-            if replay.push_frame(frame_from_spectator(&f)) {
+            let rewound = replay.push_frame(frame_from_spectator(&f));
+            replay
+                .world
+                .push(f.tick, crate::worldstate::WorldExtras::from_spectator(&f));
+            if rewound {
                 replay.episode.outcome = None;
                 replay.generation += 1;
                 return Applied::Reset;
@@ -1130,6 +1135,56 @@ pub mod tests {
                 (5, "subsystem_failed: power buffer depleted")
             ]
         );
+    }
+
+    #[test]
+    fn the_stream_fields_the_world_draws_reach_the_track() {
+        use crate::worldstate::Stage;
+        let mut r = Replay::default();
+        apply(&mut r, SpectatorMessage::Header(header("a")));
+        let mut f = frame(10);
+        f.zones[0].extraction_pollution = Some(0.4);
+        f.zones[0].weather_active = Some(true);
+        f.zones[0].noise_level = 2.5;
+        f.routes.push(thaw_protocol::wire::VisibleRoute {
+            route_id: 3,
+            zone_a: 0,
+            zone_b: 1,
+            traversable: true,
+            terrain: "frozen".into(),
+            thaw_level: 0.2,
+            movement_speed_multiplier: Some(0.5),
+            slowdown_ends_at_tick: Some(800),
+        });
+        // Agents arrive out of order; the track indexes them by id.
+        f.agents[1].action_target_position = Some(Position2D { x: 3.0, y: 4.0 });
+        f.agents[1].corruption_stage = Some("sabotage".into());
+        f.agents[1].quarantined_until = Some(99);
+        f.base.thermal.operational = false;
+        apply(&mut r, SpectatorMessage::Frame(f));
+        apply(&mut r, SpectatorMessage::Frame(frame(20)));
+        let at = r.world.at(10.0).expect("the frame's extras");
+        let zone = at.zones[&1];
+        assert_eq!(zone.pollution, 0.4);
+        assert!(zone.weather);
+        assert_eq!(zone.noise, 2.5);
+        assert_eq!(at.routes[&3].speed, Some(0.5));
+        assert_eq!(at.routes[&3].slow_until, Some(800));
+        assert_eq!(at.agents[0].target, Some(bevy::math::Vec2::new(3.0, 4.0)));
+        assert_eq!(at.agents[0].stage, Stage::Sabotage);
+        assert_eq!(at.agents[0].quarantined_until, Some(99));
+        assert_eq!(at.agents[1].stage, Stage::Clean);
+        assert!(!at.base.thermal.operational && at.base.power.operational);
+        assert_eq!((at.base.slots_total, at.base.slots_occupied), (2, 0));
+        // The next frame carries none of it.
+        let later = r.world.at(20.0).unwrap();
+        assert!(!later.zones[&1].weather && later.base.thermal.operational);
+        // A restore back to tick 5 drops the lost future from the track too.
+        assert_eq!(
+            apply(&mut r, SpectatorMessage::Frame(frame(5))),
+            Applied::Reset
+        );
+        assert!(!r.world.at(10.0).unwrap().zones[&1].weather);
     }
 
     #[test]

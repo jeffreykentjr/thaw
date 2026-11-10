@@ -438,9 +438,15 @@ impl SeatRelay {
             Ok(message) => message,
             Err(e) => {
                 self.count(|s| s.refused += 1);
+                let kind = serde_json::from_slice::<serde_json::Value>(payload)
+                    .ok()
+                    .and_then(|v| v.get("type").and_then(|t| t.as_str()).map(str::to_owned))
+                    .unwrap_or_else(|| "unreadable".to_owned());
                 eprintln!(
-                    "thaw-bridge: seat {seat}: dropped a runner message outside the seat \
-                     protocol: {e}"
+                    "thaw-bridge: seat {seat}: dropped a runner '{kind}' message this bridge \
+                     (seat protocol {}) cannot decode: {e}. An unknown field means the \
+                     runner is newer than this bridge; rebuild thaw-bridge.",
+                    thaw_protocol::seat::SEAT_PROTOCOL_VERSION
                 );
                 return;
             }

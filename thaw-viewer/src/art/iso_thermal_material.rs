@@ -93,7 +93,9 @@ pub struct TerrainParams {
     /// Route tread gravel strength (x), shoulder strength (y), and the
     /// coastal scan blend (z).
     pub route: Vec4,
-    /// Cold rock tint used on the Rime field once it is visible (rgb).
+    /// Cold rock tint (rgb), a dark blue-grey, used on the Rime field once
+    /// it is visible, and at strength a on rock away from any ground the
+    /// view knows as warm, so rock in ice country is not the canyon's tan.
     pub rock_cold: Vec4,
     /// Vent crack emissive color (rgb, linear) and strength (a), in display
     /// units before the tonemapper; keep it at least 2x the bloom threshold.
@@ -143,12 +145,49 @@ pub struct TerrainParams {
     /// turned from the key or in cast shadow take the cerulean.
     pub snow_fill_falloff: Vec4,
     /// The warm rock.shadow variant (rgb, linear) used round vents, and the
-    /// strength (a) of the warm ground bounce on shaded ochre and gravel.
+    /// strength (a) of the warm ground bounce on shaded ochre and gravel,
+    /// which is also how far rock standing in warm ground takes this
+    /// variant in place of the slate one.
     pub rock_shadow_warm: Vec4,
     /// Warm ground turns to rock on steep faces: 1 - normal.y where it
     /// starts (x) and is full (y), its strength (z), and the depth of the
     /// planar strata bands on rock (w).
     pub rock_strata: Vec4,
+    /// Broken-rock blocks on steep ground: block size in world units (x),
+    /// how far a block's plane turns off the surface (y), and the slope
+    /// (1 - normal.y) where bedded, blocky rock begins (z) and is full (w).
+    pub facet: Vec4,
+    /// Hard layer edges: half-width of the edge in weight share (x), the
+    /// noise that breaks the line (y), how strongly facets that face up
+    /// keep snow (z), and the depth of the gully streaks (w).
+    pub crisp: Vec4,
+    /// Bedded rock: thickness in world units of the thick (x) and thin (y)
+    /// beds, how far a bed's riser and tread turn the normal (z), and how
+    /// much of the ledge the snow line follows (w).
+    pub strata: Vec4,
+    /// The warm floor: strength of the pale dust and damp earth patches
+    /// (x), the snow share of the vertex weights where the hard snow line
+    /// falls (y), and moss patch strength (z). w is how much darker rock
+    /// in the sun is drawn, to hold it apart from the floor.
+    pub ground_var: Vec4,
+    /// Cliff ice: how far an ice block's plane turns, as a multiple of the
+    /// rock facet turn (x), the brightness
+    /// of block edges (y), the ice share of snow where blue ice starts (z),
+    /// and the half-width of that edge on flat ground (w), where scoured
+    /// ice fades into snow instead of ending on a line.
+    pub ice_facet: Vec4,
+    /// Flat ice: the share of it under wind-blown snow lanes (x), how much
+    /// of the deep fracture pattern it keeps (y, the cliff keeps all), and
+    /// how much paler the trodden route is than the ground beside it (z),
+    /// and how far ice in the sun fades toward the pale ice.face.lit (w).
+    pub ice_flat: Vec4,
+    /// The pale, milky tint of flat scoured ice (rgb, linear) and how far
+    /// flat ice takes it (a).
+    pub ice_flat_tint: Vec4,
+    /// The snow's edge: width in meters of the dark damp band on the bare
+    /// ground at its foot (x) and that band's depth (y), and the width in
+    /// meters of the snow's rolled lip (z) and how far its normal turns (w).
+    pub snow_rim: Vec4,
 }
 
 impl Default for TerrainParams {
@@ -172,16 +211,16 @@ impl Default for TerrainParams {
                 Vec4::new(c.red, c.green, c.blue, 0.85)
             },
             route: Vec4::new(0.75, 0.35, 0.78, 0.0),
-            rock_cold: tint(0.10, 0.11, 0.12, 0.0),
-            vent_glow: Vec4::new(1.0, 0.3, 0.02, 1.6),
-            vent_crack: Vec4::new(26.0, 0.9, 0.35, 0.22),
+            rock_cold: tint(0.10, 0.11, 0.12, 0.85),
+            vent_glow: Vec4::new(1.0, 0.3, 0.02, 2.2),
+            vent_crack: Vec4::new(26.0, 0.5, 0.35, 0.22),
             ambient_a: Vec4::new(0.35, 0.35, 1.0, 1.0),
             ambient_b: Vec4::new(0.35, 0.22, 0.22, 1.0),
             basin: Vec4::new(0.40, 0.55, 0.85, 0.35),
-            drift: Vec4::new(0.1, 60.0, 0.0, 0.0),
+            drift: Vec4::new(0.14, 60.0, 0.0, 0.0),
             snow_detail: Vec4::new(0.23, 0.18, 0.0, 0.0),
             ice_neutral: Vec4::new(1.0, 0.0, 0.0, 0.0),
-            slope_edge: Vec4::new(0.62, 0.76, 0.12, 0.0),
+            slope_edge: Vec4::new(0.55, 0.75, 0.12, 0.0),
             snow_fill_falloff: Vec4::new(0.25, 0.0, 0.0, 0.0),
             ice_shadow: {
                 // #3C6D90, the ice.face.shadow token, deepened toward the
@@ -204,21 +243,29 @@ impl Default for TerrainParams {
                 let c = Color::srgb_u8(0xa0, 0x81, 0x53).to_linear();
                 Vec4::new(c.red, c.green, c.blue, 0.85)
             },
-            rock_strata: Vec4::new(0.25, 0.4, 1.0, 0.18),
+            rock_strata: Vec4::new(0.27, 0.33, 1.0, 0.12),
+            facet: Vec4::new(10.0, 0.4, 0.16, 0.38),
+            crisp: Vec4::new(0.15, 0.45, 0.4, 0.32),
+            strata: Vec4::new(5.5, 1.7, 0.9, 0.16),
+            ground_var: Vec4::new(0.9, 0.66, 0.9, 0.05),
+            ice_facet: Vec4::new(0.6, 0.1, 0.48, 0.14),
+            ice_flat: Vec4::new(0.85, 0.3, 0.2, 0.45),
+            ice_flat_tint: Vec4::new(0.42, 0.6, 0.78, 0.6),
+            snow_rim: Vec4::new(1.3, 0.24, 0.9, 0.7),
             rock_shadow: {
                 // #2E3E45, the art bible's rock.shadow token.
                 let c = Color::srgb_u8(0x2e, 0x3e, 0x45).to_linear();
-                Vec4::new(c.red, c.green, c.blue, 0.35)
+                Vec4::new(c.red, c.green, c.blue, 0.75)
             },
         };
-        params.tint[LAYER_ROCK] = tint(0.13, 0.08, 0.028, 0.45);
-        params.tint[LAYER_GRAVEL] = tint(0.185, 0.145, 0.075, 0.6);
+        params.tint[LAYER_ROCK] = tint(0.16, 0.105, 0.045, 0.45);
+        params.tint[LAYER_GRAVEL] = tint(0.23, 0.185, 0.11, 0.6);
         params.tint[LAYER_SNOW] = tint(0.66, 0.80, 0.74, 0.25);
-        params.tint[LAYER_ICE] = tint(0.20, 0.52, 0.85, 0.35);
+        params.tint[LAYER_ICE] = tint(0.185, 0.48, 0.79, 0.22);
         params.tint[LAYER_WET] = tint(0.06, 0.06, 0.05, 0.7);
-        params.tint[LAYER_MOSS] = tint(0.16, 0.115, 0.018, 0.9);
+        params.tint[LAYER_MOSS] = tint(0.15, 0.118, 0.012, 0.9);
         params.tint[LAYER_VENT] = tint(0.195, 0.142, 0.048, 0.6);
-        params.surface[LAYER_ROCK] = Vec4::new(40.0, 0.9, 0.85, 0.6);
+        params.surface[LAYER_ROCK] = Vec4::new(26.0, 1.2, 0.85, 0.6);
         params.surface[LAYER_GRAVEL] = Vec4::new(6.0, 0.8, 1.0, 0.8);
         params.surface[LAYER_SNOW] = Vec4::new(18.0, 0.8, 1.5, 0.35);
         params.surface[LAYER_ICE] = Vec4::new(16.0, 0.2, 1.0, 0.5);

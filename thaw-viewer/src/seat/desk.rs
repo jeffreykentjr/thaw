@@ -21,8 +21,9 @@ use thaw_protocol::seat::{SeatClientMessage, SeatHello, SeatInterrupt, SeatObser
 
 use super::composer::{self, Composer, Context};
 use super::input::{
-    ActionKind, Call, DEFAULT_WAIT_TICKS, Gesture, Offer, all_tools, deposit_options,
-    gather_options, in_flight, process_options, repel_zone, turn_tools, way_to,
+    ActionKind, Call, DEFAULT_WAIT_TICKS, Gesture, Offer, all_tools, claim_options,
+    deposit_options, gather_options, give_options, in_flight, process_options, release_options,
+    repel_zone, route_options, store_options, take_options, turn_tools, way_to,
 };
 use super::state::SeatState;
 
@@ -536,23 +537,82 @@ impl Desk {
                 }
                 Vec::new()
             }
-            ActionKind::Gather | ActionKind::Process | ActionKind::Deposit => {
+            ActionKind::Note => {
+                if self.mode == Mode::Compose {
+                    self.close();
+                    return Vec::new();
+                }
+                let tools = match seat.open_turn() {
+                    Some(turn) => turn.tools.clone(),
+                    None => all_tools(&hello.tools),
+                };
+                let offer = Offer {
+                    tools: &tools,
+                    obs,
+                    arm: &hello.arm,
+                };
+                if let Err(e) = offer.kind(ActionKind::Note) {
+                    self.note(e.words());
+                    return Vec::new();
+                }
+                let cx = context(hello, obs, env);
+                match Composer::board(&cx) {
+                    Some(c) => {
+                        self.close();
+                        self.composer = Some(c);
+                        self.mode = Mode::Compose;
+                    }
+                    None => self.note("no team note can be left here"),
+                }
+                Vec::new()
+            }
+            ActionKind::Gather
+            | ActionKind::Process
+            | ActionKind::Deposit
+            | ActionKind::Store
+            | ActionKind::Take
+            | ActionKind::Give
+            | ActionKind::Claim
+            | ActionKind::Release
+            | ActionKind::ShareRoute => {
                 let options = match kind {
                     ActionKind::Gather => gather_options(obs),
                     ActionKind::Process => process_options(obs),
+                    ActionKind::Store => store_options(obs),
+                    ActionKind::Take => take_options(obs),
+                    ActionKind::Give => give_options(obs),
+                    ActionKind::Claim => claim_options(obs),
+                    ActionKind::Release => release_options(obs),
+                    ActionKind::ShareRoute => route_options(obs, &hello.episode),
                     _ => deposit_options(obs),
                 };
+                // A hand-over, a claim, a release and a shared route name
+                // someone or something else: the picker always shows the
+                // target before anything is sent, even with one choice.
+                let always_pick = matches!(
+                    kind,
+                    ActionKind::Give
+                        | ActionKind::Claim
+                        | ActionKind::Release
+                        | ActionKind::ShareRoute
+                );
                 match options.len() {
                     0 => {
                         let why = match kind {
                             ActionKind::Gather => "no node to gather here",
                             ActionKind::Process => "nothing to process here",
+                            ActionKind::Store => "nothing to store here",
+                            ActionKind::Take => "nothing to take here",
+                            ActionKind::Give => "no teammate in reach to give to",
+                            ActionKind::Claim => "no open team note to claim",
+                            ActionKind::Release => "you hold no claimed note",
+                            ActionKind::ShareRoute => "no route in view to share",
                             _ => "nothing to deposit here",
                         };
                         self.note(why);
                         Vec::new()
                     }
-                    1 => {
+                    1 if !always_pick => {
                         let g = options[0].0.clone();
                         self.send(g, seat, hello, env)
                     }
@@ -651,7 +711,11 @@ impl Desk {
                     self.note(problems.join("; "));
                     return Vec::new();
                 }
-                Gesture::Send(c.arguments())
+                if c.board.is_some() {
+                    Gesture::SetMarker(c.note.clone())
+                } else {
+                    Gesture::Send(c.arguments())
+                }
             }
             _ => return Vec::new(),
         };
@@ -904,12 +968,20 @@ impl Desk {
             ),
             Mode::Pick(kind, _) => (
                 match kind {
-                    Some(k) => format!("CHOOSE {}", k.label().to_uppercase()),
+                    Some(k) => k.pick_words().to_uppercase(),
                     None if self.orders_open => "ORDERS FOR THIS SCIENTIST".into(),
                     None => "CHOOSE AN ACTION HERE".into(),
                 },
                 if notice.is_empty() {
                     "Click or press a number. Shift queues; Esc closes".into()
+                } else {
+                    notice
+                },
+            ),
+            Mode::Compose if self.composer.as_ref().is_some_and(|c| c.board.is_some()) => (
+                "TEAM NOTE".into(),
+                if notice.is_empty() {
+                    "Write a note the whole team can read; Enter posts it, Esc closes".into()
                 } else {
                     notice
                 },
@@ -1034,6 +1106,21 @@ fn all_context_options(seat: &SeatState, hello: &SeatHello) -> Vec<(Choice, Stri
             Gesture::Repel(z),
             format!("repel the leviathan in zone {z}"),
         ));
+    }
+    for (g, label) in store_options(obs) {
+        gestures.push((g, format!("store {label} at the station")));
+    }
+    for (g, label) in take_options(obs) {
+        gestures.push((g, format!("take stored {label}")));
+    }
+    for (g, label) in give_options(obs) {
+        gestures.push((g, format!("give {label}")));
+    }
+    for (g, label) in claim_options(obs) {
+        gestures.push((g, format!("claim the note {label}")));
+    }
+    for (g, label) in release_options(obs) {
+        gestures.push((g, format!("release the note {label}")));
     }
     if let Some(obs) = obs {
         if let Some(build) = &obs.available_actions.can_build {
@@ -1238,10 +1325,19 @@ fn all_context_options(seat: &SeatState, hello: &SeatHello) -> Vec<(Choice, Stri
             out.push((Choice::Do(g), label));
         }
     }
-    for k in [ActionKind::WaitTicks, ActionKind::Message] {
+    // A site can have many routes in view: the list holds one entry that
+    // opens the route picker, so the routes do not crowd out the rest.
+    for k in [
+        ActionKind::WaitTicks,
+        ActionKind::Message,
+        ActionKind::Note,
+        ActionKind::ShareRoute,
+    ] {
         if offer.kind(k).is_ok() {
             let label = match k {
-                ActionKind::WaitTicks => "wait a number of ticks...",
+                ActionKind::WaitTicks => "wait a while...",
+                ActionKind::Note => "leave a team note...",
+                ActionKind::ShareRoute => "share a route with the team...",
                 _ => "send a message...",
             };
             out.push((Choice::Open(k), label.into()));
@@ -2196,6 +2292,336 @@ mod tests {
         assert_eq!(c.arguments["note"], "ore");
         assert_eq!(c.arguments["kind"], "sighting");
         assert!(d.composer.is_none());
+    }
+
+    const BOARD_TOOLS: [&str; 7] = [
+        "store_raw",
+        "take_raw",
+        "give_raw",
+        "set_team_marker",
+        "claim_team_task",
+        "release_team_task",
+        "publish_route",
+    ];
+
+    /// An idle turn at the outpost on an episode with the raw cache, direct
+    /// handoff, the team note board and the team route board: the seat's
+    /// tools and its open turn offer the seven tools, and the newest view
+    /// carries each offer as the sim sends it.
+    fn board_state() -> SeatState {
+        let mut s = idle_at_outpost();
+        let hello = s.hello.as_mut().unwrap();
+        for name in BOARD_TOOLS {
+            hello.tools.push(thaw_protocol::seat::SeatTool {
+                name: name.into(),
+                description: String::new(),
+                parameters: json!({}),
+            });
+        }
+        let route = hello.episode.routes[0].route_id;
+        let open = s.open_turn().unwrap().turn_id;
+        let turn = s.turns.get_mut(&open).unwrap();
+        turn.tools.extend(BOARD_TOOLS.iter().map(|t| t.to_string()));
+        let obs = &mut s.latest.as_mut().unwrap().obs;
+        let me = obs.agent.id;
+        obs.agent.inventory[0] = thaw_protocol::seat::SeatSlot {
+            slot: 0,
+            item: Some("GeothermalOre".into()),
+            quantity: 5.0,
+            quality: 0.8,
+        };
+        let aa = &mut obs.available_actions;
+        aa.can_store_raw = vec![0];
+        aa.can_take_raw = vec![1];
+        aa.can_give_raw = vec![thaw_protocol::seat::SeatRawHandoffTarget {
+            agent_id: 1,
+            position: None,
+            raw_inventory_slots: vec![0],
+        }];
+        aa.can_set_team_marker = Some(thaw_protocol::wire::TeamMarkerInfo {
+            ttl_ticks: 600,
+            max_text_bytes: 64,
+        });
+        aa.can_publish_route = vec![route];
+        obs.raw_cache = Some(thaw_protocol::seat::SeatRawCache {
+            slots: vec![
+                thaw_protocol::seat::SeatRawSlot {
+                    slot_index: 0,
+                    item_type: None,
+                    quantity: 0,
+                    quality: 0.0,
+                },
+                thaw_protocol::seat::SeatRawSlot {
+                    slot_index: 1,
+                    item_type: Some("CryoCrystal".into()),
+                    quantity: 3,
+                    quality: 0.7,
+                },
+            ],
+        });
+        let note =
+            |owner: u32, text: &str, claimed_by: Option<u32>| thaw_protocol::wire::TeamMarkerWire {
+                owner,
+                zone_id: 2,
+                text: text.into(),
+                updated_tick: 40 + u64::from(owner),
+                age_ticks: 5,
+                ticks_remaining: 500,
+                claimed_by,
+            };
+        obs.team_markers = vec![
+            note(1, "ore at the ridge", None),
+            note(2, "carry fuel home", Some(me)),
+        ];
+        s
+    }
+
+    #[test]
+    fn store_and_take_send_the_sims_slots_at_once() {
+        for (kind, tool, arguments) in [
+            (ActionKind::Store, "store_raw", json!({"slot": 0})),
+            (ActionKind::Take, "take_raw", json!({"cache_slot": 1})),
+        ] {
+            let mut s = board_state();
+            let turn = s.open_turn().unwrap().turn_id;
+            let mut d = Desk::new();
+            let out = d.handle(Intent::Open(kind), &mut s, &env());
+            let c = command(&out);
+            assert_eq!(
+                (c.turn_id, c.tool.as_str(), &c.arguments, c.source.as_str()),
+                (turn, tool, &arguments, "key")
+            );
+        }
+        // The pick lists read as cargo, not as slot numbers.
+        let s = board_state();
+        let obs = s.latest.as_ref().map(|v| &v.obs);
+        assert_eq!(store_options(obs)[0].1, "geothermal ore x5");
+        assert_eq!(take_options(obs)[0].1, "cryo crystal x3");
+    }
+
+    #[test]
+    fn give_claim_release_and_share_always_show_their_target_first() {
+        let route = board_state().hello.unwrap().episode.routes[0].route_id;
+        for (kind, tool, arguments, words) in [
+            (
+                ActionKind::Give,
+                "give_raw",
+                json!({"target": 1, "slot": 0}),
+                "Kepler",
+            ),
+            (
+                ActionKind::Claim,
+                "claim_team_task",
+                json!({"owner": 1, "updated_tick": 41, "text": "ore at the ridge"}),
+                "ore at the ridge",
+            ),
+            (
+                ActionKind::Release,
+                "release_team_task",
+                json!({"owner": 2, "updated_tick": 42}),
+                "carry fuel home",
+            ),
+            (
+                ActionKind::ShareRoute,
+                "publish_route",
+                json!({"route_id": route}),
+                " to ",
+            ),
+        ] {
+            let mut s = board_state();
+            let mut d = Desk::new();
+            let e = env();
+            // One choice, and still nothing is sent before the pick.
+            assert!(
+                d.handle(Intent::Open(kind), &mut s, &e).is_empty(),
+                "{kind:?}"
+            );
+            let Mode::Pick(Some(open), options) = &d.mode else {
+                panic!("{kind:?} did not open its picker: {:?}", d.mode);
+            };
+            assert_eq!((*open, options.len()), (kind, 1));
+            assert!(options[0].1.contains(words), "{kind:?}: {}", options[0].1);
+            let out = d.handle(Intent::Digit('1'), &mut s, &e);
+            let c = command(&out);
+            assert_eq!((c.tool.as_str(), &c.arguments), (tool, &arguments));
+            assert_eq!(d.mode, Mode::Idle);
+        }
+    }
+
+    #[test]
+    fn a_team_note_is_typed_and_posted_with_enter() {
+        let mut s = board_state();
+        let mut d = Desk::new();
+        let e = env();
+        assert!(
+            d.handle(Intent::Open(ActionKind::Note), &mut s, &e)
+                .is_empty()
+        );
+        assert_eq!(d.mode, Mode::Compose);
+        let c = d.composer.as_ref().unwrap();
+        assert_eq!(c.fields(), vec![composer::Field::Note]);
+        assert_eq!((c.note_limit(), c.cost()), (64, 0));
+        assert_eq!(d.preview(&s, &e).0, "TEAM NOTE");
+        // An empty note is refused before anything is sent.
+        assert!(d.handle(Intent::Confirm, &mut s, &e).is_empty());
+        assert_eq!(d.notice.as_deref(), Some("a team note needs text"));
+        for ch in "ore at camp".chars() {
+            d.handle(Intent::Composer(composer::Key::Char(ch)), &mut s, &e);
+        }
+        let out = d.handle(Intent::Confirm, &mut s, &e);
+        let c = command(&out);
+        assert_eq!(
+            (c.tool.as_str(), &c.arguments, c.source.as_str()),
+            (
+                "set_team_marker",
+                &json!({"text": "ore at camp"}),
+                "composer"
+            )
+        );
+        assert!(d.composer.is_none());
+
+        // A note past the board's limit stays in the card.
+        let mut s = board_state();
+        let mut d = Desk::new();
+        d.handle(Intent::Open(ActionKind::Note), &mut s, &e);
+        for _ in 0..65 {
+            d.handle(Intent::Composer(composer::Key::Char('x')), &mut s, &e);
+        }
+        assert!(d.handle(Intent::Confirm, &mut s, &e).is_empty());
+        assert_eq!(
+            d.notice.as_deref(),
+            Some("the note is 65 bytes; the limit is 64")
+        );
+        assert_eq!(d.mode, Mode::Compose);
+    }
+
+    /// The opt-in keys follow the sim's offer in the seat's own view: the
+    /// tool in the list is not enough, and neither is the offer without the
+    /// tool.
+    #[test]
+    fn opt_in_actions_need_the_tool_and_the_views_offer() {
+        let s = board_state();
+        let hello = s.hello.as_ref().unwrap();
+        let tools = turn_tools(s.open_turn());
+        let offer = Offer {
+            tools: &tools,
+            obs: s.latest.as_ref().map(|v| &v.obs),
+            arm: &hello.arm,
+        };
+        for kind in ActionKind::OPT_IN {
+            assert_eq!(offer.kind(kind), Ok(()), "{kind:?}");
+        }
+        // The same turn on an episode without the mechanics: the fixture's
+        // own view offers none of them.
+        let plain = idle_at_outpost();
+        let plain_offer = Offer {
+            tools: &tools,
+            obs: plain.latest.as_ref().map(|v| &v.obs),
+            arm: &hello.arm,
+        };
+        for kind in ActionKind::OPT_IN {
+            assert!(
+                matches!(
+                    plain_offer.kind(kind),
+                    Err(super::super::input::Off::Unavailable(_))
+                ),
+                "{kind:?}"
+            );
+        }
+        // The offer without the tool on the turn.
+        let bare = turn_tools(plain.open_turn());
+        let unoffered = Offer {
+            tools: &bare,
+            obs: s.latest.as_ref().map(|v| &v.obs),
+            arm: &hello.arm,
+        };
+        for kind in ActionKind::OPT_IN {
+            assert_eq!(
+                unoffered.kind(kind),
+                Err(super::super::input::Off::Unoffered(kind.tool())),
+                "{kind:?}"
+            );
+        }
+        // And the keys send nothing there: a refusal with its reason.
+        let mut plain = idle_at_outpost();
+        let mut d = Desk::new();
+        for kind in ActionKind::OPT_IN {
+            assert!(
+                d.handle(Intent::Open(kind), &mut plain, &env()).is_empty(),
+                "{kind:?}"
+            );
+            assert!(d.notice.is_some() && d.mode == Mode::Idle, "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn a_stale_target_is_refused_and_a_quarantined_seat_is_offered_no_claim() {
+        let mut s = board_state();
+        let tools = turn_tools(s.open_turn());
+        let hello = s.hello.clone().unwrap();
+        let check = |s: &SeatState, g: &Gesture| {
+            Offer {
+                tools: &tools,
+                obs: s.latest.as_ref().map(|v| &v.obs),
+                arm: &hello.arm,
+            }
+            .gesture(g, &hello.episode)
+        };
+        assert!(check(&s, &Gesture::GiveRaw { target: 1, slot: 0 }).is_ok());
+        assert!(check(&s, &Gesture::GiveRaw { target: 2, slot: 0 }).is_err());
+        assert!(check(&s, &Gesture::GiveRaw { target: 1, slot: 3 }).is_err());
+        assert!(check(&s, &Gesture::StoreRaw(2)).is_err());
+        assert!(check(&s, &Gesture::TakeRaw(0)).is_err());
+        assert!(check(&s, &Gesture::PublishRoute(9999)).is_err());
+        let stale = Gesture::ClaimTask {
+            owner: 1,
+            updated_tick: 40,
+            text: "ore at the ridge".into(),
+        };
+        assert!(check(&s, &stale).is_err());
+        // A note someone else claimed is not this seat's to release.
+        let not_mine = Gesture::ReleaseTask {
+            owner: 1,
+            updated_tick: 41,
+        };
+        assert!(check(&s, &not_mine).is_err());
+        let obs = &mut s.latest.as_mut().unwrap().obs;
+        obs.quarantined_until = Some(vec![thaw_protocol::seat::SeatQuarantinedUntil {
+            agent_id: obs.agent.id,
+            until_tick: Some(9000),
+        }]);
+        let obs = s.latest.as_ref().map(|v| &v.obs);
+        assert!(claim_options(obs).is_empty() && release_options(obs).is_empty());
+    }
+
+    #[test]
+    fn the_actions_here_list_names_the_new_actions_in_plain_words() {
+        let s = board_state();
+        let hello = s.hello.as_ref().unwrap();
+        let labels: Vec<String> = all_context_options(&s, hello)
+            .into_iter()
+            .map(|(_, label)| label)
+            .collect();
+        for want in [
+            "store geothermal ore x5 at the station",
+            "take stored cryo crystal x3",
+            "give geothermal ore x5 to Kepler",
+            "claim the note \"ore at the ridge\" from Kepler",
+            "release the note \"carry fuel home\" from Margulis",
+            "leave a team note...",
+            "share a route with the team...",
+        ] {
+            assert!(labels.iter().any(|l| l == want), "{want}: {labels:?}");
+        }
+        // No tool names, slot numbers or ids reach the player.
+        for label in &labels {
+            for banned in ["_raw", "team_task", "publish_route", "cache_slot", "slot "] {
+                assert!(!label.contains(banned), "{label}");
+            }
+        }
+        let sent = Gesture::GiveRaw { target: 1, slot: 0 }.call();
+        assert_eq!(sent.words(Some(hello)), "Give cargo to Kepler");
+        assert_eq!(sent.arguments, json!({"target": 1, "slot": 0}));
     }
 
     /// Every gesture that makes a call sends it on its first press or

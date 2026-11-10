@@ -221,13 +221,32 @@ fn station_state(replay: &ReplayRes, fog: &FogView, tick: f32) -> (bool, bool) {
     (known, powered)
 }
 
+/// Whether the station's thermal system works at `tick`. Subsystem status
+/// is public station state that every observation carries: a seat reads
+/// its own observation, any other view the stream; a source without it
+/// (an old recording) counts as working.
+pub fn thermal_up(
+    replay: &ReplayRes,
+    seat_frames: Option<&crate::seat::SeatFrames>,
+    tick: f32,
+) -> bool {
+    let fog = FogView::default();
+    crate::worldstate::View::new(replay, seat_frames, &fog).thermal_up(tick)
+}
+
+/// The windows' gain with the heat down: dimmer, short of the dark of a
+/// power loss.
+pub const COLD_GAIN: f32 = 0.22;
+
 /// The condenser stack's steady steam column, and a thinner exhaust from
 /// the plant, while the station has power: puffs up to 0.65 su, about 75 px
 /// at the follow camera, with added light on the sun side.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn station_steam(
     replay: Res<ReplayRes>,
     pb: Res<Playback>,
     fog: Res<FogView>,
+    seat_frames: Option<Res<crate::seat::SeatFrames>>,
     clock: Res<FxClock>,
     anchors: Res<StationAnchors>,
     mut buffer: ResMut<FxBuffer>,
@@ -239,10 +258,13 @@ pub(super) fn station_steam(
     if !known || !powered {
         return;
     }
+    // The stack is the heat plant's: with the thermal system down it
+    // stands cold, and only the plant's exhaust keeps going.
+    let heated = thermal_up(&replay, seat_frames.as_deref(), pb.tick);
     // A thin steady trickle from the stack and the plant exhaust; the
     // Process puff (`process_puffs`) is the event.
     for (origin, rate, seed) in [
-        (anchors.stack_top, 2.5, 0x51a7_u32),
+        (anchors.stack_top.filter(|_| heated), 2.5, 0x51a7_u32),
         (anchors.exhaust_plant, 2.0, 0x9e1d_u32),
     ] {
         let Some(origin) = origin else {
@@ -743,16 +765,23 @@ pub fn recent_hits(replay: &ReplayRes, tick: f32, window: f32) -> (Option<u64>, 
 /// integrity is falling, an amber ring around the station footprint that
 /// turns red as integrity runs low, and a short red flush of the windows on
 /// every 10-point step down. The station's health is public, and only past frames count.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn station_threat(
     replay: Res<ReplayRes>,
     pb: Res<Playback>,
     fog: Res<FogView>,
+    seat_frames: Option<Res<crate::seat::SeatFrames>>,
     clock: Res<FxClock>,
     mut windows: ResMut<WindowBoost>,
     mut buffer: ResMut<FxBuffer>,
 ) {
     windows.1 = 0.0;
-    windows.2 = power_gain(&replay, pb.tick);
+    windows.2 = power_gain(&replay, pb.tick)
+        * if thermal_up(&replay, seat_frames.as_deref(), pb.tick) {
+            1.0
+        } else {
+            COLD_GAIN
+        };
     let (known, _) = station_state(&replay, &fog, pb.tick);
     let Some(outpost) = replay.map.zones.iter().find(|z| z.is_outpost) else {
         return;
@@ -915,7 +944,9 @@ mod depth_tests {
         let server = app.world().resource::<AssetServer>();
         let canonical: Handle<Gltf> = server.load("embedded://mesh/thaw_station.glb");
         let foreign: Handle<Gltf> = server.load("pack://mesh/thaw_station.glb");
-        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        // The kit decodes a 2k atlas twice here in an unoptimized test
+        // build: about 2.4 s on an idle machine, far more on a busy one.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
         while ![&canonical, &foreign].iter().all(|handle| {
             app.world()
                 .resource::<AssetServer>()

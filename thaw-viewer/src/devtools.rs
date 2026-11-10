@@ -1094,12 +1094,14 @@ fn live_shot(
 /// the pass-band baselines were measured without them) and everything the
 /// overlay camera draws in world space: zone markers and plates, role and
 /// edge markers, labels and speech bubbles (`Text2d`, `Mesh2d`, `Sprite`).
-/// World effects (particles, ground rings, telegraphs) are 3D and stay.
+/// World effects (particles, ground rings, telegraphs) are 3D and stay,
+/// apart from the readout emitters that `fx::WorldOnlyFrame` turns off.
 /// Runs after every HUD system has set its visibility for the frame.
 pub struct WorldOnlyPlugin;
 
 impl Plugin for WorldOnlyPlugin {
     fn build(&self, app: &mut App) {
+        app.insert_resource(crate::fx::WorldOnlyFrame(true));
         app.add_systems(
             PostUpdate,
             hide_hud

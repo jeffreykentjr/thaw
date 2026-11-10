@@ -2253,9 +2253,9 @@ fn update_hud(
                 format!("Control {}", words::scientist_name(mate.agent_id as usize)),
                 "Select this scientist. Their existing order keeps running.",
             )
-        } else if mate.is_some_and(|m| m.kind.as_deref() == Some("scripted")) {
+        } else if let Some(m) = mate.filter(|m| m.kind.as_deref() == Some("scripted")) {
             widgets::Tooltip::new(
-                "Scripted companion",
+                words::role_name(m.agent_id as usize),
                 "Works independently and reports through the radio.",
             )
         } else {
@@ -2383,10 +2383,9 @@ fn update_hud(
                     });
                 let line = line.unwrap_or_else(|| "Not in view".into());
                 let line =
-                    if teammate(hello, i).is_some_and(|m| m.kind.as_deref() == Some("scripted")) {
-                        format!("Scripted companion · {line}")
-                    } else {
-                        line
+                    match teammate(hello, i).filter(|m| m.kind.as_deref() == Some("scripted")) {
+                        Some(m) => format!("{} · {line}", words::role_name(m.agent_id as usize)),
+                        None => line,
                     };
                 set(&mut t, line);
             }

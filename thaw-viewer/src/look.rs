@@ -97,6 +97,9 @@ pub struct Look {
     /// What the full tier adds in first person (`render_tier.rs`).
     #[serde(default)]
     pub tier: crate::render_tier::TierLook,
+    /// How the sky, fill and ambient answer a sun lower than the look's own.
+    #[serde(default)]
+    pub low_sun: LowSun,
     /// Per-biome tint hooks (biome name to a multiply color), for the
     /// terrain and dressing to read. Nothing in the look applies them.
     pub biome_tint: BTreeMap<String, Hex>,
@@ -137,6 +140,141 @@ pub struct CameraLook {
     /// takes the look's with `EgoLook::default`.
     #[serde(default)]
     pub ego: Option<EgoLook>,
+    /// What the scene camera changes over each kind of ground, by biome
+    /// name (`ice_sheet`, `vent_field`, `crystal_field`, `moss_hollow`,
+    /// `camp`): the dark vent bowl and the bright camp cannot share one
+    /// exposure. Each takes hold as the camera's aim nears a zone of that
+    /// biome (`scene_place`), so it is a function of where the camera
+    /// looks and nothing else.
+    #[serde(default)]
+    pub scene_biomes: BTreeMap<String, ScenePlace>,
+    /// The bloom threshold on the scene camera, in place of the look's.
+    /// Its stronger key (`scene_sun_gain`) lifts lit snow past the look's
+    /// threshold, and bloom from a whole snowfield is a veil over the
+    /// frame; this keeps the threshold over the snow, so windows and vent
+    /// cracks bloom and snow does not.
+    #[serde(default)]
+    pub scene_bloom_threshold: Option<f32>,
+}
+
+/// The scene camera's offsets over one kind of ground; the defaults change
+/// nothing.
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq)]
+#[serde(default)]
+pub struct ScenePlace {
+    /// Added to the exposure (negative is brighter).
+    pub exposure_ev: f32,
+    /// Gains on the key light's lux, the fill's and the sky light's.
+    pub sun_gain: f32,
+    pub fill_gain: f32,
+    pub sky_gain: f32,
+    /// A gain on the grade's highlights gain (scene levels over about
+    /// 0.8, which is lit snow, ice and cream walls). The grade's sections
+    /// blend across a level margin of 0.2, so the product with the grade's
+    /// own gain is held to `HIGHLIGHT_GAIN_MIN` or more: under it the
+    /// curve would fold, brighter ground drawing darker.
+    pub highlights_gain: f32,
+}
+
+/// The least highlights gain whose tone curve still rises through the
+/// blend from the midtones (gain 1) at levels 0.6 to 0.8: the slope at the
+/// top of the blend is `g - 0.8 * (1 - g) / 0.2`, which is zero at 0.8.
+pub const HIGHLIGHT_GAIN_MIN: f32 = 0.8;
+
+impl Default for ScenePlace {
+    fn default() -> Self {
+        ScenePlace {
+            exposure_ev: 0.0,
+            sun_gain: 1.0,
+            fill_gain: 1.0,
+            sky_gain: 1.0,
+            highlights_gain: 1.0,
+        }
+    }
+}
+
+impl ScenePlace {
+    fn toward(self, other: ScenePlace, t: f32) -> ScenePlace {
+        let mix = |a: f32, b: f32| a + (b - a) * t;
+        ScenePlace {
+            exposure_ev: mix(self.exposure_ev, other.exposure_ev),
+            sun_gain: mix(self.sun_gain, other.sun_gain),
+            fill_gain: mix(self.fill_gain, other.fill_gain),
+            sky_gain: mix(self.sky_gain, other.sky_gain),
+            highlights_gain: mix(self.highlights_gain, other.highlights_gain),
+        }
+    }
+}
+
+/// The look's name for a biome (`CameraLook::scene_biomes`).
+pub fn biome_name(biome: crate::art::regions::Biome) -> &'static str {
+    use crate::art::regions::Biome;
+    match biome {
+        Biome::IceSheet => "ice_sheet",
+        Biome::VentField => "vent_field",
+        Biome::CrystalField => "crystal_field",
+        Biome::MossHollow => "moss_hollow",
+        Biome::Camp => "camp",
+    }
+}
+
+/// How far a zone's place reaches, in region radii: whole inside
+/// `PLACE_FULL`, gone by `PLACE_END`.
+const PLACE_FULL: f32 = 1.0;
+const PLACE_END: f32 = 2.2;
+
+/// The scene camera's offsets where it aims at `at` (map units): each
+/// zone's biome values weighted by nearness to the zone, the nearest zones
+/// sharing the aim when their reaches overlap. Continuous in `at`, and a
+/// function of the map and the aim only, so a pan crosses it smoothly and a
+/// seek lands on the same value.
+pub fn scene_place(
+    biomes: &BTreeMap<String, ScenePlace>,
+    regions: &[crate::art::regions::Region],
+    at: Vec2,
+) -> ScenePlace {
+    let neutral = ScenePlace::default();
+    if biomes.is_empty() {
+        return neutral;
+    }
+    let mut total = 0.0;
+    let mut sum = ScenePlace {
+        exposure_ev: 0.0,
+        sun_gain: 0.0,
+        fill_gain: 0.0,
+        sky_gain: 0.0,
+        highlights_gain: 0.0,
+    };
+    for region in regions {
+        let d = at.distance(region.center) / region.radius.max(1e-3);
+        let w = 1.0 - smooth01((d - PLACE_FULL) / (PLACE_END - PLACE_FULL));
+        if w <= 0.0 {
+            continue;
+        }
+        let place = biomes
+            .get(biome_name(region.biome))
+            .copied()
+            .unwrap_or(neutral);
+        total += w;
+        sum.exposure_ev += place.exposure_ev * w;
+        sum.sun_gain += place.sun_gain * w;
+        sum.fill_gain += place.fill_gain * w;
+        sum.sky_gain += place.sky_gain * w;
+        sum.highlights_gain += place.highlights_gain * w;
+    }
+    if total <= 0.0 {
+        return neutral;
+    }
+    let mean = ScenePlace {
+        exposure_ev: sum.exposure_ev / total,
+        sun_gain: sum.sun_gain / total,
+        fill_gain: sum.fill_gain / total,
+        sky_gain: sum.sky_gain / total,
+        highlights_gain: sum.highlights_gain / total,
+    };
+    // Between zones the weights fall under one and the look's own values
+    // come back.
+    neutral.toward(mean, total.min(1.0))
 }
 
 fn one() -> f32 {
@@ -189,10 +327,19 @@ pub struct EgoLook {
     #[serde(default)]
     pub sun_disk: SunDisk,
     /// How strongly the sky draws its horizon band (lighter and warmer on
-    /// the sun's side) and its high cirrus streaks; 0 leaves a plain
-    /// gradient.
+    /// the sun's side), the haze strata over it and its high cirrus
+    /// streaks; 0 leaves a plain gradient.
     #[serde(default = "sky_bands")]
     pub sky_bands: f32,
+    /// How much of the sky the soft high cloud sheet covers at its densest,
+    /// 0 to 1 (0 draws none). The sheet is lit from the sun's side and
+    /// shaded on the far side, a fixed pattern in world directions.
+    #[serde(default = "sky_cloud")]
+    pub sky_cloud: f32,
+}
+
+fn sky_cloud() -> f32 {
+    0.55
 }
 
 fn sky_bands() -> f32 {
@@ -213,10 +360,18 @@ pub struct SunDisk {
     /// The copper light round the disk, at its edge, over the sky's.
     #[serde(default = "aureole")]
     pub aureole: f32,
+    /// The disk's hot middle: the face runs from `limb` through `core` to
+    /// this, so the disk reads as a lit ball and not a flat coin.
+    #[serde(default = "hot")]
+    pub hot: Hex,
 }
 
 fn aureole() -> f32 {
     1.6
+}
+
+fn hot() -> Hex {
+    Hex("#ffe6c0".into())
 }
 
 impl Default for SunDisk {
@@ -227,6 +382,7 @@ impl Default for SunDisk {
             limb: Hex("#c04a1c".into()),
             gain: 3.2,
             aureole: aureole(),
+            hot: hot(),
         }
     }
 }
@@ -248,6 +404,7 @@ impl Default for EgoLook {
             horizon_haze: horizon_haze(),
             sun_disk: SunDisk::default(),
             sky_bands: sky_bands(),
+            sky_cloud: sky_cloud(),
         }
     }
 }
@@ -321,6 +478,49 @@ pub struct DirLight {
     pub elevation_deg: f32,
     pub color: Hex,
     pub lux: f32,
+}
+
+/// A low sun grazes the ground: flat ground takes the sine of its
+/// elevation, so at 9 degrees it has a quarter of the light it has at 35 and
+/// everything the sun misses falls to black. A real low sun comes with a
+/// sky that is bright by comparison. These gains raise the light that does
+/// not come from the sun as it sinks: 1 at `reference_deg` and above, the
+/// value here at the horizon, by the sine in between. The stock sun sits at
+/// the reference, so the review cameras draw as without it.
+#[derive(Deserialize, Clone, Copy, Debug, PartialEq)]
+#[serde(default)]
+pub struct LowSun {
+    pub reference_deg: f32,
+    pub sky_gain: f32,
+    pub fill_gain: f32,
+    pub ambient_gain: f32,
+}
+
+impl Default for LowSun {
+    fn default() -> Self {
+        LowSun {
+            reference_deg: 35.0,
+            sky_gain: 1.0,
+            fill_gain: 1.0,
+            ambient_gain: 1.0,
+        }
+    }
+}
+
+impl LowSun {
+    /// How low the sun is: 0 at the reference elevation or above, 1 at the
+    /// horizon.
+    pub fn depth(&self, elevation_deg: f32) -> f32 {
+        let sin = |deg: f32| deg.clamp(0.0, 90.0).to_radians().sin();
+        (1.0 - sin(elevation_deg) / sin(self.reference_deg).max(1e-3)).clamp(0.0, 1.0)
+    }
+
+    /// The (sky, fill, ambient) gains at a sun elevation.
+    pub fn gains(&self, elevation_deg: f32) -> (f32, f32, f32) {
+        let k = self.depth(elevation_deg);
+        let at = |gain: f32| 1.0 + (gain - 1.0) * k;
+        (at(self.sky_gain), at(self.fill_gain), at(self.ambient_gain))
+    }
 }
 
 #[derive(Deserialize, Clone, Debug, PartialEq)]
@@ -855,7 +1055,7 @@ fn apply_glare(
 
 /// The art camera's exposure and the key light: the look's, with the
 /// scene camera's offsets.
-#[allow(clippy::type_complexity)]
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
 fn apply_exposure(
     look: Res<LookConfig>,
     rig: Res<CameraRig>,
@@ -865,19 +1065,39 @@ fn apply_exposure(
             Option<&mut ColorGrading>,
             Option<&mut Bloom>,
             Option<&mut Skybox>,
+            Option<&mut EnvironmentMapLight>,
         ),
         With<IsoCamera>,
     >,
     mut suns: Query<&mut DirectionalLight, (With<Sun>, Without<Fill>)>,
     mut fills: Query<&mut DirectionalLight, (With<Fill>, Without<Sun>)>,
     air: Res<crate::render_tier::AirSupport>,
+    regions: Option<Res<crate::art::regions::Regions>>,
+    mut ambient: ResMut<GlobalAmbientLight>,
 ) {
     let scene = rig.scene_projection();
+    let ego_view = rig.mode.is_ego();
+    // The scene camera's place: the ground it aims at.
+    let place = match (&regions, scene && !ego_view) {
+        (Some(regions), true) => scene_place(
+            &look.look.camera.scene_biomes,
+            &regions.0,
+            rig.area_center(),
+        ),
+        _ => ScenePlace::default(),
+    };
+    let (low_sky, low_fill, low_ambient) = look.look.low_sun.gains(look.look.sun.elevation_deg);
     let (fill_color, fill_lux) = match (&look.look.camera.scene_fill, scene) {
         (Some((c, lux)), true) => (c.color(), *lux),
         _ => (look.look.fill.color.color(), look.look.fill.lux),
     };
-    let ego_view = rig.mode.is_ego();
+    let fill_lux = fill_lux * place.fill_gain * low_fill;
+    if crate::palette::isometric() {
+        let want = look.look.ambient.brightness * low_ambient;
+        if ambient.brightness != want {
+            ambient.brightness = want;
+        }
+    }
     let fill_color = crate::render_tier::through_air(
         &look,
         *air,
@@ -917,6 +1137,7 @@ fn apply_exposure(
     } else {
         (look.look.sun.color.color(), look.look.sun.lux)
     };
+    let lux = lux * place.sun_gain;
     let color =
         crate::render_tier::through_air(&look, *air, ego_view, color, look.look.sun.elevation_deg);
     for mut sun in &mut suns {
@@ -926,7 +1147,9 @@ fn apply_exposure(
         }
     }
     let l = &look.look;
+    let sky_intensity = l.sky.intensity * place.sky_gain * low_sky;
     let ev = l.exposure_ev100
+        + place.exposure_ev
         + if let Some(e) = &ego {
             e.exposure_ev
         } else if rig.scene_projection() {
@@ -941,13 +1164,20 @@ fn apply_exposure(
         (None, Some(g), true) => g,
         _ => &look.look.grade,
     };
-    let threshold = ego
-        .as_ref()
-        .and_then(|e| e.bloom_threshold)
-        .unwrap_or(l.bloom.threshold);
-    for (mut e, grading, bloom, sky) in &mut cameras {
+    let threshold = match &ego {
+        Some(e) => e.bloom_threshold,
+        None if scene => l.camera.scene_bloom_threshold,
+        None => None,
+    }
+    .unwrap_or(l.bloom.threshold);
+    for (mut e, grading, bloom, sky, sky_light) in &mut cameras {
         if e.ev100 != ev {
             e.ev100 = ev;
+        }
+        if let Some(mut sky_light) = sky_light
+            && sky_light.intensity != sky_intensity
+        {
+            sky_light.intensity = sky_intensity;
         }
         if let Some(mut sky) = sky
             && sky.brightness != sky_brightness(ev)
@@ -960,7 +1190,11 @@ fn apply_exposure(
             bloom.prefilter.threshold = threshold;
         }
         if let Some(mut grading) = grading {
-            let want = color_grading(grade);
+            let mut want = color_grading(grade);
+            if place.highlights_gain != 1.0 {
+                let gain = want.highlights.gain * place.highlights_gain;
+                want.highlights.gain = gain.max(HIGHLIGHT_GAIN_MIN.min(want.highlights.gain));
+            }
             if grading.global.exposure != want.global.exposure
                 || grading.shadows != want.shadows
                 || grading.midtones != want.midtones
@@ -1397,13 +1631,25 @@ pub fn ego_sky_radiance(l: &Look, e: &EgoLook, dir: Vec3, blur: f32) -> LinearRg
 /// and its disk whole. Under Bevy's atmosphere (`render_tier.rs`) the
 /// skybox draws this and the atmosphere draws the rest, so the disk takes
 /// `disk_gain` to stand out of the atmosphere's own glow round the sun.
-pub fn ego_sky_features_cubemap(l: &Look, e: &EgoLook, size: u32, disk_gain: f32) -> Image {
+/// The atmosphere dims what lies behind it by the air's transmittance
+/// along the view, most near the horizon; `lift` (a gain per color for the
+/// sine of an elevation) undoes that, so the cloud and the haze strata
+/// show as they do in the hand drawn sky.
+pub fn ego_sky_features_cubemap(
+    l: &Look,
+    e: &EgoLook,
+    size: u32,
+    disk_gain: f32,
+    lift: impl Fn(f32) -> Vec3,
+) -> Image {
     cubemap(size, 0.0, |dir, blur| {
-        let s = ego_sky_layers(l, e, cube_world(dir), blur);
+        let world = cube_world(dir);
+        let s = ego_sky_layers(l, e, world, blur);
+        let k = lift(world.y.max(0.0));
         let added = LinearRgba::rgb(
-            (s.full.red - s.base.red).max(0.0),
-            (s.full.green - s.base.green).max(0.0),
-            (s.full.blue - s.base.blue).max(0.0),
+            (s.full.red - s.base.red).max(0.0) * k.x,
+            (s.full.green - s.base.green).max(0.0) * k.y,
+            (s.full.blue - s.base.blue).max(0.0) * k.z,
         );
         let disk = LinearRgba::rgb(
             s.full.red * disk_gain,
@@ -1456,24 +1702,50 @@ fn ego_sky_layers(l: &Look, e: &EgoLook, dir: Vec3, blur: f32) -> EgoSky {
         );
         c = mix(c, warm, lift * 0.18 * toward);
         base = c;
+        let sharp = 1.0 - blur;
+        // Haze strata: thin lit layers of haze stacked over the horizon,
+        // each broken along its length, brighter on the sun's side.
+        let strata = haze_strata(dir, blur) * e.sky_bands * sharp;
+        if strata > 0.0 {
+            let lit = LinearRgba::rgb(
+                (haze.red * 1.3).min(1.0),
+                (haze.green * 1.24).min(1.0),
+                (haze.blue * 1.14).min(1.0),
+            );
+            let layer = mix(lit, warm, 0.35 * toward * toward);
+            c = mix(c, layer, strata * (0.3 + 0.7 * toward));
+        }
+        // The soft high cloud sheet: lit where it faces the sun, shaded
+        // where more cloud lies between it and the sun.
+        let plane = Vec2::new(dir.x, dir.z) / (dir.y + 0.06);
+        let to_sun = Vec2::new(sun.x, sun.z).normalize_or_zero();
+        let sheet = cloud_sheet(plane, dir.y) * e.sky_cloud * sharp;
+        if sheet > 0.0 {
+            let ahead = cloud_sheet(plane + to_sun * 0.22, dir.y) * e.sky_cloud;
+            let shade = smooth01((ahead - sheet) * 3.0 + 0.35);
+            let scatter = (-(angle / 0.7).powi(2)).exp();
+            let white = mix(LinearRgba::rgb(0.86, 0.9, 0.96), warm, 0.5 * scatter);
+            let under = mix(haze, l.sky.zenith.linear(), 0.45);
+            let under = LinearRgba::rgb(under.red * 0.8, under.green * 0.8, under.blue * 0.86);
+            c = mix(c, mix(white, under, shade * 0.75), sheet);
+        }
         // High cloud: thin streaks of cirrus on a plane over the world,
         // drawn out along one wind, faded at the horizon and the zenith.
         let cloud = cirrus(dir, blur) * e.sky_bands;
         if cloud > 0.0 {
             let lit = (-(angle / 0.6).powi(2)).exp();
-            let white = LinearRgba::rgb(
-                (haze.red * 1.12).min(1.0),
-                (haze.green * 1.1).min(1.0),
-                (haze.blue * 1.06).min(1.0),
-            );
+            let white = LinearRgba::rgb(0.9, 0.93, 0.98);
             let shine = mix(white, warm, 0.45 * lit);
             c = mix(c, shine, cloud);
         }
         // The red dwarf's copper aureole: a narrow ring of copper light
-        // round the disk, fading out over a few degrees.
+        // round the disk, and a fainter wide one, fading over a few degrees.
         let radius = d.radius_deg.to_radians();
         if d.gain > 0.0 && angle > radius {
-            let k = d.aureole * (-((angle - radius) / (0.07 + 0.4 * blur))).exp();
+            let off = angle - radius;
+            let k = d.aureole
+                * (0.75 * (-off / (0.045 + 0.4 * blur)).exp()
+                    + 0.25 * (-off / (0.16 + 0.4 * blur)).exp());
             let limb = d.limb.linear();
             c.red += limb.red * k;
             c.green += limb.green * k;
@@ -1481,13 +1753,19 @@ fn ego_sky_layers(l: &Look, e: &EgoLook, dir: Vec3, blur: f32) -> EgoSky {
         }
     }
     let radius = d.radius_deg.to_radians() + blur * 0.5;
-    if angle < radius + 0.01 && d.gain > 0.0 {
+    if angle < radius + 0.02 && d.gain > 0.0 {
         // Spread over a wider disk as the map blurs, at the same power.
         let spread = (d.radius_deg.to_radians() / radius).powi(2);
-        let edge = 1.0 - ((angle - radius) / 0.004 + 0.5).clamp(0.0, 1.0);
+        let edge = 1.0 - smooth01((angle - radius) / 0.008 + 0.5);
         let r = (angle / radius).min(1.0);
         let mu = (1.0 - r * r).max(0.0).sqrt();
-        let face = mix(d.limb.linear(), d.core.linear(), mu.sqrt());
+        // Limb darkening in three stops: copper at the limb, the core
+        // color over most of the face, the hot middle.
+        let face = mix(
+            mix(d.limb.linear(), d.core.linear(), mu.sqrt()),
+            d.hot.linear(),
+            0.7 * mu * mu * mu,
+        );
         let k = d.gain * (0.55 + 0.45 * mu);
         // The disk is opaque: the sky's haze and glow do not wash it out.
         disk = edge * spread;
@@ -1502,6 +1780,54 @@ fn ego_sky_layers(l: &Look, e: &EgoLook, dir: Vec3, blur: f32) -> EgoSky {
         full: c,
         disk,
     }
+}
+
+/// The haze strata toward `dir`, 0 to about 0.6: three thin layers at
+/// fixed heights over the horizon, each waving a little and broken into
+/// long streaks along its length.
+fn haze_strata(dir: Vec3, blur: f32) -> f32 {
+    if dir.y <= 0.0 {
+        return 0.0;
+    }
+    let around = dir.z.atan2(dir.x);
+    // (height, thickness, strength) as sines of elevation.
+    const LAYERS: [(f32, f32, f32); 3] = [
+        (0.034, 0.011, 0.6),
+        (0.075, 0.016, 0.5),
+        (0.135, 0.024, 0.36),
+    ];
+    let mut sum = 0.0;
+    for (k, (height, thick, strength)) in LAYERS.iter().enumerate() {
+        let salt = 0x2f6b_1d35 ^ (k as u32 * 7919);
+        // The angle wraps, so the noise is sampled on a circle.
+        let ring = Vec2::from_angle(around) * (2.6 + k as f32 * 1.7);
+        let wave = (sky_noise(ring + Vec2::splat(31.0), salt) - 0.5) * thick * 1.6;
+        let broken = smooth01((sky_noise(ring * 2.3 + Vec2::splat(7.0), salt ^ 0x51) - 0.3) / 0.4);
+        let t = (dir.y - height - wave) / (thick * (1.0 + 6.0 * blur));
+        sum += (-t * t).exp() * broken * strength;
+    }
+    sum * smooth01(dir.y / 0.012)
+}
+
+/// The soft cloud sheet's cover at a point of the cloud plane, 0 to 1:
+/// broad fractal banks, faded out at the horizon and toward the zenith.
+fn cloud_sheet(plane: Vec2, y: f32) -> f32 {
+    if y <= 0.0 {
+        return 0.0;
+    }
+    let wind = Vec2::from_angle(0.55);
+    let q = Vec2::new(plane.dot(wind) * 0.42, plane.perp_dot(wind) * 0.8);
+    let mut n = 0.0;
+    let mut amp = 0.5;
+    let mut at = q + Vec2::new(4.7, 12.9);
+    for octave in 0..4u32 {
+        n += sky_noise(at, 0x1b87_3593 ^ octave) * amp;
+        amp *= 0.5;
+        at = at * 2.07 + Vec2::new(-11.3, 5.9);
+    }
+    let cover = smooth01((n - 0.5) / 0.22);
+    let height = smooth01((y - 0.03) / 0.1) * (1.0 - smooth01((y - 0.5) / 0.4));
+    cover * height
 }
 
 fn smooth01(x: f32) -> f32 {
@@ -1555,7 +1881,7 @@ fn cirrus(dir: Vec3, blur: f32) -> f32 {
     }
     let cover = smooth01((n - 0.47) / 0.28);
     let height = smooth01(dir.y / 0.08) * (1.0 - smooth01((dir.y - 0.45) / 0.4));
-    cover * height * 0.32 * (1.0 - blur)
+    cover * height * 0.5 * (1.0 - blur)
 }
 
 /// A cubemap from a radiance function of direction and blur, with a mip
@@ -2036,7 +2362,10 @@ mod tests {
     #[test]
     fn the_red_dwarf_has_a_copper_aureole_and_the_sky_high_cloud() {
         let look = parse(EMBEDDED, "full").unwrap().look;
-        let e = look.camera.ego();
+        // The aureole by itself, with no cloud across it.
+        let mut e = look.camera.ego();
+        e.sky_cloud = 0.0;
+        e.sky_bands = 0.0;
         let sun = light_direction(&look.sun);
         let r = e.sun_disk.radius_deg.to_radians();
         let side = sun.cross(Vec3::Y).normalize();
@@ -2082,6 +2411,195 @@ mod tests {
             cloudy > 20 && cloudy < 650,
             "{cloudy} cloudy samples of 720"
         );
+    }
+
+    fn region(zone: u32, x: f32, biome: crate::art::regions::Biome) -> crate::art::regions::Region {
+        crate::art::regions::Region {
+            zone,
+            center: Vec2::new(x, 0.0),
+            radius: 40.0,
+            biome,
+        }
+    }
+
+    #[test]
+    fn the_scene_place_follows_the_aim_and_fades_between_zones() {
+        use crate::art::regions::Biome;
+        let look = parse(EMBEDDED, "full").unwrap().look;
+        let biomes = &look.camera.scene_biomes;
+        let vent = biomes["vent_field"];
+        assert!(vent.exposure_ev > 0.0, "the vent bowl is exposed darker");
+        assert!(
+            !biomes.contains_key("ice_sheet"),
+            "the test needs a biome the look leaves unnamed"
+        );
+        let regions = [
+            region(0, 0.0, Biome::VentField),
+            region(1, 400.0, Biome::IceSheet),
+        ];
+        let at = |x: f32| scene_place(biomes, &regions, Vec2::new(x, 0.0));
+        // A named biome takes its own values.
+        let camp = [region(0, 0.0, Biome::Camp)];
+        let got = scene_place(biomes, &camp, Vec2::ZERO);
+        let want = biomes["camp"];
+        for (g, w) in [
+            (got.exposure_ev, want.exposure_ev),
+            (got.sun_gain, want.sun_gain),
+            (got.fill_gain, want.fill_gain),
+            (got.sky_gain, want.sky_gain),
+            (got.highlights_gain, want.highlights_gain),
+        ] {
+            assert!((g - w).abs() < 1e-5, "the camp seat takes the camp entry");
+        }
+        // Whole inside the zone, the look's own values far from any zone and
+        // over a biome the look does not name.
+        assert_eq!(at(0.0), vent);
+        assert_eq!(at(30.0), vent);
+        assert_eq!(at(200.0), ScenePlace::default());
+        assert_eq!(at(400.0), ScenePlace::default());
+        // In between it eases, with no step a pan could show as a pop.
+        let mut last = at(40.0).exposure_ev;
+        for k in 1..=200 {
+            let ev = at(40.0 + k as f32 * 0.3).exposure_ev;
+            assert!(ev <= last + 1e-6 && last - ev < 0.01, "{k}: {last} to {ev}");
+            last = ev;
+        }
+        assert_eq!(last, 0.0);
+        // No named biomes, no change anywhere.
+        assert_eq!(
+            scene_place(&BTreeMap::new(), &regions, Vec2::ZERO),
+            ScenePlace::default()
+        );
+    }
+
+    #[test]
+    fn a_place_cannot_fold_the_highlights() {
+        // The grade blends from the midtones to the highlights across
+        // levels 0.6 to 0.8; with the least gain the curve still rises.
+        let g = HIGHLIGHT_GAIN_MIN;
+        let curve = |x: f32| {
+            let w = ((x - 0.7) / 0.2 + 0.5).clamp(0.0, 1.0);
+            x * (1.0 + (g - 1.0) * w)
+        };
+        let mut last = 0.0;
+        for k in 0..=400 {
+            let y = curve(k as f32 * 0.005);
+            assert!(y >= last - 1e-6, "level {}", k as f32 * 0.005);
+            last = y;
+        }
+        let look = parse(EMBEDDED, "full").unwrap().look;
+        let scene = look.camera.scene_grade.as_ref().unwrap_or(&look.grade);
+        for place in look.camera.scene_biomes.values() {
+            assert!(place.highlights_gain > 0.0 && place.highlights_gain <= 1.5);
+            assert!(place.sun_gain > 0.0 && place.sky_gain >= 0.0 && place.fill_gain >= 0.0);
+            assert!(scene.highlights.gain >= HIGHLIGHT_GAIN_MIN);
+        }
+    }
+
+    #[test]
+    fn a_low_sun_raises_the_light_that_is_not_the_sun() {
+        let look = parse(EMBEDDED, "full").unwrap().look;
+        let low = look.low_sun;
+        // The stock sun stands at the reference: nothing changes.
+        assert_eq!(low.gains(look.sun.elevation_deg), (1.0, 1.0, 1.0));
+        assert_eq!(low.gains(60.0), (1.0, 1.0, 1.0));
+        let (sky, fill, ambient) = low.gains(9.0);
+        assert!(
+            sky > 1.5 && fill > 1.0 && ambient > 1.5,
+            "{sky} {fill} {ambient}"
+        );
+        // It rises steadily as the sun sinks and stops at the horizon.
+        let mut last = 1.0;
+        for deg in (0..=35).rev() {
+            let (sky, ..) = low.gains(deg as f32);
+            assert!(sky >= last);
+            last = sky;
+        }
+        assert_eq!(low.gains(0.0), low.gains(-5.0));
+        assert!((low.gains(0.0).0 - low.sky_gain).abs() < 1e-5);
+        // A look that does not name it has none.
+        assert_eq!(LowSun::default().gains(5.0), (1.0, 1.0, 1.0));
+    }
+
+    #[test]
+    fn the_first_person_sky_has_strata_and_lit_cloud_above_the_horizon_only() {
+        let look = parse(EMBEDDED, "full").unwrap().look;
+        let e = look.camera.ego();
+        let mut plain = e.clone();
+        plain.sky_bands = 0.0;
+        plain.sky_cloud = 0.0;
+        let luma = |c: LinearRgba| 0.2126 * c.red + 0.7152 * c.green + 0.0722 * c.blue;
+        let (mut strata, mut cloud, mut brighter) = (0, 0, 0);
+        let (mut dim, mut bright) = (f32::MAX, 0.0_f32);
+        for k in 0..720 {
+            let a = (k as f32 * 0.5).to_radians();
+            for y in [0.034_f32, 0.075, 0.2, 0.35] {
+                let dir = Vec3::new(a.cos(), y, a.sin()).normalize();
+                if haze_strata(dir, 0.0) > 0.15 {
+                    strata += 1;
+                }
+                let plane = Vec2::new(dir.x, dir.z) / (dir.y + 0.06);
+                let sheet = cloud_sheet(plane, dir.y);
+                if sheet > 0.3 {
+                    cloud += 1;
+                }
+                let with = luma(ego_sky_radiance(&look, &e, dir, 0.0));
+                let without = luma(ego_sky_radiance(&look, &plain, dir, 0.0));
+                if with > without * 1.08 {
+                    brighter += 1;
+                }
+                // Thick cloud away from the sun's glow: its lit and shaded
+                // sides.
+                if sheet > 0.8 && dir.dot(light_direction(&look.sun)) < 0.5 {
+                    dim = dim.min(with);
+                    bright = bright.max(with);
+                }
+            }
+            // Nothing at or under the horizon, where the sky meets the haze.
+            for y in [0.0_f32, -0.2] {
+                let dir = Vec3::new(a.cos(), y, a.sin()).normalize();
+                assert_eq!(haze_strata(dir, 0.0), 0.0);
+                assert_eq!(cloud_sheet(Vec2::new(dir.x, dir.z), dir.y), 0.0);
+            }
+        }
+        // Structure, not a veil: a part of the sky, with clear sky between,
+        // and cloud that is lit on one side and shaded on the other.
+        assert!(strata > 150 && strata < 1400, "{strata} strata samples");
+        assert!(cloud > 150 && cloud < 1900, "{cloud} cloud samples");
+        assert!(brighter > 300, "{brighter} lit samples");
+        assert!(bright > 1.2 * dim, "thick cloud from {dim} to {bright}");
+        // A fixed pattern: the same direction gives the same sky.
+        let dir = Vec3::new(0.3, 0.2, -0.6).normalize();
+        assert_eq!(
+            ego_sky_radiance(&look, &e, dir, 0.0),
+            ego_sky_radiance(&look, &e, dir, 0.0)
+        );
+        // The diffuse end of the mip chain carries no cloud pattern.
+        let blurred = ego_sky_radiance(&look, &e, dir, 1.0);
+        let blurred_plain = ego_sky_radiance(&look, &plain, dir, 1.0);
+        assert!((luma(blurred) - luma(blurred_plain)).abs() < 0.05);
+    }
+
+    #[test]
+    fn the_red_dwarf_is_a_shaded_ball_that_does_not_clip() {
+        let look = parse(EMBEDDED, "full").unwrap().look;
+        let e = look.camera.ego();
+        let sun = light_direction(&look.sun);
+        let r = e.sun_disk.radius_deg.to_radians();
+        let side = sun.cross(Vec3::Y).normalize();
+        let at =
+            |k: f32| ego_sky_radiance(&look, &e, Quat::from_axis_angle(side, r * k) * sun, 0.0);
+        // Brightest in the middle, falling steadily to the limb.
+        let (center, mid, limb) = (at(0.0), at(0.6), at(0.92));
+        assert!(center.red > mid.red && mid.red > limb.red);
+        assert!(
+            center.green > 1.6 * limb.green,
+            "the limb is darker and redder"
+        );
+        assert!(limb.red / limb.blue.max(1e-3) > center.red / center.blue.max(1e-3));
+        // The middle keeps its color under the tonemapper: no channel far
+        // past the others, and the blue well under the red.
+        assert!(center.blue < 0.75 * center.red);
     }
 
     #[test]

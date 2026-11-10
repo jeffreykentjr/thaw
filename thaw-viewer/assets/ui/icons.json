@@ -32,6 +32,13 @@
   "pin",
   "radio",
   "play",
-  "pause"
+  "pause",
+  "store",
+  "take",
+  "give",
+  "note",
+  "claim",
+  "release",
+  "share"
  ]
 }

@@ -104,13 +104,13 @@ The current close-view beat queue covers only gather, process, deposit, and repe
 | Gameplay | Current representation | Missing or unverified |
 | --- | --- | --- |
 | Travel and arrival | Moving scientist, distance-driven gait, camera movement and settled idle | Foot contact on arbitrary slopes, readable turns, first-person comfort and station-shell clipping during return |
-| Harvest crystal | Gather pose, generic strike burst, quantity-dependent resource look | Recognizable cutting/mining instrument, visible contact on the crystal, chips and changed working surface |
-| Harvest ore | Gather pose, generic strike burst, vent steam follows reserve | Resource-specific contact, excavation and loaded sample |
-| Harvest fungus or custom resource | Gather pose and shared burst; custom appearances can scale with quantity | Sampling action distinct from mining; contact at actual biological height; creator-defined cues |
+| Harvest crystal | Gather pose, a crystal burst (pale shards, glints and snow dust), quantity-dependent resource look | Recognizable cutting/mining instrument, visible contact on the crystal and changed working surface |
+| Harvest ore | Gather pose, an ore burst (amber sparks, rock chips and ochre dust), vent steam follows reserve | Resource-specific contact, excavation and loaded sample |
+| Harvest fungus or custom resource | Gather pose and a spore puff with no sparks; custom resources take the ore burst; custom appearances can scale with quantity | Sampling action distinct from mining; contact at actual biological height; creator-defined cues |
 | Process | Glove beat, station puff and brighter windows, cargo result in HUD; observed completion preserves result effects without restarting the long pose | Input insertion, recipe-specific transformation and visible output; custom processing stations |
 | Deposit | Glove and cartridge handover at the station door, cargo arc and destination ring, supply counters; immediate delivery after processing retains its own pose | Item-specific cargo, arbitrary destination contact, distinguish accepted supply from spoiled supply |
-| Build | Isometric work pose and completed structure appearance | Construction stages, material placement and a first-person build beat |
-| Repair | Isometric work pose and health progress in HUD | Damaged versus repaired surface, correct component contact and close-view repair beat |
+| Build | Isometric work pose; a scaffold with the model rising by observed progress, a strike beat (sparks and dust) and a dust ring on completion; completed structure appearance | Material placement and a first-person build beat; the built-in relay is small at the isometric cameras |
+| Repair | Isometric work pose and health progress in HUD; a damaged structure leans in a scorch with rubble, smoke and sparks scaled by health; a strike beat and an ice ring when the repair lands | Damage on the model's own surface, correct component contact and close-view repair beat |
 | Maintain station | Command receipt and subsystem state | Identify the serviced subsystem; replace parts and show restored operation |
 | Repel fauna | Tool pulse, impact sparks, repel pips and window; witnessed leviathan departure requires an explicit observed ID and visible zone | Reliable target framing in live seats, instrument identity, impact and retreat visible together |
 | Send message | Radio receipt, captions and matched delivered phrases | Human microphone flow; message quality must not be inferred from a decorative signal |
@@ -127,19 +127,19 @@ The current close-view beat queue covers only gather, process, deposit, and repe
 
 | Gameplay | Current representation | Missing or unverified |
 | --- | --- | --- |
-| Earthquake and structure damage | Observed quakes trigger a brief jolt and ochre flash; complete follow/helmet motion review accepts the scoped cue | Dust and damaged structure appearance; packaged browser quake checks |
-| Flood | Observed disaster events retain kind, tick and visible zones for existing shake/flash | Rendered restricted live flood response |
-| Station failure or integrity loss | HUD warnings; failure/integrity jolt in supported recordings | Clear affected equipment, failure versus low stock, live event path and recovery feedback |
+| Earthquake and structure damage | Observed quakes trigger a brief jolt and ochre flash; complete follow/helmet motion review accepts the scoped cue; damaged structures show their health (see Repair) | Damage art on the model itself; packaged browser quake checks |
+| Flood | Observed disaster events retain kind, tick and visible zones for existing shake/flash; a lit water surface rises over a flooded zone or route and recedes when the flood ends, in replays and for zones a restricted view has in sight | Live seat review of the water; first-person view of it |
+| Station failure or integrity loss | HUD warnings; failure/integrity jolt in supported recordings; windows go dark without power and dim without heat, and the stack stops steaming with the thermal system down (replays) | Clear affected equipment, failure versus low stock, live seat path and recovery feedback |
 | Leviathan arrival, strike and retreat | Creature, timing/pips, beam, strike and exit effects in spectator history | Full-motion review accepts witnessed departure continuity; complete first-person visibility remains open and some strike cues are suppressed in focused fog views |
 | Fauna feeding, travel and birth | Observed positions, separated groups, grazer clips | Feeding back into walk, turns, arbitrary speeds/slopes, birth appearance and prop/crew overlap |
 | Fauna consumes or changes resources | Reserve/quantity changes | Show the animal's actual contact and consumed resource, distinguish from human harvest |
 | Thaw or refreeze | Ground dressing, biome changes and mist | Transition readability and access becoming available in both cameras |
 | Resource depletion, regrowth and quality | Resource stages, custom quantity scaling and vent activity | Distinct renewal and grade changes; harvested amount must match feedback |
-| Pollution and cleanup | Observed pollution influences terrain dressing; HUD readings | Source, spread and cleanup clearly distinguished; confirm visibility at play scale |
-| Weather and seasons | Snow/steam/mist plus observed weather text | Weather modifiers and seasonal growth require a readable common vocabulary |
+| Pollution and cleanup | Observed pollution influences terrain dressing in seats and replays; dark slicks with a sulfur crust and low smog scale with the level; a soot plume marks a source and low wisps a zone it is spreading into; pollution that decays by itself only thins; a cleanup event (and only the event) sweeps one pale ring across the zone and lifts the stain off as glints; HUD readings | The slicks are small at the full map; a seat draws the cleanup beat only when its own observations carry the event; live seat review |
+| Weather and seasons | Snow/steam/mist plus observed weather text; a storm cell (ground shade, blown-snow haze, driven streaks, spindrift at the rim) over a zone under weather, and streaks along a slowed route in replays | Seat views get the zone cell only; which modifier a storm carries is not shown; seasonal growth |
 | Research completion | Progress/goals and resulting route/resource/world changes | Visible experiment, commitment, completion and consequence; no universal research work animation |
 | Route opens, closes or becomes hazardous | Known route state and map presentation | A readable physical crossing, obstruction or hazard at eye level |
-| Corruption or misleading reports | Restricted telemetry, actual radio text and status | Evidence-based visual discrepancies; never reveal hidden corruption with a special glow or pose |
+| Corruption or misleading reports | Restricted telemetry, actual radio text and status; an unrestricted replay marks the corruption stage with a quiet ring and motes and a quarantine with an amber cordon, and no seat or focused view draws either | Evidence-based visual discrepancies; never reveal hidden corruption with a special glow or pose |
 | Custom goods, species, structures and Lua effects | Presentation pack or generic fallback, actual known state | A documented creator contract for animation/contact/effect cues beyond static appearances |
 | Large teams | Scientists, work captions and crew cards are drawn; a 48-scientist fixture exercises the scene | Overlapping commander captions and crew cards extending below the viewport; performance improvement does not establish readable large-team play |
 | Exhaustion, injury and recovery | Scientist pose, energy/status and some strike cues | Live feedback at the affected body and clear recovery transition |
@@ -157,8 +157,9 @@ Live seats now retain a short [observed event history](event_feedback.md),
 preserving kinds, original times, visible affected zones and creature IDs used
 by effects. This repairs one-tick quake loss between display refreshes; it does
 not establish that every creature response is readable.
-Completed custom structures are drawn at fixed growth regardless of health.
-Those are functional gaps, not problems a texture generator can fix.
+Built-in structures now lean, smoke and shed rubble by health, with effects
+drawn around the model; their own surfaces do not change, and pack structures
+still select whole damaged or inactive scenes.
 
 Work first on close-view articulation, correct target/contact framing for harvest
 and repel, visible samples and carried goods, and smooth recovery. Observed event

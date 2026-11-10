@@ -1,6 +1,7 @@
 //! Near-field ground detail inside the zones for the first-person eye:
-//! pebbles, scree and crust plates, and ground marks (frost, meltwater and
-//! boot scuffs).
+//! pebbles, scree and crust plates, lichen tufts and moss cushions on the
+//! warm ground, and ground marks (frost, lichen crust, meltwater and boot
+//! scuffs). The stones also follow each route's verge out of the zone.
 //!
 //! The isometric cameras look down on a zone from far away, where the
 //! terrain layers carry it, but the eye stands 16.5 units over the ground
@@ -11,6 +12,13 @@
 //! terrain's layers. It is drawn in first person only, so the isometric
 //! frames do not change, and spawned the first time the camera is in first
 //! person, after preparation. The camera gesture runs no mesh constructor.
+//!
+//! A piece stands only where the ground is drawn at one height in every
+//! state of knowledge checked (`settled`), since the meshes are built once
+//! and the drawn ground moves with what the view knows. On the sample map
+//! that is a tenth to a half of a zone's ground, most of it along the
+//! routes' public beds; filling the rest needs detail rebuilt for the known
+//! set, which this module does not do.
 //!
 //! Seat honesty: the stones, crust and scuffs are a function of the public
 //! map only (a fixed hash grid in each zone, kept off the routes' treads
@@ -60,10 +68,17 @@ const CELL: f32 = 3.2;
 /// not draw it, and a bare circle in the scatter would mark where it is.
 /// A node's own model covers the few pebbles under it.
 const TREAD_CLEAR: f32 = 4.5;
+/// Gravel kicked to the tread's edge lies between this and `TREAD_CLEAR`
+/// from the center line: the routes' beds are public ground, drawn at one
+/// height in every view, so the edge of the path can always carry it.
+const GRAVEL_CLEAR: f32 = 2.9;
 /// Stones stand only where the ground rises less than this per unit.
 const MAX_SLOPE: f32 = 0.45;
 /// The scatter reaches this share of the region's radius.
 const REACH: f32 = 1.05;
+/// Past the region, stones follow a route this far to either side of its
+/// line, so the walk between two zones is not over bare ground.
+const VERGE: f32 = 15.0;
 /// The ground may differ by this much between states of knowledge where a
 /// piece stands: the zone known alone or with every other zone.
 const SEAM_TOLERANCE: f32 = 0.25;
@@ -108,6 +123,15 @@ const SNOW: Vec3 = Vec3::new(0.80, 0.82, 0.85);
 /// Thin ice plates on the ice sheet, vent crust at the vents.
 const ICE_CRUST: Vec3 = Vec3::new(0.42, 0.58, 0.70);
 const VENT_CRUST: Vec3 = Vec3::new(0.16, 0.085, 0.045);
+
+/// Moss and lichen on warm ground (the art bible's `moss` and `lichen`
+/// albedo hints): a dark foot, a gold-olive tip, a paler crust.
+const MOSS_DARK: Vec3 = Vec3::new(0.085, 0.062, 0.016);
+const MOSS_LIT: Vec3 = Vec3::new(0.30, 0.19, 0.03);
+const LICHEN: Vec3 = Vec3::new(0.21, 0.17, 0.08);
+const LICHEN_PALE: Vec3 = Vec3::new(0.36, 0.33, 0.19);
+/// The pale mineral stain round a vent's spalled chips.
+const SULFUR: Vec3 = Vec3::new(0.42, 0.35, 0.13);
 
 /// Whether the ground at `p` is drawn cold (snow and ice) once the zones
 /// round it are known: the terrain draws a warm ochre field round every
@@ -236,6 +260,54 @@ impl Stones {
             self.triangle(low[i], mid[i], low[j], inside, color, snow);
             self.triangle(low[j], mid[i], mid[j], inside, color, snow);
             self.triangle(mid[i], top, mid[j], inside, color, snow);
+        }
+    }
+
+    /// One blade of a tuft, drawn from both sides with a normal leaning up
+    /// so the two faces shade alike: dark at the foot, `tip` at the top.
+    fn blade(&mut self, left: Vec3, right: Vec3, top: Vec3, foot: Vec3, tip: Vec3) {
+        let face = (right - left).cross(top - left).normalize_or(Vec3::Y);
+        let face = if face.y < 0.0 { -face } else { face };
+        let n = (face * 0.25 + Vec3::Y).normalize();
+        let t = (right - left).reject_from(n).normalize_or(Vec3::X);
+        let colors = [foot, foot, tip].map(|c| {
+            let c = c / NEAR_ALBEDO_MEAN;
+            [c.x, c.y, c.z, 1.0]
+        });
+        for order in [[0, 1, 2], [0, 2, 1]] {
+            for k in order {
+                let p = [left, right, top][k];
+                self.positions.push(p.to_array());
+                self.normals.push(n.to_array());
+                self.uvs.push([p.x / UV_SCALE, p.z / UV_SCALE]);
+                self.tangents.push([t.x, t.y, t.z, 1.0]);
+                self.colors.push(colors[k]);
+            }
+        }
+    }
+
+    /// A lichen tuft: a spray of short stiff blades leaning out from one
+    /// foot, a few centimeters to a hand tall. `size` is its height.
+    fn tuft(&mut self, foot: Vec3, size: f32, seed: (i32, i32), tip: Vec3) {
+        let (a, b) = seed;
+        let blades = 9 + (hash(a, b, 0xa1) * 6.0) as i32;
+        for k in 0..blades {
+            let angle = (k as f32 + hash(a + k, b, 0xa3)) / blades as f32 * std::f32::consts::TAU;
+            let out = Vec3::new(angle.cos(), 0.0, angle.sin());
+            let side = Vec3::new(-out.z, 0.0, out.x);
+            let lean = 0.25 + 0.75 * hash(a, b + k, 0xa5);
+            let tall = size * (0.55 + 0.45 * hash(a + k, b + k, 0xa7));
+            let root = foot + out * size * 0.12 - Vec3::Y * 0.05;
+            let width = size * 0.06 + 0.025;
+            let top = root + out * tall * lean * 0.8 + Vec3::Y * tall;
+            let shade = 0.8 + 0.4 * hash(a - k, b, 0xa9);
+            self.blade(
+                root - side * width,
+                root + side * width,
+                top,
+                MOSS_DARK.lerp(tip, 0.35),
+                tip * shade,
+            );
         }
     }
 
@@ -405,11 +477,45 @@ fn route_distance(p: Vec2, replay: &ReplayRes) -> f32 {
         .fold(f32::MAX, f32::min)
 }
 
-/// Whether a piece may stand at `p` in `region`: inside it and nearer its
-/// center than any other zone's, and off the station (which every view
-/// draws).
+/// The scatter thins out over the apron: the ground past the region that
+/// the terrain draws with it (the warm field round a vent, moss or camp
+/// zone runs to about 2.6 radii), to this share of the radius.
+const APRON: f32 = 1.9;
+
+/// Whether `p` lies inside the region or its apron (not only on a route's
+/// verge).
+fn within(p: Vec2, region: &Region) -> bool {
+    p.distance(region.center) < region.radius * APRON
+}
+
+/// How much of the scatter stands at `p`: all of it inside the region,
+/// thinning to a third at the apron's rim.
+fn thinning(p: Vec2, region: &Region) -> f32 {
+    let t = ((p.distance(region.center) / region.radius - REACH) / (APRON - REACH)).clamp(0.0, 1.0);
+    1.0 - 0.67 * t * t * (3.0 - 2.0 * t)
+}
+
+/// How far from the region's center its scatter can reach: the region, and
+/// half of each route that starts in it (the far half is the other zone's).
+fn reach(region: &Region, replay: &ReplayRes) -> f32 {
+    replay
+        .map
+        .routes
+        .iter()
+        .filter_map(|route| {
+            let a = Vec2::from_array(route.a);
+            let b = Vec2::from_array(route.b);
+            let near = a.distance(region.center).min(b.distance(region.center));
+            (near < region.radius).then(|| near + a.distance(b) * 0.5 + VERGE)
+        })
+        .fold(region.radius * APRON, f32::max)
+}
+
+/// Whether a piece may stand at `p` in `region`: inside it or on the verge
+/// of a route, nearer its center than any other zone's, and off the station
+/// (which every view draws).
 fn free(p: Vec2, region: &Region, regions: &[Region], replay: &ReplayRes) -> bool {
-    p.distance(region.center) < region.radius * REACH
+    (within(p, region) || route_distance(p, replay) < VERGE)
         && regions
             .iter()
             .all(|r| r.zone == region.zone || p.distance(r.center) > p.distance(region.center))
@@ -482,9 +588,10 @@ impl ZoneBuilder {
         self
     }
     pub(crate) fn new(region: Region, regions: Vec<Region>, map: crate::replay::MapData) -> Self {
+        let replay = ReplayRes(crate::replay::Replay { map, ..default() });
         Self {
-            cells: (region.radius * REACH / CELL).ceil() as i32,
-            replay: ReplayRes(crate::replay::Replay { map, ..default() }),
+            cells: (reach(&region, &replay) / CELL).ceil() as i32,
+            replay,
             region,
             regions,
             cursor: 0,
@@ -514,6 +621,7 @@ impl ZoneBuilder {
                     &mut self.stones,
                     &mut self.frost,
                     &mut self.melt,
+                    &mut self.scuffs,
                 );
                 self.cursor += 1;
             }
@@ -573,6 +681,7 @@ fn zone_cell(
     stones: &mut Stones,
     frost: &mut Marks,
     melt: &mut Marks,
+    crust: &mut Marks,
 ) {
     let ground = |p: Vec2| visible_ground_height(p, std::slice::from_ref(region), replay);
     let z = region.zone as i32;
@@ -608,10 +717,11 @@ fn zone_cell(
     let steep = [Vec2::X, Vec2::Y, Vec2::NEG_X, Vec2::NEG_Y]
         .into_iter()
         .any(|d| (ground(p + d * 2.5) - h).abs() > 2.5 * MAX_SLOPE);
-    if roll < patch * 1.1 && tread > TREAD_CLEAR && !steep {
+    let thin = thinning(p, region);
+    if roll < patch * 1.1 * thin && tread > TREAD_CLEAR && !steep {
         if kind < 0.62 {
             // A pebble or a small stone, mostly small.
-            let size = 0.25 + 1.1 * hash(a, b, 0x51).powi(3);
+            let size = 0.3 + 1.3 * hash(a, b, 0x51).powi(2);
             let color = stone_color(region.biome, cold, hash(a, b, 0x53));
             stones.stone(Vec3::new(p.x, h, p.y), size, turn, (a, b), color, cold);
             if hash(a, b, 0x55) < 0.5 {
@@ -663,9 +773,125 @@ fn zone_cell(
             }
         }
     }
-    // Frost lies on cold ground; meltwater pools in the warm
-    // biomes, and on the ice sheet as it thaws.
+    // Gravel along the tread's edge: a few small stones, in runs.
+    if (GRAVEL_CLEAR + 0.3..=TREAD_CLEAR).contains(&tread)
+        && !steep
+        && hash(a.div_euclid(3), b.div_euclid(3), 0xc1) > 0.35
+        && hash(a, b, 0xc3) < 0.6
+    {
+        let count = 2 + (hash(a, b, 0xc5) * 3.0) as i32;
+        for k in 0..count {
+            let angle = hash(a + k, b, 0xc7) * std::f32::consts::TAU;
+            let q = p + Vec2::from_angle(angle) * (hash(a, b + k, 0xc9) * 1.2);
+            if !free(q, region, regions, replay) || route_distance(q, replay) <= GRAVEL_CLEAR {
+                continue;
+            }
+            let Some(hq) = settled(q, region, regions, replay) else {
+                continue;
+            };
+            let size = 0.16 + 0.3 * hash(a + k, b + k, 0xcb);
+            let color = stone_color(region.biome, cold, hash(a + k, b, 0xcd));
+            stones.stone(
+                Vec3::new(q.x, hq, q.y),
+                size,
+                angle,
+                (a * 7 + k, b),
+                color,
+                cold,
+            );
+        }
+    }
+    // Growth on the warm ground inside the zone, gathered in colonies with
+    // bare ground between: a moss cushion or two with lichen tufts round
+    // it, and a paler crust on the ground under them. Not on a route's
+    // verge outside the region, where the ground is not this zone's to
+    // color.
+    let colony = hash(a.div_euclid(4), b.div_euclid(4), 0x91) * 0.6
+        + hash(a.div_euclid(2), b.div_euclid(2), 0x93) * 0.4;
+    // Only a warm zone grows anything, on its own apron: a cold zone's
+    // neighbor may warm this ground, but only once that neighbor is known.
+    let warm = matches!(
+        region.biome,
+        Biome::VentField | Biome::MossHollow | Biome::Camp
+    );
+    let grows = warm && !cold && within(p, region) && tread > TREAD_CLEAR && !steep;
+    let chance = if colony > 0.5 { 0.75 } else { 0.05 } * thin;
+    if grows && hash(a, b, 0x95) < chance {
+        let vent = region.biome == Biome::VentField;
+        if !vent && hash(a, b, 0x97) < 0.4 {
+            let size = 0.5 + 0.7 * hash(a, b, 0x99);
+            let tint = MOSS_LIT.lerp(LICHEN, hash(a, b, 0x9b)) * (0.8 + 0.4 * hash(a, b, 0x9d));
+            stones.stone(Vec3::new(p.x, h, p.y), size, turn, (a + 31, b), tint, false);
+        }
+        let count = 2 + (hash(a, b, 0x9f) * 5.0) as i32;
+        for k in 0..count {
+            let angle = hash(a + k, b, 0xb1) * std::f32::consts::TAU;
+            let q = p + Vec2::from_angle(angle) * (0.3 + hash(a, b + k, 0xb3) * 1.5);
+            let Some(hq) = spot(q) else {
+                continue;
+            };
+            if vent {
+                // Nothing grows on the vent field: spalled basalt chips
+                // lie where a colony would, on a sulfur stain.
+                let size = 0.25 + 0.5 * hash(a + k, b + k, 0xb5);
+                let color = stone_color(region.biome, false, hash(a + k, b, 0xb7));
+                stones.stone(
+                    Vec3::new(q.x, hq, q.y),
+                    size,
+                    angle,
+                    (a * 5 + k, b),
+                    color,
+                    false,
+                );
+            } else {
+                let size = 0.4 + 0.7 * hash(a + k, b + k, 0xb5).powi(2);
+                let tip = MOSS_LIT.lerp(LICHEN_PALE, hash(a + k, b - k, 0xb7));
+                stones.tuft(Vec3::new(q.x, hq, q.y), size, (a * 5 + k, b), tip);
+            }
+        }
+        let r = 1.2 + 1.8 * hash(a, b, 0xb9);
+        let pale = hash(a, b, 0xbb) < 0.55;
+        let (tint, alpha) = match (vent, pale) {
+            (true, true) => (SULFUR, 0.4),
+            (true, false) => (VENT_CRUST * 0.5, 0.5),
+            (false, true) => (LICHEN_PALE, 0.5),
+            (false, false) => (MOSS_DARK, 0.55),
+        };
+        crust.oval(
+            &ground,
+            &level,
+            p,
+            Vec2::new(r * 1.3, r),
+            turn,
+            (a + 13, b),
+            tint,
+            alpha,
+        );
+    }
+    // Frost lies on cold ground, and as thin rime in the hollows of the
+    // warm ground; meltwater pools in the warm biomes, and on the ice sheet
+    // as it thaws.
     let mark = hash(a, b, 0x63);
+    if warm
+        && !cold
+        && !steep
+        && within(p, region)
+        && colony < 0.3
+        && mark < 0.3
+        && tread > TREAD_CLEAR * 0.6
+    {
+        let r = 0.7 + 1.1 * hash(a, b, 0x65);
+        frost.oval(
+            &ground,
+            &level,
+            p,
+            Vec2::new(r * 1.6, r),
+            turn,
+            (a + 17, b),
+            Vec3::new(0.86, 0.91, 0.96),
+            0.2,
+        );
+    }
     if cold && mark < 0.12 && tread > TREAD_CLEAR * 0.6 {
         let r = 1.6 + 2.6 * hash(a, b, 0x65);
         frost.oval(
@@ -850,192 +1076,49 @@ pub fn show_eye_zones(
     }
 }
 
+/// The whole grid in one pass, as the detail was first built: the stepped
+/// builder must give the same meshes.
 #[cfg(test)]
 fn original_zone_detail(region: &Region, regions: &[Region], replay: &ReplayRes) -> ZoneDetail {
-    let ground = |p: Vec2| visible_ground_height(p, std::slice::from_ref(region), replay);
-    let z = region.zone as i32;
     let mut stones = Stones::default();
     let mut frost = Marks::default();
     let mut melt = Marks::default();
     let mut scuffs = Marks::default();
-    // A stone may stand at `q` (the settled ground there) when it is free,
-    // off the treads, and settled.
-    let spot = |q: Vec2| -> Option<f32> {
-        (free(q, region, regions, replay) && route_distance(q, replay) > TREAD_CLEAR)
-            .then(|| settled(q, region, regions, replay))
-            .flatten()
-    };
-    let level = |q: Vec2| settled(q, region, regions, replay).is_some();
-    let reach = region.radius * REACH;
-    let cells = (reach / CELL).ceil() as i32;
+    let cells = (reach(region, replay) / CELL).ceil() as i32;
     for gy in -cells..=cells {
         for gx in -cells..=cells {
-            let (a, b) = (gx + z * 1013, gy - z * 787);
-            // Pieces gather in patches, so the ground reads as weathered in
-            // places rather than evenly strewn.
-            let patch = hash(a.div_euclid(5), b.div_euclid(4), 0x41) * 0.65
-                + hash(a.div_euclid(2), b.div_euclid(2), 0x43) * 0.35;
-            let roll = hash(a, b, 0x45);
-            let p = region.center
-                + Vec2::new(
-                    (gx as f32 + hash(a, b, 0x47) - 0.5) * CELL,
-                    (gy as f32 + hash(a, b, 0x49) - 0.5) * CELL,
-                );
-            if !free(p, region, regions, replay) {
-                continue;
-            }
-            let Some(h) = settled(p, region, regions, replay) else {
-                continue;
-            };
-            let tread = route_distance(p, replay);
-            let cold = cold_ground(p, regions);
-            let turn = hash(a, b, 0x4b) * std::f32::consts::TAU;
-            let kind = hash(a, b, 0x4d);
-            // Stones keep off steep ground, where one would stand proud of
-            // the slope on its downhill side.
-            let steep = [Vec2::X, Vec2::Y, Vec2::NEG_X, Vec2::NEG_Y]
-                .into_iter()
-                .any(|d| (ground(p + d * 2.5) - h).abs() > 2.5 * MAX_SLOPE);
-            if roll < patch * 1.1 && tread > TREAD_CLEAR && !steep {
-                if kind < 0.62 {
-                    // A pebble or a small stone, mostly small.
-                    let size = 0.25 + 1.1 * hash(a, b, 0x51).powi(3);
-                    let color = stone_color(region.biome, cold, hash(a, b, 0x53));
-                    stones.stone(Vec3::new(p.x, h, p.y), size, turn, (a, b), color, cold);
-                    if hash(a, b, 0x55) < 0.5 {
-                        // A second, smaller one beside it.
-                        let q = p + Vec2::from_angle(turn + 1.3) * (size + 0.6);
-                        if let Some(hq) = spot(q) {
-                            stones.stone(
-                                Vec3::new(q.x, hq, q.y),
-                                size * 0.55,
-                                turn + 2.0,
-                                (a + 7, b),
-                                color * 0.9,
-                                cold,
-                            );
-                        }
-                    }
-                } else if kind < 0.8 {
-                    // Scree: a few angular stones together, one large.
-                    let count = 3 + (hash(a, b, 0x57) * 4.0) as i32;
-                    for k in 0..count {
-                        let angle = hash(a + k, b, 0x59) * std::f32::consts::TAU;
-                        let q = p + Vec2::from_angle(angle) * (0.4 + hash(a, b + k, 0x5b) * 1.8);
-                        let size = 0.3 + 1.6 * hash(a + k, b + k, 0x5d).powi(2);
-                        let color = stone_color(region.biome, cold, hash(a + k, b, 0x5f));
-                        let Some(hq) = spot(q) else {
-                            continue;
-                        };
-                        stones.stone(
-                            Vec3::new(q.x, hq, q.y),
-                            size,
-                            angle,
-                            (a * 3 + k, b),
-                            color,
-                            cold,
-                        );
-                    }
-                } else {
-                    // A crust plate: ice on the ice sheet's snow, vent crust
-                    // at the vents; elsewhere a flat stone would read as a
-                    // scrap of paper, so nothing.
-                    let crust = match region.biome {
-                        Biome::VentField => Some(VENT_CRUST),
-                        Biome::IceSheet if cold => Some(ICE_CRUST),
-                        _ => None,
-                    };
-                    if let Some(color) = crust {
-                        let size = 1.0 + 2.0 * hash(a, b, 0x61);
-                        stones.plate(&ground, &level, p, size, turn, (a, b), color);
-                    }
-                }
-            }
-            // Frost lies on cold ground; meltwater pools in the warm
-            // biomes, and on the ice sheet as it thaws.
-            let mark = hash(a, b, 0x63);
-            if cold && mark < 0.12 && tread > TREAD_CLEAR * 0.6 {
-                let r = 1.6 + 2.6 * hash(a, b, 0x65);
-                frost.oval(
-                    &ground,
-                    &level,
-                    p,
-                    Vec2::new(r * 1.4, r),
-                    turn,
-                    (a, b),
-                    Vec3::new(0.86, 0.91, 0.96),
-                    0.45,
-                );
-            }
-            let wet = match region.biome {
-                Biome::VentField | Biome::MossHollow => 0.06,
-                Biome::IceSheet => 0.04,
-                _ => 0.0,
-            };
-            if (0.9..0.9 + wet).contains(&mark) && tread > TREAD_CLEAR {
-                let r = 1.0 + 1.6 * hash(a, b, 0x67);
-                // Dark standing water: the art bible's meltwater lands at
-                // #137B6E once the sky's reflection is on it.
-                melt.oval(
-                    &ground,
-                    &level,
-                    p,
-                    Vec2::new(r * 1.5, r),
-                    turn,
-                    (a, b),
-                    Vec3::new(0.004, 0.05, 0.045),
-                    0.7,
-                );
-            }
+            zone_cell(
+                gx,
+                gy,
+                region,
+                regions,
+                replay,
+                &mut stones,
+                &mut frost,
+                &mut melt,
+                &mut scuffs,
+            );
         }
     }
     // Boot scuffs: the prints of a walker or two along each route through
     // the zone, wandering a little about the route's line and broken where
     // the ground took no print.
     for (index, route) in replay.map.routes.iter().enumerate() {
-        let a = Vec2::from_array(route.a);
-        let b = Vec2::from_array(route.b);
-        let length = a.distance(b);
+        let length = Vec2::from_array(route.a).distance(Vec2::from_array(route.b));
         if length < 1.0 {
             continue;
         }
-        let dir = (b - a) / length;
-        let side = dir.perp();
-        let index = index as i32;
         for walker in 0..2 {
-            let phase = hash(index, walker, 0x71) * std::f32::consts::TAU;
-            let lane = (walker as f32 - 0.5) * 2.6;
-            let stride = 3.4 + 0.5 * hash(index, walker, 0x73);
-            let steps = (length / stride) as i32;
-            for k in 0..steps {
-                let along = k as f32 * stride;
-                let wander = (along * 0.045 + phase).sin() * 1.4;
-                let foot = if k % 2 == 0 { 0.5 } else { -0.5 };
-                let jitter = hash(index * 31 + walker, k, 0x75) - 0.5;
-                let p = a + dir * (along + jitter * 0.6) + side * (lane + wander + foot);
-                // Prints come in runs: whole stretches took none.
-                let run = hash(index * 17 + walker, k.div_euclid(6), 0x77);
-                if run < 0.45
-                    || hash(index * 13 + walker, k, 0x79) < 0.2
-                    || !free(p, region, regions, replay)
-                    || settled(p, region, regions, replay).is_none()
-                {
-                    continue;
-                }
-                let color = if cold_ground(p, regions) {
-                    Vec3::new(0.40, 0.52, 0.64)
-                } else {
-                    Vec3::new(0.19, 0.145, 0.09)
-                };
-                scuffs.oval(
-                    &ground,
-                    &level,
-                    p,
-                    Vec2::new(1.15, 0.45),
-                    dir.to_angle() + jitter * 0.25,
-                    (index * 97 + walker, k),
-                    color,
-                    0.3,
+            let stride = 3.4 + 0.5 * hash(index as i32, walker, 0x73);
+            for k in 0..(length / stride) as i32 {
+                zone_print(
+                    index as i32,
+                    walker,
+                    k,
+                    region,
+                    regions,
+                    replay,
+                    &mut scuffs,
                 );
             }
         }
@@ -1134,7 +1217,7 @@ mod tests {
                     "stone off its ground at {q}"
                 );
                 assert!(
-                    route_distance(q, &replay) > TREAD_CLEAR,
+                    route_distance(q, &replay) > GRAVEL_CLEAR,
                     "stone on a tread at {q}"
                 );
                 assert!(
@@ -1153,8 +1236,9 @@ mod tests {
             for p in positions(&stones) {
                 let q = p.xz();
                 assert!(
-                    q.distance(region.center) < region.radius * REACH + 6.0,
-                    "zone {} piece at {q} outside its region",
+                    q.distance(region.center) < region.radius * APRON + 6.0
+                        || route_distance(q, &replay) < VERGE + 6.0,
+                    "zone {} piece at {q} outside its region and its verges",
                     region.zone
                 );
                 let ground = visible_ground_height(q, std::slice::from_ref(region), &replay);

@@ -4,8 +4,9 @@ Run with Blender 5.2 or newer:
   blender -b --python tools/viewer/build_fungus_family.py
 
 Writes target/art/thaw_fungus_{adult,juvenile,spent,colony}_raw.glb (not committed).
-restyle_family.py sizes them by the scale chart, applies the flora swatches,
-bakes AO and writes the viewer GLBs under the old TRELLIS names
+paint_surfaces.py with materials/fungus_paint.json sizes them to the shipped
+heights (the scale chart), paints the gills, rims and throats from the lathe
+charts and writes the viewer GLBs under the old TRELLIS names
 (thaw_trellis_moss_*.glb), so the placements in iso_richness.rs are kept.
 
 The forms follow the direction-1 follow target: grouped fungal trumpets with
@@ -382,6 +383,18 @@ def bush(part, rng, height, cups, spent=False, pods=2, spread=1.0):
                      stalk_frac=0.3, torn=0.3, depth=0.5)
         if part.supported:
             part.supports[part.section] = support
+    if not part.supported:
+        # Two tight clumps of young trumpets at the foot, so the bush stands
+        # in its own small growth instead of on bare ground. Drawn last, so
+        # every placement above keeps its draws.
+        for clump in range(2):
+            ca = rng.uniform(0, math.tau)
+            for k in range(3):
+                a = ca + rng.uniform(-0.55, 0.55)
+                c = Vector((math.cos(a), math.sin(a), 0)) * spread * rng.uniform(1.0, 2.0)
+                h = rng.uniform(0.35, 0.8) * spread
+                part.trumpet(c, h, h * rng.uniform(0.45, 0.6), rng.uniform(0.15, 0.5), a, rng,
+                             sides=5, spent=spent, stalk_frac=0.35, torn=0.25, depth=0.5)
 
 
 def cluster(part, rng, caps, spent=False, pods=2, buttons=5, spread=1.0, foot=2):

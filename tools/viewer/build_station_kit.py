@@ -22,7 +22,11 @@ the old solar wing). Coordinates are Blender Z-up in viewer units
 iso_station_site.rs. The
 spacious blockout keeps the habitat scale and separates the outbuildings,
 leaving a southwest service court with four distinct waist-height work bays.
-Every part is flat-colored; the restyle pass packs the colors into one atlas.
+Every part is flat-colored. `tools/viewer/paint_surfaces.py` with
+`tools/viewer/materials/station_paint.json` then paints the shipped GLB: wear,
+grime, snow and occlusion baked to one atlas (see MATERIALS.md). Detail that
+must read at the game cameras is geometry here: ribs, stringers, window and
+door frames, tank bands, flanges and the snow drifts.
 """
 
 from __future__ import annotations
@@ -113,6 +117,12 @@ DOOR = mat("door charcoal", (0.10, 0.11, 0.12), 0.7)
 SEAM_SNOW = mat("dome seam snow", (0.93, 0.95, 0.96), 0.85)
 PANEL_SEAM = mat("panel seam", (0.30, 0.27, 0.24), 0.8)
 ROOF_SNOW = mat("roof snow", (0.80, 0.82, 0.85), 0.65)
+ROOF = mat("roof deck ivory", (0.74, 0.73, 0.69), 0.7)
+DOME_FRAME = mat("dome frame pale steel", (0.55, 0.62, 0.60), 0.5, 0.3)
+BAND = mat("tank band brass", (0.60, 0.42, 0.14), 0.4, 0.8)
+SOOT = mat("stack soot", (0.05, 0.045, 0.04), 0.9)
+# The reflector keeps clean enamel: wall grime on it read as smears.
+DISH = mat("dish enamel white", (0.80, 0.80, 0.77), 0.45)
 
 parts = []
 MODULE = "habitat"
@@ -143,10 +153,97 @@ def box(center, size, material, bevel=0.5, rot_z=0.0):
     return add(o, material, bevel)
 
 
+def obox(matrix, offset, size, material, bevel=0.15):
+    """A box in a local frame: `matrix` places the frame, `offset` the box."""
+    bpy.ops.mesh.primitive_cube_add(size=1)
+    o = bpy.context.active_object
+    o.scale = size
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    o.matrix_world = matrix @ Matrix.Translation(offset)
+    return add(o, material, bevel)
+
+
+def frame_at(point, normal):
+    """A wall frame: local x across the wall, y out of it, z up it."""
+    y = Vector(normal).normalized()
+    x = y.cross(Vector((0, 0, 1)))
+    if x.length < 1e-4:
+        x = Vector((1, 0, 0))
+    x.normalize()
+    z = x.cross(y)
+    m = Matrix.Identity(4)
+    for i, axis in enumerate((x, y, z)):
+        for k in range(3):
+            m[k][i] = axis[k]
+    m.translation = Vector(point)
+    return m
+
+
+def window(point, normal, width, height, mullions=1):
+    """A lit window: a dark steel frame round the glow, mullion bars across
+    it, a sill and a hood that catch snow. Returns its parts."""
+    m = frame_at(point, normal)
+    made = [obox(m, (0, 0.0, 0), (width + 1.2, 0.7, height + 1.2), TRIM, 0.18),
+            obox(m, (0, 0.14, 0), (width, 0.7, height), GLOW, 0.0)]
+    for k in range(mullions):
+        x = (k + 1) / (mullions + 1) * width - width / 2
+        made.append(obox(m, (x, 0.5, 0), (0.24, 0.22, height), TRIM, 0.0))
+    # Both stay within a unit of the wall: the first-person clearance boxes
+    # in ego.rs (STATION_SOLIDS) allow that much and a test holds them to it.
+    made.append(obox(m, (0, 0.4, -height / 2 - 0.75), (width + 1.9, 1.0, 0.34), SHELL, 0.1))
+    made.append(obox(m, (0, 0.42, height / 2 + 0.78), (width + 1.7, 1.1, 0.3), RIB, 0.1))
+    return made
+
+
+def doorway(point, normal, width, height):
+    """A door leaf in a steel frame with a threshold, a kick plate, a center
+    seam and a small lit port. `point` is the middle of the threshold."""
+    m = frame_at(point, normal)
+    return [
+        obox(m, (0, 0.0, height / 2 + 0.2), (width + 1.4, 0.8, height + 1.0), TRIM, 0.2),
+        obox(m, (0, 0.2, height / 2), (width, 0.8, height), DOOR, 0.12),
+        obox(m, (0, 0.64, height / 2), (0.16, 0.1, height - 0.6), PANEL_SEAM, 0.0),
+        obox(m, (0, 0.64, 1.1), (width - 0.5, 0.12, 1.6), RIB, 0.05),
+        obox(m, (width * 0.22, 0.62, height * 0.68), (1.1, 0.14, 1.1), GLOW, 0.0),
+        obox(m, (0, 0.9, 0.12), (width + 2.2, 2.2, 0.35), STEEL, 0.1),
+    ]
+
+
 def cylinder(center, radius, depth, material, verts=16, bevel=0.4, rot=(0, 0, 0)):
     bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=radius, depth=depth,
                                         location=center, rotation=rot)
     return add(bpy.context.active_object, material, bevel)
+
+
+def ring(center, r_out, r_in, depth, material, verts=24, axis="Z", arc=(0.0, math.tau), bevel=0.12):
+    """A hoop: an annular band round `axis` through `center`, with no inner
+    wall and no disc faces buried in whatever it wraps."""
+    bm = bmesh.new()
+    closed = abs(arc[1] - arc[0] - math.tau) < 1e-6
+    steps = verts if closed else max(2, round(verts * (arc[1] - arc[0]) / math.tau))
+    rows = []
+    for i in range(steps if closed else steps + 1):
+        a = arc[0] + (arc[1] - arc[0]) * i / steps
+        row = []
+        for r, t in ((r_in, -depth / 2), (r_out, -depth / 2), (r_out, depth / 2), (r_in, depth / 2)):
+            u, v = math.cos(a) * r, math.sin(a) * r
+            row.append(bm.verts.new((u, v, t) if axis == "Z" else (t, u, v)))
+        rows.append(row)
+    for i in range(steps):
+        a, b = rows[i], rows[(i + 1) % len(rows)]
+        for k in range(3):
+            bm.faces.new((a[k], a[k + 1], b[k + 1], b[k]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new("ring")
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new("ring", me)
+    scene.collection.objects.link(o)
+    o.location = center
+    add(o, material, bevel)
+    for p in me.polygons:
+        p.use_smooth = False
+    return o
 
 
 def tube(a, b, radius, material, verts=12, bevel=0.3):
@@ -180,39 +277,47 @@ def half_shell(name, length, radius, segments, material, thickness=0.0):
     return add(o, material)
 
 
+def drift_edge(t, seed):
+    """A smooth, irregular edge profile in -1..1 along t (any range)."""
+    return (0.55 * math.sin(t * 0.61 + seed * 1.3) + 0.3 * math.sin(t * 1.37 + seed * 2.9)
+            + 0.15 * math.sin(t * 3.1 + seed * 0.7))
+
+
 def snow_blanket(name, length, radius, lift, seed):
-    """A lumpy snow blanket over the top of a Quonset shell.
+    """A drift of snow lying along the crown of a Quonset shell.
 
-    It covers the crown, about a fifth to a quarter of the arc, with a ragged lower edge
-    that varies along the hut, and sits `lift` above the shell (over the
-    ribs), so its edge casts a visible line at the game cameras.
+    It covers a fifth to two fifths of the arc. Its lower edge wanders
+    smoothly along the hut and ends in a low rounded lip that buries the
+    ribs under it.
     """
-    import random
-
-    rng = random.Random(seed)
-    cols = 16
+    cols, half = 48, 7
     bm = bmesh.new()
     rows = []
     for c in range(cols + 1):
-        x = -length / 2 - 0.6 + (length + 1.2) * c / cols
-        reach = math.radians(rng.uniform(14, 24))
-        lean = math.radians(rng.uniform(-8, 8))
+        u = c / cols
+        x = -length / 2 - 0.5 + (length + 1.0) * u
+        reach = [math.radians(19.5 + 6 * drift_edge(c * 0.32, seed + side * 3.1)) for side in (0, 1)]
+        ends = 1.0 - abs(u * 2 - 1) ** 10
         row = []
-        for k in range(7):
-            a = math.pi / 2 + lean + (k / 6 * 2 - 1) * reach
-            bump = 1.0 + 0.015 * math.sin(c * 1.7 + k * 2.3)
-            r = (radius + lift) * bump
+        for k in range(2 * half + 1):
+            t = k / half - 1.0
+            a = math.pi / 2 + t * reach[0 if t < 0 else 1]
+            body = (1.0 - abs(t) ** 2.4) * ends
+            bump = 1.0 + 0.12 * math.sin(c * 0.45 + k * 0.7 + seed) * math.sin(c * 0.21 + seed)
+            # A rounded lip: the drift is already thicker than the ribs
+            # stand proud just inside its edge, so they do not show
+            # through it as a row of tabs.
+            lip = 0.62 * (1.0 - abs(t) ** 10) * ends
+            r = radius + 0.04 + lip + lift * body * bump
             row.append(bm.verts.new((x, math.cos(a) * r, math.sin(a) * r)))
         rows.append(row)
     for c in range(cols):
-        for k in range(6):
+        for k in range(2 * half):
             bm.faces.new((rows[c][k], rows[c][k + 1], rows[c + 1][k + 1], rows[c + 1][k]))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     for f in bm.faces:
         if f.normal.z < 0:
             f.normal_flip()
-    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=-0.35)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     bm.free()
@@ -225,32 +330,61 @@ def snow_blanket(name, length, radius, lift, seed):
 
 
 def quonset(center, length, radius, yaw, door_end=1):
-    """Hut: plinth, corrugated shell, ribs, orange end walls, door and window."""
+    """Hut: plinth, smooth shell, ribs, stringers, end walls, a framed door,
+    framed flank windows, a flue and a drift along the crown."""
     cx, cy, cz = center
     m = Matrix.Translation((cx, cy, cz)) @ Matrix.Rotation(yaw, 4, "Z")
     made = []
     made.append(box((0, 0, 1.0), (length + 4, radius * 2 + 4, 2.0), STEEL, 0.6))
-    shell = half_shell("hut shell", length, radius, 12, SHELL)
+    made.append(box((0, 0, 2.25), (length + 1.6, radius * 2 + 1.6, 0.5), RIB, 0.15))
+    shell = half_shell("hut shell", length, radius, 20, SHELL)
     shell.location = (0, 0, 2.0)
+    for p in shell.data.polygons:
+        p.use_smooth = len(p.vertices) == 4
     made.append(shell)
-    for i in range(5):
-        x = -length / 2 + 3 + i * (length - 6) / 4
-        rib = cylinder((x, 0, 2.0), radius + 0.7, 1.4, RIB, 24, 0.2, (0, math.pi / 2, 0))
+    ribs = 8
+    for i in range(ribs):
+        x = -length / 2 + 1.2 + i * (length - 2.4) / (ribs - 1)
+        rib = ring((x, 0, 2.0), radius + 0.5, radius - 0.3, 0.8, RIB, 56, "X",
+                   (math.radians(-4), math.radians(184)))
         made.append(rib)
-    blanket = snow_blanket("hut roof snow", length, radius, 0.75, int(abs(cx) * 7 + abs(cy)))
+    # Lengthwise stringers: the seam lines between the shell's sheets.
+    for deg in (22, 48, 132, 158):
+        a = math.radians(deg)
+        s = box((0, math.cos(a) * (radius + 0.08), 2.0 + math.sin(a) * (radius + 0.08)),
+                (length - 0.6, 0.3, 0.3), PANEL_SEAM, 0.0)
+        s.rotation_euler = (a - math.pi / 2, 0, 0)
+        made.append(s)
+    blanket = snow_blanket("hut roof snow", length, radius, 1.2, int(abs(cx) * 7 + abs(cy)))
     blanket.location = (0, 0, 2.0)
     made.append(blanket)
-    # End walls in accent, set in by a little so the rib outline shows.
+    # End walls, set in by a little so the first and last rib outline them.
     for end in (-1, 1):
-        wall = half_shell("hut end", 1.2, radius - 0.4, 12, ACCENT)
+        wall = half_shell("hut end", 1.2, radius - 0.4, 20, ACCENT)
         wall.location = (end * (length / 2 + 0.2), 0, 2.0)
         made.append(wall)
-    made.append(box((door_end * (length / 2 + 0.9), 0, 2.0 + 4.2), (1.0, 6.5, 8.4), DOOR, 0.3))
-    made.append(box((door_end * (length / 2 + 1.0), 0, 2.0 + 10.2), (0.8, 4.5, 1.6), GLOW, 0.2))
-    # A strip of lit windows along the camera-facing flank.
+        for y in (-radius * 0.5, radius * 0.5):  # end wall panel seams
+            made.append(box((end * (length / 2 + 0.82), y, 2.0 + radius * 0.4),
+                            (0.12, 0.25, radius * 0.8), PANEL_SEAM, 0.0))
+    made += doorway((door_end * (length / 2 + 0.8), 0, 2.0), (door_end, 0, 0), 6.0, 8.2)
+    made += window((door_end * (length / 2 + 0.85), 0, 2.0 + 10.1), (door_end, 0, 0), 3.6, 1.3, 0)
+    made += window((-door_end * (length / 2 + 0.85), 0, 2.0 + 6.0), (-door_end, 0, 0), 5.0, 2.6, 1)
+    # A strip of lit windows along the camera-facing flank, set into the
+    # curve of the shell like dormers.
     for i in range(3):
-        x = -length / 2 + 7 + i * (length - 14) / 2
-        made.append(box((x, -radius * 0.72, 2.0 + radius * 0.72), (4.0, 0.8, 2.2), GLOW, 0.2,))
+        x = -length / 2 + 6.6 + i * (length - 13.2) / 2
+        a = math.radians(40)
+        made += window((x, -math.cos(a) * (radius + 0.1), 2.0 + math.sin(a) * (radius + 0.1)),
+                       (0, -math.cos(a), math.sin(a)), 4.0, 2.4, 1)
+    # A stove flue through the far side of the roof.
+    fx = -door_end * (length / 2 - 6.0)
+    a = math.radians(118)
+    fy, fz = math.cos(a) * radius, 2.0 + math.sin(a) * radius
+    made.append(cylinder((fx, fy, fz + 1.6), 0.7, 4.4, TRIM, 10, 0.1))
+    made.append(cylinder((fx, fy, fz + 4.0), 1.1, 0.5, RUST, 10, 0.1))
+    made.append(cylinder((fx, fy, fz - 0.2), 1.2, 0.5, RIB, 10, 0.1))
+    # Locations set on data-built objects reach matrix_world on this update.
+    bpy.context.view_layer.update()
     for o in made:
         o.matrix_world = m @ o.matrix_world
     return made
@@ -285,17 +419,18 @@ HAB_R = 17.5
 DOOR_ANGLE = math.radians(225)
 cylinder((HX, HY, 1.0), 20.0, 2.0, STEEL, 8, 0.6)          # octagonal pad
 cylinder((HX, HY, 2.0 + 4.5), HAB_R, 9.0, SHELL, 24, 0.5)    # drum
+ring((HX, HY, 2.0 + 0.5), HAB_R + 0.5, HAB_R - 0.3, 1.0, RIB, 24)     # drum skirt
 for i in range(12):  # drum panel seams
     a = math.tau * i / 12 + 0.46
     box((HX + math.cos(a) * (HAB_R + 0.05), HY + math.sin(a) * (HAB_R + 0.05), 2.0 + 4.3),
         (0.3, 0.35, 8.2), PANEL_SEAM, 0.0, rot_z=a)
-cylinder((HX, HY, 2.0 + 9.3), HAB_R + 0.7, 1.2, ACCENT, 24, 0.3)    # drum band
+ring((HX, HY, 2.0 + 9.3), HAB_R + 0.7, HAB_R - 0.6, 1.2, ACCENT, 24)    # drum band
 for i in range(10):
     a = math.tau * i / 10 + 0.2
     if abs(math.remainder(a - DOOR_ANGLE, math.tau)) < 0.35:
         continue
-    box((HX + math.cos(a) * (HAB_R + 0.1), HY + math.sin(a) * (HAB_R + 0.1), 6.2),
-        (1.0, 3.4, 2.4), GLOW, 0.2, rot_z=a)
+    window((HX + math.cos(a) * (HAB_R - 0.1), HY + math.sin(a) * (HAB_R - 0.1), 6.4),
+           (math.cos(a), math.sin(a), 0), 3.4, 2.4, 1)
 hab_dome = dome((HX, HY, 2.0), HAB_R - 0.5, 9.5, 1.15, HAB)
 DOME_TOP = 2.0 + 9.5 + (HAB_R - 0.5) * 1.15
 
@@ -361,21 +496,23 @@ def seam_snow(dome_obj, rng_seed=11):
 
 
 bpy.context.view_layer.update()
-def dome_snow(radius, squash, base_z, seed=5):
-    """A ragged snow cap over the dome crown, lifted over the frame ribs."""
-    import random
-
-    rng = random.Random(seed)
-    sectors, rings = 24, 5
+def dome_snow(radius, squash, base_z, seed=5, meridians=12, phase=0.26):
+    """A drift over the dome crown: about a quarter of the roof in plan,
+    with a wandering edge that runs further down the frame's meridians, and
+    a thickness that falls to nothing at the edge."""
+    sectors, rings = 72, 8
     bm = bmesh.new()
-    edge = [math.radians(rng.uniform(63, 72)) for _ in range(sectors)]
     grid = []
     for r in range(rings + 1):
         row = []
+        t = r / rings  # 0 at the edge, 1 at the crown
         for sct in range(sectors):
-            phi = edge[sct] + (math.pi / 2 - edge[sct]) * r / rings * 0.98
             th = math.tau * sct / sectors
-            rr = radius + 0.9
+            finger = max(0.0, math.cos(meridians * (th - phase))) ** 5
+            edge = math.radians(64 + 5 * drift_edge(sct * 0.3, seed) - 9 * finger
+                                * (0.5 + 0.5 * math.sin(sct * 0.9 + seed)))
+            phi = edge + (math.pi / 2 - edge) * t
+            rr = radius + 0.1 + 0.95 * (1.0 - (1.0 - t) ** 2.2)
             row.append(bm.verts.new((HX + math.cos(th) * math.cos(phi) * rr,
                                      HY + math.sin(th) * math.cos(phi) * rr,
                                      base_z + math.sin(phi) * rr * squash)))
@@ -389,8 +526,6 @@ def dome_snow(radius, squash, base_z, seed=5):
     for f in bm.faces:
         if f.normal.z < 0:
             f.normal_flip()
-    bmesh.ops.solidify(bm, geom=bm.faces[:], thickness=-0.35)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     me = bpy.data.meshes.new("dome snow")
     bm.to_mesh(me)
     bm.free()
@@ -420,13 +555,13 @@ def dome_frame(radius, squash, base_z, meridians=12, rings=(0.38, 0.7)):
         steps = 5
         pts = [point(theta, (math.pi / 2) * 0.86 * k / steps) for k in range(steps + 1)]
         for a, b in zip(pts, pts[1:]):
-            tube(a, b, 0.42, TRIM, 4, 0.0)
+            tube(a, b, 0.36, DOME_FRAME, 4, 0.0)
     for f in rings:
         phi = (math.pi / 2) * f
         n = 24
         pts = [point(math.tau * k / n, phi) for k in range(n + 1)]
         for a, b in zip(pts, pts[1:]):
-            tube(a, b, 0.38, TRIM, 4, 0.0)
+            tube(a, b, 0.32, DOME_FRAME, 4, 0.0)
     # A roof hatch and a vent cowl on the camera side break the silhouette.
     hatch = point(math.radians(225), math.radians(52))
     box((hatch.x, hatch.y, hatch.z + 0.4), (4.0, 3.0, 1.2), TRIM, 0.2, rot_z=math.radians(45))
@@ -443,9 +578,14 @@ cylinder((HX, HY, DOME_TOP + 1.8), 2.4, 1.6, GLOW, 12, 0.3)  # beacon
 # scientists deposit and process; a shallow canopy, no protruding porch.
 porch = Vector((math.cos(DOOR_ANGLE), math.sin(DOOR_ANGLE), 0))
 pc = Vector((HX, HY, 0)) + porch * HAB_R
-box((pc.x, pc.y, 5.5), (1.2, 6.0, 7.5), DOOR, 0.2, rot_z=DOOR_ANGLE)
+doorway((pc.x, pc.y, 2.0), porch, 5.4, 7.2)
+# The canopy stays as shallow as it was: scientists stand on the apron five
+# units out (tools/viewer/station_clearance.py).
 cp = pc + porch * 1.2
-box((cp.x, cp.y, 10.0), (1.6, 7.0, 0.8), ACCENT, 0.2, rot_z=DOOR_ANGLE)
+box((cp.x, cp.y, 10.3), (1.6, 8.0, 0.6), RIB, 0.2, rot_z=DOOR_ANGLE)
+for side in (-1, 1):  # canopy brackets
+    bp = cp + Vector((-porch.y, porch.x, 0)) * side * 3.6
+    tube((bp.x, bp.y, 10.0), (bp.x - porch.x * 0.9, bp.y - porch.y * 0.9, 8.8), 0.18, TRIM, 6, 0.0)
 dp = pc + porch * 0.8
 
 # --- Quonset huts in the open sectors: one behind-left of the hab (between
@@ -460,9 +600,16 @@ MODULE = "utilities"
 PX, PY = PLANT
 box((PX, PY - 1.0, 1.0), (28.0, 24.0, 2.0), STEEL, 0.6)
 box((PX, PY, 2.0 + 7.0), (24.0, 20.0, 14.0), ACCENT, 0.9)
-box((PX, PY, 2.0 + 14.6), (25.4, 21.4, 1.2), SHELL, 0.4)
+box((PX, PY, 2.0 + 14.6), (25.4, 21.4, 1.2), ROOF, 0.4)
 for i in range(3):
-    box((PX - 11.0 + i * 8.0, PY - 10.4, 8.0), (4.5, 0.8, 2.2), GLOW, 0.2)
+    window((PX - 8.0 + i * 8.0, PY - 10.0, 8.6), (0, -1, 0), 4.4, 2.2, 1)
+doorway((PX - 12.0, PY - 3.0, 2.0), (-1, 0, 0), 5.0, 7.6)
+window((PX - 12.0, PY + 5.0, 9.0), (-1, 0, 0), 3.6, 2.2, 1)
+box((PX, PY, 2.0 + 0.6), (24.8, 20.8, 1.2), STEEL, 0.2)          # plinth course
+box((PX + 5.0, PY - 3.0, 2.0 + 16.0), (6.0, 5.0, 2.0), TUBE, 0.3)  # roof unit
+box((PX + 5.0, PY - 5.7, 2.0 + 16.0), (4.6, 0.3, 1.2), DOOR, 0.0)  # its louvre
+cylinder((PX + 9.0, PY + 3.0, 2.0 + 16.2), 1.3, 2.4, TRIM, 10, 0.15)
+cylinder((PX + 9.0, PY + 3.0, 2.0 + 17.6), 1.8, 0.4, TUBE, 10, 0.1)
 # Panel seams: thin strips break the plant's large camera-facing walls
 # into painted plates, so the block does not read as a bare primitive.
 for x in (PX - 8.0, PX, PX + 8.0):
@@ -474,10 +621,18 @@ for z in (2.0 + 4.0, 2.0 + 11.0):
     box((PX - 11.9, PY, z), (0.3, 19.6, 0.3), PANEL_SEAM, 0.0)
 SX, SY = PX - 8.0, PY + 4.0  # condenser stack
 cylinder((SX, SY, 2.0 + 21.0), 4.2, 42.0, RUST, 14, 0.5)
-cylinder((SX, SY, 2.0 + 38.0), 5.2, 2.0, SHELL, 14, 0.4)
-cylinder((SX, SY, 2.0 + 30.0), 5.0, 1.4, SHELL, 14, 0.4)
+ring((SX, SY, 2.0 + 38.0), 5.2, 4.0, 2.0, SHELL, 14)
+ring((SX, SY, 2.0 + 30.0), 5.0, 4.0, 1.4, SHELL, 14)
+ring((SX, SY, 2.0 + 17.0), 4.7, 4.0, 0.9, RIB, 14)       # roof flashing
+cylinder((SX, SY, 2.0 + 41.6), 4.5, 1.0, SOOT, 14, 0.2)      # sooted lip
+cylinder((SX, SY, 2.0 + 42.05), 3.4, 0.2, SOOT, 14, 0.0)     # dark bore
+tube((SX - 4.5, SY - 1.2, 2.0 + 15.2), (SX - 4.5, SY - 1.2, 2.0 + 37.0), 0.3, TRIM, 6, 0.0)
+tube((SX - 4.2, SY - 2.4, 2.0 + 15.2), (SX - 4.2, SY - 2.4, 2.0 + 37.0), 0.3, TRIM, 6, 0.0)
 EX, EY = PX + 6.0, PY + 9.0  # exhaust pipe
 cylinder((EX, EY, 2.0 + 10.0), 3.0, 20.0, TUBE, 12, 0.4)
+ring((EX, EY, 2.0 + 19.4), 3.5, 2.8, 1.0, RIB, 12)
+ring((EX, EY, 2.0 + 15.0), 3.3, 2.8, 0.6, RIB, 12)
+cylinder((EX, EY, 2.0 + 20.05), 2.4, 0.2, SOOT, 12, 0.0)
 
 # --- Brass tanks to the right of the hab, between the apron and the road.
 MODULE = "storage"
@@ -494,27 +649,102 @@ for i, (x, y) in enumerate(TANKS):
     for part in (body, cap):
         for poly in part.data.polygons:
             poly.use_smooth = True
-    box((x, y, 11.5), (12.2, 0.8, 1.2), STEEL, 0.2)
+    for z in (3.2, 8.0, 12.8, 15.6):  # raised hoops
+        ring((x, y, z), 6.05, 5.6, 0.7, BAND, 24)
+    cylinder((x, y, 19.1), 1.5, 0.9, TRIM, 10, 0.15)     # fill hatch
+    cylinder((x, y, 19.7), 1.0, 0.5, BAND, 10, 0.1)
+    # A feed pipe down the camera side, with a valve wheel.
+    px_, py_ = x - 4.4, y - 4.4
+    tube((px_, py_, 2.0), (px_, py_, 14.5), 0.42, TUBE, 8, 0.0)
+    tube((px_, py_, 14.5), (x - 3.0, y - 3.0, 16.6), 0.42, TUBE, 8, 0.0)
+    cylinder((px_ - 0.5, py_ - 0.5, 7.0), 1.0, 0.3, RUST, 10, 0.05,
+             (math.pi / 2, 0, math.radians(-45)))
 
 # --- Comms mast with a dish behind the hab, off the walked ring round it.
 MODULE = "communications"
 MX, MY = MAST
 cylinder((MX, MY, 1.0), 3.5, 2.0, STEEL, 8, 0.3)
-cylinder((MX, MY, 2.0 + 20.0), 0.9, 40.0, TUBE, 8, 0.2)
-cylinder((MX, MY, 2.0 + 40.5), 1.6, 1.4, GLOW, 8, 0.2)
-bpy.ops.mesh.primitive_uv_sphere_add(segments=16, ring_count=8, radius=6.0, location=(0, 0, 0))
-dish = bpy.context.active_object
+cylinder((MX, MY, 2.0 + 20.5), 0.9, 41.0, TUBE, 8, 0.2)
+cylinder((MX, MY, 2.0 + 1.0), 1.5, 2.0, RIB, 8, 0.2)         # base sleeve
+for k in range(3):                                            # guy struts
+    a = math.tau * k / 3 + 0.5
+    tube((MX + math.cos(a) * 3.0, MY + math.sin(a) * 3.0, 2.0), (MX, MY, 2.0 + 9.0), 0.22, TRIM, 6, 0.0)
+# The reflector crowns the mast: a shallow faceted paraboloid that opens to
+# the sky with a slight lean to the sun side, so the game cameras look down
+# into its lit bowl. It rides above the height a standing scientist covers
+# on screen, so a scientist at the crystal node beside the mast stays in
+# view at the follow and seat cameras. A rim hoop, eight back ribs and a
+# hub give the back its form; the beacon lamp tops the feed horn. It stays
+# inside the mast's first-person clearance box (ego.rs STATION_SOLIDS: 7
+# units either side of the mast in x, 9 toward the camera and 5 away in y),
+# which a viewer test checks against the model.
+DISH_R, DISH_DEPTH = 4.0, 1.2
+dish_axis = Vector((-0.30, -0.12, 0.95)).normalized()
+MAST_TOP = Vector((MX, MY, 2.0 + 41.0))
+dish_at = MAST_TOP + dish_axis * (DISH_DEPTH + 1.6)
+dm = Matrix.Translation(dish_at) @ dish_axis.to_track_quat("Z", "Y").to_matrix().to_4x4()
+
+
+def dish_z(r):
+    return DISH_DEPTH * (r / DISH_R) ** 2 - DISH_DEPTH
+
+
 bm = bmesh.new()
-bm.from_mesh(dish.data)
-bmesh.ops.delete(bm, geom=[v for v in bm.verts if v.co.z > 1.5], context="VERTS")
-bm.to_mesh(dish.data)
+segs, rows = 16, 4
+apex = bm.verts.new((0, 0, dish_z(0)))
+loops = []
+for r_i in range(1, rows + 1):
+    r = DISH_R * r_i / rows
+    loops.append([bm.verts.new((math.cos(math.tau * k / segs) * r, math.sin(math.tau * k / segs) * r,
+                                dish_z(r))) for k in range(segs)])
+for k in range(segs):
+    n = (k + 1) % segs
+    bm.faces.new((apex, loops[0][k], loops[0][n]))
+    for r_i in range(rows - 1):
+        bm.faces.new((loops[r_i][k], loops[r_i + 1][k], loops[r_i + 1][n], loops[r_i][n]))
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+for f in bm.faces:
+    if f.normal.z < 0:
+        f.normal_flip()
+me = bpy.data.meshes.new("dish reflector")
+bm.to_mesh(me)
 bm.free()
-dish.scale = (1, 1, 0.55)
-bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-dish.location = (MX, MY - 1.5, 2.0 + 31.0)
-dish.rotation_euler = (math.radians(-60), 0, math.radians(-30))
-add(dish, SHELL)
-dish.modifiers.new("shell", "SOLIDIFY").thickness = 0.6
+dish = bpy.data.objects.new("dish reflector", me)
+scene.collection.objects.link(dish)
+dish.matrix_world = dm
+add(dish, DISH)
+shell_mod = dish.modifiers.new("shell", "SOLIDIFY")
+shell_mod.thickness = 0.35
+shell_mod.offset = -1.0
+rim_hoop = ring((0, 0, 0), DISH_R + 0.28, DISH_R - 0.12, 0.55, RIB, 16)
+rim_hoop.matrix_world = dm @ Matrix.Translation((0, 0, -0.1))
+for k in range(8):                                            # back ribs
+    a = math.tau * k / 8 + math.tau / 32
+    pts = [dm @ Vector((math.cos(a) * r, math.sin(a) * r, dish_z(r) - 0.4))
+           for r in (1.0, DISH_R * 0.55, DISH_R - 0.1)]
+    for p0, p1 in zip(pts, pts[1:]):
+        tube(p0, p1, 0.2, RIB, 4, 0.0)
+hub = cylinder(dm @ Vector((0, 0, -DISH_DEPTH - 0.6)), 1.2, 1.0, TRIM, 10, 0.15)
+hub.rotation_euler = dm.to_euler()
+tube(MAST_TOP - Vector((0, 0, 0.6)), dm @ Vector((0, 0, -DISH_DEPTH - 0.9)), 0.6, TRIM, 6, 0.0)
+ring(MAST_TOP - Vector((0, 0, 0.8)), 1.4, 0.8, 1.4, TRIM, 8)    # mast clamp
+ring((MX, MY, 2.0 + 20.0), 1.25, 0.8, 0.7, RIB, 8)             # mast joint
+# Feed horn on three struts, in the dish's own frame.
+bpy.context.view_layer.update()
+feed = dm @ Vector((0, 0, 2.0))
+for k in range(3):
+    a = math.tau * k / 3 + 0.4
+    rim = dm @ Vector((math.cos(a) * (DISH_R - 0.3), math.sin(a) * (DISH_R - 0.3), -0.1))
+    tube(rim, feed, 0.14, TRIM, 5, 0.0)
+horn = cylinder(feed, 0.6, 1.0, TRIM, 8, 0.1)
+horn.rotation_euler = dm.to_euler()
+lamp_parts = (
+    cylinder(dm @ Vector((0, 0, 2.6)), 1.05, 0.3, TRIM, 8, 0.05),      # lamp collar
+    cylinder(dm @ Vector((0, 0, 3.3)), 0.95, 1.1, GLOW, 8, 0.1),       # beacon
+    cylinder(dm @ Vector((0, 0, 4.0)), 1.0, 0.3, TRIM, 8, 0.05),       # lamp cap
+)
+for part in lamp_parts:
+    part.rotation_euler = dm.to_euler()
 
 if SPACIOUS:
     # A low working apron leaves the view across the court open. Physical

@@ -231,7 +231,9 @@ fn horizon_relief(p: Vec2, s: f32, middle: Vec2, ranges: &[Massif]) -> f32 {
         } else {
             0.55 + 0.45 * (-(r * r) * 1.5).exp()
         };
-        let crag = 1.0 + (0.15 + 0.5 * m.sharp) * (ridged(p, 150.0, 4, 0x5f1e_a3c7) - 0.45);
+        // Two octaves only: finer crags are smaller than the ring's far rows
+        // and showed on the skyline as a row of teeth.
+        let crag = 1.0 + (0.15 + 0.5 * m.sharp) * (ridged(p, 150.0, 2, 0x5f1e_a3c7) - 0.45);
         let peak = m.height * across * along * crag * smooth(MASSIF_FROM * 0.5, m.distance, s);
         // Fixed rounding adds k/4 even when a peak reaches zero. Switching
         // that contribution off at its bearing edge made radial cliff seams.
