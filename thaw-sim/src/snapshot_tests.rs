@@ -30,6 +30,7 @@ mod lua_research_aware_rules_tests;
 mod lua_research_thaw_tests;
 mod pollution_threshold_event_tests;
 mod research_event_tests;
+mod scenario_goal_tests;
 mod structure_event_tests;
 
 type Script = BTreeMap<u64, Vec<(u32, Action)>>;

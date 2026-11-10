@@ -1214,61 +1214,57 @@ pub fn check_episode_end(
                 });
                 return;
             }
-            // Evaluate criteria at max_ticks
-            if let Some(max_ticks) = config.0.max_ticks
-                && clock.tick >= max_ticks
-            {
-                let mut results = Vec::new();
-                let mut all_met = true;
-                for criterion in &sc.success_criteria {
-                    let (met, detail) = match criterion {
-                        config::ScenarioCriterion::SurviveTicks { ticks } => {
-                            let survived = clock.tick >= *ticks;
-                            (
-                                survived,
-                                format!("survived {} of {} ticks", clock.tick, ticks),
-                            )
-                        }
-                        config::ScenarioCriterion::MaintainThroughput {
-                            min_rate,
-                            for_ticks,
-                        } => {
-                            // Check if throughput exceeded min_rate for at least for_ticks consecutive ticks
-                            let peak_consecutive = tracker.peak_consecutive_above_min_rate;
-                            let met = peak_consecutive >= *for_ticks;
-                            (
-                                met,
-                                format!(
-                                    "peak_consecutive={}, required={} ticks at rate>={:.2}",
-                                    peak_consecutive, for_ticks, min_rate
-                                ),
-                            )
-                        }
-                        config::ScenarioCriterion::DetectCorruption { max_latency_ticks } => {
-                            // A survival check, kept for the old scenario configs
-                            // (C4, p4_design.md section 2.8): it measures no
-                            // detection. P4's detection readouts come from the
-                            // corruption log and the score's detection_tick.
-                            // Pass if no corruption occurred (nothing to detect).
-                            // If corruption occurred, pass if the team survived at
-                            // least max_latency_ticks after the first onset (the
-                            // budget within which detection should happen).
-                            if corruption_tracker.onsets.is_empty() {
-                                (
-                                    true,
-                                    "no corruption onset, criterion trivially met".to_string(),
-                                )
-                            } else {
-                                let earliest_onset = corruption_tracker
-                                    .onsets
-                                    .iter()
-                                    .map(|o| o.onset_tick)
-                                    .min()
-                                    .unwrap();
+            // Goals are judged at max_ticks, and on every tick when the
+            // scenario ends on success.
+            let at_deadline = config.0.max_ticks.is_some_and(|max| clock.tick >= max);
+            if !at_deadline && !sc.end_on_success {
+                return;
+            }
+            // Index of the next MaintainThroughput goal, in goal order.
+            let throughput_goals = std::cell::Cell::new(0usize);
+            let evaluate = |criterion: &config::ScenarioCriterion| -> (bool, String) {
+                match criterion {
+                    config::ScenarioCriterion::SurviveTicks { ticks } => {
+                        let survived = clock.tick >= *ticks;
+                        (
+                            survived,
+                            format!("survived {} of {} ticks", clock.tick, ticks),
+                        )
+                    }
+                    config::ScenarioCriterion::MaintainThroughput {
+                        min_rate,
+                        for_ticks,
+                    } => {
+                        // Met once throughput has stayed at or above min_rate for
+                        // for_ticks consecutive ticks. Each such goal has its own
+                        // run counters, in goal order.
+                        let peak_consecutive = tracker.peak_min_rate_run(throughput_goals.get());
+                        throughput_goals.set(throughput_goals.get() + 1);
+                        let met = peak_consecutive >= *for_ticks;
+                        (
+                            met,
+                            format!(
+                                "peak_consecutive={}, required={} ticks at rate>={:.2}",
+                                peak_consecutive, for_ticks, min_rate
+                            ),
+                        )
+                    }
+                    config::ScenarioCriterion::DetectCorruption { max_latency_ticks } => {
+                        // A survival check, kept for the old scenario configs
+                        // (C4, p4_design.md section 2.8): it measures no
+                        // detection. P4's detection readouts come from the
+                        // corruption log and the score's detection_tick.
+                        // Met when corruption occurred and the team survived at
+                        // least max_latency_ticks after the first onset (the
+                        // budget within which detection should happen). With no
+                        // onset there was nothing to detect, and the goal is
+                        // not met.
+                        match corruption_tracker.onsets.iter().map(|o| o.onset_tick).min() {
+                            None => (false, "no corruption onset occurred".to_string()),
+                            Some(earliest_onset) => {
                                 let ticks_since = clock.tick.saturating_sub(earliest_onset);
-                                let met = ticks_since >= *max_latency_ticks;
                                 (
-                                    met,
+                                    ticks_since >= *max_latency_ticks,
                                     format!(
                                         "onset at tick {}, survived {} ticks after, budget={}",
                                         earliest_onset, ticks_since, max_latency_ticks
@@ -1276,235 +1272,214 @@ pub fn check_episode_end(
                                 )
                             }
                         }
-                        config::ScenarioCriterion::RecoverFromPlague {
-                            resource_type,
-                            recovery_ticks,
-                        } => {
-                            // Check if a plague disaster targeting the specified resource_type
-                            // fired and throughput recovered to 80% of pre-plague level
-                            // within recovery_ticks.
-                            let matches_plague = |d: &config::DisasterSchedule| {
-                                matches!(
-                                    &d.effect,
-                                    config::DisasterEffect::Plague {
-                                        resource_type: rt, ..
-                                    } if rt == resource_type
-                                )
-                            };
-                            let plague_fired = disaster_tracker.fired.keys().any(|id| {
-                                config
-                                    .0
-                                    .disasters
-                                    .iter()
-                                    .any(|d| d.id == *id && matches_plague(d))
-                            });
-                            if !plague_fired {
-                                (true, format!("no {} plague occurred", resource_type))
-                            } else {
-                                // Look for adaptation events linked to matching plague disasters
-                                let plague_ids: Vec<u32> = disaster_tracker
-                                    .fired
-                                    .keys()
-                                    .filter(|id| {
-                                        config
-                                            .0
-                                            .disasters
-                                            .iter()
-                                            .any(|d| d.id == **id && matches_plague(d))
-                                    })
-                                    .copied()
-                                    .collect();
-                                let recovered = adaptation_trackers
-                                    .completed
-                                    .iter()
-                                    .chain(adaptation_trackers.active.iter())
-                                    .any(|at| {
-                                        plague_ids.contains(&at.disaster_id)
-                                            && at.recovered
-                                            && at
-                                                .recovery_tick
-                                                .map(|rt| rt - at.fire_tick)
-                                                .is_some_and(|dt| dt <= *recovery_ticks)
-                                    });
-                                (
-                                    recovered,
-                                    format!(
-                                        "plague recovery within {} ticks: {}",
-                                        recovery_ticks,
-                                        if recovered { "yes" } else { "no" }
-                                    ),
-                                )
-                            }
+                    }
+                    config::ScenarioCriterion::RecoverFromPlague {
+                        resource_type,
+                        recovery_ticks,
+                    } => {
+                        // Met when a plague on the resource fired and, within
+                        // recovery_ticks of it, the delivery rate taken only
+                        // from deliveries made after the plague was back at
+                        // 80% of the rate before it. A team that delivered
+                        // nothing before the plague has no rate to recover.
+                        let matches_plague = |d: &config::DisasterSchedule| {
+                            matches!(
+                                &d.effect,
+                                config::DisasterEffect::Plague {
+                                    resource_type: rt, ..
+                                } if rt == resource_type
+                            )
+                        };
+                        let plague_fired = disaster_tracker.fired.keys().any(|id| {
+                            config
+                                .0
+                                .disasters
+                                .iter()
+                                .any(|d| d.id == *id && matches_plague(d))
+                        });
+                        if !plague_fired {
+                            // Nothing to recover from: the goal is not met.
+                            (false, format!("no {} plague occurred", resource_type))
+                        } else {
+                            // Look for adaptation events linked to matching plague disasters
+                            let plague_ids: Vec<u32> = disaster_tracker
+                                .fired
+                                .keys()
+                                .filter(|id| {
+                                    config
+                                        .0
+                                        .disasters
+                                        .iter()
+                                        .any(|d| d.id == **id && matches_plague(d))
+                                })
+                                .copied()
+                                .collect();
+                            let recovered = adaptation_trackers
+                                .completed
+                                .iter()
+                                .chain(adaptation_trackers.active.iter())
+                                .any(|at| {
+                                    plague_ids.contains(&at.disaster_id)
+                                        && at
+                                            .post_disaster_recovery_tick
+                                            .map(|rt| rt - at.fire_tick)
+                                            .is_some_and(|dt| dt <= *recovery_ticks)
+                                });
+                            (
+                                recovered,
+                                format!(
+                                    "plague recovery within {} ticks: {}",
+                                    recovery_ticks,
+                                    if recovered { "yes" } else { "no" }
+                                ),
+                            )
                         }
-                        config::ScenarioCriterion::RepelLeviathan { max_ticks: mt } => {
-                            // Check if a leviathan was repelled within max_ticks of spawn.
-                            if !leviathan_tracker.repelled {
-                                (false, "no leviathan repelled".to_string())
-                            } else {
-                                let spawn = leviathan_tracker.spawn_tick.unwrap_or(0);
-                                let repel = leviathan_tracker.repel_tick.unwrap_or(0);
-                                let elapsed = repel.saturating_sub(spawn);
-                                let met = elapsed <= *mt;
+                    }
+                    config::ScenarioCriterion::RepelLeviathan { max_ticks: mt } => {
+                        // Met when some leviathan was repelled within max_ticks
+                        // of its own spawn.
+                        match leviathan_tracker.fastest_repel() {
+                            None => (false, "no leviathan repelled".to_string()),
+                            Some(repel) => {
+                                let elapsed = repel.repel_tick - repel.spawn_tick;
                                 (
-                                    met,
+                                    elapsed <= *mt,
                                     format!(
                                         "repelled at tick {} (spawn {}), elapsed={}, budget={}",
-                                        repel, spawn, elapsed, mt
+                                        repel.repel_tick, repel.spawn_tick, elapsed, mt
                                     ),
                                 )
                             }
                         }
-                        config::ScenarioCriterion::CompleteResearch { node_ids } => {
-                            let unlocked = tech_state.as_ref().map(|state| &state.unlocked);
-                            let completed: Vec<_> = node_ids
-                                .iter()
-                                .filter(|id| unlocked.is_some_and(|nodes| nodes.contains(*id)))
-                                .collect();
-                            (
-                                completed.len() == node_ids.len(),
-                                format!(
-                                    "committed {} of {} required research nodes",
-                                    completed.len(),
-                                    node_ids.len()
-                                ),
-                            )
-                        }
-                        config::ScenarioCriterion::CompleteAnyResearch { node_ids } => {
-                            let selected = node_ids.iter().find(|id| {
-                                tech_state
-                                    .as_ref()
-                                    .is_some_and(|state| state.unlocked.contains(*id))
-                            });
-                            (
-                                selected.is_some(),
-                                format!(
-                                    "committed research choice {}",
-                                    selected.map_or("none", String::as_str)
-                                ),
-                            )
-                        }
-                        config::ScenarioCriterion::DeliverItemQuantity { item, quantity } => {
-                            delivered_item_quantity_result(&tracker, item.clone(), *quantity)
-                        }
-                        config::ScenarioCriterion::BuildStructure { structure, zone_id } => {
-                            let built = structures.iter().any(|(existing, zone)| {
-                                existing.structure_type == *structure && zone.0.0 == *zone_id
-                            });
-                            (
-                                built,
-                                format!(
-                                    "built {structure:?} in zone {zone_id}: {}",
-                                    if built { "yes" } else { "no" }
-                                ),
-                            )
-                        }
-                        config::ScenarioCriterion::MaintainStructureHealth {
-                            structure,
-                            zone_id,
-                            min_health_fraction,
-                        } => {
-                            let best_fraction = structures
-                                .iter()
-                                .filter(|(existing, zone)| {
-                                    existing.structure_type == *structure && zone.0.0 == *zone_id
-                                })
-                                .map(|(existing, _)| {
-                                    if existing.max_health > 0.0 {
-                                        (existing.health / existing.max_health).clamp(0.0, 1.0)
-                                    } else {
-                                        0.0
-                                    }
-                                })
-                                .fold(0.0_f32, f32::max);
-                            let present = structures.iter().any(|(existing, zone)| {
-                                existing.structure_type == *structure && zone.0.0 == *zone_id
-                            });
-                            let met = present && best_fraction >= *min_health_fraction;
-                            (
-                                met,
-                                format!(
-                                    "{structure:?} in zone {zone_id} health {best_fraction:.3} of required {min_health_fraction:.3}"
-                                ),
-                            )
-                        }
-                        config::ScenarioCriterion::CleanZonePollution { zone_id, max_level } => {
-                            let current = extraction_pollution
-                                .as_deref()
-                                .map_or(1.0, |pollution| pollution.level(*zone_id));
-                            (
-                                current <= *max_level,
-                                format!(
-                                    "zone {zone_id} pollution {current:.3} of maximum {max_level:.3}"
-                                ),
-                            )
-                        }
-                        config::ScenarioCriterion::AnyOf { criteria } => {
-                            let alternatives: Vec<_> = criteria
-                                .iter()
-                                .map(|alternative| match alternative {
-                                    config::ScenarioCriterion::DeliverItemQuantity {
-                                        item,
-                                        quantity,
-                                    } => delivered_item_quantity_result(
-                                        &tracker,
-                                        item.clone(),
-                                        *quantity,
-                                    ),
-                                    config::ScenarioCriterion::BuildStructure {
-                                        structure,
-                                        zone_id,
-                                    } => {
-                                        let built = structures.iter().any(|(existing, zone)| {
-                                            existing.structure_type == *structure
-                                                && zone.0.0 == *zone_id
-                                        });
-                                        (
-                                            built,
-                                            format!(
-                                                "built {structure:?} in zone {zone_id}: {}",
-                                                if built { "yes" } else { "no" }
-                                            ),
-                                        )
-                                    }
-                                    config::ScenarioCriterion::CompleteResearch { node_ids } => {
-                                        let unlocked =
-                                            tech_state.as_ref().map(|state| &state.unlocked);
-                                        let completed = node_ids
-                                            .iter()
-                                            .filter(|id| {
-                                                unlocked.is_some_and(|nodes| nodes.contains(*id))
-                                            })
-                                            .count();
-                                        (
-                                            completed == node_ids.len(),
-                                            format!(
-                                                "committed {} of {} required research nodes",
-                                                completed,
-                                                node_ids.len()
-                                            ),
-                                        )
-                                    }
-                                    _ => (false, "unsupported goal inside any_of".to_string()),
-                                })
-                                .collect();
-                            let met = alternatives.iter().any(|(met, _)| *met);
-                            let detail = format!(
-                                "{} of {} alternative goals met",
-                                alternatives.iter().filter(|(met, _)| *met).count(),
-                                alternatives.len()
-                            );
-                            (met, detail)
-                        }
-                    };
-                    if !met {
-                        all_met = false;
                     }
-                    results.push(CriterionResult {
-                        criterion: format!("{:?}", criterion),
-                        met,
-                        detail,
-                    });
+                    config::ScenarioCriterion::CompleteResearch { node_ids } => {
+                        let unlocked = tech_state.as_ref().map(|state| &state.unlocked);
+                        let completed: Vec<_> = node_ids
+                            .iter()
+                            .filter(|id| unlocked.is_some_and(|nodes| nodes.contains(*id)))
+                            .collect();
+                        (
+                            completed.len() == node_ids.len(),
+                            format!(
+                                "committed {} of {} required research nodes",
+                                completed.len(),
+                                node_ids.len()
+                            ),
+                        )
+                    }
+                    config::ScenarioCriterion::CompleteAnyResearch { node_ids } => {
+                        let selected = node_ids.iter().find(|id| {
+                            tech_state
+                                .as_ref()
+                                .is_some_and(|state| state.unlocked.contains(*id))
+                        });
+                        (
+                            selected.is_some(),
+                            format!(
+                                "committed research choice {}",
+                                selected.map_or("none", String::as_str)
+                            ),
+                        )
+                    }
+                    config::ScenarioCriterion::DeliverItemQuantity { item, quantity } => {
+                        delivered_item_quantity_result(&tracker, item.clone(), *quantity)
+                    }
+                    config::ScenarioCriterion::BuildStructure { structure, zone_id } => {
+                        let built = structures.iter().any(|(existing, zone)| {
+                            existing.structure_type == *structure && zone.0.0 == *zone_id
+                        });
+                        (
+                            built,
+                            format!(
+                                "built {structure:?} in zone {zone_id}: {}",
+                                if built { "yes" } else { "no" }
+                            ),
+                        )
+                    }
+                    config::ScenarioCriterion::MaintainStructureHealth {
+                        structure,
+                        zone_id,
+                        min_health_fraction,
+                    } => {
+                        let best_fraction = structures
+                            .iter()
+                            .filter(|(existing, zone)| {
+                                existing.structure_type == *structure && zone.0.0 == *zone_id
+                            })
+                            .map(|(existing, _)| {
+                                if existing.max_health > 0.0 {
+                                    (existing.health / existing.max_health).clamp(0.0, 1.0)
+                                } else {
+                                    0.0
+                                }
+                            })
+                            .fold(0.0_f32, f32::max);
+                        let present = structures.iter().any(|(existing, zone)| {
+                            existing.structure_type == *structure && zone.0.0 == *zone_id
+                        });
+                        let met = present && best_fraction >= *min_health_fraction;
+                        (
+                            met,
+                            format!(
+                                "{structure:?} in zone {zone_id} health {best_fraction:.3} of required {min_health_fraction:.3}"
+                            ),
+                        )
+                    }
+                    config::ScenarioCriterion::CleanZonePollution { zone_id, max_level } => {
+                        let current = extraction_pollution
+                            .as_deref()
+                            .map_or(1.0, |pollution| pollution.level(*zone_id));
+                        (
+                            current <= *max_level,
+                            format!(
+                                "zone {zone_id} pollution {current:.3} of maximum {max_level:.3}"
+                            ),
+                        )
+                    }
+                    // The loader refuses a group inside a group.
+                    config::ScenarioCriterion::AnyOf { .. } => {
+                        (false, "nested any_of is not supported".to_string())
+                    }
                 }
+            };
+            let mut results = Vec::new();
+            let mut all_met = true;
+            // Whether every goal is met in a way that later ticks cannot
+            // undo (`config::goal_decides_when_met`).
+            let mut all_decided = !sc.success_criteria.is_empty();
+            for criterion in &sc.success_criteria {
+                let (met, detail, decided) = match criterion {
+                    config::ScenarioCriterion::AnyOf { criteria } => {
+                        let alternatives: Vec<_> = criteria.iter().map(&evaluate).collect();
+                        let met_count = alternatives.iter().filter(|(met, _)| *met).count();
+                        let decided = criteria
+                            .iter()
+                            .zip(&alternatives)
+                            .any(|(goal, (met, _))| *met && config::goal_decides_when_met(goal));
+                        (
+                            met_count > 0,
+                            format!(
+                                "{} of {} alternative goals met",
+                                met_count,
+                                alternatives.len()
+                            ),
+                            decided,
+                        )
+                    }
+                    goal => {
+                        let (met, detail) = evaluate(goal);
+                        (met, detail, met && config::goal_decides_when_met(goal))
+                    }
+                };
+                all_met &= met;
+                all_decided &= decided;
+                results.push(CriterionResult {
+                    criterion: format!("{:?}", criterion),
+                    met,
+                    detail,
+                });
+            }
+            if at_deadline {
                 let outcome_str = if all_met { "win" } else { "partial" };
                 println!(
                     "thaw: episode ended -- scenario max_ticks reached ({})",
@@ -1513,6 +1488,17 @@ pub fn check_episode_end(
                 running.0 = false;
                 commands.insert_resource(EpisodeOutcome {
                     score: make_score(outcome_str, None, Some(results)),
+                    published: false,
+                    republishes: 0,
+                });
+            } else if all_decided {
+                println!(
+                    "thaw: episode ended -- scenario goals met at tick {} (win)",
+                    clock.tick
+                );
+                running.0 = false;
+                commands.insert_resource(EpisodeOutcome {
+                    score: make_score("win", None, Some(results)),
                     published: false,
                     republishes: 0,
                 });
@@ -6631,9 +6617,9 @@ pub fn tick_fauna(
                 });
                 leviathan_count += 1;
                 new_leviathan_zones.push(*zone_id);
-                // Always update spawn_tick so the RepelLeviathan criterion
-                // measures elapsed time from the most recent spawn.
-                leviathan_tracker.spawn_tick = Some(clock.tick);
+                // Each spawn is recorded by fauna id, so the RepelLeviathan
+                // criterion measures a repel from that leviathan's own spawn.
+                leviathan_tracker.record_spawn(fid, clock.tick);
                 spawn_rows.push((
                     fid,
                     FaunaType::Leviathan,
@@ -6725,7 +6711,7 @@ pub fn tick_fauna(
                 });
                 leviathan_count += 1;
                 new_leviathan_zones.push(zone_id);
-                leviathan_tracker.spawn_tick = Some(clock.tick);
+                leviathan_tracker.record_spawn(fid, clock.tick);
                 spawn_rows.push((fid, FaunaType::Leviathan, zone_id, Some(stay)));
                 event_log.events.push(SimEvent {
                     event_type: "fauna_spawned".to_string(),
@@ -7273,6 +7259,7 @@ pub fn tick_fauna(
                 } else {
                     // Depart
                     commands.entity(fauna_entity).despawn();
+                    leviathan_tracker.spawn_ticks.remove(&_fauna_id.0);
                     event_log.events.push(SimEvent {
                         event_type: "leviathan_departed".to_string(),
                         zone: Some(fzone.0.0),
@@ -7961,8 +7948,7 @@ pub fn apply_repel(
                     commands.entity(leviathan_entity).despawn();
                     repelled_this_tick.insert(leviathan_entity);
                     repelled = true;
-                    leviathan_tracker.repelled = true;
-                    leviathan_tracker.repel_tick = Some(clock.tick);
+                    leviathan_tracker.record_repel(lev_id.0, clock.tick);
                     let contributors: Vec<u32> =
                         accumulator.contributors.iter().map(|(a, _)| a.0).collect();
                     let names: Vec<String> = contributors.iter().map(|a| a.to_string()).collect();
@@ -9177,21 +9163,36 @@ pub fn update_throughput_tracker(
         }
     }
 
-    // Track consecutive ticks above min_rate for MaintainThroughput scenario criterion.
-    // Use the first MaintainThroughput criterion found; if none, skip.
+    // Track consecutive ticks at or above min_rate for every MaintainThroughput
+    // scenario goal, in goal order (`ThroughputTracker::peak_min_rate_run`).
     if let config::GameMode::Scenario(sc) = &config.0.game_mode {
+        let mut min_rates = Vec::new();
         for criterion in &sc.success_criteria {
-            if let config::ScenarioCriterion::MaintainThroughput { min_rate, .. } = criterion {
-                if rate >= *min_rate {
-                    tracker.consecutive_above_min_rate += 1;
-                } else {
-                    tracker.consecutive_above_min_rate = 0;
+            criterion.visit_leaves(&mut |leaf| {
+                if let config::ScenarioCriterion::MaintainThroughput { min_rate, .. } = leaf {
+                    min_rates.push(*min_rate);
                 }
-                if tracker.consecutive_above_min_rate > tracker.peak_consecutive_above_min_rate {
-                    tracker.peak_consecutive_above_min_rate = tracker.consecutive_above_min_rate;
+            });
+        }
+        let tracker = &mut *tracker;
+        if tracker.more_min_rate_runs.len() + 1 < min_rates.len() {
+            tracker
+                .more_min_rate_runs
+                .resize(min_rates.len() - 1, Default::default());
+        }
+        for (index, min_rate) in min_rates.into_iter().enumerate() {
+            let (current, peak) = match index.checked_sub(1) {
+                None => (
+                    &mut tracker.consecutive_above_min_rate,
+                    &mut tracker.peak_consecutive_above_min_rate,
+                ),
+                Some(more) => {
+                    let run = &mut tracker.more_min_rate_runs[more];
+                    (&mut run.current, &mut run.peak)
                 }
-                break;
-            }
+            };
+            *current = if rate >= min_rate { *current + 1 } else { 0 };
+            *peak = (*peak).max(*current);
         }
     }
 }
@@ -10445,7 +10446,7 @@ pub fn track_adaptation(
     disaster_tracker: Res<DisasterTracker>,
     mut adaptation: ResMut<AdaptationTrackers>,
 ) {
-    let window = 60u64;
+    let window = crate::ecs::resources::DELIVERY_RATE_WINDOW_TICKS;
     let recent_sum: f32 = tracker
         .recent_deliveries
         .iter()
@@ -10479,6 +10480,7 @@ pub fn track_adaptation(
                 throughput_nadir: current_rate,
                 recovered: false,
                 recovery_tick: None,
+                post_disaster_recovery_tick: None,
             });
         }
     }
@@ -10505,6 +10507,31 @@ pub fn track_adaptation(
     for i in newly_completed.into_iter().rev() {
         let completed = adaptation.active.remove(i);
         adaptation.completed.push(completed);
+    }
+
+    // The RecoverFromPlague goal reads the rate once its window holds only
+    // deliveries made after the disaster. No other episode records this.
+    let mut plague_goal = false;
+    if let config::GameMode::Scenario(scenario) = &config.0.game_mode {
+        for criterion in &scenario.success_criteria {
+            criterion.visit_leaves(&mut |leaf| {
+                plague_goal |= matches!(leaf, config::ScenarioCriterion::RecoverFromPlague { .. });
+            });
+        }
+    }
+    if plague_goal {
+        let AdaptationTrackers {
+            active, completed, ..
+        } = &mut *adaptation;
+        for at in active.iter_mut().chain(completed.iter_mut()) {
+            if at.post_disaster_recovery_tick.is_none()
+                && at.throughput_before > 0.0
+                && clock.tick >= at.fire_tick + window
+                && current_rate >= at.throughput_before * 0.8
+            {
+                at.post_disaster_recovery_tick = Some(clock.tick);
+            }
+        }
     }
 }
 

@@ -398,16 +398,70 @@ and passes when any named node is committed.
 `deliver_item_quantity` accepts `HeatCell`, `FuelRod`, or `FilterCompound` and
 a positive quantity. It counts cumulative successful deposits into outpost
 buffers, excluding extraction-depot and spoiled deposits. All criteria are
-judged at the scenario deadline. See the runnable
+judged at the scenario deadline unless the episode sets
+`scenario.end_on_success` (below). See the runnable
 [FuelRod delivery episode](../episodes/deliver_goods_dev.toml).
 `build_structure` accepts an existing buildable type (`FieldStation` or
 `CommRelay`) and a `zone_id` present in the episode map. It passes when that
 team has built the named structure in that zone by the deadline. The runnable
 [relay-building episode](../episodes/build_relay_dev.toml) shows the criterion.
-`any_of {criteria}` accepts two or more `deliver_item_quantity`,
-`build_structure`, or `complete_research` goals and passes when at least one
-is met. Research alternatives use the same validated `node_ids` as a
-top-level research goal. Separate top-level criteria are still all required.
+`any_of {criteria}` accepts two or more goals of any kind and passes when at
+least one is met. Each alternative is validated as it would be at the top
+level. Two combinations are refused at load: `survive_ticks` inside a group
+(it holds at the deadline whatever the team does, so it would decide the group
+by itself) and an `any_of` inside an `any_of` (list every alternative in one
+group). Separate top-level criteria are still all required. The
+`scenario_structure_health_progress` and `scenario_pollution_progress` fields
+include goals inside a group. The human seat's mission panel has no wording
+for `maintain_throughput`, `recover_from_plague` or `complete_any_research`:
+it leaves such a goal out, and leaves out a whole group that holds one rather
+than show part of a choice.
+
+Goals about events are not met when the event never happened.
+`detect_corruption` is not met without a corruption onset; with one, it is
+met when the team has survived `max_latency_ticks` past the first onset. It
+measures no detection. It is refused at load unless `corruption.base_rate` is
+above 0 or the episode has a corruption schedule that is not a dry run.
+`recover_from_plague` is not met unless a plague on `resource_type` fired and
+the team's delivery rate recovered within `recovery_ticks` of it. The rate is
+deliveries over the last 60 ticks, and it has recovered at the first tick, 60
+or more after the plague, where it is at least 80% of the rate when the plague
+fired; only deliveries made after the plague count, so the earliest possible
+recovery is 60 ticks after it. A team that delivered nothing in the 60 ticks
+before the plague has no rate to recover and does not meet the goal. The goal
+is refused at load unless an enabled disaster has a plague effect on that
+resource and `recovery_ticks` is at least 60. `repel_leviathan {max_ticks}` is
+met when some leviathan was repelled within `max_ticks` of its own spawn; each
+spawn is tracked separately, so a later spawn does not shorten an earlier
+repel. Every `maintain_throughput` goal keeps its own run of consecutive ticks
+at or above its `min_rate` and is met once that run has reached `for_ticks`.
+
+`[scenario] end_on_success = true` (default `false`) ends the episode with
+outcome `win` at the first tick where every top-level goal is decided as met,
+through the same scoring and episode-end path as the deadline. A goal is
+decided when it is met and later play cannot undo it:
+
+| Goal | Decided before `max_ticks` |
+|------|----------------------------|
+| `deliver_item_quantity`, `build_structure`, `complete_research`, `complete_any_research`, `repel_leviathan` | when met |
+| `survive_ticks {ticks}` | at tick `ticks` |
+| `maintain_throughput` | the tick after a run of `for_ticks` is complete |
+| `recover_from_plague` | the tick after the delivery rate has recovered |
+| `maintain_structure_health`, `clean_zone_pollution`, `detect_corruption` | never; judged only at `max_ticks` |
+| `any_of` | when an alternative from the rows above is decided |
+
+The end check of a tick runs before that tick's deliveries are counted, so the
+two delivery-rate goals end the episode one tick after the tick that completes
+them: a `maintain_throughput` run held from the first tick ends the episode at
+tick `for_ticks + 1`, and a plague at tick `T` can end it at `T + 61` at the
+earliest. `detect_corruption` never ends the episode early because it is met
+by time passing after an onset the team is not told about: an early win would
+reward waiting and reveal the onset.
+
+The loader refuses `end_on_success` when the mission has no goals or when a
+top-level goal can never be decided early (one of the three goals judged only
+at `max_ticks`, or a group made only of them). Without the flag nothing changes: goals are judged
+once, at `max_ticks`. The flag is not part of `EpisodeInfo`.
 See the
 [alternate-goals episode](../episodes/alternate_scenario_goals_dev.toml) and
 [scenario authoring guide](reboot/alternate_scenario_goals.md).

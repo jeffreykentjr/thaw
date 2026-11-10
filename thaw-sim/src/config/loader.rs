@@ -1005,112 +1005,181 @@ fn validate_config(config: &EpisodeConfig) -> Result<(), String> {
         }
     }
     if let crate::config::GameMode::Scenario(scenario) = &config.game_mode {
+        use crate::config::{ScenarioCriterion, goal_decides_when_met};
         for criterion in &scenario.success_criteria {
             match criterion {
-                crate::config::ScenarioCriterion::CompleteResearch { node_ids } => {
-                    let tree = config
-                        .tech_tree
-                        .as_ref()
-                        .ok_or("complete_research requires a tech_tree".to_string())?;
-                    tree.validate_objective(node_ids)?;
-                }
-                crate::config::ScenarioCriterion::CompleteAnyResearch { node_ids } => {
-                    let tree = config
-                        .tech_tree
-                        .as_ref()
-                        .ok_or("complete_any_research requires a tech_tree".to_string())?;
-                    tree.validate_any_objective(node_ids)?;
-                }
-                crate::config::ScenarioCriterion::DeliverItemQuantity { item, quantity } => {
-                    if *quantity == 0 {
-                        return Err("deliver_item_quantity quantity must be positive".to_string());
-                    }
-                    if !crate::content_registry::builtin()?.item_is_processed(item) {
-                        return Err(format!(
-                            "deliver_item_quantity item {item:?} cannot be deposited at the outpost"
-                        ));
-                    }
-                }
-                crate::config::ScenarioCriterion::BuildStructure { zone_id, .. }
-                    if !config.map.zones.iter().any(|zone| zone.zone_id == *zone_id) =>
-                {
-                    return Err(format!(
-                        "build_structure zone_id {zone_id} must name an existing map zone"
-                    ));
-                }
-                crate::config::ScenarioCriterion::MaintainStructureHealth {
-                    zone_id,
-                    min_health_fraction,
-                    ..
-                } => {
-                    if !config.map.zones.iter().any(|zone| zone.zone_id == *zone_id) {
-                        return Err(format!(
-                            "maintain_structure_health zone_id {zone_id} must name an existing map zone"
-                        ));
-                    }
-                    if !min_health_fraction.is_finite()
-                        || !(0.0..=1.0).contains(min_health_fraction)
-                        || *min_health_fraction == 0.0
-                    {
-                        return Err(
-                            "maintain_structure_health min_health_fraction must be in (0, 1]"
-                                .to_string(),
-                        );
-                    }
-                }
-                crate::config::ScenarioCriterion::CleanZonePollution { zone_id, max_level } => {
-                    if config.params.extraction_pollution_per_gather.is_none() {
-                        return Err(
-                            "clean_zone_pollution requires params.extraction_pollution_per_gather"
-                                .to_string(),
-                        );
-                    }
-                    if !config.map.zones.iter().any(|zone| zone.zone_id == *zone_id) {
-                        return Err(format!(
-                            "clean_zone_pollution zone_id {zone_id} must name an existing map zone"
-                        ));
-                    }
-                    if !max_level.is_finite() || !(0.0..=1.0).contains(max_level) {
-                        return Err("clean_zone_pollution max_level must be in [0, 1]".to_string());
-                    }
-                }
-                crate::config::ScenarioCriterion::AnyOf { criteria } => {
+                ScenarioCriterion::AnyOf { criteria } => {
                     if criteria.len() < 2 {
                         return Err("any_of requires at least two alternative goals".to_string());
                     }
                     for alternative in criteria {
                         match alternative {
-                            crate::config::ScenarioCriterion::CompleteResearch { node_ids } => {
-                                let tree = config
-                                    .tech_tree
-                                    .as_ref()
-                                    .ok_or("any_of complete_research requires a tech_tree".to_string())?;
-                                tree.validate_objective(node_ids)?;
+                            ScenarioCriterion::AnyOf { .. } => {
+                                return Err(
+                                    "any_of cannot contain another any_of; list every alternative in one group"
+                                        .to_string(),
+                                );
                             }
-                            crate::config::ScenarioCriterion::DeliverItemQuantity { item, quantity } => {
-                                if *quantity == 0 {
-                                    return Err("any_of deliver_item_quantity quantity must be positive".to_string());
-                                }
-                                if !crate::content_registry::builtin()?.item_is_processed(item) {
-                                    return Err(format!("any_of deliver_item_quantity item {item:?} cannot be deposited at the outpost"));
-                                }
+                            // Reaching a tick is not an alternative to
+                            // anything: it holds at the deadline whenever
+                            // ticks <= max_ticks and never otherwise, so the
+                            // group would always or never pass.
+                            ScenarioCriterion::SurviveTicks { .. } => {
+                                return Err(
+                                    "any_of cannot contain survive_ticks, which would decide the group by itself; make it a separate required goal"
+                                        .to_string(),
+                                );
                             }
-                            crate::config::ScenarioCriterion::BuildStructure { zone_id, .. }
-                                if !config.map.zones.iter().any(|zone| zone.zone_id == *zone_id) =>
-                            {
-                                return Err(format!("any_of build_structure zone_id {zone_id} must name an existing map zone"));
-                            }
-                            crate::config::ScenarioCriterion::BuildStructure { .. } => {}
-                            _ => return Err("any_of currently supports complete_research, deliver_item_quantity, and build_structure goals".to_string()),
+                            goal => validate_scenario_goal(config, goal)
+                                .map_err(|error| format!("any_of {error}"))?,
                         }
                     }
                 }
-                _ => {}
+                goal => validate_scenario_goal(config, goal)?,
+            }
+        }
+        if scenario.end_on_success {
+            if scenario.success_criteria.is_empty() {
+                return Err("scenario.end_on_success requires at least one goal".to_string());
+            }
+            // A goal judged only at the deadline cannot be settled before
+            // it, so the episode could never end early.
+            let never_decides = scenario.success_criteria.iter().find(|criterion| {
+                let mut decides = false;
+                criterion.visit_leaves(&mut |leaf| decides |= goal_decides_when_met(leaf));
+                !decides
+            });
+            if let Some(criterion) = never_decides {
+                return Err(format!(
+                    "scenario.end_on_success cannot take effect: {criterion:?} is judged only at max_ticks"
+                ));
             }
         }
     }
     crate::content_registry::builtin()?.validate_episode(config)?;
 
+    Ok(())
+}
+
+/// Check one concrete scenario goal against the episode it belongs to. A goal
+/// about an event must be able to see that event happen: the runtime counts
+/// such a goal as not met when the event never occurred.
+fn validate_scenario_goal(
+    config: &EpisodeConfig,
+    goal: &crate::config::ScenarioCriterion,
+) -> Result<(), String> {
+    use crate::config::ScenarioCriterion;
+    let zone_exists = |zone_id: &u32| config.map.zones.iter().any(|zone| zone.zone_id == *zone_id);
+    match goal {
+        ScenarioCriterion::CompleteResearch { node_ids } => {
+            let tree = config
+                .tech_tree
+                .as_ref()
+                .ok_or("complete_research requires a tech_tree".to_string())?;
+            tree.validate_objective(node_ids)?;
+        }
+        ScenarioCriterion::CompleteAnyResearch { node_ids } => {
+            let tree = config
+                .tech_tree
+                .as_ref()
+                .ok_or("complete_any_research requires a tech_tree".to_string())?;
+            tree.validate_any_objective(node_ids)?;
+        }
+        ScenarioCriterion::DeliverItemQuantity { item, quantity } => {
+            if *quantity == 0 {
+                return Err("deliver_item_quantity quantity must be positive".to_string());
+            }
+            if !crate::content_registry::builtin()?.item_is_processed(item) {
+                return Err(format!(
+                    "deliver_item_quantity item {item:?} cannot be deposited at the outpost"
+                ));
+            }
+        }
+        ScenarioCriterion::BuildStructure { zone_id, .. } => {
+            if !zone_exists(zone_id) {
+                return Err(format!(
+                    "build_structure zone_id {zone_id} must name an existing map zone"
+                ));
+            }
+        }
+        ScenarioCriterion::MaintainStructureHealth {
+            zone_id,
+            min_health_fraction,
+            ..
+        } => {
+            if !zone_exists(zone_id) {
+                return Err(format!(
+                    "maintain_structure_health zone_id {zone_id} must name an existing map zone"
+                ));
+            }
+            if !min_health_fraction.is_finite()
+                || !(0.0..=1.0).contains(min_health_fraction)
+                || *min_health_fraction == 0.0
+            {
+                return Err(
+                    "maintain_structure_health min_health_fraction must be in (0, 1]".to_string(),
+                );
+            }
+        }
+        ScenarioCriterion::CleanZonePollution { zone_id, max_level } => {
+            if config.params.extraction_pollution_per_gather.is_none() {
+                return Err(
+                    "clean_zone_pollution requires params.extraction_pollution_per_gather"
+                        .to_string(),
+                );
+            }
+            if !zone_exists(zone_id) {
+                return Err(format!(
+                    "clean_zone_pollution zone_id {zone_id} must name an existing map zone"
+                ));
+            }
+            if !max_level.is_finite() || !(0.0..=1.0).contains(max_level) {
+                return Err("clean_zone_pollution max_level must be in [0, 1]".to_string());
+            }
+        }
+        ScenarioCriterion::DetectCorruption { .. } => {
+            // An onset comes from exposure (base_rate above 0) or from a
+            // corruption schedule that is not a dry run.
+            let corruption = &config.corruption;
+            let scheduled = corruption.has_schedule() && !corruption.dry_run();
+            if corruption.base_rate <= 0.0 && !scheduled {
+                return Err(
+                    "detect_corruption requires corruption that can occur: set corruption.base_rate above 0 or add a corruption schedule"
+                        .to_string(),
+                );
+            }
+        }
+        ScenarioCriterion::RecoverFromPlague {
+            resource_type,
+            recovery_ticks,
+        } => {
+            // Recovery is read from deliveries made after the plague, and
+            // the first full window of those ends this many ticks after it.
+            let window = crate::ecs::resources::DELIVERY_RATE_WINDOW_TICKS;
+            if *recovery_ticks < window {
+                return Err(format!(
+                    "recover_from_plague recovery_ticks must be at least {window}, the ticks of deliveries the recovery is measured over"
+                ));
+            }
+            let plague_can_fire = config.disasters.iter().any(|disaster| {
+                disaster.enabled
+                    && matches!(
+                        &disaster.effect,
+                        crate::config::DisasterEffect::Plague { resource_type: plagued, .. }
+                            if plagued == resource_type
+                    )
+            });
+            if !plague_can_fire {
+                return Err(format!(
+                    "recover_from_plague requires an enabled plague disaster on {resource_type}"
+                ));
+            }
+        }
+        ScenarioCriterion::SurviveTicks { .. }
+        | ScenarioCriterion::MaintainThroughput { .. }
+        | ScenarioCriterion::RepelLeviathan { .. }
+        | ScenarioCriterion::AnyOf { .. } => {}
+    }
     Ok(())
 }
 
@@ -2541,6 +2610,188 @@ multiplier = 1.5
         write!(file, "{invalid_research}").unwrap();
         let error = load_episode_config(file.path()).unwrap_err();
         assert!(error.contains("unknown node missing_focus"), "{error}");
+    }
+
+    #[test]
+    fn any_of_accepts_every_goal_kind_and_rejects_meaningless_groups() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../episodes/alternate_scenario_goals_dev.toml");
+        let base = std::fs::read_to_string(path).unwrap();
+        let load = |text: String| {
+            let mut file = NamedTempFile::new().unwrap();
+            write!(file, "{text}").unwrap();
+            load_episode_config(file.path())
+        };
+        let alternative =
+            |body: &str| format!("\n[[scenario.success_criteria.criteria]]\n{body}\n");
+        let plague = "\n[[disasters]]\nid = 0\n[disasters.trigger]\ntype = \"at_tick\"\ntick = 100\n[disasters.effect]\ntype = \"plague\"\nresource_type = \"cryo_crystal\"\nzones = [1]\nconvert_to_xenoflora = false\n";
+
+        // Goals that the group used to refuse. The alternatives are appended
+        // to the last goal in the file, which is the any_of group.
+        let every_kind = [
+            "type = \"complete_any_research\"\nnode_ids = [\"thermal_focus\", \"power_focus\"]",
+            "type = \"repel_leviathan\"\nmax_ticks = 100",
+            "type = \"maintain_throughput\"\nmin_rate = 0.5\nfor_ticks = 60",
+            "type = \"maintain_structure_health\"\nstructure = \"CommRelay\"\nzone_id = 1\nmin_health_fraction = 0.5",
+            "type = \"recover_from_plague\"\nresource_type = \"cryo_crystal\"\nrecovery_ticks = 60",
+        ]
+        .map(alternative)
+        .concat();
+        let config = load(format!("{base}{every_kind}{plague}")).unwrap();
+        let crate::config::GameMode::Scenario(scenario) = &config.game_mode else {
+            panic!("example episode must be a scenario");
+        };
+        assert!(matches!(
+            &scenario.success_criteria[0],
+            crate::config::ScenarioCriterion::AnyOf { criteria } if criteria.len() == 9
+        ));
+
+        // A goal inside the group is checked as it is at the top level.
+        let error = load(format!(
+            "{base}{}",
+            alternative("type = \"maintain_structure_health\"\nstructure = \"CommRelay\"\nzone_id = 99\nmin_health_fraction = 0.5")
+        ))
+        .unwrap_err();
+        assert!(
+            error.contains("any_of maintain_structure_health zone_id 99"),
+            "{error}"
+        );
+
+        let error = load(format!(
+            "{base}{}",
+            alternative("type = \"survive_ticks\"\nticks = 10")
+        ))
+        .unwrap_err();
+        assert!(
+            error.contains("any_of cannot contain survive_ticks"),
+            "{error}"
+        );
+
+        let nested = format!(
+            "{}\n[[scenario.success_criteria.criteria.criteria]]\ntype = \"repel_leviathan\"\nmax_ticks = 1\n\n[[scenario.success_criteria.criteria.criteria]]\ntype = \"repel_leviathan\"\nmax_ticks = 2\n",
+            alternative("type = \"any_of\"")
+        );
+        let error = load(format!("{base}{nested}")).unwrap_err();
+        assert!(error.contains("cannot contain another any_of"), "{error}");
+    }
+
+    #[test]
+    fn a_goal_about_an_event_requires_an_episode_that_can_produce_it() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../episodes/alternate_scenario_goals_dev.toml");
+        let base = std::fs::read_to_string(path).unwrap();
+        let load = |text: String| {
+            let mut file = NamedTempFile::new().unwrap();
+            write!(file, "{text}").unwrap();
+            load_episode_config(file.path())
+        };
+        let goal = |body: &str| format!("\n[[scenario.success_criteria]]\n{body}\n");
+        let detect = goal("type = \"detect_corruption\"\nmax_latency_ticks = 60");
+        let recover = goal(
+            "type = \"recover_from_plague\"\nresource_type = \"cryo_crystal\"\nrecovery_ticks = 60",
+        );
+        let plague = |enabled: bool| {
+            format!(
+                "\n[[disasters]]\nid = 0\nenabled = {enabled}\n[disasters.trigger]\ntype = \"at_tick\"\ntick = 100\n[disasters.effect]\ntype = \"plague\"\nresource_type = \"cryo_crystal\"\nzones = [1]\nconvert_to_xenoflora = false\n"
+            )
+        };
+
+        // The example episode has corruption switched off and no disasters.
+        let error = load(format!("{base}{detect}")).unwrap_err();
+        assert!(
+            error.contains("detect_corruption requires corruption"),
+            "{error}"
+        );
+        let with_corruption = base.replacen("base_rate = 0.0", "base_rate = 0.01", 1);
+        assert_ne!(with_corruption, base);
+        load(format!("{with_corruption}{detect}")).unwrap();
+
+        let error = load(format!("{base}{recover}")).unwrap_err();
+        assert!(
+            error.contains(
+                "recover_from_plague requires an enabled plague disaster on cryo_crystal"
+            ),
+            "{error}"
+        );
+        let error = load(format!("{base}{recover}{}", plague(false))).unwrap_err();
+        assert!(
+            error.contains("requires an enabled plague disaster"),
+            "{error}"
+        );
+        load(format!("{base}{recover}{}", plague(true))).unwrap();
+
+        // Recovery is measured over 60 ticks of deliveries after the plague,
+        // so a shorter budget could never be met.
+        let hasty = recover.replace("recovery_ticks = 60", "recovery_ticks = 59");
+        let error = load(format!("{base}{hasty}{}", plague(true))).unwrap_err();
+        assert!(
+            error.contains("recover_from_plague recovery_ticks must be at least 60"),
+            "{error}"
+        );
+
+        // Waiting out the latency budget must not end the episode as a win.
+        let early = format!("{with_corruption}{detect}").replacen(
+            "[scenario]\n",
+            "[scenario]\nend_on_success = true\n",
+            1,
+        );
+        let error = load(early).unwrap_err();
+        assert!(
+            error.contains("end_on_success cannot take effect")
+                && error.contains("DetectCorruption"),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn end_on_success_defaults_off_and_requires_goals_that_can_be_decided_early() {
+        let episodes = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../episodes");
+        let load = |text: String| {
+            let mut file = NamedTempFile::new().unwrap();
+            write!(file, "{text}").unwrap();
+            load_episode_config(file.path())
+        };
+        let on = |name: &str| {
+            let base = std::fs::read_to_string(episodes.join(name)).unwrap();
+            let changed = base.replacen("[scenario]\n", "[scenario]\nend_on_success = true\n", 1);
+            assert_ne!(changed, base);
+            changed
+        };
+        let scenario = |config: &EpisodeConfig| match &config.game_mode {
+            crate::config::GameMode::Scenario(scenario) => scenario.clone(),
+            _ => panic!("example episode must be a scenario"),
+        };
+
+        let default =
+            load_episode_config(&episodes.join("alternate_scenario_goals_dev.toml")).unwrap();
+        assert!(!scenario(&default).end_on_success);
+        // The debug form is the snapshot fingerprint's input, and the wire
+        // and file forms are what older readers parse: none shows the flag
+        // while it is off.
+        assert!(!format!("{:?}", scenario(&default)).contains("end_on_success"));
+        assert!(
+            !serde_json::to_string(&scenario(&default))
+                .unwrap()
+                .contains("end_on_success")
+        );
+
+        let enabled = load(on("alternate_scenario_goals_dev.toml")).unwrap();
+        assert!(scenario(&enabled).end_on_success);
+        assert!(format!("{:?}", scenario(&enabled)).contains("end_on_success: true"));
+        assert_ne!(
+            crate::snapshot::config_fingerprint(&default),
+            crate::snapshot::config_fingerprint(&enabled)
+        );
+
+        // A required goal judged only at the deadline can never end early.
+        let error = load(on("structure_repair_dev.toml")).unwrap_err();
+        assert!(
+            error.contains("end_on_success cannot take effect")
+                && error.contains("MaintainStructureHealth"),
+            "{error}"
+        );
+        let error = load(on("pollution_cleanup_goal_dev.toml")).unwrap_err();
+        assert!(error.contains("CleanZonePollution"), "{error}");
     }
 
     #[test]

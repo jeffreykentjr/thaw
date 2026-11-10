@@ -1735,6 +1735,7 @@ mod tests {
                 resource_type: "unregistered".to_string(),
                 recovery_ticks: 10,
             }],
+            end_on_success: false,
         });
         if let DisasterEffect::Plague { zones, .. } = &mut config.disasters[0].effect {
             *zones = vec![3];

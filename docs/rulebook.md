@@ -607,8 +607,32 @@ require survival or throughput, detecting corruption, recovering from plague,
 repelling a leviathan, completing required or alternative research, delivering
 goods, building at a chosen site, cleaning zone pollution, or keeping a
 structure above a health threshold. An `any_of` group can offer alternate
-delivery, construction, or research goals while other listed goals remain
-required. See the
+goals of any kind except `survive_ticks` while other listed goals remain
+required.
+
+A goal about an event is met only if the event happened: `detect_corruption`
+needs a corruption onset, `recover_from_plague` a plague on its resource, and
+`repel_leviathan` a leviathan repelled within the budget counted from that
+leviathan's own spawn. An episode that cannot produce the corruption or the
+plague is refused when it loads. Recovering from a plague means delivering
+again: within `recovery_ticks` (at least 60) of the plague, the deliveries of
+some 60 ticks that all came after it must reach 80% of the rate the team had
+when it fired. A team that was delivering nothing before the plague cannot
+meet the goal.
+
+Goals are judged at `max_ticks`. With `end_on_success = true` in `[scenario]`
+(off by default) the episode instead ends with a win at the first tick where
+every goal is decided as met. A goal is decided once it holds and cannot be
+lost again: a delivery, a build, research, a repel, `survive_ticks` at its
+tick, and, one tick after the fact, a plague recovery and a
+`maintain_throughput` window held in full. `maintain_structure_health` and
+`clean_zone_pollution` describe the world at the deadline, and
+`detect_corruption` is met by time passing after an onset the team is not
+told about. These three are never decided before the deadline, so an `any_of`
+group ends the episode early only through another alternative, and a mission
+that requires one of them cannot set `end_on_success`. A loss still
+ends the episode at once, and a mission that has not won by `max_ticks` is
+scored there as before. See the
 [episode examples](../episodes/README.md#experimental-scenario-goals) and the
 [scenario-goal guide](reboot/alternate_scenario_goals.md).
 

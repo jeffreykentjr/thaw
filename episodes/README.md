@@ -136,8 +136,11 @@ scenario to pass.
 
 [`alternate_scenario_goals_dev.toml`](alternate_scenario_goals_dev.toml) lets
 the team win by delivering one FuelRod, building a CommRelay, or committing
-either research focus. `any_of` can mix delivery, construction, and research
-goals; other top-level goals remain required. See the
+either research focus. `any_of` can mix goals of any kind except
+`survive_ticks`; other top-level goals remain required. Add
+`end_on_success = true` under `[scenario]` to end a mission at the tick its
+goals are met instead of at `max_ticks`
+([rules](../docs/api.md)). See the
 [scenario goal guide](../docs/reboot/alternate_scenario_goals.md).
 
 [`pollution_cleanup_goal_dev.toml`](pollution_cleanup_goal_dev.toml) is an
