@@ -11,14 +11,14 @@
 #   mapping, grade, bloom and vignette off. A frame fails when a pixel is
 #   pure green (nothing drew there, not even the sky), or when a magenta
 #   pixel lies below the horizon line, the row the camera's pitch puts the
-#   horizon on, plus a margin of HORIZON_MARGIN rows (default 2, for the
+#   horizon on, plus a margin of HORIZON_MARGIN rows (default 1, for the
 #   anti-aliased edge). Two worlds are checked: a replay fixture, where the
 #   view knows every region, and a seat capture early in its episode, where
 #   most regions are still unknown and must draw as plain public ground.
 #   Exits 1 and names the frames that failed. With SHEET=1 it also renders
 #   the same eyes in the real look and writes contact sheets, one per world
 #   and eye row, to OUTDIR/sheet_*.png for review by eye.
-#   JOBS sets the renders run at once (default 4).
+#   JOBS sets the renders run at once (default 1).
 set -euo pipefail
 
 binary="$(realpath "$1")"
@@ -28,7 +28,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root/thaw-viewer"
 python="${PYTHON:-$root/.venv/bin/python}"
 [[ -x "$python" ]] || python=python3
-jobs="${JOBS:-4}"
+jobs="${JOBS:-1}"
 size=960x540
 
 # name|viewer arguments for the world

@@ -1977,7 +1977,9 @@ fn service_stand(replay: &Replay, at: Vec2, site: Vec2, outward: Vec3) -> Option
 const STATION_SOLIDS: [([f32; 2], [f32; 2]); 5] = [
     ([42.0, -64.0], [76.0, -36.0]),
     ([-66.0, -50.0], [-32.0, -24.0]),
-    ([-26.0, -44.0], [-14.0, -32.0]),
+    // Cover the westward mast and retain its old service apron so moving
+    // scenery does not reroute the recorded first-person eye.
+    ([-38.0, -44.0], [-14.0, -32.0]),
     ([32.0, -28.0], [58.0, -6.0]),
     ([10.0, 28.0], [38.0, 52.0]),
 ];

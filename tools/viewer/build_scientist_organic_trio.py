@@ -20,6 +20,70 @@ SOURCE = ROOT / "thaw-viewer/assets/mesh/thaw_scientist_engineer_organic.blend"
 SOURCE_SHA = "fe72cd1df05af99a9fc6ffafdd4b3f94dbe4e351235dec54e7664b4becd65fb9"
 
 
+SURVEY_HEAD_SCALE = 0.75
+SURVEY_HEAD_PIVOT = (-0.32, 1.46, -0.10)  # glTF, Y up
+SURVEY_HEAD_SHIFT = (0.0, 0.0, -0.05)
+SURVEY_HEAD_PARTS = {"S0 survey neck", "S0 survey head", "S0 dark sensor face", "S0 sensor lip"}
+
+
+def compact_existing_surveyor(source, output):
+    """Resize the original painted sensor without rebaking its suit or UVs.
+
+    This migration refuses an already compact sensor. Ordinary new exports
+    use the same dimensions in surveyor_equipment below.
+    """
+    import copy
+    import numpy as np
+    from optimize_glb_png import pack_glb, unpack_glb
+    from paint_suits import read
+
+    document, original = unpack_glb(Path(source).read_bytes())
+    nodes = [n for n in document["nodes"] if n.get("name") in SURVEY_HEAD_PARTS]
+    if {n["name"] for n in nodes} != SURVEY_HEAD_PARTS or len(nodes) != 4:
+        raise ValueError("expected the four original survey sensor parts")
+    if any("skin" not in n or any(k in n for k in ("matrix", "translation", "rotation", "scale")) for n in nodes):
+        raise ValueError("expected sensor vertices in the suit's bind space")
+    for node in nodes:
+        for primitive in document["meshes"][node["mesh"]]["primitives"]:
+            if primitive.get("targets"):
+                raise ValueError("morphing sensor geometry needs a separate migration")
+            accessor = document["accessors"][primitive["attributes"]["POSITION"]]
+            if ("sparse" in accessor or accessor["componentType"] != 5126
+                    or accessor["type"] != "VEC3" or accessor.get("normalized")):
+                raise ValueError("expected dense float32 sensor positions")
+    head = next(n for n in nodes if n["name"] == "S0 survey head")
+    head_primitive = document["meshes"][head["mesh"]]["primitives"][0]
+    positions = read(document, original, head_primitive["attributes"]["POSITION"])
+    if not 1.90 < float(positions[:, 1].max()) < 1.98:
+        raise ValueError("sensor is already compact or has different source dimensions")
+    meshes = {node["mesh"] for node in nodes}
+    if len(meshes) != 4 or any(node not in nodes and node.get("mesh") in meshes
+                               for node in document["nodes"]):
+        raise ValueError("sensor meshes are shared with another part")
+    binary = bytearray(original)
+    for node in nodes:
+        for primitive in document["meshes"][node["mesh"]]["primitives"]:
+            index = primitive["attributes"]["POSITION"]
+            values = read(document, original, index)
+            values = ((values - SURVEY_HEAD_PIVOT) * SURVEY_HEAD_SCALE
+                      + SURVEY_HEAD_PIVOT + np.asarray(SURVEY_HEAD_SHIFT)).astype("<f4")
+            binary.extend(b"\0" * (-len(binary) % 4))
+            start = len(binary)
+            binary.extend(values.tobytes())
+            view = len(document["bufferViews"])
+            document["bufferViews"].append({"buffer": 0, "byteOffset": start,
+                                           "byteLength": values.nbytes, "target": 34962})
+            accessor = copy.deepcopy(document["accessors"][index])
+            accessor.update(bufferView=view, byteOffset=0,
+                            min=values.min(axis=0).tolist(), max=values.max(axis=0).tolist())
+            primitive["attributes"]["POSITION"] = len(document["accessors"])
+            document["accessors"].append(accessor)
+    document["buffers"][0]["byteLength"] = len(binary)
+    output = Path(output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_bytes(pack_glb(document, bytes(binary)))
+
+
 def preserve_surfaces(generated, surface_source, output):
     """Replace attachment geometry while retaining the tuned suit pack.
 
@@ -216,10 +280,19 @@ def surveyor_equipment(accent, ceramic, metal, dark):
     # follow camera. Both grow from the suit's existing life-support pack.
     box("S0 shaped telemetry rack", (0.0, 0.27, 1.25), (0.42, 0.20, 0.44), dark, radius=.07)
     box("S0 amber telemetry face", (0.0, 0.385, 1.29), (0.32, 0.025, 0.31), accent, radius=.025)
-    box("S0 survey neck", (-0.32, 0.10, 1.62), (0.12, 0.16, 0.32), ceramic, radius=.035)
-    box("S0 survey head", (-0.33, 0.05, 1.84), (0.37, 0.23, 0.20), accent, radius=.06)
-    box("S0 dark sensor face", (-0.33, -0.079, 1.84), (0.27, 0.025, 0.115), dark, radius=.025)
-    box("S0 sensor lip", (-0.33, -0.097, 1.80), (0.29, 0.018, 0.025), metal, radius=.005)
+    # Keep the sensor below the helmet crown, mounted behind the shoulder.
+    # Scale the complete assembly about its foot so the neck remains joined.
+    pivot = Vector((SURVEY_HEAD_PIVOT[0], -SURVEY_HEAD_PIVOT[2], SURVEY_HEAD_PIVOT[1]))
+    shift = Vector((SURVEY_HEAD_SHIFT[0], -SURVEY_HEAD_SHIFT[2], SURVEY_HEAD_SHIFT[1]))
+    scale = SURVEY_HEAD_SCALE
+    for name, at, size, mat, radius in (
+        ("S0 survey neck", (-0.32, 0.10, 1.62), (0.12, 0.16, 0.32), ceramic, .035),
+        ("S0 survey head", (-0.33, 0.05, 1.84), (0.37, 0.23, 0.20), accent, .06),
+        ("S0 dark sensor face", (-0.33, -0.079, 1.84), (0.27, 0.025, 0.115), dark, .025),
+        ("S0 sensor lip", (-0.33, -0.097, 1.80), (0.29, 0.018, 0.025), metal, .005),
+    ):
+        at = pivot + (Vector(at) - pivot) * scale + shift
+        box(name, at, tuple(v * scale for v in size), mat, radius=radius * scale)
     # A chunky forearm scanner moves with the wrist/arm rather than floating.
     box("S0 forearm field scanner", (-0.48, -0.17, 1.12), (.27, .17, .23), accent,
         bone="LowerArm.R", radius=.055)
@@ -244,6 +317,11 @@ def biologist_equipment(accent, ceramic, metal, dark):
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "--compact-existing-surveyor":
+        if len(sys.argv) != 4:
+            raise SystemExit("expected --compact-existing-surveyor IN.glb OUT.glb")
+        compact_existing_surveyor(*sys.argv[2:])
+        return
     if len(sys.argv) > 1 and sys.argv[1] == "--preserve-surfaces":
         if len(sys.argv) != 5:
             raise SystemExit("expected --preserve-surfaces RAW.glb TUNED.glb OUT.glb")

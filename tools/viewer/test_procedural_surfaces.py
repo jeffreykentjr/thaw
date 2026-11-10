@@ -99,6 +99,20 @@ def test_review_checks_every_renderer_and_refuses_stale_shots(tmp_path, script, 
         assert (output / failing).read_bytes() == png
 
 
+def test_shotset_resolves_a_relative_binary_before_changing_directory(tmp_path):
+    viewer, _ = _renderer_fixture(tmp_path, "failed", "full.png")
+    output = tmp_path / "captures"
+    result = subprocess.run(
+        ["bash", str(ROOT / "tools/viewer/shotset.sh"), viewer.name, str(output),
+         "--no-clip", "--no-hud", "--no-compare"], cwd=tmp_path,
+        capture_output=True, text=True, timeout=20,
+        env=os.environ | {"PYTHON": sys.executable},
+    )
+    assert result.returncode == 1, result.stderr
+    assert (output / "full.log").is_file(), result.stderr
+    assert "--screenshot" in json.loads((output / "full.log").read_text())
+
+
 def test_shotset_refuses_encoder_failure_when_every_still_capture_succeeds(tmp_path):
     viewer, _ = _renderer_fixture(tmp_path, "complete", "full.png")
     commands = tmp_path / "bin"

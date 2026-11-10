@@ -481,7 +481,7 @@ fn fragment(in: TerrainVarying, @builtin(front_facing) is_front: bool) -> Fragme
     // Gentle slopes take little of the edge noise, so drifts on open
     // ground keep whole shapes and only steep ground breaks into lobes.
     let snow_level = snow_raw + (edge_noise * mix(0.45, 1.0, steep) + lift
-        + (fine.x - 0.5) * 0.06) * snow_gate
+        + (fine.x - 0.5) * mix(0.02, 0.06, steep)) * snow_gate
         - terrain.look.ground_var.y;
     let level_px = vec2<f32>(dpdx(snow_level), dpdy(snow_level));
     let snow_m = snow_level / max(length(level_px), 1e-5) * fw * 0.7;
@@ -533,7 +533,11 @@ fn fragment(in: TerrainVarying, @builtin(front_facing) is_front: bool) -> Fragme
             if tri.x > 0.0 { a += sample_albedo(side_x, i, scale) * tri.x; }
             if tri.z > 0.0 { a += sample_albedo(side_z, i, scale) * tri.z; }
             albedo_h[i] = a;
-            key[i] = w[i] + a.a * terrain.look.surface[i].w * terrain.look.blend.z * 0.5;
+            // Gentle snow edges keep connected sheets instead of letting each
+            // layer's height texture cut tiny gravel holes through the cover.
+            let frozen_gate = saturate(frozen * 5.0) * saturate((1.0 - frozen) * 5.0);
+            let height_detail = mix(1.0, 0.25, (1.0 - steep) * max(snow_gate, frozen_gate));
+            key[i] = w[i] + a.a * terrain.look.surface[i].w * terrain.look.blend.z * 0.5 * height_detail;
             top_key = max(top_key, key[i]);
         }
     }
@@ -777,7 +781,7 @@ fn fragment(in: TerrainVarying, @builtin(front_facing) is_front: bool) -> Fragme
             terrain.look.snow_fill_falloff.y);
         let wrap = terrain.look.snow.x;
         let wrapped = saturate((n_dot_l + wrap) / (1.0 + wrap)) - saturate(n_dot_l);
-        out.color += vec4<f32>(base * sun * wrapped * mix(0.35, 1.0, shadow) / PI * snow, 0.0);
+        out.color += vec4<f32>(base * sun * wrapped * mix(0.1, 1.0, shadow) / PI * snow, 0.0);
     }
     // Snow out of direct light takes the shadow token's hue and saturation
     // at its own luminance (lifted a little); rock and ground keep theirs.
@@ -833,11 +837,14 @@ fn fragment(in: TerrainVarying, @builtin(front_facing) is_front: bool) -> Fragme
     // The same on rock that stands in warm ground, as the canyon walls
     // do; rock in ice country keeps the slate.
     let rock_token = mix(terrain.look.rock_shadow.rgb, terrain.look.rock_shadow_warm.rgb,
-        max(sqrt(saturate(in.color.r)), warm_ground * terrain.look.rock_shadow_warm.a));
+        max(sqrt(saturate(in.color.r)), warm_ground * terrain.look.rock_shadow_warm.a * 0.5));
     let rock_shaded = rock_token * (dot(out.color.rgb, luma) / max(dot(rock_token, luma), 1e-4));
     let rock_cold = b[ROCK] * saturate(terrain.look.rock_shadow.a * mix(0.3, 1.0, warm_ground))
         * saturate(1.0 - lit);
     out.color = vec4<f32>(mix(out.color.rgb, rock_shaded, rock_cold), out.color.a);
+    // A small sky bounce keeps away-facing rock readable in deep shade.
+    out.color += vec4<f32>(rock_token * dot(sun, luma) * 0.02
+        * b[ROCK] * saturate(1.0 - lit) / PI, 0.0);
     let warm_token = terrain.look.rock_lit.rgb;
     let rock_warmed = warm_token * (dot(out.color.rgb, luma) / max(dot(warm_token, luma), 1e-4));
     // The warm lit-rock tint only on solid rock: thin rock in a snow or

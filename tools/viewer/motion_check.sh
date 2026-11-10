@@ -17,7 +17,7 @@
 #   frames go to /dev/null.
 #   UPDATE=1 rewrites the baseline from this run: do that only when a
 #   change is meant to move the numbers, and say so in the commit.
-#   JOBS sets the clips recorded at once (default 2).
+#   JOBS sets the clips recorded at once (default 1).
 set -euo pipefail
 
 binary="$(realpath "$1")"
@@ -28,7 +28,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$root/thaw-viewer"
 python="${PYTHON:-$root/.venv/bin/python}"
 [[ -x "$python" ]] || { echo "Missing repository Python: $python" >&2; exit 1; }
-jobs="${JOBS:-2}"
+jobs="${JOBS:-1}"
 
 # name|viewer arguments
 clips=(
