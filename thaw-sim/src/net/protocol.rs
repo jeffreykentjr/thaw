@@ -31,6 +31,22 @@ pub fn scientist_registration_response_from_config(
     registration_response(config, true)
 }
 
+/// The greatest distance between two zone centers.
+pub(crate) fn map_extent(config: &crate::config::EpisodeConfig) -> f32 {
+    let zones = &config.map.zones;
+    zones
+        .iter()
+        .enumerate()
+        .flat_map(|(i, zone)| {
+            zones[i + 1..].iter().map(move |other| {
+                let dx = zone.position.x - other.position.x;
+                let dy = zone.position.y - other.position.y;
+                (dx * dx + dy * dy).sqrt()
+            })
+        })
+        .fold(0.0_f32, f32::max)
+}
+
 fn registration_response(
     config: &crate::config::EpisodeConfig,
     redact_hidden_effects: bool,
@@ -47,6 +63,11 @@ fn registration_response(
             required_heat_cells: ext.required_heat_cells,
             required_fuel_rods: ext.required_fuel_rods,
             required_filter_compound: ext.required_filter_compound,
+            required_goods: ext
+                .required_goods
+                .iter()
+                .map(|(item, quantity)| (item.observation_id(), *quantity))
+                .collect(),
         }),
         _ => None,
     };
@@ -165,19 +186,7 @@ fn registration_response(
             energy_regen_rate: config.agents.energy_regen_rate,
             perception_range: config.agents.perception_range,
             fogged_seat_present: (!config.agents.perception_ranges.is_empty()).then(|| {
-                let extent = config
-                    .map
-                    .zones
-                    .iter()
-                    .enumerate()
-                    .flat_map(|(i, zone)| {
-                        config.map.zones[i + 1..].iter().map(move |other| {
-                            let dx = zone.position.x - other.position.x;
-                            let dy = zone.position.y - other.position.y;
-                            (dx * dx + dy * dy).sqrt()
-                        })
-                    })
-                    .fold(0.0_f32, f32::max);
+                let extent = map_extent(config);
                 config
                     .agents
                     .perception_ranges

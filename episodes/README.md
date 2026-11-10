@@ -41,6 +41,14 @@ cargo run --bin thaw-sim -- --config episodes/route_phased.toml
 | `spec_1x`, `nonstat_1x`, `scale4_1x` | Specialist roles, resource depletion, and a larger scientist team. |
 | `role_handoff_{normal,reversed}_dev.toml` | Matched cache-handoff tasks with swapped gather and process specialties; see the [role screen](../docs/reboot/role_handoff_screen.md). |
 | `levm3_1x`, `stkm2_1x` | Fauna encounters in controlled development and evaluation conditions. |
+| `direct_raw_handoff_dev.toml` | A fast gatherer hands its ore straight to a fast processor with GiveRaw so a HeatCell reaches the station before the deadline; neither can finish alone in time. |
+| `shared_route_report_dev.toml` | Scientists see only 40 units. A scout walks to the basin and publishes the blocked ridge route with PublishRoute; the teammate at the station reads it from the shared route board until the report expires. |
+| `team_task_board_dev.toml` | One scientist posts a note on the team task board, a teammate claims and releases it, and the note expires after 15 ticks. |
+| `outpost_maintenance_dev.toml` | The station starts without power, so the power subsystem loses health. A scientist makes BuildingMaterial and restores 25 health with Maintenance. |
+| `garbled_radio_dev.toml` | Every delivered message arrives as a Garbled payload (`payload_corruption_chance = 1.0`); the sender's receipt reads `corrupted`. |
+| `radio_range_limit_dev.toml` | Radio reaches 50 units (`range_limit`), less than the 70 units between sites: scientists in one zone can talk, a teammate one zone away is out of range. |
+| `grazer_group_retreat_dev.toml` | A scheduled grazer retreats while two scientists stand together in its zone (`grazer_flee_group_size = 2`) and closes in on one left alone. |
+| `custom_material_extraction_dev.toml` with `registry_custom_materials.toml` | An extraction mission whose depot requires a registry good: gather Obsidian, make Ceramic, and stockpile it in the extraction depot before the extraction tick (`extraction.required_goods`). |
 | `stkm2_witness_1x_dev` | A 657-tick fauna determinism fixture using the first round of the historical schedule. |
 | `corrm3_1x`, `corrm3quiet_1x` | Hidden corruption and quarantine conditions. These are research conditions with matched controls. |
 | `processing_yield_research_dev.toml` with `registry_recipe_options.toml` | Try recipes at the station, fund the research yield bonus, and blend CryoCrystal with Xenoflora. See the [processing recipe guide](../docs/reboot/registry_processing_recipes.md). |

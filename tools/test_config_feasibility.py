@@ -394,6 +394,25 @@ class ConfigFeasibilityTest(unittest.TestCase):
             report.extraction_report.failures,
         )
 
+    def test_extraction_registry_goods_are_reported_as_not_modeled(self) -> None:
+        # The goods table loads apart from the three built-in counts.
+        custom = cf.load_episode(ROOT / "episodes" / "custom_material_extraction_dev.toml")
+        self.assertEqual(custom.extraction_required_goods, {"ceramic": 1})
+        self.assertNotIn("required_goods", custom.extraction)
+
+        episode = cf.load_episode(CANONICAL_EPISODES / "validation_extraction.toml")
+        self.assertEqual(episode.extraction_required_goods, {})
+        self.assertEqual(cf.analyze_episode(episode).verdict, "feasible")
+        episode.extraction_required_goods = {"ceramic": 1}
+
+        report = cf.analyze_episode(episode)
+
+        self.assertEqual(report.verdict, "marginal")
+        self.assertEqual(
+            report.binding_constraint,
+            "extraction required_goods not included in the verdict: ceramic",
+        )
+
     def test_canonical_episodes_are_feasible(self) -> None:
         failures: list[tuple[str, str]] = []
 

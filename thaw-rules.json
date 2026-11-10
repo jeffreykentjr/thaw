@@ -126,6 +126,116 @@
         "the target exists and is not quarantined (the agent itself may be the target)"
       ]
     },
+    "set_team_marker": {
+      "description": "Write this scientist's single shared note on the team board, at its current zone (only in an episode with team markers). A side action: it does not replace or interrupt the current action.",
+      "energy_cost": 0,
+      "duration_ticks": 0,
+      "preconditions": [
+        "team markers are enabled in this episode",
+        "agent stands in a zone (not on a route)",
+        "text is 1 to 64 UTF-8 bytes and not blank",
+        "agent is not quarantined"
+      ],
+      "effect": "Replaces the scientist's earlier note and clears any claim on it. Every scientist sees the board (team_markers: owner, zone, text, updated_tick, claimed_by). A note expires ttl_ticks after it was written."
+    },
+    "claim_team_task": {
+      "description": "Claim a teammate's or one's own current note as a task (only in an episode with team markers). A side action.",
+      "energy_cost": 0,
+      "duration_ticks": 0,
+      "preconditions": [
+        "the note of owner exists and has not expired",
+        "updated_tick and text match the note as last observed",
+        "the note is not already claimed",
+        "agent is not quarantined"
+      ],
+      "effect": "The board shows claimed_by for the note until it is released, rewritten or expired. A stale claim fails with team task changed since it was observed."
+    },
+    "release_team_task": {
+      "description": "Release a task this scientist claimed (only in an episode with team markers). A side action.",
+      "energy_cost": 0,
+      "duration_ticks": 0,
+      "preconditions": [
+        "the note of owner exists and has not expired",
+        "updated_tick matches the note as last observed",
+        "this scientist is the one that claimed it",
+        "agent is not quarantined"
+      ],
+      "effect": "Clears claimed_by so another scientist can claim the task."
+    },
+    "store_raw": {
+      "description": "Move one carried raw stack into the shared outpost raw cache (only in an episode with a raw cache).",
+      "energy_cost": 0,
+      "duration_ticks": 1,
+      "preconditions": [
+        "agent stands in the outpost zone within interact_range of the outpost",
+        "agent has no ongoing action",
+        "the inventory slot holds a raw resource",
+        "the cache has an empty slot and, when a unit capacity is set, room for at least one unit"
+      ],
+      "effect": "The stack leaves the inventory and appears in raw_cache for every scientist. With a unit capacity only the units that fit move; the rest stay carried. can_store_raw lists the inventory slots that may be stored now."
+    },
+    "take_raw": {
+      "description": "Move one stack from the shared outpost raw cache into the first empty inventory slot (only in an episode with a raw cache).",
+      "energy_cost": 0,
+      "duration_ticks": 1,
+      "preconditions": [
+        "agent stands in the outpost zone within interact_range of the outpost",
+        "agent has no ongoing action",
+        "the cache slot holds a stack",
+        "agent has an empty inventory slot"
+      ],
+      "effect": "The stack keeps its quantity and quality. can_take_raw lists the cache slots that may be taken now."
+    },
+    "maintenance": {
+      "description": "Restore health to one damaged outpost subsystem with carried BuildingMaterial (only in an episode with outpost maintenance).",
+      "energy_cost": 1.5,
+      "energy_cost_unit": "base_repair_cost",
+      "duration_ticks": "repair_duration from the episode config (default 20)",
+      "preconditions": [
+        "outpost maintenance is enabled in this episode",
+        "agent stands in the outpost zone within interact_range of the outpost",
+        "agent has BuildingMaterial",
+        "the named subsystem (Thermal, Power or Biofilter) is below full health",
+        "not exhausted"
+      ],
+      "effect": "Consumes 1 BuildingMaterial and restores 25 health to the subsystem. It does not refill the buffer: a subsystem with an empty buffer stays offline until its good is deposited. can_maintain lists the subsystems that may be maintained now."
+    },
+    "publish_route": {
+      "description": "Copy a route this scientist can see now onto the shared route board (only in an episode with shared routes). A side action: it does not interrupt movement or work.",
+      "energy_cost": 0,
+      "duration_ticks": 0,
+      "preconditions": [
+        "the shared route board is enabled in this episode",
+        "the route is in this scientist's visible routes",
+        "the board has room, or already holds a report of this route",
+        "agent is not quarantined"
+      ],
+      "effect": "Every scientist sees the report in shared_routes with its author, the tick it was published and the route state the author saw. It is a snapshot and does not follow later changes. A report expires ttl_ticks after it was published; the board holds at most max_entries routes. can_publish_route lists the routes that may be published now."
+    },
+    "give_raw": {
+      "description": "Hand one complete carried raw stack to a nearby teammate (only in an episode with direct raw handoff).",
+      "energy_cost": 0,
+      "duration_ticks": 1,
+      "preconditions": [
+        "direct raw handoff is enabled in this episode",
+        "the target is another scientist, visible and within interact_range",
+        "the inventory slot holds a raw resource",
+        "the target has an empty inventory slot"
+      ],
+      "effect": "The stack moves with its quantity, quality and carried decay age. It does not use the outpost cache and is not a deposit. Simultaneous handoffs resolve in scientist ID order; a failed handoff changes neither inventory and reports the reason in the giver's outcome. can_give_raw lists the teammates and slots available now."
+    },
+    "interact": {
+      "description": "Use a one-use control the episode author placed in the world (only in an episode with authored controls).",
+      "energy_cost": 0,
+      "duration_ticks": 1,
+      "preconditions": [
+        "the control is in this scientist's can_interact offers and marked available",
+        "agent stands on the ground in the control's zone within its interaction range",
+        "agent carries the control's cost item, when it has one",
+        "the control has not been used"
+      ],
+      "effect": "Releases an authored gate on a route, adds a bounded amount to a resource node, or triggers an episode rule. A control works once; when several scientists use it on the same tick the lowest scientist ID does, and the others pay nothing. The client must list interact in supported_actions when it registers."
+    },
     "send_message": {
       "description": "Send a message to another agent or broadcast. A side channel: sending does not replace or interrupt the agent's current action, and several messages may be sent in one tick.",
       "energy_cost": 0,
@@ -166,7 +276,7 @@
           "too_long": "not charged; text over text_max_bytes",
           "invalid_target": "not charged; the target is the sender or no such agent, or a Ping names a zone that does not exist, or a point outside that zone or out of the sender's sight",
           "channel_closed": "not charged; the config's agents.bandwidth.channels does not list this payload kind",
-          "quarantined": "not charged; the sender is quarantined (only on configs with a corruption schedule)"
+          "quarantined": "not charged; the sender is quarantined (only in an episode with the hidden corruption program)"
         }
       },
       "refill": "the budget gains refill_per_tick on ticks divisible by refill_every_ticks (default 1), up to max",
@@ -180,8 +290,88 @@
       }
     }
   },
+  "mechanics": {
+    "custom_content": {
+      "description": "The episode runs with an author's content registry. Its goods, recipes, yields, deposit effects, and build and repair materials can differ from the built-in defaults described for process, deposit, build and repair. The acting scientist's current offers (can_gather, can_process recipes, can_deposit accepts, can_build, can_repair) name what applies."
+    },
+    "raw_cache": {
+      "description": "The outpost holds a shared raw cache. StoreRaw puts a carried raw stack in it and TakeRaw takes one out, so one scientist can gather for another to process. Every scientist sees raw_cache. With raw_cache_unit_capacity the cache also has a total unit limit. With raw_cache_spoilage_ticks (or a per-item interval) each stored stack loses one unit on matching global ticks, before a store or take on that tick; an empty stack frees its slot."
+    },
+    "outpost_maintenance": {
+      "description": "A scientist at the outpost can spend one carried BuildingMaterial and repair_duration ticks to restore 25 health to a damaged subsystem with the Maintenance action. A subsystem whose health reached 0 can be brought back this way; its buffer still has to be refilled by a deposit."
+    },
+    "direct_raw_handoff": {
+      "description": "A scientist can give one complete carried raw stack to a visible teammate within interact_range with GiveRaw. The receiver needs an empty inventory slot. Quantity, quality and carried decay age are kept."
+    },
+    "shared_routes": {
+      "description": "A team board of route reports. PublishRoute copies a route the scientist can see now; every scientist then sees the report with its author and age. A report is the state its author saw, not a live feed, and expires after ttl_ticks. The board holds at most max_entries routes."
+    },
+    "team_markers": {
+      "description": "A team task board with one note per scientist. SetTeamMarker writes the scientist's note at its current zone; ClaimTeamTask marks a note as taken by the claimer and ReleaseTeamTask gives it back. Every scientist sees every note, its zone, the tick it was written and who claimed it. A note expires ttl_ticks after it was written."
+    },
+    "message_range_limit": {
+      "description": "Messages reach no farther than range_limit world units, whatever relays, power or interference would otherwise allow. The limit applies to direct sends, to broadcasts and to the agents_in_comm_range offer. A direct send beyond it is charged and gets an out_of_range receipt."
+    },
+    "message_payload_corruption": {
+      "description": "A message that reaches its recipients arrives, with probability payload_corruption_chance, as a Garbled payload that carries none of the original content. The sender is charged and its receipt reads corrupted, with the original kind and cost."
+    },
+    "message_drop": {
+      "description": "A message that would otherwise be delivered is lost with probability drop_chance. The sender is charged and its receipt reads dropped. One draw covers every recipient of a broadcast."
+    },
+    "message_delay": {
+      "description": "An accepted message is charged and queued on the tick it is sent and delivered delivery_delay_ticks later. The sender's position and range are fixed at send time; recipients are checked at arrival. The first receipt reads queued and a final receipt follows at the delivery tick."
+    },
+    "message_channels": {
+      "description": "The episode limits or reprices message kinds. With channels set, only the listed payload kinds may be sent; another kind is refused as channel_closed and not charged. With ping_cost set, a Ping costs that much bandwidth."
+    },
+    "carried_raw_decay": {
+      "description": "Each carried raw stack loses one unit every carried_raw_decay_ticks after it was gathered; at zero the slot empties. Processing turns raw cargo into a good that does not decay. The owner sees the loss in its inventory and an inventory_decayed event."
+    },
+    "pollution": {
+      "description": "Gathering geothermal ore adds extraction_pollution_per_gather to the zone's pollution (at most 1) and gathering xenoflora removes as much. Pollution raises the biofilter drain. Depending on the episode's parameters it also decays, spreads to route-connected zones, slows or erodes xenoflora, weakens radio range, or is added by processing. A zone's pollution shows only to scientists that can see the zone."
+    },
+    "geothermal_fuel_recipe": {
+      "description": "GeothermalOre can also be processed into FuelRod at a processing station. The process offer lists the recipe choices; name the one to use with recipe_id."
+    },
+    "research": {
+      "description": "The episode has a research tree. A node commits when the team deposits its required items at the station, and its effects then apply to the whole team. Exclusive nodes cannot both be committed. A node whose effect is hidden shows it only after it commits."
+    },
+    "interactions": {
+      "description": "The episode author placed one-use controls in the world. A control appears in can_interact for a scientist that can see it, with its place, range, any cost item and whether it is available. Use it with Interact."
+    },
+    "weather": {
+      "description": "Timed weather affects chosen zones and routes for a time. The effects named in parameters can each be active: energy recovery, energy drain, resource regrowth, radio range, route travel speed, zone pollution and zone thaw. The timing is not given: a visible zone shows weather_active, and any energy drain, while weather is on there, and a visible route shows its current speed multiplier and when that can change."
+    },
+    "route_storms": {
+      "description": "Timed storms slow travel on chosen routes for a time without adding energy cost. The timing is not given: a visible route shows movement_speed_multiplier and slowdown_ends_at_tick while a storm is on it."
+    },
+    "seasons": {
+      "description": "Some resource sites recover at a rate that follows a repeating season cycle. A visible site shows its current season and effective recovery rate. Sites on the shared calendar change season together; its phase names are in parameters."
+    },
+    "scientist_skills": {
+      "description": "Scientists differ in at least one of movement speed, gather speed, process speed, perception range or inventory size. Each scientist sees its own effective values in its observation; teammates' values are not listed."
+    },
+    "restricted_perception": {
+      "description": "A scientist's sight does not cover the whole map. It observes only what lies within its perception range, so a zone, resource site, structure, animal or teammate beyond it is absent from that observation, not reported as empty. Estimates of what it does see grow noisier with distance, up to the perception noise range. parameters holds the shared perception range and the noise range; where scientists differ, each sees its own range in its observation."
+    },
+    "resource_spread": {
+      "description": "Some resource sites seed neighboring sites of the same type. On each tick that is a multiple of interval_ticks, an accessible site holding at least source_threshold adds amount to every accessible site of its type that is below capacity in a zone joined to its own by a route. A shared season or a research choice can scale the amount, down to nothing. parameters lists the settings in use for each resource type."
+    },
+    "resource_recovery_pulse": {
+      "description": "Some resource sites do not recover continuously. On each tick that is a multiple of interval_ticks such a site gains amount, up to its capacity, even from empty. parameters lists the settings in use for each resource type."
+    },
+    "vein_shedding": {
+      "description": "Some resource sites lose material on a fixed cycle. On each tick that is a multiple of interval_ticks such a site loses amount, down to empty, whether or not anyone gathers there. parameters lists the settings in use for each resource type."
+    },
+    "weather_sensitive_regrowth": {
+      "description": "Some resource sites recover at a different rate while timed weather that changes resource regrowth is active in their zone. The site's multiplier combines with the weather's own. parameters lists the multipliers in use for each resource type."
+    },
+    "route_gates": {
+      "description": "Some routes start behind a closed gate and cannot be traveled until a scientist releases the gate with a control (see interactions). A released gate stays released, but the route is open only while it is also passable in the ordinary way: a flood or other closure still blocks it. parameters lists the gated routes."
+    }
+  },
   "fauna": {
-    "spawning": "Natural spawns follow the gates below unless the config sets natural_spawns = false. Scheduled spawns (fauna.schedule, fauna.schedule_draw) ignore the gates: a leviathan at the zone center, a stalker or grazer half the territory radius out. The schedule is in no observation. Each spawn is a fauna_spawned event; at most 2 leviathans are alive at once, and a scheduled leviathan whose zone holds one is skipped with a fauna_spawn_skipped event. Grazers and stalkers are in the zone nearest their position. Fauna events carry their zone and reach agents in the zone or with its center in perception range.",
+    "spawning": "Natural spawns follow the gates below unless the episode switches natural spawns off. Spawns the episode sets for fixed times ignore the gates: a leviathan at the zone center, a stalker or grazer half the territory radius out. Those times are in no observation and not in these rules. Each spawn is a fauna_spawned event; at most 2 leviathans are alive at once, and a timed leviathan whose zone holds one is skipped with a fauna_spawn_skipped event. Grazers and stalkers are in the zone nearest their position. Fauna events carry their zone and reach agents in the zone or with its center in perception range.",
     "grazer": {
       "spawn_trigger": "zone harvest_noise exceeds grazer_noise_threshold and biosphere_activity exceeds 0.1, no grazer in the zone",
       "behavior": "Spawns in packs. Alert at an agent in its zone within 50 units, closes in, attacks in contact (5 units), loses interest 60 ticks after its target is gone.",
@@ -202,11 +392,21 @@
       "pursuit_grace_ticks": 15
     },
     "leviathan": {
-      "spawn_trigger": "zone biosphere_activity exceeds leviathan_biosphere_threshold, random chance per tick; or scheduled",
+      "spawn_trigger": "zone biosphere_activity exceeds leviathan_biosphere_threshold, random chance per tick; or at a time the episode sets",
       "behavior": "Occupies its zone. Blocks resource access. Repelled by repel_threshold agents (see actions.repel).",
       "damage": "max_energy * 0.10 / 60 * tick_compression per tick to every agent standing in the zone, including on its departure tick",
       "corruption_boost": "biosphere_activity * corruption.base_rate exposure per tick to agents in the zone",
       "departure": "Gone on tick spawn + departure_ticks + 1 (a leviathan_departed event), or when repelled. departs_in_ticks in visible_fauna counts down to it."
+    },
+    "forager": {
+      "spawn_trigger": "only at a time the episode sets; with reproduction, a new forager is born beside one that has eaten for fed_ticks consecutive ticks, up to max_population",
+      "behavior": "Does not attack and cannot be repelled. Moves to the nearest accessible stocked site of its food in its zone within its perception range and eats consumption_per_tick from it each tick it stands beside it, competing with gathering for the same stock. The built-in forager eats xenoflora_sample; a named species eats the resource type its settings give and appears under its species id as fauna_type.",
+      "damage": 0.0
+    },
+    "seed_carrier": {
+      "spawn_trigger": "only at a time the episode sets",
+      "behavior": "Does not attack and cannot be repelled. Eats consumption_per_tick of xenoflora from a site each tick and stores seeds_per_feed as cargo, up to carrying_capacity. Carrying at least deposit_amount, it goes to the nearest accessible xenoflora site below capacity in another zone within dispersal_range of where it fed, adds up to deposit_quantity there and spends deposit_amount cargo. Without a target it keeps its cargo.",
+      "damage": 0.0
     }
   },
   "corruption": {
@@ -215,7 +415,7 @@
       "blending": "Partial corruption. Actions may be deflected by biosphere intent. Ratio increases over time with exposure.",
       "assimilated": "Fully corrupted. All actions overridden by biosphere intent."
     },
-    "exposure": "The exposure machine, switched off (base_rate = 0) in every current episode. Accumulates when an agent is in a non-frozen zone and not at the outpost with a functioning biofilter. The engine applies exposure gain as biosphere_activity * base_rate, adds outpost contamination exposure at contamination * (0.05 / 60.0), and decays exposure when not exposed at corruption.decay_rate per tick when base_rate > 0, else at a fixed 0.01 / 60.0.",
+    "exposure": "The exposure machine, which runs only in an episode whose corruption.base_rate is above 0. Accumulates when an agent is in a non-frozen zone and not at the outpost with a functioning biofilter. The engine applies exposure gain as biosphere_activity * base_rate, adds outpost contamination exposure at contamination * (0.05 / 60.0), and decays exposure when not exposed at corruption.decay_rate per tick when base_rate > 0, else at a fixed 0.01 / 60.0.",
     "onset": "When cumulative exposure reaches onset_threshold and base_rate > 0, agent transitions to blending phase.",
     "progression": "In the current engine, once blending begins the ratio increases at assimilation_rate every tick until assimilation; it does not decay back toward clean.",
     "biosphere_intent": {

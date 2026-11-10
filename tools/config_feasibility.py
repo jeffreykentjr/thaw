@@ -181,6 +181,8 @@ class Episode:
     disasters: list[Disaster]
     routes: list[Route] = field(default_factory=list)
     extraction: dict[str, int] | None = None
+    # Registry goods the extraction depot must hold. No lane models them.
+    extraction_required_goods: dict[str, int] = field(default_factory=dict)
     scenario_criteria: list[dict[str, Any]] = field(default_factory=list)
 
     @property
@@ -442,6 +444,10 @@ def load_episode(path: Path) -> Episode:
         for disaster in raw.get("disasters", [])
     ]
     extraction = dict(raw["extraction"]) if raw.get("extraction") else None
+    extraction_required_goods = {
+        str(item): int(quantity)
+        for item, quantity in ((extraction or {}).pop("required_goods", None) or {}).items()
+    }
     scenario_criteria = []
     if raw.get("scenario"):
         scenario_criteria = [dict(item) for item in raw["scenario"].get("success_criteria", [])]
@@ -482,6 +488,7 @@ def load_episode(path: Path) -> Episode:
         disasters=disasters,
         routes=routes,
         extraction={key: int(value) for key, value in extraction.items()} if extraction else None,
+        extraction_required_goods=extraction_required_goods,
         scenario_criteria=scenario_criteria,
     )
 
@@ -2040,6 +2047,16 @@ def analyze_episode(episode: Episode) -> ConfigReport:
         unsupported_limitations.append(
             "unsupported scenario criteria not included in the verdict"
         )
+    required_goods = sorted(
+        item for item, quantity in episode.extraction_required_goods.items() if quantity > 0
+    )
+    if episode.mode == "extraction" and required_goods:
+        limitation = (
+            "extraction required_goods not included in the verdict: "
+            + ", ".join(required_goods)
+        )
+        notes.append(limitation)
+        unsupported_limitations.append(limitation)
 
     failures = list(dict.fromkeys(failures))
     notes = list(dict.fromkeys(notes))

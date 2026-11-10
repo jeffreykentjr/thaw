@@ -171,7 +171,11 @@ def test_bridge_lifecycle():
         rules2 = bridge.request_rules()
         assert rules1 == rules2, "rules not cached"
         assert len(rules1) > 0, "rules response empty"
-        # Note: thaw-rules.json may not exist yet; sim returns {"status":"ok"} fallback
+        # The sim answers with the running episode's rules, or an explicit
+        # error status; never a bare ok.
+        parsed_rules = json.loads(rules1)
+        assert parsed_rules.get("status") == "ok", parsed_rules.get("error")
+        assert "gather" in parsed_rules["actions"], "rules list no actions"
         print(f"rules_len={len(rules1)}", end=" ", flush=True)
 
         # Health check

@@ -1150,7 +1150,25 @@ pub fn check_episode_end(
                     } else {
                         1.0
                     };
-                    let min_ratio = heat_ratio.min(fuel_ratio).min(filter_ratio);
+                    // Opt-in registry goods count like the three built-ins.
+                    // The map is empty in every earlier config.
+                    let goods_ratio = ext
+                        .required_goods
+                        .iter()
+                        .filter(|(_, required)| **required > 0)
+                        .map(|(item, required)| {
+                            let stored = tracker
+                                .delivered_item_quantities
+                                .get(item)
+                                .copied()
+                                .unwrap_or(0);
+                            stored as f32 / *required as f32
+                        })
+                        .fold(1.0_f32, f32::min);
+                    let min_ratio = heat_ratio
+                        .min(fuel_ratio)
+                        .min(filter_ratio)
+                        .min(goods_ratio);
                     if min_ratio >= 1.0 {
                         println!("thaw: episode ended -- extraction requirements met (win)");
                         running.0 = false;
@@ -1526,6 +1544,20 @@ fn delivered_item_quantity_result(
 /// Custom processed goods have no built-in subsystem buffer. Accept one at the
 /// outpost only when it is named by a delivery objective, so its deposit is a
 /// mission handoff and cannot affect power, heat, or filtration.
+/// True when `item` is a registry good that this extraction episode's
+/// depot stockpiles (`extraction.required_goods`). Its depot stock is kept
+/// in `ThroughputTracker::delivered_item_quantities`, which an extraction
+/// episode does not otherwise use.
+pub(crate) fn is_extraction_required_good(
+    config: Option<&crate::config::EpisodeConfig>,
+    item: &ItemType,
+) -> bool {
+    matches!(
+        config.map(|config| &config.game_mode),
+        Some(crate::config::GameMode::Extraction(ext)) if ext.required_goods.contains_key(item)
+    )
+}
+
 pub(crate) fn is_custom_delivery_goal(
     config: Option<&crate::config::EpisodeConfig>,
     item: &ItemType,
@@ -5612,6 +5644,19 @@ pub fn apply_deposit(
                     }
                     ItemType::FilterCompound => {
                         depot.filter_compound += item.quantity;
+                        true
+                    }
+                    ItemType::Custom(_)
+                        if is_extraction_required_good(
+                            config.as_ref().map(|config| &config.0),
+                            &item.item_type,
+                        ) =>
+                    {
+                        let stored = tracker
+                            .delivered_item_quantities
+                            .entry(item.item_type.clone())
+                            .or_default();
+                        *stored = stored.saturating_add(item.quantity);
                         true
                     }
                     _ => false,

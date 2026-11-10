@@ -1,4 +1,5 @@
 pub mod protocol;
+pub mod rules;
 
 use bevy_ecs::prelude::*;
 use std::collections::{HashSet, VecDeque};
@@ -668,27 +669,9 @@ pub fn process_control_messages(
                 build_final_score_response(final_score, sockets.use_json)
             }
             Ok(ControlRequest::Rules) => {
-                // Return machine-readable rulebook from thaw-rules.json
-                match std::fs::read_to_string("thaw-rules.json") {
-                    Ok(json_str) => match serde_json::from_str::<serde_json::Value>(&json_str) {
-                        Ok(rules) => serialize(&rules, sockets.use_json),
-                        Err(_) => serialize(
-                            &StatusResponse {
-                                status: "ok".to_string(),
-                            },
-                            sockets.use_json,
-                        ),
-                    },
-                    Err(_) => {
-                        // Fallback: return status ok if file not found
-                        serialize(
-                            &StatusResponse {
-                                status: "ok".to_string(),
-                            },
-                            sockets.use_json,
-                        )
-                    }
-                }
+                // The running episode's rules, or an explicit error status.
+                // A map in both encodings, as the static file was.
+                serialize(&rules::rules_response(config), sockets.use_json)
             }
             Ok(ControlRequest::Snapshot) if manual_step.is_some() => {
                 return Some(crate::snapshot::WorldRequest::Snapshot);

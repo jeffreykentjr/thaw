@@ -1,6 +1,6 @@
 # Thaw Rulebook
 
-Reference for agent authors. All numbers are defaults from `GameParams`; an episode config may override them. Query the `rules` control command or inspect `RegistrationResponse.episode.params` for the active values.
+Reference for agent authors. All numbers are defaults from `GameParams`; an episode config may override them. Query the `rules` control command or inspect `RegistrationResponse.episode.params` for the active values. The `rules` answer lists the actions the running episode accepts and the mechanics it switches on, each with that episode's numbers.
 
 ![Representative mid-episode state in Thaw: Station Nansen, four agents, and surrounding zones at different thaw stages](../paper/figures/thaw_overview.png)
 
@@ -240,6 +240,13 @@ Deposit targets:
 | 0         | Outpost          | HeatCell, FuelRod, FilterCompound    | Refills corresponding subsystem buffer    |
 | 1         | Extraction depot | HeatCell, FuelRod, FilterCompound    | Stockpiles toward extraction requirements |
 
+An extraction episode launched with a content registry can also require
+registry goods at the depot with `extraction.required_goods`, a table of
+processed item IDs and positive quantities. The depot then accepts those goods,
+their stock shows in `scenario_item_progress`, and each counts toward the win
+like the three built-in goods. See the
+[Ceramic extraction episode](../episodes/custom_material_extraction_dev.toml).
+
 Each deposited unit adds its quantity to the buffer (capped at buffer_max) or depot counter.
 
 ### Build
@@ -399,8 +406,12 @@ When the power buffer reaches 0, power goes offline and its health starts to dec
 
 Two machines can corrupt a scientist. The [corruption design](reboot/p4_design.md)
 describes the **scheduled program**, which runs only in an episode with a
-corruption schedule. The **exposure machine**, described after it, is
-switched off (`base_rate = 0`) in every current episode.
+corruption schedule. The **exposure machine**, described after it, runs only
+where `base_rate` is above 0. `xenoflora_colonies_dev`, `seasonal_colonies_dev`
+and `research_colony_spread_dev` set a nonzero `base_rate` with
+`onset_threshold` 10.0, and so do the legacy configs under `episodes/old/` and
+`episodes/demand/` with their own thresholds. Every other config in
+`episodes/` and `episodes/play/` sets `base_rate = 0`.
 
 ### The scheduled program
 

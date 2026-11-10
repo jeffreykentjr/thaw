@@ -1786,6 +1786,7 @@ mod tests {
                             name == "reconnect_expedition.toml"
                                 || name == "custom_material_economy_dev.toml"
                                 || name == "custom_material_delivery_dev.toml"
+                                || name == "custom_material_extraction_dev.toml"
                                 || name == "custom_material_research_dev.toml"
                                 || name == "custom_material_relay_dev.toml"
                                 || name == "custom_material_buffer_dev.toml"

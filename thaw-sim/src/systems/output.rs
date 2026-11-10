@@ -369,6 +369,22 @@ pub fn export_observations(
             }
             (!progress.is_empty()).then_some(progress)
         }
+        // An extraction episode with opt-in registry goods reports their
+        // depot stock in the same rows. Absent on every earlier config.
+        crate::config::GameMode::Extraction(ext) if !ext.required_goods.is_empty() => Some(
+            ext.required_goods
+                .iter()
+                .map(|(item, quantity)| ScenarioItemProgress {
+                    item: item.clone(),
+                    delivered: throughput
+                        .as_ref()
+                        .and_then(|tracker| tracker.delivered_item_quantities.get(item))
+                        .copied()
+                        .unwrap_or(0),
+                    required: *quantity,
+                })
+                .collect(),
+        ),
         _ => None,
     };
     let scenario_structure_progress = match &config.0.game_mode {
@@ -1289,18 +1305,43 @@ pub fn export_observations(
                         });
                     }
 
-                    // Extraction depot accepts processed goods for stockpiling
-                    if has_depot && !depositable_subsystem.is_empty() {
+                    // Extraction depot accepts processed goods for stockpiling,
+                    // and the registry goods an opt-in config requires.
+                    let mut depot_accepts = vec![
+                        "HeatCell".to_string(),
+                        "FuelRod".to_string(),
+                        "FilterCompound".to_string(),
+                    ];
+                    let mut depositable_depot = depositable_subsystem;
+                    if let crate::config::GameMode::Extraction(ext) = &config.0.game_mode
+                        && !ext.required_goods.is_empty()
+                    {
+                        depot_accepts
+                            .extend(ext.required_goods.keys().map(ItemType::observation_id));
+                        depositable_depot = inventory
+                            .slots
+                            .iter()
+                            .enumerate()
+                            .filter(|(_, slot)| {
+                                slot.as_ref().is_some_and(|item| {
+                                    matches!(
+                                        item.item_type,
+                                        ItemType::HeatCell
+                                            | ItemType::FuelRod
+                                            | ItemType::FilterCompound
+                                    ) || ext.required_goods.contains_key(&item.item_type)
+                                })
+                            })
+                            .map(|(i, _)| i as u32)
+                            .collect();
+                    }
+                    if has_depot && !depositable_depot.is_empty() {
                         targets.push(DepositTarget {
                             target_id: 1, // depot
                             target_type: "extraction_depot".to_string(),
                             position: outpost_pos,
-                            accepts: vec![
-                                "HeatCell".to_string(),
-                                "FuelRod".to_string(),
-                                "FilterCompound".to_string(),
-                            ],
-                            depositable_inventory_slots: depositable_subsystem,
+                            accepts: depot_accepts,
+                            depositable_inventory_slots: depositable_depot,
                         });
                     }
 

@@ -1056,6 +1056,25 @@ fn validate_config(config: &EpisodeConfig) -> Result<(), String> {
             }
         }
     }
+    if let crate::config::GameMode::Extraction(extraction) = &config.game_mode {
+        for (item, quantity) in &extraction.required_goods {
+            if *quantity == 0 {
+                return Err(format!(
+                    "extraction.required_goods quantity for {item:?} must be positive"
+                ));
+            }
+            if !matches!(item, crate::config::ItemType::Custom(_)) {
+                return Err(format!(
+                    "extraction.required_goods names built-in item {item:?}; use required_heat_cells, required_fuel_rods or required_filter_compound"
+                ));
+            }
+            if !crate::content_registry::builtin()?.item_is_processed(item) {
+                return Err(format!(
+                    "extraction.required_goods item {item:?} must be a registered processed good"
+                ));
+            }
+        }
+    }
     crate::content_registry::builtin()?.validate_episode(config)?;
 
     Ok(())
@@ -4417,6 +4436,37 @@ quality = 0.8
         }
     }
 
+    #[test]
+    fn extraction_required_goods_must_be_positive_registry_goods() {
+        let extraction = |goods: &str| {
+            let text = minimal_config_toml()
+                .replace("mode = \"endurance\"", "mode = \"extraction\"")
+                + &format!(
+                    "\n[extraction]\nextraction_tick = 50\nrequired_heat_cells = 1\nrequired_fuel_rods = 0\nrequired_filter_compound = 0\n{goods}"
+                );
+            let raw: RawEpisodeConfig = toml::from_str(&text).unwrap();
+            validate_config(&raw.resolve().unwrap())
+        };
+        // No registry goods: valid, as every earlier extraction config is.
+        extraction("").unwrap();
+        assert!(
+            extraction("required_goods = { HeatCell = 1 }")
+                .unwrap_err()
+                .contains("names built-in item")
+        );
+        // The built-in registry declares no custom processed good.
+        assert!(
+            extraction("required_goods = { ceramic = 1 }")
+                .unwrap_err()
+                .contains("must be a registered processed good")
+        );
+        assert!(
+            extraction("required_goods = { ceramic = 0 }")
+                .unwrap_err()
+                .contains("must be positive")
+        );
+    }
+
     /// Every committed episode config still loads, and none has a
     /// corruption schedule (WP2 adds the members).
     #[test]
@@ -4429,6 +4479,7 @@ quality = 0.8
                 if path.file_name().is_some_and(|name| {
                     name == "custom_material_economy_dev.toml"
                         || name == "custom_material_delivery_dev.toml"
+                        || name == "custom_material_extraction_dev.toml"
                         || name == "custom_material_research_dev.toml"
                         || name == "custom_material_relay_dev.toml"
                         || name == "custom_material_buffer_dev.toml"
