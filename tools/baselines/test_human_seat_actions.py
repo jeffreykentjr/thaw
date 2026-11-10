@@ -291,28 +291,36 @@ def _header(tmp_path, tag, seat_args, *, seat=0):
     out = io.StringIO()
     with mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(out):
         llm_agent.main()
-    return json.loads(trace.read_text().splitlines()[0])
+    header = json.loads(trace.read_text().splitlines()[0])
+    if seat is not None:
+        messages = [json.loads(line) for line in Path(str(trace) + ".seat_io.jsonl").read_text().splitlines()]
+        header["seat_hello_tools"] = next(row["msg"]["tools"] for row in messages
+                                          if row["dir"] == "out" and row["msg"]["type"] == "hello")
+    return header
 
 
 @requires_sim
-def test_only_the_seated_scientist_gets_the_seat_tools(tmp_path):
+@pytest.mark.parametrize("seat", [0, 1])
+def test_only_the_seated_scientist_gets_the_seat_tools(tmp_path, seat):
     """A human seat adds the cache and infrastructure tools to its own
     scientist only: every model teammate's schema and prompt are the ones a
     model-only run of the same episode and arm gives it."""
     seated = _header(tmp_path, "seat", (
-        "--human-seat", "0", "--seat-bot", "view", "--seat-auto-wait", "off",
-        "--seat-pace-tps", "0"))
+        "--human-seat", str(seat), "--seat-bot", "view", "--seat-auto-wait", "off",
+        "--seat-pace-tps", "0"), seat=seat)
     plain = _header(tmp_path, "plain", (), seat=None)
     by_agent = {row["agent_id"]: row for row in seated["per_agent"]}
     plain_by_agent = {row["agent_id"]: row for row in plain["per_agent"]}
     assert set(by_agent) == set(plain_by_agent) and len(by_agent) > 1
     for agent_id in by_agent:
-        if agent_id == 0:
+        if agent_id == seat:
             continue
         for key in ("tool_schema_sha256", "system_prompt_sha256"):
             assert by_agent[agent_id][key] == plain_by_agent[agent_id][key], (agent_id, key)
-    assert by_agent[0]["tool_schema_sha256"] != plain_by_agent[0]["tool_schema_sha256"]
-    seat_names = {tool["function"]["name"] for tool in seated["tool_schema"]}
+    assert by_agent[seat]["tool_schema_sha256"] != plain_by_agent[seat]["tool_schema_sha256"]
+    # The legacy top-level schema belongs to agent zero, even with a different seat.
+    assert seated["tool_schema_sha256"] == by_agent[0]["tool_schema_sha256"]
+    seat_names = {tool["name"] for tool in seated["seat_hello_tools"]}
     plain_names = {tool["function"]["name"] for tool in plain["tool_schema"]}
     assert {"store_raw", "take_raw", "build", "repair", "maintain"} <= seat_names
     assert not {"store_raw", "take_raw", "build", "repair", "maintain"} & plain_names

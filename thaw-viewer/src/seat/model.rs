@@ -102,7 +102,7 @@ impl SeatFrames {
     /// The frame at or before `tick`.
     pub fn at(&self, tick: f32) -> Option<&SeatFrame> {
         let i = self.0.partition_point(|f| f.tick as f32 <= tick);
-        i.checked_sub(1).map(|i| &self.0[i]).or(self.0.first())
+        i.checked_sub(1).map(|i| &self.0[i])
     }
 
     /// The fog view the map, props and regions apply: the seat's own fog,
@@ -116,7 +116,12 @@ impl SeatFrames {
                 nodes: f.nodes.clone(),
                 ..default()
             },
-            _ => FogView::default(),
+            Some(_) => FogView::default(),
+            None => FogView {
+                on: true,
+                focus: Some(seat),
+                ..default()
+            },
         }
     }
 }

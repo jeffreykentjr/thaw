@@ -324,6 +324,22 @@ impl SeatState {
             let was = old
                 .filter(|m| m.updated_tick == note.updated_tick)
                 .and_then(|m| m.claimed_by);
+            if let Some(by) = was.filter(|_| note.claimed_by.is_none()) {
+                out.push(LogLine {
+                    tick: obs.tick,
+                    from: (by != me).then_some(by),
+                    text: format!(
+                        "{} released the note \"{}\"",
+                        if by == me {
+                            "You".to_string()
+                        } else {
+                            self.name(by)
+                        },
+                        note.text
+                    ),
+                    warn: false,
+                });
+            }
             if let Some(by) = note.claimed_by
                 && was != Some(by)
             {
@@ -341,6 +357,18 @@ impl SeatState {
                     ),
                     warn: false,
                 });
+            }
+        }
+        if let Some(before) = before {
+            for note in &before.team_markers {
+                if !obs.team_markers.iter().any(|n| n.owner == note.owner) {
+                    out.push(LogLine {
+                        tick: obs.tick,
+                        from: (note.owner != me).then_some(note.owner),
+                        text: format!("Team note expired: \"{}\"", note.text),
+                        warn: false,
+                    });
+                }
             }
         }
         for entry in &obs.shared_routes {
@@ -1127,6 +1155,44 @@ mod tests {
             texts(&s).last().map(String::as_str),
             Some("You claimed the note \"ore at the ridge\"")
         );
+    }
+
+    #[test]
+    fn released_and_expired_notes_are_logged_once() {
+        let mut s = SeatState::new(false);
+        for m in crate::seat::fixtures::session() {
+            s.apply(m);
+            if s.latest.is_some() {
+                break;
+            }
+        }
+        let mut view = (**s.latest.as_ref().unwrap()).clone();
+        let me = view.obs.agent.id;
+        view.obs.team_markers = vec![thaw_protocol::wire::TeamMarkerWire {
+            owner: me,
+            zone_id: 0,
+            text: "ore".into(),
+            updated_tick: view.obs.tick,
+            age_ticks: 0,
+            ticks_remaining: 5,
+            claimed_by: Some(me),
+        }];
+        s.apply(SeatServerMessage::View(view.clone()));
+        let before = s.log.len();
+        view.tick += 1;
+        view.obs.tick += 1;
+        view.obs.team_markers[0].claimed_by = None;
+        s.apply(SeatServerMessage::View(view.clone()));
+        assert_eq!(s.log[before].text, "You released the note \"ore\"");
+        s.apply(SeatServerMessage::View(view.clone()));
+        assert_eq!(s.log.len(), before + 1);
+        view.tick += 5;
+        view.obs.tick += 5;
+        view.obs.team_markers.clear();
+        s.apply(SeatServerMessage::View(view.clone()));
+        assert_eq!(s.log[before + 1].text, "Team note expired: \"ore\"");
+        s.apply(SeatServerMessage::View(view));
+        assert_eq!(s.log.len(), before + 2);
     }
 
     #[test]

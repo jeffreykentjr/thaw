@@ -6,6 +6,33 @@ gaps closed between 9 and 10 November 2026. It replaces
 point for viewer art work. It is written for whoever picks the work up next,
 person or agent, and assumes no access to the previous session's files.
 
+## Seat correctness follow-up
+
+The seat now keeps observations strictly at or before the playhead, shows an
+observed slowed route even between unseen endpoints, and requires sight of
+the event and its preceding state before drawing a cleanup transition.
+Construction cues require matching kind and placement; an ambiguous first
+sighting stays quiet. This conservative rule can omit a real build cue when
+an observation carries no construction target.
+
+The mission panel includes throughput, plague recovery, and any-research
+objectives, including mixed alternate groups. Throughput and recovery show
+the requirement, not invented progress; research uses observed unlocks.
+Protocol 0.13.0 is untagged, and runner, bridge, and viewer must be deployed
+together because older strict decoders reject the added variants.
+
+The team log includes released and expired notes. Short checks cover seat 0
+and seat 1 tool isolation. A free live bridge check exercises interaction,
+message delivery, and quarantine, including a later opened route and active
+quarantine observation. It is automated client validation, not a new-player
+Training playthrough.
+
+Validation: viewer gate passes with 917 tests (12 ignored), workspace tests
+and clippy pass, and the four affected Python files pass separately (77
+tests). Smoke, validation suite, and both two-condition witnesses pass.
+The first workspace test attempt exhausted the service's open-file limit;
+the successful retry used a 65536 file limit and eight test threads.
+
 ## What is on main
 
 Four pull requests, all squash-merged with CI green:
@@ -133,26 +160,13 @@ pre-sprint build unless it says so.
 
 ### Seat honesty and presentation
 
-- The seat under-shows thermal state, route slowdown, noise and quarantine
-  compared with what its observations allow.
-- Change beats can be shown for changes the seat could not see at that tick.
-- A structure first sighted next to a teammate who is building something else
-  within 30 units counts as "just built" (`thaw-viewer/src/worldstate.rs`,
-  `History::push`). Edge case.
-- The human seat mission panel cannot show `maintain_throughput`,
-  `recover_from_plague` or `complete_any_research`, and drops an `any_of`
-  group that contains one. This needs new `SeatScenarioGoal` variants in
-  `thaw-protocol/src/seat.rs`, which is a protocol change.
+- Thermal state, noise, and quarantine have observation-backed render paths;
+  their visual readability remains part of the visual follow-up.
 
 ### Seat actions and tests
 
-- Quarantine, send message and interact were not exercised in a live seat
-  session through the bridge (`tools/seat/board_actions.py` covers the seven
-  new actions).
-- `test_only_the_seated_scientist_gets_the_seat_tools`
-  (`tools/baselines/test_human_seat_actions.py`) covers seat 0 only, and the
-  run header's `tool_schema` is always agent 0's.
-- The bridge board log has no lines for task release and expiry.
+- The legacy run header's `tool_schema` describes agent 0. For another
+  human seat use its hello tools and per-agent schema hash.
 
 ### Game
 

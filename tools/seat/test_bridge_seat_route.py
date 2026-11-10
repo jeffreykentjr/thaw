@@ -326,3 +326,84 @@ def test_a_client_that_leaves_and_the_standalone_bot_through_the_bridge(tmp_path
     steps = [json.loads(line) for line in trace.read_text().splitlines()
              if '"record_type": "step"' in line]
     assert any(r.get("action_name") == "seat_detached" for r in steps)
+
+
+@requires_bridge
+def test_interact_message_and_quarantine_cross_the_live_bridge(tmp_path):
+    """Commands are chosen from seat offers, with effects in later views."""
+    import toml
+    from tools.seat import board_actions
+
+    config = toml.load(_ROOT / "episodes" / "operate_ice_gate_dev.toml")
+    config["agents"]["count"] = 2
+    config["interactions"] = config["interactions"][:1]
+    config["max_ticks"] = 120
+    config["mode"] = "endurance"
+    config.pop("scenario", None)
+    config["corruption"] = toml.load(_ROOT / "episodes" / "test_corruption_quarantine.toml")["corruption"]
+    config_path = tmp_path / "live_seat_actions.toml"
+    config_path.write_text(toml.dumps(config))
+    script = tmp_path / "idle.json"
+    script.write_text(json.dumps(board_actions.idle_teammates(2)))
+    trace = tmp_path / "actions.jsonl"
+
+    class Brain:
+        def __init__(self):
+            self.sent = set()
+            self.effects = set()
+
+        def decide(self, turn, state):
+            obs = (state.get("view") or {}).get("obs") or {}
+            actions = obs.get("available_actions") or {}
+            if "interact" in self.sent and any(r.get("route_id") == 0 and r.get("traversable")
+                                                for r in obs.get("visible_routes") or []):
+                self.effects.add("gate_open")
+            if any(q.get("agent_id") == 1 and (q.get("until_tick") or 0) > obs.get("tick", 0)
+                   for q in obs.get("quarantined_until") or []):
+                self.effects.add("quarantined")
+            if (obs.get("agent", {}).get("last_action_outcome") or {}).get("result") in ("started", "pending"):
+                return "wait_for", {"max_ticks": 10}
+            if "interact" not in self.sent and actions.get("can_interact"):
+                self.sent.add("interact")
+                return "interact", {"interaction_id": actions["can_interact"][0]["interaction_id"]}
+            if "send_message" not in self.sent and actions.get("can_send_message"):
+                self.sent.add("send_message")
+                return "send_message", {"to": "all", "kind": "note", "note": "gate is open"}
+            targets = (actions.get("can_quarantine") or {}).get("targets") or []
+            if "quarantine" not in self.sent and 1 in targets:
+                self.sent.add("quarantine")
+                return "quarantine", {"target": 1}
+            return "advance_ticks", {"ticks": 5}
+
+    brain = Brain()
+    bridge = Bridge(tmp_path, tmp_path / "seat.json")
+    argv = ["llm_agent.py", "--provider", "fake", "--model", "openai.gpt-5.6-fake",
+            "--config", str(config_path), "--seed", "3", "--synchronous", "--no-realtime",
+            "--sync-tool-mode", "nonblocking", "--architecture", "per-agent",
+            "--fake-policy", f"scripted:{script}", "--max-steps", "25", "--per-agent-serial",
+            "--messaging", "on", "--seat-disclose-teammates", "off", *SEAT, "--seat-bot", "view",
+            "--seat-endpoints-file", str(tmp_path / "seat.json"),
+            "--seat-bot-url", bridge.seat_url(), "--step-log", str(trace)]
+    try:
+        with mock.patch.object(seat_bot, "ViewBrain", lambda: brain), \
+                mock.patch.object(sys, "argv", argv), contextlib.redirect_stdout(io.StringIO()):
+            llm_agent.main()
+        rows = [json.loads(line) for line in trace.read_text().splitlines()]
+        calls = [r for r in rows if r.get("agent_id") == 0 and r.get("action_name") in brain.sent]
+        assert {r["action_name"] for r in calls} == {"interact", "send_message", "quarantine"}
+        assert all(r["seat_source"] == "bot" and r["action_valid"] for r in calls)
+        assert {r["action_name"]: r["action_result"] for r in calls} == {
+            "interact": "success", "send_message": "delivered", "quarantine": "started",
+        }
+        assert any(json.loads(r.get("tool_result_content") or "{}").get("agent", {})
+                   .get("last_action_outcome", {}).get("detail", "").startswith("scientist 1 quarantined")
+                   for r in rows if r.get("record_type") == "step" and r.get("agent_id") == 0)
+        assert brain.effects == {"gate_open", "quarantined"}
+        sent = next(r for r in calls if r["action_name"] == "send_message")
+        assert "delivered" in sent["tool_result_content"]
+        assert "gate is open" in sent["tool_args_json"]
+        messages = [json.loads(line) for line in Path(str(trace) + ".seat_io.jsonl").read_text().splitlines()]
+        assert any(r["dir"] == "out" and r["msg"].get("type") == "result"
+                   and "delivered" in str(r["msg"]) for r in messages)
+    finally:
+        bridge.close()

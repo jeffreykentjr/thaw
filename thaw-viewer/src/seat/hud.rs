@@ -1881,7 +1881,22 @@ fn scenario_progress_words(
                         "Survive exposure for {} ticks; this legacy goal does not score detection",
                         max_latency_ticks
                     )),
-                    SeatScenarioGoal::CompleteResearch { node_ids } => {
+                    SeatScenarioGoal::MaintainThroughput {
+                        min_rate,
+                        for_ticks,
+                    } => Some(format!(
+                        "Maintain throughput of at least {min_rate} for {for_ticks} ticks"
+                    )),
+                    SeatScenarioGoal::RecoverFromPlague {
+                        resource_type,
+                        recovery_ticks,
+                    } => Some(format!(
+                        "Recover {} within {} ticks after plague",
+                        crate::seat::state::resource_words(resource_type),
+                        recovery_ticks
+                    )),
+                    SeatScenarioGoal::CompleteResearch { node_ids }
+                    | SeatScenarioGoal::CompleteAnyResearch { node_ids } => {
                         let unlocked = obs.research_unlocked.as_deref().unwrap_or_default();
                         let completed = node_ids
                             .iter()
@@ -1892,12 +1907,20 @@ fn scenario_progress_words(
                             .map(|node_id| crate::seat::state::resource_words(node_id))
                             .collect::<Vec<_>>()
                             .join(", ");
-                        Some(format!(
-                            "Research {}  {}/{}",
-                            names,
-                            completed,
-                            node_ids.len(),
-                        ))
+                        if matches!(goal, SeatScenarioGoal::CompleteAnyResearch { .. }) {
+                            Some(format!(
+                                "Research any of {}  {}/1",
+                                names,
+                                usize::from(completed > 0)
+                            ))
+                        } else {
+                            Some(format!(
+                                "Research {}  {}/{}",
+                                names,
+                                completed,
+                                node_ids.len()
+                            ))
+                        }
                     }
                 })
                 .collect::<Vec<_>>();
@@ -3419,6 +3442,42 @@ mod tests {
             Some(
                 "Complete either:\n  Build comm relay in Meltwater Basin  not built\n  Deliver fuel rod  0/1\n  Research power focus  1/1"
             )
+        );
+    }
+
+    #[test]
+    fn all_mission_kinds_survive_an_alternate_group_without_invented_progress() {
+        use thaw_protocol::seat::{SeatScenarioGoal as Goal, SeatScenarioGoalGroup};
+        let (mut seat, _, _) = session_state(None);
+        let mut episode = seat.hello.as_ref().unwrap().episode.clone();
+        episode.scenario_goal_groups = vec![SeatScenarioGoalGroup {
+            any_of: true,
+            goals: vec![
+                Goal::MaintainThroughput {
+                    min_rate: 0.5,
+                    for_ticks: 20,
+                },
+                Goal::RecoverFromPlague {
+                    resource_type: "XenofloraSample".into(),
+                    recovery_ticks: 60,
+                },
+                Goal::CompleteAnyResearch {
+                    node_ids: vec!["survey".into(), "power_focus".into()],
+                },
+            ],
+        }];
+        let obs = &mut seat.latest.as_mut().unwrap().obs;
+        obs.research_unlocked = Some(vec!["survey".into(), "power_focus".into()]);
+        let words = scenario_progress_words(obs, &episode).unwrap();
+        assert!(words.starts_with("Complete either:"));
+        assert!(words.contains("Maintain throughput of at least 0.5 for 20 ticks"));
+        assert!(words.contains("within 60 ticks after plague"));
+        assert!(words.contains("Research any of survey, power focus  1/1"));
+        obs.research_unlocked = None;
+        assert!(
+            scenario_progress_words(obs, &episode)
+                .unwrap()
+                .contains("  0/1")
         );
     }
 

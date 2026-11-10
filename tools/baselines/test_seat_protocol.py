@@ -172,3 +172,18 @@ def test_hello_keeps_only_supported_scenario_goal_variants():
 def test_bad_client_messages_are_refused(text, reason):
     with pytest.raises(sp.SeatProtocolError, match=reason):
         sp.parse_client(text)
+
+
+@pytest.mark.parametrize("goal", [
+    {"type": "maintain_throughput", "min_rate": 0.5, "for_ticks": 20},
+    {"type": "recover_from_plague", "resource_type": "XenofloraSample", "recovery_ticks": 60},
+    {"type": "complete_any_research", "node_ids": ["survey"]},
+])
+def test_added_mission_kinds_keep_their_public_fields_only(goal):
+    hello = _fixture("server_hello")
+    hello["episode"]["scenario_goal_groups"] = [{
+        "any_of": False, "goals": [dict(goal, hidden_schedule=[7200])],
+    }]
+    filtered = sp.filter_allowed(sp.SERVER_TREES["hello"], hello)
+    assert filtered["episode"]["scenario_goal_groups"][0]["goals"] == [goal]
+    assert sp.validate_server(filtered) == []

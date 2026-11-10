@@ -1,7 +1,7 @@
 # Thaw ZMQ API reference
 
 This is the interface between the sim (`thaw-sim`) and the programs that play it
-or watch it. The types are defined in the `thaw-protocol` crate (version 0.10.0 in
+or watch it. The types are defined in the `thaw-protocol` crate (version 0.13.0 in
 this tree): `types.rs` for actions and messages, `wire.rs` for the control
 socket, observations and global state, `spectator.rs` for the spectator stream.
 Rust clients can depend on the crate; the release process is in `CONTRIBUTING.md`. The
