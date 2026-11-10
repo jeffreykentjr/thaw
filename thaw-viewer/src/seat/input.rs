@@ -84,6 +84,25 @@ impl Call {
                 None => "Repel".into(),
             },
             "interact" => "Use world control".into(),
+            "store_raw" => "Store cargo at the station".into(),
+            "take_raw" => "Take stored cargo".into(),
+            "give_raw" => match self.arguments.get("target").and_then(Value::as_u64) {
+                Some(who) => format!(
+                    "Give cargo to {}",
+                    crate::ui::words::scientist_name(who as usize)
+                ),
+                None => "Give cargo".into(),
+            },
+            "set_team_marker" => "Leave a team note".into(),
+            "claim_team_task" => match self.arguments.get("owner").and_then(Value::as_u64) {
+                Some(who) => format!(
+                    "Claim the note from {}",
+                    crate::ui::words::scientist_name(who as usize)
+                ),
+                None => "Claim a team note".into(),
+            },
+            "release_team_task" => "Release a claimed note".into(),
+            "publish_route" => "Share a route with the team".into(),
             "wait_for" => "Wait".into(),
             "advance_ticks" => {
                 let ticks = self
@@ -160,6 +179,31 @@ pub enum Gesture {
         slot: u32,
         station: u64,
     },
+    /// A raw slot stored in the station's shared cache.
+    StoreRaw(u32),
+    /// A stack taken from a slot of the station's shared cache.
+    TakeRaw(u32),
+    /// A raw slot handed to a teammate in reach.
+    GiveRaw {
+        target: u32,
+        slot: u32,
+    },
+    /// The scientist's one note on the team board, at the zone it stands in.
+    SetMarker(String),
+    /// Take a teammate's (or one's own) note as a task: the note's owner,
+    /// the tick it was last written and its exact text, as the board shows.
+    ClaimTask {
+        owner: u32,
+        updated_tick: u64,
+        text: String,
+    },
+    /// Give up a task this scientist claimed.
+    ReleaseTask {
+        owner: u32,
+        updated_tick: u64,
+    },
+    /// Publish a route in view to the team route board.
+    PublishRoute(u32),
     /// Wait until the scientist's action resolves.
     WaitDone,
     /// Wait until a message wakes the seat (arms with wake on message).
@@ -212,6 +256,30 @@ impl Gesture {
                 "process",
                 json!({ "input_slot": slot, "station": station, "building_material": true }),
             ),
+            Gesture::StoreRaw(slot) => Call::new("store_raw", json!({ "slot": slot })),
+            Gesture::TakeRaw(slot) => Call::new("take_raw", json!({ "cache_slot": slot })),
+            Gesture::GiveRaw { target, slot } => {
+                Call::new("give_raw", json!({ "target": target, "slot": slot }))
+            }
+            Gesture::SetMarker(text) => Call::new("set_team_marker", json!({ "text": text })),
+            Gesture::ClaimTask {
+                owner,
+                updated_tick,
+                text,
+            } => Call::new(
+                "claim_team_task",
+                json!({ "owner": owner, "updated_tick": updated_tick, "text": text }),
+            ),
+            Gesture::ReleaseTask {
+                owner,
+                updated_tick,
+            } => Call::new(
+                "release_team_task",
+                json!({ "owner": owner, "updated_tick": updated_tick }),
+            ),
+            Gesture::PublishRoute(route) => {
+                Call::new("publish_route", json!({ "route_id": route }))
+            }
             Gesture::WaitDone | Gesture::WaitMessage => {
                 Call::new("wait_for", json!({ "max_ticks": WAIT_CAP_TICKS }))
             }
@@ -242,7 +310,7 @@ impl Gesture {
     /// The source the runner records for this gesture when it is sent.
     pub fn source(&self, key: bool) -> &'static str {
         match (self, key) {
-            (Gesture::Send(_), _) => "composer",
+            (Gesture::Send(_) | Gesture::SetMarker(_), _) => "composer",
             (_, true) => "key",
             (_, false) => "click",
         }
@@ -261,11 +329,37 @@ pub enum ActionKind {
     WaitMessage,
     WaitTicks,
     Message,
+    /// Put a raw stack into the station's shared cache.
+    Store,
+    /// Take a stack out of the station's shared cache.
+    Take,
+    /// Hand a raw stack to a teammate in reach.
+    Give,
+    /// Write the scientist's note on the team board.
+    Note,
+    /// Take a note on the team board as a task.
+    Claim,
+    /// Give a claimed task back.
+    Release,
+    /// Publish a route in view to the team route board.
+    ShareRoute,
 }
 
 impl ActionKind {
+    /// The keys that follow an opt-in mechanic: each shows only while the
+    /// newest view offers it (`Offer::kind`), never from the tool list alone.
+    pub const OPT_IN: [ActionKind; 7] = [
+        ActionKind::Store,
+        ActionKind::Take,
+        ActionKind::Give,
+        ActionKind::Note,
+        ActionKind::Claim,
+        ActionKind::Release,
+        ActionKind::ShareRoute,
+    ];
+
     #[cfg(test)]
-    pub const ALL: [ActionKind; 9] = [
+    pub const ALL: [ActionKind; 16] = [
         ActionKind::Move,
         ActionKind::Gather,
         ActionKind::Process,
@@ -275,6 +369,13 @@ impl ActionKind {
         ActionKind::WaitMessage,
         ActionKind::WaitTicks,
         ActionKind::Message,
+        ActionKind::Store,
+        ActionKind::Take,
+        ActionKind::Give,
+        ActionKind::Note,
+        ActionKind::Claim,
+        ActionKind::Release,
+        ActionKind::ShareRoute,
     ];
 
     pub fn label(self) -> &'static str {
@@ -288,6 +389,26 @@ impl ActionKind {
             ActionKind::WaitMessage => "wait for a message",
             ActionKind::WaitTicks => "wait ticks",
             ActionKind::Message => "message",
+            ActionKind::Store => "store",
+            ActionKind::Take => "take",
+            ActionKind::Give => "give",
+            ActionKind::Note => "note",
+            ActionKind::Claim => "claim",
+            ActionKind::Release => "release",
+            ActionKind::ShareRoute => "share route",
+        }
+    }
+
+    /// The pick list's caption: "CHOOSE WHAT TO STORE".
+    pub fn pick_words(self) -> String {
+        match self {
+            ActionKind::Store => "choose what to store".into(),
+            ActionKind::Take => "choose what to take".into(),
+            ActionKind::Give => "choose cargo and a teammate".into(),
+            ActionKind::Claim => "choose a note to claim".into(),
+            ActionKind::Release => "choose a note to release".into(),
+            ActionKind::ShareRoute => "choose a route to share".into(),
+            other => format!("choose {}", other.label()),
         }
     }
 
@@ -301,7 +422,19 @@ impl ActionKind {
             ActionKind::WaitDone | ActionKind::WaitMessage => "wait_for",
             ActionKind::WaitTicks => "advance_ticks",
             ActionKind::Message => "send_message",
+            ActionKind::Store => "store_raw",
+            ActionKind::Take => "take_raw",
+            ActionKind::Give => "give_raw",
+            ActionKind::Note => "set_team_marker",
+            ActionKind::Claim => "claim_team_task",
+            ActionKind::Release => "release_team_task",
+            ActionKind::ShareRoute => "publish_route",
         }
+    }
+
+    /// Whether the key follows an opt-in mechanic (`OPT_IN`).
+    pub fn opt_in(self) -> bool {
+        ActionKind::OPT_IN.contains(&self)
     }
 
     /// Whether the arm has this entry at all: waiting for a message needs
@@ -411,6 +544,59 @@ impl<'a> Offer<'a> {
                 }
             }
             ActionKind::WaitDone | ActionKind::WaitMessage | ActionKind::WaitTicks => Ok(()),
+            ActionKind::Store => {
+                if aa?.can_store_raw.is_empty() {
+                    Err(Off::Unavailable("nothing to store here".into()))
+                } else {
+                    Ok(())
+                }
+            }
+            ActionKind::Take => {
+                if aa?.can_take_raw.is_empty() {
+                    Err(Off::Unavailable("nothing to take here".into()))
+                } else {
+                    Ok(())
+                }
+            }
+            ActionKind::Give => {
+                if aa?
+                    .can_give_raw
+                    .iter()
+                    .any(|t| !t.raw_inventory_slots.is_empty())
+                {
+                    Ok(())
+                } else {
+                    Err(Off::Unavailable("no teammate in reach to give to".into()))
+                }
+            }
+            ActionKind::Note => {
+                if aa?.can_set_team_marker.is_some() {
+                    Ok(())
+                } else {
+                    Err(Off::Unavailable("no team note can be left here".into()))
+                }
+            }
+            ActionKind::Claim => {
+                if claim_options(self.obs).is_empty() {
+                    Err(Off::Unavailable("no open team note to claim".into()))
+                } else {
+                    Ok(())
+                }
+            }
+            ActionKind::Release => {
+                if release_options(self.obs).is_empty() {
+                    Err(Off::Unavailable("you hold no claimed note".into()))
+                } else {
+                    Ok(())
+                }
+            }
+            ActionKind::ShareRoute => {
+                if aa?.can_publish_route.is_empty() {
+                    Err(Off::Unavailable("no route in view to share".into()))
+                } else {
+                    Ok(())
+                }
+            }
         }
     }
 
@@ -571,6 +757,83 @@ impl<'a> Offer<'a> {
                         s.slot == *slot && s.item.as_deref() == Some("GeothermalOre"))) {
                     Ok(())
                 } else { Err(Off::Unavailable("raw ore and a processing station are required".into())) }
+            }
+            Gesture::StoreRaw(slot) => {
+                self.kind(ActionKind::Store)?;
+                if self.actions()?.can_store_raw.contains(slot) {
+                    Ok(())
+                } else {
+                    Err(Off::Unavailable("that cargo cannot be stored".into()))
+                }
+            }
+            Gesture::TakeRaw(slot) => {
+                self.kind(ActionKind::Take)?;
+                if self.actions()?.can_take_raw.contains(slot) {
+                    Ok(())
+                } else {
+                    Err(Off::Unavailable("that stored cargo cannot be taken".into()))
+                }
+            }
+            Gesture::GiveRaw { target, slot } => {
+                self.kind(ActionKind::Give)?;
+                if self
+                    .actions()?
+                    .can_give_raw
+                    .iter()
+                    .any(|t| t.agent_id == *target && t.raw_inventory_slots.contains(slot))
+                {
+                    Ok(())
+                } else {
+                    Err(Off::Unavailable(
+                        "that teammate is not in reach for this cargo".into(),
+                    ))
+                }
+            }
+            Gesture::SetMarker(text) => {
+                self.kind(ActionKind::Note)?;
+                let limit = self
+                    .actions()?
+                    .can_set_team_marker
+                    .as_ref()
+                    .map_or(MARKER_MAX_BYTES, |m| m.max_text_bytes as usize);
+                if text.trim().is_empty() {
+                    Err(Off::Unavailable("a team note needs text".into()))
+                } else if text.len() > limit {
+                    Err(Off::Unavailable(format!(
+                        "the note is {} bytes; the limit is {limit}",
+                        text.len()
+                    )))
+                } else {
+                    Ok(())
+                }
+            }
+            Gesture::ClaimTask { .. } => {
+                self.kind(ActionKind::Claim)?;
+                if claim_options(self.obs).iter().any(|(o, _)| o == g) {
+                    Ok(())
+                } else {
+                    Err(Off::Unavailable(
+                        "that note changed or is already claimed".into(),
+                    ))
+                }
+            }
+            Gesture::ReleaseTask { .. } => {
+                self.kind(ActionKind::Release)?;
+                if release_options(self.obs).iter().any(|(o, _)| o == g) {
+                    Ok(())
+                } else {
+                    Err(Off::Unavailable("that note is not yours to release".into()))
+                }
+            }
+            Gesture::PublishRoute(route) => {
+                self.kind(ActionKind::ShareRoute)?;
+                if self.actions()?.can_publish_route.contains(route) {
+                    Ok(())
+                } else {
+                    Err(Off::Unavailable(
+                        "that route is not in view to share".into(),
+                    ))
+                }
             }
             Gesture::WaitDone => self.kind(ActionKind::WaitDone),
             Gesture::WaitMessage => self.kind(ActionKind::WaitMessage),
@@ -745,6 +1008,156 @@ pub fn deposit_options(obs: Option<&SeatObservation>) -> Vec<(Gesture, String)> 
         }
     }
     out
+}
+
+/// The longest team note the board takes when the view does not say.
+pub const MARKER_MAX_BYTES: usize = 64;
+
+/// Every raw slot the seat can store in the station's cache, from
+/// `can_store_raw`.
+pub fn store_options(obs: Option<&SeatObservation>) -> Vec<(Gesture, String)> {
+    let Some(obs) = obs else { return Vec::new() };
+    obs.available_actions
+        .can_store_raw
+        .iter()
+        .map(|slot| (Gesture::StoreRaw(*slot), slot_words(obs, *slot)))
+        .collect()
+}
+
+/// Every stack the seat can take from the station's cache, from
+/// `can_take_raw` and the public `raw_cache`.
+pub fn take_options(obs: Option<&SeatObservation>) -> Vec<(Gesture, String)> {
+    let Some(obs) = obs else { return Vec::new() };
+    obs.available_actions
+        .can_take_raw
+        .iter()
+        .map(|slot| {
+            let what = obs
+                .raw_cache
+                .as_ref()
+                .and_then(|c| c.slots.iter().find(|s| s.slot_index == *slot))
+                .and_then(|s| {
+                    s.item_type
+                        .as_deref()
+                        .map(|i| format!("{} x{}", words(i), s.quantity))
+                })
+                .unwrap_or_else(|| "stored cargo".into());
+            (Gesture::TakeRaw(*slot), what)
+        })
+        .collect()
+}
+
+/// Every (teammate, raw slot) the seat can hand over, from `can_give_raw`:
+/// the sim lists only teammates in reach and in this scientist's sight.
+pub fn give_options(obs: Option<&SeatObservation>) -> Vec<(Gesture, String)> {
+    let Some(obs) = obs else { return Vec::new() };
+    let mut out = Vec::new();
+    for target in &obs.available_actions.can_give_raw {
+        let name = crate::ui::words::scientist_name(target.agent_id as usize);
+        for slot in &target.raw_inventory_slots {
+            out.push((
+                Gesture::GiveRaw {
+                    target: target.agent_id,
+                    slot: *slot,
+                },
+                format!("{} to {name}", slot_words(obs, *slot)),
+            ));
+        }
+    }
+    out
+}
+
+/// Whether the seat's scientist is quarantined in this view; a quarantined
+/// scientist is offered no claim or release, as the model's board shows.
+fn quarantined(obs: &SeatObservation) -> bool {
+    obs.quarantined_until.as_ref().is_some_and(|rows| {
+        rows.iter()
+            .any(|r| r.agent_id == obs.agent.id && r.until_tick.is_some())
+    })
+}
+
+fn note_words(marker: &thaw_protocol::wire::TeamMarkerWire) -> String {
+    format!(
+        "\"{}\" from {}",
+        marker.text,
+        crate::ui::words::scientist_name(marker.owner as usize)
+    )
+}
+
+/// Every unclaimed note on the team board, as a claim.
+pub fn claim_options(obs: Option<&SeatObservation>) -> Vec<(Gesture, String)> {
+    let Some(obs) = obs else { return Vec::new() };
+    if quarantined(obs) {
+        return Vec::new();
+    }
+    obs.team_markers
+        .iter()
+        .filter(|m| m.claimed_by.is_none())
+        .map(|m| {
+            (
+                Gesture::ClaimTask {
+                    owner: m.owner,
+                    updated_tick: m.updated_tick,
+                    text: m.text.clone(),
+                },
+                note_words(m),
+            )
+        })
+        .collect()
+}
+
+/// Every note this scientist has claimed, as a release.
+pub fn release_options(obs: Option<&SeatObservation>) -> Vec<(Gesture, String)> {
+    let Some(obs) = obs else { return Vec::new() };
+    if quarantined(obs) {
+        return Vec::new();
+    }
+    obs.team_markers
+        .iter()
+        .filter(|m| m.claimed_by == Some(obs.agent.id))
+        .map(|m| {
+            (
+                Gesture::ReleaseTask {
+                    owner: m.owner,
+                    updated_tick: m.updated_tick,
+                },
+                note_words(m),
+            )
+        })
+        .collect()
+}
+
+/// Every route in view the seat can publish, from `can_publish_route`,
+/// named by the zones it joins and its state as this scientist sees it.
+pub fn route_options(obs: Option<&SeatObservation>, ep: &SeatEpisode) -> Vec<(Gesture, String)> {
+    let Some(obs) = obs else { return Vec::new() };
+    let zone = |id: u32| {
+        let name = ep
+            .zones
+            .iter()
+            .find(|z| z.zone_id == id)
+            .and_then(|z| z.name.as_deref());
+        crate::ui::words::zone_name(name, id, ep.outpost.zone_id)
+    };
+    obs.available_actions
+        .can_publish_route
+        .iter()
+        .map(|id| {
+            let ends = ep
+                .routes
+                .iter()
+                .find(|r| r.route_id == *id)
+                .map(|r| format!("{} to {}", zone(r.zone_a), zone(r.zone_b)))
+                .unwrap_or_else(|| "a route in view".into());
+            let state = obs
+                .visible_routes
+                .iter()
+                .find(|r| r.route_id == Some(*id))
+                .map(|r| if r.traversable { ", open" } else { ", blocked" })
+                .unwrap_or_default();
+            (Gesture::PublishRoute(*id), format!("{ends}{state}"))
+        })
+        .collect()
 }
 
 /// Whether the seat's own action is still running in this view: the sim's

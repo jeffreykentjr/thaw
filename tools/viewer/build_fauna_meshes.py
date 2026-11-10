@@ -1,7 +1,19 @@
 """Build the authored grazer mesh used by the viewer.
 
 Run with Blender 5.2 or newer:
-  blender --background --python tools/viewer/build_fauna_meshes.py
+  blender --background --python tools/viewer/build_fauna_meshes.py -- \
+      --grazer-only --out target/art
+
+The grazer then goes through the family restyle (palette atlas, scale chart,
+baked occlusion multiplied into the corner colors painted here) and the
+offline quadruped rig:
+  .venv/bin/python tools/viewer/restyle_family.py tools/viewer/families/pbr.json \
+      --out target/art/restyled --only thaw_grazer
+  cp target/art/restyled/mesh/thaw_grazer.glb tools/viewer/rigs/source/
+  .venv/bin/python tools/viewer/rig_quadruped.py \
+      tools/viewer/rigs/source/thaw_grazer.glb NEW_OUTPUT.glb \
+      --profile tools/viewer/rigs/grazer.json
+Without --out the raw mesh is written to thaw-viewer/assets/mesh.
 
 The accepted stalker and leviathan are built separately. Their old procedural
 forms can be exported for historical comparison with --legacy-stalker or
@@ -19,6 +31,8 @@ from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "thaw-viewer" / "assets" / "mesh"
+if "--out" in sys.argv:
+    OUT = Path(sys.argv[sys.argv.index("--out") + 1]).resolve()
 PREVIEW = ROOT / "docs" / "reboot" / "art_shots"
 OUT.mkdir(parents=True, exist_ok=True)
 PREVIEW.mkdir(parents=True, exist_ok=True)
@@ -52,13 +66,32 @@ EYE = material("amber sensory organs", (1.0, 0.36, 0.08), glow=3.8)
 GRAZER_EDGE = material("sea-glass grazer saddle", (0.30, 0.68, 0.82), 0.05)
 STALKER = material("dark hematite stalker", (0.34, 0.12, 0.16), 0.08)
 STALKER_EDGE = material("scarlet claw tips", (0.85, 0.24, 0.21), 0.04)
-GRAZER_HIDE = material("dark grazer hide", (0.11, 0.085, 0.075), 0.0, 0.87)
-GRAZER_SCUTE = material("weathered sage grazer carapace", (0.075, 0.22, 0.21), 0.03, 0.84)
+GRAZER_HIDE = material("dark grazer hide", (0.30, 0.215, 0.16), 0.0, 0.87)
+GRAZER_SCUTE = material("weathered sage grazer carapace", (0.11, 0.29, 0.27), 0.03, 0.70)
 GRAZER_SEAM = material("pale sage scute lip", (0.24, 0.38, 0.31), 0.0, 0.78)
 GRAZER_HORN = material("weathered horn", (0.58, 0.46, 0.30), 0.0, 0.79)
-GRAZER_FACE = material("dark grazer face", (0.08, 0.12, 0.11), 0.0, 0.82)
+GRAZER_FACE = material("dark grazer face", (0.10, 0.13, 0.12), 0.0, 0.82)
 STALKER_LIGHT = material("hot rust hunting marks", (1.0, 0.42, 0.24), 0.0, 0.53, 0.85)
 LEVIATHAN_LIGHT = material("glacier white warning ridges", (0.75, 0.90, 0.87), 0.13, 0.49)
+
+
+PAINT = "Skin variation"
+
+
+def paint(obj, tone):
+    """Paint corner colors from `tone(x, y, z, vertex) -> rgb` in authoring
+    axes. The restyle multiplies them into the baked occlusion (COLOR_0).
+    Tones are given as display values and stored linear, as glTF expects:
+    a tone of 0.5 renders about half as bright as the swatch."""
+    colors = obj.data.color_attributes.get(PAINT) or obj.data.color_attributes.new(
+        name=PAINT, type="FLOAT_COLOR", domain="CORNER")
+    basis = obj.matrix_basis
+    for loop in obj.data.loops:
+        p = basis @ obj.data.vertices[loop.vertex_index].co
+        rgb = tone(p.x, p.z, p.y, loop.vertex_index)
+        colors.data[loop.index].color = (
+            *(min(max(c, 0.0), 1.0) ** 2.2 for c in rgb), 1.0)
+    return obj
 
 
 def clear():
@@ -94,8 +127,35 @@ def join_by_material():
     bpy.ops.object.select_all(action="DESELECT")
 
 
+# The grazer's palette cells, in the order `materials/grazer_surfaces.json`
+# names them. The restyle lays the atlas out in material slot order.
+GRAZER_SLOTS = (GRAZER_SEAM, EYE, GRAZER_HORN, GRAZER_FACE, BELLY,
+                GRAZER_SCUTE, GRAZER_HIDE)
+
+
+def join_in_slot_order(order):
+    """One mesh whose material slots follow `order`."""
+    objects = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in objects:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = objects[0]
+    bpy.ops.object.join()
+    data = bpy.context.view_layer.objects.active.data
+    names = [m.name for m in order]
+    slot = [names.index(m.name) for m in data.materials]
+    indices = [slot[poly.material_index] for poly in data.polygons]
+    data.materials.clear()
+    for m in order:
+        data.materials.append(m)
+    for poly, index in zip(data.polygons, indices):
+        poly.material_index = index
+
+
 def export(name):
     join_by_material()
+    if name == "grazer":
+        join_in_slot_order(GRAZER_SLOTS)
     objects = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     # Coarse mesh-to-mesh color drift breaks up perfectly uniform expanses
     # without a texture fetch or a repeated photographic noise pattern.
@@ -106,8 +166,12 @@ def export(name):
             inverse = obj.matrix_world.inverted()
             for vert in obj.data.vertices:
                 vert.co = inverse @ ((obj.matrix_world @ vert.co) * scale)
-        colors = obj.data.color_attributes.new(
-            name="Skin variation", type="FLOAT_COLOR", domain="CORNER")
+        colors = obj.data.color_attributes.get(PAINT)
+        painted = colors is not None
+        if not painted:
+            colors = obj.data.color_attributes.new(
+                name=PAINT, type="FLOAT_COLOR", domain="CORNER")
+        obj.data.color_attributes.active_color = colors
         for poly in obj.data.polygons:
             mat_name = obj.data.materials[poly.material_index].name
             for loop_index in poly.loop_indices:
@@ -118,9 +182,10 @@ def export(name):
                 level = 0.92 + 0.075*field
                 if "emission" in mat_name or "eye" in mat_name or "luminous" in mat_name:
                     level = 1.0
+                prior = colors.data[loop_index].color if painted else (1, 1, 1)
                 colors.data[loop_index].color = (
-                    min(level*1.012,1.0), level,
-                    min(level*0.987,1.0), 1.0)
+                    prior[0]*min(level*1.012,1.0), prior[1]*level,
+                    prior[2]*min(level*0.987,1.0), 1.0)
     for obj in objects:
         obj.select_set(True)
     bpy.context.view_layer.objects.active = objects[0]
@@ -184,9 +249,16 @@ def organic_loft(name, rings, base, dorsal=None, underside=None, sides=24):
     return obj
 
 
-def tube_path(name, path, radii, mat, sides=10):
-    """Continuous taper for flexible limbs, fins, gills, and tails."""
-    rows = _sample_rows([(*p, r) for p,r in zip(path,radii)], 4)
+def tube_path(name, path, radii, mat, sides=10, samples=4, ripple=None):
+    """Continuous taper for flexible limbs, fins, gills, and tails.
+
+    `ripple` maps the fraction along the tube to a radius factor, for skin
+    folds and horn growth rings; it needs `samples` high enough to carry it.
+    """
+    rows = _sample_rows([(*p, r) for p,r in zip(path,radii)], samples)
+    if ripple:
+        rows = [(*row[:3], row[3]*ripple(i/(len(rows)-1)))
+                for i, row in enumerate(rows)]
     verts = []
     for i,(x,y,z,radius) in enumerate(rows):
         direction = Vector(rows[min(i+1,len(rows)-1)][:3])-Vector(
@@ -214,8 +286,8 @@ def tube_path(name, path, radii, mat, sides=10):
     return obj
 
 
-def smooth_orb(name, at, size, mat):
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=20,ring_count=10,
+def smooth_orb(name, at, size, mat, segments=20, rings=10):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=segments,ring_count=rings,
                                          location=point(at))
     obj=bpy.context.object
     obj.name=name
@@ -315,106 +387,250 @@ def leviathan_v3():
     export("leviathan")
 
 
-def grazer_scute(z, width, depth, crown):
-    """A thick, curved overlapping plate following the barrel's dorsal arc."""
-    count = 20
-    verts = []
-    for tier in range(3):
+GRAZER_TRUNK = [
+    # z, half width, spine height, half depth. The head is at -z.
+    (-9.6, 0.40, 4.30, 0.40), (-8.2, 2.60, 4.45, 1.90),
+    (-5.4, 4.15, 4.58, 2.78), (-1.5, 4.20, 4.25, 2.60),
+    (2.5, 4.35, 4.12, 2.66), (5.8, 4.10, 4.22, 2.52),
+    (8.6, 2.50, 4.00, 1.70), (10.7, 0.30, 3.70, 0.25),
+]
+
+
+def _smooth(lo, hi, v):
+    t = min(max((v - lo) / (hi - lo), 0.0), 1.0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def _mix(a, b, t):
+    return tuple(p + (q - p) * t for p, q in zip(a, b))
+
+
+def _trunk_at(z):
+    """Half width, spine height and half depth of the trunk at z."""
+    rows = _trunk_at.rows
+    if z <= rows[0][0]:
+        return rows[0][1:]
+    for a, b in zip(rows, rows[1:]):
+        if z <= b[0]:
+            t = (z - a[0]) / (b[0] - a[0])
+            return tuple(a[k] + (b[k] - a[k]) * t for k in (1, 2, 3))
+    return rows[-1][1:]
+
+
+_trunk_at.rows = _sample_rows(GRAZER_TRUNK, 8)
+
+
+def _trunk_top(x, z):
+    width, high, thick = _trunk_at(z)
+    return high + thick * math.sqrt(max(1.0 - (x / width) ** 2, 0.0))
+
+
+def _trunk_fold(z, sy):
+    """Depth of the skin folds behind the shoulder and ahead of the haunch,
+    on the flank and belly only: the back is under the plates."""
+    flank = 1.0 - _smooth(0.05, 0.60, sy)
+    folds = (math.exp(-((z + 2.9) / 0.42) ** 2)
+             + 0.7 * math.exp(-((z + 1.6) / 0.36) ** 2)
+             + 0.8 * math.exp(-((z - 3.3) / 0.40) ** 2)
+             + math.exp(-((z - 4.4) / 0.42) ** 2))
+    return flank * min(folds, 1.0)
+
+
+def _hide_tone(x, y, z):
+    """Dark slate along the back, warm dust on the legs and lower flank, with
+    broad blotches. The hide swatch is the dusty tone; paint only darkens."""
+    rise = _smooth(0.4, 5.4, y)
+    tone = _mix((1.0, 0.90, 0.74), (0.76, 0.70, 0.68), _smooth(0.0, 0.5, rise))
+    tone = _mix(tone, (0.52, 0.52, 0.60), _smooth(0.5, 1.0, rise))
+    blotch = (math.sin(x * 1.9 + 1.4 * math.sin(z * 1.3))
+              * math.sin(z * 1.7 + y * 1.1))
+    fine = math.sin(z * 4.3 + x * 3.1) * math.sin(y * 3.7 - z * 1.9)
+    level = 1.0 - 0.26 * _smooth(0.10, 0.8, blotch) + 0.06 * fine
+    return tuple(c * level for c in tone)
+
+
+def grazer_trunk():
+    """The barrel: a shoulder hump, a sagging belly and creased flanks."""
+    sides = 26
+    rings = _trunk_at.rows
+    verts, fold = [], []
+    for z, width, high, thick in rings:
+        for j in range(sides):
+            a = math.tau * j / sides
+            sy = math.sin(a)
+            depth = _trunk_fold(z, sy)
+            fold.append(depth)
+            pull = 1.0 - 0.055 * depth
+            # A flatter, slightly slack underside reads as weight.
+            drop = thick * (sy if sy > 0 else 0.88 * sy - 0.10 * sy * sy)
+            verts.append((width * math.cos(a) * pull, high + drop * pull, z))
+    faces, slots = [], []
+    for i in range(len(rings) - 1):
+        for j in range(sides):
+            k = (j + 1) % sides
+            faces.append((i * sides + j, i * sides + k,
+                          (i + 1) * sides + k, (i + 1) * sides + j))
+            slots.append(1 if math.sin(math.tau * (j + 0.5) / sides) < -0.62 else 0)
+    faces.extend((tuple(reversed(range(sides))),
+                  tuple((len(rings) - 1) * sides + j for j in range(sides))))
+    slots.extend((0, 0))
+    obj = mesh("creased grazer barrel", verts, faces, GRAZER_HIDE)
+    obj.data.materials.append(BELLY)
+    for poly, slot in zip(obj.data.polygons, slots):
+        poly.material_index = slot
+        poly.use_smooth = True
+
+    def tone(x, y, z, i):
+        crease = 1.0 - 0.34 * fold[i]
+        return tuple(c * crease for c in _hide_tone(x, y, z))
+    return paint(obj, tone)
+
+
+# Growth terraces of one plate: radius fraction and rise above the plate's
+# base surface. Each close pair is a crisp step where a growth band ends.
+PLATE_RINGS = [
+    (0.80, -0.42), (0.955, -0.30), (1.00, 0.0), (0.93, 0.085), (0.70, 0.11), (0.665, 0.215),
+    (0.43, 0.24), (0.395, 0.335), (0.15, 0.36),
+]
+
+
+def grazer_plate(index, z0, half_width, depth):
+    """A shingled dorsal plate that wraps the back: three stepped growth
+    bands around an umbo set toward the rear, a keel, and a lobed trailing
+    edge that rides over the next plate."""
+    count = 24
+
+    def at(r, rise, a):
+        s, c = math.sin(a), math.cos(a)
+        rear = max(s, 0.0)
+        lobe = 1.0 + 0.45 * rear ** 3 + 0.07 * rear * math.cos(3.0 * (a - math.pi / 2))
+        x = half_width * r * c
+        along = depth * r * s * lobe + depth * 0.32 * (1.0 - r)
+        z = z0 + along
+        y = _trunk_top(x * 0.985, z) + 0.20 + 0.30 * along / depth + rise
+        if 0.0 <= rise and r < 0.99:
+            keel = math.exp(-(x / (0.17 * half_width)) ** 2)
+            y += 0.26 * keel * _smooth(-0.9, 0.9, along / depth) * _smooth(1.0, 0.6, r)
+        return (x, y, z)
+
+    verts, band = [], []
+    for k, (r, rise) in enumerate(PLATE_RINGS):
         for j in range(count):
-            a = math.tau * j / count
-            x = width * math.cos(a)
-            local_z = depth * math.sin(a)
-            inset = (0.0, 0.17, 0.43)[tier]
-            x *= 1.0 - inset
-            local_z *= 1.0 - inset
-            y = crown + (0.0, 0.22, 0.48)[tier] - 0.24 * (x / width) ** 2
-            y += 0.045 * math.sin(a * 5 + z)
-            verts.append((x, y, z + local_z))
-    verts.append((0, crown + 0.54, z))
+            verts.append(at(r, rise, math.tau * j / count))
+            band.append(k)
+    verts.append(at(0.0, 0.40, 0.0))
+    band.append(len(PLATE_RINGS))
     faces = []
-    for tier in range(2):
+    for k in range(len(PLATE_RINGS) - 1):
         for j in range(count):
-            k = (j + 1) % count
-            faces.append((tier * count + j, tier * count + k,
-                          (tier + 1) * count + k, (tier + 1) * count + j))
+            n = (j + 1) % count
+            faces.append((k * count + j, k * count + n,
+                          (k + 1) * count + n, (k + 1) * count + j))
+    top = (len(PLATE_RINGS) - 1) * count
     for j in range(count):
-        faces.append((2 * count + j, 2 * count + (j + 1) % count,
-                      3 * count))
-    obj = mesh(f"overlapping dorsal scute {z}", verts, faces, GRAZER_SCUTE)
+        faces.append((top + j, top + (j + 1) % count, len(verts) - 1))
+    obj = mesh(f"shingled dorsal plate {index}", verts, faces, GRAZER_SCUTE)
     for polygon in obj.data.polygons:
         polygon.use_smooth = True
-    tube_path(f"worn scute rim {z}", [
-        (-width * 0.91, crown - 0.12, z - depth * 0.15),
-        (-width * 0.54, crown + 0.18, z - depth * 0.80),
-        (0, crown + 0.25, z - depth),
-        (width * 0.54, crown + 0.18, z - depth * 0.80),
-        (width * 0.91, crown - 0.12, z - depth * 0.15),
-    ], [0.09, 0.12, 0.13, 0.12, 0.09], GRAZER_SEAM, 7)
+    # Outer bands are the youngest and darkest; the umbo is worn pale. The
+    # lower ring of each step sits in the groove, and the lip is chalky.
+    tones = [
+        (0.30, 0.32, 0.34), (0.42, 0.46, 0.48), (0.94, 1.0, 0.95),
+        (0.44, 0.60, 0.70), (0.26, 0.38, 0.46), (0.62, 0.78, 0.82),
+        (0.34, 0.46, 0.50), (0.86, 0.94, 0.86), (0.99, 0.96, 0.84),
+        (1.0, 0.97, 0.86),
+    ]
+
+    def tone(x, y, z, i):
+        streak = 1.0 + 0.10 * math.sin(9.0 * math.atan2(z - z0, x) + index * 1.7)
+        return tuple(c * streak for c in tones[band[i]])
+    return paint(obj, tone)
 
 
-def grazer_v4():
+def _plain(level):
+    return lambda x, y, z, i: level
+
+
+def grazer_v5():
     clear()
-    # Low, heavy browsing body. The earlier paired white sails consumed most
-    # of the play-sized silhouette and looked like folded paper in Moss.
-    organic_loft("continuous broad grazer trunk", [
-        (-9.5, 0.25, 4.0, 0.25), (-7.5, 2.4, 4.2, 1.6),
-        (-4.0, 3.75, 4.4, 2.3), (0.0, 4.0, 4.3, 2.55),
-        (4.5, 3.55, 4.05, 2.25), (8.5, 2.2, 3.9, 1.55),
-        (10.7, 0.24, 3.7, 0.20),
-    ], GRAZER_HIDE, GRAZER_HIDE, BELLY, 28)
-    for z, width, depth, crown in [
-        (-5.9, 2.65, 1.80, 6.28), (-3.2, 3.35, 1.91, 6.67),
-        (-0.25, 3.68, 2.02, 6.88), (2.9, 3.55, 1.98, 6.70),
-        (5.9, 2.92, 1.79, 6.16), (8.2, 1.88, 1.46, 5.38),
-    ]:
-        grazer_scute(z, width, depth, crown)
-    tube_path("arched browsing neck", [
-        (0, 4.7, -7.3), (0, 5.1, -9.6),
-        (0, 5.4, -11.5), (0, 5.0, -13.1),
-    ], [1.55, 1.48, 1.15, 0.90], GRAZER_HIDE, 16)
-    organic_loft("broad wedge-shaped browsing head", [
-        (-17.0, 0.70, 4.75, 0.43), (-15.4, 1.12, 5.10, 0.70),
-        (-13.2, 1.65, 5.48, 1.06), (-11.2, 1.23, 5.75, 0.88),
-        (-10.4, 0.22, 5.60, 0.20),
-    ], GRAZER_FACE, GRAZER_HIDE, BELLY, 20)
-    smooth_orb("split blunt browsing beak", (0, 4.39, -16.5),
-               (1.20, 0.45, 0.71), GRAZER_SEAM)
-    for side in (-1,1):
+    hide = lambda x, y, z, i: _hide_tone(x, y, z)
+    grazer_trunk()
+    for index, (z0, cover, depth) in enumerate([
+        (-6.5, 0.86, 1.75), (-3.9, 0.93, 1.95), (-1.1, 0.94, 2.05),
+        (1.8, 0.94, 2.05), (4.6, 0.92, 1.90), (7.0, 0.84, 1.50),
+    ]):
+        grazer_plate(index, z0, cover * _trunk_at(z0)[0], depth)
+
+    # Neck with slack folds, a dewlap, and the wedge head.
+    paint(tube_path("folded browsing neck", [
+        (0, 4.7, -7.3), (0, 5.1, -9.6), (0, 5.4, -11.5), (0, 5.0, -13.1),
+    ], [1.78, 1.60, 1.22, 0.95], GRAZER_HIDE, 16, 6,
+        lambda t: 1.0 + 0.055 * math.sin(t * math.tau * 5.0)), hide)
+    paint(smooth_orb("slack dewlap", (0, 4.05, -9.2), (0.55, 1.0, 1.9),
+                     GRAZER_HIDE, 12, 6), hide)
+    paint(organic_loft("deep wedge-shaped browsing head", [
+        (-17.3, 0.55, 4.58, 0.40), (-16.6, 0.98, 4.72, 0.68),
+        (-15.2, 1.05, 5.00, 0.76), (-13.4, 1.78, 5.50, 1.14),
+        (-11.6, 1.45, 5.72, 1.00), (-10.4, 0.30, 5.60, 0.25),
+    ], GRAZER_FACE, GRAZER_HIDE, BELLY, 20),
+        lambda x, y, z, i: tuple(
+            c * (0.72 + 0.28 * _smooth(-17.2, -14.0, z)) for c in _hide_tone(x, y + 0.6, z)))
+    paint(smooth_orb("split blunt browsing beak", (0, 4.32, -16.72),
+                     (0.86, 0.40, 0.72), GRAZER_SEAM, 12, 6),
+          lambda x, y, z, i: _mix((0.50, 0.44, 0.36), (1, 1, 1), _smooth(-17.4, -16.2, z)))
+    for side in (-1, 1):
         for z in (-5.4, 5.7):
             knee_z = z + (-0.45 if z < 0 else 0.75)
-            tube_path(f"formed upper leg {side} {z}", [
+            paint(smooth_orb(f"shoulder and haunch mass {side} {z}",
+                             (side * 2.95, 4.05, z), (1.25, 1.75, 1.95),
+                             GRAZER_HIDE, 14, 7), hide)
+            paint(tube_path(f"formed upper leg {side} {z}", [
                 (side * 2.60, 3.88, z), (side * 3.55, 2.57, knee_z),
                 (side * 3.93, 1.37, knee_z + 0.45),
-            ], [0.88, 0.74, 0.48], GRAZER_HIDE, 14)
-            tube_path(f"angled lower leg {side} {z}", [
+            ], [1.12, 0.84, 0.50], GRAZER_HIDE, 14), hide)
+            paint(smooth_orb(f"knuckled knee {side} {z}",
+                             (side * 3.93, 1.40, knee_z + 0.50), (0.60, 0.56, 0.66),
+                             GRAZER_FACE, 10, 5), hide)
+            paint(tube_path(f"angled lower leg {side} {z}", [
                 (side * 3.93, 1.37, knee_z + 0.45),
                 (side * 4.35, 0.60, knee_z - 0.25),
                 (side * 4.43, 0.37, knee_z - 0.71),
-            ], [0.51, 0.43, 0.38], GRAZER_FACE, 12)
-            for split in (-0.35, 0.35):
-                smooth_orb(f"split ivory hoof {side} {z} {split}",
-                           (side * 4.50 + split, 0.28, knee_z - 1.0),
-                           (0.42, 0.26, 0.74), GRAZER_SEAM)
-        # The horns frame the face rather than filling the scene with sails.
-        tube_path(f"outward curled browsing horn {side}", [
-            (side * 1.15, 6.13, -12.2), (side * 1.85, 6.96, -13.2),
+            ], [0.53, 0.42, 0.47], GRAZER_FACE, 12), hide)
+            for split in (-0.36, 0.36):
+                paint(smooth_orb(f"split ivory hoof {side} {z} {split}",
+                                 (side * 4.50 + split, 0.28, knee_z - 1.0),
+                                 (0.40, 0.26, 0.80), GRAZER_SEAM, 10, 5),
+                      lambda x, y, z, i: _mix((0.42, 0.36, 0.30), (1, 1, 1), _smooth(0.12, 0.34, y)))
+        base = (side * 1.15, 6.13, -12.2)
+        paint(tube_path(f"outward curled browsing horn {side}", [
+            base, (side * 1.85, 6.96, -13.2),
             (side * 2.69, 7.52, -14.5), (side * 2.80, 7.28, -16.0),
             (side * 2.33, 7.05, -17.0),
-        ], [0.39, 0.40, 0.30, 0.19, 0.025], GRAZER_HORN, 12)
-        smooth_orb(f"black eye socket {side}",
-                   (side * 1.22, 5.73, -14.04),
-                   (0.40, 0.35, 0.51), GRAZER_FACE)
-        smooth_orb(f"bright amber grazer eye {side}",
-                   (side * 1.45, 5.77, -14.14),
-                   (0.25, 0.23, 0.29), EYE)
-        tube_path(f"flank protective ridge {side}", [
-            (side * 2.27, 6.20, -6.8), (side * 3.21, 6.26, -2.0),
-            (side * 3.38, 5.93, 3.1), (side * 2.45, 5.40, 7.2),
-        ], [0.12, 0.17, 0.13, 0.025], GRAZER_SEAM, 8)
-    tube_path("short flexible tail", [
-        (0, 3.70, 9.9), (0, 3.38, 11.1),
-        (0.35, 2.92, 12.2),
-    ], [0.62, 0.41, 0.06], GRAZER_HIDE, 12)
+        ], [0.44, 0.42, 0.31, 0.19, 0.025], GRAZER_HORN, 10, 7,
+            lambda t: 1.0 + 0.11 * math.sin(t * math.tau * 9.0) * (1.0 - t)),
+            lambda x, y, z, i, base=base: tuple(
+                c * (1.0 - 0.20 * _smooth(0.3, 0.9, math.sin(
+                    math.dist((x, y, z), base) * 11.0)))
+                for c in _mix((0.40, 0.33, 0.27), (1, 1, 1),
+                              _smooth(0.0, 4.6, math.dist((x, y, z), base)))))
+        paint(smooth_orb(f"heavy brow {side}", (side * 1.12, 6.12, -13.7),
+                         (0.52, 0.30, 0.86), GRAZER_HIDE, 10, 5), hide)
+        paint(smooth_orb(f"swept ear {side}", (side * 1.82, 6.22, -11.75),
+                         (0.17, 0.50, 0.80), GRAZER_HIDE, 10, 5), hide)
+        paint(smooth_orb(f"black eye socket {side}",
+                         (side * 1.30, 5.73, -14.04), (0.40, 0.35, 0.51),
+                         GRAZER_FACE, 10, 5), _plain((0.45, 0.45, 0.45)))
+        paint(smooth_orb(f"bright amber grazer eye {side}",
+                         (side * 1.53, 5.77, -14.14), (0.25, 0.23, 0.29),
+                         EYE, 10, 5), _plain((1, 1, 1)))
+        paint(smooth_orb(f"dark nostril {side}", (side * 0.40, 4.98, -17.02),
+                         (0.17, 0.12, 0.22), GRAZER_FACE, 8, 4),
+              _plain((0.35, 0.35, 0.35)))
+    paint(tube_path("short flexible tail", [
+        (0, 3.70, 9.9), (0, 3.38, 10.9), (0.30, 3.00, 11.6),
+    ], [0.62, 0.40, 0.16], GRAZER_HIDE, 12), hide)
+    paint(smooth_orb("tail tuft", (0.34, 2.82, 11.72), (0.28, 0.46, 0.48),
+                     GRAZER_FACE, 10, 5), _plain((0.6, 0.6, 0.6)))
     export("grazer")
 
 
@@ -477,7 +693,7 @@ if GRAZER_ONLY and (LEGACY_STALKER or LEGACY_LEVIATHAN):
     raise SystemExit("--grazer-only cannot be combined with legacy exports")
 if LEGACY_LEVIATHAN:
     leviathan_v3()
-grazer_v4()
+grazer_v5()
 if LEGACY_STALKER:
     stalker_v3()
 

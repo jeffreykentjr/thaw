@@ -22,6 +22,15 @@
 //! a plain command replaces it; X cancels the newest queued command and
 //! Shift+X clears the queue; H opens the call log; A turns the automatic
 //! wait on or off; I interrupts a wait where the arm allows it.
+//!
+//! The keys of the opt-in mechanics show only while the newest view offers
+//! them (`ActionKind::OPT_IN`): S store raw cargo in the station's cache and
+//! K take it out (each sends at once, 1 to 9 pick when there are several);
+//! U give raw cargo to a teammate in reach, `/` claim and `\` release a
+//! note on the team board, `;` share a route in view (each opens its
+//! picker, so the target shows before anything is sent); N writes the
+//! scientist's team note (Enter posts it, Esc closes). Every letter is
+//! taken, so three of them sit on the punctuation keys by the right hand.
 
 use crate::ui::interaction::{ControlButton, UiInteraction};
 use std::collections::BTreeSet;
@@ -39,7 +48,7 @@ use thaw_protocol::seat::{SeatEpisode, SeatQueuedCommand};
 use super::composer::{self, Field};
 use super::desk::{Desk, Env, Intent, Mode, PICK_MAX};
 use super::hud::SEAT_FOOTER_HEIGHT;
-use super::input::{ActionKind, Gesture, Offer, move_speed, turn_tools};
+use super::input::{ActionKind, Gesture, Offer, all_tools, move_speed, turn_tools};
 use super::link::SeatLink;
 use super::{SeatRes, SeatWorldRes};
 use crate::camera::{self, CameraRig, EdgeTarget};
@@ -171,6 +180,13 @@ fn kind_named(name: &str) -> Option<ActionKind> {
         ActionKind::WaitMessage,
         ActionKind::WaitTicks,
         ActionKind::Message,
+        ActionKind::Store,
+        ActionKind::Take,
+        ActionKind::Give,
+        ActionKind::Note,
+        ActionKind::Claim,
+        ActionKind::Release,
+        ActionKind::ShareRoute,
     ];
     kinds
         .iter()
@@ -228,6 +244,13 @@ impl Chip {
                 ActionKind::WaitMessage => "E",
                 ActionKind::WaitTicks => "T",
                 ActionKind::Message => "C",
+                ActionKind::Store => "S",
+                ActionKind::Take => "K",
+                ActionKind::Give => "U",
+                ActionKind::Note => "N",
+                ActionKind::Claim => "/",
+                ActionKind::Release => "\\",
+                ActionKind::ShareRoute => ";",
             },
             Chip::Cancel => "X",
             Chip::AutoWait => "A",
@@ -480,6 +503,13 @@ pub fn key_intent(code: KeyCode) -> Option<Intent> {
         KeyCode::KeyE => Intent::Open(ActionKind::WaitMessage),
         KeyCode::KeyT => Intent::Open(ActionKind::WaitTicks),
         KeyCode::KeyC => Intent::Open(ActionKind::Message),
+        KeyCode::KeyS => Intent::Open(ActionKind::Store),
+        KeyCode::KeyK => Intent::Open(ActionKind::Take),
+        KeyCode::KeyU => Intent::Open(ActionKind::Give),
+        KeyCode::KeyN => Intent::Open(ActionKind::Note),
+        KeyCode::Slash => Intent::Open(ActionKind::Claim),
+        KeyCode::Backslash => Intent::Open(ActionKind::Release),
+        KeyCode::Semicolon => Intent::Open(ActionKind::ShareRoute),
         KeyCode::KeyQ => Intent::QuickPing,
         KeyCode::KeyX => Intent::CancelQueued(None),
         KeyCode::KeyH => Intent::ToggleLog,
@@ -578,6 +608,13 @@ pub fn script_step(step: &str) -> (Vec<Intent>, bool, Option<u32>) {
                 'e' => KeyCode::KeyE,
                 't' => KeyCode::KeyT,
                 'c' => KeyCode::KeyC,
+                's' => KeyCode::KeyS,
+                'k' => KeyCode::KeyK,
+                'u' => KeyCode::KeyU,
+                'n' => KeyCode::KeyN,
+                '/' => KeyCode::Slash,
+                '\\' => KeyCode::Backslash,
+                ';' => KeyCode::Semicolon,
                 'q' => KeyCode::KeyQ,
                 'x' => KeyCode::KeyX,
                 'h' => KeyCode::KeyH,
@@ -1289,6 +1326,13 @@ impl Chip {
                     UiIcon::Wait
                 }
                 ActionKind::Message => UiIcon::Message,
+                ActionKind::Store => UiIcon::Store,
+                ActionKind::Take => UiIcon::Take,
+                ActionKind::Give => UiIcon::Give,
+                ActionKind::Note => UiIcon::Note,
+                ActionKind::Claim => UiIcon::Claim,
+                ActionKind::Release => UiIcon::Release,
+                ActionKind::ShareRoute => UiIcon::Share,
             },
             Chip::Cancel => UiIcon::Alert,
             Chip::AutoWait => UiIcon::Clock,
@@ -1322,6 +1366,22 @@ impl Chip {
                 ActionKind::WaitMessage => ("Wait for word", "Wait until a teammate writes."),
                 ActionKind::WaitTicks => ("Wait a bit", "Let a set amount of time pass."),
                 ActionKind::Message => ("Message", "Tell the team your plan."),
+                ActionKind::Store => (
+                    "Store",
+                    "Put raw cargo in the station's shared store for a teammate.",
+                ),
+                ActionKind::Take => ("Take", "Take raw cargo out of the station's shared store."),
+                ActionKind::Give => ("Give", "Hand raw cargo to a teammate standing next to you."),
+                ActionKind::Note => (
+                    "Team note",
+                    "Leave one note here that every teammate can read. A new note replaces your last.",
+                ),
+                ActionKind::Claim => ("Claim", "Take a teammate's note as your task."),
+                ActionKind::Release => ("Release", "Give back a note you claimed."),
+                ActionKind::ShareRoute => (
+                    "Share route",
+                    "Show the team a route you can see, open or blocked.",
+                ),
             },
             Chip::Cancel => ("Cancel queued", "Drop the newest queued command."),
             Chip::AutoWait => ("Auto-wait", "Wait on your own when nothing is queued."),
@@ -1404,6 +1464,13 @@ fn chip_words(which: Chip) -> (&'static str, ()) {
         Chip::Kind(ActionKind::Repel) => "Repel",
         Chip::Kind(ActionKind::WaitDone) => "Wait",
         Chip::Kind(ActionKind::Message) => "Message",
+        Chip::Kind(ActionKind::Store) => "Store",
+        Chip::Kind(ActionKind::Take) => "Take",
+        Chip::Kind(ActionKind::Give) => "Give",
+        Chip::Kind(ActionKind::Note) => "Note",
+        Chip::Kind(ActionKind::Claim) => "Claim",
+        Chip::Kind(ActionKind::Release) => "Release",
+        Chip::Kind(ActionKind::ShareRoute) => "Share",
         _ => "",
     };
     (label, ())
@@ -1466,7 +1533,14 @@ fn spawn_controls(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<
                         ActionKind::Deposit,
                         ActionKind::Process,
                         ActionKind::Repel,
+                        ActionKind::Store,
+                        ActionKind::Take,
+                        ActionKind::Give,
                         ActionKind::Message,
+                        ActionKind::Note,
+                        ActionKind::Claim,
+                        ActionKind::Release,
+                        ActionKind::ShareRoute,
                         ActionKind::WaitDone,
                     ] {
                         chip(primary, Chip::Kind(kind), &kit, &mut shapes, true);
@@ -2078,10 +2152,12 @@ fn chip_look(chip: Chip, on: bool, seat: &SeatRes, desk: &Desk) -> UiButton {
         Chip::Kind(k) => {
             matches!(
                 (&desk.mode, k),
-                (Mode::Target, ActionKind::Move)
-                    | (Mode::Ticks, ActionKind::WaitTicks)
-                    | (Mode::Compose, ActionKind::Message)
-            ) || matches!(&desk.mode, Mode::Pick(Some(p), _) if *p == k)
+                (Mode::Target, ActionKind::Move) | (Mode::Ticks, ActionKind::WaitTicks)
+            ) || (desk.mode == Mode::Compose
+                && (k == ActionKind::Note)
+                    == desk.composer.as_ref().is_some_and(|c| c.board.is_some())
+                && matches!(k, ActionKind::Message | ActionKind::Note))
+                || matches!(&desk.mode, Mode::Pick(Some(p), _) if *p == k)
                 || (k == ActionKind::Move
                     && on
                     && desk.mode == Mode::Idle
@@ -2147,12 +2223,32 @@ fn chip_state(chip: Chip, seat: &SeatRes, desk: &Desk) -> (String, bool) {
                 ActionKind::WaitDone => "Wait".into(),
                 ActionKind::WaitMessage => "Wait for word".into(),
                 ActionKind::Message => "Message".into(),
+                ActionKind::Store => "Store".into(),
+                ActionKind::Take => "Take".into(),
+                ActionKind::Give => "Give".into(),
+                ActionKind::Note => "Note".into(),
+                ActionKind::Claim => "Claim".into(),
+                ActionKind::Release => "Release".into(),
+                ActionKind::ShareRoute => "Share".into(),
             };
             let queueable = turn.is_none() && seat.can_queue(k.tool()).is_ok();
-            (
-                label,
-                k.in_arm(&hello.arm) && (offer.kind(k).is_ok() || queueable),
-            )
+            let on = if k.opt_in() {
+                // A key of an opt-in mechanic follows the sim's own offer in
+                // the newest view, on the turn and while the world runs: a
+                // tool in the list alone never shows it.
+                let all = all_tools(&hello.tools);
+                turn.map_or(queueable, |_| true)
+                    && Offer {
+                        tools: if turn.is_some() { &tools } else { &all },
+                        obs,
+                        arm: &hello.arm,
+                    }
+                    .kind(k)
+                    .is_ok()
+            } else {
+                k.in_arm(&hello.arm) && (offer.kind(k).is_ok() || queueable)
+            };
+            (label, on)
         }
         Chip::Cancel => (
             format!("Cancel {}/{}", seat.queue.len(), seat.queue_max()),
@@ -2199,11 +2295,23 @@ fn draw_controls(
             &mut Node,
             AnyOf<(&PickRow, &QueueRow, &LogBox, &ComposerCard)>,
         ),
-        Without<Chip>,
+        (Without<Chip>, Without<ComposerSlot>),
     >,
     mut slots: Query<
-        (&ComposerSlot, &mut BackgroundColor, &mut BorderColor),
-        (Without<Chip>, Without<PreviewCard>),
+        (
+            &ComposerSlot,
+            &mut BackgroundColor,
+            &mut BorderColor,
+            &mut Node,
+        ),
+        (
+            Without<Chip>,
+            Without<PreviewCard>,
+            Without<PickRow>,
+            Without<QueueRow>,
+            Without<LogBox>,
+            Without<ComposerCard>,
+        ),
     >,
     mut texts: Query<
         (&ControlText, &mut Text, &mut TextColor),
@@ -2252,7 +2360,9 @@ fn draw_controls(
     for (chip, mut button, primary) in &mut chips {
         let (_, on) = chip_state(*chip, &seat, &desk);
         if let Some(mut node) = primary {
-            let want = if on || (!any_on && !matches!(*chip, Chip::Start | Chip::Orders)) {
+            let folds = matches!(*chip, Chip::Start | Chip::Orders)
+                || matches!(*chip, Chip::Kind(k) if k.opt_in());
+            let want = if on || (!any_on && !folds) {
                 Display::Flex
             } else {
                 Display::None
@@ -2340,7 +2450,17 @@ fn draw_controls(
         .as_ref()
         .and_then(|v| v.obs.available_actions.can_send_message.as_ref());
     let bandwidth = left.and_then(|s| s.bandwidth_remaining);
-    for (slot, mut bg, mut bar) in &mut slots {
+    // A team note has one row: the card folds the rows a message would use.
+    let board = c.is_some_and(|c| c.board.is_some());
+    for (slot, mut bg, mut bar, mut node) in &mut slots {
+        let want = if board && slots_now[slot.0].is_none() {
+            Display::None
+        } else {
+            Display::Flex
+        };
+        if node.display != want {
+            node.display = want;
+        }
         let on = slots_now[slot.0].is_some() && slots_now[slot.0] == focused;
         bg.0 = if on {
             color::ICE.with_alpha(0.08)
@@ -2413,7 +2533,13 @@ fn draw_controls(
                 };
                 picks.get(i).cloned().unwrap_or_default()
             }
-            ControlText::CardTitle => "TEAM MESSAGE".into(),
+            ControlText::CardTitle => {
+                if c.is_some_and(|c| c.board.is_some()) {
+                    "TEAM NOTE".into()
+                } else {
+                    "TEAM MESSAGE".into()
+                }
+            }
             ControlText::Label(i) => {
                 tc.0 = if slots_now[i].is_some() && slots_now[i] == focused {
                     color::ICE
@@ -2437,7 +2563,7 @@ fn draw_controls(
                     } else {
                         note
                     };
-                    format!("{shown}   {} / {}", c.note.len(), composer::NOTE_MAX_BYTES)
+                    format!("{shown}   {} / {}", c.note.len(), c.note_limit())
                 }
                 (Some(f), Some(c)) => {
                     let v = c.value(f, &hello.episode);
@@ -2451,32 +2577,49 @@ fn draw_controls(
                 }
                 _ => String::new(),
             },
-            ControlText::Cost => c.map_or_else(String::new, |_| {
-                let comm = left
-                    .map(|s| {
+            ControlText::Cost => c.map_or_else(String::new, |c| {
+                if let Some((_, ttl)) = c.board {
+                    return format!(
+                        "Every teammate sees it · stays up {}",
+                        crate::ui::words::span(ttl, crate::ui::words::DEFAULT_TICK_RATE)
+                    );
+                }
+                left.map_or_else(
+                    || "Takes your turn".to_string(),
+                    |s| {
                         let names: Vec<String> = s
                             .agents_in_comm_range
                             .iter()
                             .map(|a| crate::ui::words::scientist_name(*a as usize))
                             .collect();
                         if names.is_empty() {
-                            "no one in radio range".to_string()
+                            "Takes your turn · no one can hear it".to_string()
                         } else {
-                            format!("in range: {}", names.join(", "))
+                            format!("Takes your turn · heard by {}", names.join(", "))
                         }
-                    })
-                    .unwrap_or_default();
-                format!("Uses this turn · {comm}")
-            }),
-            // "Radio 4 of 10": what this message uses, of what is left.
-            ControlText::CostChip => c.map_or_else(String::new, |c| {
-                format!(
-                    "Radio {} of {}",
-                    c.cost(),
-                    bandwidth.map_or("?".into(), |b| format!("{b:.0}"))
+                    },
                 )
             }),
+            // "4 messages left": how many messages like this one the radio
+            // can still carry.
+            ControlText::CostChip => c.map_or_else(String::new, |c| {
+                let cost = c.cost();
+                if c.board.is_some() || cost == 0 {
+                    return "No radio used".into();
+                }
+                match bandwidth {
+                    Some(b) => match (b.max(0.0) / f64::from(cost)).floor() as u64 {
+                        0 => "No messages left".into(),
+                        1 => "1 message left".into(),
+                        n => format!("{n} messages left"),
+                    },
+                    None => "Uses the radio".into(),
+                }
+            }),
             ControlText::Call => c.map_or_else(String::new, |c| {
+                if c.board.is_some() {
+                    return "Draft: your note on the team board, posted where you stand.".into();
+                }
                 format!(
                     "Draft: {} to {}.",
                     c.kind_name(),
@@ -2498,7 +2641,9 @@ fn draw_controls(
                 } else {
                     palette::WARN
                 };
-                if p.is_empty() {
+                if p.is_empty() && board {
+                    "Enter to post".into()
+                } else if p.is_empty() {
                     "Enter to send".into()
                 } else {
                     p.join("; ")
@@ -2842,6 +2987,63 @@ mod tests {
         app
     }
 
+    /// The keys of the opt-in mechanics stay off the bar until the seat's
+    /// own view offers them, and the real keyboard path then sends the
+    /// model's call.
+    #[test]
+    fn opt_in_keys_follow_the_views_offer_and_send_through_the_keyboard() {
+        let mut app = ready_keyboard_app();
+        let desk = Desk::default();
+        {
+            let mut seat = app.world_mut().resource_mut::<SeatRes>();
+            let tools: Vec<String> = ActionKind::OPT_IN
+                .iter()
+                .map(|k| k.tool().to_string())
+                .collect();
+            for name in &tools {
+                seat.hello
+                    .as_mut()
+                    .unwrap()
+                    .tools
+                    .push(thaw_protocol::seat::SeatTool {
+                        name: name.clone(),
+                        description: String::new(),
+                        parameters: serde_json::json!({}),
+                    });
+            }
+            seat.turns.values_mut().next_back().unwrap().tools = tools;
+        }
+        // The tools alone show nothing: this view offers none of them.
+        for kind in ActionKind::OPT_IN {
+            let (_, on) = chip_state(Chip::Kind(kind), app.world().resource(), &desk);
+            assert!(!on, "{kind:?} shows without the view's offer");
+        }
+        {
+            let mut seat = app.world_mut().resource_mut::<SeatRes>();
+            let aa = &mut seat.latest.as_mut().unwrap().obs.available_actions;
+            aa.can_store_raw = vec![0];
+            aa.can_set_team_marker = Some(thaw_protocol::wire::TeamMarkerInfo {
+                ttl_ticks: 600,
+                max_text_bytes: 64,
+            });
+        }
+        let shown: Vec<ActionKind> = ActionKind::OPT_IN
+            .into_iter()
+            .filter(|k| chip_state(Chip::Kind(*k), app.world().resource(), &desk).1)
+            .collect();
+        assert_eq!(shown, vec![ActionKind::Store, ActionKind::Note]);
+        assert_eq!(chip_words(Chip::Kind(ActionKind::ShareRoute)).0, "Share");
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(KeyCode::KeyS);
+        app.update();
+        let sent = &app.world().resource::<SeatDesk>().sent;
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0].call.tool, "store_raw");
+        assert_eq!(sent[0].call.arguments, serde_json::json!({"slot": 0}));
+        assert_eq!(sent[0].source, "key");
+    }
+
     #[test]
     fn destination_digits_keep_order_and_repetition_in_one_frame() {
         let mut app = ready_keyboard_app();
@@ -3181,6 +3383,13 @@ mod tests {
                 "E" => KeyCode::KeyE,
                 "T" => KeyCode::KeyT,
                 "C" => KeyCode::KeyC,
+                "S" => KeyCode::KeyS,
+                "K" => KeyCode::KeyK,
+                "U" => KeyCode::KeyU,
+                "N" => KeyCode::KeyN,
+                "/" => KeyCode::Slash,
+                "\\" => KeyCode::Backslash,
+                ";" => KeyCode::Semicolon,
                 other => panic!("no key code for {other}"),
             };
             assert_eq!(key_intent(code), Some(Intent::Open(k)), "{k:?}");

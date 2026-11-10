@@ -1,4 +1,8 @@
-"""Export the accepted Leviathan rig from its packed editable Blender source.
+"""Export the retired TRELLIS.2 Leviathan rig from its packed Blender source.
+
+The bundled leviathan is now authored by `tools/viewer/build_leviathan.py`.
+This script is kept for comparison: pass an output path after ``--`` so it
+does not overwrite the bundled GLB.
 
 Run with Blender 5.2.1:
   blender -b tools/viewer/source/thaw_leviathan_hover.blend \

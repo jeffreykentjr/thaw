@@ -229,6 +229,10 @@ pub struct Composer {
     /// The seat's scientist, for the checks.
     pub me: u32,
     pub agent_count: u32,
+    /// Set when the draft is the scientist's note for the team board
+    /// (`set_team_marker`), not a radio message: the board's byte limit
+    /// and the ticks a note stays up. The card then has the note row only.
+    pub board: Option<(usize, u64)>,
 }
 
 /// What the composer reads from the seat at the moment it opens.
@@ -297,9 +301,46 @@ impl Composer {
             field: 0,
             me: hello.seat,
             agent_count: hello.episode.agent_count,
+            board: None,
         };
         c.prefill(ctx);
         Some(c)
+    }
+
+    /// A draft of the scientist's note for the team board. None when the
+    /// newest view does not offer one (`can_set_team_marker`).
+    pub fn board(ctx: &Context) -> Option<Composer> {
+        let info = ctx.obs?.available_actions.can_set_team_marker.as_ref()?;
+        Some(Composer {
+            kinds: vec!["team note".into()],
+            kind: 0,
+            recipients: vec!["all".into()],
+            to: 0,
+            subjects: Vec::new(),
+            subject: 0,
+            zones: Vec::new(),
+            zone: 0,
+            ping: 0,
+            point: None,
+            ping_cost: 0,
+            note_open: true,
+            resource: 0,
+            fauna: 0,
+            quantity: String::new(),
+            eta: String::new(),
+            at_tick: String::new(),
+            note: String::new(),
+            field: 0,
+            me: ctx.hello.seat,
+            agent_count: ctx.hello.episode.agent_count,
+            board: Some((info.max_text_bytes as usize, info.ttl_ticks)),
+        })
+    }
+
+    /// The most bytes the note row takes: the board's limit for a team
+    /// note, the channel's for a message.
+    pub fn note_limit(&self) -> usize {
+        self.board.map_or(NOTE_MAX_BYTES, |(limit, _)| limit)
     }
 
     /// Fill the fields a model must fill from the seat's data: the newest
@@ -386,6 +427,9 @@ impl Composer {
     }
 
     pub fn fields(&self) -> Vec<Field> {
+        if self.board.is_some() {
+            return vec![Field::Note];
+        }
         let mut out = fields(self.kind_name());
         if !self.note_open {
             out.retain(|f| *f != Field::Note);
@@ -631,6 +675,10 @@ impl Composer {
     /// note is attached or is the message (a note on a sighting or a claim
     /// goes as a second message, charged separately).
     pub fn cost(&self) -> u32 {
+        if self.board.is_some() {
+            // The board is not the radio: a note there uses no bandwidth.
+            return 0;
+        }
         let kind = self.kind_name();
         let base = if kind == "ping" {
             self.ping_cost
@@ -667,6 +715,19 @@ impl Composer {
     /// `plan_message` checks), empty when it would go out.
     pub fn problems(&self, bandwidth_remaining: Option<f64>) -> Vec<String> {
         let mut out = Vec::new();
+        if let Some((limit, _)) = self.board {
+            // The runner's own checks for set_team_marker.
+            if self.note.trim().is_empty() {
+                out.push("a team note needs text".into());
+            }
+            if self.note.len() > limit {
+                out.push(format!(
+                    "the note is {} bytes; the limit is {limit}",
+                    self.note.len()
+                ));
+            }
+            return out;
+        }
         let kind = self.kind_name();
         if kind_cost(kind).is_none() {
             out.push(format!("unknown kind {kind}"));
@@ -724,6 +785,16 @@ impl Composer {
 
     /// Recheck the current offers and observation immediately before a send.
     pub fn current_problems(&self, ctx: &Context) -> Vec<String> {
+        if self.board.is_some() {
+            let mut out = self.problems(None);
+            if ctx
+                .obs
+                .is_none_or(|o| o.available_actions.can_set_team_marker.is_none())
+            {
+                out.push("no team note can be left here now".into());
+            }
+            return out;
+        }
         let left = ctx
             .obs
             .and_then(|o| o.available_actions.can_send_message.as_ref())

@@ -41,10 +41,12 @@ from landform_lib import (  # noqa: E402
     cylinder,
     fbm,
     game_camera,
+    gullies,
     heightfield_object,
     lights,
     relax,
     render,
+    sharpen,
     voronoi_cells,
 )
 
@@ -87,6 +89,7 @@ def author(ex: dict):
     # Gaps split the banks into separate masses with open saddles.
     groups = smooth(0.30, 0.52, fbm(x, y, 42.0, 77))
     mass = relax(envelope * peaks * (0.3 + 0.7 * groups), 3)
+    smooth_mass = mass
     # Broad tops: gentle terraces so a silhouette steps down in ledges.
     mass = terrace(mass, 4.5, 0.0, 2.2) * 0.6 + mass * 0.4
 
@@ -118,6 +121,13 @@ def author(ex: dict):
         facet = np.clip(facet, mass - 2.5, mass + 1.2)
         layer = np.clip(facet - crease, 0.0, None) * smooth(0.5, 2.0, mass)
         rock = np.maximum(rock, layer if size > 12 else layer * 0.92)
+    # Ridge lines and gullies, as on the west massif: crests sharpened,
+    # then runoff routed over the smooth mass cuts down the faces, fading
+    # out before the foot so the bed, the tread and the site floors are
+    # untouched.
+    rock = np.clip(sharpen(rock, cell, 6.0, 0.4), 0.0, None)
+    cut = gullies(smooth_mass, x, y, cell, float(os.environ.get("VP_GULLY", "5.5")), 79, area=(14.0, 160.0))
+    rock = np.clip(rock - cut * smooth(1.5, 6.0, rock), rock * 0.3, None)
     # A talus skirt of small boulders along each mass's foot.
     t1, t2, trand, _, _ = voronoi_cells(x, y, 3.5, 9.3)
     boulders = np.clip(1.0 - t1 / 2.2, 0, 1) ** 0.7 * (0.5 + trand) * 1.2

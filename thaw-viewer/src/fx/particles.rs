@@ -249,8 +249,40 @@ pub(super) fn atlas_image() -> Image {
         RenderAssetUsages::RENDER_WORLD,
     )
     .expect("the bundled fx atlas decodes");
+    fade_ring_edges(&mut image);
     premultiply(&mut image);
     image
+}
+
+/// The shock ring cell's soft outer flank runs to the cell's border, so a
+/// glowing ring showed the straight edges of its quad as a pale card.
+/// Fade its coverage to zero well inside the cell, by distance from the
+/// cell's center (r = 1 at the edge's middle): full to 0.84, none past 0.94.
+fn fade_ring_edges(image: &mut Image) {
+    let width = image.width() as usize;
+    let Some(data) = image.data.as_mut() else {
+        return;
+    };
+    let [u0, v0, u1, v1] = crate::fx::atlas::SHOCK_RING.uv();
+    let span = |a: f32, b: f32| {
+        (
+            (a * width as f32) as usize,
+            (b * width as f32).ceil() as usize,
+        )
+    };
+    let (x0, x1) = span(u0, u1);
+    let (y0, y1) = span(v0, v1);
+    let center = Vec2::new((x0 + x1) as f32, (y0 + y1) as f32) * 0.5;
+    let half = (x1 - x0) as f32 * 0.5;
+    for y in y0..y1.min(width) {
+        for x in x0..x1.min(width) {
+            let r = (Vec2::new(x as f32 + 0.5, y as f32 + 0.5) - center).length() / half;
+            let t = ((0.94 - r) / 0.1).clamp(0.0, 1.0);
+            let keep = t * t * (3.0 - 2.0 * t);
+            let a = &mut data[(y * width + x) * 4 + 3];
+            *a = (*a as f32 * keep).round() as u8;
+        }
+    }
 }
 
 fn empty_mesh() -> Mesh {
@@ -563,6 +595,30 @@ mod tests {
             .collect();
         assert_eq!(centers[0], Vec3::ZERO);
         assert_eq!(centers[1], Vec3::ZERO);
+    }
+
+    #[test]
+    fn the_shock_ring_fades_out_inside_its_cell() {
+        let image = atlas_image();
+        let width = image.width() as usize;
+        let data = image.data.as_ref().unwrap();
+        let [u0, v0, u1, v1] = crate::fx::atlas::SHOCK_RING.uv();
+        let (x0, x1) = ((u0 * width as f32) as usize, (u1 * width as f32) as usize);
+        let (y0, y1) = ((v0 * width as f32) as usize, (v1 * width as f32) as usize);
+        let alpha = |x: usize, y: usize| data[(y * width + x) * 4 + 3];
+        let (cx, cy) = ((x0 + x1) / 2, (y0 + y1) / 2);
+        // Nothing on the border, nothing just inside it, and the ring
+        // itself still there.
+        for k in x0..=x1 {
+            assert_eq!(alpha(k, y0), 0);
+            assert_eq!(alpha(k, y1), 0);
+            assert_eq!(alpha(x0, k - x0 + y0), 0);
+            assert_eq!(alpha(x1, k - x0 + y0), 0);
+        }
+        let inside = (x1 - x0) * 3 / 100;
+        assert_eq!(alpha(x0 + inside, cy), 0, "a margin inside the edge");
+        let ring = cx + ((x1 - x0) as f32 * 0.5 * 0.82) as usize;
+        assert!(alpha(ring, cy) > 200, "the ring stays: {}", alpha(ring, cy));
     }
 
     #[test]

@@ -369,6 +369,299 @@ pub struct Site {
     structure: bool,
 }
 
+/// Site ids of structures still being built, by builder: above any id the
+/// sim hands out.
+const BUILDING_ID: u64 = 1 << 40;
+
+/// How far a damaged structure leans, radians at no health.
+const MAX_LEAN: f32 = 0.5;
+
+/// The lean of a structure at `hp`: none when whole, growing as it
+/// breaks, toward a side fixed by its id.
+pub(crate) fn damage_lean(id: u32, hp: f32) -> Quat {
+    let damage = 1.0
+        - if hp.is_finite() {
+            hp.clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+    if damage < 0.02 {
+        return Quat::IDENTITY;
+    }
+    let side = crate::fx::particles::hash(id.wrapping_mul(0x9e37_79b9)) * std::f32::consts::TAU;
+    let lean = MAX_LEAN * damage;
+    Quat::from_rotation_z(lean * side.cos()) * Quat::from_rotation_x(lean * side.sin())
+}
+
+/// How far a damaged structure has settled into the ground, world units.
+pub(crate) fn damage_sink(hp: f32) -> f32 {
+    let damage = 1.0
+        - if hp.is_finite() {
+            hp.clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+    0.9 * damage
+}
+
+/// The height share of a structure `progress` through its build.
+pub(crate) fn rise_scale(progress: f32) -> f32 {
+    0.15 + 0.85 * progress.clamp(0.0, 1.0)
+}
+
+/// A structure under construction or just finished, for its scaffold and
+/// its rising model.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct BuildingSite {
+    /// The builder, or the structure id for one just finished.
+    pub agent: usize,
+    pub kind: String,
+    pub at: Vec2,
+    /// 0 to 1 while building; 1 once the structure stands.
+    pub progress: f32,
+    /// Seconds-free settle phase after completion, 0 to 1, when the
+    /// scaffold comes down. 0 while building.
+    pub settle: f32,
+}
+
+/// Ticks the scaffold takes to come down after the structure stands.
+pub const SETTLE_TICKS: f32 = 90.0;
+
+/// Sites this view sees being built at `tick`: one per visible scientist
+/// in a build action. The place is the action's recorded target in an
+/// open replay and a step in front of the builder otherwise, since a
+/// restricted view never reads the stream's extra state.
+pub(crate) fn building_sites(
+    replay: &crate::replay::Replay,
+    view: &crate::worldstate::View,
+    fog: &FogView,
+    seat: Option<usize>,
+    tick: f32,
+) -> Vec<BuildingSite> {
+    let Some(frame) = replay.try_frame(tick) else {
+        return Vec::new();
+    };
+    let open = view.open(tick);
+    let mut out = Vec::new();
+    for (k, agent) in frame.agents.iter().enumerate() {
+        if super::actors::verb(&agent.action) != "build" {
+            continue;
+        }
+        let here = replay.agent_position(k, tick);
+        if !super::iso_effects::agent_visible(k, seat, fog, here) {
+            continue;
+        }
+        let Some(here) = here else {
+            continue;
+        };
+        let at = open
+            .and_then(|extras| extras.agents.get(k))
+            .and_then(|extra| extra.target)
+            .unwrap_or(here + Vec2::new(6.0, 4.0));
+        out.push(BuildingSite {
+            agent: k,
+            kind: crate::adapter::snake_case(agent.target.as_deref().unwrap_or("field_station")),
+            at,
+            progress: agent.progress.unwrap_or(0.5),
+            settle: 0.0,
+        });
+    }
+    // A structure this view saw go up keeps its scaffold for a moment
+    // while it comes down. One that only came into sight was not built
+    // then, and one built out of sight shows settled.
+    if let Some(history) = replay.table::<crate::worldstate::History>() {
+        for structure in &frame.structures {
+            let at = Vec2::new(structure.x, structure.y);
+            if !structure_shown(replay, fog, at) {
+                continue;
+            }
+            let Some(since) = history.structure_built(structure.id) else {
+                continue;
+            };
+            let age = tick - since as f32;
+            if since as f32 > replay.first_tick()
+                && (0.0..SETTLE_TICKS).contains(&age)
+                && structure_shown(replay, &view.fog_at(since as f32), at)
+            {
+                out.push(BuildingSite {
+                    agent: structure.id as usize,
+                    kind: structure.kind.clone(),
+                    at,
+                    progress: 1.0,
+                    settle: age / SETTLE_TICKS,
+                });
+            }
+        }
+    }
+    out
+}
+
+/// The scaffold around a structure going up.
+#[derive(Component)]
+pub(crate) struct Scaffold;
+
+#[derive(Resource)]
+pub(crate) struct ScaffoldAssets {
+    mesh: Handle<Mesh>,
+    material: Handle<StandardMaterial>,
+}
+
+/// A unit scaffold: four poles, three tiers of ties and a brace per side,
+/// one unit across and one unit tall, scaled to its structure.
+fn scaffold_mesh() -> Mesh {
+    use bevy::asset::RenderAssetUsages;
+    use bevy::mesh::{Indices, PrimitiveTopology};
+    let mut positions: Vec<[f32; 3]> = Vec::new();
+    let mut normals: Vec<[f32; 3]> = Vec::new();
+    let mut indices: Vec<u32> = Vec::new();
+    let mut bar = |from: Vec3, to: Vec3, thick: f32| {
+        let axis = to - from;
+        let length = axis.length();
+        let rotation = Quat::from_rotation_arc(Vec3::Y, axis / length.max(1e-6));
+        let middle = (from + to) * 0.5;
+        let half = Vec3::new(thick, length, thick) * 0.5;
+        for (normal, u, v) in [
+            (Vec3::X, Vec3::Y, Vec3::Z),
+            (Vec3::NEG_X, Vec3::Z, Vec3::Y),
+            (Vec3::Y, Vec3::Z, Vec3::X),
+            (Vec3::NEG_Y, Vec3::X, Vec3::Z),
+            (Vec3::Z, Vec3::X, Vec3::Y),
+            (Vec3::NEG_Z, Vec3::Y, Vec3::X),
+        ] {
+            let base = positions.len() as u32;
+            for (su, sv) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
+                let local = (normal + u * su + v * sv) * half;
+                positions.push((middle + rotation * local).to_array());
+                normals.push((rotation * normal).to_array());
+            }
+            indices.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
+        }
+    };
+    let corners = [
+        Vec2::new(-0.5, -0.5),
+        Vec2::new(0.5, -0.5),
+        Vec2::new(0.5, 0.5),
+        Vec2::new(-0.5, 0.5),
+    ];
+    for (i, c) in corners.iter().enumerate() {
+        let next = corners[(i + 1) % 4];
+        bar(Vec3::new(c.x, 0.0, c.y), Vec3::new(c.x, 1.0, c.y), 0.05);
+        for tier in [0.33, 0.66, 1.0] {
+            bar(
+                Vec3::new(c.x, tier, c.y),
+                Vec3::new(next.x, tier, next.y),
+                0.035,
+            );
+        }
+        bar(
+            Vec3::new(c.x, 0.0, c.y),
+            Vec3::new(next.x, 0.33, next.y),
+            0.025,
+        );
+        bar(
+            Vec3::new(next.x, 0.33, next.y),
+            Vec3::new(c.x, 0.66, c.y),
+            0.025,
+        );
+    }
+    let mut mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::RENDER_WORLD,
+    );
+    mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+    mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
+    mesh.insert_indices(Indices::U32(indices));
+    mesh
+}
+
+/// The scaffold's footprint and height for a structure kind, world units.
+fn scaffold_size(kind: &str) -> Vec3 {
+    let half = structure_half_width(kind);
+    let height = if kind == "comm_relay" { 18.0 } else { 9.5 };
+    Vec3::new(half * 2.6, height, half * 2.6)
+}
+
+/// Draw a scaffold around every structure being built or just finished:
+/// full height while it goes up, sinking away once the structure stands.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn update_scaffolds(
+    mut commands: Commands,
+    replay: Res<ReplayRes>,
+    playback: Res<Playback>,
+    fog: Res<FogView>,
+    seat: Option<Res<crate::seat::SeatRes>>,
+    seat_frames: Option<Res<crate::seat::SeatFrames>>,
+    assets: Option<Res<ScaffoldAssets>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut scaffolds: Query<(Entity, &mut Transform, &mut Visibility), With<Scaffold>>,
+) {
+    let seat = seat.as_ref().and_then(|s| s.seat()).map(|s| s as usize);
+    let view = crate::worldstate::View::new(&replay, seat_frames.as_deref(), &fog);
+    let sites = building_sites(&replay, &view, &fog, seat, playback.tick);
+    let regions = regions::regions(&replay);
+    let mut placed = sites.iter().map(|site| {
+        let size = scaffold_size(&site.kind);
+        let eased = site.settle * site.settle * (3.0 - 2.0 * site.settle);
+        Transform::from_xyz(
+            site.at.x,
+            visible_ground_height(site.at, &regions, &replay) - size.y * eased,
+            site.at.y,
+        )
+        .with_scale(size)
+    });
+    for (_, mut transform, mut visibility) in &mut scaffolds {
+        match placed.next() {
+            Some(want) => {
+                if *transform != want {
+                    *transform = want;
+                }
+                if *visibility != Visibility::Inherited {
+                    *visibility = Visibility::Inherited;
+                }
+            }
+            None => {
+                if *visibility != Visibility::Hidden {
+                    *visibility = Visibility::Hidden;
+                }
+            }
+        }
+    }
+    let rest: Vec<Transform> = placed.collect();
+    if rest.is_empty() {
+        return;
+    }
+    let (mesh, material) = match assets {
+        Some(assets) => (assets.mesh.clone(), assets.material.clone()),
+        None => {
+            let mesh = meshes.add(scaffold_mesh());
+            // Painted construction steel in the brass tank's hue, so the
+            // frame reads against snow and against dark rock.
+            let material = materials.add(StandardMaterial {
+                base_color: Color::linear_rgb(0.55, 0.38, 0.10),
+                perceptual_roughness: 0.55,
+                metallic: 0.3,
+                ..default()
+            });
+            commands.insert_resource(ScaffoldAssets {
+                mesh: mesh.clone(),
+                material: material.clone(),
+            });
+            (mesh, material)
+        }
+    };
+    for transform in rest {
+        commands.spawn((
+            DespawnOnExit(ViewState::Ready),
+            Scaffold,
+            Mesh3d(mesh.clone()),
+            MeshMaterial3d(material.clone()),
+            transform,
+            RenderLayers::layer(0),
+        ));
+    }
+}
+
 /// Whether a built structure at `at` is drawn in this view: always without
 /// fog, else only near a zone in view (the rule `update_sites` draws by).
 pub(crate) fn structure_shown(replay: &crate::replay::Replay, fog: &FogView, at: Vec2) -> bool {
@@ -389,7 +682,117 @@ pub(crate) fn structure_half_width(kind: &str) -> f32 {
         (None, "comm_relay") => 4.3,
         _ => 7.5,
     };
-    base * appearance.map_or(0.65, |a| a.scale)
+    base * appearance.map_or(default_scale(kind), |a| a.scale)
+}
+
+/// The scale a built-in structure model is drawn at. The relay's pylon is
+/// authored at its scale-chart height (0.81 of a scientist), so it stands
+/// at full size and reads beside its builder; the hub keeps its footprint.
+pub(crate) fn default_scale(kind: &str) -> f32 {
+    if kind == "comm_relay" { 1.0 } else { 0.65 }
+}
+
+/// Damage as it shows on a structure's own surface, in three steps: 0 is
+/// whole, 3 is nearly gone.
+pub(crate) fn scorch_step(hp: f32) -> u8 {
+    let damage = 1.0
+        - if hp.is_finite() {
+            hp.clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+    if damage < 0.04 {
+        0
+    } else {
+        ((damage * 3.0).ceil() as u8).clamp(1, 3)
+    }
+}
+
+/// A structure material at scorch `step`: soot over its paint, and its
+/// lamps dimmed at the first step and dead from the second, so a damaged
+/// relay is a dark, unlit mast and a repaired one is lit again.
+pub(crate) fn scorched(material: &StandardMaterial, step: u8) -> StandardMaterial {
+    let s = f32::from(step.min(3)) / 3.0;
+    let base = material.base_color.to_linear();
+    let soot = LinearRgba::rgb(0.035, 0.03, 0.028);
+    let lamp = (1.0 - 1.5 * s).max(0.0);
+    StandardMaterial {
+        base_color: base
+            .mix(&soot, 0.3 + 0.55 * s)
+            .with_alpha(base.alpha)
+            .into(),
+        emissive: material.emissive * lamp,
+        perceptual_roughness: material.perceptual_roughness.max(0.85),
+        metallic: material.metallic * (1.0 - s),
+        ..material.clone()
+    }
+}
+
+/// The material a structure's mesh had before any scorch.
+#[derive(Component)]
+pub(crate) struct Unscorched(Handle<StandardMaterial>);
+
+/// Scorched copies of structure materials, by source material and step.
+#[derive(Resource, Default)]
+pub(crate) struct ScorchCache(HashMap<(AssetId<StandardMaterial>, u8), Handle<StandardMaterial>>);
+
+/// Soot a damaged built-in structure's own surface by its observed health
+/// and put its paint back when it is repaired. Pack structures with their
+/// own damaged scene are left to `structure_states`.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+pub(crate) fn scorch_damaged(
+    mut commands: Commands,
+    replay: Res<ReplayRes>,
+    playback: Res<Playback>,
+    mut cache: Local<ScorchCache>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    sites: Query<(Entity, &Site), Without<StructureVariants>>,
+    children: Query<&Children>,
+    mut drawn: Query<(&mut MeshMaterial3d<StandardMaterial>, Option<&Unscorched>)>,
+) {
+    let Some(frame) = replay.try_frame(playback.tick) else {
+        return;
+    };
+    for (entity, site) in &sites {
+        if !site.structure || site.id >= BUILDING_ID {
+            continue;
+        }
+        let step = frame
+            .structures
+            .iter()
+            .find(|s| u64::from(s.id) == site.id)
+            .map_or(0, |s| scorch_step(s.hp));
+        for child in children.iter_descendants(entity) {
+            let Ok((mut material, original)) = drawn.get_mut(child) else {
+                continue;
+            };
+            let source = match original {
+                Some(original) => original.0.clone(),
+                None if step == 0 => continue,
+                None => {
+                    commands
+                        .entity(child)
+                        .insert(Unscorched(material.0.clone()));
+                    material.0.clone()
+                }
+            };
+            let wanted = if step == 0 {
+                source
+            } else if let Some(handle) = cache.0.get(&(source.id(), step)) {
+                handle.clone()
+            } else {
+                let Some(scorched) = materials.get(&source).map(|m| scorched(m, step)) else {
+                    continue;
+                };
+                let handle = materials.add(scorched);
+                cache.0.insert((source.id(), step), handle.clone());
+                handle
+            };
+            if material.0 != wanted {
+                material.0 = wanted;
+            }
+        }
+    }
 }
 
 /// Existing authored built-in sites are kept unless replaced by a pack. This draws resources
@@ -400,6 +803,8 @@ pub fn update_sites(
     replay: Res<ReplayRes>,
     playback: Res<Playback>,
     fog: Res<FogView>,
+    seat: Option<Res<crate::seat::SeatRes>>,
+    seat_frames: Option<Res<crate::seat::SeatFrames>>,
     server: Res<AssetServer>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
@@ -475,13 +880,48 @@ pub fn update_sites(
                 Transform::from_xyz(
                     structure.x,
                     visible_ground_height(Vec2::new(structure.x, structure.y), &regions, &replay)
-                        + 0.2,
+                        + 0.2
+                        - damage_sink(structure.hp),
                     structure.y,
                 )
-                .with_scale(Vec3::splat(appearance.map_or(0.65, |a| a.scale))),
+                .with_rotation(damage_lean(structure.id, structure.hp))
+                .with_scale(Vec3::splat(
+                    appearance.map_or(default_scale(&structure.kind), |a| a.scale),
+                )),
                 appearance
                     .filter(|a| a.states.is_some())
                     .map(|a| (a, structure.hp, structure.op)),
+            ),
+        );
+    }
+    // A structure going up: its own model rising inside the scaffold
+    // (`update_scaffolds`), by the builder's observed progress.
+    let seat = seat.as_ref().and_then(|s| s.seat()).map(|s| s as usize);
+    let view = crate::worldstate::View::new(&replay, seat_frames.as_deref(), &fog);
+    for site in building_sites(&replay, &view, &fog, seat, playback.tick) {
+        let appearance = PACK.get().and_then(|p| p.structures.get(&site.kind));
+        let scene = appearance
+            .map(scene_path)
+            .unwrap_or_else(|| match site.kind.as_str() {
+                "comm_relay" => "embedded://mesh/thaw_transect_pylon.glb#Scene0".into(),
+                _ => "embedded://mesh/thaw_transect_hub.glb#Scene0".into(),
+            });
+        let scale = appearance.map_or(default_scale(&site.kind), |a| a.scale);
+        rows.insert(
+            (true, BUILDING_ID + site.agent as u64),
+            (
+                Some(scene),
+                Transform::from_xyz(
+                    site.at.x,
+                    visible_ground_height(site.at, &regions, &replay) + 0.2,
+                    site.at.y,
+                )
+                .with_scale(Vec3::new(
+                    scale,
+                    scale * rise_scale(site.progress),
+                    scale,
+                )),
+                None,
             ),
         );
     }
@@ -525,6 +965,33 @@ pub fn update_sites(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn damage_shows_on_the_structure_and_repair_clears_it() {
+        assert_eq!(scorch_step(1.0), 0);
+        assert_eq!(scorch_step(0.9), 1);
+        assert_eq!(scorch_step(0.4), 2);
+        assert_eq!(scorch_step(0.1), 3);
+        assert_eq!(scorch_step(f32::NAN), 0, "unknown health is not damage");
+        let paint = StandardMaterial {
+            base_color: Color::linear_rgb(0.6, 0.5, 0.4),
+            emissive: LinearRgba::rgb(4.0, 2.0, 0.5),
+            ..default()
+        };
+        let light = scorched(&paint, 1);
+        let heavy = scorched(&paint, 3);
+        let luma = |m: &StandardMaterial| m.base_color.to_linear().green;
+        assert!(luma(&heavy) < luma(&light) && luma(&light) < 0.5);
+        assert!(
+            light.emissive.red > 0.0 && light.emissive.red < 4.0,
+            "lamp dims"
+        );
+        assert_eq!(scorched(&paint, 2).emissive.red, 0.0, "lamp dead");
+        // More damage leans further, and a whole structure stands straight.
+        assert_eq!(damage_lean(7, 1.0), Quat::IDENTITY);
+        let angle = |hp| damage_lean(7, hp).to_axis_angle().1;
+        assert!(angle(0.4) > 0.25 && angle(0.1) > angle(0.4));
+    }
 
     #[test]
     fn resource_roots_and_contacts_follow_fog_and_rewind() {

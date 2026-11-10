@@ -98,6 +98,7 @@ mod startup_timing;
 mod timeline;
 mod ui;
 mod view;
+mod worldstate;
 
 use bevy::prelude::*;
 use bevy::window::WindowResolution;

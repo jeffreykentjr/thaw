@@ -153,10 +153,17 @@ pub enum UiIcon {
     Radio,
     Play,
     Pause,
+    Store,
+    Take,
+    Give,
+    Note,
+    Claim,
+    Release,
+    Share,
 }
 
 impl UiIcon {
-    pub const ALL: [UiIcon; 31] = [
+    pub const ALL: [UiIcon; 38] = [
         UiIcon::Thermal,
         UiIcon::Power,
         UiIcon::Biofilter,
@@ -188,6 +195,13 @@ impl UiIcon {
         UiIcon::Radio,
         UiIcon::Play,
         UiIcon::Pause,
+        UiIcon::Store,
+        UiIcon::Take,
+        UiIcon::Give,
+        UiIcon::Note,
+        UiIcon::Claim,
+        UiIcon::Release,
+        UiIcon::Share,
     ];
 
     pub fn index(self) -> usize {
@@ -407,6 +421,13 @@ mod tests {
                 UiIcon::Radio => "radio",
                 UiIcon::Play => "play",
                 UiIcon::Pause => "pause",
+                UiIcon::Store => "store",
+                UiIcon::Take => "take",
+                UiIcon::Give => "give",
+                UiIcon::Note => "note",
+                UiIcon::Claim => "claim",
+                UiIcon::Release => "release",
+                UiIcon::Share => "share",
             }
         }
     }

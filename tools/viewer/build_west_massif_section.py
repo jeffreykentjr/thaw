@@ -35,10 +35,12 @@ from landform_lib import (  # noqa: E402
     cylinder,
     fbm,
     game_camera,
+    gullies,
     heightfield_object,
     lights,
     relax,
     render,
+    sharpen,
     voronoi_cells,
 )
 
@@ -78,11 +80,23 @@ def author(ex: dict):
     # and fall along each, so no two lumps repeat.
     warp = 38.0 * (fbm(x, y, 140.0, 81) - 0.5) + 14.0 * (fbm(x, y, 45.0, 82) - 0.5)
     across = (x * 0.62 - y * 0.78 + warp) / 105.0
-    crest = (1.0 - np.abs(np.sin(np.pi * across))) ** 1.2
+    crest = (1.0 - np.abs(np.sin(np.pi * across))) ** 1.5
     peaks = 14.0 + 30.0 * fbm(x, y, 90.0, 83) ** 1.4
     floor = 3.0 + 3.0 * fbm(x, y, 60.0, 84)
     mass = envelope * (floor + peaks * crest)
-    mass = relax(mass, 8)
+    # A light relax only: eight passes rounded every crest into a dome.
+    mass = relax(mass, 3)
+    # Ribs sweep down both flanks of each ridge in a herringbone: sharp
+    # rib crests with open chutes between them, deepest at mid flank, and
+    # a shallower second set between the first.
+    flank = np.abs(across - np.round(across)) * 2.0
+    along = x * 0.78 + y * 0.62 + 22.0 * (fbm(x, y, 70.0, 88) - 0.5)
+    mid = smooth(0.04, 0.3, flank) * (1.0 - smooth(0.75, 1.0, flank))
+    chute = 0.0
+    for spacing, share in ((27.0, 0.7), (11.5, 0.3)):
+        phase = along / spacing + flank * 1.1 + 3.0 * (fbm(x, y, 55.0, 89) - 0.5)
+        chute = chute + share * np.abs(np.sin(np.pi * phase)) ** 0.7
+    ribs = -0.3 * mass * mid * chute
 
     # Broad planar facets, clamped to the mass (see the vent pass).
     gy, gx = np.gradient(mass, cell)
@@ -95,11 +109,19 @@ def author(ex: dict):
         tip = 0.10 + 0.10 * rand
         facet = h + (x - cx) * (sx - SUN[0] * tip) + (y - cy) * (sy - SUN[1] * tip)
         facet = np.clip(facet, mass - 3.0, mass + 1.5)
-        crease = (1.0 - smooth(0.0, 1.6, f2 - f1)) * (0.4 + 0.6 * smooth(3.0, 14.0, h))
+        crease = (1.0 - smooth(0.0, 1.6, f2 - f1)) * (0.2 + 0.3 * smooth(3.0, 14.0, h))
         rock = np.maximum(rock, np.clip(facet - crease, 0.0, None) * scale)
-    # Three relax passes round the facet creases so their snow edges do not
-    # step along the 2 m terrain grid.
-    authored = relax(np.minimum(ground, 2.0) * (1 - envelope) + rock, int(os.environ.get("WM_RELAX", "3")))
+    rock = np.clip(rock + ribs * smooth(2.0, 9.0, rock), rock * 0.3, None)
+    # Ridge lines and gullies: the facets alone left each ridge a smooth
+    # loaf from the game cameras. Runoff routed over the smooth mass cuts
+    # gullies down every face, leaving rock ribs between them and notches
+    # in the skyline. The cut fades out toward the foot, so the skirts,
+    # routes and site floors keep their ground.
+    cut = gullies(mass + ribs, x, y, cell, float(os.environ.get("WM_GULLY", "6.0")), 87)
+    rock = np.clip(rock - cut * smooth(2.0, 9.0, rock), rock * 0.3, None)
+    # The terrain material draws the snow line per fragment now, so two
+    # relax passes are enough to keep creases off the 2 m terrain grid.
+    authored = relax(np.minimum(ground, 2.0) * (1 - envelope) + rock, int(os.environ.get("WM_RELAX", "2")))
     region = smooth(-328.0, -305.0, x) * (1.0 - smooth(12.0, 34.0, x))
     region *= smooth(-328.0, -305.0, y) * (1.0 - smooth(-100.0, -82.0, y))
     target = ground * (1 - region) + np.maximum(authored, ground * (1 - envelope)) * region

@@ -266,3 +266,65 @@ def blur(values, radius_samples):
         lo = np.take(c, np.arange(0, n), axis=axis)
         out = (hi - lo) / (2 * k + 1)
     return out
+
+
+def gullies(height, x, y, cell, depth, seed, area=(25.0, 320.0), side=0.9, stride=2, rough=0.5):
+    """How far runoff would cut into a heightfield: gullies down the fall
+    lines, in meters, on the grid of `height`. Pass the smooth mass, before
+    facets and creases, or every crease traps the water in a pit.
+
+    Water is routed from every sample to its steepest lower neighbor over a
+    slightly roughened copy of the surface (`rough` meters of noise), so the
+    channels gather the way rills do instead of running in parallel. A channel starts where it
+    drains `area[0]` square meters and reaches `depth` at `area[1]`, so it
+    is a nick below the crest and deepest low on the face. Each cut is a V
+    with walls of slope `side`. The ribs left between gullies are the
+    ridges; the crest keeps notches where two gully heads meet.
+    """
+    h = height[::stride, ::stride]
+    step = cell * stride
+    rough = h + (fbm(x[::stride, ::stride], y[::stride, ::stride], 7.0, seed, 3) - 0.5) * 2.0 * rough
+    ny, nx = rough.shape
+    pad = np.pad(rough, 1, mode="edge")
+    best = np.zeros_like(rough)
+    receiver = np.arange(ny * nx).reshape(ny, nx)
+    jj, ii = np.mgrid[0:ny, 0:nx]
+    for oy in (-1, 0, 1):
+        for ox in (-1, 0, 1):
+            if ox == 0 and oy == 0:
+                continue
+            drop = (rough - pad[1 + oy : 1 + oy + ny, 1 + ox : 1 + ox + nx]) / np.hypot(ox, oy)
+            take = drop > best
+            best = np.where(take, drop, best)
+            target = np.clip(jj + oy, 0, ny - 1) * nx + np.clip(ii + ox, 0, nx - 1)
+            receiver = np.where(take, target, receiver)
+    drained = np.full(ny * nx, step * step)
+    flat_receiver = receiver.ravel()
+    for i in np.argsort(-rough.ravel(), kind="stable"):
+        r = flat_receiver[i]
+        if r != i:
+            drained[r] += drained[i]
+    flow = np.log(drained.reshape(ny, nx))
+    cut = depth * smooth(np.log(area[0]), np.log(area[1]), flow)
+    # Open each channel into a V: a sample is cut as deep as its deepest
+    # neighbor less the wall's rise over the distance between them.
+    for _ in range(int(np.ceil(depth / (side * step)))):
+        pad = np.pad(cut, 1, mode="edge")
+        for oy in (-1, 0, 1):
+            for ox in (-1, 0, 1):
+                if ox or oy:
+                    cut = np.maximum(
+                        cut,
+                        pad[1 + oy : 1 + oy + ny, 1 + ox : 1 + ox + nx] - side * step * np.hypot(ox, oy),
+                    )
+    cut = np.repeat(np.repeat(cut, stride, axis=0), stride, axis=1)[: height.shape[0], : height.shape[1]]
+    if cut.shape != height.shape:
+        cut = np.pad(cut, ((0, height.shape[0] - cut.shape[0]), (0, height.shape[1] - cut.shape[1])), mode="edge")
+    return relax(cut, stride)
+
+
+def sharpen(height, cell, radius, amount):
+    """Unsharp relief: crests rise and hollows deepen by `amount` of their
+    difference from the surface blurred over `radius` meters, so rounded
+    masses gain ridge lines without changing their footprint."""
+    return height + (height - blur(blur(height, radius / cell), radius / cell)) * amount

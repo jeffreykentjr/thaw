@@ -3620,11 +3620,12 @@ pub(super) fn terrain_view(
             };
             (kind, thaw_step)
         });
+        // The seat's own observation in a seat, the stream's value in a
+        // replay, and nothing for a zone out of this view's sight.
         let pollution_step = if visible {
-            seat_frames
-                .and_then(|frames| frames.at(pb.tick))
-                .and_then(|frame| frame.pollution.get(&region.zone))
-                .map_or(0, |level| (level.clamp(0.0, 1.0) * 10.0).floor() as u8)
+            let level = crate::worldstate::View::new(replay, seat_frames, fog)
+                .pollution(region.zone, pb.tick);
+            (level * 10.0).floor() as u8
         } else {
             0
         };

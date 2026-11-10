@@ -76,7 +76,7 @@ def test_spatial_channel_and_physical_tissue_response(source, recipe, generated)
     parts, _ = regions(old, before, recipe)
     attrs = new['meshes'][0]['primitives'][0]['attributes']
     uv = accessor(new, after, attrs['TEXCOORD_1'])
-    assert uv.shape == (3670, 2) and np.isfinite(uv).all()
+    assert uv.shape == (7374, 2) and np.isfinite(uv).all()
     assert np.all((uv > 0) & (uv < 1))
     pbr = new['materials'][0]['pbrMetallicRoughness']
     assert pbr['baseColorTexture']['texCoord'] == pbr['metallicRoughnessTexture']['texCoord'] == 1

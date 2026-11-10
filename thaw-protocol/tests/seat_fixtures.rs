@@ -167,6 +167,11 @@ fn full_observation() -> SeatObservation {
             can_take_raw: vec![1],
             can_maintain: vec!["Power".to_string()],
             can_publish_route: vec![0],
+            can_give_raw: vec![SeatRawHandoffTarget {
+                agent_id: 1,
+                position: Some(SeatPoint { x: 12.0, y: 8.0 }),
+                raw_inventory_slots: vec![0],
+            }],
             can_interact: vec![SeatInteractionOffer {
                 interaction_id: 4,
                 name: "Open ice gate".into(),
@@ -696,4 +701,39 @@ fn the_runner_capture_decodes() {
     for kind in ["hello", "view", "turn", "result", "end"] {
         assert!(kinds.contains(kind), "the capture has no {kind}");
     }
+}
+
+/// A view recorded before `can_give_raw` existed decodes with no handoff
+/// offer, and the new field refuses anything the allowlist does not name.
+#[test]
+fn views_without_a_handoff_offer_still_decode() {
+    let path = fixture_dir().join("server_view.json");
+    let mut value: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+    let actions = value["obs"]["available_actions"].as_object_mut().unwrap();
+    let offer = actions
+        .remove("can_give_raw")
+        .expect("the fixture carries the offer");
+    assert_eq!(offer[0]["agent_id"], 1);
+    let SeatServerMessage::View(view) = serde_json::from_value(value.clone()).unwrap() else {
+        panic!("not a view");
+    };
+    assert!(view.obs.available_actions.can_give_raw.is_empty());
+    // Encoded again it stays absent, so an older reader is sent nothing new.
+    let again = serde_json::to_value(SeatServerMessage::View(view)).unwrap();
+    assert!(
+        again["obs"]["available_actions"]
+            .get("can_give_raw")
+            .is_none()
+    );
+
+    value["obs"]["available_actions"]["can_give_raw"] =
+        json!([{"agent_id": 1, "raw_inventory_slots": [0], "energy": 40.0}]);
+    assert!(serde_json::from_value::<SeatServerMessage>(value.clone()).is_err());
+    value["obs"]["available_actions"]["can_give_raw"] =
+        json!([{"agent_id": 1, "raw_inventory_slots": [0]}]);
+    let SeatServerMessage::View(view) = serde_json::from_value(value).unwrap() else {
+        panic!("not a view");
+    };
+    assert_eq!(view.obs.available_actions.can_give_raw[0].position, None);
 }

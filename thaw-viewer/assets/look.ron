@@ -26,9 +26,12 @@
             // warm; the bluer fill below is for the full map and follow,
             // where it puts cerulean in the massif shadow faces.
             scene_fill: Some(("#ffa860", 500.0)),
-            // The seats' own grade: the look's, with the highlights raised
-            // so the camp's hut cream, roof snow and suits reach the
-            // target's center highlights.
+            // The seats' own grade: the look's, with the highlights held
+            // down. The seats' stronger key puts lit snow deep in the
+            // tonemapper's shoulder, where a snowfield flattens to one
+            // white; under this gain it sits lower on the curve and keeps
+            // its slopes, and with the snow no longer blooming
+            // (scene_bloom_threshold) the frame keeps the target's contrast.
             scene_grade: Some((
                 exposure: 0.0,
                 temperature: 0.0,
@@ -37,7 +40,7 @@
                 post_saturation: 1.0,
                 shadows: (saturation: 1.05, contrast: 1.0, gamma: 1.0, gain: 1.0, lift: 0.0),
                 midtones: (saturation: 1.0, contrast: 1.05, gamma: 1.0, gain: 1.0, lift: 0.0),
-                highlights: (saturation: 1.0, contrast: 1.0, gamma: 1.0, gain: 1.1, lift: 0.0),
+                highlights: (saturation: 1.0, contrast: 1.0, gamma: 1.0, gain: 0.88, lift: 0.0),
             )),
             // First person (`--camera ego`): the seat's warm key, and an
             // aerial haze in the sky's horizon color that thickens with the
@@ -54,6 +57,21 @@
                 first_cascade: 60.0,
                 bloom_threshold: Some(6.0),
             )),
+            // The scene camera over each kind of ground. The vent bowl is
+            // dark rock and ochre under a low key, and its target frame is
+            // most of a stop under the camp's.
+            // Lit snow reaches 3.3 on the scene camera and bloom's soft knee
+            // starts a fifth under the threshold.
+            scene_bloom_threshold: Some(4.2),
+            // The seat cameras' fill is warm (scene_fill), so less of it on
+            // the camp and moss ground cools the camp seat's balance, and
+            // more of it over the vent bowl warms the bedded rock at its
+            // center. Tuned on the integrated build of 2026-11-10.
+            scene_biomes: {
+                "camp": (exposure_ev: -0.18, fill_gain: 0.4, highlights_gain: 0.94),
+                "moss_hollow": (exposure_ev: -0.18, fill_gain: 0.4, highlights_gain: 0.94),
+                "vent_field": (exposure_ev: 0.40, sun_gain: 1.12, fill_gain: 1.6, sky_gain: 0.5, highlights_gain: 0.77),
+            },
         ),
         sun: (azimuth_deg: 280.0, elevation_deg: 35.0, color: "#ffd4a0", lux: 19000.0),
         fill: (azimuth_deg: 100.0, elevation_deg: 35.0, color: "#2f7fe0", lux: 3200.0),
@@ -150,10 +168,13 @@
                 dust_absorption: (2.0, 8.0, 16.0),
                 dust_scale_km: 0.6,
                 dust_asymmetry: 0.92,
-                disk_gain: 3.0,
+                disk_gain: 2.0,
                 fog_color: Some("#c2d4e4"),
             ),
         ),
+        // A sun under the look's 35 degrees leaves flat ground a fraction
+        // of its light; the sky, fill and ambient rise to carry the shade.
+        low_sun: (reference_deg: 35.0, sky_gain: 3.0, fill_gain: 2.5, ambient_gain: 3.0),
         biome_tint: {
             "camp": "#ffffff",
             "moss_hollow": "#ffffff",

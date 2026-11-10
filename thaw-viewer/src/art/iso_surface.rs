@@ -1311,6 +1311,7 @@ pub fn update_surfaces(
     playback: Res<Playback>,
     fog: Res<FogView>,
     materials: Res<SurfaceMaterials>,
+    sheets: Option<Res<super::water::Sheets>>,
     mut glacier: ResMut<GlacierMeshes>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut zones: Query<(
@@ -1387,7 +1388,9 @@ pub fn update_surfaces(
         };
         // Dry terrain states are vertex colors on the continuous terrain
         // mesh. Only flooded ground needs a separate reflective surface.
-        if next.state != SurfaceState::Flooded {
+        // A zone under a water sheet (`water.rs`) shows that water alone.
+        let sheet = sheets.as_ref().is_some_and(|s| s.0.contains(&zone.zone));
+        if next.state != SurfaceState::Flooded || sheet {
             *visibility = Visibility::Hidden;
             zone.appearance = None;
             continue;

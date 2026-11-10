@@ -66,6 +66,18 @@ pub struct SeatFrame {
     pub visible_fauna: Vec<thaw_protocol::seat::SeatFaunaView>,
     /// Current observed pollution only, without remembered hidden updates.
     pub pollution: HashMap<u32, f32>,
+    /// Zones this observation shows under active weather.
+    pub weather: std::collections::HashSet<u32>,
+    /// Routes this observation lists, and the slowed ones' multipliers.
+    pub routes_seen: std::collections::HashSet<u32>,
+    pub route_slow: HashMap<u32, f32>,
+    /// A leviathan and the noise level in each zone this observation shows.
+    pub presence: HashMap<u32, (bool, f32)>,
+    /// Quarantines by agent id, from the public quarantine list.
+    pub quarantined: HashMap<u32, u64>,
+    /// Whether the station's thermal system works, when the base status
+    /// says.
+    pub thermal_ok: Option<bool>,
     pub zones: HashMap<u32, FogState>,
     pub nodes: HashMap<u64, NodeFog>,
     pub team: Vec<TeamMark>,
@@ -748,6 +760,42 @@ pub fn frames_from_view(
             .iter()
             .filter_map(|z| Some((z.zone_id?, z.extraction_pollution? as f32)))
             .collect(),
+        weather: obs
+            .world
+            .iter()
+            .filter(|z| z.weather_active == Some(true))
+            .filter_map(|z| z.zone_id)
+            .collect(),
+        routes_seen: obs
+            .visible_routes
+            .iter()
+            .filter_map(|r| r.route_id)
+            .collect(),
+        route_slow: obs
+            .visible_routes
+            .iter()
+            .filter_map(|r| Some((r.route_id?, r.movement_speed_multiplier?)))
+            .collect(),
+        presence: obs
+            .world
+            .iter()
+            .filter_map(|z| {
+                Some((
+                    z.zone_id?,
+                    (
+                        z.has_leviathan.unwrap_or(false),
+                        z.noise_level.unwrap_or(0.0) as f32,
+                    ),
+                ))
+            })
+            .collect(),
+        quarantined: obs
+            .quarantined_until
+            .iter()
+            .flatten()
+            .filter_map(|q| Some((q.agent_id, q.until_tick?)))
+            .collect(),
+        thermal_ok: Some(obs.base.subsystems.thermal.operational),
         zones: zone_fog,
         nodes: node_fog,
         team,

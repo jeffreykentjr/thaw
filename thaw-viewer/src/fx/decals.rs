@@ -300,6 +300,7 @@ pub(super) fn move_markers(
     pb: Res<Playback>,
     fog: Res<FogView>,
     seat: Option<Res<crate::seat::SeatRes>>,
+    seat_frames: Option<Res<crate::seat::SeatFrames>>,
     hide_idle: Option<Res<super::HideIdleRings>>,
     mut buffer: ResMut<FxBuffer>,
 ) {
@@ -309,6 +310,10 @@ pub(super) fn move_markers(
     let seat = seat.as_ref().and_then(|s| s.seat()).map(|s| s as usize);
     let at = replay.sample(pb.tick).a;
     let frame = &replay.frames[at];
+    // The move's own recorded target, where an open replay has it; a seat
+    // and a focused view fall back to the named zone's center.
+    let view = crate::worldstate::View::new(&replay, seat_frames.as_deref(), &fog);
+    let extras = view.open(pb.tick);
     for (k, agent) in frame.agents.iter().enumerate() {
         if crate::art::actors::verb(&agent.action) != "move" {
             continue;
@@ -316,18 +321,21 @@ pub(super) fn move_markers(
         let Some(target) = agent.target.as_deref() else {
             continue;
         };
-        let Some(zone) = target
+        let recorded = extras
+            .and_then(|e| e.agents.get(k))
+            .and_then(|extra| extra.target);
+        let zone = target
             .strip_prefix("zone ")
             .and_then(|id| id.parse::<u32>().ok())
             .and_then(|id| replay.map.zones.iter().find(|z| z.id == id))
-        else {
+            .map(|zone| Vec2::new(zone.x, zone.y));
+        let Some(dest) = recorded.or(zone) else {
             continue;
         };
         let here = replay.agent_position(k, pb.tick);
         if !crate::art::iso_effects::agent_visible(k, seat, &fog, here) {
             continue;
         }
-        let dest = Vec2::new(zone.x, zone.y);
         let since = (pb.tick - move_start(&replay, k, target, at, 400) as f32)
             / super::tick_rate(&replay.episode);
         let appear = (since / MOVE_IN).clamp(0.0, 1.0);

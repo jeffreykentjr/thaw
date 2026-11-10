@@ -53,9 +53,14 @@ from fake_responses_client import (
     summary_result,
 )
 
+# Every tool that sends a command, the same set the model runner charges and
+# queues (llm_agent.COMMAND_TOOLS;
+# tools/baselines/test_human_seat_actions.py holds the two equal).
 COMMAND_TOOLS = frozenset({
     "move_to", "gather", "process", "deposit", "interact", "repel",
     "quarantine", "send_message", "build", "repair", "maintain",
+    "store_raw", "take_raw", "give_raw",
+    "set_team_marker", "claim_team_task", "release_team_task", "publish_route",
 })
 WAIT_TOOLS = frozenset({"wait_for", "advance_ticks"})
 AUTO_WAIT_TICKS = 1000

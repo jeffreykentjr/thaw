@@ -73,6 +73,7 @@ UI_ICONS = [
     "move", "gather", "process", "deposit", "repel", "message", "wait", "grazer",
     "stalker", "leviathan", "station", "integrity", "eye", "alert", "surveyor",
     "engineer", "biologist", "map", "clock", "pin", "radio", "play", "pause",
+    "store", "take", "give", "note", "claim", "release", "share",
 ]
 
 # The art palette the Kenney kit is recolored to (docs/reboot/art_design.md

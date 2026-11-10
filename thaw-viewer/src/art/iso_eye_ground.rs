@@ -184,11 +184,16 @@ impl Kit {
             crest.push(Vec3::new(p.x, ground(p) + h, p.y));
         }
         for k in 0..steps {
+            // The broad flank shades softly; the narrow one is the cut
+            // face, and keeps its edge against the crest.
+            self.soft = 0.7;
             self.triangle(left[k], crest[k], left[k + 1]);
             self.triangle(left[k + 1], crest[k], crest[k + 1]);
+            self.soft = 0.5;
             self.triangle(crest[k], right[k], crest[k + 1]);
             self.triangle(crest[k + 1], right[k], right[k + 1]);
         }
+        self.soft = 0.6;
         // The upwind end: a short steep face.
         let back = at - wind * length * 0.18;
         let back = Vec3::new(back.x, ground(back) - 0.1, back.y);
@@ -196,7 +201,9 @@ impl Kit {
         self.triangle(crest[0], back, right[0]);
     }
 
-    /// A drift: a broad low mound drawn out along the wind.
+    /// A drift: a low dune drawn out along the wind. Its windward side is
+    /// a long gentle ramp; its lee side drops from a crisp crest at the
+    /// angle snow rests at, and the crest bows downwind toward its horns.
     fn drift(
         &mut self,
         ground: &impl Fn(Vec2) -> f32,
@@ -206,36 +213,42 @@ impl Kit {
         wind: Vec2,
         seed: (i32, i32),
     ) {
-        const SIDES: usize = 10;
+        const SPAN: usize = 8;
         let across = wind.perp();
-        let shape = |i: usize, f: f32| -> Vec2 {
-            let angle = i as f32 * std::f32::consts::TAU / SIDES as f32;
-            let jitter = 0.8 + 0.35 * hash(seed.0 + i as i32, seed.1, 0x61);
-            let along = angle.cos() * size * 1.8 * jitter * f;
-            let side = angle.sin() * size * 0.75 * jitter * f;
-            at + wind * along + across * side
-        };
         self.inside = Vec3::new(at.x, ground(at) - 60.0, at.y);
-        self.soft = 0.7;
-        let center = Vec3::new(at.x, ground(at) + rise, at.y);
-        let mid: Vec<Vec3> = (0..SIDES)
-            .map(|i| {
-                let p = shape(i, 0.55);
-                Vec3::new(p.x, ground(p) + rise * 0.62, p.y)
-            })
-            .collect();
-        let rim: Vec<Vec3> = (0..SIDES)
-            .map(|i| {
-                let p = shape(i, 1.0);
-                Vec3::new(p.x, ground(p) - 0.15, p.y)
-            })
-            .collect();
-        for i in 0..SIDES {
-            let j = (i + 1) % SIDES;
-            self.triangle(center, mid[j], mid[i]);
-            self.triangle(mid[i], mid[j], rim[j]);
-            self.triangle(mid[i], rim[j], rim[i]);
+        let lift = |p: Vec2, h: f32| Vec3::new(p.x, ground(p) + h, p.y);
+        let mut toe = Vec::with_capacity(SPAN + 1);
+        let mut mid = Vec::with_capacity(SPAN + 1);
+        let mut crest = Vec::with_capacity(SPAN + 1);
+        let mut lee = Vec::with_capacity(SPAN + 1);
+        for i in 0..=SPAN {
+            let x = i as f32 / SPAN as f32 * 2.0 - 1.0;
+            let taper = (1.0 - x * x).max(0.0);
+            let jitter = 0.85 + 0.3 * hash(seed.0 + i as i32, seed.1, 0x61);
+            let h = rise * taper.powf(0.8) * jitter;
+            let c = at + across * (x * size * 0.9) + wind * (x * x * size * 0.9);
+            let run = size * 1.7 * taper.sqrt() * jitter;
+            toe.push(lift(c - wind * (run + 0.4), -0.15));
+            mid.push(lift(c - wind * (run * 0.38), h * 0.74));
+            crest.push(lift(c, h));
+            lee.push(lift(c + wind * (h * 2.0 + 0.15), -0.15));
         }
+        for i in 0..SPAN {
+            let j = i + 1;
+            self.soft = 0.7;
+            self.triangle(toe[i], mid[i], toe[j]);
+            self.triangle(toe[j], mid[i], mid[j]);
+            self.soft = 0.55;
+            self.triangle(mid[i], crest[i], mid[j]);
+            self.triangle(mid[j], crest[i], crest[j]);
+            // The slip face: softened less than the ramp, so the crest reads
+            // as an edge, but enough that the terrain material keeps it snow
+            // (a steeper normal draws as rock).
+            self.soft = 0.45;
+            self.triangle(crest[i], lee[i], crest[j]);
+            self.triangle(crest[j], lee[i], lee[j]);
+        }
+        self.soft = 0.7;
     }
 
     /// An ice plate: a flat irregular sheet of blue ice just proud of the
@@ -256,6 +269,12 @@ impl Kit {
                 at + Vec2::new(angle.cos() * r, angle.sin() * r * 0.7)
             })
             .collect();
+        // Sheet ice lies level: on a slope a flat plate reads as a blue
+        // cutout pasted on the hill, so a slope gets none.
+        let level = ground(at);
+        if pts.iter().any(|&p| (ground(p) - level).abs() > 0.4) {
+            return;
+        }
         self.inside = Vec3::new(at.x, ground(at) - 60.0, at.y);
         self.soft = 0.7;
         let center = Vec3::new(at.x, ground(at) + 0.22, at.y);

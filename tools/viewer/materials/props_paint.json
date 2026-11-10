@@ -1,0 +1,228 @@
+{
+ "_comment": "Paint recipe for the field equipment (tools/viewer/paint_surfaces.py): the traced crawler from build_traced_crawler.py and the hub, pylon and sampler from build_transect_family.py. Keys are the builders' material names; colors are sRGB albedo in the station kit's language (cream panels, khaki hull, teal housings, dark steel, ochre enamel).",
+ "size": 1024,
+ "orm_size": 512,
+ "ao_distance": 3.0,
+ "edge_radius": 0.12,
+ "noise_scale": 3.0,
+ "double_sided": true,
+ "emission_strength": 3.0,
+ "sharp_angle": 35.0,
+ "cull_hidden": false,
+ "defaults": {
+  "cavity": 0.55,
+  "grime": 0.35,
+  "grime_height": 1.2,
+  "edge": 0.4,
+  "mottle": 0.06,
+  "mottle_scale": 0.2,
+  "rough_var": 0.08
+ },
+ "materials": {
+  "salt worn pressure steel": {
+   "color": "#8E8562",
+   "rough": 0.6,
+   "metal": 0.2,
+   "streak": 0.5,
+   "streak_color": "#5E573F",
+   "streak_scale": 1.2,
+   "patina": 0.4,
+   "patina_color": "#A39A78",
+   "patina_scale": 0.4,
+   "edge_color": "#D0C8AE",
+   "snow": 0.9,
+   "snow_from": 0.7,
+   "snow_patch": 0.55,
+   "snow_cavity": 0.5
+  },
+  "raised worn steel edges": {
+   "color": "#B5AC92",
+   "rough": 0.45,
+   "metal": 0.5,
+   "edge": 0.6,
+   "edge_color": "#E6E0D0",
+   "snow": 0.9,
+   "snow_from": 0.7,
+   "snow_patch": 0.5
+  },
+  "recessed structural steel": {
+   "color": "#4C534F",
+   "rough": 0.75,
+   "metal": 0.3,
+   "edge": 0.5,
+   "edge_color": "#9AA29C",
+   "grime": 0.5
+  },
+  "deep charcoal rubber track": {
+   "color": "#2A2C2C",
+   "rough": 0.95,
+   "edge": 0.3,
+   "edge_color": "#5A5A56",
+   "grime": 0.7,
+   "grime_color": "#6B5A44",
+   "grime_height": 0.8
+  },
+  "mud worn rubber cleat": {
+   "color": "#544C40",
+   "rough": 0.92,
+   "edge": 0.3,
+   "grime": 0.7,
+   "grime_color": "#7A6244"
+  },
+  "outpost ochre enamel": {
+   "color": "#C98A40",
+   "rough": 0.55,
+   "metal": 0.1,
+   "edge": 0.5,
+   "edge_color": "#E8C890",
+   "streak": 0.4,
+   "streak_color": "#8A5A28",
+   "streak_scale": 1.4
+  },
+  "salt faded field panel": {
+   "color": "#D6CAAE",
+   "rough": 0.7,
+   "streak": 0.5,
+   "streak_color": "#9A8E74",
+   "streak_scale": 1.4,
+   "patina": 0.4,
+   "patina_color": "#BDB092",
+   "patina_scale": 0.5,
+   "snow": 0.9,
+   "snow_from": 0.7,
+   "snow_patch": 0.55,
+   "snow_cavity": 0.5
+  },
+  "smoked field glazing": {
+   "color": "#1E3C46",
+   "rough": 0.14,
+   "metal": 0.5,
+   "cavity": 0.3,
+   "grime": 0.2,
+   "edge": 0.2,
+   "edge_color": "#6A8A92",
+   "mottle": 0.02
+  },
+  "caught roof frost": {
+   "color": "#C9DAE8",
+   "rough": 0.68,
+   "cavity": 0.3,
+   "cavity_color": "#9DB6CC",
+   "grime": 0.0,
+   "edge": 0.0
+  },
+  "working heat lamp": {
+   "color": "#FFB35C",
+   "rough": 0.4,
+   "emission": 2.6,
+   "cavity": 0.0,
+   "grime": 0.0,
+   "edge": 0.0,
+   "mottle": 0.0
+  },
+  "salt-worn dark teal steel": {
+   "color": "#5F9A94",
+   "rough": 0.5,
+   "metal": 0.25,
+   "streak": 0.5,
+   "streak_color": "#3E6E6A",
+   "streak_scale": 1.4,
+   "patina": 0.4,
+   "patina_color": "#7CB0A8",
+   "patina_scale": 0.5,
+   "edge": 0.5,
+   "edge_color": "#B4D8D0",
+   "snow": 0.9,
+   "snow_from": 0.7,
+   "snow_patch": 0.5
+  },
+  "pale metal frame": {
+   "color": "#B4BEB8",
+   "rough": 0.42,
+   "metal": 0.55,
+   "edge": 0.5,
+   "edge_color": "#E4EAE6",
+   "snow": 0.9,
+   "snow_from": 0.72
+  },
+  "dark non-slip deck": {
+   "color": "#48545A",
+   "rough": 0.85,
+   "metal": 0.2,
+   "edge": 0.5,
+   "edge_color": "#929CA0",
+   "grime": 0.7,
+   "snow": 0.9,
+   "snow_patch": 0.45,
+   "snow_cavity": 0.4
+  },
+  "warm enamel equipment": {
+   "color": "#CC7A36",
+   "rough": 0.55,
+   "metal": 0.1,
+   "edge": 0.5,
+   "edge_color": "#EBC08A",
+   "streak": 0.4,
+   "streak_color": "#8A4E20",
+   "streak_scale": 1.4
+  },
+  "exposed oxidized seam": {
+   "color": "#8A583A",
+   "rough": 0.9,
+   "metal": 0.2,
+   "patina": 0.5,
+   "patina_color": "#A8704A",
+   "patina_scale": 0.8
+  },
+  "weathered insulated canvas": {
+   "color": "#CDD0C2",
+   "rough": 0.92,
+   "streak": 0.4,
+   "streak_color": "#9A9C8C",
+   "streak_scale": 1.2,
+   "mottle": 0.1,
+   "snow": 0.9,
+   "snow_from": 0.7,
+   "snow_patch": 0.5
+  },
+  "dark photovoltaic glass": {
+   "color": "#1C3A48",
+   "rough": 0.16,
+   "metal": 0.5,
+   "cavity": 0.3,
+   "grime": 0.1,
+   "edge": 0.3,
+   "edge_color": "#6E8E9A",
+   "mottle": 0.02,
+   "snow": 0.8,
+   "snow_patch": 0.3
+  },
+  "thermal amber signal": {
+   "color": "#FFB35C",
+   "rough": 0.4,
+   "emission": 3.0,
+   "cavity": 0.0,
+   "grime": 0.0,
+   "edge": 0.0,
+   "mottle": 0.0
+  },
+  "bio sample phosphor": {
+   "color": "#7EF0B8",
+   "rough": 0.45,
+   "emission": 2.0,
+   "cavity": 0.0,
+   "grime": 0.0,
+   "edge": 0.0,
+   "mottle": 0.0
+  },
+  "settled frost": {
+   "color": "#C9DAE8",
+   "rough": 0.68,
+   "cavity": 0.3,
+   "cavity_color": "#9DB6CC",
+   "grime": 0.0,
+   "edge": 0.0
+  }
+ },
+ "snow_color": "#C9DAE8"
+}

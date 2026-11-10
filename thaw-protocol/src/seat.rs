@@ -542,11 +542,32 @@ pub struct SeatAvailableActions {
     pub can_take_raw: Vec<u32>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub can_maintain: Vec<String>,
+    /// Routes in this scientist's filtered view that it may publish to the
+    /// team route board now.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub can_publish_route: Vec<u32>,
+    /// Teammates in sight and reach who can take one of this scientist's
+    /// raw stacks now (episodes with direct raw handoff). Absent on older
+    /// recordings, which decode as no offer.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub can_give_raw: Vec<SeatRawHandoffTarget>,
     /// World controls currently offered to this scientist.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub can_interact: Vec<SeatInteractionOffer>,
+}
+
+/// One teammate this scientist may hand a raw stack to, as the model's
+/// observation offers it: the sim lists only teammates inside both the
+/// handoff reach and this scientist's own sight.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SeatRawHandoffTarget {
+    pub agent_id: u32,
+    /// The teammate's position, which this scientist sees.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<SeatPoint>,
+    /// This scientist's own inventory slots that hold raw material.
+    pub raw_inventory_slots: Vec<u32>,
 }
 
 /// A legal repair target in this scientist's filtered view.

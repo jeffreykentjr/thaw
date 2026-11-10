@@ -60,6 +60,7 @@ pub mod landform_export;
 pub mod landform_patch;
 mod locomotion;
 pub mod look;
+pub mod mesh_mips;
 pub mod motion_plan;
 pub mod player_readiness;
 pub mod presentation;
@@ -76,6 +77,7 @@ mod terrain_bank;
 mod terrain_pipeline;
 mod terrain_prepare;
 pub mod tokens;
+pub mod water;
 pub mod weather;
 
 use bevy::prelude::*;
@@ -169,6 +171,10 @@ impl Plugin for ArtPlugin {
             .init_resource::<beasts::FaunaHistory>()
             .init_resource::<fauna_footprint::Footprints>()
             .add_systems(Startup, registry::load_registry.run_if(art_on))
+            .add_systems(
+                Update,
+                mesh_mips::add_mesh_texture_mips.run_if(resource_exists::<Assets<Image>>),
+            )
             .add_systems(
                 OnEnter(ViewState::Ready),
                 (
@@ -265,6 +271,7 @@ impl Plugin for ArtPlugin {
                     (
                         presentation::update_sites,
                         presentation::update_structure_states,
+                        presentation::scorch_damaged,
                     )
                         .chain()
                         .after(FogCompute),

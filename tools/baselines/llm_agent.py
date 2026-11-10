@@ -4077,6 +4077,26 @@ HUMAN_WALL_TIMEOUT_S = 4 * 3600
 SEAT_BOT_BRAINS = ("view",)
 
 
+def seat_has_raw_cache(env):
+    """Whether the episode's outpost has a shared raw cache."""
+    config = getattr(getattr(env, "sim", None), "_parsed_config", None) or {}
+    return int((config.get("outpost") or {}).get("raw_cache_slots", 0) or 0) > 0
+
+
+def seat_tool_kwargs_for(tool_kwargs, human_seat, seat_economy):
+    """The build_tools keywords for the human seat's own scientist, or None
+    with no human seat. The seat adds the infrastructure tools and, on an
+    episode with a raw cache, the cache tools; the teammates' keywords
+    (tool_kwargs) are left as a model-only run of the arm has them."""
+    if human_seat is None:
+        return None
+    return dict(
+        tool_kwargs,
+        infrastructure=True,
+        economy=bool(tool_kwargs.get("economy")) or bool(seat_economy),
+    )
+
+
 def add_human_seat_arguments(parser):
     parser.add_argument(
         "--human-seat", type=int, default=None, metavar="SEAT",
@@ -7135,7 +7155,7 @@ def run_agent(args):
     tick_compression = float(episode_params.get("tick_compression", 1.0) or 1.0)
     tool_kwargs = dict(
         economy=economy_tools,
-        infrastructure=human_seat is not None or infrastructure_tools,
+        infrastructure=infrastructure_tools,
         synchronous=args.synchronous,
         sync_tool_mode=sync_tool_mode,
         latency_replay=latency_replay_rate is not None,
@@ -7155,6 +7175,13 @@ def run_agent(args):
         ),
         custom_content=getattr(getattr(env, "sim", None), "content_registry_text", None) is not None,
     )
+    # A person at the seat gets the infrastructure tools, and the raw cache
+    # tools whenever the episode has a cache: the seat's keys follow the
+    # sim's offers, not a launch flag. Only the seated scientist's schema
+    # changes; every model teammate keeps the schema and prompt a model-only
+    # run of the same arm gives it.
+    seat_economy = human_seat is not None and seat_has_raw_cache(env)
+    seat_tool_kwargs = seat_tool_kwargs_for(tool_kwargs, human_seat, seat_economy)
     active_tools = build_tools(agent_count, **tool_kwargs)
     if messaging:
         message_tool = send_message_tool(
@@ -7298,7 +7325,8 @@ def run_agent(args):
                     **agent_system_kwargs,
                 )
                 agent_tools = build_tools(
-                    agent_count, controlled_agent_id=agent_id, own_observation=own_obs, **tool_kwargs
+                    agent_count, controlled_agent_id=agent_id, own_observation=own_obs,
+                    **(seat_tool_kwargs if agent_id == human_seat else tool_kwargs),
                 )
                 if messaging:
                     agent_tools = agent_tools + [copy.deepcopy(message_tool)]
@@ -7446,6 +7474,12 @@ def run_agent(args):
             p1_header["infrastructure_tools"] = True
         if economy_tools:
             p1_header["economy_tools"] = True
+        if seat_tool_kwargs is not None:
+            # The seated scientist's own tool additions; teammates have none.
+            p1_header["human_seat_tools"] = {
+                "infrastructure": bool(seat_tool_kwargs["infrastructure"]),
+                "economy": bool(seat_tool_kwargs["economy"]),
+            }
         if args.provider == "fake" and args.fake_policy in PUBLIC_INPUT_POLICIES:
             p1_header["reference_policy"] = args.fake_policy
         if getattr(args, "request_allowance_usd", None) is not None:

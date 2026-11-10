@@ -1014,6 +1014,39 @@ pub fn update_schedule(
     }
 }
 
+/// A leviathan hovers high over the ground. From the iso cameras its
+/// shadow-map shadow sits close under it and reads as its shadow; from the
+/// first-person eye the same low sun throws it across a whole mountainside
+/// as a hard black shape that reads as a hole. In first person it casts
+/// no shadow-map shadow, and its soft ground blob (`fx::decals`) stays.
+#[allow(clippy::type_complexity)]
+pub fn leviathan_shadows(
+    mut commands: Commands,
+    rig: Option<Res<crate::camera::CameraRig>>,
+    models: Query<(Entity, &super::iso_world::IsoFaunaModel)>,
+    children: Query<&Children>,
+    meshes: Query<Has<bevy::light::NotShadowCaster>, With<Mesh3d>>,
+) {
+    let ego = rig.is_some_and(|r| r.mode.is_ego());
+    for (root, model) in &models {
+        if model.kind() != "leviathan" {
+            continue;
+        }
+        for entity in std::iter::once(root).chain(children.iter_descendants(root)) {
+            let Ok(off) = meshes.get(entity) else {
+                continue;
+            };
+            if ego && !off {
+                commands.entity(entity).insert(bevy::light::NotShadowCaster);
+            } else if !ego && off {
+                commands
+                    .entity(entity)
+                    .remove::<bevy::light::NotShadowCaster>();
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

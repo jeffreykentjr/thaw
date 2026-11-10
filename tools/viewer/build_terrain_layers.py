@@ -1,6 +1,6 @@
 """Pack the CC0 terrain layer sources into the two stacked layer textures.
 
-Usage: build_terrain_layers.py SOURCE_DIR OUT_DIR [--size 256]
+Usage: build_terrain_layers.py SOURCE_DIR OUT_DIR [--size 512]
 
 SOURCE_DIR holds the downloads named in thaw-viewer/assets/LICENSES.md
 (Poly Haven 1K JPGs as <asset>_{diff,nor_gl,rough,disp}.jpg, ambientCG
@@ -99,7 +99,7 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("src", type=Path)
     parser.add_argument("out", type=Path)
-    parser.add_argument("--size", type=int, default=256)
+    parser.add_argument("--size", type=int, default=512)
     args = parser.parse_args()
     strips = [layer(args.src, asset, args.size) for _, asset in LAYERS]
     args.out.mkdir(parents=True, exist_ok=True)
