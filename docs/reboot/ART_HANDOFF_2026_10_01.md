@@ -1,5 +1,8 @@
 # Game-look sprint handoff, 1 October 2026
 
+> Superseded on 2026-11-10 by the [viewer sprint handoff](VIEWER_HANDOFF_2026_11_10.md),
+> which records the current look, how to check it and the open items.
+
 The viewer's game-look sprint ran from 29 September to 1 October 2026 as one
 team against owner-approved target frames, with independent judges at each
 checkpoint. It closed at checkpoint 9, which merged into the reboot branch and

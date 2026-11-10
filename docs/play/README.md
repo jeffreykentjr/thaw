@@ -85,7 +85,7 @@ both cameras. Its curated missions have scripted initial-state wins and exact
 replay checks. See [the local player guide](continuous_play.md).
 Hosted multiplayer, accounts, and room supervision remain planned. A title
 screen or a scripted win is not evidence of a successful novice tutorial. The
-[game-look handoff](../reboot/ART_HANDOFF_2026_10_01.md) records the visual work;
+[viewer sprint handoff](../reboot/VIEWER_HANDOFF_2026_11_10.md) records the visual work;
 human Training playtesting is deferred to a later milestone at the owner's
 request on October 3 and does not block the local engineering delivery.
 
