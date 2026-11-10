@@ -625,6 +625,29 @@ pub struct ThroughputTracker {
     pub consecutive_above_min_rate: u64,
     /// Peak consecutive ticks above min_rate seen so far.
     pub peak_consecutive_above_min_rate: u64,
+    /// The same two counters for the second and later MaintainThroughput
+    /// goals, in goal order. The two fields above belong to the first goal,
+    /// so an episode with at most one such goal keeps its snapshot shape.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub more_min_rate_runs: Vec<MinRateRun>,
+}
+
+/// Consecutive ticks at or above one MaintainThroughput goal's `min_rate`.
+#[derive(Default, Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct MinRateRun {
+    pub current: u64,
+    pub peak: u64,
+}
+
+impl ThroughputTracker {
+    /// Peak run of the `index`-th MaintainThroughput goal, counting the
+    /// scenario's goals in order with `any_of` alternatives in place.
+    pub fn peak_min_rate_run(&self, index: usize) -> u64 {
+        match index.checked_sub(1) {
+            None => self.peak_consecutive_above_min_rate,
+            Some(more) => self.more_min_rate_runs.get(more).map_or(0, |run| run.peak),
+        }
+    }
 }
 
 /// Lifetime counters for scoring fields that accumulate over the episode.
@@ -877,6 +900,10 @@ pub struct CorruptionTracker {
     pub onsets: Vec<CorruptionOnset>,
 }
 
+/// Ticks of deliveries behind the delivery rate that adaptation tracking
+/// compares before and after a disaster.
+pub const DELIVERY_RATE_WINDOW_TICKS: u64 = 60;
+
 /// Tracks throughput snapshots around disaster events for adaptation scoring.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AdaptationTracker {
@@ -886,6 +913,15 @@ pub struct AdaptationTracker {
     pub throughput_nadir: f32,
     pub recovered: bool,
     pub recovery_tick: Option<u64>,
+    /// First tick at which the delivery rate, taken only from deliveries
+    /// made after the disaster fired, was back at 80% of the rate before
+    /// it. `recovery_tick` cannot serve the RecoverFromPlague goal: its
+    /// window still holds deliveries from before the disaster, so it is set
+    /// one tick after the disaster whatever the team does. Recorded only in
+    /// a scenario with that goal and skipped while unset, so every other
+    /// snapshot keeps its shape.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub post_disaster_recovery_tick: Option<u64>,
 }
 
 #[derive(Resource, Default, Debug, Clone, Serialize, Deserialize)]
@@ -897,12 +933,79 @@ pub struct AdaptationTrackers {
     pub pre_disaster_throughput: BTreeMap<u32, f32>,
 }
 
-/// Set to true when a leviathan is repelled via the repel action.
+/// Leviathan spawns and repels, for the RepelLeviathan goal.
 #[derive(Resource, Default, Debug, Clone, Serialize, Deserialize)]
 pub struct LeviathanRepelTracker {
+    /// True once any leviathan has been repelled.
     pub repelled: bool,
+    /// Tick of the most recent repel.
     pub repel_tick: Option<u64>,
+    /// Tick of the most recent spawn.
     pub spawn_tick: Option<u64>,
+    /// Spawn tick of each leviathan that spawned and has not been repelled,
+    /// by fauna id. Skipped while empty, as `repels` is, so a snapshot of an
+    /// episode without leviathans keeps its shape.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub spawn_ticks: BTreeMap<u32, u64>,
+    /// Every repel, paired with the spawn of the leviathan it drove off.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub repels: Vec<LeviathanRepel>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LeviathanRepel {
+    pub fauna_id: u32,
+    pub spawn_tick: u64,
+    pub repel_tick: u64,
+}
+
+impl LeviathanRepelTracker {
+    pub fn record_spawn(&mut self, fauna_id: u32, tick: u64) {
+        self.spawn_tick = Some(tick);
+        self.spawn_ticks.insert(fauna_id, tick);
+    }
+
+    /// Record the repel of `fauna_id`. A leviathan with no recorded spawn
+    /// (one alive in a snapshot from before spawns were tracked one by one)
+    /// is measured from tick 0, the longest it can have stood: the latest
+    /// spawn tick may belong to another leviathan.
+    pub fn record_repel(&mut self, fauna_id: u32, tick: u64) {
+        let spawn_tick = self.spawn_ticks.remove(&fauna_id).unwrap_or(0);
+        self.repelled = true;
+        self.repel_tick = Some(tick);
+        self.repels.push(LeviathanRepel {
+            fauna_id,
+            spawn_tick,
+            repel_tick: tick,
+        });
+    }
+
+    /// Bring a restored tracker up to date. A snapshot from before repels
+    /// were paired with spawns holds only the latest spawn and the latest
+    /// repel, which describe one leviathan only when the repel came after
+    /// the spawn. That pair is kept as a repel so that later repels do not
+    /// replace it.
+    pub fn adopt_unpaired_repel(&mut self) {
+        if !self.repelled || !self.repels.is_empty() {
+            return;
+        }
+        let spawn_tick = self.spawn_tick.unwrap_or(0);
+        if let Some(repel_tick) = self.repel_tick.filter(|tick| *tick >= spawn_tick) {
+            self.repels.push(LeviathanRepel {
+                fauna_id: 0,
+                spawn_tick,
+                repel_tick,
+            });
+        }
+    }
+
+    /// The repel that took the fewest ticks from its own leviathan's spawn.
+    pub fn fastest_repel(&self) -> Option<LeviathanRepel> {
+        self.repels
+            .iter()
+            .copied()
+            .min_by_key(|repel| repel.repel_tick.saturating_sub(repel.spawn_tick))
+    }
 }
 
 /// Generic event log for non-disaster events (fauna spawns, subsystem failures,

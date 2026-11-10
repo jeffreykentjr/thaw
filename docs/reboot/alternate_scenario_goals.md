@@ -32,8 +32,8 @@ type = "complete_research"
 node_ids = ["power_focus"]
 ```
 
-An `any_of` group needs at least two goals. It accepts delivery, construction,
-and research goals. Research alternatives are validated against the episode's
-tech tree and shown in the seat's mission panel using that seat's visible
-research state. Add another top-level success criterion to require it
+An `any_of` group needs at least two goals. It accepts every goal kind except
+`survive_ticks` and another `any_of`. Research alternatives are validated
+against the episode's tech tree and shown in the seat's mission panel using
+that seat's visible research state. Add another top-level success criterion to require it
 alongside the choice.

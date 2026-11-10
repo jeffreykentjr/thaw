@@ -1014,7 +1014,9 @@ pub fn load_world(world: &mut World, snapshot: &WorldSnapshot) -> Result<(), Str
     world.insert_resource(saved.lifetime_counters);
     world.insert_resource(saved.corruption_tracker);
     world.insert_resource(saved.adaptation_trackers);
-    world.insert_resource(saved.leviathan_repel_tracker);
+    let mut leviathan_repel_tracker = saved.leviathan_repel_tracker;
+    leviathan_repel_tracker.adopt_unpaired_repel();
+    world.insert_resource(leviathan_repel_tracker);
     world.insert_resource(saved.event_log);
     world.insert_resource(saved.fauna_schedule);
     world.insert_resource(saved.corruption_program);

@@ -395,15 +395,15 @@ pub fn export_observations(
     };
     let scenario_structure_health_progress = match &config.0.game_mode {
         crate::config::GameMode::Scenario(scenario) => {
-            let progress: Vec<_> = scenario
-                .success_criteria
-                .iter()
-                .filter_map(|criterion| match criterion {
-                    crate::config::ScenarioCriterion::MaintainStructureHealth {
+            let mut progress = Vec::new();
+            for criterion in &scenario.success_criteria {
+                criterion.visit_leaves(&mut |criterion| {
+                    if let crate::config::ScenarioCriterion::MaintainStructureHealth {
                         structure,
                         zone_id,
                         min_health_fraction,
-                    } => {
+                    } = criterion
+                    {
                         let best = structure_query
                             .iter()
                             .filter(|(_, _, existing, zone)| {
@@ -417,17 +417,16 @@ pub fn export_observations(
                                 }
                             })
                             .max_by(f32::total_cmp);
-                        Some(ScenarioStructureHealthProgress {
+                        progress.push(ScenarioStructureHealthProgress {
                             structure: *structure,
                             zone_id: *zone_id,
                             present: best.is_some(),
                             health_fraction: best.unwrap_or(0.0),
                             required_fraction: *min_health_fraction,
-                        })
+                        });
                     }
-                    _ => None,
-                })
-                .collect();
+                });
+            }
             (!progress.is_empty()).then_some(progress)
         }
         _ => None,
@@ -1733,35 +1732,31 @@ pub fn export_observations(
             visible_zones.iter().map(|zone| zone.zone_id).collect();
         let scenario_pollution_progress = match &config.0.game_mode {
             crate::config::GameMode::Scenario(scenario) => {
-                let progress: Vec<_> = scenario
-                    .success_criteria
-                    .iter()
-                    .filter_map(|criterion| match criterion {
-                        crate::config::ScenarioCriterion::CleanZonePollution {
+                // The field is present whenever the mission has such a goal,
+                // listing only the target zones this seat can see.
+                let mut has_goal = false;
+                let mut progress = Vec::new();
+                for criterion in &scenario.success_criteria {
+                    criterion.visit_leaves(&mut |criterion| {
+                        if let crate::config::ScenarioCriterion::CleanZonePollution {
                             zone_id,
                             max_level,
-                        } if visible_zone_ids.contains(zone_id) => {
-                            Some(ScenarioPollutionProgress {
-                                zone_id: *zone_id,
-                                current_level: extraction_pollution
-                                    .as_deref()
-                                    .map_or(0.0, |pollution| pollution.level(*zone_id)),
-                                max_level: *max_level,
-                            })
+                        } = criterion
+                        {
+                            has_goal = true;
+                            if visible_zone_ids.contains(zone_id) {
+                                progress.push(ScenarioPollutionProgress {
+                                    zone_id: *zone_id,
+                                    current_level: extraction_pollution
+                                        .as_deref()
+                                        .map_or(0.0, |pollution| pollution.level(*zone_id)),
+                                    max_level: *max_level,
+                                });
+                            }
                         }
-                        _ => None,
-                    })
-                    .collect();
-                scenario
-                    .success_criteria
-                    .iter()
-                    .any(|criterion| {
-                        matches!(
-                            criterion,
-                            crate::config::ScenarioCriterion::CleanZonePollution { .. }
-                        )
-                    })
-                    .then_some(progress)
+                    });
+                }
+                has_goal.then_some(progress)
             }
             _ => None,
         };
