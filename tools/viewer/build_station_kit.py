@@ -59,7 +59,7 @@ WEST_HUT = (-85.0, 55.0, 0.0) if SPACIOUS else (-49.0, 37.0, 0.0)
 EAST_HUT = (90.0, 75.0, 0.0) if SPACIOUS else (60.0, 50.0, 0.0)
 PLANT = (75.0, -65.0) if SPACIOUS else (25.0, -40.0)
 TANKS = ((65.0, 12.0), (78.0, 25.0)) if SPACIOUS else ((40.0, 12.0), (50.0, 21.0))
-MAST = (-25.0, 90.0) if SPACIOUS else (-20.0, 40.0)
+MAST = (-25.0, 90.0) if SPACIOUS else (-32.0, 40.0)
 # Viewer x,z positions; Blender uses x,-z. These are independent crew bays,
 # not simulated positions or accepted runtime targets.
 SERVICE_BAYS = ((-46.0, 40.0), (-72.0, 22.0), (-45.0, 70.0), (-12.0, 58.0))

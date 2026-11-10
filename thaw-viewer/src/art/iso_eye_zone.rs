@@ -232,7 +232,11 @@ impl Stones {
         self.feet.push(foot);
         let sides: usize = if size < 0.8 { 5 } else { 6 };
         let (a, b) = seed;
-        let height = 0.45 + 0.4 * hash(a, b, 0x13);
+        let height = if size < 1.0 {
+            0.35 + 0.20 * hash(a, b, 0x13)
+        } else {
+            0.45 + 0.4 * hash(a, b, 0x13)
+        };
         let ring = |level: i32, scale: f32, rise: f32| -> Vec<Vec3> {
             (0..sides)
                 .map(|i| {
@@ -254,12 +258,19 @@ impl Stones {
                 (height * (0.95 + 0.2 * hash(a, b, 0x1b)) - 0.2) * size,
                 (hash(a, b, 0x1d) - 0.5) * size * 0.4,
             );
+        let crown = ring(2, 0.52, 0.85);
         let inside = foot + Vec3::Y * size * height * 0.2;
         for i in 0..sides {
             let j = (i + 1) % sides;
             self.triangle(low[i], mid[i], low[j], inside, color, snow);
             self.triangle(low[j], mid[i], mid[j], inside, color, snow);
-            self.triangle(mid[i], top, mid[j], inside, color, snow);
+            if size < 1.0 {
+                self.triangle(mid[i], crown[i], mid[j], inside, color, snow);
+                self.triangle(mid[j], crown[i], crown[j], inside, color, snow);
+                self.triangle(crown[i], top, crown[j], inside, color, snow);
+            } else {
+                self.triangle(mid[i], top, mid[j], inside, color, snow);
+            }
         }
     }
 

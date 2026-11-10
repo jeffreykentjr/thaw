@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The look review set from one viewer binary, captured in parallel:
+# The look review set from one viewer binary, captured sequentially by default:
 #
 #   1080p frames at the fixed review cameras (full map and S0 follow of
 #   art_fauna.thawrec at tick 2000, and the seat_1040 and seat_3244
@@ -53,12 +53,13 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 python="${PYTHON:-$root/.venv/bin/python}"
 [[ -x "$python" ]] || { echo "repository Python unavailable: $python" >&2; exit 1; }
 bin_arg="$1"
+if [[ "$bin_arg" != "-" ]]; then bin_arg="$(realpath "$bin_arg")"; fi
 out="$(realpath -m "$2")"
 shift 2
 override=()
 clip=1
 hud=1
-jobs=8
+jobs=1
 # Default beside the main checkout, also when run from a linked worktree.
 common="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
 main="${common:+$(dirname "$common")}"; main="${main:-$root}"

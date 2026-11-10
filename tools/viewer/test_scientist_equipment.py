@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build_scientist_organic_trio import preserve_surfaces
+from build_scientist_organic_trio import preserve_surfaces, compact_existing_surveyor
 from glb_report import local_matrix
 from optimize_glb_png import pack_glb, unpack_glb
 from check_closed_body import preserved_rig
@@ -568,3 +568,73 @@ def test_pose_diagnosis_refuses_mixed_loaded_inputs(tmp_path, defect):
         frames[names[0]] = [0] * 16
     with pytest.raises(ValueError):
         diagnose_suit_pose(source, reference, frames)
+
+
+def _original_sensor_fixture(tmp_path):
+    # A small original-size sensor and body isolate the migration from the
+    # already compact asset shipped by the repository.
+    names = ["S0 survey neck", "S0 survey head", "S0 dark sensor face", "S0 sensor lip", "surveyor organic pressure suit"]
+    document = {"asset": {"version": "2.0"}, "buffers": [{"byteLength": 24}],
+                "bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": 24}],
+                "accessors": [{"bufferView": 0, "componentType": 5126, "count": 2,
+                               "type": "VEC3", "min": [-.515, 1.74, -.165], "max": [-.145, 1.94, .065]}],
+                "materials": [{"name": "tuned paint", "pbrMetallicRoughness": {"metallicFactor": .5}}],
+                "meshes": [{"primitives": [{"attributes": {"POSITION": 0}, "material": 0}]} for _ in names],
+                "nodes": [{"name": name, "mesh": i, "skin": 0} for i, name in enumerate(names)] + [{"name": "Chest"}],
+                "skins": [{"joints": [5]}], "scenes": [{"nodes": list(range(6))}], "scene": 0}
+    binary = np.array([[-.515, 1.74, -.165], [-.145, 1.94, .065]], dtype="<f4").tobytes()
+    original = tmp_path / "original.glb"
+    original.write_bytes(pack_glb(document, binary))
+    return original, document, binary
+
+
+def test_compact_sensor_keeps_the_suit_and_painted_binding_bytes(tmp_path):
+    original, document, binary = _original_sensor_fixture(tmp_path)
+    output = tmp_path / "compact.glb"
+    compact_existing_surveyor(original, output)
+    after, data = unpack_glb(output.read_bytes())
+    assert data[:len(binary)] == binary
+    for field in ("nodes", "skins", "materials", "scenes", "scene"):
+        assert after[field] == document[field]
+    body = after["meshes"][4]["primitives"][0]
+    assert body == document["meshes"][4]["primitives"][0]
+    head = after["meshes"][1]["primitives"][0]
+    positions = array(after, data, head["attributes"]["POSITION"])
+    assert positions[:, 1].max() == pytest.approx(1.82)
+    assert np.ptp(positions[:, 0]) == pytest.approx(.2775)
+    assert head["material"] == 0
+    refused = tmp_path / "must-not-exist.glb"
+    with pytest.raises(ValueError, match="already compact"):
+        compact_existing_surveyor(output, refused)
+    assert not refused.exists()
+    after["nodes"] = after["nodes"][1:]
+    output.write_bytes(pack_glb(after, data))
+    with pytest.raises(ValueError, match="four original"):
+        compact_existing_surveyor(output, refused)
+    assert not refused.exists()
+
+
+@pytest.mark.parametrize("unsupported", ["sparse", "morph"])
+def test_compaction_refuses_untransformed_sensor_overrides(tmp_path, unsupported):
+    original, document, binary = _original_sensor_fixture(tmp_path)
+    if unsupported == "sparse":
+        # A valid redundant override leaves the original rendered geometry
+        # unchanged, but must not survive unscaled on the smaller sensor.
+        document["bufferViews"].extend([
+            {"buffer": 0, "byteOffset": len(binary), "byteLength": 1},
+            {"buffer": 0, "byteOffset": len(binary) + 4, "byteLength": 12},
+        ])
+        binary += b"\0\0\0\0" + binary[:12]
+        document["buffers"][0]["byteLength"] = len(binary)
+        document["accessors"][0]["sparse"] = {
+            "count": 1, "indices": {"bufferView": 1, "componentType": 5121},
+            "values": {"bufferView": 2},
+        }
+    else:
+        document["meshes"][1]["primitives"][0]["targets"] = [{"POSITION": 0}]
+        document["meshes"][1]["weights"] = [0.0]
+    original.write_bytes(pack_glb(document, binary))
+    output = tmp_path / "must-not-exist.glb"
+    with pytest.raises(ValueError, match="dense|morphing"):
+        compact_existing_surveyor(original, output)
+    assert not output.exists()

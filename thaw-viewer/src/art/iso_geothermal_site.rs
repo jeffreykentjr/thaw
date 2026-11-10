@@ -142,6 +142,19 @@ pub(crate) fn xenoflora_contact(
     Some(center - side * 14.5)
 }
 
+fn xenoflora_colony_center(replay: &crate::replay::Replay, node: &ResourceNode) -> Option<Vec2> {
+    let contact = xenoflora_contact(replay, node)?;
+    if replay.map.resources.iter().any(|candidate| {
+        candidate.zone_id == node.zone_id && candidate.resource_type == "geothermal_ore"
+    }) {
+        return Some(contact);
+    }
+    // Keep the large foliage beside the work stance. Moving its public
+    // action target too would steer the first-person camera during a gather.
+    let side = layout(replay, node.zone_id).map_or(Vec2::Y, |(_, _, side)| side);
+    Some(contact - side * 10.0)
+}
+
 pub(crate) fn spawn_sites(
     mut commands: Commands,
     replay: Res<ReplayRes>,
@@ -221,14 +234,14 @@ pub(crate) fn spawn_sites(
         );
     }
     // Shared heat and xenoflora sites keep the opposite shoulder placement.
-    // A standalone observed biological node gets the same colony at its
-    // node position. Current visibility and quantity gate this resource.
+    // A standalone observed biological node keeps its large colony beside
+    // the work stance. Current visibility and quantity gate this resource.
     for node in replay.map.resources.iter().filter(|node| {
         super::discovery::site_zone(refresh.as_deref(), node.zone_id)
             && node.resource_type == "xenoflora_sample"
             && !super::presentation::replaces_resource(&node.resource_type)
     }) {
-        let Some(at) = xenoflora_contact(replay, node) else {
+        let Some(at) = xenoflora_colony_center(replay, node) else {
             continue;
         };
         super::surface_layers::spawn(
@@ -312,6 +325,59 @@ pub(crate) fn update_sites(
 mod tests {
     use super::*;
     use crate::overlay_fog::NodeFog;
+
+    #[test]
+    fn a_standalone_colony_leaves_a_suit_clear_of_its_loaded_footprint() {
+        let bytes = include_bytes!("../../tests/art_fixtures/art_fauna.thawrec");
+        let replay = crate::adapter::replay_from_reader(&bytes[..]).unwrap();
+        let node = replay
+            .map
+            .resources
+            .iter()
+            .find(|node| {
+                node.resource_type == "xenoflora_sample"
+                    && !replay.map.resources.iter().any(|other| {
+                        other.zone_id == node.zone_id && other.resource_type == "geothermal_ore"
+                    })
+            })
+            .unwrap();
+        let recorded = node
+            .position()
+            .or_else(|| replay.node_position(node))
+            .unwrap();
+        let center = xenoflora_colony_center(&replay, node).unwrap();
+        let glb = include_bytes!("../../assets/mesh/thaw_moss_colony.glb");
+        let n = u32::from_le_bytes(glb[12..16].try_into().unwrap()) as usize;
+        let doc: serde_json::Value = serde_json::from_slice(&glb[20..20 + n]).unwrap();
+        let mut radius = 0.0_f32;
+        for mesh in doc["meshes"].as_array().unwrap() {
+            for primitive in mesh["primitives"].as_array().unwrap() {
+                let index = primitive["attributes"]["POSITION"].as_u64().unwrap() as usize;
+                let a = &doc["accessors"][index];
+                let extent = |axis: usize| {
+                    a["min"][axis]
+                        .as_f64()
+                        .unwrap()
+                        .abs()
+                        .max(a["max"][axis].as_f64().unwrap().abs()) as f32
+                };
+                radius = radius.max(Vec2::new(extent(0), extent(2)).length() * 0.42);
+            }
+        }
+        assert!(
+            center.distance(recorded) > radius + 4.0,
+            "colony radius {radius}"
+        );
+        assert_eq!(
+            super::super::iso_effects::node_work_point(&replay, node),
+            Some(recorded)
+        );
+        assert_eq!(xenoflora_contact(&replay, node), Some(recorded));
+        assert_eq!(
+            node.position().or_else(|| replay.node_position(node)),
+            Some(recorded)
+        );
+    }
 
     #[test]
     fn colonies_added_after_a_paused_frame_obey_current_stock_and_rewinds() {

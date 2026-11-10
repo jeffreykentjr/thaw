@@ -524,7 +524,7 @@ pub(super) fn pollution(
             }
             let p = spot(i);
             // Patches near the origin are the oldest and the widest.
-            let size = (3.2 + 4.2 * hash3(seed, i, 2)) * (1.25 - 0.45 * share);
+            let size = (3.2 + 4.2 * hash3(seed, i, 2)) * (1.25 - 0.45 * share) * 1.2;
             let rotation = hash3(seed, i, 3) * std::f32::consts::TAU;
             // A sulfur crust rims the pool: a wider, thinner blot of the
             // same ragged shape under the sludge, so the stain has a
@@ -535,7 +535,7 @@ pub(super) fn pollution(
                 lift: 0.26,
                 ..Decal::new(
                     p,
-                    size * 1.25,
+                    size * 1.15,
                     CRUST_RIM.with_alpha(0.5 * alpha),
                     atlas::smoke(0.3 + 0.55 * hash3(seed, i, 12)),
                 )
@@ -551,7 +551,7 @@ pub(super) fn pollution(
                     ..Decal::new(
                         p + off,
                         size * (0.9 + 0.5 * hash3(seed, i, 8 + j)),
-                        STAIN.with_alpha(0.82 * alpha),
+                        STAIN.with_alpha(0.9 * alpha),
                         atlas::smoke(0.3 + 0.55 * hash3(seed, i, 12 + j)),
                     )
                 });
@@ -774,7 +774,7 @@ pub(super) fn structures(
                 lift: 0.32,
                 ..Decal::new(
                     at,
-                    half * (1.6 + 1.2 * damage),
+                    half * (2.0 + 1.4 * damage),
                     SCORCH.with_alpha(0.8 * fade(0.0, 0.5, damage)),
                     atlas::smoke(0.4),
                 )

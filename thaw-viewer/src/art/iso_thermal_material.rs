@@ -214,10 +214,10 @@ impl Default for TerrainParams {
             rock_cold: tint(0.10, 0.11, 0.12, 0.85),
             vent_glow: Vec4::new(1.0, 0.3, 0.02, 2.2),
             vent_crack: Vec4::new(26.0, 0.5, 0.35, 0.22),
-            ambient_a: Vec4::new(0.35, 0.35, 1.0, 1.0),
+            ambient_a: Vec4::new(0.35, 0.35, 0.65, 1.0),
             ambient_b: Vec4::new(0.35, 0.22, 0.22, 1.0),
             basin: Vec4::new(0.40, 0.55, 0.85, 0.35),
-            drift: Vec4::new(0.14, 60.0, 0.0, 0.0),
+            drift: Vec4::new(0.24, 60.0, 0.0, 0.0),
             snow_detail: Vec4::new(0.23, 0.18, 0.0, 0.0),
             ice_neutral: Vec4::new(1.0, 0.0, 0.0, 0.0),
             slope_edge: Vec4::new(0.55, 0.75, 0.12, 0.0),
@@ -236,7 +236,7 @@ impl Default for TerrainParams {
             snow_fill: {
                 // #538CB1, the art bible's snow.shadow.open token.
                 let c = Color::srgb_u8(0x53, 0x8c, 0xb1).to_linear();
-                Vec4::new(c.red, c.green, c.blue, 0.8)
+                Vec4::new(c.red, c.green, c.blue, 0.4)
             },
             rock_lit: {
                 // #A08153, the art bible's rock.lit token.
@@ -260,7 +260,7 @@ impl Default for TerrainParams {
         };
         params.tint[LAYER_ROCK] = tint(0.16, 0.105, 0.045, 0.45);
         params.tint[LAYER_GRAVEL] = tint(0.23, 0.185, 0.11, 0.6);
-        params.tint[LAYER_SNOW] = tint(0.66, 0.80, 0.74, 0.25);
+        params.tint[LAYER_SNOW] = tint(0.6072, 0.736, 0.6808, 0.25);
         params.tint[LAYER_ICE] = tint(0.185, 0.48, 0.79, 0.22);
         params.tint[LAYER_WET] = tint(0.06, 0.06, 0.05, 0.7);
         params.tint[LAYER_MOSS] = tint(0.15, 0.118, 0.012, 0.9);

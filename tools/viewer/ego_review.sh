@@ -8,7 +8,7 @@
 # Usage: tools/viewer/ego_review.sh BIN OUTDIR [ASSET_OVERRIDE_DIR]
 #   FULL sets the full size (default 1920x1080). LOW_SUN sets the low sun's
 #   elevation in degrees (default 9; the stock look has 35). JOBS sets the
-#   renders run at once (default 4). Needs a display (a headless mutter
+#   renders run at once (default 1). Needs a display (a headless mutter
 #   works) and Python with Pillow for the sheets.
 set -euo pipefail
 
@@ -28,7 +28,7 @@ if [[ ! -x "$python" ]]; then
     echo "repository Python unavailable: $python" >&2
     exit 2
 fi
-jobs="${JOBS:-4}"
+jobs="${JOBS:-1}"
 if [[ ! $jobs =~ ^[1-9][0-9]*$ ]]; then
     echo "JOBS must be a positive integer" >&2
     exit 2

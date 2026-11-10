@@ -153,7 +153,7 @@
   "tank amber": {
    "color": "#EDB95E",
    "rough": 0.3,
-   "metal": 0.4,
+   "metal": 0.8,
    "mottle": 0.1,
    "streak": 0.35,
    "streak_color": "#9A6C2A",
@@ -174,7 +174,7 @@
   "tank band brass": {
    "color": "#F2CD7C",
    "rough": 0.22,
-   "metal": 0.6,
+   "metal": 0.95,
    "cavity": 0.4,
    "cavity_color": "#4A3418",
    "edge": 0.5,

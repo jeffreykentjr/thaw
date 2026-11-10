@@ -21,10 +21,9 @@ idle="$(printf 'idle %.0s' $(seq "$stay"))"
 args=(--seat-capture tests/seat_fixtures/session_fog_r60.jsonl --at-seq 3244 --seat-play
     --world-only --wait-frames 90 --screenshot-size 1280x720)
 
-"$binary" "${args[@]}" --screenshot "$out/direct.png" >"$out/direct.log" 2>&1 &
+"$binary" "${args[@]}" --screenshot "$out/direct.png" >"$out/direct.log" 2>&1
 "$binary" "${args[@]}" --seat-keys "view ${idle}view" --screenshot "$out/toggled.png" \
-    >"$out/toggled.log" 2>&1 &
-wait
+    >"$out/toggled.log" 2>&1
 
 python="${PYTHON:-$root/.venv/bin/python}"
 [[ -x "$python" ]] || python=python3

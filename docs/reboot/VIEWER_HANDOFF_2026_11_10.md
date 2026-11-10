@@ -27,13 +27,25 @@ message delivery, and quarantine, including a later opened route and active
 quarantine observation. It is automated client validation, not a new-player
 Training playthrough.
 
-Validation: viewer gate passes with 917 tests (12 ignored), workspace tests
-and clippy pass, and the four affected Python files pass separately (77
-tests). Smoke, validation suite, and both two-condition witnesses pass.
+Seat follow-up validation passed with 917 viewer tests (12 ignored),
+workspace tests and clippy, and the four affected Python files separately
+(77 tests). Smoke, validation suite, and both two-condition witnesses passed.
 The first workspace test attempt exhausted the service's open-file limit;
 the successful retry used a 65536 file limit and eight test threads.
 
-## What is on main
+## Visual finish
+
+The follow-up improves frozen edges, snow and rock shading, scientist
+clearance and survey equipment, first-person ground and horizon, and modest
+station and world-state cues. All four production cameras retain 12/12
+with separate independent visual approval. The mast moves west while the
+first-person camera keeps its established clearance, and large fungus moves
+beside the work stance without moving the public action target.
+
+The [comparison, checks and remaining limits](../play/shots/viewer_finish_2026_11_10.md)
+are the current visual record.
+
+## Original sprint on main
 
 Four pull requests, all squash-merged with CI green:
 
@@ -118,7 +130,8 @@ tools/viewer/ego_review.sh $B OUT/ego               # first-person stills
 tools/viewer/determinism_check.sh $B OUT/det
 tools/viewer/motion_check.sh $B OUT/motion
 (cd thaw-viewer && trunk build --release)
-uv run --no-project --with websocket-client python tools/viewer/web_check.py thaw-viewer/dist OUT/web
+mkdir -p OUT/web
+.venv/bin/python tools/viewer/web_check.py thaw-viewer/dist OUT/web
 ```
 
 `shotset.sh` defaults its comparison folder to `$THAW_LOOK_SHARED`
@@ -140,23 +153,22 @@ pre-sprint build unless it says so.
 
 ### Visual
 
-- Lit snow is 4 to 6 L* brighter and flatter than the snow.lit token; drift
-  shading is flatter than the pre-sprint build. `iso_thermal_material.wesl`.
-- Snow shadow at the camp seat measures about L* 29 against a target near 44.
-- The rock shadow side is darker than its token (L* about 13 against 24 to 25).
-- A soft brown mottle shows where thin snow lies over gravel on the full map.
-- The ochre ground is fairly uniform at eye level.
-- First person: small painted pebble stones read as pimples
-  (`thaw-viewer/src/art/iso_eye_zone.rs`); a floating cream card or
-  cardboard-looking horizon appears in some views; fungus can clip the
-  scientist.
-- Crew equipment and crystals improved less than the station. Brass has no
-  true metallic highlight.
-- Seat-camera windows barely glow.
-- Pollution and structure damage read only modestly at the overhead cameras.
-- Bloom occasionally settles in one of two states in long clips. The cause is
-  not known. A `fix/bloom-determinism` branch exists from earlier work and was
-  not evaluated.
+Remaining limits:
+
+- The HUD-only gallery stalls before its first capture on both the handoff
+  and current build. Its readiness wait needs repair; full-frame HUD states
+  have independent regression review.
+- The ochre ground remains fairly uniform at eye level. Crystals and fungus
+  still have more mechanical repetition than the targets.
+- Tank-body highlights remain weaker than the illustrated target despite
+  physically metallic bands and caps. Equipment is smaller but still bulky.
+- Snow values still differ from some material-specific target samples.
+  The old camp "snow shadow L* 29" classification included rock; it was not
+  a reliable measurement of snow. Identify the actual material before tuning.
+- Pollution and structure damage remain modest at overhead scale.
+- Bloom's reported long-clip two-state variance has not been reproduced or
+  fixed. On the before build, twenty repeated stills per mode were identical
+  with bloom both on and off. This bounded probe does not close the long-clip report.
 
 ### Seat honesty and presentation
 
@@ -178,10 +190,10 @@ pre-sprint build unless it says so.
 
 ## Decisions for the owner
 
-- **Tag `protocol-0.12.0`.** The crate is 0.12.0 in the tree; the newest tag
-  is `protocol-0.11.0`. Seat messages use `deny_unknown_fields`, so a bridge or
-  client built against 0.11 rejects seat views that carry `can_give_raw`
-  (episodes with direct raw handoff). The bridge now logs this case clearly.
+- **Protocol release tag.** The crate is now 0.13.0, including the mission
+  variants above; the newest tag is `protocol-0.11.0`. Seat messages use
+  `deny_unknown_fields`, so older strict clients reject added fields or goal
+  variants. Release runner, bridge and viewer together. No tag was pushed.
 - **Repository name.** GitHub reports the repository as `jeffreykentjr/thaw`;
   the git remote, docs and downstream dependency pins use
   `jeffreykentjr/thaw` and work only through GitHub's redirect.
