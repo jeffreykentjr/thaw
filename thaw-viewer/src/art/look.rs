@@ -41,7 +41,7 @@ pub fn show_analysis(
     }
 }
 
-/// A plain trail is drawn by the ground (`ground.wgsl`), so its line hides
+/// A plain trail is drawn by the ground (`ground.wesl`), so its line hides
 /// without the analysis layer. A blocked route keeps its line: the ground
 /// does not carry that state.
 pub fn update_route_segments(

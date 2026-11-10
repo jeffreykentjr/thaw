@@ -96,7 +96,7 @@ pub(super) fn owner_compiled(
             passes
                 .values()
                 .filter_map(|view| view.get(&owner))
-                .all(|(id, _)| cache.get_render_pipeline(*id).is_some())
+                .all(|(id, _, _)| cache.get_render_pipeline(*id).is_some())
         })
 }
 

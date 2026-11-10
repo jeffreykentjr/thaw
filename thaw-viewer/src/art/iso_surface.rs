@@ -1024,8 +1024,115 @@ fn glacier_shelf(replay: &ReplayRes, cells: &[ShelfCell]) -> Mesh {
     mesh_from_vertices(positions, normals, colors, lo, lo + width)
 }
 
+/// Minimum relief between a fracture piece and the drawn shelf. The
+/// original vertices add 0.42 world units, while shelf vertices add 0.25.
+const FRACTURE_RELIEF: f64 = 0.17;
+
+/// The height gap is linear on the intersection of two triangle planes,
+/// so its minimum lies at an intersection polygon vertex. Work in f64
+/// from the actual f32 mesh vertices to retain narrow edge intersections.
+fn fracture_triangle_lift(plate: [Vec3; 3], shelf: [Vec3; 3]) -> f64 {
+    use bevy::math::DVec2;
+    let xz = |v: Vec3| DVec2::new(f64::from(v.x), f64::from(v.z));
+    let a = plate.map(xz);
+    let b = shelf.map(xz);
+    let area_a = (a[1] - a[0]).perp_dot(a[2] - a[0]);
+    let area_b = (b[1] - b[0]).perp_dot(b[2] - b[0]);
+    if area_a == 0.0 || area_b == 0.0 {
+        return 0.0;
+    }
+    let mut polygon = a.to_vec();
+    for edge in 0..3 {
+        let origin = b[edge];
+        let direction = b[(edge + 1) % 3] - origin;
+        let side = |point: DVec2| direction.perp_dot(point - origin) * area_b.signum();
+        let mut clipped = Vec::with_capacity(6);
+        for i in 0..polygon.len() {
+            let start = polygon[i];
+            let end = polygon[(i + 1) % polygon.len()];
+            let ds = side(start);
+            let de = side(end);
+            if ds >= 0.0 {
+                clipped.push(start);
+            }
+            if (ds < 0.0) != (de < 0.0) {
+                clipped.push(start + (end - start) * (ds / (ds - de)));
+            }
+        }
+        polygon = clipped;
+        if polygon.is_empty() {
+            return 0.0;
+        }
+    }
+    let height = |point: DVec2, vertices: [Vec3; 3], projected: [DVec2; 3], area: f64| {
+        let wb = (point - projected[0]).perp_dot(projected[2] - projected[0]) / area;
+        let wc = (projected[1] - projected[0]).perp_dot(point - projected[0]) / area;
+        f64::from(vertices[0].y) * (1.0 - wb - wc)
+            + f64::from(vertices[1].y) * wb
+            + f64::from(vertices[2].y) * wc
+    };
+    polygon.into_iter().fold(0.0_f64, |lift, point| {
+        lift.max(
+            FRACTURE_RELIEF + height(point, shelf, b, area_b) - height(point, plate, a, area_a),
+        )
+    })
+}
+
+/// Visit only the cells beneath this rigid piece, plus one cell for the
+/// clipped shelf's 1.1 world unit side lip and floating-point boundaries.
+fn fracture_cell_range(replay: &ReplayRes, vertices: &[[f32; 3]]) -> [usize; 4] {
+    let (lo, width, nx, ny) = shelf_grid(replay);
+    let mut min = Vec2::splat(f32::INFINITY);
+    let mut max = Vec2::splat(f32::NEG_INFINITY);
+    for vertex in vertices {
+        let point = Vec2::new(vertex[0], vertex[2]);
+        min = min.min(point);
+        max = max.max(point);
+    }
+    let range = |low: f32, high: f32, origin: f32, width: f32, count: usize| {
+        let cell = f64::from(width) / count as f64;
+        let first = ((f64::from(low) - f64::from(origin)) / cell).floor() as isize - 1;
+        let last = ((f64::from(high) - f64::from(origin)) / cell).floor() as isize + 1;
+        [
+            first.clamp(0, count as isize - 1) as usize,
+            last.clamp(0, count as isize - 1) as usize,
+        ]
+    };
+    let x = range(min.x, max.x, lo.x, width.x, nx);
+    let y = range(min.y, max.y, lo.y, width.y, ny);
+    [x[0], x[1], y[0], y[1]]
+}
+
+fn fracture_lift(replay: &ReplayRes, cells: &[ShelfCell], vertices: &[[f32; 3]]) -> f32 {
+    // Startup has not published any shelf triangles yet. The first fog
+    // update rebuilds the shelf and its pieces together from current cells.
+    if cells.is_empty() {
+        return 0.0;
+    }
+    let (_, _, nx, ny) = shelf_grid(replay);
+    assert_eq!(cells.len(), nx * ny);
+    let [x0, x1, y0, y1] = fracture_cell_range(replay, vertices);
+    let mut lift = 0.0_f64;
+    for iy in y0..=y1 {
+        for ix in x0..=x1 {
+            for shelf in cells[iy * nx + ix].positions.as_chunks::<3>().0 {
+                let shelf = std::array::from_fn(|i| Vec3::from_array(shelf[i]));
+                for plate in vertices.as_chunks::<3>().0 {
+                    let plate = std::array::from_fn(|i| Vec3::from_array(plate[i]));
+                    lift = lift.max(fracture_triangle_lift(plate, shelf));
+                }
+            }
+        }
+    }
+    if lift > 0.0 {
+        (lift as f32).next_up()
+    } else {
+        0.0
+    }
+}
+
 /// Shallow fracture pieces add physical relief along the ice shelf.
-fn glacier_plates(replay: &ReplayRes, known: &[Region]) -> Mesh {
+fn glacier_plates(replay: &ReplayRes, known: &[Region], cells: &[ShelfCell]) -> Mesh {
     let (lo, hi) = world_bounds(&replay.map);
     let area = (hi.x - lo.x) * (hi.y - lo.y);
     let attempts = (area / 900.0).clamp(55.0, 200.0) as u32;
@@ -1064,6 +1171,7 @@ fn glacier_plates(replay: &ReplayRes, known: &[Region]) -> Mesh {
             let y = glacier_height(q, known, &replay.map);
             *vertex = Vec3::new(q.x, y + 0.42, q.y);
         }
+        let start = positions.len();
         for j in 0..6 {
             let next = (j + 1) % 6;
             append_triangle(
@@ -1073,6 +1181,13 @@ fn glacier_plates(replay: &ReplayRes, known: &[Region]) -> Mesh {
                 [center, inner[j], inner[next]],
                 if j % 3 == 0 { lit } else { top },
             );
+        }
+        // Lift the complete piece against the triangles currently drawn
+        // beneath it. Keep its shape, normals, colors and triangle order;
+        // changing material bias would leave intersecting physical faces.
+        let lift = fracture_lift(replay, cells, &positions[start..]);
+        for vertex in &mut positions[start..] {
+            vertex[1] += lift;
         }
     }
     mesh_from_vertices(positions, normals, colors, lo, hi)
@@ -1146,7 +1261,7 @@ fn spawn_glacier(
     let (shelf, plates) = if legacy {
         (
             meshes.add(glacier_shelf(replay, &[])),
-            meshes.add(glacier_plates(replay, &[])),
+            meshes.add(glacier_plates(replay, &[], &[])),
         )
     } else {
         (Handle::default(), Handle::default())
@@ -1245,7 +1360,7 @@ pub fn update_surfaces(
             *mesh = glacier_shelf(&replay, &glacier.cells);
         }
         if let Some(mut mesh) = meshes.get_mut(&glacier.plates) {
-            *mesh = glacier_plates(&replay, &known);
+            *mesh = glacier_plates(&replay, &known, &glacier.cells);
         }
         glacier.known = known_ids;
     }
@@ -1292,6 +1407,210 @@ pub fn update_surfaces(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn recorded_shelf_view() -> (ReplayRes, Vec<Region>) {
+        use crate::seat::{model, state};
+        let mut seat = state::SeatState::default();
+        let mut replay = crate::replay::Replay::default();
+        let mut world = model::SeatWorld::default();
+        let mut frames = model::SeatFrames::default();
+        for message in crate::seat::fixtures::session()
+            .into_iter()
+            .take_while(|message| message.seq() <= 3244)
+        {
+            match seat.apply(message) {
+                state::Change::NewSession => {
+                    (replay, world) = model::replay_from_hello(seat.hello.as_ref().unwrap());
+                    frames.0.clear();
+                }
+                state::Change::View(view) => {
+                    if replay.subsystems.is_empty() {
+                        replay.subsystems = model::subsystems(&view.obs);
+                    }
+                    model::grow_nodes(&mut replay, &view.obs);
+                    let (frame, seat_frame) = model::frames_from_view(
+                        &replay,
+                        &mut world,
+                        seat.hello.as_ref().unwrap(),
+                        view.tick,
+                        &view.obs,
+                    );
+                    replay.push_frame(frame);
+                    frames.push(seat_frame);
+                }
+                _ => {}
+            }
+        }
+        assert_eq!(replay.frames.last().unwrap().tick, 3273);
+        let fog = frames.fog_view(3273.0, seat.hello.as_ref().unwrap().seat as usize);
+        let replay = ReplayRes(replay);
+        let known = regions::regions(&replay)
+            .into_iter()
+            .filter(|region| regions::region_known(&fog, region.zone))
+            .collect();
+        (replay, known)
+    }
+
+    #[test]
+    fn recorded_fracture_piece_clears_actual_clipped_shelf() {
+        let (replay, known) = recorded_shelf_view();
+        let mut cells = Vec::new();
+        update_shelf_cells(&mut cells, &replay, &known, &[], true);
+        let plates = glacier_plates(&replay, &known, &cells);
+        let Some(bevy::mesh::VertexAttributeValues::Float32x3(vertices)) =
+            plates.attribute(Mesh::ATTRIBUTE_POSITION)
+        else {
+            panic!("fracture positions");
+        };
+        // This vertex belongs to the fracture face intersecting the snow
+        // pixel in the recorded direct/returned camera pair. Query the
+        // real clipped triangles rather than the analytic height function.
+        let vertex = vertices
+            .iter()
+            .find(|vertex| {
+                (vertex[0] + 146.04416).abs() < 0.0001 && (vertex[2] - 199.69409).abs() < 0.0001
+            })
+            .expect("recorded fracture vertex");
+        let point = Vec2::new(vertex[0], vertex[2]);
+        let shelf_height = cells
+            .iter()
+            .flat_map(|cell| cell.positions.as_chunks::<3>().0)
+            .filter_map(|triangle| {
+                let weights = barycentric(
+                    point,
+                    Vec2::new(triangle[0][0], triangle[0][2]),
+                    Vec2::new(triangle[1][0], triangle[1][2]),
+                    Vec2::new(triangle[2][0], triangle[2][2]),
+                )?;
+                Some((0..3).map(|i| triangle[i][1] * weights[i]).sum::<f32>())
+            })
+            .reduce(f32::max)
+            .expect("actual shelf under fracture");
+        let gap = vertex[1] - shelf_height;
+        assert!(gap >= 0.17 - 0.0001, "fracture/shelf gap {gap}");
+    }
+
+    #[test]
+    fn fracture_overlap_handles_slope_edges_and_disjoint_triangles() {
+        let plate = [
+            Vec3::ZERO,
+            Vec3::new(4.0, 0.0, 0.0),
+            Vec3::new(0.0, 0.0, 4.0),
+        ];
+        // No plate vertex lies in this shelf face. Its highest overlap
+        // occurs at a crossing edge, which vertex-only sampling misses.
+        let shelf = [
+            Vec3::new(1.0, 1.0, -1.0),
+            Vec3::new(3.0, 3.0, 1.0),
+            Vec3::new(1.0, 1.0, 3.0),
+        ];
+        assert!((fracture_triangle_lift(plate, shelf) - 3.17).abs() < 1e-10);
+        let mut reversed = shelf;
+        reversed.swap(1, 2);
+        assert_eq!(
+            fracture_triangle_lift(plate, shelf),
+            fracture_triangle_lift(plate, reversed)
+        );
+        let disjoint = shelf.map(|p| p + Vec3::X * 10.0);
+        assert_eq!(fracture_triangle_lift(plate, disjoint), 0.0);
+        let edge = [
+            Vec3::new(4.0, 2.0, 0.0),
+            Vec3::new(6.0, 2.0, 0.0),
+            Vec3::new(4.0, 2.0, 2.0),
+        ];
+        assert!((fracture_triangle_lift(plate, edge) - 2.17).abs() < 1e-10);
+        assert_eq!(fracture_triangle_lift(plate, [Vec3::ZERO; 3]), 0.0);
+        let lifted = plate.map(|p| p + Vec3::Y * 4.0);
+        assert_eq!(fracture_triangle_lift(lifted, shelf), 0.0);
+    }
+
+    fn mesh_positions(mesh: &Mesh) -> &[[f32; 3]] {
+        match mesh.attribute(Mesh::ATTRIBUTE_POSITION).unwrap() {
+            bevy::mesh::VertexAttributeValues::Float32x3(vertices) => vertices,
+            _ => panic!("mesh positions"),
+        }
+    }
+
+    #[test]
+    fn fracture_translation_preserves_faces_and_bounds_local_work() {
+        let (replay, known) = recorded_shelf_view();
+        let mut cells = Vec::new();
+        update_shelf_cells(&mut cells, &replay, &known, &[], true);
+        let original = glacier_plates(&replay, &known, &[]);
+        let separated = glacier_plates(&replay, &known, &cells);
+        for attribute in [
+            Mesh::ATTRIBUTE_NORMAL,
+            Mesh::ATTRIBUTE_COLOR,
+            Mesh::ATTRIBUTE_UV_0,
+        ] {
+            assert_eq!(
+                original.attribute(attribute),
+                separated.attribute(attribute)
+            );
+        }
+        assert_eq!(original.indices(), separated.indices());
+        assert_eq!(original.count_vertices(), separated.count_vertices());
+        let mut moved = 0;
+        for (before, after) in mesh_positions(&original)
+            .as_chunks::<18>()
+            .0
+            .iter()
+            .zip(mesh_positions(&separated).as_chunks::<18>().0)
+        {
+            let lift = after[0][1] - before[0][1];
+            moved += usize::from(lift > 0.0);
+            for (a, b) in before.iter().zip(after) {
+                assert_eq!([a[0], a[2]], [b[0], b[2]]);
+                assert!(((b[1] - a[1]) - lift).abs() < 0.00001);
+            }
+            let [x0, x1, y0, y1] = fracture_cell_range(&replay, after);
+            assert!((x1 - x0 + 1) * (y1 - y0 + 1) <= 64);
+            // Check every face against the same current local triangles,
+            // including intersections away from the recorded witness.
+            assert!(fracture_lift(&replay, &cells, after) < 0.00001);
+        }
+        assert!(moved > 0);
+    }
+
+    #[test]
+    fn fracture_clearance_tracks_current_public_shelf_after_fog_changes() {
+        let (replay, known) = recorded_shelf_view();
+        assert!(known.len() > 1);
+        let mut cells = Vec::new();
+        update_shelf_cells(&mut cells, &replay, &known, &[], true);
+        let original = glacier_plates(&replay, &known, &cells);
+        let removed = known.last().unwrap().clone();
+        let reduced = &known[..known.len() - 1];
+        update_shelf_cells(
+            &mut cells,
+            &replay,
+            reduced,
+            std::slice::from_ref(&removed),
+            false,
+        );
+        let mut rebuilt = Vec::new();
+        update_shelf_cells(&mut rebuilt, &replay, reduced, &[], true);
+        assert_eq!(
+            mesh_positions(&glacier_plates(&replay, reduced, &cells)),
+            mesh_positions(&glacier_plates(&replay, reduced, &rebuilt)),
+        );
+        // A changed region absent from current public knowledge must not
+        // become a support surface or influence the fracture translation.
+        let before = glacier_plates(&replay, reduced, &cells);
+        let mut unseen = removed.clone();
+        unseen.center += Vec2::splat(37.0);
+        unseen.radius *= 1.2;
+        update_shelf_cells(&mut cells, &replay, reduced, &[unseen], false);
+        assert_eq!(
+            mesh_positions(&before),
+            mesh_positions(&glacier_plates(&replay, reduced, &cells))
+        );
+        update_shelf_cells(&mut cells, &replay, &known, &[removed], false);
+        assert_eq!(
+            mesh_positions(&original),
+            mesh_positions(&glacier_plates(&replay, &known, &cells))
+        );
+    }
 
     #[test]
     fn remembered_ground_uses_same_count_map_and_full_region_inputs() {

@@ -6,7 +6,7 @@
 //! warm light, the fog and analysis dim, and the fade into the night at the
 //! map edge.
 //!
-//! The ground is one quad drawn by a fragment shader (`ground.wgsl`). The
+//! The ground is one quad drawn by a fragment shader (`ground.wesl`). The
 //! CPU bakes a small noise texture once at load and, every frame, fills a
 //! uniform block: the thaw scalar, the zones' levels and terrain, the
 //! flooded routes and the fog factors. It does no per-texel work.
@@ -62,7 +62,7 @@ const ANALYSIS_DIM: f32 = 0.78;
 
 const GROUND_SHADER: Handle<Shader> = uuid_handle!("5b0c1f2e-7a43-4c8e-9a51-3f6d2b8e41a7");
 
-/// The uniform block of `ground.wgsl`. Field order and sizes match the
+/// The uniform block of `ground.wesl`. Field order and sizes match the
 /// shader's `Ground` struct.
 #[derive(ShaderType, Clone, Debug, PartialEq)]
 pub struct GroundUniform {
@@ -121,8 +121,8 @@ pub fn register(app: &mut App) {
     crate::asset_source::internal_shader(
         app,
         GROUND_SHADER,
-        "src/art/ground.wgsl",
-        crate::asset_source::embed_str!("src/art/ground.wgsl"),
+        "src/art/ground.wesl",
+        crate::asset_source::embed_str!("src/art/ground.wesl"),
     );
 }
 
@@ -181,7 +181,7 @@ pub struct FieldInputs<'a> {
     pub s: Option<f32>,
 }
 
-/// The thaw level at `p`, as `ground.wgsl` computes it (kept in step with
+/// The thaw level at `p`, as `ground.wesl` computes it (kept in step with
 /// the shader; the tests check this one).
 #[cfg(test)]
 pub fn field_at(p: Vec2, f: &FieldInputs) -> f32 {

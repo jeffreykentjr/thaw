@@ -1,6 +1,8 @@
 """The UI runner must not pass on missing, partial, or rejected receipts."""
 import copy
 import json
+import copy
+from pathlib import Path
 
 import pytest
 
@@ -8,7 +10,216 @@ from tools.viewer import crew_demo
 
 from tools.viewer.selfplay import (Browser, Capture, Native, UIInput, audible_output,
                                   check_evidence, check_image, parse_evidence_line, parse_ui_line,
-                                  canvas_focus_point, public_console_text, require_no_commands, viewer_error)
+                                  canvas_focus_point, colony_grove_node, harvest_colony_grove,
+                                  colony_supply_action, finish_colony_supplies,
+                                  public_console_text, require_no_commands, viewer_error)
+
+
+def colony_partial_prefix():
+    # Public fields consumed by the runner, from the actual failed native
+    # colony recording. Two samples became one filter compound; the grove
+    # was exhausted and the final tick still required another compound.
+    return json.loads((Path(__file__).parent / 'fixtures/colony-partial-harvest.json').read_text())
+
+
+def colony_grove_prefix():
+    # Actual public arrival and later exhaustion from the no-Gather retry.
+    # These observations contain no successful harvest or completion.
+    return json.loads((Path(__file__).parent / 'fixtures/colony-grove-arrival.json').read_text())
+
+
+def test_colony_actual_arrival_offers_harvest_before_camera_wait_exhaustion():
+    arrival, depleted = colony_grove_prefix()
+    assert arrival['tick'] == 156 and arrival['agent']['inventory'][0]['quantity'] == 0
+    assert colony_grove_node(arrival, 114) == 185
+    assert depleted['tick'] == 698 and depleted['known_nodes'][0]['quantity'] == 0
+    with pytest.raises(RuntimeError, match='exactly one current gather offer'):
+        colony_grove_node(depleted, 114)
+
+
+@pytest.mark.parametrize('change', ['absent_offer', 'ambiguous', 'wrong_resource',
+                                  'zero_offer', 'nonfinite_offer', 'missing_node',
+                                  'wrong_node', 'empty_stock', 'nonfinite_stock',
+                                  'inaccessible', 'foreign_zone', 'wrong_arrival',
+                                  'invalid_node_id', 'still_moving'])
+def test_colony_fast_harvest_refuses_unobserved_or_ambiguous_resources(change):
+    obs = colony_grove_prefix()[0]
+    offers = obs['available_actions']['can_gather']
+    node = obs['known_nodes'][0]
+    if change == 'absent_offer':
+        offers.clear()
+    elif change == 'ambiguous':
+        offers.append(dict(offers[0], node_id=186))
+    elif change == 'wrong_resource':
+        offers[0]['resource_type'] = 'GeothermalOre'
+    elif change == 'zero_offer':
+        offers[0]['estimated_quantity'] = 0
+    elif change == 'nonfinite_offer':
+        offers[0]['estimated_quantity'] = float('nan')
+    elif change == 'missing_node':
+        obs['known_nodes'].clear()
+    elif change == 'wrong_node':
+        node['node_id'] = 186
+    elif change == 'empty_stock':
+        node['quantity'] = 0
+    elif change == 'nonfinite_stock':
+        node['quantity'] = float('inf')
+    elif change == 'inaccessible':
+        node['accessible'] = False
+    elif change == 'foreign_zone':
+        node['zone'] = 100
+    elif change == 'wrong_arrival':
+        obs['agent']['zone'] = 100
+    elif change == 'invalid_node_id':
+        offers[0]['node_id'] = node['node_id'] = True
+    else:
+        obs['agent']['location']['kind'] = 'on_route'
+    with pytest.raises(RuntimeError, match='Colony harvest needs'):
+        colony_grove_node(obs, 114)
+
+
+@pytest.mark.parametrize('failure', [None, 'missing', 'wrong_node', 'rejected',
+                                    'duplicate', 'no_cargo'])
+def test_colony_ui_harvest_receipt_and_cargo_precede_camera_acquisition(
+        tmp_path, monkeypatch, failure):
+    fake_clock(monkeypatch)
+    path = tmp_path / 'seat.jsonl'
+    capture = Capture(path)
+    events = []
+    arrival = colony_grove_prefix()[0]
+    def append(row):
+        with path.open('a') as stream:
+            stream.write(json.dumps(row) + '\n')
+    def move(zone):
+        events.append(('move', zone))
+        append({'type': 'view', 'obs': arrival})
+    def command(keys, tool):
+        events.append(('keys', keys, tool))
+        assert keys == ['g'] and tool == 'gather'
+        if failure == 'missing':
+            return
+        receipt = {'type': 'result', 'turn_id': 1, 'tool': 'gather',
+                   'arguments': {'resource_node': 186 if failure == 'wrong_node' else 185},
+                   'content': json.dumps({'status': 'rejected' if failure == 'rejected' else 'queued'})}
+        append(receipt)
+        if failure == 'duplicate':
+            append(dict(receipt, turn_id=2))
+        if failure != 'no_cargo':
+            # Counterfactual completion, not a successful historical/live run.
+            completed = copy.deepcopy(arrival)
+            completed['agent']['inventory'][0].update(item='XenofloraSample', quantity=2)
+            append({'type': 'view', 'obs': completed})
+    def idle():
+        events.append(('idle',))
+    def view(ego):
+        events.append(('view', ego))
+    if failure:
+        with pytest.raises(RuntimeError, match='receipt|offered node|rejected|also submitted|gathered'):
+            harvest_colony_grove(capture, 114, move, command, idle, view)
+        assert not any(event[0] in ('idle', 'view') for event in events)
+    else:
+        harvest_colony_grove(capture, 114, move, command, idle, view)
+        assert events == [('move', 114), ('keys', ['g'], 'gather'), ('idle',), ('view', True)]
+
+
+def test_colony_actual_partial_harvest_cannot_claim_complete_supply():
+    raw, processed, deposited, final = colony_partial_prefix()
+    assert raw['agent']['inventory'][0]['quantity'] == 2
+    assert colony_supply_action(raw, 100) == ('process', 'Filter compound')
+    assert processed['agent']['inventory'][1]['quantity'] == 1
+    assert colony_supply_action(processed, 100) == ('deposit', 'Filter compound')
+    for obs in [deposited, final]:
+        assert obs['scenario_item_progress'][1] == {
+            'item': 'FilterCompound', 'delivered': 1, 'required': 2}
+        with pytest.raises(RuntimeError, match='No observed colony supply source for FilterCompound: 1'):
+            colony_supply_action(obs, 100)
+    assert final['tick'] == 2400
+
+
+def test_colony_additional_offered_batch_uses_actual_completion():
+    # Counterfactual legal public offers, separate from the exhausted record.
+    # No batch is assumed to contain five units or to produce four goods.
+    obs = copy.deepcopy(colony_partial_prefix()[2])
+    node = next(node for node in obs['known_nodes'] if node['node_id'] == 185)
+    node['quantity'] = 1
+    calls = []
+    class Live:
+        def obs(self):
+            return obs
+    def move(zone):
+        calls.append(('move', zone))
+        obs['agent']['zone'] = zone
+        obs['available_actions']['can_gather'] = [
+            {'node_id': 185, 'resource_type': 'XenofloraSample', 'estimated_quantity': 1}]
+        obs['available_actions']['can_process'] = [
+            {'station_id': 0, 'processable_inventory_slots': [0]}]
+    def gather(raw):
+        calls.append(('gather', raw))
+        obs['agent']['inventory'][0].update(item='XenofloraSample', quantity=1)
+        node['quantity'] = 0
+    def process(item):
+        calls.append(('process', item))
+        obs['agent']['inventory'][0].update(item=None, quantity=0)
+        obs['agent']['inventory'][1].update(item='FilterCompound', quantity=1)
+        obs['available_actions']['can_deposit'] = [
+            {'target_type': 'outpost', 'depositable_inventory_slots': [1]}]
+    def pick(menu, label, tool):
+        calls.append((tool, label))
+        assert menu == 'Actions' and label == ('deposit', 'Filter compound')
+        obs['agent']['inventory'][1].update(item=None, quantity=0)
+        obs['scenario_item_progress'][1]['delivered'] += 1
+    def idle():
+        calls.append(('idle',))
+    finish_colony_supplies(Live(), 100, move, gather, process, pick, idle)
+    assert calls == [('move', 114), ('gather', 'XenofloraSample'), ('move', 100),
+                     ('process', 'Filter compound'), ('deposit', ('deposit', 'Filter compound')),
+                     ('idle',)]
+    assert colony_supply_action(obs, 100) is None
+
+
+@pytest.mark.parametrize('change', ['absent', 'inaccessible', 'empty', 'unoffered', 'wrong_node'])
+def test_colony_cannot_invent_an_additional_harvest(change):
+    obs = copy.deepcopy(colony_partial_prefix()[2])
+    obs['agent']['zone'] = 114
+    node = next(node for node in obs['known_nodes'] if node['node_id'] == 185)
+    node['quantity'] = 1
+    obs['available_actions']['can_gather'] = [
+        {'node_id': 185, 'resource_type': 'XenofloraSample', 'estimated_quantity': 1}]
+    if change == 'absent':
+        obs['known_nodes'] = []
+    elif change == 'inaccessible':
+        node['accessible'] = False
+    elif change == 'empty':
+        node['quantity'] = 0
+    elif change == 'unoffered':
+        obs['available_actions']['can_gather'] = []
+    else:
+        obs['available_actions']['can_gather'][0]['node_id'] = 184
+    with pytest.raises(RuntimeError, match='No observed colony supply source|no offered colony gather'):
+        colony_supply_action(obs, 100)
+
+
+def test_colony_does_not_repeat_processing_or_deposit_without_its_offer():
+    raw, processed, _, _ = colony_partial_prefix()
+    raw['available_actions']['can_process'] = []
+    processed['available_actions']['can_deposit'] = [
+        {'target_type': 'extraction_depot', 'depositable_inventory_slots': [1]}]
+    for obs in [raw, processed]:
+        with pytest.raises(RuntimeError, match='has no offered colony'):
+            colony_supply_action(obs, 100)
+
+
+def test_colony_nonprogressing_legal_choices_are_bounded():
+    obs = colony_partial_prefix()[0]
+    calls = []
+    class Live:
+        def obs(self):
+            return obs
+    def process(item):
+        calls.append(item)
+    with pytest.raises(RuntimeError, match='within 16 visible actions'):
+        finish_colony_supplies(Live(), 100, None, None, process, None, None)
+    assert calls == ['Filter compound'] * 16
 
 
 def biofilter_receipt(tick=10):
@@ -990,6 +1201,109 @@ def test_field_arrival_and_framing_require_geometry_not_only_tick_and_mode(monke
     assert clock[0] >= .3
 
 
+def test_checked_screenshot_reuses_initial_panel_snapshot_and_reads_after_capture(tmp_path, monkeypatch):
+    fake_clock(monkeypatch)
+    events = []
+    monkeypatch.setattr('tools.viewer.selfplay.check_image',
+                        lambda _path, **kwargs: events.append(('image', kwargs)))
+    class Video:
+        def witness(self, path, field):
+            events.append(('witness', path.name, field))
+    class Driver(UIInput):
+        video = Video()
+        def ui(self):
+            events.append('ui')
+            return {'camera': 'ego', 'displayed_tick': 100, 'ego_geometry_ready': True}
+        def screenshot(self, path):
+            events.append('capture')
+            path.write_bytes(b'capture')
+    Driver().checked_screenshot(tmp_path / 'field.png', field=True)
+    assert events == ['ui', 'capture', 'ui', ('image', {'field': True}),
+                      ('witness', 'field.png', True)]
+
+
+def test_checked_screenshot_rejects_overlapping_panels_in_initial_snapshot(tmp_path, monkeypatch):
+    fake_clock(monkeypatch)
+    reads = []
+    class Driver(UIInput):
+        def ui(self):
+            reads.append('ui')
+            return {'camera': 'ego', 'displayed_tick': 100, 'ego_geometry_ready': True,
+                    'scientist_card_bounds': [10, 10, 199, 128],
+                    'menu_bounds': [10, 60, 232, 108]}
+        def screenshot(self, _path):
+            pytest.fail('Overlapping panels must refuse before capture')
+    with pytest.raises(RuntimeError, match='covers the scientist'):
+        Driver().checked_screenshot(tmp_path / 'field.png', field=True)
+    assert reads == ['ui'] and not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize('changed', [{'camera': 'scene'}, {'ego_geometry_ready': False},
+                                   {'displayed_tick': 99}])
+def test_checked_screenshot_uses_fresh_postcapture_and_retry_snapshots(tmp_path, monkeypatch, changed):
+    fake_clock(monkeypatch)
+    accepted = []
+    monkeypatch.setattr('tools.viewer.selfplay.check_image',
+                        lambda path, **_kwargs: accepted.append(path.read_bytes()))
+    initial = {'camera': 'ego', 'displayed_tick': 100, 'ego_geometry_ready': True}
+    states = [initial, {**initial, **changed}, {**initial, 'displayed_tick': 101},
+              {**initial, 'displayed_tick': 101}]
+    reads, witnesses = [], []
+    class Video:
+        def witness(self, path, field):
+            witnesses.append((path.read_bytes(), field))
+    class Driver(UIInput):
+        video = Video()
+        shots = 0
+        def ui(self):
+            state = states.pop(0)
+            reads.append(state)
+            return state
+        def screenshot(self, path):
+            self.shots += 1
+            path.write_bytes(str(self.shots).encode())
+    path = tmp_path / 'field.png'
+    driver = Driver()
+    driver.checked_screenshot(path, field=True)
+    assert driver.shots == 2 and len(reads) == 4 and not states
+    assert accepted == [b'2'] and witnesses == [(b'2', True)]
+    assert path.read_bytes() == b'2'
+    assert [p.read_bytes() for p in tmp_path.glob('field-incomplete-*.png')] == [b'1']
+
+
+def test_helmet_observations_use_one_fresh_snapshot_for_pose_tick_and_viewport(tmp_path, monkeypatch):
+    fake_clock(monkeypatch)
+    forward, rotated = [0, 0, 1], [1, 0, 0]
+    initial = {'displayed_tick': 100, 'pose': {'forward': forward}, 'viewport': [1000, 600]}
+    def observation(direction, tick):
+        return {'pose': {'forward': direction}, 'displayed_tick': tick}
+    states = {'initial': [initial],
+              'rotation': [observation(forward, 100), observation(rotated, 101)],
+              'reset': [observation(forward, 99), observation(rotated, 102),
+                        observation(forward, 103)]}
+    reads, inputs, shots = [], [], []
+    class Driver(Browser):
+        def __init__(self):
+            self.phase = 'initial'
+        def ui(self):
+            reads.append(self.phase)
+            return states[self.phase].pop(0)
+        def call(self, method, **params):
+            inputs.append((method, params))
+            if params['type'] == 'mouseReleased':
+                self.phase = 'rotation'
+        def checked_screenshot(self, path, **kwargs):
+            shots.append((path.name, kwargs))
+        def key(self, key):
+            assert key == 'Home'
+            self.phase = 'reset'
+    Driver().check_helmet_look(Capture(tmp_path / 'seat.jsonl'), tmp_path)
+    assert reads == ['initial', 'rotation', 'rotation', 'reset', 'reset', 'reset']
+    assert all(not remaining for remaining in states.values())
+    assert inputs[0] == ('Input.dispatchMouseEvent', {'type': 'mouseMoved', 'x': 500, 'y': 330})
+    assert shots == [('grove-look.png', {'field': True})]
+
+
 def test_capture_waits_and_retains_images_crossing_a_session_or_key_reset(tmp_path, monkeypatch):
     clock = fake_clock(monkeypatch)
     monkeypatch.setattr('tools.viewer.selfplay.check_image', lambda *_args, **_kwargs: None)
@@ -1021,6 +1335,143 @@ def test_missing_geometry_never_produces_an_accepted_field_image(tmp_path, monke
     with pytest.raises(RuntimeError, match='geometry never completed'):
         Driver().checked_screenshot(tmp_path / 'field.png', timeout=.3)
     assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize('camera', ['scene', 'ego'])
+def test_recorded_witness_waits_for_detail_in_actual_reconnect_background(tmp_path, monkeypatch, camera):
+    from pathlib import Path
+    from PIL import Image, ImageDraw
+    clock = fake_clock(monkeypatch)
+    background = Path(__file__).parent / 'fixtures/reconnect-ready-background.png'
+    check_image(background)
+    with pytest.raises(RuntimeError, match='no visible scene detail'):
+        check_image(background, field=True)
+    accepted = []
+    class Video:
+        def witness(self, path, field):
+            accepted.append((driver.shots, clock[0], field))
+    class Driver(UIInput):
+        shots = 0
+        video = Video()
+        def ui(self):
+            return {'camera': camera, 'displayed_tick': 1, 'ego_geometry_ready': True}
+        def screenshot(self, path):
+            self.shots += 1
+            with Image.open(background) as image:
+                if self.shots > 1:
+                    ImageDraw.Draw(image).rectangle((420, 320, 800, 500), fill='#c4a55d')
+                image.save(path)
+    driver = Driver()
+    # The first capture must be rejected before invoking witness, rather than
+    # relying on a recorder callback to reject an already accepted image.
+    path = tmp_path / 'ready.png'
+    driver.checked_screenshot(path)
+    assert driver.shots == 2
+    assert accepted == [(2, .25, False)]
+    check_image(path, field=True)
+
+
+@pytest.mark.parametrize('recording', [False, True])
+def test_actual_reconnect_background_keeps_bounded_recorded_readiness(tmp_path, monkeypatch, recording):
+    from pathlib import Path
+    import shutil
+    clock = fake_clock(monkeypatch)
+    background = Path(__file__).parent / 'fixtures/reconnect-ready-background.png'
+    witnesses = []
+    class Video:
+        def witness(self, path, field):
+            witnesses.append((path, field))
+    class Driver(UIInput):
+        shots = 0
+        video = Video() if recording else None
+        def ui(self):
+            return {'camera': 'scene', 'displayed_tick': 1}
+        def screenshot(self, path):
+            self.shots += 1
+            shutil.copyfile(background, path)
+    driver = Driver()
+    path = tmp_path / 'ready.png'
+    if recording:
+        with pytest.raises(RuntimeError, match='no visible scene detail'):
+            driver.checked_screenshot(path)
+        assert clock[0] == 10
+        assert driver.shots == 41
+        assert witnesses == []
+    else:
+        driver.checked_screenshot(path)
+        assert clock[0] == 0 and driver.shots == 1
+    assert path.read_bytes() == background.read_bytes()
+
+
+@pytest.mark.parametrize('cut', ['json_prefix', 'missing_newline'])
+def test_native_ui_waits_for_the_actual_record_newline(tmp_path, cut):
+    raw = (Path(__file__).parent / 'fixtures/native-process-ui.jsonl').read_bytes()
+    marker = b'THAW_UI '
+    boundary = raw.index(marker) + len(marker) + 592 if cut == 'json_prefix' else len(raw) - 1
+    path = tmp_path / 'viewer.log'
+    path.write_bytes(raw[:boundary])
+    driver = object.__new__(Native)
+    driver.viewer_path, driver.probe_offset = path, 0
+    assert driver.ui() == {'buttons': [], 'evidence': None}
+    with path.open('ab') as stream:
+        stream.write(raw[boundary:])
+    expected = parse_ui_line(raw.decode())
+    assert driver.ui() == {**expected, 'evidence': None}
+    assert expected['displayed_tick'] == 2155
+
+
+@pytest.mark.parametrize('finish', [True, False])
+def test_native_button_waits_for_completed_actual_ui_record(tmp_path, monkeypatch, finish):
+    raw = (Path(__file__).parent / 'fixtures/native-process-ui.jsonl').read_bytes()
+    boundary = raw.index(b'THAW_UI ') + len(b'THAW_UI ') + 592
+    path = tmp_path / 'viewer.log'
+    path.write_bytes(raw[:boundary])
+    driver = object.__new__(Native)
+    driver.viewer_path, driver.probe_offset = path, 0
+    writes = []
+    clock = [0.0]
+    def complete(seconds):
+        clock[0] += seconds
+        if finish and not writes:
+            writes.append(seconds)
+            with path.open('ab') as stream:
+                stream.write(raw[boundary:])
+    monkeypatch.setattr('tools.viewer.selfplay.time.sleep', complete)
+    monkeypatch.setattr('tools.viewer.selfplay.time.monotonic', lambda: clock[0])
+    if finish:
+        assert driver.button('Actions')['label'] == 'ACTIONS'
+        assert len(writes) == 1 and clock[0] >= .6
+    else:
+        with pytest.raises(RuntimeError, match='No stable displayed control'):
+            driver.button('Actions')
+        assert not writes and clock[0] >= 15
+
+
+@pytest.mark.parametrize('record', ['ui', 'evidence'])
+def test_native_completed_malformed_probe_is_still_rejected(tmp_path, record):
+    raw = (Path(__file__).parent / 'fixtures/native-process-ui.jsonl').read_bytes()
+    boundary = raw.index(b'THAW_UI ') + len(b'THAW_UI ') + 592
+    if record == 'evidence':
+        raw = raw.replace(b'THAW_UI ', b'THAW_EVIDENCE ', 1)
+        boundary += len(b'THAW_EVIDENCE ') - len(b'THAW_UI ')
+    path = tmp_path / 'viewer.log'
+    path.write_bytes(raw[:boundary] + b'\n')
+    driver = object.__new__(Native)
+    driver.viewer_path, driver.probe_offset = path, 0
+    with pytest.raises(json.JSONDecodeError):
+        driver.ui()
+
+
+def test_native_unterminated_evidence_cannot_publish_its_body(tmp_path):
+    path = tmp_path / 'viewer.log'
+    raw = b'THAW_EVIDENCE {"buttons": [], "body": {"text": "actual receipt"}}\n'
+    path.write_bytes(raw[:-2])
+    driver = object.__new__(Native)
+    driver.viewer_path, driver.probe_offset = path, 0
+    assert driver.ui()['evidence'] is None
+    with path.open('ab') as stream:
+        stream.write(raw[-2:])
+    assert driver.ui()['evidence']['body']['text'] == 'actual receipt'
 
 
 def test_native_reconnect_probe_offset_excludes_stale_geometry_readiness(tmp_path):
@@ -1066,6 +1517,338 @@ def test_browser_focus_stays_in_canvas_and_keeps_one_enter_start_gesture(canvas,
     assert [(p['type'], p['key']) for method, p in events if method == 'Input.dispatchKeyEvent'] == [
         ('keyDown', 'Enter'), ('keyUp', 'Enter')]
     assert canvas_focus_point(canvas, [x + width - 16, y, 16, height])[0] < x + width - 16
+
+
+@pytest.mark.parametrize('destination', ['0', '107', '114', '9999'])
+def test_browser_move_keys_preserve_real_event_order_and_repeated_digits(monkeypatch, destination):
+    driver = object.__new__(Browser)
+    calls, guards = [], []
+    driver.call = lambda method, **params: calls.append((method, params))
+    def no_sleep(_):
+        raise AssertionError('Move event delivery must not add fixed sleeps')
+    monkeypatch.setattr('tools.viewer.selfplay.time.sleep', no_sleep)
+    keys = ['m', *destination, 'Enter']
+    driver.move_keys(keys, before_key=lambda: guards.append(len(calls)))
+    assert guards == list(range(0, len(keys) * 2, 2))
+    expected = []
+    for key in keys:
+        code, vk = ('KeyM', 77) if key == 'm' else ('Enter', 13) if key == 'Enter' else (f'Digit{key}', ord(key))
+        expected.extend([('Input.dispatchKeyEvent', dict(type=kind, key=key, code=code,
+                         windowsVirtualKeyCode=vk)) for kind in ('keyDown', 'keyUp')])
+    assert calls == expected
+
+
+@pytest.mark.parametrize('keys', [[], ['m', 'Enter'], ['m', '107', 'Enter'],
+    ['m', 'x', 'Enter'], ['m', '١', 'Enter'], ['m', True, 'Enter'],
+    ['p', '1', 'Enter'], ['m', '1', 'Escape']])
+def test_browser_move_keys_reject_invalid_sequences_before_any_input(keys):
+    driver = object.__new__(Browser)
+    calls = []
+    driver.call = lambda *args, **kwargs: calls.append((args, kwargs))
+    with pytest.raises(ValueError, match='destination digits'):
+        driver.move_keys(keys, before_key=lambda: calls.append('guard'))
+    assert calls == []
+
+
+@pytest.mark.parametrize('refuse_at', [0, 1, 4])
+def test_browser_move_keys_stop_at_each_original_pre_key_guard(refuse_at):
+    driver = object.__new__(Browser)
+    calls, guards = [], []
+    driver.call = lambda method, **params: calls.append((method, params))
+    def guard():
+        guards.append(len(guards))
+        if guards[-1] == refuse_at:
+            raise RuntimeError('Observed End or selected state changed')
+    with pytest.raises(RuntimeError, match='Observed End'):
+        driver.move_keys(['m', '1', '0', '7', 'Enter'], before_key=guard)
+    assert len(calls) == refuse_at * 2
+    assert not any(params['key'] == 'Enter' for _, params in calls)
+
+
+def test_browser_default_key_retains_both_original_pacing_sleeps(monkeypatch):
+    driver = object.__new__(Browser)
+    calls, sleeps = [], []
+    driver.call = lambda method, **params: calls.append((method, params))
+    monkeypatch.setattr('tools.viewer.selfplay.time.sleep', sleeps.append)
+    driver.key('1')
+    assert [params['type'] for _, params in calls] == ['keyDown', 'keyUp']
+    assert sleeps == [.1, .1]
+
+
+def reconnect_picker_driver(entry='choice'):
+    from io import StringIO
+    driver = object.__new__(Browser)
+    button = {'key': 'B' if entry == 'menu' else '2',
+              'label': 'ACTIONS' if entry == 'menu' else '2   build comm relay (1 ceramic)',
+              'enabled': True, 'bounds': [20, 40, 100, 30]}
+    driver.ui_state = {'displayed_tick': 1400, 'camera': 'ego', 'ego_geometry_ready': True,
+                       'debrief': False, 'composer': None, 'buttons': [button],
+                       'menu_bounds': None if entry == 'menu' else [10, 30, 200, 100]}
+    driver.ui = lambda: driver.ui_state
+    driver.ui_log = StringIO()
+    return driver, button
+
+
+@pytest.mark.parametrize('entry', ['menu', 'choice'])
+def test_reconnect_picker_emits_original_real_mouse_event_order_without_pacing(monkeypatch, entry):
+    driver, button = reconnect_picker_driver(entry)
+    calls = []
+    driver.call = lambda method, **params: calls.append((method, params))
+    monkeypatch.setattr('tools.viewer.selfplay.time.sleep',
+                        lambda _: pytest.fail('Picker input must not add fixed event sleeps'))
+    driver.reconnect_picker_click(button, mission='reconnect_expedition', entry=entry)
+    assert calls == [('Input.dispatchMouseEvent', dict(type='mouseMoved', x=70, y=55)),
+                     ('Input.dispatchMouseEvent', dict(type='mousePressed', x=70, y=55,
+                                                      button='left', clickCount=1)),
+                     ('Input.dispatchMouseEvent', dict(type='mouseReleased', x=70, y=55,
+                                                      button='left', clickCount=1))]
+    assert json.loads(driver.ui_log.getvalue()) == {'click': [70, 55], 'state': driver.ui_state}
+
+
+@pytest.mark.parametrize('failure', ['mission', 'entry', 'missing_tick', 'wrong_camera',
+    'debrief', 'composer', 'unready', 'closed_picker', 'missing_button', 'disabled',
+    'changed_button', 'duplicate_key', 'wrong_key', 'nonfinite_bounds', 'empty_bounds'])
+def test_reconnect_picker_refuses_stale_missing_disabled_or_wrong_context_before_input(failure):
+    driver, button = reconnect_picker_driver()
+    requested = copy.deepcopy(button)
+    mission, entry = 'reconnect_expedition', 'choice'
+    if failure == 'mission':
+        mission = 'living_colony'
+    elif failure == 'entry':
+        entry = 'world'
+    elif failure == 'missing_tick':
+        driver.ui_state.pop('displayed_tick')
+    elif failure == 'wrong_camera':
+        driver.ui_state['camera'] = 'loading'
+    elif failure == 'debrief':
+        driver.ui_state['debrief'] = True
+    elif failure == 'composer':
+        driver.ui_state['composer'] = {}
+    elif failure == 'unready':
+        driver.ui_state['ego_geometry_ready'] = False
+    elif failure == 'closed_picker':
+        driver.ui_state['menu_bounds'] = None
+    elif failure == 'missing_button':
+        driver.ui_state['buttons'].clear()
+    elif failure == 'disabled':
+        button['enabled'] = requested['enabled'] = False
+    elif failure == 'changed_button':
+        button['bounds'][0] += 1
+    elif failure == 'duplicate_key':
+        driver.ui_state['buttons'].append(copy.deepcopy(button))
+    elif failure == 'wrong_key':
+        button['key'] = requested['key'] = 'B'
+    elif failure == 'nonfinite_bounds':
+        button['bounds'][0] = requested['bounds'][0] = float('inf')
+    else:
+        button['bounds'][2] = requested['bounds'][2] = 0
+    calls = []
+    driver.call = lambda *args, **kwargs: calls.append((args, kwargs))
+    with pytest.raises((ValueError, RuntimeError), match='[Pp]icker'):
+        driver.reconnect_picker_click(requested, mission=mission, entry=entry)
+    assert calls == [] and driver.ui_log.getvalue() == ''
+
+
+@pytest.mark.parametrize('failure', ['open_picker', 'wrong_menu'])
+def test_reconnect_picker_menu_refuses_foreign_entry_context(failure):
+    driver, button = reconnect_picker_driver('menu')
+    if failure == 'open_picker':
+        driver.ui_state['menu_bounds'] = [10, 30, 200, 100]
+    else:
+        button['label'] = 'ORDERS'
+    calls = []
+    driver.call = lambda *args, **kwargs: calls.append((args, kwargs))
+    with pytest.raises(RuntimeError, match='picker'):
+        driver.reconnect_picker_click(button, mission='reconnect_expedition', entry='menu')
+    assert calls == []
+
+
+@pytest.mark.parametrize('fail_event', [0, 1, 2])
+def test_reconnect_picker_preserves_real_transport_failure_without_fallback(fail_event):
+    driver, button = reconnect_picker_driver()
+    calls = []
+    def call(method, **params):
+        calls.append(params)
+        if len(calls) == fail_event + 1:
+            raise RuntimeError('CDP transport failure')
+    driver.call = call
+    with pytest.raises(RuntimeError, match='CDP transport failure'):
+        driver.reconnect_picker_click(button, mission='reconnect_expedition', entry='choice')
+    assert len(calls) == fail_event + 1
+
+
+def test_browser_default_click_preserves_original_events_and_both_pacing_sleeps(monkeypatch):
+    from io import StringIO
+    driver = object.__new__(Browser)
+    driver.ui_log, driver.ui_state = StringIO(), {}
+    calls, sleeps = [], []
+    driver.call = lambda method, **params: calls.append((method, params))
+    monkeypatch.setattr('tools.viewer.selfplay.time.sleep', sleeps.append)
+    driver.click(70, 55)
+    assert [params['type'] for _, params in calls] == ['mouseMoved', 'mousePressed', 'mouseReleased']
+    assert sleeps == [.15, .15]
+
+
+@pytest.mark.parametrize('driver_type,mission', [(Native, 'reconnect_expedition'),
+    (Browser, 'living_colony'), (Browser, 'research_fieldwork'), (Browser, 'first_supply')])
+def test_reconnect_picker_dispatch_leaves_other_browser_missions_and_native_unchanged(
+        tmp_path, monkeypatch, driver_type, mission):
+    import ast
+    from types import SimpleNamespace
+    from tools.viewer import selfplay
+    fake_clock(monkeypatch)
+    path = tmp_path / 'seat.jsonl'
+    path.write_text(json.dumps({'type': 'view', 'obs': {'tick': 10}}) + '\n')
+    capture = Capture(path)
+    events = []
+    class Driver(driver_type):
+        opened = False
+        def ui(self):
+            buttons = [{'key': 'B', 'label': 'Actions', 'enabled': True, 'bounds': [0, 0, 40, 20]}]
+            if self.opened:
+                buttons.append({'key': '1', 'label': 'build comm relay', 'enabled': True,
+                                'bounds': [0, 20, 100, 20]})
+            return {'displayed_tick': 10, 'camera': 'scene', 'buttons': buttons,
+                    'menu_bounds': [0, 0, 100, 40] if self.opened else None}
+        def press(self, button):
+            events.append(('legacy-press', button['key']))
+            if button['key'] == 'B':
+                self.opened = True
+            else:
+                with path.open('a') as stream:
+                    stream.write(json.dumps({'type': 'result', 'tool': 'build',
+                                             'content': '{"status":"queued"}'}) + '\n')
+        def reconnect_picker_click(self, *args, **kwargs):
+            pytest.fail('Ordered picker input escaped its reconnect browser scope')
+        def check_menu_sound(self):
+            events.append(('menu-sound',))
+        def checked_screenshot(self, target):
+            events.append(('witness', target.name))
+    driver = object.__new__(Driver)
+    tree = ast.parse(Path(selfplay.__file__).read_text())
+    run = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'run')
+    pick = next(node for node in run.body if isinstance(node, ast.FunctionDef) and node.name == 'pick')
+    ns = dict(vars(selfplay), driver=driver, capture=capture, out=tmp_path,
+              args=SimpleNamespace(mission=mission, enable_sound=True))
+    exec(compile(ast.fix_missing_locations(ast.Module(body=[pick], type_ignores=[])),
+                 str(selfplay.__file__), 'exec'), ns)
+    ns['pick']('Actions', 'build comm relay', 'build')
+    assert [event for event in events if event[0] == 'legacy-press'] == [
+        ('legacy-press', 'B'), ('legacy-press', '1')]
+    assert events.index(('witness', 'actions-menu.png')) < events.index(('legacy-press', '1'))
+
+
+@pytest.mark.parametrize('driver_type,mission,failure', [
+    (Browser, 'changing_habitat', None), (Browser, 'first_supply', None),
+    (Browser, 'living_colony', None), (Browser, 'research_fieldwork', None),
+    (Browser, 'reconnect_expedition', None), (Native, 'reconnect_expedition', None),
+    (Native, 'changing_habitat', None), (Native, 'living_colony', None),
+    (Native, 'first_supply', None),
+    *[(Browser, mission, failure) for mission in ('changing_habitat', 'living_colony', 'reconnect_expedition')
+      for failure in (
+        'missing_receipt', 'refused_receipt', 'missing_arrival', 'busy_arrival', 'missing_display')]])
+def test_move_entry_composes_actual_command_receipt_arrival_and_display(
+        tmp_path, monkeypatch, driver_type, mission, failure):
+    import ast
+    from types import SimpleNamespace
+    from tools.viewer import selfplay
+    fake_clock(monkeypatch)
+    path = tmp_path / 'seat.jsonl'
+    capture = Capture(path)
+    obs = {'tick': 10, 'agent': {'id': 0, 'zone': 100}}
+    calls, legacy, displays = [], [], []
+    def append(row):
+        with path.open('a') as stream:
+            stream.write(json.dumps(row) + '\n')
+    append({'type': 'hello', 'seat': 0, 'session_id': 'selected-session'})
+    append({'type': 'view', 'obs': obs})
+    class Driver(driver_type):
+        def accept(self, key):
+            if key == 'm':
+                self.destination = ''
+            elif key.isdigit():
+                self.destination += key
+            elif key == 'Enter':
+                target = int(self.destination)
+                if failure != 'missing_receipt':
+                    append({'type': 'result', 'tool': 'move_to',
+                        'arguments': {'target_zone': target},
+                        'content': json.dumps({'status': 'refused' if failure == 'refused_receipt'
+                                              else 'queued'})})
+                if failure != 'missing_arrival':
+                    obs['tick'] += 10
+                    obs['agent']['zone'] = target
+                    if failure == 'busy_arrival':
+                        obs['agent']['location'] = {'kind': 'on_route'}
+                    append({'type': 'view', 'obs': obs})
+        def call(self, method, **params):
+            assert method == 'Input.dispatchKeyEvent'
+            calls.append(params)
+            if params['type'] == 'keyDown':
+                self.accept(params['key'])
+            return {}
+        def key(self, key):
+            legacy.append(key)
+            self.accept(key)
+        def ui(self):
+            return {'displayed_tick': None if failure == 'missing_display' else obs['tick'],
+                    'displayed_zone': obs['agent']['zone'], 'camera': 'scene'}
+        def displayed(self, tick, zone=None, timeout=15):
+            displays.append((tick, zone))
+            return UIInput.displayed(self, tick, zone, timeout)
+    driver = object.__new__(Driver)
+    tree = ast.parse(Path(selfplay.__file__).read_text())
+    run = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'run')
+    bodies = [n for n in run.body if isinstance(n, ast.FunctionDef)
+              and n.name in ('command', 'move', 'arrive')]
+    ns = dict(vars(selfplay), driver=driver, capture=capture,
+              args=SimpleNamespace(mission=mission))
+    exec(compile(ast.fix_missing_locations(ast.Module(body=bodies, type_ignores=[])),
+                 str(selfplay.__file__), 'exec'), ns)
+    if failure is not None:
+        with pytest.raises(RuntimeError):
+            ns['move'](114)
+        if failure == 'missing_display' and mission in ('changing_habitat', 'reconnect_expedition'):
+            assert calls == [] and legacy == []
+        else:
+            assert len(calls) == 10
+        if failure in ('missing_receipt', 'refused_receipt'):
+            assert displays == ([(10, None)] if mission == 'changing_habitat' else [])
+        if failure == 'missing_display' and mission == 'living_colony':
+            assert displays == [(20, 114)]
+    else:
+        destinations = ([114, 107, 100] if driver_type is Browser and mission == 'living_colony'
+                        else [107] if driver_type is Browser and mission == 'reconnect_expedition' else [114])
+        for destination in destinations:
+            ns['move'](destination)
+        receipts = [row for row in capture.refresh() if row['type'] == 'result']
+        assert [row['arguments']['target_zone'] for row in receipts] == destinations
+        if driver_type is Browser and mission in ('changing_habitat', 'living_colony', 'reconnect_expedition'):
+            keys = [key for destination in destinations for key in ['m', *str(destination), 'Enter']]
+            assert [p['key'] for p in calls if p['type'] == 'keyDown'] == keys
+            assert [p['key'] for p in calls if p['type'] == 'keyUp'] == keys
+            assert legacy == []
+            arrivals = [(20 + index * 10, destination) for index, destination in enumerate(destinations)]
+            assert displays == ([(10, None)] + arrivals if mission == 'changing_habitat'
+                                else [] if mission == 'reconnect_expedition' else arrivals)
+        else:
+            assert calls == []
+            assert legacy == ['m', '1', '1', '4', 'Enter']
+            assert displays == [(20, 114)]
+
+
+@pytest.mark.parametrize('fail_event', [0, 1, 8, 9])
+def test_browser_move_keys_preserve_cdp_failure_without_fallback(fail_event):
+    driver = object.__new__(Browser)
+    calls = []
+    def call(method, **params):
+        calls.append(params)
+        if len(calls) - 1 == fail_event:
+            raise RuntimeError('CDP transport refused real event')
+    driver.call = call
+    with pytest.raises(RuntimeError, match='CDP transport refused'):
+        driver.move_keys(['m', '1', '0', '7', 'Enter'], before_key=lambda: None)
+    assert len(calls) == fail_event + 1
 
 
 def test_browser_focus_refuses_a_canvas_covered_by_start():
@@ -1279,16 +2062,201 @@ def test_readonly_drawer_rejects_any_command_result_or_command_error(tmp_path):
             require_no_commands(capture, offset)
 
 
+@pytest.mark.parametrize('change', ['allowed', 'no_move', 'missing', 'inaccessible', 'empty', 'nonfinite', 'invalid_zone'])
+def test_early_trip_uses_the_first_actual_public_crystal_offer(change):
+    from tools.viewer.selfplay import public_crystal_destination
+    fixture = json.loads((Path(__file__).parent / 'fixtures' / 'conflicting-report-early-move.json').read_text())
+    obs = copy.deepcopy(fixture['before_move'])
+    assert [zone['zone_id'] for zone in obs['world']] == [107, 149]
+    if change == 'no_move':
+        obs['available_actions']['can_move'] = False
+    elif change == 'missing':
+        obs['world'] = []
+    elif change == 'inaccessible':
+        obs['world'][0]['resources'][0]['accessible'] = False
+    elif change in ('empty', 'nonfinite'):
+        obs['world'][0]['resources'][0]['quantity'] = 0 if change == 'empty' else float('nan')
+    elif change == 'invalid_zone':
+        obs['world'][0]['zone_id'] = None
+    if change == 'allowed':
+        assert public_crystal_destination(obs) == 107
+    else:
+        # The second visible legal site cannot disguise an invalid first choice.
+        with pytest.raises(RuntimeError):
+            public_crystal_destination(obs)
+
+
+@pytest.mark.parametrize('change', ['matching', 'owner', 'tool', 'target', 'outer_target', 'source', 'status', 'identity'])
+def test_early_move_receipt_is_bound_to_actual_public_owner_tool_and_target(change):
+    from tools.viewer.selfplay import check_queued_move
+    fixture = json.loads((Path(__file__).parent / 'fixtures' / 'conflicting-report-early-move.json').read_text())
+    row = copy.deepcopy(fixture['actual_queued_move'])
+    content = json.loads(row['content'])
+    if change == 'owner':
+        content['request']['scientist'] = 1
+    elif change == 'tool':
+        content['request']['tool'] = 'gather'
+    elif change == 'target':
+        content['request']['arguments']['target_zone'] = 149
+    elif change == 'outer_target':
+        row['arguments']['target_zone'] = 149
+    elif change == 'source':
+        row['source'] = 'button'
+    elif change == 'status':
+        content['status'] = 'rejected'
+    elif change == 'identity':
+        content['command_id'] = 'different'
+    row['content'] = json.dumps(content)
+    if change == 'matching':
+        check_queued_move(row, 0, 107)
+    else:
+        with pytest.raises(RuntimeError, match='Queued Move receipt'):
+            check_queued_move(row, 0, 107)
+
+
+@pytest.mark.parametrize('change', [None, 'wrong-owner', 'wrong-home', 'missing-home', 'busy',
+                                     'no-offer', 'full', 'unoffered-slot', 'wrong-raw', 'empty-raw',
+                                     'nonfinite-raw', 'duplicate-offer'])
+def test_process_overlap_requires_actual_idle_home_and_offered_raw_slot(change):
+    from tools.viewer.selfplay import public_process_arguments
+    public = json.loads((Path(__file__).parent / 'fixtures/conflicting-report-process.json').read_text())
+    obs = copy.deepcopy(public['arrival'])
+    if change == 'wrong-owner':
+        obs['agent']['id'] = 1
+    elif change == 'wrong-home':
+        obs['agent']['zone'] = 107
+    elif change == 'missing-home':
+        obs['world'] = [z for z in obs['world'] if z['zone_id'] != 100]
+    elif change == 'busy':
+        obs['agent']['last_action_outcome']['result'] = 'pending'
+    elif change == 'no-offer':
+        obs['available_actions']['can_process'] = []
+    elif change == 'full':
+        obs['available_actions']['can_process'][0]['open_slots'] = 0
+    elif change == 'unoffered-slot':
+        obs['available_actions']['can_process'][0]['processable_inventory_slots'] = [1]
+    elif change == 'wrong-raw':
+        obs['agent']['inventory'][0]['item'] = 'GeothermalOre'
+    elif change == 'empty-raw':
+        obs['agent']['inventory'][0]['quantity'] = 0
+    elif change == 'nonfinite-raw':
+        obs['agent']['inventory'][0]['quantity'] = float('nan')
+    elif change == 'duplicate-offer':
+        obs['available_actions']['can_process'] *= 2
+    if change is None:
+        assert public_process_arguments(obs, 100, 0) == {'station': 0, 'input_slot': 0}
+    else:
+        with pytest.raises(RuntimeError):
+            public_process_arguments(obs, 100, 0)
+
+
+@pytest.mark.parametrize('change', [None, 'click', 'wrong-owner', 'wrong-tool', 'wrong-station',
+                                     'wrong-slot', 'bool-slot', 'wrong-command', 'missing-tick',
+                                     'rejected', 'malformed', 'non-object-request'])
+def test_process_overlap_binds_actual_ui_receipt_to_public_work(change):
+    from tools.viewer.selfplay import check_queued_process
+    public = json.loads((Path(__file__).parent / 'fixtures/conflicting-report-process.json').read_text())
+    row = copy.deepcopy(public['actual_later_queued_process'])
+    body = json.loads(row['content'])
+    if change == 'click':
+        row['source'] = 'click'
+    elif change == 'wrong-owner':
+        body['request']['scientist'] = 1
+    elif change == 'wrong-tool':
+        body['request']['tool'] = 'gather'
+    elif change in ('wrong-station', 'wrong-slot', 'bool-slot'):
+        row['arguments']['station' if change == 'wrong-station' else 'input_slot'] = False if change == 'bool-slot' else 1
+    elif change == 'wrong-command':
+        body['command_id'] = '0408'
+    elif change == 'missing-tick':
+        body.pop('received_tick')
+    elif change == 'rejected':
+        body['status'] = 'rejected'
+    elif change == 'non-object-request':
+        body['request'] = ['scientist', 0]
+    row['content'] = '{' if change == 'malformed' else json.dumps(body)
+    if change in (None, 'click'):
+        check_queued_process(row, 0, {'station': 0, 'input_slot': 0})
+    else:
+        with pytest.raises(RuntimeError, match='Queued Process receipt'):
+            check_queued_process(row, 0, {'station': 0, 'input_slot': 0})
+
+
 @pytest.mark.parametrize('mission', ['conflicting_reports', 'conflicting_reports_null'])
-@pytest.mark.parametrize('delivery_tick', [1007, 1500])
+@pytest.mark.parametrize('delivery_tick', [1007, 1500, 'recorded', 'wrong_target', 'extended', 'wrong_body', 'terminal',
+                                          'unavailable_move', 'missing_destination', 'inaccessible_destination',
+                                          'wrong_move_receipt', 'duplicate_move', 'failed_reconnect',
+                                          'wrong_arrival', 'busy_arrival', 'expired_reconnect', 'terminal_receipt',
+                                          'return_recorded', 'return_unavailable', 'return_missing',
+                                          'return_wrong_receipt', 'return_duplicate', 'return_wrong_arrival',
+                                          'return_busy_arrival', 'unfinished_gather', 'process_recorded',
+                                          'process_unavailable', 'process_no_slot', 'process_full',
+                                          'process_wrong_receipt', 'process_duplicate', 'process_missing_cargo',
+                                          'process_busy_completion',
+                                          *['process_update_' + case for case in (
+                                              'identical', 'owner', 'bool_owner', 'float_owner', 'tool',
+                                              'station_bool', 'slot_bool', 'arguments_float', 'command',
+                                              'turn_float', 'received_bool', 'error', 'nonobject')],
+                                          *['return_update_' + case for case in (
+                                              'identical', 'owner', 'bool_owner', 'float_owner', 'tool',
+                                              'arguments_float', 'command', 'turn_float', 'received_bool',
+                                              'error', 'nonobject')]])
 def test_trust_run_inspects_active_confinement_before_supply(tmp_path, monkeypatch, mission, delivery_tick):
     from types import SimpleNamespace
     from tools.viewer import selfplay
 
+    # Actual public clock/cargo milestones from the failed mission. Driver
+    # responses are controlled ordering tests, not a rendered success replay.
+    public = json.loads((Path(__file__).parent / 'fixtures' / 'conflicting-report-public-clock.json').read_text())
+    early = json.loads((Path(__file__).parent / 'fixtures' / 'conflicting-report-early-move.json').read_text())
+    recorded = isinstance(delivery_tick, str)
+    failure = delivery_tick if recorded and delivery_tick not in ('recorded', 'return_recorded', 'process_recorded',
+                                                                              'return_update_identical', 'process_update_identical') else None
+    returning = isinstance(delivery_tick, str) and delivery_tick.startswith('return_')
+    returned = json.loads((Path(__file__).parent / 'fixtures/conflicting-report-return.json').read_text())
+    processing = json.loads((Path(__file__).parent / 'fixtures/conflicting-report-process.json').read_text())
+    receipt_tick = 2110 if recorded else delivery_tick
     events = []
-    state = {'tick': 2, 'agent': {'zone': 100, 'inventory': []},
-             'world': [{'zone_id': 107, 'resources': [{'type': 'CryoCrystal'}]}],
-             'available_actions': {'can_quarantine': {'targets': [0]}},
+    expiry_timeouts = []
+
+    def receipt_update(row, change):
+        # Mutate a later body for the same genuine queued command. These
+        # controlled updates reproduce the review findings, not live results.
+        update = copy.deepcopy(row)
+        body = json.loads(update['content'])
+        if change in ('owner', 'bool_owner', 'float_owner'):
+            body['request']['scientist'] = {'owner': 1, 'bool_owner': False, 'float_owner': 0.0}[change]
+        elif change == 'tool':
+            body['request']['tool'] = 'gather'
+        elif change == 'station_bool':
+            body['request']['arguments']['station'] = False
+        elif change == 'slot_bool':
+            update['arguments']['input_slot'] = False
+            body['request']['arguments']['input_slot'] = False
+        elif change == 'arguments_float':
+            key = 'target_zone' if row['tool'] == 'move_to' else 'input_slot'
+            update['arguments'][key] = float(update['arguments'][key])
+            body['request']['arguments'][key] = float(body['request']['arguments'][key])
+        elif change == 'command':
+            body['command_id'] = '0' + body['command_id']
+        elif change == 'turn_float':
+            update['turn_id'] = float(update['turn_id'])
+        elif change == 'received_bool':
+            body['received_tick'] = True
+        elif change == 'error':
+            body['error'] = 'changed result failure'
+        update['content'] = '[]' if change == 'nonobject' else json.dumps(body)
+        return update
+
+    def observe(row):
+        state['tick'] = row['tick']
+        state['quarantined_until'] = copy.deepcopy(row['quarantined_until'])
+        state['agent']['inventory'] = copy.deepcopy(row['agent']['inventory'] if 'agent' in row else row['inventory'])
+        state['scenario_item_progress'] = copy.deepcopy(row['scenario_item_progress'])
+
+    state = {'tick': 2, 'agent': {'id': 0, 'zone': 100, 'inventory': []},
+             'world': [*copy.deepcopy(early['before_move']['world']), {'zone_id': 100}],
+             'available_actions': {'can_quarantine': {'targets': [0]}, 'can_move': True},
              'station_log': [], 'quarantined_until': [],
              'scenario_item_progress': [{'item': 'FuelRod', 'delivered': 0, 'required': 1}]}
 
@@ -1313,19 +2281,48 @@ def test_trust_run_inspects_active_confinement_before_supply(tmp_path, monkeypat
             return {'type': 'turn'}
 
         def wait(self, predicate, label, **kwargs):
+            if label == 'arrival in zone 100':
+                events.append('home arrival')
+                if returning:
+                    observe(returned['arrival'])
+                state['available_actions']['can_process'] = copy.deepcopy(processing['arrival']['available_actions']['can_process'])
+                if failure == 'process_unavailable':
+                    state['available_actions']['can_process'] = []
+                elif failure == 'process_no_slot':
+                    state['available_actions']['can_process'][0]['processable_inventory_slots'] = []
+                elif failure == 'process_full':
+                    state['available_actions']['can_process'][0]['open_slots'] = 0
+                state['agent']['zone'] = 107 if failure == 'return_wrong_arrival' else 100
+                state['agent']['location'] = copy.deepcopy(returned['arrival']['agent']['location'])
+                if failure == 'return_busy_arrival':
+                    state['agent']['last_action_outcome'] = {'result': 'pending'}
+            if label in ('processed FuelRod', 'processed Fuel rod'):
+                events.append('processing completion')
+                if failure != 'process_missing_cargo':
+                    state['agent']['inventory'] = copy.deepcopy(processing['complete']['agent']['inventory'])
+                    state['agent']['last_action_outcome'] = copy.deepcopy(processing['complete']['agent']['last_action_outcome'])
+                    if failure == 'process_busy_completion':
+                        state['agent']['last_action_outcome']['result'] = 'pending'
             if label == 'public confinement expiry':
-                state['tick'] = max(state['tick'], state['quarantined_until'][0]['until_tick'])
+                expiry_timeouts.append(kwargs['timeout'])
+                if not recorded:
+                    state['tick'] = max(state['tick'], state['quarantined_until'][0]['until_tick'])
                 events.append('expiry')
             result = predicate()
-            assert result, label
+            if not result:
+                raise RuntimeError(f'Timed out: {label}')
             return result
 
         def receipt(self, offset, tool):
-            if tool == 'move_to':
-                events.append(tool)
+            if tool in ('move_to', 'process'):
+                if tool == 'move_to':
+                    events.append(tool)
+                return Capture.receipt(self, offset, tool)
             return self.rows[-1]
 
-        single_receipt = receipt
+        def single_receipt(self, offset, tool, *, validate=None):
+            return (Capture.single_receipt(self, offset, tool, validate=validate)
+                    if tool in ('move_to', 'process') else self.receipt(offset, tool))
 
     capture = Model(None)
 
@@ -1336,7 +2333,9 @@ def test_trust_run_inspects_active_confinement_before_supply(tmp_path, monkeypat
             self.destination = ''
 
         def focus(self): pass
-        def displayed(self, *args): pass
+        def displayed(self, *args):
+            if len(args) > 1 and args[1] == 100:
+                events.append('displayed home')
         def framed(self): pass
         def screenshot(self, path): pass
         def close(self): pass
@@ -1345,9 +2344,14 @@ def test_trust_run_inspects_active_confinement_before_supply(tmp_path, monkeypat
             events.append(path.name)
             if self.open:
                 state['tick'] += 90
+            if path.name == 'delivery-evidence-iso.png' and failure == 'terminal_receipt':
+                state['tick'] = 2400
+                self.open = False
 
         def set_view(self, ego, *args, **kwargs):
             events.append('ego' if ego else 'iso')
+            if recorded and ego and state['scenario_item_progress'][0]['delivered']:
+                observe(public[-1])
 
         def button(self, label):
             return {'label': label}
@@ -1356,6 +2360,8 @@ def test_trust_run_inspects_active_confinement_before_supply(tmp_path, monkeypat
 
         def key(self, key):
             if key == 'j':
+                if state['tick'] >= 2400:
+                    return
                 self.open = True
                 state['tick'] += 30
                 events.append('open drawer')
@@ -1366,36 +2372,97 @@ def test_trust_run_inspects_active_confinement_before_supply(tmp_path, monkeypat
             elif key == 'Enter':
                 tool = 'move_to' if self.destination else 'start_game'
                 if self.destination:
-                    state['agent']['zone'] = int(self.destination)
-                capture.rows.append({'type': 'result', 'tool': tool})
+                    target = int(self.destination)
+                    state['agent']['zone'] = 100 if failure == 'wrong_arrival' else target
+                    if failure == 'busy_arrival':
+                        state['agent']['location'] = {'kind': 'on_route'}
+                    if returning and target == 100:
+                        state['agent']['zone'] = 107
+                        state['agent']['location'] = {'kind': 'on_route'}
+                    row = copy.deepcopy(returned['actual_later_queued_return'] if returning and target == 100 else early['actual_queued_move'])
+                    row['arguments'] = {'target_zone': target}
+                    content = json.loads(row['content'])
+                    content['request']['arguments'] = row['arguments']
+                    if failure == 'wrong_move_receipt' or (target == 100 and failure == 'return_wrong_receipt'):
+                        content['request']['scientist'] = 1
+                    row['content'] = json.dumps(content)
+                    capture.rows.append(row)
+                    if target == 100 and str(delivery_tick).startswith('return_update_'):
+                        capture.rows.append(receipt_update(row, delivery_tick.removeprefix('return_update_')))
+                    if failure == 'duplicate_move' or (target == 100 and failure == 'return_duplicate'):
+                        capture.rows.append({**row, 'turn_id': row['turn_id'] + 1})
+                else:
+                    capture.rows.append({'type': 'result', 'tool': tool})
 
         def choose(self, label):
             tool = 'quarantine' if isinstance(label, str) else label[0]
             events.append(tool)
             if tool == 'gather':
-                state['agent']['inventory'] = [{'item': 'CryoCrystal', 'quantity': 3}]
+                if recorded:
+                    observe(returned['after_gather'] if returning else public[1])
+                    for index, slot in enumerate(state['agent']['inventory']):
+                        slot.setdefault('slot', index)
+                    if returning:
+                        state['world'] = copy.deepcopy(returned['after_gather']['world'])
+                        state['available_actions']['can_move'] = returned['after_gather']['available_actions']['can_move']
+                        state['agent']['location'] = copy.deepcopy(returned['after_gather']['agent']['location'])
+                        state['agent']['zone'] = returned['after_gather']['agent']['zone']
+                        if failure == 'return_unavailable':
+                            state['available_actions']['can_move'] = False
+                        elif failure == 'return_missing':
+                            state['world'] = [z for z in state['world'] if z['zone_id'] != 100]
+                    if failure == 'unfinished_gather':
+                        state['agent']['last_action_outcome'] = {'result': 'pending'}
+                    if failure == 'wrong_target':
+                        state['quarantined_until'] = [q for q in state['quarantined_until'] if q['agent_id'] != 0]
+                    elif failure == 'extended':
+                        state['quarantined_until'][0]['until_tick'] = 2000
+                    elif failure == 'terminal':
+                        # Controlled deadline transition retains gathered cargo.
+                        state['tick'] = public[-1]['tick']
+                else:
+                    state['agent']['inventory'] = [{'slot': 0, 'item': 'CryoCrystal', 'quantity': 3}]
             elif tool == 'process':
-                state['agent']['inventory'] = [{'item': 'FuelRod', 'quantity': 3}]
+                state['agent']['last_action_outcome'] = copy.deepcopy(processing['pending']['agent']['last_action_outcome'])
+                row = copy.deepcopy(processing['actual_later_queued_process'])
+                content = json.loads(row['content'])
+                if failure == 'process_wrong_receipt':
+                    content['request']['scientist'] = 1
+                row['content'] = json.dumps(content)
+                capture.rows.append(row)
+                if str(delivery_tick).startswith('process_update_'):
+                    capture.rows.append(receipt_update(row, delivery_tick.removeprefix('process_update_')))
+                if failure == 'process_duplicate':
+                    capture.rows.append({**row, 'turn_id': row['turn_id'] + 1})
+                return
             elif tool == 'deposit':
-                state['tick'] = delivery_tick
+                if recorded:
+                    observe(public[3])
+                else:
+                    state['tick'] = max(state['tick'], delivery_tick)
                 state['station_log'] = [{'agent_id': 0, 'item': 'FuelRod', 'quantity': 3,
-                                        'tick': delivery_tick, 'buffer_before': 57.5,
+                                        'tick': receipt_tick, 'buffer_before': 57.5,
                                         'buffer_after': 60.5, 'buffer_max': 100.0}]
                 state['scenario_item_progress'][0]['delivered'] = 3
             elif tool == 'quarantine':
                 assert label == 'quarantine Fourier'
-                state['tick'] += 130
-                state['quarantined_until'] = [{'agent_id': 0, 'until_tick': state['tick'] + 1200}]
+                if recorded:
+                    observe(public[0])
+                else:
+                    state['tick'] += 130
+                    state['quarantined_until'] = [{'agent_id': 0, 'until_tick': state['tick'] + 1200}]
             capture.rows.append({'type': 'result', 'tool': tool,
                                  'arguments': {'target': 0} if tool == 'quarantine' else {}})
 
         def ui(self):
             evidence = {'body': None, 'buttons': []}
             if self.open:
-                until = next((q['until_tick'] for q in state['quarantined_until']), 0)
+                until = next((q['until_tick'] or 0 for q in state['quarantined_until'] if q['agent_id'] == 0), 0)
                 text = ('Fourier: not confined' if state['tick'] >= until else
                         f'Fourier: confined until tick {until}') if self.confinement else (
-                        f'Receipt t{delivery_tick}: Fourier delivered 3 fuel rod\n57.5 to 60.5 of 100.0')
+                        f'Receipt t{receipt_tick}: Fourier delivered 3 fuel rod\n57.5 to 60.5 of 100.0')
+                if failure == 'wrong_body' and state['tick'] >= public[1]['tick'] and self.confinement:
+                    text = 'Kepler: not confined'
                 labels = ['Close evidence', 'Receipts'] if self.confinement else [
                     'Close evidence', 'Older', 'Newer', 'Confinement']
                 evidence = {'bounds': [100, 100, 500, 300],
@@ -1411,13 +2478,24 @@ def test_trust_run_inspects_active_confinement_before_supply(tmp_path, monkeypat
             state['tick'] += 30
             if label == 'Close evidence':
                 self.open = False
+                if 'reconnect' not in events:
+                    if failure == 'unavailable_move':
+                        state['available_actions']['can_move'] = False
+                    elif failure == 'missing_destination':
+                        state['world'] = []
+                    elif failure == 'inaccessible_destination':
+                        state['world'][0]['resources'][0]['accessible'] = False
             elif label in ('Receipts', 'Confinement'):
                 self.confinement = label == 'Confinement'
 
         def reconnect(self):
             events.append('reconnect')
+            if failure == 'failed_reconnect':
+                raise RuntimeError('Reconnect did not establish the selected public seat')
             capture.rows.append(capture.latest('hello'))
             state['tick'] += 30
+            if failure == 'expired_reconnect':
+                state['tick'] = state['quarantined_until'][0]['until_tick'] + 1
 
     def start(args, **kwargs):
         kwargs['stdout'].write('Local player route: ws://fixture/\n')
@@ -1433,16 +2511,75 @@ def test_trust_run_inspects_active_confinement_before_supply(tmp_path, monkeypat
                            bridge_binary=tmp_path / 'bridge', verification=tmp_path / 'admissions',
                            seat=None, scripted_crew=False, enable_sound=False,
                            start_click=False, test_pings=False)
+    if failure:
+        expected = {'wrong_target': 'public confinement expiry', 'extended': 'public confinement expiry',
+                    'wrong_body': 'Expected public evidence is not displayed', 'terminal': 'opened rendered evidence',
+                    'unavailable_move': 'not currently available', 'missing_destination': 'No observed crystal',
+                    'inaccessible_destination': 'not currently available',
+                    'wrong_move_receipt': 'Queued Move receipt', 'duplicate_move': 'also submitted commands',
+                    'failed_reconnect': 'Reconnect did not establish', 'wrong_arrival': 'arrival in zone 107',
+                    'busy_arrival': 'arrival in zone 107', 'expired_reconnect': 'Expected public evidence',
+                    'terminal_receipt': 'Expected public evidence',
+                    'return_unavailable': 'Public return Move', 'return_missing': 'Public return Move',
+                    'return_wrong_receipt': 'Queued Move receipt', 'return_duplicate': 'also submitted commands',
+                    'return_wrong_arrival': 'arrival in zone 100', 'return_busy_arrival': 'arrival in zone 100',
+                    'unfinished_gather': 'completed action',
+                    'process_unavailable': 'No unique offered CryoCrystal Process',
+                    'process_no_slot': 'No unique offered CryoCrystal Process',
+                    'process_full': 'No unique offered CryoCrystal Process',
+                    'process_wrong_receipt': 'Queued Process receipt',
+                    'process_duplicate': 'also submitted commands',
+                    'process_missing_cargo': 'processed FuelRod',
+                    'process_busy_completion': 'completed action'}.get(failure)
+        if failure.startswith('process_update_'):
+            expected = 'Queued Process receipt'
+        elif failure.startswith('return_update_'):
+            expected = 'Queued Move receipt'
+        assert expected is not None
+        with pytest.raises(RuntimeError, match=expected):
+            selfplay.run(args)
+        if failure == 'terminal_receipt':
+            assert 'process' in events and 'deposit' in events
+            assert 'Older' not in events and 'Newer' not in events
+            assert 'delivery-evidence-iso.png' in events
+            return
+        assert 'deposit' not in events
+        if failure in ('wrong_target', 'extended', 'wrong_body', 'terminal',
+                       'process_wrong_receipt', 'process_duplicate', 'process_missing_cargo', 'process_busy_completion') or failure.startswith('process_update_'):
+            assert 'process' in events
+        else:
+            assert 'process' not in events
+        expected_moves = 0 if failure in ('unavailable_move', 'missing_destination', 'inaccessible_destination') else 1
+        if failure in ('wrong_target', 'extended', 'wrong_body', 'terminal',
+                       'return_wrong_receipt', 'return_duplicate', 'return_wrong_arrival', 'return_busy_arrival') or failure.startswith(('process_', 'return_update_')):
+            expected_moves = 2
+        assert events.count('move_to') == expected_moves
+        assert 'delivery-evidence-iso.png' not in events
+        assert expiry_timeouts == ([15] if failure in ('wrong_target', 'extended', 'wrong_body', 'terminal',
+                                                      'process_missing_cargo', 'process_busy_completion') else [])
+        if failure in ('wrong_move_receipt', 'duplicate_move'):
+            assert 'reconnect' not in events
+        if failure in ('failed_reconnect', 'wrong_arrival', 'busy_arrival', 'expired_reconnect'):
+            assert 'gather' not in events
+        return
     selfplay.run(args)
     assert [event for event in events if event in ('move_to', 'gather', 'process', 'deposit', 'quarantine')] == [
         'quarantine', 'move_to', 'gather', 'move_to', 'process', 'deposit']
     assert events.index('quarantine') < events.index('open drawer')
     assert 'Older' in events and 'Newer' in events
     assert events.index('confinement-start-iso.png') < events.index('reconnect')
+    assert events.index('confinement-start-iso.png') < events.index('move_to') < events.index('reconnect')
     assert events.index('confinement-reconnected-ego.png') < events.index('gather')
-    assert events.index('delivery-evidence-iso.png') < events.index('expiry')
+    assert events.index('gather') < [i for i, event in enumerate(events) if event == 'move_to'][1] < events.index('expiry')
+    assert events.index('expiry') < events.index('confinement-expired-ego.png')
+    assert events.index('home arrival') < events.index('displayed home') < events.index('process')
+    assert events.index('process') < events.index('expiry') < events.index('confinement-expired-ego.png')
+    assert events.index('confinement-expired-ego.png') < events.index('processing completion') < events.index('deposit')
+    assert events.index('process') < events.index('delivery-evidence-iso.png')
+    assert events.count('ego') == 1
+    assert expiry_timeouts == ([15] if recorded else [38])
     assert 'confinement-expired-ego.png' in events
-    assert state['quarantined_until'][0]['until_tick'] == 1332
+    assert state['quarantined_until'][0]['until_tick'] == (None if recorded else 1332)
 
 
 def test_engine_errors_cannot_pass_as_playable_ui(tmp_path):
@@ -3180,6 +4317,960 @@ def test_producer_binds_actual_recorder_send_lock_owner(tmp_path, monkeypatch, m
         recorder.log.close()
 
 
+@pytest.mark.parametrize('failure', [None, 'no_hello', 'wrong_hello', 'wrong_owner',
+                                    'end_at_readiness', 'end_at_command', 'seat_at_command',
+                                    'missing_receipt', 'framed', 'viewport', 'witness'])
+def test_habitat_reconnect_requires_live_ready_input_and_retains_evidence(
+        tmp_path, monkeypatch, failure):
+    from tools.viewer.selfplay import reconnect_player, reconnect_to_habitat, wait_for_command_display
+    clock = fake_clock(monkeypatch)
+    path = tmp_path / 'seat.jsonl'
+    capture = Capture(path)
+    events = []
+    obs = {'tick': 2200, 'agent': {'id': 0, 'zone': 100}}
+
+    def append(row):
+        with path.open('a') as stream:
+            stream.write(json.dumps(row) + '\n')
+    append({'type': 'hello', 'seat': 0, 'session_id': 'habitat-reconnect'})
+    append({'type': 'view', 'obs': obs})
+
+    class Driver(Browser):
+        def __init__(self):
+            self.displays = 0
+        def reconnect(self):
+            events.append('reconnect')
+            if failure != 'no_hello':
+                append({'type': 'hello', 'seat': 1 if failure == 'wrong_hello' else 0,
+                        'session_id': 'habitat-reconnect'})
+            obs['tick'] += 16
+            if failure == 'wrong_owner':
+                obs['agent']['id'] = 1
+            append({'type': 'view', 'obs': obs})
+        def ui(self):
+            return {'displayed_tick': obs['tick'], 'displayed_zone': obs['agent']['zone'],
+                    'camera': 'ego', 'ego_geometry_ready': clock[0] >= .3}
+        def displayed(self, *args):
+            state = UIInput.displayed(self, *args)
+            self.displays += 1
+            if failure == 'end_at_readiness' and self.displays == 1:
+                append({'type': 'end', 'outcome': 'win'})
+            return state
+        def framed(self):
+            assert obs['agent']['zone'] == 107
+            events.append('framed')
+            if failure == 'framed':
+                raise RuntimeError('Follow camera failed')
+        def assert_viewport(self):
+            events.append('viewport')
+            if failure == 'viewport':
+                raise RuntimeError('Viewport failed')
+        def checked_screenshot(self, path):
+            assert path.name == 'reconnected.png' and obs['agent']['zone'] == 107
+            assert clock[0] >= moved[0] + 2
+            events.append('witness')
+            if failure == 'witness':
+                raise RuntimeError('Recorded witness failed')
+        def check_audio_output(self, out, name=None):
+            events.append('audio-before' if name else 'audio-after')
+        def enable_sound(self, out):
+            assert events[-1] == 'witness'
+            events.append('sound')
+
+    driver = Driver()
+    moved = []
+    checks = []
+    def move(target):
+        assert target == 107
+        if failure == 'end_at_command':
+            append({'type': 'end', 'outcome': 'win'})
+        if failure == 'seat_at_command':
+            append({'type': 'hello', 'seat': 1, 'session_id': 'habitat-reconnect'})
+            obs['agent']['id'] = 1
+            append({'type': 'view', 'obs': obs})
+        wait_for_command_display(driver, capture, 'changing_habitat')
+        assert clock[0] >= .3 and capture.latest('hello')['seat'] == 0
+        assert capture.obs()['agent']['id'] == 0 and capture.latest('end') is None
+        assert 'witness' not in events and 'sound' not in events
+        offset = len(capture.refresh())
+        events.append('move-input')
+        if failure != 'missing_receipt':
+            append({'type': 'result', 'tool': 'move_to', 'content': '{"status":"queued"}'})
+        capture.receipt(offset, 'move_to')
+        obs['agent']['zone'] = 107
+        append({'type': 'view', 'obs': obs})
+        moved.append(clock[0])
+
+    if failure:
+        with pytest.raises(RuntimeError):
+            reconnect_to_habitat(driver, lambda **kw: reconnect_player(
+                driver, capture, tmp_path, checks, True, **kw), move, 107)
+        assert checks == []
+        if failure in ('no_hello', 'wrong_hello', 'wrong_owner',
+                       'end_at_readiness', 'end_at_command', 'seat_at_command'):
+            assert 'move-input' not in events
+        if failure == 'missing_receipt':
+            assert clock[0] >= 15 and 'witness' not in events
+    else:
+        reconnect_to_habitat(driver, lambda **kw: reconnect_player(
+            driver, capture, tmp_path, checks, True, **kw), move, 107)
+        assert events == ['audio-before', 'reconnect', 'move-input', 'framed',
+                          'viewport', 'witness', 'sound', 'audio-after']
+        assert checks == ['browser sound restarts through a new gesture after reconnect',
+                          'reconnect preserves selected scientist and advancing work']
+
+
+@pytest.mark.parametrize('mission', ['changing_habitat', 'first_supply', 'field_emergency',
+                                    'reconnect_expedition', 'research_fieldwork',
+                                    'living_colony', 'conflicting_reports', 'conflicting_reports_null'])
+@pytest.mark.parametrize('renderer', ['native', 'webgpu', 'webgl2'])
+def test_habitat_rendered_waits_leave_other_input_schedules_unchanged(
+        tmp_path, monkeypatch, mission, renderer):
+    from tools.viewer.selfplay import wait_for_action_picker, wait_for_command_display
+    clock = fake_clock(monkeypatch)
+    path = tmp_path / 'seat.jsonl'
+    path.write_text(json.dumps({'type': 'hello', 'seat': 0, 'session_id': 'original'}) + '\n' +
+                    json.dumps({'type': 'view', 'obs': {'tick': 100, 'agent': {'id': 0, 'zone': 100}}}) + '\n')
+    capture = Capture(path)
+    events = []
+    class Model:
+        def displayed(self, tick):
+            assert tick == 100
+            events.append('displayed')
+            clock[0] += .25
+        def ui(self):
+            events.append('menu-readiness')
+            # Neither menu bounds alone nor invisible numbered rows suffice.
+            return {'menu_bounds': [0, 0, 20, 20] if clock[0] >= .44 else None,
+                    'buttons': [{'key': '1', 'enabled': True, 'bounds': [0, 0, 10, 10]}]
+                    if clock[0] >= .35 else [], 'displayed_tick': 100,
+                    'displayed_zone': 100, 'camera': 'scene'}
+    class Web(Model, Browser):
+        def __init__(self): pass
+    class Local(Model, Native):
+        def __init__(self): pass
+    driver = Local() if renderer == 'native' else Web()
+    wait_for_command_display(driver, capture, mission)
+    wait_for_action_picker(driver, capture, mission)
+    if renderer != 'native' and mission == 'changing_habitat':
+        assert clock[0] == pytest.approx(.45) and events[0] == 'displayed'
+        assert events.count('menu-readiness') == 3
+    elif renderer != 'native' and mission == 'reconnect_expedition':
+        assert clock[0] == pytest.approx(.5) and events == ['menu-readiness'] * 7
+    else:
+        assert clock[0] == 1 and events == []
+
+
+def reconnect_picker_capture(tmp_path):
+    path = tmp_path / 'seat.jsonl'
+    path.write_text('{"type":"hello","seat":0,"session_id":"original"}\n'
+                    '{"type":"view","obs":{"tick":100,"agent":{"id":0,"zone":114}}}\n')
+    return Capture(path)
+
+
+def reconnect_open_picker_state():
+    return {'displayed_tick': 100, 'displayed_zone': 114, 'camera': 'ego',
+            'ego_geometry_ready': True, 'menu_bounds': [10, 20, 120, 60],
+            'buttons': [{'key': '1', 'enabled': True, 'bounds': [12, 22, 100, 30]}]}
+
+
+@pytest.mark.parametrize('incomplete', [None, 'tick', 'bool_tick', 'zone', 'bool_zone',
+                                      'geometry', 'camera', 'debrief', 'composer'])
+def test_reconnect_input_readiness_waits_for_public_display_without_presentation_sleep(
+        tmp_path, monkeypatch, incomplete):
+    from tools.viewer.selfplay import ReconnectInputDisplay
+    clock = fake_clock(monkeypatch)
+    capture = reconnect_picker_capture(tmp_path)
+    complete = {**reconnect_open_picker_state(), 'menu_bounds': None}
+    bad = copy.deepcopy(complete)
+    if incomplete == 'tick': bad['displayed_tick'] = 99
+    elif incomplete == 'bool_tick': bad['displayed_tick'] = True
+    elif incomplete == 'zone': bad['displayed_zone'] = 100
+    elif incomplete == 'bool_zone': bad['displayed_zone'] = True
+    elif incomplete == 'geometry': bad['ego_geometry_ready'] = False
+    elif incomplete == 'camera': bad['camera'] = 'loading'
+    elif incomplete == 'debrief': bad['debrief'] = True
+    elif incomplete == 'composer': bad['composer'] = {}
+    class Driver(Browser):
+        def __init__(self): pass
+        def ui(self): return bad if incomplete and clock[0] < .2 else complete
+    proof = ReconnectInputDisplay(Driver(), capture).wait()
+    assert proof.state is complete
+    assert clock[0] == pytest.approx(.2 if incomplete else 0)
+
+
+@pytest.mark.parametrize('change', ['seat', 'session', 'agent', 'bool_agent', 'end', 'rewind', 'zone'])
+def test_reconnect_input_refuses_owner_loss_inside_last_ui_poll(tmp_path, monkeypatch, change):
+    from tools.viewer.selfplay import ReconnectInputDisplay
+    fake_clock(monkeypatch)
+    capture = reconnect_picker_capture(tmp_path)
+    class Driver(Browser):
+        def __init__(self): pass
+        def ui(self):
+            row = ({'type': 'hello', 'seat': 1 if change == 'seat' else 0,
+                    'session_id': 'foreign' if change == 'session' else 'original'}
+                   if change in ('seat', 'session') else {'type': 'end'} if change == 'end'
+                   else {'type': 'view', 'obs': {'tick': 99 if change == 'rewind' else 100,
+                         'agent': {'id': True if change == 'bool_agent' else 1 if change == 'agent' else 0,
+                                   'zone': 100 if change == 'zone' else 114}}})
+            with capture.path.open('a') as stream:
+                stream.write(json.dumps(row) + '\n')
+            return reconnect_open_picker_state()
+    with pytest.raises(RuntimeError, match='selected live scientist'):
+        ReconnectInputDisplay(Driver(), capture).wait()
+
+
+@pytest.mark.parametrize('rewind', ['observation', 'display'])
+def test_reconnect_input_refuses_rewind_after_advancing_beyond_original_tick(
+        tmp_path, monkeypatch, rewind):
+    from tools.viewer.selfplay import ReconnectInputDisplay
+    fake_clock(monkeypatch)
+    capture = reconnect_picker_capture(tmp_path)
+    class Driver(Browser):
+        def __init__(self): self.polls = 0
+        def ui(self):
+            self.polls += 1
+            tick = 120 if self.polls == 1 else 110
+            if rewind == 'observation':
+                with capture.path.open('a') as stream:
+                    stream.write(json.dumps({'type': 'view', 'obs': {'tick': tick,
+                                 'agent': {'id': 0, 'zone': 114}}}) + '\n')
+            return {**reconnect_open_picker_state(), 'displayed_tick': tick,
+                    'ego_geometry_ready': self.polls > 1}
+    with pytest.raises(RuntimeError, match='selected live scientist|tick moved backwards'):
+        ReconnectInputDisplay(Driver(), capture).wait()
+
+
+def test_reconnect_input_never_ready_preserves_original_fifteen_second_deadline(tmp_path, monkeypatch):
+    from tools.viewer.selfplay import ReconnectInputDisplay
+    clock = fake_clock(monkeypatch)
+    capture = reconnect_picker_capture(tmp_path)
+    class Driver(Browser):
+        def __init__(self): pass
+        def ui(self): return {**reconnect_open_picker_state(), 'ego_geometry_ready': False}
+    with pytest.raises(RuntimeError, match='No displayed reconnect input within 15 seconds'):
+        ReconnectInputDisplay(Driver(), capture).wait()
+    assert 15 <= clock[0] < 15.2
+
+
+def reconnect_actions_state(tick=100):
+    return {**reconnect_open_picker_state(), 'displayed_tick': tick, 'menu_bounds': None,
+            'buttons': [{'key': 'B', 'label': 'ACTIONS', 'enabled': True,
+                         'bounds': [10, 620, 100, 40]}]}
+
+
+@pytest.mark.parametrize('change', [None, 'bounds', 'disappears', 'same_tick_change', 'in_place'])
+def test_reconnect_actions_waits_for_same_control_across_advancing_display_ticks(
+        tmp_path, monkeypatch, change):
+    from tools.viewer.selfplay import ReconnectInputDisplay
+    clock = fake_clock(monkeypatch)
+    capture = reconnect_picker_capture(tmp_path)
+    states = [reconnect_actions_state(tick) for tick in [100, 100, 101]]
+    if change == 'bounds':
+        states = [reconnect_actions_state(tick) for tick in [100, 101, 102]]
+        for state in states[1:]: state['buttons'][0]['bounds'][0] = 20
+    elif change == 'disappears':
+        states = [reconnect_actions_state(tick) for tick in [100, 101, 102, 103]]
+        states[1]['buttons'] = []
+    elif change == 'same_tick_change':
+        for state in states[1:]: state['buttons'][0]['bounds'][0] = 20
+    class Driver(Browser):
+        def __init__(self): self.polls = 0
+        def ui(self):
+            index = min(self.polls, len(states) - 1)
+            self.polls += 1
+            if change == 'in_place':
+                state = states[0]
+                state['displayed_tick'] = 99 + self.polls
+                if self.polls >= 2: state['buttons'][0]['bounds'][0] = 20
+                return state
+            return states[index]
+    driver = Driver()
+    proof = ReconnectInputDisplay(driver, capture)
+    button = proof.actions_button('Actions')
+    assert button['key'] == 'B' and button['enabled'] is True
+    assert driver.polls == (4 if change == 'disappears' else 3)
+    assert clock[0] == pytest.approx(.3 if change == 'disappears' else .2)
+    assert proof.displayed_tick == (103 if change == 'disappears' else 102
+                                    if change in ('bounds', 'in_place') else 101)
+
+
+@pytest.mark.parametrize('invalid', ['duplicate', 'wrong_label', 'disabled', 'bool_enabled',
+    'missing_bounds', 'nan_bounds', 'infinite_bounds', 'bool_bounds', 'zero_bounds',
+    'open_menu', 'composer', 'tick', 'bool_tick', 'zone', 'geometry', 'camera', 'debrief'])
+def test_reconnect_actions_refuses_invalid_current_control_before_any_event(
+        tmp_path, monkeypatch, invalid):
+    from tools.viewer.selfplay import ReconnectInputDisplay
+    fake_clock(monkeypatch)
+    state = reconnect_actions_state()
+    button = state['buttons'][0]
+    if invalid == 'duplicate': state['buttons'].append(copy.deepcopy(button))
+    elif invalid == 'wrong_label': button['label'] = 'Orders'
+    elif invalid == 'disabled': button['enabled'] = False
+    elif invalid == 'bool_enabled': button['enabled'] = 1
+    elif invalid == 'missing_bounds': button.pop('bounds')
+    elif invalid == 'nan_bounds': button['bounds'][0] = float('nan')
+    elif invalid == 'infinite_bounds': button['bounds'][0] = float('inf')
+    elif invalid == 'bool_bounds': button['bounds'][0] = True
+    elif invalid == 'zero_bounds': button['bounds'][2] = 0
+    elif invalid == 'open_menu': state['menu_bounds'] = [0, 0, 100, 100]
+    elif invalid == 'composer': state['composer'] = {}
+    elif invalid == 'tick': state['displayed_tick'] = 99
+    elif invalid == 'bool_tick': state['displayed_tick'] = True
+    elif invalid == 'zone': state['displayed_zone'] = 100
+    elif invalid == 'geometry': state['ego_geometry_ready'] = False
+    elif invalid == 'camera': state['camera'] = 'loading'
+    elif invalid == 'debrief': state['debrief'] = True
+    class Driver(Browser):
+        def __init__(self): self.events = []
+        def ui(self): return state
+        def call(self, method, **params): self.events.append(params)
+    driver = Driver()
+    with pytest.raises(RuntimeError):
+        ReconnectInputDisplay(driver, reconnect_picker_capture(tmp_path)).actions_button('Actions')
+    assert driver.events == []
+
+
+@pytest.mark.parametrize('change', ['seat', 'session', 'agent', 'end', 'rewind', 'zone', 'display_rewind'])
+def test_reconnect_actions_refuses_owner_or_tick_loss_during_last_stability_poll(
+        tmp_path, monkeypatch, change):
+    from tools.viewer.selfplay import ReconnectInputDisplay
+    fake_clock(monkeypatch)
+    capture = reconnect_picker_capture(tmp_path)
+    class Driver(Browser):
+        def __init__(self): self.polls = 0
+        def ui(self):
+            self.polls += 1
+            if self.polls == 2 and change != 'display_rewind':
+                row = ({'type': 'hello', 'seat': 1 if change == 'seat' else 0,
+                        'session_id': 'foreign' if change == 'session' else 'original'}
+                       if change in ('seat', 'session') else {'type': 'end'} if change == 'end'
+                       else {'type': 'view', 'obs': {'tick': 99 if change == 'rewind' else 100,
+                             'agent': {'id': 1 if change == 'agent' else 0,
+                                       'zone': 100 if change == 'zone' else 114}}})
+                with capture.path.open('a') as stream: stream.write(json.dumps(row) + '\n')
+            return reconnect_actions_state(110 if self.polls == 1 else 105
+                                            if change == 'display_rewind' else 111)
+    with pytest.raises(RuntimeError, match='selected live scientist|original site, tick'):
+        ReconnectInputDisplay(Driver(), capture).actions_button('Actions')
+
+
+@pytest.mark.parametrize('stalled', ['tick', 'missing', 'changing'])
+def test_reconnect_actions_stability_keeps_original_fifteen_second_deadline(
+        tmp_path, monkeypatch, stalled):
+    from tools.viewer.selfplay import ReconnectInputDisplay
+    clock = fake_clock(monkeypatch)
+    class Driver(Browser):
+        def __init__(self): self.polls = 0
+        def ui(self):
+            self.polls += 1
+            state = reconnect_actions_state(100 if stalled == 'tick' else 100 + self.polls)
+            if stalled == 'missing': state['buttons'] = []
+            elif stalled == 'changing': state['buttons'][0]['bounds'][0] += self.polls
+            return state
+    with pytest.raises(RuntimeError, match='No stable displayed reconnect Actions control within 15 seconds'):
+        ReconnectInputDisplay(Driver(), reconnect_picker_capture(tmp_path)).actions_button('Actions')
+    assert 15 <= clock[0] < 15.2
+
+
+def test_generic_actions_control_keeps_original_half_second_stability(monkeypatch):
+    clock = fake_clock(monkeypatch)
+    class Driver(UIInput):
+        def ui(self): return reconnect_actions_state()
+    assert Driver().button('Actions')['key'] == 'B'
+    assert clock[0] == pytest.approx(.5)
+
+
+@pytest.mark.parametrize('change', ['session', 'end', 'rewind', 'zone'])
+@pytest.mark.parametrize('after_event', [0, 1, 7, 8])
+def test_reconnect_move_rechecks_original_owner_between_actual_key_events(
+        tmp_path, monkeypatch, change, after_event):
+    from tools.viewer.selfplay import ReconnectInputDisplay
+    fake_clock(monkeypatch)
+    capture = reconnect_picker_capture(tmp_path)
+    class Driver(Browser):
+        def __init__(self): self.events = []
+        def ui(self): return reconnect_open_picker_state()
+        def call(self, method, **params):
+            self.events.append(params)
+            if len(self.events) == after_event + 1:
+                row = ({'type': 'hello', 'seat': 0, 'session_id': 'foreign'} if change == 'session'
+                       else {'type': 'end'} if change == 'end' else {'type': 'view', 'obs': {
+                           'tick': 99 if change == 'rewind' else 100,
+                           'agent': {'id': 0, 'zone': 100 if change == 'zone' else 114}}})
+                with capture.path.open('a') as stream:
+                    stream.write(json.dumps(row) + '\n')
+    driver = Driver()
+    proof = ReconnectInputDisplay(driver, capture).wait()
+    with pytest.raises(RuntimeError, match='selected live scientist'):
+        driver.move_keys(['m', '1', '0', '7', 'Enter'],
+                         before_key=lambda: proof.check(driver, capture), before_event=proof.before_event)
+    assert len(driver.events) == after_event + 1
+
+
+@pytest.mark.parametrize('after_event', ['mouseMoved', 'mousePressed'])
+def test_reconnect_picker_refuses_owner_loss_before_press_or_release(tmp_path, monkeypatch, after_event):
+    from tools.viewer.selfplay import ReconnectInputDisplay
+    fake_clock(monkeypatch)
+    capture = reconnect_picker_capture(tmp_path)
+    driver, button = reconnect_picker_driver('menu')
+    driver.ui_state['displayed_zone'] = 114
+    driver.ui_state['displayed_tick'] = 100
+    proof = ReconnectInputDisplay(driver, capture).wait()
+    events = []
+    def call(method, **params):
+        events.append(params['type'])
+        if params['type'] == after_event:
+            with capture.path.open('a') as stream:
+                stream.write('{"type":"hello","seat":0,"session_id":"foreign"}\n')
+    driver.call = call
+    with pytest.raises(RuntimeError, match='selected live scientist'):
+        driver.reconnect_picker_click(button, mission='reconnect_expedition', entry='menu', before_input=proof.owner)
+    assert events == (['mouseMoved'] if after_event == 'mouseMoved' else ['mouseMoved', 'mousePressed'])
+
+
+@pytest.mark.parametrize('after_event', range(9))
+@pytest.mark.parametrize('change', ['tick', 'site', 'geometry', 'camera', 'debrief'])
+def test_reconnect_each_key_event_refuses_new_display_loss(
+        tmp_path, monkeypatch, change, after_event):
+    from tools.viewer.selfplay import ReconnectInputDisplay
+    clock = fake_clock(monkeypatch)
+    capture = reconnect_picker_capture(tmp_path)
+    class Driver(Browser):
+        def __init__(self):
+            self.state, self.events = reconnect_open_picker_state(), []
+        def ui(self): return self.state
+        def call(self, method, **params):
+            self.events.append(params)
+            if len(self.events) == after_event + 1:
+                self.state = {**self.state, **{'tick': {'displayed_tick': 99},
+                    'site': {'displayed_zone': 100}, 'geometry': {'ego_geometry_ready': False},
+                    'camera': {'camera': 'loading'}, 'debrief': {'debrief': True}}[change]}
+    driver = Driver()
+    proof = ReconnectInputDisplay(driver, capture).wait()
+    with pytest.raises(RuntimeError, match='Reconnect input display'):
+        driver.move_keys(['m', '1', '0', '7', 'Enter'], before_key=proof.owner,
+                         before_event=proof.before_event)
+    assert len(driver.events) == after_event + 1 and clock[0] == 0
+
+
+@pytest.mark.parametrize('entry', ['menu', 'choice'])
+@pytest.mark.parametrize('after_event', ['mouseMoved', 'mousePressed'])
+@pytest.mark.parametrize('change', ['tick', 'site', 'geometry', 'camera', 'debrief'])
+def test_reconnect_mouse_press_and_release_refuse_new_display_loss(
+        tmp_path, monkeypatch, entry, after_event, change):
+    from tools.viewer.selfplay import ReconnectInputDisplay
+    clock = fake_clock(monkeypatch)
+    capture = reconnect_picker_capture(tmp_path)
+    driver, button = reconnect_picker_driver(entry)
+    driver.ui_state.update(displayed_tick=100, displayed_zone=114)
+    proof = ReconnectInputDisplay(driver, capture).wait()
+    events = []
+    def call(method, **params):
+        events.append(params['type'])
+        if params['type'] == after_event:
+            driver.ui_state = {**driver.ui_state, **{'tick': {'displayed_tick': 99},
+                'site': {'displayed_zone': 100}, 'geometry': {'ego_geometry_ready': False},
+                'camera': {'camera': 'loading'}, 'debrief': {'debrief': True}}[change]}
+    driver.call = call
+    with pytest.raises(RuntimeError, match='Reconnect input display'):
+        driver.reconnect_picker_click(button, mission='reconnect_expedition', entry=entry, before_input=proof.owner)
+    assert events == (['mouseMoved'] if after_event == 'mouseMoved' else ['mouseMoved', 'mousePressed'])
+    assert clock[0] == 0
+
+
+@pytest.mark.parametrize('entry', ['menu', 'choice'])
+@pytest.mark.parametrize('change', ['bounds', 'disabled', 'label', 'duplicate', 'removed', 'context'])
+def test_reconnect_pointer_movement_requires_same_current_button_before_press(
+        monkeypatch, entry, change):
+    fake_clock(monkeypatch)
+    driver, button = reconnect_picker_driver(entry)
+    events = []
+    def call(method, **params):
+        events.append(params['type'])
+        if params['type'] == 'mouseMoved':
+            state = copy.deepcopy(driver.ui_state)
+            current = state['buttons'][0]
+            if change == 'bounds': current['bounds'][0] += 10
+            elif change == 'disabled': current['enabled'] = False
+            elif change == 'label': current['label'] = 'FOREIGN'
+            elif change == 'duplicate': state['buttons'].append(copy.deepcopy(current))
+            elif change == 'removed': state['buttons'] = []
+            else: state['menu_bounds'] = [10, 20, 100, 60] if entry == 'menu' else None
+            driver.ui_state = state
+    driver.call = call
+    with pytest.raises(RuntimeError, match='Reconnect picker'):
+        driver.reconnect_picker_click(button, mission='reconnect_expedition', entry=entry)
+    assert events == ['mouseMoved']
+
+
+@pytest.mark.parametrize('entry', ['menu', 'choice'])
+def test_reconnect_release_permits_real_menu_transition_with_complete_same_owner(
+        tmp_path, monkeypatch, entry):
+    from tools.viewer.selfplay import ReconnectInputDisplay
+    clock = fake_clock(monkeypatch)
+    capture = reconnect_picker_capture(tmp_path)
+    driver, button = reconnect_picker_driver(entry)
+    driver.ui_state.update(displayed_tick=100, displayed_zone=114)
+    proof = ReconnectInputDisplay(driver, capture).wait()
+    events = []
+    def call(method, **params):
+        events.append(params['type'])
+        if params['type'] == 'mousePressed':
+            driver.ui_state = {**driver.ui_state, 'menu_bounds': None if entry == 'choice' else [10, 20, 100, 60],
+                               'buttons': [] if entry == 'choice' else [{'key': '1', 'label': 'gather'}]}
+    driver.call = call
+    driver.reconnect_picker_click(button, mission='reconnect_expedition', entry=entry, before_input=proof.owner)
+    assert events == ['mouseMoved', 'mousePressed', 'mouseReleased'] and clock[0] == 0
+
+
+@pytest.mark.parametrize('change', [None, 'session', 'end', 'third_zone', 'rewind'])
+def test_reconnect_arrival_preserves_original_owner_and_expected_destination(
+        tmp_path, monkeypatch, change):
+    from tools.viewer.selfplay import ReconnectInputDisplay
+    clock = fake_clock(monkeypatch)
+    capture = reconnect_picker_capture(tmp_path)
+    class Driver(Browser):
+        def __init__(self): pass
+        def ui(self): return {**reconnect_open_picker_state(), 'displayed_tick': 120, 'displayed_zone': 107}
+    proof = ReconnectInputDisplay(Driver(), capture, arrival_zone=107)
+    if change == 'session': row = {'type': 'hello', 'seat': 0, 'session_id': 'foreign'}
+    elif change == 'end': row = {'type': 'end'}
+    else: row = {'type': 'view', 'obs': {'tick': 99 if change == 'rewind' else 120,
+                                       'agent': {'id': 0, 'zone': 100 if change == 'third_zone' else 107}}}
+    with capture.path.open('a') as stream:
+        stream.write(json.dumps(row) + '\n')
+    if change:
+        with pytest.raises(RuntimeError, match='selected live scientist'): proof.arrive()
+    else:
+        assert proof.arrive() is proof
+        assert proof.required_tick == 120 and proof.display_zone == 107 and clock[0] == 0
+
+
+def test_reconnect_input_changes_preserve_screenshot_settle_and_duplicate_receipt_observation(
+        tmp_path, monkeypatch):
+    clock = fake_clock(monkeypatch)
+    class Driver(UIInput):
+        def ui(self): return reconnect_open_picker_state()
+    Driver().displayed(100, 114)
+    assert clock[0] == .25
+    capture = reconnect_picker_capture(tmp_path)
+    offset = len(capture.refresh())
+    row = {'type': 'result', 'tool': 'build', 'turn_id': 1, 'arguments': {'structure': 'CommRelay'},
+           'content': '{"status":"queued"}'}
+    with capture.path.open('a') as stream:
+        stream.write(json.dumps(row) + '\n')
+    capture.single_receipt(offset, 'build')
+    assert clock[0] == pytest.approx(.65)
+    with capture.path.open('a') as stream:
+        stream.write(json.dumps({**row, 'turn_id': 2}) + '\n')
+    with pytest.raises(RuntimeError, match='also submitted commands'):
+        capture.single_receipt(offset, 'build')
+
+
+@pytest.mark.parametrize('incomplete', ['menu', 'nan_menu', 'empty_rows', 'disabled',
+    'duplicate', 'unicode', 'nan_button', 'stale_tick', 'bool_tick', 'wrong_zone',
+    'missing_zone', 'geometry', 'camera', 'debrief', 'composer'])
+def test_reconnect_waits_for_actual_picker_instead_of_fixed_pacing(
+        tmp_path, monkeypatch, incomplete):
+    from tools.viewer.selfplay import wait_for_action_picker
+    clock = fake_clock(monkeypatch)
+    capture = reconnect_picker_capture(tmp_path)
+    bad = reconnect_open_picker_state()
+    if incomplete == 'menu': bad['menu_bounds'] = None
+    elif incomplete == 'nan_menu': bad['menu_bounds'][0] = float('nan')
+    elif incomplete == 'empty_rows': bad['buttons'] = []
+    elif incomplete == 'disabled': bad['buttons'][0]['enabled'] = False
+    elif incomplete == 'duplicate': bad['buttons'].append(dict(bad['buttons'][0]))
+    elif incomplete == 'unicode': bad['buttons'][0]['key'] = '\u0661'
+    elif incomplete == 'nan_button': bad['buttons'][0]['bounds'][0] = float('nan')
+    elif incomplete == 'stale_tick': bad['displayed_tick'] = 99
+    elif incomplete == 'bool_tick': bad['displayed_tick'] = True
+    elif incomplete == 'wrong_zone': bad['displayed_zone'] = 100
+    elif incomplete == 'missing_zone': bad.pop('displayed_zone')
+    elif incomplete == 'geometry': bad['ego_geometry_ready'] = False
+    elif incomplete == 'camera': bad['camera'] = 'loading'
+    elif incomplete == 'debrief': bad['debrief'] = True
+    elif incomplete == 'composer': bad['composer'] = {}
+    samples = []
+    class Driver(Browser):
+        def __init__(self): pass
+        def ui(self):
+            samples.append(clock[0])
+            return bad if clock[0] < .2 else reconnect_open_picker_state()
+    wait_for_action_picker(Driver(), capture, 'reconnect_expedition')
+    assert samples == pytest.approx([0, .1, .2])
+    assert clock[0] == pytest.approx(.2)
+
+
+@pytest.mark.parametrize('change', ['seat', 'session', 'agent', 'bool_agent', 'end', 'rewind'])
+def test_reconnect_picker_refuses_owner_loss_during_readiness(
+        tmp_path, monkeypatch, change):
+    from tools.viewer.selfplay import wait_for_action_picker
+    fake_clock(monkeypatch)
+    capture = reconnect_picker_capture(tmp_path)
+    class Driver(Browser):
+        def __init__(self): pass
+        def ui(self):
+            row = ({'type': 'hello', 'seat': 1 if change == 'seat' else 0,
+                    'session_id': 'foreign' if change == 'session' else 'original'}
+                   if change in ('seat', 'session') else {'type': 'end'}
+                   if change == 'end' else {'type': 'view', 'obs': {
+                       'tick': 99 if change == 'rewind' else 100,
+                       'agent': {'id': True if change == 'bool_agent' else 1
+                                 if change == 'agent' else 0, 'zone': 114}}})
+            with capture.path.open('a') as stream:
+                stream.write(json.dumps(row) + '\n')
+            return reconnect_open_picker_state()
+    with pytest.raises(RuntimeError, match='selected live scientist'):
+        wait_for_action_picker(Driver(), capture, 'reconnect_expedition')
+
+
+@pytest.mark.parametrize('change', ['seat', 'session', 'agent', 'end', 'rewind', 'zone'])
+@pytest.mark.parametrize('boundary', ['button', 'menu_press', 'sound', 'screenshot',
+                                     'choice_click_poll', 'pointer_move'])
+def test_reconnect_picker_rechecks_owner_after_required_screenshot(
+        tmp_path, monkeypatch, change, boundary):
+    import ast
+    from types import SimpleNamespace
+    from tools.viewer import selfplay
+    fake_clock(monkeypatch)
+    capture = reconnect_picker_capture(tmp_path)
+    events, witnesses = [], []
+    class Driver(Browser):
+        def __init__(self):
+            from io import StringIO
+            self.opened, self.witnessed, self.changed = False, False, False
+            self.choice_reads = 0
+            self.button_reads = 0
+            self.ui_log = StringIO()
+        def mutate(self, at):
+            if at != boundary or self.changed:
+                return
+            self.changed = True
+            row = ({'type': 'hello', 'seat': 1 if change == 'seat' else 0,
+                    'session_id': 'foreign' if change == 'session' else 'original'}
+                   if change in ('seat', 'session') else {'type': 'end'}
+                   if change == 'end' else {'type': 'view', 'obs': {
+                       'tick': 99 if change == 'rewind' else 100,
+                       'agent': {'id': 1 if change == 'agent' else 0,
+                                 'zone': 100 if change == 'zone' else 114}}})
+            with capture.path.open('a') as stream:
+                stream.write(json.dumps(row) + '\n')
+        def displayed(self, tick): assert tick == 100
+        def ui(self):
+            if not self.opened and not self.witnessed:
+                self.button_reads += 1
+                if self.button_reads == 2:
+                    self.mutate('button')
+            if self.witnessed:
+                self.choice_reads += 1
+                if self.choice_reads == 2:
+                    self.mutate('choice_click_poll')
+            state = reconnect_open_picker_state()
+            state['displayed_tick'] += self.button_reads
+            if self.opened:
+                state['buttons'][0]['label'] = '1 build comm relay'
+            else:
+                state['menu_bounds'] = None
+                state['buttons'] = [{'key': 'B', 'label': 'ACTIONS', 'enabled': True,
+                                     'bounds': [10, 620, 100, 40]}]
+            return state
+        def call(self, method, **params):
+            assert method == 'Input.dispatchMouseEvent'
+            events.append((params['type'], params['y']))
+            if self.witnessed and params['type'] == 'mouseMoved':
+                self.mutate('pointer_move')
+            if params['type'] == 'mousePressed' and params['y'] > 600:
+                self.opened = True
+                self.mutate('menu_press')
+            elif params['type'] == 'mousePressed':
+                pytest.fail('Owner loss dispatched a world choice')
+        def check_menu_sound(self):
+            witnesses.append('bounds')
+            self.mutate('sound')
+        def checked_screenshot(self, target):
+            witnesses.append(target.name)
+            self.mutate('screenshot')
+            self.witnessed = True
+    tree = ast.parse(Path(selfplay.__file__).read_text())
+    run = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'run')
+    pick = next(node for node in run.body if isinstance(node, ast.FunctionDef) and node.name == 'pick')
+    ns = dict(vars(selfplay), driver=Driver(), capture=capture, out=tmp_path,
+              args=SimpleNamespace(mission='reconnect_expedition', enable_sound=True))
+    exec(compile(ast.fix_missing_locations(ast.Module(body=[pick], type_ignores=[])),
+                 str(selfplay.__file__), 'exec'), ns)
+    with pytest.raises(RuntimeError, match='selected live scientist'):
+        ns['pick']('Actions', 'build comm relay', 'build')
+    assert not any(kind == 'mousePressed' and y < 600 for kind, y in events)
+    assert witnesses == ([] if boundary in ('button', 'menu_press')
+                         else ['bounds', 'actions-menu.png'])
+    assert not any(row.get('type') == 'result' for row in capture.refresh())
+
+
+def test_reconnect_picker_never_appearing_keeps_original_wait_deadline(tmp_path, monkeypatch):
+    from tools.viewer.selfplay import wait_for_action_picker
+    clock = fake_clock(monkeypatch)
+    capture = reconnect_picker_capture(tmp_path)
+    class Driver(Browser):
+        def __init__(self): pass
+        def ui(self):
+            return {**reconnect_open_picker_state(), 'menu_bounds': None}
+    with pytest.raises(RuntimeError, match='No displayed action picker within 15 seconds'):
+        wait_for_action_picker(Driver(), capture, 'reconnect_expedition')
+    assert 15 <= clock[0] < 15.2
+
+
+@pytest.mark.parametrize('missing', ['bounds', 'numbered_rows'])
+def test_habitat_menu_readiness_refuses_incomplete_picker(tmp_path, monkeypatch, missing):
+    from tools.viewer.selfplay import wait_for_action_picker
+    clock = fake_clock(monkeypatch)
+    path = tmp_path / 'seat.jsonl'
+    path.write_text('{"type":"hello","seat":0}\n'
+                    '{"type":"view","obs":{"tick":100,"agent":{"id":0}}}\n')
+    capture = Capture(path)
+    class Driver(Browser):
+        def __init__(self): pass
+        def ui(self):
+            return {'menu_bounds': None if missing == 'bounds' else [0, 0, 20, 20],
+                    'buttons': [] if missing == 'numbered_rows' else [{'key': '1'}]}
+    with pytest.raises(RuntimeError, match='No displayed action picker within 15 seconds'):
+        wait_for_action_picker(Driver(), capture, 'changing_habitat')
+    assert 15 <= clock[0] < 15.2
+
+
+@pytest.mark.parametrize('native', [False, True])
+def test_reconnect_without_pending_habitat_input_preserves_original_settle_and_sound(
+        tmp_path, monkeypatch, native):
+    from tools.viewer.selfplay import reconnect_player, reconnect_to_habitat
+    clock = fake_clock(monkeypatch)
+    path = tmp_path / 'seat.jsonl'
+    path.write_text('{"type":"hello","seat":0}\n'
+                    '{"type":"view","obs":{"tick":10,"agent":{"id":0,"zone":100}}}\n')
+    capture = Capture(path)
+    events = []
+    class Model:
+        def __init__(self):
+            from types import SimpleNamespace
+            self.process = SimpleNamespace(pid=123)
+            self.video = SimpleNamespace(verify_native_audio=lambda pid: events.append('native-audio'))
+        def reconnect(self):
+            events.append('reconnect')
+            with path.open('a') as stream:
+                stream.write('{"type":"hello","seat":0}\n'
+                             '{"type":"view","obs":{"tick":26,"agent":{"id":0,"zone":100}}}\n')
+        def focus(self): events.append('focus')
+        def displayed(self, tick):
+            assert clock[0] == 2 and tick == 26
+            events.append('displayed')
+        def framed(self): events.append('framed')
+        def assert_viewport(self): events.append('viewport')
+        def checked_screenshot(self, path): events.append(path.name)
+        def enable_sound(self, out): events.append('sound')
+        def check_audio_output(self, out, name=None):
+            events.append('audio-before' if name else 'audio-after')
+    class Web(Model, Browser): pass
+    class Local(Model, Native): pass
+    checks = []
+    driver = Local() if native else Web()
+    if native:
+        reconnect_to_habitat(driver, lambda **kw: reconnect_player(
+            driver, capture, tmp_path, checks, True, **kw),
+            lambda target: events.append(('move', target)), 107)
+    else:
+        reconnect_player(driver, capture, tmp_path, checks, True)
+    assert events == (['reconnect', 'focus', 'displayed', 'framed', 'reconnected.png', 'native-audio', ('move', 107)]
+                      if native else ['audio-before', 'reconnect', 'displayed', 'framed', 'viewport',
+                                      'reconnected.png', 'sound', 'audio-after'])
+    assert checks[-1] == 'reconnect preserves selected scientist and advancing work'
+
+
+@pytest.mark.parametrize('failure', [None, *[stage + '_' + drift
+    for stage in ('before_open', 'displayed', 'button', 'picker', 'witness', 'choose', 'paging')
+    for drift in ('end', 'seat', 'owner')], 'missing_bounds', 'missing_numbers',
+    'missing_receipt', 'refused_receipt', 'disabled', 'ambiguous'])
+def test_actual_habitat_pick_refuses_observed_owner_or_end_before_real_choice(
+        tmp_path, monkeypatch, failure):
+    """Run the actual nested pick with inherited button/display/choice behavior."""
+    import ast
+    from types import SimpleNamespace
+    from tools.viewer import selfplay
+    clock = fake_clock(monkeypatch)
+    path = tmp_path / 'seat.jsonl'
+    capture = Capture(path)
+    obs = {'tick': 100, 'agent': {'id': 0, 'zone': 100}}
+    events = []
+    def append(row):
+        with path.open('a') as stream:
+            stream.write(json.dumps(row) + '\n')
+    append({'type': 'hello', 'seat': 0})
+    append({'type': 'view', 'obs': obs})
+    injected = []
+    def drift(stage):
+        if failure and failure.startswith(stage + '_') and not injected:
+            injected.append(stage)
+            if failure.endswith('_end'):
+                append({'type': 'end', 'outcome': 'win'})
+            elif failure.endswith('_seat'):
+                append({'type': 'hello', 'seat': 1})
+                if stage != 'before_open':
+                    obs['agent']['id'] = 1
+                append({'type': 'view', 'obs': obs})
+            else:
+                obs['agent']['id'] = 1
+                append({'type': 'view', 'obs': obs})
+    drift('before_open')
+
+    class Driver(Browser):
+        def __init__(self):
+            self.opened = None
+            self.witness = False
+            self.page = 0
+        def displayed(self, *args):
+            value = UIInput.displayed(self, *args)
+            drift('displayed')
+            return value
+        def button(self, label):
+            value = UIInput.button(self, label)
+            drift('button')
+            return value
+        def ui(self):
+            state = {'camera': 'ego', 'ego_geometry_ready': True, 'displayed_tick': 100,
+                     'buttons': [{'key': 'a', 'label': 'Actions', 'enabled': True,
+                                  'bounds': [0, 0, 20, 20]}]}
+            if self.opened is not None:
+                elapsed = clock[0] - self.opened
+                if elapsed >= .2:
+                    drift('picker')
+                if self.witness:
+                    drift('choose' if not self.page else 'paging')
+                if elapsed >= .39 and failure != 'missing_bounds':
+                    state['menu_bounds'] = [0, 0, 20, 20]
+                if elapsed >= .29 and failure != 'missing_numbers':
+                    paging = failure and failure.startswith('paging_') and not self.page
+                    state['buttons'].append({'key': '9' if paging else '1',
+                        'label': 'More actions' if paging else 'deposit Fuel rod',
+                        'enabled': failure != 'disabled', 'bounds': [0, 0, 20, 20]})
+                    if failure == 'ambiguous':
+                        state['buttons'].append(dict(state['buttons'][-1], key='2'))
+            return state
+        def press(self, button):
+            events.append(button['key'])
+            if button['key'] == 'a':
+                self.opened = clock[0]
+            elif button['key'] == '9':
+                self.page += 1
+            elif failure != 'missing_receipt':
+                append({'type': 'result', 'tool': 'deposit', 'turn_id': 1,
+                        'arguments': {}, 'content': json.dumps({
+                            'status': 'refused' if failure == 'refused_receipt' else 'queued'})})
+        def checked_screenshot(self, target):
+            assert target.name == 'actions-menu.png'
+            events.append('witness')
+            self.witness = True
+            drift('witness')
+
+    # The nested production body is the test subject, including its guard
+    # placement. The OS click and journal producer alone are fixtures.
+    tree = ast.parse(Path(selfplay.__file__).read_text())
+    run = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'run')
+    pick = next(node for node in run.body if isinstance(node, ast.FunctionDef) and node.name == 'pick')
+    namespace = dict(vars(selfplay), driver=Driver(), capture=capture,
+                     args=SimpleNamespace(mission='changing_habitat', enable_sound=False), out=tmp_path)
+    exec(compile(ast.fix_missing_locations(ast.Module(body=[pick], type_ignores=[])),
+                 str(selfplay.__file__), 'exec'), namespace)
+    if failure:
+        with pytest.raises(RuntimeError):
+            namespace['pick']('Actions', ('deposit', 'Fuel rod'), 'deposit')
+        if failure not in ('missing_receipt', 'refused_receipt'):
+            assert '1' not in events and '2' not in events
+        if failure.startswith(('before_open_', 'displayed_', 'button_')):
+            assert events == []
+    else:
+        receipt = namespace['pick']('Actions', ('deposit', 'Fuel rod'), 'deposit')
+        assert receipt['tool'] == 'deposit'
+        assert events == ['a', 'witness', '1']
+        assert clock[0] >= 1.5
+
+
+@pytest.mark.parametrize('certificate', [None, {}, 'malformed',
+                                         {'input_frames': 1, 'output_frames': 1}])
+def test_native_acquisition_refuses_malformed_certificate(tmp_path, monkeypatch, certificate):
+    recorder, _ = _native_timestamp_gap_fixture(tmp_path, monkeypatch)
+    try:
+        recorder.native_pause()
+        recorder.segments[0].update(start=0, end=1, source_timing=certificate)
+        with pytest.raises(RuntimeError, match='native acquisition'):
+            recorder.native_finish(1)
+        assert not (tmp_path / 'session-aligned-0.mp4').exists()
+    finally:
+        recorder.log.close()
+
+
+def test_native_acquisition_binds_certificate_to_selected_video(tmp_path, monkeypatch):
+    recorder, _ = _native_timestamp_gap_fixture(tmp_path, monkeypatch)
+    try:
+        recorder.native_pause()
+        assert recorder.segments[0]['source_timing']['output_frames'] == 30
+        other = tmp_path / 'other.mp4'
+        _session_audio_ffmpeg(['-f', 'lavfi', '-i', 'color=blue:s=320x180:r=30:d=0.8',
+                              '-c:v', 'libx264', '-pix_fmt', 'yuv420p', str(other)])
+        recorder.segments[0].update(path=str(other), start=0, end=1)
+        with pytest.raises(RuntimeError, match='native acquisition'):
+            recorder.native_finish(1)
+        assert not (tmp_path / 'session-aligned-0.mp4').exists()
+    finally:
+        recorder.log.close()
+
+
+def test_native_acquisition_refuses_extra_malformed_source_frame(tmp_path, monkeypatch):
+    from tools.viewer.session_video import native_acquisition_timing
+    recorder, _ = _native_timestamp_gap_fixture(tmp_path, monkeypatch)
+    try:
+        recorder.native_pause()
+        log = (tmp_path / 'session-video.log').read_text()
+        log += '\n[showinfo@source_0 @ 0x123] n: 27 pts: N/A pts_time:N/A'
+        with pytest.raises(RuntimeError, match='native acquisition'):
+            native_acquisition_timing(log, '0', 30)
+    finally:
+        recorder.log.close()
+
+
+@pytest.mark.parametrize('key,value', [
+    ('input_frames', True), ('input_frames', 0), ('duplicated_frames', -1),
+    ('dropped_frames', 31), ('input_time_base', '0/30'), ('input_time_base', 'invalid'),
+    ('max_input_gap_seconds', float('nan')), ('max_input_gap_seconds', -.1),
+    ('max_input_gap_seconds', .3), ('max_input_gap_limit_seconds', 1),
+    ('hold_drop_frame_limit', True), ('hold_drop_frame_limit', 60),
+])
+def test_native_acquisition_refuses_invalid_certificate_bounds(tmp_path, monkeypatch, key, value):
+    recorder, _ = _native_timestamp_gap_fixture(tmp_path, monkeypatch)
+    try:
+        recorder.native_pause()
+        recorder.segments[0].update(start=0, end=1)
+        recorder.segments[0]['source_timing'][key] = value
+        with pytest.raises(RuntimeError, match='native acquisition'):
+            recorder.native_finish(1)
+        assert not (tmp_path / 'session-aligned-0.mp4').exists()
+    finally:
+        recorder.log.close()
+
+
+def test_native_acquisition_composes_valid_bound_certificate(tmp_path, monkeypatch):
+    recorder, _ = _native_timestamp_gap_fixture(tmp_path, monkeypatch)
+    try:
+        recorder.native_pause()
+        recorder.segments[0].update(start=0, end=1.1)
+        recorder.witnesses = [{'path': 'scene.png', 'elapsed': .5, 'field': True}]
+        recorder.native_finish(1.1)
+        assert recorder.native_composition[0]['source_frames'] == 30
+        assert recorder.native_composition[0]['held_tail_frames'] == 3
+        assert recorder.witnesses == [{'path': 'scene.png', 'elapsed': .5, 'field': True}]
+        assert recorder.video.exists()
+    finally:
+        recorder.log.close()
+
+
 def test_timed_out_native_module_acquisition_discovers_and_unloads_only_its_owned_sink(tmp_path, monkeypatch):
     import subprocess
     from types import SimpleNamespace
@@ -4093,6 +6184,1027 @@ def test_crew_demo_complete_window_allows_identical_updates(crew_demo_journal, t
     recorded = fixture.run(tmp_path)
     assert recorded['status'] == 'schedule-complete'
     assert len(recorded['commands']) == len(fixture.events) == 10
+
+
+@pytest.mark.parametrize('elapsed, color, accepted', [
+    (1.2, 'scene', True), (1.4, 'scene', False), (1.5, 'scene', False),
+    (1.2, 'black', False)])
+def test_native_movie_keeps_late_open_window_witness_and_real_reconnect_gap(
+        tmp_path, monkeypatch, elapsed, color, accepted):
+    import shutil
+    from tools.viewer import session_video
+    if not shutil.which('ffmpeg') or not shutil.which('ffprobe'):
+        pytest.skip('ffmpeg is an optional capture tool')
+    first, second = tmp_path / 'first.mp4', tmp_path / 'second.mp4'
+    for path, frames in [(first, 32), (second, 20)]:
+        source = ('color=black:s=320x180:r=30' if path == first and color == 'black'
+                  else 'testsrc2=s=320x180:r=30')
+        _session_audio_ffmpeg(['-f', 'lavfi', '-i', source,
+                              '-frames:v', str(frames), '-c:v', 'libx264',
+                              '-pix_fmt', 'yuv420p', str(path)])
+    original = [path.read_bytes() for path in [first, second]]
+    recorder = session_video.SessionVideo(tmp_path, 30, 10)
+    recorder.segments = [
+        {'path': str(first), 'start': .1, 'end': 1.315},
+        {'path': str(second), 'start': 1.63, 'end': 2.315}]
+    recorder.native_pause = lambda: None
+    recorder.close_native_audio = lambda: None
+    recorder.witnesses = [{'path': 'actual-window-screenshot.png',
+                          'elapsed': elapsed, 'field': False}]
+    run = session_video.subprocess.run
+    def bounded(command, **kwargs):
+        if command[0] == 'ffmpeg':
+            command = [command[0], '-threads', '2', '-filter_threads', '2',
+                       *command[1:-1], '-threads', '2', command[-1]]
+        return run(command, **kwargs)
+    monkeypatch.setattr(session_video.subprocess, 'run', bounded)
+    try:
+        recorder.finalize(2.315)
+    finally:
+        recorder.log.close()
+    if accepted:
+        assert not recorder.errors, recorder.errors
+    else:
+        assert any('Blank displayed capture' in error for error in recorder.errors), recorder.errors
+    assert recorder.witnesses[0]['elapsed'] == elapsed
+    assert [path.read_bytes() for path in [first, second]] == original
+    composed = recorder.native_composition
+    assert [(row['first_frame'], row['end_frame'], row['gap_frames']) for row in composed] == [
+        (3, 39, 3), (49, 69, 10)]
+    assert [(row['source_frames'], row['held_tail_frames']) for row in composed] == [(32, 4), (20, 0)]
+
+
+@pytest.mark.parametrize('start, end, fps, previous', [
+    (float('nan'), 1, 30, 0), (0, float('inf'), 30, 0),
+    (-1, 1, 30, 0), (1, 1, 30, 0), (2, 1, 30, 0),
+    (0, 1, 0, 0), (0, 1, True, 0), (False, 1, 30, 0),
+    (.1, 1, 30, 4), (0, .001, 30, 0)])
+def test_native_movie_refuses_invalid_frame_intervals(start, end, fps, previous):
+    from tools.viewer.session_video import native_interval_frames
+    with pytest.raises(RuntimeError, match='native recording interval'):
+        native_interval_frames(start, end, fps, previous)
+
+
+@pytest.mark.parametrize('frames, source_fps', [(37, 30), (3, 30), (32, 15)])
+def test_native_movie_refuses_overlong_missing_tail_or_wrong_clock(
+        tmp_path, frames, source_fps):
+    import shutil
+    from tools.viewer.session_video import SessionVideo
+    if not shutil.which('ffmpeg') or not shutil.which('ffprobe'):
+        pytest.skip('ffmpeg is an optional capture tool')
+    source = tmp_path / 'recorded.mp4'
+    _session_audio_ffmpeg(['-f', 'lavfi', '-i', f'testsrc2=s=320x180:r={source_fps}',
+                          '-frames:v', str(frames), '-c:v', 'libx264',
+                          '-pix_fmt', 'yuv420p', str(source)])
+    original = source.read_bytes()
+    recorder = SessionVideo(tmp_path, 30, 10)
+    recorder.segments = [{'path': str(source), 'start': .1, 'end': 1.315}]
+    recorder.native_pause = lambda: None
+    recorder.close_native_audio = lambda: None
+    try:
+        with pytest.raises(RuntimeError, match='Invalid or overlong'):
+            recorder.native_finish(1.315)
+    finally:
+        recorder.log.close()
+    assert source.read_bytes() == original
+    assert not (tmp_path / 'session-aligned-0.mp4').exists()
+
+
+def test_native_movie_refuses_real_source_timestamp_hole(tmp_path):
+    import shutil
+    import subprocess
+    from tools.viewer.session_video import SessionVideo
+    if not shutil.which('ffmpeg') or not shutil.which('ffprobe'):
+        pytest.skip('ffmpeg is an optional capture tool')
+    source = tmp_path / 'recorded.mp4'
+    _session_audio_ffmpeg([
+        '-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=30', '-frames:v', '32',
+        '-vf', r'setpts=PTS+if(gte(N\,16)\,1/TB\,0)', '-fps_mode', 'vfr',
+        '-c:v', 'libx264', '-pix_fmt', 'yuv420p', str(source)])
+    original = source.read_bytes()
+    video = json.loads(subprocess.check_output([
+        'ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_streams',
+        '-of', 'json', str(source)], timeout=10))['streams'][0]
+    assert video['nb_frames'] == '32' and video['r_frame_rate'] == '30/1'
+    assert video['start_time'] == '0.000000'
+    assert video['avg_frame_rate'] != '30/1' and float(video['duration']) > 2
+    recorder = SessionVideo(tmp_path, 30, 10)
+    recorder.segments = [{'path': str(source), 'start': .1, 'end': 1.315}]
+    recorder.native_pause = lambda: None
+    recorder.close_native_audio = lambda: None
+    recorder.witnesses = [{'path': 'actual-window-screenshot.png', 'elapsed': 1.2,
+                          'field': False}]
+    try:
+        with pytest.raises(RuntimeError, match='source clock'):
+            recorder.native_finish(1.315)
+    finally:
+        recorder.log.close()
+    assert source.read_bytes() == original
+    assert recorder.witnesses[0]['elapsed'] == 1.2
+    assert not (tmp_path / 'session-aligned-0.mp4').exists()
+    assert not (tmp_path / 'session-gap-0.mp4').exists()
+
+
+def _native_timestamp_gap_fixture(tmp_path, monkeypatch, missing=3):
+    import os
+    import shutil
+    import subprocess
+    from tools.viewer import session_video
+    if not shutil.which('ffmpeg') or not shutil.which('ffprobe'):
+        pytest.skip('ffmpeg is an optional capture tool')
+    source = tmp_path / 'input.mp4'
+    _session_audio_ffmpeg([
+        '-f', 'lavfi', '-i',
+        "color=red:s=320x180:r=30:d=1,drawbox=color=blue:t=fill:enable='gte(t,0.5)'",
+        '-vf', rf'select=not(between(n\,5\,{4 + missing}))',
+        '-fps_mode', 'vfr', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', str(source)])
+    original = source.read_bytes()
+    recorder = session_video.SessionVideo(tmp_path, 30, 2)
+    recorder.env, recorder.segments = dict(os.environ, DISPLAY='fixture'), []
+    encoder = recorder.encoder
+    def recorded_input(inputs, env=None):
+        # Substitute only the unavailable X11 device. Exercise the production
+        # native filters, output timing arguments and encoder unchanged.
+        assert inputs[:2] == ['-f', 'x11grab']
+        encoder(['-i', str(source), *inputs[inputs.index('-t'):]], env)
+    monkeypatch.setattr(recorder, 'encoder', recorded_input)
+    popen = subprocess.Popen
+    def bounded(command, **kwargs):
+        if command[0] == 'ffmpeg':
+            command = [command[0], '-threads', '2', '-filter_threads', '1',
+                       *command[1:-1], '-threads', '2', command[-1]]
+        return popen(command, **kwargs)
+    monkeypatch.setattr(session_video.subprocess, 'Popen', bounded)
+    recorder.native_window(1)
+    assert recorder.process.wait(timeout=15) == 0
+    assert source.read_bytes() == original
+    return recorder, source
+
+
+def test_native_acquisition_keeps_elapsed_scene_time_across_short_input_gap(tmp_path, monkeypatch):
+    import subprocess
+    from fractions import Fraction
+    recorder, source = _native_timestamp_gap_fixture(tmp_path, monkeypatch)
+    try:
+        recorder.native_pause()
+        path = Path(recorder.segments[0]['path'])
+        stream = json.loads(subprocess.check_output([
+            'ffprobe', '-v', 'error', '-show_streams', '-show_frames', '-of', 'json',
+            str(path)], timeout=10))
+        video, = stream['streams']
+        # Three absent input positions must hold real elapsed time. Compressing
+        # them would move the later blue scene from 0.5s to 0.4s.
+        assert video['nb_frames'] == '30'
+        assert video['avg_frame_rate'] == '30/1'
+        assert float(video['duration']) == 1
+        assert [row['best_effort_timestamp'] * Fraction(video['time_base'])
+                for row in stream['frames']] == [Fraction(i, 30) for i in range(30)]
+        for elapsed, blue in [(.4, False), (.5, True), (.9, True)]:
+            pixels = subprocess.check_output([
+                'ffmpeg', '-v', 'error', '-ss', str(elapsed), '-i', str(path),
+                '-frames:v', '1', '-vf', 'crop=2:2:160:90', '-pix_fmt', 'rgb24',
+                '-f', 'rawvideo', '-'], timeout=10)
+            red, _, value = pixels[:3]
+            assert (value > red) == blue
+        timing = recorder.segments[0]['source_timing']
+        assert timing['input_frames'] == 27 and timing['output_frames'] == 30
+        assert timing['duplicated_frames'] == 3 and timing['dropped_frames'] == 0
+        assert timing['max_input_gap_seconds'] == pytest.approx(4 / 30)
+        assert source.name == 'input.mp4'
+    finally:
+        recorder.log.close()
+
+
+def test_native_acquisition_refuses_excessive_input_hold_before_composition(tmp_path, monkeypatch):
+    recorder, _ = _native_timestamp_gap_fixture(tmp_path, monkeypatch, missing=12)
+    try:
+        with pytest.raises(RuntimeError, match='native acquisition'):
+            recorder.native_pause()
+        with pytest.raises(RuntimeError, match='native acquisition'):
+            recorder.native_finish(1)
+        assert not (tmp_path / 'session-video.mp4').exists()
+        assert not (tmp_path / 'session-aligned-0.mp4').exists()
+    finally:
+        recorder.log.close()
+
+
+@pytest.mark.parametrize('change', ['missing-clock', 'missing-frame', 'backwards-pts',
+                                    'ambiguous-summary', 'excessive-drop'])
+def test_native_acquisition_refuses_uncertified_source_log(tmp_path, monkeypatch, change):
+    import re
+    from tools.viewer.session_video import native_acquisition_timing
+    recorder, _ = _native_timestamp_gap_fixture(tmp_path, monkeypatch)
+    try:
+        recorder.native_pause()
+        log = (tmp_path / 'session-video.log').read_text()
+        if change == 'missing-clock':
+            log = '\n'.join(line for line in log.splitlines() if 'config in time_base:' not in line)
+        elif change == 'missing-frame':
+            log = '\n'.join(line for line in log.splitlines() if not re.search(r'\bn:\s*5 pts:', line))
+        elif change == 'backwards-pts':
+            log = re.sub(r'(\bn:\s*5 pts:)\s*-?\d+', r'\g<1> 0', log, count=1)
+        elif change == 'ambiguous-summary':
+            log += '\n' + next(line for line in log.splitlines() if '27 frames in, 30 frames out' in line)
+        elif change == 'excessive-drop':
+            log = log.replace('27 frames in, 30 frames out; 0 frames dropped, 3 frames duplicated.',
+                              '27 frames in, 30 frames out; 30 frames dropped, 33 frames duplicated.')
+        with pytest.raises(RuntimeError, match='native acquisition'):
+            native_acquisition_timing(log, '0', 30)
+    finally:
+        recorder.log.close()
+
+
+def habitat_failed_reconnect_prefix():
+    # Selected public fields from the retained actual WebGPU retry, seat rows
+    # 1372/1375/1376/1464 and UI rows 1519/1522/1523. The raw failed movie and
+    # full journal remain outside the repo; this fixture makes no successful
+    # move or arrival claim. Later receipts and arrival below are controls.
+    return json.loads('''{
+        "hello": {"type": "hello", "seq": 1376, "seat": 0,
+                  "session_id": "1c96068a6d03449b18cc0c72"},
+        "before": {"tick": 2169, "agent": {"id": 0, "zone": 100}},
+        "renewed": {"tick": 2221, "agent": {"id": 0, "zone": 100},
+                    "available_actions": {"can_move": true}},
+        "ui": [{"displayed_tick": 2221, "displayed_zone": 100,
+                "camera": "scene", "debrief": false},
+               {"displayed_tick": 2240, "displayed_zone": 100,
+                "camera": "scene", "debrief": false},
+               {"displayed_tick": 2400, "displayed_zone": 100,
+                "camera": "scene", "debrief": true}],
+        "end": {"type": "end", "seq": 1465, "outcome": "win",
+                "survival_ticks": 2400}
+    }''')
+
+
+@pytest.mark.parametrize('failure', [None, 'second_command', 'unused_proof', 'reused_proof',
+    'missing_hello', 'missing_session',
+    'session_at_readiness', 'owner_at_readiness', 'end_at_readiness',
+    'missing_display', 'wrong_display_zone', 'malformed_proof', 'missing_proof',
+    'used_proof', 'inactive_proof', 'foreign_driver', 'foreign_capture',
+    'end_before_command', 'hello_before_command', 'session_before_command',
+    'owner_before_command', 'zone_before_command', 'past_tick_before_command',
+    'end_after_first_key', 'seat_after_first_key', 'session_after_first_key',
+    'zone_after_first_key', 'missing_receipt', 'refused_receipt',
+    'missing_arrival', 'busy_arrival', 'framed', 'viewport', 'witness', 'sound'])
+def test_habitat_actual_reconnect_display_composes_real_command_and_arrival(
+        tmp_path, monkeypatch, failure):
+    import ast
+    from types import SimpleNamespace
+    from tools.viewer import selfplay
+    clock = fake_clock(monkeypatch)
+    raw = habitat_failed_reconnect_prefix()
+    path = tmp_path / 'seat.jsonl'
+    capture = Capture(path)
+    events, displays = [], []
+    obs = copy.deepcopy(raw['before'])
+    checks, moved = [], []
+
+    def append(row):
+        with path.open('a') as stream:
+            stream.write(json.dumps(row) + '\n')
+    def view():
+        append({'type': 'view', 'obs': obs})
+    original = dict(raw['hello'], seq=1)
+    if failure == 'missing_session':
+        original.pop('session_id')
+    append(original)
+    view()
+
+    class Driver(Browser):
+        def __init__(self):
+            self.arrived = False
+        def call(self, method, **params):
+            assert method == 'Input.dispatchKeyEvent'
+            if params['type'] == 'keyDown':
+                self.key(params['key'])
+            return {}
+        def reconnect(self):
+            events.append('reload')
+            hello = copy.deepcopy(raw['hello'])
+            if failure == 'missing_session':
+                hello.pop('session_id')
+            if failure == 'session_at_readiness':
+                hello['session_id'] = 'different-session'
+            if failure != 'missing_hello':
+                append(hello)
+            obs.update(copy.deepcopy(raw['renewed']))
+            if failure == 'owner_at_readiness':
+                obs['agent']['id'] = 1
+            if failure == 'missing_hello':
+                # Advancing host observations alone cannot establish reload.
+                obs['tick'] = 2253
+            view()
+        def ui(self):
+            if self.arrived:
+                return {'displayed_tick': obs['tick'], 'displayed_zone': 107,
+                        'camera': 'scene', 'viewport': [1280, 720]}
+            state = dict(raw['ui'][0 if clock[0] < .25 else 1])
+            if failure == 'missing_display':
+                state['displayed_tick'] = None
+            if failure == 'wrong_display_zone':
+                state['displayed_zone'] = 114
+            # Replay the actual lack of a newer live displayed snapshot: a
+            # second pursuit of the host tick can see only the terminal UI.
+            if len(displays) > 1 and not any(isinstance(e, tuple) for e in events):
+                obs['tick'] = 2400
+                view()
+                append(raw['end'])
+                return dict(raw['ui'][2])
+            return state
+        def displayed(self, tick, zone=None, timeout=15):
+            displays.append((tick, zone))
+            state = UIInput.displayed(self, tick, zone, timeout)
+            if len(displays) == 1:
+                # Host views advance while the already rendered proof settles.
+                obs['tick'] = 2253
+                view()
+                if failure == 'end_at_readiness':
+                    append(raw['end'])
+            return state
+        def key(self, key):
+            events.append(('key', key))
+            if key == 'p':
+                append({'type': 'result', 'tool': 'process',
+                        'content': '{"status":"queued"}'})
+            if key == 'm':
+                if failure == 'end_after_first_key':
+                    append(raw['end'])
+                elif failure == 'seat_after_first_key':
+                    append(dict(raw['hello'], seat=1))
+                    obs['agent']['id'] = 1
+                    view()
+                elif failure == 'session_after_first_key':
+                    append(dict(raw['hello'], session_id='changed-session'))
+                elif failure == 'zone_after_first_key':
+                    obs['agent']['zone'] = 114
+                    view()
+            if key == 'Enter':
+                if failure != 'missing_receipt':
+                    append({'type': 'result', 'tool': 'move_to',
+                            'arguments': {'target_zone': 107},
+                            'content': json.dumps({'status': 'refused' if failure == 'refused_receipt' else 'queued'})})
+                if failure != 'missing_arrival':
+                    obs['agent']['zone'] = 107
+                    obs['tick'] = 2300
+                    if failure == 'busy_arrival':
+                        obs['agent']['location'] = {'kind': 'on_route'}
+                    view()
+                    self.arrived = True
+                    moved.append(clock[0])
+        def framed(self):
+            events.append('framed')
+            assert self.arrived
+            if failure == 'framed':
+                raise RuntimeError('Framing failed')
+        def assert_viewport(self):
+            events.append('viewport')
+            if failure == 'viewport':
+                raise RuntimeError('Viewport failed')
+        def checked_screenshot(self, target):
+            assert target.name == 'reconnected.png' and self.arrived
+            assert clock[0] >= moved[0] + 2
+            events.append('witness')
+            if failure == 'witness':
+                raise RuntimeError('Witness failed')
+        def enable_sound(self, out):
+            assert events[-1] == 'witness'
+            events.append('sound')
+            if failure == 'sound':
+                raise RuntimeError('Sound compatibility failed')
+        def check_audio_output(self, out, name=None):
+            events.append('audio-before' if name else 'audio-after')
+
+    driver = Driver()
+    # Compile the actual nested production command/move/arrive together.
+    # Only browser IO and the external journal producer are substituted.
+    tree = ast.parse(Path(selfplay.__file__).read_text())
+    run = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'run')
+    bodies = [n for n in run.body if isinstance(n, ast.FunctionDef)
+              and n.name in ('command', 'move', 'arrive')]
+    ns = dict(vars(selfplay), driver=driver, capture=capture,
+              args=SimpleNamespace(mission='changing_habitat'), out=tmp_path)
+    exec(compile(ast.fix_missing_locations(ast.Module(body=bodies, type_ignores=[])),
+                 str(selfplay.__file__), 'exec'), ns)
+
+    def move(target):
+        proof = getattr(capture, 'habitat_reconnect_display', None)
+        if failure == 'unused_proof':
+            return
+        if failure == 'malformed_proof':
+            capture.habitat_reconnect_display = {}
+        elif failure == 'missing_proof':
+            capture.habitat_reconnect_display = None
+        elif failure == 'used_proof':
+            proof.used = True
+        elif failure == 'inactive_proof':
+            proof.active = False
+        elif failure == 'foreign_driver':
+            proof.driver = object()
+        elif failure == 'foreign_capture':
+            proof.capture = Capture(tmp_path / 'foreign.jsonl')
+        elif failure == 'end_before_command':
+            append(raw['end'])
+        elif failure == 'hello_before_command':
+            append(dict(raw['hello'], seq=1377))
+        elif failure == 'session_before_command':
+            append(dict(raw['hello'], session_id='changed-session'))
+        elif failure == 'owner_before_command':
+            obs['agent']['id'] = 1
+            view()
+        elif failure == 'zone_before_command':
+            obs['agent']['zone'] = 114
+            view()
+        elif failure == 'past_tick_before_command':
+            obs['tick'] = 2100
+            view()
+        ns['move'](target)
+        if failure == 'reused_proof':
+            capture.habitat_reconnect_display = proof
+            ns['command'](['p'], 'process')
+        if failure == 'second_command':
+            ns['command'](['p'], 'process')
+
+    if failure not in (None, 'second_command'):
+        with pytest.raises(RuntimeError):
+            selfplay.reconnect_to_habitat(driver, lambda **kw: selfplay.reconnect_player(
+                driver, capture, tmp_path, checks, True, **kw), move, 107)
+        assert checks == []
+        before_input = {'unused_proof', 'missing_hello', 'missing_session', 'session_at_readiness',
+            'owner_at_readiness', 'end_at_readiness', 'missing_display',
+            'wrong_display_zone', 'malformed_proof', 'missing_proof', 'used_proof',
+            'inactive_proof', 'foreign_driver', 'foreign_capture',
+            'end_before_command', 'hello_before_command', 'session_before_command',
+            'owner_before_command', 'zone_before_command', 'past_tick_before_command'}
+        if failure in before_input:
+            assert not any(isinstance(e, tuple) for e in events)
+        if failure == 'missing_proof':
+            assert len(displays) == 1
+        if failure.endswith('after_first_key'):
+            assert [e for e in events if isinstance(e, tuple)] == [('key', 'm')]
+        if failure == 'reused_proof':
+            assert [e for e in events if isinstance(e, tuple)] == [
+                ('key', 'm'), ('key', '1'), ('key', '0'), ('key', '7'), ('key', 'Enter')]
+        if failure in ('missing_receipt', 'refused_receipt', 'missing_arrival', 'busy_arrival'):
+            assert 'witness' not in events and 'sound' not in events
+    else:
+        selfplay.reconnect_to_habitat(driver, lambda **kw: selfplay.reconnect_player(
+            driver, capture, tmp_path, checks, True, **kw), move, 107)
+        assert [e for e in events if isinstance(e, tuple)] == [
+            ('key', 'm'), ('key', '1'), ('key', '0'), ('key', '7'), ('key', 'Enter')
+        ] + ([('key', 'p')] if failure == 'second_command' else [])
+        assert displays == [(2221, 100), (2300, 107)] + (
+            [(2300, None)] if failure == 'second_command' else []) + [(2300, None)]
+        assert events[-5:] == ['framed', 'viewport', 'witness', 'sound', 'audio-after']
+        assert len(checks) == 2
+    assert getattr(capture, 'habitat_reconnect_display', None) is None
+    assert getattr(capture, 'habitat_reconnect_scope', None) is None
+
+
+@pytest.mark.parametrize('failure', [None, 'slow_renderer', 'process_missing',
+    'process_refused', 'cargo_missing', 'still_busy', 'end_ready', 'owner_ready',
+    'session_ready', 'end_completed', 'owner_completed', 'zone_completed',
+    'tick_completed', 'missing_proof', 'malformed_proof', 'used_proof',
+    'inactive_proof', 'foreign_driver', 'foreign_capture', 'hello_completed',
+    'end_button', 'end_picker', 'seat_picker', 'session_picker', 'zone_picker',
+    'end_witness', 'owner_witness', 'zone_witness', 'end_choose', 'session_choose',
+    'reused_proof', 'heat_missing', 'heat_refused', 'fuel_missing', 'move_missing',
+    'arrival_missing', 'arrival_busy', 'framed', 'viewport', 'witness', 'sound'])
+def test_habitat_processing_reload_composes_actual_picker_and_world_inputs(
+        tmp_path, monkeypatch, failure):
+    import ast
+    from types import SimpleNamespace
+    from tools.viewer import selfplay
+    clock = fake_clock(monkeypatch)
+    path = tmp_path / 'seat.jsonl'
+    capture = Capture(path)
+    # Public selected-session and processing fields from failed retry03.
+    # The reload, deposits and arrival below are counterfactual CPU controls.
+    hello = {'type': 'hello', 'seat': 0,
+             'session_id': 'd7ed7b55e498d2b3be1d93f3'}
+    obs = {'tick': 1710, 'agent': {'id': 0, 'zone': 100,
+        'inventory': [{'slot': 0, 'item': None, 'quantity': 0},
+                      {'slot': 1, 'item': 'CryoCrystal', 'quantity': 5},
+                      {'slot': 2, 'item': 'HeatCell', 'quantity': 4}],
+        'last_action_outcome': {'result': 'success'}}}
+    events, displays, scheduled, checks = [], [], [], []
+    injected = set()
+
+    def append(row):
+        with path.open('a') as stream:
+            stream.write(json.dumps(row) + '\n')
+    def view():
+        append({'type': 'view', 'obs': obs})
+    append(hello)
+    view()
+
+    def inject(stage):
+        if failure in injected:
+            return
+        mutation, _, where = (failure or '').partition('_')
+        if where != stage:
+            return
+        injected.add(failure)
+        events.append(('invalid', stage))
+        if mutation == 'end':
+            obs['tick'] = 2400
+            append({'type': 'end', 'outcome': 'win', 'survival_ticks': 2400})
+        elif mutation in ('owner', 'seat'):
+            obs['agent']['id'] = 1
+            if mutation == 'seat':
+                append(dict(hello, seat=1))
+        elif mutation == 'session':
+            append(dict(hello, session_id='another-session'))
+        elif mutation == 'zone':
+            obs['agent']['zone'] = 114
+        elif mutation == 'tick':
+            obs['tick'] = 1700
+        elif mutation == 'hello':
+            append(dict(hello))
+        view()
+
+    def completed():
+        events.append(('cargo-completed',))
+        obs['tick'] = 1812
+        if failure != 'cargo_missing':
+            obs['agent']['inventory'][0].update(item='FuelRod', quantity=3)
+        if failure != 'still_busy':
+            obs['agent']['last_action_outcome'] = {'result': 'success',
+                'detail': 'produced 3 units of FuelRod', 'outcome_tick': 1809}
+        view()
+        inject('completed')
+
+    class Driver(Browser):
+        def __init__(self):
+            self.phase = 'process'
+            self.opened = False
+            self.reloaded = False
+            self.witnessed = False
+            self.arrived = None
+        def call(self, method, **params):
+            assert method == 'Input.dispatchKeyEvent'
+            if params['type'] == 'keyDown':
+                self.key(params['key'])
+            return {}
+        def ui(self):
+            if self.reloaded and clock[0] < self.ready_at:
+                return {'displayed_tick': None, 'camera': 'scene'}
+            if self.phase == 'heat' and self.opened:
+                inject('choose' if self.witnessed else 'picker')
+            rows = [{'key': 'a', 'label': 'Actions', 'enabled': True,
+                     'bounds': [0, 0, 40, 20]}]
+            if self.opened:
+                label = {'process': 'process cryo crystal into Fuel rod',
+                         'heat': 'deposit Heat cell', 'fuel': 'deposit Fuel rod'}[self.phase]
+                rows.append({'key': '1', 'label': label, 'enabled': True,
+                             'bounds': [0, 20, 100, 20]})
+            return {'displayed_tick': obs['tick'], 'displayed_zone': obs['agent']['zone'],
+                    'camera': 'scene', 'buttons': rows,
+                    'menu_bounds': [0, 0, 100, 40] if self.opened else None}
+        def displayed(self, *args, **kwargs):
+            displays.append((self.phase, args))
+            state = UIInput.displayed(self, *args, **kwargs)
+            if self.reloaded and len([d for d in displays if d[0] == 'heat']) == 1:
+                inject('ready')
+            return state
+        def button(self, label):
+            button = UIInput.button(self, label)
+            if self.reloaded and self.phase == 'heat':
+                inject('button')
+            return button
+        def press(self, button):
+            if button['key'] == 'a':
+                events.append(('open', self.phase))
+                if self.reloaded:
+                    assert not selfplay.busy(capture.obs())
+                self.opened = True
+                self.witnessed = False
+                return
+            events.append(('choose', self.phase))
+            tool = 'process' if self.phase == 'process' else 'deposit'
+            missing = failure == f'{self.phase}_missing'
+            refused = failure == f'{self.phase}_refused'
+            if not missing:
+                append({'type': 'result', 'tool': tool, 'turn_id': len(events),
+                        'arguments': {'input_slot': 1, 'station': 0} if tool == 'process'
+                        else {'slot': 2 if self.phase == 'heat' else 0, 'target': 0},
+                        'content': json.dumps({'status': 'refused' if refused else 'queued',
+                                              'received_tick': 1718 if tool == 'process' else obs['tick']})})
+            if self.phase == 'process':
+                obs['tick'] = 1718
+                obs['agent']['last_action_outcome'] = {'result': 'pending'}
+                view()
+                scheduled.append((clock[0] + 2.5, completed))
+            elif self.phase == 'heat':
+                obs['agent']['inventory'][2].update(item=None, quantity=0)
+                obs['tick'] += 10
+                view()
+                if failure == 'reused_proof':
+                    capture.habitat_reconnect_display = capture.habitat_reconnect_scope
+            else:
+                obs['agent']['inventory'][0].update(item=None, quantity=0)
+                obs['tick'] += 10
+                view()
+            self.opened = False
+        def reconnect(self):
+            events.append(('reload',))
+            assert capture.latest('result')['tool'] == 'process'
+            assert json.loads(capture.latest('result')['content'])['status'] == 'queued'
+            self.reloaded = True
+            self.phase = 'heat'
+            self.ready_at = clock[0] + (20 if failure == 'slow_renderer' else .6)
+            append(dict(hello))
+            obs['tick'] = 1740
+            view()
+            if failure == 'slow_renderer':
+                scheduled.append((clock[0] + 1, lambda: append(
+                    {'type': 'end', 'outcome': 'win', 'survival_ticks': 2400})))
+        def key(self, key):
+            events.append(('key', key))
+            if key == 'Enter':
+                if failure != 'move_missing':
+                    append({'type': 'result', 'tool': 'move_to',
+                            'content': '{"status":"queued"}'})
+                if failure != 'arrival_missing':
+                    obs['agent']['zone'] = 107
+                    if failure == 'arrival_busy':
+                        obs['agent']['location'] = {'kind': 'on_route'}
+                    view()
+                    self.arrived = clock[0]
+        def checked_screenshot(self, target):
+            events.append(('witness', target.name))
+            if target.name == 'actions-menu.png':
+                self.witnessed = True
+                if self.phase == 'heat' and self.reloaded:
+                    inject('witness')
+            else:
+                assert self.arrived is not None and clock[0] >= self.arrived + 2
+                assert target.name == 'reconnected.png'
+                if failure == 'witness':
+                    raise RuntimeError('Lost reconnect witness')
+        def check_menu_sound(self):
+            events.append(('menu-sound', self.phase))
+        def framed(self):
+            events.append(('framed',))
+            assert self.arrived is not None
+            if failure == 'framed':
+                raise RuntimeError('Lost framing')
+        def assert_viewport(self):
+            events.append(('viewport',))
+            if failure == 'viewport':
+                raise RuntimeError('Lost viewport')
+        def check_audio_output(self, out, name=None):
+            events.append(('audio', name))
+        def enable_sound(self, out):
+            events.append(('sound',))
+            if failure == 'sound':
+                raise RuntimeError('Lost audio compatibility')
+
+    driver = Driver()
+    def sleep(value):
+        clock[0] += value
+        due = [task for task in scheduled if task[0] <= clock[0]]
+        scheduled[:] = [task for task in scheduled if task[0] > clock[0]]
+        for _, callback in due:
+            callback()
+        proof = getattr(capture, 'habitat_reconnect_display', None)
+        if proof is not None and failure not in injected:
+            if failure in ('missing_proof', 'malformed_proof', 'used_proof',
+                           'inactive_proof', 'foreign_driver', 'foreign_capture'):
+                injected.add(failure)
+                if failure == 'missing_proof':
+                    capture.habitat_reconnect_display = None
+                elif failure == 'malformed_proof':
+                    capture.habitat_reconnect_display = {}
+                elif failure == 'used_proof':
+                    proof.used = True
+                elif failure == 'inactive_proof':
+                    proof.active = False
+                elif failure == 'foreign_driver':
+                    proof.driver = object()
+                else:
+                    proof.capture = Capture(tmp_path / 'foreign.jsonl')
+    monkeypatch.setattr(selfplay.time, 'sleep', sleep)
+    tree = ast.parse(Path(selfplay.__file__).read_text())
+    run = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'run')
+    bodies = [n for n in run.body if isinstance(n, ast.FunctionDef)
+              and n.name in ('command', 'arrive', 'move', 'cargo', 'idle', 'pick', 'process', 'reconnect')]
+    bodies.append(next(n for n in ast.walk(run) if isinstance(n, ast.FunctionDef) and n.name == 'deliver'))
+    ns = dict(vars(selfplay), driver=driver, capture=capture, checks=checks,
+              args=SimpleNamespace(mission='changing_habitat', enable_sound=True), out=tmp_path)
+    exec(compile(ast.fix_missing_locations(ast.Module(body=bodies, type_ignores=[])),
+                 str(selfplay.__file__), 'exec'), ns)
+    # Phase changes model actual different displayed deposit menus; they do
+    # not replace production pick, receipt or completed-work waits.
+    production_pick = ns['pick']
+    def pick(menu, label, tool, **kwargs):
+        if tool == 'deposit':
+            driver.phase = 'heat' if 'Heat cell' in label else 'fuel'
+        return production_pick(menu, label, tool, **kwargs)
+    ns['pick'] = pick
+    execute = lambda: selfplay.process_habitat_power(
+        driver, ns['process'], ns['reconnect'], ns['deliver'], ns['move'], 107)
+    if failure is not None:
+        with pytest.raises(RuntimeError):
+            execute()
+        assert not checks
+        if failure in ('process_missing', 'process_refused'):
+            assert ('reload',) not in events
+        if failure in ('cargo_missing', 'still_busy', 'slow_renderer') or failure in injected:
+            assert ('choose', 'heat') not in events
+        if failure in ('reused_proof', 'heat_missing', 'heat_refused'):
+            assert ('choose', 'fuel') not in events
+        if failure == 'fuel_missing':
+            assert not any(event[0] == 'key' for event in events)
+        if failure in ('move_missing', 'arrival_missing', 'arrival_busy'):
+            assert ('witness', 'reconnected.png') not in events
+    else:
+        execute()
+        assert [e for e in events if e[0] == 'choose'] == [
+            ('choose', 'process'), ('choose', 'heat'), ('choose', 'fuel')]
+        assert events.index(('reload',)) < events.index(('cargo-completed',)) < events.index(('open', 'heat'))
+        assert [d[0] for d in displays] == ['process', 'heat', 'fuel', 'fuel', 'fuel', 'fuel']
+        assert [e for e in events if e[0] == 'key'] == [
+            ('key', 'm'), ('key', '1'), ('key', '0'), ('key', '7'), ('key', 'Enter')]
+        assert ('witness', 'reconnected.png') in events and len(checks) == 2
+    assert getattr(capture, 'habitat_reconnect_display', None) is None
+    assert getattr(capture, 'habitat_reconnect_scope', None) is None
+
+
+def test_habitat_native_power_keeps_processing_delivery_reconnect_move_order():
+    from tools.viewer.selfplay import process_habitat_power
+    events = []
+    process_habitat_power(object.__new__(Native),
+        lambda item: events.append(('processed', item)),
+        lambda: events.append(('reconnect',)),
+        lambda: events.append(('delivered',)),
+        lambda target: events.append(('move', target)), 107)
+    assert events == [('processed', 'Fuel rod'), ('delivered',),
+                      ('reconnect',), ('move', 107)]
+
+
+@pytest.mark.parametrize('failure', [None, 'missing', 'refused', 'duplicate', 'wrong_tool',
+                                    'sound', 'witness', 'changed_after_witness', 'ambiguous',
+                                    'repair_missing', 'repair_refused', 'repair_duplicate',
+                                    'repair_wrong_tool', 'repair_sound', 'repair_witness',
+                                    'reload_seat', 'reload_session', 'reload_agent', 'reload_zone',
+                                    'reload_end', 'reload_rewind', 'damaged_end', 'damaged_zone',
+                                    'repair_pointer_end', 'no_repair_input',
+                                    'reconnected_witness', 'renewed_sound', 'renewed_audio'])
+def test_reconnect_canonical_picker_keeps_real_events_evidence_and_receipt_sequence(
+        tmp_path, monkeypatch, failure):
+    import ast
+    from io import StringIO
+    from types import SimpleNamespace
+    from tools.viewer import selfplay
+    clock = fake_clock(monkeypatch)
+    path = tmp_path / 'seat.jsonl'
+    capture = Capture(path)
+    events, mouse_events, key_events = [], [], []
+    obs = {'tick': 10, 'agent': {'id': 0, 'zone': 100, 'inventory': [],
+                               'last_action_outcome': {'result': 'success'}},
+           'scenario_structure_progress': [{'zone_id': 107, 'built': False}],
+           'scenario_structure_health_progress': [{'health_fraction': 1., 'required_fraction': .8}],
+           'available_actions': {'can_repair': False}}
+    def append(row):
+        with path.open('a') as stream:
+            stream.write(json.dumps(row) + '\n')
+    def view():
+        append({'type': 'view', 'obs': obs})
+    append({'type': 'hello', 'seat': 0, 'session_id': 'reconnect-input-fixture'})
+    view()
+    choices = [('gather', 'gather obsidian'), ('process', 'process into ceramic'),
+               ('gather', 'gather silica'), ('process', 'process into glass'),
+               ('build', 'build comm relay'), ('repair', 'repair comm relay')]
+
+    class Driver(Browser):
+        def __init__(self):
+            self.ui_log = StringIO()
+            self.stage, self.opened, self.camera = 0, False, 'scene'
+            self.witnessed, self.sound_checked, self.geometry_ready = False, False, True
+            self.destination = ''
+        def failing(self, name):
+            return (self.stage == 4 and failure == name
+                    or self.stage == 5 and failure == 'repair_' + name)
+        def ui(self):
+            # Live displayed snapshots advance between readiness samples.
+            obs['tick'] += 1
+            view()
+            buttons = [{'key': 'B', 'label': 'ACTIONS', 'enabled': True,
+                        'bounds': [10, 600, 80, 50]}]
+            if self.opened:
+                buttons.append({'key': '1', 'label': choices[self.stage][1],
+                                'enabled': True, 'bounds': [30, 100, 300, 40]})
+                if failure == 'ambiguous' and self.stage == 4:
+                    buttons.append(dict(buttons[-1], key='2'))
+            return {'displayed_tick': obs['tick'], 'displayed_zone': obs['agent']['zone'],
+                    'camera': self.camera, 'ego_geometry_ready': self.geometry_ready,
+                    'debrief': False, 'composer': None, 'buttons': buttons,
+                    'menu_bounds': [20, 80, 360, 100] if self.opened else None}
+        def emit(self, tool):
+            events.append(('receipt', tool))
+            target = tool in ('build', 'repair')
+            if target and self.failing('missing'):
+                return
+            content = {'status': 'refused' if target and self.failing('refused') else 'queued'}
+            row = {'type': 'result', 'tool': tool, 'turn_id': len(events),
+                   'content': json.dumps(content)}
+            if target and self.failing('wrong_tool'):
+                row['tool'] = 'deposit'
+            append(row)
+            if target and self.failing('duplicate'):
+                append(dict(row, turn_id=row['turn_id'] + 1))
+        def call(self, method, **params):
+            if method == 'Input.dispatchKeyEvent':
+                key_events.append(params)
+                if params['type'] == 'keyDown':
+                    key = params['key']
+                    if key == 'v':
+                        self.camera = 'ego' if self.camera == 'scene' else 'scene'
+                    elif key == 'm':
+                        self.destination = ''
+                    elif key.isdigit():
+                        self.destination += key
+                    elif key == 'Enter':
+                        assert self.destination == '107' and self.stage == 4
+                        self.emit('move_to')
+                        obs['agent']['zone'] = 107
+                        obs['tick'] += 10
+                        view()
+                return {}
+            assert method == 'Input.dispatchMouseEvent'
+            mouse_events.append(params)
+            if self.stage == 5 and failure == 'repair_pointer_end' and params['type'] == 'mouseMoved':
+                append({'type': 'end'})
+            if params['type'] != 'mousePressed':
+                return {}
+            if params['y'] > 500:
+                events.append(('open', self.stage))
+                self.opened = True
+                self.witnessed = self.sound_checked = False
+                return {}
+            assert self.opened and self.witnessed and self.sound_checked
+            tool, _ = choices[self.stage]
+            events.append(('choice', tool))
+            self.emit(tool)
+            if self.stage < 4:
+                item = ['obsidian', 'ceramic', 'silica', 'glass'][self.stage]
+                obs['agent']['inventory'] = [{'item': item, 'quantity': 5}]
+            elif self.stage == 4:
+                assert obs['agent']['zone'] == 107
+                obs['scenario_structure_progress'][0]['built'] = True
+            else:
+                assert obs['available_actions']['can_repair']
+                obs['scenario_structure_health_progress'][0]['health_fraction'] = 1.
+            obs['tick'] += 10
+            view()
+            self.stage += 1
+            self.opened = False
+            return {}
+        def check_menu_sound(self):
+            events.append(('menu-sound', self.stage))
+            if self.failing('sound'):
+                raise RuntimeError('Lost menu sound evidence')
+            self.sound_checked = True
+        def screenshot(self, target):
+            target.write_bytes(b'fixture image')
+        def checked_screenshot(self, target, **kwargs):
+            if self.failing('witness') or target.name == 'reconnected.png' and failure == 'reconnected_witness':
+                raise RuntimeError('Lost menu witness')
+            if target.name == 'damaged.png':
+                assert obs['scenario_structure_health_progress'][0]['health_fraction'] == .65
+                assert ('choice', 'repair') not in events
+            if target.name == 'reconnected.png':
+                assert ('receipt', 'repair') in events and clock[0] >= repair_ack[0] + 2
+            UIInput.checked_screenshot(self, target, **kwargs)
+            if target.name == 'damaged.png' and failure in ('damaged_end', 'damaged_zone'):
+                if failure == 'damaged_end':
+                    append({'type': 'end'})
+                else:
+                    obs['agent']['zone'] = 100
+                    view()
+            if self.opened:
+                self.witnessed = True
+                if self.stage == 4 and failure == 'changed_after_witness':
+                    self.geometry_ready = False
+        def reconnect(self):
+            events.append(('reconnect',))
+            assert ('image', 'constructed.png') in events
+            append({'type': 'hello', 'seat': 1 if failure == 'reload_seat' else 0,
+                    'session_id': 'foreign' if failure == 'reload_session' else 'reconnect-input-fixture'})
+            obs['tick'] += -1 if failure == 'reload_rewind' else 16
+            obs['agent']['id'] = 1 if failure == 'reload_agent' else 0
+            obs['agent']['zone'] = 100 if failure == 'reload_zone' else 107
+            obs['scenario_structure_health_progress'][0]['health_fraction'] = .65
+            obs['available_actions']['can_repair'] = True
+            self.camera = 'scene'
+            view()
+            if failure == 'reload_end':
+                append({'type': 'end'})
+        def displayed(self, *args):
+            events.append(('displayed', self.stage))
+            return UIInput.displayed(self, *args)
+        def framed(self):
+            assert ('receipt', 'repair') in events
+            events.append(('framed',))
+        def assert_viewport(self):
+            events.append(('viewport',))
+        def enable_sound(self, target):
+            assert ('image', 'reconnected.png') in events
+            assert target.name == 'reconnected-sound'
+            events.append(('renewed-sound',))
+            if failure == 'renewed_sound':
+                raise RuntimeError('Lost renewed mixer checks')
+        def check_audio_output(self, target, name=None):
+            events.append(('audio-before' if name else 'audio-after',))
+            if not name and failure == 'renewed_audio':
+                raise RuntimeError('Lost renewed audio output')
+
+    driver = Driver()
+    monkeypatch.setattr(selfplay, 'check_image',
+                        lambda target, **kwargs: events.append(('image', target.name)))
+    tree = ast.parse(Path(selfplay.__file__).read_text())
+    run = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == 'run')
+    bodies = [node for node in run.body if isinstance(node, ast.FunctionDef)
+              and node.name in ('command', 'arrive', 'move', 'cargo', 'idle', 'pick', 'gather', 'process', 'view', 'reconnect')]
+    ns = dict(vars(selfplay), driver=driver, capture=capture, checks=[], out=tmp_path,
+              args=SimpleNamespace(mission='reconnect_expedition', enable_sound=True, pace=60))
+    exec(compile(ast.fix_missing_locations(ast.Module(body=bodies, type_ignores=[])),
+                 str(selfplay.__file__), 'exec'), ns)
+    repair_ack = []
+    original_ack = selfplay.ReconnectRepairDisplay.acknowledge
+    def acknowledge(proof, receipt):
+        original_ack(proof, receipt)
+        repair_ack.append(clock[0])
+    monkeypatch.setattr(selfplay.ReconnectRepairDisplay, 'acknowledge', acknowledge)
+    if failure == 'no_repair_input':
+        original_reconnect = ns['reconnect']
+        ns['reconnect'] = lambda **kw: original_reconnect(before_inspection=lambda proof: None)
+    main = next(node for node in run.body if isinstance(node, ast.Try))
+    branch = next(node for node in ast.walk(main) if isinstance(node, ast.If)
+                  and isinstance(node.test, ast.Compare)
+                  and isinstance(node.test.left, ast.Attribute) and node.test.left.attr == 'mission'
+                  and any(isinstance(value, ast.Constant) and value.value == 'reconnect_expedition'
+                          for value in node.test.comparators))
+    execute = compile(ast.fix_missing_locations(ast.Module(body=branch.body, type_ignores=[])),
+                      str(selfplay.__file__), 'exec')
+    if failure is not None:
+        with pytest.raises(RuntimeError):
+            exec(execute, ns)
+        if failure in ('missing', 'refused', 'duplicate', 'wrong_tool', 'sound', 'witness',
+                       'changed_after_witness', 'ambiguous'):
+            assert ('reconnect',) not in events and ('choice', 'repair') not in events
+        elif failure not in ('reconnected_witness', 'renewed_sound', 'renewed_audio'):
+            assert ('image', 'reconnected.png') not in events and ('renewed-sound',) not in events
+        if failure in ('reload_seat', 'reload_session', 'reload_agent', 'reload_zone',
+                       'reload_end', 'reload_rewind', 'damaged_end', 'damaged_zone',
+                       'repair_pointer_end', 'no_repair_input', 'repair_sound', 'repair_witness'):
+            assert ('choice', 'repair') not in events
+        if failure in ('sound', 'witness', 'changed_after_witness', 'ambiguous'):
+            assert ('choice', 'build') not in events
+    else:
+        exec(execute, ns)
+        assert [row['tool'] for row in capture.refresh() if row['type'] == 'result'] == [
+            'gather', 'process', 'gather', 'process', 'move_to', 'build', 'repair']
+        assert [event for event in events if event[0] == 'choice'] == [
+            ('choice', tool) for tool, _ in choices]
+        assert events.index(('image', 'damaged.png')) < events.index(('choice', 'repair'))
+        assert len(ns['checks']) == 5
+        assert len(mouse_events) == 36
+        assert events.index(('receipt', 'repair')) < events.index(('image', 'reconnected.png'))
+        assert events.index(('image', 'reconnected.png')) < events.index(('renewed-sound',))
+        assert events.index(('renewed-sound',)) < events.index(('audio-after',))
+        assert events.index(('menu-sound', 5)) < events.index(('choice', 'repair'))
+        assert ns['checks'][-1] == 'quake damage and repair using creator material'
+    # Each real picker gesture still emits all three events, including release.
+    expected_mouse = ['mouseMoved', 'mousePressed', 'mouseReleased'] * (len(mouse_events) // 3)
+    if failure == 'repair_pointer_end':
+        expected_mouse.append('mouseMoved')
+    assert [event['type'] for event in mouse_events] == expected_mouse
+    move_keys = [event for event in key_events if event['key'] != 'v']
+    assert [(event['type'], event['key']) for event in move_keys] == [
+        (kind, key) for key in ['m', '1', '0', '7', 'Enter'] for kind in ('keyDown', 'keyUp')]
+
+
+@pytest.mark.parametrize('change', ['inactive', 'used', 'unrecorded', 'wrong_tool', 'refused'])
+def test_reconnect_repair_boundary_requires_its_active_recorded_receipt(tmp_path, monkeypatch, change):
+    from tools.viewer.selfplay import ReconnectRepairDisplay
+    fake_clock(monkeypatch)
+    capture = reconnect_picker_capture(tmp_path)
+    proof = ReconnectRepairDisplay(object(), capture)
+    receipt = {'type': 'result', 'tool': 'repair', 'content': '{"status":"queued"}'}
+    if change == 'wrong_tool':
+        receipt['tool'] = 'build'
+    if change == 'refused':
+        receipt['content'] = '{"status":"refused"}'
+    if change != 'unrecorded':
+        with capture.path.open('a') as stream:
+            stream.write(json.dumps(receipt) + '\n')
+    if change == 'inactive':
+        proof.active = False
+    if change == 'used':
+        proof.used = True
+    with pytest.raises(RuntimeError, match='unique accepted receipt'):
+        proof.acknowledge(receipt)
 
 
 def test_checked_screenshot_retains_repeated_menu_images_and_completion_clocks(tmp_path, monkeypatch):

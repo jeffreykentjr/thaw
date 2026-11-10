@@ -19,6 +19,7 @@
 //! and focuses the scientist. The bar keeps its height: the lanes take the
 //! space of its vertical padding.
 
+use crate::ui::interaction::{ControlButton, UiInteraction};
 use bevy::prelude::*;
 use bevy::ui::RelativeCursorPosition;
 
@@ -349,7 +350,7 @@ pub fn spawn_timeline(
         if art {
             // A 48 px round play button, the speed beside it.
             b.spawn((
-                Button,
+                ControlButton,
                 PlayButton,
                 Node {
                     width: Val::Px(48.0),
@@ -392,7 +393,7 @@ pub fn spawn_timeline(
             });
         } else {
             b.spawn((
-                Button,
+                ControlButton,
                 PlayButton,
                 Node {
                     width: Val::Px(74.0),
@@ -428,7 +429,7 @@ pub fn spawn_timeline(
         .with_children(|col| {
             // Scrub track: sparkline, unplayed part dimmed.
             col.spawn((
-                Button,
+                ControlButton,
                 ScrubTrack,
                 RelativeCursorPosition::default(),
                 Node {
@@ -628,7 +629,7 @@ pub fn spawn_timeline(
                 for k in 0..replay.episode.agent_count {
                     l.spawn((
                         LaneRow(k),
-                        Button,
+                        ControlButton,
                         RelativeCursorPosition::default(),
                         Node {
                             width: Val::Percent(100.0),
@@ -721,12 +722,12 @@ fn update_sparkline(
 }
 
 fn play_button(
-    buttons: Query<&Interaction, (Changed<Interaction>, With<PlayButton>)>,
+    buttons: Query<&UiInteraction, (Changed<UiInteraction>, With<PlayButton>)>,
     replay: Res<ReplayRes>,
     mut pb: ResMut<Playback>,
 ) {
     for interaction in &buttons {
-        if *interaction == Interaction::Pressed {
+        if *interaction == UiInteraction::Pressed {
             pb.toggle(replay.first_tick(), replay.last_tick());
         }
     }
@@ -735,7 +736,7 @@ fn play_button(
 #[allow(clippy::too_many_arguments)]
 fn scrub(
     layers: Res<Layers>,
-    track: Single<(&Interaction, &RelativeCursorPosition), With<ScrubTrack>>,
+    track: Single<(&UiInteraction, &RelativeCursorPosition), With<ScrubTrack>>,
     mouse: Res<ButtonInput<MouseButton>>,
     replay: Res<ReplayRes>,
     grab: Option<Res<MarkerGrab>>,
@@ -748,7 +749,7 @@ fn scrub(
         return;
     }
     let (interaction, cursor) = track.into_inner();
-    if *interaction == Interaction::Pressed {
+    if *interaction == UiInteraction::Pressed {
         *dragging = true;
     }
     if !mouse.pressed(MouseButton::Left) {
@@ -913,7 +914,7 @@ fn update_scrubber(
             for event in timeline_events(&replay, end) {
                 let x = ((event.tick - first) / span).clamp(0.0, 1.0) * 100.0;
                 r.spawn((
-                    Button,
+                    ControlButton,
                     EventMark(event.tick),
                     Node {
                         position_type: PositionType::Absolute,
@@ -968,12 +969,12 @@ fn update_play_ring(
 
 /// A click on an event icon jumps there.
 fn event_clicks(
-    marks: Query<(&Interaction, &EventMark), Changed<Interaction>>,
+    marks: Query<(&UiInteraction, &EventMark), Changed<UiInteraction>>,
     replay: Res<ReplayRes>,
     mut pb: ResMut<Playback>,
 ) {
     for (interaction, mark) in &marks {
-        if *interaction == Interaction::Pressed {
+        if *interaction == UiInteraction::Pressed {
             pb.tick = mark.0.clamp(replay.first_tick(), replay.last_tick());
             pb.following = false;
         }
@@ -1242,12 +1243,12 @@ fn lane_hover(
 fn lane_clicks(
     rows: Query<
         (
-            &Interaction,
+            &UiInteraction,
             &LaneRow,
             &RelativeCursorPosition,
             &ComputedNode,
         ),
-        Changed<Interaction>,
+        Changed<UiInteraction>,
     >,
     layers: Res<Layers>,
     index: Res<DecisionIndex>,
@@ -1260,7 +1261,7 @@ fn lane_clicks(
         return;
     }
     for (interaction, row, cursor, node) in &rows {
-        if *interaction != Interaction::Pressed {
+        if *interaction != UiInteraction::Pressed {
             continue;
         }
         let Some(lane) = index.lane(row.0) else {

@@ -2,7 +2,7 @@
 // turn clock's ring, and the hexagon command keys. One signed-distance
 // shader, picked by `params.x`. Runs on WebGL2.
 
-#import bevy_ui::ui_vertex_output::UiVertexOutput
+import bevy_ui_render::ui_vertex_output::UiVertexOutput;
 
 struct Shape {
     // The value arc, or a selected hexagon's rim and glow.

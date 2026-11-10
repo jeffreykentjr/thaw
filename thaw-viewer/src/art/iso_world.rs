@@ -1707,6 +1707,8 @@ pub fn spawn_world(
     look: Res<crate::look::LookConfig>,
     mut ring_cache: ResMut<super::iso_horizon::RingCache>,
 ) {
+    #[cfg(target_arch = "wasm32")]
+    let _world_timing = crate::startup_timing::Scope::world(replay.generation);
     // The primary stamp records the exact public inputs to the constructor,
     // independently of later pending replacement metadata.
     let primary = PrimaryTerrain {
@@ -1727,7 +1729,11 @@ pub fn spawn_world(
         landform_samples,
         curvature: terrain_curvature,
         slope_normals,
-    } = terrain_mesh(lo, hi, &[], &[], &replay.map);
+    } = {
+        #[cfg(target_arch = "wasm32")]
+        let _terrain_timing = crate::startup_timing::Scope::terrain(replay.generation);
+        terrain_mesh(lo, hi, &[], &[], &replay.map)
+    };
     // Split only the public exposed bank triangles. A known Rime or Glass
     // zone replaces its triangles with the compact scanned-material mesh;
     // unseen zones stay entirely in the original terrain draw.

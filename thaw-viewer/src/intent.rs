@@ -1488,12 +1488,13 @@ mod tests {
     /// system shows it, as it hides the tags.
     #[test]
     fn world_only_hides_the_ribbon_and_the_tags() {
+        type WorldOnlyMarks = Or<(With<ArcRibbon>, With<IntentTag>)>;
         let mut app = App::new();
         app.add_plugins(MinimalPlugins)
             .add_plugins(crate::devtools::WorldOnlyPlugin)
             .add_systems(
                 PostUpdate,
-                (|mut q: Query<&mut Visibility, Or<(With<ArcRibbon>, With<IntentTag>)>>| {
+                (|mut q: Query<&mut Visibility, WorldOnlyMarks>| {
                     for mut v in &mut q {
                         *v = Visibility::Inherited;
                     }

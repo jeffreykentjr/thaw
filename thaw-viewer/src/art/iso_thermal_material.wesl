@@ -2,7 +2,7 @@
 // triplanar on steep faces, with snow and ice shading. See
 // iso_thermal_material.rs for the parameter meanings.
 
-#import bevy_pbr::{
+import bevy_pbr::render::{
     mesh_functions,
     mesh_types::MESH_FLAGS_SHADOW_RECEIVER_BIT,
     mesh_view_bindings::{lights, view},
@@ -12,7 +12,7 @@
     pbr_fragment::pbr_input_from_standard_material,
     pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
     shadows,
-}
+};
 
 const LAYERS: u32 = 7u;
 const ROCK: u32 = 0u;
@@ -53,16 +53,16 @@ struct TerrainParams {
     rock_strata: vec4<f32>,
 }
 
-@group(#{MATERIAL_BIND_GROUP}) @binding(100) var layers_albedo: texture_2d_array<f32>;
-@group(#{MATERIAL_BIND_GROUP}) @binding(101) var layers_albedo_sampler: sampler;
-@group(#{MATERIAL_BIND_GROUP}) @binding(102) var layers_normal: texture_2d_array<f32>;
-@group(#{MATERIAL_BIND_GROUP}) @binding(103) var layers_normal_sampler: sampler;
-@group(#{MATERIAL_BIND_GROUP}) @binding(104) var macro_noise: texture_2d<f32>;
-@group(#{MATERIAL_BIND_GROUP}) @binding(105) var macro_noise_sampler: sampler;
-@group(#{MATERIAL_BIND_GROUP}) @binding(106) var route_distance: texture_2d<f32>;
-@group(#{MATERIAL_BIND_GROUP}) @binding(107) var route_distance_sampler: sampler;
-@group(#{MATERIAL_BIND_GROUP}) @binding(108) var coastal_face: texture_2d<f32>;
-@group(#{MATERIAL_BIND_GROUP}) @binding(109) var coastal_face_sampler: sampler;
+@group(constants::MATERIAL_BIND_GROUP) @binding(100) var layers_albedo: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(101) var layers_albedo_sampler: sampler;
+@group(constants::MATERIAL_BIND_GROUP) @binding(102) var layers_normal: texture_2d_array<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(103) var layers_normal_sampler: sampler;
+@group(constants::MATERIAL_BIND_GROUP) @binding(104) var macro_noise: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(105) var macro_noise_sampler: sampler;
+@group(constants::MATERIAL_BIND_GROUP) @binding(106) var route_distance: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(107) var route_distance_sampler: sampler;
+@group(constants::MATERIAL_BIND_GROUP) @binding(108) var coastal_face: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(109) var coastal_face_sampler: sampler;
 const VENT_MOUTHS: u32 = 8u;
 const CRACK_RAYS: u32 = 4u;
 
@@ -79,7 +79,7 @@ struct TerrainUniform {
     site: TerrainSite,
 }
 
-@group(#{MATERIAL_BIND_GROUP}) @binding(110) var<uniform> terrain: TerrainUniform;
+@group(constants::MATERIAL_BIND_GROUP) @binding(110) var<uniform> terrain: TerrainUniform;
 
 // Distance from p to the segment a..b, and the share of the way along it.
 fn segment(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>) -> vec2<f32> {
@@ -167,12 +167,10 @@ struct TerrainVarying {
     @location(0) world_position: vec4<f32>,
     @location(1) world_normal: vec3<f32>,
     @location(5) color: vec4<f32>,
-#ifdef VERTEX_OUTPUT_INSTANCE_INDEX
+@if(VERTEX_OUTPUT_INSTANCE_INDEX)
     @location(6) @interpolate(flat) instance_index: u32,
-#endif
-#ifdef VISIBILITY_RANGE_DITHER
+@if(VISIBILITY_RANGE_DITHER)
     @location(7) @interpolate(flat) visibility_range_dither: i32,
-#endif
     @location(8) splat_a: vec4<f32>,
     @location(9) splat_b: vec4<f32>,
 }
@@ -193,15 +191,15 @@ fn vertex(vertex: TerrainVertex) -> TerrainVarying {
     out.color = vertex.color;
     out.splat_a = vertex.splat_a;
     out.splat_b = vertex.splat_b;
-#ifdef VERTEX_OUTPUT_INSTANCE_INDEX
+@if(VERTEX_OUTPUT_INSTANCE_INDEX) {
     out.instance_index = vertex.instance_index;
-#endif
-#ifdef VISIBILITY_RANGE_DITHER
+}
+@if(VISIBILITY_RANGE_DITHER) {
     out.visibility_range_dither = mesh_functions::get_visibility_range_dither_level(
         vertex.instance_index,
         world_from_local[3],
     );
-#endif
+}
     return out;
 }
 
@@ -243,12 +241,12 @@ fn fragment(in: TerrainVarying, @builtin(front_facing) is_front: bool) -> Fragme
     vo.world_position = in.world_position;
     vo.world_normal = in.world_normal;
     vo.color = vec4<f32>(1.0);
-#ifdef VERTEX_OUTPUT_INSTANCE_INDEX
+@if(VERTEX_OUTPUT_INSTANCE_INDEX) {
     vo.instance_index = in.instance_index;
-#endif
-#ifdef VISIBILITY_RANGE_DITHER
+}
+@if(VISIBILITY_RANGE_DITHER) {
     vo.visibility_range_dither = in.visibility_range_dither;
-#endif
+}
     var pbr_input = pbr_input_from_standard_material(vo, is_front);
 
     let wp = in.world_position.xyz;

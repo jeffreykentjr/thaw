@@ -851,6 +851,205 @@ pub fn show_eye_zones(
 }
 
 #[cfg(test)]
+fn original_zone_detail(region: &Region, regions: &[Region], replay: &ReplayRes) -> ZoneDetail {
+    let ground = |p: Vec2| visible_ground_height(p, std::slice::from_ref(region), replay);
+    let z = region.zone as i32;
+    let mut stones = Stones::default();
+    let mut frost = Marks::default();
+    let mut melt = Marks::default();
+    let mut scuffs = Marks::default();
+    // A stone may stand at `q` (the settled ground there) when it is free,
+    // off the treads, and settled.
+    let spot = |q: Vec2| -> Option<f32> {
+        (free(q, region, regions, replay) && route_distance(q, replay) > TREAD_CLEAR)
+            .then(|| settled(q, region, regions, replay))
+            .flatten()
+    };
+    let level = |q: Vec2| settled(q, region, regions, replay).is_some();
+    let reach = region.radius * REACH;
+    let cells = (reach / CELL).ceil() as i32;
+    for gy in -cells..=cells {
+        for gx in -cells..=cells {
+            let (a, b) = (gx + z * 1013, gy - z * 787);
+            // Pieces gather in patches, so the ground reads as weathered in
+            // places rather than evenly strewn.
+            let patch = hash(a.div_euclid(5), b.div_euclid(4), 0x41) * 0.65
+                + hash(a.div_euclid(2), b.div_euclid(2), 0x43) * 0.35;
+            let roll = hash(a, b, 0x45);
+            let p = region.center
+                + Vec2::new(
+                    (gx as f32 + hash(a, b, 0x47) - 0.5) * CELL,
+                    (gy as f32 + hash(a, b, 0x49) - 0.5) * CELL,
+                );
+            if !free(p, region, regions, replay) {
+                continue;
+            }
+            let Some(h) = settled(p, region, regions, replay) else {
+                continue;
+            };
+            let tread = route_distance(p, replay);
+            let cold = cold_ground(p, regions);
+            let turn = hash(a, b, 0x4b) * std::f32::consts::TAU;
+            let kind = hash(a, b, 0x4d);
+            // Stones keep off steep ground, where one would stand proud of
+            // the slope on its downhill side.
+            let steep = [Vec2::X, Vec2::Y, Vec2::NEG_X, Vec2::NEG_Y]
+                .into_iter()
+                .any(|d| (ground(p + d * 2.5) - h).abs() > 2.5 * MAX_SLOPE);
+            if roll < patch * 1.1 && tread > TREAD_CLEAR && !steep {
+                if kind < 0.62 {
+                    // A pebble or a small stone, mostly small.
+                    let size = 0.25 + 1.1 * hash(a, b, 0x51).powi(3);
+                    let color = stone_color(region.biome, cold, hash(a, b, 0x53));
+                    stones.stone(Vec3::new(p.x, h, p.y), size, turn, (a, b), color, cold);
+                    if hash(a, b, 0x55) < 0.5 {
+                        // A second, smaller one beside it.
+                        let q = p + Vec2::from_angle(turn + 1.3) * (size + 0.6);
+                        if let Some(hq) = spot(q) {
+                            stones.stone(
+                                Vec3::new(q.x, hq, q.y),
+                                size * 0.55,
+                                turn + 2.0,
+                                (a + 7, b),
+                                color * 0.9,
+                                cold,
+                            );
+                        }
+                    }
+                } else if kind < 0.8 {
+                    // Scree: a few angular stones together, one large.
+                    let count = 3 + (hash(a, b, 0x57) * 4.0) as i32;
+                    for k in 0..count {
+                        let angle = hash(a + k, b, 0x59) * std::f32::consts::TAU;
+                        let q = p + Vec2::from_angle(angle) * (0.4 + hash(a, b + k, 0x5b) * 1.8);
+                        let size = 0.3 + 1.6 * hash(a + k, b + k, 0x5d).powi(2);
+                        let color = stone_color(region.biome, cold, hash(a + k, b, 0x5f));
+                        let Some(hq) = spot(q) else {
+                            continue;
+                        };
+                        stones.stone(
+                            Vec3::new(q.x, hq, q.y),
+                            size,
+                            angle,
+                            (a * 3 + k, b),
+                            color,
+                            cold,
+                        );
+                    }
+                } else {
+                    // A crust plate: ice on the ice sheet's snow, vent crust
+                    // at the vents; elsewhere a flat stone would read as a
+                    // scrap of paper, so nothing.
+                    let crust = match region.biome {
+                        Biome::VentField => Some(VENT_CRUST),
+                        Biome::IceSheet if cold => Some(ICE_CRUST),
+                        _ => None,
+                    };
+                    if let Some(color) = crust {
+                        let size = 1.0 + 2.0 * hash(a, b, 0x61);
+                        stones.plate(&ground, &level, p, size, turn, (a, b), color);
+                    }
+                }
+            }
+            // Frost lies on cold ground; meltwater pools in the warm
+            // biomes, and on the ice sheet as it thaws.
+            let mark = hash(a, b, 0x63);
+            if cold && mark < 0.12 && tread > TREAD_CLEAR * 0.6 {
+                let r = 1.6 + 2.6 * hash(a, b, 0x65);
+                frost.oval(
+                    &ground,
+                    &level,
+                    p,
+                    Vec2::new(r * 1.4, r),
+                    turn,
+                    (a, b),
+                    Vec3::new(0.86, 0.91, 0.96),
+                    0.45,
+                );
+            }
+            let wet = match region.biome {
+                Biome::VentField | Biome::MossHollow => 0.06,
+                Biome::IceSheet => 0.04,
+                _ => 0.0,
+            };
+            if (0.9..0.9 + wet).contains(&mark) && tread > TREAD_CLEAR {
+                let r = 1.0 + 1.6 * hash(a, b, 0x67);
+                // Dark standing water: the art bible's meltwater lands at
+                // #137B6E once the sky's reflection is on it.
+                melt.oval(
+                    &ground,
+                    &level,
+                    p,
+                    Vec2::new(r * 1.5, r),
+                    turn,
+                    (a, b),
+                    Vec3::new(0.004, 0.05, 0.045),
+                    0.7,
+                );
+            }
+        }
+    }
+    // Boot scuffs: the prints of a walker or two along each route through
+    // the zone, wandering a little about the route's line and broken where
+    // the ground took no print.
+    for (index, route) in replay.map.routes.iter().enumerate() {
+        let a = Vec2::from_array(route.a);
+        let b = Vec2::from_array(route.b);
+        let length = a.distance(b);
+        if length < 1.0 {
+            continue;
+        }
+        let dir = (b - a) / length;
+        let side = dir.perp();
+        let index = index as i32;
+        for walker in 0..2 {
+            let phase = hash(index, walker, 0x71) * std::f32::consts::TAU;
+            let lane = (walker as f32 - 0.5) * 2.6;
+            let stride = 3.4 + 0.5 * hash(index, walker, 0x73);
+            let steps = (length / stride) as i32;
+            for k in 0..steps {
+                let along = k as f32 * stride;
+                let wander = (along * 0.045 + phase).sin() * 1.4;
+                let foot = if k % 2 == 0 { 0.5 } else { -0.5 };
+                let jitter = hash(index * 31 + walker, k, 0x75) - 0.5;
+                let p = a + dir * (along + jitter * 0.6) + side * (lane + wander + foot);
+                // Prints come in runs: whole stretches took none.
+                let run = hash(index * 17 + walker, k.div_euclid(6), 0x77);
+                if run < 0.45
+                    || hash(index * 13 + walker, k, 0x79) < 0.2
+                    || !free(p, region, regions, replay)
+                    || settled(p, region, regions, replay).is_none()
+                {
+                    continue;
+                }
+                let color = if cold_ground(p, regions) {
+                    Vec3::new(0.40, 0.52, 0.64)
+                } else {
+                    Vec3::new(0.19, 0.145, 0.09)
+                };
+                scuffs.oval(
+                    &ground,
+                    &level,
+                    p,
+                    Vec2::new(1.15, 0.45),
+                    dir.to_angle() + jitter * 0.25,
+                    (index * 97 + walker, k),
+                    color,
+                    0.3,
+                );
+            }
+        }
+    }
+    ZoneDetail {
+        feet: std::mem::take(&mut stones.feet),
+        stones: stones.finish(),
+        scuffs: scuffs.finish(),
+        frost: frost.finish(),
+        meltwater: melt.finish(),
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::camera::CameraMode;
@@ -1137,204 +1336,5 @@ mod tests {
             assert_eq!(image.width(), 512);
             assert_eq!(image.texture_descriptor.mip_level_count, 10);
         }
-    }
-}
-
-#[cfg(test)]
-fn original_zone_detail(region: &Region, regions: &[Region], replay: &ReplayRes) -> ZoneDetail {
-    let ground = |p: Vec2| visible_ground_height(p, std::slice::from_ref(region), replay);
-    let z = region.zone as i32;
-    let mut stones = Stones::default();
-    let mut frost = Marks::default();
-    let mut melt = Marks::default();
-    let mut scuffs = Marks::default();
-    // A stone may stand at `q` (the settled ground there) when it is free,
-    // off the treads, and settled.
-    let spot = |q: Vec2| -> Option<f32> {
-        (free(q, region, regions, replay) && route_distance(q, replay) > TREAD_CLEAR)
-            .then(|| settled(q, region, regions, replay))
-            .flatten()
-    };
-    let level = |q: Vec2| settled(q, region, regions, replay).is_some();
-    let reach = region.radius * REACH;
-    let cells = (reach / CELL).ceil() as i32;
-    for gy in -cells..=cells {
-        for gx in -cells..=cells {
-            let (a, b) = (gx + z * 1013, gy - z * 787);
-            // Pieces gather in patches, so the ground reads as weathered in
-            // places rather than evenly strewn.
-            let patch = hash(a.div_euclid(5), b.div_euclid(4), 0x41) * 0.65
-                + hash(a.div_euclid(2), b.div_euclid(2), 0x43) * 0.35;
-            let roll = hash(a, b, 0x45);
-            let p = region.center
-                + Vec2::new(
-                    (gx as f32 + hash(a, b, 0x47) - 0.5) * CELL,
-                    (gy as f32 + hash(a, b, 0x49) - 0.5) * CELL,
-                );
-            if !free(p, region, regions, replay) {
-                continue;
-            }
-            let Some(h) = settled(p, region, regions, replay) else {
-                continue;
-            };
-            let tread = route_distance(p, replay);
-            let cold = cold_ground(p, regions);
-            let turn = hash(a, b, 0x4b) * std::f32::consts::TAU;
-            let kind = hash(a, b, 0x4d);
-            // Stones keep off steep ground, where one would stand proud of
-            // the slope on its downhill side.
-            let steep = [Vec2::X, Vec2::Y, Vec2::NEG_X, Vec2::NEG_Y]
-                .into_iter()
-                .any(|d| (ground(p + d * 2.5) - h).abs() > 2.5 * MAX_SLOPE);
-            if roll < patch * 1.1 && tread > TREAD_CLEAR && !steep {
-                if kind < 0.62 {
-                    // A pebble or a small stone, mostly small.
-                    let size = 0.25 + 1.1 * hash(a, b, 0x51).powi(3);
-                    let color = stone_color(region.biome, cold, hash(a, b, 0x53));
-                    stones.stone(Vec3::new(p.x, h, p.y), size, turn, (a, b), color, cold);
-                    if hash(a, b, 0x55) < 0.5 {
-                        // A second, smaller one beside it.
-                        let q = p + Vec2::from_angle(turn + 1.3) * (size + 0.6);
-                        if let Some(hq) = spot(q) {
-                            stones.stone(
-                                Vec3::new(q.x, hq, q.y),
-                                size * 0.55,
-                                turn + 2.0,
-                                (a + 7, b),
-                                color * 0.9,
-                                cold,
-                            );
-                        }
-                    }
-                } else if kind < 0.8 {
-                    // Scree: a few angular stones together, one large.
-                    let count = 3 + (hash(a, b, 0x57) * 4.0) as i32;
-                    for k in 0..count {
-                        let angle = hash(a + k, b, 0x59) * std::f32::consts::TAU;
-                        let q = p + Vec2::from_angle(angle) * (0.4 + hash(a, b + k, 0x5b) * 1.8);
-                        let size = 0.3 + 1.6 * hash(a + k, b + k, 0x5d).powi(2);
-                        let color = stone_color(region.biome, cold, hash(a + k, b, 0x5f));
-                        let Some(hq) = spot(q) else {
-                            continue;
-                        };
-                        stones.stone(
-                            Vec3::new(q.x, hq, q.y),
-                            size,
-                            angle,
-                            (a * 3 + k, b),
-                            color,
-                            cold,
-                        );
-                    }
-                } else {
-                    // A crust plate: ice on the ice sheet's snow, vent crust
-                    // at the vents; elsewhere a flat stone would read as a
-                    // scrap of paper, so nothing.
-                    let crust = match region.biome {
-                        Biome::VentField => Some(VENT_CRUST),
-                        Biome::IceSheet if cold => Some(ICE_CRUST),
-                        _ => None,
-                    };
-                    if let Some(color) = crust {
-                        let size = 1.0 + 2.0 * hash(a, b, 0x61);
-                        stones.plate(&ground, &level, p, size, turn, (a, b), color);
-                    }
-                }
-            }
-            // Frost lies on cold ground; meltwater pools in the warm
-            // biomes, and on the ice sheet as it thaws.
-            let mark = hash(a, b, 0x63);
-            if cold && mark < 0.12 && tread > TREAD_CLEAR * 0.6 {
-                let r = 1.6 + 2.6 * hash(a, b, 0x65);
-                frost.oval(
-                    &ground,
-                    &level,
-                    p,
-                    Vec2::new(r * 1.4, r),
-                    turn,
-                    (a, b),
-                    Vec3::new(0.86, 0.91, 0.96),
-                    0.45,
-                );
-            }
-            let wet = match region.biome {
-                Biome::VentField | Biome::MossHollow => 0.06,
-                Biome::IceSheet => 0.04,
-                _ => 0.0,
-            };
-            if (0.9..0.9 + wet).contains(&mark) && tread > TREAD_CLEAR {
-                let r = 1.0 + 1.6 * hash(a, b, 0x67);
-                // Dark standing water: the art bible's meltwater lands at
-                // #137B6E once the sky's reflection is on it.
-                melt.oval(
-                    &ground,
-                    &level,
-                    p,
-                    Vec2::new(r * 1.5, r),
-                    turn,
-                    (a, b),
-                    Vec3::new(0.004, 0.05, 0.045),
-                    0.7,
-                );
-            }
-        }
-    }
-    // Boot scuffs: the prints of a walker or two along each route through
-    // the zone, wandering a little about the route's line and broken where
-    // the ground took no print.
-    for (index, route) in replay.map.routes.iter().enumerate() {
-        let a = Vec2::from_array(route.a);
-        let b = Vec2::from_array(route.b);
-        let length = a.distance(b);
-        if length < 1.0 {
-            continue;
-        }
-        let dir = (b - a) / length;
-        let side = dir.perp();
-        let index = index as i32;
-        for walker in 0..2 {
-            let phase = hash(index, walker, 0x71) * std::f32::consts::TAU;
-            let lane = (walker as f32 - 0.5) * 2.6;
-            let stride = 3.4 + 0.5 * hash(index, walker, 0x73);
-            let steps = (length / stride) as i32;
-            for k in 0..steps {
-                let along = k as f32 * stride;
-                let wander = (along * 0.045 + phase).sin() * 1.4;
-                let foot = if k % 2 == 0 { 0.5 } else { -0.5 };
-                let jitter = hash(index * 31 + walker, k, 0x75) - 0.5;
-                let p = a + dir * (along + jitter * 0.6) + side * (lane + wander + foot);
-                // Prints come in runs: whole stretches took none.
-                let run = hash(index * 17 + walker, k.div_euclid(6), 0x77);
-                if run < 0.45
-                    || hash(index * 13 + walker, k, 0x79) < 0.2
-                    || !free(p, region, regions, replay)
-                    || settled(p, region, regions, replay).is_none()
-                {
-                    continue;
-                }
-                let color = if cold_ground(p, regions) {
-                    Vec3::new(0.40, 0.52, 0.64)
-                } else {
-                    Vec3::new(0.19, 0.145, 0.09)
-                };
-                scuffs.oval(
-                    &ground,
-                    &level,
-                    p,
-                    Vec2::new(1.15, 0.45),
-                    dir.to_angle() + jitter * 0.25,
-                    (index * 97 + walker, k),
-                    color,
-                    0.3,
-                );
-            }
-        }
-    }
-    ZoneDetail {
-        feet: std::mem::take(&mut stones.feet),
-        stones: stones.finish(),
-        scuffs: scuffs.finish(),
-        frost: frost.finish(),
-        meltwater: melt.finish(),
     }
 }

@@ -172,6 +172,27 @@ capture; exact action records; and a result listing the checks passed. Failures
 exit nonzero and retain a failure screenshot and records. Private launcher
 logs containing bearer routes are deleted after cleanup.
 
+Recorded screenshot witnesses wait for the same scene-detail check used by the
+decoded movie, including isometric ready and reconnect views. The existing
+ten-second acquisition limit and geometry, camera and displayed-tick checks
+remain in force. A dark background that passes the brightness check cannot
+become an accepted movie witness. This catches preparation frames; it does not
+establish art quality or complete scene contents. The original blank reconnect
+attempt remains failed, and new runtime checks are still required.
+
+The living-colony exercise reaches the grove and harvests with the documented G
+key before waiting for first-person geometry, helmet inspection or screenshots.
+That shortcut requires one positive local flora offer and observed accessible
+stock, and its receipt must identify that node. It then chooses processing,
+delivery or another legal harvest
+from actual carried quantities, public offers and unmet delivery goals. A
+partial batch does not count as a completed goal. Missing or exhausted observed
+stock fails explicitly; the original two-sample harvest and partial mission
+remain preserved. A second attempt lost the offer while first-person geometry
+loaded, so the picker legally refused Gather; that failure also remains. The
+mission config, seed, clock, goals and admission replay
+are unchanged. Source controls do not establish a successful new mission run.
+
 ## What it checks
 
 The introduction run starts the clock, travels in first person, gathers ore,

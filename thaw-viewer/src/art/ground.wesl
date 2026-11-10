@@ -11,7 +11,7 @@
 // Colors are mixed in sRGB units (0 to 255), as the token table is written,
 // and converted to linear at the end.
 
-#import bevy_sprite::mesh2d_vertex_output::VertexOutput
+import bevy_sprite_render::mesh2d::vertex_output::VertexOutput;
 
 const MAX_CENTERS: u32 = 8u;
 const MAX_ZONES: u32 = 128u;
@@ -46,9 +46,9 @@ struct Ground {
     zone_look: array<vec4<f32>, 128>,
 }
 
-@group(#{MATERIAL_BIND_GROUP}) @binding(0) var<uniform> ground: Ground;
-@group(#{MATERIAL_BIND_GROUP}) @binding(1) var noise_texture: texture_2d<f32>;
-@group(#{MATERIAL_BIND_GROUP}) @binding(2) var noise_sampler: sampler;
+@group(constants::MATERIAL_BIND_GROUP) @binding(0) var<uniform> ground: Ground;
+@group(constants::MATERIAL_BIND_GROUP) @binding(1) var noise_texture: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(2) var noise_sampler: sampler;
 
 // Tokens (tokens.rs), sRGB 0 to 255.
 const NIGHT = vec3<f32>(7.0, 11.0, 19.0);

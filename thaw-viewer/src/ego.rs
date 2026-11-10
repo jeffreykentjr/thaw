@@ -3521,7 +3521,7 @@ fn void_probe(
     cameras: Query<(Entity, &bevy::camera::Exposure), With<IsoCamera>>,
 ) {
     use bevy::core_pipeline::Skybox;
-    use bevy::core_pipeline::tonemapping::{DebandDither, Tonemapping};
+    use bevy::render::view::{DebandDither, Tonemapping};
     let magenta = sky
         .get_or_insert_with(|| {
             let mut image = Image::new_fill(

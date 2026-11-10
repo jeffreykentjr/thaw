@@ -23,6 +23,7 @@
 //! Shift+X clears the queue; H opens the call log; A turns the automatic
 //! wait on or off; I interrupts a wait where the arm allows it.
 
+use crate::ui::interaction::{ControlButton, UiInteraction};
 use std::collections::BTreeSet;
 
 use bevy::ecs::system::SystemParam;
@@ -184,15 +185,15 @@ fn kind_named(name: &str) -> Option<ActionKind> {
 
 /// Hold the scripted key hovered (and every other command key not), after
 /// the pointer's own pass and before the keys draw.
-fn force_hover_key(hover: Res<HoverKey>, mut chips: Query<(&Chip, &mut Interaction)>) {
+fn force_hover_key(hover: Res<HoverKey>, mut chips: Query<(&Chip, &mut UiInteraction)>) {
     let Some(kind) = hover.0 else {
         return;
     };
     for (chip, mut interaction) in &mut chips {
         let want = if *chip == Chip::Kind(kind) {
-            Interaction::Hovered
+            UiInteraction::Hovered
         } else {
-            Interaction::None
+            UiInteraction::None
         };
         interaction.set_if_neq(want);
     }
@@ -291,7 +292,7 @@ struct SelfMarker;
 #[derive(Component)]
 pub(crate) struct Blocks;
 
-type UiBlockers = Or<(With<Blocks>, With<Button>)>;
+type UiBlockers = Or<(With<Blocks>, With<ControlButton>)>;
 
 #[derive(Component, Clone, Copy, PartialEq, Eq)]
 enum ControlText {
@@ -647,6 +648,7 @@ pub(crate) fn read_keys(
     speed: Res<SeatSpeed>,
     link: Res<SeatLink>,
     time: Res<Time>,
+    consumed: Option<Res<crate::ui::interaction::ConsumedControlKeys>>,
 ) {
     let now = time.elapsed_secs_f64();
     let events: Vec<KeyboardInput> = typed.read().cloned().collect();
@@ -693,7 +695,10 @@ pub(crate) fn read_keys(
             .map(|event| event.key_code)
             .collect()
     };
-    for code in pressed {
+    for code in pressed
+        .into_iter()
+        .filter(|code| !consumed.as_ref().is_some_and(|keys| keys.contains(*code)))
+    {
         if let Some(intent) = key_intent(code) {
             dispatch(
                 intent, shift, true, &mut seat, &mut desk, &world, speed.0, &link, now,
@@ -763,10 +768,10 @@ fn run_script(
 
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn chip_clicks(
-    chips: Query<(&Interaction, &Chip), Changed<Interaction>>,
-    picks: Query<(&Interaction, &PickRow), Changed<Interaction>>,
-    crew: Query<(&Interaction, &super::hud::TeamCard), Changed<Interaction>>,
-    self_marker: Query<&Interaction, (Changed<Interaction>, With<SelfMarker>)>,
+    chips: Query<(&UiInteraction, &Chip), Changed<UiInteraction>>,
+    picks: Query<(&UiInteraction, &PickRow), Changed<UiInteraction>>,
+    crew: Query<(&UiInteraction, &super::hud::TeamCard), Changed<UiInteraction>>,
+    self_marker: Query<&UiInteraction, (Changed<UiInteraction>, With<SelfMarker>)>,
     keys: Res<ButtonInput<KeyCode>>,
     mut seat: ResMut<SeatRes>,
     mut desk: ResMut<SeatDesk>,
@@ -781,7 +786,7 @@ fn chip_clicks(
     let now = time.elapsed_secs_f64();
     let shift = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
     for (interaction, card) in &crew {
-        if *interaction == Interaction::Pressed
+        if *interaction == UiInteraction::Pressed
             && let Some(scientist) = seat
                 .hello
                 .as_ref()
@@ -802,7 +807,7 @@ fn chip_clicks(
         }
     }
     for (i, chip) in &chips {
-        if *i == Interaction::Pressed {
+        if *i == UiInteraction::Pressed {
             dispatch(
                 chip.intent(),
                 shift,
@@ -817,7 +822,7 @@ fn chip_clicks(
         }
     }
     for (i, row) in &picks {
-        if *i == Interaction::Pressed {
+        if *i == UiInteraction::Pressed {
             dispatch(
                 Intent::Pick(row.0 + 1),
                 shift,
@@ -832,7 +837,7 @@ fn chip_clicks(
         }
     }
     for i in &self_marker {
-        if *i == Interaction::Pressed {
+        if *i == UiInteraction::Pressed {
             dispatch(
                 Intent::Here,
                 shift,
@@ -849,7 +854,7 @@ fn chip_clicks(
 }
 
 fn toggle_extra_actions(
-    buttons: Query<&Interaction, (Changed<Interaction>, With<MoreActions>)>,
+    buttons: Query<&UiInteraction, (Changed<UiInteraction>, With<MoreActions>)>,
     desk: Res<SeatDesk>,
     mut open: ResMut<ExtraActionsOpen>,
 ) {
@@ -857,7 +862,7 @@ fn toggle_extra_actions(
         open.0 = false;
     } else if buttons
         .iter()
-        .any(|interaction| *interaction == Interaction::Pressed)
+        .any(|interaction| *interaction == UiInteraction::Pressed)
     {
         open.0 = !open.0;
     }
@@ -997,7 +1002,7 @@ fn map_pointer(
     mouse: Res<ButtonInput<MouseButton>>,
     mut tap: TapInput,
     keys: Res<ButtonInput<KeyCode>>,
-    blocks: Query<&Interaction, UiBlockers>,
+    blocks: Query<&UiInteraction, UiBlockers>,
     markers: Query<(&EdgeTarget, &GlobalTransform, &InheritedVisibility)>,
     replay: Res<ReplayRes>,
     mut press: Local<MapPress>,
@@ -1042,7 +1047,7 @@ fn map_pointer(
         press.mouse = None;
         return;
     }
-    let over_ui = blocks.iter().any(|i| *i != Interaction::None);
+    let over_ui = blocks.iter().any(|i| *i != UiInteraction::None);
     // A focused button stops Bevy's hit test before its parent panel. Keep
     // both in the blocker query, and retain touch capture after a menu closes.
     if over_ui {
@@ -1235,7 +1240,7 @@ fn map_pointer(
 /// A right click on a queued command's row in the panel cancels it.
 #[allow(clippy::too_many_arguments)]
 fn queue_row_clicks(
-    rows: Query<(&Interaction, &QueueRow)>,
+    rows: Query<(&UiInteraction, &QueueRow)>,
     mouse: Res<ButtonInput<MouseButton>>,
     mut seat: ResMut<SeatRes>,
     mut desk: ResMut<SeatDesk>,
@@ -1249,7 +1254,7 @@ fn queue_row_clicks(
     }
     let Some(i) = rows
         .iter()
-        .find(|(i, _)| **i != Interaction::None)
+        .find(|(i, _)| **i != UiInteraction::None)
         .map(|(_, r)| r.0)
     else {
         return;
@@ -1355,7 +1360,7 @@ fn chip(
         return;
     }
     p.spawn((
-        Button,
+        ControlButton,
         UiButton::default(),
         Tooltip::new(title, body),
         which,
@@ -1426,7 +1431,7 @@ fn spawn_controls(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<
                 ActionBar,
                 widgets::TooltipAnchor,
                 Blocks,
-                Interaction::default(),
+                UiInteraction::default(),
                 kit.panel(Node {
                     position_type: PositionType::Absolute,
                     left: Val::Px(16.0),
@@ -1538,7 +1543,7 @@ fn spawn_controls(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<
                 PreviewCard,
                 ZIndex(40),
                 Blocks,
-                Interaction::default(),
+                UiInteraction::default(),
                 kit.card(Node {
                     position_type: PositionType::Absolute,
                     left: Val::Px(16.0),
@@ -1581,7 +1586,7 @@ fn spawn_controls(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<
                 });
                 for i in 0..PICK_MAX {
                     p.spawn((
-                        Button,
+                        ControlButton,
                         PickRow(i),
                         Node {
                             padding: UiRect::axes(Val::Px(9.0), Val::Px(5.0)),
@@ -1601,7 +1606,7 @@ fn spawn_controls(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<
                 for i in 0..QUEUE_ROWS {
                     p.spawn((
                         QueueRow(i),
-                        Interaction::default(),
+                        UiInteraction::default(),
                         Node {
                             padding: UiRect::axes(Val::Px(6.0), Val::Px(1.0)),
                             display: Display::None,
@@ -1622,7 +1627,7 @@ fn spawn_controls(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<
                 ComposerCard,
                 ZIndex(40),
                 Blocks,
-                Interaction::default(),
+                UiInteraction::default(),
                 kit.panel(Node {
                     position_type: PositionType::Absolute,
                     left: Val::Px(COMPOSER_LEFT),
@@ -1724,7 +1729,7 @@ fn spawn_controls(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<
             // At the outpost the station roof covers the ground-level rig.
             // This badge uses only the controlled scientist's seat position.
             root.spawn((
-                Button,
+                ControlButton,
                 SelfMarker,
                 Blocks,
                 Node {
@@ -2877,6 +2882,50 @@ mod tests {
     }
 
     #[test]
+    fn focused_button_enter_sends_only_the_button_action() {
+        use bevy::input_focus::{InputDispatchPlugin, InputFocus, InputFocusPlugin};
+        let mut app = ready_keyboard_app();
+        app.add_plugins((
+            bevy::input::InputPlugin,
+            InputFocusPlugin,
+            InputDispatchPlugin,
+            crate::ui::interaction::InteractionPlugin,
+        ))
+        .add_systems(Update, chip_clicks.after(read_keys));
+        let window = app
+            .world_mut()
+            .spawn((Window::default(), PrimaryWindow))
+            .id();
+        let button = app
+            .world_mut()
+            .spawn((
+                Chip::Start,
+                UiButton::default(),
+                crate::ui::interaction::ControlButton,
+            ))
+            .id();
+        app.insert_resource(InputFocus::from_entity(button));
+        app.world_mut().write_message(KeyboardInput {
+            key_code: KeyCode::Enter,
+            logical_key: bevy::input::keyboard::Key::Enter,
+            text: None,
+            state: ButtonState::Pressed,
+            repeat: false,
+            window,
+        });
+        app.update();
+        let sent = &app.world().resource::<SeatDesk>().sent;
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0].call.tool, "start_game");
+        assert_eq!(
+            sent[0].source, "click",
+            "raw Enter must not also confirm the seat"
+        );
+        app.update();
+        assert_eq!(app.world().resource::<SeatDesk>().sent.len(), 1);
+    }
+
+    #[test]
     fn modal_screens_consume_keyboard_events_without_sending_actions() {
         let mut app = ready_keyboard_app();
         app.insert_resource(crate::ui::screens::Screen::Paused);
@@ -2900,7 +2949,7 @@ mod tests {
         let mut app = ready_keyboard_app();
         app.world_mut().resource_mut::<SeatDesk>().mode = Mode::Pick(None, Vec::new());
         app.world_mut()
-            .spawn((Chip::Start, UiButton::default(), Interaction::Pressed));
+            .spawn((Chip::Start, UiButton::default(), UiInteraction::Pressed));
         app.add_systems(Update, chip_clicks);
         app.update();
         let sent = &app.world().resource::<SeatDesk>().sent;
@@ -3086,7 +3135,7 @@ mod tests {
             window.set_cursor_position(Some(Vec2::new(720.0, 430.0)));
             let button = ui_button.then(|| {
                 app.world_mut()
-                    .spawn((Button, PickRow(0), Interaction::Pressed))
+                    .spawn((ControlButton, PickRow(0), UiInteraction::Pressed))
                     .id()
             });
             let mut mouse = app.world_mut().resource_mut::<ButtonInput<MouseButton>>();

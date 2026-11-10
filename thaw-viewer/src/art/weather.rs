@@ -8,7 +8,7 @@
 //! - Mist over a thawing zone: soft puffs across its region while its
 //!   level is between frozen and thawed, thickest halfway (0.5), gone once
 //!   frozen or thawed.
-//! - Drifting snow is drawn by the ground shader (`ground.wgsl`): streaks
+//! - Drifting snow is drawn by the ground shader (`ground.wesl`): streaks
 //!   blow across frozen ground and die away as it thaws.
 //!
 //! Everything runs on the playhead, so a screenshot at a tick is stable,

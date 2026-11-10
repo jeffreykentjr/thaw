@@ -1,4 +1,4 @@
-//! The HUD's drawn shapes as one `UiMaterial` (`shapes.wgsl`): the reserve
+//! The HUD's drawn shapes as one `UiMaterial` (`shapes.wesl`): the reserve
 //! gauges' 270 degree arcs, the turn clock's ring with its tick marks, and
 //! the hexagon command keys. bevy_ui has no arcs or polygons; a signed
 //! distance field draws them, with their glow, on native, WebGPU and
@@ -109,9 +109,10 @@ impl ShapeMaterial {
 
 pub fn register(app: &mut App) {
     app.add_plugins(UiMaterialPlugin::<ShapeMaterial>::default());
-    let shader = Shader::from_wgsl(include_str!("shapes.wgsl"), "ui/shapes.wgsl");
-    let _ = app
-        .world_mut()
-        .resource_mut::<Assets<Shader>>()
-        .insert(SHAPES_SHADER.id(), shader);
+    crate::asset_source::internal_shader(
+        app,
+        SHAPES_SHADER,
+        "src/ui/shapes.wesl",
+        crate::asset_source::embed_str!("src/ui/shapes.wesl"),
+    );
 }

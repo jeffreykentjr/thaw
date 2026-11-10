@@ -9,6 +9,7 @@
 //! and clicking it again returns to the team. N, shift+N, `[` and `]` (the
 //! timeline markers) are handled in `markers.rs`.
 
+use crate::ui::interaction::UiInteraction;
 use bevy::prelude::*;
 
 use crate::live::ViewState;
@@ -241,11 +242,11 @@ fn focus_keys(
 }
 
 fn focus_clicks(
-    buttons: Query<(&Interaction, &FocusButton), Changed<Interaction>>,
+    buttons: Query<(&UiInteraction, &FocusButton), Changed<UiInteraction>>,
     mut focus: ResMut<Focus>,
 ) {
     for (interaction, button) in &buttons {
-        if *interaction == Interaction::Pressed {
+        if *interaction == UiInteraction::Pressed {
             *focus = if *focus == Focus::Scientist(button.0) {
                 Focus::Team
             } else {
@@ -375,17 +376,17 @@ mod tests {
         // returns to the team.
         let block = app
             .world_mut()
-            .spawn((FocusButton(0), Interaction::Pressed))
+            .spawn((FocusButton(0), UiInteraction::Pressed))
             .id();
         app.update();
         assert_eq!(*app.world().resource::<Focus>(), Focus::Scientist(0));
         app.world_mut()
             .entity_mut(block)
-            .insert(Interaction::Hovered);
+            .insert(UiInteraction::Hovered);
         app.update();
         app.world_mut()
             .entity_mut(block)
-            .insert(Interaction::Pressed);
+            .insert(UiInteraction::Pressed);
         app.update();
         assert_eq!(*app.world().resource::<Focus>(), Focus::Team);
     }

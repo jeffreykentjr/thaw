@@ -64,7 +64,13 @@ pub fn follow_target(replay: &Replay) -> (f32, f32) {
     } else {
         1.0
     };
-    let target = (last - FOLLOW_LAG_FRAMES * gap).max(replay.first_tick());
+    // Once an end was observed there is no next frame to interpolate
+    // towards. Show the actual final frame rather than hold the live lag.
+    let target = if replay.episode.outcome.is_some() {
+        last
+    } else {
+        (last - FOLLOW_LAG_FRAMES * gap).max(replay.first_tick())
+    };
     (target, replay.episode.tick_rate.unwrap_or(60.0).max(0.1))
 }
 
@@ -251,6 +257,132 @@ pub fn advance(time: Res<Time>, replay: Res<ReplayRes>, mut pb: ResMut<Playback>
 mod tests {
     use super::*;
     use crate::replay::Frame;
+
+    fn terminal_seat() -> (App, crate::seat::link::LinkQueue) {
+        use crate::seat::{SeatFrames, SeatRes, SeatWorldRes, link, state::SeatState};
+        let queue = link::LinkQueue::default();
+        let mut app = App::new();
+        app.add_plugins(bevy::state::app::StatesPlugin)
+            .init_state::<ViewState>()
+            .insert_resource(Time::<()>::default())
+            .insert_resource(ReplayRes::default())
+            .insert_resource(link::SeatLink::new("test", queue.clone()))
+            .insert_resource(SeatRes(SeatState::new(false)))
+            .init_resource::<SeatWorldRes>()
+            .init_resource::<SeatFrames>()
+            .init_resource::<crate::focus::Focus>()
+            .insert_resource(Playback {
+                tick: 2389.0,
+                playing: false,
+                speed_idx: DEFAULT_SPEED,
+                following: true,
+            })
+            .add_systems(Update, (crate::seat::ingest, advance).chain());
+        app.world_mut()
+            .resource_mut::<Time>()
+            .advance_by(std::time::Duration::from_secs(1));
+        (app, queue)
+    }
+
+    #[test]
+    fn observed_terminal_seat_reaches_its_actual_final_frame() {
+        use crate::seat::{fixtures, link::LinkEvent};
+        use thaw_protocol::seat::SeatServerMessage as M;
+
+        // Five unchanged public messages from the failed native run. The
+        // final gap is four ticks, so unfinished following targets 2392
+        // and the rendered at-or-before frame remains 2389.
+        let messages = fixtures::parse(include_str!(
+            "../tests/seat_fixtures/terminal_conflicting_reports.jsonl"
+        ));
+        let (mut app, queue) = terminal_seat();
+        for message in messages.iter().filter(|m| !matches!(m, M::End(_))) {
+            queue.push(LinkEvent::Message(Box::new(message.clone())));
+        }
+        app.update();
+        let replay = app.world().resource::<ReplayRes>();
+        assert!(replay.live);
+        assert_eq!(replay.episode.max_ticks, Some(2400));
+        assert!(replay.episode.outcome.is_none());
+        let tick = app.world().resource::<Playback>().tick;
+        assert_eq!(tick, 2392.0);
+        assert_eq!(replay.try_frame(tick).unwrap().tick, 2389);
+
+        let end = messages.iter().find(|m| matches!(m, M::End(_))).unwrap();
+        queue.push(LinkEvent::Message(Box::new(end.clone())));
+        app.update();
+        let replay = app.world().resource::<ReplayRes>();
+        assert!(!replay.live);
+        assert_eq!(replay.episode.outcome.as_deref(), Some("win"));
+        let tick = app.world().resource::<Playback>().tick;
+        assert_eq!(tick, 2400.0);
+        assert_eq!(replay.try_frame(tick).unwrap().tick, 2400);
+        assert!(
+            app.world()
+                .resource::<crate::seat::link::SeatLink>()
+                .outbox
+                .take()
+                .is_empty()
+        );
+
+        // A different public session clears completion. The old terminal
+        // playhead cannot expose an unobserved future in the new episode.
+        for message in messages.iter().filter(|m| !matches!(m, M::End(_))) {
+            let mut message = message.clone();
+            match &mut message {
+                M::Hello(h) => h.session_id.push_str("-next"),
+                M::View(v) => {
+                    v.tick -= 2388;
+                    v.obs.tick = v.tick;
+                }
+                _ => unreachable!(),
+            }
+            queue.push(LinkEvent::Message(Box::new(message)));
+        }
+        app.update();
+        let replay = app.world().resource::<ReplayRes>();
+        assert!(replay.live);
+        assert!(replay.episode.outcome.is_none());
+        assert!(app.world().resource::<crate::seat::SeatRes>().end.is_none());
+        assert_eq!(replay.last_tick(), 12.0);
+        assert_eq!(app.world().resource::<Playback>().tick, 4.0);
+    }
+
+    #[test]
+    fn unfinished_following_and_paused_analysis_do_not_jump_to_the_end() {
+        let (mut app, _) = terminal_seat();
+        {
+            let mut replay = app.world_mut().resource_mut::<ReplayRes>();
+            replay.live = true;
+            replay.episode.max_ticks = Some(2400);
+            for tick in [2389, 2396, 2400] {
+                replay.push_frame(Frame { tick, ..default() });
+            }
+        }
+        app.update();
+        assert_eq!(app.world().resource::<Playback>().tick, 2392.0);
+        app.world_mut().resource_mut::<Playback>().following = false;
+        app.world_mut().resource_mut::<ReplayRes>().episode.outcome = Some("win".into());
+        app.update();
+        assert_eq!(app.world().resource::<Playback>().tick, 2392.0);
+    }
+
+    #[test]
+    fn completed_following_uses_observed_frames_not_the_episode_limit() {
+        let mut replay = Replay::default();
+        replay.episode.max_ticks = Some(2400);
+        replay.episode.outcome = Some("abandoned".into());
+        assert_eq!(follow_target(&replay).0, 0.0);
+        for tick in [10, 12, 14] {
+            replay.push_frame(Frame { tick, ..default() });
+        }
+        for outcome in ["win", "loss", "abandoned", "max_steps_reached"] {
+            replay.episode.outcome = Some(outcome.into());
+            assert_eq!(follow_target(&replay).0, 14.0);
+        }
+        replay.episode.outcome = None;
+        assert_eq!(follow_target(&replay).0, 10.0);
+    }
 
     #[test]
     fn interactive_seats_keep_the_live_playhead_on_navigation_keys() {

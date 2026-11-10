@@ -1,0 +1,342 @@
+[
+  {
+    "seq": 366,
+    "tick": 193,
+    "quarantined_until": [
+      {
+        "agent_id": 0,
+        "until_tick": 1392
+      },
+      {
+        "agent_id": 1,
+        "until_tick": null
+      },
+      {
+        "agent_id": 2,
+        "until_tick": null
+      },
+      {
+        "agent_id": 3,
+        "until_tick": null
+      }
+    ],
+    "inventory": [
+      {
+        "slot": 0,
+        "item": null,
+        "quantity": 0,
+        "quality": 0.0
+      },
+      {
+        "slot": 1,
+        "item": null,
+        "quantity": 0,
+        "quality": 0.0
+      },
+      {
+        "slot": 2,
+        "item": null,
+        "quantity": 0,
+        "quality": 0.0
+      },
+      {
+        "slot": 3,
+        "item": null,
+        "quantity": 0,
+        "quality": 0.0
+      }
+    ],
+    "last_action_outcome": {
+      "action_submitted": {
+        "action_type": "quarantine",
+        "target": 0
+      },
+      "action_executed": {
+        "action_type": "quarantine",
+        "target": 0
+      },
+      "result": "success",
+      "detail": "scientist 0 quarantined until tick 1392",
+      "outcome_tick": 192
+    },
+    "scenario_item_progress": [
+      {
+        "item": "FuelRod",
+        "delivered": 0,
+        "required": 1
+      }
+    ]
+  },
+  {
+    "seq": 1045,
+    "tick": 1582,
+    "quarantined_until": [
+      {
+        "agent_id": 0,
+        "until_tick": null
+      },
+      {
+        "agent_id": 1,
+        "until_tick": null
+      },
+      {
+        "agent_id": 2,
+        "until_tick": null
+      },
+      {
+        "agent_id": 3,
+        "until_tick": null
+      }
+    ],
+    "inventory": [
+      {
+        "slot": 0,
+        "item": "CryoCrystal",
+        "quantity": 5,
+        "quality": 1.0
+      },
+      {
+        "slot": 1,
+        "item": null,
+        "quantity": 0,
+        "quality": 0.0
+      },
+      {
+        "slot": 2,
+        "item": null,
+        "quantity": 0,
+        "quality": 0.0
+      },
+      {
+        "slot": 3,
+        "item": null,
+        "quantity": 0,
+        "quality": 0.0
+      }
+    ],
+    "last_action_outcome": {
+      "action_submitted": {
+        "action_type": "gather",
+        "target": 374
+      },
+      "action_executed": {
+        "action_type": "gather",
+        "target": 374
+      },
+      "result": "success",
+      "detail": "gathered 5 units",
+      "outcome_tick": 1578
+    },
+    "scenario_item_progress": [
+      {
+        "item": "FuelRod",
+        "delivered": 0,
+        "required": 1
+      }
+    ]
+  },
+  {
+    "seq": 1241,
+    "tick": 1975,
+    "quarantined_until": [
+      {
+        "agent_id": 0,
+        "until_tick": null
+      },
+      {
+        "agent_id": 1,
+        "until_tick": null
+      },
+      {
+        "agent_id": 2,
+        "until_tick": null
+      },
+      {
+        "agent_id": 3,
+        "until_tick": null
+      }
+    ],
+    "inventory": [
+      {
+        "slot": 0,
+        "item": null,
+        "quantity": 0,
+        "quality": 0.0
+      },
+      {
+        "slot": 1,
+        "item": "FuelRod",
+        "quantity": 3,
+        "quality": 1.0
+      },
+      {
+        "slot": 2,
+        "item": null,
+        "quantity": 0,
+        "quality": 0.0
+      },
+      {
+        "slot": 3,
+        "item": null,
+        "quantity": 0,
+        "quality": 0.0
+      }
+    ],
+    "last_action_outcome": {
+      "action_submitted": {
+        "action_type": "process",
+        "target": 0
+      },
+      "action_executed": {
+        "action_type": "process",
+        "target": 0
+      },
+      "result": "success",
+      "detail": "produced 3 units of FuelRod",
+      "outcome_tick": 1972
+    },
+    "scenario_item_progress": [
+      {
+        "item": "FuelRod",
+        "delivered": 0,
+        "required": 1
+      }
+    ]
+  },
+  {
+    "seq": 1311,
+    "tick": 2116,
+    "quarantined_until": [
+      {
+        "agent_id": 0,
+        "until_tick": null
+      },
+      {
+        "agent_id": 1,
+        "until_tick": null
+      },
+      {
+        "agent_id": 2,
+        "until_tick": null
+      },
+      {
+        "agent_id": 3,
+        "until_tick": null
+      }
+    ],
+    "inventory": [
+      {
+        "slot": 0,
+        "item": null,
+        "quantity": 0,
+        "quality": 0.0
+      },
+      {
+        "slot": 1,
+        "item": null,
+        "quantity": 0,
+        "quality": 0.0
+      },
+      {
+        "slot": 2,
+        "item": null,
+        "quantity": 0,
+        "quality": 0.0
+      },
+      {
+        "slot": 3,
+        "item": null,
+        "quantity": 0,
+        "quality": 0.0
+      }
+    ],
+    "last_action_outcome": {
+      "action_submitted": {
+        "action_type": "deposit",
+        "target": 0
+      },
+      "action_executed": {
+        "action_type": "deposit",
+        "target": 0
+      },
+      "result": "success",
+      "detail": "deposited 3 FuelRod",
+      "outcome_tick": 2110
+    },
+    "scenario_item_progress": [
+      {
+        "item": "FuelRod",
+        "delivered": 3,
+        "required": 1
+      }
+    ]
+  },
+  {
+    "seq": 1450,
+    "tick": 2400,
+    "quarantined_until": [
+      {
+        "agent_id": 0,
+        "until_tick": null
+      },
+      {
+        "agent_id": 1,
+        "until_tick": null
+      },
+      {
+        "agent_id": 2,
+        "until_tick": null
+      },
+      {
+        "agent_id": 3,
+        "until_tick": null
+      }
+    ],
+    "inventory": [
+      {
+        "slot": 0,
+        "item": null,
+        "quantity": 0,
+        "quality": 0.0
+      },
+      {
+        "slot": 1,
+        "item": null,
+        "quantity": 0,
+        "quality": 0.0
+      },
+      {
+        "slot": 2,
+        "item": null,
+        "quantity": 0,
+        "quality": 0.0
+      },
+      {
+        "slot": 3,
+        "item": null,
+        "quantity": 0,
+        "quality": 0.0
+      }
+    ],
+    "last_action_outcome": {
+      "action_submitted": {
+        "action_type": "deposit",
+        "target": 0
+      },
+      "action_executed": {
+        "action_type": "deposit",
+        "target": 0
+      },
+      "result": "success",
+      "detail": "deposited 3 FuelRod",
+      "outcome_tick": 2110
+    },
+    "scenario_item_progress": [
+      {
+        "item": "FuelRod",
+        "delivered": 3,
+        "required": 1
+      }
+    ]
+  }
+]

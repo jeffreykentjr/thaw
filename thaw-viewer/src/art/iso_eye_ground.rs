@@ -655,96 +655,6 @@ pub fn apply_eye_scale(rig: Res<CameraRig>, mut pieces: Query<(&mut EyeScale, &m
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::camera::CameraMode;
-
-    #[test]
-    fn incremental_ground_preserves_original_attribute_and_index_bytes() {
-        let mut replay =
-            ReplayRes(crate::replay::Replay::from_json(crate::replay::SAMPLE_REPLAY).unwrap());
-        for generated in [false, true] {
-            if generated {
-                for zone in &mut replay.map.zones {
-                    zone.id += 100;
-                }
-                for node in &mut replay.map.resources {
-                    node.zone_id += 100;
-                    node.x = Some(35.0 + node.zone_id as f32);
-                    node.y = Some(24.0);
-                }
-            }
-            let original = original_eye_ground_mesh(&replay);
-            let actual = eye_ground_mesh(&replay);
-            let bytes = |mesh: Option<Mesh>| mesh.map(|m| super::super::geometry::mesh_bytes(&m));
-            assert_eq!(
-                bytes(original.forms),
-                bytes(actual.forms),
-                "ground forms, generated={generated}"
-            );
-            assert_eq!(
-                bytes(original.ice),
-                bytes(actual.ice),
-                "ice, generated={generated}"
-            );
-        }
-    }
-
-    #[test]
-    fn crystals_shrink_about_their_foot_in_first_person_only() {
-        let mut app = App::new();
-        app.insert_resource(CameraRig::default());
-        app.add_systems(Update, apply_eye_scale);
-        let at = Vec3::new(4.0, 2.0, 9.0);
-        let piece = app
-            .world_mut()
-            .spawn((
-                EyeScale::new(0.5),
-                Transform::from_translation(at).with_scale(Vec3::splat(0.8)),
-            ))
-            .id();
-        let scale = |app: &App| app.world().get::<Transform>(piece).unwrap().scale;
-        app.update();
-        assert_eq!(scale(&app), Vec3::splat(0.8));
-        app.world_mut().resource_mut::<CameraRig>().mode = CameraMode::Ego;
-        app.update();
-        assert_eq!(scale(&app), Vec3::splat(0.4));
-        app.update();
-        assert_eq!(scale(&app), Vec3::splat(0.4), "the rule does not compound");
-        // Another system sets the piece's own scale: the rule applies to it.
-        app.world_mut().get_mut::<Transform>(piece).unwrap().scale = Vec3::splat(1.0);
-        app.update();
-        assert_eq!(scale(&app), Vec3::splat(0.5));
-        app.world_mut().resource_mut::<CameraRig>().mode = CameraMode::Follow;
-        app.update();
-        assert_eq!(scale(&app), Vec3::ONE);
-        assert_eq!(app.world().get::<Transform>(piece).unwrap().translation, at);
-    }
-
-    #[test]
-    fn the_eye_level_detail_shows_only_in_first_person() {
-        for (mode, want) in [
-            (CameraMode::Ego, Visibility::Inherited),
-            (CameraMode::Follow, Visibility::Hidden),
-            (CameraMode::Full, Visibility::Hidden),
-        ] {
-            let mut app = App::new();
-            let mut rig = CameraRig::default();
-            rig.mode = mode;
-            app.insert_resource(rig);
-            app.add_systems(Update, show_eye_ground);
-            let detail = app.world_mut().spawn((EyeOnly, Visibility::Hidden)).id();
-            app.update();
-            assert_eq!(
-                *app.world().get::<Visibility>(detail).unwrap(),
-                want,
-                "{mode:?}"
-            );
-        }
-    }
-}
-
-#[cfg(test)]
 fn original_eye_ground_mesh(replay: &ReplayRes) -> EyeGround {
     let regions = regions::regions(replay);
     let (lo, hi) = super::iso_world::terrain_bounds(&replay.map);
@@ -876,5 +786,95 @@ fn original_eye_ground_mesh(replay: &ReplayRes) -> EyeGround {
     EyeGround {
         forms,
         ice: (!ice.is_empty()).then(|| ice.finish()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::camera::CameraMode;
+
+    #[test]
+    fn incremental_ground_preserves_original_attribute_and_index_bytes() {
+        let mut replay =
+            ReplayRes(crate::replay::Replay::from_json(crate::replay::SAMPLE_REPLAY).unwrap());
+        for generated in [false, true] {
+            if generated {
+                for zone in &mut replay.map.zones {
+                    zone.id += 100;
+                }
+                for node in &mut replay.map.resources {
+                    node.zone_id += 100;
+                    node.x = Some(35.0 + node.zone_id as f32);
+                    node.y = Some(24.0);
+                }
+            }
+            let original = original_eye_ground_mesh(&replay);
+            let actual = eye_ground_mesh(&replay);
+            let bytes = |mesh: Option<Mesh>| mesh.map(|m| super::super::geometry::mesh_bytes(&m));
+            assert_eq!(
+                bytes(original.forms),
+                bytes(actual.forms),
+                "ground forms, generated={generated}"
+            );
+            assert_eq!(
+                bytes(original.ice),
+                bytes(actual.ice),
+                "ice, generated={generated}"
+            );
+        }
+    }
+
+    #[test]
+    fn crystals_shrink_about_their_foot_in_first_person_only() {
+        let mut app = App::new();
+        app.insert_resource(CameraRig::default());
+        app.add_systems(Update, apply_eye_scale);
+        let at = Vec3::new(4.0, 2.0, 9.0);
+        let piece = app
+            .world_mut()
+            .spawn((
+                EyeScale::new(0.5),
+                Transform::from_translation(at).with_scale(Vec3::splat(0.8)),
+            ))
+            .id();
+        let scale = |app: &App| app.world().get::<Transform>(piece).unwrap().scale;
+        app.update();
+        assert_eq!(scale(&app), Vec3::splat(0.8));
+        app.world_mut().resource_mut::<CameraRig>().mode = CameraMode::Ego;
+        app.update();
+        assert_eq!(scale(&app), Vec3::splat(0.4));
+        app.update();
+        assert_eq!(scale(&app), Vec3::splat(0.4), "the rule does not compound");
+        // Another system sets the piece's own scale: the rule applies to it.
+        app.world_mut().get_mut::<Transform>(piece).unwrap().scale = Vec3::splat(1.0);
+        app.update();
+        assert_eq!(scale(&app), Vec3::splat(0.5));
+        app.world_mut().resource_mut::<CameraRig>().mode = CameraMode::Follow;
+        app.update();
+        assert_eq!(scale(&app), Vec3::ONE);
+        assert_eq!(app.world().get::<Transform>(piece).unwrap().translation, at);
+    }
+
+    #[test]
+    fn the_eye_level_detail_shows_only_in_first_person() {
+        for (mode, want) in [
+            (CameraMode::Ego, Visibility::Inherited),
+            (CameraMode::Follow, Visibility::Hidden),
+            (CameraMode::Full, Visibility::Hidden),
+        ] {
+            let mut app = App::new();
+            let mut rig = CameraRig::default();
+            rig.mode = mode;
+            app.insert_resource(rig);
+            app.add_systems(Update, show_eye_ground);
+            let detail = app.world_mut().spawn((EyeOnly, Visibility::Hidden)).id();
+            app.update();
+            assert_eq!(
+                *app.world().get::<Visibility>(detail).unwrap(),
+                want,
+                "{mode:?}"
+            );
+        }
     }
 }

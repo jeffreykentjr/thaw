@@ -2,6 +2,7 @@
 //! not a camera or a position marker. In a human seat, its only sightings
 //! come from that seat's current restricted observation at the playhead.
 
+use crate::ui::interaction::{ControlButton, UiInteraction};
 use bevy::prelude::*;
 
 use crate::focus::Focus;
@@ -158,7 +159,7 @@ fn spawn_close_view(
     commands
         .spawn((
             CloseChip,
-            Button,
+            ControlButton,
             Visibility::Hidden,
             ZIndex(50),
             Node {
@@ -234,7 +235,7 @@ fn spawn_close_view(
             ));
             p.spawn((
                 CloseButton,
-                Button,
+                ControlButton,
                 Text::new("×"),
                 typeface(&font, 16.0),
                 TextColor(SOFT),
@@ -359,8 +360,8 @@ fn update_close_view(
     seat: Option<Res<SeatRes>>,
     focus: Option<Res<Focus>>,
     keys: Res<ButtonInput<KeyCode>>,
-    chip_click: Query<&Interaction, (Changed<Interaction>, With<CloseChip>)>,
-    close_click: Query<&Interaction, (Changed<Interaction>, With<CloseButton>)>,
+    chip_click: Query<&UiInteraction, (Changed<UiInteraction>, With<CloseChip>)>,
+    close_click: Query<&UiInteraction, (Changed<UiInteraction>, With<CloseButton>)>,
     mut cards: Query<&mut Visibility, (With<CloseCard>, Without<CloseChip>)>,
     mut chips: Query<&mut Visibility, (With<CloseChip>, Without<CloseCard>)>,
     mut image: Query<&mut ImageNode, With<ClosePortrait>>,
@@ -398,8 +399,8 @@ fn update_close_view(
         state.explicit = true;
     }
 
-    let clicked_chip = chip_click.iter().any(|i| *i == Interaction::Pressed);
-    let clicked_close = close_click.iter().any(|i| *i == Interaction::Pressed);
+    let clicked_chip = chip_click.iter().any(|i| *i == UiInteraction::Pressed);
+    let clicked_close = close_click.iter().any(|i| *i == UiInteraction::Pressed);
     if clicked_close {
         state.dismissed_threat = state.selected;
         state.selected = None;

@@ -1521,7 +1521,7 @@ mod mesh_tests {
             assert!((p[1] - ground(Vec2::new(p[0], p[2])) - 0.3).abs() < 1e-5);
         }
         assert!(kit.normals.iter().all(|n| n[1] > 0.0));
-        for triangle in kit.positions.chunks_exact(3) {
+        for triangle in kit.positions.as_chunks::<3>().0.iter() {
             for side in 0..3 {
                 let a = Vec3::from_array(triangle[side]).xz();
                 let b = Vec3::from_array(triangle[(side + 1) % 3]).xz();
@@ -1537,7 +1537,7 @@ mod mesh_tests {
         kit.ridge(Vec3::ZERO, Vec2::X, 18.0, 10.0, &colors, |_| 42.0, true);
         assert!(kit.positions.iter().all(|p| p[1] >= 42.0));
         let mut edges = std::collections::BTreeMap::new();
-        for triangle in kit.positions.chunks_exact(3) {
+        for triangle in kit.positions.as_chunks::<3>().0.iter() {
             for (a, b) in [(0, 1), (1, 2), (2, 0)] {
                 let mut edge = [triangle[a].map(f32::to_bits), triangle[b].map(f32::to_bits)];
                 edge.sort_unstable();

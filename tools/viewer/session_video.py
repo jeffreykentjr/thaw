@@ -10,6 +10,8 @@ from __future__ import annotations
 import hashlib
 import base64
 import json
+import math
+from fractions import Fraction
 from pathlib import Path
 import subprocess
 import threading
@@ -18,6 +20,7 @@ import uuid
 import os
 import wave
 import shlex
+import re
 
 from tools.viewer.cleanup import Teardown, finish_process
 
@@ -179,6 +182,91 @@ def hold_count(elapsed, fps, written):
     return max(0, int(elapsed * fps) + 1 - written)
 
 
+def native_interval_frames(start, end, fps, previous_end):
+    """Put real window intervals and gaps on the same session frame grid."""
+    if (type(fps) is not int or fps <= 0 or
+            type(previous_end) is not int or previous_end < 0 or
+            any(type(value) not in (int, float) for value in [start, end]) or
+            not all(math.isfinite(value) for value in [start, end]) or
+            start < 0 or end <= start):
+        raise RuntimeError('Invalid native recording interval')
+    first, last = round(start * fps), round(end * fps)
+    if first < previous_end or last <= first:
+        raise RuntimeError('Overlapping or empty native recording interval')
+    return first, last
+
+
+def native_acquisition_timing(log, name, fps):
+    """Certify bounded live frame holds from pre-conversion integer timestamps."""
+    source = re.escape('showinfo@source_' + name)
+    converted = re.escape('fps@cfr_' + name)
+    prefix = rf'\[{source} @ [^\]]+\]'
+    config = re.findall(prefix + r' config in time_base: (\d+)/(\d+)', log)
+    rows = []
+    for body in re.findall(prefix + r'([^\r\n]*)', log):
+        if re.search(r'\bn\s*:', body):
+            row = re.fullmatch(r'\s*n:\s*(\d+)\s+pts:\s*(-?\d+)\s+.*', body)
+            if row is None:
+                raise RuntimeError('Malformed native acquisition frame row')
+            rows.append(row.groups())
+    counts = re.findall(rf'\[{converted} @ [^\]]+\] (\d+) frames in, '
+                        r'(\d+) frames out; (\d+) frames dropped, (\d+) frames duplicated\.', log)
+    # FFmpeg also destroys an unused graph during output initialization. Its
+    # all-zero summary has consumed no input and does not describe acquisition.
+    counts = [tuple(map(int, row)) for row in counts if row != ('0', '0', '0', '0')]
+    if len(config) != 1 or not rows or len(counts) != 1:
+        raise RuntimeError('Missing native acquisition timing')
+    numerator, denominator = map(int, config[0])
+    if numerator <= 0 or denominator <= 0:
+        raise RuntimeError('Invalid native acquisition time base')
+    tick = Fraction(numerator, denominator)
+    timestamps = []
+    for number, (index, pts) in enumerate(rows):
+        timestamp = int(pts) * tick
+        if int(index) != number or timestamp < 0 or (timestamps and timestamp <= timestamps[-1]):
+            raise RuntimeError('Invalid native acquisition timestamps')
+        timestamps.append(timestamp)
+    gaps = [timestamps[0], *(b - a for a, b in zip(timestamps, timestamps[1:]))]
+    incoming, outgoing, dropped, duplicated = counts[0]
+    if (incoming != len(timestamps) or outgoing <= 0 or
+            outgoing != incoming + duplicated - dropped or
+            max(gaps) > Fraction(1, 4) or duplicated + dropped > fps):
+        raise RuntimeError('Excessive or invalid native acquisition frame holds/drops')
+    return {'input_frames': incoming, 'output_frames': outgoing,
+            'duplicated_frames': duplicated, 'dropped_frames': dropped,
+            'input_time_base': str(tick), 'max_input_gap_seconds': float(max(gaps)),
+            'max_input_gap_limit_seconds': .25, 'hold_drop_frame_limit': fps,
+            'limits': 'Live PTS-based CFR conversion only. Each input gap is at most 250ms; '
+                      'combined duplicated/dropped frames at most one second per window. '
+                      'This does not certify movement or scene freshness.'}
+
+
+def validate_native_acquisition(timing, fps, frames):
+    """Bind bounded acquisition counts to the actual selected CFR video."""
+    if type(timing) is not dict:
+        raise RuntimeError('Invalid native acquisition certificate')
+    counts = [timing.get(key) for key in
+              ['input_frames', 'output_frames', 'duplicated_frames', 'dropped_frames']]
+    if any(type(value) is not int for value in counts):
+        raise RuntimeError('Incomplete native acquisition certificate')
+    incoming, outgoing, duplicated, dropped = counts
+    gap = timing.get('max_input_gap_seconds')
+    time_base = timing.get('input_time_base')
+    try:
+        tick = Fraction(time_base) if type(time_base) is str else None
+    except (ValueError, ZeroDivisionError):
+        tick = None
+    if (incoming <= 0 or outgoing <= 0 or min(duplicated, dropped) < 0 or
+            outgoing != incoming + duplicated - dropped or outgoing != frames or
+            duplicated + dropped > fps or tick is None or tick <= 0 or
+            type(gap) not in (int, float) or not math.isfinite(gap) or not 0 <= gap <= .25 or
+            type(timing.get('max_input_gap_limit_seconds')) not in (int, float) or
+            timing['max_input_gap_limit_seconds'] != .25 or
+            type(timing.get('hold_drop_frame_limit')) is not int or
+            timing['hold_drop_frame_limit'] != fps):
+        raise RuntimeError('Invalid or unbound native acquisition certificate')
+
+
 class SessionVideo:
     def __init__(self, out: Path, fps: int, seconds: int):
         self.out, self.fps, self.seconds = out, fps, seconds
@@ -193,8 +281,10 @@ class SessionVideo:
         self.witnesses = []
 
     def encoder(self, inputs, env=None):
+        native = env is not None
         self.process = subprocess.Popen([
-            'ffmpeg', '-nostdin', '-y', '-loglevel', 'warning', *inputs,
+            'ffmpeg', '-nostdin', '-y', '-loglevel', 'verbose' if native else 'warning', *inputs,
+            *(['-r', str(self.fps), '-fps_mode', 'cfr'] if native else []),
             '-an', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '23',
             '-pix_fmt', 'yuv420p', '-movflags', '+faststart', str(self.video)],
             stdin=subprocess.PIPE if env is None else subprocess.DEVNULL,
@@ -256,11 +346,15 @@ class SessionVideo:
     def native_window(self, window):
         self.native_pause()
         path = self.out / f'session-native-{len(self.segments)}.mp4'
-        self.segments.append({'path': str(path), 'start': time.time() - self.started})
+        name = str(len(self.segments))
+        self.segments.append({'path': str(path), 'start': time.time() - self.started,
+                              'source_clock': name})
         self.video = path
         self.encoder(['-f', 'x11grab', '-framerate', str(self.fps),
                       '-window_id', str(window), '-i', self.env['DISPLAY'],
                       '-t', str(self.seconds), '-vf',
+                      f'showinfo@source_{name}=checksum=0,'
+                      f'fps@cfr_{name}=fps={self.fps}:start_time=0:round=near,'
                       'scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720:(ow-iw)/2:(oh-ih)/2'], self.env)
 
     def native_pause(self):
@@ -270,6 +364,10 @@ class SessionVideo:
             if code not in (0, 255):
                 self.errors.append(f'Native window encoder failed with exit {code}')
             self.segments[-1]['end'] = time.time() - self.started
+            self.log.flush()
+            self.segments[-1]['source_timing'] = native_acquisition_timing(
+                (self.out / 'session-video.log').read_text(),
+                self.segments[-1]['source_clock'], self.fps)
 
     def close_native_audio(self):
         teardown = Teardown(self.errors)
@@ -319,19 +417,82 @@ class SessionVideo:
                     self.errors.append('Native sound recording contains no output samples')
         # Rootless XWayland's root is blank while the client is visible.
         # Read clients directly and explicitly retain the no-window intervals.
-        entries, cursor = [], 0.
+        entries, cursor, previous_end = [], 0, 0.
+        self.native_composition = []
         for index, segment in enumerate(self.segments):
-            gap = segment['start'] - cursor
-            if gap > 1 / self.fps:
+            if segment['start'] < previous_end:
+                raise RuntimeError('Overlapping native recording windows')
+            first, last = native_interval_frames(
+                segment['start'], segment['end'], self.fps, cursor)
+            source = Path(segment['path'])
+            probe = json.loads(subprocess.check_output([
+                'ffprobe', '-v', 'error', '-select_streams', 'v:0',
+                '-show_streams', '-of', 'json', str(source)], timeout=30))
+            if len(probe['streams']) != 1:
+                raise RuntimeError('Missing native recorded video stream')
+            video = probe['streams'][0]
+            frames = int(video['nb_frames'])
+            if 'source_clock' in segment:
+                validate_native_acquisition(segment.get('source_timing'), self.fps, frames)
+            needed = last - first - frames
+            if (frames <= 0 or needed < 0 or needed > self.fps or
+                    video['r_frame_rate'] != f'{self.fps}/1' or
+                    float(video['start_time']) != 0):
+                raise RuntimeError('Invalid or overlong native recorded segment')
+            # Resetting timestamps is safe only for a genuine constant-rate
+            # source. Nominal FPS alone can hide holes in its recorded clock.
+            tick = Fraction(video['time_base'])
+            if (tick <= 0 or tick > Fraction(1, self.fps) or
+                    Fraction(video['avg_frame_rate']) != self.fps or
+                    abs(int(video['duration_ts']) * tick - Fraction(frames, self.fps)) > tick / 2):
+                raise RuntimeError('Invalid native recorded source clock')
+            timings = json.loads(subprocess.check_output([
+                'ffprobe', '-v', 'error', '-select_streams', 'v:0',
+                '-show_entries', 'frame=best_effort_timestamp,duration,pkt_duration',
+                '-of', 'json', str(source)], timeout=30))['frames']
+            if len(timings) != frames:
+                raise RuntimeError('Incomplete native recorded source clock')
+            for frame_index, timing in enumerate(timings):
+                timestamp = timing.get('best_effort_timestamp')
+                frame_duration = timing.get('duration', timing.get('pkt_duration'))
+                if (type(timestamp) is not int or type(frame_duration) is not int or
+                        abs(timestamp * tick - Fraction(frame_index, self.fps)) > tick / 2 or
+                        abs(frame_duration * tick - Fraction(1, self.fps)) > tick / 2):
+                    raise RuntimeError('Invalid native recorded source clock')
+            gap = first - cursor
+            if gap:
                 path = self.out / f'session-gap-{index}.mp4'
                 subprocess.run(['ffmpeg', '-nostdin', '-y', '-loglevel', 'warning',
-                    '-f', 'lavfi', '-i', f'color=c=black:s=1280x720:r={self.fps}',
-                    '-t', str(gap), '-c:v', 'libx264', '-preset', 'ultrafast',
+                    '-f', 'lavfi', '-i',
+                    f'color=c=black:s={video["width"]}x{video["height"]}:r={self.fps}',
+                    '-frames:v', str(gap), '-c:v', 'libx264', '-preset', 'ultrafast',
                     '-crf', '23', '-pix_fmt', 'yuv420p', str(path)],
                     stdout=self.log, stderr=self.log, check=True, timeout=30)
                 entries.append(path)
-            entries.append(Path(segment['path']))
-            cursor = segment['end']
+            # Encoder startup and shutdown can shorten the media relative to
+            # its still-open window. Hold only that window's final real frame,
+            # retaining every source frame and the full separate black gap.
+            path = self.out / f'session-aligned-{index}.mp4'
+            subprocess.run(['ffmpeg', '-nostdin', '-y', '-loglevel', 'warning',
+                '-i', str(source), '-vf',
+                f'tpad=stop_mode=clone:stop={needed},setpts=N/({self.fps}*TB)',
+                '-frames:v', str(last - first), '-r', str(self.fps),
+                '-fps_mode', 'cfr', '-an', '-c:v', 'libx264',
+                '-preset', 'ultrafast', '-crf', '23', '-pix_fmt', 'yuv420p',
+                str(path)], stdout=self.log, stderr=self.log, check=True, timeout=30)
+            aligned = json.loads(subprocess.check_output([
+                'ffprobe', '-v', 'error', '-select_streams', 'v:0',
+                '-show_streams', '-of', 'json', str(path)], timeout=30))['streams']
+            if (len(aligned) != 1 or int(aligned[0]['nb_frames']) != last - first or
+                    abs(float(aligned[0]['duration']) - (last - first) / self.fps) > 1e-6):
+                raise RuntimeError('Native composition did not retain its exact frame interval')
+            entries.append(path)
+            self.native_composition.append({
+                'source': str(source), 'aligned': str(path),
+                'first_frame': first, 'end_frame': last, 'gap_frames': gap,
+                'source_frames': frames, 'held_tail_frames': needed})
+            cursor = last
+            previous_end = segment['end']
         if not entries:
             raise RuntimeError('No native viewer window was recorded')
         listing = self.out / 'session-native-concat.txt'
@@ -548,6 +709,7 @@ class SessionVideo:
                   'witnesses': self.witnesses}
         if hasattr(self, 'segments'):
             record['windows'] = self.segments
+            record['native_composition'] = getattr(self, 'native_composition', [])
         teardown.attempt('Record session finalization', lambda: (self.out / 'session-recording.json').write_text(
             json.dumps(record, indent=2) + '\n'))
         self.finish_error = teardown.first

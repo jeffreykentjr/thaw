@@ -275,10 +275,12 @@ class UIInput:
         while path.exists():
             occurrence += 1
             path = requested.with_name(f'{requested.stem}-{occurrence}{requested.suffix}')
-        self.check_field_panels()
+        initial_state = self.ui()
+        self.check_field_panels(initial_state)
         deadline = time.monotonic() + timeout
         while True:
-            state = self.ui()
+            state = initial_state if initial_state is not None else self.ui()
+            initial_state = None
             if not self.geometry_complete(state):
                 if time.monotonic() >= deadline:
                     raise RuntimeError(f'First-person geometry never completed: {state}')
@@ -300,9 +302,13 @@ class UIInput:
                 time.sleep(.1)
                 continue
             try:
-                check_image(path, field=field)
-                if getattr(self, 'video', None):
-                    self.video.witness(path, field)
+                video = getattr(self, 'video', None)
+                # Final movie witnesses require scene detail in every mode.
+                # Wait for that same displayed-image check before accepting
+                # the witness while a new viewer is still preparing its frame.
+                check_image(path, field=field or video is not None)
+                if video:
+                    video.witness(path, field)
                 return path
             except RuntimeError:
                 if time.monotonic() >= deadline:
@@ -328,8 +334,9 @@ class UIInput:
             return mode_selected(state) and self.geometry_complete(state)
         capture.wait(selected, 'complete first-person view' if ego else 'displayed isometric view', timeout=timeout)
 
-    def check_field_panels(self):
-        state = self.ui()
+    def check_field_panels(self, state=None):
+        if state is None:
+            state = self.ui()
         who, channel = state.get('scientist_card_bounds'), state.get('team_channel_bounds')
         menu = state.get('menu_bounds')
         if who and menu:
@@ -443,13 +450,17 @@ class UIInput:
                 time.sleep(.25)
         raise RuntimeError(f'Crew card never became clickable: {label}')
 
-    def choose(self, label):
+    def choose(self, label, *, before_press=None, press_button=None):
         # Menus can have several pages. Inspect actual displayed labels and
         # click the visible paging row instead of assuming choice numbers.
         for _ in range(20):
             deadline = time.monotonic() + 15
             while time.monotonic() < deadline:
+                if before_press is not None:
+                    before_press()
                 rows = [b for b in self.ui().get('buttons', []) if b['key'].isdigit()]
+                if before_press is not None:
+                    before_press()
                 if rows:
                     break
                 time.sleep(.1)
@@ -461,12 +472,16 @@ class UIInput:
             if matches:
                 if not matches[0]['enabled']:
                     raise RuntimeError(f'Displayed action is disabled: {matches[0]["label"]}')
-                self.press(matches[0])
+                if before_press is not None:
+                    before_press()
+                (self.press if press_button is None else press_button)(matches[0])
                 return
             next_page = next((b for b in rows if 'more actions' in b['label'].casefold()), None)
             if next_page is None:
                 raise RuntimeError(f'No displayed action matching {label!r}')
-            self.press(next_page)
+            if before_press is not None:
+                before_press()
+            (self.press if press_button is None else press_button)(next_page)
             time.sleep(.5)
         raise RuntimeError('Action picker did not reach its last page')
 
@@ -846,6 +861,23 @@ class Browser(UIInput):
             self.call('Input.dispatchKeyEvent', type=kind, key=key, code=code, windowsVirtualKeyCode=vk)
             time.sleep(.1)
 
+    def move_keys(self, keys, *, before_key, before_event=None):
+        """Send the destination's real ordered key events without fixed pacing."""
+        keys = list(keys)
+        if (len(keys) < 3 or keys[0] != 'm' or keys[-1] != 'Enter'
+                or any(type(key) is not str or len(key) != 1 or key not in '0123456789'
+                       for key in keys[1:-1])):
+            raise ValueError('Browser Move needs m, destination digits, and Enter')
+        for key in keys:
+            before_key()
+            code, vk = (('KeyM', 77) if key == 'm' else ('Enter', 13)
+                        if key == 'Enter' else (f'Digit{key}', ord(key)))
+            for kind in ('keyDown', 'keyUp'):
+                if before_event is not None:
+                    before_event()
+                self.call('Input.dispatchKeyEvent', type=kind, key=key, code=code,
+                          windowsVirtualKeyCode=vk)
+
     def focus_game(self):
         start = self.button('Start')['bounds']
         result = self.call('Runtime.evaluate', expression="""(() => {
@@ -881,6 +913,52 @@ class Browser(UIInput):
             self.call('Input.dispatchMouseEvent', type=kind, x=x, y=y, button='left', clickCount=1)
             time.sleep(.15)
 
+    def reconnect_picker_click(self, button, *, mission, entry, before_input=None):
+        """Deliver real picker events; its caller still waits for picker/receipt."""
+        if mission != 'reconnect_expedition' or entry not in ('menu', 'choice'):
+            raise ValueError('Ordered picker click requires reconnect menu or choice entry')
+        key = button.get('key') if isinstance(button, dict) else None
+
+        def current_display(state):
+            if before_input is not None:
+                before_input(state)
+            if (type(state.get('displayed_tick')) is not int or state['displayed_tick'] < 1
+                    or state.get('camera') not in ('scene', 'ego') or state.get('debrief')
+                    or state.get('composer') is not None or not self.geometry_complete(state)):
+                raise RuntimeError('Reconnect picker needs a current complete gameplay display')
+
+        def current_button(state):
+            if (not isinstance(key, str) or (entry == 'menu' and key != 'B')
+                    or (entry == 'choice' and (not key.isascii() or not key.isdigit()))
+                    or (entry == 'menu' and state.get('menu_bounds') is not None)
+                    or (entry == 'choice' and not state.get('menu_bounds'))):
+                raise RuntimeError('Reconnect picker button has the wrong entry context')
+            current = [row for row in state.get('buttons', []) if row.get('key') == key]
+            if len(current) != 1 or current[0] != button or button.get('enabled') is not True:
+                raise RuntimeError('Reconnect picker needs one unchanged enabled displayed button')
+            if entry == 'menu' and button.get('label', '').casefold() != 'actions':
+                raise RuntimeError('Reconnect picker menu must be the displayed Actions control')
+
+        state = self.ui()
+        current_display(state)
+        current_button(state)
+        bounds = button.get('bounds')
+        if (not isinstance(bounds, (list, tuple)) or len(bounds) != 4
+                or any(type(value) not in (int, float) or not math.isfinite(value) for value in bounds)
+                or bounds[2] <= 0 or bounds[3] <= 0):
+            raise RuntimeError('Reconnect picker button has no finite clickable bounds')
+        x, y, width, height = bounds
+        x, y = x + width / 2, y + height / 2
+        self.ui_log.write(json.dumps({'click': [x, y], 'state': state}) + '\n')
+        self.ui_log.flush()
+        self.call('Input.dispatchMouseEvent', type='mouseMoved', x=x, y=y)
+        for kind in ('mousePressed', 'mouseReleased'):
+            state = self.ui()
+            current_display(state)
+            if kind == 'mousePressed':
+                current_button(state)
+            self.call('Input.dispatchMouseEvent', type=kind, x=x, y=y, button='left', clickCount=1)
+
     def scroll(self, x, y, delta):
         self.ui_log.write(json.dumps({'scroll': [x, y, delta]}) + '\n')
         self.ui_log.flush()
@@ -894,12 +972,13 @@ class Browser(UIInput):
             stream.write(image)
 
     def check_helmet_look(self, capture, out):
-        before_tick = self.ui().get('displayed_tick', 0)
-        before = self.ui().get('pose', {}).get('forward')
+        state = self.ui()
+        before_tick = state.get('displayed_tick', 0)
+        before = state.get('pose', {}).get('forward')
         if not before:
             raise RuntimeError('Helmet camera has no displayed pose')
         offset = len(capture.refresh())
-        width, height = self.ui()['viewport']
+        width, height = state['viewport']
         x, y = width * .5, height * .55
         self.call('Input.dispatchMouseEvent', type='mouseMoved', x=x, y=y)
         self.call('Input.dispatchMouseEvent', type='mousePressed', x=x, y=y, button='middle', buttons=4, clickCount=1)
@@ -907,14 +986,16 @@ class Browser(UIInput):
             self.call('Input.dispatchMouseEvent', type='mouseMoved', x=x + 20 * step, y=y + 6 * step, buttons=4)
             time.sleep(.1)
         self.call('Input.dispatchMouseEvent', type='mouseReleased', x=x + 120, y=y + 36, button='middle', buttons=0, clickCount=1)
-        def dot():
-            forward = self.ui().get('pose', {}).get('forward')
+        def dot(state):
+            forward = state.get('pose', {}).get('forward')
             return sum(a * b for a, b in zip(before, forward)) if forward else 1.0
-        capture.wait(lambda: dot() < .97, 'displayed helmet rotation from middle mouse input')
+        capture.wait(lambda: dot(self.ui()) < .97, 'displayed helmet rotation from middle mouse input')
         self.checked_screenshot(out / 'grove-look.png', field=True)
         self.key('Home')
-        capture.wait(lambda: dot() > .995 and self.ui().get('displayed_tick', 0) >= before_tick,
-                     'displayed helmet look reset without rewinding live play')
+        def reset():
+            state = self.ui()
+            return dot(state) > .995 and state.get('displayed_tick', 0) >= before_tick
+        capture.wait(reset, 'displayed helmet look reset without rewinding live play')
         if any(row.get('type') == 'result' for row in capture.refresh()[offset:]):
             raise RuntimeError('Helmet look accidentally submitted a world command')
 
@@ -1276,10 +1357,13 @@ class Native(UIInput):
     def ui(self):
         state = {"buttons": []}
         evidence = None
-        with self.viewer_path.open() as stream:
+        with self.viewer_path.open('rb') as stream:
             stream.seek(self.probe_offset)
-            lines = stream.read().splitlines()
-        for line in lines:
+            # The producer can still be writing the final probe record. Keep
+            # its newline boundary before decoding complete, strict records.
+            lines = stream.read().split(b'\n')[:-1]
+        for raw in lines:
+            line = raw.decode()
             if viewer_error(line):
                 raise RuntimeError('Viewer rendering error; see viewer.log')
             if value := parse_ui_line(line):
@@ -1407,6 +1491,114 @@ def busy(obs):
     agent = obs.get('agent', {})
     return ((agent.get('location') or {}).get('kind') == 'on_route'
             or (agent.get('last_action_outcome') or {}).get('result') in ('started', 'pending'))
+
+
+def public_crystal_destination(obs):
+    """Keep the first observed crystal choice and refuse an unavailable trip."""
+    selected = next((zone for zone in obs.get('world', [])
+                     if any(resource.get('type') == 'CryoCrystal'
+                            for resource in zone.get('resources', []))), None)
+    if selected is None:
+        raise RuntimeError('No observed crystal destination')
+    if (obs.get('available_actions', {}).get('can_move') is not True
+            or not isinstance(selected.get('zone_id'), int)
+            or isinstance(selected['zone_id'], bool)
+            or selected['zone_id'] < 0
+            or not any(resource.get('type') == 'CryoCrystal'
+                       and resource.get('accessible') is True
+                       and isinstance(resource.get('quantity'), (int, float))
+                       and not isinstance(resource['quantity'], bool)
+                       and math.isfinite(resource['quantity']) and resource['quantity'] > 0
+                       for resource in selected.get('resources', []))):
+        raise RuntimeError('Observed crystal destination is not currently available')
+    return selected['zone_id']
+
+
+def public_return_destination(obs, home):
+    """Return only to the known station while its public Move is offered."""
+    if (obs.get('available_actions', {}).get('can_move') is not True
+            or type(home) is not int or home < 0
+            or len([zone for zone in obs.get('world', [])
+                    if type(zone.get('zone_id')) is int and zone['zone_id'] == home]) != 1):
+        raise RuntimeError('Public return Move is not currently available')
+    return home
+
+
+def check_queued_move(row, scientist, destination):
+    """Bind the real keyboard receipt to the selected public trip."""
+    try:
+        body = json.loads(row.get('content', '{}'))
+    except (TypeError, ValueError) as error:
+        raise RuntimeError('Queued Move receipt is malformed') from error
+    if not isinstance(body, dict) or not isinstance(body.get('request'), dict):
+        raise RuntimeError('Queued Move receipt is malformed')
+    arguments = {'target_zone': destination}
+    request = body['request']
+    actual, sent = row.get('arguments'), request.get('arguments')
+    if (type(scientist) is not int or type(destination) is not int
+            or row.get('type') != 'result' or row.get('tool') != 'move_to'
+            or row.get('source') != 'key' or actual != arguments or sent != arguments
+            or not isinstance(actual, dict) or not isinstance(sent, dict)
+            or type(actual.get('target_zone')) is not int or type(sent.get('target_zone')) is not int
+            or type(request.get('scientist')) is not int or request['scientist'] != scientist
+            or request.get('tool') != 'move_to' or set(request) != {'scientist', 'tool', 'arguments'}
+            or body.get('status') != 'queued' or body.get('error')
+            or type(row.get('turn_id')) is not int or row['turn_id'] < 0
+            or body.get('command_id') != str(row['turn_id'])
+            or type(body.get('received_tick')) is not int or body['received_tick'] < 0):
+        raise RuntimeError('Queued Move receipt does not match the selected public trip')
+
+
+def public_process_arguments(obs, home, scientist):
+    """Use one currently offered raw slot at the observed idle station."""
+    agent = obs.get('agent', {})
+    location = agent.get('location', {})
+    if (type(scientist) is not int or type(agent.get('id')) is not int
+            or agent['id'] != scientist or type(home) is not int
+            or agent.get('zone') != home or busy(obs)
+            or location.get('kind') != 'in_zone' or location.get('zone_id') != home
+            or len([z for z in obs.get('world', []) if z.get('zone_id') == home]) != 1):
+        raise RuntimeError('Process requires the selected idle scientist at the public station')
+    slots = {slot['slot'] for slot in agent.get('inventory', [])
+             if type(slot.get('slot')) is int and slot['slot'] >= 0
+             and slot.get('item') == 'CryoCrystal'
+             and type(slot.get('quantity')) in (int, float)
+             and math.isfinite(slot['quantity']) and slot['quantity'] > 0}
+    choices = [(row['station_id'], slot) for row in obs.get('available_actions', {}).get('can_process', [])
+               if type(row.get('station_id')) is int and row['station_id'] >= 0
+               and type(row.get('open_slots')) is int and row['open_slots'] > 0
+               for slot in row.get('processable_inventory_slots', [])
+               if type(slot) is int and slot in slots]
+    if len(choices) != 1:
+        raise RuntimeError('No unique offered CryoCrystal Process at the public station')
+    station, slot = choices[0]
+    return {'station': station, 'input_slot': slot}
+
+
+def check_queued_process(row, scientist, arguments):
+    """Bind the actual UI receipt to the offered station and raw slot."""
+    try:
+        body = json.loads(row.get('content', '{}'))
+    except (TypeError, ValueError) as error:
+        raise RuntimeError('Queued Process receipt is malformed') from error
+    if not isinstance(body, dict) or not isinstance(body.get('request'), dict):
+        raise RuntimeError('Queued Process receipt is malformed')
+    request = body['request']
+    actual = row.get('arguments')
+    sent = request.get('arguments')
+    if (row.get('type') != 'result' or row.get('tool') != 'process'
+            or row.get('source') not in ('key', 'click')
+            or actual != arguments or sent != arguments
+            or not isinstance(actual, dict) or not isinstance(sent, dict)
+            or any(type(args.get(key)) is not int for args in (actual, sent)
+                   for key in ('station', 'input_slot'))
+            or type(request.get('scientist')) is not int or request['scientist'] != scientist
+            or request.get('tool') != 'process' or set(request) != {'scientist', 'tool', 'arguments'}
+            or body.get('status') != 'queued' or body.get('error')
+            or type(row.get('turn_id')) is not int or row['turn_id'] < 0
+            or body.get('command_id') != str(row['turn_id'])
+            or type(body.get('received_tick')) is not int or body['received_tick'] < 0):
+        raise RuntimeError('Queued Process receipt does not match the offered public work')
 
 
 def composer_value(text):
@@ -1711,6 +1903,114 @@ def order_supply_crew(select, pick, reconnect, capture, checks):
     checks.append('crew selection keeps standing orders running')
 
 
+def colony_grove_node(obs, grove):
+    """The G shortcut may act only on one positive, observed local flora offer."""
+    if obs.get('agent', {}).get('zone') != grove or busy(obs):
+        raise RuntimeError('Colony harvest needs actual arrival at the grove')
+    offers = obs.get('available_actions', {}).get('can_gather', [])
+    if len(offers) != 1:
+        raise RuntimeError('Colony harvest needs exactly one current gather offer')
+    offer = offers[0]
+    quantity = offer.get('estimated_quantity', 0)
+    if (type(offer.get('node_id')) is not int or offer['node_id'] < 0
+            or offer.get('resource_type') != 'XenofloraSample'
+            or type(quantity) not in (int, float)
+            or not math.isfinite(quantity) or quantity <= 0):
+        raise RuntimeError('Colony harvest needs a positive flora gather offer')
+    nodes = [node for node in obs.get('known_nodes', [])
+             if node.get('node_id') == offer.get('node_id')]
+    if len(nodes) != 1:
+        raise RuntimeError('Colony harvest needs its observed resource node')
+    node = nodes[0]
+    stock = node.get('quantity', 0)
+    if (node.get('zone') != grove or node.get('type') != 'XenofloraSample'
+            or node.get('accessible') is not True
+            or type(stock) not in (int, float)
+            or not math.isfinite(stock) or stock <= 0):
+        raise RuntimeError('Colony harvest needs positive accessible local stock')
+    return node['node_id']
+
+
+def harvest_colony_grove(capture, grove, move, command, idle, view):
+    """Harvest by the documented UI key before expensive camera acquisition."""
+    move(grove)
+    node = colony_grove_node(capture.obs(), grove)
+    offset = len(capture.refresh())
+    command(['g'], 'gather')
+    receipt = capture.single_receipt(offset, 'gather')
+    if receipt.get('arguments') != {'resource_node': node}:
+        raise RuntimeError('Colony gather receipt does not match the offered node')
+    capture.wait(lambda: any(slot.get('item') == 'XenofloraSample'
+                            and slot.get('quantity', 0) > 0
+                            for slot in capture.obs()['agent']['inventory']),
+                 'gathered XenofloraSample')
+    idle()
+    view(True)
+
+
+def colony_supply_action(obs, home):
+    """Choose the next visible supply action from actual cargo and goal progress."""
+    goals = {goal['item']: goal for goal in obs.get('scenario_item_progress', [])}
+    if not {'HeatCell', 'FilterCompound'} <= goals.keys():
+        raise RuntimeError('Missing public colony supply goals')
+    agent = obs['agent']
+    offers = obs['available_actions']
+    for item, label, raw in [('FilterCompound', 'Filter compound', 'XenofloraSample'),
+                             ('HeatCell', 'Heat cell', 'GeothermalOre')]:
+        goal = goals[item]
+        if goal['delivered'] >= goal['required']:
+            continue
+        for carried, tool in [(item, 'deposit'), (raw, 'process')]:
+            slots = {slot['slot'] for slot in agent['inventory']
+                     if slot.get('item') == carried and slot['quantity'] > 0}
+            if not slots:
+                continue
+            if agent['zone'] != home:
+                return 'move', home
+            offered = offers.get('can_deposit' if tool == 'deposit' else 'can_process', [])
+            key = 'depositable_inventory_slots' if tool == 'deposit' else 'processable_inventory_slots'
+            if not any(slots.intersection(row.get(key, []))
+                       and (tool != 'deposit' or row.get('target_type') == 'outpost')
+                       for row in offered):
+                raise RuntimeError(f'Carried {carried} has no offered colony {tool}')
+            return tool, label
+        nodes = [node for node in obs.get('known_nodes', [])
+                 if node.get('type') == raw and node.get('accessible')
+                 and node.get('quantity', 0) > 0]
+        if not nodes:
+            remaining = goal['required'] - goal['delivered']
+            raise RuntimeError(f'No observed colony supply source for {item}: {remaining} still required')
+        local = next((node for node in nodes if node['zone'] == agent['zone']), None)
+        if local is None:
+            return 'move', min(nodes, key=lambda node: node['node_id'])['zone']
+        if not any(row.get('node_id') == local['node_id']
+                   and row.get('estimated_quantity', 0) > 0
+                   for row in offers.get('can_gather', [])):
+            raise RuntimeError(f'Observed {raw} has no offered colony gather')
+        return 'gather', raw
+    return None
+
+
+def finish_colony_supplies(capture, home, move, gather, process, pick, idle):
+    """Complete observed goals without treating a partial harvest as a full batch."""
+    for _ in range(16):
+        action = colony_supply_action(capture.obs(), home)
+        if action is None:
+            return
+        tool, target = action
+        if tool == 'move':
+            move(target)
+        elif tool == 'gather':
+            gather(target)
+        elif tool == 'process':
+            process(target)
+        else:
+            pick('Actions', ('deposit', target), 'deposit')
+            idle()
+    if colony_supply_action(capture.obs(), home) is not None:
+        raise RuntimeError('Colony supplies did not complete within 16 visible actions')
+
+
 def wait_for_connected_turn(capture, driver):
     def connected_turn():
         # Required fetch errors stay primary while seat projection waits
@@ -1718,6 +2018,399 @@ def wait_for_connected_turn(capture, driver):
         driver.ui()
         return capture.latest('turn')
     return capture.wait(connected_turn, 'connected UI turn', timeout=30)
+
+
+def wait_for_command_display(driver, capture, mission):
+    if isinstance(driver, Browser) and mission == 'reconnect_expedition':
+        return ReconnectInputDisplay(driver, capture).wait()
+    elif isinstance(driver, Browser) and mission == 'changing_habitat':
+        scope = getattr(capture, 'habitat_reconnect_scope', None)
+        proof = getattr(capture, 'habitat_reconnect_display', None)
+        capture.habitat_reconnect_display = None
+        if (scope is not None and (type(scope) is not HabitatReconnectDisplay
+                or (not scope.used and proof is not scope))):
+            raise RuntimeError('Missing habitat reconnect display')
+        if proof is not None:
+            if type(proof) is not HabitatReconnectDisplay or proof is not scope:
+                raise RuntimeError('Invalid habitat reconnect display')
+            proof.consume(driver, capture)
+            return proof
+        selected = capture.latest('hello')['seat']
+        driver.displayed(capture.obs()['tick'])
+        if (capture.latest('end') is not None
+                or capture.latest('hello')['seat'] != selected
+                or capture.obs().get('agent', {}).get('id') != selected):
+            raise RuntimeError('Habitat input needs the selected live scientist')
+    else:
+        # The host capture precedes WebSocket delivery and a rendered frame.
+        time.sleep(.5)
+
+
+class HabitatReconnectDisplay:
+    """One command may use the scene already displayed by its reconnect."""
+    def __init__(self, driver, capture, hello, state, original_hello):
+        self.driver, self.capture, self.hello = driver, capture, hello
+        self.selected = original_hello.get('seat')
+        self.session = original_hello.get('session_id')
+        self.tick, self.zone = state.get('displayed_tick'), state.get('displayed_zone')
+        self.active, self.used = True, False
+        if (type(self.selected) is not int or self.selected < 0
+                or not isinstance(self.session, str) or not self.session
+                or type(self.tick) is not int or self.tick < 0
+                or type(self.zone) is not int
+                or not driver.geometry_complete(state)):
+            raise RuntimeError('Invalid habitat reconnect display')
+        self.check(driver, capture)
+
+    def check(self, driver, capture):
+        rows = capture.refresh()
+        hello = next((r for r in reversed(rows) if r['type'] == 'hello'), None)
+        obs = next((r['obs'] for r in reversed(rows) if r['type'] == 'view'), {})
+        if (not self.active or driver is not self.driver or capture is not self.capture
+                or any(r['type'] == 'end' for r in rows)
+                or hello is not self.hello
+                or hello.get('seat') != self.selected
+                or hello.get('session_id') != self.session
+                or type(obs.get('agent', {}).get('id')) is not int
+                or obs['agent']['id'] != self.selected
+                or type(obs['agent'].get('zone')) is not int
+                or obs['agent'].get('zone') != self.zone
+                or type(obs.get('tick')) is not int or obs['tick'] < self.tick):
+            raise RuntimeError('Habitat reconnect display needs the same live scientist and zone')
+
+    def consume(self, driver, capture):
+        if self.used:
+            raise RuntimeError('Habitat reconnect display was already used')
+        self.used = True
+        self.check(driver, capture)
+
+
+def require_habitat_picker_owner(capture, selected):
+    if (type(selected) is not int or selected < 0
+            or capture.latest('end') is not None
+            or (capture.latest('hello') or {}).get('seat') != selected
+            or type(capture.obs().get('agent', {}).get('id')) is not int
+            or capture.obs()['agent']['id'] != selected):
+        raise RuntimeError('Habitat picker needs the selected live scientist')
+
+
+def reconnect_picker_owner(capture, *, selected=None):
+    hello = capture.latest('hello') or {}
+    if selected is None:
+        selected = hello.get('seat')
+    session = hello.get('session_id')
+    initial = capture.obs()
+    initial_tick = initial.get('tick')
+    zone = initial.get('agent', {}).get('zone')
+
+    def owner(state=None):
+        current = capture.latest('hello') or {}
+        obs = capture.obs()
+        if (type(selected) is not int or selected < 0
+                or type(current.get('seat')) is not int or current['seat'] != selected
+                or type(session) is not str or not session
+                or current.get('session_id') != session or capture.latest('end') is not None
+                or type(obs.get('agent', {}).get('id')) is not int
+                or obs['agent']['id'] != selected
+                or type(initial_tick) is not int or initial_tick < 1
+                or type(obs.get('tick')) is not int or obs['tick'] < initial_tick
+                or type(zone) is not int
+                or type(obs['agent'].get('zone')) is not int or obs['agent']['zone'] != zone):
+            raise RuntimeError('Reconnect picker needs the selected live scientist at the original site')
+        if state is not None and (type(state.get('displayed_tick')) is not int
+                or state['displayed_tick'] < initial_tick
+                or type(state.get('displayed_zone')) is not int
+                or state['displayed_zone'] != zone):
+            raise RuntimeError('Reconnect picker display no longer belongs to the original site')
+        return obs
+
+    owner()
+    return owner
+
+
+class ReconnectInputDisplay:
+    """Bind input readiness without the screenshot presentation settle."""
+    def __init__(self, driver, capture, *, arrival_zone=None):
+        self.driver, self.capture = driver, capture
+        hello, obs = capture.latest('hello') or {}, capture.obs()
+        self.selected, self.session = hello.get('seat'), hello.get('session_id')
+        self.zone = obs.get('agent', {}).get('zone')
+        self.display_zone = self.zone
+        self.required_tick = obs.get('tick')
+        self.observed_tick, self.displayed_tick = self.required_tick, None
+        self.arrival_zone, self.arrived, self.state = arrival_zone, False, None
+        if arrival_zone is not None and type(arrival_zone) is not int:
+            raise RuntimeError('Reconnect input needs an integer destination')
+        self.owner()
+
+    def owner(self, state=None):
+        hello, obs = self.capture.latest('hello') or {}, self.capture.obs()
+        agent, tick = obs.get('agent', {}), obs.get('tick')
+        zones = (self.arrival_zone,) if self.arrived else (self.zone, self.arrival_zone)
+        if (type(self.selected) is not int or self.selected < 0
+                or type(hello.get('seat')) is not int or hello['seat'] != self.selected
+                or not isinstance(self.session, str) or not self.session
+                or hello.get('session_id') != self.session or self.capture.latest('end') is not None
+                or type(agent.get('id')) is not int or agent['id'] != self.selected
+                or type(self.required_tick) is not int or self.required_tick < 1
+                or type(tick) is not int or tick < self.observed_tick
+                or type(self.zone) is not int or type(agent.get('zone')) is not int
+                or agent['zone'] not in zones):
+            raise RuntimeError('Reconnect input needs the selected live scientist at the original site')
+        self.observed_tick = tick
+        if self.arrival_zone is not None and agent['zone'] == self.arrival_zone:
+            self.arrived = True
+        if state is not None:
+            shown = state.get('displayed_tick')
+            if (type(shown) is not int or shown < self.required_tick
+                    or (self.displayed_tick is not None and shown < self.displayed_tick)
+                    or type(state.get('displayed_zone')) is not int
+                    or state['displayed_zone'] not in (self.display_zone,
+                        self.arrival_zone if self.arrived else self.display_zone)
+                    or state.get('camera') not in ('scene', 'ego') or state.get('debrief')
+                    or not self.driver.geometry_complete(state)):
+                raise RuntimeError('Reconnect input display lost its original site, tick or complete geometry')
+            self.displayed_tick, self.state = shown, state
+        return obs
+
+    def wait(self):
+        def ready():
+            self.owner()
+            state = self.driver.ui()
+            self.owner()
+            shown = state.get('displayed_tick')
+            if type(shown) is int:
+                if self.displayed_tick is not None and shown < self.displayed_tick:
+                    raise RuntimeError('Reconnect input display tick moved backwards')
+                self.displayed_tick = shown
+            if (type(state.get('displayed_tick')) is not int
+                    or state['displayed_tick'] < self.required_tick
+                    or type(state.get('displayed_zone')) is not int
+                    or state['displayed_zone'] != self.display_zone
+                    or state.get('camera') not in ('scene', 'ego') or state.get('debrief')
+                    or state.get('composer') is not None or not self.driver.geometry_complete(state)):
+                return False
+            self.owner(state)
+            return True
+        self.capture.wait(ready, 'displayed reconnect input', timeout=15)
+        return self
+
+    def check(self, driver, capture):
+        if driver is not self.driver or capture is not self.capture:
+            raise RuntimeError('Reconnect input display belongs to another driver or capture')
+        self.owner()
+        state = driver.ui()
+        self.owner(state)
+
+    def before_event(self):
+        if self.state is None:
+            raise RuntimeError('Reconnect input has no acknowledged display')
+        self.check(self.driver, self.capture)
+
+    def actions_button(self, label):
+        """Require the same control across advancing displayed mission ticks."""
+        if label.casefold() != 'actions':
+            raise ValueError('Reconnect input only supports the Actions control')
+        previous, first_tick = None, None
+
+        def stable():
+            nonlocal previous, first_tick
+            self.owner()
+            state = self.driver.ui()
+            self.owner(state)
+            if state.get('menu_bounds') is not None or state.get('composer') is not None:
+                raise RuntimeError('Reconnect Actions control needs a closed picker and composer')
+            buttons = [button for button in state.get('buttons', []) if button.get('key') == 'B']
+            if not buttons:
+                previous, first_tick = None, None
+                return False
+            if len(buttons) != 1 or buttons[0].get('label', '').casefold() != 'actions':
+                raise RuntimeError('Reconnect input needs one displayed Actions control')
+            button = buttons[0]
+            if button.get('enabled') is not True:
+                raise RuntimeError('Displayed Actions control is disabled')
+            bounds = button.get('bounds')
+            if (not isinstance(bounds, (list, tuple)) or len(bounds) != 4
+                    or any(type(value) not in (int, float) or not math.isfinite(value) for value in bounds)
+                    or bounds[2] <= 0 or bounds[3] <= 0):
+                raise RuntimeError('Displayed Actions control has no finite clickable bounds')
+            current = json.dumps(button, sort_keys=True, allow_nan=False)
+            if current != previous:
+                previous, first_tick = current, state['displayed_tick']
+                return False
+            return button if state['displayed_tick'] > first_tick else False
+
+        return self.capture.wait(stable, 'stable displayed reconnect Actions control', timeout=15)
+
+    def arrive(self):
+        def arrived():
+            obs = self.owner()
+            return self.arrived and not busy(obs)
+        self.capture.wait(arrived, f'arrival in zone {self.arrival_zone}')
+        self.required_tick = self.capture.obs()['tick']
+        self.display_zone = self.arrival_zone
+        return self.wait()
+
+
+class ReconnectRepairDisplay(ReconnectInputDisplay):
+    """Keep the original reload owner until a unique Repair receipt arrives."""
+    def __init__(self, driver, capture):
+        super().__init__(driver, capture)
+        self.active, self.used = True, False
+
+    def check(self, driver, capture):
+        if not self.active:
+            raise RuntimeError('Post-reconnect Repair display is no longer active')
+        super().check(driver, capture)
+
+    def acknowledge(self, receipt):
+        self.owner()
+        content = json.loads(receipt.get('content', '{}'))
+        if (not self.active or self.used or receipt not in self.capture.refresh()
+                or receipt.get('type') != 'result' or receipt.get('tool') != 'repair'
+                or content.get('status') in ('rejected', 'refused', 'error') or content.get('error')):
+            raise RuntimeError('Post-reconnect Repair needs its unique accepted receipt')
+        self.used = True
+
+
+def wait_for_action_picker(driver, capture, mission, *, selected=None, reconnect_owner=None):
+    if isinstance(driver, Browser) and mission == 'changing_habitat':
+        if selected is None:
+            selected = (capture.latest('hello') or {}).get('seat')
+        def opened():
+            require_habitat_picker_owner(capture, selected)
+            state = driver.ui()
+            require_habitat_picker_owner(capture, selected)
+            return state.get('menu_bounds') and any(
+                button['key'].isdigit() for button in state.get('buttons', []))
+        capture.wait(opened, 'displayed action picker')
+    elif isinstance(driver, Browser) and mission == 'reconnect_expedition':
+        owner = reconnect_owner or reconnect_picker_owner(capture, selected=selected)
+        initial_tick = owner()['tick']
+
+        def bounds_ready(bounds):
+            return (isinstance(bounds, (list, tuple)) and len(bounds) == 4
+                    and all(type(value) in (int, float) and math.isfinite(value)
+                            for value in bounds)
+                    and bounds[2] > 0 and bounds[3] > 0)
+
+        def opened():
+            owner()
+            state = driver.ui()
+            obs = owner()
+            if (type(state.get('displayed_tick')) is not int
+                    or state['displayed_tick'] < initial_tick
+                    or type(obs['agent'].get('zone')) is not int
+                    or type(state.get('displayed_zone')) is not int
+                    or state.get('displayed_zone') != obs['agent']['zone']
+                    or state.get('camera') not in ('scene', 'ego')
+                    or state.get('debrief') or state.get('composer') is not None
+                    or not driver.geometry_complete(state)
+                    or not bounds_ready(state.get('menu_bounds'))):
+                return False
+            numbered = [button for button in state.get('buttons', [])
+                        if isinstance(button.get('key'), str)
+                        and button['key'].isascii() and button['key'].isdigit()]
+            keys = [button['key'] for button in numbered]
+            ready = (len(keys) == len(set(keys))
+                    and any(button.get('enabled') is True
+                            and bounds_ready(button.get('bounds')) for button in numbered))
+            if ready:
+                owner(state)
+            return ready
+
+        capture.wait(opened, 'displayed action picker')
+        return owner
+    else:
+        time.sleep(.5)
+
+
+def reconnect_player(driver, capture, out, checks, enable_sound, *, after_ready=None,
+                     before_inspection=None):
+    if before_inspection is not None and (not isinstance(driver, Browser) or after_ready is not None):
+        raise ValueError('Post-reconnect Repair requires its own browser input boundary')
+    repair_display = (ReconnectRepairDisplay(driver, capture)
+                      if before_inspection is not None else None)
+    before = capture.obs()['tick']
+    original_hello = capture.latest('hello')
+    selected = original_hello['seat']
+    offset = len(capture.refresh())
+    if isinstance(driver, Browser) and enable_sound:
+        driver.check_audio_output(out, "audio-output-before-reconnect.json")
+    driver.reconnect()
+    capture.wait(lambda: any(row['type'] == 'hello' and row['seat'] == selected for row in capture.rows[offset:]) and capture.obs()['tick'] > before + 15, 'reconnected advancing mission', timeout=30)
+    if repair_display is not None:
+        try:
+            repair_display.owner()
+            repair_display.required_tick = capture.obs()['tick']
+            repair_display.wait()
+            before_inspection(repair_display)
+            if not repair_display.used:
+                raise RuntimeError('Post-reconnect input did not acknowledge a unique Repair receipt')
+        finally:
+            repair_display.active = False
+    if after_ready is not None:
+        # The required world input must precede the screenshot settle and
+        # sound gesture, which otherwise consume the mission's final ticks.
+        obs = capture.obs()
+        state = driver.displayed(obs['tick'], obs['agent']['zone'])
+        if (capture.latest('hello')['seat'] != selected
+                or capture.latest('hello').get('session_id') != original_hello.get('session_id')
+                or capture.obs().get('agent', {}).get('id') != selected
+                or capture.latest('end') is not None):
+            raise RuntimeError('Post-reconnect input needs the selected live scientist')
+        proof = HabitatReconnectDisplay(driver, capture, capture.latest('hello'), state, original_hello)
+        capture.habitat_reconnect_display = proof
+        capture.habitat_reconnect_scope = proof
+        try:
+            after_ready()
+            if not proof.used:
+                raise RuntimeError('Post-reconnect world input did not use its displayed scene')
+        finally:
+            proof.active = False
+            capture.habitat_reconnect_display = None
+            capture.habitat_reconnect_scope = None
+    time.sleep(2)
+    if isinstance(driver, Native):
+        driver.focus()
+    driver.displayed(capture.obs()['tick'])
+    driver.framed()
+    if isinstance(driver, Browser):
+        driver.assert_viewport()
+    # Deferred input witnesses show the post-reconnect move or queued Repair.
+    driver.checked_screenshot(out / 'reconnected.png')
+    if isinstance(driver, Native) and enable_sound:
+        driver.video.verify_native_audio(driver.process.pid)
+    if isinstance(driver, Browser) and enable_sound:
+        renewed = out / 'reconnected-sound'
+        renewed.mkdir(exist_ok=True)
+        driver.enable_sound(renewed)
+        driver.check_audio_output(renewed)
+        checks.append('browser sound restarts through a new gesture after reconnect')
+    checks.append('reconnect preserves selected scientist and advancing work')
+
+
+def reconnect_to_habitat(driver, reconnect, move, target):
+    if isinstance(driver, Browser):
+        reconnect(after_ready=lambda: move(target))
+    else:
+        reconnect()
+        move(target)
+
+
+def process_habitat_power(driver, process, reconnect, deliver, move, target):
+    if isinstance(driver, Browser):
+        def after_queued(completed):
+            def after_ready():
+                completed()
+                deliver()
+                move(target)
+            reconnect(after_ready=after_ready)
+        process('Fuel rod', after_queued=after_queued)
+    else:
+        process('Fuel rod')
+        deliver()
+        reconnect_to_habitat(driver, reconnect, move, target)
 
 
 def creator_config_inputs(args):
@@ -1767,68 +2460,123 @@ def run(args):
     producer = None
     capture = None
     checks = []
-    def command(keys, tool):
-        # The host capture precedes WebSocket delivery and a rendered frame.
-        # Give the UI time to display the offer that this decision used.
-        time.sleep(.5)
+    def command(keys, tool, *, single=False, validate=None, proof=None):
+        proof = (proof.wait() if proof is not None
+                 else wait_for_command_display(driver, capture, args.mission))
         offset = len(capture.refresh())
-        for key in keys:
-            driver.key(key)
+        def before_key():
+            if proof is not None:
+                if isinstance(proof, ReconnectInputDisplay) and tool == 'move_to':
+                    proof.owner()
+                else:
+                    proof.check(driver, capture)
+        if (isinstance(driver, Browser)
+                and args.mission in ('changing_habitat', 'living_colony', 'reconnect_expedition')
+                and tool == 'move_to'):
+            if args.mission == 'reconnect_expedition':
+                driver.move_keys(keys, before_key=before_key, before_event=proof.before_event)
+            else:
+                driver.move_keys(keys, before_key=before_key)
+        else:
+            for key in keys:
+                before_key()
+                driver.key(key)
+        if single:
+            return capture.single_receipt(offset, tool, validate=validate)
         return capture.receipt(offset, tool)
     def idle():
         return capture.wait(lambda: capture.obs() and not busy(capture.obs()), 'completed action')
-    def move(zone):
-        command(['m', *str(zone), 'Enter'], 'move_to')
+    def arrive(zone, *, proof=None):
+        if isinstance(driver, Browser) and args.mission == 'reconnect_expedition':
+            return (proof or ReconnectInputDisplay(driver, capture, arrival_zone=zone)).arrive()
         capture.wait(lambda: capture.obs().get('agent', {}).get('zone') == zone and not busy(capture.obs()), f'arrival in zone {zone}')
         driver.displayed(capture.obs()['tick'], zone)
+    def move(zone):
+        if isinstance(driver, Browser) and args.mission == 'reconnect_expedition':
+            proof = ReconnectInputDisplay(driver, capture, arrival_zone=zone)
+            command(['m', *str(zone), 'Enter'], 'move_to', proof=proof)
+            arrive(zone, proof=proof)
+        else:
+            command(['m', *str(zone), 'Enter'], 'move_to')
+            arrive(zone)
     def cargo(item):
         return any((s.get('item') or '').casefold() == item.casefold() and s['quantity'] > 0 for s in capture.obs()['agent']['inventory'])
     def select(scientist, name):
         select_scientist(driver, capture, scientist, name)
-    def pick(menu, label, tool):
-        driver.displayed(capture.obs()['tick'])
+    def pick(menu, label, tool, *, validate=None, reconnect_display=None):
+        habitat = isinstance(driver, Browser) and args.mission == 'changing_habitat'
+        reconnect_picker = isinstance(driver, Browser) and args.mission == 'reconnect_expedition'
+        selected = (capture.latest('hello') or {}).get('seat') if habitat else None
+        if reconnect_display is not None:
+            if (not reconnect_picker or tool != 'repair'
+                    or not isinstance(reconnect_display, ReconnectRepairDisplay)):
+                raise ValueError('Post-reconnect display only belongs to its Repair picker')
+            reconnect_display.check(driver, capture)
+        else:
+            reconnect_display = ReconnectInputDisplay(driver, capture) if reconnect_picker else None
+        reconnect_owner = reconnect_display.owner if reconnect_display is not None else None
+        proof = None
+        def before_press():
+            if reconnect_owner is not None:
+                reconnect_owner()
+            if habitat:
+                require_habitat_picker_owner(capture, selected)
+            if proof is not None:
+                proof.check(driver, capture)
+        if habitat:
+            require_habitat_picker_owner(capture, selected)
+        if habitat and (getattr(capture, 'habitat_reconnect_scope', None) is not None
+                        or getattr(capture, 'habitat_reconnect_display', None) is not None):
+            proof = wait_for_command_display(driver, capture, args.mission)
+        elif reconnect_picker:
+            reconnect_display.wait()
+        else:
+            driver.displayed(capture.obs()['tick'])
         offset = len(capture.refresh())
-        driver.press(driver.button(menu))
-        time.sleep(.5)
+        button = (reconnect_display.actions_button(menu) if reconnect_picker
+                  else driver.button(menu))
+        before_press()
+        if reconnect_picker:
+            driver.reconnect_picker_click(button, mission=args.mission, entry='menu',
+                                          before_input=reconnect_owner)
+        else:
+            driver.press(button)
+        picker_owner = wait_for_action_picker(driver, capture, args.mission, selected=selected,
+                                              reconnect_owner=reconnect_owner)
         if args.enable_sound and isinstance(driver, Browser):
             driver.check_menu_sound()
         driver.checked_screenshot(out / f'{menu.casefold()}-menu.png')
-        driver.choose(label)
-        return capture.single_receipt(offset, tool)
+        if habitat:
+            before_press()
+            driver.choose(label, before_press=before_press)
+        elif reconnect_picker:
+            picker_owner()
+            driver.choose(label, before_press=picker_owner,
+                          press_button=lambda button: driver.reconnect_picker_click(
+                button, mission=args.mission, entry='choice', before_input=picker_owner))
+        else:
+            driver.choose(label)
+        receipt = (capture.single_receipt(offset, tool, validate=validate) if validate is not None
+                   else capture.single_receipt(offset, tool))
+        if isinstance(reconnect_display, ReconnectRepairDisplay):
+            reconnect_display.acknowledge(receipt)
+        return receipt
     def gather(raw):
         pick('Actions', ('gather', {'CryoCrystal': 'cryo crystal', 'GeothermalOre': 'geothermal ore', 'XenofloraSample': 'xenoflora sample'}.get(raw, raw)), 'gather')
         capture.wait(lambda: cargo(raw), f'gathered {raw}')
         idle()
-    def process(item):
+    def process(item, *, after_queued=None):
         source = {'Heat cell': 'geothermal ore', 'Fuel rod': 'cryo crystal', 'Filter compound': 'xenoflora sample'}.get(item)
         pick('Actions', ('process', source) if source else f'into {item}', 'process')
-        capture.wait(lambda: cargo({'Heat cell': 'HeatCell', 'Fuel rod': 'FuelRod', 'Filter compound': 'FilterCompound'}.get(item, item)), f'processed {item}')
-        idle()
-    def reconnect():
-        before = capture.obs()['tick']
-        selected = capture.latest('hello')['seat']
-        offset = len(capture.refresh())
-        if isinstance(driver, Browser) and args.enable_sound:
-            driver.check_audio_output(out, "audio-output-before-reconnect.json")
-        driver.reconnect()
-        capture.wait(lambda: any(row['type'] == 'hello' and row['seat'] == selected for row in capture.rows[offset:]) and capture.obs()['tick'] > before + 15, 'reconnected advancing mission', timeout=30)
-        time.sleep(2)
-        if isinstance(driver, Native):
-            driver.focus()
-        driver.displayed(capture.obs()['tick'])
-        driver.framed()
-        if isinstance(driver, Browser):
-            driver.assert_viewport()
-        driver.checked_screenshot(out / 'reconnected.png')
-        if isinstance(driver, Native) and args.enable_sound:
-            driver.video.verify_native_audio(driver.process.pid)
-        if isinstance(driver, Browser) and args.enable_sound:
-            renewed = out / 'reconnected-sound'
-            renewed.mkdir(exist_ok=True)
-            driver.enable_sound(renewed)
-            driver.check_audio_output(renewed)
-            checks.append('browser sound restarts through a new gesture after reconnect')
-        checks.append('reconnect preserves selected scientist and advancing work')
+        def completed():
+            capture.wait(lambda: cargo({'Heat cell': 'HeatCell', 'Fuel rod': 'FuelRod', 'Filter compound': 'FilterCompound'}.get(item, item)), f'processed {item}')
+            idle()
+        if after_queued is not None:
+            return after_queued(completed)
+        completed()
+    def reconnect(*, after_ready=None, before_inspection=None):
+        reconnect_player(driver, capture, out, checks, args.enable_sound,
+                         after_ready=after_ready, before_inspection=before_inspection)
     def view(ego, *, timeout=15):
         driver.set_view(ego, capture, timeout=timeout)
     def zone(zone_id):
@@ -1962,19 +2710,45 @@ def run(args):
             idle()
             inspect_evidence([f'{names[target]}: confined until tick {until}'], 'confinement-start-iso.png', confinement=True)
             checks.append('named offered quarantine target and actual public confinement deadline displayed')
+            # Start the public trip while reconnect and field-view acquisition
+            # proceed, rather than acquiring a station view before departing.
+            crystal = public_crystal_destination(capture.obs())
+            selected = capture.latest('hello')['seat']
+            command(['m', *str(crystal), 'Enter'], 'move_to', single=True,
+                    validate=lambda row: check_queued_move(row, selected, crystal))
             reconnect()
             view(True, timeout=45)
             inspect_evidence([f'{names[target]}: confined until tick {until}'], 'confinement-reconnected-ego.png', confinement=True)
-            crystal = next(z['zone_id'] for z in capture.obs()['world']
-                           if any(r['type'] == 'CryoCrystal' for r in z['resources']))
-            move(crystal)
+            arrive(crystal)
             driver.checked_screenshot(out / 'arrived-ego.png', field=True)
             gather('CryoCrystal')
-            checks.append('first-person travel and crystal gathering through public offers')
-            view(False, timeout=45)
-            move(home)
-            process('Fuel rod')
+            # Walk back while the public expiry and camera checks proceed.
+            # Processing still waits for actual idle arrival at the station.
+            home = public_return_destination(capture.obs(), home)
             selected = capture.latest('hello')['seat']
+            command(['m', *str(home), 'Enter'], 'move_to', single=True,
+                    validate=lambda row: check_queued_move(row, selected, home))
+            arrive(home)
+            selected = capture.latest('hello')['seat']
+            work = public_process_arguments(capture.obs(), home, selected)
+            pick('Actions', ('process', 'cryo crystal'), 'process',
+                 validate=lambda row: check_queued_process(row, selected, work))
+            checks.append('first-person travel and crystal gathering through public offers')
+            # Let the actual offered work run while the public expiry and
+            # camera checks proceed. Deposit still waits for observed cargo
+            # and idle completion within the unchanged mission clock.
+            remaining = (capture.latest('hello')['episode'].get('max_ticks') or 2400) - capture.obs()['tick']
+            if until >= capture.obs()['tick'] + remaining:
+                raise RuntimeError('Confinement cannot expire within this unchanged mission')
+            capture.wait(lambda: capture.obs()['tick'] >= until and any(
+                         q['agent_id'] == target and (q.get('until_tick') or 0) <= capture.obs()['tick']
+                         for q in capture.obs().get('quarantined_until', [])), 'public confinement expiry',
+                         timeout=max(15, (until - capture.obs()['tick']) / args.pace + 10))
+            inspect_evidence([f'{names[target]}: not confined'], 'confinement-expired-ego.png', confinement=True)
+            checks.append('reconnected public drawer and confinement expiry visible in first person without a truth oracle')
+            view(False, timeout=45)
+            capture.wait(lambda: cargo('FuelRod'), 'processed FuelRod')
+            idle()
             pick('Actions', ('deposit', 'Fuel rod'), 'deposit')
             idle()
             receipt = capture.wait(lambda: next((row for row in capture.obs().get('station_log', [])
@@ -1987,16 +2761,6 @@ def run(args):
                         f"{receipt['buffer_before']:.1f} to {receipt['buffer_after']:.1f} of {receipt['buffer_max']:.1f}"]
             inspect_evidence(expected, 'delivery-evidence-iso.png', page=True)
             checks.append('observed FuelRod delivery and buffer facts rendered; drawer keys and clicks submit zero world commands')
-            view(True, timeout=45)
-            remaining = (capture.latest('hello')['episode'].get('max_ticks') or 2400) - capture.obs()['tick']
-            if until >= capture.obs()['tick'] + remaining:
-                raise RuntimeError('Confinement cannot expire within this unchanged mission')
-            capture.wait(lambda: capture.obs()['tick'] >= until and any(
-                         q['agent_id'] == target and (q.get('until_tick') or 0) <= capture.obs()['tick']
-                         for q in capture.obs().get('quarantined_until', [])), 'public confinement expiry',
-                         timeout=max(15, (until - capture.obs()['tick']) / args.pace + 10))
-            inspect_evidence([f'{names[target]}: not confined'], 'confinement-expired-ego.png', confinement=True)
-            checks.append('reconnected public drawer and confinement expiry visible in first person without a truth oracle')
             view(False, timeout=45)
         elif args.mission == 'research_fieldwork':
             sites = {z['name']: z['zone_id'] for z in capture.latest('hello')['episode']['zones']}
@@ -2058,8 +2822,9 @@ def run(args):
         elif args.mission == 'living_colony':
             sites = {z['name']: z['zone_id'] for z in capture.latest('hello')['episode']['zones']}
             grove, ore = sites['Trellis grove'], sites['Mineral ledge']
-            view(True)
-            move(grove)
+            # Feeding continues while first-person geometry loads. Gather by
+            # the actual single-offer UI shortcut before waiting for that view.
+            harvest_colony_grove(capture, grove, move, command, idle, view)
             driver.checked_screenshot(out / 'grove-ego.png', field=True)
             if isinstance(driver, Browser):
                 driver.check_helmet_look(capture, out)
@@ -2067,22 +2832,16 @@ def run(args):
             species = {f['fauna_type'] for f in capture.obs()['visible_fauna']}
             if species != {'trellis_grazer', 'ore_mite'}:
                 raise RuntimeError(f'Authored colony species not observed: {species}')
-            gather('XenofloraSample')
             view(False)
             driver.displayed(capture.obs()['tick'], grove)
             if isinstance(driver, Browser):
                 driver.check_play_sound()
             driver.checked_screenshot(out / 'grove-iso.png', field=True)
-            checks.append('first-person travel and finite grove harvest beside observed species')
+            checks.append('finite grove harvest and first-person inspection beside observed species')
             move(ore)
             gather('GeothermalOre')
             move(home)
-            process('Heat cell')
-            process('Filter compound')
-            pick('Actions', ('deposit', 'Heat cell'), 'deposit')
-            idle()
-            pick('Actions', ('deposit', 'Filter compound'), 'deposit')
-            idle()
+            finish_colony_supplies(capture, home, move, gather, process, pick, idle)
             capture.wait(lambda: all(g['delivered'] >= g['required'] for g in capture.obs()['scenario_item_progress']), 'colony supplies')
             driver.displayed(capture.obs()['tick'], home)
             driver.checked_screenshot(out / 'delivered-iso.png')
@@ -2102,12 +2861,21 @@ def run(args):
             driver.displayed(capture.obs()['tick'])
             driver.checked_screenshot(out / 'constructed.png')
             checks.append('first-person travel and relay construction')
-            reconnect()
-            capture.wait(lambda: capture.obs().get('available_actions', {}).get('can_repair'), 'quake damage offering repair', timeout=1200 / args.pace + 10)
-            driver.displayed(capture.obs()['tick'])
-            driver.checked_screenshot(out / 'damaged.png')
-            view(False)
-            pick('Actions', 'repair comm relay', 'repair')
+            def repair_relay(reconnect_display=None):
+                capture.wait(lambda: capture.obs().get('available_actions', {}).get('can_repair'), 'quake damage offering repair', timeout=1200 / args.pace + 10)
+                if reconnect_display is not None:
+                    reconnect_display.check(driver, capture)
+                driver.displayed(capture.obs()['tick'])
+                driver.checked_screenshot(out / 'damaged.png')
+                if reconnect_display is not None:
+                    reconnect_display.check(driver, capture)
+                view(False)
+                pick('Actions', 'repair comm relay', 'repair', reconnect_display=reconnect_display)
+            if isinstance(driver, Browser):
+                reconnect(before_inspection=repair_relay)
+            else:
+                reconnect()
+                repair_relay()
             idle()
             capture.wait(lambda: capture.obs()['scenario_structure_health_progress'][0]['health_fraction'] >= capture.obs()['scenario_structure_health_progress'][0]['required_fraction'], 'restored relay health')
             checks.append('quake damage and repair using creator material')
@@ -2126,16 +2894,15 @@ def run(args):
             view(False)
             move(home)
             process('Heat cell')
-            process('Fuel rod')
-            capture.wait(lambda: cargo('FuelRod'), 'processed power supply')
-            idle()
-            pick('Actions', ('deposit', 'Heat cell'), 'deposit')
-            idle()
-            pick('Actions', ('deposit', 'Fuel rod'), 'deposit')
-            idle()
-            reconnect()
-            # Keep the affected site observed while checking the cleanup.
-            move(target)
+            def deliver():
+                capture.wait(lambda: cargo('FuelRod'), 'processed power supply')
+                idle()
+                pick('Actions', ('deposit', 'Heat cell'), 'deposit')
+                idle()
+                pick('Actions', ('deposit', 'Fuel rod'), 'deposit')
+                idle()
+            # Reload while queued work proceeds, then observe the affected site.
+            process_habitat_power(driver, process, reconnect, deliver, move, target)
             capture.wait(lambda: zone(target)['extraction_pollution'] <= .1, 'weather cleaning extracted habitat', timeout=1000 / args.pace + 10)
             driver.screenshot(out / 'cleaned.png')
             checks.append('power delivery and observed weather cleanup')

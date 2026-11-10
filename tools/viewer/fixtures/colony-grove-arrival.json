@@ -1,0 +1,163 @@
+[
+  {
+    "tick": 156,
+    "agent": {
+      "id": 0,
+      "zone": 114,
+      "zone_terrain": "thawing",
+      "zone_thaw_level": 0.6580709,
+      "energy": 192.54237,
+      "max_energy": 200.0,
+      "location": {
+        "kind": "in_zone",
+        "zone_id": 114,
+        "commanded_target_zone": null
+      },
+      "inventory": [
+        {
+          "slot": 0,
+          "item": null,
+          "quantity": 0,
+          "quality": 0.0
+        },
+        {
+          "slot": 1,
+          "item": null,
+          "quantity": 0,
+          "quality": 0.0
+        },
+        {
+          "slot": 2,
+          "item": null,
+          "quantity": 0,
+          "quality": 0.0
+        },
+        {
+          "slot": 3,
+          "item": null,
+          "quantity": 0,
+          "quality": 0.0
+        }
+      ],
+      "corruption_phase": "clean",
+      "biosphere_exposure": 0.0,
+      "last_action_outcome": {
+        "action_submitted": {
+          "action_type": "move",
+          "target": null
+        },
+        "action_executed": {
+          "action_type": "move",
+          "target": null
+        },
+        "result": "success",
+        "detail": null,
+        "outcome_tick": 156
+      },
+      "position": {
+        "x": 93.167,
+        "y": -3.09
+      }
+    },
+    "available_actions": {
+      "can_gather": [
+        {
+          "node_id": 185,
+          "resource_type": "XenofloraSample",
+          "estimated_quantity": 16.48811,
+          "estimated_quality": 1.0
+        }
+      ]
+    },
+    "known_nodes": [
+      {
+        "node_id": 185,
+        "zone": 114,
+        "type": "XenofloraSample",
+        "quantity": 18.713667,
+        "quantity_max": 18.0,
+        "regen_rate": 0.0,
+        "accessible": true,
+        "known_at_tick": 156,
+        "source": "seen"
+      }
+    ]
+  },
+  {
+    "tick": 698,
+    "agent": {
+      "id": 0,
+      "zone": 114,
+      "zone_terrain": "thawing",
+      "zone_thaw_level": 0.6861123,
+      "energy": 192.54237,
+      "max_energy": 200.0,
+      "location": {
+        "kind": "in_zone",
+        "zone_id": 114,
+        "commanded_target_zone": null
+      },
+      "inventory": [
+        {
+          "slot": 0,
+          "item": null,
+          "quantity": 0,
+          "quality": 0.0
+        },
+        {
+          "slot": 1,
+          "item": null,
+          "quantity": 0,
+          "quality": 0.0
+        },
+        {
+          "slot": 2,
+          "item": null,
+          "quantity": 0,
+          "quality": 0.0
+        },
+        {
+          "slot": 3,
+          "item": null,
+          "quantity": 0,
+          "quality": 0.0
+        }
+      ],
+      "corruption_phase": "clean",
+      "biosphere_exposure": 0.0,
+      "last_action_outcome": {
+        "action_submitted": {
+          "action_type": "move",
+          "target": null
+        },
+        "action_executed": {
+          "action_type": "move",
+          "target": null
+        },
+        "result": "success",
+        "detail": null,
+        "outcome_tick": 698
+      },
+      "position": {
+        "x": 93.167,
+        "y": -3.09
+      }
+    },
+    "available_actions": {
+      "can_gather": []
+    },
+    "known_nodes": [
+      {
+        "node_id": 185,
+        "zone": 114,
+        "type": "XenofloraSample",
+        "quantity": 0.0,
+        "quantity_max": 18.0,
+        "regen_rate": 0.0,
+        "accessible": true,
+        "known_at_tick": 698,
+        "source": "seen"
+      }
+    ]
+  }
+]

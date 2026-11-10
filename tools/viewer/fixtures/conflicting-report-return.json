@@ -1,0 +1,224 @@
+{
+  "scope": "Actual public-field subsets from failed native retry4: completed gather1588, recorded later return Move1808, and idle station arrival1845. Tests control an earlier return ordering; these fields do not claim a genuine earlier live receipt or completed replay.",
+  "after_gather": {
+    "tick": 1588,
+    "sim_time": 26.466666666666445,
+    "agent": {
+      "id": 0,
+      "zone": 107,
+      "zone_terrain": "frozen",
+      "zone_thaw_level": 0.082190156,
+      "energy": 192.543,
+      "max_energy": 200.0,
+      "location": {
+        "kind": "in_zone",
+        "zone_id": 107,
+        "commanded_target_zone": null
+      },
+      "inventory": [
+        {
+          "slot": 0,
+          "item": "CryoCrystal",
+          "quantity": 5,
+          "quality": 1.0
+        },
+        {
+          "slot": 1,
+          "item": null,
+          "quantity": 0,
+          "quality": 0.0
+        },
+        {
+          "slot": 2,
+          "item": null,
+          "quantity": 0,
+          "quality": 0.0
+        },
+        {
+          "slot": 3,
+          "item": null,
+          "quantity": 0,
+          "quality": 0.0
+        }
+      ],
+      "last_action_outcome": {
+        "action_submitted": {
+          "action_type": "gather",
+          "target": 374
+        },
+        "action_executed": {
+          "action_type": "gather",
+          "target": 374
+        },
+        "result": "success",
+        "detail": "gathered 5 units",
+        "outcome_tick": 1583
+      },
+      "position": {
+        "x": 90.506,
+        "y": 22.29
+      }
+    },
+    "quarantined_until": [
+      {
+        "agent_id": 0,
+        "until_tick": null
+      },
+      {
+        "agent_id": 1,
+        "until_tick": null
+      },
+      {
+        "agent_id": 2,
+        "until_tick": null
+      },
+      {
+        "agent_id": 3,
+        "until_tick": null
+      }
+    ],
+    "scenario_item_progress": [
+      {
+        "item": "FuelRod",
+        "delivered": 0,
+        "required": 1
+      }
+    ],
+    "available_actions": {
+      "can_move": true
+    },
+    "world": [
+      {
+        "zone_id": 100
+      },
+      {
+        "zone_id": 107
+      },
+      {
+        "zone_id": 114
+      },
+      {
+        "zone_id": 149
+      },
+      {
+        "zone_id": 156
+      },
+      {
+        "zone_id": 163
+      }
+    ]
+  },
+  "arrival": {
+    "tick": 1845,
+    "sim_time": 30.749999999999535,
+    "agent": {
+      "id": 0,
+      "zone": 100,
+      "zone_terrain": "frozen",
+      "zone_thaw_level": 0.18267037,
+      "energy": 188.086,
+      "max_energy": 200.0,
+      "location": {
+        "kind": "in_zone",
+        "zone_id": 100,
+        "commanded_target_zone": null
+      },
+      "inventory": [
+        {
+          "slot": 0,
+          "item": "CryoCrystal",
+          "quantity": 5,
+          "quality": 1.0
+        },
+        {
+          "slot": 1,
+          "item": null,
+          "quantity": 0,
+          "quality": 0.0
+        },
+        {
+          "slot": 2,
+          "item": null,
+          "quantity": 0,
+          "quality": 0.0
+        },
+        {
+          "slot": 3,
+          "item": null,
+          "quantity": 0,
+          "quality": 0.0
+        }
+      ],
+      "last_action_outcome": {
+        "action_submitted": {
+          "action_type": "move",
+          "target": null
+        },
+        "action_executed": {
+          "action_type": "move",
+          "target": null
+        },
+        "result": "success",
+        "detail": null,
+        "outcome_tick": 1845
+      },
+      "position": {
+        "x": 0.0,
+        "y": 0.0
+      }
+    },
+    "quarantined_until": [
+      {
+        "agent_id": 0,
+        "until_tick": null
+      },
+      {
+        "agent_id": 1,
+        "until_tick": null
+      },
+      {
+        "agent_id": 2,
+        "until_tick": null
+      },
+      {
+        "agent_id": 3,
+        "until_tick": null
+      }
+    ],
+    "scenario_item_progress": [
+      {
+        "item": "FuelRod",
+        "delivered": 0,
+        "required": 1
+      }
+    ],
+    "available_actions": {
+      "can_move": true
+    },
+    "world": [
+      {
+        "zone_id": 100
+      },
+      {
+        "zone_id": 107
+      },
+      {
+        "zone_id": 149
+      }
+    ]
+  },
+  "actual_later_queued_return": {
+    "type": "result",
+    "seq": 1152,
+    "turn_id": 378,
+    "tool": "move_to",
+    "arguments": {
+      "target_zone": 100
+    },
+    "source": "key",
+    "content": "{\"command_id\": \"378\", \"status\": \"queued\", \"received_tick\": 1808, \"request\": {\"scientist\": 0, \"tool\": \"move_to\", \"arguments\": {\"target_zone\": 100}}}",
+    "charge_ticks": 0,
+    "decided_tick": 1808,
+    "land_tick": null
+  }
+}

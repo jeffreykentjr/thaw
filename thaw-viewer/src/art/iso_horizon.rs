@@ -863,7 +863,7 @@ mod tests {
             panic!("indices");
         };
         let n = points.len() / (ROWS + 2);
-        for triangle in indices[..ROWS * n * 6].chunks_exact(3) {
+        for triangle in indices[..ROWS * n * 6].as_chunks::<3>().0.iter() {
             let [a, b, c] = [triangle[0], triangle[1], triangle[2]]
                 .map(|i| Vec3::from_array(points[i as usize]));
             assert!(

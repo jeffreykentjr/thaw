@@ -275,7 +275,11 @@ impl Plugin for FxPlugin {
             Update,
             (
                 (particles::clear_buffer, tick_clock, station::find_anchors).before(FxEmit),
-                (station::isolate_windows, station::boost_windows)
+                (
+                    station::isolate_windows,
+                    station::prepare_window_depth,
+                    station::boost_windows,
+                )
                     .chain()
                     .after(crate::art::station_layout::update_layout)
                     .after(FxEmit),
