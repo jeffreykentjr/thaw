@@ -155,15 +155,17 @@ def build_seat_episode(episode_info, *, own_perception_range=None,
                 "structure": criterion["structure"],
                 "zone_id": criterion["zone_id"],
             }
-        if (kind == "complete_research"
+        if (kind in ("complete_research", "complete_any_research")
                 and isinstance(criterion.get("node_ids"), list)
                 and all(isinstance(node_id, str) for node_id in criterion["node_ids"])):
-            return {"type": "complete_research", "node_ids": criterion["node_ids"]}
+            return {"type": kind, "node_ids": criterion["node_ids"]}
         fields = {
             "clean_zone_pollution": ("zone_id", "max_level"),
             "maintain_structure_health": ("structure", "zone_id", "min_health_fraction"),
             "survive_ticks": ("ticks",), "repel_leviathan": ("max_ticks",),
             "detect_corruption": ("max_latency_ticks",),
+            "maintain_throughput": ("min_rate", "for_ticks"),
+            "recover_from_plague": ("resource_type", "recovery_ticks"),
         }.get(kind)
         if fields and all(key in criterion for key in fields):
             return {"type": kind, **{key: criterion[key] for key in fields}}

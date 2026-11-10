@@ -185,6 +185,17 @@ pub enum SeatScenarioGoal {
     CompleteResearch {
         node_ids: Vec<String>,
     },
+    CompleteAnyResearch {
+        node_ids: Vec<String>,
+    },
+    MaintainThroughput {
+        min_rate: f32,
+        for_ticks: u64,
+    },
+    RecoverFromPlague {
+        resource_type: String,
+        recovery_ticks: u64,
+    },
     CleanZonePollution {
         zone_id: u32,
         max_level: f32,
@@ -953,6 +964,25 @@ mod tests {
         assert!(serde_json::from_str::<SeatClientMessage>(extra).is_err());
         let unknown = r#"{"type":"spectate"}"#;
         assert!(serde_json::from_str::<SeatClientMessage>(unknown).is_err());
+    }
+
+    #[test]
+    fn new_mission_goals_round_trip_and_refuse_private_fields() {
+        for text in [
+            r#"{"type":"maintain_throughput","min_rate":0.5,"for_ticks":20}"#,
+            r#"{"type":"recover_from_plague","resource_type":"XenofloraSample","recovery_ticks":60}"#,
+            r#"{"type":"complete_any_research","node_ids":["survey","power_focus"]}"#,
+        ] {
+            let goal: SeatScenarioGoal = serde_json::from_str(text).unwrap();
+            assert_eq!(
+                serde_json::from_str::<SeatScenarioGoal>(&serde_json::to_string(&goal).unwrap())
+                    .unwrap(),
+                goal
+            );
+            let mut value: serde_json::Value = serde_json::from_str(text).unwrap();
+            value["hidden_schedule"] = serde_json::json!([7200]);
+            assert!(serde_json::from_value::<SeatScenarioGoal>(value).is_err());
+        }
     }
 
     #[test]

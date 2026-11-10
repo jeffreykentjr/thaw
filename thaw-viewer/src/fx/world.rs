@@ -445,9 +445,12 @@ pub(super) fn pollution(
     let cleaning = |zone: u32| -> Option<(f32, f32)> {
         let at = history?.cleanup(zone, pb.tick)? as f32;
         let phase = (pb.tick - at) / rate / CLEANUP_BEAT;
-        let was = view.pollution(zone, (at - 2.0).max(0.0));
-        ((0.0..1.0).contains(&phase) && was >= 0.02 && view.zone_in_view(zone))
-            .then_some((phase, was))
+        let was = view.pollution_seen(zone, (at - 2.0).max(0.0))?;
+        ((0.0..1.0).contains(&phase)
+            && was >= 0.02
+            && view.zone_in_view(zone)
+            && view.change_seen(zone, at))
+        .then_some((phase, was))
     };
     let levels: Vec<ZoneLevel> = known
         .iter()
@@ -1410,6 +1413,45 @@ mod tests {
             "a sighted stain has only smog: {sighted}"
         );
         assert!(watched > sighted + 5, "a watched rise plumes: {watched}");
+    }
+
+    #[test]
+    fn cleanup_found_after_returning_has_no_transition_beat() {
+        let render = |watched: bool, event: bool| {
+            let mut w = world(fogged_seat_view(), 32.0);
+            let mut replay = w.resource_mut::<ReplayRes>();
+            replay.register::<crate::worldstate::History>();
+            for tick in [0, 10, 20, 30] {
+                replay.push_frame(Frame {
+                    tick,
+                    events: if event && tick == 20 {
+                        vec![crate::replay::EventFrame {
+                            tick: Some(20),
+                            effect: Some("pollution_cleanup".into()),
+                            zones: vec![1],
+                            ..default()
+                        }]
+                    } else {
+                        vec![]
+                    },
+                    ..default()
+                });
+            }
+            w.insert_resource(SeatFrames(vec![
+                seat_frame(0, Some(0.8)),
+                seat_frame(10, if watched { Some(0.8) } else { None }),
+                seat_frame(20, if watched { Some(0.1) } else { None }),
+                seat_frame(30, Some(0.1)),
+            ]));
+            w.run_system_once(pollution).unwrap();
+            counts(&w)
+        };
+        assert_eq!(render(false, true), render(false, false));
+        assert_ne!(
+            render(true, true),
+            render(true, false),
+            "a watched cleanup still plays"
+        );
     }
 
     /// A world with one field station at (60, 0) whose recorded health is

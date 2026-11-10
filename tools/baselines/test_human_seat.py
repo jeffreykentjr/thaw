@@ -1016,3 +1016,22 @@ def test_view_brain_uses_seat_action_ids_for_processing_and_deposit():
                                "depositable_inventory_slots": [2]}]
     assert brain.decide(turn, {"hello": hello, "view": view}) == (
         "deposit", {"target": 3, "slot": 2})
+
+
+def test_seat_describes_every_mission_alternative_without_private_fields():
+    goals = [
+        {"type": "maintain_throughput", "min_rate": 0.5, "for_ticks": 20},
+        {"type": "recover_from_plague", "resource_type": "XenofloraSample", "recovery_ticks": 60},
+        {"type": "complete_any_research", "node_ids": ["survey", "power_focus"]},
+    ]
+    info = {"scenario_criteria": [
+        {"type": "any_of", "criteria": [dict(g, hidden_schedule=[7200]) for g in goals]},
+        *goals,
+    ]}
+    episode = hs.build_seat_episode(info)
+    assert episode["scenario_goal_groups"] == [
+        {"any_of": True, "goals": goals},
+        *[{"any_of": False, "goals": [g]} for g in goals],
+    ]
+    assert sp.violations(sp.EPISODE, episode) == []
+    assert "hidden_schedule" not in json.dumps(episode)

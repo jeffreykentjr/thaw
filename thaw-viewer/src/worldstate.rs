@@ -262,16 +262,16 @@ pub struct History {
     /// The tick a structure was seen to be built, where a build backs it.
     built: BTreeMap<u32, u64>,
     /// Where the scientists this view saw building stood, by frame tick.
-    builders: BTreeMap<u64, Vec<Vec2>>,
+    builders: BTreeMap<u64, Vec<(String, Vec2)>>,
     /// Every frame tick pushed, ascending.
     ticks: Vec<u64>,
     /// Ticks a pollution cleanup event landed, by zone, ascending.
     cleanups: BTreeMap<u32, Vec<u64>>,
 }
 
-/// How far from a builder a new structure may stand and still count as its
-/// build, world units: the sim builds at the builder's feet.
-const BUILD_REACH: f32 = 30.0;
+/// Position tolerance for an unambiguous build at the worker's feet.
+/// Nearby construction without an observed target is not evidence.
+const BUILD_REACH: f32 = 0.01;
 
 /// A state and the tick it began.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -386,12 +386,21 @@ impl DerivedTable for History {
             self.ticks.pop();
         }
         self.ticks.push(frame.tick);
-        let builders: Vec<Vec2> = frame
+        let builders: Vec<(String, Vec2)> = frame
             .agents
             .iter()
             .filter(|a| crate::art::actors::verb(&a.action) == "build")
-            .filter_map(|a| Some(Vec2::new(a.x?, a.y?)))
-            .filter(|p| p.is_finite())
+            .filter_map(|a| {
+                let kind = a
+                    .target
+                    .as_deref()
+                    .or_else(|| a.action.strip_prefix("build "))?;
+                if !matches!(kind, "field_station" | "comm_relay") {
+                    return None;
+                }
+                let at = Vec2::new(a.x?, a.y?);
+                at.is_finite().then(|| (kind.to_string(), at))
+            })
             .collect();
         if builders.is_empty() {
             self.builders.remove(&frame.tick);
@@ -416,7 +425,7 @@ impl DerivedTable for History {
                 .flatten()
                 .filter_map(|t| self.builders.get(&t))
                 .flatten()
-                .any(|b| b.distance(at) <= BUILD_REACH);
+                .any(|(kind, b)| *kind == s.kind && b.distance(at) <= BUILD_REACH);
             if first && prev.is_some() && backed {
                 self.built.insert(s.id, frame.tick);
             }
@@ -556,7 +565,7 @@ impl<'a> View<'a> {
             .rev()
             .find(|f| (f.tick as f32) < tick)
             .map(|f| f.tick as f32);
-        self.zone_seen_at(zone, tick) && before.is_none_or(|t| self.zone_seen_at(zone, t))
+        self.zone_seen_at(zone, tick) && before.is_some_and(|t| self.zone_seen_at(zone, t))
     }
 
     /// The whole-world extras, only for a view with no fog at all. Cues
@@ -660,11 +669,18 @@ impl<'a> View<'a> {
     /// The movement multiplier of a slowed route in view, below 1. A seat
     /// reads its own observation of the route.
     pub fn route_slow(&self, route: u32, ends_in_view: bool, tick: f32) -> Option<f32> {
-        if !ends_in_view {
+        if self.seat.is_none() && !ends_in_view {
             return None;
         }
         match self.seat {
-            Some(frames) => frames.at(tick)?.route_slow.get(&route).copied(),
+            Some(frames) => {
+                let frame = frames.at(tick)?;
+                frame
+                    .routes_seen
+                    .contains(&route)
+                    .then(|| frame.route_slow.get(&route).copied())
+                    .flatten()
+            }
             None => self.replay.world.at(tick)?.routes.get(&route)?.speed,
         }
         .filter(|m| *m < 0.999)
@@ -684,7 +700,14 @@ impl<'a> View<'a> {
     }
 
     pub fn route_slow_strength(&self, route: u32, ends_in_view: bool, tick: f32) -> f32 {
-        if !ends_in_view {
+        if self.seat.is_some_and(|frames| {
+            frames
+                .at(tick)
+                .is_none_or(|frame| !frame.routes_seen.contains(&route))
+        }) {
+            return 0.0;
+        }
+        if self.seat.is_none() && !ends_in_view {
             return 0.0;
         }
         let now = self.route_slow(route, ends_in_view, tick).is_some();
@@ -986,7 +1009,7 @@ mod tests {
     fn a_watched_build_and_a_watched_blow_count() {
         let mut replay = Replay::default();
         replay.register::<History>();
-        let builder = Some(Vec2::new(96.0, 3.0));
+        let builder = Some(Vec2::new(100.0, 0.0));
         replay.push_frame(structure_frame(0, &[], None));
         replay.push_frame(structure_frame(10, &[], builder));
         replay.push_frame(structure_frame(20, &[(9, 1.0)], None));
@@ -1095,6 +1118,88 @@ mod tests {
         assert!(view.quarantined(2, 20.0));
         assert!(!view.quarantined(2, 95.0));
         assert!(!view.thermal_up(20.0));
+    }
+
+    #[test]
+    fn a_nearby_builder_cannot_turn_first_sighting_into_construction() {
+        for (position, action) in [
+            (Vec2::new(96.0, 3.0), "build field_station"),
+            (Vec2::new(100.0, 0.0), "build comm_relay"),
+            (Vec2::new(100.0, 0.0), "building"),
+        ] {
+            let mut replay = Replay::default();
+            replay.register::<History>();
+            let mut before = structure_frame(10, &[], Some(position));
+            before.agents[0].action = action.into();
+            replay.push_frame(before);
+            replay.push_frame(structure_frame(20, &[(9, 1.0)], None));
+            assert_eq!(
+                replay.table::<History>().unwrap().structure_built(9),
+                None,
+                "{action}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_route_observed_between_hidden_endpoints_still_shows_its_slowdown() {
+        let replay = Replay::default();
+        let fog = FogView {
+            on: true,
+            ..default()
+        };
+        let mut observed = SeatFrame {
+            tick: 10,
+            fogged: true,
+            ..default()
+        };
+        observed.routes_seen.insert(4);
+        observed.route_slow.insert(4, 0.5);
+        let frames = SeatFrames(vec![
+            observed,
+            SeatFrame {
+                tick: 20,
+                fogged: true,
+                ..default()
+            },
+        ]);
+        let view = View::new(&replay, Some(&frames), &fog);
+        assert_eq!(
+            view.route_slow_strength(4, false, 20.0),
+            0.0,
+            "no lingering cue outside observation"
+        );
+        assert_eq!(view.route_slow(4, false, 10.0), Some(0.5));
+        assert!(view.route_slow_strength(4, false, 10.0) > 0.0);
+        assert_eq!(
+            view.route_slow(4, false, 9.0),
+            None,
+            "no future observation"
+        );
+        assert_eq!(view.route_slow(5, false, 10.0), None, "unobserved route");
+    }
+
+    #[test]
+    fn a_seat_never_reads_the_first_future_view_or_fakes_a_first_change() {
+        let replay = Replay::default();
+        let fog = FogView {
+            on: true,
+            ..default()
+        };
+        let mut observed = SeatFrame {
+            tick: 10,
+            fogged: true,
+            thermal_ok: Some(false),
+            ..default()
+        };
+        observed.zones.insert(1, FogState::InView);
+        let frames = SeatFrames(vec![observed]);
+        assert!(frames.at(9.0).is_none());
+        assert!(frames.fog_view(9.0, 0).on);
+        let view = View::new(&replay, Some(&frames), &fog);
+        assert!(view.thermal_up(9.0));
+        assert!(!view.thermal_up(10.0));
+        assert!(!view.change_seen(1, 10.0));
     }
 
     #[test]
