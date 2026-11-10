@@ -221,6 +221,8 @@ def _normalize_action_name(name: str | None) -> str | None:
         "deposit": "deposit",
         "storeraw": "store_raw",
         "takeraw": "take_raw",
+        "giveraw": "give_raw",
+        "publishroute": "publish_route",
         "repel": "repel",
         "quarantine": "quarantine",
         "setteammarker": "set_team_marker",
@@ -682,6 +684,23 @@ class TakeRawParams(BaseModel):
     """Withdraw one shared raw stack into an empty inventory slot."""
     agent_id: int = Field(description="Scientist at the outpost")
     cache_slot: int = Field(description="Occupied outpost cache slot")
+
+
+class GiveRawParams(BaseModel):
+    """Hand one raw stack to a nearby teammate."""
+    agent_id: int = Field(description="Scientist giving the stack")
+    target: int = Field(description="Teammate from this scientist's can_give_raw offer")
+    slot: int = Field(description="Raw inventory slot to give")
+
+
+class PublishRouteParams(BaseModel):
+    """Publish one currently visible route to the opt-in shared route board."""
+    agent_id: int = Field(description="Scientist publishing the route")
+    route_id: int = Field(
+        ge=0,
+        le=4_294_967_295,
+        description="Route ID from this scientist's available_actions.can_publish_route offer",
+    )
 
 
 class RepelParams(BaseModel):
@@ -1199,6 +1218,7 @@ class ThawEnvironment(Environment):
         self._prompt_variant = "default"
         # Per-episode SOP rulebook text, generated at setup() (#187).
         self._rulebook_text = None
+        self._episode_rulebook_text = None
         self._condition_id = None
         # Amendment 3 (docs/reboot/p2_design.md): False drops the
         # "EXPERIMENT CONDITION:" line from the prompt; the id stays in the
@@ -1278,7 +1298,8 @@ class ThawEnvironment(Environment):
             )
             active = (
                 (action == "move" and result in ("started", "pending"))
-                or action in ("set_team_marker", "claim_team_task", "release_team_task")
+                or action in ("set_team_marker", "claim_team_task", "release_team_task",
+                              "publish_route")
             )
             if arrived or not active:
                 self._commanded_target_zones.pop(aid, None)
@@ -1380,11 +1401,15 @@ class ThawEnvironment(Environment):
         # the sop prompt variant reflects the active episode's durations,
         # drain rates, and tick_compression. The static rulebook.txt (a
         # route_phased snapshot) is only a fallback if generation fails.
-        self._rulebook_text = (
-            _generate_rulebook_text(config_name) or _load_rulebook_text()
-        )
+        generated_rulebook = _generate_rulebook_text(config_name)
+        self._rulebook_text = generated_rulebook or _load_rulebook_text()
+        # get_rules serves only text generated for this episode; the static
+        # file describes route_phased and is kept out of it.
+        self._episode_rulebook_text = generated_rulebook
         if self._rulebook_text and getattr(self.sim, "content_registry_text", None) is not None:
             self._rulebook_text = _custom_content_rulebook(self._rulebook_text)
+            if self._episode_rulebook_text:
+                self._episode_rulebook_text = self._rulebook_text
 
         # Wait for the first observations. In synchronous mode the sim has
         # run exactly one tick, so wait for every agent's observation of it:
@@ -2011,6 +2036,10 @@ class ThawEnvironment(Environment):
                     action[wire]["updated_tick"],
                     action[wire].get("text"), tick_before, all_obs,
                 )
+            if requested_action == "publish_route":
+                return self._resolve_route_report_locked(
+                    agent_id, action["PublishRoute"]["route_id"], tick_before, all_obs,
+                )
             return self._resolve_dispatch_locked(
                 agent_id, requested_action, tick_before, block_until_complete,
                 all_obs, self.prev_all_obs,
@@ -2263,7 +2292,8 @@ class ThawEnvironment(Environment):
             actions_only = [
                 entry for entry in sent
                 if not isinstance(entry[1], _MessageSend)
-                and entry[1] not in ("set_team_marker", "claim_team_task", "release_team_task")
+                and entry[1] not in ("set_team_marker", "claim_team_task", "release_team_task",
+                                     "publish_route")
             ]
             deposit_events = _batch_deposit_events(actions_only, prev_all_obs, all_obs)
             outputs = []
@@ -2285,6 +2315,12 @@ class ThawEnvironment(Environment):
                         agent_id, requested, action[wire]["owner"],
                         action[wire]["updated_tick"],
                         action[wire].get("text"), tick_before, all_obs,
+                    ))
+                    continue
+                if requested == "publish_route":
+                    outputs.append(self._resolve_route_report_locked(
+                        agent_id, action["PublishRoute"]["route_id"],
+                        tick_before, all_obs,
                     ))
                     continue
                 output = self._resolve_dispatch_locked(
@@ -2330,6 +2366,47 @@ class ThawEnvironment(Environment):
                 "tick_after": agent_obs.get("tick", tick_before),
                 "action_result": result,
                 "action_type": "set_team_marker",
+                "acting_agent_id": int(agent_id),
+                "detail": detail,
+                "reward_breakdown": [],
+            },
+            reward=0.0,
+            finished=False,
+        )
+
+    def _resolve_route_report_locked(self, agent_id, route_id, tick_before, all_obs):
+        """Resolve a route report from this seat's board without interrupt credit."""
+        agent_obs = all_obs.get(agent_id, all_obs.get(str(agent_id), {})) or {}
+        report = next(
+            (row for row in agent_obs.get("shared_routes") or []
+             if (row.get("route") or {}).get("route_id") == route_id
+             and row.get("owner") == agent_id),
+            None,
+        )
+        accepted = bool(report and int(report.get("updated_tick", -1)) > tick_before)
+        outcome = agent_obs.get("last_action_outcome") or {}
+        result = "success" if accepted else "unconfirmed"
+        detail = None
+        if not accepted and _normalize_action_name(
+            (outcome.get("action_submitted") or {}).get("action_type")
+        ) == "publish_route":
+            result = outcome.get("result") or "unconfirmed"
+            detail = outcome.get("detail")
+        view = fog_view(self, agent_id, all_obs)
+        obs_text = format_observation(
+            agent_id, agent_obs, view.all_obs, self.episode_info,
+            self.last_command_tick, grounded=self._grounded_observation,
+            commanded_targets=view.commanded_targets,
+            recent_commands=list(view.recent_commands),
+        )
+        self.prev_all_obs = all_obs
+        return ToolOutput(
+            blocks=[TextBlock(text=f"Route report {result}.\n\n{obs_text}")],
+            metadata={
+                "tick_before": tick_before,
+                "tick_after": agent_obs.get("tick", tick_before),
+                "action_result": result,
+                "action_type": "publish_route",
                 "acting_agent_id": int(agent_id),
                 "detail": detail,
                 "reward_breakdown": [],
@@ -3006,6 +3083,65 @@ class ThawEnvironment(Environment):
         })
 
     @tool
+    async def give_raw(self, params: GiveRawParams) -> ToolOutput:
+        """Hand one raw inventory stack to a nearby teammate with an empty slot. Available only when this episode enables direct raw handoff."""
+        try:
+            self._validate_agent_id(params.agent_id)
+        except ValueError as exc:
+            return self._agent_id_error_tool_out(exc)
+        latest = self.bridge.get_latest_observation(params.agent_id) or {}
+        offers = (latest.get("available_actions") or {}).get("can_give_raw") or []
+        if not any(row.get("agent_id") == params.target
+                   and params.slot in (row.get("raw_inventory_slots") or [])
+                   for row in offers):
+            detail = "raw handoff unavailable in this episode or for this teammate and slot"
+            return ToolOutput(
+                blocks=[TextBlock(text=f"Raw stack not given: {detail}.")],
+                metadata={
+                    "action_result": "rejected",
+                    "action_type": "give_raw",
+                    "acting_agent_id": int(params.agent_id),
+                    "detail": detail,
+                },
+                reward=0.0,
+                finished=False,
+            )
+        self._record_command(
+            params.agent_id, f"give_raw(target={params.target}, slot={params.slot})")
+        return await self._execute_action_async(params.agent_id, {
+            "GiveRaw": {"target": params.target, "slot": params.slot}
+        })
+
+    @tool
+    async def publish_route(self, params: PublishRouteParams) -> ToolOutput:
+        """Publish one route you can see now to the shared route board. The
+        opt-in board reaches every teammate and each report expires after its
+        configured TTL. This side action does not interrupt movement or work."""
+        try:
+            self._validate_agent_id(params.agent_id)
+        except ValueError as exc:
+            return self._agent_id_error_tool_out(exc)
+        latest = self.bridge.get_latest_observation(params.agent_id) or {}
+        offered = (latest.get("available_actions") or {}).get("can_publish_route") or []
+        if params.route_id not in offered:
+            detail = "route report unavailable in this episode or for this route"
+            return ToolOutput(
+                blocks=[TextBlock(text=f"Route report not published: {detail}.")],
+                metadata={
+                    "action_result": "rejected",
+                    "action_type": "publish_route",
+                    "acting_agent_id": int(params.agent_id),
+                    "detail": detail,
+                },
+                reward=0.0,
+                finished=False,
+            )
+        self._record_command(params.agent_id, f"publish_route(route={params.route_id})")
+        return await self._execute_action_async(params.agent_id, {
+            "PublishRoute": {"route_id": int(params.route_id)}
+        })
+
+    @tool
     async def repel(self, params: RepelParams) -> ToolOutput:
         """Command an agent to contribute to repelling a leviathan in a zone. In continuous mode this may return pending; in synchronous mode it blocks until the action resolves. Requires 3 agents contributing within a time window to succeed."""
         try:
@@ -3194,13 +3330,43 @@ class ThawEnvironment(Environment):
         self._dispatch_batch = [entry]
         return self.commit_dispatch_batch()[0]
 
+    def _episode_rules_text(self) -> str:
+        """The running episode's rules: the simulator's answer for its own
+        resolved config (the actions this episode accepts, the mechanics it
+        switches on with their numbers, the mode and goals), after the
+        operating guide when one was generated for this episode. A sim that
+        cannot produce rules says so after the guide; nothing static stands
+        in for it."""
+        raw = self.bridge.request_rules()
+        try:
+            rules = json.loads(raw)
+        except ValueError:
+            rules = None
+        sections = []
+        guide = getattr(self, "_episode_rulebook_text", None)
+        if guide:
+            sections.append(guide)
+        if not isinstance(rules, dict) or rules.get("status") != "ok":
+            error = (rules or {}).get("error") if isinstance(rules, dict) else None
+            sections.append(
+                "Rules unavailable for this episode: "
+                f"{error or 'the simulator gave no rules'}."
+            )
+            return "\n\n".join(sections)
+        rules.pop("status", None)
+        sections.append(
+            "EPISODE RULES (this episode's actions, enabled mechanics and goals, "
+            "from the running simulator):\n" + json.dumps(rules, sort_keys=True)
+        )
+        return "\n\n".join(sections)
+
     @tool
     def get_rules(self, params: GetRulesParams) -> ToolOutput:
         """Retrieve the full game rules reference. Cached after first call. Use this to look up specific mechanics mid-episode."""
         if self._check_finished():
             return self._make_terminal_output()
 
-        rules_text = self._rulebook_text or self.bridge.request_rules()
+        rules_text = self._episode_rules_text()
         return ToolOutput(
             blocks=[TextBlock(text=rules_text)],
             reward=0.0,

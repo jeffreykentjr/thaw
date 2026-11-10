@@ -133,6 +133,10 @@ pub struct ExtractionInfo {
     pub required_heat_cells: u32,
     pub required_fuel_rods: u32,
     pub required_filter_compound: u32,
+    /// Registry goods the depot must also hold, by item ID. Appended and
+    /// skipped when empty, so earlier configs encode as before.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub required_goods: std::collections::BTreeMap<String, u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

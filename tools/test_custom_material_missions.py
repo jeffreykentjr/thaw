@@ -613,3 +613,63 @@ def test_authored_resource_deposit_control_completes_a_delivery_mission(
         assert state.result["outcome"] == "win", state.result["scenario_results"]
         assert all(row["met"] for row in state.result["scenario_results"])
         assert {"Move", "Interact", "Gather", "Process", "Deposit"} <= actions_used
+
+
+def test_extraction_depot_stockpiles_a_required_registry_good(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """An extraction episode can require a registry good at the depot."""
+    _available_sim()
+    monkeypatch.setenv("THAW_SIM_EXTRA_ARGS", f"--content-registry {REGISTRY}")
+
+    episode = ROOT / "episodes" / "custom_material_extraction_dev.toml"
+    with ThawMultiSeat() as env:
+        state = env.reset(str(episode), seed=58)
+        assert env.episode_info["extraction"]["required_goods"] == {"ceramic": 1}
+        goal = state.observations[0]["scenario_item_progress"][0]
+        assert (goal["item"].casefold(), goal["delivered"], goal["required"]) == (
+            "ceramic", 0, 1)
+
+        node = state.observations[0]["available_actions"]["can_gather"][0]["node_id"]
+        state = env.step({0: {"Gather": {"resource_node": node}}})
+        while _is_running_action(state.observations[0]):
+            state = env.step()
+        state = env.step({0: _process_action(state.observations[0], "ceramic")})
+        while _is_running_action(state.observations[0]):
+            state = env.step()
+
+        observation = state.observations[0]
+        slot = _slot_for(observation, "ceramic")
+        depot = next(row for row in observation["available_actions"]["can_deposit"]
+                     if row["target_type"] == "extraction_depot")
+        assert "ceramic" in {name.casefold() for name in depot["accepts"]}
+        assert slot in depot["depositable_inventory_slots"]
+        state = env.step({0: {"Deposit": {"target": depot["target_id"], "slot": slot}}})
+        goal = state.observations[0]["scenario_item_progress"][0]
+        assert goal["delivered"] >= 1
+
+        while not state.terminated:
+            state = env.step()
+        assert state.result["outcome"] == "win"
+        assert state.result["extraction_completion"] == 1.0
+
+
+def test_extraction_falls_short_without_the_required_registry_good(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The three built-in requirements are zero here, so only the registry
+    good keeps an idle team from a full extraction."""
+    _available_sim()
+    monkeypatch.setenv("THAW_SIM_EXTRA_ARGS", f"--content-registry {REGISTRY}")
+
+    episode = ROOT / "episodes" / "custom_material_extraction_dev.toml"
+    with ThawMultiSeat() as env:
+        state = env.reset(str(episode), seed=58)
+        extraction = env.episode_info["extraction"]
+        assert extraction["required_goods"] == {"ceramic": 1}
+        assert (extraction["required_heat_cells"], extraction["required_fuel_rods"],
+                extraction["required_filter_compound"]) == (0, 0, 0)
+        while not state.terminated:
+            state = env.step()
+        assert state.result["outcome"] != "win"
+        assert state.result["extraction_completion"] == 0.0

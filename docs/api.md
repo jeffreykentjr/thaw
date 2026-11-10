@@ -38,9 +38,9 @@ Flags (`thaw-sim --help`):
 
 Without `--realtime` or `--manual-step` the sim runs as fast as it can once every
 agent is ready, and an episode finishes in well under a second, so a client
-that decides at human or model speed needs one of the two. The sim reads
-`thaw-rules.json` from its working directory for the `rules` request, so start
-it from the repository root.
+that decides at human or model speed needs one of the two. The prose of the
+sim's `rules` answer is compiled in from `thaw-rules.json`, so that answer does
+not depend on the directory the sim was started from.
 
 The Python harness in `openreward/sim_manager.py` starts the sim this way for
 every runner in `tools/`: `--json-mode --endpoints-file PATH`, reading the
@@ -141,7 +141,7 @@ Each request is an object with a `type` field. Errors come back as
 | `{"type": "register", "agent_id": 0, "supported_actions": ["move", "interact"]}` | `{"status": "ok", "episode": EpisodeInfo}`; an error for an id out of range or already registered. Episodes with authored controls require each scientist to advertise `interact`; the field stays optional for older clients on other episodes. |
 | `{"type": "ready", "agent_id": 0}` | `{"status": "ok"}`; an error if the agent is not registered |
 | `{"type": "info"}` | the same reply as `register`, without registering |
-| `{"type": "rules"}` | the contents of `thaw-rules.json` |
+| `{"type": "rules"}` | the running episode's rules: `{"status": "ok", "version": 2, "game_mode", "actions", "mechanics", "subsystems"}`. `actions` lists only the actions this episode accepts and `mechanics` only the mechanics it switches on; each entry carries the prose from `thaw-rules.json` and a `parameters` object with this episode's values. Schedules, seeds and other hidden state are never included. A fauna entry describes only the kinds the episode can produce, and its `leviathan_departure_ticks` lists each stay a leviathan of this episode can have (a schedule entry's own `departure_ticks` where set). `{"status": "error", "error": "..."}` when the rules cannot be produced, for example when the prose has no entry for an action or mechanic the episode uses |
 | `{"type": "spectate"}` | `{"obs_endpoint": "...", "state_endpoint": "..."}` (the spectate socket is not listed) |
 | `{"type": "advance_ticks", "count": n, "actions_sent": k, "observe": "every"}` | `{"status": "ok"}` (with `actions_received` when `actions_sent` is given), and n more ticks run; an error unless the sim runs with `--manual-step` (see below) |
 | `{"type": "final_score"}` | the final `EpisodeScore` once the episode has ended, `{"status": "pending"}` before |

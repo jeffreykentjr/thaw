@@ -100,6 +100,8 @@ from openreward.server import (
     MaintainParams,
     StoreRawParams,
     TakeRawParams,
+    GiveRawParams,
+    PublishRouteParams,
     RepelParams,
     QuarantineParams,
     SetTeamMarkerParams,
@@ -737,6 +739,8 @@ def build_tools(
     infrastructure=False,
     economy=False,
     custom_content=False,
+    shared_routes=None,
+    direct_raw_handoff=False,
 ):
     """Build a task-aware tool schema for the current environment.
 
@@ -758,6 +762,11 @@ def build_tools(
     corruption (openreward.corruption_text.CorruptionSettings, None on a
     config without a corruption schedule) adds the quarantine tool at the
     end; with None the schema is unchanged (P4 section 7.5).
+
+    shared_routes (the config's [shared_routes] table, None when the episode
+    has no route board) adds publish_route, and direct_raw_handoff (the
+    config's params.direct_raw_handoff) adds give_raw. Both are off by
+    default, and the schema is then unchanged.
     """
     if controlled_agent_id is not None:
         own = own_observation or {}
@@ -779,6 +788,8 @@ def build_tools(
                 infrastructure=infrastructure,
                 economy=economy,
                 custom_content=custom_content,
+                shared_routes=shared_routes,
+                direct_raw_handoff=direct_raw_handoff,
             ),
             controlled_agent_id,
             gather_duration=gather_duration,
@@ -989,6 +1000,41 @@ def build_tools(
                     },
                 },
             })
+    if direct_raw_handoff:
+        tools.append({"type": "function", "function": {
+            "name": "give_raw",
+            "description": "Give an offered raw inventory slot to a nearby teammate with an empty slot. Use can_give_raw; the stack keeps its quantity and quality.",
+            "parameters": GiveRawParams.model_json_schema(),
+        }})
+    if shared_routes is not None:
+        tools.append({
+            "type": "function",
+            "function": {
+                "name": "publish_route",
+                "description": (
+                    "Publish one route you can see now to the shared route board. "
+                    "Every teammate sees the report, even outside sight or radio range. "
+                    f"It expires after {shared_routes['ttl_ticks']} ticks and the board "
+                    f"holds at most {shared_routes['max_entries']} routes. "
+                    "The report keeps the state you saw and does not update. "
+                    "This side action does not interrupt movement or work."
+                ),
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "agent_id": {
+                            "type": "integer",
+                            "description": _agent_id_description(agent_count),
+                        },
+                        "route_id": {
+                            "type": "integer",
+                            "description": "Route ID from your current can_publish_route offer",
+                        },
+                    },
+                    "required": ["agent_id", "route_id"],
+                },
+            },
+        })
     if economy:
         _economy_tool_docs(tools)
     if custom_content:
@@ -1159,6 +1205,8 @@ _DISPATCH = {
     "maintain": lambda env, args: env.maintain(MaintainParams(**args)),
     "store_raw": lambda env, args: env.store_raw(StoreRawParams(**args)),
     "take_raw": lambda env, args: env.take_raw(TakeRawParams(**args)),
+    "give_raw": lambda env, args: env.give_raw(GiveRawParams(**args)),
+    "publish_route": lambda env, args: env.publish_route(PublishRouteParams(**args)),
     "repel": lambda env, args: env.repel(RepelParams(**args)),
     "quarantine": lambda env, args: env.quarantine(QuarantineParams(**args)),
     "set_team_marker": lambda env, args: env.set_team_marker(SetTeamMarkerParams(**args)),
@@ -1181,6 +1229,8 @@ _COMMAND_PARAM_MODELS = {
     "maintain": MaintainParams,
     "store_raw": StoreRawParams,
     "take_raw": TakeRawParams,
+    "give_raw": GiveRawParams,
+    "publish_route": PublishRouteParams,
     "repel": RepelParams,
     "quarantine": QuarantineParams,
     "set_team_marker": SetTeamMarkerParams,
@@ -1244,9 +1294,10 @@ _OBSERVATION_TOOLS = frozenset(
         "observe", "advance_ticks", "wait_for", "move_to", "gather",
         "process", "deposit", "repel", "quarantine", "send_message",
         "interact", "build", "repair", "maintain",
-        "store_raw", "take_raw",
+        "store_raw", "take_raw", "give_raw",
         "set_team_marker",
         "claim_team_task", "release_team_task",
+        "publish_route",
     }
 )
 
@@ -1255,14 +1306,15 @@ _OBSERVATION_TOOLS = frozenset(
 # from the realized-cadence measurement (S4, #209).
 _DISPATCH_ACTION_TOOLS = frozenset(
     {"move_to", "gather", "process", "deposit", "interact", "repel", "quarantine",
-     "build", "repair", "maintain", "store_raw", "take_raw"}
+     "build", "repair", "maintain", "store_raw", "take_raw", "give_raw"}
 )
 
 # Tools that send a command: an action or a message. Each is one turn, and on
 # the matched-cadence clock each is charged --assigned-latency-ticks. A send
 # counts toward the realized command gap like any dispatch.
 COMMAND_TOOLS = _DISPATCH_ACTION_TOOLS | {
-    "send_message", "set_team_marker", "claim_team_task", "release_team_task"}
+    "send_message", "set_team_marker", "claim_team_task", "release_team_task",
+    "publish_route"}
 
 
 def _observation_json_content(
@@ -5897,6 +5949,12 @@ class AgentLoop:
                 return 0
             if not params.text.strip() or len(params.text.encode("utf-8")) > 64:
                 return 0
+        if name == "publish_route":
+            bridge = getattr(env, "bridge", None)
+            latest = (bridge.get_latest_observation(int(agent_id)) if bridge else None) or {}
+            offered = (latest.get("available_actions") or {}).get("can_publish_route") or []
+            if params.route_id not in offered:
+                return 0
         if name in {"claim_team_task", "release_team_task"}:
             bridge = getattr(env, "bridge", None)
             latest = (bridge.get_latest_observation(int(agent_id)) if bridge else None) or {}
@@ -7087,6 +7145,11 @@ def run_agent(args):
         corruption=corruption,
         team_markers=(getattr(getattr(env, "sim", None), "_parsed_config", None) or {}).get(
             "team_markers"),
+        shared_routes=(getattr(getattr(env, "sim", None), "_parsed_config", None) or {}).get(
+            "shared_routes"),
+        direct_raw_handoff=bool(
+            ((getattr(getattr(env, "sim", None), "_parsed_config", None) or {}).get("params")
+             or {}).get("direct_raw_handoff")),
         interactions="interact" in (
             (env.episode_info or {}).get("required_actions") or []
         ),

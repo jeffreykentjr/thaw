@@ -18,6 +18,11 @@ pub struct ExtractionConfig {
     pub required_heat_cells: u32,
     pub required_fuel_rods: u32,
     pub required_filter_compound: u32,
+    /// Registry goods the depot must also hold by the extraction tick, by
+    /// item ID. Empty in every config written before it existed, which
+    /// then serializes exactly as before.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub required_goods: std::collections::BTreeMap<ItemType, u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -745,6 +750,43 @@ pub struct ActionSummary {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An extraction config without registry goods keeps its earlier
+    /// bytes, and an earlier config still parses.
+    #[test]
+    fn extraction_without_registry_goods_encodes_as_before() {
+        let plain = ExtractionConfig {
+            extraction_tick: 500,
+            required_heat_cells: 3,
+            required_fuel_rods: 2,
+            required_filter_compound: 1,
+            required_goods: Default::default(),
+        };
+        // A four-element positional array, as before the field existed.
+        assert_eq!(
+            rmp_serde::to_vec(&plain).unwrap(),
+            vec![0x94, 0xcd, 0x01, 0xf4, 0x03, 0x02, 0x01]
+        );
+        assert_eq!(
+            serde_json::to_string(&plain).unwrap(),
+            r#"{"extraction_tick":500,"required_heat_cells":3,"required_fuel_rods":2,"required_filter_compound":1}"#
+        );
+        let old: ExtractionConfig = serde_json::from_str(
+            r#"{"extraction_tick":500,"required_heat_cells":3,"required_fuel_rods":2,"required_filter_compound":1}"#,
+        )
+        .unwrap();
+        assert!(old.required_goods.is_empty());
+        let with_goods: ExtractionConfig = serde_json::from_str(
+            r#"{"extraction_tick":500,"required_heat_cells":0,"required_fuel_rods":0,"required_filter_compound":0,"required_goods":{"ceramic":2}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            with_goods
+                .required_goods
+                .get(&ItemType::Custom("ceramic".to_string())),
+            Some(&2)
+        );
+    }
 
     #[test]
     fn a_ping_round_trips_in_json_and_messagepack_and_costs_one() {

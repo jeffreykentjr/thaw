@@ -2141,6 +2141,10 @@ def format_initial_prompt(
             f"Required: {extraction['required_heat_cells']} HeatCells, "
             f"{extraction['required_fuel_rods']} FuelRods, "
             f"{extraction['required_filter_compound']} FilterCompound"
+            + "".join(
+                f", {quantity} {item}"
+                for item, quantity in sorted((extraction.get("required_goods") or {}).items())
+            )
         )
 
     scenario = episode_info.get("scenario_criteria")
