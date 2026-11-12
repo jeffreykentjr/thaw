@@ -405,6 +405,46 @@ impl BeatTable {
         Some((contact.map_or(beat, |c| &c.beat), u))
     }
 
+    /// First-person hands cannot reach a previous station or resource after
+    /// travel or defensive work has preempted their queued start. Keep the
+    /// historical whole-body spectator schedule separate from this local reach.
+    pub(crate) fn first_person_active(&self, agent: usize, tick: f32) -> Option<(&Beat, f32)> {
+        self.active(agent, tick)
+            .filter(|(beat, _)| !self.queued_preempted(agent, beat, tick))
+    }
+
+    pub(crate) fn first_person_weighted(
+        &self,
+        agent: usize,
+        tick: f32,
+        ramp_in: f32,
+        ramp_out: f32,
+    ) -> impl Iterator<Item = (&Beat, f32)> {
+        self.weighted(agent, tick, ramp_in, ramp_out)
+            .filter(move |(beat, _)| !self.queued_preempted(agent, beat, tick))
+    }
+
+    /// A queued gesture cannot begin after observed travel or different work
+    /// has replaced its event. Consult only changes available at the playhead;
+    /// the result effects retain the original successful event at its own site.
+    fn queued_preempted(&self, agent: usize, beat: &Beat, tick: f32) -> bool {
+        if beat.kind == BeatKind::Repel {
+            return false;
+        }
+        let through = tick.min(beat.start);
+        let changes = self.watch.changes();
+        let first = changes.partition_point(|(at, _)| *at <= beat.frame_tick);
+        changes[first..]
+            .iter()
+            .take_while(|(at, _)| *at as f32 <= through)
+            .any(|(_, watch)| {
+                watch
+                    .action
+                    .get(agent)
+                    .is_some_and(|action| matches!(verb(action), "move" | "repel"))
+            })
+    }
+
     fn active_pose(&self, agent: usize, tick: f32) -> Option<(&Beat, f32)> {
         let beats = self.beats.get(agent).map_or(&[][..], |b| b.as_slice());
         let i = beats.partition_point(|b| b.start <= tick);
@@ -898,6 +938,7 @@ pub(crate) fn gather_surface(
     id: u64,
     tick: f32,
     eye: Vec3,
+    heading: Vec2,
 ) -> Option<GatherSurface> {
     let (node, at) = node_contact(id, replay, fog)?;
     let known = crate::art::presentation::known_resource_regions(replay, fog);
@@ -926,20 +967,27 @@ pub(crate) fn gather_surface(
         eye,
         false,
     )?;
-    let eye = eye + Vec3::Y * visible_ground_height(Vec2::new(eye.x, eye.z), &known, replay);
+    let from = eye + Vec3::Y * visible_ground_height(Vec2::new(eye.x, eye.z), &known, replay);
     let eye = observed_work_site(
         replay,
         fog,
         &StationAnchors::default(),
         &beat,
         tick,
-        eye,
+        from,
         true,
     )?;
+    let (eye, approach) = if !crate::art::presentation::replaces_resource(&node.resource_type) {
+        crate::ego::gather_surface_approach(replay, Some(fog), node, from.xz(), heading)
+            .map_or((eye, None), |(surface, approach)| (surface, Some(approach)))
+    } else {
+        (eye, None)
+    };
     (at.is_finite() && world.is_finite() && eye.is_finite()).then_some(GatherSurface {
         at,
         world,
         eye,
+        approach,
     })
 }
 
@@ -1217,6 +1265,8 @@ pub(super) struct EgoView<'w, 's> {
     rig: Option<Res<'w, crate::camera::CameraRig>>,
     fog: crate::ego::EyeFog<'w>,
     focus: Option<Res<'w, crate::focus::Focus>>,
+    look: Option<Res<'w, crate::ego::EgoLook>>,
+    probe: Option<Res<'w, crate::ego::EgoAt>>,
     window: Query<'w, 's, &'static Window, With<bevy::window::PrimaryWindow>>,
 }
 
@@ -1237,6 +1287,30 @@ impl EgoView<'_, '_> {
         self.window
             .single()
             .map_or(16.0 / 9.0, |w| w.width().max(1.0) / w.height().max(1.0))
+    }
+
+    fn eye(
+        &self,
+        replay: &ReplayRes,
+        fog: &FogView,
+        anchors: &StationAnchors,
+        k: usize,
+        tick: f32,
+        seconds: f32,
+    ) -> Option<Transform> {
+        crate::ego::presented_eye_pose(
+            replay,
+            Some(fog),
+            self.fog.history(Some(fog)),
+            Some(anchors),
+            k,
+            tick,
+            seconds,
+            self.aspect(),
+            self.window.single().map_or(720.0, |window| window.height()),
+            self.probe.as_deref(),
+            self.look.as_deref(),
+        )
     }
 
     fn vfov(&self) -> f32 {
@@ -1536,6 +1610,7 @@ pub(super) fn play_beats(
     let Some(frame) = replay.try_frame(pb.tick) else {
         return;
     };
+    let player_hand = seat.as_ref().is_some_and(|seat| !seat.0.read_only);
     let seat = seat.as_ref().and_then(|s| s.seat()).map(|s| s as usize);
     let known: Vec<Region> = regions::regions(&replay)
         .into_iter()
@@ -1585,33 +1660,36 @@ pub(super) fn play_beats(
             // In first person the body is hidden: the effects start at the
             // view-model's tool tip and land at the work site in view.
             let eye = (eye_of == Some(k))
-                .then(|| {
-                    crate::ego::eye_pose(
-                        &replay,
-                        Some(&fog),
-                        ego.fog.history(Some(&fog)),
-                        Some(&anchors),
-                        k,
-                        pb.tick,
-                        clock.t,
-                    )
-                })
+                .then(|| ego.eye(&replay, &fog, &anchors, k, pb.tick, clock.t))
                 .flatten();
             let target = match eye {
                 Some(eye) => ego_impact_point(beat, eye, &replay, &fog, &known, frame, &anchors),
                 None => impact_point(beat, foot, &replay, &fog, &known, frame, &anchors),
             }?;
             let hand = eye.map_or(hand, |eye| {
-                let local = crate::ego::view_model_reach(
-                    beat.kind,
-                    u,
-                    crate::ego::view_model_raise(&replay, k, pb.tick, u),
-                    crate::ego::work_settled(&replay, k, pb.tick),
-                    ego.vfov(),
-                    ego.aspect(),
-                    eye,
-                    Some(target),
-                );
+                let local = if player_hand {
+                    crate::ego::view_model_reach_player(
+                        beat.kind,
+                        u,
+                        crate::ego::view_model_raise(&replay, k, pb.tick, u),
+                        crate::ego::work_settled(&replay, k, pb.tick),
+                        ego.vfov(),
+                        ego.aspect(),
+                        eye,
+                        Some(target),
+                    )
+                } else {
+                    crate::ego::view_model_reach(
+                        beat.kind,
+                        u,
+                        crate::ego::view_model_raise(&replay, k, pb.tick, u),
+                        crate::ego::work_settled(&replay, k, pb.tick),
+                        ego.vfov(),
+                        ego.aspect(),
+                        eye,
+                        Some(target),
+                    )
+                };
                 eye.transform_point(local.transform_point(crate::ego::contact_point(beat.kind)))
             });
             // The operating lamp answers visible work at a known station.
@@ -1716,6 +1794,75 @@ mod tests {
             }],
             ..default()
         }
+    }
+
+    #[test]
+    fn queued_work_cannot_start_after_departure_or_repel() {
+        let bytes = include_bytes!("../../tests/art_fixtures/art_fauna.thawrec");
+        let mut replay = crate::adapter::replay_from_reader(&bytes[..]).unwrap();
+        replay.register::<BeatTable>();
+        let table = replay.table::<BeatTable>().unwrap();
+        for (tick, kind) in [(2718.6, BeatKind::Process), (2757.84, BeatKind::Gather)] {
+            let stale = table
+                .all(1)
+                .iter()
+                .find(|b| b.kind == kind && (b.start + IMPACT * b.length - tick).abs() < 0.01)
+                .unwrap();
+            assert!(table.queued_preempted(1, stale, tick));
+            assert!(
+                table
+                    .first_person_active(1, tick)
+                    .is_none_or(|(b, _)| b.kind != kind)
+            );
+            assert!(
+                !table
+                    .first_person_weighted(1, tick, 20.0, 20.0)
+                    .any(|(b, _)| b == stale)
+            );
+            let mut prefix = crate::adapter::replay_from_reader(&bytes[..]).unwrap();
+            prefix.frames.retain(|f| f.tick as f32 <= tick);
+            prefix.register::<BeatTable>();
+            assert_eq!(
+                table.first_person_active(1, tick),
+                prefix
+                    .table::<BeatTable>()
+                    .unwrap()
+                    .first_person_active(1, tick)
+            );
+        }
+        assert!(
+            table.events.iter().any(|(agent, b)| *agent == 1
+                && b.kind == BeatKind::Process
+                && b.event_tick == 2685),
+            "canceling a stale pose must retain the actual processing result"
+        );
+    }
+
+    #[test]
+    fn a_future_departure_cannot_cancel_an_earlier_queue_query() {
+        let bytes = include_bytes!("../../tests/art_fixtures/art_fauna.thawrec");
+        let mut replay = crate::adapter::replay_from_reader(&bytes[..]).unwrap();
+        replay.register::<BeatTable>();
+        let table = replay.table::<BeatTable>().unwrap();
+        let beat = table
+            .all(1)
+            .iter()
+            .find(|b| {
+                b.kind == BeatKind::Process && (b.start + IMPACT * b.length - 2718.6).abs() < 0.01
+            })
+            .unwrap();
+        assert!(!table.queued_preempted(1, beat, 2685.0));
+        assert!(table.queued_preempted(1, beat, 2689.0));
+        let mut prefix = crate::adapter::replay_from_reader(&bytes[..]).unwrap();
+        prefix.frames.retain(|f| f.tick <= 2685);
+        prefix.register::<BeatTable>();
+        assert_eq!(
+            table.first_person_active(1, 2685.0),
+            prefix
+                .table::<BeatTable>()
+                .unwrap()
+                .first_person_active(1, 2685.0)
+        );
     }
 
     #[test]
@@ -2588,17 +2735,7 @@ pub(super) fn gather_bursts(
         };
         let foot = Vec3::new(p.x, visible_ground_height(p, &known, &replay), p.y);
         let eye = (eye_of == Some(k))
-            .then(|| {
-                crate::ego::eye_pose(
-                    &replay,
-                    Some(&fog),
-                    ego.fog.history(Some(&fog)),
-                    Some(&anchors),
-                    k,
-                    pb.tick,
-                    clock.t,
-                )
-            })
+            .then(|| ego.eye(&replay, &fog, &anchors, k, pb.tick, clock.t))
             .flatten();
         let target = match eye {
             Some(eye) => {
@@ -3163,5 +3300,215 @@ mod first_person {
         let tick = 100.0 + (IMPACT - 0.01) * BeatKind::Deposit.seconds() * 60.0;
         let landing = emitted(&mut world("deposit", CameraMode::Ego, tick))[0];
         assert!(Vec2::new(landing.x, landing.z).length() > 6.0, "{landing}");
+    }
+}
+
+#[cfg(test)]
+mod presented_eye_tests {
+    use super::*;
+
+    #[test]
+    fn renderer_and_emitter_share_the_presented_eye() {
+        // Run alone because the fixture uses the real isometric ground.
+        if std::env::var_os("THAW_PRESENTED_EYE_CHILD").is_none() {
+            let output = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "fx::beats::presented_eye_tests::renderer_and_emitter_share_the_presented_eye",
+                    "--nocapture",
+                ])
+                .env("THAW_PRESENTED_EYE_CHILD", "1")
+                .output()
+                .unwrap();
+            print!("{}", String::from_utf8_lossy(&output.stdout));
+            eprint!("{}", String::from_utf8_lossy(&output.stderr));
+            assert!(output.status.success());
+            return;
+        }
+        crate::palette::set_isometric(true);
+        let bytes = include_bytes!("../../tests/art_fixtures/art_fauna.thawrec");
+        let mut replay = crate::adapter::replay_from_reader(&bytes[..]).unwrap();
+        replay.register::<BeatTable>();
+        replay.register::<crate::ego::EyeMemo>();
+        // Pick the first visible repel's actual impact, just after the pulse starts.
+        let beat = replay.table::<BeatTable>().unwrap().beats[1]
+            .iter()
+            .find(|b| b.kind == BeatKind::Repel)
+            .unwrap();
+        let tick = beat.start + beat.length * IMPACT + 0.01;
+        let (_, u) = replay
+            .table::<BeatTable>()
+            .unwrap()
+            .active(1, tick)
+            .unwrap();
+        let travel = ((u - IMPACT) * BeatKind::Repel.seconds() / 0.18).clamp(0.0, 1.0);
+        assert!((0.0..0.24).contains(&travel));
+        for (width, height) in [(1280, 720), (900, 650)] {
+            let mut app = App::new();
+            app.add_plugins(MinimalPlugins)
+                .init_resource::<Assets<StandardMaterial>>()
+                .insert_resource(ReplayRes(replay.clone()))
+                .insert_resource(crate::camera::CameraRig::new(
+                    crate::camera::CameraMode::Ego,
+                    1.0,
+                    true,
+                ))
+                .insert_resource(crate::focus::Focus::Scientist(1))
+                .insert_resource(Playback {
+                    tick,
+                    playing: false,
+                    speed_idx: 3,
+                    following: false,
+                })
+                .insert_resource(FxClock {
+                    t: tick / 60.0,
+                    ..default()
+                })
+                .init_resource::<FogView>()
+                .init_resource::<FxBuffer>()
+                .init_resource::<crate::fx::bones::BeatPoses>()
+                .init_resource::<crate::fx::bones::Reaches>()
+                .init_resource::<StationAnchors>()
+                .init_resource::<WindowBoost>()
+                .init_resource::<crate::ego::ViewModelContact>()
+                .add_systems(
+                    Update,
+                    (
+                        crate::ego::fit_ego_camera,
+                        crate::ego::pose_view_model,
+                        play_beats,
+                    )
+                        .chain(),
+                );
+            app.world_mut().spawn((
+                Window {
+                    resolution: bevy::window::WindowResolution::new(width, height),
+                    ..default()
+                },
+                bevy::window::PrimaryWindow,
+            ));
+            let camera = app
+                .world_mut()
+                .spawn((
+                    crate::camera::IsoCamera,
+                    Projection::default(),
+                    Transform::default(),
+                ))
+                .id();
+            let model = app
+                .world_mut()
+                .spawn((
+                    crate::ego::ViewModel,
+                    Transform::default(),
+                    Visibility::Hidden,
+                ))
+                .id();
+            app.world_mut().spawn((
+                IsoAgent::for_test(1),
+                Transform::from_scale(Vec3::splat(crate::art::iso_world::SCIENTIST_ROOT_SCALE)),
+            ));
+            for tick in [tick, 2792.0, 2824.0] {
+                app.world_mut().resource_mut::<Playback>().tick = tick;
+                app.world_mut().resource_mut::<FxClock>().t = tick / 60.0;
+                let active_u = app
+                    .world()
+                    .resource::<ReplayRes>()
+                    .table::<BeatTable>()
+                    .unwrap()
+                    .active(1, tick)
+                    .unwrap()
+                    .1;
+                let pulse_travel =
+                    ((active_u - IMPACT) * BeatKind::Repel.seconds() / 0.18).clamp(0.0, 1.0);
+                assert!(
+                    (0.0..0.24).contains(&pulse_travel),
+                    "sample must retain a streak at its emitter"
+                );
+                let mut normal = None;
+                let mut fixed = None;
+                for (label, mouse, probe) in [
+                    ("normal", false, false),
+                    ("mouse", true, false),
+                    ("probe-and-mouse", true, true),
+                    ("probe-only", false, true),
+                    ("normal-restored", false, false),
+                ] {
+                    app.insert_resource(crate::ego::EgoLook {
+                        enabled: mouse,
+                        yaw: 0.52,
+                        pitch: -0.2,
+                    });
+                    if probe {
+                        app.insert_resource(crate::ego::EgoAt::parse("0.5,0.5,20,3,10").unwrap());
+                    } else {
+                        app.world_mut().remove_resource::<crate::ego::EgoAt>();
+                    }
+                    app.world_mut().resource_mut::<FxBuffer>().particles.clear();
+                    app.update();
+                    let eye = *app.world().get::<Transform>(camera).unwrap();
+                    let pose = *app.world().get::<Transform>(model).unwrap();
+                    assert_ne!(
+                        *app.world().get::<Visibility>(model).unwrap(),
+                        Visibility::Hidden
+                    );
+                    let tip = eye.transform_point(pose.transform_point(crate::ego::VM_TIP));
+                    let log = app
+                        .world()
+                        .resource::<crate::ego::ViewModelContact>()
+                        .0
+                        .unwrap();
+                    assert_eq!(log.0, BeatKind::Repel);
+                    assert!(tip.distance(log.2) < 0.0001);
+                    let particles = &app.world().resource::<FxBuffer>().particles;
+                    assert_eq!(particles.len(), 5);
+                    // Pulse streak 4 still starts at its emitter at this impact tick.
+                    let gap = particles[4].pos.distance(tip);
+                    println!("{width}x{height} {label} tick{tick} emitter_gap{gap}");
+                    assert!(
+                        gap < 0.0001,
+                        "beam must start at the actual rendered tool tip"
+                    );
+                    if label == "normal" {
+                        normal = Some(eye);
+                    }
+                    if label == "mouse" {
+                        assert_ne!(Some(eye), normal);
+                    }
+                    if label == "probe-and-mouse" {
+                        fixed = Some(eye);
+                    }
+                    if label == "probe-only" {
+                        assert_eq!(Some(eye), fixed, "probe must override mouse look");
+                    }
+                    if label == "normal-restored" {
+                        assert_eq!(
+                            Some(eye),
+                            normal,
+                            "probe and look must not contaminate the cached eye"
+                        );
+                    }
+                }
+            }
+            let mut hidden = FogView {
+                on: true,
+                focus: Some(1),
+                ..default()
+            };
+            hidden.hidden_fauna = replay
+                .frames
+                .iter()
+                .flat_map(|f| f.fauna.iter().map(|f| f.id))
+                .collect();
+            app.insert_resource(hidden);
+            app.world_mut().resource_mut::<FxBuffer>().particles.clear();
+            app.update();
+            assert!(
+                app.world()
+                    .resource::<crate::ego::ViewModelContact>()
+                    .0
+                    .is_none()
+            );
+            assert!(app.world().resource::<FxBuffer>().particles.is_empty());
+        }
     }
 }

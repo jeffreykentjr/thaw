@@ -65,10 +65,12 @@ pub struct StationAnchors {
 }
 
 impl StationAnchors {
-    /// The door anchor is its sill; the authored handle and work panel are
-    /// six world units above it, at about a scientist's hand height.
+    /// Use a measured triangle on the airlock's lit control port. The loaded door
+    /// anchor carries the scene's actual translation, including terrain.
     pub(crate) fn work_panel(&self) -> Option<Vec3> {
-        self.door.map(|door| door + Vec3::Y * 6.0)
+        use crate::art::work_surface::{STATION_DOOR, STATION_PANEL};
+        self.door
+            .map(|door| door + Vec3::from_array(STATION_PANEL) - Vec3::from_array(STATION_DOOR))
     }
 }
 

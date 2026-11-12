@@ -859,7 +859,8 @@ mod receipt_contact_regression {
         let agent = &frame.agents[hello.seat as usize];
         let eye = Vec3::new(agent.x.unwrap(), crate::ego::EYE_HEIGHT, agent.y.unwrap());
         let expected =
-            crate::fx::beats::gather_surface(&ReplayRes(retained), &fog, 1001, 110.0, eye).unwrap();
+            crate::fx::beats::gather_surface(&ReplayRes(retained), &fog, 1001, 110.0, eye, Vec2::X)
+                .unwrap();
         eprintln!(
             "INTEGRATED_CONTACT actual={actual:?} retained_installed={expected:?} retained_old={retained_old} delta_world={}",
             actual.world.distance(expected.world)

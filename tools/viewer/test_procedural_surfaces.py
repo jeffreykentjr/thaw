@@ -1717,3 +1717,37 @@ def test_station_field_finish_refuses_declared_buffer_and_selected_image_layouts
     elif defect == 'image-past-buffer': v['byteOffset'] = len(binary)
     with pytest.raises(ValueError):
         finish(pack_glb(d, binary))
+
+
+@pytest.mark.parametrize('name,constant', [('cryo_outcrop', 'CRYO_OUTCROP'),
+                                         ('geothermal_site', 'GEOTHERMAL_SITE'),
+                                         ('moss_colony', 'MOSS_COLONY')])
+def test_bundled_work_contacts_are_on_current_exported_triangle_surfaces(name, constant):
+    import ast
+    import re
+    from asset_contact_points import triangle_centers
+
+    source = (ROOT / 'thaw-viewer/src/art/work_surface.rs').read_text()
+    match = re.search(rf'{constant}: &\[\[f32; 3\]\] = &(\[.*?\]);', source, re.S)
+    assert match, f'missing work contacts for {name}'
+    points = np.asarray(ast.literal_eval(match.group(1)))
+    centers = triangle_centers(ROOT / f'thaw-viewer/assets/mesh/thaw_{name}.glb')
+    assert len(points) >= 8
+    for point in points:
+        assert np.min(np.linalg.norm(centers - point, axis=1)) < 0.00001, (name, point)
+
+
+def test_bundled_station_panel_uses_a_current_mesh_triangle_and_door_anchor():
+    import ast
+    import re
+    from asset_contact_points import triangle_centers
+    from glb_report import read_glb
+    source = (ROOT / 'thaw-viewer/src/art/work_surface.rs').read_text()
+    def point(name):
+        return np.asarray(ast.literal_eval(re.search(rf'{name}: \[f32; 3\] = (\[.*?\]);', source).group(1)))
+    path = ROOT / 'thaw-viewer/assets/mesh/thaw_station.glb'
+    centers = triangle_centers(path)
+    assert np.min(np.linalg.norm(centers - point('STATION_PANEL'), axis=1)) < .00001
+    document, _, _ = read_glb(path)
+    anchor = next(n for n in document['nodes'] if n.get('name') == 'fx_door')
+    assert np.linalg.norm(np.asarray(anchor['translation']) - point('STATION_DOOR')) < .00001

@@ -606,7 +606,9 @@ pub fn frames_from_view(
         } else {
             s.location
                 .as_ref()
-                .and_then(|l| l.commanded_target_zone)
+                // Keyboard travel exposes its next zone without a latched
+                // point-and-click destination. Both are owned observations.
+                .and_then(|l| l.commanded_target_zone.or(l.heading_to_zone))
                 .filter(|_| me.action == "move")
                 .map(|z| format!("zone {z}"))
         };
@@ -861,9 +863,18 @@ pub fn frames_from_view(
         let eye =
             me.x.zip(me.y)
                 .map(|(x, y)| Vec3::new(x, crate::ego::EYE_HEIGHT, y));
+        let heading = crate::ego::heading_in(
+            replay,
+            crate::ego::EgoInputs {
+                fog: Some(&fog),
+                anchors: None,
+            },
+            seat as usize,
+            tick as f32,
+        );
         let receipt = me.gather_receipt.as_mut().unwrap();
         receipt.surface = receipt.node.zip(eye).and_then(|(id, eye)| {
-            crate::fx::beats::gather_surface(&prefix, &fog, id, tick as f32, eye)
+            crate::fx::beats::gather_surface(&prefix, &fog, id, tick as f32, eye, heading)
         });
         receipt.at = receipt.surface.map(|surface| surface.at);
     }
@@ -917,6 +928,34 @@ mod tests {
             })
             .collect();
         (hello, views)
+    }
+
+    #[test]
+    fn keyboard_route_heading_preserves_the_observed_work_destination() {
+        let (hello, views) = hello_and_views(&fixtures::capture());
+        let (replay, _) = replay_from_hello(&hello);
+        for (heading, commanded, expected) in [
+            (Some(1), None, Some("zone 1")),
+            (Some(1), Some(2), Some("zone 2")),
+            (None, Some(2), Some("zone 2")),
+            (None, None, None),
+        ] {
+            let mut obs = views[0].obs.clone();
+            obs.agent.location = Some(thaw_protocol::seat::SeatLocation {
+                kind: "on_route".into(),
+                zone_id: None,
+                route_id: None,
+                progress: None,
+                heading_to_zone: heading,
+                commanded_target_zone: commanded,
+            });
+            obs.agent.last_action_outcome = None;
+            let (_, mut world) = replay_from_hello(&hello);
+            let (frame, _) = frames_from_view(&replay, &mut world, &hello, 100, &obs);
+            let me = &frame.agents[hello.seat as usize];
+            assert_eq!(me.action, "move");
+            assert_eq!(me.target.as_deref(), expected);
+        }
     }
 
     struct ContactFixture {
@@ -1014,7 +1053,7 @@ mod tests {
             &c.beat,
             c.tick,
         );
-        assert_eq!(sites.0, c.at);
+        assert_eq!(sites.0, c.beat.surface.map(|surface| surface.eye.xz()));
         assert!(sites.1.is_some() && sites.2.is_some());
         f.node(later_id, later_kind);
         f.push(200);
@@ -1053,6 +1092,25 @@ mod tests {
             );
         }
         assert_eq!(sites, later_sites);
+        let camera_samples = |replay: &Replay| {
+            let replay = crate::replay::ReplayRes(replay.clone());
+            [c.beat.start + 0.1, c.tick, c.tick + 3.0].map(|tick| {
+                crate::ego::eye_pose(
+                    &replay,
+                    None,
+                    crate::ego::FogHistory::Off,
+                    None,
+                    c.agent,
+                    tick,
+                    tick / 60.0,
+                )
+            })
+        };
+        assert_eq!(
+            camera_samples(&prefix),
+            camera_samples(&f.replay),
+            "later discoveries must not change historical camera acquisition"
+        );
         let (reprojected, _) =
             frames_from_view(&f.replay, &mut f.world, &f.hello, 110, &earlier_observation);
         assert_eq!(
@@ -1098,7 +1156,7 @@ mod tests {
             &c.beat,
             c.tick,
         );
-        assert_eq!(sites.0, pending_at);
+        assert_eq!(sites.0, c.beat.surface.map(|surface| surface.eye.xz()));
         assert!(sites.1.is_some() && sites.2.is_some());
     }
 
@@ -1312,7 +1370,7 @@ mod tests {
         let sites = crate::fx::beats::contact_test_sites(&prefix, &c.beat, c.tick);
         assert_eq!(sites.1, Some(authored));
         assert_eq!(sites.2, Some(authored));
-        assert_eq!(sites.0, c.at);
+        assert_eq!(sites.0, c.beat.surface.map(|surface| surface.eye.xz()));
         let fallback = Vec3::new(
             c.at.unwrap().x,
             ground(c.at.unwrap()) + 1.2,
@@ -1685,6 +1743,25 @@ mod tests {
                 .is_empty()
             );
         }
+    }
+
+    #[test]
+    fn material_contact_bundled_colony_has_no_touch_after_observed_depletion() {
+        let mut f = ContactFixture::new();
+        f.node(1001, "XenofloraSample");
+        f.inventory("XenofloraSample", 1.0);
+        f.receipt(Some(1001), 110, "success");
+        let visible = contact_push_fog(&mut f, 110);
+        let c = f.contacts()[0].clone();
+        let sites = contact_sites(&f, &c.beat, c.tick, &visible);
+        assert!(sites.0.is_some() && sites.1.is_some() && sites.2.is_some());
+        f.obs.world[0].resources[0].quantity = Some(0.0);
+        let depleted = contact_push_fog(&mut f, 127);
+        assert_eq!(
+            contact_sites(&f, &c.beat, c.tick, &depleted),
+            (None, None, None)
+        );
+        assert!(contact_audio(&f, c.tick - 0.001, c.tick).is_empty());
     }
 
     #[test]

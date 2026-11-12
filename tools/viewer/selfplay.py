@@ -191,6 +191,73 @@ def canvas_focus_point(canvas, start):
     raise RuntimeError('No canvas focus point outside Start')
 
 
+def wheel_world_point(state):
+    """Use exposed world pixels rather than a scrolling HUD control."""
+    width, height = state.get('viewport') or (0, 0)
+    if not all(isinstance(v, (int, float)) and math.isfinite(v) and v > 0 for v in (width, height)):
+        raise RuntimeError('Wheel check has no finite viewport')
+    panels = [state[k] for k in ('menu_bounds', 'minimap_bounds', 'scientist_card_bounds',
+              'team_channel_bounds', 'clock_bounds') if state.get(k)]
+    panels += [b['bounds'] for b in state.get('buttons', []) if b.get('bounds')]
+    for fx, fy in ((.45, .55), (.35, .45), (.55, .45), (.3, .65), (.6, .65)):
+        x, y = width * fx, height * fy
+        if not any(left - 12 <= x <= left + w + 12 and top - 12 <= y <= top + h + 12
+                   for left, top, w, h in panels):
+            return x, y
+    raise RuntimeError('Wheel check has no exposed world point')
+
+
+def exercise_wheel(driver, capture, out):
+    """Record real scene zoom for visual review; first person ignores wheel."""
+    original = driver.ui().get('camera')
+    offset = len(capture.refresh())
+    driver.set_view(False, capture)
+    driver.framed()
+    time.sleep(.8)
+    before = driver.ui()
+    identity = {k: before.get(k) for k in ('camera', 'displayed_tick', 'displayed_zone', 'viewport')}
+    if (type(identity['displayed_tick']) is not int or type(identity['displayed_zone']) is not int
+            or identity['camera'] not in ('scene', 'follow', 'full', 'free')):
+        raise RuntimeError('Wheel check needs the displayed map camera')
+    records = []
+    driver.checked_screenshot(out / 'wheel-scene-before.png', field=True)
+    for name, delta in [('in', -120), ('out', 120)]:
+        x, y = wheel_world_point(driver.ui())
+        driver.scroll(x, y, delta)
+        time.sleep(.8)
+        after = driver.ui()
+        if any(after.get(k) != value for k, value in identity.items()):
+            raise RuntimeError('Scene wheel check crossed a camera, tick, zone or viewport boundary')
+        driver.checked_screenshot(out / f'wheel-scene-{name}.png', field=True)
+        records.append({'view': 'scene', 'direction': name, 'event': [x, y, delta], 'state': after})
+    driver.set_view(True, capture)
+    time.sleep(.5)
+    before = driver.ui()
+    pose = before.get('pose') or {}
+    coordinates = [*pose.get('eye', []), *pose.get('forward', [])]
+    if (before.get('camera') != 'ego' or len(coordinates) != 6
+            or not all(isinstance(v, (int, float)) and math.isfinite(v) for v in coordinates)):
+        raise RuntimeError('Wheel check needs the displayed helmet pose')
+    for delta in (-120, 120):
+        x, y = wheel_world_point(driver.ui())
+        driver.scroll(x, y, delta)
+        time.sleep(.3)
+        after = driver.ui()
+        if (after.get('camera') != 'ego' or after.get('pose') != before['pose']
+                or after.get('displayed_tick') != before.get('displayed_tick')
+                or after.get('displayed_zone') != before.get('displayed_zone')):
+            raise RuntimeError('Helmet wheel input changed its fixed pose or mission frame')
+        records.append({'view': 'ego', 'event': [x, y, delta], 'state': after})
+    driver.checked_screenshot(out / 'wheel-ego.png', field=True)
+    driver.set_view(original == 'ego', capture)
+    require_no_commands(capture, offset)
+    (out / 'wheel-input.json').write_text(json.dumps({
+        'input_driver': type(driver).__name__, 'events': records,
+        'scene_zoom_acceptance': 'independent before/in/out image and full-video review required',
+        'world_commands': 0,
+    }, indent=2) + '\n')
+
+
 def check_evidence(state, expected):
     """A recorded fact counts only when its rendered text fits the drawer."""
     evidence = state.get('evidence') or {}
@@ -319,6 +386,10 @@ class UIInput:
 
     @staticmethod
     def geometry_complete(state):
+        # A live view may still have its preparation card over ready geometry.
+        # Wait for visible controls in every camera, including scene entry.
+        if 'view_geometry_ready' in state:
+            return state['view_geometry_ready'] is True
         return state.get('camera') != 'ego' or state.get('ego_geometry_ready') is True
 
     def set_view(self, ego, capture, timeout=15):
@@ -851,7 +922,7 @@ class Browser(UIInput):
         if actual != self.viewport:
             raise RuntimeError(f'Browser canvas is {actual}, expected {self.viewport}')
 
-    def key(self, key):
+    def key(self, key, *, delay=.1):
         key = {'Left': 'ArrowLeft', 'Right': 'ArrowRight', 'Up': 'ArrowUp', 'Down': 'ArrowDown'}.get(key, key)
         special = {'Enter': ('Enter', 13), 'Tab': ('Tab', 9), 'Escape': ('Escape', 27), 'Home': ('Home', 36),
                    'ArrowLeft': ('ArrowLeft', 37), 'ArrowUp': ('ArrowUp', 38),
@@ -859,7 +930,7 @@ class Browser(UIInput):
         code, vk = special.get(key, (f'Digit{key}' if key.isdigit() else f'Key{key.upper()}', ord(key.upper()[0])))
         for kind in ('keyDown', 'keyUp'):
             self.call('Input.dispatchKeyEvent', type=kind, key=key, code=code, windowsVirtualKeyCode=vk)
-            time.sleep(.1)
+            time.sleep(delay)
 
     def move_keys(self, keys, *, before_key, before_event=None):
         """Send the destination's real ordered key events without fixed pacing."""
@@ -1375,7 +1446,7 @@ class Native(UIInput):
     def press(self, button):
         self.key(button['key'])
 
-    def key(self, key):
+    def key(self, key, *, delay=.1):
         # Send window-system key events to the owned client. Mutter's headless
         # XTEST forwarding can lose keyboard focus even when this client maps.
         class KeyEvent(C.Structure):
@@ -1397,9 +1468,9 @@ class Native(UIInput):
             if not self.x.XSendEvent(self.display, self.window, 0, mask, buffer):
                 raise RuntimeError('Cannot send keyboard event to owned viewer')
             self.x.XFlush(self.display)
-            time.sleep(.1)
+            time.sleep(delay)
 
-    def click(self, x, y):
+    def move_pointer(self, x, y):
         from tools.viewer.native_input import MutterInput
         if self.native_input is None:
             self.native_input = MutterInput(self.runtime)
@@ -1420,6 +1491,13 @@ class Native(UIInput):
         self.x.XQueryPointer(self.display, self.window, C.byref(pr), C.byref(pc), C.byref(px), C.byref(py), C.byref(wx), C.byref(wy), C.byref(state))
         if abs(wx.value - x) > 1 or abs(wy.value - y) > 1:
             raise RuntimeError(f'Owned native pointer missed control: requested {(x, y)}, actual {(wx.value, wy.value)}, root {(px.value, py.value)}')
+    def scroll(self, x, y, delta):
+        self.move_pointer(x, y)
+        self.native_input.scroll(delta)
+        time.sleep(.15)
+
+    def click(self, x, y):
+        self.move_pointer(x, y)
         for pressed in (True, False):
             self.native_input.button(pressed)
             time.sleep(.15)
@@ -1491,6 +1569,53 @@ def busy(obs):
     agent = obs.get('agent', {})
     return ((agent.get('location') or {}).get('kind') == 'on_route'
             or (agent.get('last_action_outcome') or {}).get('result') in ('started', 'pending'))
+
+
+def interrupt_supply_gather(capture, command, arrive, home):
+    """Replace observed gathering with real movement before it awards cargo."""
+    before = capture.obs()['agent']
+    inventory = before['inventory']
+    scientist = before['id']
+    receipt = command(['g'], 'gather')
+    submitted = json.loads(receipt['content'])
+    received_tick = submitted['received_tick']
+    node = receipt['arguments']['resource_node']
+
+    def gathering():
+        obs = capture.obs()
+        outcome = obs.get('agent', {}).get('last_action_outcome') or {}
+        return (obs if obs.get('agent', {}).get('id') == scientist
+                and obs.get('tick', -1) > received_tick
+                and outcome.get('outcome_tick', -1) > received_tick
+                and outcome.get('result') in ('started', 'pending')
+                and outcome.get('action_executed', {}).get('action_type') == 'gather'
+                and outcome.get('action_executed', {}).get('target') == node
+                else None)
+
+    started = capture.wait(gathering, 'observed gathering before replacement')
+    offset = len(capture.refresh())
+    command(['m', *str(home), 'Enter'], 'move_to', urgent=True)
+
+    def interrupted():
+        for row in capture.refresh()[offset:]:
+            obs = row.get('obs', {}) if row.get('type') == 'view' else {}
+            agent = obs.get('agent', {})
+            outcome = agent.get('last_action_outcome') or {}
+            if (agent.get('id') == scientist and obs.get('tick', -1) > started['tick']
+                    and outcome.get('action_executed', {}).get('action_type') == 'move'
+                    and outcome.get('result') in ('started', 'pending')):
+                if agent.get('inventory') != inventory:
+                    raise RuntimeError('Interrupted gather changed inventory')
+                return obs
+        return None
+
+    # Seat transport may skip the single tick carrying interrupted_prior.
+    # Require the replacement itself in flight and no award from the gather.
+    replaced = capture.wait(interrupted, 'actual gather replacement by movement')
+    arrive(home)
+    if capture.obs()['agent']['inventory'] != inventory:
+        raise RuntimeError('Interrupted gather later awarded cargo')
+    return {'gathering': started, 'replacement': replaced}
 
 
 def public_crystal_destination(obs):
@@ -2460,8 +2585,13 @@ def run(args):
     producer = None
     capture = None
     checks = []
-    def command(keys, tool, *, single=False, validate=None, proof=None):
-        proof = (proof.wait() if proof is not None
+    def command(keys, tool, *, single=False, validate=None, proof=None, urgent=False):
+        if urgent:
+            # An interruption has a real deadline. Inspect the displayed scene
+            # and send ordinary key edges at typing speed, without the general
+            # half-second pause between commands.
+            driver.displayed(capture.obs()['tick'])
+        proof = (proof.wait() if proof is not None else None if urgent
                  else wait_for_command_display(driver, capture, args.mission))
         offset = len(capture.refresh())
         def before_key():
@@ -2480,7 +2610,10 @@ def run(args):
         else:
             for key in keys:
                 before_key()
-                driver.key(key)
+                if urgent:
+                    driver.key(key, delay=.04)
+                else:
+                    driver.key(key)
         if single:
             return capture.single_receipt(offset, tool, validate=validate)
         return capture.receipt(offset, tool)
@@ -2642,6 +2775,9 @@ def run(args):
                 raise RuntimeError('Sound controls accidentally submitted a game command')
             checks.append('sound and radio mixer input with a running audio context')
             checks.append('browser audio recovers from a main-thread stall without overlapping buffers')
+        if getattr(args, 'scripted_crew', False) and args.mission == 'first_supply':
+            exercise_wheel(driver, capture, out)
+            checks.append('real wheel input in both views; scene zoom images retained and helmet pose unchanged')
         if args.start_click:
             offset = len(capture.refresh())
             UIInput.press(driver, driver.button('Start'))
@@ -2912,6 +3048,11 @@ def run(args):
             ore = next(z['zone_id'] for z in capture.obs()['world'] if any(r['type'] == 'GeothermalOre' for r in z['resources']))
             move(ore)
             driver.screenshot(out / 'arrived-ego.png')
+            if getattr(args, 'test_interruption', False):
+                interruption = interrupt_supply_gather(capture, command, arrive, home)
+                (out / 'interruption.json').write_text(json.dumps(interruption, indent=2) + '\n')
+                checks.append('observed gather interrupted by movement without awarding cargo')
+                move(ore)
             command(['g'], 'gather')
             capture.wait(lambda: cargo('GeothermalOre'), 'gathered cargo')
             idle()
@@ -2942,6 +3083,20 @@ def run(args):
                     reconnect()
                     assert capture.latest('hello')['controller']['scientists'] == [0]
                     checks.append('single-seat reconnect preserves companions')
+                    if getattr(args, 'test_interruption', False):
+                        before = sum(slot['quantity'] for slot in capture.obs()['agent']['inventory']
+                                     if (slot.get('item') or '').casefold() == 'geothermalore')
+                        view(True)
+                        move(ore)
+                        command(['g'], 'gather')
+                        capture.wait(lambda: sum(slot['quantity'] for slot in capture.obs()['agent']['inventory']
+                                     if (slot.get('item') or '').casefold() == 'geothermalore') > before,
+                                     'fresh cargo through resumed controls')
+                        idle()
+                        view(False)
+                        move(home)
+                        driver.screenshot(out / 'resumed-control.png')
+                        checks.append('reconnected scientist travels, gathers fresh cargo and returns through actual input')
                 else:
                     order_supply_crew(select, pick, reconnect, capture, checks)
                     driver.screenshot(out / 'ordered.png')
@@ -3038,6 +3193,7 @@ def main():
     parser.add_argument('--pace', type=float, default=30)
     parser.add_argument('--start-click', action='store_true', help='Test the visible start button instead of Enter')
     parser.add_argument('--test-pings', action='store_true', help='Exercise six real-input ping drafts before the supply mission')
+    parser.add_argument('--test-interruption', action='store_true', help='Replace an observed First supply gather with movement, then resume')
     parser.add_argument('--enable-sound', action='store_true', help='Browser: click sound and require a running audio context')
     parser.add_argument('--browser-size', default='1280x720', help='Actual browser page viewport as WIDTHxHEIGHT')
     parser.add_argument('--record-video', action='store_true', help='Stream the full loading and mission chronology to video')
@@ -3054,6 +3210,8 @@ def main():
         parser.error('--scripted-crew selfplay requires --mission first_supply --seat 0')
     if args.test_pings and (args.mission != 'first_supply' or args.seat is not None or args.scripted_crew):
         parser.error('--test-pings requires first_supply with the default commander grant')
+    if args.test_interruption and (args.mission != 'first_supply' or args.config is not None):
+        parser.error('--test-interruption requires canonical first_supply')
     if args.pace <= 0:
         parser.error('--pace must be positive')
     if args.video_fps <= 0 or args.video_seconds <= 0:

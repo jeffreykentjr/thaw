@@ -80,7 +80,21 @@ def runner(tmp_path):
     bindir.mkdir()
     log = tmp_path / "calls.jsonl"
     programs = {
-        "sudo": "#!/bin/sh\nexec \"$@\"\n",
+        "dpkg-query": f"#!{sys.executable}\n" + textwrap.dedent("""\
+            import os, sys
+            if sys.argv[-1] in os.environ.get('PACKAGE_TEST_INSTALLED', '').split(','):
+                print('install ok installed', end='')
+            else:
+                sys.exit(1)
+            """),
+        "sudo": f"#!{sys.executable}\n" + textwrap.dedent("""\
+            import os, sys
+            from pathlib import Path
+            args = sys.argv[1:]
+            if args[0] in ('grep', 'sed') and os.environ.get('PACKAGE_TEST_MIRRORS'):
+                args[-1] = str(Path(os.environ['PACKAGE_TEST_MIRRORS']) / Path(args[-1]).name)
+            os.execvp(args[0], args)
+            """),
         "timeout": f"#!{sys.executable}\n" + textwrap.dedent("""\
             import os, sys
             args = sys.argv[1:]
@@ -103,7 +117,10 @@ def runner(tmp_path):
                         json.dump({'pid': child.pid, 'start_ticks': int(fields[19])}, stream)
                     signal.signal(signal.SIGTERM, signal.SIG_IGN)
                 time.sleep(60)
-            sys.exit(int(os.environ.get('PACKAGE_TEST_' + operation.upper(), '0')))
+            statuses = os.environ.get('PACKAGE_TEST_' + operation.upper(), '0').split(',')
+            calls = [json.loads(line) for line in pathlib.Path(os.environ['PACKAGE_TEST_LOG']).read_text().splitlines()]
+            count = sum(call[-1] == 'update' for call in calls) if operation == 'update' else 1
+            sys.exit(int(statuses[min(count - 1, len(statuses) - 1)]))
             """),
     }
     for name, body in programs.items():
@@ -113,7 +130,7 @@ def runner(tmp_path):
 
     def run(packages=("cmake",), **settings):
         environment = dict(os.environ, PATH=f"{bindir}:{os.environ['PATH']}",
-                           PACKAGE_TEST_LOG=str(log))
+                           PACKAGE_TEST_LOG=str(log), GITHUB_ACTIONS="false")
         environment.update(settings)
         result = subprocess.run(["bash", str(SCRIPT), *packages], env=environment,
                                 capture_output=True, text=True, timeout=3)
@@ -202,3 +219,71 @@ def test_missing_packages_does_not_invoke_apt(runner):
     assert result.returncode == 2
     assert "usage:" in result.stderr
     assert calls == []
+
+
+@pytest.mark.parametrize('mirror_host', ['azure.archive.ubuntu.com',
+                                         'us-east-2.ec2.archive.ubuntu.com',
+                                         'eu-west-2.ec2.archive.ubuntu.com'])
+@pytest.mark.parametrize('update_status', ['0', '100'])
+def test_hosted_mirrors_use_official_signed_indexes_before_downloading(runner, tmp_path, mirror_host, update_status):
+    for name in ('apt-mirrors.txt', 'apt-mirrors-security.txt'):
+        (tmp_path / name).write_text(f'http://{mirror_host}/ubuntu\n')
+    result, calls = runner(GITHUB_ACTIONS='true', PACKAGE_TEST_MIRRORS=str(tmp_path),
+                           PACKAGE_TEST_UPDATE=update_status)
+    assert result.returncode == int(update_status)
+    assert len(calls) == (2 if update_status == '0' else 1)
+    assert 'APT::Update::Error-Mode=any' in calls[0]
+    assert (tmp_path / 'apt-mirrors.txt').read_text() == 'https://archive.ubuntu.com/ubuntu\n'
+    assert (tmp_path / 'apt-mirrors-security.txt').read_text() == 'https://security.ubuntu.com/ubuntu\n'
+    if update_status != '0':
+        assert all(call[-1] == 'update' for call in calls)
+
+
+def test_hosted_archive_download_failure_is_not_accepted(runner, tmp_path):
+    (tmp_path / 'apt-mirrors.txt').write_text('http://us-east-2.ec2.archive.ubuntu.com/ubuntu\n')
+    result, calls = runner(GITHUB_ACTIONS='true', PACKAGE_TEST_MIRRORS=str(tmp_path),
+                           PACKAGE_TEST_INSTALL='100')
+    assert result.returncode == 100 and len(calls) == 2
+    assert (tmp_path / 'apt-mirrors.txt').read_text() == 'https://archive.ubuntu.com/ubuntu\n'
+
+
+def test_hosted_mirror_priorities_and_unrelated_sources_are_preserved(runner, tmp_path):
+    path = tmp_path / 'apt-mirrors.txt'
+    path.write_text('http://azure.archive.ubuntu.com/ubuntu priority:1\n'
+                    'http://us-east-2.ec2.archive.ubuntu.com/ubuntu priority:2\n'
+                    'https://packages.microsoft.com/ubuntu priority:3\n')
+    result, calls = runner(GITHUB_ACTIONS='true', PACKAGE_TEST_MIRRORS=str(tmp_path))
+    assert result.returncode == 0 and len(calls) == 2
+    assert path.read_text() == ('https://archive.ubuntu.com/ubuntu priority:1\n'
+                               'https://archive.ubuntu.com/ubuntu priority:2\n'
+                               'https://packages.microsoft.com/ubuntu priority:3\n')
+
+
+@pytest.mark.parametrize('hosted,mirror', [('false', 'azure.archive.ubuntu.com'),
+                                         ('true', 'another.example')])
+def test_fallback_does_not_rewrite_other_hosts_or_local_sources(runner, tmp_path, hosted, mirror):
+    path = tmp_path / 'apt-mirrors.txt'
+    source = f'http://{mirror}/ubuntu\n'
+    path.write_text(source)
+    result, calls = runner(GITHUB_ACTIONS=hosted, PACKAGE_TEST_MIRRORS=str(tmp_path),
+                           PACKAGE_TEST_UPDATE='100')
+    assert result.returncode == 100 and len(calls) == 1
+    assert path.read_text() == source
+
+
+def test_installed_packages_do_not_need_network_indexes(runner):
+    result, calls = runner(('cmake', 'ffmpeg'), PACKAGE_TEST_INSTALLED='cmake,ffmpeg',
+                           PACKAGE_TEST_UPDATE='100')
+    assert result.returncode == 0 and calls == []
+
+
+def test_partial_install_fetches_only_missing_packages(runner):
+    result, calls = runner(('cmake', 'ffmpeg'), PACKAGE_TEST_INSTALLED='cmake')
+    assert result.returncode == 0 and len(calls) == 2
+    assert calls[1][-4:] == ['install', '-y', '--no-install-recommends', 'ffmpeg']
+
+
+def test_partial_install_still_requires_complete_indexes(runner):
+    result, calls = runner(('cmake', 'ffmpeg'), PACKAGE_TEST_INSTALLED='cmake',
+                           PACKAGE_TEST_UPDATE='100')
+    assert result.returncode == 100 and len(calls) == 1

@@ -23,6 +23,7 @@ const TRAIL_DOTS: usize = 28;
 const TRAIL_SPACING: f32 = 5.0;
 /// Pixel spread between scientists, so markers at the same spot stay apart.
 const SPREAD_PX: f32 = 20.0;
+const COLLOCATED_SPREAD: f32 = 8.0;
 
 fn apron_weight(p: Vec2, center: Vec2) -> f32 {
     (1.0 - ((p.distance(center) - 12.0) / 42.0).clamp(0.0, 1.0)).powi(2)
@@ -67,6 +68,27 @@ pub(crate) fn compact_apron_position(replay: &Replay, agent: usize, p: Vec2) -> 
     q
 }
 
+/// Public compact-kit stand reservations, including each possible co-located
+/// spread. Camera work can keep clear of these areas without reading another
+/// scientist's private position or future actions.
+pub(crate) fn compact_camp_stands(replay: &Replay, agent: usize) -> Vec<Vec2> {
+    let Some(outpost) = replay.map.zones.iter().find(|zone| zone.is_outpost) else {
+        return Vec::new();
+    };
+    let count = replay.episode.agent_count.max(agent + 1);
+    let center = Vec2::new(outpost.x, outpost.y);
+    (0..count)
+        .map(|rank| {
+            let spread = (rank as f32 - (count - 1 - agent) as f32) * COLLOCATED_SPREAD * 0.5;
+            compact_apron_position(
+                replay,
+                agent,
+                center + Vec2::splat(spread * std::f32::consts::FRAC_1_SQRT_2),
+            )
+        })
+        .collect()
+}
+
 /// Radius round the camp center that station actors never enter: the hab's
 /// drum and pad in `thaw_station.glb` (tools/viewer/build_station_kit.py)
 /// plus a scientist's half width.
@@ -94,7 +116,7 @@ fn spread_offset(seen: &[bool], positions: &[Option<Vec2>], agent: usize, p: Vec
         .iter()
         .position(|&other| other == agent)
         .unwrap_or(0);
-    let spread = (rank as f32 - (together.len() - 1) as f32 * 0.5) * 8.0;
+    let spread = (rank as f32 - (together.len() - 1) as f32 * 0.5) * COLLOCATED_SPREAD;
     Vec2::splat(std::f32::consts::FRAC_1_SQRT_2 * spread)
 }
 

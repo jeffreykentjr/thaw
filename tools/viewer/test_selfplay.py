@@ -1189,6 +1189,22 @@ def test_view_waits_for_geometry_and_does_not_toggle_an_incomplete_selected_mode
     assert UIInput.geometry_complete({'camera': 'scene'})
 
 
+@pytest.mark.parametrize('camera', ['scene', 'full', 'follow'])
+def test_selected_scene_waits_until_the_preparation_card_clears(tmp_path, monkeypatch, camera):
+    clock = fake_clock(monkeypatch)
+    class Driver(UIInput):
+        def ui(self):
+            return {'camera': camera, 'ego_geometry_ready': True,
+                    'view_geometry_ready': clock[0] >= .3}
+        def key(self, key):
+            raise AssertionError('An already selected view must not be toggled')
+    Driver().set_view(False, Capture(tmp_path / 'seat.jsonl'))
+    assert clock[0] >= .3
+    for pending in [False, None, 1, 'true']:
+        assert not UIInput.geometry_complete({'camera': camera,
+            'ego_geometry_ready': True, 'view_geometry_ready': pending})
+
+
 def test_field_arrival_and_framing_require_geometry_not_only_tick_and_mode(monkeypatch):
     clock = fake_clock(monkeypatch)
     class Driver(UIInput):
@@ -7329,3 +7345,168 @@ def test_native_screenshot_destroys_image_after_save_or_collision(tmp_path, coll
         with Image.open(target) as result:
             assert result.getpixel((0, 0)) == (255, 0, 0)
     assert destroyed == [image]
+
+
+@pytest.mark.parametrize('failure', [None, 'pending', 'finished', 'foreign_scientist',
+                                    'wrong_kind', 'rejected', 'already_done',
+                                    'old_tick', 'cargo_at_interrupt', 'late_cargo',
+                                    'stale_gather', 'different_node'])
+def test_supply_interruption_needs_observed_inflight_work_and_redispatch(failure):
+    from types import SimpleNamespace
+    from tools.viewer.selfplay import interrupt_supply_gather
+
+    inventory = [{'item': None, 'quantity': 0}]
+    initial = {'tick': 10, 'agent': {'id': 0, 'inventory': inventory}}
+    state = [copy.deepcopy(initial)]
+    rows = []
+    events = []
+
+    def wait(predicate, label, **kwargs):
+        result = predicate()
+        if not result:
+            raise RuntimeError(label)
+        return result
+
+    def command(keys, tool, *, urgent=False):
+        assert urgent == (tool == "move_to")
+        events.append((keys, tool))
+        if tool == 'gather':
+            state[0] = {'tick': 11, 'agent': {'id': 0, 'inventory': inventory,
+                        'last_action_outcome': {'result': ('success' if failure == 'finished'
+                                                         else 'pending' if failure == 'pending' else 'started'),
+                                               'outcome_tick': 9 if failure == 'stale_gather' else 11,
+                                               'action_executed': {'action_type': 'gather',
+                                                                  'target': 8 if failure == 'different_node' else 7}}}}
+            return {'tool': 'gather', 'arguments': {'resource_node': 7},
+                    'content': json.dumps({'status': 'queued', 'received_tick': 10})}
+        else:
+            outcome = {'action_executed': {'action_type': 'gather' if failure == 'wrong_kind' else 'move'},
+                       'result': ('failed' if failure == 'rejected'
+                                  else 'success' if failure == 'already_done' else 'pending')}
+            state[0] = {'tick': 10 if failure == 'old_tick' else 14,
+                        'agent': {'id': 1 if failure == 'foreign_scientist' else 0,
+                                  'inventory': [{'item': 'GeothermalOre', 'quantity': 1}]
+                                  if failure == 'cargo_at_interrupt' else inventory,
+                                  'last_action_outcome': outcome}}
+            rows.append({'type': 'view', 'obs': state[0]})
+
+    def arrive(zone):
+        events.append(('arrive', zone))
+        if failure == 'late_cargo':
+            state[0] = copy.deepcopy(state[0])
+            state[0]['agent']['inventory'] = [{'item': 'GeothermalOre', 'quantity': 1}]
+
+    capture = SimpleNamespace(obs=lambda: state[0], refresh=lambda: rows, wait=wait)
+    if failure not in (None, 'pending'):
+        with pytest.raises(RuntimeError):
+            interrupt_supply_gather(capture, command, arrive, 100)
+        if failure in ('finished', 'stale_gather', 'different_node'):
+            assert events == [(['g'], 'gather')]
+    else:
+        interrupt_supply_gather(capture, command, arrive, 100)
+        assert events == [(['g'], 'gather'), (['m', '1', '0', '0', 'Enter'], 'move_to'),
+                          ('arrive', 100)]
+
+
+@pytest.mark.parametrize('delta,steps', [(-120, -3), (120, 3), (-1, -1), (1, 1), (0, None)])
+def test_native_wheel_uses_the_owned_compositor_vertical_axis(delta, steps):
+    from tools.viewer.native_input import MutterInput
+    driver = MutterInput.__new__(MutterInput)
+    calls = []
+    driver._session = lambda *args: calls.append(args)
+    driver.scroll(delta)
+    assert calls == ([] if steps is None else [('NotifyPointerAxisDiscrete', f'(uint32 0, int32 {steps})')])
+
+
+@pytest.mark.parametrize('delta', [float('nan'), float('inf'), -float('inf'), True, '120'])
+def test_native_wheel_rejects_invalid_input_before_dispatch(delta):
+    from tools.viewer.native_input import MutterInput
+    driver = MutterInput.__new__(MutterInput)
+    driver._session = lambda *args: pytest.fail('invalid wheel input was dispatched')
+    with pytest.raises(ValueError, match='finite'):
+        driver.scroll(delta)
+
+
+def test_native_wheel_moves_the_owned_pointer_before_sending_axis(monkeypatch):
+    from types import SimpleNamespace
+    driver = Native.__new__(Native)
+    calls = []
+    driver.move_pointer = lambda x, y: calls.append(('move', x, y))
+    driver.native_input = SimpleNamespace(scroll=lambda delta: calls.append(('scroll', delta)))
+    monkeypatch.setattr('tools.viewer.selfplay.time.sleep', lambda _: None)
+    driver.scroll(400, 300, -120)
+    assert calls == [('move', 400, 300), ('scroll', -120)]
+
+
+def test_wheel_point_avoids_the_hud_and_rejects_a_covered_world():
+    from tools.viewer.selfplay import wheel_world_point
+    state = {'viewport': [900, 650], 'menu_bounds': [350, 300, 150, 150]}
+    x, y = wheel_world_point(state)
+    assert not (338 <= x <= 512 and 288 <= y <= 462)
+    state['menu_bounds'] = [0, 0, 900, 650]
+    with pytest.raises(RuntimeError, match='exposed world'):
+        wheel_world_point(state)
+    with pytest.raises(RuntimeError, match='finite viewport'):
+        wheel_world_point({'viewport': [float('nan'), 650]})
+
+
+@pytest.mark.parametrize('failure', [None, 'scene_tick', 'scene_zone', 'scene_camera', 'scene_viewport',
+                                     'ego_pose', 'ego_tick', 'ego_camera', 'ego_missing_pose', 'ego_invalid_pose', 'command', 'error'])
+def test_wheel_exercise_preserves_frame_and_commands_and_records_visual_witnesses(tmp_path, monkeypatch, failure):
+    from tools.viewer.selfplay import exercise_wheel
+    monkeypatch.setattr('tools.viewer.selfplay.time.sleep', lambda _: None)
+    rows = []
+    class Capture:
+        def refresh(self):
+            return rows
+    class Driver:
+        def __init__(self):
+            self.state = {'camera': 'ego', 'displayed_tick': 0, 'displayed_zone': 4,
+                          'viewport': [900, 650], 'pose': {'eye': [0, 14, 0], 'forward': [0, 0, -1]}}
+            self.events = []
+            self.images = []
+        def ui(self):
+            return copy.deepcopy(self.state)
+        def set_view(self, ego, capture):
+            self.state['camera'] = 'ego' if ego else 'scene'
+            if ego and failure == 'ego_missing_pose':
+                self.state['pose'] = {}
+            if ego and failure == 'ego_invalid_pose':
+                self.state['pose']['eye'][1] = float('nan')
+        def framed(self):
+            pass
+        def checked_screenshot(self, path, *, field):
+            assert field
+            self.images.append(path.name)
+        def scroll(self, x, y, delta):
+            mode = self.state['camera']
+            self.events.append((mode, x, y, delta))
+            if failure == mode + '_tick':
+                self.state['displayed_tick'] = 1
+            if failure == mode + '_camera':
+                self.state['camera'] = 'loading'
+            if failure == 'scene_zone' and mode == 'scene':
+                self.state['displayed_zone'] = 5
+            if failure == 'scene_viewport' and mode == 'scene':
+                self.state['viewport'] = [640, 480]
+            if failure == 'ego_pose' and mode == 'ego':
+                self.state['pose']['eye'][1] = 15
+            if failure == 'command':
+                rows.append({'type': 'result'})
+            if failure == 'error':
+                rows.append({'type': 'error', 'message_type': 'command'})
+    driver = Driver()
+    if failure:
+        with pytest.raises(RuntimeError):
+            exercise_wheel(driver, Capture(), tmp_path)
+        assert not (tmp_path / 'wheel-input.json').exists()
+    else:
+        exercise_wheel(driver, Capture(), tmp_path)
+        assert [e[0] for e in driver.events] == ['scene', 'scene', 'ego', 'ego']
+        assert [e[3] for e in driver.events] == [-120, 120, -120, 120]
+        assert driver.images == ['wheel-scene-before.png', 'wheel-scene-in.png',
+                                 'wheel-scene-out.png', 'wheel-ego.png']
+        record = json.loads((tmp_path / 'wheel-input.json').read_text())
+        assert record['world_commands'] == 0 and len(record['events']) == 4
+        assert 'independent' in record['scene_zoom_acceptance']
+        assert driver.ui()['camera'] == 'ego'

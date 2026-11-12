@@ -55,11 +55,26 @@ from PIL import Image, ImageChops
 
 out = Path(sys.argv[1])
 tolerance = int(sys.argv[2])
-shots = sorted(p.relative_to(out / "short") for p in (out / "short").rglob("*.png"))
+expected = {Path(gallery) / f"{state}_{width}.png"
+            for gallery, states in (
+                ("seat", "idle targeting composer alert details title pause settings debrief_win debrief_loss".split()),
+                ("replay", "replay title pause settings debrief".split()))
+            for state in states for width in (1920, 900)}
+expected.update(Path("shot") / f"{name}.png" for name in ("seat_watch", "seat_play", "follow"))
+shots = sorted(expected)
 bad = []
+for wait in ("short", "long"):
+    actual = {p.relative_to(out / wait) for p in (out / wait).rglob("*.png")}
+    if actual != expected:
+        bad.append(f"{wait}: missing {sorted(map(str, expected - actual))}; unexpected {sorted(map(str, actual - expected))}")
 for rel in shots:
+    if not all((out / wait / rel).is_file() for wait in ("short", "long")):
+        continue
     a = Image.open(out / "short" / rel).convert("RGB")
     b = Image.open(out / "long" / rel).convert("RGB")
+    if a.size != b.size:
+        bad.append(f"{rel}: image sizes differ: {a.size}, {b.size}")
+        continue
     diff = ImageChops.difference(a, b)
     box = diff.getbbox()
     if not box:
@@ -79,6 +94,15 @@ for gal in ("seat", "replay"):
         b = json.loads((out / "long" / gal / "actor_clear.json").read_text())["actor_at"]
     except (OSError, KeyError, ValueError) as e:
         bad.append(f"{gal}: no actor_clear.json ({e})")
+        continue
+    # Modal screens intentionally suppress actor inspection.
+    actor_states = ("idle", "targeting", "alert") if gal == "seat" else ("replay",)
+    names = {f"{state}_{width}" for state in actor_states for width in (1920, 900)}
+    if len(a) != len(b) or [row[0] for row in a] != [row[0] for row in b]:
+        bad.append(f"{gal}: actor rows differ between waits")
+        continue
+    if len(a) != len(names) or {row[0] for row in a} != names:
+        bad.append(f"{gal}: actor rows do not cover the requested states")
         continue
     for (shot, p), (_, q) in zip(a, b):
         if max(abs(p[0] - q[0]), abs(p[1] - q[1])) > 0.5:

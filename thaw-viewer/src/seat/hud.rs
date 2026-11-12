@@ -71,6 +71,7 @@ impl Plugin for SeatHudPlugin {
         app.init_resource::<ReceiptCache>()
             .init_resource::<SeatDetailsOpen>()
             .init_resource::<SeatAlerts>()
+            .init_resource::<ViewWarmup>()
             .add_systems(Startup, spawn_hud)
             .add_systems(OnEnter(ViewState::Ready), spawn_marks)
             .add_systems(
@@ -86,9 +87,17 @@ impl Plugin for SeatHudPlugin {
                 ),
             )
             .add_systems(Update, (scroll_sidebar, pulse_alert_icon))
+            .add_systems(Update, update_view_warmup.before(update_cards))
             .add_systems(
                 Update,
                 (layout_hud, stack_right, fit_channel, stack_left).chain(),
+            )
+            .add_systems(
+                PostUpdate,
+                (stack_left, present_notices)
+                    .chain()
+                    .after(bevy::ui::UiSystems::Layout)
+                    .before(bevy::ui::UiSystems::PostLayout),
             )
             .add_systems(Update, toggle_details)
             .add_systems(Update, update_marks.run_if(in_state(ViewState::Ready)));
@@ -277,6 +286,44 @@ struct TeamIcon(usize);
 #[derive(Component)]
 struct WaitingCard;
 
+/// Present a loading screen on live view entry until the renderer reports
+/// complete geometry, materials and pipelines. Later work does not restart it.
+#[derive(Resource, Default)]
+pub(crate) struct ViewWarmup {
+    entry: Option<(u64, Option<crate::camera::CameraMode>)>,
+    pending: bool,
+}
+
+impl ViewWarmup {
+    pub(crate) fn preparing(&self) -> bool {
+        self.pending
+    }
+
+    fn observe(&mut self, generation: u64, camera: Option<crate::camera::CameraMode>, ready: bool) {
+        let entry = (generation, camera);
+        if self.entry != Some(entry) {
+            self.pending = camera.is_some();
+        } else if camera.is_none() || ready {
+            self.pending = false;
+        }
+        self.entry = Some(entry);
+    }
+}
+
+fn update_view_warmup(
+    link: Res<SeatLink>,
+    replay: Res<ReplayRes>,
+    rig: Option<Res<crate::camera::CameraRig>>,
+    ready: Option<Res<crate::art::player_readiness::PlayerReadiness>>,
+    mut warmup: ResMut<ViewWarmup>,
+) {
+    warmup.observe(
+        replay.generation,
+        rig.filter(|_| !link.capture).map(|rig| rig.mode),
+        ready.is_some_and(|ready| ready.ready()),
+    );
+}
+
 #[derive(Component)]
 pub(crate) struct EndCard;
 
@@ -384,8 +431,9 @@ fn stack_left(
             .iter()
             .map(|c| c.size().y * c.inverse_scale_factor())
             .next()
-            .unwrap_or(0.0)
-            .max(64.0 * lane.max as f32);
+            // An empty lane has zero height. A measured short receipt can
+            // fit here even when the initial card estimate would not.
+            .unwrap_or(64.0 * lane.max as f32);
         let crew_top = slots.iter().find_map(|(slot, node, computed, vis)| {
             let Val::Px(bottom) = node.bottom else {
                 return None;
@@ -416,6 +464,48 @@ fn stack_left(
         if lane.top != top || lane.left != left {
             lane.top = top;
             lane.left = left;
+        }
+    }
+}
+
+/// Use this frame's measured card height before clipping and rendering.
+/// Moving the complete subtree keeps text, glass and picking together.
+fn present_notices(
+    lane: Res<ToastLane>,
+    mut roots: Query<(Entity, &ComputedNode, &mut Node), With<ToastLaneRoot>>,
+    children: Query<&Children>,
+    mut transforms: Query<&mut UiGlobalTransform>,
+) {
+    let Ok((root, computed, mut node)) = roots.single_mut() else {
+        return;
+    };
+    let inverse_scale = computed.inverse_scale_factor();
+    if inverse_scale <= 0.0 || computed.size().x <= 0.0 {
+        return;
+    }
+    if node.left == Val::Px(lane.left) && node.top == Val::Px(lane.top) {
+        return;
+    }
+    let Ok(global) = transforms.get(root) else {
+        return;
+    };
+    let current = global.translation - computed.size() * 0.5;
+    // This top-level lane uses the UI layout's default pixel rounding.
+    let wanted = (Vec2::new(lane.left, lane.top) / inverse_scale).round();
+    let delta = wanted - current;
+    if node.left != Val::Px(lane.left) {
+        node.left = Val::Px(lane.left);
+    }
+    if node.top != Val::Px(lane.top) {
+        node.top = Val::Px(lane.top);
+    }
+    if delta == Vec2::ZERO {
+        return;
+    }
+    let shift = bevy::math::Affine2::from_translation(delta);
+    for entity in std::iter::once(root).chain(children.iter_descendants(root)) {
+        if let Ok(mut global) = transforms.get_mut(entity) {
+            *global = UiGlobalTransform::from(shift * bevy::math::Affine2::from(*global));
         }
     }
 }
@@ -1261,6 +1351,9 @@ fn spawn_hud(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<Shape
     // Before the first view: who we are waiting for.
     commands.spawn((
         WaitingCard,
+        GlobalZIndex(1000),
+        FocusPolicy::Block,
+        super::controls::Blocks,
         Node {
             position_type: PositionType::Absolute,
             width: Val::Percent(100.0),
@@ -2780,20 +2873,28 @@ fn end_stats(end: &SeatEnd) -> Vec<EndStat> {
     stats
 }
 
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 fn update_cards(
     seat: Res<SeatRes>,
     link: Res<SeatLink>,
     replay: Res<ReplayRes>,
     load: Option<Res<crate::asset_source::ArtLoad>>,
-    mut waiting: Query<&mut Visibility, (With<WaitingCard>, Without<EndCard>)>,
+    warmup: Option<Res<ViewWarmup>>,
+    mut waiting: Query<
+        (&mut Visibility, Option<&mut BackgroundColor>),
+        (With<WaitingCard>, Without<EndCard>),
+    >,
     mut ended: Query<&mut Visibility, (With<EndCard>, Without<WaitingCard>)>,
     mut end_rows_q: Query<(&EndRow, &mut Node)>,
     mut texts: Query<(&SeatText, &mut Text, &mut TextColor)>,
 ) {
     let has_view = !replay.frames.is_empty() && seat.hello.is_some();
-    for mut vis in &mut waiting {
-        set_vis(&mut vis, !has_view);
+    let preparing = has_view && seat.end.is_none() && warmup.is_some_and(|warmup| warmup.pending);
+    for (mut vis, background) in &mut waiting {
+        set_vis(&mut vis, !has_view || preparing);
+        if let Some(mut background) = background {
+            background.0 = color::SCRIM.with_alpha(if preparing { 1.0 } else { 0.72 });
+        }
     }
     for mut vis in &mut ended {
         set_vis(&mut vis, has_view && seat.end.is_some());
@@ -2821,6 +2922,8 @@ fn update_cards(
                         color::DIM
                     };
                     load.message()
+                } else if preparing {
+                    "Preparing view".into()
                 } else if link.taken_over {
                     link.status.clone()
                 } else {
@@ -3220,9 +3323,369 @@ mod tests {
         assert_eq!(lane.left, edge_for(900.0));
         assert_eq!(lane.top, 138.0 + space::MD);
     }
+    #[test]
+    fn measured_short_receipts_fit_below_the_scientist_without_covering_the_crew() {
+        let mut app = App::new();
+        app.init_resource::<ToastLane>()
+            .insert_resource(UiScale(1.0))
+            .add_systems(Update, stack_left);
+        app.world_mut().spawn((
+            Window {
+                resolution: (640, 480).into(),
+                ..default()
+            },
+            PrimaryWindow,
+        ));
+        {
+            let mut lane = app.world_mut().resource_mut::<ToastLane>();
+            lane.width = 200.0;
+            lane.max = 1;
+        }
+        for (slot, top, bottom, height) in [
+            (Slot::Who, Val::Px(10.0), Val::Auto, 128.0),
+            (Slot::Comms, Val::Auto, Val::Px(127.0), 145.0),
+            (Slot::Alert, Val::Px(120.0), Val::Auto, 38.0),
+        ] {
+            app.world_mut().spawn((
+                slot,
+                Node {
+                    top,
+                    bottom,
+                    ..default()
+                },
+                ComputedNode {
+                    size: Vec2::new(200.0, height),
+                    ..default()
+                },
+                Visibility::Inherited,
+            ));
+        }
+        let root = app
+            .world_mut()
+            .spawn((ToastLaneRoot, ComputedNode::default()))
+            .id();
+        // Preposition the empty lane before the first receipt is drawn.
+        for height in [0.0, 44.0] {
+            app.world_mut()
+                .get_mut::<ComputedNode>(root)
+                .unwrap()
+                .size
+                .y = height;
+            app.update();
+            let lane = app.world().resource::<ToastLane>();
+            assert_eq!(lane.left, edge_for(640.0));
+            assert_eq!(lane.top, 138.0 + space::MD);
+            assert!(lane.top + height + space::MD <= 208.0);
+        }
+        // A genuinely taller notice still leaves the crew's panel clear.
+        app.world_mut()
+            .get_mut::<ComputedNode>(root)
+            .unwrap()
+            .size
+            .y = 70.0;
+        app.update();
+        let lane = app.world().resource::<ToastLane>();
+        assert_eq!(lane.left, 640.0 - edge_for(640.0) - 200.0);
+        assert_eq!(lane.top, 158.0 + space::MD);
+    }
+
+    #[test]
+    fn growing_receipts_move_the_complete_subtree_in_the_current_layout_frame() {
+        use bevy::app::{HierarchyPropagatePlugin, PropagateSet};
+        use bevy::camera::{ComputedCameraValues, RenderTargetInfo, Viewport};
+        use bevy::ui::update::{propagate_ui_target_cameras, update_clipping_system};
+        use bevy::ui::{
+            ComputedUiRenderTargetInfo, ComputedUiTargetCamera, UiSystems, ui_layout_system,
+            ui_surface::UiSurface,
+        };
+        fn apply_lane(lane: Res<ToastLane>, mut roots: Query<&mut Node, With<ToastLaneRoot>>) {
+            for mut node in &mut roots {
+                node.left = Val::Px(lane.left);
+                node.top = Val::Px(lane.top);
+            }
+        }
+        for scale in [1.0, 0.8] {
+            let mut app = App::new();
+            app.add_plugins(MinimalPlugins)
+                .insert_resource(UiScale(scale))
+                .init_resource::<UiSurface>()
+                .init_resource::<bevy::text::TextPipeline>()
+                .init_resource::<bevy::text::FontCx>()
+                .init_resource::<bevy::text::RemSize>()
+                .init_resource::<bevy::text::ScaleCx>()
+                .add_plugins(HierarchyPropagatePlugin::<ComputedUiTargetCamera>::new(
+                    PostUpdate,
+                ))
+                .add_plugins(HierarchyPropagatePlugin::<ComputedUiRenderTargetInfo>::new(
+                    PostUpdate,
+                ))
+                .add_systems(Update, (stack_left, apply_lane).chain())
+                .add_systems(
+                    PostUpdate,
+                    (
+                        ApplyDeferred,
+                        propagate_ui_target_cameras,
+                        ui_layout_system.in_set(UiSystems::Layout),
+                    )
+                        .chain(),
+                )
+                .add_systems(
+                    PostUpdate,
+                    (stack_left, present_notices)
+                        .chain()
+                        .after(UiSystems::Layout)
+                        .before(UiSystems::PostLayout),
+                )
+                .add_systems(
+                    PostUpdate,
+                    update_clipping_system.in_set(UiSystems::PostLayout),
+                );
+            app.configure_sets(
+                PostUpdate,
+                PropagateSet::<ComputedUiTargetCamera>::default()
+                    .after(propagate_ui_target_cameras)
+                    .before(UiSystems::Layout),
+            );
+            app.configure_sets(
+                PostUpdate,
+                PropagateSet::<ComputedUiRenderTargetInfo>::default()
+                    .after(propagate_ui_target_cameras)
+                    .before(UiSystems::Layout),
+            );
+            app.world_mut().spawn((
+                Window {
+                    resolution: (640, 480).into(),
+                    ..default()
+                },
+                PrimaryWindow,
+            ));
+            app.world_mut().spawn((
+                Camera2d,
+                Camera {
+                    computed: ComputedCameraValues {
+                        target_info: Some(RenderTargetInfo {
+                            physical_size: UVec2::new(640, 480),
+                            scale_factor: 1.0,
+                        }),
+                        ..default()
+                    },
+                    viewport: Some(Viewport {
+                        physical_size: UVec2::new(640, 480),
+                        ..default()
+                    }),
+                    ..default()
+                },
+            ));
+            app.insert_resource(ToastLane {
+                width: 200.0 / scale,
+                max: 1,
+                ..default()
+            });
+            for (slot, top, bottom, height) in [
+                (Slot::Who, Val::Px(10.0 / scale), Val::Auto, 128.0),
+                (Slot::Comms, Val::Auto, Val::Px(127.0 / scale), 145.0),
+                (Slot::Alert, Val::Px(120.0 / scale), Val::Auto, 38.0),
+            ] {
+                app.world_mut().spawn((
+                    slot,
+                    Node {
+                        position_type: PositionType::Absolute,
+                        top,
+                        bottom,
+                        width: Val::Px(200.0 / scale),
+                        height: Val::Px(height / scale),
+                        ..default()
+                    },
+                    Visibility::Inherited,
+                ));
+            }
+            let root = app
+                .world_mut()
+                .spawn((
+                    ToastLaneRoot,
+                    Node {
+                        position_type: PositionType::Absolute,
+                        width: Val::Px(200.0 / scale),
+                        flex_direction: FlexDirection::Column,
+                        overflow: Overflow::clip(),
+                        ..default()
+                    },
+                ))
+                .id();
+            for _ in 0..3 {
+                app.update();
+            }
+            let child = app
+                .world_mut()
+                .spawn((
+                    Node {
+                        height: Val::Px(44.0 / scale),
+                        width: Val::Px(200.0 / scale),
+                        flex_shrink: 0.0,
+                        ..default()
+                    },
+                    ChildOf(root),
+                ))
+                .id();
+            let nested = app
+                .world_mut()
+                .spawn((
+                    Node {
+                        width: Val::Px(40.0 / scale),
+                        height: Val::Px(10.0 / scale),
+                        margin: UiRect {
+                            left: Val::Px(5.0 / scale),
+                            top: Val::Px(7.0 / scale),
+                            ..default()
+                        },
+                        ..default()
+                    },
+                    ChildOf(child),
+                ))
+                .id();
+            for height in [44.0, 70.0, 44.0, 70.0] {
+                app.world_mut().get_mut::<Node>(child).unwrap().height = Val::Px(height / scale);
+                // One update is the regression: no extra settling frame.
+                app.update();
+                let edge = edge_for(640.0 / scale) * scale;
+                let wanted = if height == 44.0 {
+                    Vec2::new(edge, 138.0 + space::MD * scale).round()
+                } else {
+                    Vec2::new(640.0 - edge - 200.0, 158.0 + space::MD * scale).round()
+                };
+                for (entity, offset) in [
+                    (root, Vec2::ZERO),
+                    (child, Vec2::ZERO),
+                    (nested, Vec2::new(5.0, 7.0)),
+                ] {
+                    let computed = app.world().get::<ComputedNode>(entity).unwrap();
+                    let global = app.world().get::<UiGlobalTransform>(entity).unwrap();
+                    let actual = global.translation - computed.size() * 0.5;
+                    assert!(
+                        actual.distance(wanted + offset) < 0.001,
+                        "scale {scale}, height {height}: {actual:?} vs {:?}",
+                        wanted + offset
+                    );
+                }
+                let clip = app.world().get::<bevy::ui::CalculatedClip>(child).unwrap();
+                assert!(clip.contains_point(wanted + Vec2::splat(0.5)));
+                assert!(clip.contains_point(wanted + Vec2::new(199.5, height - 0.5)));
+                assert!(!clip.contains_point(wanted + Vec2::new(-0.5, 0.5)));
+                assert!(!clip.contains_point(wanted + Vec2::new(200.5, height - 0.5)));
+                let before = *app.world().get::<UiGlobalTransform>(nested).unwrap();
+                app.update();
+                assert_eq!(
+                    app.world().get::<UiGlobalTransform>(nested).unwrap(),
+                    &before,
+                    "the next layout must not move the notice again"
+                );
+            }
+        }
+    }
+
     use crate::seat::fixtures;
     use crate::seat::model::{self, SeatWorld};
     use thaw_protocol::seat::{SeatRepairTarget, SeatServerMessage};
+
+    #[test]
+    fn view_entry_waits_for_readiness_and_rearms_only_on_entry_or_session_change() {
+        use crate::camera::CameraMode::{Ego, Scene};
+        let mut warmup = ViewWarmup::default();
+        warmup.observe(1, None, false);
+        assert!(!warmup.pending);
+        warmup.observe(1, Some(Scene), false);
+        assert!(
+            warmup.pending,
+            "initial scene preparation also needs coverage"
+        );
+        warmup.observe(1, Some(Scene), true);
+        assert!(!warmup.pending);
+        warmup.observe(1, Some(Ego), true);
+        assert!(warmup.pending, "a previous view cannot release a new entry");
+        for _ in 0..100 {
+            warmup.observe(1, Some(Ego), false);
+            assert!(warmup.pending, "elapsed frames cannot replace readiness");
+        }
+        warmup.observe(1, Some(Ego), true);
+        assert!(!warmup.pending);
+        warmup.observe(1, Some(Ego), false);
+        assert!(
+            !warmup.pending,
+            "ordinary work must not restart the entry screen"
+        );
+        warmup.observe(1, Some(Scene), false);
+        assert!(warmup.pending, "the returning scene must also be prepared");
+        warmup.observe(1, Some(Scene), true);
+        assert!(!warmup.pending);
+        warmup.observe(1, None, false);
+        assert!(!warmup.pending, "captures never use live preparation");
+        warmup.observe(2, Some(Scene), false);
+        assert!(warmup.pending, "a new session cannot inherit old readiness");
+    }
+
+    #[test]
+    fn the_actual_waiting_card_covers_preparation_and_preserves_loading_failures() {
+        let (mut state, replay, _) = session_state(Some(60));
+        state.end = None;
+        assert!(!replay.frames.is_empty());
+        assert!(state.hello.is_some());
+        let mut app = App::new();
+        app.insert_resource(SeatRes(state))
+            .insert_resource(SeatLink::from_capture("warmup", Vec::new()))
+            .insert_resource(ReplayRes(replay))
+            .insert_resource(ViewWarmup {
+                pending: true,
+                ..default()
+            })
+            .add_systems(Update, update_cards);
+        let card = app
+            .world_mut()
+            .spawn((
+                WaitingCard,
+                Visibility::Hidden,
+                BackgroundColor(color::SCRIM),
+            ))
+            .id();
+        let text = app
+            .world_mut()
+            .spawn((SeatText::Waiting, Text::default(), TextColor(color::DIM)))
+            .id();
+        app.update();
+        assert_ne!(
+            *app.world().get::<Visibility>(card).unwrap(),
+            Visibility::Hidden
+        );
+        assert_eq!(
+            app.world().get::<BackgroundColor>(card).unwrap().0.alpha(),
+            1.0
+        );
+        assert_eq!(app.world().get::<Text>(text).unwrap().0, "Preparing view");
+        app.world_mut().resource_mut::<ViewWarmup>().pending = false;
+        app.update();
+        assert_eq!(
+            *app.world().get::<Visibility>(card).unwrap(),
+            Visibility::Hidden
+        );
+        app.world_mut().resource_mut::<ViewWarmup>().pending = true;
+        app.insert_resource(crate::asset_source::ArtLoad {
+            done: 9,
+            total: 9,
+            failed: Some("assets/terrain/rime_field_v1_f32.bin"),
+            ..default()
+        });
+        app.update();
+        assert!(
+            app.world()
+                .get::<Text>(text)
+                .unwrap()
+                .0
+                .contains("World loading failed")
+        );
+        assert_eq!(
+            app.world().get::<TextColor>(text).unwrap().0,
+            color::CRITICAL
+        );
+    }
 
     #[test]
     fn the_actual_seat_waiting_card_displays_required_loading_failure() {
