@@ -3769,6 +3769,7 @@ struct DisplayProbe<'w, 's> {
     model_meshes: Query<'w, 's, (&'static Mesh3d, &'static InheritedVisibility)>,
     meshes: Res<'w, Assets<Mesh>>,
     readiness: Res<'w, crate::art::player_readiness::PlayerReadiness>,
+    warmup: Option<Res<'w, super::hud::ViewWarmup>>,
     panels: Query<'w, 's, PanelBounds>,
     composer: ComposerProbe<'w, 's>,
 }
@@ -4016,6 +4017,8 @@ fn log_visible_controls(
     let value = serde_json::json!({"debrief_settled": debrief_settled, "buttons": buttons, "camera": format!("{:?}", rig.mode).to_lowercase(), "debrief": debrief_bounds.is_some(), "debrief_bounds": debrief_bounds, "menu_bounds": picker_bounds(&desk, &window, &menu),
         "composer": composer,
         "ego_geometry_ready": display.readiness.ready(),
+        "view_geometry_ready": display.readiness.ready()
+            && !display.warmup.as_ref().is_some_and(|warmup| warmup.preparing()),
         "displayed_tick": frame.map(|f| f.tick), "displayed_zone": agent.and_then(|a| a.zone),
         "pose": pose, "goals": goals, "focused_actor": focused_actor, "focused_model_ready": focused_model_ready,
         "viewport": [window.width(), window.height()]

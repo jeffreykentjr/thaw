@@ -82,6 +82,15 @@ pub struct GatherSurface {
     pub at: Vec2,
     pub world: Vec3,
     pub eye: Vec3,
+    /// The camera stance acquired from the same observed layout and heading.
+    /// Later discoveries cannot choose a different stance for this receipt.
+    pub approach: Option<GatherApproach>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GatherApproach {
+    pub at: Vec2,
+    pub drop: f32,
 }
 
 /// Current physical permission from one filtered observation. This changes
@@ -107,7 +116,8 @@ impl GatherSupport {
                         .is_some_and(|n| n.state == crate::overlay_fog::FogState::InView)
             })
             .filter(|node| {
-                !crate::art::presentation::replaces_resource(&node.resource_type)
+                !(crate::art::presentation::replaces_resource(&node.resource_type)
+                    || node.resource_type == "xenoflora_sample")
                     || crate::art::presentation::resource_stocked(frame, node.id)
             })
             .map(|node| node.id)

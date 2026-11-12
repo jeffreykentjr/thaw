@@ -63,14 +63,6 @@
    ],
    "view_model.cases": [
     [
-     "gather",
-     2757.84
-    ],
-    [
-     "process",
-     2718.6
-    ],
-    [
      "repel",
      2791.08
     ],
@@ -79,11 +71,8 @@
      2823.48
     ]
    ],
-   "view_model.contact_m_by_case": {
-    "gather@2757.840": 5.371,
-    "process@2718.600": 11.075
-   },
-   "view_model.contact_m_max": 11.075
+   "view_model.contact_m_by_case": {},
+   "view_model.contact_m_max": null
   },
   "ego_walk": {
    "camera.jerk_m_s3_p95": 1441.113,

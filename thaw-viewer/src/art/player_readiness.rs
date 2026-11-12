@@ -1,4 +1,4 @@
-//! Live input captures must wait for the current first-person scene to load.
+//! Live play and input captures wait for the current scene to load.
 //! The async terrain installer owns construction readiness, including valid
 //! empty layers. Available zone detail cannot stand in for missing open ground.
 
@@ -17,6 +17,7 @@ use super::iso_thermal_material::ThermalTerrainMaterial;
 #[derive(Resource, Default)]
 pub struct PlayerReadiness {
     generation: Option<u64>,
+    camera: Option<crate::camera::CameraMode>,
     complete_frames: u8,
     pipelines_ready: bool,
     pipeline_pending: Option<String>,
@@ -29,11 +30,12 @@ impl PlayerReadiness {
         self.complete_frames >= 3
     }
 
-    fn observe(&mut self, generation: u64, complete: bool) {
-        if self.generation != Some(generation) || !complete {
+    fn observe(&mut self, generation: u64, camera: crate::camera::CameraMode, complete: bool) {
+        if self.generation != Some(generation) || self.camera != Some(camera) || !complete {
             self.complete_frames = 0;
         }
         self.generation = Some(generation);
+        self.camera = Some(camera);
         if complete {
             self.complete_frames = self.complete_frames.saturating_add(1);
         }
@@ -49,11 +51,18 @@ pub fn register(app: &mut App) {
                 .after(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate)
                 .after(super::geometry::GeometryReadinessUpdate)
                 .before(crate::seat::controls::PlayerProbe)
-                .run_if(|probe: Res<crate::seat::controls::UiProbe>| probe.0),
+                .run_if(readiness_needed),
         );
     if let Some(render) = app.get_sub_app_mut(RenderApp) {
         render.add_systems(ExtractSchedule, report_pipelines);
     }
+}
+
+fn readiness_needed(
+    probe: Option<Res<crate::seat::controls::UiProbe>>,
+    link: Option<Res<crate::seat::link::SeatLink>>,
+) -> bool {
+    probe.is_some_and(|probe| probe.0) || link.is_some_and(|link| !link.capture)
 }
 
 // Bevy 0.19 queues this placeholder even when the device cannot run sparse
@@ -120,10 +129,13 @@ fn report_pipelines(
     device: Res<RenderDevice>,
     sparse_jobs: Option<Res<SparseBufferUpdateJobs>>,
 ) {
-    if !main
+    let probe = main
         .get_resource::<crate::seat::controls::UiProbe>()
-        .is_some_and(|p| p.0)
-    {
+        .is_some_and(|p| p.0);
+    let live = main
+        .get_resource::<crate::seat::link::SeatLink>()
+        .is_some_and(|link| !link.capture);
+    if !probe && !live {
         return;
     }
     if let Some(mut ready) = main.get_resource_mut::<PlayerReadiness>() {
@@ -248,15 +260,14 @@ fn update_readiness(
         .iter()
         .all(|(s, v)| *v == Visibility::Hidden || s.settled);
     let complete = *state.get() == crate::live::ViewState::Ready
-        && rig.mode.is_ego()
         && constructors_ready
         && roots_ready
         && meshes_ready
         && any_mesh
         && structures_ready
         && ready.pipelines_ready;
-    ready.observe(generation, complete);
-    if rig.mode.is_ego() && !complete {
+    ready.observe(generation, rig.mode, complete);
+    if !complete {
         let wait = format!(
             "generation={generation} constructors={constructors_ready} roots={roots_ready} meshes={meshes_ready} any_mesh={any_mesh} structures={structures_ready} pipelines={} disabled_sparse_pipelines={} pipeline_pending={:?} mesh_pending={mesh_pending:?}",
             ready.pipelines_ready, ready.disabled_sparse_pipelines, ready.pipeline_pending
@@ -273,6 +284,37 @@ fn update_readiness(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn live_play_checks_readiness_without_enabling_the_input_probe() {
+        #[derive(Resource, Default)]
+        struct Calls(u32);
+        fn count(mut calls: ResMut<Calls>) {
+            calls.0 += 1;
+        }
+        let mut app = App::new();
+        app.init_resource::<Calls>()
+            .add_systems(Update, count.run_if(readiness_needed));
+        app.update();
+        assert_eq!(app.world().resource::<Calls>().0, 0);
+        app.insert_resource(crate::seat::link::SeatLink::from_capture(
+            "fixture",
+            Vec::new(),
+        ));
+        app.update();
+        assert_eq!(app.world().resource::<Calls>().0, 0);
+        app.world_mut()
+            .resource_mut::<crate::seat::link::SeatLink>()
+            .capture = false;
+        app.update();
+        assert_eq!(app.world().resource::<Calls>().0, 1);
+        app.world_mut()
+            .resource_mut::<crate::seat::link::SeatLink>()
+            .capture = true;
+        app.insert_resource(crate::seat::controls::UiProbe(true));
+        app.update();
+        assert_eq!(app.world().resource::<Calls>().0, 2);
+    }
 
     #[test]
     fn only_the_exact_disabled_sparse_placeholder_is_excluded() {
@@ -409,22 +451,32 @@ mod tests {
     }
 
     #[test]
-    fn a_replacement_or_lost_dependency_requires_three_new_complete_frames() {
+    fn a_replacement_camera_or_lost_dependency_requires_three_new_complete_frames() {
         let mut ready = PlayerReadiness::default();
         for _ in 0..3 {
-            ready.observe(8, true);
+            ready.observe(8, crate::camera::CameraMode::Ego, true);
         }
         assert!(ready.ready());
-        ready.observe(8, false);
+        ready.observe(8, crate::camera::CameraMode::Ego, false);
         assert!(!ready.ready());
         for _ in 0..2 {
-            ready.observe(8, true);
+            ready.observe(8, crate::camera::CameraMode::Ego, true);
         }
         assert!(!ready.ready());
-        ready.observe(8, true);
+        ready.observe(8, crate::camera::CameraMode::Ego, true);
         assert!(ready.ready());
-        ready.observe(9, true);
+        ready.observe(9, crate::camera::CameraMode::Ego, true);
         assert!(!ready.ready());
+        for camera in [
+            crate::camera::CameraMode::Scene,
+            crate::camera::CameraMode::Full,
+            crate::camera::CameraMode::Ego,
+        ] {
+            for frame in 1..=3 {
+                ready.observe(9, camera, true);
+                assert_eq!(ready.ready(), frame == 3, "new camera {camera:?}");
+            }
+        }
     }
 
     #[derive(Resource, Default)]

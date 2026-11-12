@@ -79,17 +79,45 @@ fn site_origin(replay: &crate::replay::Replay, node: &ResourceNode) -> Option<(V
     Some((p + shoulder * 25.0, p))
 }
 
+pub(crate) fn placement(
+    replay: &crate::replay::Replay,
+    node: &ResourceNode,
+    ground: impl Fn(Vec2) -> f32,
+    ego: bool,
+) -> Option<Transform> {
+    let (origin, p) = site_origin(replay, node)?;
+    let scale = SITE_SCALE
+        * if ego {
+            super::iso_eye_ground::EYE_CRYSTAL_SCALE
+        } else {
+            1.0
+        };
+    Some(
+        Transform::from_xyz(origin.x, ground(origin) + 0.12, origin.y)
+            .with_rotation(Quat::from_rotation_y(route_yaw(replay, p)))
+            .with_scale(Vec3::splat(scale)),
+    )
+}
+
 /// The cryo outcrops' footprints on the ground in first person, where they
 /// stand at `iso_eye_ground::EYE_CRYSTAL_SCALE` of their size: center and
 /// radius (the model reaches about 19.4 units from its origin at scale 1).
 /// A function of the public map only.
 pub(crate) fn eye_footprints(replay: &crate::replay::Replay) -> Vec<(Vec2, f32)> {
+    eye_footprints_matching(replay, |_| true)
+}
+
+pub(crate) fn eye_footprints_matching(
+    replay: &crate::replay::Replay,
+    visible: impl Fn(&ResourceNode) -> bool,
+) -> Vec<(Vec2, f32)> {
     let radius = 19.4 * SITE_SCALE * super::iso_eye_ground::EYE_CRYSTAL_SCALE;
     replay
         .map
         .resources
         .iter()
         .filter(|n| !super::presentation::replaces_resource(&n.resource_type))
+        .filter(|n| visible(n))
         .filter_map(|n| site_origin(replay, n))
         .map(|(origin, _)| (origin, radius))
         .collect()
@@ -178,20 +206,15 @@ pub fn spawn_sites(
         // Seat messages omit exact node coordinates. Use only the published
         // zone center there, and keep the scene hidden until the seat's own
         // current observation includes this resource (see update_sites).
-        let Some(p) = node.position().or_else(|| {
-            replay
-                .map
-                .zones
-                .iter()
-                .find(|candidate| candidate.id == zone)
-                .map(|zone| Vec2::new(zone.x, zone.y))
-        }) else {
-            continue;
-        };
-        let Some((site_origin, _)) = site_origin(replay, node) else {
-            continue;
-        };
         let public_regions = regions::regions(replay);
+        let Some(transform) = placement(
+            replay,
+            node,
+            |p| super::surface_layers::height(p, &public_regions, replay, construction),
+            false,
+        ) else {
+            continue;
+        };
         super::surface_layers::spawn(
             &mut commands,
             construction,
@@ -204,18 +227,7 @@ pub fn spawn_sites(
                 super::iso_eye_ground::EyeScale::new(super::iso_eye_ground::EYE_CRYSTAL_SCALE),
                 WorldAssetRoot(server.load(SCENE)),
                 RenderLayers::layer(0),
-                Transform::from_xyz(
-                    site_origin.x,
-                    super::surface_layers::height(
-                        site_origin,
-                        &public_regions,
-                        replay,
-                        construction,
-                    ) + 0.12,
-                    site_origin.y,
-                )
-                .with_rotation(Quat::from_rotation_y(route_yaw(replay, p)))
-                .with_scale(Vec3::splat(SITE_SCALE)),
+                transform,
                 Visibility::Hidden,
             ),
         );

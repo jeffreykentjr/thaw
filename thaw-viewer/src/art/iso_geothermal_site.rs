@@ -69,6 +69,15 @@ const ROCKS_OUT: (f32, f32) = (-8.8, 5.6);
 /// Whether `p` lies on the scan rocks of a geothermal site, or within
 /// `margin` of them: a function of the public map only.
 pub(crate) fn on_rocks(replay: &crate::replay::Replay, p: Vec2, margin: f32) -> bool {
+    on_rocks_matching(replay, p, margin, |_| true)
+}
+
+pub(crate) fn on_rocks_matching(
+    replay: &crate::replay::Replay,
+    p: Vec2,
+    margin: f32,
+    visible: impl Fn(&ResourceNode) -> bool,
+) -> bool {
     let mut zones: Vec<u32> = replay
         .map
         .resources
@@ -77,6 +86,7 @@ pub(crate) fn on_rocks(replay: &crate::replay::Replay, p: Vec2, margin: f32) -> 
             n.resource_type == "geothermal_ore"
                 && !super::presentation::replaces_resource(&n.resource_type)
         })
+        .filter(|n| visible(n))
         .map(|n| n.zone_id)
         .collect();
     zones.dedup();
@@ -155,6 +165,27 @@ fn xenoflora_colony_center(replay: &crate::replay::Replay, node: &ResourceNode) 
     Some(contact - side * 10.0)
 }
 
+pub(crate) fn rock_placement(
+    replay: &crate::replay::Replay,
+    zone: u32,
+    ground: impl Fn(Vec2) -> f32,
+) -> Option<Transform> {
+    let (anchor, _, side) = layout(replay, zone)?;
+    Some(
+        Transform::from_xyz(anchor.x, ground(anchor) + 1.4, anchor.y)
+            .with_rotation(Quat::from_rotation_y(side.x.atan2(side.y))),
+    )
+}
+
+pub(crate) fn colony_placement(
+    replay: &crate::replay::Replay,
+    node: &ResourceNode,
+    ground: impl Fn(Vec2) -> f32,
+) -> Option<Transform> {
+    let at = xenoflora_colony_center(replay, node)?;
+    Some(Transform::from_xyz(at.x, ground(at) - 0.5, at.y).with_scale(Vec3::splat(0.42)))
+}
+
 pub(crate) fn spawn_sites(
     mut commands: Commands,
     replay: Res<ReplayRes>,
@@ -210,10 +241,11 @@ pub(crate) fn spawn_sites(
             continue;
         }
         zones.push(node.zone_id);
-        let Some((anchor, _, side)) = layout(replay, node.zone_id) else {
+        let Some(transform) = rock_placement(replay, node.zone_id, |p| {
+            super::surface_layers::height(p, &known_regions, replay, construction)
+        }) else {
             continue;
         };
-        let yaw = side.x.atan2(side.y);
         super::surface_layers::spawn(
             &mut commands,
             construction,
@@ -222,13 +254,7 @@ pub(crate) fn spawn_sites(
                 GeothermalSite(node.zone_id),
                 WorldAssetRoot(server.load(SCENE)),
                 RenderLayers::layer(0),
-                Transform::from_xyz(
-                    anchor.x,
-                    super::surface_layers::height(anchor, &known_regions, replay, construction)
-                        + 1.4,
-                    anchor.y,
-                )
-                .with_rotation(Quat::from_rotation_y(yaw)),
+                transform,
                 Visibility::Hidden,
             ),
         );
@@ -241,7 +267,9 @@ pub(crate) fn spawn_sites(
             && node.resource_type == "xenoflora_sample"
             && !super::presentation::replaces_resource(&node.resource_type)
     }) {
-        let Some(at) = xenoflora_colony_center(replay, node) else {
+        let Some(transform) = colony_placement(replay, node, |p| {
+            super::surface_layers::height(p, &known_regions, replay, construction)
+        }) else {
             continue;
         };
         super::surface_layers::spawn(
@@ -252,12 +280,7 @@ pub(crate) fn spawn_sites(
                 WarmCrevice(node.id),
                 WorldAssetRoot(server.load(XENO_SCENE)),
                 RenderLayers::layer(0),
-                Transform::from_xyz(
-                    at.x,
-                    super::surface_layers::height(at, &known_regions, replay, construction) - 0.5,
-                    at.y,
-                )
-                .with_scale(Vec3::splat(0.42)),
+                transform,
                 Visibility::Hidden,
             ),
         );

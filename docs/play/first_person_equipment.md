@@ -1,5 +1,17 @@
 # Close-view field equipment
 
+The accepted [interaction closeout](shots/interaction_closeout_2026_11_12.md)
+replaces the earlier bundled-resource stance described below. Contact points
+share actual mesh placement, the hand acquires a clear exterior face and works
+the lit airlock control port, and the camera stays outside station hulls and
+the crew's public stand areas. The sleeve continues below the visor; the rigid
+grip clears the HUD during contact holds. Complete First supply controls and
+exact replays pass on native and both browser renderers. Live view entry waits
+behind explicit preparation until the complete world is ready.
+
+The dated sections below preserve earlier checked states and their limits;
+their no-step policy and provisional test counts describe those checkpoints.
+
 ## Observed human work under review (2026-10-06)
 
 Complete First supply captures exposed empty hands while gathering and

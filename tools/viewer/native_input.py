@@ -92,6 +92,14 @@ class MutterInput:
     def button(self, pressed):
         self._session('NotifyPointerButton', f'(int32 272, {str(bool(pressed)).lower()})')
 
+    def scroll(self, delta):
+        if isinstance(delta, bool) or not isinstance(delta, (int, float)) or not math.isfinite(delta):
+            raise ValueError('Native wheel movement must be finite')
+        if delta == 0:
+            return
+        steps = round(delta / 40) or (1 if delta > 0 else -1)
+        self._session('NotifyPointerAxisDiscrete', f'(uint32 0, int32 {steps})')
+
     def close(self):
         if self.connection:
             if self.session:

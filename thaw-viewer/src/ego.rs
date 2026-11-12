@@ -66,6 +66,10 @@ const LOOK_DEG_PER_SECOND: f32 = 45.0;
 /// faster acceleration acquires a creature that came into view a third of
 /// a second before the beam, while easing the start and stop of the look.
 const PITCH_DEG_PER_SECOND: f32 = 270.0;
+/// Work reaches use gentler pitch starts and stops for the short hold and
+/// recovery. A commanded approach to a visible landmark keeps the normal
+/// acceleration so it can acquire that work before arrival.
+const WORK_PITCH_ACCEL: f32 = 180.0;
 /// Enough acceleration to acquire a 45-degree pitch change in about 0.3
 /// seconds, including braking, without an instantaneous change of rate.
 const REPEL_PITCH_ACCEL: f32 = 2160.0;
@@ -122,6 +126,14 @@ pub struct EgoLook {
     pub enabled: bool,
     pub yaw: f32,
     pub pitch: f32,
+}
+
+fn with_mouse_look(mut eye: Transform, look: Option<&EgoLook>) -> Transform {
+    if let Some(look) = look.filter(|look| look.enabled) {
+        eye.rotation =
+            Quat::from_rotation_y(look.yaw) * eye.rotation * Quat::from_rotation_x(look.pitch);
+    }
+    eye
 }
 
 pub fn mouse_look(
@@ -264,6 +276,208 @@ fn repair_target(replay: &Replay, view: EgoInputs, k: usize, tick: f32) -> Optio
     .then_some(at)
 }
 
+/// Prepare a look down on an observed resource arrival. Only the public
+/// destination center and currently visible resource kinds matter here;
+/// unresolved or unseen node placements cannot steer this preparation.
+fn arrival_zone(replay: &Replay, scientist: usize, tick: f32) -> Option<u32> {
+    let actor = replay.try_frame(tick)?.agents.get(scientist)?;
+    let action = verb(&actor.action);
+    if !matches!(action, "" | "idle" | "noop" | "move") {
+        return None;
+    }
+    let parse_zone = |target: Option<&str>| target?.strip_prefix("zone ")?.parse::<u32>().ok();
+    let zone = if action == "move"
+        && let Some(zone) = parse_zone(actor.target.as_deref())
+    {
+        zone
+    } else {
+        // A completed keyboard step can still read Move with no remaining
+        // destination. It must not erase the last observed route's arrival.
+        let zone = replay
+            .frames
+            .iter()
+            .rev()
+            .filter(|frame| frame.tick as f32 <= tick)
+            .take_while(|frame| tick - frame.tick as f32 <= HOLD_TICKS)
+            .filter_map(|frame| frame.agents.get(scientist))
+            .take_while(|agent| matches!(verb(&agent.action), "" | "idle" | "noop" | "move"))
+            .filter(|agent| verb(&agent.action) == "move")
+            .find_map(|agent| parse_zone(agent.target.as_deref()))?;
+        if actor.zone != Some(zone) {
+            return None;
+        }
+        zone
+    };
+    Some(zone)
+}
+
+fn resource_arrival(replay: &Replay, view: EgoInputs, scientist: usize, tick: f32) -> Option<Vec2> {
+    let zone = arrival_zone(replay, scientist, tick)?;
+    let destination = replay
+        .map
+        .zones
+        .iter()
+        .find(|site| site.id == zone && !site.is_outpost)?;
+    if view
+        .fog
+        .is_some_and(|fog| !crate::art::regions::region_known(fog, zone))
+    {
+        return None;
+    }
+    replay
+        .map
+        .resources
+        .iter()
+        .any(|node| {
+            node.zone_id == zone
+                && matches!(
+                    node.resource_type.as_str(),
+                    "geothermal_ore" | "cryo_crystal" | "xenoflora_sample"
+                )
+                && !crate::art::presentation::replaces_resource(&node.resource_type)
+                && view.fog.is_none_or(|fog| {
+                    !fog.on
+                        || fog.node(node.id).is_some_and(|known| {
+                            known.state == crate::overlay_fog::FogState::InView
+                        })
+                })
+        })
+        .then_some(Vec2::new(destination.x, destination.y))
+}
+
+/// Resolve observed gather work or a visible landmark during arrival.
+/// Filter the public placement inputs to currently visible resources so
+/// unseen nodes cannot remove or move the surface used for preparation.
+fn resource_work_geometry(
+    replay: &Replay,
+    view: EgoInputs,
+    k: usize,
+    tick: f32,
+    crystal_only: bool,
+    aspect: f32,
+    ground: impl Fn(Vec2) -> f32 + Copy,
+) -> Option<(u64, Vec3, Vec2)> {
+    let actor = replay.try_frame(tick)?.agents.get(k)?;
+    let selected = (verb(&actor.action) == "gather")
+        .then(|| {
+            actor
+                .target
+                .as_deref()?
+                .strip_prefix("node ")?
+                .parse::<u64>()
+                .ok()
+        })
+        .flatten();
+    let destination = if let Some(id) = selected {
+        let node = replay.map.resources.iter().find(|node| node.id == id)?;
+        let zone = replay
+            .map
+            .zones
+            .iter()
+            .find(|zone| zone.id == node.zone_id)?;
+        Vec2::new(zone.x, zone.y)
+    } else {
+        resource_arrival(replay, view, k, tick)?
+    };
+    // Preparation is an observed-state decision. Interpolating toward the
+    // next frame here would enable it earlier than a replay prefix can.
+    let observed = Vec2::new(actor.x?, actor.y?);
+    // A commanded walk needs enough lead for the existing bounded turn
+    // before its first work beat. This does not enlarge the physical step.
+    let early = actor.own_action_observed || aspect < 16.0 / 9.0;
+    let look_range = if verb(&actor.action) == "move" {
+        if early { f32::INFINITY } else { LEAN_MAX * 3.0 }
+    } else {
+        LEAN_MAX * 2.0
+    };
+    if observed.distance(destination) > look_range {
+        return None;
+    }
+    let frame = replay.try_frame(tick)?;
+    let mut map = replay.map.clone();
+    map.resources.retain(|node| {
+        frame
+            .nodes
+            .as_ref()
+            .is_some_and(|nodes| nodes.iter().any(|known| known.id == node.id))
+            && view.fog.is_none_or(|fog| {
+                crate::art::regions::region_known(fog, node.zone_id)
+                    && (!fog.on
+                        || fog.node(node.id).is_some_and(|known| {
+                            known.state == crate::overlay_fog::FogState::InView
+                        }))
+            })
+    });
+    let public = Replay {
+        map,
+        episode: replay.episode.clone(),
+        ..default()
+    };
+    let node = public
+        .map
+        .resources
+        .iter()
+        .filter(|node| selected.is_none_or(|id| id == node.id))
+        .filter(|node| {
+            matches!(
+                node.resource_type.as_str(),
+                "cryo_crystal" | "geothermal_ore" | "xenoflora_sample"
+            )
+        })
+        .filter(|node| !crystal_only || node.resource_type == "cryo_crystal")
+        .filter(|node| !crate::art::presentation::replaces_resource(&node.resource_type))
+        .filter(|node| {
+            public
+                .map
+                .zones
+                .iter()
+                .any(|zone| zone.id == node.zone_id && Vec2::new(zone.x, zone.y) == destination)
+        })
+        .min_by_key(|node| {
+            (
+                match node.resource_type.as_str() {
+                    "cryo_crystal" => 0,
+                    "xenoflora_sample" => 1,
+                    _ => 2,
+                },
+                node.id,
+            )
+        })?;
+    let heading = arrival_direction(replay, k, tick, destination);
+    let reach = gather_reach(&node.resource_type);
+    gather_geometry(&public, view.fog, node, destination, heading, reach, ground)
+        .map(|(surface, stance)| (node.id, surface, stance))
+}
+
+fn gather_heading(replay: &Replay, k: usize, tick: f32, heading: Vec2, aspect: f32) -> Vec2 {
+    let owned = replay
+        .try_frame(tick)
+        .and_then(|frame| frame.agents.get(k))
+        .is_some_and(|actor| actor.own_action_observed);
+    if owned {
+        heading
+    } else {
+        let side = if aspect < 16.0 / 9.0 {
+            17.0
+        } else {
+            GATHER_LOOK_SIDE_DEG
+        };
+        Vec2::from_angle(side.to_radians()).rotate(heading)
+    }
+}
+
+fn panel_heading(replay: &Replay, k: usize, tick: f32, heading: Vec2, aspect: f32) -> Vec2 {
+    let owned = replay
+        .try_frame(tick)
+        .and_then(|frame| frame.agents.get(k))
+        .is_some_and(|actor| actor.own_action_observed);
+    if !owned && aspect < 16.0 / 9.0 {
+        Vec2::from_angle(8.0_f32.to_radians()).rotate(heading)
+    } else {
+        heading
+    }
+}
+
 /// The heading at `tick`, if the scientist has one there: the way it walked
 /// over the last `STEP_TICKS`, else toward the work its beat plays at
 /// (`beat_site`), else toward what its action works. The walk is along the
@@ -277,11 +491,13 @@ pub fn raw_heading(
     tick: f32,
     ahead: bool,
 ) -> Option<Vec2> {
-    raw_heading_from(replay, view, k, tick, ahead, None)
+    raw_heading_from(replay, view, k, tick, ahead, None, false, 16.0 / 9.0)
 }
 
 /// The history supplies its already sampled eye, avoiding a second history
-/// evaluation while it computes the targets of a step.
+/// evaluation while it computes the targets of a step. Local work aim belongs
+/// to the eye; the body retains its walking and whole-body beat heading.
+#[allow(clippy::too_many_arguments)]
 fn raw_heading_from(
     replay: &Replay,
     view: EgoInputs,
@@ -289,9 +505,12 @@ fn raw_heading_from(
     tick: f32,
     ahead: bool,
     sampled_eye: Option<Vec2>,
+    local_work: bool,
+    aspect: f32,
 ) -> Option<Vec2> {
     use crate::art::motion_plan;
     let p = replay.agent_position(k, tick)?;
+    let narrow = aspect < 16.0 / 9.0;
     if let Some(layout) = crate::art::station_layout::inputs(replay).filter(|layout| {
         layout.joint_work_stance()
             && view
@@ -329,6 +548,139 @@ fn raw_heading_from(
         };
         return (layout.bays[k % 4].task_focus.xz() - from).try_normalize();
     }
+    if local_work
+        && let Some(outpost) = replay.map.zones.iter().find(|zone| zone.is_outpost)
+        && view
+            .fog
+            .is_none_or(|fog| crate::art::regions::region_known(fog, outpost.id))
+        && crate::art::station_layout::inputs(replay).is_none()
+        && let Some(agent) = replay.try_frame(tick).and_then(|frame| frame.agents.get(k))
+        && (agent.own_action_observed
+            || narrow
+            || view.anchors.is_none_or(|anchors| anchors.service.is_none()))
+        && ((verb(&agent.action) == "move"
+            && agent.target.as_deref() == Some(&format!("zone {}", outpost.id))
+            && (agent.own_action_observed
+                || narrow
+                || p.distance(Vec2::new(outpost.x, outpost.y)) <= STATION_REACH))
+            || ((agent.own_action_observed || narrow)
+                && verb(&agent.action) != "move"
+                && arrival_zone(replay, k, tick) == Some(outpost.id))
+            || (agent.zone == Some(outpost.id)
+                && verb(&agent.action) != "move"
+                && work_beat_impl(replay, k, tick, local_work).is_some_and(|(beat, _)| {
+                    matches!(beat.kind, BeatKind::Process | BeatKind::Deposit)
+                })))
+    {
+        // An observed return already identifies the public station. Acquire
+        // its exterior work facing along the route, through the bounded turn
+        // integrator, rather than waiting for a short hand gesture to turn us.
+        let panel = view
+            .anchors
+            .and_then(|anchors| anchors.work_panel())
+            .map(|p| p.xz() - Vec2::new(outpost.x, outpost.y))
+            .unwrap_or(Vec3::from_array(crate::art::work_surface::STATION_PANEL).xz());
+        let center = Vec2::new(outpost.x, outpost.y);
+        let kind = work_beat_impl(replay, k, tick, local_work)
+            .map_or(BeatKind::Process, |(beat, _)| beat.kind);
+        let site = view
+            .anchors
+            .and_then(|anchors| anchors.service)
+            .and_then(|service| service.contact(kind))
+            .map_or(center + panel, |point| point.xz());
+        let from = if (agent.own_action_observed || narrow) && agent.zone == Some(outpost.id) {
+            sampled_eye.unwrap_or_else(|| observed_apron(replay, view.fog, k, p))
+        } else {
+            crate::agents::compact_apron_position(replay, k, center)
+        };
+        let spot = if let Some(service) = view.anchors.and_then(|anchors| anchors.service) {
+            service_stand(replay, from, site, service.outward)?
+        } else {
+            compact_panel_stand(replay, k, from, site, panel.normalize_or_zero())
+                .unwrap_or(site + panel.normalize_or_zero() * STAND_REACH)
+        };
+        return (site - spot)
+            .try_normalize()
+            .map(|heading| panel_heading(replay, k, tick, heading, aspect));
+    }
+    if local_work
+        && !moving_at(replay, k, tick)
+        && let Some((beat, _)) = work_beat_impl(replay, k, tick, local_work)
+        && authored_gather(replay, beat)
+        && let Some(site) = beat_site(replay, view, beat, tick, p)
+    {
+        let from = beat
+            .surface
+            .and_then(|surface| surface.approach)
+            .map(|approach| approach.at)
+            .unwrap_or_else(|| legacy_gather_spot(replay, view.fog, beat, site));
+        // The terrain-cleared eye may start farther from the planned stance
+        // than the allowed lean. Aim from the stance that step can acquire.
+        let from = sampled_eye.map_or(from, |eye| {
+            eye + (from - eye).clamp_length_max(GATHER_STEP_MAX)
+        });
+        let heading = (site - from).try_normalize()?;
+        // Leave the work left of the visor center so the full right-hand
+        // grip, rather than only its contacting tip, clears the team panel.
+        return Some(gather_heading(replay, k, tick, heading, aspect));
+    }
+    if local_work
+        && (work_beat(replay, k, tick).is_none() || moving_at(replay, k, tick))
+        && let Some((_, target, stance)) =
+            resource_work_geometry(replay, view, k, tick, false, aspect, |_| 0.0)
+    {
+        // Acquire the destination's clear work bearing. Carrying today's
+        // eased walking displacement into that destination would sweep this
+        // target across the landmark, then reverse at the first hand beat.
+        return (target.xz() - stance)
+            .try_normalize()
+            .map(|heading| gather_heading(replay, k, tick, heading, aspect));
+    }
+    if local_work {
+        let active = work_beat_impl(replay, k, tick, true)
+            .filter(|(beat, _)| beat.kind == BeatKind::Repel)
+            .and_then(|(beat, _)| beat.zone);
+        let intent = replay
+            .try_frame(tick)
+            .and_then(|frame| frame.agents.get(k))
+            .filter(|actor| verb(&actor.action) == "repel")
+            .and_then(|actor| actor.target.as_deref())
+            .and_then(|target| target.strip_prefix("zone "))
+            .and_then(|zone| zone.parse::<u32>().ok());
+        if let Some(zone) = active.or(intent) {
+            // Prepare from observed intent before a finite hand beat. The
+            // camera can have moved clear of the creature, so its logical
+            // scientist's position is not the origin of this look.
+            let from = match sampled_eye {
+                Some(eye) => eye,
+                None => {
+                    let (placed, _) = eye_spot(replay, view.fog, k, tick)?;
+                    let history = view
+                        .fog
+                        .filter(|fog| fog.on)
+                        .map_or(FogHistory::Off, FogHistory::Current);
+                    placed
+                        + with_history(replay, None, history, view.anchors, k, |h| {
+                            h.eased_push(tick)
+                        })
+                }
+            };
+            let site = replay
+                .try_frame(tick)?
+                .fauna
+                .iter()
+                .filter(|fauna| {
+                    fauna.zone == Some(zone)
+                        && view.fog.is_none_or(|fog| !fog.fauna_hidden(fauna.id))
+                })
+                .map(|fauna| Vec2::new(fauna.x, fauna.y))
+                .min_by(|a, b| {
+                    a.distance_squared(from)
+                        .total_cmp(&b.distance_squared(from))
+                })?;
+            return (site - from).try_normalize();
+        }
+    }
     let lead = if ahead {
         motion_plan::HEADING_LEAD_SECONDS * crate::fx::tick_rate(&replay.episode)
     } else {
@@ -365,9 +717,59 @@ fn raw_heading_from(
     }
     // The eye stands where the suit is drawn: on the station's apron there.
     let from = observed_apron(replay, view.fog, k, p);
-    if let Some((beat, _)) = work_beat(replay, k, tick)
-        && let Some(site) = beat_site(replay, view, beat, tick, from)
+    if let Some(agent) = replay.try_frame(tick).and_then(|frame| frame.agents.get(k))
+        && !agent.own_action_observed
+        && verb(&agent.action) == "gather"
+        && work_beat_impl(replay, k, tick, local_work).is_none()
+        && let Some(id) = agent
+            .target
+            .as_deref()
+            .and_then(|s| s.strip_prefix("node "))
+            .and_then(|s| s.parse::<u64>().ok())
+        && let Some(node) = replay.map.resources.iter().find(|node| node.id == id)
+        && !crate::art::presentation::replaces_resource(&node.resource_type)
+        && view.fog.is_none_or(|fog| {
+            !fog.on
+                || fog
+                    .node(id)
+                    .is_some_and(|node| node.state == crate::overlay_fog::FogState::InView)
+        })
+        && let Some(site) = crate::art::work_surface::resource(replay, node, |_| 0.0)
+        && let Some(heading) = (site.xz() - from).try_normalize()
     {
+        return Some(heading);
+    }
+    if (!local_work || !moving_at(replay, k, tick))
+        && let Some((beat, _)) = work_beat_impl(replay, k, tick, local_work)
+        && let Some(site) = if !local_work
+            && beat.kind == BeatKind::Process
+            && crate::art::station_layout::inputs(replay).is_none()
+            && view.anchors.is_none_or(|a| a.service.is_none())
+        {
+            view.anchors
+                .and_then(|a| a.stack_top)
+                .map(|p| p.xz())
+                .or_else(|| {
+                    replay
+                        .map
+                        .zones
+                        .iter()
+                        .find(|z| z.is_outpost)
+                        .map(|z| Vec2::new(z.x, z.y))
+                })
+        } else {
+            beat_site(replay, view, beat, tick, from)
+        }
+    {
+        let from = beat
+            .surface
+            .and_then(|surface| surface.approach)
+            .map(|approach| approach.at)
+            .or_else(|| {
+                authored_gather(replay, beat)
+                    .then(|| legacy_gather_spot(replay, view.fog, beat, site))
+            })
+            .unwrap_or(from);
         let to = site - from;
         if to.length() > FACE_MIN {
             return Some(to.normalize());
@@ -392,7 +794,16 @@ pub struct EgoInputs<'a> {
 /// of frames at or before `tick`. None while it walks on (its pose stops
 /// there too).
 pub fn work_beat(replay: &Replay, k: usize, tick: f32) -> Option<(&Beat, f32)> {
-    let (beat, u) = replay.table::<BeatTable>()?.active(k, tick)?;
+    work_beat_impl(replay, k, tick, true)
+}
+
+fn work_beat_impl(replay: &Replay, k: usize, tick: f32, local: bool) -> Option<(&Beat, f32)> {
+    let table = replay.table::<BeatTable>()?;
+    let (beat, u) = if local {
+        table.first_person_active(k, tick)
+    } else {
+        table.active(k, tick)
+    }?;
     let walking = replay
         .try_frame(tick)?
         .agents
@@ -417,10 +828,15 @@ pub fn beat_site(
         BeatKind::Gather => {
             if beat.observed_gather() {
                 crate::fx::beats::frozen_gather_site(replay, beat, view.fog, tick, true)?;
-                return beat.surface.map(|surface| surface.at);
+                return beat.surface.map(|surface| surface.eye.xz());
             }
             let id = beat.node?;
             let node = replay.map.resources.iter().find(|n| n.id == id)?;
+            if authored_gather(replay, beat)
+                && let Some((point, _)) = legacy_gather_geometry(replay, view.fog, beat, |_| 0.0)
+            {
+                return Some(point.xz());
+            }
             crate::art::iso_effects::node_work_point(replay, node)
         }
         BeatKind::Deposit | BeatKind::Process => {
@@ -449,7 +865,11 @@ pub fn beat_site(
             // would fill the frame with the dome a few units away.
             let anchor = view.anchors.and_then(|a| {
                 if beat.kind == BeatKind::Process {
-                    a.stack_top
+                    if local_process(replay, beat) {
+                        a.work_panel()
+                    } else {
+                        a.stack_top
+                    }
                 } else {
                     a.door
                 }
@@ -467,6 +887,47 @@ pub fn beat_site(
                     .total_cmp(&b.distance_squared(from))
             }),
     }
+}
+
+/// Aim unturned local work from the same cleared, stepped eye drawn by the
+/// camera. Loaded work that supplies its own facing keeps that composition.
+fn work_heading_at(
+    replay: &ReplayRes,
+    view: EgoInputs,
+    k: usize,
+    tick: f32,
+    at: Vec2,
+    aspect: f32,
+) -> Option<Vec2> {
+    if moving_at(replay, k, tick) {
+        return None;
+    }
+    let (beat, _) = work_beat_impl(replay, k, tick, true)?;
+    let owned = replay.try_frame(tick)?.agents.get(k)?.own_action_observed;
+    // Authored replacement sites can supply a visible frozen contact without
+    // a camera approach. They still need the bearing from this actual eye.
+    let gather = owned && beat.kind == BeatKind::Gather;
+    if !gather && !local_panel_work(replay, beat) {
+        return None;
+    }
+    if beat.kind == BeatKind::Process
+        && aspect >= 16.0 / 9.0
+        && replay
+            .try_frame(tick)?
+            .agents
+            .get(k)
+            .is_none_or(|actor| !actor.own_action_observed)
+    {
+        return None;
+    }
+    let eye = Vec3::new(at.x, ground(replay, view.fog, at) + EYE_HEIGHT, at.y);
+    let site = work_site(replay, view.fog, view.anchors, beat, tick, eye)?.xz();
+    let heading = (site - at).try_normalize()?;
+    Some(if gather {
+        gather_heading(replay, k, tick, heading, aspect)
+    } else {
+        panel_heading(replay, k, tick, heading, aspect)
+    })
 }
 
 /// The heading held at `tick`: the newest raw heading at or before it, else
@@ -1016,7 +1477,22 @@ impl History<'_> {
             );
             placed + self.eased_push(t)
         });
-        let raw = raw_heading_from(self.replay, view, self.k, t, false, eye);
+        let aimed = match (self.pitched, eye) {
+            (Some(replay), Some(at)) => {
+                let work =
+                    work_offset_in(replay, fog.as_ref(), self.fog, self.anchors, self.k, t, at);
+                if work.face.is_none() {
+                    let at = clear_physical_station(replay, fog.as_ref(), at + work.step);
+                    work_heading_at(replay, view, self.k, t, at, self.aspect)
+                } else {
+                    None
+                }
+            }
+            _ => None,
+        };
+        let raw = aimed.or_else(|| {
+            raw_heading_from(self.replay, view, self.k, t, false, eye, true, self.aspect)
+        });
         let targets = match (self.pitched, eye) {
             (Some(replay), Some(at)) => {
                 // Heading and pitch share the eye rendered at this step.
@@ -1092,6 +1568,75 @@ impl History<'_> {
         );
         let mut rate = look.rate;
         rate.x = eased_rate(error.x, rate.x, dt, TURN_DEG_PER_SECOND);
+        let tick = self.grid.tick(i);
+        let fog = self.fog_at(tick);
+        let known = |zone| {
+            fog.as_ref()
+                .is_none_or(|fog| crate::art::regions::region_known(fog, zone))
+        };
+        let loaded = crate::art::station_layout::inputs(self.replay)
+            .is_some_and(|layout| known(layout.zone));
+        let service = self
+            .anchors
+            .is_some_and(|anchors| anchors.service.is_some())
+            && self
+                .replay
+                .map
+                .zones
+                .iter()
+                .any(|zone| zone.is_outpost && known(zone.id));
+        let resource_pitch = resource_work_geometry(
+            self.replay,
+            EgoInputs {
+                fog: fog.as_ref(),
+                anchors: self.anchors,
+            },
+            self.k,
+            tick,
+            false,
+            self.aspect,
+            |_| 0.0,
+        )
+        .is_some();
+        let resource_arrival = resource_pitch
+            && self
+                .replay
+                .try_frame(tick)
+                .and_then(|frame| frame.agents.get(self.k))
+                .is_some_and(|actor| verb(&actor.action) == "move");
+        // Observed intent can precede a finite hand beat, or be interrupted
+        // before one starts. Its look and recovery still need a gentle rate.
+        let since = tick - APPROACH_OUT * self.grid.hz;
+        let first = self
+            .replay
+            .frames
+            .partition_point(|frame| (frame.tick as f32) < since)
+            .saturating_sub(1);
+        let last = self
+            .replay
+            .frames
+            .partition_point(|frame| frame.tick as f32 <= tick);
+        let recent_gather = self.replay.frames[first..last].iter().any(|frame| {
+            frame
+                .agents
+                .get(self.k)
+                .is_some_and(|actor| verb(&actor.action) == "gather")
+        });
+        let work_pitch = !loaded
+            && !service
+            && !resource_arrival
+            && (recent_gather
+                || self.replay.table::<BeatTable>().is_some_and(|table| {
+                    table
+                        .first_person_weighted(self.k, tick, 1.0, APPROACH_OUT * self.grid.hz)
+                        .any(|(beat, weight)| {
+                            weight > 0.0
+                                && matches!(
+                                    beat.kind,
+                                    BeatKind::Gather | BeatKind::Process | BeatKind::Deposit
+                                )
+                        })
+                }));
         rate.y = if repel || rate.y.abs() > LOOK_DEG_PER_SECOND {
             eased_rate_with_accel(
                 error.y,
@@ -1104,9 +1649,17 @@ impl History<'_> {
                 },
                 REPEL_PITCH_ACCEL,
             )
+        } else if work_pitch {
+            eased_rate_with_accel(error.y, rate.y, dt, LOOK_DEG_PER_SECOND, WORK_PITCH_ACCEL)
         } else {
             eased_rate(error.y, rate.y, dt, LOOK_DEG_PER_SECOND)
         };
+        // When departing work, recover yaw and pitch under one walking
+        // speed budget. Separate full rates made this diagonal return
+        // faster than ordinary travel.
+        if !repel && recent_gather && !resource_pitch && moving_at(self.replay, self.k, tick) {
+            rate = rate.clamp_length_max(TURN_DEG_PER_SECOND);
+        }
         let moved = rate * ticks / self.grid.hz;
         let angle = look.angle + moved.x;
         let mut next = Look {
@@ -1446,24 +1999,10 @@ pub fn fit_ego_camera(
             });
         }
     }
-    if let Some(probe) = probe {
-        let at = clear_of_drawn_station(&replay, probe.ground(&replay.map));
-        #[cfg(not(target_arch = "wasm32"))]
-        if std::env::var_os("THAW_EGO_DEBUG").is_some() {
-            eprintln!("ego probe at {} from {}", at, probe.ground(&replay.map));
-        }
-        let eye = Vec3::new(
-            at.x,
-            ground(&replay, fog.as_deref(), at) + EYE_HEIGHT + probe.lift,
-            at.y,
-        );
-        *transform = eye_transform(eye, probe.heading(), probe.pitch_deg);
-        return;
-    }
     let tick = pb.as_ref().map_or(0.0, |p| p.tick);
     let k = ego_scientist(&replay, focus.map_or(Focus::Team, |f| *f));
     let seconds = clock.map_or(tick / crate::fx::DEFAULT_TICK_RATE, |c| c.t);
-    if let Some(eye) = eye_pose_with_aspect(
+    if let Some(eye) = presented_eye_pose(
         &replay,
         fog.as_deref(),
         eye_fog.history(fog.as_deref()),
@@ -1472,14 +2011,65 @@ pub fn fit_ego_camera(
         tick,
         seconds,
         aspect,
+        window.height(),
+        probe.as_deref(),
+        look.as_deref(),
     ) {
         *transform = eye;
-        if let Some(look) = look.filter(|look| look.enabled) {
-            transform.rotation = Quat::from_rotation_y(look.yaw)
-                * transform.rotation
-                * Quat::from_rotation_x(look.pitch);
-        }
     }
+}
+
+/// The eye shared by the drawn camera and first-person effects, including
+/// viewport framing, manual probes and the player's current mouse look.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn presented_eye_pose(
+    replay: &ReplayRes,
+    fog: Option<&FogView>,
+    history: FogHistory,
+    anchors: Option<&StationAnchors>,
+    k: usize,
+    tick: f32,
+    seconds: f32,
+    aspect: f32,
+    height: f32,
+    probe: Option<&EgoAt>,
+    look: Option<&EgoLook>,
+) -> Option<Transform> {
+    if let Some(probe) = probe {
+        let at = clear_of_drawn_station(replay, probe.ground(&replay.map));
+        #[cfg(not(target_arch = "wasm32"))]
+        if std::env::var_os("THAW_EGO_DEBUG").is_some() {
+            eprintln!("ego probe at {} from {}", at, probe.ground(&replay.map));
+        }
+        let eye = Vec3::new(
+            at.x,
+            ground(replay, fog, at) + EYE_HEIGHT + probe.lift,
+            at.y,
+        );
+        return Some(eye_transform(eye, probe.heading(), probe.pitch_deg));
+    }
+    eye_pose_with_aspect(replay, fog, history, anchors, k, tick, seconds, aspect).map(|mut eye| {
+        // Fixed-width player panels take more of a short viewport. Reserve
+        // the clear space beside the team channel and above the action bar,
+        // with the same causal work ramp as the existing approach.
+        let short = short_view_weight(height);
+        if short > 0.0 && matches!(history, FogHistory::Seat(_, _)) {
+            let work = work_pulls(replay, k, tick, false)
+                .into_iter()
+                .filter(|(beat, _)| beat.kind == BeatKind::Gather)
+                .map(|(_, weight)| weight)
+                .fold(0.0_f32, f32::max);
+            let weight = short * work;
+            eye.rotation *= Quat::from_rotation_y((10.0 * weight).to_radians())
+                * Quat::from_rotation_x((-6.0 * weight).to_radians());
+        }
+        with_mouse_look(eye, look)
+    })
+}
+
+fn short_view_weight(height: f32) -> f32 {
+    let weight = ((540.0 - height) / 60.0).clamp(0.0, 1.0);
+    weight * weight * (3.0 - 2.0 * weight)
 }
 
 /// The first-person eye of scientist `k` at `tick`: at its drawn position
@@ -1487,6 +2077,7 @@ pub fn fit_ego_camera(
 /// along its eased heading, pitched toward its work while a work beat
 /// plays (`eye_look`). A pure function of the view's replay up to `tick`,
 /// so the effects that start at the eye (`fx::beats`) and the camera agree.
+#[cfg(test)]
 pub fn eye_pose(
     replay: &ReplayRes,
     fog: Option<&FogView>,
@@ -1516,26 +2107,73 @@ fn eye_pose_with_aspect(
     });
     // The step in to the work: one offset, applied here only, after the
     // eased eye.
-    let work = work_offset(replay, fog, anchors, k, tick, at);
+    let work = work_offset_in(replay, fog, history, anchors, k, tick, at);
     let loaded = crate::art::station_layout::inputs(replay).is_some_and(|layout| {
         fog.is_none_or(|fog| crate::art::regions::region_known(fog, layout.zone))
     });
-    let work_height = if loaded {
+    let pulls = work_pulls(replay, k, tick, false);
+    let gather = pulls
+        .iter()
+        .filter(|(beat, _)| authored_gather(replay, beat))
+        .map(|(_, w)| *w)
+        .fold(0.0_f32, f32::max);
+    let owned = replay
+        .try_frame(tick)
+        .and_then(|frame| frame.agents.get(k))
+        .is_some_and(|actor| actor.own_action_observed);
+    let gather_pitch = pulls
+        .iter()
+        .filter(|(beat, _)| authored_gather(replay, beat))
+        .map(|(beat, weight)| {
+            let plant = beat
+                .node
+                .and_then(|id| replay.map.resources.iter().find(|node| node.id == id))
+                .is_some_and(|node| node.resource_type == "xenoflora_sample");
+            (if aspect < 16.0 / 9.0 {
+                if owned {
+                    0.0
+                } else if plant {
+                    // The first approach leaves room below notifications.
+                    // Settle a little farther after contact so subsequent
+                    // strokes keep the complete cuff above the scrubber.
+                    let after_contact = tick - beat.start - beat.length * crate::fx::beats::IMPACT;
+                    let settle = (after_contact
+                        / (APPROACH_IN * crate::fx::tick_rate(&replay.episode)))
+                    .clamp(0.0, 1.0);
+                    3.75 + 1.25 * settle * settle * (3.0 - 2.0 * settle)
+                } else {
+                    7.0
+                }
+            } else if plant {
+                9.0
+            } else {
+                11.5
+            }) * weight
+        })
+        .fold(0.0_f32, f32::max);
+    let process = pulls.iter().any(|(beat, _)| local_panel_work(replay, beat));
+    let work_height = if loaded || gather > 0.0 || process {
         loaded_work_height(replay, history, anchors, k, tick)
     } else if work.step == Vec2::ZERO {
         0.0
     } else {
         ground(replay, fog, at + work.step) - ground(replay, fog, at)
     };
-    let at = at + work.step;
+    let work_at = at + work.step;
+    let at = clear_physical_station(replay, fog, work_at);
+    let correction_height = ground(replay, fog, at) - ground(replay, fog, work_at);
     let eye = Vec3::new(
         at.x,
-        terrain_height + work_height + EYE_HEIGHT - work.drop
+        terrain_height + work_height + correction_height + EYE_HEIGHT - work.drop
             + bob(walk_amount(replay, k, tick), seconds),
         at.y,
     );
     let look = eye_look_with_aspect(replay, Some(replay), history, anchors, k, tick, aspect);
-    Some(eye_transform(eye, work.turn(look.heading), look.pitch))
+    Some(eye_transform(
+        eye,
+        work.turn(look.heading),
+        look.pitch + gather_pitch,
+    ))
 }
 
 /// A work step can cross the lip of an actual raised pad. Its instantaneous
@@ -1565,7 +2203,7 @@ fn loaded_work_height(
         let Some(at) = eye_ground(replay, fog.as_ref(), history, anchors, k, at_tick) else {
             continue;
         };
-        let work = work_offset(replay, fog.as_ref(), anchors, k, at_tick, at);
+        let work = work_offset_in(replay, fog.as_ref(), history, anchors, k, at_tick, at);
         let delta = ground(replay, fog.as_ref(), at + work.step) - ground(replay, fog.as_ref(), at);
         let u = age / span;
         let w = u * u * (1.0 - u) * (1.0 - u);
@@ -1626,24 +2264,19 @@ fn eye_ground(
     Some(here + push)
 }
 
-/// While a deposit plays at the station's door, the eye steps in so the
-/// glove can reach it (a process keeps the eye as it is): to a spot
-/// `STAND_REACH` on the ground from the door, chosen so the eye neither stands on nor looks
-/// through an authored site (`work_blocked`), as near straight back along
-/// its look as allows, bending by `BEND` to the door's panel. A gather
-/// keeps the eye where it stands and dips it by `GATHER_DIP`, its look left
-/// to the heading, which already faces the node; at the door the look
-/// turns toward the work, by at most `WORK_TURN_MAX`.
-/// The step eases in over `APPROACH_IN` from a beat's start, so the glove
-/// reaches the work by the impact, holds while the scientist's action is
-/// still work, and eases back over `APPROACH_OUT` once it is not. Each
-/// recent beat pulls toward its own work by its own weight, so the eye
-/// moves on smoothly between them. A beat that starts while the scientist
-/// walks, and a repel, keep the eye where it is. The eye comes this close
-/// to the station's door when it deposits or processes: the station's
-/// clearance is for walking past, not for work at the door.
+/// Acquire a clear stance at a known work surface. Gather approaches retain
+/// the arrival facing and observed geometry; compact station work uses its
+/// exterior control port. The step and dip reach their pose at impact, hold
+/// while work continues, and recover causally after departure. Recorded
+/// scientist positions remain unchanged.
 const STAND_REACH: f32 = 5.5;
 const LEAN_MAX: f32 = 24.0;
+/// The clear resource stance is planned from the logical node. Give the
+/// eye room to acquire it from its normal co-located separation as well.
+const GATHER_STEP_MAX: f32 = LEAN_MAX + 4.0;
+/// Covers the measured western-apron approach to the compact panel.
+/// The step still needs a clear exterior segment and causal recovery.
+const COMPACT_PANEL_STEP: f32 = 34.0;
 /// How far the eye drops while working: a dip toward a node, a bend to the
 /// door's panel.
 const GATHER_DIP: f32 = 3.0;
@@ -1652,6 +2285,9 @@ const APPROACH_IN: f32 = 0.45;
 /// The most the look turns from the scientist's heading toward its work,
 /// degrees: within the eye's turn limit over the step's ease.
 const WORK_TURN_MAX: f32 = 30.0;
+/// Reserve room for the full grip to the right of the visible work.
+const GATHER_LOOK_SIDE_DEG: f32 = 18.0;
+
 const APPROACH_OUT: f32 = 0.7;
 /// The eye keeps this far off an authored site's footprint, and the line
 /// to the work may cross one only this close to the work itself (the work
@@ -1712,8 +2348,29 @@ fn working_at(replay: &Replay, k: usize, tick: f32, kind: BeatKind) -> bool {
 /// not stand in: a geothermal site's scan rocks, or a cryo outcrop as first
 /// person draws it. A function of the public map only.
 fn work_blocked(replay: &Replay, p: Vec2) -> bool {
-    crate::art::iso_geothermal_site::on_rocks(replay, p, SITE_MARGIN)
-        || crate::art::iso_resource_site::eye_footprints(replay)
+    work_blocked_in(replay, None, p)
+}
+
+fn work_blocked_in(replay: &Replay, fog: Option<&FogView>, p: Vec2) -> bool {
+    if fog.is_none() {
+        return crate::art::iso_geothermal_site::on_rocks(replay, p, SITE_MARGIN)
+            || crate::art::iso_resource_site::eye_footprints(replay)
+                .iter()
+                .any(|&(center, radius)| p.distance(center) < radius + SITE_MARGIN);
+    }
+    let visible = |node: &crate::replay::ResourceNode| {
+        fog.is_none_or(|fog| {
+            crate::art::regions::region_known(fog, node.zone_id)
+                && (!fog.on
+                    || fog.node(node.id).is_some_and(|known| {
+                        known.state == crate::overlay_fog::FogState::InView
+                            || (fog.focus.is_none()
+                                && known.state == crate::overlay_fog::FogState::Remembered)
+                    }))
+        })
+    };
+    crate::art::iso_geothermal_site::on_rocks_matching(replay, p, SITE_MARGIN, visible)
+        || crate::art::iso_resource_site::eye_footprints_matching(replay, visible)
             .iter()
             .any(|&(c, r)| p.distance(c) < r + SITE_MARGIN)
 }
@@ -1725,17 +2382,28 @@ fn work_blocked(replay: &Replay, p: Vec2) -> bool {
 /// the eye mostly keeps looking the way it does and turns only to see past
 /// a site.
 fn work_stand(replay: &Replay, site: Vec2, look: Vec2, stand: f32) -> Vec2 {
+    work_stand_with_steps(replay, None, site, look, stand, 16)
+}
+
+fn work_stand_with_steps(
+    replay: &Replay,
+    fog: Option<&FogView>,
+    site: Vec2,
+    look: Vec2,
+    stand: f32,
+    steps: usize,
+) -> Vec2 {
     let back = -look.try_normalize().unwrap_or(Vec2::Y);
     let clear = |spot: Vec2| {
-        !work_blocked(replay, spot)
+        !work_blocked_in(replay, fog, spot)
             && (1..8).all(|i| {
                 let q = spot.lerp(site, i as f32 / 8.0);
-                q.distance(site) < SITE_NEAR_WORK || !work_blocked(replay, q)
+                q.distance(site) < SITE_NEAR_WORK || !work_blocked_in(replay, fog, q)
             })
     };
-    for i in 0..=8 {
+    for i in 0..=steps / 2 {
         for sign in [1.0, -1.0] {
-            let turn = Vec2::from_angle(sign * i as f32 * std::f32::consts::TAU / 16.0);
+            let turn = Vec2::from_angle(sign * i as f32 * std::f32::consts::TAU / steps as f32);
             let spot = site + turn.rotate(back) * stand;
             if clear(spot) {
                 return spot;
@@ -1758,14 +2426,24 @@ fn work_pulls(replay: &Replay, k: usize, tick: f32, service: bool) -> Vec<(&Beat
     let (ramp_in, ramp_out) = (APPROACH_IN * hz, APPROACH_OUT * hz);
     let loaded_bays = crate::art::station_layout::inputs(replay);
     table
-        .weighted(k, tick, ramp_in, f32::MAX)
+        .first_person_weighted(k, tick, ramp_in, f32::MAX)
         .enumerate()
         .filter(|(_, (beat, _))| {
             (matches!(beat.kind, BeatKind::Gather | BeatKind::Deposit)
-                || (service && beat.kind == BeatKind::Process))
+                || ((service || local_process(replay, beat)) && beat.kind == BeatKind::Process))
                 && !moving_at(replay, k, beat.start)
         })
         .map(|(i, (beat, w_in))| {
+            let departure = (!service && local_panel_work(replay, beat))
+                .then(|| work_departure(replay, beat, tick))
+                .flatten();
+
+            let w_in =
+                if authored_gather(replay, beat) || (!service && local_panel_work(replay, beat)) {
+                    ((tick - beat.start) / (beat.length * crate::fx::beats::IMPACT)).clamp(0.0, 1.0)
+                } else {
+                    w_in
+                };
             let end = beat.start + beat.length;
             // The newest beat holds while the action is still its work:
             // the latest tick, back to its end, the action was work of its
@@ -1792,7 +2470,10 @@ fn work_pulls(replay: &Replay, k: usize, tick: f32, service: bool) -> Vec<(&Beat
             }
             let w_out = (1.0 - (tick - held) / ramp_out).clamp(0.0, 1.0);
             let w = w_in.min(w_out);
-            (beat, w * w * w * (w * (w * 6.0 - 15.0) + 10.0))
+            let route = departure
+                .and_then(|frame| departure_progress(replay, beat.agent, frame, tick))
+                .map_or(1.0, |t| 1.0 - t * t * t * (t * (t * 6.0 - 15.0) + 10.0));
+            (beat, route * w * w * w * (w * (w * 6.0 - 15.0) + 10.0))
         })
         .filter(|(_, w)| *w > 0.0)
         .collect()
@@ -1840,16 +2521,59 @@ fn observed_station_end(replay: &Replay, beat: &Beat, tick: f32) -> Option<f32> 
     started.then_some(tick)
 }
 
-/// How settled the eye's step in is for scientist `k` at `tick`, 0 to 1:
-/// the glove reaches the work only as the eye arrives. Outside a beat, for
-/// a repel (which does not step in) and for a beat begun on the move, it
-/// counts as settled.
+/// Only locally observed processing may acquire the bundled panel. A delayed
+/// result at a remote resource must never pull the eye back to camp.
+fn local_process(replay: &Replay, beat: &Beat) -> bool {
+    local_panel_work(replay, beat) && beat.kind == BeatKind::Process
+}
+
+fn local_panel_work(replay: &Replay, beat: &Beat) -> bool {
+    matches!(beat.kind, BeatKind::Process | BeatKind::Deposit)
+        && replay
+            .try_frame(beat.start)
+            .and_then(|frame| frame.agents.get(beat.agent))
+            .is_some_and(|agent| {
+                (agent.action == "noop" || matches!(verb(&agent.action), "process" | "deposit"))
+                    && replay.map.zones.iter().any(|zone| {
+                        zone.is_outpost && agent.zone == Some(zone.id) && beat.zone == Some(zone.id)
+                    })
+            })
+}
+
+fn authored_gather(replay: &Replay, beat: &Beat) -> bool {
+    if beat.observed_gather() {
+        return beat
+            .surface
+            .is_some_and(|surface| surface.approach.is_some());
+    }
+    // A delayed legacy result must not acquire a new stance after another
+    // kind of work has already begun.
+    if !replay
+        .try_frame(beat.start)
+        .and_then(|frame| frame.agents.get(beat.agent))
+        .is_some_and(|agent| agent.action == "noop" || verb(&agent.action) == "gather")
+    {
+        return false;
+    }
+    beat.kind == BeatKind::Gather
+        && beat
+            .node
+            .and_then(|id| replay.map.resources.iter().find(|node| node.id == id))
+            .filter(|node| !crate::art::presentation::replaces_resource(&node.resource_type))
+            .and_then(|node| crate::art::work_surface::resource(replay, node, |_| 0.0))
+            .is_some()
+}
+
+/// How settled the eye's step in is for scientist `k` at `tick`, 0 to 1.
 pub fn work_settled(replay: &Replay, k: usize, tick: f32) -> f32 {
-    let Some((beat, _)) = replay.table::<BeatTable>().and_then(|t| t.active(k, tick)) else {
+    let Some((beat, _)) = replay
+        .table::<BeatTable>()
+        .and_then(|t| t.first_person_active(k, tick))
+    else {
         return 1.0;
     };
     let loaded_bays = crate::art::station_layout::inputs(replay).is_some();
-    if beat.kind == BeatKind::Repel
+    if (beat.kind == BeatKind::Repel || authored_gather(replay, beat))
         || (beat.kind == BeatKind::Process && !loaded_bays)
         || moving_at(replay, k, beat.start)
     {
@@ -1861,9 +2585,240 @@ pub fn work_settled(replay: &Replay, k: usize, tick: f32) -> f32 {
         .fold(0.0, f32::max)
 }
 
+pub(crate) fn gather_reach(resource: &str) -> f32 {
+    if resource == "geothermal_ore" {
+        6.0
+    } else {
+        STAND_REACH
+    }
+}
+
+fn arrival_direction(replay: &Replay, scientist: usize, tick: f32, from: Vec2) -> Vec2 {
+    replay
+        .frames
+        .iter()
+        .rev()
+        .filter(|frame| frame.tick as f32 <= tick)
+        .filter_map(|frame| frame.agents.get(scientist))
+        .filter_map(|agent| agent.x.zip(agent.y).map(|(x, y)| Vec2::new(x, y)))
+        .find_map(|p| ((from - p).length() > WALK_EPS).then(|| (from - p).normalize()))
+        .unwrap_or_else(|| start_heading(replay, None, scientist, from))
+}
+
+fn legacy_gather_geometry(
+    replay: &Replay,
+    fog: Option<&FogView>,
+    beat: &Beat,
+    ground: impl Fn(Vec2) -> f32 + Copy,
+) -> Option<(Vec3, Vec2)> {
+    let node = replay
+        .map
+        .resources
+        .iter()
+        .find(|node| Some(node.id) == beat.node)?;
+    let site = crate::art::work_surface::resource(replay, node, ground)?.xz();
+    // Keep one stance throughout repeated work at a stationary visit. The
+    // arrival direction is causal; turning the visor cannot reroute the feet.
+    let from = replay
+        .agent_position(beat.agent, beat.start)
+        .unwrap_or(site);
+    let heading = replay.memo_vec2((4, beat.agent, beat.start.to_bits(), false, 0), || {
+        arrival_direction(replay, beat.agent, beat.start, from)
+    });
+    gather_geometry(
+        replay,
+        fog,
+        node,
+        from,
+        heading,
+        gather_reach(&node.resource_type),
+        ground,
+    )
+}
+
+fn legacy_gather_spot(replay: &Replay, fog: Option<&FogView>, beat: &Beat, site: Vec2) -> Vec2 {
+    legacy_gather_geometry(replay, fog, beat, |_| 0.0).map_or(site, |(_, spot)| spot)
+}
+
+/// Choose the exterior face and its clear stance together. A node's logical
+/// point can lie inside a crystal cluster; its nearest triangle can therefore
+/// be hidden from the stance that the actual rock footprints allow.
+fn gather_geometry(
+    replay: &Replay,
+    fog: Option<&FogView>,
+    node: &crate::replay::ResourceNode,
+    from: Vec2,
+    heading: Vec2,
+    reach: f32,
+    ground: impl Fn(Vec2) -> f32 + Copy,
+) -> Option<(Vec3, Vec2)> {
+    let mut surface = crate::art::work_surface::resource(replay, node, ground)?;
+    // The bundled crystal is a cluster with internal faces. Its logical node
+    // can sit inside that cluster, unlike the exposed ore and colony samples.
+    for _ in 0..if matches!(
+        node.resource_type.as_str(),
+        "cryo_crystal" | "xenoflora_sample"
+    ) {
+        3
+    } else {
+        0
+    } {
+        let spot = gather_stand(
+            replay,
+            fog,
+            from,
+            surface.xz(),
+            heading,
+            reach,
+            node.resource_type != "cryo_crystal",
+        );
+        let spot = from + (spot - from).clamp_length_max(LEAN_MAX);
+        surface = crate::art::work_surface::resource_from(replay, node, ground, spot)?;
+    }
+    let spot = gather_stand(
+        replay,
+        fog,
+        from,
+        surface.xz(),
+        heading,
+        reach,
+        node.resource_type != "cryo_crystal",
+    );
+    Some((surface, from + (spot - from).clamp_length_max(LEAN_MAX)))
+}
+
+fn gather_stand(
+    replay: &Replay,
+    fog: Option<&FogView>,
+    from: Vec2,
+    site: Vec2,
+    heading: Vec2,
+    reach: f32,
+    exterior: bool,
+) -> Vec2 {
+    let first = work_stand_with_steps(replay, fog, site, heading, reach, 32);
+    if !exterior || (first - site).dot(from - site) >= 0.0 {
+        return first;
+    }
+    let look = (site - from).try_normalize().unwrap_or(heading);
+    work_stand_with_steps(replay, fog, site, look, reach, 32)
+}
+
+/// Plant sampling keeps the visor at the rim, with the instrument below
+/// nearby crew packs. Mining retains its standing work clearance.
+fn gather_eye_clearance(replay: &Replay, node: Option<u64>) -> f32 {
+    if node
+        .and_then(|id| replay.map.resources.iter().find(|node| node.id == id))
+        .is_some_and(|node| node.resource_type == "xenoflora_sample")
+    {
+        1.5
+    } else {
+        3.0
+    }
+}
+
+pub(crate) fn gather_surface_approach(
+    replay: &ReplayRes,
+    fog: Option<&FogView>,
+    node: &crate::replay::ResourceNode,
+    from: Vec2,
+    heading: Vec2,
+) -> Option<(Vec3, crate::fx::contact::GatherApproach)> {
+    let (surface, at) = gather_geometry(
+        replay,
+        fog,
+        node,
+        from,
+        heading,
+        gather_reach(&node.resource_type),
+        |p| ground(replay, fog, p),
+    )?;
+    let drop = (ground(replay, fog, at) + EYE_HEIGHT
+        - surface.y
+        - gather_eye_clearance(replay, Some(node.id)))
+    .clamp(GATHER_DIP, EYE_HEIGHT - 4.5);
+    Some((surface, crate::fx::contact::GatherApproach { at, drop }))
+}
+
+fn work_departure<'a>(
+    replay: &'a Replay,
+    beat: &Beat,
+    tick: f32,
+) -> Option<&'a crate::replay::Frame> {
+    let start = replay
+        .frames
+        .partition_point(|frame| frame.tick as f32 <= beat.start);
+    let end = replay
+        .frames
+        .partition_point(|frame| frame.tick as f32 <= tick);
+    replay.frames[start..end].iter().find(|frame| {
+        frame
+            .agents
+            .get(beat.agent)
+            .is_some_and(|agent| verb(&agent.action) == "move")
+    })
+}
+
+fn departure_progress(
+    replay: &Replay,
+    scientist: usize,
+    departure: &crate::replay::Frame,
+    tick: f32,
+) -> Option<f32> {
+    let target = departure
+        .agents
+        .get(scientist)?
+        .target
+        .as_deref()?
+        .strip_prefix("zone ")?
+        .parse::<u32>()
+        .ok()?;
+    let destination = replay.map.zones.iter().find(|zone| zone.id == target)?;
+    let previous = replay
+        .frames
+        .partition_point(|frame| frame.tick < departure.tick)
+        .checked_sub(1)?;
+    let actor = replay.frames[previous].agents.get(scientist)?;
+    let origin = Vec2::new(actor.x?, actor.y?);
+    let route = Vec2::new(destination.x, destination.y) - origin;
+    if route.length_squared() < 1e-3 {
+        return None;
+    }
+    let at = crate::art::motion_plan::position(replay, scientist, tick, false)?;
+    Some(((at - origin).dot(route) / route.length_squared()).clamp(0.0, 1.0))
+}
+
+fn work_reference(
+    replay: &ReplayRes,
+    history: FogHistory,
+    anchors: Option<&StationAnchors>,
+    beat: &Beat,
+    tick: f32,
+    at: Vec2,
+) -> Vec2 {
+    let departure = work_departure(replay, beat, tick);
+    let Some(departure) = departure else {
+        return at;
+    };
+    let reference_tick = departure.tick as f32 - 0.001;
+    let fog = history.at(replay, reference_tick);
+    // Carry the acquired offset with the body once movement is observed.
+    // Pinning the eye to the old node until a distance clamp fires jerks it.
+    eye_ground(
+        replay,
+        fog.as_ref(),
+        history,
+        anchors,
+        beat.agent,
+        reference_tick,
+    )
+    .unwrap_or(at)
+}
+
 /// The eye's step in to the work while scientist `k` works at `tick`, from
 /// where it would stand (`at`). A pure function of the view's beats, map,
 /// frame and drawn ground up to `tick`.
+#[cfg(test)]
 pub fn work_offset(
     replay: &ReplayRes,
     fog: Option<&FogView>,
@@ -1872,18 +2827,32 @@ pub fn work_offset(
     tick: f32,
     at: Vec2,
 ) -> WorkOffset {
+    let history = fog
+        .filter(|fog| fog.on)
+        .map_or(FogHistory::Off, FogHistory::Current);
+    work_offset_in(replay, fog, history, anchors, k, tick, at)
+}
+
+fn work_offset_in(
+    replay: &ReplayRes,
+    fog: Option<&FogView>,
+    history: FogHistory,
+    anchors: Option<&StationAnchors>,
+    k: usize,
+    tick: f32,
+    at: Vec2,
+) -> WorkOffset {
     let eye = Vec3::new(at.x, ground(replay, fog, at) + EYE_HEIGHT, at.y);
-    let look = heading_in(replay, EgoInputs { fog, anchors }, k, tick);
     let (mut pull, mut drop, mut face) = (Vec2::ZERO, 0.0_f32, Vec2::ZERO);
     let (mut total, mut most) = (0.0_f32, 0.0_f32);
     let service = anchors.and_then(|a| a.service);
     let layout = crate::art::station_layout::inputs(replay)
         .filter(|layout| fog.is_none_or(|fog| crate::art::regions::region_known(fog, layout.zone)));
     for (beat, w) in work_pulls(replay, k, tick, service.is_some() || layout.is_some()) {
-        let Some(site) = work_site(replay, fog, anchors, beat, tick, eye) else {
+        let Some(surface) = work_site(replay, fog, anchors, beat, tick, eye) else {
             continue;
         };
-        let site = Vec2::new(site.x, site.z);
+        let site = Vec2::new(surface.x, surface.z);
         let station_work = matches!(beat.kind, BeatKind::Deposit | BeatKind::Process);
         let loaded_stand = layout
             .as_ref()
@@ -1899,34 +2868,90 @@ pub fn work_offset(
                     layout.work_stand(k, at, STAND_REACH, LEAN_MAX)
                 }
             });
-        let service_stand = service
+        let service_spot = service
             .filter(|_| matches!(beat.kind, BeatKind::Deposit | BeatKind::Process))
             .and_then(|s| service_stand(replay, at, site, s.outward));
         if station_work
             && ((layout.is_some() && loaded_stand.is_none())
-                || (layout.is_none() && service.is_some() && service_stand.is_none()))
+                || (layout.is_none() && service.is_some() && service_spot.is_none()))
         {
             continue;
         }
-        // A gather keeps the eye where it stands and only dips toward the
-        // node; the look turns to it and the reach does the rest. Work at
-        // the station's door steps in to it.
+        // Acquire a clear stance at the drawn surface, keeping the arm at
+        // ordinary reach instead of stretching it to a distant logical node.
         let (spot, down) = match beat.kind {
+            BeatKind::Gather if authored_gather(replay, beat) => {
+                let approach = beat
+                    .surface
+                    .and_then(|surface| surface.approach)
+                    .unwrap_or_else(|| {
+                        let spot = legacy_gather_spot(replay, fog, beat, site);
+                        let drop = (ground(replay, fog, spot) + EYE_HEIGHT
+                            - surface.y
+                            - gather_eye_clearance(replay, beat.node))
+                        .clamp(GATHER_DIP, EYE_HEIGHT - 4.5);
+                        crate::fx::contact::GatherApproach { at: spot, drop }
+                    });
+                let reference = work_reference(replay, history, anchors, beat, tick, at);
+                let target = approach.at;
+                (
+                    at + (target - reference).clamp_length_max(GATHER_STEP_MAX),
+                    approach.drop,
+                )
+            }
+            BeatKind::Process | BeatKind::Deposit
+                if local_panel_work(replay, beat) && service.is_none() && layout.is_none() =>
+            {
+                let outpost = replay
+                    .map
+                    .zones
+                    .iter()
+                    .find(|zone| zone.is_outpost)
+                    .unwrap();
+                let outward = (site - Vec2::new(outpost.x, outpost.y)).normalize_or_zero();
+                let birth_fog = history.at(replay, beat.start);
+                let from = eye_ground(replay, birth_fog.as_ref(), history, anchors, k, beat.start)
+                    .unwrap_or(at);
+                let Some(spot) = compact_panel_stand(replay, k, from, site, outward) else {
+                    continue;
+                };
+                let reference = work_reference(replay, history, anchors, beat, tick, at);
+                let down = (ground(replay, fog, spot) + EYE_HEIGHT - surface.y - 3.0)
+                    .clamp(BEND, EYE_HEIGHT - 4.5);
+                (
+                    at + (spot - reference).clamp_length_max(COMPACT_PANEL_STEP),
+                    down,
+                )
+            }
             BeatKind::Gather => (at, GATHER_DIP),
             _ => (
-                loaded_stand
-                    .or(service_stand)
-                    .unwrap_or_else(|| work_stand(replay, site, look, STAND_REACH)),
+                loaded_stand.or(service_spot).unwrap_or_else(|| {
+                    work_stand(
+                        replay,
+                        site,
+                        heading_in(replay, EgoInputs { fog, anchors }, k, tick),
+                        STAND_REACH,
+                    )
+                }),
                 BEND,
             ),
         };
-        let step = (spot - at).clamp_length_max(LEAN_MAX);
+        let limit = if local_panel_work(replay, beat) && layout.is_none() && service.is_none() {
+            COMPACT_PANEL_STEP
+        } else if authored_gather(replay, beat) {
+            GATHER_STEP_MAX
+        } else {
+            LEAN_MAX
+        };
+        let step = (spot - at).clamp_length_max(limit);
         pull += step * w;
         drop += down * w;
         // The way to the work from where the step settles. A gather's look
         // is the heading's own: it already faces the node, and turning past
         // it would outrun the eye's turn limit.
-        if beat.kind != BeatKind::Gather {
+        if beat.kind != BeatKind::Gather
+            && !(local_panel_work(replay, beat) && layout.is_none() && service.is_none())
+        {
             face += (site - spot).normalize_or_zero() * w;
         }
         total += w;
@@ -1943,14 +2968,72 @@ pub fn work_offset(
     }
 }
 
+/// Reserve the other crew stands while acquiring the compact panel. These
+/// reservations are public layout, so changing unseen agents cannot steer a
+/// restricted seat's eye. The same stance decides its facing and camera step.
+fn compact_panel_stand(
+    replay: &Replay,
+    scientist: usize,
+    from: Vec2,
+    site: Vec2,
+    outward: Vec2,
+) -> Option<Vec2> {
+    let reservations: Vec<_> = (0..replay.episode.agent_count)
+        .filter(|other| *other != scientist)
+        .map(|other| crate::agents::compact_camp_stands(replay, other))
+        .collect();
+    let clear = |spot: Vec2| {
+        reservations.iter().all(|stands| {
+            let point = stands
+                .iter()
+                .all(|at| spot.distance(*at) >= CREW_STAND_CLEARANCE + NEAR);
+            point
+                && stands.windows(2).all(|pair| {
+                    let direction = pair[1] - pair[0];
+                    let t = ((spot - pair[0]).dot(direction)
+                        / direction.length_squared().max(1e-6))
+                    .clamp(0.0, 1.0);
+                    spot.distance(pair[0] + direction * t) >= CREW_STAND_CLEARANCE + NEAR
+                })
+        })
+    };
+    for step in 0..=8 {
+        for sign in [-1.0, 1.0] {
+            let direction =
+                Vec2::from_angle((sign * step as f32 * 7.5).to_radians()).rotate(outward);
+            if let Some(spot) = service_stand_with_limit(
+                replay,
+                from,
+                site,
+                direction.extend(0.0).xzy(),
+                COMPACT_PANEL_STEP,
+            ) && clear(spot)
+            {
+                return Some(spot);
+            }
+        }
+    }
+    None
+}
+
 /// Optional service work approaches the outward face only. A scientist on
 /// the opposite apron cannot take a straight presentation step through the
 /// habitat or another station module. Walking still follows the public map.
 fn service_stand(replay: &Replay, at: Vec2, site: Vec2, outward: Vec3) -> Option<Vec2> {
+    service_stand_with_limit(replay, at, site, outward, LEAN_MAX)
+}
+
+fn service_stand_with_limit(
+    replay: &Replay,
+    at: Vec2,
+    site: Vec2,
+    outward: Vec3,
+    limit: f32,
+) -> Option<Vec2> {
     let center = replay.map.zones.iter().find(|z| z.is_outpost)?;
     let center = Vec2::new(center.x, center.y);
     let spot = site + Vec2::new(outward.x, outward.z) * STAND_REACH;
-    if spot.distance(at) > LEAN_MAX || work_blocked(replay, spot) {
+    if spot.distance(at) > limit || work_blocked(replay, spot) {
         return None;
     }
     // Sample more finely than the station's smallest solid footprint, with
@@ -1992,6 +3075,52 @@ const STATION_HAB: f32 = 21.0;
 /// there (its body is not drawn in first person).
 pub const STATION_EYE_CLEAR: f32 = 24.0;
 pub const STATION_HAB_CLEAR: f32 = 12.0;
+
+/// Temporal easing can cut through a corner even when each sampled clearance
+/// point is outside it. Constrain the final eye to the physical compact kit,
+/// with a near-plane margin; the wider walking clearance remains eased.
+fn clear_physical_station(replay: &Replay, fog: Option<&FogView>, at: Vec2) -> Vec2 {
+    let Some(station) = replay.map.zones.iter().find(|zone| zone.is_outpost) else {
+        return at;
+    };
+    if fog.is_some_and(|fog| !crate::art::regions::region_known(fog, station.id))
+        || crate::art::station_layout::inputs(replay).is_some()
+    {
+        return at;
+    }
+    let center = Vec2::new(station.x, station.y);
+    let mut q = at - center;
+    let margin = NEAR + 0.1;
+    for _ in 0..6 {
+        if q.length() < STATION_HAB + margin {
+            q = q.try_normalize().unwrap_or(Vec2::NEG_X) * (STATION_HAB + margin);
+        }
+        for (lo, hi) in STATION_SOLIDS {
+            let lo = Vec2::from_array(lo) - Vec2::splat(margin);
+            let hi = Vec2::from_array(hi) + Vec2::splat(margin);
+            let middle = (lo + hi) * 0.5;
+            let half = (hi - lo) * 0.5;
+            let delta = q - middle;
+            let local = delta / half;
+            let side = local.abs().max_element();
+            if side < 1.0 {
+                // Join the actual face at entry, then round the correction
+                // around the corner as it moves deeper inside the hull.
+                let radius = (local.x.powi(4) + local.y.powi(4)).sqrt().sqrt();
+                if radius > 1e-4 {
+                    let t = ((1.0 - side) / 0.3).clamp(0.0, 1.0);
+                    let blend = t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+                    let face = 1.0 / side;
+                    let rounded = std::f32::consts::SQRT_2.sqrt() / radius;
+                    q = middle + delta * (face + (rounded - face) * blend);
+                } else {
+                    q = middle + Vec2::NEG_Y * half.y;
+                }
+            }
+        }
+    }
+    center + q
+}
 
 /// Move a point on the ground out of the station's solid parts and the
 /// clearance round them, by the least distance: a function of the point
@@ -2193,7 +3322,7 @@ fn work_look(
 ) -> (f32, bool) {
     let repel = replay
         .table::<BeatTable>()
-        .and_then(|table| table.active(k, tick))
+        .and_then(|table| table.first_person_active(k, tick))
         .is_some_and(|(beat, _)| beat.kind == BeatKind::Repel);
     (
         raw_work_pitch_with_aspect(replay, fog, anchors, k, tick, eye, aspect),
@@ -2229,6 +3358,94 @@ fn raw_work_pitch_with_aspect(
     let Some(table) = replay.table::<BeatTable>() else {
         return PITCH_DEG;
     };
+    let prepare = aspect < 16.0 / 9.0
+        || replay
+            .try_frame(tick)
+            .and_then(|frame| frame.agents.get(k))
+            .is_some_and(|actor| actor.own_action_observed);
+    if work_beat(replay, k, tick).is_none()
+        && (prepare
+            || replay
+                .try_frame(tick)
+                .and_then(|frame| frame.agents.get(k))
+                .is_none_or(|actor| actor.action != "noop"))
+        && resource_arrival(replay, EgoInputs { fog, anchors }, k, tick).is_some()
+        && let Some((node, surface, planned)) = resource_work_geometry(
+            replay,
+            EgoInputs { fog, anchors },
+            k,
+            tick,
+            !prepare,
+            aspect,
+            |p| ground(replay, fog, p),
+        )
+    {
+        if !prepare {
+            return WORK_PITCH_MAX;
+        }
+        let drop = (ground(replay, fog, planned) + EYE_HEIGHT
+            - surface.y
+            - gather_eye_clearance(replay, Some(node)))
+        .clamp(GATHER_DIP, EYE_HEIGHT - 4.5);
+        let height = eye.y + ground(replay, fog, planned) - ground(replay, fog, eye.xz()) - drop;
+        return (height - surface.y)
+            .atan2(planned.distance(surface.xz()))
+            .to_degrees()
+            .clamp(WORK_PITCH_MIN, WORK_PITCH_MAX);
+    }
+    if let Some((beat, _)) = work_beat(replay, k, tick)
+        && authored_gather(replay, beat)
+        && let Some(surface) = work_site(replay, fog, anchors, beat, tick, eye)
+    {
+        let approach = beat
+            .surface
+            .and_then(|surface| surface.approach)
+            .unwrap_or_else(|| {
+                let at = legacy_gather_spot(replay, fog, beat, surface.xz());
+                let drop = (ground(replay, fog, at) + EYE_HEIGHT
+                    - surface.y
+                    - gather_eye_clearance(replay, beat.node))
+                .clamp(GATHER_DIP, EYE_HEIGHT - 4.5);
+                crate::fx::contact::GatherApproach { at, drop }
+            });
+        let stance = eye.xz() + (approach.at - eye.xz()).clamp_length_max(GATHER_STEP_MAX);
+        let height =
+            eye.y + ground(replay, fog, stance) - ground(replay, fog, eye.xz()) - approach.drop;
+        // Frame the actual surface from the terrain-cleared work stance.
+        // The gather bend leaves room below the work for the full cuff.
+        let pitch = (height - surface.y)
+            .atan2(stance.distance(surface.xz()))
+            .to_degrees()
+            .clamp(WORK_PITCH_MIN, WORK_PITCH_MAX);
+        return pitch;
+    }
+    // The observed gather intent holds the gaze between finite hand beats.
+    // This frames known work; it does not create a gesture or a result.
+    if replay
+        .try_frame(tick)
+        .and_then(|frame| frame.agents.get(k))
+        .is_some_and(|actor| verb(&actor.action) == "gather")
+        && let Some((node, surface, planned)) = resource_work_geometry(
+            replay,
+            EgoInputs { fog, anchors },
+            k,
+            tick,
+            false,
+            aspect,
+            |p| ground(replay, fog, p),
+        )
+    {
+        let drop = (ground(replay, fog, planned) + EYE_HEIGHT
+            - surface.y
+            - gather_eye_clearance(replay, Some(node)))
+        .clamp(GATHER_DIP, EYE_HEIGHT - 4.5);
+        let stance = eye.xz() + (planned - eye.xz()).clamp_length_max(GATHER_STEP_MAX);
+        let height = eye.y + ground(replay, fog, stance) - ground(replay, fog, eye.xz()) - drop;
+        return (height - surface.y)
+            .atan2(stance.distance(surface.xz()))
+            .to_degrees()
+            .clamp(WORK_PITCH_MIN, WORK_PITCH_MAX);
+    }
     let ramp = WORK_EASE_SECONDS * crate::fx::tick_rate(&replay.episode);
     let layout = crate::art::station_layout::inputs(replay)
         .filter(|layout| fog.is_none_or(|fog| crate::art::regions::region_known(fog, layout.zone)));
@@ -2252,10 +3469,23 @@ fn raw_work_pitch_with_aspect(
     }
     let Some(beat) = held
         .map(|(beat, _)| *beat)
-        .or_else(|| table.active(k, tick).map(|(beat, _)| beat))
+        .or_else(|| table.first_person_active(k, tick).map(|(beat, _)| beat))
     else {
         return PITCH_DEG;
     };
+    if authored_gather(replay, beat) {
+        return PITCH_DEG;
+    }
+    if local_panel_work(replay, beat)
+        && layout.is_none()
+        && anchors.is_none_or(|a| a.service.is_none())
+    {
+        // Frame the acquired stance without recursively integrating a second
+        // camera history for every sample of this history.
+        let pitch = 3.0_f32.atan2(STAND_REACH).to_degrees();
+        let w = w * w * (3.0 - 2.0 * w);
+        return PITCH_DEG + (pitch - PITCH_DEG) * w;
+    }
     let eye = if matches!(beat.kind, BeatKind::Process | BeatKind::Deposit) {
         layout
             .as_ref()
@@ -2408,7 +3638,11 @@ pub fn work_site(
                     true,
                 )
             } else {
-                Some(gather_face(replay, fog, beat, site, eye))
+                Some(if authored_gather(replay, beat) {
+                    gather_face(replay, fog, beat, site, eye)
+                } else {
+                    fallback_gather_face(replay, fog, beat, site, eye)
+                })
             }
         }
         BeatKind::Deposit | BeatKind::Process => {
@@ -2458,7 +3692,26 @@ pub(crate) fn gather_face(
     seam: Vec2,
     eye: Vec3,
 ) -> Vec3 {
-    let from = Vec2::new(eye.x, eye.z);
+    let node = beat
+        .node
+        .and_then(|id| replay.map.resources.iter().find(|n| n.id == id));
+    if node.is_some()
+        && let Some((surface, _)) =
+            legacy_gather_geometry(replay, fog, beat, |p| ground(replay, fog, p))
+    {
+        return surface;
+    }
+    fallback_gather_face(replay, fog, beat, seam, eye)
+}
+
+fn fallback_gather_face(
+    replay: &ReplayRes,
+    fog: Option<&FogView>,
+    beat: &Beat,
+    seam: Vec2,
+    eye: Vec3,
+) -> Vec3 {
+    let from = eye.xz();
     let node = beat
         .node
         .and_then(|id| replay.map.resources.iter().find(|n| n.id == id));
@@ -2507,10 +3760,76 @@ pub fn own_work<'a>(
     Some((beat, u))
 }
 
+/// A hand that loses its work pose withdraws from the last observed pose.
+/// Sample only earlier presentation ticks, so a cold seek and a streamed
+/// prefix get the same release. This is drawing only, never another impact.
+const VM_RELEASE_SECONDS: f32 = 0.24;
+fn presented_work<'a>(
+    replay: &'a Replay,
+    fog: &FogView,
+    history: FogHistory,
+    seat: Option<usize>,
+    k: usize,
+    tick: f32,
+) -> Option<(&'a Beat, f32, f32, f32)> {
+    if let Some((beat, u)) = own_work(replay, fog, seat, k, tick) {
+        return Some((beat, u, tick, 0.0));
+    }
+    let here = replay.agent_position(k, tick)?;
+    if !crate::art::iso_effects::agent_visible(k, seat, fog, Some(here)) {
+        return None;
+    }
+    let hz = crate::fx::tick_rate(&replay.episode);
+    let span = VM_RELEASE_SECONDS * hz;
+    let step = hz / 60.0;
+    let grid = (tick / step).ceil();
+    for back in 1..=(VM_RELEASE_SECONDS * 60.0).ceil() as u32 {
+        let at = (grid - back as f32) * step;
+        if at < 0.0 || at >= tick || tick - at >= span {
+            continue;
+        }
+        let previous_fog = history.at(replay, at).unwrap_or_default();
+        if let Some((beat, u)) = own_work(replay, &previous_fog, seat, k, at) {
+            return Some((beat, u, at, (tick - at) / span));
+        }
+    }
+    None
+}
+
+/// Lower the complete hand and instrument beyond the bottom edge before
+/// hiding them. Keep the released pose's orientation and contact phase.
+fn withdraw_view_model(mut pose: Transform, release: f32) -> Transform {
+    let t = release.clamp(0.0, 1.0);
+    pose.translation.y -= 12.0 * t * t * (3.0 - 2.0 * t);
+    pose
+}
+
+/// A short player view needs a deeper stow to clear receipts while walking.
+/// Keep the contact pose, release clock and all regular views unchanged.
+fn withdraw_view_model_for_view(
+    pose: Transform,
+    release: f32,
+    height: f32,
+    player: bool,
+) -> Transform {
+    let mut lowered = withdraw_view_model(pose, release);
+    let weight = if player {
+        short_view_weight(height)
+    } else {
+        0.0
+    };
+    if weight > 0.0 && release > 0.0 {
+        lowered.translation.y +=
+            (lowered.translation.y - pose.translation.y) * weight * (2.0 / 3.0);
+    }
+    lowered
+}
+
 /// The view-model: the scientist's own gloved hand and tool in the lower
 /// right of the first-person frame while it works. A child of the camera,
-/// drawn in the world (so a world-only capture shows it), hidden in the
-/// isometric cameras, while walking and while idle.
+/// drawn in the world (so a world-only capture shows it). It withdraws
+/// when work ends, then stays hidden while walking or idle, and is always
+/// hidden in the isometric cameras.
 #[derive(Component)]
 pub struct ViewModel;
 
@@ -2581,6 +3900,17 @@ fn beat_raise(u: f32) -> f32 {
 /// `view_model_pose` with the raise given (0 below the frame, 1 in the
 /// lower right), for a run of beats that holds the arm up between them.
 pub fn view_model_raised(kind: BeatKind, u: f32, raise: f32, vfov: f32, aspect: f32) -> Transform {
+    view_model_raised_in(kind, u, raise, vfov, aspect, false)
+}
+
+fn view_model_raised_in(
+    kind: BeatKind,
+    u: f32,
+    raise: f32,
+    vfov: f32,
+    aspect: f32,
+    player: bool,
+) -> Transform {
     use crate::fx::beats::{HOLD_END, IMPACT};
     let hh = VM_DEPTH * (vfov * 0.5).tan();
     let hw = hh * aspect;
@@ -2601,9 +3931,34 @@ pub fn view_model_raised(kind: BeatKind, u: f32, raise: f32, vfov: f32, aspect: 
         let a = ease_out((u - HOLD_END) / (1.0 - HOLD_END));
         (strike * (1.0 - a), push * (1.0 - a))
     };
+    // Working grips rest nearer the visor center so the complete barrel
+    // and bent sleeve clear the team panel. Aim uses this actual origin.
+    let rest_x = match kind {
+        BeatKind::Gather => 0.02,
+        BeatKind::Repel => 0.18,
+        _ => VM_REST.x,
+    };
+    let narrow = (16.0 / 9.0 - aspect).clamp(0.0, 0.45);
+    let side = match kind {
+        BeatKind::Process | BeatKind::Deposit if !player => 2.2,
+        BeatKind::Gather if !player => 2.0,
+        _ => 1.2,
+    };
+    let rest_x = if player && kind == BeatKind::Gather {
+        0.28
+    } else {
+        rest_x - side * narrow
+    };
+    // The long defensive barrel also needs its own length below the visor
+    // while stowed. A lowered wrist alone leaves the muzzle in the frame.
+    let stow = if kind == BeatKind::Repel {
+        2.0 * (1.0 - raise)
+    } else {
+        0.0
+    };
     let at = Vec3::new(
-        VM_REST.x * hw,
-        (VM_REST.y - (1.0 - raise) * VM_LOWERED) * hh,
+        rest_x * hw,
+        (VM_REST.y - (1.0 - raise) * VM_LOWERED) * hh - stow,
         -VM_DEPTH - thrust,
     );
     Transform::from_translation(at)
@@ -2612,7 +3967,7 @@ pub fn view_model_raised(kind: BeatKind, u: f32, raise: f32, vfov: f32, aspect: 
 
 /// The most the view-model's tool turns toward the work, radians: a repel
 /// aims at its creature, a gather leans toward its node.
-const VM_AIM_REPEL: f32 = 0.9;
+const VM_AIM_REPEL: f32 = 1.05;
 const VM_AIM_GATHER: f32 = 0.45;
 
 /// `view_model_pose`, with the tool turned toward the work (`target`,
@@ -2629,7 +3984,25 @@ pub fn view_model_aimed(
     eye: Transform,
     target: Option<Vec3>,
 ) -> Transform {
-    let mut pose = view_model_raised(kind, u, raise, vfov, aspect);
+    view_model_aimed_in(kind, u, raise, vfov, aspect, eye, target, false)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn view_model_aimed_in(
+    kind: BeatKind,
+    u: f32,
+    raise: f32,
+    vfov: f32,
+    aspect: f32,
+    eye: Transform,
+    target: Option<Vec3>,
+    player: bool,
+) -> Transform {
+    let mut pose = if player {
+        view_model_raised_in(kind, u, raise, vfov, aspect, true)
+    } else {
+        view_model_raised(kind, u, raise, vfov, aspect)
+    };
     let most = match kind {
         BeatKind::Repel => VM_AIM_REPEL,
         BeatKind::Gather => VM_AIM_GATHER,
@@ -2660,6 +4033,10 @@ pub fn view_model_aimed(
 const VM_SHOULDER: Vec3 = Vec3::new(2.4, -3.2, -0.4);
 const VM_FOREARM: f32 = 3.4;
 const VM_ARM: Vec3 = Vec3::new(1.1, -0.45, 0.55);
+
+fn view_model_shoulder(aspect: f32) -> Vec3 {
+    VM_SHOULDER - Vec3::new(2.0, 1.0, 0.0) * (16.0 / 9.0 - aspect).clamp(0.0, 0.45)
+}
 /// The point of the glove that touches the work for a deposit or a process,
 /// in the view-model's own space: the front of the fist, where it holds the
 /// cargo it hands over and meets the door's panel.
@@ -2677,11 +4054,10 @@ pub fn contact_point(kind: BeatKind) -> Vec3 {
 const VM_RAISE_SECONDS: f32 = 0.18;
 pub fn view_model_raise(replay: &Replay, k: usize, tick: f32, u: f32) -> f32 {
     let held = replay.table::<BeatTable>().map_or(0.0, |t| {
-        t.work_weight(
-            k,
-            tick,
-            VM_RAISE_SECONDS * crate::fx::tick_rate(&replay.episode),
-        )
+        let ramp = VM_RAISE_SECONDS * crate::fx::tick_rate(&replay.episode);
+        t.first_person_weighted(k, tick, ramp, ramp)
+            .map(|(_, weight)| weight)
+            .fold(0.0, f32::max)
     });
     ease_out(held).max(beat_raise(u))
 }
@@ -2694,8 +4070,8 @@ pub fn view_model_raise(replay: &Replay, k: usize, tick: f32, u: f32) -> f32 {
 /// is a two-bone chain from `VM_SHOULDER` (`fx::bones::two_bone`): a target
 /// a little out of its reach gets the straight arm toward it, and one well
 /// past it none, so the glove stays where it rests, aimed at the work. The
-/// forearm turns half way toward the solved elbow, so the sleeve trails
-/// back to the shoulder. A repel fires from where it stands. A pure
+/// forearm follows the solved elbow, so the sleeve trails back to the
+/// shoulder. A repel fires from where it stands. A pure
 /// function of the beat's progress, the raise, the eye and the target.
 #[allow(clippy::too_many_arguments)]
 pub fn view_model_reach(
@@ -2708,7 +4084,63 @@ pub fn view_model_reach(
     eye: Transform,
     target: Option<Vec3>,
 ) -> Transform {
-    let rest = view_model_aimed(kind, u, raise, vfov, aspect, eye, target);
+    view_model_reach_in(kind, u, raise, settled, vfov, aspect, eye, target, false)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn view_model_reach_player(
+    kind: BeatKind,
+    u: f32,
+    raise: f32,
+    settled: f32,
+    vfov: f32,
+    aspect: f32,
+    eye: Transform,
+    target: Option<Vec3>,
+) -> Transform {
+    view_model_reach_in(kind, u, raise, settled, vfov, aspect, eye, target, true)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn view_model_reach_in(
+    kind: BeatKind,
+    u: f32,
+    raise: f32,
+    settled: f32,
+    vfov: f32,
+    aspect: f32,
+    eye: Transform,
+    target: Option<Vec3>,
+    player: bool,
+) -> Transform {
+    let mut pose =
+        view_model_reach_base(kind, u, raise, settled, vfov, aspect, eye, target, player);
+    if shows_tool(kind) {
+        // The fixed inward grip rolls around the tool's aim axis. Its tip,
+        // aim direction and phase timing stay unchanged, while the cuff
+        // returns beside the palm rather than sweeping across the HUD.
+        pose.rotation *= Quat::from_axis_angle(VM_TIP.normalize(), std::f32::consts::FRAC_PI_2);
+    }
+    pose
+}
+
+#[allow(clippy::too_many_arguments)]
+fn view_model_reach_base(
+    kind: BeatKind,
+    u: f32,
+    raise: f32,
+    settled: f32,
+    vfov: f32,
+    aspect: f32,
+    eye: Transform,
+    target: Option<Vec3>,
+    player: bool,
+) -> Transform {
+    let rest = if player {
+        view_model_aimed_in(kind, u, raise, vfov, aspect, eye, target, true)
+    } else {
+        view_model_aimed(kind, u, raise, vfov, aspect, eye, target)
+    };
     let r = if crate::art::motion_plan::reaches(kind) {
         crate::art::motion_plan::reach_weight(u) * raise * settled
     } else {
@@ -2720,18 +4152,19 @@ pub fn view_model_reach(
     let local = eye.compute_affine().inverse().transform_point3(target);
     let contact = contact_point(kind);
     let arm = VM_ARM.normalize();
+    let shoulder = view_model_shoulder(aspect);
     let elbow = rest.translation + rest.rotation * arm * VM_FOREARM;
-    let reach = (elbow - VM_SHOULDER).length() + VM_FOREARM;
+    let reach = (elbow - shoulder).length() + VM_FOREARM;
     // Where the wrist must be for the contact to touch, held to the arm's
     // reach, then the elbow the two bones bend to for it.
     let place = |rotation: Quat| {
         let want = local - rotation * contact;
-        let from = want - VM_SHOULDER;
-        VM_SHOULDER + from.clamp_length_max(reach * 0.999)
+        let from = want - shoulder;
+        shoulder + from.clamp_length_max(reach * 0.999)
     };
     // A target well past the arm's reach keeps the glove where it rests,
     // aimed at the work: framing first, contact second.
-    let needed = (local - rest.rotation * contact - VM_SHOULDER).length();
+    let needed = (local - rest.rotation * contact - shoulder).length();
     let r = r * ((reach * 1.3 - needed) / (reach * 0.3)).clamp(0.0, 1.0);
     // Nor does the glove reach for work below or beside the frame, out of
     // the eye's view: it would leave the frame with it.
@@ -2750,11 +4183,19 @@ pub fn view_model_reach(
     }
     let mut rotation = rest.rotation;
     let wrist = place(rotation);
-    let (upper, _) = crate::fx::bones::two_bone(VM_SHOULDER, elbow, rest.translation, wrist);
-    let solved = VM_SHOULDER + upper * (elbow - VM_SHOULDER);
+    let (upper, _) = crate::fx::bones::two_bone(shoulder, elbow, rest.translation, wrist);
+    let solved = shoulder + upper * (elbow - shoulder);
     if let Some(toward) = (solved - wrist).try_normalize() {
-        let swing = Quat::from_rotation_arc(rotation * arm, toward);
-        rotation = Quat::IDENTITY.slerp(swing, 0.5) * rotation;
+        let from = rotation * arm;
+        if kind == BeatKind::Gather {
+            // Keep the sampling grip close to its authored orientation.
+            // Blending directions before turning also bounds the wrist's
+            // rotation when a folded elbow points almost back at it.
+            rotation = Quat::from_rotation_arc(from, from.lerp(toward, 0.2).normalize()) * rotation;
+        } else {
+            let swing = Quat::from_rotation_arc(from, toward);
+            rotation = Quat::IDENTITY.slerp(swing, 0.5) * rotation;
+        }
     }
     let wrist = place(rotation);
     Transform::from_translation(rest.translation.lerp(wrist, r))
@@ -2955,19 +4396,62 @@ pub fn spawn_view_model(
     ));
 }
 
+#[derive(Component)]
+pub struct SleeveJoint {
+    rest: Transform,
+}
+
+fn sleeve_flex(pose: Transform, aspect: f32) -> Transform {
+    sleeve_flex_to(pose, view_model_shoulder(aspect))
+}
+
+fn sleeve_flex_for_view(pose: Transform, aspect: f32, height: f32, player: bool) -> Transform {
+    let short = if player {
+        short_view_weight(height)
+    } else {
+        0.0
+    };
+    if short == 0.0 {
+        return sleeve_flex(pose, aspect);
+    }
+    // Continue the forearm below the visor, clear of the fixed survey map.
+    // The wrist, cuff, grip and contact pose stay where the solver put them.
+    let end = view_model_shoulder(aspect).lerp(Vec3::new(-1.0, -4.4, -0.4), short);
+    sleeve_flex_to(pose, end)
+}
+
+fn sleeve_flex_to(pose: Transform, end: Vec3) -> Transform {
+    let axis = VM_ARM.normalize();
+    let pivot = axis * 0.4;
+    let shoulder = pose.compute_affine().inverse().transform_point3(end);
+    let direction = (shoulder - pivot).try_normalize().unwrap_or(axis);
+    let rotation = Quat::from_rotation_arc(axis, direction);
+    Transform::from_rotation(rotation).with_translation(pivot - rotation * pivot)
+}
+
 /// Tag the glove's hinged parts (`GloveJoint`) as the forearm model loads,
 /// keeping each one's authored grip rotation.
 pub fn tag_glove_joints(
     mut commands: Commands,
-    fresh: Query<(Entity, &Name, &Transform), Added<Name>>,
+    fresh: Query<(Entity, &Name, &Transform, Option<&Mesh3d>), Added<Name>>,
     parents: Query<&ChildOf>,
     roots: Query<(), With<ViewModel>>,
 ) {
-    for (entity, name, transform) in &fresh {
-        let Some(kind) = GloveJointKind::from_name(name.as_str()) else {
+    for (entity, name, transform, mesh) in &fresh {
+        if !parents.iter_ancestors(entity).any(|a| roots.contains(a)) {
             continue;
-        };
-        if parents.iter_ancestors(entity).any(|a| roots.contains(a)) {
+        }
+        if name.as_str() == "insulated forearm" || name.as_str().starts_with("panel seam ") {
+            // GLTF repeats a mesh name on its primitive child. Bend the
+            // authored transform once, not again on that child.
+            if mesh.is_none() {
+                commands
+                    .entity(entity)
+                    .insert(SleeveJoint { rest: *transform });
+            }
+            continue;
+        }
+        if let Some(kind) = GloveJointKind::from_name(name.as_str()) {
             commands.entity(entity).insert(GloveJoint {
                 kind,
                 rest: transform.rotation,
@@ -3021,8 +4505,8 @@ pub fn prepare_view_model(
 }
 
 /// Pose and show the view-model from the own work beat: shown only in
-/// first person while the followed scientist works (not walking, not
-/// idle, and not while playback runs too fast for effects), posed from the
+/// first person while the followed scientist works, with a short withdrawal
+/// when work ends, and not while playback runs too fast for effects. Posed from the
 /// beat's progress, its sleeve in the suit's role enamel. Runs right after
 /// `fit_ego_camera`, as a child of the camera it follows the eye.
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
@@ -3034,7 +4518,12 @@ pub fn pose_view_model(
     fog: Option<Res<FogView>>,
     seat: Option<Res<crate::seat::SeatRes>>,
     clock: Option<Res<crate::fx::FxClock>>,
-    anchors: Option<Res<StationAnchors>>,
+    (anchors, history, look, probe): (
+        Option<Res<StationAnchors>>,
+        EyeFog,
+        Option<Res<EgoLook>>,
+        Option<Res<EgoAt>>,
+    ),
     window: Single<&Window, With<PrimaryWindow>>,
     eye: Query<&Transform, (With<IsoCamera>, Without<ViewModel>)>,
     mut roots: Query<
@@ -3055,10 +4544,21 @@ pub fn pose_view_model(
         ),
         (Without<ViewModel>, Without<HeldCargo>),
     >,
-    mut joints: Query<
-        (&GloveJoint, &mut Transform),
-        (Without<ViewModel>, Without<IsoCamera>, Without<HeldCargo>),
-    >,
+    (mut joints, mut sleeves): (
+        Query<
+            (&GloveJoint, &mut Transform),
+            (Without<ViewModel>, Without<IsoCamera>, Without<HeldCargo>),
+        >,
+        Query<
+            (&SleeveJoint, &mut Transform),
+            (
+                Without<GloveJoint>,
+                Without<ViewModel>,
+                Without<IsoCamera>,
+                Without<HeldCargo>,
+            ),
+        >,
+    ),
     mut cargo: Query<
         (&mut Transform, &mut Visibility),
         (
@@ -3092,11 +4592,13 @@ pub fn pose_view_model(
     let k = ego_scientist(&replay, focus.map_or(Focus::Team, |f| *f));
     let empty = FogView::default();
     let fog = fog.as_deref().unwrap_or(&empty);
+    let player_hand = seat.as_ref().is_some_and(|seat| !seat.0.read_only);
     let seat = seat.as_ref().and_then(|s| s.seat()).map(|s| s as usize);
+    let fog_history = history.history(Some(fog));
     let work = (rig.mode.is_ego() && !clock.as_ref().is_some_and(|c| c.fast))
-        .then(|| own_work(&replay, fog, seat, k, tick))
+        .then(|| presented_work(&replay, fog, fog_history, seat, k, tick))
         .flatten();
-    let Some((beat, u)) = work else {
+    let Some((beat, u, pose_tick, release)) = work else {
         if *vis != Visibility::Hidden {
             *vis = Visibility::Hidden;
         }
@@ -3108,39 +4610,90 @@ pub fn pose_view_model(
         return;
     };
     let aspect = window.width().max(1.0) / window.height().max(1.0);
-    let target = eye.single().ok().and_then(|eye| {
-        work_site(
-            &replay,
-            Some(fog),
-            anchors.as_deref(),
-            beat,
-            tick,
-            eye.translation,
-        )
-        .map(|site| (*eye, site))
-    });
-    let raise = view_model_raise(&replay, k, tick, u);
+    let release_fog = (release > 0.0)
+        .then(|| fog_history.at(&replay, pose_tick))
+        .flatten();
+    let pose_fog = release_fog.as_ref().unwrap_or(fog);
+    let release_eye = (release > 0.0)
+        .then(|| {
+            if probe.is_some() {
+                return eye.single().ok().copied();
+            }
+            presented_eye_pose(
+                &replay,
+                Some(pose_fog),
+                fog_history,
+                anchors.as_deref(),
+                k,
+                pose_tick,
+                pose_tick / crate::fx::tick_rate(&replay.episode),
+                aspect,
+                window.height(),
+                None,
+                look.as_deref(),
+            )
+        })
+        .flatten();
+    let target = release_eye
+        .as_ref()
+        .or_else(|| eye.single().ok())
+        .and_then(|eye| {
+            work_site(
+                &replay,
+                Some(pose_fog),
+                anchors.as_deref(),
+                beat,
+                pose_tick,
+                eye.translation,
+            )
+            .map(|site| (*eye, site))
+        });
+    let raise = view_model_raise(&replay, k, pose_tick, u);
     let settled = if anchors.as_deref().is_some_and(|a| a.service.is_some())
         && beat.kind == BeatKind::Process
     {
-        work_pulls(&replay, k, tick, true)
+        work_pulls(&replay, k, pose_tick, true)
             .into_iter()
             .map(|(_, w)| w)
             .fold(0.0, f32::max)
     } else {
-        work_settled(&replay, k, tick)
+        work_settled(&replay, k, pose_tick)
     };
     let vfov = vertical_fov(aspect);
-    let pose = match target {
-        Some((eye, site)) => {
-            view_model_reach(beat.kind, u, raise, settled, vfov, aspect, eye, Some(site))
-        }
-        None => view_model_raised(beat.kind, u, raise, vfov, aspect),
-    };
+    let pose = withdraw_view_model_for_view(
+        match target {
+            Some((eye, site)) => {
+                if player_hand {
+                    view_model_reach_player(
+                        beat.kind,
+                        u,
+                        raise,
+                        settled,
+                        vfov,
+                        aspect,
+                        eye,
+                        Some(site),
+                    )
+                } else {
+                    view_model_reach(beat.kind, u, raise, settled, vfov, aspect, eye, Some(site))
+                }
+            }
+            None => view_model_raised_in(beat.kind, u, raise, vfov, aspect, player_hand),
+        },
+        release,
+        window.height(),
+        player_hand,
+    );
     if *transform != pose {
         *transform = pose;
     }
-    if let (Some(log), Some((eye, site))) = (contact_log.as_deref_mut(), target) {
+    let flex = sleeve_flex_for_view(pose, aspect, window.height(), player_hand);
+    for (sleeve, mut transform) in &mut sleeves {
+        *transform = flex * sleeve.rest;
+    }
+    if release == 0.0
+        && let (Some(log), Some((eye, site))) = (contact_log.as_deref_mut(), target)
+    {
         let at = eye.transform_point(pose.transform_point(contact_point(beat.kind)));
         let impact = beat.start + crate::fx::beats::IMPACT * beat.length;
         log.0 = Some((beat.kind, impact, at, site));
@@ -3155,7 +4708,7 @@ pub fn pose_view_model(
     // A deposit hands over the cargo the scientist carried into it: before
     // the impact the scientist's own frame shows it; after, the frame just
     // before the impact (an earlier tick) did.
-    let carried = beat.kind == BeatKind::Deposit && {
+    let carried = release == 0.0 && beat.kind == BeatKind::Deposit && {
         use crate::fx::beats::IMPACT;
         let at = if u < IMPACT {
             tick
@@ -3198,7 +4751,11 @@ pub fn pose_view_model(
         *vis = Visibility::Inherited;
     }
     let tool = shows_tool(beat.kind);
-    let glow = tip_glow(u, beat.kind.seconds());
+    let glow = if release == 0.0 {
+        tip_glow(u, beat.kind.seconds())
+    } else {
+        0.0
+    };
     let tint = match beat.kind {
         BeatKind::Repel => crate::fx::beats::ICE,
         _ => crate::fx::beats::lane_rgb(beat.lane),
@@ -3333,6 +4890,7 @@ pub fn clear_eye(
     >,
     parents: Query<&ChildOf>,
     fauna: Query<(), With<crate::art::iso_world::IsoFauna>>,
+    models: Query<(&crate::art::iso_world::IsoFaunaModel, &GlobalTransform)>,
 ) {
     let is_fauna = |entity: Entity| parents.iter_ancestors(entity).any(|a| fauna.contains(a));
     let eye = camera
@@ -3349,7 +4907,24 @@ pub fn clear_eye(
             let local = at.affine().inverse().transform_point3(eye);
             let gap = (local - Vec3::from(aabb.center)).abs() - Vec3::from(aabb.half_extents);
             let scale = at.scale().abs().max_element().max(1e-4);
-            gap.max_element() * scale < CLEAR_MARGIN && is_fauna(entity)
+            if !(gap.max_element() * scale < CLEAR_MARGIN && is_fauna(entity)) {
+                return false;
+            }
+            if let Some((model, root)) = parents
+                .iter_ancestors(entity)
+                .find_map(|parent| models.get(parent).ok())
+                .filter(|(model, _)| model.kind() == "leviathan")
+            {
+                // A spread-wing mesh box encloses a large volume of empty
+                // air. Use the central body bound shared with repel targeting,
+                // scaled with its drawn model, rather than hiding the animal
+                // while the eye is beside its body and between its wings.
+                let body = crate::fx::beats::fauna_body(model.kind()).1;
+                let size =
+                    root.scale().abs().max_element() / crate::art::iso_world::LEVIATHAN_MODEL_SCALE;
+                return eye.distance(root.translation()) < body * size + CLEAR_MARGIN;
+            }
+            true
         });
         match (inside, cleared) {
             (true, Some(mut saved)) => {
@@ -3388,7 +4963,10 @@ pub const CLEAR_TEAMMATE: f32 = 6.0;
 /// A scientist whose ground contact is within this distance of the eye (on
 /// the ground) is not drawn while it is: a teammate walking into the eye
 /// would otherwise fill the frame from inside its suit.
-pub const CLEAR_SCIENTIST: f32 = 4.5;
+pub const CLEAR_SCIENTIST: f32 = 5.0;
+/// Public foot-space reservations retain their established stance geometry.
+/// Rendering also clears the backpack's larger near-eye silhouette.
+const CREW_STAND_CLEARANCE: f32 = 4.5;
 /// The same for a creature, by kind: about the half width of its body
 /// (grazers and stalkers are 1.8 scientists long), and for a leviathan a
 /// little inside `LEVIATHAN_EYE_CLEAR`, which keeps the eye out of its
@@ -3896,12 +5474,23 @@ mod tests {
                     .id()
             };
             let inside = at(11.0, Visibility::Inherited);
+            // The recorded station approach enters the backpack at 4.73
+            // units from the feet, outside the old torso-only clearance.
+            let backpack = at(14.75, Visibility::Inherited);
             let apart = at(10.0 + CLEAR_SCIENTIST + 1.0, Visibility::Inherited);
             let unseen = at(10.5, Visibility::Hidden);
             app.update();
             let ego = mode == CameraMode::Ego;
             assert_eq!(
                 vis(&app, inside),
+                if ego {
+                    Visibility::Hidden
+                } else {
+                    Visibility::Inherited
+                }
+            );
+            assert_eq!(
+                vis(&app, backpack),
                 if ego {
                     Visibility::Hidden
                 } else {
@@ -3978,6 +5567,84 @@ mod tests {
                 .query::<&Visibility>()
                 .iter(app.world())
                 .all(|v| *v != Visibility::Visible)
+        );
+    }
+
+    #[test]
+    fn an_empty_wing_box_does_not_hide_the_visible_leviathan_body() {
+        use bevy::camera::primitives::Aabb;
+        let mut app = App::new();
+        app.add_plugins(MinimalPlugins)
+            .insert_resource(CameraRig::new(CameraMode::Ego, 1.0, true))
+            .add_systems(Update, clear_eye);
+        let eye = app
+            .world_mut()
+            .spawn((IsoCamera, Transform::from_xyz(0.0, 50.0, -48.0)))
+            .id();
+        let root = app
+            .world_mut()
+            .spawn((
+                crate::art::iso_world::IsoFauna::for_test(0),
+                Visibility::Inherited,
+            ))
+            .id();
+        let at = GlobalTransform::from(
+            Transform::from_xyz(0.0, 50.0, 0.0)
+                .with_scale(Vec3::splat(crate::art::iso_world::LEVIATHAN_MODEL_SCALE)),
+        );
+        let model = app
+            .world_mut()
+            .spawn((
+                crate::art::iso_world::IsoFaunaModel::for_test("leviathan"),
+                at,
+                ChildOf(root),
+            ))
+            .id();
+        let mesh = app
+            .world_mut()
+            .spawn((
+                Mesh3d(Handle::default()),
+                Aabb::from_min_max(
+                    Vec3::new(-100.0, -30.0, -100.0),
+                    Vec3::new(100.0, 30.0, 100.0),
+                ),
+                at,
+                Visibility::Inherited,
+                ChildOf(model),
+            ))
+            .id();
+        app.update();
+        app.update();
+        assert_eq!(
+            vis(&app, mesh),
+            Visibility::Inherited,
+            "empty wing bounds are not solid body"
+        );
+        app.world_mut()
+            .get_mut::<Transform>(eye)
+            .unwrap()
+            .translation
+            .z = -10.0;
+        app.update();
+        app.update();
+        assert_eq!(
+            vis(&app, mesh),
+            Visibility::Hidden,
+            "inside the solid body still clears"
+        );
+        app.world_mut()
+            .get_mut::<Transform>(eye)
+            .unwrap()
+            .translation
+            .z = -48.0;
+        *app.world_mut().get_mut::<Visibility>(root).unwrap() = Visibility::Hidden;
+        app.update();
+        app.update();
+        assert_eq!(vis(&app, mesh), Visibility::Inherited);
+        assert_eq!(
+            vis(&app, root),
+            Visibility::Hidden,
+            "the seat's hidden root stays hidden"
         );
     }
 
@@ -5103,7 +6770,7 @@ mod own_work {
     fn the_view_model_shows_only_while_working() {
         let ev = EVENT as f32;
         let during = ev + 20.0;
-        let after = ev + BeatKind::Gather.seconds() * 60.0 + 1.0;
+        let after = ev + (BeatKind::Gather.seconds() + VM_RELEASE_SECONDS) * 60.0 + 1.0;
         let cases = [
             (gather(None, None), CameraMode::Ego, during, true),
             (gather(None, None), CameraMode::Ego, ev - 1.0, false),
@@ -5116,6 +6783,252 @@ mod own_work {
             let mut app = view_model_app(replay, mode, tick);
             app.update();
             assert_eq!(shown(&mut app), want, "{mode:?} at {tick}");
+        }
+    }
+
+    #[test]
+    fn recorded_work_withdraws_after_departure_without_another_contact() {
+        let bytes = include_bytes!("../tests/art_fixtures/art_pacing.thawrec");
+        let mut replay = crate::adapter::replay_from_reader(&bytes[..]).unwrap();
+        replay.register::<BeatTable>();
+        let fog = FogView::default();
+        let ends: Vec<_> = (1..1400)
+            .map(|t| t as f32)
+            .filter(|t| {
+                own_work(&replay, &fog, None, 0, *t).is_none()
+                    && own_work(&replay, &fog, None, 0, *t - 1.0).is_some()
+            })
+            .collect();
+        assert!(ends.len() >= 4, "exercise resource and station departures");
+        for end in ends {
+            let tick = end + 0.25;
+            let (beat, u, at, release) =
+                presented_work(&replay, &fog, FogHistory::Off, None, 0, tick).unwrap();
+            let (previous, previous_u) = own_work(&replay, &fog, None, 0, at).unwrap();
+            assert_eq!(beat, previous);
+            assert_eq!(u, previous_u);
+            assert!(at < end && release > 0.0 && release < 0.2);
+            let mut prefix = replay.clone();
+            prefix.frames.retain(|f| f.tick as f32 <= tick);
+            prefix.register::<BeatTable>();
+            assert_eq!(
+                presented_work(&prefix, &fog, FogHistory::Off, None, 0, tick),
+                presented_work(&replay, &fog, FogHistory::Off, None, 0, tick)
+            );
+            let mut app = view_model_app(replay.clone(), CameraMode::Ego, tick);
+            app.insert_resource(ViewModelContact(Some((
+                BeatKind::Gather,
+                0.0,
+                Vec3::ZERO,
+                Vec3::ZERO,
+            ))));
+            app.update();
+            assert!(shown(&mut app), "withdraw at {tick}");
+            assert!(
+                app.world().resource::<ViewModelContact>().0.is_none(),
+                "a withdrawal cannot emit contact measurements"
+            );
+            let hidden = FogView {
+                on: true,
+                focus: Some(1),
+                ..default()
+            };
+            assert!(presented_work(&replay, &hidden, FogHistory::Off, Some(1), 0, tick).is_none());
+        }
+    }
+
+    #[test]
+    fn withdrawal_uses_seconds_at_low_and_high_episode_tick_rates() {
+        let fog = FogView::default();
+        for hz in [2.0, 20.0, 60.0, 120.0] {
+            let replay = gather(Some(hz), None);
+            let end = EVENT as f32 + BeatKind::Gather.seconds() * hz;
+            for seconds in [0.01, 0.1, 0.2] {
+                let tick = end + seconds * hz;
+                assert!(own_work(&replay, &fog, None, 0, tick).is_none());
+                let (_, _, at, release) =
+                    presented_work(&replay, &fog, FogHistory::Off, None, 0, tick)
+                        .unwrap_or_else(|| panic!("missing withdrawal at {hz} Hz, {seconds}s"));
+                assert!(at < end && end - at <= hz / 60.0 + 1e-3);
+                assert!((release * VM_RELEASE_SECONDS - seconds).abs() <= 1.0 / 60.0 + 1e-3);
+            }
+            assert!(
+                presented_work(&replay, &fog, FogHistory::Off, None, 0, end + 0.3 * hz).is_none()
+            );
+        }
+    }
+
+    #[test]
+    fn the_renderer_keeps_mouse_look_and_probe_poses_through_withdrawal() {
+        let bytes = include_bytes!("../tests/art_fixtures/art_fauna.thawrec");
+        let mut replay = crate::adapter::replay_from_reader(&bytes[..]).unwrap();
+        replay.register::<BeatTable>();
+        let tick = 2846.0;
+        let (_, _, at, release) =
+            presented_work(&replay, &FogView::default(), FogHistory::Off, None, 1, tick).unwrap();
+        assert!(release > 0.0);
+        for probe in [false, true] {
+            let mut app = view_model_app(replay.clone(), CameraMode::Ego, at);
+            app.insert_resource(Focus::Scientist(1));
+            app.insert_resource(EgoLook {
+                enabled: true,
+                yaw: 0.52,
+                pitch: -0.2,
+            });
+            let aspect = {
+                let mut q = app.world_mut().query::<&Window>();
+                let window = q.single(app.world()).unwrap();
+                window.width() / window.height()
+            };
+            let eye = if probe {
+                app.insert_resource(EgoAt::parse("0.5,0.5,20").unwrap());
+                Transform::from_xyz(48.0, 32.0, -20.0).with_rotation(Quat::from_rotation_y(0.4))
+            } else {
+                let base = eye_pose_with_aspect(
+                    &ReplayRes(replay.clone()),
+                    None,
+                    FogHistory::Off,
+                    None,
+                    1,
+                    at,
+                    at / 60.0,
+                    aspect,
+                )
+                .unwrap();
+                with_mouse_look(base, Some(app.world().resource::<EgoLook>()))
+            };
+            app.world_mut().spawn((IsoCamera, eye));
+            app.update();
+            let pose = |app: &mut App| {
+                let mut q = app
+                    .world_mut()
+                    .query_filtered::<&Transform, With<ViewModel>>();
+                *q.single(app.world()).unwrap()
+            };
+            let held = pose(&mut app);
+            app.world_mut().resource_mut::<Playback>().tick = tick;
+            app.update();
+            let withdrawn = pose(&mut app);
+            let expected = withdraw_view_model(held, release);
+            assert!(
+                withdrawn.rotation.angle_between(expected.rotation) < 1e-3,
+                "mouse/probe aim changed at release: probe={probe}"
+            );
+            assert!(
+                withdrawn.translation.distance(expected.translation) < 1e-3,
+                "mouse/probe hand jumped at release: probe={probe}"
+            );
+            app.world_mut().resource_mut::<Playback>().tick = at;
+            app.update();
+            assert_eq!(
+                pose(&mut app),
+                held,
+                "rewinding restores the live held pose"
+            );
+        }
+    }
+
+    #[test]
+    fn withdrawal_preserves_the_live_mouse_look_aim_at_release() {
+        let vfov = vertical_fov(16.0 / 9.0);
+        let base = Transform::default();
+        let target = Vec3::new(-20.0, 0.0, -40.0);
+        for (yaw, pitch) in [(0.52, 0.0), (0.0, -0.4), (-0.6, 0.3)] {
+            let look = EgoLook {
+                enabled: true,
+                yaw,
+                pitch,
+            };
+            let eye = with_mouse_look(base, Some(&look));
+            let held = view_model_reach(
+                BeatKind::Repel,
+                0.6,
+                1.0,
+                1.0,
+                vfov,
+                16.0 / 9.0,
+                eye,
+                Some(target),
+            );
+            let reconstructed = with_mouse_look(base, Some(&look));
+            let released = withdraw_view_model(
+                view_model_reach(
+                    BeatKind::Repel,
+                    0.6,
+                    1.0,
+                    1.0,
+                    vfov,
+                    16.0 / 9.0,
+                    reconstructed,
+                    Some(target),
+                ),
+                0.00001,
+            );
+            assert!(held.rotation.angle_between(released.rotation) < 1e-3);
+            assert!(
+                held.transform_point(VM_TIP)
+                    .distance(released.transform_point(VM_TIP))
+                    < 1e-4
+            );
+            assert_eq!(
+                with_mouse_look(
+                    base,
+                    Some(&EgoLook {
+                        enabled: false,
+                        yaw,
+                        pitch
+                    })
+                ),
+                base
+            );
+        }
+    }
+
+    #[test]
+    fn withdrawal_lookback_is_bounded_when_float_ticks_lose_subtick_precision() {
+        let replay = gather(Some(2.0), None);
+        assert!(
+            presented_work(
+                &replay,
+                &FogView::default(),
+                FogHistory::Off,
+                None,
+                0,
+                10_000_000.0,
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn withdrawal_lowers_the_hand_continuously_without_replaying_impact() {
+        let vfov = vertical_fov(16.0 / 9.0);
+        for kind in [
+            BeatKind::Gather,
+            BeatKind::Deposit,
+            BeatKind::Process,
+            BeatKind::Repel,
+        ] {
+            let held = view_model_raised(kind, 0.6, 1.0, vfov, 16.0 / 9.0);
+            assert_eq!(withdraw_view_model(held, 0.0), held);
+            assert_eq!(withdraw_view_model_for_view(held, 0.0, 480.0, true), held);
+            let mut previous = held;
+            for i in 1..=1000 {
+                let pose = withdraw_view_model(held, i as f32 / 1000.0);
+                for (height, player) in [(540.0, true), (720.0, true), (480.0, false)] {
+                    assert_eq!(
+                        withdraw_view_model_for_view(held, i as f32 / 1000.0, height, player),
+                        pose,
+                    );
+                }
+                assert_eq!(pose.rotation, held.rotation);
+                assert_eq!(pose.translation.x, held.translation.x);
+                assert_eq!(pose.translation.z, held.translation.z);
+                assert!(pose.translation.y <= previous.translation.y);
+                assert!(pose.translation.distance(previous.translation) < 0.02);
+                previous = pose;
+            }
+            assert!(previous.translation.y < -12.0);
         }
     }
 
@@ -5290,6 +7203,1680 @@ mod own_work {
         );
     }
 
+    #[test]
+    fn gather_departure_reference_uses_its_own_visibility_history() {
+        fn fog_at(_: &Replay, tick: f32, _: Focus) -> FogView {
+            FogView {
+                on: true,
+                focus: Some(0),
+                hidden_fauna: if tick >= 170.0 {
+                    [77].into_iter().collect()
+                } else {
+                    default()
+                },
+                ..default()
+            }
+        }
+        let mut replay = gather(None, Some(160));
+        for frame in &mut replay.frames {
+            frame.fauna = vec![crate::replay::FaunaFrame {
+                id: 77,
+                kind: "leviathan".into(),
+                x: 0.0,
+                y: 0.0,
+                ..default()
+            }];
+        }
+        let beat = replay
+            .table::<BeatTable>()
+            .unwrap()
+            .active(0, 120.0)
+            .unwrap()
+            .0
+            .clone();
+        let replay = ReplayRes(replay);
+        let history = FogHistory::Layer(fog_at, Focus::Scientist(0));
+        let current = fog_at(&replay, 180.0, Focus::Scientist(0));
+        let then = fog_at(&replay, 160.999, Focus::Scientist(0));
+        let expected = eye_ground(&replay, Some(&then), history, None, 0, 160.999).unwrap();
+        assert_eq!(
+            work_reference(&replay, history, None, &beat, 180.0, Vec2::ZERO),
+            expected
+        );
+        assert_ne!(
+            work_reference(
+                &replay,
+                FogHistory::Current(&current),
+                None,
+                &beat,
+                180.0,
+                Vec2::ZERO
+            ),
+            expected,
+            "later hiding must not erase the creature visible at departure"
+        );
+    }
+
+    #[test]
+    fn recorded_return_eye_stays_outside_station_hulls() {
+        let bytes = include_bytes!("../tests/art_fixtures/art_pacing.thawrec");
+        let mut replay = crate::adapter::replay_from_reader(&bytes[..]).unwrap();
+        replay.register::<BeatTable>();
+        let replay = ReplayRes(replay);
+        for tick in [498.0, 500.0, 516.0] {
+            let eye = eye_pose(&replay, None, FogHistory::Off, None, 0, tick, tick / 60.0).unwrap();
+            let q = eye.translation.xz();
+            assert!(q.length() >= STATION_HAB, "hab at {tick}: {q}");
+            for (lo, hi) in STATION_SOLIDS {
+                assert!(
+                    q.x <= lo[0] || q.x >= hi[0] || q.y <= lo[1] || q.y >= hi[1],
+                    "station hull at {tick}: {q}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn recorded_station_work_reaches_the_actual_panel() {
+        for (bytes, scientist, tick) in [
+            (
+                &include_bytes!("../tests/art_fixtures/art_pacing.thawrec")[..],
+                0,
+                225.0,
+            ),
+            (
+                &include_bytes!("../tests/art_fixtures/art_thaw.thawrec")[..],
+                1,
+                6696.6,
+            ),
+        ] {
+            let mut replay = crate::adapter::replay_from_reader(bytes).unwrap();
+            replay.register::<BeatTable>();
+            let replay = ReplayRes(replay);
+            let fog = FogView::default();
+            let station = replay
+                .map
+                .zones
+                .iter()
+                .find(|zone| zone.is_outpost)
+                .unwrap();
+            let mut anchors = StationAnchors::default();
+            anchors.door = Some(
+                Vec3::new(station.x, 0.5, station.y)
+                    + Vec3::from_array(crate::art::work_surface::STATION_DOOR),
+            );
+            let (beat, u) = own_work(&replay, &fog, None, scientist, tick).unwrap();
+            assert_eq!(beat.kind, BeatKind::Process);
+            let eye = eye_pose(
+                &replay,
+                Some(&fog),
+                FogHistory::Off,
+                Some(&anchors),
+                scientist,
+                tick,
+                tick / crate::fx::tick_rate(&replay.episode),
+            )
+            .unwrap();
+            let target = work_site(
+                &replay,
+                Some(&fog),
+                Some(&anchors),
+                beat,
+                tick,
+                eye.translation,
+            )
+            .unwrap();
+            assert_eq!(target, anchors.work_panel().unwrap());
+            let pose = view_model_reach(
+                beat.kind,
+                u,
+                view_model_raise(&replay, scientist, tick, u),
+                work_settled(&replay, scientist, tick),
+                vertical_fov(16.0 / 9.0),
+                16.0 / 9.0,
+                eye,
+                Some(target),
+            );
+            let touch = eye.transform_point(pose.transform_point(contact_point(beat.kind)));
+            assert!(
+                touch.distance(target) <= 1.0,
+                "scientist {scientist} tick {tick}: gap {}",
+                touch.distance(target)
+            );
+        }
+    }
+
+    #[test]
+    fn narrow_compact_station_work_faces_the_rendered_eye_stance() {
+        let bytes = include_bytes!("../tests/art_fixtures/art_pacing.thawrec");
+        let mut replay = crate::adapter::replay_from_reader(&bytes[..]).unwrap();
+        replay.register::<BeatTable>();
+        let replay = ReplayRes(replay);
+        let station = replay
+            .map
+            .zones
+            .iter()
+            .find(|zone| zone.is_outpost)
+            .unwrap();
+        let mut anchors = StationAnchors::default();
+        anchors.door = Some(
+            Vec3::new(station.x, 0.0, station.y)
+                + Vec3::from_array(crate::art::work_surface::STATION_DOOR),
+        );
+        let target = anchors.work_panel().unwrap().xz();
+        for eye in [Vec2::new(-23.0, 18.0), Vec2::new(-18.0, 24.0)] {
+            let actual = work_heading_at(
+                &replay,
+                EgoInputs {
+                    fog: None,
+                    anchors: Some(&anchors),
+                },
+                0,
+                225.0,
+                eye,
+                900.0 / 650.0,
+            )
+            .unwrap();
+            let beside_panel =
+                Vec2::from_angle(8.0_f32.to_radians()).rotate((target - eye).normalize());
+            assert!(actual.distance(beside_panel) < 1e-5);
+        }
+    }
+
+    #[test]
+    fn plant_work_approaches_the_visible_surface_from_the_arrival_side() {
+        let bytes = include_bytes!("../tests/art_fixtures/art_pacing.thawrec");
+        let replay = ReplayRes(crate::adapter::replay_from_reader(&bytes[..]).unwrap());
+        let node = replay
+            .map
+            .resources
+            .iter()
+            .find(|node| node.id == 8)
+            .unwrap();
+        let zone = replay
+            .map
+            .zones
+            .iter()
+            .find(|zone| zone.id == node.zone_id)
+            .unwrap();
+        let from = Vec2::new(zone.x, zone.y);
+        let arrival = from.normalize();
+        let (surface, stance) = gather_geometry(
+            &replay,
+            None,
+            node,
+            from,
+            arrival,
+            gather_reach(&node.resource_type),
+            |p| ground(&replay, None, p),
+        )
+        .unwrap();
+        assert!(
+            (stance - surface.xz()).dot(from - surface.xz()) > 0.0,
+            "approach crosses the work: from{from:?} surface{surface:?} stance{stance:?}"
+        );
+    }
+
+    #[test]
+    fn moving_after_a_delivery_prepares_the_observed_destination() {
+        let bytes = include_bytes!("../tests/art_fixtures/art_pacing.thawrec");
+        let mut replay = crate::adapter::replay_from_reader(&bytes[..]).unwrap();
+        replay.register::<BeatTable>();
+        let replay = ReplayRes(replay);
+        let tick = 755.0;
+        let actor = &replay.try_frame(tick).unwrap().agents[0];
+        assert_eq!(verb(&actor.action), "move");
+        let (_, site, stance) = resource_work_geometry(
+            &replay,
+            EgoInputs::default(),
+            0,
+            tick,
+            false,
+            16.0 / 9.0,
+            |p| ground(&replay, None, p),
+        )
+        .unwrap();
+        let at = replay.agent_position(0, tick).unwrap();
+        let heading = raw_heading_from(
+            &replay,
+            EgoInputs::default(),
+            0,
+            tick,
+            false,
+            Some(at),
+            true,
+            16.0 / 9.0,
+        )
+        .unwrap();
+        let expected = Vec2::from_angle(GATHER_LOOK_SIDE_DEG.to_radians())
+            .rotate((site.xz() - stance).normalize());
+        assert!(heading.distance(expected) < 1e-5);
+    }
+
+    #[test]
+    fn arrival_preparation_continues_through_the_observed_noop_at_destination() {
+        let bytes = include_bytes!("../tests/art_fixtures/art_pacing.thawrec");
+        let mut replay = crate::adapter::replay_from_reader(&bytes[..]).unwrap();
+        let zone = replay
+            .map
+            .zones
+            .iter()
+            .find(|zone| !zone.is_outpost)
+            .unwrap()
+            .clone();
+        let mut moving = replay.frames[0].clone();
+        moving.tick = 10;
+        moving.agents[0].action = "move".into();
+        moving.agents[0].own_action_observed = true;
+        moving.agents[0].target = Some(format!("zone {}", zone.id));
+        let mut finishing = moving.clone();
+        finishing.tick = 15;
+        finishing.agents[0].target = None;
+        finishing.agents[0].zone = Some(zone.id);
+        finishing.agents[0].x = Some(zone.x);
+        finishing.agents[0].y = Some(zone.y);
+        let mut arrived = moving.clone();
+        arrived.tick = 20;
+        arrived.agents[0].action = "noop".into();
+        arrived.agents[0].target = None;
+        arrived.agents[0].zone = Some(zone.id);
+        arrived.agents[0].x = Some(zone.x);
+        arrived.agents[0].y = Some(zone.y);
+        replay.frames.clear();
+        replay.push_frame(moving);
+        replay.push_frame(finishing);
+        replay.push_frame(arrived);
+        assert_eq!(arrival_zone(&replay, 0, 15.0), Some(zone.id));
+        assert_eq!(arrival_zone(&replay, 0, 20.0), Some(zone.id));
+        assert_eq!(
+            resource_arrival(&replay, EgoInputs::default(), 0, 20.0),
+            Some(Vec2::new(zone.x, zone.y))
+        );
+        replay.frames.last_mut().unwrap().agents[0].zone = None;
+        assert_eq!(arrival_zone(&replay, 0, 20.0), None);
+        let mut worked = replay.frames.last().unwrap().clone();
+        worked.tick = 25;
+        worked.agents[0].zone = Some(zone.id);
+        worked.agents[0].action = "gather".into();
+        replay.push_frame(worked.clone());
+        worked.tick = 30;
+        worked.agents[0].action = "noop".into();
+        replay.push_frame(worked);
+        assert_eq!(arrival_zone(&replay, 0, 30.0), None);
+    }
+
+    #[test]
+    fn gather_pose_stays_continuous_between_impacts() {
+        for target in [
+            Vec3::new(3.0, 2.0, -9.0),
+            Vec3::new(3.465267, -1.620426, -5.223981),
+            Vec3::new(0.6905, -0.751, -5.679),
+        ] {
+            let at = |u| {
+                view_model_reach(
+                    BeatKind::Gather,
+                    u,
+                    1.0,
+                    1.0,
+                    vertical_fov(16.0 / 9.0),
+                    16.0 / 9.0,
+                    Transform::IDENTITY,
+                    Some(target),
+                )
+            };
+            let mut previous = at(0.0);
+            for step in 1..=2000 {
+                let u = step as f32 / 2000.0;
+                let next = at(u);
+                assert!(
+                    previous.rotation.angle_between(next.rotation) <= 0.02,
+                    "target{target:?} phase{u}: angular discontinuity"
+                );
+                assert!(
+                    previous.translation.distance(next.translation) <= 0.05,
+                    "target{target:?} phase{u}: wrist discontinuity"
+                );
+                previous = next;
+            }
+        }
+    }
+
+    #[test]
+    fn a_named_mesh_primitive_does_not_bend_its_sleeve_twice() {
+        let mut app = App::new();
+        app.add_systems(Update, tag_glove_joints);
+        let root = app.world_mut().spawn(ViewModel).id();
+        let node = app
+            .world_mut()
+            .spawn((
+                Name::new("panel seam 0"),
+                Transform::default(),
+                ChildOf(root),
+            ))
+            .id();
+        let mesh = app
+            .world_mut()
+            .spawn((
+                Name::new("panel seam 0.woven seam binding"),
+                Transform::default(),
+                Mesh3d(Handle::default()),
+                ChildOf(node),
+            ))
+            .id();
+        app.update();
+        assert!(app.world().get::<SleeveJoint>(node).is_some());
+        assert!(app.world().get::<SleeveJoint>(mesh).is_none());
+        let pose = Transform::from_xyz(1.0, -2.0, -3.0).with_rotation(Quat::from_rotation_y(0.7));
+        let pivot = VM_ARM.normalize() * 0.4;
+        assert!(
+            sleeve_flex(pose, 16.0 / 9.0)
+                .transform_point(pivot)
+                .distance(pivot)
+                < 1e-5,
+            "the sleeve bend keeps its wrist seal fixed"
+        );
+    }
+
+    #[test]
+    fn arrival_preparation_ignores_unseen_resource_geometry() {
+        use crate::overlay_fog::{FogState, NodeFog};
+        let bytes = include_bytes!("../tests/art_fixtures/art_pacing.thawrec");
+        let replay = crate::adapter::replay_from_reader(&bytes[..]).unwrap();
+        let mut fog = FogView {
+            on: true,
+            focus: Some(0),
+            zones: [(5, FogState::InView)].into(),
+            nodes: [(
+                13,
+                NodeFog {
+                    state: FogState::InView,
+                    remembered: None,
+                    seen: None,
+                },
+            )]
+            .into(),
+            ..default()
+        };
+        let before = resource_arrival(
+            &replay,
+            EgoInputs {
+                fog: Some(&fog),
+                anchors: None,
+            },
+            0,
+            1132.0,
+        )
+        .unwrap();
+        let mut altered = crate::adapter::replay_from_reader(&bytes[..]).unwrap();
+        for node in &mut altered.map.resources {
+            if node.id != 13 {
+                node.x = Some(0.0);
+                node.y = Some(-90.0);
+                node.zone_id = 5;
+                node.resource_type = if node.id % 2 == 0 {
+                    "cryo_crystal"
+                } else {
+                    "geothermal_ore"
+                }
+                .into();
+            }
+        }
+        assert_eq!(
+            resource_arrival(
+                &altered,
+                EgoInputs {
+                    fog: Some(&fog),
+                    anchors: None
+                },
+                0,
+                1132.0
+            ),
+            Some(before)
+        );
+        altered.frames.retain(|frame| frame.tick <= 1132);
+        assert_eq!(
+            resource_arrival(
+                &altered,
+                EgoInputs {
+                    fog: Some(&fog),
+                    anchors: None
+                },
+                0,
+                1132.0
+            ),
+            Some(before)
+        );
+        fog.nodes.get_mut(&13).unwrap().state = FogState::Never;
+        assert_eq!(
+            resource_arrival(
+                &altered,
+                EgoInputs {
+                    fog: Some(&fog),
+                    anchors: None
+                },
+                0,
+                1132.0
+            ),
+            None
+        );
+        fog.nodes.get_mut(&13).unwrap().state = FogState::InView;
+        fog.zones.insert(5, FogState::Never);
+        assert_eq!(
+            resource_arrival(
+                &altered,
+                EgoInputs {
+                    fog: Some(&fog),
+                    anchors: None
+                },
+                0,
+                1132.0
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn work_geometry_uses_only_current_visible_resources() {
+        use crate::overlay_fog::{FogState, NodeFog};
+        fn geometry(replay: &Replay, fog: &FogView, tick: f32) -> Option<(u64, Vec3, Vec2)> {
+            resource_work_geometry(
+                replay,
+                EgoInputs {
+                    fog: Some(fog),
+                    anchors: None,
+                },
+                0,
+                tick,
+                false,
+                16.0 / 9.0,
+                |_| 0.0,
+            )
+        }
+        let bytes = include_bytes!("../tests/art_fixtures/art_pacing.thawrec");
+        let load = || crate::adapter::replay_from_reader(&bytes[..]).unwrap();
+        let replay = load();
+        let mut fog = FogView {
+            on: true,
+            focus: Some(0),
+            zones: [(5, FogState::InView)].into(),
+            nodes: [(
+                13,
+                NodeFog {
+                    state: FogState::InView,
+                    remembered: None,
+                    seen: None,
+                },
+            )]
+            .into(),
+            ..default()
+        };
+        for tick in [1137.5, 1138.0, 1138.5, 1139.0, 1144.0] {
+            let full = geometry(&replay, &fog, tick);
+            let mut prefix = load();
+            prefix.frames.retain(|frame| frame.tick as f32 <= tick);
+            assert_eq!(
+                geometry(&prefix, &fog, tick),
+                full,
+                "arrival boundary at {tick}"
+            );
+        }
+        let tick = 1144.0;
+        let before = geometry(&replay, &fog, tick).expect("visible commanded crystal arrival");
+        let mut altered = load();
+        for node in &mut altered.map.resources {
+            if node.id != 13 {
+                node.x = Some(0.0);
+                node.y = Some(-90.0);
+                node.zone_id = 5;
+                node.resource_type = if node.id % 2 == 0 {
+                    "cryo_crystal"
+                } else {
+                    "geothermal_ore"
+                }
+                .into();
+            }
+        }
+        assert_eq!(geometry(&altered, &fog, tick), Some(before));
+        altered.frames.retain(|frame| frame.tick as f32 <= tick);
+        assert_eq!(
+            geometry(&altered, &fog, tick),
+            Some(before),
+            "future frames do not affect arrival"
+        );
+        for state in [FogState::Never, FogState::Remembered] {
+            fog.nodes.get_mut(&13).unwrap().state = state;
+            assert!(geometry(&altered, &fog, tick).is_none());
+        }
+        fog.nodes.get_mut(&13).unwrap().state = FogState::InView;
+        fog.zones.insert(5, FogState::Never);
+        assert!(geometry(&altered, &fog, tick).is_none());
+        fog.zones.insert(5, FogState::InView);
+        for frame in &mut altered.frames {
+            if let Some(nodes) = &mut frame.nodes {
+                nodes.retain(|node| node.id != 13);
+            }
+        }
+        assert!(
+            geometry(&altered, &fog, tick).is_none(),
+            "absent current resource cannot steer the eye"
+        );
+
+        let gather_tick = 1192.0;
+        let mut gathering = load();
+        let visible = geometry(&gathering, &fog, gather_tick).expect("owned observed gather");
+        gathering
+            .frames
+            .retain(|frame| frame.tick as f32 <= gather_tick);
+        assert_eq!(geometry(&gathering, &fog, gather_tick), Some(visible));
+        fog.nodes.get_mut(&13).unwrap().state = FogState::Remembered;
+        assert!(geometry(&gathering, &fog, gather_tick).is_none());
+    }
+
+    #[test]
+    fn recorded_station_departure_ends_its_local_camera_hold() {
+        let bytes = include_bytes!("../tests/art_fixtures/art_fauna.thawrec");
+        let mut replay = crate::adapter::replay_from_reader(&bytes[..]).unwrap();
+        replay.register::<BeatTable>();
+        assert!(
+            work_pulls(&replay, 1, 2732.0, false)
+                .iter()
+                .all(|(beat, _)| !matches!(beat.kind, BeatKind::Process | BeatKind::Deposit)),
+            "station camera must recover after the observed departure"
+        );
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn field_mesh_parts(asset: &[u8]) -> Vec<(String, Vec<Vec3>)> {
+        field_mesh_data(asset, false)
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn field_mesh_data(asset: &[u8], triangles: bool) -> Vec<(String, Vec<Vec3>)> {
+        let word =
+            |offset| u32::from_le_bytes(asset[offset..offset + 4].try_into().unwrap()) as usize;
+        let json_len = word(12);
+        let document: serde_json::Value =
+            serde_json::from_slice(&asset[20..20 + json_len]).unwrap();
+        let binary = &asset[28 + json_len..];
+        fn vector(value: Option<&serde_json::Value>, fallback: Vec3) -> Vec3 {
+            value.and_then(|v| v.as_array()).map_or(fallback, |v| {
+                Vec3::new(
+                    v[0].as_f64().unwrap() as f32,
+                    v[1].as_f64().unwrap() as f32,
+                    v[2].as_f64().unwrap() as f32,
+                )
+            })
+        }
+        fn vertices(
+            document: &serde_json::Value,
+            binary: &[u8],
+            node: usize,
+            parent: Mat4,
+            parts: &mut Vec<(String, Vec<Vec3>)>,
+            triangles: bool,
+        ) {
+            let value = &document["nodes"][node];
+            let matrix = if let Some(m) = value["matrix"].as_array() {
+                let values: Vec<_> = m.iter().map(|n| n.as_f64().unwrap() as f32).collect();
+                Mat4::from_cols_array(values.as_slice().try_into().unwrap())
+            } else {
+                let rotation = value["rotation"].as_array().map_or(Quat::IDENTITY, |q| {
+                    Quat::from_xyzw(
+                        q[0].as_f64().unwrap() as f32,
+                        q[1].as_f64().unwrap() as f32,
+                        q[2].as_f64().unwrap() as f32,
+                        q[3].as_f64().unwrap() as f32,
+                    )
+                });
+                Mat4::from_scale_rotation_translation(
+                    vector(value.get("scale"), Vec3::ONE),
+                    rotation,
+                    vector(value.get("translation"), Vec3::ZERO),
+                )
+            };
+            let matrix = parent * matrix;
+            let name = value["name"].as_str().unwrap_or("");
+            if let Some(mesh) = value["mesh"].as_u64() {
+                let mut points = Vec::new();
+                for primitive in document["meshes"][mesh as usize]["primitives"]
+                    .as_array()
+                    .unwrap()
+                {
+                    let start = points.len();
+                    let accessor = &document["accessors"]
+                        [primitive["attributes"]["POSITION"].as_u64().unwrap() as usize];
+                    assert_eq!(accessor["componentType"].as_u64(), Some(5126));
+                    assert_eq!(accessor["type"].as_str(), Some("VEC3"));
+                    let view =
+                        &document["bufferViews"][accessor["bufferView"].as_u64().unwrap() as usize];
+                    let offset = view["byteOffset"].as_u64().unwrap_or(0) as usize
+                        + accessor["byteOffset"].as_u64().unwrap_or(0) as usize;
+                    let stride = view["byteStride"].as_u64().unwrap_or(12) as usize;
+                    for i in 0..accessor["count"].as_u64().unwrap() as usize {
+                        let read = |axis: usize| {
+                            f32::from_le_bytes(
+                                binary[offset + i * stride + axis * 4
+                                    ..offset + i * stride + axis * 4 + 4]
+                                    .try_into()
+                                    .unwrap(),
+                            )
+                        };
+                        points.push(matrix.transform_point3(Vec3::new(read(0), read(1), read(2))));
+                    }
+                    if triangles {
+                        assert_eq!(primitive["mode"].as_u64().unwrap_or(4), 4);
+                        if let Some(index) = primitive["indices"].as_u64() {
+                            let local = points.split_off(start);
+                            let accessor = &document["accessors"][index as usize];
+                            let view = &document["bufferViews"]
+                                [accessor["bufferView"].as_u64().unwrap() as usize];
+                            let offset = view["byteOffset"].as_u64().unwrap_or(0) as usize
+                                + accessor["byteOffset"].as_u64().unwrap_or(0) as usize;
+                            let width = match accessor["componentType"].as_u64().unwrap() {
+                                5121 => 1,
+                                5123 => 2,
+                                5125 => 4,
+                                other => panic!("index component {other}"),
+                            };
+                            let stride =
+                                view["byteStride"].as_u64().unwrap_or(width as u64) as usize;
+                            for i in 0..accessor["count"].as_u64().unwrap() as usize {
+                                let at = offset + i * stride;
+                                let index = match width {
+                                    1 => binary[at] as usize,
+                                    2 => u16::from_le_bytes(binary[at..at + 2].try_into().unwrap())
+                                        as usize,
+                                    _ => u32::from_le_bytes(binary[at..at + 4].try_into().unwrap())
+                                        as usize,
+                                };
+                                points.push(local[index]);
+                            }
+                        }
+                        assert_eq!((points.len() - start) % 3, 0);
+                    }
+                }
+                parts.push((name.to_string(), points));
+            }
+            if let Some(children) = value["children"].as_array() {
+                for child in children {
+                    vertices(
+                        document,
+                        binary,
+                        child.as_u64().unwrap() as usize,
+                        matrix,
+                        parts,
+                        triangles,
+                    );
+                }
+            }
+        }
+        let mut parts = Vec::new();
+        for root in document["scenes"][0]["nodes"].as_array().unwrap() {
+            vertices(
+                &document,
+                binary,
+                root.as_u64().unwrap() as usize,
+                Mat4::IDENTITY,
+                &mut parts,
+                triangles,
+            );
+        }
+        parts
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn field_parts_clear(
+        pose: Transform,
+        scientist: usize,
+        tick: f32,
+        parts: &[(String, Vec<Vec3>)],
+        hud: &[Vec2; 4],
+    ) {
+        field_parts_clear_in_viewport(pose, scientist, tick, parts, hud, Vec2::new(1280.0, 720.0));
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn field_parts_clear_in_viewport(
+        pose: Transform,
+        scientist: usize,
+        tick: f32,
+        parts: &[(String, Vec<Vec3>)],
+        hud: &[Vec2; 4],
+        size: Vec2,
+    ) {
+        let aspect = size.x / size.y;
+        let half_v = (vertical_fov(aspect) * 0.5).tan();
+        for (part, vertices) in parts {
+            let mut points: Vec<_> = vertices
+                .iter()
+                .map(|p| {
+                    let p = pose.transform_point(*p);
+                    assert!(p.z < 0.0, "authored grip is behind the eye");
+                    let ndc = Vec2::new(p.x / (-p.z * half_v * aspect), p.y / (-p.z * half_v));
+                    Vec2::new(size.x * (1.0 + ndc.x) * 0.5, size.y * (1.0 - ndc.y) * 0.5)
+                })
+                .collect();
+            if points.len() < 3 {
+                continue;
+            }
+            points.sort_unstable_by(|a, b| a.x.total_cmp(&b.x).then(a.y.total_cmp(&b.y)));
+            points.dedup();
+            let mut hull = Vec::new();
+            for order in [points.clone(), points.iter().rev().copied().collect()] {
+                let mut side: Vec<Vec2> = Vec::new();
+                for p in order {
+                    while side.len() >= 2
+                        && (side[side.len() - 1] - side[side.len() - 2])
+                            .perp_dot(p - side[side.len() - 1])
+                            <= 0.0
+                    {
+                        side.pop();
+                    }
+                    side.push(p);
+                }
+                side.pop();
+                hull.extend(side);
+            }
+            let separated = |axis: Vec2| {
+                let range = |points: &[Vec2]| {
+                    points
+                        .iter()
+                        .map(|p| p.dot(axis))
+                        .fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), v| {
+                            (lo.min(v), hi.max(v))
+                        })
+                };
+                let (lo, hi) = range(&hull);
+                let (hud_lo, hud_hi) = range(hud);
+                hi < hud_lo || hud_hi < lo
+            };
+            let clear = separated(Vec2::X)
+                || separated(Vec2::Y)
+                || hull
+                    .iter()
+                    .zip(hull.iter().cycle().skip(1))
+                    .any(|(a, b)| separated((*b - *a).perp()));
+            assert!(
+                clear,
+                "scientist {scientist} {part} intersects team HUD at {tick}: {hull:?}"
+            );
+        }
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn field_sleeves_clear(
+        pose: Transform,
+        scientist: usize,
+        tick: f32,
+        parts: &[(String, Vec<Vec3>)],
+        hud: &[Vec2; 4],
+        size: Vec2,
+    ) {
+        let flex = sleeve_flex(pose, size.x / size.y);
+        field_sleeves_clear_with_flex(pose, scientist, tick, parts, hud, size, flex);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[allow(clippy::too_many_arguments)]
+    fn field_sleeves_clear_with_flex(
+        pose: Transform,
+        scientist: usize,
+        tick: f32,
+        parts: &[(String, Vec<Vec3>)],
+        hud: &[Vec2; 4],
+        size: Vec2,
+        flex: Transform,
+    ) {
+        for (name, vertices) in parts {
+            assert_eq!(vertices.len() % 3, 0);
+            for triangle in vertices.chunks_exact(3) {
+                let triangle: Vec<_> = triangle
+                    .iter()
+                    .map(|p| pose.transform_point(flex.transform_point(*p)))
+                    .collect();
+                let mut clipped = Vec::new();
+                let mut previous = *triangle.last().unwrap();
+                for current in triangle {
+                    let (a, b) = (previous.z <= -NEAR, current.z <= -NEAR);
+                    if a != b {
+                        clipped.push(
+                            previous.lerp(current, (-NEAR - previous.z) / (current.z - previous.z)),
+                        );
+                    }
+                    if b {
+                        clipped.push(current);
+                    }
+                    previous = current;
+                }
+                if clipped.len() >= 3 {
+                    field_parts_clear_in_viewport(
+                        Transform::IDENTITY,
+                        scientist,
+                        tick,
+                        &[(name.clone(), clipped)],
+                        hud,
+                        size,
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn short_player_gathers_clear_the_team_and_action_panels() {
+        if super::station_tests::isolated(
+            "ego::own_work::short_player_gathers_clear_the_team_and_action_panels",
+        ) {
+            return;
+        }
+        let messages = crate::seat::link::parse_capture(include_str!(
+            "../tests/seat_fixtures/session_fog_r60.jsonl"
+        ))
+        .unwrap();
+        let mut state = crate::seat::state::SeatState::new(true);
+        let mut replay = crate::replay::Replay::default();
+        let mut world = crate::seat::model::SeatWorld::default();
+        let mut frames = crate::seat::model::SeatFrames::default();
+        for message in messages {
+            match state.apply(message) {
+                crate::seat::state::Change::NewSession => {
+                    (replay, world) =
+                        crate::seat::model::replay_from_hello(state.hello.as_ref().unwrap());
+                }
+                crate::seat::state::Change::View(view) => {
+                    crate::seat::model::grow_nodes(&mut replay, &view.obs);
+                    let (frame, seat_frame) = crate::seat::model::frames_from_view(
+                        &replay,
+                        &mut world,
+                        state.hello.as_ref().unwrap(),
+                        view.tick,
+                        &view.obs,
+                    );
+                    replay.push_frame(frame);
+                    frames.push(seat_frame);
+                }
+                _ => {}
+            }
+        }
+        replay.register::<BeatTable>();
+        replay.register::<EyeMemo>();
+        let replay = ReplayRes(replay);
+        let mut parts = field_mesh_parts(include_bytes!("../assets/mesh/thaw_field_forearm.glb"));
+        let mut sleeves = field_mesh_data(
+            include_bytes!("../assets/mesh/thaw_field_forearm.glb"),
+            true,
+        );
+        sleeves.retain(|(name, _)| name == "insulated forearm" || name.starts_with("panel seam "));
+        parts.retain(|(name, _)| name != "insulated forearm" && !name.starts_with("panel seam "));
+        parts.extend(field_mesh_parts(include_bytes!(
+            "../assets/mesh/thaw_field_instrument.glb"
+        )));
+        for (size, panels, bottom) in [
+            (
+                Vec2::new(640.0, 480.0),
+                vec![
+                    [10.0, 208.0, 242.0, 353.0],
+                    [509.0, 223.0, 630.0, 355.0],
+                    [10.0, 10.0, 210.0, 138.0],
+                    [196.0, 3.0, 445.0, 133.0],
+                    [430.0, 10.0, 630.0, 110.0],
+                    [430.0, 120.0, 630.0, 158.0],
+                    [9.0, 147.0, 211.0, 193.0],
+                ],
+                [15.0, 365.0, 624.0, 470.0],
+            ),
+            (
+                Vec2::new(900.0, 650.0),
+                vec![
+                    [10.0, 250.0, 242.0, 524.0],
+                    [770.0, 394.0, 890.0, 524.0],
+                    [10.0, 10.0, 210.0, 138.0],
+                    [326.0, 3.0, 575.0, 133.0],
+                    [690.0, 10.0, 890.0, 110.0],
+                    [690.0, 120.0, 890.0, 204.0],
+                    [9.0, 147.0, 211.0, 193.0],
+                ],
+                [265.0, 534.0, 635.0, 640.0],
+            ),
+        ] {
+            let aspect = size.x / size.y;
+            let mut held = 0;
+            let rectangle = |[x0, y0, x1, y1]: [f32; 4]| {
+                [
+                    Vec2::new(x0, y0),
+                    Vec2::new(x1, y0),
+                    Vec2::new(x1, y1),
+                    Vec2::new(x0, y1),
+                ]
+            };
+            for tick in (1800..2100).map(|tick| tick as f32) {
+                let fog = frames.fog_view(tick, 0);
+                let history = FogHistory::Seat(&frames, 0);
+                let Some((beat, u, pose_tick, release)) =
+                    presented_work(&replay, &fog, history, Some(0), 0, tick)
+                else {
+                    continue;
+                };
+                if beat.kind != BeatKind::Gather {
+                    continue;
+                }
+                let pose_fog = frames.fog_view(pose_tick, 0);
+                let eye = presented_eye_pose(
+                    &replay,
+                    Some(&pose_fog),
+                    history,
+                    None,
+                    0,
+                    pose_tick,
+                    pose_tick / 60.0,
+                    aspect,
+                    size.y,
+                    None,
+                    None,
+                )
+                .unwrap();
+                if size.y >= 540.0 {
+                    let original = eye_pose_with_aspect(
+                        &replay,
+                        Some(&pose_fog),
+                        history,
+                        None,
+                        0,
+                        pose_tick,
+                        pose_tick / 60.0,
+                        aspect,
+                    )
+                    .unwrap();
+                    assert_eq!(eye, original, "regular player framing at {tick}");
+                }
+                let Some(site) = work_site(
+                    &replay,
+                    Some(&pose_fog),
+                    None,
+                    beat,
+                    pose_tick,
+                    eye.translation,
+                ) else {
+                    continue;
+                };
+                let pose = withdraw_view_model_for_view(
+                    view_model_reach_player(
+                        beat.kind,
+                        u,
+                        view_model_raise(&replay, 0, pose_tick, u),
+                        work_settled(&replay, 0, pose_tick),
+                        vertical_fov(aspect),
+                        aspect,
+                        eye,
+                        Some(site),
+                    ),
+                    release,
+                    size.y,
+                    true,
+                );
+                let flex = sleeve_flex_for_view(pose, aspect, size.y, true);
+                if size.y >= 540.0 {
+                    assert_eq!(flex, sleeve_flex(pose, aspect), "regular sleeve at {tick}");
+                }
+                for bounds in &panels {
+                    field_parts_clear_in_viewport(pose, 0, tick, &parts, &rectangle(*bounds), size);
+                    field_sleeves_clear_with_flex(
+                        pose,
+                        0,
+                        tick,
+                        &sleeves,
+                        &rectangle(*bounds),
+                        size,
+                        flex,
+                    );
+                }
+                if size.y < 540.0 && tick >= 1972.0 {
+                    // The walking portrait moves the actual receipt right
+                    // in this same frame, while the instrument withdraws.
+                    field_parts_clear_in_viewport(
+                        pose,
+                        0,
+                        tick,
+                        &parts,
+                        &rectangle([431.0, 170.0, 630.0, 212.0]),
+                        size,
+                    );
+                    field_sleeves_clear_with_flex(
+                        pose,
+                        0,
+                        tick,
+                        &sleeves,
+                        &rectangle([431.0, 170.0, 630.0, 212.0]),
+                        size,
+                        flex,
+                    );
+                }
+                if release == 0.0
+                    && (crate::fx::beats::IMPACT..=crate::fx::beats::HOLD_END).contains(&u)
+                {
+                    held += 1;
+                    field_parts_clear_in_viewport(pose, 0, tick, &parts, &rectangle(bottom), size);
+                    let contact = eye.transform_point(pose.transform_point(VM_TIP));
+                    assert!(
+                        contact.distance(site) <= 1.0,
+                        "short-view contact at {tick}: {contact:?} vs {site:?}"
+                    );
+                }
+            }
+            assert_eq!(held, 44, "all recorded contact holds at {size:?}");
+        }
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn recorded_gathers_reach_their_bundled_surface() {
+        if super::station_tests::isolated(
+            "ego::own_work::recorded_gathers_reach_their_bundled_surface",
+        ) {
+            return;
+        }
+        let bytes = include_bytes!("../tests/art_fixtures/art_pacing.thawrec");
+        let mut replay = crate::adapter::replay_from_reader(&bytes[..]).unwrap();
+        replay.register::<BeatTable>();
+        let replay = ReplayRes(replay);
+        let fog = FogView::default();
+        // Read the actual authored palm and cuff vertices, including their
+        // scene transforms. Empty corners of their rounded boxes are useful
+        // frame bounds, but must not become fictional HUD occlusion.
+        let asset = include_bytes!("../assets/mesh/thaw_field_forearm.glb");
+        let mut parts = field_mesh_parts(asset);
+        parts.retain(|(name, _)| {
+            name == "glove palm" || name.contains("cuff") || name.contains("retention rim")
+        });
+        let grip_parts = parts.clone();
+        let mut sleeves = field_mesh_data(asset, true);
+        sleeves.retain(|(name, _)| name == "insulated forearm" || name.starts_with("panel seam "));
+        assert!(parts.iter().any(|(name, _)| name == "glove palm"));
+        assert!(parts.iter().any(|(name, _)| name.contains("cuff")));
+        // The complete instrument can cross the panel during approach even
+        // while its palm and cuff remain clear.
+        parts.extend(field_mesh_parts(include_bytes!(
+            "../assets/mesh/thaw_field_instrument.glb"
+        )));
+
+        let hud = [
+            Vec2::new(956.0, 208.0),
+            Vec2::new(1260.0, 208.0),
+            Vec2::new(1260.0, 393.0),
+            Vec2::new(956.0, 393.0),
+        ];
+        // Measured replay team bounds for this two-scientist fixture. Keep
+        // the original padded palm/cuff rectangle above as a separate check.
+        let assembly_hud = [
+            Vec2::new(958.0, 210.0),
+            Vec2::new(1256.0, 210.0),
+            Vec2::new(1256.0, 390.0),
+            Vec2::new(958.0, 390.0),
+        ];
+        let mut gaps = Vec::new();
+        let mut outside = Vec::new();
+        for (scientist, tick) in [
+            (0, 76.0_f32),
+            (0, 110.0),
+            (0, 432.0),
+            (0, 462.0),
+            (0, 798.0),
+            (0, 832.0),
+            (0, 1192.0),
+            (0, 1226.0),
+            (1, 418.0),
+            (1, 452.0),
+        ] {
+            let (beat, u) = own_work(&replay, &fog, None, scientist, tick)
+                .unwrap_or_else(|| panic!("no visible gather at sample {tick}"));
+            assert_eq!(beat.kind, BeatKind::Gather);
+            let eye = eye_pose(
+                &replay,
+                Some(&fog),
+                FogHistory::Off,
+                None,
+                scientist,
+                tick,
+                tick / 60.0,
+            )
+            .unwrap();
+            let target = work_site(&replay, Some(&fog), None, beat, tick, eye.translation).unwrap();
+            let pose = view_model_reach(
+                beat.kind,
+                u,
+                view_model_raise(&replay, scientist, tick, u),
+                work_settled(&replay, scientist, tick),
+                vertical_fov(16. / 9.),
+                16. / 9.,
+                eye,
+                Some(target),
+            );
+            let touch = eye.transform_point(pose.transform_point(contact_point(beat.kind)));
+            // The authored wrist seal and retention rim fit inside this
+            // outward-rounded box. Protect the whole cuff from the frame
+            // edge and the replay scrubber, not just its contacting tip.
+            let half_v = (vertical_fov(16.0 / 9.0) * 0.5).tan();
+            for x in [0.0, 0.66] {
+                for y in [-0.55, 0.28] {
+                    for z in [-0.25, 0.58] {
+                        let p = pose.transform_point(Vec3::new(x, y, z));
+                        let depth = -p.z;
+                        let ndc =
+                            Vec2::new(p.x / (depth * half_v * 16.0 / 9.0), p.y / (depth * half_v));
+                        if !(depth > 0.0 && ndc.x.abs() <= 0.95 && ndc.y >= -0.80 && ndc.y <= 0.95)
+                        {
+                            outside.push((tick, ndc));
+                        }
+                    }
+                }
+            }
+            let tip = pose.transform_point(contact_point(beat.kind));
+            let tip_ndc = Vec2::new(
+                tip.x / (-tip.z * half_v * 16.0 / 9.0),
+                tip.y / (-tip.z * half_v),
+            );
+            assert!(
+                tip_ndc.x.abs() <= 0.45 && tip_ndc.y.abs() <= 0.80,
+                "scientist {scientist} contact behind corner HUD at {tick}: {tip_ndc:?}"
+            );
+            field_parts_clear(pose, scientist, tick, &grip_parts, &hud);
+            field_parts_clear(pose, scientist, tick, &parts, &assembly_hud);
+            field_sleeves_clear(
+                pose,
+                scientist,
+                tick,
+                &sleeves,
+                &assembly_hud,
+                Vec2::new(1280.0, 720.0),
+            );
+            gaps.push((tick, touch.distance(target)));
+        }
+        assert!(
+            outside.is_empty(),
+            "cuff leaves usable frame: {outside:?}; gaps{gaps:?}"
+        );
+        assert!(
+            gaps.iter().all(|(_, gap)| *gap <= 1.0),
+            "contact gaps in world units: {gaps:?}"
+        );
+        // Protect the full gather sequence, including the recoiling hand
+        // after a clear impact. Both recorded scientists retain their clocks.
+        for scientist in 0..2 {
+            for tick in (0..650).map(|i| i as f32 * 2.0) {
+                let Some((beat, u)) = own_work(&replay, &fog, None, scientist, tick) else {
+                    continue;
+                };
+                if beat.kind != BeatKind::Gather {
+                    continue;
+                }
+                let eye = eye_pose(
+                    &replay,
+                    Some(&fog),
+                    FogHistory::Off,
+                    None,
+                    scientist,
+                    tick,
+                    tick / 60.0,
+                )
+                .unwrap();
+                let target =
+                    work_site(&replay, Some(&fog), None, beat, tick, eye.translation).unwrap();
+                let pose = view_model_reach(
+                    beat.kind,
+                    u,
+                    view_model_raise(&replay, scientist, tick, u),
+                    work_settled(&replay, scientist, tick),
+                    vertical_fov(16.0 / 9.0),
+                    16.0 / 9.0,
+                    eye,
+                    Some(target),
+                );
+                field_parts_clear(pose, scientist, tick, &grip_parts, &hud);
+                field_parts_clear(pose, scientist, tick, &parts, &assembly_hud);
+                field_sleeves_clear(
+                    pose,
+                    scientist,
+                    tick,
+                    &sleeves,
+                    &assembly_hud,
+                    Vec2::new(1280.0, 720.0),
+                );
+                // The actual browser viewport keeps a fixed-width replay
+                // team panel; this fixture's wrapped rows end at 416 pixels.
+                let size = Vec2::new(900.0, 650.0);
+                let aspect = size.x / size.y;
+                let eye = eye_pose_with_aspect(
+                    &replay,
+                    Some(&fog),
+                    FogHistory::Off,
+                    None,
+                    scientist,
+                    tick,
+                    tick / 60.0,
+                    aspect,
+                )
+                .unwrap();
+                let target =
+                    work_site(&replay, Some(&fog), None, beat, tick, eye.translation).unwrap();
+                let pose = view_model_reach(
+                    beat.kind,
+                    u,
+                    view_model_raise(&replay, scientist, tick, u),
+                    work_settled(&replay, scientist, tick),
+                    vertical_fov(aspect),
+                    aspect,
+                    eye,
+                    Some(target),
+                );
+                let panel = [
+                    Vec2::new(628.0, 210.0),
+                    Vec2::new(876.0, 210.0),
+                    Vec2::new(876.0, 416.0),
+                    Vec2::new(628.0, 416.0),
+                ];
+                field_parts_clear_in_viewport(pose, scientist, tick, &parts, &panel, size);
+                field_sleeves_clear(pose, scientist, tick, &sleeves, &panel, size);
+                if (crate::fx::beats::IMPACT..=crate::fx::beats::HOLD_END).contains(&u) {
+                    let bottom = [
+                        Vec2::new(24.0, 582.0),
+                        Vec2::new(876.0, 582.0),
+                        Vec2::new(876.0, 645.0),
+                        Vec2::new(24.0, 645.0),
+                    ];
+                    field_parts_clear_in_viewport(pose, scientist, tick, &parts, &bottom, size);
+                }
+                // The header persists through every phase. In this fixture,
+                // the biological notification first appears at tick 795,
+                // just before impact; protect that sampled approach too.
+                let held = (crate::fx::beats::IMPACT..=crate::fx::beats::HOLD_END).contains(&u);
+                for (bounds, visible) in [
+                    ([24.0, 23.0, 271.0, 127.0], true),
+                    (
+                        [24.0, 138.0, 271.0, 182.0],
+                        held || (scientist == 0 && tick == 796.0),
+                    ),
+                ] {
+                    if !visible {
+                        continue;
+                    }
+                    let [x0, y0, x1, y1] = bounds;
+                    let top = [
+                        Vec2::new(x0, y0),
+                        Vec2::new(x1, y0),
+                        Vec2::new(x1, y1),
+                        Vec2::new(x0, y1),
+                    ];
+                    field_parts_clear_in_viewport(pose, scientist, tick, &parts, &top, size);
+                }
+                if (u - crate::fx::beats::IMPACT).abs() <= 0.02 {
+                    let tip = pose.transform_point(contact_point(beat.kind));
+                    let half_v = (vertical_fov(aspect) * 0.5).tan();
+                    let ndc = Vec2::new(
+                        tip.x / (-tip.z * half_v * aspect),
+                        tip.y / (-tip.z * half_v),
+                    );
+                    assert!(
+                        ndc.x.abs() <= 0.95 && ndc.y.abs() <= 0.80,
+                        "narrow contact behind corner HUD at {tick}: {ndc:?}"
+                    );
+                    assert!(
+                        eye.transform_point(tip).distance(target) <= 1.0,
+                        "narrow contact gap at {tick}: {}",
+                        eye.transform_point(tip).distance(target)
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn player_gather_grip_clears_both_side_panels_through_the_gesture() {
+        let size = Vec2::new(900.0, 650.0);
+        let aspect = size.x / size.y;
+        let mut parts = field_mesh_parts(include_bytes!("../assets/mesh/thaw_field_forearm.glb"));
+        parts.retain(|(name, _)| name != "insulated forearm" && !name.starts_with("panel seam "));
+        parts.extend(field_mesh_parts(include_bytes!(
+            "../assets/mesh/thaw_field_instrument.glb"
+        )));
+        for bounds in [[10.0, 250.0, 242.0, 524.0], [770.0, 394.0, 890.0, 524.0]] {
+            let [x0, y0, x1, y1] = bounds;
+            let panel = [
+                Vec2::new(x0, y0),
+                Vec2::new(x1, y0),
+                Vec2::new(x1, y1),
+                Vec2::new(x0, y1),
+            ];
+            for height in [-0.8, 0.0, 0.8] {
+                for step in 0..=100 {
+                    let u = step as f32 / 100.0;
+                    let pose = view_model_reach_player(
+                        BeatKind::Gather,
+                        u,
+                        beat_raise(u),
+                        1.0,
+                        vertical_fov(aspect),
+                        aspect,
+                        Transform::IDENTITY,
+                        Some(Vec3::new(0.0, height, -6.0)),
+                    );
+                    field_parts_clear_in_viewport(pose, 0, u, &parts, &panel, size);
+                }
+            }
+        }
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn recorded_repel_preparation_reads_only_current_visible_fauna() {
+        use crate::overlay_fog::FogState;
+        let bytes = include_bytes!("../tests/art_fixtures/art_fauna.thawrec");
+        let load = || {
+            let mut replay = crate::adapter::replay_from_reader(&bytes[..]).unwrap();
+            replay.register::<BeatTable>();
+            replay
+        };
+        let replay = load();
+        let fog = FogView {
+            on: true,
+            focus: Some(1),
+            zones: [(5, FogState::InView)].into(),
+            hidden_fauna: replay
+                .frames
+                .iter()
+                .flat_map(|f| f.fauna.iter().map(|f| f.id))
+                .filter(|id| *id != 20)
+                .collect(),
+            ..default()
+        };
+        let heading = |replay: &Replay, tick| {
+            raw_heading_from(
+                replay,
+                EgoInputs {
+                    fog: Some(&fog),
+                    anchors: None,
+                },
+                1,
+                tick,
+                false,
+                Some(Vec2::new(48.0, -90.0)),
+                true,
+                16.0 / 9.0,
+            )
+        };
+        let before = heading(&replay, 2717.0).expect("observed repel prepares its visible target");
+        assert!(before.distance(Vec2::NEG_X) < 1e-5);
+        let mut altered = load();
+        for frame in &mut altered.frames {
+            for fauna in &mut frame.fauna {
+                if fauna.id != 20 {
+                    fauna.x = 49.0;
+                    fauna.y = -89.5;
+                    fauna.zone = Some(5);
+                }
+            }
+        }
+        assert_eq!(
+            heading(&altered, 2717.0),
+            Some(before),
+            "hidden positions cannot steer preparation"
+        );
+        altered.frames.retain(|frame| frame.tick <= 2717);
+        altered.register::<BeatTable>();
+        assert_eq!(
+            heading(&altered, 2717.0),
+            Some(before),
+            "future fauna cannot steer preparation"
+        );
+        let mut hidden = fog.clone();
+        hidden.hidden_fauna.insert(20);
+        assert_eq!(
+            raw_heading_from(
+                &replay,
+                EgoInputs {
+                    fog: Some(&hidden),
+                    anchors: None
+                },
+                1,
+                2717.0,
+                false,
+                Some(Vec2::new(48.0, -90.0)),
+                true,
+                16.0 / 9.0
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn stale_queued_work_cannot_raise_the_first_defensive_hand_early() {
+        let bytes = include_bytes!("../tests/art_fixtures/art_fauna.thawrec");
+        let mut replay = crate::adapter::replay_from_reader(&bytes[..]).unwrap();
+        replay.register::<BeatTable>();
+        let fog = FogView::default();
+        assert!(own_work(&replay, &fog, None, 1, 2772.0).is_none());
+        let mut previous = 0.0;
+        for step in 0..=48 {
+            let tick = 2773.0 + step as f32 * 0.25;
+            let Some((beat, u)) = own_work(&replay, &fog, None, 1, tick) else {
+                continue;
+            };
+            assert_eq!(beat.kind, BeatKind::Repel);
+            let raised = view_model_raise(&replay, 1, tick, u);
+            assert!(
+                raised - previous < 0.1,
+                "hand jumped at {tick}: {previous} to {raised}"
+            );
+            if tick <= 2774.0 {
+                assert!(
+                    raised < 0.2,
+                    "first defensive frame must begin below the visor"
+                );
+            }
+            previous = raised;
+        }
+        assert!(previous > 0.99, "the hand still rises before its impact");
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn the_lowered_defensive_instrument_starts_below_the_entire_viewport() {
+        let bytes = include_bytes!("../tests/art_fixtures/art_fauna.thawrec");
+        let mut replay = crate::adapter::replay_from_reader(&bytes[..]).unwrap();
+        replay.register::<BeatTable>();
+        let replay = ReplayRes(replay);
+        let fog = FogView::default();
+        let parts = field_mesh_parts(include_bytes!("../assets/mesh/thaw_field_instrument.glb"));
+        let (beat, _) = own_work(&replay, &fog, None, 1, 2774.0).unwrap();
+        for aspect in [4.0 / 3.0, 900.0 / 650.0, 16.0 / 9.0] {
+            let eye = eye_pose_with_aspect(
+                &replay,
+                Some(&fog),
+                FogHistory::Off,
+                None,
+                1,
+                2774.0,
+                2774.0 / 60.0,
+                aspect,
+            )
+            .unwrap();
+            let target =
+                work_site(&replay, Some(&fog), None, beat, 2774.0, eye.translation).unwrap();
+            let vfov = vertical_fov(aspect);
+            let half = (vfov * 0.5).tan();
+            for u in [0.0, 0.02, 0.2, 0.34, 0.6, 0.9, 1.0] {
+                let pose = view_model_reach(
+                    BeatKind::Repel,
+                    u,
+                    0.0,
+                    1.0,
+                    vfov,
+                    aspect,
+                    eye,
+                    Some(target),
+                );
+                for (part, vertices) in &parts {
+                    for vertex in vertices {
+                        let local = pose.transform_point(*vertex);
+                        assert!(
+                            local.z < 0.0 && local.y / (-local.z * half) < -1.0,
+                            "lowered {part} remains inside viewport at aspect{aspect} phase{u}: {local:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn recorded_repel_instrument_clears_the_team_panel_through_acquisition() {
+        if super::station_tests::isolated(
+            "ego::own_work::recorded_repel_instrument_clears_the_team_panel_through_acquisition",
+        ) {
+            return;
+        }
+        let bytes = include_bytes!("../tests/art_fixtures/art_fauna.thawrec");
+        let mut replay = crate::adapter::replay_from_reader(&bytes[..]).unwrap();
+        replay.register::<BeatTable>();
+        let replay = ReplayRes(replay);
+        let fog = FogView::default();
+        let parts = field_mesh_parts(include_bytes!("../assets/mesh/thaw_field_instrument.glb"));
+        assert!(!parts.is_empty());
+        let hud = [
+            Vec2::new(958.0, 210.0),
+            Vec2::new(1256.0, 210.0),
+            Vec2::new(1256.0, 403.0),
+            Vec2::new(958.0, 403.0),
+        ];
+        let mut samples = 0;
+        for step in 0..=148 {
+            let tick = 2773.0 + step as f32 * 0.5;
+            let Some((beat, u)) = own_work(&replay, &fog, None, 1, tick) else {
+                continue;
+            };
+            assert_eq!(beat.kind, BeatKind::Repel);
+            let eye = eye_pose(
+                &replay,
+                Some(&fog),
+                FogHistory::Off,
+                None,
+                1,
+                tick,
+                tick / 60.0,
+            )
+            .unwrap();
+            let target = work_site(&replay, Some(&fog), None, beat, tick, eye.translation).unwrap();
+            let pose = view_model_reach(
+                beat.kind,
+                u,
+                view_model_raise(&replay, 1, tick, u),
+                1.0,
+                vertical_fov(16.0 / 9.0),
+                16.0 / 9.0,
+                eye,
+                Some(target),
+            );
+            field_parts_clear(pose, 1, tick, &parts, &hud);
+            let size = Vec2::new(900.0, 650.0);
+            let aspect = size.x / size.y;
+            let eye = eye_pose_with_aspect(
+                &replay,
+                Some(&fog),
+                FogHistory::Off,
+                None,
+                1,
+                tick,
+                tick / 60.0,
+                aspect,
+            )
+            .unwrap();
+            let target = work_site(&replay, Some(&fog), None, beat, tick, eye.translation).unwrap();
+            let pose = view_model_reach(
+                beat.kind,
+                u,
+                view_model_raise(&replay, 1, tick, u),
+                1.0,
+                vertical_fov(aspect),
+                aspect,
+                eye,
+                Some(target),
+            );
+            let panel = [
+                Vec2::new(628.0, 210.0),
+                Vec2::new(876.0, 210.0),
+                Vec2::new(876.0, 429.0),
+                Vec2::new(628.0, 429.0),
+            ];
+            field_parts_clear_in_viewport(pose, 1, tick, &parts, &panel, size);
+            samples += 1;
+        }
+        assert!(
+            samples > 100,
+            "retain acquisition, both pulses and recovery"
+        );
+    }
+
+    #[test]
+    #[cfg(not(target_arch = "wasm32"))]
+    fn recorded_repel_keeps_its_target_in_front_of_the_actual_eye() {
+        if super::station_tests::isolated(
+            "ego::own_work::recorded_repel_keeps_its_target_in_front_of_the_actual_eye",
+        ) {
+            return;
+        }
+        let bytes = include_bytes!("../tests/art_fixtures/art_fauna.thawrec");
+        let mut replay = crate::adapter::replay_from_reader(&bytes[..]).unwrap();
+        replay.register::<BeatTable>();
+        let replay = ReplayRes(replay);
+        let fog = FogView::default();
+        for (aspect, tick) in [16.0 / 9.0, 900.0 / 650.0]
+            .into_iter()
+            .flat_map(|aspect| [2792.0_f32, 2824.0].map(|tick| (aspect, tick)))
+        {
+            let (beat, u) = own_work(&replay, &fog, None, 1, tick).unwrap();
+            assert_eq!(beat.kind, BeatKind::Repel);
+            let eye = eye_pose_with_aspect(
+                &replay,
+                Some(&fog),
+                FogHistory::Off,
+                None,
+                1,
+                tick,
+                tick / 60.0,
+                aspect,
+            )
+            .unwrap();
+            let target = work_site(&replay, Some(&fog), None, beat, tick, eye.translation).unwrap();
+            let local = eye.compute_affine().inverse().transform_point3(target);
+            let half_v = (vertical_fov(aspect) * 0.5).tan();
+            assert!(
+                local.z < 0.0
+                    && (local.x / (-local.z * half_v * aspect)).abs() < 0.85
+                    && (local.y / (-local.z * half_v)).abs() < 0.85,
+                "target outside view at aspect {aspect}, tick {tick}: {local:?}"
+            );
+            let pose = view_model_reach(
+                beat.kind,
+                u,
+                view_model_raise(&replay, 1, tick, u),
+                1.0,
+                vertical_fov(aspect),
+                aspect,
+                eye,
+                Some(target),
+            );
+            let tip = eye.transform_point(pose.transform_point(VM_TIP));
+            let aim = eye.rotation * pose.rotation * VM_TIP.normalize();
+            let error = aim.angle_between((target - tip).normalize()).to_degrees();
+            assert!(
+                error < 5.0,
+                "tool axis misses visible target at {tick} by {error} degrees"
+            );
+        }
+    }
+
     /// The glove reaches: at the impact the contact point of a reachable
     /// target lands on it; an unreachable one gets the arm straight toward
     /// it, short of it; before the reach builds and for a repel the pose
@@ -5306,28 +8893,29 @@ mod own_work {
             let touch = pose.transform_point(contact_point(kind));
             assert!(touch.distance(near) < 0.05, "{kind:?} touches at {touch}");
         }
-        // Before the eye has arrived the glove waits at its rest.
-        assert_eq!(
-            view_model_reach(
-                BeatKind::Gather,
-                IMPACT,
-                1.0,
-                0.0,
-                vfov,
-                16.0 / 9.0,
-                eye,
-                Some(near)
-            ),
-            view_model_aimed(
-                BeatKind::Gather,
-                IMPACT,
-                1.0,
-                vfov,
-                16.0 / 9.0,
-                eye,
-                Some(near)
-            )
+        // Before arrival the tool keeps its resting position and aim;
+        // its fixed grip can roll around that unchanged axis.
+        let waiting = view_model_reach(
+            BeatKind::Gather,
+            IMPACT,
+            1.0,
+            0.0,
+            vfov,
+            16.0 / 9.0,
+            eye,
+            Some(near),
         );
+        let aimed = view_model_aimed(
+            BeatKind::Gather,
+            IMPACT,
+            1.0,
+            vfov,
+            16.0 / 9.0,
+            eye,
+            Some(near),
+        );
+        assert_eq!(waiting.translation, aimed.translation);
+        assert!((waiting.rotation * VM_TIP - aimed.rotation * VM_TIP).length() < 1e-5);
         // A little out of reach: the straight arm toward it, in frame.
         let mid = Vec3::new(0.0, -2.5, -8.0);
         let reach_for = |target: Vec3| {
@@ -5376,18 +8964,55 @@ mod own_work {
             eye,
             Some(near),
         );
-        assert_eq!(
-            repel,
-            view_model_aimed(
-                BeatKind::Repel,
-                IMPACT,
-                1.0,
-                vfov,
-                16.0 / 9.0,
-                eye,
-                Some(near)
-            )
+        let aimed = view_model_aimed(
+            BeatKind::Repel,
+            IMPACT,
+            1.0,
+            vfov,
+            16.0 / 9.0,
+            eye,
+            Some(near),
         );
+        assert_eq!(repel.translation, aimed.translation);
+        assert!((repel.rotation * VM_TIP - aimed.rotation * VM_TIP).length() < 1e-5);
+    }
+
+    #[test]
+    fn the_inward_tool_grip_preserves_its_tip_and_aim_through_each_phase() {
+        let eye = Transform::from_xyz(1.0, 2.0, -3.0).with_rotation(Quat::from_rotation_y(0.7));
+        for kind in [BeatKind::Gather, BeatKind::Repel] {
+            for u in [0.0, 0.1, 0.56, 0.7, 0.9, 1.0] {
+                let target = Some(eye.transform_point(Vec3::new(2.0, 1.0, -9.0)));
+                let base = view_model_reach_base(
+                    kind,
+                    u,
+                    1.0,
+                    1.0,
+                    vertical_fov(16.0 / 9.0),
+                    16.0 / 9.0,
+                    eye,
+                    target,
+                    false,
+                );
+                let grip = view_model_reach(
+                    kind,
+                    u,
+                    1.0,
+                    1.0,
+                    vertical_fov(16.0 / 9.0),
+                    16.0 / 9.0,
+                    eye,
+                    target,
+                );
+                assert_eq!(base.translation, grip.translation);
+                assert!(
+                    base.transform_point(VM_TIP)
+                        .distance(grip.transform_point(VM_TIP))
+                        < 1e-5
+                );
+                assert!((base.rotation * VM_TIP - grip.rotation * VM_TIP).length() < 1e-5);
+            }
+        }
     }
 
     /// The fingers grip the instrument through a gather or a repel; close

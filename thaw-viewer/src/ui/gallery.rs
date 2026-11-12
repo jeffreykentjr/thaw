@@ -11,12 +11,13 @@
 //! an end into the seat's state; nothing is sent (a capture's link is
 //! read-only) and the run exits after the last shot.
 
-use bevy::asset::RenderAssetUsages;
+use bevy::asset::{RenderAssetUsages, UntypedAssetId};
 use bevy::camera::{ImageRenderTarget, RenderTarget};
 use bevy::ecs::system::SystemParam;
 use bevy::prelude::*;
 use bevy::render::render_resource::{TextureFormat, TextureUsages};
 use bevy::render::view::screenshot::{Screenshot, ScreenshotCaptured, save_to_disk};
+use bevy::text::FontSource;
 use bevy::window::PrimaryWindow;
 use thaw_protocol::seat::SeatEnd;
 
@@ -53,7 +54,7 @@ fn hud_only() -> bool {
 
 #[allow(clippy::type_complexity)]
 fn hide_world(
-    mut world: Query<&mut Visibility, Or<(With<Mesh3d>, With<Mesh2d>, With<Sprite>, With<Text2d>)>>,
+    mut world: Query<&mut Visibility, Or<(With<Mesh2d>, With<Sprite>, With<Text2d>)>>,
     mut cameras: Query<(&mut Camera, Has<Camera3d>)>,
 ) {
     for mut vis in &mut world {
@@ -61,14 +62,79 @@ fn hide_world(
             *vis = Visibility::Hidden;
         }
     }
-    // The 3D world (terrain, particles, steam) does not draw at all; the
-    // HUD's camera clears to black.
+    // The inactive 3D cameras suppress rendering without changing the
+    // logical terrain visibility that capture readiness validates.
     for (mut camera, is_3d) in &mut cameras {
         if is_3d {
             camera.is_active = false;
         } else {
             camera.clear_color = ClearColorConfig::Custom(Color::BLACK);
         }
+    }
+}
+
+#[derive(SystemParam)]
+struct HudAssets<'w, 's> {
+    server: Res<'w, AssetServer>,
+    fonts: Res<'w, Assets<Font>>,
+    text: Query<'w, 's, (Entity, &'static TextFont)>,
+    ancestry: Query<
+        'w,
+        's,
+        (
+            Option<&'static InheritedVisibility>,
+            Option<&'static ChildOf>,
+        ),
+    >,
+    icons: Query<'w, 's, (&'static ImageNode, &'static InheritedVisibility)>,
+}
+
+impl HudAssets<'_, '_> {
+    fn visible_text(&self, mut entity: Entity) -> bool {
+        while let Ok((visibility, parent)) = self.ancestry.get(entity) {
+            if let Some(visibility) = visibility {
+                return visibility.get();
+            }
+            let Some(parent) = parent else { break };
+            entity = parent.parent();
+        }
+        false
+    }
+
+    fn asset_ready(&self, id: UntypedAssetId, present: bool) -> Result<bool, String> {
+        if let Some((asset, dependencies, recursive)) = self.server.get_load_states(id) {
+            if asset.is_failed() || dependencies.is_failed() || recursive.is_failed() {
+                return Err(format!("required HUD asset {id:?} failed to load"));
+            }
+            return Ok(present
+                && asset.is_loaded()
+                && dependencies.is_loaded()
+                && recursive.is_loaded());
+        }
+        // Generated images and fonts have no server request, but must exist.
+        Ok(present)
+    }
+
+    fn ready(&self, images: &Assets<Image>) -> Result<bool, String> {
+        let mut ready = true;
+        for (entity, font) in &self.text {
+            if !self.visible_text(entity) {
+                continue;
+            }
+            for source in font.font.flatten() {
+                if let FontSource::Handle(handle) = source {
+                    ready &=
+                        self.asset_ready(handle.id().untyped(), self.fonts.contains(handle))?;
+                }
+            }
+        }
+        for (image, visibility) in &self.icons {
+            if visibility.get() {
+                ready &=
+                    self.asset_ready(image.image.id().untyped(), images.contains(&image.image))?;
+            }
+        }
+        Ok(ready)
     }
 }
 
@@ -617,10 +683,11 @@ fn run_gallery(
     mut target: Local<Option<Handle<Image>>>,
     mut size_now: Local<Option<(u32, u32)>>,
     mut exit: MessageWriter<AppExit>,
-    (clear, hud, settle): (
+    (clear, hud, settle, hud_assets): (
         Res<ActorClear>,
         Res<HudInspect>,
         Option<Res<crate::devtools::Settle>>,
+        HudAssets,
     ),
 ) {
     if !gallery.started {
@@ -728,6 +795,18 @@ fn run_gallery(
             size.1
         );
     }
+    match hud_assets.ready(&images) {
+        Ok(true) => {}
+        Ok(false) => {
+            gallery.wait = 1;
+            return;
+        }
+        Err(error) => {
+            eprintln!("ui gallery: {error}");
+            exit.write(AppExit::error());
+            return;
+        }
+    }
     // Pipelines still compiling or assets still loading: the frame would
     // show the HUD over an empty world. Count no frames until they are in.
     if settle.as_ref().is_some_and(|s| !s.settled()) {
@@ -808,6 +887,146 @@ impl Plugin for GalleryPlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use bevy::asset::AssetPlugin;
+    use bevy::ecs::system::SystemState;
+
+    #[test]
+    fn hud_only_capture_preserves_logical_terrain_visibility() {
+        let mut app = App::new();
+        app.add_systems(Update, hide_world);
+        let terrain = app
+            .world_mut()
+            .spawn((Mesh3d::default(), Visibility::Visible))
+            .id();
+        let label = app
+            .world_mut()
+            .spawn((Text2d::new("world label"), Visibility::Visible))
+            .id();
+        let scene = app.world_mut().spawn(Camera3d::default()).id();
+        let hud = app.world_mut().spawn(Camera2d).id();
+        app.update();
+        assert_eq!(
+            app.world().get::<Visibility>(terrain),
+            Some(&Visibility::Visible)
+        );
+        assert_eq!(
+            app.world().get::<Visibility>(label),
+            Some(&Visibility::Hidden)
+        );
+        assert!(!app.world().get::<Camera>(scene).unwrap().is_active);
+        let hud = app.world().get::<Camera>(hud).unwrap();
+        assert!(hud.is_active);
+        assert!(matches!(
+            hud.clear_color,
+            ClearColorConfig::Custom(color) if color == Color::BLACK
+        ));
+    }
+
+    fn ui_ready(app: &mut App) -> Result<bool, String> {
+        let world = app.world_mut();
+        let mut state = SystemState::<HudAssets>::new(world);
+        state
+            .get(world)
+            .unwrap()
+            .ready(world.resource::<Assets<Image>>())
+    }
+
+    #[test]
+    fn capture_waits_for_its_visible_hud_image_and_font() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, AssetPlugin::default()));
+        app.init_asset::<Image>().init_asset::<Font>();
+        let font = app
+            .world_mut()
+            .resource_mut::<Assets<Font>>()
+            .add(Font::from_bytes(
+                include_bytes!("../../assets/fonts/barlow/Barlow-Regular.ttf").to_vec(),
+            ));
+        let image = app
+            .world_mut()
+            .resource_mut::<Assets<Image>>()
+            .reserve_handle();
+        app.world_mut().spawn((
+            TextFont::default().with_font(font.clone()),
+            InheritedVisibility::VISIBLE,
+        ));
+        app.world_mut()
+            .spawn((ImageNode::new(image.clone()), InheritedVisibility::VISIBLE));
+        assert_eq!(ui_ready(&mut app), Ok(false));
+        app.world_mut()
+            .resource_mut::<Assets<Image>>()
+            .insert(image.id(), Image::default())
+            .unwrap();
+        assert_eq!(ui_ready(&mut app), Ok(true));
+        app.world_mut()
+            .resource_mut::<Assets<Font>>()
+            .remove(font.id());
+        assert_eq!(ui_ready(&mut app), Ok(false));
+    }
+
+    #[test]
+    fn capture_waits_for_a_visible_text_spans_own_font() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, AssetPlugin::default()));
+        app.init_asset::<Image>().init_asset::<Font>();
+        let font = app
+            .world_mut()
+            .resource_mut::<Assets<Font>>()
+            .reserve_handle();
+        let root = app.world_mut().spawn(InheritedVisibility::VISIBLE).id();
+        app.world_mut().spawn((
+            TextSpan::new("pending font"),
+            TextFont::default().with_font(font.clone()),
+            ChildOf(root),
+        ));
+        assert_eq!(ui_ready(&mut app), Ok(false));
+        app.world_mut()
+            .resource_mut::<Assets<Font>>()
+            .insert(
+                font.id(),
+                Font::from_bytes(
+                    include_bytes!("../../assets/fonts/barlow/Barlow-Regular.ttf").to_vec(),
+                ),
+            )
+            .unwrap();
+        assert_eq!(ui_ready(&mut app), Ok(true));
+        app.world_mut()
+            .resource_mut::<Assets<Font>>()
+            .remove(font.id());
+        app.world_mut()
+            .entity_mut(root)
+            .insert(InheritedVisibility::HIDDEN);
+        assert_eq!(ui_ready(&mut app), Ok(true));
+    }
+
+    #[test]
+    fn failed_hud_image_is_an_error_instead_of_an_empty_capture() {
+        let mut app = App::new();
+        app.add_plugins((
+            MinimalPlugins,
+            AssetPlugin::default(),
+            bevy::image::ImagePlugin::default(),
+        ));
+        app.init_asset::<Font>();
+        app.register_asset_loader(bevy::image::ImageLoader::new(
+            bevy::image::CompressedImageFormats::NONE,
+        ));
+        let image = app
+            .world()
+            .resource::<AssetServer>()
+            .load("missing-gallery-dependency.png");
+        app.world_mut()
+            .spawn((ImageNode::new(image), InheritedVisibility::VISIBLE));
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        while std::time::Instant::now() < deadline {
+            app.update();
+            if ui_ready(&mut app).is_err() {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        panic!("missing HUD image did not produce a capture error");
+    }
 
     #[test]
     fn a_panel_covers_the_actor_only_by_real_overlap() {

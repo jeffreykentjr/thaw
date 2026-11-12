@@ -8,7 +8,7 @@ fn recorded() -> Replay {
     .unwrap()
 }
 
-fn isolated(name: &str) -> bool {
+pub(super) fn isolated(name: &str) -> bool {
     if std::env::var_os("THAW_STATION_INTERVAL_CHILD").is_some() {
         crate::palette::set_isometric(true);
         return false;
@@ -626,6 +626,8 @@ fn observed_camp_approach_requires_known_owned_destination() {
             tick,
             false,
             Some(Vec2::new(100., 100.)),
+            true,
+            16.0 / 9.0,
         )
     };
     assert_eq!(heading(&replay, None), Some(desired));
@@ -771,7 +773,9 @@ fn recorded_loaded_work_keeps_complete_owned_housing_visible() {
                         owner,
                         tick,
                         false,
-                        Some(at)
+                        Some(at),
+                        true,
+                        16.0 / 9.0,
                     ),
                     eye_look(
                         &replay,

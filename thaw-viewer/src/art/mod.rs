@@ -79,6 +79,7 @@ mod terrain_prepare;
 pub mod tokens;
 pub mod water;
 pub mod weather;
+pub(crate) mod work_surface;
 
 use bevy::prelude::*;
 

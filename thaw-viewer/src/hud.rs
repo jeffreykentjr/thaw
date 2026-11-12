@@ -1002,7 +1002,8 @@ struct ReplayHeader;
 fn layout_replay_panels(
     window: Single<&Window, With<bevy::window::PrimaryWindow>>,
     scale: Res<UiScale>,
-    mut panels: Query<(&ReplayPanel, &mut Node)>,
+    rig: Option<Res<crate::camera::CameraRig>>,
+    mut panels: Query<(&ReplayPanel, Option<&ReplayHeader>, &mut Node)>,
     header: Query<&ComputedNode, With<ReplayHeader>>,
     mut lane: ResMut<crate::ui::toasts::ToastLane>,
 ) {
@@ -1024,8 +1025,13 @@ fn layout_replay_panels(
     if *lane != want {
         *lane = want;
     }
-    for (panel, mut node) in &mut panels {
-        let width = Val::Px(if compact { panel.compact } else { panel.full });
+    for (panel, header, mut node) in &mut panels {
+        let compact_header = header.is_some() && rig.as_ref().is_some_and(|rig| rig.mode.is_ego());
+        let width = Val::Px(if compact || compact_header {
+            panel.compact
+        } else {
+            panel.full
+        });
         if node.width != width {
             node.width = width;
         }
