@@ -1,0 +1,8 @@
+{"key": "rb-opus-paused:opus55_LATSTRESS_paused:seed=201:attempt=1", "reserved_usd": 17.0, "status": "reserved", "timestamp": "2026-11-14T14:37:50.088174+00:00"}
+{"actual_usd": 21.333305, "key": "rb-opus-paused:opus55_LATSTRESS_paused:seed=201:attempt=1", "status": "settled", "timestamp": "2026-11-14T15:01:08.497445+00:00"}
+{"key": "rb-opus-paused:opus55_LATSTRESS_paused:seed=202:attempt=1", "reserved_usd": 21.333305, "status": "reserved", "timestamp": "2026-11-14T15:01:08.498562+00:00"}
+{"actual_usd": 25.6190746, "key": "rb-opus-paused:opus55_LATSTRESS_paused:seed=202:attempt=1", "status": "settled", "timestamp": "2026-11-14T15:30:12.157447+00:00"}
+{"key": "rb-opus-paused:opus55_LATSTRESS_paused:seed=203:attempt=1", "reserved_usd": 25.6190746, "status": "reserved", "timestamp": "2026-11-14T15:30:12.158479+00:00"}
+{"actual_usd": 22.104430800000003, "key": "rb-opus-paused:opus55_LATSTRESS_paused:seed=203:attempt=1", "status": "settled", "timestamp": "2026-11-14T15:55:10.646159+00:00"}
+{"key": "rb-opus-paused:opus55_LATSTRESS_paused:seed=204:attempt=1", "reserved_usd": 25.6190746, "status": "reserved", "timestamp": "2026-11-14T15:55:10.647719+00:00"}
+{"actual_usd": 23.839299399999994, "key": "rb-opus-paused:opus55_LATSTRESS_paused:seed=204:attempt=1", "status": "settled", "timestamp": "2026-11-14T16:22:15.544698+00:00"}

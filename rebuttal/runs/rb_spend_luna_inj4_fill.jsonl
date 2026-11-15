@@ -1,0 +1,10 @@
+{"key": "rb-luna-inj4-fill:luna_LATSTRESS_injected:seed=206:attempt=1", "reserved_usd": 0.9, "status": "reserved", "timestamp": "2026-11-14T13:27:15.638229+00:00"}
+{"actual_usd": 0.932348384, "key": "rb-luna-inj4-fill:luna_LATSTRESS_injected:seed=206:attempt=1", "status": "settled", "timestamp": "2026-11-14T13:37:12.577879+00:00"}
+{"key": "rb-luna-inj4-fill:luna_LATSTRESS_injected:seed=207:attempt=1", "reserved_usd": 0.932348384, "status": "reserved", "timestamp": "2026-11-14T13:37:12.578698+00:00"}
+{"actual_usd": 0.9235643009999999, "key": "rb-luna-inj4-fill:luna_LATSTRESS_injected:seed=207:attempt=1", "status": "settled", "timestamp": "2026-11-14T13:46:52.114745+00:00"}
+{"key": "rb-luna-inj4-fill:luna_LATSTRESS_injected:seed=208:attempt=1", "reserved_usd": 0.932348384, "status": "reserved", "timestamp": "2026-11-14T13:46:52.115680+00:00"}
+{"actual_usd": 0.9070403430000001, "key": "rb-luna-inj4-fill:luna_LATSTRESS_injected:seed=208:attempt=1", "status": "settled", "timestamp": "2026-11-14T13:55:48.606963+00:00"}
+{"key": "rb-luna-inj4-fill:luna_LATSTRESS_injected:seed=209:attempt=1", "reserved_usd": 0.932348384, "status": "reserved", "timestamp": "2026-11-14T13:55:48.608428+00:00"}
+{"actual_usd": 0.931248868, "key": "rb-luna-inj4-fill:luna_LATSTRESS_injected:seed=209:attempt=1", "status": "settled", "timestamp": "2026-11-14T14:05:40.968007+00:00"}
+{"key": "rb-luna-inj4-fill:luna_LATSTRESS_injected:seed=210:attempt=1", "reserved_usd": 0.932348384, "status": "reserved", "timestamp": "2026-11-14T14:05:40.968966+00:00"}
+{"actual_usd": 0.764432867, "key": "rb-luna-inj4-fill:luna_LATSTRESS_injected:seed=210:attempt=1", "status": "settled", "timestamp": "2026-11-14T14:13:47.124044+00:00"}

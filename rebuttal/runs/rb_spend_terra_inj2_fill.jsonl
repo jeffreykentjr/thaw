@@ -1,0 +1,6 @@
+{"key": "rb-terra-inj2-fill:terra_LATSTRESS_injected:seed=203:attempt=1", "reserved_usd": 18.0, "status": "reserved", "timestamp": "2026-11-15T03:08:13.781838+00:00"}
+{"actual_usd": 17.5971521, "key": "rb-terra-inj2-fill:terra_LATSTRESS_injected:seed=203:attempt=1", "status": "settled", "timestamp": "2026-11-15T03:34:11.460099+00:00"}
+{"key": "rb-terra-inj2-fill:terra_LATSTRESS_injected:seed=204:attempt=1", "reserved_usd": 18.0, "status": "reserved", "timestamp": "2026-11-15T03:34:11.460941+00:00"}
+{"actual_usd": 17.79524857, "key": "rb-terra-inj2-fill:terra_LATSTRESS_injected:seed=204:attempt=1", "status": "settled", "timestamp": "2026-11-15T03:59:31.733090+00:00"}
+{"key": "rb-terra-inj2-fill:terra_LATSTRESS_injected:seed=205:attempt=1", "reserved_usd": 18.0, "status": "reserved", "timestamp": "2026-11-15T03:59:31.733940+00:00"}
+{"actual_usd": 18.30837371, "key": "rb-terra-inj2-fill:terra_LATSTRESS_injected:seed=205:attempt=1", "status": "settled", "timestamp": "2026-11-15T04:27:41.200996+00:00"}

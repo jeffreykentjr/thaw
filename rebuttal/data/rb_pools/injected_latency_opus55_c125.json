@@ -1,0 +1,1 @@
+{"schema_version": 1, "kind": "injected_latency_draws", "model": "global.anthropic.claude-opus-5-5", "controller": "opus55", "level": "LATSTRESS", "source_run": "synthetic:c125", "source_condition_id": "synthetic:c125", "n": 1, "values_ms": [125.0], "values_sha256": "8fe603e7588af772994dd6190e82f02566e3babd67cc1f03d502603c6bfa272a"}

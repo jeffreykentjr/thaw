@@ -1,0 +1,10 @@
+{"key": "rb-nemo-c125:nemotron_LATSTRESS_injected:seed=201:attempt=1", "reserved_usd": 18.0, "status": "reserved", "timestamp": "2026-11-14T17:49:30.994260+00:00"}
+{"actual_usd": 17.630635950000002, "key": "rb-nemo-c125:nemotron_LATSTRESS_injected:seed=201:attempt=1", "status": "settled", "timestamp": "2026-11-14T19:11:02.101132+00:00"}
+{"key": "rb-nemo-c125:nemotron_LATSTRESS_injected:seed=202:attempt=1", "reserved_usd": 18.0, "status": "reserved", "timestamp": "2026-11-14T19:11:02.102275+00:00"}
+{"actual_usd": 21.48891315, "key": "rb-nemo-c125:nemotron_LATSTRESS_injected:seed=202:attempt=1", "status": "settled", "timestamp": "2026-11-14T20:46:40.198200+00:00"}
+{"key": "rb-nemo-c125:nemotron_LATSTRESS_injected:seed=203:attempt=1", "reserved_usd": 21.48891315, "status": "reserved", "timestamp": "2026-11-14T20:46:40.199166+00:00"}
+{"actual_usd": 6.603770849999999, "key": "rb-nemo-c125:nemotron_LATSTRESS_injected:seed=203:attempt=1", "status": "settled", "timestamp": "2026-11-14T21:16:27.597578+00:00"}
+{"key": "rb-nemo-c125:nemotron_LATSTRESS_injected:seed=204:attempt=1", "reserved_usd": 21.48891315, "status": "reserved", "timestamp": "2026-11-14T21:16:27.598613+00:00"}
+{"actual_usd": 27.73205595, "key": "rb-nemo-c125:nemotron_LATSTRESS_injected:seed=204:attempt=1", "status": "settled", "timestamp": "2026-11-14T23:18:05.536415+00:00"}
+{"key": "rb-nemo-c125:nemotron_LATSTRESS_injected:seed=205:attempt=1", "reserved_usd": 27.73205595, "status": "reserved", "timestamp": "2026-11-14T23:18:05.537490+00:00"}
+{"actual_usd": 22.1212878, "key": "rb-nemo-c125:nemotron_LATSTRESS_injected:seed=205:attempt=1", "status": "settled", "timestamp": "2026-11-15T00:50:42.311654+00:00"}
