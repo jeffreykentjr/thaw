@@ -1133,14 +1133,14 @@ def alert_macros(root: Path) -> list[str]:
                                     f"{src}, analysis.{analysis}.fork_points"))
             for key, out in ALERT_OUTCOMES:
                 o = (rec.get("outcomes") or {}).get(key) or {}
-                ci = o.get("ci95_fork_points") or [None, None]
+                ci = o.get("ci95_clustered_by_episode") or [None, None]
                 base = f"{src}, analysis.{analysis}.outcomes.{key}"
                 lines.append(macro_line(macro_name(stem, a_stem, out), fmt_signed(o.get("mean_diff")),
                                         base + ".mean_diff"))
                 lines.append(macro_line(macro_name(stem, a_stem, out, "Lo"), fmt_signed(ci[0]),
-                                        base + ".ci95_fork_points[0]"))
+                                        base + ".ci95_clustered_by_episode[0]"))
                 lines.append(macro_line(macro_name(stem, a_stem, out, "Hi"), fmt_signed(ci[1]),
-                                        base + ".ci95_fork_points[1]"))
+                                        base + ".ci95_clustered_by_episode[1]"))
     return lines
 
 
