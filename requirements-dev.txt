@@ -13,6 +13,8 @@ msgpack
 # the reproduction check into noise. 3.11.1 is what the committed figures
 # were drawn with.
 matplotlib==3.11.1
+# Matplotlib embeds subset fonts in the arXiv PDFs. FontTools 4.69 changed those bytes.
+fonttools==4.68.0
 # numpy 2.3 or newer: older numpy on Python 3.14 reuses temporaries it must
 # not (its temporary elision misreads the new reference counts) and returns
 # wrong values on large arrays without any error.
