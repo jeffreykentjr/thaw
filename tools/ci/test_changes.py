@@ -64,33 +64,38 @@ def test_missing_trustworthy_base_keeps_all_checks(repository):
     assert {line for line in result.stdout.splitlines() if '=' in line} == {f'{key}=true' for key in FLAGS}
 
 
-def _aggregate(results):
-    import json
+def _merge_steps():
     import yaml
     workflow = yaml.safe_load((SCRIPT.parents[2] / '.github/workflows/ci.yml').read_text())
-    command = workflow['jobs']['merge-ready']['steps'][0]['run']
+    return workflow['jobs']['merge-ready']['steps']
+
+
+def _aggregate(results, **env):
+    import json
+    command = next(step['run'] for step in _merge_steps()
+                   if step.get('name') == 'Require all applicable jobs to pass')
+    base_env = {key: value for key, value in os.environ.items() if key != 'PAPER_OPTIONAL'}
     return subprocess.run(['bash', '-e', '-c', command],
-                          env=dict(os.environ, RESULTS=json.dumps(results)),
+                          env=dict(base_env, RESULTS=json.dumps(results), **env),
                           capture_output=True, text=True)
 
 
 def _results(enabled=()):
-    jobs = ('changes', 'check', 'viewer', 'paper-gates',
-            'smoke-test', 'pixel-dataset', 'rlds-dataset', 'python-fast', 'python-sim')
+    jobs = ('changes', 'check', 'viewer', 'paper-gates', 'datasets', 'python-fast', 'python-sim')
     result = {job: dict(result='skipped') for job in jobs}
     for job in ('changes', 'paper-gates'):
         result[job]['result'] = 'success'
     result['changes']['outputs'] = {flag: str(flag in enabled).lower() for flag in FLAGS}
-    selected = dict(code=('python-fast', 'smoke-test'), sim=('python-sim',),
-                    pixel=('pixel-dataset', 'rlds-dataset'), rust=('check',), viewer=('viewer',))
+    selected = dict(code=('python-fast',), sim=('python-sim',),
+                    pixel=('datasets',), rust=('check',), viewer=('viewer',))
     for flag in enabled:
         for job in selected[flag]:result[job]['result'] = 'success'
     return result
 
 
 @pytest.mark.parametrize('flag,job', [
-    ('code', 'python-fast'), ('code', 'smoke-test'), ('sim', 'python-sim'),
-    ('pixel', 'pixel-dataset'), ('pixel', 'rlds-dataset'), ('rust', 'check'), ('viewer', 'viewer'),
+    ('code', 'python-fast'), ('sim', 'python-sim'),
+    ('pixel', 'datasets'), ('rust', 'check'), ('viewer', 'viewer'),
 ])
 def test_merge_gate_rejects_a_silently_skipped_required_job(flag, job):
     results = _results((flag,))
@@ -108,5 +113,29 @@ def test_merge_gate_rejects_missing_flags_or_unsuccessful_jobs(change):
     results = _results()
     if change == 'missing':del results['changes']['outputs']['viewer']
     elif change == 'invalid':results['changes']['outputs']['sim'] = 'unknown'
-    else:results['smoke-test']['result'] = change
+    else:results['python-fast']['result'] = change
     assert _aggregate(results).returncode != 0
+
+
+def test_merge_gate_allows_skipped_paper_gates_only_on_a_main_push():
+    results = _results()
+    results['paper-gates']['result'] = 'skipped'
+    assert _aggregate(results).returncode != 0
+    assert _aggregate(results, PAPER_OPTIONAL='false').returncode != 0
+    assert _aggregate(results, PAPER_OPTIONAL='true').returncode == 0
+    results['paper-gates']['result'] = 'failure'
+    assert _aggregate(results, PAPER_OPTIONAL='true').returncode != 0
+
+
+def test_merge_gate_fails_a_draft_pull_request_first():
+    step = _merge_steps()[0]
+    assert step['if'] == 'github.event.pull_request.draft'
+    assert 'exit 1' in step['run']
+
+
+def test_smoke_test_runs_in_the_fast_tier():
+    import yaml
+    workflow = yaml.safe_load((SCRIPT.parents[2] / '.github/workflows/ci.yml').read_text())
+    runs = [step.get('run', '') for step in workflow['jobs']['python-fast']['steps']]
+    assert any('tools/smoke_test.py' in run for run in runs)
+    assert workflow['jobs']['python-fast']['if'] == "needs.changes.outputs.code == 'true'"
