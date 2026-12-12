@@ -74,8 +74,8 @@ Ranked by how much each moved the frame.
    turn one system off.
 9. **Deterministic captures.** Screenshots and clips use a fixed capture clock
    and single-threaded schedules, so two runs give the same pixels; without
-   it, an A/B measures noise. `tools/viewer/determinism_check.sh` proves it.
-   HUD galleries run on real time, and `gallery_still_check.sh` covers them.
+   it, an A/B measures noise. `tools/viewer/determinism_check.py` proves it.
+   HUD galleries run on real time, and `gallery_still_check.py` covers them.
 10. **Logged exceptions, not silent trades.** When a visible defect could only
     be fixed at the cost of one check (the green seat dome, a grey steam blob),
     the coordinator decided, logged the reason, and owned the recovery.
@@ -342,7 +342,7 @@ round's watched checks) and assign the recovery before merging more work.
 ### Step 9. Checkpoint (coordinator)
 
 At a checkpoint, capture everything (`shotset.sh` with clips, HUD states and
-`--web DIST`), run `determinism_check.sh` on the same binary, and run the
+`--web DIST`), run `determinism_check.py` on the same binary, and run the
 judges (section 4). Route each judge fix to its track as a ranked list.
 
 ## 4. Commands and tools
@@ -371,12 +371,12 @@ executable files; always name the interpreter.
   under uv when needed).
 - `python3 tools/viewer/clip_metrics.py CLIP.log`: camera speed and jerk,
   actor distance from center, actor step per frame.
-- `tools/viewer/determinism_check.sh BIN [OUT]`: three runs of four stills
+- `tools/viewer/determinism_check.py BIN [OUT]`: three runs of four stills
   (full, seat, and the paper's Figures 5a and 5b) and two runs of a 15 s clip.
   Stills may differ in at most 16 decoded bytes; a clip frame may have at most
   16 pixels that moved more than 8 levels, because Bevy 0.19.1's bloom lands
   in one of two states per process about one run in fifteen.
-- `tools/viewer/gallery_still_check.sh BIN OUT`: HUD galleries at two wait
+- `tools/viewer/gallery_still_check.py BIN OUT`: HUD galleries at two wait
   lengths must match, and the followed scientist must not move.
 - `uv run --no-project --with websocket-client python
   tools/viewer/web_check.py DIST OUT`: headless Chromium on the real GPU, both

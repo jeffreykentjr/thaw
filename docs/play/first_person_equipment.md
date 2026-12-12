@@ -222,7 +222,7 @@ remains 13331 versus 10799 for the generic fallback and remains open.
 
 Reproduce the gates from the repository root with its Python environment and
 an absolute path to the built viewer: `tools/viewer/check_viewer.py`,
-`tools/viewer/motion_check.py`, `CAMERA=all tools/viewer/determinism_check.sh`,
+`tools/viewer/motion_check.py`, `CAMERA=all tools/viewer/determinism_check.py`,
 and `JOBS=1 tools/viewer/ego_void_check.py`. For the art set, use
 `tools/viewer/shotset.sh BIN OUT --no-clip --no-hud --jobs 1 --compare BASE
 --framing-ref BASE` and compare every camera's count above. The chronological

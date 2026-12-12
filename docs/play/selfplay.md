@@ -584,7 +584,7 @@ with a channel difference greater than 8 levels, and 16 differing channel bytes
 per still.
 
 Run both camera sets with
-`PYTHON="$PWD/.venv/bin/python" CAMERA=all tools/viewer/determinism_check.sh <viewer-binary> <output-directory>`.
+`PYTHON="$PWD/.venv/bin/python" CAMERA=all tools/viewer/determinism_check.py <viewer-binary> <output-directory>`.
 The script requires the repository virtual environment or an explicit `PYTHON`.
 The reusable checker is `tools/viewer/capture_pixels.py`; its focused checks run
 with `.venv/bin/python -m pytest -q tools/viewer/test_capture_pixels.py` and need

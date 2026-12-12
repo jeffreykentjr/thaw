@@ -260,7 +260,7 @@ PY
 ''')
     viewer.chmod(0o755)
     result = subprocess.run(
-        ["bash", str(Path(__file__).with_name("determinism_check.sh")), str(viewer), str(tmp_path / "out")],
+        [sys.executable, str(Path(__file__).with_name("determinism_check.py")), str(viewer), str(tmp_path / "out")],
         env={**os.environ, "PYTHON": sys.executable, "CAMERA": camera},
         capture_output=True, text=True, timeout=25,
     )
@@ -276,7 +276,7 @@ def test_shell_requires_configured_python_without_fallback(tmp_path):
     viewer.write_text("#!/bin/sh\nexit 99\n")
     viewer.chmod(0o755)
     result = subprocess.run(
-        ["bash", str(Path(__file__).with_name("determinism_check.sh")), str(viewer)],
+        [sys.executable, str(Path(__file__).with_name("determinism_check.py")), str(viewer)],
         env={**os.environ, "PYTHON": str(tmp_path / "missing-python")},
         capture_output=True, text=True,
     )
@@ -293,7 +293,7 @@ def test_shell_removes_previous_captures_before_recording(tmp_path):
     for name in ("clip_a.rgba", "clip_b.rgba", "full_1.png", "seat_2.png", "fig5a_3.png", "fig5b_1.png"):
         (out / name).write_bytes(b"old capture")
     result = subprocess.run(
-        ["bash", str(Path(__file__).with_name("determinism_check.sh")), str(viewer), str(out)],
+        [sys.executable, str(Path(__file__).with_name("determinism_check.py")), str(viewer), str(out)],
         env={**os.environ, "PYTHON": sys.executable, "CAMERA": "iso"},
         capture_output=True, text=True, timeout=10,
     )

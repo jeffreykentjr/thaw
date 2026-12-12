@@ -500,7 +500,7 @@ Land checks, 2026-10-03, on 2ecc3ab55 rebased on `main` 2af77f51e
   does with teammates and creatures it cannot see. The capture's
   `hidden_route_delta` accepts only route changes, so a fauna or teammate
   world pair would add no input the viewer reads.
-- Determinism: `CAMERA=ego tools/viewer/determinism_check.sh BIN [OUT]`
+- Determinism: `CAMERA=ego tools/viewer/determinism_check.py BIN [OUT]`
   renders two 10 second first-person clips twice (art_thaw from tick 6180,
   scientist 1, walking; art_pacing from tick 0, scientist 0, walking out,
   gathering and working at the station) and four first-person stills three
@@ -613,7 +613,7 @@ headless mutter (`WAYLAND_DISPLAY=thaw-ego-b7`). Logs, frames, sheets and
 judge answers are in `$CHECKOUT/b7/` (not
 in git).
 
-The review set: `tools/viewer/ego_review.sh BIN OUTDIR` renders six seat
+The review set: `tools/viewer/ego_review.py BIN OUTDIR` renders six seat
 positions across the map, live (the HUD a player sees) and captured (world
 only), at the stock sun (35 degrees) and a low sun (9 degrees, the stock
 look with only the key's elevation changed), at 1920x1080 and 640x480: 48
