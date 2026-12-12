@@ -11,7 +11,7 @@ Give five people the [player guide](continuous_play.md), with no agent or author
 operating their seat. Start each from the same admitted introduction:
 
 ```sh
-scripts/play_worlds.sh --mission first_supply --pace 10
+.venv/bin/python tools/seat/continuous.py --mission first_supply --pace 10
 ```
 
 Ask them to start the mission, supply all three resource chains, switch
@@ -24,7 +24,7 @@ not count. Keep the local action and seat recording for a reported failure.
 ## Separate emergency session
 
 ```sh
-scripts/play_worlds.sh --mission field_emergency --pace 10
+.venv/bin/python tools/seat/continuous.py --mission field_emergency --pace 10
 ```
 
 Use the single scientist and the same observed offers. Check whether the player
@@ -39,7 +39,7 @@ Have someone who did not build these tools follow the
 [creator guide](../../tools/worlds/README.md):
 
 1. Generate a 12-site valley and a larger ridge with a different seed.
-2. Launch an experimental config with `scripts/play_worlds.sh --config PATH
+2. Launch an experimental config with `.venv/bin/python tools/seat/continuous.py --config PATH
    --seed SEED`, and inspect it in isometric and helmet views.
 3. Add a registered material or fauna appearance using the documented registry
    and presentation pack. Load a relative external GLB on native and the web.

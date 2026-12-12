@@ -12,7 +12,7 @@ read them.
   The Fedora P4 checkout used its configured `AdminAccess` profile.
 - Layout: `s3://thaw-reboot-runs-ACCOUNT_ID/<label>/rebuttal/runs/<batch>/...`,
   the same relative paths as in a checkout.
-- Tool: `tools/archive_runs_s3.sh CHECKOUT LABEL [--dry-run]` uploads every
+- Tool: `tools/archive_runs_s3.py CHECKOUT LABEL [--dry-run]` uploads every
   file under `rebuttal/runs` that git does not track, except metrics logs of
   scripted cells (`heuristic*` and `dp_*` condition directories), which
   regenerate exactly from the committed code.

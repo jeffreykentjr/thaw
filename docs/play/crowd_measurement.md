@@ -178,6 +178,14 @@ its mandatory source/build-log/artifact binding with the real CLI:
     --seconds 12 --wait 90
 ```
 
+A native cell without the service bounds, as the former `crowd_bench.sh BIN
+RECORDING LABEL OUTDIR BUILD_RECORD` ran it:
+
+```bash
+"$PYTHON" tools/viewer/crowd_web_bench.py thaw-viewer "$recording" "$outdir/$label" \
+    --native-binary "$bin" --build-record "$native_build_record"
+```
+
 Repeat full, follow and ego for native, WebGPU and WebGL2 on each fixture, using
 unique service names and output directories. The browser caller also needs its
 own finite service bounds. Retain every failed attempt in the denominator and
@@ -193,7 +201,8 @@ The historical crowd recording is
 `~/Documents/scratch/thaw-crowd-scale-work/crowd48_e4.thawrec`,
 SHA-256 `8b7399b69a25e5f56b7fa144b3f96ea5ab59d8ebdabb78fa314c7a50be20e640`.
 It is historical input, not a newly completed simulation. A later free fixture
-regeneration uses a matching explicit SIM and `tools/viewer/record_stress.sh`;
+regeneration uses a matching explicit SIM
+(`.venv/bin/python tools/viewer/record_stress.py OUTPUT --sim "$SIM"`);
 it gets a separate source/config/controller/input binding and denominator.
 
 After valid source-bound pacing, run the existing motion, void, toggle and

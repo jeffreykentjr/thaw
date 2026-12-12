@@ -26,6 +26,7 @@ from dataclasses import dataclass
 import os
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from typing import Sequence
@@ -44,13 +45,18 @@ _print_lock = threading.Lock()
 
 def run_one(python: str, path: str) -> Result:
     start = time.monotonic()
-    try:
-        proc = subprocess.run([python, '-m', 'pytest', path, '-q', '-m', 'not local_validation'],
-                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                              errors='replace')
-        returncode, output = proc.returncode, proc.stdout
-    except OSError as error:
-        returncode, output = 127, f'{error}\n'
+    # As under the shell runner: no stdin, and output to a file rather than a
+    # pipe, so a child that keeps a descriptor open cannot stall the file.
+    with tempfile.TemporaryFile() as log:
+        try:
+            returncode = subprocess.run([python, '-m', 'pytest', path, '-q', '-m', 'not local_validation'],
+                                        stdin=subprocess.DEVNULL, stdout=log,
+                                        stderr=subprocess.STDOUT).returncode
+        except OSError as error:
+            returncode = 127
+            log.write(f'{error}\n'.encode())
+        log.seek(0)
+        output = log.read().decode(errors='replace')
     seconds = int(time.monotonic() - start)
     with _print_lock:
         print(f'done {seconds:4d}s exit {returncode}  {path}', flush=True)

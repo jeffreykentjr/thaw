@@ -277,3 +277,16 @@ def test_install_reports_already_installed_packages(tmp_path):
     assert result.stdout == 'Required packages are already installed: cmake ffmpeg\n'
     assert (tmp_path / 'args').read_text().splitlines() == [
         '-W -f=${Status} -- cmake', '-W -f=${Status} -- ffmpeg']
+
+
+def test_runner_gives_each_file_no_stdin_and_a_file_for_output(tmp_path):
+    (probe,) = _write_tests(tmp_path, probe='''
+        import os, stat, sys
+        def test_streams():
+            assert sys.stdin.read() == ''
+            assert stat.S_ISCHR(os.fstat(0).st_mode), 'stdin is /dev/null'
+            assert stat.S_ISREG(os.fstat(1).st_mode), 'output goes to a file'
+        ''')
+    # pytest's own capture swaps fds 0 to 2 during a test; -s shows the real ones.
+    result = run_pytest(tmp_path, probe, PYTEST_ADDOPTS='-s')
+    assert result.returncode == 0, result.stdout

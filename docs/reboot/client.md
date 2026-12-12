@@ -61,7 +61,7 @@ the owner (`human_seat_design.md`).
      follow the stream; `--frames run.thawrec` plays a recording from
      `tools/viewer/record_spectator.py`. Replay files, recordings and the
      live stream feed one append-only model through one adapter.
-   - `tools/viewer/live_demo.sh` runs the whole chain with the scripted
+   - `tools/viewer/live_demo.py` runs the whole chain with the scripted
      heuristic.
    - Tested: protocol round trips, the sim's frame builder on a spawned
      world, the bridge's relay and cache logic and one real WebSocket
@@ -77,7 +77,7 @@ the owner (`human_seat_design.md`).
      The bridge bounds memory and threads: a receive high-water mark, a
      per-client queue that drops the oldest frames of a slow client,
      handshake and write timeouts, and a cap on connections (HTTP 503 past
-     `--max-clients`). `scripts/quickstart.sh` runs the whole chain in one
+     `--max-clients`). `scripts/quickstart.py` runs the whole chain in one
      command (issue #199).
    - Not done or untested: interpolation along routes (positions are
      straight-line lerps between frames, fine at one frame per tick, crude

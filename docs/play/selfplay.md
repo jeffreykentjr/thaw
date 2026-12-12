@@ -2,7 +2,7 @@
 
 Use three layers before asking a person to test:
 
-1. `scripts/play_worlds.sh --verify` proves each curated mission has a legal
+1. `.venv/bin/python tools/worlds/verify.py` proves each curated mission has a legal
    initial-state win, repeats it, and replays the exact action schedule.
 2. The viewer and bridge tests check keyboard routing, offers, grants, orders,
    receipts, and reconnect behavior. These run in CI.

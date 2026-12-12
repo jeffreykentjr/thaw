@@ -21,7 +21,7 @@ plays an example episode, records it, and prints commands for native and
 browser playback:
 
 ```sh
-scripts/quickstart.sh
+scripts/quickstart.py
 ```
 
 For a first-person human seat, launch the browser session:
@@ -150,9 +150,9 @@ ticks). `thaw-bridge` relays it to WebSocket clients. The demo script does
 the whole chain with the scripted heuristic:
 
 ```
-tools/viewer/live_demo.sh              # realtime at 60 Hz, about a minute
-MODE=sync tools/viewer/live_demo.sh    # as fast as the heuristic steps
-VIEWER=1 tools/viewer/live_demo.sh     # also open the native viewer
+tools/viewer/live_demo.py              # realtime at 60 Hz, about a minute
+MODE=sync tools/viewer/live_demo.py    # as fast as the heuristic steps
+VIEWER=1 tools/viewer/live_demo.py     # also open the native viewer
 ```
 
 It prints the viewer commands:

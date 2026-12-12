@@ -1,7 +1,7 @@
 # Web build: `trunk serve` for development, `trunk build --release` for a
 # static bundle in dist/. A release build makes two viewers: WebGL2 in
 # dist/ (index.html) and WebGPU in dist/webgpu (webgpu.html, built by
-# trunk_post_build.sh); index.html loads the one the browser supports. `trunk serve`
+# trunk_post_build.py); index.html loads the one the browser supports. `trunk serve`
 # builds only WebGL2. The replay and icons are compiled into the wasm
 # binary; the meshes and textures are copied once to dist/assets/
 # (index.html) and both builds fetch them from there at startup. File
@@ -17,5 +17,5 @@ port = 8080
 
 [[hooks]]
 stage = "post_build"
-command = "sh"
-command_arguments = ["trunk_post_build.sh"]
+command = "python3"
+command_arguments = ["trunk_post_build.py"]

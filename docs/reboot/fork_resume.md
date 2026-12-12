@@ -454,7 +454,7 @@ holds it on `foglev_1x`), on the checkpoints already written, block by block:
 `e1/report.md` gives T minus N for uptake, repel starts, repels, energy lost,
 exhausted ticks and survival, with both intervals, with and without the
 branches where the sighter alerted on its own. Archive the raw traces and
-checkpoints to S3 afterwards (`tools/archive_runs_s3.sh`, a new label in
+checkpoints to S3 afterwards (`tools/archive_runs_s3.py`, a new label in
 `docs/reboot/run_archive.md`).
 
 The plan's cost (USD 25.8, 33.5 with contingency, about 4 hours of paid wall)

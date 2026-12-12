@@ -516,7 +516,7 @@ The release wasm is 16.8 MB, 5.1 MB gzipped. Budget for the whole art pass:
 | slack | 0.2 MB |
 | **total** | **1.0 MB**, so the gzipped wasm stays at or under 6.1 MB |
 
-A CI-style script (`tools/viewer/wasm_size.sh`) builds with trunk, gzips the
+A CI-style script (`tools/viewer/wasm_size.py`) builds with trunk, gzips the
 wasm and fails past the budget. The mockup prototype adds only code, no
 assets.
 
@@ -569,7 +569,7 @@ warnings && cargo test`, touches nothing outside `thaw-viewer/`,
   - message lines and chips over the ground;
   - a grayscale copy checked by eye (the Read tool on a PNG);
   - the token contrast test passes.
-- **Wasm size.** `tools/viewer/wasm_size.sh` within budget, measured in the
+- **Wasm size.** `tools/viewer/wasm_size.py` within budget, measured in the
   commit message.
 - **Performance.** On the stride-1 18000-tick `heuristic_comms_FOGR60_k16`
   recording from `record_cell.py`:
@@ -745,7 +745,7 @@ sections above, they govern.
   `--classic` (`?classic=1`, or `?art=0`) draws the classic look byte for byte,
   and `--art` still parses. `tools/viewer/art_shots.py` passes `--classic`
   to any build that has the flag, so the identity check still renders builds
-  from before the flip, and `scripts/quickstart.sh` passes it so its
+  from before the flip, and `scripts/quickstart.py` passes it so its
   screenshot is unchanged.
 - **D10 Fixtures: accepted.** Three trimmed recordings, 2.9, 2.3 and 1.3 MB,
   in `thaw-viewer/tests/art_fixtures/`.
@@ -1026,7 +1026,7 @@ the classic shots byte for byte (`art_shots.py --compare`).
   frame. All rows are inside the section 5 bounds (mean under 16.7 ms,
   p99 under 33 ms, load under 3 s, resident under 400 MB); the CPU mockup
   was at the edge of the p99 bound.
-- Wasm: `tools/viewer/wasm_size.sh` (trunk, wasm-release, wasm-opt -Oz):
+- Wasm: `tools/viewer/wasm_size.py` (trunk, wasm-release, wasm-opt -Oz):
   17.31 MB raw, 5.25 MB gzipped, against the 6.1 MB budget (5.1 MB before
   the art pass, per section 3.5). The shader was not yet run in a browser;
   it uses only WebGL2-safe features (uniform arrays, derivatives, an RGBA8
