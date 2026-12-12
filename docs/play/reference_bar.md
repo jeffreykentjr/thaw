@@ -13,8 +13,8 @@ enforced.
 ## How to run it
 
 ```
-tools/viewer/motion_check.sh BIN [OUTDIR]
-THAW_MOTION_CHECK=BIN tools/viewer/check_viewer.sh   # the gate, opt in
+tools/viewer/motion_check.py BIN [OUTDIR]
+THAW_MOTION_CHECK=BIN tools/viewer/check_viewer.py   # the gate, opt in
 .venv/bin/python tools/viewer/motion_metrics.py CLIP.log --json OUT.json
 ```
 
@@ -41,7 +41,7 @@ otherwise score better), when a clip in the baseline was not measured, and
 when a gated number stops being measured or appears where the baseline has
 none. The last case covers losing the bone tags or the beat targets. A
 number that newly becomes measurable needs `UPDATE=1`. After a change that is meant to
-improve motion, run `UPDATE=1 tools/viewer/motion_check.sh BIN` to record the
+improve motion, run `UPDATE=1 tools/viewer/motion_check.py BIN` to record the
 new baseline, and commit `tools/viewer/motion_baseline.json` with the change,
 so that later work cannot give the gain back.
 
@@ -205,7 +205,7 @@ probe. Before the bounded history rework a first seek built the whole
 episode: 20 to 37 seconds at 60 minutes with fog.
 
 To see it, record `ego_work` or `ego_fauna` with
-`tools/viewer/motion_check.sh`, or play `art_pacing` in first person past
+`tools/viewer/motion_check.py`, or play `art_pacing` in first person past
 tick 350, where the scientist crosses the station.
 
 ### Terrain height and fast look acquisition

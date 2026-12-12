@@ -17,7 +17,7 @@ on entering first person and taken off on leaving it. Bevy 0.19 leaves the
 atmosphere's render state on a camera that loses its settings (the sky pass
 kept drawing over the frame and the sun stayed dimmed), so
 `drop_stale_atmosphere` clears it in the render world.
-`tools/viewer/ego_toggle_check.sh BIN` renders the seat's camera directly
+`tools/viewer/ego_toggle_check.py BIN` renders the seat's camera directly
 and after the view key went into first person and back, and requires
 identical pixels.
 
@@ -90,7 +90,7 @@ gets the full tier's contact shadows and atmosphere.
   of 48 on both sides (full 12, follow 12, seat 3244 10, seat 1040 12).
   Every world frame (full, follow, both seats and the mirrored seat 3244)
   is byte identical; the seat 3244 frame with the HUD differs in 1 pixel.
-- Leaving first person (`ego_toggle_check.sh`): the seat camera after the
+- Leaving first person (`ego_toggle_check.py`): the seat camera after the
   view key went into first person and back is byte identical to a direct
   capture (the first build of this branch differed in 918725 of 921600
   pixels).

@@ -69,7 +69,7 @@ raise SystemExit(17 if selected and {mode!r} == 'failed' else 0)
 
 
 @pytest.mark.parametrize("script,mode", [
-    ("asset_review.sh", "complete"), ("asset_review.sh", "failed"), ("asset_review.sh", "missing"),
+    ("asset_review.py", "complete"), ("asset_review.py", "failed"), ("asset_review.py", "missing"),
     ("ego_review.sh", "complete"), ("ego_review.sh", "failed"), ("ego_review.sh", "missing"),
     ("shotset.sh", "failed"), ("shotset.sh", "missing"),
 ])
@@ -83,7 +83,8 @@ def test_review_checks_every_renderer_and_refuses_stale_shots(tmp_path, script, 
     (output / failing).write_bytes(b"stale capture fixture")
     override = tmp_path / "asset override with spaces"
     override.mkdir()
-    args = ["bash", str(ROOT / "tools/viewer" / script), str(viewer), str(output)]
+    runner = sys.executable if script.endswith(".py") else "bash"
+    args = [runner, str(ROOT / "tools/viewer" / script), str(viewer), str(output)]
     if script == "shotset.sh":
         args += ["--asset-override", str(override), "--no-clip", "--no-hud", "--no-compare", "--jobs", "4"]
     else:

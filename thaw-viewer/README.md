@@ -95,7 +95,7 @@ and a 15-second ordinary-speed clip as WebM) and writes a labeled contact
 sheet; `--compare` builds before/after sheets. `tools/viewer/judge_stats.py`
 prints measured value, saturation, hue balance and SSIM for the judge.
 
-`tools/viewer/scene_review.sh BIN OUTDIR [DIR]` captures the fixed 1080p
+`tools/viewer/scene_review.py BIN OUTDIR [DIR]` captures the fixed 1080p
 full-map, follow, known-seat and unseen-seat review frames from one binary;
 the optional directory is passed as `--asset-override`. It writes a log and
 PNG for each view, then prints their hashes. Check the shown tick and layers
@@ -834,7 +834,7 @@ still sends nothing); `--seat-keys "STEPS"` plays one step a frame: key
 letters, `enter`, `esc`, `tab`, `left`, `right`, `bksp`, digits,
 `zone=N`, `route=N` (a click), `rclick=N` (a right click on zone N),
 `here` (a click on the scientist), `hover=N`, `text=WORDS` (underscores
-for spaces), and `shift+` before any of them. `tools/viewer/seat_input_shots.sh BIN OUTDIR`
+for spaces), and `shift+` before any of them. `tools/viewer/seat_input_shots.py BIN OUTDIR`
 takes `docs/reboot/art_shots/seat_input_*` that way.
 
 The end-to-end test `tools/viewer/test_seat_input_e2e.py` runs the
@@ -845,7 +845,7 @@ the viewer's `seat::e2e::seat_input_e2e` test, which plays scripted
 gestures through the input layer; the runner's trace must record each as
 the seat's row with the viewer's source.
 
-`tools/viewer/seat_shots.sh BIN OUTDIR` takes the seat screenshots
+`tools/viewer/seat_shots.py BIN OUTDIR` takes the seat screenshots
 (`docs/reboot/art_shots/seat_*`) from the committed session fixture;
 `tools/viewer/seat_session_fixture.py` says how that fixture was made (a
 free fake-provider run with the in-process seat bot) and thins a new one.
@@ -966,7 +966,7 @@ camp). The flat art fallback retains its Kenney CC0 station compound and
 weather treatment. The build log in section 10 of the art spec says what
 each earlier art package added.
 Screenshots of both themes on the committed fixtures
-(`tests/art_fixtures/`): `tools/viewer/art_shots.sh`.
+(`tests/art_fixtures/`): `tools/viewer/art_shots.py`.
 
 `--frame-stats SECONDS` plays at 480 ticks a second, offscreen, and prints
 the mean, 99th percentile and worst frame time, the load time and the

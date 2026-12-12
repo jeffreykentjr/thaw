@@ -301,7 +301,7 @@ Defects found and fixed:
 
 Results:
 
-- Gate: `THAW_EGO_VOID_CHECK=BIN tools/viewer/check_viewer.sh` prints
+- Gate: `THAW_EGO_VOID_CHECK=BIN tools/viewer/check_viewer.py` prints
   GATE_OK (fmt, native and wasm32 clippy, 381 tests, 2 ignored) and
   EGO_VOID_OK on 208 frames; `SHEET=1 tools/viewer/ego_void_check.sh`
   wrote 7 look sheets, checked by eye.
@@ -416,7 +416,7 @@ Land checks, 2026-10-03, on 2ecc3ab55 rebased on `main` 2af77f51e
   crests. Consecutive frames of a 3 second walking clip (art_thaw from tick
   6180) showed no visible sparkle shimmer at grazing angles; the sparkle
   fade above guards it.
-- No voids: `tools/viewer/ego_void_check.sh BIN [OUTDIR]` renders 13 eyes
+- No voids: `tools/viewer/ego_void_check.py BIN [OUTDIR]` renders 13 eyes
   (the middle, the inner field's corners, the terrain edges and corners) at
   8 headings in two worlds (a replay that knows every region, a seat
   capture at tick 120 that knows few) with the void probe, and fails on any
@@ -426,7 +426,7 @@ Land checks, 2026-10-03, on 2ecc3ab55 rebased on `main` 2af77f51e
   edge (also visible as the navy wedge in the isometric full view), and the
   sky under the ring where it stood above a lower edge. `SHEET=1` writes
   contact sheets in the real look; all were checked by eye.
-  `THAW_EGO_VOID_CHECK=BIN tools/viewer/check_viewer.sh` adds it to the
+  `THAW_EGO_VOID_CHECK=BIN tools/viewer/check_viewer.py` adds it to the
   gate (it needs a display and Python with numpy and Pillow).
 - Tests: the ring meets the public ground at the edge and every rim is
   above any eye; the ring and the never-seen public baseline are identical

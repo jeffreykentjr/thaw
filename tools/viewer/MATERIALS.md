@@ -544,8 +544,8 @@ or owned headless display. Run each command for the bundled assets, then again
 with the preview directory as the third argument:
 
 ```sh
-tools/viewer/asset_review.sh thaw-viewer/target/release/thaw-viewer target/material_before
-tools/viewer/asset_review.sh thaw-viewer/target/release/thaw-viewer target/material_after target/fungus_preview
+tools/viewer/asset_review.py thaw-viewer/target/release/thaw-viewer target/material_before
+tools/viewer/asset_review.py thaw-viewer/target/release/thaw-viewer target/material_after target/fungus_preview
 tools/viewer/ego_review.sh thaw-viewer/target/release/thaw-viewer target/ego_before
 tools/viewer/ego_review.sh thaw-viewer/target/release/thaw-viewer target/ego_after target/fungus_preview
 ```

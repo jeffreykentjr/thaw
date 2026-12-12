@@ -587,7 +587,7 @@ heuristic at stride 4:
 - a fog and messages excerpt.
 
 A `--trim FROM..TO` option on `export_replay.py` or the recorder keeps them
-small. Screenshot ticks are fixed in `tools/viewer/art_shots.sh`.
+small. Screenshot ticks are fixed in `tools/viewer/art_shots.py`.
 
 | package | owns | depends on | can start |
 |---|---|---|---|
@@ -743,7 +743,7 @@ sections above, they govern.
   the owner reviewed the game-look screenshots ("fine to treat as default,
   still needs a lot more work"): art is the default natively and on the web,
   `--classic` (`?classic=1`, or `?art=0`) draws the classic look byte for byte,
-  and `--art` still parses. `tools/viewer/art_shots.sh` passes `--classic`
+  and `--art` still parses. `tools/viewer/art_shots.py` passes `--classic`
   to any build that has the flag, so the identity check still renders builds
   from before the flip, and `scripts/quickstart.sh` passes it so its
   screenshot is unchanged.
@@ -888,7 +888,7 @@ Disposition: the phase comes from the scientist index or the sim's fauna id.
 **R11. Identity is per machine.** A screenshot is byte-identical run to run
 on one machine and driver, not across machines. Disposition: the identity
 check always renders the old and the new build locally
-(`tools/viewer/art_shots.sh --compare`), never against committed images.
+(`tools/viewer/art_shots.py --compare`), never against committed images.
 
 ### Size and performance
 
@@ -957,9 +957,9 @@ middle of the build. Disposition: D9 flips in its own commit after review.
 ## 10. Build log
 
 One entry per package, with its checks. Screenshots are made by
-`tools/viewer/art_shots.sh` on the committed fixtures; the flag-off check
+`tools/viewer/art_shots.py` on the committed fixtures; the flag-off check
 renders the previous build and the new one on this machine and compares
-the classic shots byte for byte (`art_shots.sh --compare`).
+the classic shots byte for byte (`art_shots.py --compare`).
 
 **ART-0, theme plumbing (2026-09-24).**
 - `Theme` resource and `palette::set_art`, set once at startup from `--art`

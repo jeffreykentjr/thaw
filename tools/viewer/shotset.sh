@@ -4,7 +4,7 @@
 #   1080p frames at the fixed review cameras (full map and S0 follow of
 #   art_fauna.thawrec at tick 2000, and the seat_1040 and seat_3244
 #   restricted-seat frames of session_fog_r60.jsonl, exactly as
-#   scene_review.sh takes them), each also scaled to 900 pixels and rendered
+#   scene_review.py takes them), each also scaled to 900 pixels and rendered
 #   in a 900-pixel window (*_win900), a HUD state gallery from the seat
 #   session, a 15-second 1080p follow clip at quarter speed (travel, Gather
 #   and Process) as WebM with a frame strip and a 10 fps strip of the first
@@ -133,7 +133,7 @@ if [[ "$bin_arg" != "-" ]]; then
         "s2_moss|1920x1080|--frames $pacing3 --at-tick 1480 --camera follow --follow 2 --zoom 2.3 --paused"
     )
     if (( hud )); then
-        # The seat HUD in the states seat_shots.sh and seat_input_shots.sh
+        # The seat HUD in the states seat_shots.py and seat_input_shots.py
         # show: start, a running turn, an open turn with the controls, a
         # hovered move, the composer, the queue on the full map, the call log
         # and the end screen.

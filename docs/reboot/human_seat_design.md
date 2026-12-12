@@ -1118,7 +1118,7 @@ viewer tools changed; no sim, protocol or runner code.
   seat_session_fixture.py`, which gives the free command that made it:
   the in-process seat bot with the heuristic-comms brain beside a
   heuristic-comms teammate, `fog_r60_1x`, assigned 16, messaging).
-  `tools/viewer/seat_shots.sh` takes `docs/reboot/art_shots/seat_*.png`
+  `tools/viewer/seat_shots.py` takes `docs/reboot/art_shots/seat_*.png`
   from it.
 
 Tests (viewer 168): every protocol fixture and the runner capture decode
