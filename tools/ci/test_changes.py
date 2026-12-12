@@ -2,10 +2,11 @@
 from pathlib import Path
 import os
 import subprocess
+import sys
 
 import pytest
 
-SCRIPT = Path(__file__).with_name('changes.sh')
+SCRIPT = Path(__file__).with_name('changes.py')
 FLAGS = ('code', 'sim', 'pixel', 'rust', 'viewer')
 
 
@@ -48,7 +49,7 @@ def test_changed_paths_select_their_actual_components(repository, path, enabled)
     git('add', '.')
     git('commit', '-qm', 'Change')
     github_output = root / 'job-output'
-    result = subprocess.run(['bash', str(SCRIPT), base, 'HEAD'], cwd=root,
+    result = subprocess.run([sys.executable, str(SCRIPT), base, 'HEAD'], cwd=root,
                             env=dict(os.environ, GITHUB_OUTPUT=str(github_output)),
                             capture_output=True, text=True, check=True)
     expected = {key: str(key in enabled).lower() for key in FLAGS}
@@ -59,7 +60,7 @@ def test_changed_paths_select_their_actual_components(repository, path, enabled)
 
 def test_missing_trustworthy_base_keeps_all_checks(repository):
     root, _, _ = repository
-    result = subprocess.run(['bash', str(SCRIPT), '', 'HEAD'], cwd=root,
+    result = subprocess.run([sys.executable, str(SCRIPT), '', 'HEAD'], cwd=root,
                             capture_output=True, text=True, check=True)
     assert {line for line in result.stdout.splitlines() if '=' in line} == {f'{key}=true' for key in FLAGS}
 

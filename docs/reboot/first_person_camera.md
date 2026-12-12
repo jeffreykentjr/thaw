@@ -539,7 +539,7 @@ What it does:
 - The counterfactual pair renders all three branches with the one camera.
   It checks that every frame names it, and the HF pair export checks that
   both branch manifests and the pair report agree.
-- `tools/ci/changes.sh` runs the pixel jobs when `offline_capture.py` or
+- `tools/ci/changes.py` runs the pixel jobs when `offline_capture.py` or
   `null_frame_gate.py` changes.
 
 Verification, 2026-10-02:
