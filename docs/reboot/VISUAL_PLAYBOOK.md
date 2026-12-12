@@ -191,7 +191,7 @@ git worktree add .worktrees/<track> -b wip/look-<track> origin/main
 cd .worktrees/<track>
 unset CARGO_TARGET_DIR
 git config core.hooksPath .cargo-husky/hooks
-ls tools/viewer/check_viewer.sh tools/viewer/ab_merge.sh
+ls tools/viewer/check_viewer.py tools/viewer/ab_merge.sh
 ```
 
 If either script is missing, your base predates this playbook; stop and ask
@@ -263,7 +263,7 @@ shaders, build with `cargo run --features dev-assets` (native only).
 ### Step 4. Gate the code
 
 ```
-source .thaw-env && tools/viewer/check_viewer.sh
+source .thaw-env && tools/viewer/check_viewer.py
 ```
 
 It runs, in `thaw-viewer/`: `cargo fmt --check`, native
@@ -384,7 +384,7 @@ executable files; always name the interpreter.
 
 ### Build and gate
 
-- `tools/viewer/check_viewer.sh`: the gate in step 4.
+- `tools/viewer/check_viewer.py`: the gate in step 4.
 - `tools/viewer/ab_merge.sh BRANCH LABEL`: the A/B in step 5. Environment:
   `THAW_LOOK_BASE` (default `origin/main`), `THAW_LOOK_SHARED`,
   `THAW_AB_ROOT` (default `.worktrees` in the main checkout),

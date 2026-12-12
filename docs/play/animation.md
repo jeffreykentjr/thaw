@@ -341,12 +341,12 @@ Keep all requested decoded frames; an incomplete recording is not acceptance.
 
 ## Measuring motion
 
-`tools/viewer/motion_check.sh BIN` records five fixed clips, two isometric
+`tools/viewer/motion_check.py BIN` records five fixed clips, two isometric
 and three first person, and measures planted-foot slide, the hand's distance
 from the work when the action lands, camera turn rate, jerk and pops, overlap
 between suits and with creatures, and sudden velocity changes. It fails when
 a number gets worse than main's committed baseline. To include it in the
-viewer gate, run `THAW_MOTION_CHECK=BIN tools/viewer/check_viewer.sh`. The
+viewer gate, run `THAW_MOTION_CHECK=BIN tools/viewer/check_viewer.py`. The
 metrics, today's values, the targets taken from shipped-game conventions,
 and what the check leaves out are in the
 [motion reference bar](reference_bar.md).

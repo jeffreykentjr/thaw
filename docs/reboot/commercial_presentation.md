@@ -214,8 +214,8 @@ its commercial target.
    models, UI or audio against the shared scale and event vocabulary.
 2. Build the asset from an editable source and check the asset ledger. Capture
    a fast, provenance-stamped gallery with `tools/viewer/commercial_review.py`.
-   The fuller fixture sets remain available through `art_shots.sh`,
-   `seat_shots.sh` and `seat_input_shots.sh`.
+   The fuller fixture sets remain available through `art_shots.py`,
+   `seat_shots.py` and `seat_input_shots.py`.
 3. Inspect full resolution native and real WebGL2 frames, a motion clip, and
    at least one interaction sequence. Rank defects by confusion, missing
    content, visual cohesion, motion, sound, loading and frame time.

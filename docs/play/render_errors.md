@@ -86,7 +86,7 @@ private probes pass on the repair and both fail when the nonempty-upload guards
 are removed. The private tree was restored clean. The executed commands,
 probe patches and evidence computations are recorded in
 `/tmp/thaw-radio-mesh-fresh-review.md` and its linked files. Reproduce the
-repository gate with `tools/viewer/check_viewer.sh`.
+repository gate with `tools/viewer/check_viewer.py`.
 
 This acceptance concerns mesh lifetime and the recorded rendering results.
 It does not accept equipment art or full motion quality.

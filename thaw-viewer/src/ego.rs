@@ -5078,7 +5078,7 @@ pub fn clear_eye_of_actors(
 }
 
 /// The void probe (`--ego-void-probe`, native, for
-/// `tools/viewer/ego_void_check.sh`): the sky draws pure magenta and the
+/// `tools/viewer/ego_void_check.py`): the sky draws pure magenta and the
 /// clear color is pure green, with tonemapping, grade, bloom, vignette and
 /// dithering off, so a check can tell every pixel the world does not cover
 /// from one it does. The world itself draws as always.

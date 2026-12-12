@@ -17,7 +17,7 @@ is the seat, connected to the bridge's WebSocket seat route as a browser is.
 It then reads the session's trace and reports, per action, the sim's result
 and the effect the seat's later views showed, and writes the runner's
 messages to the seat as seat_capture.jsonl, which the viewer plays back
-(tools/seat/board_shots.sh takes the command bar's screenshots from it).
+(tools/seat/board_shots.py takes the command bar's screenshots from it).
 
   .venv/bin/python tools/seat/board_actions.py --out-root DIR
 
@@ -164,7 +164,7 @@ class BoardBrain:
 
 def write_capture(seat_io, out):
     """The runner's messages to the seat, one a line: the file the viewer
-    plays with --seat-capture (tools/seat/board_shots.sh)."""
+    plays with --seat-capture (tools/seat/board_shots.py)."""
     rows = [json.loads(line) for line in Path(seat_io).read_text().splitlines() if line.strip()]
     Path(out).write_text("".join(
         json.dumps(row["msg"], separators=(",", ":")) + "\n"

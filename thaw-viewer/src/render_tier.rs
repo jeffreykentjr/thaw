@@ -27,7 +27,7 @@
 //! Everything here is added on entering first person and taken off on
 //! leaving it (the art camera is one entity in every mode), so the other
 //! cameras draw exactly as without the tier;
-//! `tools/viewer/ego_toggle_check.sh` checks it.
+//! `tools/viewer/ego_toggle_check.py` checks it.
 //!
 //! The WebGL2 tier keeps the hand drawn sky cubemap and none of these.
 //! Only presentation: nothing here reads replay or seat state.
@@ -845,7 +845,7 @@ mod tests {
         // The uniform indices, the transforms offset and the LUT textures
         // have private fields or need a GPU, so only the extracted
         // atmosphere and its uniform stand in for the state here;
-        // `ego_toggle_check.sh` covers the rest on a real renderer.
+        // `ego_toggle_check.py` covers the rest on a real renderer.
         let extracted = || ExtractedAtmosphere {
             inner_radius: 1.0,
             outer_radius: 2.0,

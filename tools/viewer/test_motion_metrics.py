@@ -290,9 +290,9 @@ def test_motion_check_fails_when_the_viewer_fails(tmp_path):
     viewer = tmp_path / "viewer"
     viewer.write_text("#!/bin/sh\necho crashed\nexit 3\n")
     viewer.chmod(0o755)
-    script = Path(__file__).resolve().parent / "motion_check.sh"
+    script = Path(__file__).resolve().parent / "motion_check.py"
     run = subprocess.run(
-        ["bash", str(script), str(viewer), str(tmp_path / "out")],
+        [sys.executable, str(script), str(viewer), str(tmp_path / "out")],
         capture_output=True,
         text=True,
         env={**os.environ, "PYTHON": sys.executable},

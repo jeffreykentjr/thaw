@@ -33,11 +33,11 @@ not acceptance of worse camera numbers or satisfactory action contact.
 Base build: main `a95a36ce0d226b3b297ceb699f57cb8c9a6898d6`, plus this
 change to `devtools.rs`. Build `thaw-viewer` in release mode with its default
 features. The five fixtures, start ticks, cameras, zoom, frame counts and
-30 fps capture schedule are specified in `tools/viewer/motion_check.sh`.
+30 fps capture schedule are specified in `tools/viewer/motion_check.py`.
 Use a private 1920x1080 headless Mutter display and run from the checkout:
 
 ```
-PYTHON=$PWD/.venv/bin/python JOBS=1 tools/viewer/motion_check.sh BIN OUT
+PYTHON=$PWD/.venv/bin/python JOBS=1 tools/viewer/motion_check.py BIN OUT
 .venv/bin/python -m pytest -q tools/viewer/test_motion_metrics.py
 ```
 
