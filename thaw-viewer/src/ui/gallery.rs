@@ -140,7 +140,7 @@ impl HudAssets<'_, '_> {
 
 /// Frames each state waits before its shot: `SETTLE_FRAMES`, or
 /// `THAW_GALLERY_FRAMES` for the still check
-/// (`tools/viewer/gallery_still_check.sh`), which shoots the gallery at two
+/// (`tools/viewer/gallery_still_check.py`), which shoots the gallery at two
 /// waits and expects the same pixels.
 fn settle_frames() -> u32 {
     std::env::var("THAW_GALLERY_FRAMES")

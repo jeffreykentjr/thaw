@@ -70,13 +70,13 @@ raise SystemExit(17 if selected and {mode!r} == 'failed' else 0)
 
 @pytest.mark.parametrize("script,mode", [
     ("asset_review.py", "complete"), ("asset_review.py", "failed"), ("asset_review.py", "missing"),
-    ("ego_review.sh", "complete"), ("ego_review.sh", "failed"), ("ego_review.sh", "missing"),
+    ("ego_review.py", "complete"), ("ego_review.py", "failed"), ("ego_review.py", "missing"),
     ("shotset.sh", "failed"), ("shotset.sh", "missing"),
 ])
 def test_review_checks_every_renderer_and_refuses_stale_shots(tmp_path, script, mode):
     # Synthetic renderer fixtures test status, arguments, and freshness,
     # not visual quality or a real graphics device.
-    failing = "seat250_live_stock_1920x1080.png" if script == "ego_review.sh" else "full.png"
+    failing = "seat250_live_stock_1920x1080.png" if script == "ego_review.py" else "full.png"
     viewer, png = _renderer_fixture(tmp_path, mode, failing)
     output = tmp_path / "captures"
     output.mkdir()
