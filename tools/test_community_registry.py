@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 import subprocess
+import sys
 
 import pytest
 
@@ -74,7 +75,7 @@ def test_ci_runs_registry_gate_for_registry_and_card_edits(tmp_path, changed_pat
     target.write_text("{}\n")
     git("add", changed_path)
     git("commit", "-qm", "edit input")
-    result = subprocess.run(["bash", str(ROOT / "tools/ci/changes.sh"), base, "HEAD"],
+    result = subprocess.run([sys.executable, str(ROOT / "tools/ci/changes.py"), base, "HEAD"],
                             cwd=tmp_path, check=True, capture_output=True, text=True)
     assert "code=true" in result.stdout
     assert "sim=false" in result.stdout

@@ -9,7 +9,7 @@ import tomllib
 
 import pytest
 
-SCRIPT = Path(__file__).with_name('run_pytest_files.sh')
+SCRIPT = Path(__file__).with_name('run_pytest_files.py')
 ROOT = SCRIPT.parents[2]
 
 
@@ -67,7 +67,7 @@ def test_ci_runner_excludes_local_validation_even_when_explicitly_requested(tmp_
     (tmp_path / 'pytest.ini').write_text('[pytest]\nmarkers =\n    local_validation: local research proof\n')
     env = dict(os.environ, PYTHON=sys.executable, PYTEST_JOBS='1', CI='true',
                PYTEST_ADDOPTS='-m local_validation')
-    result = subprocess.run(['bash', str(SCRIPT), str(test_file)], cwd=tmp_path,
+    result = subprocess.run([sys.executable, str(SCRIPT), str(test_file)], cwd=tmp_path,
                             env=env, capture_output=True, text=True, timeout=15)
     assert not proof.exists(), result.stdout + result.stderr
     assert smoke.exists() is mixed

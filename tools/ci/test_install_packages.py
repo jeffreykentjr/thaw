@@ -12,7 +12,7 @@ import time
 import pytest
 
 
-SCRIPT = Path(__file__).with_name("install_packages.sh")
+SCRIPT = Path(__file__).with_name("install_packages.py")
 
 
 def _child_state(identity):
@@ -132,7 +132,7 @@ def runner(tmp_path):
         environment = dict(os.environ, PATH=f"{bindir}:{os.environ['PATH']}",
                            PACKAGE_TEST_LOG=str(log), GITHUB_ACTIONS="false")
         environment.update(settings)
-        result = subprocess.run(["bash", str(SCRIPT), *packages], env=environment,
+        result = subprocess.run([sys.executable, str(SCRIPT), *packages], env=environment,
                                 capture_output=True, text=True, timeout=3)
         calls = [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
         return result, calls
