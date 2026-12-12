@@ -252,8 +252,8 @@ fn plague_recovery_sim() -> Sim {
     let world = sim.world();
     let mut agents = world.query::<(&AgentId, &mut Inventory)>();
     let (_, mut inventory) = agents.iter_mut(world).find(|(id, _)| id.0 == 0).unwrap();
-    for slot in 0..2 {
-        inventory.slots[slot] = Some(InventorySlot {
+    for slot in inventory.slots.iter_mut().take(2) {
+        *slot = Some(InventorySlot {
             item_type: ItemType::FuelRod,
             quantity: 1,
             quality: 1.0,
