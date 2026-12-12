@@ -86,7 +86,7 @@ WAYLAND_DISPLAY=thaw-promo-4k thaw-viewer ...
 The same `--zoom` frames tighter at 4K than at 1080p, so scout at the final
 size.
 
-The studio renders come from `tools/viewer/promo/render_showcase.sh OUT
+The studio renders come from `tools/viewer/promo/render_showcase.py OUT
 NAME...` (Blender 5.2.1, Cycles, 128 samples, AgX). Each NAME is a spec in
 `tools/viewer/promo/specs/`. To render a new creature the same way, copy
 `grazer_hero.json` and change the mesh. The suits' authored emission is

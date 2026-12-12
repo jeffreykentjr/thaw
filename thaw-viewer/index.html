@@ -6,7 +6,7 @@
     <title>Thaw replay</title>
     <!-- Two builds of the same viewer: the WebGL2 fallback with the reduced
          look here, and WebGPU with the full look in webgpu/ (webgpu.html,
-         built by trunk_post_build.sh on release builds). The hook removes
+         built by trunk_post_build.py on release builds). The hook removes
          trunk's own start script; the script below picks one. -->
     <link data-trunk rel="rust" data-bin="thaw-viewer" data-cargo-profile="wasm-release" data-wasm-opt="z"
           data-target-name="thaw-viewer" data-wasm-no-import />

@@ -16,7 +16,7 @@ authored field controls, or custom-material chains.
 
 ```sh
 .venv/bin/python tools/worlds/generate.py --seed 731 --zones 12 --layout valley --output target/my_world.toml
-scripts/play_worlds.sh --config target/my_world.toml --seed 731 --pace 10
+.venv/bin/python tools/seat/continuous.py --config target/my_world.toml --seed 731 --pace 10
 ```
 
 `basin`, `ridge`, and `valley` create deterministic layouts with three to 128
@@ -47,7 +47,7 @@ To regenerate them after editing their authoring source:
 
 ```sh
 .venv/bin/python tools/worlds/collection.py
-scripts/play_worlds.sh --verify
+.venv/bin/python tools/worlds/verify.py
 ```
 
 The verifier covers that collection, including its null intervention control.
@@ -104,8 +104,8 @@ default appearances reuse the accepted grazer at two sizes; they are visual
 variants rather than newly authored species anatomy. Verify it before launch:
 
 ```sh
-scripts/play_worlds.sh --verify --mission living_colony
-scripts/play_worlds.sh --mission living_colony
+.venv/bin/python tools/worlds/verify.py --mission living_colony
+.venv/bin/python tools/seat/continuous.py --mission living_colony
 ```
 
 Legal one-scientist admission, repeat, and exact replay pass for seed 1209.

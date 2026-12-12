@@ -248,7 +248,7 @@ that out-dir settles it.
 1. Commit the small records (README, summaries, manifests, analysis) with
    `git add -f`.
 2. Archive what git does not hold (traces, logs) to S3:
-   `AWS_PROFILE=AdminAccess-ACCOUNT_ID bash tools/archive_runs_s3.sh <checkout> <label>`,
+   `AWS_PROFILE=AdminAccess-ACCOUNT_ID python3 tools/archive_runs_s3.py <checkout> <label>`,
    and add a row to `run_archive.md`.
 3. Check the CI run after pushing (`CONTRIBUTING.md`, "CI must stay green").
 

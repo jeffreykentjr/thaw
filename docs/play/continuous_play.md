@@ -16,8 +16,8 @@ From the repository root, with the development environment installed:
 ```sh
 cargo build --workspace
 (cd thaw-viewer && cargo build --release)
-scripts/play_worlds.sh --verify
-scripts/play_worlds.sh --mission first_supply
+.venv/bin/python tools/worlds/verify.py
+.venv/bin/python tools/seat/continuous.py --mission first_supply
 ```
 
 Verification plays each curated config from its original state using legal
@@ -30,7 +30,7 @@ For a browser seat, build the viewer as described in the
 [viewer guide](../../thaw-viewer/README.md#build-for-the-web-webgl2), then launch:
 
 ```sh
-scripts/play_worlds.sh --mission first_supply --viewer web --web-dist thaw-viewer/dist
+.venv/bin/python tools/seat/continuous.py --mission first_supply --viewer web --web-dist thaw-viewer/dist
 ```
 
 Use `--viewer-binary PATH` or `--bridge-binary PATH` for custom build locations.
@@ -42,7 +42,7 @@ set the pace before starting. The default is 30 simulation ticks per second.
 ### Play one scientist with companions
 
 ```sh
-scripts/play_worlds.sh --mission first_supply --seat 0 --scripted-crew
+.venv/bin/python tools/seat/continuous.py --mission first_supply --seat 0 --scripted-crew
 ```
 
 You control Fourier and handle heat supplies. Kepler collects and delivers

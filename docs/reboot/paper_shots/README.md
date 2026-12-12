@@ -2,7 +2,7 @@
 
 A resource of options, not chosen figures. Every image is a 1440x860 offscreen
 capture from the viewer, rendered from committed fixtures, so the set is
-reproducible with `make_shots.sh` (it takes about 20 seconds after
+reproducible with `make_shots.py` (it takes about 20 seconds after
 `cd thaw-viewer && cargo build --release`).
 
 Nothing here is under `paper/`; copy a chosen image there when a figure is
@@ -37,4 +37,4 @@ Caveats for paper use:
 - For a figure that needs a model run, record one with
   `tools/viewer/record_spectator.py` during a run, or rebuild frames from a
   trace with `tools/viewer/export_replay.py`, and add a line to
-  `make_shots.sh`.
+  `make_shots.py`.

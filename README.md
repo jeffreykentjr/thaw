@@ -213,13 +213,13 @@ recording, and prints commands for watching it:
 
 ```sh
 pip install pyzmq msgpack toml
-scripts/quickstart.sh
+scripts/quickstart.py
 ```
 
 For a shorter run without recording or the viewer bridge:
 
 ```sh
-scripts/quickstart.sh --smoke
+scripts/quickstart.py --smoke
 ```
 
 See [episode configs](episodes/README.md) to choose or customize a world.
@@ -258,7 +258,7 @@ The quick start above records an episode and prints replay instructions. For a
 live demo, run:
 
 ```sh
-tools/viewer/live_demo.sh
+tools/viewer/live_demo.py
 ```
 
 The [viewer guide](thaw-viewer/README.md) explains live play, recordings,

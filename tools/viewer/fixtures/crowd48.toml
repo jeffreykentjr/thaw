@@ -1,4 +1,4 @@
-# Viewer stress fixture (tools/viewer/record_stress.sh): test_viewer_fauna
+# Viewer stress fixture (tools/viewer/record_stress.py): test_viewer_fauna
 # with 48 scientists and larger grazer packs. Not a benchmark episode.
 # VIEWER TEST FIXTURE, not a benchmark condition. Nothing here is certified
 # or tuned for evaluation; do not run experiments on it.
@@ -13,7 +13,7 @@
 #   stalkers near scientists that stand still, and up to two leviathans;
 # - two temporary floods: zone 2 (tick 900 for 1200 ticks) and route 4
 #   (tick 1800 for 900 ticks).
-# Used by tools/quickstart.sh and the thaw-viewer README.
+# Used by scripts/quickstart.py and the thaw-viewer README.
 
 seed = 42
 tick_rate = 60

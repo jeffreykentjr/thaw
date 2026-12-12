@@ -25,7 +25,7 @@ Use a graphical display, ffmpeg, the repository Python environment, and a
 release viewer. From the repository root:
 
 ```sh
-scripts/play_worlds.sh --verify
+.venv/bin/python tools/worlds/verify.py
 .venv/bin/python tools/worlds/capture.py --help
 .venv/bin/python tools/worlds/capture.py --out target/play-captures
 .venv/bin/python tools/worlds/showcase.py \
