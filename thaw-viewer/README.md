@@ -89,7 +89,7 @@ every file as before. The switch lives in `src/asset_source.rs`: a new art
 file needs one row in its `ART` table (a new shader one `internal_shader`
 call), and then works both ways.
 
-`tools/viewer/shotset.sh BIN OUTDIR` captures the review set in parallel
+`tools/viewer/shotset.py BIN OUTDIR` captures the review set in parallel
 (1080p and 900-pixel full, follow and both seat frames, a HUD state gallery
 and a 15-second ordinary-speed clip as WebM) and writes a labeled contact
 sheet; `--compare` builds before/after sheets. `tools/viewer/judge_stats.py`

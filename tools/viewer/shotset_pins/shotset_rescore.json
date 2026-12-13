@@ -1,0 +1,730 @@
+{
+ "calls": [
+  {
+   "args": [
+    "-pointsize",
+    "18",
+    "-font",
+    "<ROOT>/thaw-viewer/assets/fonts/ibm-plex-sans/IBMPlexSans-SemiBold.ttf",
+    "-background",
+    "#1b1d22",
+    "-fill",
+    "#e8e8e8",
+    "-depth",
+    "8",
+    "-quality",
+    "10",
+    "-geometry",
+    "+6+6",
+    "-tile",
+    "4x",
+    "-label",
+    "full   pass band 12/12",
+    "<TMP>/out/.thumbs/full.png",
+    "-label",
+    "full_900",
+    "<TMP>/out/.thumbs/full_900.png",
+    "-label",
+    "full_win900",
+    "<TMP>/out/.thumbs/full_win900.png",
+    "-label",
+    "follow_s0   pass band 12/12",
+    "<TMP>/out/.thumbs/follow_s0.png",
+    "-label",
+    "follow_s0_900",
+    "<TMP>/out/.thumbs/follow_s0_900.png",
+    "-label",
+    "follow_s0_win900",
+    "<TMP>/out/.thumbs/follow_s0_win900.png",
+    "-label",
+    "seat_1040   pass band 12/12",
+    "<TMP>/out/.thumbs/seat_1040.png",
+    "-label",
+    "seat_1040_900",
+    "<TMP>/out/.thumbs/seat_1040_900.png",
+    "-label",
+    "seat_1040_win900",
+    "<TMP>/out/.thumbs/seat_1040_win900.png",
+    "-label",
+    "seat_3244   pass band 11/12",
+    "<TMP>/out/.thumbs/seat_3244.png",
+    "-label",
+    "seat_3244_900",
+    "<TMP>/out/.thumbs/seat_3244_900.png",
+    "-label",
+    "seat_3244_win900",
+    "<TMP>/out/.thumbs/seat_3244_win900.png",
+    "-label",
+    "s2_camp",
+    "<TMP>/out/.thumbs/s2_camp.png",
+    "-label",
+    "s2_moss",
+    "<TMP>/out/.thumbs/s2_moss.png",
+    "-label",
+    "hud_composer",
+    "<TMP>/out/.thumbs/hud_composer.png",
+    "-label",
+    "hud_end",
+    "<TMP>/out/.thumbs/hud_end.png",
+    "-label",
+    "hud_hover_move",
+    "<TMP>/out/.thumbs/hud_hover_move.png",
+    "-label",
+    "hud_log",
+    "<TMP>/out/.thumbs/hud_log.png",
+    "-label",
+    "hud_log_panel",
+    "<TMP>/out/.thumbs/hud_log_panel.png",
+    "-label",
+    "hud_queue",
+    "<TMP>/out/.thumbs/hud_queue.png",
+    "-label",
+    "hud_running",
+    "<TMP>/out/.thumbs/hud_running.png",
+    "-label",
+    "hud_start",
+    "<TMP>/out/.thumbs/hud_start.png",
+    "-label",
+    "hud_turn",
+    "<TMP>/out/.thumbs/hud_turn.png",
+    "<TMP>/out/contact.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "montage"
+  },
+  {
+   "args": [
+    "-pointsize",
+    "22",
+    "-font",
+    "<ROOT>/thaw-viewer/assets/fonts/ibm-plex-sans/IBMPlexSans-SemiBold.ttf",
+    "-background",
+    "#1b1d22",
+    "-fill",
+    "#e8e8e8",
+    "-depth",
+    "8",
+    "-quality",
+    "10",
+    "-geometry",
+    "960x540+6+6",
+    "-tile",
+    "2x1",
+    "-label",
+    "before: seat_3244",
+    "<TMP>/before/seat_3244.png",
+    "-label",
+    "after: seat_3244, pass band 11/12",
+    "<TMP>/out/seat_3244.png",
+    "<TMP>/out/compare_seat_3244.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "montage"
+  },
+  {
+   "args": [
+    "-pointsize",
+    "22",
+    "-font",
+    "<ROOT>/thaw-viewer/assets/fonts/ibm-plex-sans/IBMPlexSans-SemiBold.ttf",
+    "-background",
+    "#1b1d22",
+    "-fill",
+    "#e8e8e8",
+    "-depth",
+    "8",
+    "-quality",
+    "10",
+    "-geometry",
+    "960x540+6+6",
+    "-tile",
+    "3x1",
+    "-label",
+    "before: full",
+    "<TMP>/before/full.png",
+    "-label",
+    "after: full, pass band 12/12",
+    "<TMP>/out/full.png",
+    "-label",
+    "target: full",
+    "<TMP>/target/full.png",
+    "<TMP>/out/compare_full.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "montage"
+  },
+  {
+   "args": [
+    "-pointsize",
+    "22",
+    "-font",
+    "<ROOT>/thaw-viewer/assets/fonts/ibm-plex-sans/IBMPlexSans-SemiBold.ttf",
+    "-background",
+    "#1b1d22",
+    "-fill",
+    "#e8e8e8",
+    "-depth",
+    "8",
+    "-quality",
+    "10",
+    "-geometry",
+    "960x540+6+6",
+    "-tile",
+    "3x1",
+    "-label",
+    "before: full",
+    "<TMP>/before/full.png",
+    "-label",
+    "after: full, pass band 12/12",
+    "<TMP>/out/full.png",
+    "-label",
+    "target: hud_full",
+    "<TMP>/target/hud_full.png",
+    "<TMP>/out/compare_hud_full.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "montage"
+  },
+  {
+   "args": [
+    "-pointsize",
+    "22",
+    "-font",
+    "<ROOT>/thaw-viewer/assets/fonts/ibm-plex-sans/IBMPlexSans-SemiBold.ttf",
+    "-background",
+    "#1b1d22",
+    "-fill",
+    "#e8e8e8",
+    "-depth",
+    "8",
+    "-quality",
+    "10",
+    "-geometry",
+    "960x540+6+6",
+    "-tile",
+    "3x1",
+    "-label",
+    "before: seat_3244",
+    "<TMP>/before/seat_3244.png",
+    "-label",
+    "after: seat_3244, pass band 11/12",
+    "<TMP>/out/seat_3244.png",
+    "-label",
+    "target: hud_seat",
+    "<TMP>/target/hud_seat.png",
+    "<TMP>/out/compare_hud_seat.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "montage"
+  },
+  {
+   "args": [
+    "<ROOT>/tools/viewer/judge_stats.py",
+    "<TMP>/out/full.png",
+    "<TMP>/before/full.png",
+    "<TMP>/target/full.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "python"
+  },
+  {
+   "args": [
+    "<ROOT>/tools/viewer/judge_stats.py",
+    "<TMP>/out/full.png",
+    "<TMP>/before/full.png",
+    "<TMP>/target/hud_full.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "python"
+  },
+  {
+   "args": [
+    "<ROOT>/tools/viewer/judge_stats.py",
+    "<TMP>/out/seat_3244.png",
+    "<TMP>/before/seat_3244.png",
+    "<TMP>/target/hud_seat.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "python"
+  },
+  {
+   "args": [
+    "<ROOT>/tools/viewer/judge_stats.py",
+    "<TMP>/out/seat_3244.png",
+    "<TMP>/before/seat_3244.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "python"
+  },
+  {
+   "args": [
+    "<TMP>/out/follow_s0.png",
+    "-resize",
+    "640x360",
+    "-quality",
+    "10",
+    "<TMP>/out/.thumbs/follow_s0.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "magick"
+  },
+  {
+   "args": [
+    "<TMP>/out/follow_s0_900.png",
+    "-resize",
+    "640x360",
+    "-quality",
+    "10",
+    "<TMP>/out/.thumbs/follow_s0_900.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "magick"
+  },
+  {
+   "args": [
+    "<TMP>/out/follow_s0_win900.png",
+    "-resize",
+    "640x360",
+    "-quality",
+    "10",
+    "<TMP>/out/.thumbs/follow_s0_win900.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "magick"
+  },
+  {
+   "args": [
+    "<TMP>/out/full.png",
+    "-resize",
+    "640x360",
+    "-quality",
+    "10",
+    "<TMP>/out/.thumbs/full.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "magick"
+  },
+  {
+   "args": [
+    "<TMP>/out/full_900.png",
+    "-resize",
+    "640x360",
+    "-quality",
+    "10",
+    "<TMP>/out/.thumbs/full_900.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "magick"
+  },
+  {
+   "args": [
+    "<TMP>/out/full_win900.png",
+    "-resize",
+    "640x360",
+    "-quality",
+    "10",
+    "<TMP>/out/.thumbs/full_win900.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "magick"
+  },
+  {
+   "args": [
+    "<TMP>/out/hud_composer.png",
+    "-resize",
+    "640x360",
+    "-quality",
+    "10",
+    "<TMP>/out/.thumbs/hud_composer.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "magick"
+  },
+  {
+   "args": [
+    "<TMP>/out/hud_end.png",
+    "-resize",
+    "640x360",
+    "-quality",
+    "10",
+    "<TMP>/out/.thumbs/hud_end.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "magick"
+  },
+  {
+   "args": [
+    "<TMP>/out/hud_hover_move.png",
+    "-resize",
+    "640x360",
+    "-quality",
+    "10",
+    "<TMP>/out/.thumbs/hud_hover_move.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "magick"
+  },
+  {
+   "args": [
+    "<TMP>/out/hud_log.png",
+    "-resize",
+    "640x360",
+    "-quality",
+    "10",
+    "<TMP>/out/.thumbs/hud_log.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "magick"
+  },
+  {
+   "args": [
+    "<TMP>/out/hud_log_panel.png",
+    "-resize",
+    "640x360",
+    "-quality",
+    "10",
+    "<TMP>/out/.thumbs/hud_log_panel.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "magick"
+  },
+  {
+   "args": [
+    "<TMP>/out/hud_queue.png",
+    "-resize",
+    "640x360",
+    "-quality",
+    "10",
+    "<TMP>/out/.thumbs/hud_queue.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "magick"
+  },
+  {
+   "args": [
+    "<TMP>/out/hud_running.png",
+    "-resize",
+    "640x360",
+    "-quality",
+    "10",
+    "<TMP>/out/.thumbs/hud_running.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "magick"
+  },
+  {
+   "args": [
+    "<TMP>/out/hud_start.png",
+    "-resize",
+    "640x360",
+    "-quality",
+    "10",
+    "<TMP>/out/.thumbs/hud_start.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "magick"
+  },
+  {
+   "args": [
+    "<TMP>/out/hud_turn.png",
+    "-resize",
+    "640x360",
+    "-quality",
+    "10",
+    "<TMP>/out/.thumbs/hud_turn.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "magick"
+  },
+  {
+   "args": [
+    "<TMP>/out/s2_camp.png",
+    "-resize",
+    "640x360",
+    "-quality",
+    "10",
+    "<TMP>/out/.thumbs/s2_camp.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "magick"
+  },
+  {
+   "args": [
+    "<TMP>/out/s2_moss.png",
+    "-resize",
+    "640x360",
+    "-quality",
+    "10",
+    "<TMP>/out/.thumbs/s2_moss.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "magick"
+  },
+  {
+   "args": [
+    "<TMP>/out/seat_1040.png",
+    "-resize",
+    "640x360",
+    "-quality",
+    "10",
+    "<TMP>/out/.thumbs/seat_1040.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "magick"
+  },
+  {
+   "args": [
+    "<TMP>/out/seat_1040_900.png",
+    "-resize",
+    "640x360",
+    "-quality",
+    "10",
+    "<TMP>/out/.thumbs/seat_1040_900.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "magick"
+  },
+  {
+   "args": [
+    "<TMP>/out/seat_1040_win900.png",
+    "-resize",
+    "640x360",
+    "-quality",
+    "10",
+    "<TMP>/out/.thumbs/seat_1040_win900.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "magick"
+  },
+  {
+   "args": [
+    "<TMP>/out/seat_3244.png",
+    "-resize",
+    "640x360",
+    "-quality",
+    "10",
+    "<TMP>/out/.thumbs/seat_3244.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "magick"
+  },
+  {
+   "args": [
+    "<TMP>/out/seat_3244_900.png",
+    "-resize",
+    "640x360",
+    "-quality",
+    "10",
+    "<TMP>/out/.thumbs/seat_3244_900.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "magick"
+  },
+  {
+   "args": [
+    "<TMP>/out/seat_3244_win900.png",
+    "-resize",
+    "640x360",
+    "-quality",
+    "10",
+    "<TMP>/out/.thumbs/seat_3244_win900.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "magick"
+  },
+  {
+   "args": [
+    "run",
+    "--quiet",
+    "--no-project",
+    "--with",
+    "numpy>=2.3",
+    "--with",
+    "pillow",
+    "python3",
+    "<ROOT>/tools/viewer/art_bible/measure_targets.py",
+    "--targets",
+    "<ROOT>/docs/reboot/art_shots/game_look_targets",
+    "--check",
+    "<TMP>/out/follow_s0_world.png",
+    "--camera",
+    "follow_s0"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "uv"
+  },
+  {
+   "args": [
+    "run",
+    "--quiet",
+    "--no-project",
+    "--with",
+    "numpy>=2.3",
+    "--with",
+    "pillow",
+    "python3",
+    "<ROOT>/tools/viewer/art_bible/measure_targets.py",
+    "--targets",
+    "<ROOT>/docs/reboot/art_shots/game_look_targets",
+    "--check",
+    "<TMP>/out/full_world.png",
+    "--camera",
+    "full"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "uv"
+  },
+  {
+   "args": [
+    "run",
+    "--quiet",
+    "--no-project",
+    "--with",
+    "numpy>=2.3",
+    "--with",
+    "pillow",
+    "python3",
+    "<ROOT>/tools/viewer/art_bible/measure_targets.py",
+    "--targets",
+    "<ROOT>/docs/reboot/art_shots/game_look_targets",
+    "--check",
+    "<TMP>/out/seat_1040_world.png",
+    "--camera",
+    "seat_1040"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "uv"
+  },
+  {
+   "args": [
+    "run",
+    "--quiet",
+    "--no-project",
+    "--with",
+    "numpy>=2.3",
+    "--with",
+    "pillow",
+    "python3",
+    "<ROOT>/tools/viewer/art_bible/measure_targets.py",
+    "--targets",
+    "<ROOT>/docs/reboot/art_shots/game_look_targets",
+    "--check",
+    "<TMP>/out/seat_3244_world.png",
+    "--camera",
+    "seat_3244",
+    "--mirrored",
+    "<TMP>/out/seat_3244_world_mirror.png"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "uv"
+  },
+  {
+   "args": [
+    "run",
+    "--quiet",
+    "--no-project",
+    "--with",
+    "websocket-client",
+    "python3",
+    "<ROOT>/tools/viewer/web_check.py",
+    "<TMP>/dist",
+    "<TMP>/out/web",
+    "--wait",
+    "20",
+    "--early",
+    "1.0"
+   ],
+   "cwd": "<ROOT>/thaw-viewer",
+   "who": "uv"
+  }
+ ],
+ "files": {
+  "compare_full.png": "",
+  "compare_hud_full.png": "",
+  "compare_hud_seat.png": "",
+  "compare_seat_3244.png": "",
+  "contact.png": "",
+  "follow_s0.log": "viewer chatter\ncapture tick: 2000\ncapture actor: 0 960.5 540.0\ncapture actor: 1 700.0 -12.25\n",
+  "follow_s0.png": "",
+  "follow_s0_900.png": "",
+  "follow_s0_win900.log": "viewer chatter\ncapture tick: 2000\ncapture actor: 0 960.5 540.0\ncapture actor: 1 700.0 -12.25\n",
+  "follow_s0_win900.png": "",
+  "follow_s0_world.log": "viewer chatter\ncapture tick: 2000\ncapture actor: 0 960.5 540.0\ncapture actor: 1 700.0 -12.25\n",
+  "follow_s0_world.png": "",
+  "framing.json": "{\n \"full\": {\n  \"0\": [\n   960.5,\n   540.0\n  ],\n  \"1\": [\n   700.0,\n   -12.25\n  ]\n },\n \"follow_s0\": {\n  \"0\": [\n   960.5,\n   540.0\n  ],\n  \"1\": [\n   700.0,\n   -12.25\n  ]\n },\n \"seat_1040\": {\n  \"0\": [\n   1000.5,\n   540.0\n  ],\n  \"1\": [\n   700.0,\n   -12.25\n  ]\n },\n \"seat_3244\": {\n  \"0\": [\n   960.5,\n   540.0\n  ],\n  \"1\": [\n   700.0,\n   -12.25\n  ]\n }\n}",
+  "full.log": "viewer chatter\ncapture tick: 2000\ncapture actor: 0 960.5 540.0\ncapture actor: 1 700.0 -12.25\n",
+  "full.png": "",
+  "full_900.png": "",
+  "full_win900.log": "viewer chatter\ncapture tick: 2000\ncapture actor: 0 960.5 540.0\ncapture actor: 1 700.0 -12.25\n",
+  "full_win900.png": "",
+  "full_world.log": "viewer chatter\ncapture tick: 2000\ncapture actor: 0 960.5 540.0\ncapture actor: 1 700.0 -12.25\n",
+  "full_world.png": "",
+  "hud_composer.log": "viewer chatter\ncapture actor: 0 960.5 540.0\ncapture actor: 1 700.0 -12.25\n",
+  "hud_composer.png": "",
+  "hud_end.log": "viewer chatter\ncapture actor: 0 960.5 540.0\ncapture actor: 1 700.0 -12.25\n",
+  "hud_end.png": "",
+  "hud_hover_move.log": "viewer chatter\ncapture actor: 0 960.5 540.0\ncapture actor: 1 700.0 -12.25\n",
+  "hud_hover_move.png": "",
+  "hud_log.log": "viewer chatter\ncapture actor: 0 960.5 540.0\ncapture actor: 1 700.0 -12.25\ncapture ui: log_stack 100 200 300 400\n",
+  "hud_log.png": "",
+  "hud_log_panel.png": "",
+  "hud_queue.log": "viewer chatter\ncapture actor: 0 960.5 540.0\ncapture actor: 1 700.0 -12.25\n",
+  "hud_queue.png": "",
+  "hud_running.log": "viewer chatter\ncapture tick: 1500\ncapture actor: 0 960.5 540.0\ncapture actor: 1 700.0 -12.25\n",
+  "hud_running.png": "",
+  "hud_start.log": "viewer chatter\ncapture tick: 60\ncapture actor: 0 960.5 540.0\ncapture actor: 1 700.0 -12.25\n",
+  "hud_start.png": "",
+  "hud_turn.log": "viewer chatter\ncapture actor: 0 960.5 540.0\ncapture actor: 1 700.0 -12.25\n",
+  "hud_turn.png": "",
+  "measure_follow_s0.txt": "follow_s0: 12/12 pass-band checks hold\n",
+  "measure_full.txt": "full: 12/12 pass-band checks hold\n",
+  "measure_seat_1040.txt": "seat_1040: 12/12 pass-band checks hold\n",
+  "measure_seat_3244.txt": "seat_3244: 11/12 pass-band checks hold\n",
+  "s2_camp.log": "viewer chatter\ncapture tick: 400\ncapture actor: 0 960.5 540.0\ncapture actor: 1 700.0 -12.25\n",
+  "s2_camp.png": "",
+  "s2_moss.log": "viewer chatter\ncapture tick: 1480\ncapture actor: 0 960.5 540.0\ncapture actor: 1 700.0 -12.25\n",
+  "s2_moss.png": "",
+  "seat_1040.log": "viewer chatter\ncapture actor: 0 1000.5 540.0\ncapture actor: 1 700.0 -12.25\n",
+  "seat_1040.png": "",
+  "seat_1040_900.png": "",
+  "seat_1040_win900.log": "viewer chatter\ncapture actor: 0 1000.5 540.0\ncapture actor: 1 700.0 -12.25\n",
+  "seat_1040_win900.png": "",
+  "seat_1040_world.log": "viewer chatter\ncapture actor: 0 1000.5 540.0\ncapture actor: 1 700.0 -12.25\n",
+  "seat_1040_world.png": "",
+  "seat_3244.log": "viewer chatter\ncapture actor: 0 960.5 540.0\ncapture actor: 1 700.0 -12.25\n",
+  "seat_3244.png": "",
+  "seat_3244_900.png": "",
+  "seat_3244_win900.log": "viewer chatter\ncapture actor: 0 960.5 540.0\ncapture actor: 1 700.0 -12.25\n",
+  "seat_3244_win900.png": "",
+  "seat_3244_world.log": "viewer chatter\ncapture actor: 0 960.5 540.0\ncapture actor: 1 700.0 -12.25\n",
+  "seat_3244_world.png": "",
+  "seat_3244_world_mirror.log": "viewer chatter\ncapture actor: 0 960.5 540.0\ncapture actor: 1 700.0 -12.25\n",
+  "seat_3244_world_mirror.png": "",
+  "stats_full.json": "{\"candidate\": \"full.png\"}\n",
+  "stats_hud_full.json": "{\"candidate\": \"full.png\"}\n",
+  "stats_hud_seat.json": "{\"candidate\": \"seat_3244.png\"}\n",
+  "stats_seat_3244.json": "{\"candidate\": \"seat_3244.png\"}\n",
+  "web/web_check.txt": "page loaded: webgpu\nEXCEPTION: boom\n"
+ },
+ "returncode": 1,
+ "stderr": [
+  "FAILED: web check (see <TMP>/out/web/web_check.txt)",
+  "WARNING: framing drift in seat_1040: S0 moved 40 px from 960,540"
+ ],
+ "stdout": [
+  "framing reference: <TMP>/shared/checkpoints/c1",
+  "framing full: S0 960,540, S1 700,-12",
+  "framing follow_s0: S0 960,540, S1 700,-12",
+  "framing seat_1040: S0 1000,540, S1 700,-12",
+  "framing seat_3244: S0 960,540, S1 700,-12",
+  "pass band full: 12/12",
+  "pass band follow_s0: 12/12",
+  "pass band seat_1040: 12/12",
+  "pass band seat_3244: 11/12",
+  "web: page loaded: webgpu",
+  "web: EXCEPTION: boom"
+ ],
+ "timing": [
+  "total -> <TMP>/out"
+ ]
+}

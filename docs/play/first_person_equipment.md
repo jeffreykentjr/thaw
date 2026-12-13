@@ -224,7 +224,7 @@ Reproduce the gates from the repository root with its Python environment and
 an absolute path to the built viewer: `tools/viewer/check_viewer.py`,
 `tools/viewer/motion_check.py`, `CAMERA=all tools/viewer/determinism_check.py`,
 and `JOBS=1 tools/viewer/ego_void_check.py`. For the art set, use
-`tools/viewer/shotset.sh BIN OUT --no-clip --no-hud --jobs 1 --compare BASE
+`tools/viewer/shotset.py BIN OUT --no-clip --no-hud --jobs 1 --compare BASE
 --framing-ref BASE` and compare every camera's count above. The chronological
 pacing input is `tests/art_fixtures/art_pacing.thawrec`, tick 0, speed 60,
 24 seconds at 30fps; distant fauna uses `art_fauna.thawrec`, tick 2700,

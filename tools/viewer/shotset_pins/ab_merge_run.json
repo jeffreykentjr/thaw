@@ -1,0 +1,120 @@
+{
+ "built": [
+  "built from <TMP>/main/.worktrees/thaw-ab-look-snow/thaw-viewer",
+  "built from <TMP>/main/.worktrees/thaw-ab-look-snow/thaw-viewer"
+ ],
+ "calls": [
+  {
+   "args": [
+    "-",
+    "<TMP>/shared/ab/snow1/B",
+    "--no-compare",
+    "--framing-ref",
+    "<TMP>/shared/ab/snow1/A"
+   ],
+   "cwd": "<TMP>/main/.worktrees/thaw-ab-look-snow",
+   "side": "B",
+   "who": "shotset"
+  },
+  {
+   "args": [
+    "<TMP>/shared/ab_snow1_A.bin",
+    "<TMP>/shared/ab/snow1/A",
+    "--no-clip",
+    "--no-hud",
+    "--no-compare"
+   ],
+   "cwd": "<TMP>/main/.worktrees/thaw-ab-look-snow",
+   "side": "A",
+   "who": "shotset"
+  },
+  {
+   "args": [
+    "<TMP>/shared/ab_snow1_B.bin",
+    "<TMP>/shared/ab/snow1/B",
+    "--no-clip",
+    "--no-hud",
+    "--no-compare"
+   ],
+   "cwd": "<TMP>/main/.worktrees/thaw-ab-look-snow",
+   "side": "B",
+   "who": "shotset"
+  },
+  {
+   "args": [
+    "build",
+    "--release",
+    "-q"
+   ],
+   "cwd": "<TMP>/main/.worktrees/thaw-ab-look-snow/thaw-viewer",
+   "who": "cargo"
+  },
+  {
+   "args": [
+    "build",
+    "--release",
+    "-q"
+   ],
+   "cwd": "<TMP>/main/.worktrees/thaw-ab-look-snow/thaw-viewer",
+   "who": "cargo"
+  }
+ ],
+ "files": {},
+ "returncode": 0,
+ "shared": [
+  "ab/snow1.A.log",
+  "ab/snow1.B.log",
+  "ab/snow1.summary",
+  "ab/snow1/A/measure_follow_s0.txt",
+  "ab/snow1/A/measure_full.txt",
+  "ab/snow1/A/measure_seat_3244.txt",
+  "ab/snow1/B/measure_follow_s0.txt",
+  "ab/snow1/B/measure_full.txt",
+  "ab/snow1/B/measure_seat_3244.txt",
+  "ab_snow1_A.bin",
+  "ab_snow1_B.bin",
+  "captures/follow_s0.png",
+  "captures/full.png",
+  "captures/seat_1040.png",
+  "captures/seat_3244.png",
+  "checkpoints/c1/framing.json",
+  "targets/follow_s0.png",
+  "targets/full.png",
+  "targets/hud_full.png",
+  "targets/hud_seat.png"
+ ],
+ "stderr": [],
+ "stdout": [
+  "A = origin/main <REV>; B = <REV> + wip/look-snow <REV>",
+  "== A",
+  "full 12/12",
+  "follow_s0 11/12",
+  "seat_3244 10/12",
+  "seat_1040 ?",
+  "== B",
+  "full 12/12",
+  "follow_s0 11/12",
+  "seat_3244 10/12",
+  "seat_1040 ?",
+  "WARNING: framing drift in full: S0 moved 30 px from 930,540",
+  "framing reference: x",
+  "framing full: S0 960,540"
+ ],
+ "summary": [
+  "A = origin/main <REV>; B = <REV> + wip/look-snow <REV>",
+  "== A",
+  "full 12/12",
+  "follow_s0 11/12",
+  "seat_3244 10/12",
+  "seat_1040 ?",
+  "== B",
+  "full 12/12",
+  "follow_s0 11/12",
+  "seat_3244 10/12",
+  "seat_1040 ?",
+  "WARNING: framing drift in full: S0 moved 30 px from 930,540",
+  "framing reference: x",
+  "framing full: S0 960,540"
+ ],
+ "timing": []
+}
