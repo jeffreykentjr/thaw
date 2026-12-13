@@ -48,7 +48,7 @@ modeled spend are retained in the session record.
 
 Usage:
 
-  scripts/play.sh                                   # FP1 defaults, web viewer
+  scripts/play.py                                   # FP1 defaults, web viewer
   .venv/bin/python tools/seat/play.py --viewer native
   .venv/bin/python tools/seat/play.py --arm paused --teammate heuristic-mem
   .venv/bin/python tools/seat/play.py --headless --max-steps 40 --pace 0

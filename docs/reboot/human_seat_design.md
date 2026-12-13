@@ -1494,7 +1494,7 @@ code changed; `thaw-bridge` changed one rule, and the launcher is new.
   for the observer token, or for a seat's token after that seat's `end`. A
   bridge started without `--seat-tokens` serves the stream to anyone, as
   before. The launcher sets an observer token anyway.
-- **The launcher.** `tools/seat/play.py`, with `scripts/play.sh` as the
+- **The launcher.** `tools/seat/play.py`, with `scripts/play.py` as the
   one-line entry. FP1 defaults: `fog_r60_1x`, seed 1, `assigned16`,
   messaging and wake on message on, seat 0, one `heuristic-comms` teammate,
   pace 120, kinds disclosed. It starts the runner (`--human-seat`,
@@ -1561,7 +1561,7 @@ process behind and a record marked `interrupted`.
   which settles the two-resume note of section 18).
 
 Merged with HS-4b (section 18) on this branch; the launcher's web page is
-the HS-4b viewer with input, so `scripts/play.sh` is the FP1 command.
+the HS-4b viewer with input, so `scripts/play.py` is the FP1 command.
 
 Not in HS-5:
 
@@ -1581,7 +1581,7 @@ Not in HS-5:
 
 ### What FP1 needs to know
 
-- `scripts/play.sh` builds what is missing (the web bundle takes about ten
+- `scripts/play.py` builds what is missing (the web bundle takes about ten
   minutes the first time), opens the page on seat 0 and prints its URL; a
   reload keeps the seat. Things to try by hand, from section 18: the web
   composer with a real keyboard, a reload mid-turn, the bridge killed with a

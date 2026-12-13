@@ -1,0 +1,115 @@
+{
+ "arguments": {
+  "returncode": 0,
+  "stderr": [
+   "to stderr"
+  ],
+  "stdout": [
+   {
+    "args": [
+     "tools/seat/play.py",
+     "--viewer",
+     "native",
+     "--arm",
+     "paused",
+     "a b",
+     "",
+     "--help",
+     "--",
+     "-x"
+    ],
+    "cwd": "<TMP>/root",
+    "stdin": "",
+    "who": ".venv/python"
+   }
+  ]
+ },
+ "defaults": {
+  "returncode": 0,
+  "stderr": [
+   "to stderr"
+  ],
+  "stdout": [
+   {
+    "args": [
+     "tools/seat/play.py"
+    ],
+    "cwd": "<TMP>/root",
+    "stdin": "",
+    "who": ".venv/python"
+   }
+  ]
+ },
+ "empty_python": {
+  "returncode": 0,
+  "stderr": [
+   "to stderr"
+  ],
+  "stdout": [
+   {
+    "args": [
+     "tools/seat/play.py"
+    ],
+    "cwd": "<TMP>/root",
+    "stdin": "",
+    "who": ".venv/python"
+   }
+  ]
+ },
+ "exit_and_stdin": {
+  "returncode": 7,
+  "stderr": [
+   "to stderr"
+  ],
+  "stdout": [
+   {
+    "args": [
+     "tools/seat/play.py"
+    ],
+    "cwd": "<TMP>/root",
+    "stdin": "typed\n",
+    "who": ".venv/python"
+   }
+  ]
+ },
+ "missing_python": {
+  "returncode": 127,
+  "stdout": []
+ },
+ "python_override": {
+  "returncode": 0,
+  "stderr": [
+   "to stderr"
+  ],
+  "stdout": [
+   {
+    "args": [
+     "tools/seat/play.py",
+     "--seed",
+     "2"
+    ],
+    "cwd": "<TMP>/root",
+    "stdin": "",
+    "who": "other/python"
+   }
+  ]
+ },
+ "relative": {
+  "returncode": 0,
+  "stderr": [
+   "to stderr"
+  ],
+  "stdout": [
+   {
+    "args": [
+     "tools/seat/play.py",
+     "--seed",
+     "42"
+    ],
+    "cwd": "<TMP>/root",
+    "stdin": "",
+    "who": ".venv/python"
+   }
+  ]
+ }
+}

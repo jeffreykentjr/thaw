@@ -497,7 +497,7 @@ Under `--architecture per-agent` each scientist is one of:
   pooled with model rows (D14). `--seat-bot` plays the seat headlessly
   (`bot:<brain>`). `--final-snapshot` is on by default with a human seat, so
   the replay check (`tools/seat/replay_session.py`) can compare the final
-  world. `scripts/play.sh` launches a whole session (`running.md`).
+  world. `scripts/play.py` launches a whole session (`running.md`).
 - **A fake seat** for zero-cost tests: `--provider fake` with
   `--fake-policy` (the heuristic, fog and fauna policies above).
 

@@ -30,7 +30,7 @@ reserves.
 From a built checkout, open a local human seat with scripted teammates:
 
 ```sh
-scripts/play.sh --config nansen_first_supply --seed 42 --arm paused
+scripts/play.py --config nansen_first_supply --seed 42 --arm paused
 ```
 
 You control Fourier by default; `--seat 1`, `2`, or `3` selects another
