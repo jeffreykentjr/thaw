@@ -24,6 +24,24 @@
    }
   ]
  },
+ "bare_command_name": {
+  "returncode": 0,
+  "stderr": [
+   "to stderr"
+  ],
+  "stdout": [
+   {
+    "args": [
+     "tools/seat/play.py",
+     "--seed",
+     "3"
+    ],
+    "cwd": "<TMP>/root",
+    "stdin": "",
+    "who": "onpath/fakepython"
+   }
+  ]
+ },
  "defaults": {
   "returncode": 0,
   "stderr": [
@@ -71,6 +89,10 @@
     "who": ".venv/python"
    }
   ]
+ },
+ "missing_bare_command_name": {
+  "returncode": 127,
+  "stdout": []
  },
  "missing_python": {
   "returncode": 127,

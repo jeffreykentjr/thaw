@@ -5,7 +5,8 @@ The human seat's first playable: fog_r60_1x, assigned16, messaging on, one
 heuristic-comms teammate. This launcher runs tools/seat/play.py with the
 repository Python (PYTHON, default .venv/bin/python) from the checkout root
 and hands it every argument unchanged, so --help shows tools/seat/play.py's
-options. The session record lands in target/sessions/<session>/.
+options. A bare PYTHON such as python3 is looked up on PATH, as the shell's
+exec did. The session record lands in target/sessions/<session>/.
 
     scripts/play.py
     scripts/play.py --viewer native
@@ -29,7 +30,7 @@ def main(argv: list[str]) -> int:
     os.chdir(ROOT)
     command = [python, 'tools/seat/play.py', *argv]
     try:
-        os.execv(python, command)
+        os.execvp(python, command)
     except OSError as error:
         print(f'{sys.argv[0]}: {python}: {error.strerror}', file=sys.stderr)
         return 127
