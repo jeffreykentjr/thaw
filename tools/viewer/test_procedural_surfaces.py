@@ -71,7 +71,7 @@ raise SystemExit(17 if selected and {mode!r} == 'failed' else 0)
 @pytest.mark.parametrize("script,mode", [
     ("asset_review.py", "complete"), ("asset_review.py", "failed"), ("asset_review.py", "missing"),
     ("ego_review.py", "complete"), ("ego_review.py", "failed"), ("ego_review.py", "missing"),
-    ("shotset.sh", "failed"), ("shotset.sh", "missing"),
+    ("shotset.py", "failed"), ("shotset.py", "missing"),
 ])
 def test_review_checks_every_renderer_and_refuses_stale_shots(tmp_path, script, mode):
     # Synthetic renderer fixtures test status, arguments, and freshness,
@@ -85,7 +85,7 @@ def test_review_checks_every_renderer_and_refuses_stale_shots(tmp_path, script, 
     override.mkdir()
     runner = sys.executable if script.endswith(".py") else "bash"
     args = [runner, str(ROOT / "tools/viewer" / script), str(viewer), str(output)]
-    if script == "shotset.sh":
+    if script == "shotset.py":
         args += ["--asset-override", str(override), "--no-clip", "--no-hud", "--no-compare", "--jobs", "4"]
     else:
         args.append(str(override))
@@ -104,7 +104,7 @@ def test_shotset_resolves_a_relative_binary_before_changing_directory(tmp_path):
     viewer, _ = _renderer_fixture(tmp_path, "failed", "full.png")
     output = tmp_path / "captures"
     result = subprocess.run(
-        ["bash", str(ROOT / "tools/viewer/shotset.sh"), viewer.name, str(output),
+        [sys.executable, str(ROOT / "tools/viewer/shotset.py"), viewer.name, str(output),
          "--no-clip", "--no-hud", "--no-compare"], cwd=tmp_path,
         capture_output=True, text=True, timeout=20,
         env=os.environ | {"PYTHON": sys.executable},
@@ -125,7 +125,7 @@ def test_shotset_refuses_encoder_failure_when_every_still_capture_succeeds(tmp_p
     output.mkdir()
     (output / "clip.webm").write_bytes(b"stale movie fixture")
     result = subprocess.run(
-        ["bash", str(ROOT / "tools/viewer/shotset.sh"), str(viewer), str(output),
+        [sys.executable, str(ROOT / "tools/viewer/shotset.py"), str(viewer), str(output),
          "--no-hud", "--no-compare", "--jobs", "4"],
         capture_output=True, text=True, timeout=20,
         env=os.environ | {"PATH": str(commands) + os.pathsep + os.environ["PATH"],
@@ -153,7 +153,7 @@ for arg in sys.argv[1:]:
     probe.write_text("#!/bin/bash\nprintf '290\\n'\n")
     probe.chmod(0o755)
     result = subprocess.run(
-        ["bash", str(ROOT / "tools/viewer/shotset.sh"), str(viewer), str(tmp_path / "captures"),
+        [sys.executable, str(ROOT / "tools/viewer/shotset.py"), str(viewer), str(tmp_path / "captures"),
          "--no-hud", "--no-compare", "--jobs", "4"],
         capture_output=True, text=True, timeout=20,
         env=os.environ | {"PATH": str(commands) + os.pathsep + os.environ["PATH"],

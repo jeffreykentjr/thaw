@@ -334,7 +334,7 @@ kinematics, and this change does not repair stiff joints or faces.
 
 Use the normal [viewer review set](../../tools/viewer/MATERIALS.md#acceptance)
 for static material and silhouette checks. For motion, reproduce the full
-follow clips with `tools/viewer/shotset.sh`, using
+follow clips with `tools/viewer/shotset.py`, using
 `tests/art_fixtures/art_pacing.thawrec` at the recorded half-speed and game-speed
 inputs. Compare full frames and 900-pixel versions against the existing gait.
 Keep all requested decoded frames; an incomplete recording is not acceptance.

@@ -1,4 +1,4 @@
-//! Native capture tooling for the look loop (tools/viewer/shotset.sh):
+//! Native capture tooling for the look loop (tools/viewer/shotset.py):
 //!
 //! - [`Settle`]: whether the frame is complete, meaning no world asset or
 //!   material texture is still loading and the render pipelines have all
@@ -1158,7 +1158,7 @@ fn hide_hud(
 
 /// Where each scientist stands on screen (its ground contact projected by
 /// the art camera, in 1920x1080-style viewport pixels), for the framing
-/// guard in shotset.sh.
+/// guard in shotset.py.
 #[derive(Resource, Default)]
 pub struct ActorScreen(pub Vec<(usize, Vec2)>);
 

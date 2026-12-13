@@ -58,7 +58,7 @@ Ranked by how much each moved the frame.
    grade belong to one track (look). Terrain material, assets, landforms,
    effects, HUD and audio are separate tracks that work in parallel because
    they touch disjoint files.
-6. **A/B every change, both sides built fresh.** `tools/viewer/ab_merge.sh`
+6. **A/B every change, both sides built fresh.** `tools/viewer/ab_merge.py`
    builds the integration tip (A) and the tip plus the candidate (B), captures
    both with the same shotset, and prints hits per camera. Read the numbers
    from its output file, never from memory.
@@ -85,7 +85,7 @@ Ranked by how much each moved the frame.
 ### Terms
 
 - **Integration branch:** `main` (the default of `THAW_LOOK_BASE`
-  in `ab_merge.sh`).
+  in `ab_merge.py`).
 - **Track:** a short name for the area you change. One of: look (`look.ron`,
   lights, grade, fog, exposure), terrain (terrain material and shaders),
   assets (meshes and their materials), landform (terrain shape), vfx (`fx/`),
@@ -191,7 +191,7 @@ git worktree add .worktrees/<track> -b wip/look-<track> origin/main
 cd .worktrees/<track>
 unset CARGO_TARGET_DIR
 git config core.hooksPath .cargo-husky/hooks
-ls tools/viewer/check_viewer.py tools/viewer/ab_merge.sh
+ls tools/viewer/check_viewer.py tools/viewer/ab_merge.py
 ```
 
 If either script is missing, your base predates this playbook; stop and ask
@@ -223,7 +223,7 @@ source .thaw-env && <command>
 ```
 source .thaw-env && (cd thaw-viewer && cargo build --release)
 source .thaw-env && ls -l thaw-viewer/target/release/thaw-viewer
-source .thaw-env && tools/viewer/shotset.sh thaw-viewer/target/release/thaw-viewer $SCRATCH/base_$(date +%s) --no-clip --no-hud
+source .thaw-env && tools/viewer/shotset.py thaw-viewer/target/release/thaw-viewer $SCRATCH/base_$(date +%s) --no-clip --no-hud
 ```
 
 Use a fresh output directory each run (here under your scratch folder), never
@@ -248,7 +248,7 @@ beat brightens the windows further in `fx/station.rs`.
 Fast look loop: `THAW_LOOK_FILE=$PWD/my_look.ron` makes any native build read
 that file (a debug build also hot-reloads it every quarter second), and it
 works for one-shot screenshots too:
-`THAW_LOOK_FILE=$PWD/my_look.ron tools/viewer/shotset.sh <release bin> OUT --no-clip --no-hud`.
+`THAW_LOOK_FILE=$PWD/my_look.ron tools/viewer/shotset.py <release bin> OUT --no-clip --no-hud`.
 Set it on one command line only, never with `export`, and never in
 `.thaw-env`: captures read `THAW_LOOK_FILE` and `THAW_LOOK_PRESET`, so an
 exported value makes both sides of an A/B use the same look. Release builds
@@ -277,7 +277,7 @@ first if CI flags something your run did not.
 
 ### Step 5. A/B against the integration tip
 
-`ab_merge.sh` measures your pushed branch, not your working tree. Commit, then
+`ab_merge.py` measures your pushed branch, not your working tree. Commit, then
 `git push -u origin wip/look-<track>`, and check that `git rev-parse HEAD`
 equals `git rev-parse origin/wip/look-<track>`. Put the following in a durable
 wrapper, then run it through a transient user systemd service:
@@ -285,7 +285,7 @@ wrapper, then run it through a transient user systemd service:
 ```
 date -Is > $SCRATCH/ab_start
 source .thaw-env
-tools/viewer/ab_merge.sh wip/look-<track> <track>_$(git rev-parse --short HEAD) > $SCRATCH/ab.out 2>&1
+tools/viewer/ab_merge.py wip/look-<track> <track>_$(git rev-parse --short HEAD) > $SCRATCH/ab.out 2>&1
 ```
 
 Pass the branch without `origin/`. Use a new label for every run (the commit
@@ -341,7 +341,7 @@ round's watched checks) and assign the recovery before merging more work.
 
 ### Step 9. Checkpoint (coordinator)
 
-At a checkpoint, capture everything (`shotset.sh` with clips, HUD states and
+At a checkpoint, capture everything (`shotset.py` with clips, HUD states and
 `--web DIST`), run `determinism_check.py` on the same binary, and run the
 judges (section 4). Route each judge fix to its track as a ranked list.
 
@@ -353,13 +353,13 @@ executable files; always name the interpreter.
 
 ### Capture and measure
 
-- `tools/viewer/shotset.sh BIN OUT [--no-clip] [--no-hud] [--jobs N]
+- `tools/viewer/shotset.py BIN OUT [--no-clip] [--no-hud] [--jobs N]
   [--compare BEFORE_DIR [TARGET_DIR]] [--no-compare] [--framing-ref DIR]
   [--web DIST] [--asset-override DIR]`. Captures the four cameras at 1080p,
   900 px and world-only, the mirrored `seat_3244` frame, the biologist shots,
   the HUD state set and two clips, then scores each camera
   (`OUT/measure_<camera>.txt`) and builds `contact.png`. `--compare` needs an
-  existing directory after it. `shotset.sh - OUT` re-scores an existing set.
+  existing directory after it. `shotset.py - OUT` re-scores an existing set.
 - Pass band, one frame:
   `uv run --no-project --with 'numpy>=2.3' --with pillow python3
   tools/viewer/art_bible/measure_targets.py --check FRAME.png --camera
@@ -385,7 +385,7 @@ executable files; always name the interpreter.
 ### Build and gate
 
 - `tools/viewer/check_viewer.py`: the gate in step 4.
-- `tools/viewer/ab_merge.sh BRANCH LABEL`: the A/B in step 5. Environment:
+- `tools/viewer/ab_merge.py BRANCH LABEL`: the A/B in step 5. Environment:
   `THAW_LOOK_BASE` (default `origin/main`), `THAW_LOOK_SHARED`,
   `THAW_AB_ROOT` (default `.worktrees` in the main checkout),
   `THAW_AB_TARGETS` (default: the A/B worktree's own `thaw-viewer/target/`;
@@ -535,7 +535,7 @@ inspection. The [gameplay inventory](../play/visual_gameplay.md) names the gaps.
   pushed. Use the gate script and its `GATE_OK` line.
 - Two agents building in one target dir corrupted each other's output.
 - A toolchain update in the middle of an A/B made the B build fail, and the
-  old script measured a stale binary. `ab_merge.sh` now clears its outputs and
+  old script measured a stale binary. `ab_merge.py` now clears its outputs and
   stops on a failed build.
 - Editing a shell script while other runs executed it: bash reads scripts as
   it goes, so the running copies can break. Write a new file instead.

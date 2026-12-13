@@ -553,7 +553,7 @@ tools/viewer/ego_review.py thaw-viewer/target/release/thaw-viewer target/ego_aft
 The small set captures full map, follow, and the restricted seat. The first-person
 set captures six positions in stock and low sun, with HUD and world-only frames
 at full and small sizes. Set `PYTHON` to the repository environment when running
-from another checkout. `tools/viewer/shotset.sh` is the larger fixed art-bible
+from another checkout. `tools/viewer/shotset.py` is the larger fixed art-bible
 set with clips and optional browser checks; it accepts `--asset-override DIR`.
 These scripts fail if a requested render fails or its image is missing. The
 larger set also fails on decoding errors, clip encoder failure, or a movie whose
