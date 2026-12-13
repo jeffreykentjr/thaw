@@ -1,0 +1,8 @@
+# The Rust toolchain for local builds and CI. CI installs it with
+# `rustup toolchain install`, which reads this file; the targets are the
+# viewer's WASM check and the two release-sim builds.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["clippy", "rustfmt"]
+targets = ["x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu", "wasm32-unknown-unknown"]
