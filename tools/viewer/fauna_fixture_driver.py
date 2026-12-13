@@ -16,7 +16,7 @@ The script, by tick (the leviathan in the outpost zone arrives on 30):
 
 The sim runs synchronously (one tick at a time on request), so the run is
 the same every time. The spectator stream goes wherever
-THAW_SIM_EXTRA_ARGS points it (tools/viewer/record_art_fixtures.sh).
+THAW_SIM_EXTRA_ARGS points it (tools/viewer/record_art_fixtures.py).
 
 Usage:
     python tools/viewer/fauna_fixture_driver.py [--config test_viewer_repel]

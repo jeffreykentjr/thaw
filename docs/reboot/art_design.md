@@ -977,7 +977,7 @@ the classic shots byte for byte (`art_shots.py --compare`).
 - `--frame-stats SECONDS` (native): plays at 480 ticks a second offscreen and
   prints the mean, 99th percentile and worst frame time, the load time and
   the resident memory.
-- Fixtures: `tools/viewer/record_art_fixtures.sh` records the scripted
+- Fixtures: `tools/viewer/record_art_fixtures.py` records the scripted
   heuristic (seed 1, synchronous) and `tools/viewer/trim_recording.py` trims
   to `thaw-viewer/tests/art_fixtures/` (`art_fauna` 2.9 MB, `art_thaw`
   1.3 MB, `art_fog` 2.3 MB). They land here rather than in ART-2 because the
@@ -1266,7 +1266,7 @@ It follows `p3_design.md` section 12 where it differs from section 1.8
   together (driven off on tick 131). S0 stands in zone 1, where the stalker
   hunts, strikes for 25 and retreats in a loop until S0 is exhausted. S1
   puts one pip on the zone 4 leviathan, which then departs on its own (tick
-  1301). Command: `ONLY=repel tools/viewer/record_art_fixtures.sh`.
+  1301). Command: `ONLY=repel tools/viewer/record_art_fixtures.py`.
 - Checks: viewer fmt, clippy and tests (131) pass (new: countdown, strike
   text, faint states, the history's repelled-or-departed split on
   synthetic frames and on the fixture). Classic: 13 shots byte-identical

@@ -2,7 +2,7 @@
 # tuned for evaluation; do not run experiments on it.
 #
 # The art fixture for fauna (docs/reboot/art_design.md, ART-5), recorded by
-# tools/viewer/record_art_fixtures.sh (ONLY=repel). Derived from
+# tools/viewer/record_art_fixtures.py (ONLY=repel). Derived from
 # test_fauna_repel.toml (the P3 WP1 smoke fixture: natural spawns off, a
 # repel threshold of 2) with a fuller schedule, so one short run shows every
 # fauna look the viewer draws:

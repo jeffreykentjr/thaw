@@ -4,7 +4,7 @@
 # test_viewer_pacing with three scientists instead of two, so the third
 # suit (the biologist, agent 2) appears in a recording. Everything else is
 # the same file. It records `thaw-viewer/tests/art_fixtures/art_pacing3.thawrec`
-# (tools/viewer/record_art_fixtures.sh, ONLY=pacing3).
+# (tools/viewer/record_art_fixtures.py, ONLY=pacing3).
 #
 # Derived from latstress_1x.toml (same map, economy and agents) so the
 # spectator viewer has more to draw than the scientists:
@@ -20,7 +20,7 @@
 # ticks) and slows movement to 1.5, so a recorded action lasts long enough
 # for the viewer's action beats to play while the scientist is still at the
 # node. It records `thaw-viewer/tests/art_fixtures/art_pacing.thawrec`
-# (tools/viewer/record_art_fixtures.sh, ONLY=pacing).
+# (tools/viewer/record_art_fixtures.py, ONLY=pacing).
 
 seed = 42
 tick_rate = 60

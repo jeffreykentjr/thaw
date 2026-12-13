@@ -20,7 +20,10 @@ Behaviour switches (environment):
   FAKE_NO_LOG_RECT     the viewer logs no call-log rectangle
   FAKE_WEB_EXCEPTION   web_check prints an EXCEPTION line
   FAKE_BUILD_FAIL      cargo build fails when the tree holds this file
-  FAKE_REAL_PYTHON     the interpreter python - (stdin scripts) runs under
+  FAKE_REAL_PYTHON     the interpreter python - and python -c run under
+  FAKE_FAIL_SCRIPT     the recording tool (by file name) that exits 5
+  FAKE_CARGO_DRY       cargo writes no binary
+  FAKE_LOG_ENV         environment variables to record with each call
 """
 from __future__ import annotations
 
@@ -32,9 +35,14 @@ import sys
 TOOLS = ('viewer', 'ffmpeg', 'ffprobe', 'magick', 'montage', 'identify', 'uv', 'python', 'cargo')
 
 
-def log(who: str, args: list[str]) -> None:
+def log(who: str, args: list[str], **extra: object) -> None:
+    entry: dict[str, object] = {'who': who, 'args': args, 'cwd': os.getcwd(), **extra}
+    # FAKE_LOG_ENV names environment variables to record, comma-separated.
+    names = [n for n in os.environ.get('FAKE_LOG_ENV', '').split(',') if n and n in os.environ]
+    if names:
+        entry['env'] = {n: os.environ[n] for n in names}
     with open(os.environ['FAKE_LOG'], 'a') as stream:
-        stream.write(json.dumps({'who': who, 'args': args, 'cwd': os.getcwd()}) + '\n')
+        stream.write(json.dumps(entry) + '\n')
 
 
 def value(args: list[str], flag: str, default: str = '') -> str:
@@ -102,11 +110,20 @@ def uv(args: list[str]) -> int:
     return 0
 
 
+def write(path: str, text: str) -> None:
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    Path(path).write_text(text)
+
+
 def python(args: list[str]) -> int:
-    if args[:1] == ['-']:
+    if args[:1] in (['-'], ['-c']):
         real = os.environ['FAKE_REAL_PYTHON']
         os.execv(real, [real, *args])
     script = os.path.basename(args[0]) if args else ''
+    if script in ('record_spectator.py', 'trim_recording.py', 'record_cell.py', 'quake_demo.py',
+                  'worldstate_demo.py', 'llm_agent.py', 'seat_session_fixture.py', 'heuristic_agent.py',
+                  'fauna_fixture_driver.py'):
+        return recorder(script, args[1:])
     if script == 'clip_metrics.py':
         Path(value(args, '--json')).write_text('{}')
         print('clip metrics ok')
@@ -117,10 +134,36 @@ def python(args: list[str]) -> int:
     return 0
 
 
+def recorder(script: str, args: list[str]) -> int:
+    """The art-fixture recording tools: write the file each is asked for."""
+    print(f'{script} chatter')
+    if os.environ.get('FAKE_FAIL_SCRIPT') == script:
+        return 5
+    if script == 'record_spectator.py':
+        write(value(args, '-o'), 'recording')
+    elif script == 'trim_recording.py':
+        write(args[1], 'trimmed ' + os.path.basename(args[0]))
+    elif script == 'record_cell.py':
+        write(os.path.join(value(args, '--out-dir'), 'run_1/recordings/cell.thawrec'), 'cell')
+    elif script in ('quake_demo.py', 'worldstate_demo.py'):
+        write(value(args, '--out'), script)
+    elif script == 'llm_agent.py':
+        step_log = value(args, '--step-log')
+        write(step_log, 'steps')
+        write(step_log + '.seat_io.jsonl', 'seat io')
+        config = Path('episodes') / (value(args, '--config') + '.toml')
+        log('config', [str(config)], text=config.read_text() if config.exists() else None)
+    elif script == 'seat_session_fixture.py':
+        write(args[1], 'seat fixture')
+    return 0
+
+
 def cargo(args: list[str]) -> int:
     if os.environ.get('FAKE_BUILD_FAIL') and Path(os.environ['FAKE_BUILD_FAIL']).exists():
         return 101
     target = Path(os.environ.get('CARGO_TARGET_DIR') or 'target')
+    if os.environ.get('FAKE_CARGO_DRY'):
+        return 0
     binary = target / 'release' / ('thaw-sim' if '-p' in args else 'thaw-viewer')
     binary.parent.mkdir(parents=True, exist_ok=True)
     binary.write_text(f'built from {os.getcwd()}')

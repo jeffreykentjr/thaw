@@ -15,7 +15,7 @@
 # ticks) and slows movement to 1.5, so a recorded action lasts long enough
 # for the viewer's action beats to play while the scientist is still at the
 # node. It records `thaw-viewer/tests/art_fixtures/art_pacing.thawrec`
-# (tools/viewer/record_art_fixtures.sh, ONLY=pacing).
+# (tools/viewer/record_art_fixtures.py, ONLY=pacing).
 
 seed = 42
 tick_rate = 60
