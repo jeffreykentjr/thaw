@@ -1,0 +1,606 @@
+{
+ "calls": [
+  {
+   "args": [
+    "<TMP>/root/tools/viewer/record_spectator.py",
+    "tcp://127.0.0.1:<PORT>",
+    "-o",
+    "<TMP>/work/fauna.thawrec",
+    "--idle-timeout",
+    "30"
+   ],
+   "cwd": "<TMP>",
+   "who": "python"
+  },
+  {
+   "args": [
+    "tools/baselines/heuristic_agent.py",
+    "--config",
+    "test_viewer_fauna",
+    "--seed",
+    "1",
+    "--synchronous",
+    "--no-realtime",
+    "--action-interval-ticks",
+    "1"
+   ],
+   "cwd": "<TMP>/root",
+   "env": {
+    "THAW_METRICS_PATH": "<TMP>/work/fauna.metrics.bin",
+    "THAW_SIM_BINARY": "/opt/thaw-sim",
+    "THAW_SIM_EXTRA_ARGS": "--zmq-spectate tcp://127.0.0.1:<PORT> --spectate-name test_viewer_fauna --spectate-every 1"
+   },
+   "who": "python"
+  },
+  {
+   "args": [
+    "<TMP>/root/tools/viewer/trim_recording.py",
+    "<TMP>/work/fauna.thawrec",
+    "<TMP>/root/thaw-viewer/tests/art_fixtures/art_fauna.thawrec",
+    "--every",
+    "4"
+   ],
+   "cwd": "<TMP>",
+   "who": "python"
+  },
+  {
+   "args": [
+    "<TMP>/root/tools/viewer/record_spectator.py",
+    "tcp://127.0.0.1:<PORT>",
+    "-o",
+    "<TMP>/work/thaw.thawrec",
+    "--idle-timeout",
+    "30"
+   ],
+   "cwd": "<TMP>",
+   "who": "python"
+  },
+  {
+   "args": [
+    "tools/baselines/heuristic_agent.py",
+    "--config",
+    "thaw_econ133_1x",
+    "--seed",
+    "1",
+    "--synchronous",
+    "--no-realtime",
+    "--action-interval-ticks",
+    "1"
+   ],
+   "cwd": "<TMP>/root",
+   "env": {
+    "THAW_METRICS_PATH": "<TMP>/work/thaw.metrics.bin",
+    "THAW_SIM_BINARY": "/opt/thaw-sim",
+    "THAW_SIM_EXTRA_ARGS": "--zmq-spectate tcp://127.0.0.1:<PORT> --spectate-name thaw_econ133_1x --spectate-every 1"
+   },
+   "who": "python"
+  },
+  {
+   "args": [
+    "<TMP>/root/tools/viewer/trim_recording.py",
+    "<TMP>/work/thaw.thawrec",
+    "<TMP>/root/thaw-viewer/tests/art_fixtures/art_thaw.thawrec",
+    "--from",
+    "6000",
+    "--to",
+    "12000",
+    "--every",
+    "16"
+   ],
+   "cwd": "<TMP>",
+   "who": "python"
+  },
+  {
+   "args": [
+    "tools/viewer/record_cell.py",
+    "--cell",
+    "heuristic_comms_FOGR60_k16",
+    "--seed",
+    "1",
+    "--out-dir",
+    "<TMP>/work/fog",
+    "--family",
+    "fog",
+    "--scripted-k-grid",
+    "16",
+    "--no-sidecar"
+   ],
+   "cwd": "<TMP>/root",
+   "env": {
+    "THAW_SIM_BINARY": "/opt/thaw-sim"
+   },
+   "who": "python"
+  },
+  {
+   "args": [
+    "<TMP>/root/tools/viewer/trim_recording.py",
+    "<TMP>/work/fog.thawrec",
+    "<TMP>/root/thaw-viewer/tests/art_fixtures/art_fog.thawrec",
+    "--from",
+    "2800",
+    "--to",
+    "4000",
+    "--every",
+    "2"
+   ],
+   "cwd": "<TMP>",
+   "who": "python"
+  },
+  {
+   "args": [
+    "<TMP>/root/tools/viewer/record_spectator.py",
+    "tcp://127.0.0.1:<PORT>",
+    "-o",
+    "<TMP>/work/repel.thawrec",
+    "--idle-timeout",
+    "30"
+   ],
+   "cwd": "<TMP>",
+   "who": "python"
+  },
+  {
+   "args": [
+    "tools/viewer/fauna_fixture_driver.py",
+    "--until",
+    "1500"
+   ],
+   "cwd": "<TMP>/root",
+   "env": {
+    "THAW_SIM_BINARY": "/opt/thaw-sim",
+    "THAW_SIM_EXTRA_ARGS": "--zmq-spectate tcp://127.0.0.1:<PORT> --spectate-name test_viewer_repel --spectate-every 1"
+   },
+   "who": "python"
+  },
+  {
+   "args": [
+    "<TMP>/root/tools/viewer/trim_recording.py",
+    "<TMP>/work/repel.thawrec",
+    "<TMP>/root/thaw-viewer/tests/art_fixtures/art_repel.thawrec",
+    "--to",
+    "1340",
+    "--every",
+    "2"
+   ],
+   "cwd": "<TMP>",
+   "who": "python"
+  },
+  {
+   "args": [
+    "<TMP>/root/tools/viewer/record_spectator.py",
+    "tcp://127.0.0.1:<PORT>",
+    "-o",
+    "<TMP>/work/pacing.thawrec",
+    "--idle-timeout",
+    "30"
+   ],
+   "cwd": "<TMP>",
+   "who": "python"
+  },
+  {
+   "args": [
+    "tools/baselines/heuristic_agent.py",
+    "--config",
+    "test_viewer_pacing",
+    "--seed",
+    "1",
+    "--synchronous",
+    "--no-realtime",
+    "--action-interval-ticks",
+    "1"
+   ],
+   "cwd": "<TMP>/root",
+   "env": {
+    "THAW_METRICS_PATH": "<TMP>/work/pacing.metrics.bin",
+    "THAW_SIM_BINARY": "/opt/thaw-sim",
+    "THAW_SIM_EXTRA_ARGS": "--zmq-spectate tcp://127.0.0.1:<PORT> --spectate-name test_viewer_pacing --spectate-every 1"
+   },
+   "who": "python"
+  },
+  {
+   "args": [
+    "<TMP>/root/tools/viewer/trim_recording.py",
+    "<TMP>/work/pacing.thawrec",
+    "<TMP>/root/thaw-viewer/tests/art_fixtures/art_pacing.thawrec",
+    "--from",
+    "0",
+    "--to",
+    "1500",
+    "--every",
+    "2"
+   ],
+   "cwd": "<TMP>",
+   "who": "python"
+  },
+  {
+   "args": [
+    "<TMP>/root/tools/viewer/record_spectator.py",
+    "tcp://127.0.0.1:<PORT>",
+    "-o",
+    "<TMP>/work/pacing3.thawrec",
+    "--idle-timeout",
+    "30"
+   ],
+   "cwd": "<TMP>",
+   "who": "python"
+  },
+  {
+   "args": [
+    "tools/baselines/heuristic_agent.py",
+    "--config",
+    "test_viewer_pacing3",
+    "--seed",
+    "1",
+    "--synchronous",
+    "--no-realtime",
+    "--action-interval-ticks",
+    "1"
+   ],
+   "cwd": "<TMP>/root",
+   "env": {
+    "THAW_METRICS_PATH": "<TMP>/work/pacing3.metrics.bin",
+    "THAW_SIM_BINARY": "/opt/thaw-sim",
+    "THAW_SIM_EXTRA_ARGS": "--zmq-spectate tcp://127.0.0.1:<PORT> --spectate-name test_viewer_pacing3 --spectate-every 1"
+   },
+   "who": "python"
+  },
+  {
+   "args": [
+    "<TMP>/root/tools/viewer/trim_recording.py",
+    "<TMP>/work/pacing3.thawrec",
+    "<TMP>/root/thaw-viewer/tests/art_fixtures/art_pacing3.thawrec",
+    "--from",
+    "300",
+    "--to",
+    "1500",
+    "--every",
+    "2"
+   ],
+   "cwd": "<TMP>",
+   "who": "python"
+  },
+  {
+   "args": [
+    "tools/viewer/quake_demo.py",
+    "--out",
+    "<TMP>/root/thaw-viewer/tests/art_fixtures/art_quake.thawrec"
+   ],
+   "cwd": "<TMP>/root",
+   "env": {
+    "THAW_SIM_BINARY": "/opt/thaw-sim"
+   },
+   "who": "python"
+  },
+  {
+   "args": [
+    "tools/viewer/worldstate_demo.py",
+    "--out",
+    "<TMP>/work/worldstate.thawrec"
+   ],
+   "cwd": "<TMP>/root",
+   "env": {
+    "THAW_SIM_BINARY": "/opt/thaw-sim"
+   },
+   "who": "python"
+  },
+  {
+   "args": [
+    "<TMP>/root/tools/viewer/trim_recording.py",
+    "<TMP>/work/worldstate.thawrec",
+    "<TMP>/root/thaw-viewer/tests/art_fixtures/art_worldstate.thawrec",
+    "--to",
+    "1200",
+    "--every",
+    "2"
+   ],
+   "cwd": "<TMP>",
+   "who": "python"
+  },
+  {
+   "args": [
+    "<TMP>/root/tools/viewer/record_spectator.py",
+    "tcp://127.0.0.1:<PORT>",
+    "-o",
+    "<TMP>/work/pollution.thawrec",
+    "--idle-timeout",
+    "30"
+   ],
+   "cwd": "<TMP>",
+   "who": "python"
+  },
+  {
+   "args": [
+    "tools/baselines/heuristic_agent.py",
+    "--config",
+    "pollution_cleanup_event_dev",
+    "--seed",
+    "1",
+    "--synchronous",
+    "--no-realtime",
+    "--action-interval-ticks",
+    "1"
+   ],
+   "cwd": "<TMP>/root",
+   "env": {
+    "THAW_METRICS_PATH": "<TMP>/work/pollution.metrics.bin",
+    "THAW_SIM_BINARY": "/opt/thaw-sim",
+    "THAW_SIM_EXTRA_ARGS": "--zmq-spectate tcp://127.0.0.1:<PORT> --spectate-name pollution_cleanup_event_dev --spectate-every 1"
+   },
+   "who": "python"
+  },
+  {
+   "args": [
+    "<TMP>/root/tools/viewer/record_spectator.py",
+    "tcp://127.0.0.1:<PORT>",
+    "-o",
+    "<TMP>/work/floodroute.thawrec",
+    "--idle-timeout",
+    "30"
+   ],
+   "cwd": "<TMP>",
+   "who": "python"
+  },
+  {
+   "args": [
+    "tools/baselines/heuristic_agent.py",
+    "--config",
+    "flood_route_supply_dev",
+    "--seed",
+    "1",
+    "--synchronous",
+    "--no-realtime",
+    "--action-interval-ticks",
+    "1"
+   ],
+   "cwd": "<TMP>/root",
+   "env": {
+    "THAW_METRICS_PATH": "<TMP>/work/floodroute.metrics.bin",
+    "THAW_SIM_BINARY": "/opt/thaw-sim",
+    "THAW_SIM_EXTRA_ARGS": "--zmq-spectate tcp://127.0.0.1:<PORT> --spectate-name flood_route_supply_dev --spectate-every 1"
+   },
+   "who": "python"
+  },
+  {
+   "args": [
+    "<TMP>/root/tools/viewer/trim_recording.py",
+    "<TMP>/work/floodroute.thawrec",
+    "<TMP>/root/thaw-viewer/tests/art_fixtures/art_flood_route.thawrec",
+    "--every",
+    "2"
+   ],
+   "cwd": "<TMP>",
+   "who": "python"
+  },
+  {
+   "args": [
+    "<TMP>/root/tools/viewer/record_spectator.py",
+    "tcp://127.0.0.1:<PORT>",
+    "-o",
+    "<TMP>/work/corruption.thawrec",
+    "--idle-timeout",
+    "30"
+   ],
+   "cwd": "<TMP>",
+   "who": "python"
+  },
+  {
+   "args": [
+    "tools/baselines/heuristic_agent.py",
+    "--config",
+    "corr_quarantine_power_dev",
+    "--seed",
+    "1",
+    "--synchronous",
+    "--no-realtime",
+    "--action-interval-ticks",
+    "1"
+   ],
+   "cwd": "<TMP>/root",
+   "env": {
+    "THAW_METRICS_PATH": "<TMP>/work/corruption.metrics.bin",
+    "THAW_SIM_BINARY": "/opt/thaw-sim",
+    "THAW_SIM_EXTRA_ARGS": "--zmq-spectate tcp://127.0.0.1:<PORT> --spectate-name corr_quarantine_power_dev --spectate-every 1"
+   },
+   "who": "python"
+  },
+  {
+   "args": [
+    "<TMP>/root/tools/viewer/trim_recording.py",
+    "<TMP>/work/corruption.thawrec",
+    "<TMP>/root/thaw-viewer/tests/art_fixtures/art_corruption.thawrec",
+    "--from",
+    "4200",
+    "--to",
+    "7200",
+    "--every",
+    "8"
+   ],
+   "cwd": "<TMP>",
+   "who": "python"
+  },
+  {
+   "args": [
+    "tools/baselines/llm_agent.py",
+    "--provider",
+    "fake",
+    "--model",
+    "openai.gpt-5.6-fake",
+    "--config",
+    "zz_test_seatweather_<PID>",
+    "--seed",
+    "1",
+    "--synchronous",
+    "--no-realtime",
+    "--sync-tool-mode",
+    "nonblocking",
+    "--architecture",
+    "per-agent",
+    "--fake-policy",
+    "heuristic-mem",
+    "--max-steps",
+    "120",
+    "--per-agent-serial",
+    "--messaging",
+    "on",
+    "--scripted-seat",
+    "1:heuristic-comms",
+    "--human-seat",
+    "0",
+    "--seat-bot",
+    "heuristic-comms",
+    "--seat-pace-tps",
+    "0",
+    "--assigned-latency-ticks",
+    "16",
+    "--step-log",
+    "<TMP>/work/seatweather.jsonl"
+   ],
+   "cwd": "<TMP>/root",
+   "env": {
+    "THAW_SIM_BINARY": "/opt/thaw-sim"
+   },
+   "who": "python"
+  },
+  {
+   "args": [
+    "episodes/zz_test_seatweather_<PID>.toml"
+   ],
+   "cwd": "<TMP>/root",
+   "env": {
+    "THAW_SIM_BINARY": "/opt/thaw-sim"
+   },
+   "text": "# Phased route config: 7-zone Y-shaped graph with thaw-gated lower zones.\n# Map (matches docs/diagrams/thaw_validation_map):\n#\n#                                  Power(4)\n#                                    |\n#   Thermal/Bio(1)                 Power(3)\n#        |  \\                       /\n#   Thermal(2) --- Base(0) --------+\n#                    |\n#              Bio/Power(5) --- Thermal(6)\n#\n# Zone 5 (Bio, Power) and zone 6 (Thermal) resources require thaw >= 0.5,\n# so the early game relies on zones 1-4 (thermal, bio, and power from the\n# north side), and the south branch opens up after mid-game.\n#\n# Power drain is tuned so that roughly one agent must be dedicated to\n# power hauling throughout the episode. Fauna and corruption are disabled\n# (thresholds cranked up / rates zeroed out) so the only dynamics are\n# movement, thaw progression, resource gathering, and subsystem drain.\n\nseed = 42\ntick_rate = 60\nrealtime_lock = false\nmode = \"endurance\"\nmax_ticks = 1200\n\n# -- Map: 7 zones, treated as points (no radius under the point-zones model). --\n\n[map]\n\n[[map.zones]]\nzone_id = 0\nposition = { x = 0.0, y = 0.0 }\ninitial_terrain = \"frozen\"\ninitial_thaw_level = 0.0\n\n[[map.zones]]\nzone_id = 1\nposition = { x = -120.0, y = 60.0 }\ninitial_terrain = \"frozen\"\ninitial_thaw_level = 0.0\n\n[[map.zones]]\nzone_id = 2\nposition = { x = -80.0, y = 0.0 }\ninitial_terrain = \"frozen\"\ninitial_thaw_level = 0.0\n\n[[map.zones]]\nzone_id = 3\nposition = { x = 90.0, y = 30.0 }\ninitial_terrain = \"frozen\"\ninitial_thaw_level = 0.0\n\n[[map.zones]]\nzone_id = 4\nposition = { x = 180.0, y = 30.0 }\ninitial_terrain = \"frozen\"\ninitial_thaw_level = 0.0\n\n[[map.zones]]\nzone_id = 5\nposition = { x = 0.0, y = -90.0 }\ninitial_terrain = \"frozen\"\ninitial_thaw_level = 0.0\n\n[[map.zones]]\nzone_id = 6\nposition = { x = 70.0, y = -140.0 }\ninitial_terrain = \"frozen\"\ninitial_thaw_level = 0.0\n\n# Route lengths (euclidean center-to-center under point-zones):\n#  R0: Base<->Thermal/Bio     length=134.2\n#  R1: Base<->Thermal         length= 80.0\n#  R2: Thermal/Bio<->Thermal  length= 72.1  (chord)\n#  R3: Base<->Power-near      length= 94.9\n#  R4: Power-near<->Power-far length= 90.0\n#  R5: Base<->Bio/Power       length= 90.0\n#  R6: Bio/Power<->Thermal-far length= 86.0\n\n[[map.routes]]\nroute_id = 0\nzone_a = 0\nzone_b = 1\ninitial_traversable = true\nbase_traversal_cost = 1.0\ninitial_terrain = \"frozen\"\n\n[[map.routes]]\nroute_id = 1\nzone_a = 0\nzone_b = 2\ninitial_traversable = true\nbase_traversal_cost = 1.0\ninitial_terrain = \"frozen\"\n\n[[map.routes]]\nroute_id = 2\nzone_a = 1\nzone_b = 2\ninitial_traversable = true\nbase_traversal_cost = 1.0\ninitial_terrain = \"frozen\"\n\n[[map.routes]]\nroute_id = 3\nzone_a = 0\nzone_b = 3\ninitial_traversable = true\nbase_traversal_cost = 1.0\ninitial_terrain = \"frozen\"\n\n[[map.routes]]\nroute_id = 4\nzone_a = 3\nzone_b = 4\ninitial_traversable = true\nbase_traversal_cost = 1.0\ninitial_terrain = \"frozen\"\n\n[[map.routes]]\nroute_id = 5\nzone_a = 0\nzone_b = 5\ninitial_traversable = true\nbase_traversal_cost = 1.0\ninitial_terrain = \"frozen\"\n\n[[map.routes]]\nroute_id = 6\nzone_a = 5\nzone_b = 6\ninitial_traversable = true\nbase_traversal_cost = 1.0\ninitial_terrain = \"frozen\"\n\n# -- Thaw: single center near zone 1, moderate acceleration.\n# With rate 8.33e-6 and accel 1.39e-8, the zone thaw crosses 0.5 around\n# tick ~7500 and saturates near tick ~9000. So lower-zone resources\n# open up in the second half of an 18000-tick horizon.\n\n# Route 0 slows down for a scheduled storm. The route remains open.\n[[map.route_storms]]\nroute_ids = [0]\nstart_tick = 25\nend_tick = 800\nslowdown_multiplier = 2.0\n\n[thaw]\nthaw_rate = 8.333333333333334e-06\nacceleration = 1.388888888888889e-08\n\n[[thaw.thaw_centers]]\nposition = { x = 0.0, y = 0.0 }\nintensity = 1.0\n\n# -- Outpost in zone 0. Power drain is the focus: ~1 agent's worth of\n# steady-state haul capacity. Thermal and biofilter drains are kept low\n# so power is the binding lane.\n\n[outpost]\nzone_id = 0\nposition = { x = 0.0, y = 0.0 }\ninitial_integrity = 100.0\nprocessing_slots = 2\n\n[outpost.thermal]\ninitial_buffer = 20.0\nbuffer_max = 100.0\ndrain_rate = 0.0050\n\n[outpost.power]\ninitial_buffer = 25.0\nbuffer_max = 100.0\ndrain_rate = 0.0082\n\n[outpost.biofilter]\ninitial_buffer = 20.0\nbuffer_max = 100.0\ndrain_rate = 0.0023\n\n# -- Agents --\n\n[agents]\ncount = 2\nspawn_zone = 0\ninitial_energy = 100.0\nmax_energy = 100.0\nenergy_regen_rate = 0.14583333333333334\nperception_range = 10000.0\ninventory_slots = 4\n\n[agents.bandwidth]\nmax = 10\nrefill_per_tick = 1\n\n# -- Resources.\n# Zone 1: thermal + bio (no thaw gate).\n# Zone 2: thermal (no thaw gate).\n# Zone 3: power (no thaw gate, primary supply).\n# Zone 4: power (no thaw gate, backup / further away).\n# Zone 5: bio + power (requires_thaw_level = 0.5).\n# Zone 6: thermal (requires_thaw_level = 0.5).\n\n[[resources]]\nzone_id = 1\nresource_type = \"geothermal_ore\"\nquantity_max = 80.0\nquality = 0.7\nregen_rate = 0.003\nrequires_thaw_level = 0.0\nharvest_noise = 2.0\n\n[[resources]]\nzone_id = 1\nresource_type = \"xenoflora_sample\"\nquantity_max = 80.0\nquality = 0.7\nregen_rate = 0.0036\nrequires_thaw_level = 0.0\nharvest_noise = 1.5\n\n[[resources]]\nzone_id = 2\nresource_type = \"geothermal_ore\"\nquantity_max = 30.0\nquality = 0.5\nregen_rate = 0.0015\nrequires_thaw_level = 0.0\nharvest_noise = 2.5\n\n[[resources]]\nzone_id = 3\nresource_type = \"cryo_crystal\"\nquantity_max = 80.0\nquality = 0.9\nregen_rate = 0.0036\nrequires_thaw_level = 0.0\nharvest_noise = 1.0\n\n[[resources]]\nzone_id = 4\nresource_type = \"cryo_crystal\"\nquantity_max = 120.0\nquality = 0.8\nregen_rate = 0.0040\nrequires_thaw_level = 0.0\nharvest_noise = 1.0\n\n[[resources]]\nzone_id = 5\nresource_type = \"xenoflora_sample\"\nquantity_max = 50.0\nquality = 0.8\nregen_rate = 0.0015\nrequires_thaw_level = 0.5\nharvest_noise = 1.5\n\n[[resources]]\nzone_id = 5\nresource_type = \"cryo_crystal\"\nquantity_max = 50.0\nquality = 0.9\nregen_rate = 0.0020\nrequires_thaw_level = 0.5\nharvest_noise = 1.0\n\n[[resources]]\nzone_id = 6\nresource_type = \"geothermal_ore\"\nquantity_max = 70.0\nquality = 1.0\nregen_rate = 0.0025\nrequires_thaw_level = 0.5\nharvest_noise = 2.5\n\n# -- Fauna: disabled. Thresholds set to the route_interconnected unreachable values. --\n\n[fauna]\ngrazer_noise_threshold = 999999.0\ngrazer_pack_size_min = 1\ngrazer_pack_size_max = 1\nstalker_stationary_threshold = 999999999\nstalker_biosphere_threshold = 999.0\nleviathan_biosphere_threshold = 0.99\nleviathan_spawn_chance_per_tick = 0.0\nleviathan_departure_ticks = 300\nrepel_threshold = 3\nrepel_window = 120\n\n# -- Corruption: disabled-ish. Same as route_minimal. --\n\n[corruption]\nexposure_threshold = 0.9\nbase_rate = 0.0\nonset_threshold = 999.0\nassimilation_rate = 0.0\ndecay_rate = 0.001\nmimic_ceiling = 0.4\nsabotage_ceiling = 0.8\n\n[params]\ngather_range = 15.0\ninteract_range = 10.0\nbuild_range = 10.0\ngather_duration = 15\nprocess_duration = 30\nbuild_duration_field_station = 60\nbuild_duration_comm_relay = 30\nrepair_duration = 20\nrepel_duration = 30\nbase_move_cost = 0.145\nbase_gather_cost = 0.33\nbase_process_cost = 0.48\nbase_build_cost = 1.2\nbase_repair_cost = 0.6\nbase_repel_cost = 0.025\ncomm_base_range = 200.0\n# Bumped from 0.233 (14/sec) to 0.5 (30/sec) so trips take less of the\n# horizon and the \"combo trip\" optimization matters more than raw speed.\nmovement_speed = 0.5\n# 18k horizon = 36k / 2, so the failure cascade (subsystem health degrade,\n# integrity drain, contamination accumulate/scrub) runs 2x faster than the\n# canonical 36k tuning. See thaw-sim params.tick_compression.\ntick_compression = 2.0\n\n[weather]\n[[weather.events]]\nstart_tick = 60\nend_tick = 1100\nzone_id = 0\nenergy_drain_per_tick = 0.02\ncomm_range_multiplier = 0.5\n\n[[weather.events]]\nstart_tick = 200\nend_tick = 900\nzone_id = 2\nenergy_drain_per_tick = 0.02\ncomm_range_multiplier = 0.5\n",
+   "who": "config"
+  },
+  {
+   "args": [
+    "<TMP>/root/tools/viewer/seat_session_fixture.py",
+    "<TMP>/work/seatweather.jsonl.seat_io.jsonl",
+    "<TMP>/root/thaw-viewer/tests/seat_fixtures/session_weather.jsonl"
+   ],
+   "cwd": "<TMP>",
+   "who": "python"
+  },
+  {
+   "args": [
+    "<TMP>/root/tools/viewer/record_spectator.py",
+    "tcp://127.0.0.1:<PORT>",
+    "-o",
+    "<TMP>/work/deplete.thawrec",
+    "--idle-timeout",
+    "30"
+   ],
+   "cwd": "<TMP>",
+   "who": "python"
+  },
+  {
+   "args": [
+    "tools/baselines/heuristic_agent.py",
+    "--config",
+    "deplete_1x",
+    "--seed",
+    "1",
+    "--synchronous",
+    "--no-realtime",
+    "--action-interval-ticks",
+    "1"
+   ],
+   "cwd": "<TMP>/root",
+   "env": {
+    "THAW_METRICS_PATH": "<TMP>/work/deplete.metrics.bin",
+    "THAW_SIM_BINARY": "/opt/thaw-sim",
+    "THAW_SIM_EXTRA_ARGS": "--zmq-spectate tcp://127.0.0.1:<PORT> --spectate-name deplete_1x --spectate-every 1"
+   },
+   "who": "python"
+  },
+  {
+   "args": [
+    "<TMP>/root/tools/viewer/record_spectator.py",
+    "tcp://127.0.0.1:<PORT>",
+    "-o",
+    "<TMP>/work/scalem4.thawrec",
+    "--idle-timeout",
+    "30"
+   ],
+   "cwd": "<TMP>",
+   "who": "python"
+  },
+  {
+   "args": [
+    "tools/baselines/heuristic_agent.py",
+    "--config",
+    "scalem4_1x",
+    "--seed",
+    "1",
+    "--synchronous",
+    "--no-realtime",
+    "--action-interval-ticks",
+    "1"
+   ],
+   "cwd": "<TMP>/root",
+   "env": {
+    "THAW_METRICS_PATH": "<TMP>/work/scalem4.metrics.bin",
+    "THAW_SIM_BINARY": "/opt/thaw-sim",
+    "THAW_SIM_EXTRA_ARGS": "--zmq-spectate tcp://127.0.0.1:<PORT> --spectate-name scalem4_1x --spectate-every 1"
+   },
+   "who": "python"
+  }
+ ],
+ "episodes": [
+  "route_storm_dev.toml"
+ ],
+ "files": {
+  "thaw-viewer/tests/art_fixtures/art_corruption.thawrec": "trimmed corruption.thawrec",
+  "thaw-viewer/tests/art_fixtures/art_fauna.thawrec": "trimmed fauna.thawrec",
+  "thaw-viewer/tests/art_fixtures/art_flood_route.thawrec": "trimmed floodroute.thawrec",
+  "thaw-viewer/tests/art_fixtures/art_fog.thawrec": "trimmed fog.thawrec",
+  "thaw-viewer/tests/art_fixtures/art_pacing.thawrec": "trimmed pacing.thawrec",
+  "thaw-viewer/tests/art_fixtures/art_pacing3.thawrec": "trimmed pacing3.thawrec",
+  "thaw-viewer/tests/art_fixtures/art_pollution_cleanup.thawrec": "recording",
+  "thaw-viewer/tests/art_fixtures/art_quake.thawrec": "quake_demo.py",
+  "thaw-viewer/tests/art_fixtures/art_repel.thawrec": "trimmed repel.thawrec",
+  "thaw-viewer/tests/art_fixtures/art_thaw.thawrec": "trimmed thaw.thawrec",
+  "thaw-viewer/tests/art_fixtures/art_worldstate.thawrec": "trimmed worldstate.thawrec",
+  "thaw-viewer/tests/seat_fixtures/session_weather.jsonl": "seat fixture"
+ },
+ "listing": [
+  "art_corruption.thawrec",
+  "art_fauna.thawrec",
+  "art_flood_route.thawrec",
+  "art_fog.thawrec",
+  "art_pacing.thawrec",
+  "art_pacing3.thawrec",
+  "art_pollution_cleanup.thawrec",
+  "art_quake.thawrec",
+  "art_repel.thawrec",
+  "art_thaw.thawrec",
+  "art_worldstate.thawrec"
+ ],
+ "returncode": 0,
+ "stderr": [],
+ "stdout": [
+  "record_spectator.py chatter",
+  "trim_recording.py chatter",
+  "record_spectator.py chatter",
+  "trim_recording.py chatter",
+  "record_cell.py chatter",
+  "trim_recording.py chatter",
+  "record_spectator.py chatter",
+  "trim_recording.py chatter",
+  "record_spectator.py chatter",
+  "trim_recording.py chatter",
+  "record_spectator.py chatter",
+  "trim_recording.py chatter",
+  "quake_demo.py chatter",
+  "worldstate_demo.py chatter",
+  "trim_recording.py chatter",
+  "record_spectator.py chatter",
+  "record_spectator.py chatter",
+  "trim_recording.py chatter",
+  "record_spectator.py chatter",
+  "trim_recording.py chatter",
+  "seat_session_fixture.py chatter",
+  "record_spectator.py chatter",
+  "record_spectator.py chatter",
+  "full recordings in <TMP>/work"
+ ]
+}

@@ -39,7 +39,7 @@ cargo run --release -- --frames tests/art_fixtures/art_pacing.thawrec --camera f
 `art_quake.thawrec` is the only recording with a quake (at tick 570). It was
 made with `tools/viewer/quake_demo.py`, which runs
 `episodes/quake_repair_dev.toml` to tick 900 with scientist 0 walking into
-the quake's zone. `ONLY=quake tools/viewer/record_art_fixtures.sh` records
+the quake's zone. `ONLY=quake tools/viewer/record_art_fixtures.py` records
 it again.
 
 ## Determinism and seat honesty
