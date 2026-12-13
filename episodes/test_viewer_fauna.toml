@@ -11,7 +11,7 @@
 #   stalkers near scientists that stand still, and up to two leviathans;
 # - two temporary floods: zone 2 (tick 900 for 1200 ticks) and route 4
 #   (tick 1800 for 900 ticks).
-# Used by tools/quickstart.sh and the thaw-viewer README.
+# Used by scripts/quickstart.py and the thaw-viewer README.
 
 seed = 42
 tick_rate = 60
