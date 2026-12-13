@@ -27,7 +27,7 @@ scripts/quickstart.py
 For a first-person human seat, launch the browser session:
 
 ```sh
-scripts/play.sh
+scripts/play.py
 ```
 
 Choose an [episode](../episodes/README.md), then [watch a live run](#live-watch-an-episode-as-it-runs),
@@ -612,11 +612,11 @@ beside a scripted `heuristic-comms` teammate, on the `assigned16` clock, where
 every command costs 16 ticks and your thinking time costs nothing.
 
 ```
-scripts/play.sh                         # web viewer, opened in the browser
-scripts/play.sh --viewer native         # the native viewer instead
-scripts/play.sh --arm paused            # the clock stops for every decision
-scripts/play.sh --teammate heuristic-mem --seed 2
-scripts/play.sh --help                  # every option
+scripts/play.py                         # web viewer, opened in the browser
+scripts/play.py --viewer native         # the native viewer instead
+scripts/play.py --arm paused            # the clock stops for every decision
+scripts/play.py --teammate heuristic-mem --seed 2
+scripts/play.py --help                  # every option
 ```
 
 It builds what is missing (the sim and the bridge with cargo, the web bundle

@@ -168,7 +168,7 @@ THAW_AWS_PROFILE=<profile> THAW_AWS_REGION=us-east-2 AWS_REGION=us-east-2 \
 
 ## The human seat launcher and the replay check
 
-- `scripts/play.sh` (`tools/seat/play.py`) runs one human seat session: the
+- `scripts/play.py` (`tools/seat/play.py`) runs one human seat session: the
   runner with `--human-seat` and `--condition-header off`, its sim, the
   spectator recorder, `thaw-bridge` with fresh seat and observer tokens, and
   the viewer (the web bundle by default, `--viewer native` for the native

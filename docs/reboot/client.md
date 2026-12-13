@@ -125,7 +125,7 @@ the owner (`human_seat_design.md`).
      (D15, settled by `p4_design.md` section 7).
    - A command queue of up to three actions per scientist, visible on screen. This is
      the human analogue of the T1 tier and keeps the game playable at 60 Hz.
-   - Quickstart: `scripts/play.sh` plays one scientist of `fog_r60_1x` in the
+   - Quickstart: `scripts/play.py` plays one scientist of `fog_r60_1x` in the
      browser beside a scripted `heuristic-comms` teammate on `assigned16`, and
      writes the session record to `target/sessions/` (`tools/seat/play.py`,
      "How to play" in `thaw-viewer/README.md`, `human_seat_design.md` section 19).
@@ -190,7 +190,7 @@ the owner (`human_seat_design.md`).
 - **Decide at P5** whether a small Rust launcher replaces byplay entirely. The
   question is whether matchmaking and accounts are needed at all for a research
   study. It is the owner's D12 (`human_seat_design.md` section 8.3 lists the
-  hosting options). The local launcher `scripts/play.sh` exists (a Python
+  hosting options). The local launcher `scripts/play.py` exists (a Python
   launcher, `tools/seat/play.py`).
 
 ## Building the spike
