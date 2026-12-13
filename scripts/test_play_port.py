@@ -121,6 +121,20 @@ class PlayLauncher(unittest.TestCase):
         record = self.run_tool('--seed', '42', cwd=self.root)
         self.check_pin('relative', record)
 
+    def test_bare_command_name_is_found_on_path(self) -> None:
+        self.fake(self.tmp / 'onpath/bin/fakepython')
+        path = f"{self.tmp / 'onpath/bin'}{os.pathsep}{os.environ.get('PATH', '')}"
+        record = self.run_tool('--seed', '3', PYTHON='fakepython', PATH=path)
+        self.check_pin('bare_command_name', record)
+        self.assertEqual(record['stdout'][0]['who'], 'onpath/fakepython')
+
+    def test_missing_bare_command_name_fails_with_127(self) -> None:
+        record = self.run_tool(PYTHON='no-such-python-thaw')
+        self.check_pin('missing_bare_command_name',
+                       {k: v for k, v in record.items() if k != 'stderr'})
+        self.assertEqual(len(record['stderr']), 1)
+        self.assertIn('no-such-python-thaw', record['stderr'][0])
+
     def test_missing_python_fails_with_127(self) -> None:
         record = self.run_tool(PYTHON=str(self.tmp / 'missing/python'))
         # The message wording is the shell's own; only the status and the silence on stdout are pinned.
