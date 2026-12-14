@@ -86,7 +86,7 @@ const FOLLOW_KEEP: f32 = 0.25;
 /// The share of the aim inside the dead zone the goal takes.
 const FOLLOW_DRIFT: f32 = 0.15;
 /// The spring's natural frequency, radians a second.
-const FOLLOW_OMEGA: f32 = 4.0;
+const FOLLOW_OMEGA: f32 = 2.8;
 /// The map area width the speed and acceleration limits are given for.
 const FOLLOW_REF_WIDTH: f32 = 1640.0;
 /// Top pan speed, pixels a second, and acceleration, pixels a second

@@ -19,19 +19,30 @@ OUTPUT = VIEWER / "target" / "desktop"
 GUIDE = """Thaw
 Private playtest / Jeffrey Kent
 
-Open Thaw. Select First supply and keep the three companions.
-Press Enter to select Start shift. Press Enter again to start the clock.
-Press O then 1 to give Fourier a thermal supply trip.
-Try V for the helmet, then V again to return. Hold F to run time faster.
+Open Thaw. Select First supply and keep Crew and Learning pace.
+Press Enter or click Start shift. The clock starts when the field is ready.
+Click Basin Site 2, gather with G and wait for the ore to appear in cargo.
+Return to Station Nansen, process with P, then deliver with D.
+For a quick replay press O then 1 to order the whole heat trip.
+Try V for the helmet. Hold F to run time faster. Esc closes a choice or pauses.
 
-O opens orders. Tab changes scientist in Commander mode.
-B shows local actions. M moves, G gathers, P processes, D delivers.
-H opens the command log. Esc closes a choice or pauses play.
+Use the arrows to browse seven story missions. X opens the challenges.
+S switches between two repeatable seeds on each challenge.
+On the briefing screen C changes crew when available, P changes pace
+and T toggles the field guide. Each challenge seed tracks its own win.
+
+Tab changes scientist in Commander mode. Orders keep running after a switch.
+B shows local actions. M moves by zone number. H opens sent commands.
+On The broken causeway and Three signals use U to pass raw samples nearby
+or S and K to store or collect a sample at the station.
+R responds to a leviathan while it is overhead. J checks station evidence
+when reports conflict.
 F9 toggles sound. Press F5 to select crew voices, then F10 or F11 to adjust volume.
 Launch with --mute to start quietly.
 Save from the pause menu. Resume the saved shift with L on the title screen.
 There is one save slot. A new save replaces the previous shift.
-Completed missions are recorded separately. N after a shift opens expeditions.
+Completed missions are recorded separately. After a shift, R retries the same
+case and N opens expeditions.
 
 This preview runs locally. No service, sign-in or Python installation is needed.
 It includes generated illustrations and synthetic voice performances.

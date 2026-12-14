@@ -78,6 +78,8 @@ pub struct SeatFrame {
     /// Whether the station's thermal system works, when the base status
     /// says.
     pub thermal_ok: Option<bool>,
+    /// Team research already reported by this observation at this tick.
+    pub research_count: usize,
     pub zones: HashMap<u32, FogState>,
     pub nodes: HashMap<u64, NodeFog>,
     pub team: Vec<TeamMark>,
@@ -803,6 +805,7 @@ pub fn frames_from_view(
             .filter_map(|q| Some((q.agent_id, q.until_tick?)))
             .collect(),
         thermal_ok: Some(obs.base.subsystems.thermal.operational),
+        research_count: obs.research_unlocked.as_ref().map_or(0, Vec::len),
         zones: zone_fog,
         nodes: node_fog,
         team,

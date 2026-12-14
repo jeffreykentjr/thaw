@@ -1,6 +1,6 @@
-"""Blender render of the three scientist suit GLBs as HUD portraits.
+"""Blender render of the four scientist suit GLBs as HUD portraits.
 
-A three-quarter bust of each role (surveyor, engineer, biologist) from its
+A three-quarter bust of each role (surveyor, engineer, biologist, cartographer) from its
 suit GLB, framed on the helmet and shoulders, lit by a near-white key from
 the upper left, a cool fill, a warm rim and a visor glint, on a dark glass
 disk for the HUD's round portrait frames.
@@ -13,11 +13,13 @@ Usage:
 
 from pathlib import Path
 
+import sys
+
 import bpy
 from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parents[2]
-ROLES = ["surveyor", "engineer", "biologist"]
+ROLES = ["surveyor", "engineer", "biologist", "cartographer"]
 SIZE = 256
 
 
@@ -26,9 +28,7 @@ def render(role: str) -> None:
     bpy.ops.import_scene.gltf(
         filepath=str(ROOT / f"thaw-viewer/assets/mesh/thaw_scientist_{role}.glb")
     )
-    # The suit is the one mesh at figure scale; the bone-parented role
-    # parts come in at centimeter bounds in the rest pose and the icosphere
-    # is a hidden helper, so they are left out of the render.
+    # Frame on the body and keep all attached equipment visible.
     # The suit's baked emission (its glow in the game's lighting) would
     # flatten the bust; the portrait is shaded by its own lights alone.
     for m in bpy.data.materials:
@@ -38,7 +38,7 @@ def render(role: str) -> None:
     meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     suit = [o for o in meshes if "suit" in o.name.lower()]
     for o in meshes:
-        if o not in suit:
+        if o.name.lower().startswith("icosphere"):
             o.hide_render = True
     lo = Vector((1e9, 1e9, 1e9))
     hi = Vector((-1e9, -1e9, -1e9))
@@ -139,5 +139,5 @@ def circle_mask(path: Path) -> None:
     img.save()
 
 
-for role in ROLES:
+for role in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ROLES):
     render(role)

@@ -1555,21 +1555,12 @@ pub fn dust_ring(
     }
 }
 
-/// The lean a beat applied to a suit's root last frame, and the rotation it
-/// left there, so the next frame can take the lean back off.
+/// Save both headings. Repeatedly undoing a pose with the inverse rotation
+/// rounds the result differently depending on the number of warm-up frames.
 #[derive(Component, Clone, Copy)]
 pub(super) struct BeatPose {
-    lean: Quat,
+    base: Quat,
     rotation: Quat,
-}
-
-impl Default for BeatPose {
-    fn default() -> Self {
-        BeatPose {
-            lean: Quat::IDENTITY,
-            rotation: Quat::from_xyzw(f32::NAN, 0.0, 0.0, 0.0),
-        }
-    }
 }
 
 /// Play every scientist's current beat: pose the suit, aim its reach and
@@ -1635,13 +1626,14 @@ pub(super) fn play_beats(
     let eye_of = ego.scientist(&replay);
     for (root, agent, mut t, pose_state) in &mut roots {
         let k = agent.index();
-        // Undo last frame's lean unless `update_world` has since set the
-        // heading itself, so the lean never accumulates.
-        let mut written = pose_state.as_deref().copied().unwrap_or_default();
-        if t.rotation == written.rotation {
-            t.rotation *= written.lean.inverse();
+        // Keep a new heading from update_world. Otherwise restore the exact
+        // heading the suit had before the previous frame's lean.
+        if let Some(previous) = pose_state.as_deref()
+            && t.rotation == previous.rotation
+        {
+            t.rotation = previous.base;
         }
-        written = BeatPose::default();
+        let base = t.rotation;
         let played = (|| {
             let (beat, u) = table.active(k, pb.tick)?;
             let p = replay.agent_position(k, pb.tick)?;
@@ -1762,10 +1754,30 @@ pub(super) fn play_beats(
             // root shears the skinned rig under it.
             let (lean, _squash, hop) = pose(kind, u);
             t.translation.y += hop;
-            written.lean = Quat::from_rotation_x(lean);
-            t.rotation *= written.lean;
+            // Shift weight toward the actual work point as the hands arrive.
+            // Keep a rear target from spinning the suit through half a turn.
+            let offset = if matches!(kind, BeatKind::Gather | BeatKind::Deposit) {
+                let local = t.rotation.inverse() * (target - t.translation);
+                let toward = Vec3::new(local.x, 0., local.z).normalize_or_zero();
+                let face = local.x.atan2(local.z.max(0.1)).clamp(-0.8, 0.8);
+                let weight = crate::art::motion_plan::reach_weight(u);
+                let contact = if matches!(kind, BeatKind::Gather) {
+                    0.14
+                } else {
+                    0.20
+                };
+                Quat::from_scaled_axis(Vec3::Y.cross(toward) * (contact * weight))
+                    * Quat::from_rotation_y(face * weight)
+                    * Quat::from_rotation_x(lean * (1. - weight))
+            } else {
+                Quat::from_rotation_x(lean)
+            };
+            t.rotation *= offset;
         }
-        written.rotation = t.rotation;
+        let written = BeatPose {
+            base,
+            rotation: t.rotation,
+        };
         match pose_state {
             Some(mut state) => *state = written,
             None => {
@@ -2812,8 +2824,7 @@ pub const WORK_PERIOD: f32 = 0.7;
 const WORK_WINDUP: f32 = 0.12;
 
 /// Where a scientist's build or repair lands in this view: the action's
-/// recorded target in an open replay, else the structure a repair names
-/// when the view shows it, else a step in front of the worker.
+/// installation if visible, else a recorded point or a step ahead.
 pub(crate) fn work_site(
     replay: &ReplayRes,
     view: &crate::worldstate::View,
@@ -2827,21 +2838,17 @@ pub(crate) fn work_site(
         .open(tick)
         .and_then(|extras| extras.agents.get(k))
         .and_then(|extra| extra.target);
-    let named = agent
-        .target
-        .as_deref()
-        .and_then(|target| target.strip_prefix("structure "))
-        .and_then(|id| id.parse::<u32>().ok())
-        .and_then(|id| {
-            replay
-                .try_frame(tick)?
-                .structures
-                .iter()
-                .find(|s| s.id == id)
-                .map(|s| Vec2::new(s.x, s.y))
-        })
-        .filter(|at| crate::art::presentation::structure_shown(replay, fog, *at));
-    recorded.or(named).unwrap_or(here + Vec2::new(6.0, 4.0))
+    if verb(&agent.action) == "build" {
+        let kind = crate::adapter::snake_case(agent.target.as_deref().unwrap_or("field_station"));
+        return crate::art::presentation::build_position(replay, recorded, here, &kind);
+    }
+    let named = replay
+        .try_frame(tick)
+        .and_then(|frame| crate::art::presentation::repair_site(replay, frame, fog, agent))
+        .map(|s| {
+            crate::art::presentation::structure_position(replay, Vec2::new(s.x, s.y), &s.kind)
+        });
+    named.or(recorded).unwrap_or(here + Vec2::new(6.0, 4.0))
 }
 
 /// The work beat of Build and Repair: while the action runs, one strike

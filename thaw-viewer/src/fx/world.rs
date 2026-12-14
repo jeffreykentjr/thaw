@@ -760,10 +760,11 @@ pub(super) fn structures(
     let history = replay.table::<crate::worldstate::History>();
     let rate = tick_rate(&replay.episode);
     for s in &frame.structures {
-        let at = Vec2::new(s.x, s.y);
-        if !crate::art::presentation::structure_shown(&replay, &fog, at) {
+        let logical = Vec2::new(s.x, s.y);
+        if !crate::art::presentation::structure_shown(&replay, &fog, logical) {
             continue;
         }
+        let at = crate::art::presentation::structure_position(&replay, logical, &s.kind);
         let seed = s.id.wrapping_mul(0x1b87_3593) ^ 0x000d_0a6e;
         let half = crate::art::presentation::structure_half_width(&s.kind);
         let ground = visible_ground_height(at, &known, &replay);
@@ -837,7 +838,11 @@ pub(super) fn structures(
         if clock.fast || !(0.0..CHANGE_BEAT).contains(&since) {
             continue;
         }
-        if !crate::art::presentation::structure_shown(&replay, &view.fog_at(now.tick as f32), at) {
+        if !crate::art::presentation::structure_shown(
+            &replay,
+            &view.fog_at(now.tick as f32),
+            logical,
+        ) {
             continue;
         }
         let built = history.structure_built(s.id) == Some(now.tick);

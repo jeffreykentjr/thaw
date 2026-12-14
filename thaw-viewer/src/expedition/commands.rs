@@ -136,6 +136,66 @@ pub fn action(cmd: &SeatCommand, id: u32, obs: &Observation, info: &EpisodeInfo)
                 .contains(&target)
                 .then_some(Action::Quarantine { target })
         }
+        "store_raw" => {
+            let slot = number("slot")?;
+            a.can_store_raw.contains(&slot).then_some(Action::StoreRaw {
+                slot: slot as usize,
+            })
+        }
+        "take_raw" => {
+            let cache_slot = number("cache_slot")?;
+            a.can_take_raw
+                .contains(&cache_slot)
+                .then_some(Action::TakeRaw {
+                    cache_slot: cache_slot as usize,
+                })
+        }
+        "give_raw" => {
+            let target = number("target")?;
+            let slot = number("slot")?;
+            (target != id
+                && a.can_give_raw
+                    .iter()
+                    .any(|r| r.agent_id == target && r.raw_inventory_slots.contains(&slot)))
+            .then_some(Action::GiveRaw {
+                target,
+                slot: slot as usize,
+            })
+        }
+        "publish_route" => {
+            let route_id = number("route_id")?;
+            a.can_publish_route
+                .contains(&route_id)
+                .then_some(Action::PublishRoute { route_id })
+        }
+        "set_team_marker" => {
+            let board = a.can_set_team_marker.as_ref()?;
+            let text = args["text"].as_str()?;
+            (!text.trim().is_empty() && text.len() <= board.max_text_bytes as usize)
+                .then(|| Action::SetTeamMarker { text: text.into() })
+        }
+        "claim_team_task" | "release_team_task" => {
+            let owner = number("owner")?;
+            let updated_tick = args["updated_tick"].as_u64()?;
+            let marker = obs
+                .team_markers
+                .iter()
+                .find(|m| m.owner == owner && m.updated_tick == updated_tick)?;
+            if cmd.tool == "claim_team_task" {
+                (marker.claimed_by.is_none() && args["text"].as_str()? == marker.text).then(|| {
+                    Action::ClaimTeamTask {
+                        owner,
+                        updated_tick,
+                        text: marker.text.clone(),
+                    }
+                })
+            } else {
+                (marker.claimed_by == Some(id)).then_some(Action::ReleaseTeamTask {
+                    owner,
+                    updated_tick,
+                })
+            }
+        }
         "send_message" => {
             let target = match args["to"].as_str() {
                 Some("all") => MessageTarget::Broadcast,
@@ -198,6 +258,89 @@ mod tests {
             tool: tool.into(),
             arguments,
         }
+    }
+
+    #[test]
+    fn cargo_and_reports_must_match_the_selected_seat() {
+        use super::super::view;
+        let (mut obs, info) = desk();
+        let a = &mut obs.available_actions;
+        a.can_take_raw = vec![3];
+        a.can_store_raw = vec![1];
+        a.can_give_raw = vec![RawHandoffTarget {
+            agent_id: 2,
+            position: Position2D { x: 1., y: 2. },
+            raw_inventory_slots: vec![1],
+        }];
+        a.can_publish_route = vec![13];
+        obs.raw_cache = Some(RawCacheWire {
+            slots: vec![InventorySlotWire {
+                slot_index: 3,
+                item_type: Some("CryoCrystal".into()),
+                quantity: 2,
+                quality: 0.75,
+            }],
+        });
+        let seat = view::Memory::default().project(
+            std::slice::from_ref(&obs),
+            &view::episode(&info).unwrap(),
+            0,
+            vec![],
+        );
+        let shown = seat.available_actions;
+        assert_eq!(shown.can_give_raw[0].agent_id, 2);
+        assert_eq!(shown.can_take_raw, [3]);
+        assert_eq!(shown.can_store_raw, [1]);
+        assert_eq!(shown.can_publish_route, [13]);
+        assert_eq!(seat.raw_cache.unwrap().slots[0].quality, 0.75);
+        for cmd in [
+            command("store_raw", json!({"slot":1})),
+            command("take_raw", json!({"cache_slot":3})),
+            command("publish_route", json!({"route_id":13})),
+            command("give_raw", json!({"target":2, "slot":1})),
+        ] {
+            assert!(action(&cmd, 0, &obs, &info).is_some());
+            assert!(action(&cmd, 0, &desk().0, &info).is_none());
+        }
+        for args in [json!({"target":1,"slot":1}), json!({"target":2,"slot":3})] {
+            assert!(action(&command("give_raw", args), 0, &obs, &info).is_none());
+        }
+    }
+
+    #[test]
+    fn only_the_visible_task_can_be_claimed_and_only_its_claimant_can_release_it() {
+        let (mut obs, info) = desk();
+        obs.available_actions.can_set_team_marker = Some(TeamMarkerInfo {
+            ttl_ticks: 60,
+            max_text_bytes: 4,
+        });
+        let note = |s| command("set_team_marker", json!({"text":s}));
+        assert!(action(&note("ore"), 0, &obs, &info).is_some());
+        for s in ["  ", "ééé"] {
+            assert!(action(&note(s), 0, &obs, &info).is_none());
+        }
+        obs.team_markers = vec![TeamMarkerWire {
+            owner: 1,
+            zone_id: 100,
+            text: "ore".into(),
+            updated_tick: 4,
+            age_ticks: 0,
+            ticks_remaining: 60,
+            claimed_by: None,
+        }];
+        let claim = command(
+            "claim_team_task",
+            json!({"owner":1,"updated_tick":4,"text":"ore"}),
+        );
+        let release = command("release_team_task", json!({"owner":1,"updated_tick":4}));
+        assert!(action(&claim, 0, &obs, &info).is_some());
+        obs.team_markers[0].claimed_by = Some(0);
+        assert!(action(&claim, 1, &obs, &info).is_none());
+        assert!(action(&release, 1, &obs, &info).is_none());
+        assert!(action(&release, 0, &obs, &info).is_some());
+        obs.team_markers[0].claimed_by = None;
+        obs.team_markers[0].updated_tick = 8;
+        assert!(action(&claim, 0, &obs, &info).is_none());
     }
 
     #[test]

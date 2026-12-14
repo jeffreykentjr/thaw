@@ -14,8 +14,9 @@
 //!   acceleration bounded by the speed change over the window. The mean
 //!   never leaves the convex hull of the recorded points it covers, so the
 //!   suit stays on ground the path crossed.
-//! - A spectator's window is centered on the tick, so the suit is where the
-//!   sim put it and only the corners and ends soften. A focused seat's
+//! - Road detours use a longer stretch of past travel in spectator views.
+//!   This keeps the suit by its work as the next journey starts. On an
+//!   open map the spectator window stays centered. A focused seat's
 //!   window and the first-person eye's window end at the tick. They read
 //!   no frame beyond the one the playhead is interpolating toward, the same
 //!   rule as `Replay::agent_position`, so a seat cannot see a scientist
@@ -39,6 +40,11 @@ use crate::replay::{Frame, Replay};
 
 /// The width of a spectator's centered window, world seconds.
 pub const AHEAD_WINDOW_SECONDS: f32 = 0.3;
+/// The extra distance around a building needs more time to change speed.
+/// Bias the spectator window toward the past to keep departures close
+/// to the work that precedes them.
+const ROAD_WINDOW_SECONDS: f32 = 0.5;
+const ROAD_LAG_SECONDS: f32 = 0.12;
 /// The width of a seat's or the eye's trailing window, world seconds. The
 /// drawn suit trails the recorded one by half of it.
 pub const CAUSAL_WINDOW_SECONDS: f32 = 0.2;
@@ -54,7 +60,7 @@ pub fn may_look_ahead(fog: &FogView) -> bool {
 
 /// The recorded value of one quantity of one scientist, frame by frame.
 trait Track {
-    type Value: Copy + Add<Output = Self::Value> + Mul<f32, Output = Self::Value>;
+    type Value: Copy + PartialEq + Add<Output = Self::Value> + Mul<f32, Output = Self::Value>;
     fn at(&self, frame: &Frame) -> Option<Self::Value>;
     /// The value holds at `frame` until the next frame instead of moving
     /// toward it.
@@ -172,6 +178,7 @@ fn window_mean<T: Track>(
     if hi <= lo {
         return Some(here.value(tick));
     }
+    let mut still_since = here.start;
     let mut sum = here.integral(here.start.max(lo), here.end.min(hi));
     let mut span = here.end.min(hi) - here.start.max(lo);
     let last = frames.len() as isize - 1;
@@ -183,19 +190,34 @@ fn window_mean<T: Track>(
         sum = sum + next.integral(next.start, end);
         span += end - next.start;
     }
+    let (forward_sum, forward_span) = (sum, span);
     let mut p = home;
     while p >= 0 && frames[p as usize].tick as f32 > lo && joins(frames, track, p - 1) {
         p -= 1;
         let prev = piece(frames, track, p)?;
+        if prev.end == still_since && prev.from == prev.to {
+            still_since = prev.start;
+        }
         let start = prev.start.max(lo);
         sum = sum + prev.integral(start, prev.end);
         span += prev.end - start;
     }
-    Some(if span > 1e-6 {
-        sum * (1.0 / span)
-    } else {
-        here.value(tick)
-    })
+    if span <= 1e-6 {
+        return Some(here.value(tick));
+    }
+    let mean = sum * (1. / span);
+    // At a road stop, ease out the tail of the previous step between a
+    // quarter and a third of a second. Preserve the entire forward part
+    // of the integral. Suppressing it here makes the next departure snap.
+    // Both the suit and its gait use this, and a live seat stays causal.
+    if ahead > 0. && behind > ahead && here.from == here.to && still_since > lo {
+        let seconds = (tick - still_since) / crate::fx::tick_rate(&replay.episode);
+        let u = ((seconds - 0.25) * 12.).clamp(0., 1.);
+        let weight = u * u * (3. - 2. * u);
+        let settled = (forward_sum + here.from * (span - forward_span)) * (1. / span);
+        return Some(mean * (1. - weight) + settled * weight);
+    }
+    Some(mean)
 }
 
 /// The part of `[tick - behind, tick + ahead]` with no jump in the track,
@@ -245,8 +267,13 @@ pub fn body_window(replay: &Replay, agent: usize, tick: f32, ahead: bool) -> Opt
 pub fn window_ticks(replay: &Replay, ahead: bool) -> (f32, f32) {
     let hz = crate::fx::tick_rate(&replay.episode);
     if ahead {
-        let half = AHEAD_WINDOW_SECONDS * hz * 0.5;
-        (half, half)
+        if replay.map.routes.is_empty() {
+            let half = AHEAD_WINDOW_SECONDS * hz * 0.5;
+            return (half, half);
+        }
+        let half = ROAD_WINDOW_SECONDS * hz * 0.5;
+        let lag = ROAD_LAG_SECONDS * hz;
+        (half + lag, half - lag)
     } else {
         (CAUSAL_WINDOW_SECONDS * hz, 0.0)
     }

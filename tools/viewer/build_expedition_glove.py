@@ -581,6 +581,172 @@ def glove():
     k.save(MESH / "thaw_field_forearm.glb")
 
 
+def cartridges(k):
+    # Slender ceramic shoes against opposite facets of a cryo crystal.
+    # Both faces arrive in the contact plane together.
+    k.node("ice bridge")
+    k.band(A * 1.70, A, 0.192, 0.088, mica, metal, oval=0.75, guide=R, exponent=0.55)
+    k.band(A * 1.735, A, 0.187, 0.025, ice, lamp, oval=0.71, guide=R, exponent=0.55)
+    for sign in [-1, 1]:
+        k.node("ice shoe " + str(sign), A * 1.74 + sign * R * 0.112)
+        rail = R * sign
+        k.curve(
+            [
+                A * t + rail * r
+                for t, r in [
+                    (1.684, 0.15),
+                    (1.718, 0.151),
+                    (1.785, 0.145),
+                    (1.887, 0.103),
+                    (1.95, 0.097),
+                    (1.968, 0.095),
+                ]
+            ],
+            [0.018, 0.048, 0.049, 0.043, 0.039, 0.013],
+            U,
+            steel,
+            metal,
+            oval=1.45,
+            exponent=0.48,
+        )
+        k.band(
+            A * 1.88 + rail * 0.109,
+            A,
+            0.048,
+            0.079,
+            enamel,
+            oval=1.49,
+            guide=R,
+            exponent=0.57,
+        )
+        k.band(
+            A * 1.953 + rail * 0.096,
+            A,
+            0.046,
+            0.034,
+            ice,
+            lamp,
+            oval=1.42,
+            guide=R,
+            exponent=0.5,
+        )
+        for i in range(3):
+            k.band(
+                A * (1.77 + 0.025 * i) + rail * (0.145 - 0.01 * i),
+                A,
+                0.05,
+                0.009,
+                ink,
+                oval=1.46,
+                guide=R,
+                exponent=0.45,
+            )
+    # The ore head has a fluted contact wheel and a sprung copper jacket.
+    k.node("ore wheel", A * 1.68)
+    k.loft(
+        ORIGIN,
+        A,
+        [
+            (1.647, 0.146),
+            (1.693, 0.172),
+            (1.764, 0.168),
+            (1.798, 0.141),
+            (1.827, 0.135),
+            (1.86, 0.124),
+            (1.938, 0.106),
+            (1.966, 0.086),
+            (1.966, 0.048),
+            (1.872, 0.045, 0.18),
+        ],
+        steel,
+        metal,
+    )
+    copper = (0.63, 0.225, 0.065)
+    for n in range(5):
+        k.band(A * (1.71 + n * 0.031), A, 0.209 - 0.009 * n, 0.02, copper, metal)
+    for i in range(10):
+        angle = tau * i / 10
+        q = R * cos(angle) + U * sin(angle)
+        k.curve(
+            [
+                A * z + q * r
+                for z, r in [
+                    (1.832, 0.09),
+                    (1.876, 0.121),
+                    (1.92, 0.113),
+                    (1.953, 0.107),
+                    (1.969, 0.086),
+                ]
+            ],
+            [0.013, 0.026, 0.028, 0.024, 0.005],
+            q,
+            ink if i % 2 else tape,
+            metal,
+            exponent=0.54,
+            oval=0.78,
+        )
+    # A flexible bellows around a filter membrane. The annular foot stays
+    # on the outside of the colony while the colored sample enters the cup.
+    k.node("spore collector")
+    green = (0.05, 0.56, 0.36)
+    k.loft(
+        ORIGIN,
+        A,
+        [
+            (1.646, 0.14),
+            (1.703, 0.16),
+            (1.744, 0.137),
+            (1.772, 0.111),
+            (1.809, 0.109),
+            (1.878, 0.134),
+            (1.91, 0.132),
+            (1.929, 0.107),
+        ],
+        mica,
+    )
+    for i in range(4):
+        k.band(
+            A * (1.688 + 0.044 * i),
+            A,
+            0.197 - 0.016 * i,
+            0.029,
+            green if i == 0 else rubber,
+        )
+    k.loft(
+        ORIGIN,
+        A,
+        [
+            (1.805, 0.106),
+            (1.827, 0.118),
+            (1.889, 0.143),
+            (1.923, 0.148),
+            (1.939, 0.147),
+            (1.94, 0.126),
+            (1.896, 0.11, 0.4),
+            (1.801, 0.075, 0.14),
+        ],
+        enamel,
+    )
+    k.band(A * 1.941, A, 0.152, 0.053, green)
+    k.band(A * 1.964, A, 0.137, 0.012, rubber)
+    k.node("sample piston", A * 1.847)
+    # A sliding telltale on the casing follows the piston.
+    for side in (-R, R):
+        k.band(
+            A * 1.573 + side * 0.21,
+            side,
+            0.055,
+            0.035,
+            green,
+            guide=A,
+            oval=0.63,
+            exponent=0.48,
+        )
+        k.band(
+            A * 1.573 + side * 0.234, side, 0.026, 0.018, ice, lamp, guide=A, oval=0.66
+        )
+
+
 def sampler():
     k = Kit()
     k.node("thermal sampler")
@@ -757,6 +923,8 @@ def sampler():
                 sides=6,
             )
     # Four independent sprung shoes surrounding a dark annular mouth.
+    cartridges(k)
+    k.node("survey contact")
     k.loft(
         ORIGIN,
         A,

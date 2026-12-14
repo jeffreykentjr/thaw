@@ -1,22 +1,40 @@
 //! The expedition log contains the crew's concerns. Objectives come from the simulator.
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::{collections::BTreeMap, path::PathBuf, sync::LazyLock};
+
+// Keep editorial changes independent of the mission rules and saved commands.
+#[derive(Deserialize)]
+pub struct Dispatch {
+    pub sender: String,
+    pub opening: String,
+    pub reply: String,
+}
+
+impl Chapter {
+    pub fn dispatch(&self) -> &'static Dispatch {
+        static LETTERS: LazyLock<BTreeMap<String, Dispatch>> = LazyLock::new(|| {
+            serde_json::from_str(include_str!("dispatches.json")).expect("Invalid station letters")
+        });
+        &LETTERS[self.id]
+    }
+}
 
 pub struct Chapter {
     pub id: &'static str,
     pub title: &'static str,
-    pub letter: &'static str,
     pub task: &'static str,
     pub config: &'static str,
 }
 macro_rules! chapter {
-    ($id:literal,$title:literal,$letter:literal,$task:literal) => {
+    ($id:literal,$title:literal,$task:literal) => {
+        chapter!("../../../episodes/play/", $id, $title, $task)
+    };
+    ($dir:literal,$id:literal,$title:literal,$task:literal) => {
         Chapter {
             id: $id,
             title: $title,
-            letter: $letter,
             task: $task,
-            config: include_str!(concat!("../../../episodes/play/", $id, ".toml")),
+            config: include_str!(concat!($dir, $id, ".toml")),
         }
     };
 }
@@ -24,50 +42,94 @@ pub const CHAPTERS: &[Chapter] = &[
     chapter!(
         "first_supply",
         "First supply",
-        "Fourier   /   The pipes knock twice before the heat falls. You can feel it through a glove. Let's get the first shift home before we hear it again.",
         "Supply heat, power and filtration. Start with a thermal supply trip. Assign the other two trips to different scientists."
     ),
     chapter!(
         "changing_habitat",
         "Changing habitat",
-        "Kepler   /   I can see yesterday's ice line in the crystal. Take a reading before you cut into it. We won't get another.",
         "Explore the frozen valley. Bring heat and power home and allow the weather to clear the pollution."
     ),
     chapter!(
         "living_colony",
         "Share the living colony",
-        "Margulis   /   We put flags around the grove last night. This morning three of them were lying flat. Something else needs the same harvest.",
         "Gather before the colony eats through the grove. Deliver one heat cell and two filter compounds."
     ),
     chapter!(
         "field_emergency",
         "Field emergency",
-        "Fourier   /   Desk, I'm still at the station. That vibration is coming through the floor now. Keep the channel clear.",
         "Bring ore from Basin Site 2 and deliver heat. Stay at Nansen. When the leviathan arrives, open Actions and repel it."
     ),
     chapter!(
         "research_fieldwork",
         "Open the living basin",
-        "Kepler   /   A dark seam runs under the crossing. The ice on the other side has started to lift. I'll need the heat readings before we open it.",
         "Bring ore from Gate camp. Deliver heat to fund research. Return to release the crossing, then supply power and filtration."
     ),
     chapter!(
         "reconnect_expedition",
         "Reconnect the expedition",
-        "Wegener   /   Take a spare pane up with the relay. If the ridge shifts, the long way back is the only way back.",
         "Make ceramic from obsidian and build the relay. Bring glass made from silica and wait at the relay. Repair it after the quake."
     ),
     chapter!(
         "conflicting_reports",
         "Conflicting reports",
-        "Wegener   /   Desk, read that back. I've got two reports for the same stretch of valley. I want to know when each one was sent.",
         "Deliver power and keep Nansen alive. Compare radio reports with direct observations and station receipts before acting."
     ),
 ];
 
+// Cases are authored maps. A case ID, including its seed, is the durable
+// identity for a completion or a saved shift, independent of display order.
+pub const CHALLENGES: &[[Chapter; 2]] = &[
+    [
+        chapter!(
+            "../../challenges/",
+            "flood_recovery_714",
+            "The broken causeway",
+            "Bring heat and power back to Nansen. The flood cuts both direct routes. Return by Ice bridge and South spur."
+        ),
+        chapter!(
+            "../../challenges/",
+            "flood_recovery_733",
+            "The broken causeway",
+            "Bring heat and power back to Nansen. The flood cuts both direct routes. Return by Ice bridge and North spur."
+        ),
+    ],
+    [
+        chapter!(
+            "../../challenges/",
+            "three_signals_229",
+            "Three signals",
+            "Deliver heat and power. At Nansen, three different scientists must repel the same leviathan in quick succession."
+        ),
+        chapter!(
+            "../../challenges/",
+            "three_signals_251",
+            "Three signals",
+            "Deliver heat and power. The leviathan arrives earlier. Keep three scientists at Nansen to repel it together."
+        ),
+    ],
+    [
+        chapter!(
+            "../../challenges/",
+            "station_receipts_654",
+            "The other channel",
+            "Deliver power and survive. Compare alerts with sightings. Quarantine can stop an affected scientist draining every reserve."
+        ),
+        chapter!(
+            "../../challenges/",
+            "station_receipts_693",
+            "The other channel",
+            "Deliver power and survive. Check each warning against the map before you quarantine anyone. A wrong call costs a worker."
+        ),
+    ],
+];
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Campaign {
     pub chapter: usize,
+    pub challenge: Option<usize>,
+    pub case: usize,
+    pub guided: bool,
     pub companions: bool,
     pub slow: bool,
     pub completed: Vec<String>,
@@ -76,6 +138,9 @@ impl Default for Campaign {
     fn default() -> Self {
         Self {
             chapter: 0,
+            challenge: None,
+            case: 0,
+            guided: true,
             companions: true,
             slow: true,
             completed: vec![],
@@ -102,7 +167,11 @@ impl Campaign {
         profile()
             .and_then(|p| std::fs::read(p).ok())
             .and_then(|b| serde_json::from_slice::<Self>(&b).ok())
-            .filter(|c| c.chapter < CHAPTERS.len())
+            .filter(|c| {
+                c.chapter < CHAPTERS.len()
+                    && c.challenge.is_none_or(|i| i < CHALLENGES.len())
+                    && c.case < 2
+            })
             .unwrap_or_default()
     }
     pub fn save(&self) -> std::io::Result<()> {
@@ -113,9 +182,9 @@ impl Campaign {
         std::fs::rename(tmp, path)
     }
     pub fn supply_roles(&self) -> &'static [(usize, &'static str)] {
-        match self.mission().id {
+        match self.kind() {
             "first_supply" => &[(1, "power"), (2, "biofilter")],
-            "changing_habitat" => &[(1, "power")],
+            "changing_habitat" | "flood_recovery" => &[(1, "power")],
             "living_colony" => &[(2, "biofilter")],
             _ => &[],
         }
@@ -130,7 +199,56 @@ impl Campaign {
         if self.slow { 10. } else { 30. }
     }
     pub fn mission(&self) -> &'static Chapter {
-        &CHAPTERS[self.chapter]
+        match self.challenge {
+            Some(i) => &CHALLENGES[i][self.case],
+            None => &CHAPTERS[self.chapter],
+        }
+    }
+    pub fn kind(&self) -> &'static str {
+        let id = self.mission().id;
+        if self.challenge.is_some() {
+            id.rsplit_once('_').unwrap().0
+        } else {
+            id
+        }
+    }
+    pub fn seed(&self) -> Option<&'static str> {
+        self.challenge
+            .map(|_| self.mission().id.rsplit_once('_').unwrap().1)
+    }
+    pub fn position(&self) -> (usize, usize) {
+        match self.challenge {
+            Some(i) => (i, CHALLENGES.len()),
+            None => (self.chapter, CHAPTERS.len()),
+        }
+    }
+    pub fn select(&mut self, id: &str) -> bool {
+        if let Some(i) = CHAPTERS.iter().position(|c| c.id == id) {
+            self.chapter = i;
+            self.challenge = None;
+            return true;
+        }
+        for (i, row) in CHALLENGES.iter().enumerate() {
+            if let Some(k) = row.iter().position(|c| c.id == id) {
+                self.challenge = Some(i);
+                self.case = k;
+                return true;
+            }
+        }
+        false
+    }
+    pub fn browse(&mut self, forward: bool) {
+        let (i, count) = self.position();
+        let next = if forward {
+            (i + 1) % count
+        } else {
+            (i + count - 1) % count
+        };
+        if let Some(challenge) = &mut self.challenge {
+            *challenge = next;
+        } else {
+            self.chapter = next;
+        }
     }
     pub fn complete(&mut self) {
         let id = self.mission().id.to_string();

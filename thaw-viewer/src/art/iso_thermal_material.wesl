@@ -394,7 +394,11 @@ fn fragment(in: TerrainVarying, @builtin(front_facing) is_front: bool) -> Fragme
     // than a pixel fade out.
     let slope = 1.0 - ng.y;
     let steep = smoothstep(terrain.look.facet.z, terrain.look.facet.w, slope);
-    let bed = wp.y + dot(wp.xz, vec2<f32>(0.09, -0.055)) + (macro_a.y - 0.5) * 7.0;
+    // Split, wind-scoured strata dip unevenly across the face. Soft
+    // pockets interrupt the risers so they never ring the entire hill.
+    let rift = 0.37 + 0.52 * smoothstep(0.29, 0.69, 0.65 * field_b.y + 0.35 * field_a.z);
+    let bed = wp.y + dot(wp.xz, vec2<f32>(0.12, -0.09)) + (macro_a.y - 0.5) * 7.0
+        + (field_a.x - 0.5) * 4.6 + (field_b.y - 0.5) * 2.5;
     let bed_px = fwidth(bed);
     let thick = bed / terrain.look.strata.x;
     let thin = bed / terrain.look.strata.y + (macro_a.x - 0.5) * 3.0;
@@ -405,7 +409,7 @@ fn fragment(in: TerrainVarying, @builtin(front_facing) is_front: bool) -> Fragme
     let seen_thick = 1.0 - smoothstep(0.2, 0.5, bed_px / terrain.look.strata.x);
     let seen_thin = 1.0 - smoothstep(0.2, 0.5, bed_px / terrain.look.strata.y);
     let ledge = ((0.36 - riser_thick) * seen_thick + (0.4 - riser_thin) * 0.5 * seen_thin)
-        * terrain.look.strata.z * steep;
+        * terrain.look.strata.z * steep * rift;
     // Each bed is also broken along its length into blocks that turn a
     // little left or right, so a face is planes, not one smooth sheet.
     var facet: Facet;
@@ -580,8 +584,13 @@ fn fragment(in: TerrainVarying, @builtin(front_facing) is_front: bool) -> Fragme
                 // each block has its own value.
                 let bed_tone = hash11(floor(thick)) - 0.5;
                 layer *= 1.0 + (bed_tone * terrain.look.rock_strata.w * 2.0 * seen_thick
-                    - riser_thick * 0.22 * seen_thick - riser_thin * 0.1 * seen_thin
-                    + (facet.tone - 0.5) * 0.14) * steep;
+                    - riser_thick * 0.21 * seen_thick - riser_thin * 0.1 * seen_thin
+                    + (facet.tone - 0.5) * 0.17) * steep * rift;
+                // Salt collects in narrow fissures. On shaded slate it
+                // cools the broken edges of otherwise warm ledges.
+                let frost = (1.0 - smoothstep(0.02,0.18,facet.edge)) * steep * rift
+                    * (1.0 - smoothstep(0.1, 1.5, fw)) * (0.6 + streak);
+                layer = mix(layer, vec3<f32>(0.31,0.43,0.5), 0.47 * frost);
             }
             base += layer * b[i];
             let scale = terrain.look.surface[i].x;
@@ -688,9 +697,19 @@ fn fragment(in: TerrainVarying, @builtin(front_facing) is_front: bool) -> Fragme
     let intact = 1.0 - smoothstep(0.35, 1.9, fw);
     let waterline = 1.0 - smoothstep(0.0, 0.016, min(abs(depth - 0.09), abs(depth - 0.134)));
     let pocket = smoothstep(0.124, 0.168, depth) * basin_floor;
+    // Meltwater collects on level exposed soil, leaving a pale tide
+    // mark against the dark wet bank. Derive it from the existing ground
+    // channels so a frozen, unseen zone cannot acquire a pool.
+    let melt_plane = wet_area * (1.0 - smoothstep(0.01,0.058,slope))
+        * (1.0 - smoothstep(2.5,6.0,wp.y)) * (1.0 - terrain.look.route.w);
+    let melt_level = depth * 0.62 + runoff * 0.85 + 0.045 * (fine.x - 0.5);
+    let margin = (1.0 - smoothstep(0.0,0.016, abs(melt_level-0.074))) * melt_plane;
+    let pool = smoothstep(0.078,0.113,melt_level) * melt_plane;
+    let pond = max(pool,pocket);
     base *= 1.0 + basin_floor * intact * waterline * 0.48;
-    base = mix(base, base * vec3<f32>(0.26, 0.64, 0.92) + vec3<f32>(0.008, 0.014, 0.021), pocket);
-    roughness = mix(roughness, 0.23, pocket);
+    base *= 1.0 + margin * intact * 0.38;
+    base = mix(base, base * vec3<f32>(0.10, 0.37, 0.56) + vec3<f32>(0.009, 0.061, 0.081), pond);
+    roughness = mix(roughness, 0.16, pond);
     // Moss crowns catch warm light over a cooler root mat.
     let leaf = smoothstep(0.32, 0.67, macro_b.z * 0.7 + fine.x * 0.3);
     base *= mix(vec3<f32>(1.0), mix(vec3<f32>(0.53, 0.81, 0.85),
@@ -748,10 +767,12 @@ fn fragment(in: TerrainVarying, @builtin(front_facing) is_front: bool) -> Fragme
     let n_z = normalize(vec3<f32>(t_z.x + ng.x, t_z.y + ng.y, ng.z));
     // Rock and steep ice shade on their facet planes; snow lying over
     // broken ground follows them only a little.
-    let N = normalize(n_x * tri.x + n_top * tri.y + n_z * tri.z
+    let surface_n = normalize(n_x * tri.x + n_top * tri.y + n_z * tri.z
         + (n_rock - ng) * b[ROCK]
         + (n_ice - ng) * b[ICE]
         + (n_facet - ng) * b[SNOW]);
+    let ripple = wind * (fine.y - 0.5) * 0.17 + crosswind * (lane - 0.5) * 0.083;
+    let N = normalize(mix(surface_n,vec3<f32>(ripple.x,1.0,ripple.y),pond * 0.89));
 
     let baked = in.splat_b.w;
     let occlusion = baked * mix(1.0, cavity, 0.6);

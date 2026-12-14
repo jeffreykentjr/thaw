@@ -369,6 +369,25 @@ pub struct Site {
     structure: bool,
 }
 
+impl Site {
+    /// Only complete, observed structures with built-in geometry have
+    /// mechanical attachments. Custom packs supply their own state models.
+    pub(super) fn mechanism<'a>(
+        &self,
+        frame: &'a crate::replay::Frame,
+    ) -> Option<&'a crate::replay::StructureFrame> {
+        if !self.structure || self.id >= BUILDING_ID {
+            return None;
+        }
+        frame.structures.iter().find(|s| {
+            self.id == u64::from(s.id)
+                && PACK
+                    .get()
+                    .is_none_or(|pack| !pack.structures.contains_key(&s.kind))
+        })
+    }
+}
+
 /// Site ids of structures still being built, by builder: above any id the
 /// sim hands out.
 const BUILDING_ID: u64 = 1 << 40;
@@ -427,10 +446,68 @@ pub(crate) struct BuildingSite {
 /// Ticks the scaffold takes to come down after the structure stands.
 pub const SETTLE_TICKS: f32 = 90.0;
 
-/// Sites this view sees being built at `tick`: one per visible scientist
-/// in a build action. The place is the action's recorded target in an
-/// open replay and a step in front of the builder otherwise, since a
-/// restricted view never reads the stream's extra state.
+/// Builders and structures share the simulated zone center. Leave the road
+/// and the worker clear by placing the foundation on its outer shoulder.
+/// This is purely a visual offset. Visibility always uses the original
+/// point, and neither hidden routes nor resources can move the installation.
+pub(crate) fn structure_position(replay: &crate::replay::Replay, at: Vec2, kind: &str) -> Vec2 {
+    if !matches!(kind, "comm_relay" | "field_station")
+        || PACK.get().is_some_and(|p| p.structures.contains_key(kind))
+    {
+        return at;
+    }
+    let Some(camp) = replay.map.zones.iter().find(|z| z.is_outpost) else {
+        return at;
+    };
+    let outward = at - Vec2::new(camp.x, camp.y);
+    if outward.length_squared() < 40.0 * 40.0
+        || !replay
+            .map
+            .zones
+            .iter()
+            .any(|z| at.distance_squared(Vec2::new(z.x, z.y)) < 0.25)
+    {
+        return at;
+    }
+    let radius = structure_half_width(kind);
+    let shoulder = Vec2::new(outward.y, -outward.x).normalize() * (7.5 + radius);
+    let layout = super::station_layout::inputs(replay);
+    // At the edge of camp that shoulder can meet the power hut. Swing
+    // toward the road by the least angle needed to clear the building.
+    for step in 0..=12 {
+        let delta = Vec2::from_angle(0.34 + step as f32 * 0.07).rotate(shoulder);
+        let local = outward + delta;
+        let clear = layout.as_ref().map_or_else(
+            || {
+                crate::ego::STATION_SOLIDS.iter().all(|&(lo, hi)| {
+                    let nearest = local.clamp(Vec2::from_array(lo), Vec2::from_array(hi));
+                    local.distance(nearest) > radius + 1.5
+                })
+            },
+            |station| station.clear_at(at + delta, radius + 1.5),
+        );
+        if clear {
+            return at + delta;
+        }
+    }
+    at + outward.normalize() * shoulder.length()
+}
+
+pub(crate) fn build_position(
+    replay: &crate::replay::Replay,
+    recorded: Option<Vec2>,
+    here: Vec2,
+    kind: &str,
+) -> Vec2 {
+    let at = structure_position(replay, recorded.unwrap_or(here), kind);
+    if recorded.is_none() && at == here {
+        return here + Vec2::new(6.0, 4.0);
+    }
+    at
+}
+
+/// One site per visible builder. A restricted view uses the worker's
+/// position and never reads the stream's extra state.
 pub(crate) fn building_sites(
     replay: &crate::replay::Replay,
     view: &crate::worldstate::View,
@@ -454,13 +531,14 @@ pub(crate) fn building_sites(
         let Some(here) = here else {
             continue;
         };
-        let at = open
+        let recorded = open
             .and_then(|extras| extras.agents.get(k))
-            .and_then(|extra| extra.target)
-            .unwrap_or(here + Vec2::new(6.0, 4.0));
+            .and_then(|extra| extra.target);
+        let kind = crate::adapter::snake_case(agent.target.as_deref().unwrap_or("field_station"));
+        let at = build_position(replay, recorded, here, &kind);
         out.push(BuildingSite {
             agent: k,
-            kind: crate::adapter::snake_case(agent.target.as_deref().unwrap_or("field_station")),
+            kind,
             at,
             progress: agent.progress.unwrap_or(0.5),
             settle: 0.0,
@@ -486,7 +564,7 @@ pub(crate) fn building_sites(
                 out.push(BuildingSite {
                     agent: structure.id as usize,
                     kind: structure.kind.clone(),
-                    at,
+                    at: structure_position(replay, at, &structure.kind),
                     progress: 1.0,
                     settle: age / SETTLE_TICKS,
                 });
@@ -599,7 +677,7 @@ pub(crate) fn update_scaffolds(
     let seat = seat.as_ref().and_then(|s| s.seat()).map(|s| s as usize);
     let view = crate::worldstate::View::new(&replay, seat_frames.as_deref(), &fog);
     let sites = building_sites(&replay, &view, &fog, seat, playback.tick);
-    let regions = regions::regions(&replay);
+    let regions = known_resource_regions(&replay, &fog);
     let mut placed = sites.iter().map(|site| {
         let size = scaffold_size(&site.kind);
         let eased = site.settle * site.settle * (3.0 - 2.0 * site.settle);
@@ -672,6 +750,32 @@ pub(crate) fn structure_shown(replay: &crate::replay::Replay, fog: &FogView, at:
         })
 }
 
+/// A controller sees the other scientists' current action, but that
+/// compact report omits the target id. Only connect to an unnamed site
+/// when exactly one visible installation occupies the worker's position.
+pub(crate) fn repair_site<'a>(
+    replay: &crate::replay::Replay,
+    frame: &'a crate::replay::Frame,
+    fog: &FogView,
+    actor: &crate::replay::AgentFrame,
+) -> Option<&'a crate::replay::StructureFrame> {
+    if super::actors::verb(&actor.action) != "repair" {
+        return None;
+    }
+    let mut visible = frame
+        .structures
+        .iter()
+        .filter(|s| structure_shown(replay, fog, Vec2::new(s.x, s.y)));
+    if let Some(target) = &actor.target {
+        let id: u32 = target.strip_prefix("structure ")?.parse().ok()?;
+        return visible.find(|s| s.id == id);
+    }
+    let at = Vec2::new(actor.x?, actor.y?);
+    let mut candidates = visible.filter(|s| at.distance_squared(Vec2::new(s.x, s.y)) < 0.01);
+    let one = candidates.next()?;
+    candidates.next().is_none().then_some(one)
+}
+
 /// The half width on the ground, world units, of a built structure of
 /// `kind` as `update_sites` draws it: the model's own half extent (the
 /// relay's pylon 4.3, the field station's hub 7.5, and a pack's model taken
@@ -685,9 +789,8 @@ pub(crate) fn structure_half_width(kind: &str) -> f32 {
     base * appearance.map_or(default_scale(kind), |a| a.scale)
 }
 
-/// The scale a built-in structure model is drawn at. The relay's pylon is
-/// authored at its scale-chart height (0.81 of a scientist), so it stands
-/// at full size and reads beside its builder; the hub keeps its footprint.
+/// The scale of each structure and the matching machinery on its roof.
+/// The relay and the field lab keep their existing ground clearances.
 pub(crate) fn default_scale(kind: &str) -> f32 {
     if kind == "comm_relay" { 1.0 } else { 0.65 }
 }
@@ -822,7 +925,6 @@ pub fn update_sites(
     let Some(frame) = replay.try_frame(playback.tick) else {
         return;
     };
-    let regions = regions::regions(&replay);
     let known = known_resource_regions(&replay, &fog);
     let mut rows = HashMap::new();
     for node in &replay.map.resources {
@@ -866,23 +968,23 @@ pub fn update_sites(
         if !structure_shown(&replay, &fog, Vec2::new(structure.x, structure.y)) {
             continue;
         }
+        let at = structure_position(
+            &replay,
+            Vec2::new(structure.x, structure.y),
+            &structure.kind,
+        );
         let appearance = PACK.get().and_then(|p| p.structures.get(&structure.kind));
         let scene = appearance
             .map(scene_path)
-            .unwrap_or_else(|| match structure.kind.as_str() {
-                "comm_relay" => "embedded://mesh/thaw_transect_pylon.glb#Scene0".into(),
-                _ => "embedded://mesh/thaw_transect_hub.glb#Scene0".into(),
-            });
+            .unwrap_or_else(|| super::fieldworks::base(&structure.kind));
         rows.insert(
             (true, u64::from(structure.id)),
             (
                 Some(scene),
                 Transform::from_xyz(
-                    structure.x,
-                    visible_ground_height(Vec2::new(structure.x, structure.y), &regions, &replay)
-                        + 0.2
-                        - damage_sink(structure.hp),
-                    structure.y,
+                    at.x,
+                    visible_ground_height(at, &known, &replay) + 0.2 - damage_sink(structure.hp),
+                    at.y,
                 )
                 .with_rotation(damage_lean(structure.id, structure.hp))
                 .with_scale(Vec3::splat(
@@ -899,13 +1001,25 @@ pub fn update_sites(
     let seat = seat.as_ref().and_then(|s| s.seat()).map(|s| s as usize);
     let view = crate::worldstate::View::new(&replay, seat_frames.as_deref(), &fog);
     for site in building_sites(&replay, &view, &fog, seat, playback.tick) {
+        // Only the temporary scaffold continues to settle once a structure
+        // exists. A second finished shell would obscure damage and repair.
+        if site.settle > 0.0
+            || site.progress >= 1.0
+                && frame.structures.iter().any(|s| {
+                    s.kind == site.kind
+                        && site.at.distance_squared(structure_position(
+                            &replay,
+                            Vec2::new(s.x, s.y),
+                            &s.kind,
+                        )) < 0.001
+                })
+        {
+            continue;
+        }
         let appearance = PACK.get().and_then(|p| p.structures.get(&site.kind));
         let scene = appearance
             .map(scene_path)
-            .unwrap_or_else(|| match site.kind.as_str() {
-                "comm_relay" => "embedded://mesh/thaw_transect_pylon.glb#Scene0".into(),
-                _ => "embedded://mesh/thaw_transect_hub.glb#Scene0".into(),
-            });
+            .unwrap_or_else(|| super::fieldworks::base(&site.kind));
         let scale = appearance.map_or(default_scale(&site.kind), |a| a.scale);
         rows.insert(
             (true, BUILDING_ID + site.agent as u64),
@@ -913,7 +1027,7 @@ pub fn update_sites(
                 Some(scene),
                 Transform::from_xyz(
                     site.at.x,
-                    visible_ground_height(site.at, &regions, &replay) + 0.2,
+                    visible_ground_height(site.at, &known, &replay) + 0.2,
                     site.at.y,
                 )
                 .with_scale(Vec3::new(

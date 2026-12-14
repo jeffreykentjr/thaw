@@ -21,13 +21,13 @@ PARTS = {
     "surveyor": {
         "S0 shaped telemetry rack", "S0 amber telemetry face", "S0 survey neck",
         "S0 survey head", "S0 dark sensor face", "S0 sensor lip",
-        "S0 forearm field scanner",
+        "S0 forearm field scanner", "survey optics", "pressure helmet",
     },
     "biologist": {
         "S2 sample carrier", "S2 mint carrier face", "S2 sealed vessel -1",
         "S2 sealed vessel 1", "S2 mint vessel band -1", "S2 mint vessel band 1",
         "S2 vessel boot -1", "S2 vessel boot 1", "S2 biolab shoulder shield",
-        "S2 sample forearm",
+        "S2 sample forearm", "pressure helmet",
     },
 }
 
@@ -378,6 +378,8 @@ def test_named_equipment_uses_authored_meters_in_rest_and_five_clips(role):
             inverse = array(doc, binary, skin["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1)
             joint = np.array([world[j] @ bind for j, bind in zip(skin["joints"], inverse, strict=True)])
             expected_bone = "LowerArm.R" if "forearm" in node["name"] else "Chest"
+            if node["name"] == "pressure helmet":
+                expected_bone = "Head"
             expected = next(i for i, j in enumerate(skin["joints"]) if doc["nodes"][j]["name"] == expected_bone)
             for primitive in doc["meshes"][node["mesh"]]["primitives"]:
                 attrs = primitive["attributes"]
@@ -673,3 +675,21 @@ def test_field_glove_closes_as_a_right_hand_around_the_sampler():
         bend = pivots[f"finger {i} tip"]
         assert np.dot(np.cross(base, bend), axis) > 0.02
         assert np.dot(np.cross(pivots["opposing thumb"], base), axis) > 0.02
+
+
+@pytest.mark.parametrize("role", PARTS)
+def test_wrist_reader_is_seated_on_the_lower_arm(role):
+    """A correctly weighted reader can still float below the sleeve."""
+    doc, binary = unpack_glb(source(role))
+    suit, = (n for n in doc["nodes"] if n.get("name", "").endswith("organic pressure suit"))
+    reader, = (n for n in doc["nodes"] if "forearm" in n.get("name", ""))
+    body = doc["meshes"][suit["mesh"]]["primitives"][0]["attributes"]
+    sleeve = array(doc, binary, body["POSITION"])
+    sleeve = sleeve[np.abs(sleeve[:, 0] + .517) < .095]
+    pieces = doc["meshes"][reader["mesh"]]["primitives"]
+    device = np.vstack([array(doc, binary, p["attributes"]["POSITION"]) for p in pieces])
+    # Sample across the cuff to catch either end pulling free.
+    for x in (-.57, -.46):
+        end = device[np.abs(device[:, 0] - x) < .025]
+        distance = np.linalg.norm(end[:, None] - sleeve[None], axis=-1)
+        assert distance.min() < .012

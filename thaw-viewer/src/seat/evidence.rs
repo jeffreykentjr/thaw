@@ -258,6 +258,9 @@ fn body(seat: &SeatState, selected: Option<usize>, confinement: bool) -> String 
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
 fn draw(
     seat: Res<SeatRes>,
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))] expedition: Option<
+        Res<crate::expedition::Expedition>,
+    >,
     desk: Res<SeatDesk>,
     screen: Option<Res<crate::ui::screens::Screen>>,
     mut drawer: ResMut<Drawer>,
@@ -339,6 +342,13 @@ fn draw(
             Display::Flex
         };
     }
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    let local = expedition
+        .as_deref()
+        .and_then(|game| game.evidence(&seat, drawer.receipt, drawer.confinement));
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    let words = local.unwrap_or_else(|| body(&seat, drawer.receipt, drawer.confinement));
+    #[cfg(not(all(feature = "expedition", not(target_arch = "wasm32"))))]
     let words = body(&seat, drawer.receipt, drawer.confinement);
     for (mut text, label) in &mut texts {
         text.0 = match label.map(|l| l.0) {

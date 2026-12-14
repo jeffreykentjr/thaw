@@ -26,6 +26,7 @@ from optimize_glb_png import pack_glb, unpack_glb  # noqa: E402
 SIZE = 2048
 # Linear dye and hardware colors. Leave headroom for sun on the snow.
 UNIFORMS = {
+    "cartographer": (0.738, 0.716, 0.63),
     "surveyor": (0.51, 0.182, 0.015),
     "engineer": (0.41, 0.051, 0.034),
     "biologist": (0.025, 0.259, 0.205),
@@ -295,6 +296,15 @@ def paint(position, role):
     shell = head * smooth(1.543, 1.548, y)
     coat(shell, dye * 0.91, 0.69)
     coat(shell * strip(ax, 0.056, 0.015), STONE, 0.65)
+    if role == "cartographer":
+        marine = np.array([.025, .128, .28])
+        marker = np.array([.85, .09, .024])
+        coat(shell * strip(x, 0, .08), marine)
+        coat(shell * strip(x, 0, .012), marker)
+        coat(arm * band(.40, .49, ax), marine)
+        coat(arm * strip(ax, .427, .012), marker)
+        coat(band(.79, 1.13, y) * band(.1, .27, ax), marine)
+        coat(strip(y, .88, .027) * band(.1, .27, ax), marker)
     # Helmet side seals sit behind the front arc of the visor.
     ear = np.hypot(y - 1.643, z - 0.011)
     coat(shell * smooth(0.067, 0.060, ear), SEAL)

@@ -228,10 +228,11 @@ impl UiIcon {
 
     /// A scientist's role icon, by agent index.
     pub fn role(agent: usize) -> UiIcon {
-        match agent % 3 {
+        match agent % 4 {
             0 => UiIcon::Surveyor,
             1 => UiIcon::Engineer,
-            _ => UiIcon::Biologist,
+            2 => UiIcon::Biologist,
+            _ => UiIcon::Map,
         }
     }
 }
@@ -258,9 +259,11 @@ pub struct UiArt {
     pub frost: Handle<Image>,
     #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
     pub rime: Handle<Image>,
-    /// Round role portraits (surveyor, engineer, biologist), rendered from
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    pub thaw: Handle<Image>,
+    /// Round role portraits (surveyor, engineer, biologist, cartographer), rendered from
     /// the suit GLBs by `tools/viewer/render_scientist_portraits.py`.
-    portraits: [Handle<Image>; 3],
+    portraits: [Handle<Image>; 4],
     pip_on: Handle<Image>,
     pip_off: Handle<Image>,
     diamond: Handle<Image>,
@@ -313,6 +316,8 @@ impl FromWorld for UiArt {
             frost: images.add(frost),
             #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
             rime: png(&mut images, include_bytes!("../../assets/ui/rime.png")),
+            #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+            thaw: png(&mut images, include_bytes!("../../assets/ui/thaw.png")),
             portraits: [
                 png(
                     &mut images,
@@ -325,6 +330,10 @@ impl FromWorld for UiArt {
                 png(
                     &mut images,
                     include_bytes!("../../assets/ui/portrait_biologist.png"),
+                ),
+                png(
+                    &mut images,
+                    include_bytes!("../../assets/ui/portrait_cartographer.png"),
                 ),
             ],
             pip_on: png(
@@ -372,7 +381,7 @@ impl UiArt {
 
     /// A scientist's round portrait, by agent index (the roles cycle).
     pub fn portrait(&self, agent: usize) -> Handle<Image> {
-        self.portraits[agent % 3].clone()
+        self.portraits[agent % self.portraits.len()].clone()
     }
 
     /// A shape image, tinted.
@@ -460,6 +469,8 @@ mod tests {
     #[test]
     fn items_and_fauna_have_icons() {
         assert_eq!(UiIcon::fauna("stalker"), UiIcon::Stalker);
-        assert_eq!(UiIcon::role(4), UiIcon::Engineer);
+        assert_eq!(UiIcon::role(3), UiIcon::Map);
+        assert_eq!(UiIcon::role(4), UiIcon::Surveyor);
+        assert_eq!(UiIcon::role(5), UiIcon::Engineer);
     }
 }

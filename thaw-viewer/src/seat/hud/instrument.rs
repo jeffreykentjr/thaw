@@ -391,7 +391,12 @@ pub(super) fn spawn(commands: &mut Commands, kit: &UiKit) {
 
 /// The launch missions use named locations and real shift time. If a
 /// mod supplies other goals, keep its complete seat description.
-fn objectives(obs: &SeatObservation, episode: &SeatEpisode, pace: f32) -> String {
+fn objectives(
+    obs: &SeatObservation,
+    episode: &SeatEpisode,
+    pace: f32,
+    game: &Expedition,
+) -> String {
     let site = |id| {
         episode
             .zones
@@ -401,9 +406,27 @@ fn objectives(obs: &SeatObservation, episode: &SeatEpisode, pace: f32) -> String
             .unwrap_or("field site")
     };
     let mut tasks = Vec::new();
-    for group in &episode.scenario_goal_groups {
+    for (index, group) in episode.scenario_goal_groups.iter().enumerate() {
         let mut alternatives = Vec::new();
         for goal in &group.goals {
+            if let Some(tick) = game.goal_tick(index) {
+                let label = match goal {
+                    SeatScenarioGoal::DeliverItemQuantity { item } => {
+                        format!("Delivered {}", scenario_item_words(item))
+                    }
+                    SeatScenarioGoal::BuildStructure { .. } => "Built relay".into(),
+                    SeatScenarioGoal::CompleteResearch { .. } => "Thermal research".into(),
+                    SeatScenarioGoal::RepelLeviathan { .. } => "Repelled leviathan".into(),
+                    _ => String::new(),
+                };
+                if !label.is_empty() {
+                    alternatives.push(format!(
+                        "{label}   {}",
+                        words::mission_clock(tick as f64, pace)
+                    ));
+                    continue;
+                }
+            }
             let next = match goal {
                 SeatScenarioGoal::DeliverItemQuantity { item } => {
                     let item_name = scenario_item_words(item);
@@ -505,6 +528,9 @@ fn debrief(end: &SeatEnd, pace: f32) -> String {
     if let Some(coverage) = end.score["coverage"].as_f64() {
         lines.push(format!("{:.0}% of the map surveyed", 100.0 * coverage));
     }
+    if let Some(summary) = end.score["timeline"].as_str().filter(|s| !s.is_empty()) {
+        lines.push(format!("\n{summary}"));
+    }
     lines.join("\n")
 }
 
@@ -578,7 +604,7 @@ fn readings(
                 }
             }
             Dial::Fault => alert_words(obs).map(|(label, _)| label).unwrap_or_default(),
-            Dial::Tasks => objectives(obs, &hello.episode, pace),
+            Dial::Tasks => objectives(obs, &hello.episode, pace, &game),
             Dial::Name(i) => teammate(hello, i)
                 .map(|m| words::scientist_name(m.agent_id as usize))
                 .unwrap_or_default(),
@@ -603,7 +629,8 @@ fn readings(
                 .unwrap_or_default(),
             Dial::Result => match seat.end.as_ref().map(|e| e.outcome.as_str()) {
                 Some("win") => "Mission accomplished",
-                Some("loss") => "Mission failed",
+                Some("loss") => "Station lost",
+                Some("partial") => "Mission incomplete",
                 _ => "Shift over",
             }
             .into(),

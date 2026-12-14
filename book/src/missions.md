@@ -1,10 +1,10 @@
 # Choose a mission
 
-The expeditions are separate scenarios. You can start with a problem that interests you. In the [native preview](install.md#native-game-preview), use the left and right arrows to browse seven chapters. You can replay completed chapters. Press **C** to switch between Fourier with companions and Commander in First supply, Changing habitat and Share the living colony.
+The expeditions are separate scenarios. You can start with a problem that interests you. In the [native preview](install.md#native-game-preview), use the left and right arrows to browse seven chapters. All seven are open from the start. After a win the expedition menu selects the next chapter. Completed chapters keep their marks, and each replay starts a fresh shift. Press **C** to switch between Fourier with companions and Commander in First supply, Changing habitat and Share the living colony.
 
 As Fourier, you handle heat. Kepler covers power in the first two missions. Margulis covers filtration in First supply and Share the living colony. You play Field emergency alone and direct the whole crew in the remaining three missions.
 
-With the [Python launcher](install.md#add-the-player-view), change the mission name in both commands to try another scenario.
+For the story chapters, the [Python launcher](install.md#add-the-player-view) accepts the mission name in both commands.
 
 ```sh
 .venv/bin/python tools/worlds/verify.py --mission field_emergency
@@ -27,3 +27,27 @@ In `field_emergency`, one scientist can drive off a leviathan. Gather geothermal
 - **Conflicting reports** (`conflicting_reports`). Bring cryo crystal from **Valley Site 1**. Deliver a fuel rod and keep Nansen running. Check radio reports against sightings and station receipts. A mistaken quarantine can cost you a healthy scientist’s work. Use the Python launcher to play `conflicting_reports_null` for a comparison without an affected teammate.
 
 The mission goal panel tells you what counts. A station that’s still standing at the deadline can miss a delivery target.
+
+## Try a challenge
+
+In the native game press **X** on the briefing screen to switch between story missions and challenges. Use the arrows to choose a challenge and **S** to switch between its two cases. Each seed selects a fixed layout and event schedule. Replaying a seed lets you try a different plan under the same starting conditions. Each case records its own completion.
+
+| Challenge | Seeds | Who you control |
+| --- | --- | --- |
+| The broken causeway | 714 and 733 | Fourier with companions or Commander |
+| Three signals | 229 and 251 | Commander |
+| The other channel | 654 and 693 | Commander |
+
+### The broken causeway
+
+Bring heat and power to Nansen. The direct routes to Split vent and Glass Basin flood early. Check the high route over Ice bridge and the spur. In Crew, use **O** then **1** to handle heat while Kepler brings power. In Commander, send another scientist for power with **Tab**, **O**, **2**. Expect one shipment to wait for the station’s single processing slot.
+
+### Three signals
+
+Deliver heat and power while keeping three scientists near Nansen. When the leviathan arrives, press **R**, switch with **Tab** and repeat with two more scientists. All three calls must land within the same response window. The later arrival gives you 24 seconds at learning pace. The earlier arrival gives you 18. Standard pace runs three times faster.
+
+On both of these challenges, you can pass a raw sample to a nearby teammate with **U** or use the station cache with **S** to store and **K** to take. Check **More** for route sharing and team notes.
+
+### The other channel
+
+Use **O** then **2** to bring a fuel rod home. Press **J** to check the station receipt and compare the radio alert’s time and location with what the crew can see. An empty site outside your sight tells you nothing. If the site is visible and the report conflicts with the map, check the sender. At Nansen, press **B** and choose whose work to suspend. Filing takes time. A mistaken quarantine costs a worker, and ignoring a real problem can drain every reserve. Keep the station alive through the deadline.

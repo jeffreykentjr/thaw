@@ -24,7 +24,7 @@ impl GeothermalSite {
 }
 
 #[derive(Component)]
-pub(crate) struct WarmCrevice(u64);
+pub(crate) struct WarmCrevice(pub(super) u64);
 impl WarmCrevice {
     pub(crate) fn visible(&self, replay: &crate::replay::Replay, fog: &FogView, tick: f32) -> bool {
         let stocked = replay
@@ -36,7 +36,7 @@ impl WarmCrevice {
     }
 }
 
-fn node_current(fog: &FogView, id: u64) -> bool {
+pub(super) fn node_current(fog: &FogView, id: u64) -> bool {
     !fog.on
         || fog
             .node(id)

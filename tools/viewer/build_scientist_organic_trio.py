@@ -1,4 +1,4 @@
-"""Build two role suits from the original, rigged engineer garment.
+"""Build three role suits from the original, rigged engineer garment.
 
 Blender 5.2.1:
   blender -b -t 4 --python tools/viewer/build_scientist_organic_trio.py -- surveyor OUT.glb
@@ -180,7 +180,8 @@ def preserve_surfaces(generated, surface_source, output):
             continue
         name = node.get("name", "")
         body = name.endswith("organic pressure suit")
-        require(body or name.startswith(("S0 ", "S2 ")), f"named attachment {name}")
+        require(body or name.startswith(("S0 ", "S2 ")) or name in {"pressure helmet", "survey optics"},
+                f"named attachment {name}")
         require("skin" in node, f"{name} skin")
         index = node["mesh"]
         before, after = old["meshes"][index], new["meshes"][index]
@@ -318,6 +319,38 @@ def recolor(suit, role):
         datum.color = (*[min(1.0, max(0.0, v)) for v in out], 1)
 
 
+def wrist_reader(name, accent, ceramic, metal, dark):
+    # The rest arm extends sideways. Center the cuff on the cross section
+    # of the painted sleeve at x=-.52 rather than placing it in a work pose.
+    bone = "LowerArm.R"
+    parts = []
+    for x, radius, width, surface in [
+        (-.517, .093, .144, dark),
+        (-.568, .096, .016, metal),
+        (-.466, .098, .018, accent),
+    ]:
+        parts.append(cylinder(name, (x, -.058 + (x+.517)*.22, 1.405),
+                              radius, width, surface, bone, 24, (0, math.pi/2, .217)))
+    for y, width, depth, height, surface in [
+        (-.134, .153, .040, .125, dark),
+        (-.155, .142, .025, .110, ceramic),
+        (-.169, .125, .012, .091, metal),
+        (-.176, .110, .012, .080, dark),
+    ]:
+        parts.append(box(name, (-.501, y, 1.410), (width, depth, height), surface,
+                         bone, .009, (0, 0, .217)))
+    for i in range(4):
+        x = -.536 + i*.022
+        parts.append(box(name, (x, -.1825 + .22*(x+.501), 1.410),
+                         (.012, .004, .019+i*.010), accent if i==3 else ceramic,
+                         bone, .002, (0, 0, .217)))
+    bpy.ops.object.select_all(action="DESELECT")
+    for part in parts:
+        part.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.join()
+
+
 def surveyor_equipment(accent, ceramic, metal, dark):
     # A broad offset survey head and hard lower rack survive the 900 px
     # follow camera. Both grow from the suit's existing life-support pack.
@@ -342,9 +375,7 @@ def surveyor_equipment(accent, ceramic, metal, dark):
                 fraction = (NECK_TOP - at.z - vertex.co.z) / NECK_HEIGHT
                 vertex.co += Vector((x, -z, y)) * fraction
             mount.data.update()
-    # A chunky forearm scanner moves with the wrist/arm rather than floating.
-    box("S0 forearm field scanner", (-0.48, -0.17, 1.12), (.27, .17, .23), accent,
-        bone="LowerArm.R", radius=.055)
+    wrist_reader("S0 forearm field scanner", accent, ceramic, metal, dark)
 
 
 def biologist_equipment(accent, ceramic, metal, dark):
@@ -361,8 +392,48 @@ def biologist_equipment(accent, ceramic, metal, dark):
                  metal, vertices=18)
     box("S2 biolab shoulder shield", (.32, .015, 1.48), (.25, .26, .15),
         accent, radius=.06)
-    box("S2 sample forearm", (-.48, -.17, 1.12), (.25, .17, .21), accent,
-        bone="LowerArm.R", radius=.05)
+    wrist_reader("S2 sample forearm", accent, ceramic, metal, dark)
+
+
+def cartographer_equipment(accent, ceramic, metal, dark):
+    # Wegener carries the route drum vertically in two saddles on the back
+    # frame. The sight above it shares the staff's axis.
+    vermilion = material("survey witness marks", (.86, .101, .021), .03, .50)
+    glass = material("polarized sight", (.009, .085, .132), .48, .19)
+    box("S3 gasketed chart case", (0, .26, 1.23), (.41, .21, .50), dark, radius=.065)
+    box("S3 field atlas", (-.044, .364, 1.25), (.285, .068, .42), accent, radius=.037)
+    for direction in [-1, 1]:
+        box("S3 case clamp", (-.042, .394, 1.25+direction*.14), (.30, .025, .031),
+            ceramic, radius=.009)
+    # The drum's index wheel faces the crew behind the surveyor.
+    outward = (math.pi/2, 0, 0)
+    for i, (y, r, mat) in enumerate([
+        (.396, .116, dark), (.41, .104, metal), (.416, .089, ceramic),
+        (.42, .074, accent), (.425, .029, dark), (.43, .017, vermilion)
+    ]):
+        cylinder(f"S3 wheel {i}", (-.046, y, 1.25), r, .016, mat, vertices=32, rot=outward)
+    for i in range(12):
+        a = math.tau * i / 12
+        box(f"S3 wheel division {i}",
+            (-.046 + .06*math.sin(a), .43, 1.25 + .06*math.cos(a)),
+            (.009, .007, .021 if i % 3 == 0 else .012), ceramic, radius=.002, rot=(0, a, 0))
+    for z in (1.085, 1.38):
+        box("S3 drum saddle", (.178, .29, z), (.2, .158, .065), dark, radius=.019)
+    for label, z, r, h, mat in [
+        ("boot", 1.032, .082, .064, dark), ("tube", 1.235, .071, .40, ceramic),
+        ("grip", 1.245, .076, .198, accent), ("lower lock", 1.122, .078, .032, vermilion),
+        ("upper lock", 1.37, .078, .032, metal), ("socket", 1.438, .083, .083, dark),
+        ("staff", 1.53, .043, .163, metal), ("seat", 1.602, .074, .064, vermilion),
+        ("level", 1.641, .106, .052, dark), ("hood", 1.703, .103, .101, ceramic),
+        ("seal", 1.741, .105, .026, metal), ("lid", 1.759, .095, .024, accent)
+    ]:
+        cylinder("S3 " + label, (.225, .278, z), r, h, mat, vertices=24)
+    for i in range(4):
+        a = math.tau * i / 4
+        for j, (offset, r, mat) in enumerate([(.095,.043,dark),(.107,.031,glass)]):
+            cylinder(f"S3 sight {i} {j}",
+                (.225 + offset*math.sin(a), .278 - offset*math.cos(a), 1.697),
+                r, .015, mat, rot=(math.pi/2, 0, a))
 
 
 def main():
@@ -386,8 +457,8 @@ def main():
     from mathutils import Vector
 
     args = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
-    if len(args) != 2 or args[0] not in {"surveyor", "biologist"}:
-        raise SystemExit("expected surveyor|biologist OUT.glb")
+    if len(args) != 2 or args[0] not in {"surveyor", "biologist", "cartographer"}:
+        raise SystemExit("expected surveyor|biologist|cartographer OUT.glb")
     role, output = args[0], Path(args[1]).resolve()
     if hashlib.sha256(SOURCE.read_bytes()).hexdigest() != SOURCE_SHA:
         raise SystemExit("organic engineer source changed")
@@ -412,6 +483,8 @@ def main():
     bpy.ops.object.modifier_apply(modifier=simplify.name)
     if role == "surveyor":
         accent_rgb = (.78, .49, .035)
+    elif role == "cartographer":
+        accent_rgb = (.035, .20, .46)
     else:
         accent_rgb = (.05, .51, .31)
     accent = material(f"{role} role enamel", accent_rgb, .06, .48)
@@ -420,6 +493,8 @@ def main():
     dark = material(f"{role} armored graphite", (.075, .092, .10), .12, .67)
     if role == "surveyor":
         surveyor_equipment(accent, ceramic, metal, dark)
+    elif role == "cartographer":
+        cartographer_equipment(accent, ceramic, metal, dark)
     else:
         biologist_equipment(accent, ceramic, metal, dark)
     bpy.ops.object.select_all(action="DESELECT")

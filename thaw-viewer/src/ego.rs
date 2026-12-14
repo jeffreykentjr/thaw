@@ -20,6 +20,7 @@ use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
 
 mod contact;
+mod instrument;
 use crate::art::actors::verb;
 use crate::camera::{CameraMode, CameraRig, IsoCamera};
 use crate::focus::Focus;
@@ -274,7 +275,7 @@ fn repair_target(replay: &Replay, view: EgoInputs, k: usize, tick: f32) -> Optio
     let empty = FogView::default();
     (at.is_finite()
         && crate::art::presentation::structure_shown(replay, view.fog.unwrap_or(&empty), at))
-    .then_some(at)
+    .then(|| crate::art::presentation::structure_position(replay, at, &structure.kind))
 }
 
 /// Prepare a look down on an observed resource arrival. Only the public
@@ -3222,7 +3223,11 @@ fn clear_physical_station(replay: &Replay, fog: Option<&FogView>, at: Vec2) -> V
         t * t * (3.0 - 2.0 * t)
     };
     let cross = ease((STATION_EYE_CLEAR - shoulder) / (STATION_EYE_CLEAR - margin));
-    let apron = ease((q.y - STATION_HAB) / (lo[1] - margin - STATION_HAB));
+    // Keep the passage between the hab and turbine open. The outer
+    // approach runs diagonally away from the hab, rising one unit per four.
+    let depth = hi[1] - lo[1];
+    let lane = depth / 8.;
+    let apron = ease((q.y - lo[1] - q.x * 0.25 - lane) / lane);
     q.y += (hi[1] + margin - q.y).max(0.0) * cross * apron;
     for _ in 0..6 {
         if q.length() < STATION_HAB + margin {
@@ -3389,7 +3394,7 @@ pub fn clear_of_structures(replay: &Replay, fog: Option<&FogView>, tick: f32, at
         .filter(|(c, _)| crate::art::presentation::structure_shown(replay, fog, *c))
         .map(|(c, kind)| {
             (
-                c,
+                crate::art::presentation::structure_position(replay, c, kind),
                 crate::art::presentation::structure_half_width(kind) + STRUCTURE_EYE_CLEAR,
             )
         })
@@ -3996,12 +4001,13 @@ const VM_LOWERED: f32 = 0.85;
 pub const VM_TIP: Vec3 = Vec3::new(-0.3, 0.42, -1.9);
 
 /// A role's enamel (the suits' `role enamel` material), linear: surveyor,
-/// engineer, biologist, by scientist index as the suits are given out.
+/// engineer, biologist, cartographer, by scientist index as the suits are given out.
 pub fn role_enamel(k: usize) -> LinearRgba {
-    match k % 3 {
-        0 => LinearRgba::rgb(0.72, 0.75, 0.04),
-        1 => LinearRgba::rgb(0.75, 0.07, 0.15),
-        _ => LinearRgba::rgb(0.10, 0.87, 0.58),
+    match k % 4 {
+        0 => LinearRgba::rgb(0.51, 0.182, 0.015),
+        1 => LinearRgba::rgb(0.41, 0.051, 0.034),
+        2 => LinearRgba::rgb(0.025, 0.259, 0.205),
+        _ => LinearRgba::rgb(0.738, 0.716, 0.63),
     }
 }
 
@@ -4287,6 +4293,16 @@ fn view_model_reach_base(
     };
     let Some(target) = target.filter(|_| r > 0.0) else {
         return rest;
+    };
+    // On a narrow screen the resource can cross the crew panel while
+    // the camera leans in. Raise the sampler first, then extend the arm
+    // as the site settles. Keep the contact time and position unchanged.
+    let r = if player && kind == BeatKind::Gather && u < crate::fx::beats::IMPACT {
+        let narrow = ((1.72 - aspect) / 0.31).clamp(0.0, 1.0);
+        let t = (2.0 * u / crate::fx::beats::IMPACT - 1.0).clamp(0.0, 1.0);
+        r * (1.0 - narrow * (1.0 - t * t * (3.0 - 2.0 * t)))
+    } else {
+        r
     };
     let local = eye.compute_affine().inverse().transform_point3(target);
     let contact = contact_point(kind);
@@ -4580,6 +4596,12 @@ pub fn tag_glove_joints(
         if !parents.iter_ancestors(entity).any(|a| roots.contains(a)) {
             continue;
         }
+        if mesh.is_none()
+            && let Some(part) = instrument::Cartridge::bind(name.as_str(), *transform)
+        {
+            commands.entity(entity).insert(part);
+            continue;
+        }
         if name.as_str() == "insulated forearm" || name.as_str().starts_with("panel seam ") {
             // GLTF repeats a mesh name on its primitive child. Bend the
             // authored transform once, not again on that child.
@@ -4687,7 +4709,7 @@ pub fn pose_view_model(
         ),
         (Without<ViewModel>, Without<HeldCargo>),
     >,
-    (mut joints, mut sleeves): (
+    (mut joints, mut sleeves, mut cartridges): (
         Query<
             (&GloveJoint, &mut Transform),
             (Without<ViewModel>, Without<IsoCamera>, Without<HeldCargo>),
@@ -4696,6 +4718,17 @@ pub fn pose_view_model(
             (&SleeveJoint, &mut Transform),
             (
                 Without<GloveJoint>,
+                Without<ViewModel>,
+                Without<IsoCamera>,
+                Without<HeldCargo>,
+            ),
+        >,
+        Query<
+            (&instrument::Cartridge, &mut Transform, &mut Visibility),
+            (
+                Without<GloveJoint>,
+                Without<SleeveJoint>,
+                Without<ViewModelPart>,
                 Without<ViewModel>,
                 Without<IsoCamera>,
                 Without<HeldCargo>,
@@ -4804,30 +4837,38 @@ pub fn pose_view_model(
         work_settled(&replay, k, pose_tick)
     };
     let vfov = vertical_fov(aspect);
-    let mut pose = withdraw_view_model_for_view(
-        match target {
-            Some((eye, site)) => {
-                if player_hand {
-                    view_model_reach_player(
-                        beat.kind,
-                        u,
-                        raise,
-                        settled,
-                        vfov,
-                        aspect,
-                        eye,
-                        Some(site),
-                    )
-                } else {
-                    view_model_reach(beat.kind, u, raise, settled, vfov, aspect, eye, Some(site))
-                }
-            }
-            None => view_model_raised_in(beat.kind, u, raise, vfov, aspect, player_hand),
-        },
-        release,
-        window.height(),
-        player_hand,
-    );
+    let reach = |phase| match target {
+        Some((eye, site)) => view_model_reach_in(
+            beat.kind,
+            phase,
+            raise,
+            settled,
+            vfov,
+            aspect,
+            eye,
+            Some(site),
+            player_hand,
+        ),
+        None => view_model_raised_in(beat.kind, phase, raise, vfov, aspect, player_hand),
+    };
+    let mut pose = reach(u);
+    // The next sample can begin during the previous hold. Carry that grip
+    // into the new windup. Only consult the preceding beat at this node,
+    // using the current visible target and camera, even after a cold seek.
+    if beat.kind == BeatKind::Gather
+        && u < crate::fx::beats::IMPACT
+        && let Some((previous, phase)) = work_beat(&replay, k, beat.start.next_down())
+        && previous.kind == beat.kind
+        && previous.node == beat.node
+        && previous.start < beat.start
+    {
+        let old = reach(phase);
+        let t = (u / crate::fx::beats::IMPACT).clamp(0., 1.);
+        let weight = t * t * (3. - 2. * t);
+        pose.translation = old.translation.lerp(pose.translation, weight);
+        pose.rotation = old.rotation.slerp(pose.rotation, weight);
+    }
+    pose = withdraw_view_model_for_view(pose, release, window.height(), player_hand);
     if beat.kind == BeatKind::Gather
         && let Ok(camera) = eye.single()
     {
@@ -4846,6 +4887,11 @@ pub fn pose_view_model(
         let at = eye.transform_point(pose.transform_point(contact_point(beat.kind)));
         let impact = beat.start + crate::fx::beats::IMPACT * beat.length;
         log.0 = Some((beat.kind, impact, at, site));
+    }
+    for (part, mut transform, mut visibility) in &mut cartridges {
+        let (pose, shown) = part.pose(beat.kind, beat.lane, u);
+        transform.set_if_neq(pose);
+        visibility.set_if_neq(shown);
     }
     let curl = finger_curl(beat.kind, u);
     for (joint, mut t) in &mut joints {
@@ -9427,6 +9473,11 @@ mod own_work {
             previous = next;
         }
         assert_eq!(sample(64.), Vec2::new(64., 50.));
+        // A walk down the clear inner lane must never jump to the far wall.
+        for x in -14..=64 {
+            let at = origin + Vec2::new(x as f32, 26.);
+            assert_eq!(clear_physical_station(&replay, None, at), at);
+        }
     }
 
     #[test]

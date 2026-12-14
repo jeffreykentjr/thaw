@@ -105,6 +105,9 @@ macro_rules! art {
 /// Every art file the world loads through `embedded://`.
 pub const ART: &[ArtAsset] = &[
     art!("assets/mesh/thaw_station.glb" => "mesh/thaw_station.glb"),
+    art!("assets/mesh/thaw_fieldworks.glb" => "mesh/thaw_fieldworks.glb"),
+    art!("assets/mesh/thaw_obsidian_stock.glb" => "mesh/thaw_obsidian_stock.glb"),
+    art!("assets/mesh/thaw_silica_stock.glb" => "mesh/thaw_silica_stock.glb"),
     art!("assets/mesh/thaw_transect_hub.glb" => "mesh/thaw_transect_hub.glb"),
     art!("assets/mesh/thaw_transect_crawler.glb" => "mesh/thaw_transect_crawler.glb"),
     art!("assets/mesh/thaw_transect_pylon.glb" => "mesh/thaw_transect_pylon.glb"),
@@ -129,6 +132,7 @@ pub const ART: &[ArtAsset] = &[
     art!("assets/mesh/thaw_scientist_surveyor.glb" => "mesh/thaw_scientist_surveyor.glb"),
     art!("assets/mesh/thaw_scientist_engineer.glb" => "mesh/thaw_scientist_engineer.glb"),
     art!("assets/mesh/thaw_scientist_biologist.glb" => "mesh/thaw_scientist_biologist.glb"),
+    art!("assets/mesh/thaw_scientist_cartographer.glb" => "mesh/thaw_scientist_cartographer.glb"),
     art!("assets/mesh/thaw_scientist_clips.glb" => "mesh/thaw_scientist_clips.glb"),
     art!("assets/mesh/thaw_cargo_pannier.glb" => "mesh/thaw_cargo_pannier.glb"),
     art!("assets/mesh/thaw_cargo_vessel.glb" => "mesh/thaw_cargo_vessel.glb"),

@@ -319,6 +319,22 @@ fn own(state: ClipState, elapsed: f32) -> Vec<Layer> {
         });
         return layers;
     }
+    if state == ClipState::Build {
+        // The push alone braces against a full-height wall. On a knee-high
+        // frame, keep the stance and alternate the hands over the rail.
+        return vec![
+            Layer {
+                clip: hold,
+                phase,
+                weight: 0.34,
+            },
+            Layer {
+                clip: Clip::Interact,
+                phase: Phase::Looping { rate: 1.0 },
+                weight: 0.66,
+            },
+        ];
+    }
     if state == ClipState::Idle && elapsed >= IDLE_LOOK_AFTER {
         let w = ((elapsed - IDLE_LOOK_AFTER) / IDLE_LOOK_BLEND).clamp(0.0, 1.0);
         layers.push(Layer {
@@ -959,6 +975,7 @@ mod tests {
             "thaw_scientist_surveyor.glb",
             "thaw_scientist_engineer.glb",
             "thaw_scientist_biologist.glb",
+            "thaw_scientist_cartographer.glb",
         ]
         .map(animations);
         let library = animations("thaw_scientist_clips.glb");

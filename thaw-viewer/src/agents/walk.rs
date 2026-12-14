@@ -59,7 +59,7 @@ impl Solid {
                 }
             }
             Self::Box { at, axis, half } => {
-                let corner = half + Vec2::splat(1.5);
+                let corner = half + Vec2::splat(3.);
                 for x in [-corner.x, corner.x] {
                     for y in [-corner.y, corner.y] {
                         points.push(at + axis.rotate(Vec2::new(x, y)));
@@ -208,16 +208,24 @@ impl Course {
         let mut rounded = vec![path[0]];
         for triple in path.windows(3) {
             let (a, b, c) = (triple[0], triple[1], triple[2]);
-            let trim = (a.distance(b).min(b.distance(c)) * 0.4).min(7.);
-            let enter = b + (a - b).normalize_or_zero() * trim;
-            let leave = b + (c - b).normalize_or_zero() * trim;
-            let bend: [Vec2; 7] = std::array::from_fn(|i| {
-                let t = i as f32 / 6.;
-                enter.lerp(b, t).lerp(b.lerp(leave, t), t)
-            });
-            if bend.windows(2).all(|w| clear(w[0], w[1])) {
-                rounded.extend(bend);
-            } else {
+            // Try a broad, tangent turn first. Leave part of each edge for
+            // the next bend, and tighten this one until all chords fit.
+            let trim = (a.distance(b).min(b.distance(c)) * 0.49).min(36.);
+            let mut added = false;
+            for ratio in [1., 0.8, 0.6, 0.4, 0.25, 0.125] {
+                let enter = b + (a - b).normalize_or_zero() * trim * ratio;
+                let leave = b + (c - b).normalize_or_zero() * trim * ratio;
+                let bend: [Vec2; 17] = std::array::from_fn(|i| {
+                    let t = i as f32 / 16.;
+                    enter.lerp(b, t).lerp(b.lerp(leave, t), t)
+                });
+                if bend.windows(2).all(|w| clear(w[0], w[1])) {
+                    rounded.extend(bend);
+                    added = true;
+                    break;
+                }
+            }
+            if !added {
                 rounded.push(b);
             }
         }
@@ -348,6 +356,26 @@ mod tests {
             });
         }
         ReplayRes(replay)
+    }
+
+    #[test]
+    fn a_fast_round_trip_cannot_snap_at_the_mast() {
+        let replay = crate::adapter::replay_from_reader(
+            include_bytes!("../../tests/art_fixtures/art_fauna.thawrec").as_slice(),
+        )
+        .unwrap();
+        let fog = FogView::default();
+        // The trips out and back both used to turn by more than a suit
+        // meter in one frame of a 30 fps replay.
+        let sample = |tick: u32| {
+            let at = tick as f32;
+            let raw = replay.agent_position(0, at).unwrap();
+            placed_position(&replay, &fog, 0, at, raw, true)
+        };
+        for tick in (2100..=2160).step_by(2) {
+            let turn = sample(tick + 2) - 2. * sample(tick) + sample(tick - 2);
+            assert!(turn.length() < 10., "sudden turn at {tick}: {turn}");
+        }
     }
 
     #[test]

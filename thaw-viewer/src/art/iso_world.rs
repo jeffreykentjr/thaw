@@ -2145,10 +2145,11 @@ pub fn spawn_world(
         "embedded://mesh/thaw_scientist_surveyor.glb",
         "embedded://mesh/thaw_scientist_engineer.glb",
         "embedded://mesh/thaw_scientist_biologist.glb",
+        "embedded://mesh/thaw_scientist_cartographer.glb",
     ];
     let rig_graphs: Vec<_> = rig_paths
         .iter()
-        .take(replay.episode.agent_count.min(3))
+        .take(replay.episode.agent_count.min(rig_paths.len()))
         .map(|path| {
             // The suit's own five clips and the shared library clips, in
             // `Clip::ALL` order. The library plays on every suit by bone name.
@@ -2188,11 +2189,7 @@ pub fn spawn_world(
         }) {
             continue;
         }
-        let shell = match k % 3 {
-            0 => "embedded://mesh/thaw_scientist_surveyor.glb#Scene0",
-            1 => "embedded://mesh/thaw_scientist_engineer.glb#Scene0",
-            _ => "embedded://mesh/thaw_scientist_biologist.glb#Scene0",
-        };
+        let shell = rig_paths[k % rig_paths.len()];
         let accent = material(
             &mut materials,
             palette::AGENTS_ART[k % palette::AGENTS_ART.len()],
@@ -2215,9 +2212,9 @@ pub fn spawn_world(
                     agent: k,
                     kind: AgentPartKind::Shell,
                 },
-                rig_graphs[k % 3].clone(),
-                ShellRig(asset_server.load(shell.trim_end_matches("#Scene0").to_string())),
-                WorldAssetRoot(asset_server.load(shell)),
+                rig_graphs[k % rig_paths.len()].clone(),
+                ShellRig(asset_server.load(shell)),
+                WorldAssetRoot(asset_server.load(GltfAssetLabel::Scene(0).from_asset(shell))),
                 RenderLayers::layer(0),
                 // The role forms need to read at the native 900 px play
                 // camera. Scale the visible rig about its ground origin;
@@ -3019,6 +3016,9 @@ fn clip_state(
 ) -> ClipState {
     let mut motion = agent_motion(state, tick.max(0.0) as u64);
     let span = scientist_clips::SPEED_SPAN * replay.episode.tick_rate.unwrap_or(60.0);
+    // Center the speed sample on the visible step in spectator footage.
+    // A player can only see speeds observed up to the current tick.
+    let tick = if ahead { tick + span * 0.5 } else { tick };
     let speed = super::locomotion::speed_in(replay, agent, tick, ahead, span);
     // Legs start as soon as the eased body sets off, and stop while it is
     // still coasting in, so neither end drags planted feet.
@@ -3146,7 +3146,12 @@ impl ClipMemo {
             match self.seen.checked_sub(3).and_then(|i| replay.frames.get(i)) {
                 Some(frame) => {
                     let (_, forward) = super::motion_plan::window_ticks(replay, ahead);
-                    let stable = frame.tick as f32 - forward;
+                    let lead = if ahead {
+                        scientist_clips::SPEED_SPAN * replay.episode.tick_rate.unwrap_or(60.) * 0.5
+                    } else {
+                        0.
+                    };
+                    let stable = frame.tick as f32 - forward - lead;
                     self.states
                         .retain(|(_, at), _| f32::from_bits(*at) < stable);
                 }
@@ -4117,7 +4122,7 @@ pub fn update_world(
                         Quat::from_rotation_x(0.12 + work * 0.025)
                     }
                     AgentMotion::Build | AgentMotion::Repair => {
-                        Quat::from_rotation_x(-0.08 + work * 0.035)
+                        Quat::from_rotation_x(0.02 + work * 0.018)
                     }
                     AgentMotion::Repel => Quat::from_rotation_x(-0.14),
                     AgentMotion::Quarantine => Quat::from_rotation_z(-0.08),
