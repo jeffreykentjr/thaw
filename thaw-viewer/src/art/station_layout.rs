@@ -426,7 +426,17 @@ impl Layout {
                 }
             }
         }
-        if points.len() > 258 {
+        Self::visibility_path(&points, |from, to| self.segment_clear(from, to, clearance))
+    }
+
+    /// Shortest route between the first two points, with the remaining
+    /// points as optional waypoints. Both kits check entire edges against
+    /// their own geometry and break equal-distance ties by vertex order.
+    pub(crate) fn visibility_path(
+        points: &[Vec2],
+        clear: impl Fn(Vec2, Vec2) -> bool,
+    ) -> Option<Arc<[Vec2]>> {
+        if !(2..=258).contains(&points.len()) {
             return None;
         }
         let mut distances = vec![f32::INFINITY; points.len()];
@@ -441,7 +451,7 @@ impl Layout {
                 return None;
             }
             if at == 1 {
-                let mut path = vec![b];
+                let mut path = vec![points[1]];
                 let mut cursor = 1;
                 while cursor != 0 {
                     cursor = previous[cursor]?;
@@ -456,9 +466,7 @@ impl Layout {
                     continue;
                 }
                 let distance = distances[at] + points[at].distance(points[next]);
-                if distance < distances[next]
-                    && self.segment_clear(points[at], points[next], clearance)
-                {
+                if distance < distances[next] && clear(points[at], points[next]) {
                     distances[next] = distance;
                     previous[next] = Some(at);
                 }

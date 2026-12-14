@@ -19,6 +19,7 @@ cpal = { path = "vendor/cpal" }
 # (index.html loads it when the browser has a WebGPU adapter). Neither
 # feature changes the native build.
 [features]
+expedition = ["dep:thaw-sim"]
 default = ["webgl2"]
 webgl2 = ["bevy/webgl2"]
 webgpu = ["bevy/webgpu"]
@@ -91,6 +92,7 @@ kira = { version = "0.12.5", default-features = false, features = ["cpal", "ogg"
 
 # Live stream client on native: blocking WebSocket on a std thread.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+thaw-sim = { path = "../thaw-sim", optional = true, default-features = false }
 tungstenite = "0.29"
 # Keep filesystem watchers out of WASM even when dev-assets is requested.
 bevy_asset = { version = "=0.20.0", default-features = false, features = ["embedded_watcher", "file_watcher"], optional = true }

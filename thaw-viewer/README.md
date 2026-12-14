@@ -7,7 +7,8 @@ run, open a recording, or play as one scientist beside an AI teammate.
 
 ## Start here
 
-For continuous local crew control and the multi-world mission collection, use
+For a private desktop playtest on Linux or an Apple silicon Mac, start with
+[an offline expedition](#play-an-offline-expedition). For browser play, use
 [Direct the expedition](../docs/play/continuous_play.md). Creators can start with
 [world authoring](../tools/worlds/README.md) and the
 [offline material workflow](../tools/viewer/MATERIALS.md).
@@ -39,6 +40,82 @@ For a specific task, jump to [compare two views](#comparison-c),
 [inspect fog](#fog-view-f), [follow timeline events](#timeline-markers-e),
 [review decisions](#decisions-d-and-the-inspector), or
 [read team messages](#messages-m).
+
+## Play an offline expedition
+
+Open **Thaw** in the extracted preview. The desktop game includes the simulator,
+art, sounds and seven missions. Play without a service, model API or account.
+On Ubuntu with X11 the game needs `libxkbcommon-x11-0` at runtime. To build
+from source, use the repository's Rust toolchain. On Ubuntu install
+`pkg-config libudev-dev libwayland-dev libasound2-dev` first. Run from the
+repository root.
+
+```sh
+cargo run --release --manifest-path thaw-viewer/Cargo.toml --features expedition -- --expedition
+```
+
+### Your first shift
+
+1. Select **First supply** with the arrow keys. Leave the crew on **Fourier
+   with three companions** and pace on **Learning**. Press Enter to
+   enter the station, then Enter to start time.
+2. Press O and then 1 for a thermal supply trip. Fourier travels for ore,
+   brings it home, processes it into a heat cell and delivers it. Kepler
+   handles power, Margulis handles filtration and Wegener watches the station.
+3. Try V for the helmet camera and H for sent commands. F9 toggles sound.
+   Press V again to return to the map. To work manually, use M to move,
+   G to gather, P to process, D to deposit and B for local actions. The
+   choices depend on what your scientist can see and do.
+4. Check all three deliveries in the mission panel. Hold F to speed through
+   the rest of the shift. After the debrief, N returns to mission selection
+   and R retries the shift.
+
+### Crew, pace and progression
+
+Press C at mission selection to switch between companions and Commander where
+available. In Commander, Tab changes scientist. Give each a standing order
+with O and switch to another while the first continues working. Press P at
+mission selection to switch between Learning (10 ticks per second) and
+Standard (30). The mission clock and work costs count the same ticks at either
+pace.
+
+| Mission | Crew | What changes |
+| --- | --- | --- |
+| First supply | Companions or Commander | Coordinate three deliveries on a five-zone map. |
+| Changing habitat | Companions or Commander | Visit Valley Site 1 to thaw the ore before ordering heat. Kepler can cover power. |
+| Share the living colony | Companions or Commander | Race the grazers for scarce growth. Margulis can make the filter deliveries. |
+| Field emergency | Solo | Bring heat home and stay at Nansen to repel a leviathan. |
+| Open the living basin | Commander | Fund research and release a crossing. |
+| Reconnect the expedition | Commander | Build a ceramic relay and repair it with glass after a quake. |
+| Conflicting reports | Commander | Check radio claims against observations and receipts across 40 zones. |
+
+All seven missions are available immediately. The game marks wins on the
+mission list. Each shift starts with its own crew and inventory. Companions
+follow scripted priorities using each scientist's legal actions and local
+knowledge. A blocked order can require your attention. Some radio lines
+are voiced and others appear only as text.
+
+Press Esc to close a choice or pause. **Save shift and return to menu**
+replaces one local save. Press L on the title screen to resume. Keep the
+same preview build for an unfinished shift. The game rebuilds your shift
+by replaying accepted commands, including changes of scientist and orders.
+It stores the shift in `shift.json` and preferences and wins in
+`expedition.json`. Both live in `$XDG_DATA_HOME/thaw` when set, otherwise
+`~/.local/share/thaw` on Linux or `~/Library/Application Support/thaw` on Mac.
+
+### Check a desktop build
+
+Run `thaw-viewer/target/release/thaw-viewer --check-expedition` after building
+with the feature above. The display-free check starts every mission and
+completes First supply with three companions. For full local mission proofs,
+run `cargo test --release --manifest-path thaw-viewer/Cargo.toml --features expedition expedition:: -- --include-ignored`.
+These checks exercise commands and outcomes. They do not test display
+drivers or how easily a new player learns the controls.
+
+The [packaging script](../tools/viewer/package_expedition.py) makes a private
+test archive and checks its executable away from the source tree. The Mac app
+uses an ad hoc signature. Public distribution still needs signing and
+notarization.
 
 ## What the viewer shows
 
@@ -124,23 +201,18 @@ from seat messages instead; see "Seat mode" below.
 
 ## Sound
 
-Sound is off at launch. In the browser, click **Enable sound** at the top
-center to start Web Audio from a user gesture. Open **Mix** for the Effects,
-Ambience, and Music sliders; zero mutes a group. The sounds are synthesized
-locally, with no audio download. On native Linux, F9 toggles sound, F6/F7/F8
-select effects/ambience/music, and F10/F11 lower or raise the selected group's
-volume by ten percent. Native playback uses an installed `pw-play`, `paplay`,
-or `aplay` command in that order; if none is available, the viewer stays silent.
-The native levels are printed when changed.
+Interactive desktop expeditions start with sound on. Replay, live spectator
+and capture modes start muted. Set `THAW_AUDIO=0` or `THAW_AUDIO=1` to choose
+the native startup setting. The `--mute` flag takes precedence over either.
+F9 toggles sound during play. Select radio with F5, world effects with F6,
+ambience with F7 or music with F8. F10 and F11 lower or raise the selected
+volume by ten percentage points. In the browser, click **Enable sound**
+and open **Mix** for the sliders.
 
-Action successes, public frame events, and changes in visible world state
-drive the effects. At playback speeds above 4x, on a paused replay, and
-during seeks, sound is quiet. A live seat hears only its own resolved action
-successes; spectator event and message cues are disabled there. The low
-ambience bed and optional tonal music bed follow the same mute and playback
-rules. The synthesis in `src/audio.rs` and `src/audio.js` was authored for
-Thaw in September 2026; there are no third-party samples, recordings, packs,
-or generated audio assets.
+Action results and visible changes in the world drive the effects. A live
+seat hears its own action results and delivered radio messages. The mixer
+uses licensed samples and recorded synthetic voices. See the
+[asset credits](assets/LICENSES.md) for sources and terms.
 
 ## Live: watch an episode as it runs
 

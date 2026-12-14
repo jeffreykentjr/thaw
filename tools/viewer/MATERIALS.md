@@ -10,10 +10,67 @@ This pipeline needs Blender, NumPy, and Pillow. It uses no image-generation
 service or account. The existing optional generated textures are still usable;
 new levels do not require new paid textures.
 
-## Painted kit, props, flora and crystals (shipped)
+## Build Nansen and the survey line
 
-The station kit, the field equipment, the fungus family and the cryo
-crystal site ship painted by `paint_surfaces.py`. It takes a builder's raw,
+Run the station recipe with NumPy and Pillow in the repository environment.
+
+```sh
+.venv/bin/python tools/viewer/finish_expedition_kit.py --station \
+    thaw-viewer/assets/mesh target/expedition-preview/mesh
+```
+
+`polar_station.py` builds the habitat, raised workshops, boiler, condensers
+and antenna. It reads the installed station for its light, named effect
+anchors and power-controlled window material. It forms new pressure shells
+and a sample receiver whose work face still matches the recorded contact.
+The deep foundation courses support the modules on uneven ground.
+`polar_survey.py` builds the tracked laboratory, field relay, sampler and
+survey tripod. They use the same original panel and glass charts as the
+station. The signs use the bundled Barlow Condensed font. Each GLB has two
+draws so the lamps stay independent of the hardware.
+
+Use `--asset-override target/expedition-preview` with the native viewer to
+compare a candidate against the installed meshes. Check the hatch from the
+helmet camera and the station at the normal play scale. The station panel
+and door anchor are checked in `tools/viewer/test_procedural_surfaces.py`.
+The viewer tests the station shell against its camera clearance volumes.
+
+## Finish the expedition meshes
+
+To rebuild the mineral and fungus finishes as well, copy their
+November painted GLBs into a source folder with the five station and survey
+models. Use the November versions of `thaw_cryo_outcrop.glb`,
+`thaw_crystal_cluster.glb`, `thaw_geothermal_site.glb` and `thaw_moss_colony.glb`
+from before the December 14 finish. The mineral maps and living pigments
+layer onto those existing draws. Keep the input and output directories
+separate.
+
+```sh
+.venv/bin/python tools/viewer/finish_expedition_kit.py target/art/launch-source target/expedition-preview/mesh
+```
+
+## Build the airborne leviathan
+
+The lofts, pigment, skin texture and glide clip are built together. The first
+animation drives the fan tips, trailing membranes, feeding lobes, throat and
+tail. The viewer supplies the flight path and whole-body motion.
+
+```sh
+THAW_BLENDER=~/.local/opt/blender-5.2.1-linux-x64/blender \
+  .venv/bin/python tools/viewer/build_leviathan.py \
+    --out target/expedition-preview/mesh/thaw_leviathan.glb \
+    --preview target/leviathan-views \
+    --portrait target/expedition-preview/ui/fauna_leviathan_close.png
+```
+
+Only the optional review images and selected-fauna portrait need Blender.
+The renderer imports the exported GLB and uses Cycles on the CPU. Check the
+moving silhouette in Field Emergency and the gills from the helmet camera.
+
+## November painted sources
+
+These earlier recipes produce the source meshes for the December finish.
+`paint_surfaces.py` takes a builder's raw,
 flat-colored GLB and a recipe that describes each named material, and bakes
 one base-color atlas and one occlusion-roughness-metallic atlas with Cycles
 on the CPU. Everything comes from the geometry: value per facet and per
@@ -27,7 +84,7 @@ mip chains when a mesh texture loads (`src/art/mesh_mips.rs`).
 ```sh
 B=~/.local/opt/blender-5.2.1-linux-x64/blender   # or THAW_BLENDER
 P=.venv/bin/python
-M=thaw-viewer/assets/mesh
+M=target/art/launch-source   # copy the November sources here before matching heights
 
 $B -b --python tools/viewer/build_station_kit.py
 $P tools/viewer/paint_surfaces.py target/art/thaw_station_kit_raw.glb $M/thaw_station.glb \
@@ -66,25 +123,28 @@ leaves little room for a stronger blue. Check a repaint at the game cameras with
 `--asset-override`, never from the atlas alone. The 2k station bake takes
 about three minutes.
 
-The three scientist suits are painted in place by `paint_suits.py` (NumPy
-and Pillow, no Blender). It needs the vertex-colored suits as input, which
-are the files at commit 82b1ca773:
+The three scientist uniforms use `paint_suits.py` (NumPy and Pillow).
+Repaint the current GLBs, including any fitted equipment, from the project
+root. Use `--role surveyor`, `--role engineer` or `--role biologist` to
+select saffron, oxide red or teal.
 
 ```sh
-git show 82b1ca773:thaw-viewer/assets/mesh/thaw_scientist_surveyor.glb > target/art/suits_src/thaw_scientist_surveyor.glb
-.venv/bin/python tools/viewer/paint_suits.py target/art/suits_src/thaw_scientist_surveyor.glb \
-    thaw-viewer/assets/mesh/thaw_scientist_surveyor.glb --preview /tmp/suit.png
+.venv/bin/python tools/viewer/paint_suits.py \
+    thaw-viewer/assets/mesh/thaw_scientist_surveyor.glb \
+    target/art/suits/thaw_scientist_surveyor.glb --role surveyor
 ```
 
-It paints the base color, the roughness and metalness and the role-glow
-mask in the suit's own UV atlas from each texel's bind-pose position, and
-leaves the geometry, skin, clips, attached parts and vertex layout alone
-(the vertex color turns white). Panel edges sit where the suit's surface is steep: an edge at shoulder
-height, or a pack mask near the back of the torso, crosses near-level or
-uneven cloth and draws ragged fragments in first person. It first moves the atlas's charts apart:
-the source packs about two thousand charts edge to edge, and without
-gutters the bilinear filter drew a neighbor's color along every chart
-border. Only the UV values change.
+The painter uses the bind-pose position at each texel to wrap seams,
+guards and ripstop threads across the existing UV charts. It bakes the
+base color, roughness and metalness. Only the chest indicator emits
+light. On a shipped suit it keeps the entire mesh, UVs, rig, clips and
+attached gear. Check the result with the viewer's asset override before
+replacing a bundled file.
+
+For a new vertex-colored export, the painter first separates the UV
+charts and turns the vertex colors white. Only new exports need the
+following equipment step. Do not substitute an old character export for
+a fitted suit.
 
 The surveyor's and biologist's attached equipment is painted next, in
 place, by `paint_gear.py` (same inputs, no Blender):
@@ -162,14 +222,17 @@ belongs to specific lamps, seams, and living accents, with small bloom.
 
 ## Optional grazer tissue finish
 
-The bundled grazer has an accepted rig and a constant-coordinate palette atlas.
+This example starts with the earlier grazer and its constant-coordinate
+palette atlas. For the bundled animal with painted UV0 maps and tangents, see
+[Rebuild the bundled grazer](ANIMATION.md#rebuild-the-bundled-grazer).
 `grazer_surfaces.py` stages an original color and roughness finish on UV1 while
 preserving the existing geometry, indices, normal and shading data, UV0,
 hierarchy, skin, clips, motion metadata, and amber eye emission. It retains the
 original binary as a byte-identical prefix. The bundled GLB is unchanged.
 
 ```sh
-.venv/bin/python tools/viewer/grazer_surfaces.py thaw-viewer/assets/mesh/thaw_grazer.glb target/grazer-surface-preview/assets/mesh/thaw_grazer.glb
+.venv/bin/python tools/viewer/rig_quadruped.py tools/viewer/rigs/source/thaw_grazer.glb target/grazer-surface-preview/palette.glb --profile tools/viewer/rigs/grazer.json
+.venv/bin/python tools/viewer/grazer_surfaces.py target/grazer-surface-preview/palette.glb target/grazer-surface-preview/assets/mesh/thaw_grazer.glb
 .venv/bin/python -m pytest -q tools/viewer/test_grazer_surfaces.py
 ```
 
@@ -270,12 +333,21 @@ is unchanged.
 
 ## Close-view field equipment
 
-The bundled first-person forearm and instrument retain their incremental
-October 4 review. The next coherent field-kit family is an offline preview,
-awaiting independent review at the real helmet camera. It does not establish
-reachable contact, finished extraction, recipe-specific output, or completed
-cargo transfer. [The equipment record](../../docs/play/first_person_equipment.md)
-retains the gameplay limits.
+Run `.venv/bin/python tools/viewer/build_expedition_glove.py` to rebuild
+the bundled gauntlet and sample probe. The four fingers and thumb have
+independent hinge origins. The wrist seal and sleeve meet at the flex
+pivot. The grip closes in the right-hand direction along the shaft. During
+a gather the viewer sweeps the probe shoes, neck and housing against
+visible fungal surfaces and retracts the wrist to the first contact.
+This affects only the rendered pose.
+The thumbnail in the scene is too small to check that fit. Review the
+[helmet take](promo/NANSEN.md) and run the tool grip and recorded gather tests.
+
+### Earlier equipment prototype
+
+The October family below is a separate offline preview. It still supplies
+the cartridge and interface studies. The [equipment record](../../docs/play/first_person_equipment.md)
+describes the gameplay limits.
 
 The retained first October 5 preview decodes to 5,564 forearm triangles and 3,052 instrument
 triangles, with 34 and 21 nodes, three embedded images each, and 354,000 and

@@ -7,8 +7,10 @@ coordinate. Scientists explore a changing planet, gather and process resources,
 keep an outpost running, and respond to environmental threats. The simulation
 keeps moving while an agent decides, so slow decisions have a visible cost.
 
-For human play, start with the [Station Nansen player guide](docs/play/player_guide.md)
-and its [four-scientist mission to supply heat, power, and filtration](episodes/nansen_first_supply.toml).
+To try the same world as a player, start with the
+[offline desktop preview](thaw-viewer/README.md#play-an-offline-expedition).
+For a browser session with other controllers, see the
+[Station Nansen player guide](docs/play/player_guide.md).
 
 The [world bible](docs/lore/README.md) develops Arrhenius b, Station Nansen,
 the crew's histories and relationships, the changing basin, and campaign frames.
@@ -206,6 +208,21 @@ the crew's histories and relationships, the changing basin, and campaign frames.
 
 ## Choose a starting point
 
+### Play an offline expedition
+
+The Linux and Apple silicon Mac preview includes seven authored missions.
+Build from the repository root with Rust and the
+[native dependencies](thaw-viewer/README.md#play-an-offline-expedition).
+
+```sh
+cargo run --release --manifest-path thaw-viewer/Cargo.toml --features expedition -- --expedition
+```
+
+Start with **First supply**. Keep the three companions and the Learning pace.
+Press Enter to enter the station, then Enter to start the clock. Press O,
+then 1 to send Fourier for heat. Kepler and Margulis supply power and filters.
+The simulation runs inside the game. No server, account or model API is needed.
+
 ### Try a complete episode
 
 The one-command quick start builds the simulator, runs a scripted team, saves a
@@ -264,9 +281,9 @@ tools/viewer/live_demo.py
 The [viewer guide](thaw-viewer/README.md) explains live play, recordings,
 replays, the browser build, and the human seat.
 
-For the work toward a learnable commander game and a public demo, start with
-the [human and hosted play roadmap](docs/play/README.md). Hosted play is planned;
-the viewer guide covers the local seat available today.
+Try [Commander mode](thaw-viewer/README.md#crew-pace-and-progression)
+to control the team locally. The [human and hosted play roadmap](docs/play/README.md)
+covers plans for shared sessions.
 
 ### Create an experiment
 

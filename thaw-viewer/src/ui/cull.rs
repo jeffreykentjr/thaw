@@ -34,6 +34,11 @@ pub fn label_rect(at: Vec2, size: Vec2, anchor: Vec2) -> Rect {
 
 #[allow(clippy::type_complexity)]
 pub fn cull_world_text(
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))] briefing: (
+        Option<Res<crate::expedition::Expedition>>,
+        Option<Res<super::screens::Screen>>,
+        Option<Res<crate::seat::SeatRes>>,
+    ),
     mut commands: Commands,
     window: Single<&Window, With<PrimaryWindow>>,
     cameras: Query<(&Camera, &GlobalTransform), With<Camera2d>>,
@@ -118,6 +123,11 @@ pub fn cull_world_text(
             || rects
                 .iter()
                 .any(|r| !r.inflate(clear).intersect(label).is_empty());
+        #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+        let covered = covered
+            || (briefing.0.is_some()
+                && (briefing.1.as_deref() != Some(&super::screens::Screen::Play)
+                    || briefing.2.as_deref().is_some_and(|seat| seat.end.is_some())));
         if covered {
             if *vis != Visibility::Hidden {
                 *vis = Visibility::Hidden;

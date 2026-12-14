@@ -1,0 +1,9 @@
+[book]
+title = "Thaw research guide"
+description = "Measure agent behavior, replay decisions and explore the world of Station Nansen."
+language = "en"
+src = "src"
+
+[output.html]
+default-theme = "light"
+preferred-dark-theme = "navy"

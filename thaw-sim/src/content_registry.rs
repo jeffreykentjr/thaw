@@ -941,19 +941,49 @@ fn valid_content_id(id: &str) -> bool {
         && bytes.all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
 }
 
-pub fn builtin() -> Result<&'static ContentRegistry, String> {
-    static REGISTRY: OnceLock<Result<ContentRegistry, String>> = OnceLock::new();
-    if let Some(registry) = ACTIVE_REGISTRY.get() {
-        return Ok(registry);
+// A local game can alternate missions in one process. Its two schedules
+// execute on the calling thread. Scope the choice to those calls so even
+// interleaved games cannot change the CLI's process-wide registry.
+thread_local! {
+    static LOCAL_REGISTRY: std::cell::Cell<Option<&'static ContentRegistry>> = const { std::cell::Cell::new(None) };
+}
+
+pub(crate) fn with_registry<T>(registry: &'static ContentRegistry, run: impl FnOnce() -> T) -> T {
+    struct Restore(Option<&'static ContentRegistry>);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            LOCAL_REGISTRY.set(self.0);
+        }
     }
-    REGISTRY
+    let _restore = Restore(LOCAL_REGISTRY.replace(Some(registry)));
+    run()
+}
+
+pub(crate) fn bundled_registry(source: Option<&str>) -> Result<&'static ContentRegistry, String> {
+    const STOCK: &str = include_str!("../content/registry_v1.toml");
+    const MATERIALS: &str = include_str!("../content/registry_custom_materials.toml");
+    static STANDARD: OnceLock<Result<ContentRegistry, String>> = OnceLock::new();
+    static CUSTOM: OnceLock<Result<ContentRegistry, String>> = OnceLock::new();
+    let (cache, text) = match source {
+        None | Some(STOCK) => (&STANDARD, STOCK),
+        Some(MATERIALS) => (&CUSTOM, MATERIALS),
+        Some(_) => return Err("local play supports only the bundled registries".into()),
+    };
+    cache
         .get_or_init(|| {
-            let registry = ContentRegistry::parse(include_str!("../content/registry_v1.toml"))?;
+            let registry = ContentRegistry::parse(text)?;
             registry.validate_runtime()?;
             Ok(registry)
         })
         .as_ref()
         .map_err(Clone::clone)
+}
+
+pub fn builtin() -> Result<&'static ContentRegistry, String> {
+    if let Some(registry) = LOCAL_REGISTRY.get().or_else(|| ACTIVE_REGISTRY.get()) {
+        return Ok(registry);
+    }
+    bundled_registry(None)
 }
 
 pub fn item_is_raw(item: &ItemType) -> bool {

@@ -1432,10 +1432,39 @@ fn iso_depth_range(rig: &CameraRig) -> (f32, f32) {
     ((640.0 - reach).min(0.0), (640.0 + reach).max(1000.0))
 }
 
+/// A straight dolly with independent aim points for a world-only capture.
+/// Sample the replay clock so a still and the same frame of a clip match.
+/// The seat continues to own visibility and character positions.
+#[derive(Resource, Debug, serde::Deserialize)]
+pub struct Dolly {
+    ticks: [f32; 2],
+    eye: [[f32; 3]; 2],
+    aim: [[f32; 3]; 2],
+    fov: f32,
+}
+
+impl Dolly {
+    fn pose(&self, tick: f32) -> (Transform, PerspectiveProjection) {
+        let t = ((tick - self.ticks[0]) / (self.ticks[1] - self.ticks[0]).max(0.001)).clamp(0., 1.);
+        let point = |pair: [[f32; 3]; 2]| Vec3::from(pair[0]).lerp(Vec3::from(pair[1]), t);
+        (
+            Transform::from_translation(point(self.eye)).looking_at(point(self.aim), Vec3::Y),
+            PerspectiveProjection {
+                fov: self.fov.clamp(5., 120.).to_radians(),
+                near: crate::ego::NEAR,
+                far: crate::ego::FAR,
+                ..default()
+            },
+        )
+    }
+}
+
 /// Place the mesh camera so its ground plane is the exact same projection
 /// as the analysis camera. That lets fog, ranges, map clicks and labels
 /// share the simulation's coordinates.
 pub fn fit_iso_camera(
+    dolly: Option<Res<Dolly>>,
+    playback: Option<Res<crate::playback::Playback>>,
     rig: Res<CameraRig>,
     mut cameras: Query<(&mut Projection, &mut Transform), With<IsoCamera>>,
 ) {
@@ -1445,6 +1474,15 @@ pub fn fit_iso_camera(
     let Ok((mut projection, mut transform)) = cameras.single_mut() else {
         return;
     };
+    if let Some(shot) = dolly {
+        let (pose, mut lens) = shot.pose(playback.map_or(0., |p| p.tick));
+        if let Projection::Perspective(previous) = projection.as_ref() {
+            lens.aspect_ratio = previous.aspect_ratio;
+        }
+        *projection = Projection::Perspective(lens);
+        *transform = pose;
+        return;
+    }
     let (near, far) = iso_depth_range(&rig);
     match projection.as_mut() {
         Projection::Orthographic(ortho) => {

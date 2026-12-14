@@ -1458,8 +1458,10 @@ mod tests {
     /// `hp` per frame tick, None where the frame does not list it.
     fn structure_world(hps: &[(u64, Option<f32>)], tick: f32, seat: bool) -> World {
         let mut w = world(FogView::default(), tick);
-        let mut replay = Replay::default();
-        replay.map = w.resource::<ReplayRes>().map.clone();
+        let mut replay = Replay {
+            map: w.resource::<ReplayRes>().map.clone(),
+            ..default()
+        };
         replay.register::<crate::worldstate::History>();
         for (t, hp) in hps {
             replay.push_frame(Frame {
@@ -1546,11 +1548,13 @@ mod tests {
 
     #[test]
     fn world_only_frames_carry_no_readout_rings() {
-        let mut replay = Replay::default();
-        replay.map = world(FogView::default(), 0.0)
-            .resource::<ReplayRes>()
-            .map
-            .clone();
+        let mut replay = Replay {
+            map: world(FogView::default(), 0.0)
+                .resource::<ReplayRes>()
+                .map
+                .clone(),
+            ..default()
+        };
         let mut extras = WorldExtras::default();
         extras.zones.insert(
             1,
@@ -1593,11 +1597,13 @@ mod tests {
 
     #[test]
     fn a_fogged_view_draws_a_public_quarantine_but_no_stage() {
-        let mut replay = Replay::default();
-        replay.map = world(FogView::default(), 0.0)
-            .resource::<ReplayRes>()
-            .map
-            .clone();
+        let mut replay = Replay {
+            map: world(FogView::default(), 0.0)
+                .resource::<ReplayRes>()
+                .map
+                .clone(),
+            ..default()
+        };
         let mut extras = WorldExtras::default();
         extras.agents.push(crate::worldstate::AgentExtra {
             stage: crate::worldstate::Stage::Assimilated,

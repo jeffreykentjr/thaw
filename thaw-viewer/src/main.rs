@@ -73,6 +73,8 @@ mod derived;
 #[cfg(not(target_arch = "wasm32"))]
 mod devtools;
 mod ego;
+#[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+mod expedition;
 mod fauna;
 mod fauna_close_view;
 mod focus;
@@ -113,6 +115,10 @@ use sidecar::{Sidecar, SidecarRes};
 #[derive(Debug, Default)]
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 struct Args {
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    expedition: bool,
+    #[cfg(not(target_arch = "wasm32"))]
+    mute: bool,
     replay: Option<String>,
     frames: Option<String>,
     live: Option<String>,
@@ -202,8 +208,18 @@ struct Args {
     ego_void_probe: bool,
 }
 
+impl Args {
+    fn interactive(&self) -> bool {
+        self.screenshot.is_none()
+            && self.ui_gallery.is_none()
+            && self.clip.is_none()
+            && self.live_shot.is_none()
+            && self.frame_stats.is_none()
+    }
+}
+
 #[cfg(not(target_arch = "wasm32"))]
-const USAGE: &str = "thaw-viewer [--replay PATH | --frames REC.thawrec | --live ws://HOST:PORT] \
+const USAGE: &str = "thaw-viewer [--mute] [--replay PATH | --frames REC.thawrec | --live ws://HOST:PORT] \
                      [--sidecar PATH] [--at-tick N] [--paused] [--layers fog,messages,decisions,markers,compare] \
                      [--focus K] [--markers world,fauna,scientists,messages,decisions,readouts] \
                      [--jump N] [--compare B.thawrec [--compare-curve coverage|ore|cryo|flora|thermal|power|biofilter]] \
@@ -224,6 +240,9 @@ fn parse_args() -> Args {
     let mut it = std::env::args().skip(1);
     while let Some(arg) = it.next() {
         match arg.as_str() {
+            #[cfg(feature = "expedition")]
+            "--expedition" => args.expedition = true,
+            "--mute" => args.mute = true,
             "--replay" => args.replay = it.next(),
             "--frames" => args.frames = it.next(),
             "--live" => args.live = it.next(),
@@ -878,6 +897,17 @@ fn seat_source(args: &mut Args) -> Option<seat::SeatSource> {
 }
 
 fn main() {
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    if std::env::args_os()
+        .nth(1)
+        .is_some_and(|arg| arg == "--check-expedition")
+    {
+        if let Err(error) = expedition::check() {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
+        return;
+    }
     asset_source::init();
     let mut args = parse_args();
     // Picking marker rows or a jump turns the marker layer on.
@@ -890,6 +920,12 @@ fn main() {
     }
     let explicit_zoom = args.zoom.is_some();
     let seat = seat_source(&mut args);
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    let seat = if args.expedition || std::env::args_os().skip(1).all(|a| a == "--mute") {
+        Some(seat::SeatSource::Expedition)
+    } else {
+        seat
+    };
     let (replay, sidecar, second) = if seat.is_some() {
         (Replay::default(), None, None)
     } else {
@@ -899,6 +935,8 @@ fn main() {
         (replay, sidecar, second)
     };
     let title = match (&seat, &args.live, replay.episode.config.as_str()) {
+        #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+        (Some(seat::SeatSource::Expedition), _, _) => "Thaw".into(),
         (Some(seat::SeatSource::Live(url)), _, _) => {
             format!("Thaw seat: {}", seat::link::shown_url(url))
         }
@@ -973,6 +1011,20 @@ fn main() {
         args.screenshot.is_some() || args.ui_gallery.is_some(),
     );
     camera_rig.seat_auto_zoom = seat.is_some() && !args.camera_set && !explicit_zoom;
+    let plugins = DefaultPlugins.build();
+    // Run the real GPU renderer without needing a logged-in desktop on a build Mac.
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    let plugins = if (args.expedition && args.screenshot.is_some())
+        || ((args.clip.is_some() || args.screenshot.is_some())
+            && std::env::var_os("THAW_HEADLESS_CAPTURE").is_some())
+    {
+        app.add_plugins(bevy::app::ScheduleRunnerPlugin::run_loop(
+            std::time::Duration::from_millis(16),
+        ));
+        plugins.disable::<bevy::winit::WinitPlugin>()
+    } else {
+        plugins
+    };
     app.insert_resource(ClearColor(palette::BACKGROUND))
         .insert_resource(ReplayRes(replay))
         .insert_resource(SidecarRes(sidecar))
@@ -980,8 +1032,7 @@ fn main() {
         .insert_resource(theme)
         .insert_resource(camera_rig)
         .add_plugins(
-            DefaultPlugins
-                .build()
+            plugins
                 // HUD actions fire on primary press, including drag tracks.
                 // The shared pointer adapter owns Pressed for these controls.
                 .disable::<bevy::ui_widgets::ButtonPlugin>()
@@ -1012,12 +1063,7 @@ fn main() {
         )
         .init_state::<ViewState>()
         .add_plugins(ui::UiPlugin {
-            title: seat.is_none()
-                && args.screenshot.is_none()
-                && args.ui_gallery.is_none()
-                && args.clip.is_none()
-                && args.live_shot.is_none()
-                && args.frame_stats.is_none(),
+            title: seat.is_none() && args.interactive(),
             gallery: args.ui_gallery.clone(),
             motion: if args.clip.is_some() {
                 ui::clock::Motion::Clip
@@ -1057,6 +1103,8 @@ fn main() {
         // from the seat's messages; none of the spectator layers.
         // A capture watches unless --seat-play asks for the controls.
         let watch = match &source {
+            #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+            seat::SeatSource::Expedition => false,
             seat::SeatSource::Live(_) => args.watch,
             seat::SeatSource::Capture { .. } => args.watch || !args.seat_play,
         };
@@ -1081,6 +1129,19 @@ fn main() {
         add_replay_plugins(&mut app, &args, autoplay);
     }
 
+    // Only an interactive expedition starts audible by default. Apply this
+    // once so the player's choice survives pause, restart and mission changes.
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    if app.world().contains_resource::<expedition::Expedition>()
+        && args.interactive()
+        && std::env::var_os("THAW_AUDIO").is_none()
+    {
+        app.world_mut().resource_mut::<audio::AudioMix>().enabled = true;
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    if args.mute {
+        app.world_mut().resource_mut::<audio::AudioMix>().enabled = false;
+    }
     app.insert_resource(fx::HideIdleRings(args.no_idle_rings));
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -1108,6 +1169,12 @@ fn main() {
         app.add_plugins((devtools::ActorScreenPlugin, devtools::UiRectsPlugin));
         if args.world_only {
             app.add_plugins(devtools::WorldOnlyPlugin);
+            if let Ok(spec) = std::env::var("THAW_CAPTURE_DOLLY") {
+                app.insert_resource(
+                    serde_json::from_str::<camera::Dolly>(&spec)
+                        .expect("THAW_CAPTURE_DOLLY requires ticks, eye, aim and fov"),
+                );
+            }
         }
         if args.sun_azimuth.is_some() || args.fill_azimuth.is_some() {
             app.add_plugins(devtools::RigOverridePlugin(devtools::RigOverride {

@@ -97,6 +97,51 @@ pub(crate) fn moss_vent_sites(map: &MapData) -> Option<(&Zone, &Zone)> {
     ))
 }
 
+/// Match the skyline and rock beds to the public footprint of a survey.
+/// A narrow traverse follows a high ridge. A station at the mouth of two
+/// converging slopes looks into a valley. Enclosed camps are sheltered on
+/// the east side of the range. The original sculpted sites retain their
+/// authored profile. No resource, discovery, weather or seed is consulted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Landscape {
+    Original,
+    Bowl,
+    Ridge,
+    Valley,
+    Sheltered,
+    Exposed,
+}
+
+pub(super) fn landscape(map: &MapData) -> Landscape {
+    if rime_glass_sites(map).is_some() || moss_vent_sites(map).is_some() {
+        return Landscape::Original;
+    }
+    let Some(camp) = map.zones.iter().find(|z| z.is_outpost) else {
+        return Landscape::Original;
+    };
+    let mut lo = Vec2::ZERO;
+    let mut hi = Vec2::ZERO;
+    for zone in &map.zones {
+        let delta = Vec2::new(zone.x - camp.x, zone.y - camp.y);
+        lo = lo.min(delta);
+        hi = hi.max(delta);
+    }
+    let span = hi - lo;
+    if span.max_element() < 125.0 {
+        Landscape::Original
+    } else if span.max_element() < 200.0 {
+        Landscape::Bowl
+    } else if span.max_element() > 3.0 * span.min_element() {
+        Landscape::Ridge
+    } else if (lo.abs().min(hi) / span).max_element() < 0.15 {
+        Landscape::Valley
+    } else if hi.x > -lo.x {
+        Landscape::Sheltered
+    } else {
+        Landscape::Exposed
+    }
+}
+
 pub(crate) fn is_rime_glass_zone(map: &MapData, id: u32) -> bool {
     rime_glass_sites(map).is_some_and(|(rime, glass)| id == rime.id || id == glass.id)
 }
@@ -448,7 +493,22 @@ pub(crate) fn mass_height(p: Vec2, map: &MapData) -> f32 {
 /// the stamp and its rotation; positions place it. Routes and station clearings
 /// share the same sampler used by terrain vertices and actor contact.
 fn local_relief(p: Vec2, map: &MapData) -> f32 {
-    let route_clearance = smooth(12.0, 28.0, route_distance(p, map));
+    // Even a neighboring zone's stamp can reach the hangars. Ease all
+    // ridges away from the station's footprint before taking their maximum.
+    let mut route_clearance = smooth(12.0, 28.0, route_distance(p, map));
+    if let Some(camp) = map.zones.iter().find(|zone| zone.is_outpost) {
+        let offset = p - Vec2::new(camp.x, camp.y);
+        if offset.abs().max_element() < 105.0 {
+            let pad = |center: Vec2, half: Vec2| {
+                let gap = ((offset - center).abs() - half).max(Vec2::ZERO);
+                smooth(2.0, 25.0, gap.length())
+            };
+            let dormitory = pad(Vec2::new(-49., -37.), Vec2::new(16., 12.));
+            let collector = pad(Vec2::new(60., -50.), Vec2::new(16., 12.));
+            let turbine = pad(Vec2::new(24., 41.), Vec2::new(13., 12.));
+            route_clearance *= dormitory.min(collector).min(turbine);
+        }
+    }
     if route_clearance == 0.0 {
         return 0.0;
     }
@@ -478,6 +538,69 @@ fn local_relief(p: Vec2, map: &MapData) -> f32 {
 mod tests {
     use super::*;
     use crate::replay::{Route, Zone};
+
+    #[test]
+    fn landscapes_follow_public_geometry_even_when_the_seat_hides_names() {
+        let zone = |id, (x, y)| Zone {
+            id,
+            x,
+            y,
+            is_outpost: id == 100,
+            terrain: None,
+            name: String::new(),
+        };
+        for (a, b, expected) in [
+            ((-60., -60.), (60., 60.), Landscape::Original),
+            ((-70., -80.), (85., 72.), Landscape::Bowl),
+            ((-301., -20.), (200., 34.), Landscape::Ridge),
+            ((0., 210.), (260., 30.), Landscape::Valley),
+            ((-80., -160.), (180., 150.), Landscape::Sheltered),
+            ((-180., -160.), (80., 150.), Landscape::Exposed),
+        ] {
+            let mut map = MapData {
+                zones: vec![zone(100, (0., 0.)), zone(107, a), zone(114, b)],
+                routes: vec![],
+                resources: vec![],
+            };
+            assert_eq!(landscape(&map), expected);
+            map.zones.reverse();
+            for site in &mut map.zones {
+                site.name = "Basin".into();
+                site.terrain = Some("thawed".into());
+                site.x += 40.;
+                site.y -= 11.;
+            }
+            assert_eq!(landscape(&map), expected);
+        }
+    }
+
+    #[test]
+    fn neighboring_ridges_leave_hangar_pads_clear() {
+        let zone = |id, x, y| Zone {
+            id,
+            x,
+            y,
+            is_outpost: id == 100,
+            terrain: None,
+            name: String::new(),
+        };
+        let map = MapData {
+            zones: vec![
+                zone(100, 0., 0.),
+                zone(107, -65., -75.),
+                zone(114, 30., -87.),
+            ],
+            routes: vec![],
+            resources: vec![],
+        };
+        for point in [
+            Vec2::new(-60., -30.),
+            Vec2::new(61., -55.),
+            Vec2::new(20., 50.),
+        ] {
+            assert_eq!(mass_height(point, &map), 0.0);
+        }
+    }
 
     #[test]
     fn outboard_ridge_clears_public_sites_and_routes() {

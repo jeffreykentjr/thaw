@@ -586,7 +586,7 @@ fn close_station_stance_rejects_infeasible_complete_frame() {
     );
     let layout = crate::art::station_layout::tests::wait(&mut app);
     for (owner, bay) in layout.bays.iter().enumerate() {
-        let eye = Vec3::new(bay.approach.x, 9.9419346, bay.approach.y);
+        let eye = Vec3::new(bay.approach.x, 9.941_935, bay.approach.y);
         assert!(
             framed_assembly_pitch(bay, &layout.task_vertices[owner], eye, 16. / 9.).is_none(),
             "A too-close stance cannot certify the complete assembly"
@@ -1069,17 +1069,14 @@ fn recorded_loaded_process_acquires_its_owned_bay() {
     let anchors = app.world().resource::<StationAnchors>();
     assert!(anchors.service.is_none(), "this scene has per-owner bays");
     let mut missed = Vec::new();
-    for owner in 0..4 {
+    for (owner, bay) in layout.bays.iter().enumerate() {
         let replay = prepared(source, owner);
         for tick in [200.0, 220.0, 240.0, 270.0] {
             let at =
                 eye_ground(&replay, None, FogHistory::Off, Some(anchors), owner, tick).unwrap();
             let work = work_offset(&replay, None, Some(anchors), owner, tick, at);
             let eye = pose(&replay, anchors, owner, tick);
-            let target = eye
-                .compute_affine()
-                .inverse()
-                .transform_point3(layout.bays[owner].contact);
+            let target = eye.compute_affine().inverse().transform_point3(bay.contact);
             let beat = replay.table::<BeatTable>().unwrap().active(owner, tick);
             println!(
                 "owner={owner} tick={tick} zone={:?} beat={beat:?} at={at:?} eye={:?} target_local={target:?} work={work:?} settled={}",
@@ -1104,7 +1101,7 @@ fn recorded_loaded_process_acquires_its_owned_bay() {
                 {
                     missed.push((owner, tick, horizontal, vertical));
                 }
-                let contact = layout.bays[owner].contact;
+                let contact = bay.contact;
                 assert_eq!(
                     work_site(
                         &replay,

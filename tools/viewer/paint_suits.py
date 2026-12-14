@@ -1,29 +1,13 @@
 #!/usr/bin/env python3
-"""Paint the scientist suits in place: role panels, joints, visor and trim.
+"""Bake the three field uniforms from each suit's bind pose.
 
-Run with the repository Python (NumPy and Pillow; no Blender):
+    .venv/bin/python tools/viewer/paint_suits.py IN.glb OUT.glb --role surveyor
 
-    .venv/bin/python tools/viewer/paint_suits.py IN.glb OUT.glb [--preview P.png]
-
-The rigged suit GLBs keep their geometry, skin, clips, UVs and attached
-parts. Only the body material changes: its per-vertex color, whose role
-regions followed the mesh's ragged triangles, is replaced by three textures
-painted in the suit's own UV atlas from the bind-pose position of every
-texel:
-
-- base color (2k, charts repacked with gutters): the role color on the helmet shell, torso, upper arms,
-  forearms, thighs and shins; off-white joints (neck ring, shoulders' cuffs,
-  elbows, wrists, waist, knees) and pack; graphite gloves and soles; a black
-  visor in an off-white frame with one sky glint; a chest unit; dark piping
-  where a panel meets a joint; a faint rib in the fabric;
-- occlusion-roughness-metallic: fabric, hard joints, rubber, and a glossy
-  metallic visor, so the suit is not one roughness;
-- emissive mask: the role panels, for the faint role-hue glow the look adds.
-
-The role color is the suit's own: the median of the saturated vertex colors
-already in the file, so the tuned hue and saturation carry over. The source
-vertex color's value survives as a soft crease shade. Bind pose: Y up, the
-suit 1.83 tall, arms out along X, the visor toward +Z.
+For the shipped white-vertex, painted GLBs, use --role and retain the UV
+charts, attachments and rig. For a raw, vertex-colored export the tool can
+still infer the role, repack the charts and neutralize the vertex colors.
+The bind pose is Y up, arms out along X, visor facing +Z. Positions are
+in meters. The base map is sRGB and the roughness/metalness map is linear.
 """
 
 from __future__ import annotations
@@ -40,18 +24,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from optimize_glb_png import pack_glb, unpack_glb  # noqa: E402
 
 SIZE = 2048
-OFF_WHITE = (0.80, 0.77, 0.70)      # linear; about #E8E4DA
-GRAPHITE = (0.020, 0.021, 0.024)
-BOOT = (0.11, 0.115, 0.125)
-VISOR = (0.006, 0.007, 0.009)
-GLINT = (0.92, 0.96, 1.0)
-STRAP = (0.045, 0.047, 0.052)
-PAD = (0.07, 0.072, 0.08)
-ALLOY = (0.55, 0.56, 0.56)
-# A role whose source color is a pure red paints as the art bible's pink
-# (about #E08A98 once lit), linear.
-PINK = (0.73, 0.15, 0.23)
-PIPING = 0.58                        # value multiplier in a seam line
+# Linear dye and hardware colors. Leave headroom for sun on the snow.
+UNIFORMS = {
+    "surveyor": (0.51, 0.182, 0.015),
+    "engineer": (0.41, 0.051, 0.034),
+    "biologist": (0.025, 0.259, 0.205),
+}
+SEAL = np.array([0.010, 0.014, 0.019], dtype=np.float32)
+GUARD = np.array([0.045, 0.061, 0.080], dtype=np.float32)
+ALLOY = np.array([0.174, 0.204, 0.219], dtype=np.float32)
+STONE = np.array([0.392, 0.389, 0.337], dtype=np.float32)
 
 TYPES = {5120: "i1", 5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
 WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
@@ -199,130 +181,142 @@ def dilate(image, cover, passes=16):
     return image
 
 
-def paint(position, shade, role):
-    """Base color (linear), roughness, metallic and the role mask per texel."""
-    x, y, z = position[..., 0], position[..., 1], position[..., 2]
+def paint(position, role):
+    """Paint in meters on the bind pose so seams wrap across UV islands."""
+    x, y, z = position.T
     ax = np.abs(x)
-    arm = smooth(0.27, 0.29, ax) * band(1.12, 1.56, y, 0.02)
-    body = 1.0 - arm
-    head = smooth(1.515, 1.53, y) * body
-    # Role panels.
-    legs = (band(0.135, 0.425, y) + band(0.535, 0.865, y)) * body
-    # The torso panel runs up over the shoulders to the neck. A panel edge
-    # at shoulder height crossed the near-level shoulder tops, where a
-    # height contour wanders, and drew ragged white and dark fragments.
-    neck = 1.0 - smooth(0.10, 0.125, np.sqrt(x * x + z * z))
-    torso = band(0.975, 1.60, y) * body * (1.0 - head) * (1.0 - neck * smooth(1.46, 1.475, y))
-    sleeves = (band(0.35, 0.515, ax) + band(0.605, 0.775, ax)) * arm
-    panel = np.clip(legs + torso + sleeves + head, 0.0, 1.0)
-    # The pack's flat back face stays hard off-white, with one role stripe.
-    # The threshold sits well behind the torso: nearer, the uneven back of
-    # the suit crossed it and drew ragged white fragments.
-    pack = smooth(-0.195, -0.215, z) * band(1.0, 1.5, y, 0.01) * (1.0 - smooth(0.24, 0.26, ax))
-    stripe = band(1.34, 1.385, y, 0.004)
-    panel = panel * (1.0 - pack) + pack * stripe
-    # Fabric rib: along the limb it runs across.
-    along = np.where(arm > 0.5, ax, y)
-    rib = 1.0 + 0.045 * np.sin(along * (2.0 * np.pi / 0.032))
-    color = np.empty(position.shape, dtype=np.float32)
-    for k in range(3):
-        color[..., k] = OFF_WHITE[k] * (1.0 - panel) + role[k] * panel * rib
-    rough = 0.5 + 0.1 * panel
-    metal = np.zeros_like(x)
-    # Piping: a dark line where each panel meets its joint.
-    line = np.zeros_like(x)
-    for edge in (0.135, 0.425, 0.535, 0.865, 0.975):
-        line = np.maximum(line, np.exp(-((y - edge) / 0.0045) ** 2) * body * (1.0 - head))
-    for edge in (0.35, 0.515, 0.605, 0.775):
-        line = np.maximum(line, np.exp(-((ax - edge) / 0.0045) ** 2) * arm)
-    line = np.maximum(line, np.exp(-((y - 1.52) / 0.006) ** 2) * body * neck)
-    # Joint pads: a darker center line round each knee and elbow.
-    line = np.maximum(line, 0.6 * np.exp(-((y - 0.48) / 0.004) ** 2) * body)
-    line = np.maximum(line, 0.6 * np.exp(-((ax - 0.56) / 0.004) ** 2) * arm)
-    color *= (1.0 - (1.0 - PIPING) * line)[..., None]
-    # Gloves, soles and boots.
-    glove = smooth(0.80, 0.815, ax) * arm
-    sole = 1.0 - smooth(0.035, 0.05, y)
-    boot = (1.0 - smooth(0.115, 0.13, y)) * (1.0 - sole)
-    for mask, tone, r in ((boot, BOOT, 0.8), (glove, GRAPHITE, 0.75), (sole, GRAPHITE, 0.9)):
-        color = color * (1.0 - mask[..., None]) + np.array(tone, dtype=np.float32) * mask[..., None]
-        rough = rough * (1.0 - mask) + r * mask
-        panel = panel * (1.0 - mask)
-    # Harness: two graphite straps over the shoulders, front and back, and a
-    # belt with a pale buckle and two pouches.
-    strap = band(0.082, 0.128, ax, 0.003) * band(0.99, 1.43, y, 0.004) * body * (1.0 - head) * (1.0 - pack)
-    belt = band(0.905, 0.972, y, 0.003) * body
-    web = np.clip(strap + belt, 0.0, 1.0)
-    weave = 0.82 + 0.18 * (np.sin(y * 900.0) * np.sin(ax * 900.0) > 0.0)
-    for k in range(3):
-        color[..., k] = color[..., k] * (1.0 - web) + STRAP[k] * weave * web
-    stitch = web * (np.maximum(np.exp(-((ax - 0.089) / 0.0025) ** 2), np.exp(-((ax - 0.121) / 0.0025) ** 2)) * strap
-                    + np.maximum(np.exp(-((y - 0.913) / 0.0025) ** 2), np.exp(-((y - 0.964) / 0.0025) ** 2)) * belt)
-    stitch = stitch * (np.sin((y + ax) * 1400.0) > -0.2)
-    color = color * (1.0 - 0.8 * stitch[..., None]) + np.array(OFF_WHITE, dtype=np.float32) * 0.8 * stitch[..., None]
-    rough = rough * (1.0 - web) + 0.85 * web
-    panel = panel * (1.0 - web)
-    front = smooth(0.06, 0.09, z) * body
-    buckle = band(-0.035, 0.035, x, 0.002) * band(0.90, 0.977, y, 0.002) * front
-    hole = band(-0.018, 0.018, x, 0.002) * band(0.922, 0.955, y, 0.002) * front
-    color = color * (1.0 - buckle[..., None]) + np.array(ALLOY, dtype=np.float32) * buckle[..., None]
-    color = color * (1.0 - hole[..., None]) + np.array(GRAPHITE, dtype=np.float32) * hole[..., None]
-    rough = rough * (1.0 - buckle) + 0.32 * buckle
-    metal = metal * (1.0 - buckle) + 0.9 * buckle * (1.0 - hole)
-    panel = panel * (1.0 - buckle)
-    # Knee and elbow pads: graphite caps with a pale rim and three ridges.
-    knee = band(0.435, 0.53, y, 0.004) * smooth(0.0, 0.03, z) * body
-    elbow = band(0.525, 0.60, ax, 0.004) * smooth(0.0, -0.03, z) * arm
-    for mask, along_pad, lo_pad in ((knee, y, 0.435), (elbow, ax, 0.525)):
-        ridge = 0.75 + 0.25 * (np.sin((along_pad - lo_pad) * (2.0 * np.pi / 0.022)) > 0.0)
-        tone = np.array(PAD, dtype=np.float32) * ridge[..., None]
-        color = color * (1.0 - mask[..., None]) + tone * mask[..., None]
-        rough = rough * (1.0 - mask) + 0.7 * mask
-        panel = panel * (1.0 - mask)
-    # Thigh pockets: a stitched outline with a flap line, on the front.
-    pocket = band(0.055, 0.15, ax, 0.002) * band(0.60, 0.76, y, 0.002) * smooth(0.02, 0.05, z) * body
-    inner = band(0.062, 0.143, ax, 0.002) * band(0.607, 0.753, y, 0.002)
-    flap = np.exp(-((y - 0.715) / 0.004) ** 2)
-    outline = pocket * np.clip((1.0 - inner) + flap, 0.0, 1.0)
-    color *= (1.0 - 0.55 * outline)[..., None]
-    # Chest unit: an off-white box with a dark frame, a screen and three
-    # status marks, large enough to read at the follow camera.
-    unit = band(-0.10, 0.10, x, 0.004) * band(1.185, 1.33, y, 0.004) * front
-    frame = unit * (1.0 - band(-0.084, 0.084, x, 0.003) * band(1.20, 1.315, y, 0.003))
-    color = color * (1.0 - unit[..., None]) + np.array(OFF_WHITE, dtype=np.float32) * unit[..., None]
-    color *= (1.0 - 0.8 * frame)[..., None]
-    for cx, tone in ((-0.05, (1.0, 0.45, 0.10)), (0.0, (0.28, 0.76, 1.0)), (0.05, (0.22, 0.87, 0.48))):
-        mark = band(cx - 0.016, cx + 0.016, x, 0.002) * band(1.272, 1.30, y, 0.002) * front
-        color = color * (1.0 - mark[..., None]) + np.array(tone, dtype=np.float32) * mark[..., None]
-    screen = band(-0.068, 0.068, x, 0.003) * band(1.212, 1.256, y, 0.003) * front
-    color = color * (1.0 - screen[..., None]) + np.array(GRAPHITE, dtype=np.float32) * screen[..., None]
-    rough = rough * (1.0 - screen) + 0.12 * screen
-    rough = rough * (1.0 - unit * (1.0 - screen)) + 0.4 * unit * (1.0 - screen)
-    panel = panel * (1.0 - unit)
-    # Visor: a rounded window on the front of the helmet, in a pale frame.
-    cy = 1.665
-    az = np.arctan2(x, np.maximum(z + 0.02, 1e-4))
-    el = (y - cy) / 0.17
-    shape = (np.abs(az) / 0.80) ** 4 + (np.abs(el + 0.03) / 0.50) ** 4
-    facing = smooth(0.0, 0.03, z) * head
-    visor = (1.0 - smooth(0.9, 1.0, shape)) * facing
-    rim = (1.0 - smooth(1.35, 1.5, shape)) * facing * (1.0 - visor)
-    color = color * (1.0 - rim[..., None]) + np.array(OFF_WHITE, dtype=np.float32) * rim[..., None]
-    color = color * (1.0 - visor[..., None]) + np.array(VISOR, dtype=np.float32) * visor[..., None]
-    rough = rough * (1.0 - visor) + 0.08 * visor
-    metal = metal * (1.0 - visor) + 1.0 * visor
-    # One sky glint, upper left of the visor, a slanted streak.
-    gx, gy = (az + 0.34) / 0.27, (el - 0.17 - 0.25 * (az + 0.34)) / 0.12
-    glint = (1.0 - smooth(0.6, 1.0, gx * gx + gy * gy)) * visor
-    color = color * (1.0 - glint[..., None]) + np.array(GLINT, dtype=np.float32) * glint[..., None]
-    rough = rough * (1.0 - glint) + 0.3 * glint
-    metal = metal * (1.0 - glint)
-    panel = panel * (1.0 - np.clip(visor + rim, 0.0, 1.0))
-    # The source's vertex value is per vertex and coarse: as a shade it drew
-    # torn triangles across the panels, so only a trace of it stays.
-    crease = 0.95 + 0.05 * np.clip(shade / 0.7, 0.0, 1.0)
-    color *= (crease * (1.0 - visor) + visor)[..., None]
-    return np.clip(color, 0.0, 1.0), np.clip(rough, 0.04, 1.0), metal, np.clip(panel, 0.0, 1.0)
+    dye = np.array(UNIFORMS[role], dtype=np.float32)
+    color = np.broadcast_to(dye, position.shape).copy()
+    rough = np.full_like(y, 0.88)
+    metal = np.zeros_like(y)
+
+    def coat(mask, tone, finish=0.78, alloy=0.0):
+        color[:] += (np.asarray(tone, dtype=np.float32) - color) * mask[:, None]
+        rough[:] += (finish - rough) * mask
+        metal[:] += (alloy - metal) * mask
+
+    def strip(t, center, width, soft=0.002):
+        return band(center - width / 2, center + width / 2, t, soft)
+
+    def repeat(t, period):
+        return np.abs((t + period / 2) % period - period / 2)
+
+    # Twill with a heavier thread every 13 mm. Subtle dye variations cross
+    # the seams without following the orientation of the UV charts.
+    arm = smooth(0.26, 0.30, ax) * band(1.15, 1.55, y, 0.02)
+    along = y * (1 - arm) + arm * ax
+    across = x * (1 - arm) + arm * y + 0.72 * z
+    grain = np.sin(407*x + 581*y) * np.sin(739*z - 272*y)
+    fleck = np.sin(97*x + 67*z) * np.sin(53*y - 31*x) + 0.65 * grain
+    thread = np.maximum(strip(repeat(along, 0.013), 0, 0.003, 0.001),
+                        strip(repeat(across, 0.013), 0, 0.003, 0.001))
+    color *= (0.96 + 0.05 * fleck - 0.095 * thread)[:, None]
+
+    # End the sleeves at a dark bellows joint. Preserve a wide band of
+    # saturated cloth between the two narrow reflective cuff tapes.
+    def guard(t, center, half_width, area):
+        edge = np.abs(t - center)
+        coat(area * smooth(half_width + 0.012, half_width + 0.006, edge), SEAL)
+        coat(area * strip(edge, half_width + 0.002, 0.006), STONE)
+        ribs = strip(repeat(t - center, 0.018), 0, 0.009)
+        coat(area * smooth(half_width, half_width - 0.006, edge),
+             GUARD * (0.6 + 0.4 * ribs[:, None]))
+
+    guard(ax, 0.556, 0.044, arm)
+    guard(y, 0.486, 0.058, np.ones_like(y))
+    coat(arm * strip(ax, 0.331, 0.070), GUARD)
+    coat(arm * strip(ax, 0.348, 0.021), STONE)
+    coat(arm * strip(ax, 0.380, 0.006), STONE)
+    coat(arm * strip(ax, 0.678, 0.015), STONE)
+    coat(arm * smooth(0.716, 0.722, ax), SEAL)
+    coat(arm * strip(ax, 0.743, 0.031), GUARD)
+    coat(arm * strip(ax, 0.734, 0.006), ALLOY, 0.5, 0.45)
+    coat(arm * band(0.774, 0.852, ax) * smooth(1.37, 1.39, y), GUARD)
+
+    # Boot tread, toe guards, welt and keeper strap.
+    toe = smooth(0.107, 0.115, z + 0.20 * (ax - 0.24))
+    coat(smooth(0.198, 0.189, y), GUARD)
+    coat(band(0.052, 0.174, y) * toe, SEAL)
+    coat(band(0.080, 0.156, y) * (1 - toe) * strip(repeat(y, 0.024), 0, 0.012), SEAL)
+    coat(strip(y, 0.170, 0.025), SEAL)
+    coat(strip(y, 0.172, 0.010), dye * 0.57)
+    coat(strip(y, 0.196, 0.008), STONE)
+    coat(strip(y, 0.060, 0.009), ALLOY)
+    coat(smooth(0.054, 0.049, y), SEAL, 0.92)
+    tread = strip(repeat(z + 0.38 * np.abs(ax - 0.25), 0.038), 0, 0.024)
+    coat(smooth(0.040, 0.033, y) * tread, GUARD * 0.55, 0.94)
+    # Raised outer shin panel, front cargo pocket and stitched flap.
+    coat(band(0.226, 0.385, y) * smooth(0.023, 0.030, z), GUARD)
+    coat(strip(y, 0.245, 0.011), STONE)
+    leg = ax + 0.16 * (y - 0.68)
+    pocket = strip(leg, 0.156, 0.129) * band(0.607, 0.790, y) * smooth(0.04, 0.06, z)
+    coat(pocket, SEAL)
+    coat(pocket * strip(leg, 0.156, 0.114) * band(0.617, 0.731, y), dye * 0.66)
+    coat(pocket * strip(y, 0.762, 0.038), GUARD)
+    coat(pocket * strip(leg, 0.160, 0.026) * strip(y, 0.731, 0.021), STONE)
+
+    # Harness over the pressure closure, with webbing and two latch plates.
+    front = smooth(0.067, 0.091, z)
+    chest = band(0.955, 1.46, y) * front
+    coat(chest * strip(x, 0, 0.029), SEAL)
+    coat(chest * strip(x, 0, 0.007), ALLOY)
+    strap = ax - 0.095 * (y - 1.07)
+    web = np.maximum(strip(strap, 0.111, 0.053) * band(0.933, 1.445, y),
+                     strip(y, 0.931, 0.086))
+    coat(web, SEAL)
+    stitch = strip(np.abs(strap - 0.111), 0.020, 0.004) * strip(repeat(y, 0.010), 0, 0.007)
+    coat(web * stitch, GUARD * 2.2)
+    coat(front * strip(y, 0.931, 0.069) * strip(x, 0, 0.097), ALLOY, 0.55, 0.55)
+    coat(front * strip(y, 0.931, 0.041) * strip(x, 0, 0.064), GUARD)
+    coat(front * strip(y, 1.101, 0.057) * strip(strap, 0.111, 0.068), ALLOY, 0.55, 0.55)
+    coat(front * strip(y, 1.101, 0.029) * strip(strap, 0.111, 0.051), SEAL)
+    # Chest recorder and recessed glass display. Only the indicator emits.
+    unit = chest * strip(x, 0, 0.198) * strip(y, 1.258, 0.146)
+    coat(unit, SEAL)
+    coat(unit * strip(x, 0, 0.172) * strip(y, 1.258, 0.121), STONE, 0.67)
+    coat(unit * strip(x, 0, 0.140) * strip(y, 1.241, 0.052), SEAL, 0.39)
+    led = unit * strip(y, 1.291, 0.017) * strip(x, -0.050, 0.032)
+    coat(led, (0.08, 0.50, 0.50))
+    coat(unit * strip(y, 1.291, 0.018) * strip(x, 0.039, 0.060), GUARD)
+    # Folded backpack shell, abrasion rails, top flap and vents.
+    pack = smooth(-0.114, -0.148, z) * band(1.091, 1.654, y, 0.013)
+    coat(pack, GUARD)
+    coat(pack * band(1.188, 1.538, y) * strip(x, 0, 0.258), SEAL)
+    coat(pack * band(1.257, 1.472, y) * strip(x, 0, 0.216), dye * 0.70)
+    coat(pack * band(1.299, 1.417, y) * strip(x, 0, 0.155)
+         * strip(repeat(y, 0.023), 0, 0.012), SEAL)
+    coat(pack * strip(ax, 0.154, 0.019), ALLOY, 0.57, 0.34)
+    coat(pack * strip(y, 1.571, 0.018), STONE)
+    # Flexible collar and ceramic helmet. A narrow gasket rings the lens.
+    head = smooth(1.456, 1.477, y) * smooth(0.184, 0.143, ax) * (1 - pack)
+    coat(head, SEAL)
+    coat(head * band(1.478, 1.528, y) * strip(repeat(y, 0.014), 0, 0.007), GUARD)
+    coat(head * strip(y, 1.532, 0.013), ALLOY, 0.54, 0.38)
+    shell = head * smooth(1.543, 1.548, y)
+    coat(shell, dye * 0.91, 0.69)
+    coat(shell * strip(ax, 0.056, 0.015), STONE, 0.65)
+    # Helmet side seals sit behind the front arc of the visor.
+    ear = np.hypot(y - 1.643, z - 0.011)
+    coat(shell * smooth(0.067, 0.060, ear), SEAL)
+    coat(shell * strip(ear, 0.049, 0.011), ALLOY, 0.54, 0.36)
+    coat(shell * smooth(0.040, 0.034, ear), GUARD)
+    coat(shell * smooth(0.023, 0.019, ear), dye, 0.65)
+    az = np.arctan2(x, np.maximum(z + 0.02, 0.0001))
+    el = (y - 1.662) / 0.17
+    radius = ((np.abs(az) / 0.810)**4 + (np.abs(el) / 0.505)**4)**0.25
+    lens = shell * smooth(0.0, 0.03, z)
+    coat(lens * smooth(1.235, 1.20, radius), SEAL)
+    coat(lens * strip(radius, 1.135, 0.065, 0.021), ALLOY, 0.51, 0.32)
+    glass = lens * smooth(1.015, 0.978, radius)
+    sky = smooth(-0.19, 0.38, el - 0.19 * az)
+    tint = (SEAL * 0.32 + sky[:, None] * np.array([0.016, 0.046, 0.072], dtype=np.float32))
+    coat(glass, tint, 0.33, 0.61)
+    # Scuff exposed panel edges. The glass stays clean and takes its
+    # highlights from the actual lighting.
+    scuff = smooth(1.13, 1.56, fleck) * (1 - glass)
+    color += (STONE - color) * (scuff * 0.16)[:, None]
+    color *= (1 - 0.32 * strip(y, 1.464, 0.066, 0.036) * head)[:, None]
+    return color, rough, metal, led
 
 
 def to_srgb(a):
@@ -341,7 +335,7 @@ def png(array, colors=None):
     return out.getvalue()
 
 
-def repaint(data: bytes, preview: Path | None = None) -> bytes:
+def repaint(data: bytes, preview: Path | None = None, role: str | None = None) -> bytes:
     document, binary = unpack_glb(data)
     binary = bytes(binary)
     body = [(mesh, prim) for mesh in document["meshes"] for prim in mesh["primitives"]
@@ -353,23 +347,37 @@ def repaint(data: bytes, preview: Path | None = None) -> bytes:
     uv = read(document, binary, prim["attributes"]["TEXCOORD_0"])
     source = read(document, binary, prim["attributes"]["COLOR_0"])[:, :3]
     tris = read(document, binary, prim["indices"]).astype(np.int64).reshape(-1, 3)
-    value = source.max(axis=1)
-    chroma = value - source.min(axis=1)
-    vivid = (chroma / np.maximum(value, 1e-6) > 0.5) & (value > 0.3)
-    if vivid.sum() < 100:
-        raise ValueError("no role color found in the suit's vertex colors")
-    role = np.median(source[vivid], axis=0)
-    if role[0] > 2.5 * max(role[1], role[2]):
-        role = np.array(PINK, dtype=np.float32)
-    if value.min() > 0.999:
-        raise ValueError("this suit is already painted; start from the vertex-colored source")
-    uv = repack(uv, tris, SIZE)
-    attrs = np.concatenate([position, value[:, None]], axis=1)
-    maps, cover = rasterize(uv, tris, attrs, SIZE)
-    color, rough, metal, panel = paint(maps[..., :3], maps[..., 3], role)
-    base = dilate(to_srgb(color), cover)
-    orm = dilate(np.stack([np.ones_like(rough), rough, metal], axis=-1), cover)
-    glow = dilate(np.repeat(panel[..., None], 3, axis=2), cover, 4)
+    painted = np.all(source > 0.999)
+    if painted and role is None:
+        raise ValueError("pass --role when repainting an existing white-vertex uniform")
+    if not painted:
+        if role is None:
+            value = source.max(axis=1)
+            chroma = value - source.min(axis=1)
+            vivid = (chroma / np.maximum(value, 1e-6) > 0.5) & (value > 0.3)
+            if vivid.sum() < 100:
+                raise ValueError("no role color found in the suit's vertex colors")
+            red, green, blue = np.median(source[vivid], axis=0)
+            if red > 2.5 * max(green, blue):
+                role = "engineer"
+            elif red < 0.5 * green:
+                role = "biologist"
+            else:
+                role = "surveyor"
+        uv = repack(uv, tris, SIZE)
+    maps, cover = rasterize(uv, tris, position, SIZE)
+    # Shade small batches to avoid holding dozens of full-resolution masks.
+    texels = np.zeros((SIZE, SIZE, 6), dtype=np.float32)
+    for start in range(0, SIZE, 128):
+        rows = slice(start, start + 128)
+        inside = cover[rows]
+        color, rough, metal, light = paint(maps[rows][inside], role)
+        texels[rows][inside] = np.column_stack((to_srgb(color), rough, metal, light))
+    # The atlas leaves three texels between each island and its bounding box.
+    padded = dilate(texels, cover, 5)
+    base = padded[..., :3]
+    orm = np.dstack((np.ones_like(padded[..., 3]), padded[..., 3:5]))
+    glow = np.repeat(padded[..., 5:6], 3, axis=2)
     glow_small = np.asarray(Image.fromarray((glow * 255).astype(np.uint8)).resize(
         (SIZE // 2, SIZE // 2), Image.Resampling.BOX), dtype=np.float32) / 255.0
     orm_small = np.asarray(Image.fromarray((orm * 255).astype(np.uint8)).resize(
@@ -416,42 +424,44 @@ def repaint(data: bytes, preview: Path | None = None) -> bytes:
     payloads[view] = png(orm_small, 128)
     material["emissiveTexture"], view = image_slot(material.get("emissiveTexture"), "role glow")
     payloads[view] = png(glow_small, 16)
+    material["emissiveFactor"] = [0.02, 0.36, 0.40]
     pbr["baseColorFactor"] = [1.0, 1.0, 1.0, 1.0]
     pbr["roughnessFactor"] = 1.0
     pbr["metallicFactor"] = 1.0
-    # The vertex color stays as an attribute (other tools read the suit's
-    # full vertex layout) but turns white, so it no longer tints the base.
-    acc = document["accessors"][prim["attributes"]["COLOR_0"]]
-    if acc["componentType"] != 5126:
-        raise ValueError("expected float vertex colors")
-    cview = views[acc["bufferView"]]
-    start = cview.get("byteOffset", 0) + acc.get("byteOffset", 0)
-    width = WIDTH[acc["type"]]
-    stride = cview.get("byteStride") or 4 * width
-    mutable = bytearray(binary)
-    white = np.ones(width, dtype="<f4").tobytes()
-    for i in range(acc["count"]):
-        mutable[start + i * stride:start + i * stride + 4 * width] = white
-    binary = bytes(mutable)
-    for key in ("min", "max"):
-        if key in acc:
-            acc[key] = [1.0] * width
+    if not painted:
+        # The vertex color stays as an attribute (other tools read the suit's
+        # full vertex layout) but turns white, so it no longer tints the base.
+        acc = document["accessors"][prim["attributes"]["COLOR_0"]]
+        if acc["componentType"] != 5126:
+            raise ValueError("expected float vertex colors")
+        cview = views[acc["bufferView"]]
+        start = cview.get("byteOffset", 0) + acc.get("byteOffset", 0)
+        width = WIDTH[acc["type"]]
+        stride = cview.get("byteStride") or 4 * width
+        mutable = bytearray(binary)
+        white = np.ones(width, dtype="<f4").tobytes()
+        for i in range(acc["count"]):
+            mutable[start + i * stride:start + i * stride + 4 * width] = white
+        binary = bytes(mutable)
+        for key in ("min", "max"):
+            if key in acc:
+                acc[key] = [1.0] * width
 
-    # The repacked UVs, in place.
-    acc = document["accessors"][prim["attributes"]["TEXCOORD_0"]]
-    if acc["componentType"] != 5126:
-        raise ValueError("expected float UVs")
-    uview = views[acc["bufferView"]]
-    start = uview.get("byteOffset", 0) + acc.get("byteOffset", 0)
-    stride = uview.get("byteStride") or 8
-    mutable = bytearray(binary)
-    packed = uv.astype("<f4")
-    for i in range(acc["count"]):
-        mutable[start + i * stride:start + i * stride + 8] = packed[i].tobytes()
-    binary = bytes(mutable)
-    if "min" in acc:
-        acc["min"] = packed.min(axis=0).tolist()
-        acc["max"] = packed.max(axis=0).tolist()
+        # The repacked UVs, in place.
+        acc = document["accessors"][prim["attributes"]["TEXCOORD_0"]]
+        if acc["componentType"] != 5126:
+            raise ValueError("expected float UVs")
+        uview = views[acc["bufferView"]]
+        start = uview.get("byteOffset", 0) + acc.get("byteOffset", 0)
+        stride = uview.get("byteStride") or 8
+        mutable = bytearray(binary)
+        packed = uv.astype("<f4")
+        for i in range(acc["count"]):
+            mutable[start + i * stride:start + i * stride + 8] = packed[i].tobytes()
+        binary = bytes(mutable)
+        if "min" in acc:
+            acc["min"] = packed.min(axis=0).tolist()
+            acc["max"] = packed.max(axis=0).tolist()
 
     order = sorted(range(len(views)), key=lambda i: (views[i].get("byteOffset", 0), i))
     new = bytearray()
@@ -474,8 +484,9 @@ def main() -> None:
     parser.add_argument("source", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--preview", type=Path, help="write front, side and back point renders")
+    parser.add_argument("--role", choices=UNIFORMS, help="required for an already painted suit")
     args = parser.parse_args()
-    out = repaint(args.source.read_bytes(), args.preview)
+    out = repaint(args.source.read_bytes(), args.preview, args.role)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_bytes(out)
     print(f"wrote {args.output} ({len(out):,} bytes)")

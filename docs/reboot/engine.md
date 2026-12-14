@@ -31,10 +31,11 @@ unused `bevy_state`. The only source change was deriving `Resource` on
   against `baseline_bevy018.json` are unchanged, and CI checks the two short
   conditions against both files.
 - **Performance.** The 0.19.1 build is about 7 percent slower in release.
-- **System order.** The FixedUpdate order is now written out in full in
-  `add_sim_systems` (`thaw-sim/src/main.rs`), with tests that it matches the
-  0.18 order. Bevy reported 55 unordered pairs with conflicting access, so pinning
-  only the RNG systems would have reordered others.
+- **System order.** The CLI and local game use the same FixedUpdate order
+  in `add_sim_systems` (`thaw-sim/src/engine.rs`). The tests in
+  `thaw-sim/src/main.rs` check it against the 0.18 order and the declared
+  dependencies. Bevy reported 55 unordered pairs with conflicting access,
+  so pinning only the RNG systems would have reordered others.
 - **Replay races (issue #292, fixed).** Under heavy parallel load a replay's
   first dispatches could land one tick late. Two races did it. (1) The action
   and the tick request travel on different sockets, so an action still in

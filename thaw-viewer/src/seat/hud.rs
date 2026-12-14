@@ -64,10 +64,19 @@ const MINIMAP_EGO_COMPACT: f32 = 112.0;
 const TURN_HEIGHT: f32 = 156.0;
 const ALERT_HEIGHT: f32 = 46.0;
 
+#[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+mod instrument;
+
+/// Installed only by the native game. Recorded seats keep their full instruments.
+#[derive(Resource)]
+pub(super) struct LocalPanels;
+
 pub struct SeatHudPlugin;
 
 impl Plugin for SeatHudPlugin {
     fn build(&self, app: &mut App) {
+        #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+        instrument::install(app);
         app.init_resource::<ReceiptCache>()
             .init_resource::<SeatDetailsOpen>()
             .init_resource::<SeatAlerts>()
@@ -168,7 +177,7 @@ struct CargoPips;
 
 /// The amber alert strip under the turn clock.
 #[derive(Component)]
-struct AlertStrip;
+pub(crate) struct AlertStrip;
 
 /// The alert's icon, the one part of the strip that pulses.
 #[derive(Component)]
@@ -194,7 +203,7 @@ pub(crate) struct CommsPanel;
 
 /// Every seat panel: hidden until the first view.
 #[derive(Component)]
-struct SeatPanel;
+pub(crate) struct SeatPanel;
 
 /// The top-right reserves panel. The map's wheel and clicks skip it.
 #[derive(Component)]
@@ -284,7 +293,7 @@ pub(crate) fn teammate(hello: &SeatHello, index: usize) -> Option<&SeatTeammate>
 struct TeamIcon(usize);
 
 #[derive(Component)]
-struct WaitingCard;
+pub(crate) struct WaitingCard;
 
 /// Present a loading screen on live view entry until the renderer reports
 /// complete geometry, materials and pipelines. Later work does not restart it.
@@ -334,7 +343,7 @@ pub(crate) struct EndPanel;
 pub(super) struct TurnCapsule;
 
 #[derive(Component)]
-struct ScenarioProgressCard;
+pub(crate) struct ScenarioProgressCard;
 
 #[derive(Resource, Default)]
 struct ReceiptCache {
@@ -515,6 +524,7 @@ fn present_notices(
 /// rises over the command keys, and the survey map folds away.
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
 fn layout_hud(
+    local: Option<Res<LocalPanels>>,
     window: Single<&Window, With<PrimaryWindow>>,
     scale: Res<UiScale>,
     mut slots: Query<(&Slot, &mut Node), (Without<MinimapCanvas>, Without<CompactOnly>)>,
@@ -527,6 +537,7 @@ fn layout_hud(
     command_bar: Query<&ComputedNode, With<super::controls::ActionBar>>,
     mut last: Local<Option<(Vec2, bool, bool, bool, f32)>>,
 ) {
+    let local = local.is_some();
     let size = logical(&window, scale.0);
     // The command keys take the bottom middle only while they show.
     let keys = super::controls::controls_live(&seat);
@@ -556,13 +567,29 @@ fn layout_hud(
     }
     let e = edge_for(size.x);
     let top = if compact { e } else { space::EDGE_TOP };
+    // A tall, narrow window can fit the full radio but leave too little
+    // space beside it for the centered command bar.
+    let radio_width = 356.0;
+    let stack_over_keys = compact
+        || (local
+            && size.x < super::controls::FIELD_BAR_WIDTH + 2.0 * (e + radio_width + space::MD));
     for (slot, mut node) in &mut slots {
         match slot {
             Slot::Who => {
                 node.left = Val::Px(e);
                 node.top = Val::Px(top);
-                node.width = Val::Px(if compact { WHO_COMPACT } else { WHO_WIDTH });
-                node.min_height = if compact { Val::Auto } else { Val::Px(132.0) };
+                node.width = Val::Px(if local && compact {
+                    278.0
+                } else if compact {
+                    WHO_COMPACT
+                } else {
+                    WHO_WIDTH
+                });
+                node.min_height = if compact || local {
+                    Val::Auto
+                } else {
+                    Val::Px(132.0)
+                };
             }
             Slot::Turn => {
                 node.top = Val::Px(top - 8.0);
@@ -575,7 +602,13 @@ fn layout_hud(
             Slot::Reserves => {
                 node.right = Val::Px(e);
                 node.top = Val::Px(top);
-                node.width = Val::Px(if compact { WHO_COMPACT } else { RESERVES_WIDTH });
+                node.width = Val::Px(if local && compact {
+                    278.0
+                } else if compact {
+                    WHO_COMPACT
+                } else {
+                    RESERVES_WIDTH
+                });
                 // As tall as its gauges and their labels, and no more.
                 node.min_height = Val::Auto;
             }
@@ -593,8 +626,10 @@ fn layout_hud(
             }
             Slot::Comms => {
                 node.left = Val::Px(e);
-                node.bottom = Val::Px(over_keys(compact, keys, e, key_height));
-                node.width = Val::Px(if compact {
+                node.bottom = Val::Px(over_keys(stack_over_keys, keys, e, key_height));
+                node.width = Val::Px(if local && !compact {
+                    radio_width
+                } else if compact {
                     COMMS_WIDTH_COMPACT
                 } else {
                     COMMS_WIDTH
@@ -605,10 +640,10 @@ fn layout_hud(
                 // In the compact layout the command keys can span the
                 // width, so the first-person map rises over them as the
                 // team channel does.
-                node.bottom = Val::Px(over_keys(compact, keys, e, key_height));
+                node.bottom = Val::Px(over_keys(stack_over_keys, keys, e, key_height));
                 // The debrief replaces navigation. Free this corner for
                 // browser sound controls while the result is displayed.
-                node.display = if ended || (compact && !ego) {
+                node.display = if ended || ((compact || local) && !ego) {
                     Display::None
                 } else {
                     Display::Flex
@@ -659,6 +694,7 @@ fn minimap_size(compact: bool, ego: bool) -> f32 {
 }
 
 fn toggle_details(
+    local: Option<Res<LocalPanels>>,
     buttons: Query<(&UiInteraction, &Children), With<SeatDetailsButton>>,
     changed: Query<&UiInteraction, (Changed<UiInteraction>, With<SeatDetailsButton>)>,
     mut open: ResMut<SeatDetailsOpen>,
@@ -677,7 +713,9 @@ fn toggle_details(
     for (_, children) in &buttons {
         for child in children.iter() {
             if let Ok(mut label) = texts.get_mut(child) {
-                label.0 = if open.0 {
+                label.0 = if local.is_some() {
+                    if open.0 { "Close".into() } else { "Log".into() }
+                } else if open.0 {
                     "HIDE LOG".into()
                 } else {
                     "LOG".into()
@@ -760,7 +798,77 @@ fn portrait(px: f32, ring: f32, marker: impl Bundle) -> impl Bundle {
 }
 
 #[allow(clippy::too_many_lines)]
-fn spawn_hud(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<ShapeMaterial>>) {
+fn spawn_hud(
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))] local: Option<
+        Res<crate::expedition::Expedition>,
+    >,
+    mut commands: Commands,
+    kit: UiKit,
+    mut shapes: ResMut<Assets<ShapeMaterial>>,
+) {
+    // Before the first view: who we are waiting for.
+    commands.spawn((
+        WaitingCard,
+        GlobalZIndex(1000),
+        FocusPolicy::Block,
+        super::controls::Blocks,
+        Node {
+            position_type: PositionType::Absolute,
+            width: Val::Percent(100.0),
+            height: Val::Percent(100.0),
+            flex_direction: FlexDirection::Column,
+            justify_content: JustifyContent::Center,
+            align_items: AlignItems::Center,
+            ..default()
+        },
+        BackgroundColor(color::SCRIM),
+        children![(
+            kit.panel(Node {
+                width: Val::Px(460.0),
+                flex_direction: FlexDirection::Column,
+                row_gap: Val::Px(space::MD),
+                padding: UiRect::all(Val::Px(28.0)),
+                ..default()
+            }),
+            children![
+                kit.caps(
+                    "Thaw",
+                    Face::Display,
+                    size::HERO * 0.75,
+                    color::INK,
+                    tracking::TITLE
+                ),
+                kit.text(
+                    "Arrhenius b. One crew. Station Nansen.",
+                    Face::Strong,
+                    size::NAME,
+                    color::DIM
+                ),
+                (
+                    kit.text("", Face::Body, size::BODY, color::DIM),
+                    SeatText::Waiting,
+                    // A slow breath while the link comes up.
+                    Tweens::new([
+                        Tween::new(crate::ui::tween::Prop::Opacity, 1.0, 0.45, 1.2).ping_pong()
+                    ]),
+                ),
+                kit.text(
+                    "CSA expedition: gather resources, process supplies, and follow your shared mission goals.",
+                    Face::Body,
+                    size::LABEL,
+                    color::INK_FAINT
+                ),
+            ],
+        )],
+    ));
+
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    if local.is_some() {
+        commands.insert_resource(LocalPanels);
+        instrument::spawn(&mut commands, &kit);
+        return;
+    }
+
     let absolute = || Node {
         position_type: PositionType::Absolute,
         flex_direction: FlexDirection::Column,
@@ -1345,62 +1453,6 @@ fn spawn_hud(mut commands: Commands, kit: UiKit, mut shapes: ResMut<Assets<Shape
             size::CAPTION,
             color::DIM,
             0.12
-        )],
-    ));
-
-    // Before the first view: who we are waiting for.
-    commands.spawn((
-        WaitingCard,
-        GlobalZIndex(1000),
-        FocusPolicy::Block,
-        super::controls::Blocks,
-        Node {
-            position_type: PositionType::Absolute,
-            width: Val::Percent(100.0),
-            height: Val::Percent(100.0),
-            flex_direction: FlexDirection::Column,
-            justify_content: JustifyContent::Center,
-            align_items: AlignItems::Center,
-            ..default()
-        },
-        BackgroundColor(color::SCRIM),
-        children![(
-            kit.panel(Node {
-                width: Val::Px(460.0),
-                flex_direction: FlexDirection::Column,
-                row_gap: Val::Px(space::MD),
-                padding: UiRect::all(Val::Px(28.0)),
-                ..default()
-            }),
-            children![
-                kit.caps(
-                    "Thaw",
-                    Face::Display,
-                    size::HERO * 0.75,
-                    color::INK,
-                    tracking::TITLE
-                ),
-                kit.text(
-                    "Arrhenius b. One crew. Station Nansen.",
-                    Face::Strong,
-                    size::NAME,
-                    color::DIM
-                ),
-                (
-                    kit.text("", Face::Body, size::BODY, color::DIM),
-                    SeatText::Waiting,
-                    // A slow breath while the link comes up.
-                    Tweens::new([
-                        Tween::new(crate::ui::tween::Prop::Opacity, 1.0, 0.45, 1.2).ping_pong()
-                    ]),
-                ),
-                kit.text(
-                    "CSA expedition: gather resources, process supplies, and follow your shared mission goals.",
-                    Face::Body,
-                    size::LABEL,
-                    color::INK_FAINT
-                ),
-            ],
         )],
     ));
 
@@ -2230,7 +2282,7 @@ fn seat_inventory_slots(seat: &SeatState, shared_default: u32) -> usize {
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
 fn update_hud(
     seat: Res<SeatRes>,
-    link: Res<SeatLink>,
+    (link, local): (Res<SeatLink>, Option<Res<LocalPanels>>),
     replay: Res<ReplayRes>,
     frames: Res<SeatFrames>,
     (pb, rig): (Option<Res<Playback>>, Option<Res<crate::camera::CameraRig>>),
@@ -2287,7 +2339,14 @@ fn update_hud(
     let max_energy = hello.episode.max_energy as f32;
     let bw_max = hello.episode.bandwidth_budget.max as f32;
     let bw = me.and_then(|a| a.bandwidth).map(|b| b as f32);
-    let rate = words::DEFAULT_TICK_RATE;
+    let rate = if local.is_some() {
+        seat.clock
+            .as_ref()
+            .map_or(words::DEFAULT_TICK_RATE, |clock| clock.pace_tps as f32)
+    } else {
+        words::DEFAULT_TICK_RATE
+    };
+
     let buffer = |i: usize| -> (f32, f32) {
         let lane = LANES[i];
         let v = frame
@@ -2440,6 +2499,18 @@ fn update_hud(
             }
             SeatText::Place => {
                 let place = sf.map_or_else(|| "Location unknown".into(), |f| f.place.clone());
+                let place = if local.is_some() {
+                    if let Some(travel) = place
+                        .strip_prefix("on the way to ")
+                        .and_then(|text| text.strip_suffix(" along"))
+                    {
+                        format!("To {travel}")
+                    } else {
+                        place
+                    }
+                } else {
+                    place
+                };
                 let mut chars = place.chars();
                 let cap = chars
                     .next()
@@ -2683,6 +2754,9 @@ fn alert_words(obs: &SeatObservation) -> Option<(String, String)> {
 
 #[allow(clippy::type_complexity)]
 fn update_strip(
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))] local: Option<
+        Res<crate::expedition::Expedition>,
+    >,
     seat: Res<SeatRes>,
     replay: Res<ReplayRes>,
     pb: Option<Res<Playback>>,
@@ -2704,6 +2778,8 @@ fn update_strip(
     }
     let tick = now(&replay, pb.as_deref());
     let rate = words::DEFAULT_TICK_RATE;
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    let rate = local.map_or(rate, |game| game.settings.pace() as f32);
     let own = own_action(&replay, replay.frame(tick), hello.seat as usize);
     // A watcher sees a recorded seat's turn, not "your" turn: there are no
     // keys to answer it with.
@@ -2816,6 +2892,9 @@ fn update_strip(
 #[allow(clippy::type_complexity)]
 /// Count the debrief's stats up from zero when the end arrives.
 fn count_up_debrief(
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))] local: Option<
+        Res<crate::expedition::Expedition>,
+    >,
     mut commands: Commands,
     seat: Res<SeatRes>,
     values: Query<(Entity, &SeatText)>,
@@ -2833,6 +2912,18 @@ fn count_up_debrief(
         return;
     };
     let stats = end_stats(end);
+    #[cfg(all(feature = "expedition", not(target_arch = "wasm32")))]
+    let stats = if let Some(game) = local.as_deref() {
+        let mut stats = stats;
+        if let Some(ticks) = end.survival_ticks
+            && let Some(held) = stats.first_mut()
+        {
+            held.1 = ticks as f32 / game.settings.pace() as f32;
+        }
+        stats
+    } else {
+        stats
+    };
     for (entity, which) in &values {
         if let SeatText::EndValue(i) = which
             && let Some((_, value, format)) = stats.get(*i)

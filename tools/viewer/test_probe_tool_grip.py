@@ -91,9 +91,12 @@ def test_refuses_nonrigid_or_nonfinite_wrist_inputs(tmp_path, kwargs):
 def test_bundled_instrument_has_a_real_grip_radius():
     path = Path(__file__).resolve().parents[2] / 'thaw-viewer/assets/mesh/thaw_field_instrument.glb'
     result = probe(path, (0, 0, 0), (3.17429095, 0, 0))
-    assert result['triangles'] == 2512
-    assert result['loaded_radius_about_grip'] == pytest.approx(2.12574877)
-    assert result['rotation_independent_gap_lower_bound'] == pytest.approx(1.04854218)
+    # The outer shoes surround the sample contact. Keep the actual cup
+    # inside the commissioned reach even as the gauge geometry changes.
+    tip = probe(path, (0, 0, 0), (-.3, .42, -1.9))
+    assert tip['inherited_wrist_triangle_gap'] < .005
+    assert result['loaded_radius_about_grip'] == pytest.approx(2.00789719)
+    assert result['rotation_independent_gap_lower_bound'] == pytest.approx(1.16639376)
     assert result['radius_rejects_contact']
 
 

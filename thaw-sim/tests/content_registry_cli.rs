@@ -1,3 +1,5 @@
+#![cfg(feature = "native-net")]
+
 use std::process::Command;
 
 #[test]

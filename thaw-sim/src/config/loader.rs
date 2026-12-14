@@ -9,6 +9,10 @@ pub fn load_episode_config(path: &Path) -> Result<EpisodeConfig, String> {
     let raw: RawEpisodeConfig = toml::from_str(&content)
         .map_err(|e| format!("failed to parse config file {}: {}", path.display(), e))?;
 
+    resolve_episode_config(raw)
+}
+
+pub(crate) fn resolve_episode_config(raw: RawEpisodeConfig) -> Result<EpisodeConfig, String> {
     let config = raw.resolve()?;
 
     validate_config(&config)?;

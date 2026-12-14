@@ -319,7 +319,7 @@ fn body_points(t: &Transform) -> (Vec3, Vec3) {
 /// is what gets placed, so the chip is centered by layout and its place
 /// never depends on when a font finished loading.
 #[derive(Component)]
-struct IntentTag(usize);
+pub(crate) struct IntentTag(usize);
 
 /// The dim plate of scientist `k`'s tag.
 #[derive(Component)]

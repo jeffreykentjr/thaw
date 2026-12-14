@@ -241,7 +241,7 @@ pub fn thermal_up(
 pub const COLD_GAIN: f32 = 0.22;
 
 /// The condenser stack's steady steam column, and a thinner exhaust from
-/// the plant, while the station has power: puffs up to 0.65 su, about 75 px
+/// the plant, while the station has power: puffs up to 0.77 su, about 90 px
 /// at the follow camera, with added light on the sun side.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn station_steam(
@@ -274,12 +274,14 @@ pub(super) fn station_steam(
         };
         stream(rate, 2.0, clock.t + hash3(seed, 0, 0) * 10.0, |i, age| {
             let lateral = Vec2::new(hash3(seed, i, 1) - 0.5, hash3(seed, i, 2) - 0.5) * 1.5;
-            let offset = Vec3::new(
-                lateral.x + WIND_DRIFT.x * age,
-                1.2 * SU * age.powf(0.8),
-                lateral.y + WIND_DRIFT.y * age,
-            );
-            let alpha = 0.3 * (age * 6.0).min(1.0) * (1.0 - age);
+            // The hot jet rises almost vertically before it cools. Let the
+            // crosswind peel the plume away in soft, widening curls.
+            let curl = (clock.t * 2.1 - age * 4.9).sin() * age;
+            let drift = WIND_DRIFT * age * (0.28 + 1.25 * age)
+                + Vec2::new(-2.0, 4.0) * curl
+                + lateral * (0.55 + 1.8 * age);
+            let offset = Vec3::new(drift.x, 1.32 * SU * age.powf(0.72), drift.y);
+            let alpha = 0.37 * (age * 6.0).min(1.0) * (1.0 - age);
             // A little added light on the sun side, so the trickle reads
             // brighter than the snow behind it rather than as a grey smudge
             // over it.
@@ -289,7 +291,7 @@ pub(super) fn station_steam(
             buffer.particles.push(
                 Particle::new(
                     origin + offset,
-                    (0.25 + 0.4 * age) * SU,
+                    (0.21 + 0.56 * age) * SU,
                     steam_color(offset, clock.sun).with_alpha(alpha),
                     atlas::smoke(age),
                 )
